@@ -14,8 +14,9 @@ RUN npm ci
 # Copy source code
 COPY . .
 
-# Build-time configuration for backend URL (defaults to /api for docker nginx proxy)
-ARG VITE_API_BASE_URL=/api
+# URL base de la API en tiempo de construccion. Vacia por defecto: dentro de Docker
+# el nginx de esta misma imagen hace de proxy y el httpClient agrega /api/v1.
+ARG VITE_API_BASE_URL=
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 # Build React application with Vite
@@ -31,11 +32,11 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Expose port
-EXPOSE 5175
+EXPOSE 5176
 
 # Health check
 HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost:5175/health || exit 1
+  CMD wget --quiet --tries=1 --spider http://localhost:5176/health || exit 1
 
 # Start Nginx
 CMD ["nginx", "-g", "daemon off;"]
