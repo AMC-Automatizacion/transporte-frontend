@@ -1,5 +1,5 @@
 /**
- * Microservicio: resolucion
+ * App: Cuadro de Colores
  * M�dulo: N/A
  * Feature: Layout principal
  * Archivo: MainLayout.tsx

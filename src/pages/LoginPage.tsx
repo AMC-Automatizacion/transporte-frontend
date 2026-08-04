@@ -1,113 +1,86 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
- * Feature: Página del modulo de recepción
- * Archivo: ReceptionPage.tsx
- * Responsabilidad: Presentar la interfaz del modulo de Recepcion
- * Desarrollador: Johan Freire
- * Fecha: 2026-03-19
+ * App: Cuadro de Colores
+ * Módulo: Acceso
+ * Feature: Ingreso al sistema
+ * Archivo: LoginPage.tsx
+ * Responsabilidad: Presentar la pantalla de ingreso mientras no exista identidad real.
+ * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Fecha: 2026-08-04
  */
 
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-// import { UserService } from "../services/UserService";
-import { useState } from "react";
 
-//TODO: Implementar formulario y validaciones de los campos ingresados
-//TODO: Manejar la autenticación con el token recibido
-
+/**
+ * PROVISIONAL. El microservicio de identidad contra Active Directory está en
+ * desarrollo; hasta que llegue, el perfil se elige con SelectorRolPruebas y esta
+ * pantalla solo da paso al armazón. La autenticación real es la etapa E12.
+ * Ver docs/FASE4-arquitectura-tecnica.md §9.
+ */
 const LoginPage = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  // const [error, setError] = useState("");
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
 
-  const handleSesion = () => {
-    // const userData = {
-    //   email,
-    //   password,
-    // };
-
-    try {
-      // await loginUser(loginData);
-      navigate("/home/registro");
-    } catch {
-      // Error ya está en el estado
-    }
-
-    // UserService.login(userData)
-    //   .then((data) =>
-    //     data?.usu_nombre === "doris" ? navigate("/home") : console.log(data),
-    //   )
-    //   .catch((err) => {
-    //     console.log(err);
-
-    //     setError(err.message);
-    //   });
-    //   .finally(() => setLoading(false));
+  const ingresar = (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    navigate("/home");
   };
 
   return (
-    <div>
-      {/* <div className="bg-textura hero bg-base-200 min-h-screen"> */}
-      <div className="hero">
-        <div className="hero-content flex-row">
-          <div className="text-left">
-            <h1 className="text-5xl font-bold text-white">
-              Sistema de Gestión Orden y Control
-            </h1>
-            <p className="py-6"></p>
-          </div>
-          <div className="card bg-base-100 w-full max-w-sm shrink-0 shadow-2xl">
-            <div className="card-body">
-              <fieldset className="fieldset">
-                <label className="label">Correo</label>
-                <input
-                  type="email"
-                  className="input"
-                  placeholder="Correo electrónico"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <label className="label">Constraseña</label>
-                <input
-                  type="password"
-                  className="input"
-                  placeholder="Constraseña"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <div>
-                  <a className="link link-hover">¿Olvidaste tu contraseña?</a>
-                </div>
-                <button
-                  className="btn btn-primary mt-4"
-                  onClick={handleSesion}
-                >
-                  Ingresar
-                </button>
-              </fieldset>
-              {/* {error !== "" && (
-                <div
-                  role="alert"
-                  className="alert alert-error"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-6 w-6 shrink-0 stroke-current"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>Error! {error}</span>
-                </div>
-              )} */}
-            </div>
+    <div className="hero">
+      <div className="hero-content flex-row">
+        <div className="text-left">
+          <h1 className="text-5xl font-bold text-white">
+            Sistema de Gestión Orden y Control
+          </h1>
+          <p className="py-6"></p>
+        </div>
+        <div className="card bg-base-100 w-full max-w-sm shrink-0 shadow-2xl">
+          <div className="card-body">
+            <form
+              className="fieldset"
+              onSubmit={ingresar}
+            >
+              <label
+                className="label"
+                htmlFor="correo"
+              >
+                Correo
+              </label>
+              <input
+                id="correo"
+                name="correo"
+                type="email"
+                autoComplete="username"
+                className="input"
+                placeholder="Correo electrónico"
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+              />
+              <label
+                className="label"
+                htmlFor="clave"
+              >
+                Contraseña
+              </label>
+              <input
+                id="clave"
+                name="clave"
+                type="password"
+                autoComplete="current-password"
+                className="input"
+                placeholder="Contraseña"
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary mt-4"
+              >
+                Ingresar
+              </button>
+            </form>
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /**
- * Microservicio: instruccion
+ * App: Cuadro de Colores
  * Módulo: App Shell
  * Feature: Selector de rol (modo prueba)
  * Archivo: SelectorRolPruebas.tsx

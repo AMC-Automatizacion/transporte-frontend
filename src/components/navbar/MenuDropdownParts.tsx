@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Partes del menu
  * Archivo: MenuDropdownParts.tsx
  * Responsabilidad: Proveer los diferentes componentes que formará parte del menu principal del navbar

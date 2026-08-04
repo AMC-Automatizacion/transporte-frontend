@@ -1,5 +1,5 @@
 /**
- * App: Administración
+ * App: Cuadro de Colores
  * Módulo: Compartido
  * Feature: HTTP
  * Archivo: correlationId.ts

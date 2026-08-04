@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Menu de acciones
  * Archivo: RowActionMenu.tsx
  * Responsabilidad: Renderizar un menu escondido si se da click para desplegarlo, son considerados como acciones secundarias para la fila
@@ -20,7 +20,6 @@ type RowActionMenuProps = {
 };
 
 const RowActionMenu: FC<RowActionMenuProps> = memo(({ items, onClick }) => {
-  // console.log("Acciones Desplegables");
   // Valor derivado de las acciones recibidas: no requiere estado ni efecto.
   const allDisabled = useMemo(
     () => items.every((item) => item?.actiIsDisabled),

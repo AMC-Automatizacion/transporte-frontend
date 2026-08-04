@@ -1,5 +1,5 @@
 /**
- * Microservicio: resolucion
+ * App: Cuadro de Colores
  * M�dulo: N/A
  * Feature: Tabla dinamica
  * Archivo: Table.tsx
@@ -46,7 +46,6 @@ type TablaProps<T> = {
     params: PaginationAndFilters,
   ) => Promise<PaginatedResponse<T>>;
 
-  // onRowUpdateRef?: React.RefObject<(updatedData: T) => void>;
 };
 
 //TODO: Separar por componentes la tabla
@@ -57,7 +56,6 @@ const Table = <T,>({
   styles,
   resolveActionsPerRow,
   tableOptions,
-  // onRowUpdateRef,
 }: TablaProps<T>) => {
   //Estado para la información que será presentada en la tabla
   const [data, setData] = useState<T[]>(dataT);
@@ -102,35 +100,14 @@ const Table = <T,>({
   }, [paginationFilters, columnFilters, findRecordsFn]);
 
 
-  //Efecto que se lanza al momento de cambiar filtros o pagina
+  // Se recargan los datos al cambiar de página o de filtro.
+  // Se observan solo esos disparadores y no `refetchData` completo: `findRecordsFn`
+  // la define el componente padre y, si no está memoizada, incluirla provocaría un
+  // bucle de peticiones. La lógica de consulta vive en refetchData, sin duplicar.
   useEffect(() => {
-    // Convertir columnFilters a formato para que sea mejor entendible para el backend
-    const filterParams = columnFilters.reduce((acc, filter) => {
-      // Ejemplo: { id: "status", value: "resuelto" }
-      // Se convierte a: { status: "resuelto" }
-      return {
-        ...acc,
-        [filter.id]: filter.value,
-      };
-    }, {});
-
-    const params = { ...paginationFilters, filterParams };
-
-    //Funcion que es enviada que consume el servicio correspondiente que consulta los registros seg�n filtros y paginaci�n
-    findRecordsFn(params).then((response) => {
-      setData(response.data);
-      setTotalData(response.total);
-    });
+    void refetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginationFilters.pageIndex, paginationFilters.pageSize, columnFilters]);
-
-  /**
-   * Asigna la función updateRow al ref para que pueda ser llamada desde componentes externos
-   */
-  // useEffect(() => {
-  //   if (onRowUpdateRef) {
-  //     onRowUpdateRef.current = updateRow;
-  //   }
-  // }, [updateRow, onRowUpdateRef]);
 
   /**
    * Crear columna de numeración con acceso a paginación

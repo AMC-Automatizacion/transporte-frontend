@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * MÃ³dulo: Compartido
  * Feature: Layout principal
  * Archivo: MainLayout.tsx
  * Responsabilidad: Presentar los componentes comunes que interactuarán en toda la aplicación, como barras de navegación, menus, etc.

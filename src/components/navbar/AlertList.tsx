@@ -1,11 +1,11 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: App Shell
  * Feature: Avisos del sistema
  * Archivo: AlertList.tsx
- * Responsabilidad: Renderiza las alertas que se presentarán en el Navbar
- * Desarrollador: Johan Freire
- * Fecha: 2026-03-19
+ * Responsabilidad: Renderizar los avisos que se presentan en la barra superior.
+ * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Fecha: 2026-08-04
  */
 import { type FC } from "react";
 import type { Alert } from "../../interfaces/Alert";
@@ -15,7 +15,10 @@ type AlertListProps = {
   items: Alert[];
 };
 
-//TODO: Evaluar en que condiciones tenga que deshabilitar los items
+/**
+ * Los canales de notificación (NOT-01 a NOT-07) están pendientes de definición del
+ * negocio, por lo que la lista llega vacía. Ver docs/PENDIENTES-VALIDACION.md.
+ */
 const AlertList: FC<AlertListProps> = ({ items }) => {
   if (!items.length) {
     return <li> Sin notificaciones por leer </li>;
@@ -23,12 +26,8 @@ const AlertList: FC<AlertListProps> = ({ items }) => {
 
   return (
     <>
-      {items.map((item, index) => (
-        <li
-          key={index}
-          onClick={() => console.log("click")}
-          // className="menu-disabled"
-        >
+      {items.map((item) => (
+        <li key={item.userAlertId}>
           <div className="card w-full bg-base-100 card-xs shadow-sm mb-1 cursor-default">
             <div className="w-full card-body text-wrap gap-0 p-0">
               <h3 className="card-title gap-0">{item.title}</h3>

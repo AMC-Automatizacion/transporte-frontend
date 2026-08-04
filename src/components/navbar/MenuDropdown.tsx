@@ -1,5 +1,5 @@
 /**
- * Microservicio: resolucion
+ * App: Cuadro de Colores
  * M�dulo: N/A
  * Feature: Menu desplegable
  * Archivo: MenuDropdown.tsx

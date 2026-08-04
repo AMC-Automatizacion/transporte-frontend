@@ -1,17 +1,15 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Modales
  * Archivo: ModalContainer.tsx
- * Responsabilidad: Ser el contenedor de todos los modales que se requieran presentar para interacción del usuario
- * Desarrollador: Johan Freire
- * Fecha: 2026-03-19
- * Modificado: 2026-04-07 - Integración con ModalContext
+ * Responsabilidad: Contener y presentar el modal abierto en cada momento.
+ * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Fecha: 2026-08-04
  */
 import { useEffect, type FC } from "react";
 import { useModal } from "../../hooks/useModal";
 import { modalRegistry } from "../../interfaces/Modal";
-// import { useModal, modalRegistry } from "../../context/ModalContext";
 
 /**
  * Contenedor general que es la capsula en donde se renderizan diferentes modales a lo largo de la aplicación
@@ -22,14 +20,10 @@ const ModalContainer: FC = () => {
   // Si no hay modal abierto, no renderizar nada
   if (!modal.isOpen || !modal.type) return null;
 
-  // Obtener el componente modal del registro
+  // Si el tipo no está registrado no se renderiza nada: el registro se completa a
+  // medida que cada pantalla incorpora su modal.
   const ModalComponent = modalRegistry[modal.type];
-
-  // Si el tipo de modal no existe en el registro, mostrar error
-  if (!ModalComponent) {
-    console.error(`Modal type not found in registry: ${modal.type}`);
-    return null;
-  }
+  if (!ModalComponent) return null;
 
   return (
     <ModalContainerDialog>
@@ -63,15 +57,11 @@ const ModalContainerDialog: FC<ModalContainerDialogProps> = ({ children }) => {
     }
   }, []);
 
-  // console.log("renderizado del modal general");
-
   return (
     <dialog
       id="contenedorModales"
       className="modal"
     >
-      {/* max-w-5xl */}
-      {/* <div className="modal-box w-11/12 relative">{children}</div> */}
       {children}
     </dialog>
   );

@@ -1,24 +1,20 @@
 /**
- * Microservicio: resolucion
- * M�dulo: N/A
- * Feature: Barra de navegaci�n
+ * App: Cuadro de Colores
+ * Módulo: App Shell
+ * Feature: Barra de navegación
  * Archivo: Navbar.tsx
- * Responsabilidad: Presentar todas las funcionalidades de una barra de navegaci�n convencional
- * Desarrollador: Johan Freire
- * Fecha: 2026-03-19
+ * Responsabilidad: Presentar la barra superior con avisos, tema y selector de perfil.
+ * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Fecha: 2026-08-04
  */
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
 import Iconos from "../common/Iconos";
 import AlertList from "./AlertList";
-// import { useEffect, useState } from "react";
-import { useState } from "react";
 import type { Alert } from "../../interfaces/Alert";
-// import { AlertService } from "../../services/AlertService";
 import { useTheme } from "../../hooks/useTheme";
 import SelectorRolPruebas from "./SelectorRolPruebas";
-// import { Header, Content, Footer } from "./MenuDropdownParts";
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -29,36 +25,13 @@ export default function Navbar({
   isSidebarOpen,
   onToggleSidebar,
 }: NavbarProps) {
-  // const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [alerts] = useState<Alert[]>([]);
-  // const [totalAlerts, setTotalAlerts] = useState<number>(0);
-  const [totalAlerts] = useState<number>(0);
+  // Los canales de notificación (NOT-01 a NOT-07) están pendientes de definición del
+  // negocio, así que la campana no consulta nada todavía y la lista llega vacía.
+  // Ver docs/PENDIENTES-VALIDACION.md y docs/FASE2-documentacion-funcional.md §18.
+  const alerts: Alert[] = [];
+  const totalAlerts = 0;
   const { theme, setTheme } = useTheme();
   const isDarkTheme = theme === "dark";
-
-  //Efecto que consulta las alertas del sistema para presentarlas en el submenu que las presenta
-  //TODO: Validar por usuario
-  //TODO: Evaluar la modalidad de consulta de avisos, setInterval?? Websocket??
-  //TODO: Implementar esta funcionalidad en un hook por separado, useAvisosPolling??
-  //DISABLED: Waiting for backend endpoint implementation at GET /alert/{userId}
-  // useEffect(() => {
-  //   const getAlerts = () => {
-  //     AlertService.getUnreadAlerts(1)
-  //       .then((data) => {
-  //         setAlerts(data.alerts || []);
-  //         setTotalAlerts(data.totalAlerts || 0);
-  //       })
-  //       .catch((error) => {
-  //         console.error('Failed to load alerts:', error);
-  //         setAlerts([]);
-  //         setTotalAlerts(0);
-  //       });
-  //   };
-  //   getAlerts();
-
-  //   const interval = setInterval(getAlerts, 10000);
-  //   return () => clearInterval(interval);
-  // }, []);
 
   const alertProps = {
     botonProps: {
@@ -73,23 +46,17 @@ export default function Navbar({
     renderItem: (items: Alert[]) => <AlertList items={items} />,
   };
 
-  //Objeto de configuraci�n para presentaci�n del submenu de las opciones del perfil
+  // Opciones del submenú de perfil.
   type PerfilItem = {
     label: string;
     onClick?: () => void;
   };
 
-  //TODO: Mover estas configuraciones a archivos de configuracion por separado
+  // Cerrar sesión y cambiar contraseña dependen del microservicio de identidad, que
+  // está en desarrollo: se incorporan en la etapa E12. Ver docs/IMPLEMENTATION_GUIDE.md §6.
   const itemsPerfil: PerfilItem[] = [
     {
       label: "Acerca de",
-    },
-    {
-      label: "Cambiar Contraseña",
-    },
-    {
-      label: "Cerrar Sesión",
-      onClick: () => { },
     },
     {
       label: "Versión",

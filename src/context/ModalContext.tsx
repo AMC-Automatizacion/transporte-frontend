@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Contexto de modales
  * Archivo: ModalContext.tsx
  * Responsabilidad: Re-exportar tipos y contexto de modales para compatibilidad

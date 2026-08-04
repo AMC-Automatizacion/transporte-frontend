@@ -1,5 +1,5 @@
 /**
- * App: Administración
+ * App: Cuadro de Colores
  * Módulo: App Shell
  * Feature: Providers
  * Archivo: useTheme.ts

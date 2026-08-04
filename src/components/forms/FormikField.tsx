@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Componentes helper para campos de formulario con Formik
  * Archivo: FormikField.tsx
  * Responsabilidad: Proporcionar componentes reutilizables para inputs, selects y textareas
@@ -67,9 +67,6 @@ export const TextInput: React.FC<BaseFieldProps> = ({
                 disabled={disabled}
                 className={`app-modules-modal-input input input-bordered w-full transition-all ${hasError ? "input-error" : "focus:input-primary"
                     } ${className}`}
-            // className={`input input-bordered w-full transition-all ${
-            //   hasError ? "input-error" : "focus:input-primary"
-            // } ${className}`}
             />
             {hasError && (
                 <label className="label">

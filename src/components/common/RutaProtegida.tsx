@@ -1,5 +1,5 @@
 /**
- * App: Administración
+ * App: Cuadro de Colores
  * Módulo: App Shell
  * Feature: Guard de rutas por rol
  * Archivo: RutaProtegida.tsx

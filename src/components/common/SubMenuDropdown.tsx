@@ -1,6 +1,6 @@
 /**
- * Microservicio: resolucion
- * Módulo: N/A
+ * App: Cuadro de Colores
+ * Módulo: Compartido
  * Feature: Submenu desplegable
  * Archivo: SubMenuDropdown.tsx
  * Responsabilidad: Renderizar cualquier tipo de submenu con opciones seleccionables. El menú se

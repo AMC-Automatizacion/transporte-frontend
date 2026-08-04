@@ -1,5 +1,5 @@
 /**
- * Microservicio: resolucion
+ * App: Cuadro de Colores
  * M�dulo: N/A
  * Feature: Botones de accion
  * Archivo: ActionButton.tsx
@@ -21,9 +21,6 @@ type ActionButtonProps = {
 
 const ActionButton: FC<ActionButtonProps> = memo(
   ({ items, onClick }) => {
-    // console.log("Renderizado AccionesPrincipales");
-    // console.log(items);
-    // console.log(onClick);
 
     return (
       <div className="flex flex-row">
