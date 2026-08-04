@@ -34,9 +34,12 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 # Expose port
 EXPOSE 5176
 
-# Health check
+# Comprobacion de salud.
+# Se usa 127.0.0.1 y NO localhost: dentro de la imagen alpine, localhost resuelve a ::1
+# y nginx solo escucha en IPv4 (listen 5176). Con localhost la comprobacion falla
+# siempre con "Connection refused" aunque el servicio responda correctamente.
 HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost:5176/health || exit 1
+  CMD wget --quiet --tries=1 --spider http://127.0.0.1:5176/health || exit 1
 
 # Start Nginx
 CMD ["nginx", "-g", "daemon off;"]
