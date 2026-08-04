@@ -1,0 +1,79 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Compartido
+ * Feature: Configuración
+ * Archivo: env.ts
+ * Responsabilidad: Exponer las variables de entorno, los roles y los distintivos de estado.
+ * Desarrollador: Steven Matute
+ * Fecha: 2026-08-04
+ */
+
+const API_BASE_URL_POR_DEFECTO = "http://localhost:3003";
+
+export const env = {
+  /** Base de la API. El prefijo /api/v1 lo agrega httpClient. */
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? API_BASE_URL_POR_DEFECTO,
+} as const;
+
+/**
+ * Códigos de rol del módulo. Son los seis roles de
+ * docs/FASE2-documentacion-funcional.md §4.1, más el funcionario de campo,
+ * que solo consulta sus órdenes de servicio (P-06).
+ */
+export const rolUser = {
+  rolDmipOperativos: 1,
+  rolDmipInspecciones: 2,
+  rolDmitInstructor: 3,
+  rolDaf: 4,
+  rolDirector: 5,
+  rolAdministrador: 6,
+  rolFuncionario: 7,
+} as const;
+
+/** Rol departamental tal como lo nombra el backend. */
+export type RolDepartamental =
+  | "DMIP_OPERATIVOS"
+  | "DMIP_INSPECCIONES"
+  | "DMIT_INSTRUCTOR"
+  | "DAF"
+  | "DIRECTOR"
+  | "ADMINISTRADOR"
+  | "FUNCIONARIO";
+
+/**
+ * Correspondencia entre el código numérico de la interfaz y el rol del backend.
+ * La usa la cabecera de identidad provisional mientras el microservicio de
+ * Active Directory no esté disponible. Ver docs/FASE4-arquitectura-tecnica.md §9.2.
+ */
+export const rolDepartamentalPorCodigo: Record<number, RolDepartamental> = {
+  [rolUser.rolDmipOperativos]: "DMIP_OPERATIVOS",
+  [rolUser.rolDmipInspecciones]: "DMIP_INSPECCIONES",
+  [rolUser.rolDmitInstructor]: "DMIT_INSTRUCTOR",
+  [rolUser.rolDaf]: "DAF",
+  [rolUser.rolDirector]: "DIRECTOR",
+  [rolUser.rolAdministrador]: "ADMINISTRADOR",
+  [rolUser.rolFuncionario]: "FUNCIONARIO",
+};
+
+/**
+ * Color del distintivo por estado. Ver docs/FASE5-diseno-interfaz.md §5.4.
+ * Toda señal cromática lleva además su texto: el distintivo muestra el estado.
+ */
+export const estadoBadgeMap: Record<string, string> = {
+  // Estado del cuadro diario
+  Borrador: "badge-neutral",
+  "En transporte": "badge-warning",
+  Aprobado: "badge-info",
+  Cerrado: "badge-success",
+  // Estado del transporte del operativo
+  Pendiente: "badge-warning",
+  Asignado: "badge-success",
+  "Propios medios": "badge-ghost",
+  // Estado de la ventana de carga
+  "Ventana abierta": "badge-success",
+  "Ventana cerrada": "badge-error",
+};
+
+/** Devuelve la clase de distintivo de un estado, tolerante a espacios sobrantes. */
+export const colorEstado = (nombre?: string): string =>
+  estadoBadgeMap[String(nombre ?? "").trim()] ?? "badge-ghost";

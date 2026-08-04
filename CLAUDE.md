@@ -1,0 +1,144 @@
+# CLAUDE.md — Transporte Frontend
+
+Aplicación web del **Módulo Transportes / Cuadro de Colores Operativo** de la Agencia
+Metropolitana de Control (AMC), Quito.
+
+> Este repositorio contiene **un solo módulo**. Las páginas y componentes del sistema de
+> Instrucción fueron retirados. Si encuentras referencias a expedientes, sorteos, dictámenes
+> o sustanciación, son residuos que deben eliminarse.
+
+---
+
+## 1. Qué hace este sistema
+
+El Cuadro de Colores es el compilado diario de los operativos de la AMC. Nueve formularios
+independientes, cada uno propiedad de un departamento, que se consolidan en una matriz que solo
+ve la Dirección, y de la que se emiten órdenes de servicio individuales.
+
+El proyecto nació porque el cuadro circulaba por WhatsApp y los intervenidos se anticipaban al
+operativo. **El aislamiento de la información es el requisito que originó el encargo**, no una
+buena práctica genérica.
+
+---
+
+## 2. Stack
+
+| Capa | Tecnología |
+|---|---|
+| Framework | React 19.2 + TypeScript 5.9 |
+| Construcción | Vite 7.3 |
+| Estilos | Tailwind CSS 4.2 + **daisyUI 5.5** |
+| Rutas | react-router-dom 7.13 |
+| Formularios | Formik + Yup |
+| Tablas | @tanstack/react-table 8.21 |
+| Documentos | react-pdf 10.4 |
+| HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
+| Puerto | **5176** · API en **3003** |
+
+Si una tarea parece necesitar una librería nueva, **avisa primero**.
+
+---
+
+## 3. Cómo ejecutar
+
+```bash
+npm install
+npm run dev        # http://localhost:5176
+npm run lint       # debe salir con código 0
+npm run build      # debe salir con código 0
+```
+
+---
+
+## 4. Estructura
+
+```
+src/
+├── api/           httpClient · correlationId
+├── components/
+│   ├── common/    Table, Alert, Loading, ModalConfirmacion, ModalExito, Paginacion…
+│   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
+│   ├── tabla/     Table, FilterByColumn, RowActions
+│   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
+│   └── cuadro/    Componentes del módulo
+├── config/        routes · navigation · env · usuariosPrueba · validationSchemas
+├── context/       UserContext · ModalContext · ThemeContext
+├── hooks/         useCuadroDiario · useFormulariosPermitidos · useVentanaCarga
+├── interfaces/    Operativo · Formulario · CuadroDiario · Personal · Transporte · Alerta
+├── layouts/       MainLayout · LoginLayout
+├── pages/         Las nueve pantallas
+├── providers/     AppProviders · ModalProvider · ThemeProvider
+├── services/      Un servicio por dominio
+├── styles/        Tokens y hojas del sistema visual
+└── utils/         horario.util — espejo de RangoHorario, solo para experiencia de usuario
+```
+
+---
+
+## 5. Las nueve pantallas
+
+| Ruta | Página | Perfiles |
+|---|---|---|
+| `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
+| `/cuadro/mis-operativos` | Mis operativos | Ídem |
+| `/cuadro/transporte` | Asignación de transporte | DAF |
+| `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
+| `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
+| `/mis-ordenes` | Mis órdenes | Funcionario |
+| `/administracion/personal` | Personal y disponibilidad | Administrador |
+| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
+| `/administracion/ventanas` | Ventanas y parámetros | Administrador |
+
+---
+
+## 6. Reglas invariables de interfaz
+
+1. **No se introducen clases CSS nuevas.** El inventario permitido está en
+   `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
+2. **No se alteran los colores del tema** de daisyUI en `src/index.css`.
+3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
+4. **Las pantallas se montan según el rol**, no se ocultan controles. Un perfil no autorizado no
+   tiene el componente en memoria.
+5. **Los campos calculados no son campos.** Número de semana, identificador y fecha se muestran
+   como `badge badge-ghost badge-sm`, nunca como `input` deshabilitado.
+6. **Ninguna información depende solo del color.** En un sistema llamado *cuadro de colores*
+   esto exige atención deliberada: toda señal cromática lleva equivalente textual.
+7. **Los mensajes de error del servidor se muestran tal cual.** Están redactados para el
+   funcionario; no los reescribas ni los reemplaces por textos genéricos.
+8. **Peticiones solo por `httpClient`.**
+
+---
+
+## 7. Autenticación
+
+El microservicio de identidad contra Active Directory **está en desarrollo**. Hasta que llegue,
+el perfil se simula con `SelectorRolPruebas` y `config/usuariosPrueba.ts`, ambos marcados como
+temporales.
+
+Cuando la autenticación real esté disponible, se registra el resolutor de token en `httpClient`
+y se retiran esos dos archivos. Nada más cambia.
+
+---
+
+## 8. Documentación
+
+| Necesito | Archivo |
+|---|---|
+| Guía de implementación y orden de pantallas | `docs/IMPLEMENTATION_GUIDE.md` §12 |
+| Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
+| Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
+| Contratos de API | `docs/FASE4-arquitectura-tecnica.md` §8 |
+| Reglas de negocio | `docs/FASE2-documentacion-funcional.md` §8 |
+
+---
+
+## 9. Reglas para Claude en este repositorio
+
+1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
+2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
+3. Cero variables, imports o funciones sin usar. Sin `console.log`. Sin `any`.
+4. Español en nombres, comentarios y textos de interfaz.
+5. Imports con **extensión explícita** (`.ts` / `.tsx`): Vite lo exige en este proyecto.
+6. Cabecera de comentario por archivo.
+7. Commits cortos, en español, estilo convencional. **Nunca atribuyas a Claude ni a IA.**
+8. Antes de terminar: `npm run lint` y `npm run build` con código de salida 0.
