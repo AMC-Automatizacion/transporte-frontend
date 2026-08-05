@@ -12,8 +12,6 @@ import axios, { AxiosHeaders } from "axios";
 import { env } from "../config/env";
 import { CORRELATION_ID_HEADER, createCorrelationId } from "./correlationId";
 
-// type AccessTokenResolver = () => string | null;
-
 export type HttpClientError = Error & {
   isHttpClientError: true;
   status?: number;
@@ -21,16 +19,6 @@ export type HttpClientError = Error & {
   correlationId?: string;
   originalError: unknown;
 };
-
-// let resolveAccessToken: AccessTokenResolver = () => null;
-
-// /**
-//  * Función para registrar un resolver de token de acceso que será utilizado por el cliente HTTP para obtener el token de autenticación en cada solicitud. Esto permite que el cliente HTTP se mantenga desacoplado de la lógica de autenticación y pueda obtener el token dinámicamente, facilitando la integración con diferentes mecanismos de gestión de tokens en la aplicación.
-//  * @param resolver función que resuelve el token de acceso
-//  */
-// export function registerAccessTokenResolver(resolver: AccessTokenResolver) {
-//   resolveAccessToken = resolver;
-// }
 
 /**
  * Función para obtener el valor de un header específico, normalizando los headers si es necesario.
@@ -108,14 +96,20 @@ export const httpClient = axios.create({
   },
 });
 
+/**
+ * PENDIENTE DE LA ETAPA E12 · identidad real.
+ *
+ * Aquí se registrará el resolutor de token contra el microservicio de identidad, y se
+ * añadirá la cabecera `Authorization`. Mientras tanto el backend resuelve la identidad
+ * con `x-usuario-prueba`, que **este cliente todavía no envía**: la primera pantalla
+ * que consuma la API (M-21) debe añadirla tomándola del perfil de `UserProvider`, o
+ * toda petición recibirá 401. Está registrado en CODE_REVIEW.md como hallazgo I-01.
+ *
+ * El código de ejemplo que ocupaba este lugar estaba comentado desde marzo. Se retiró:
+ * el código comentado no se compila, no se prueba y envejece sin que nadie lo note.
+ */
 httpClient.interceptors.request.use((config) => {
   const headers = AxiosHeaders.from(config.headers);
-  //TODO: Resolver como tomaría el token de acceso desde el login que esta en otro microservicio
-  // const accessToken = resolveAccessToken();
-
-  // if (accessToken && !headers.has("Authorization")) {
-  //   headers.set("Authorization", `Bearer ${accessToken}`);
-  // }
 
   // El identificador de correlación enlaza la petición completa, desde el clic del
   // usuario hasta la consulta a la base. Ver docs/FASE4-arquitectura-tecnica.md §12.3.

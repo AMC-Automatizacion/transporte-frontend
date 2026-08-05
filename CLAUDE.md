@@ -118,6 +118,11 @@ temporales.
 Cuando la autenticación real esté disponible, se registra el resolutor de token en `httpClient`
 y se retiran esos dos archivos. Nada más cambia.
 
+> **Antes de la primera llamada a la API (M-21):** el backend resuelve la identidad con la cabecera
+> `x-usuario-prueba` mientras dure el modo provisional, y **`httpClient` todavía no la envía**. Sin
+> ella toda petición recibe `401`. Debe tomarse del perfil de `UserProvider`, en el mismo punto
+> donde entrará el token real. Registrado como hallazgo I-01 en `CODE_REVIEW.md`.
+
 ---
 
 ## 8. Documentación
