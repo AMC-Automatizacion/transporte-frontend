@@ -53,11 +53,17 @@ const AsignacionTransportePage = lazy(
   () => import("../pages/AsignacionTransportePage.tsx"),
 );
 
+// P-04 · matriz consolidada del día (M-25).
+const MatrizConsolidadaPage = lazy(
+  () => import("../pages/MatrizConsolidadaPage.tsx"),
+);
+
 /** Pantallas ya construidas. El recorrido de marcadores las omite. */
 const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
   "cuadro/mis-operativos": <MisOperativosPage />,
   "cuadro/transporte": <AsignacionTransportePage />,
+  "cuadro/matriz": <MatrizConsolidadaPage />,
 };
 
 const rolesDepartamentales = [

@@ -87,6 +87,7 @@ src/
                    valoresOperativo.util — valores del formulario de operativo
                    ventanaCarga.util — «todavía no» frente a «ya no», solo para el aviso
                    flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
+                   banner.util — texto legible sobre el color del banner, y descarga
                    errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
@@ -114,6 +115,8 @@ src/
    `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
 2. **No se alteran los colores del tema** de daisyUI en `src/index.css`.
 3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
+   Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
+   y negro por luminancia (`banner.util.ts`), porque `colorAcento` sigue llevando relleno (PV-25).
 4. **Las pantallas se montan según el rol**, no se ocultan controles. Un perfil no autorizado no
    tiene el componente en memoria.
 5. **Los campos calculados no son campos.** Número de semana, identificador y fecha se muestran
