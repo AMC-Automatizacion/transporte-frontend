@@ -58,12 +58,21 @@ const MatrizConsolidadaPage = lazy(
   () => import("../pages/MatrizConsolidadaPage.tsx"),
 );
 
+// P-05 y P-06 · órdenes de servicio (M-26). Dos pantallas, dos perfiles opuestos: la
+// Dirección emite, el funcionario recibe únicamente la suya.
+const OrdenesServicioPage = lazy(
+  () => import("../pages/OrdenesServicioPage.tsx"),
+);
+const MisOrdenesPage = lazy(() => import("../pages/MisOrdenesPage.tsx"));
+
 /** Pantallas ya construidas. El recorrido de marcadores las omite. */
 const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
   "cuadro/mis-operativos": <MisOperativosPage />,
   "cuadro/transporte": <AsignacionTransportePage />,
   "cuadro/matriz": <MatrizConsolidadaPage />,
+  "cuadro/ordenes": <OrdenesServicioPage />,
+  "mis-ordenes": <MisOrdenesPage />,
 };
 
 const rolesDepartamentales = [

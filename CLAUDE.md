@@ -88,6 +88,7 @@ src/
                    ventanaCarga.util — «todavía no» frente a «ya no», solo para el aviso
                    flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
                    banner.util — texto legible sobre el color del banner, y descarga
+                   ordenes.util — sobre qué operativos se puede emitir, y por qué no
                    errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
@@ -129,6 +130,10 @@ src/
 9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). En P-03
    todo lo demás llega deshabilitado, y los dos editables llevan `badge badge-accent badge-xs`.
    La prueba que lo protege **cuenta** los controles habilitados; si agregas uno, caerá, y debe.
+10. **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
+    placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
+    un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
+    primero en el servidor, que es donde el dato se construye y se guarda.
 
 ---
 
