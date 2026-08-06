@@ -17,6 +17,18 @@ export type UsuarioPrueba = Pick<
   "userid" | "usuFullName" | "usuEmail" | "rolCode" | "rolName"
 >;
 
+/**
+ * Clave de almacenamiento del perfil activo.
+ *
+ * Vive aquí y no en `UserProvider` porque la comparten dos piezas que no se conocen
+ * entre sí: el proveedor, que la escribe al cambiar de perfil, y `httpClient`, que la
+ * lee para enviar la cabecera de identidad provisional. Duplicar la cadena habría
+ * dejado dos verdades que se separan en cuanto una cambie.
+ *
+ * TEMPORAL: desaparece con este archivo cuando llegue la identidad real.
+ */
+export const CLAVE_USUARIO_PRUEBA = "usuarioPruebaId";
+
 /** Un perfil representativo por rol. Ver docs/FASE2-documentacion-funcional.md §4.1. */
 export const USUARIOS_PRUEBA: UsuarioPrueba[] = [
   {

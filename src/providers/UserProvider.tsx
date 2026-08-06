@@ -12,11 +12,16 @@
 import { useState, type FC, type ReactNode } from "react";
 
 import type { User } from "../interfaces/User";
-import { USUARIOS_PRUEBA } from "../config/usuariosPrueba";
+import {
+  CLAVE_USUARIO_PRUEBA,
+  USUARIOS_PRUEBA,
+} from "../config/usuariosPrueba";
 import { shellNavigationItems } from "../config/navigation";
 import { UserContext } from "../context/UserContext";
 
-const STORAGE_KEY = "usuarioPruebaId";
+// La clave se declara junto a los perfiles: `httpClient` también la lee para enviar la
+// cabecera de identidad provisional, y una segunda copia acabaría desincronizada.
+const STORAGE_KEY = CLAVE_USUARIO_PRUEBA;
 
 // El perfil activo se recuerda en localStorage para sobrevivir al refresco.
 const obtenerIdInicial = (): number => {

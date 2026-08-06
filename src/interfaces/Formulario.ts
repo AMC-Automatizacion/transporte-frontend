@@ -1,0 +1,104 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Formularios y catálogos
+ * Archivo: Formulario.ts
+ * Responsabilidad: Declarar los nueve formularios y sus catálogos delimitados.
+ * Desarrollador: Steven Matute
+ * Fecha: 2026-08-06
+ *
+ * LOS COLORES VIENEN DEL SERVIDOR Y NO SE INTERPRETAN AQUÍ. Son dato institucional del
+ * Excel aprobado (FASE5 §10.2) y la regla 3 de CLAUDE.md: el frontend los pinta. Si
+ * estuvieran en el cliente, cambiar el color de un formulario exigiría desplegar la
+ * interfaz.
+ */
+
+import type { RolDepartamental } from "../config/env";
+
+/** Qué puede hacer el rol actual sobre el formulario. PER-01. */
+export type AccesoFormulario = "DUENO" | "COMPARTIDO";
+
+/** Política de vehículo del formulario. RN-41 y RN-42. */
+export type PoliticaVehiculo =
+  | "NO_APLICA"
+  | "CONDICIONAL"
+  | "REQUERIDO"
+  | "OBLIGATORIO";
+
+/** Área de personal admitida. RN-15. */
+export type AreaPersonal =
+  | "GENERAL"
+  | "TECNICO"
+  | "INSTRUCCION"
+  | "OPERATIVOS"
+  | "CCF";
+
+/** Respuesta de `GET /formularios`. */
+export interface Formulario {
+  id: number;
+  numero: number;
+  codigo: string;
+  nombre: string;
+  colorFondo: string;
+  colorAcento: string;
+  colorNombre: string;
+  rolDueno: RolDepartamental;
+  rolCompartido: RolDepartamental | null;
+  cupoCompartido: number | null;
+  politicaVehiculo: PoliticaVehiculo;
+  condicionanteNoct: boolean;
+  esPatrulla: boolean;
+  /** RN-20. Si el formulario ofrece la opción ADICIONALES con texto libre. */
+  permiteCapturaLibre: boolean;
+  areas: AreaPersonal[];
+  acceso: AccesoFormulario;
+}
+
+export interface Zonal {
+  id: number;
+  codigo: string;
+  nombre: string;
+  esDmq?: boolean;
+}
+
+export interface PuntoEncuentro {
+  id: number;
+  nombre: string;
+  zonalId: number;
+  zonalNombre?: string;
+}
+
+export interface TipoControl {
+  id: number;
+  nombre: string;
+}
+
+export interface Institucion {
+  id: number;
+  sigla: string;
+  nombre: string;
+}
+
+/** Respuesta de `GET /formularios/:codigo/catalogos`. */
+export interface CatalogosFormulario {
+  zonales: Zonal[];
+  puntos: PuntoEncuentro[];
+  tiposControl: TipoControl[];
+  instituciones: Institucion[];
+  permiteCapturaLibre: boolean;
+}
+
+/** Respuesta de `GET /ventanas/mi-estado`. RN-56. */
+export interface EstadoVentana {
+  rol: RolDepartamental;
+  abierta: boolean;
+  activo: boolean;
+  zonaHoraria: string;
+  horaApertura: string | null;
+  horaCierre: string | null;
+  diaApertura: number | null;
+  diaCierre: number | null;
+  /** Redactado para el funcionario: se muestra tal cual. */
+  mensaje: string;
+  evaluadoEn: string;
+}

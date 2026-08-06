@@ -118,10 +118,14 @@ temporales.
 Cuando la autenticación real esté disponible, se registra el resolutor de token en `httpClient`
 y se retiran esos dos archivos. Nada más cambia.
 
-> **Antes de la primera llamada a la API (M-21):** el backend resuelve la identidad con la cabecera
-> `x-usuario-prueba` mientras dure el modo provisional, y **`httpClient` todavía no la envía**. Sin
-> ella toda petición recibe `401`. Debe tomarse del perfil de `UserProvider`, en el mismo punto
-> donde entrará el token real. Registrado como hallazgo I-01 en `CODE_REVIEW.md`.
+> **Resuelto en M-21 (hallazgo I-01).** `httpClient` envía `x-usuario-prueba` en el interceptor de
+> petición, tomándola de `localStorage` mediante `api/identidadProvisional.ts` —no del contexto de
+> React, porque `httpClient` es un módulo—. Es **el mismo punto** donde entrará el token real: en
+> E12 se sustituye una cabecera por otra y se retiran `identidadProvisional.ts` y `usuariosPrueba.ts`.
+>
+> **El backend debe correr con `MODO_IDENTIDAD_PROVISIONAL=true`.** Con el modo desactivado la
+> cabecera se ignora y toda petición recibe `401`. En el contenedor la variable se toma de `.env`;
+> `.env.example`, que es la plantilla de despliegue, la deja en `false`.
 
 ---
 

@@ -11,6 +11,10 @@
 import axios, { AxiosHeaders } from "axios";
 import { env } from "../config/env";
 import { CORRELATION_ID_HEADER, createCorrelationId } from "./correlationId";
+import {
+  obtenerUsuarioPruebaActivo,
+  USUARIO_PRUEBA_HEADER,
+} from "./identidadProvisional";
 
 export type HttpClientError = Error & {
   isHttpClientError: true;
@@ -100,10 +104,9 @@ export const httpClient = axios.create({
  * PENDIENTE DE LA ETAPA E12 · identidad real.
  *
  * Aquí se registrará el resolutor de token contra el microservicio de identidad, y se
- * añadirá la cabecera `Authorization`. Mientras tanto el backend resuelve la identidad
- * con `x-usuario-prueba`, que **este cliente todavía no envía**: la primera pantalla
- * que consuma la API (M-21) debe añadirla tomándola del perfil de `UserProvider`, o
- * toda petición recibirá 401. Está registrado en CODE_REVIEW.md como hallazgo I-01.
+ * añadirá la cabecera `Authorization`. **Ese es el punto exacto** en el que hoy se envía
+ * `x-usuario-prueba`: cuando el token llegue, se sustituye una por otra y nada más
+ * cambia.
  *
  * El código de ejemplo que ocupaba este lugar estaba comentado desde marzo. Se retiró:
  * el código comentado no se compila, no se prueba y envejece sin que nadie lo note.
@@ -115,6 +118,13 @@ httpClient.interceptors.request.use((config) => {
   // usuario hasta la consulta a la base. Ver docs/FASE4-arquitectura-tecnica.md §12.3.
   if (!headers.has(CORRELATION_ID_HEADER)) {
     headers.set(CORRELATION_ID_HEADER, createCorrelationId());
+  }
+
+  // Identidad provisional. Hallazgo I-01: sin esta cabecera el backend responde 401 a
+  // todo. Se resuelve en cada petición y no al crear el cliente, porque el perfil puede
+  // cambiar mientras la aplicación está abierta. TEMPORAL hasta la etapa E12.
+  if (!headers.has(USUARIO_PRUEBA_HEADER)) {
+    headers.set(USUARIO_PRUEBA_HEADER, String(obtenerUsuarioPruebaActivo()));
   }
 
   config.headers = headers;

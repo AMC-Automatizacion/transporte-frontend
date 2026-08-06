@@ -72,30 +72,27 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
   const { user } = useUser();
   const { pathname } = useLocation();
 
-  // Un ítem es visible si no restringe roles, o si el rol actual está permitido.
-  const puedeVer = (item: NavigationItem) =>
+  /**
+   * PER-07 · los ítems ajenos se muestran ATENUADOS, NO OCULTOS.
+   *
+   * Hasta M-21 se filtraban, y eso contradice la regla: el usuario tiene que comprender
+   * que la opción existe y no le corresponde. Un menú que cambia de tamaño según el
+   * perfil hace pensar que la aplicación es distinta para cada quien, y quien busca
+   * «Matriz Consolidada» sin encontrarla acaba preguntando por teléfono.
+   *
+   * Ver docs/FASE5-diseno-interfaz.md §3.2.
+   */
+  const puedeEntrar = (item: NavigationItem) =>
     !item.allowedRoles ||
     (user != null && item.allowedRoles.includes(user.rolCode));
 
-  const visibleMenuItems = shellNavigationItems
-    .filter(puedeVer)
-    .map((item) => ({
-      ...item,
-      children: item.children?.filter(puedeVer),
-    }))
-    .filter((item) => (item.children ? item.children.length > 0 : true));
-
-  if (visibleMenuItems.length === 0) {
-    return (
-      <div className="app-sidebar-empty">
-        No hay opciones de navegacion disponibles para este usuario.
-      </div>
-    );
-  }
+  // Un grupo se muestra si él o alguno de sus hijos corresponde al rol; los que no,
+  // quedan atenuados y sin enlace.
+  const menuItems = shellNavigationItems;
 
   return (
     <ul className="app-sidebar-menu app-sidebar-menu-list menu">
-      {visibleMenuItems.map((item) => {
+      {menuItems.map((item) => {
         const hasActiveChild = item.children?.some((subitem) =>
           isPathActive(
             pathname,
@@ -155,29 +152,43 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                     className="app-sidebar-sublist"
                   >
                     <li>
-                      <NavLink
-                        to={subitem.path || item.path}
-                        onClick={onNavigate}
-                        className={({ isActive }) =>
-                          [
-                            "app-sidebar-link app-sidebar-subitem-link",
-                            isActive
-                              ? "menu-active app-sidebar-subitem-active"
-                              : "",
-                          ].join(" ")
-                        }
-                      >
-                        <Iconos
-                          nombre={subitem.icon}
-                          estilo="text-current"
-                        />
-                        {subitem.label}
-                      </NavLink>
+                      {puedeEntrar(subitem) ? (
+                        <NavLink
+                          to={subitem.path || item.path}
+                          onClick={onNavigate}
+                          className={({ isActive }) =>
+                            [
+                              "app-sidebar-link app-sidebar-subitem-link",
+                              isActive
+                                ? "menu-active app-sidebar-subitem-active"
+                                : "",
+                            ].join(" ")
+                          }
+                        >
+                          <Iconos
+                            nombre={subitem.icon}
+                            estilo="text-current"
+                          />
+                          {subitem.label}
+                        </NavLink>
+                      ) : (
+                        <span
+                          className="app-sidebar-link app-sidebar-subitem-link pointer-events-none opacity-40"
+                          aria-disabled="true"
+                          title="Esta opción no corresponde a su perfil."
+                        >
+                          <Iconos
+                            nombre={subitem.icon}
+                            estilo="text-current"
+                          />
+                          {subitem.label}
+                        </span>
+                      )}
                     </li>
                   </ul>
                 ))}
               </details>
-            ) : (
+            ) : puedeEntrar(item) ? (
               <NavLink
                 to={item.path}
                 onClick={onNavigate}
@@ -194,6 +205,18 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                 />
                 {item.label}
               </NavLink>
+            ) : (
+              <span
+                className="app-sidebar-link app-sidebar-root-link pointer-events-none opacity-40"
+                aria-disabled="true"
+                title="Esta opción no corresponde a su perfil."
+              >
+                <Iconos
+                  nombre={item.icon}
+                  estilo="text-current"
+                />
+                {item.label}
+              </span>
             )}
           </li>
         );
