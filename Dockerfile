@@ -23,7 +23,15 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 # Stage 2: Serve with Nginx
-FROM nginx:1.27-alpine
+#
+# IMAGEN NO PRIVILEGIADA. Es el caso 5 de M-30, y en la imagen oficial de nginx no se
+# cumplia: el proceso maestro corre como root y solo los trabajadores bajan a `nginx`.
+# Comprobado sobre el contenedor en marcha con `docker exec transporte-front id` -> uid=0.
+#
+# `nginxinc/nginx-unprivileged` es la misma nginx mantenida por el mismo equipo, con el
+# maestro como uid 101. Funciona sin cambios porque el puerto es 5176: por encima de 1024,
+# que es lo unico que exigiria privilegios.
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
