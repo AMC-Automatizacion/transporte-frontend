@@ -38,9 +38,9 @@ import LoginLayout from "../layouts/LoginLayout";
 import MainLayout from "../layouts/MainLayout";
 import { rolUser } from "./env";
 
-// Marcador temporal: cada módulo de M-22 a M-29 sustituye una de estas referencias por
-// la pantalla real, sin tocar el resto de este archivo.
-const PantallaPendiente = lazy(() => import("../pages/PantallaPendiente.tsx"));
+// Las nueve pantallas están construidas desde M-29. El marcador temporal que M-21 dejó
+// aquí —`PantallaPendiente`— se retiró con la última: un respaldo que ya no puede
+// dibujarse es código muerto, y el mecanismo estaba pensado para terminar aquí.
 
 // P-01 · registro de operativo. Primera pantalla real (M-22).
 const CuadroRegistroPage = lazy(() => import("../pages/CuadroRegistroPage.tsx"));
@@ -73,17 +73,8 @@ const AdminCatalogosCuadroPage = lazy(
   () => import("../pages/AdminCatalogosCuadroPage.tsx"),
 );
 
-/** Pantallas ya construidas. El recorrido de marcadores las omite. */
-const CONSTRUIDAS: Record<string, ReactNode> = {
-  "cuadro/registro": <CuadroRegistroPage />,
-  "cuadro/mis-operativos": <MisOperativosPage />,
-  "cuadro/transporte": <AsignacionTransportePage />,
-  "cuadro/matriz": <MatrizConsolidadaPage />,
-  "cuadro/ordenes": <OrdenesServicioPage />,
-  "mis-ordenes": <MisOrdenesPage />,
-  "administracion/personal": <AdminPersonalPage />,
-  "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
-};
+// P-09 · ventanas y parámetros (M-29). Última de las nueve.
+const AdminVentanasPage = lazy(() => import("../pages/AdminVentanasPage.tsx"));
 
 const rolesDepartamentales = [
   rolUser.rolDmipOperativos,
@@ -150,6 +141,28 @@ const pantallas = [
 ] as const;
 
 /**
+ * La pantalla de cada ruta.
+ *
+ * El tipo es `Record<Ruta, ReactNode>` con `Ruta` derivada de `pantallas`, no
+ * `Record<string, …>`: **si alguna de las nueve faltara aquí, TypeScript lo diría**. Con
+ * un índice de cadena la ausencia habría pasado la compilación y se habría visto al abrir
+ * la ruta, en el navegador y con suerte.
+ */
+type Ruta = (typeof pantallas)[number]["path"];
+
+const CONSTRUIDAS: Record<Ruta, ReactNode> = {
+  "cuadro/registro": <CuadroRegistroPage />,
+  "cuadro/mis-operativos": <MisOperativosPage />,
+  "cuadro/transporte": <AsignacionTransportePage />,
+  "cuadro/matriz": <MatrizConsolidadaPage />,
+  "cuadro/ordenes": <OrdenesServicioPage />,
+  "mis-ordenes": <MisOrdenesPage />,
+  "administracion/personal": <AdminPersonalPage />,
+  "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
+  "administracion/ventanas": <AdminVentanasPage />,
+};
+
+/**
  * Envuelve la pantalla en su límite de carga y su guarda de rol.
  *
  * El orden importa: `RutaProtegida` **fuera** de `Suspense`. Al revés, la aplicación
@@ -172,19 +185,10 @@ export const routes: RouteObject[] = [
     path: "/home",
     Component: MainLayout,
     children: [
-      // Una sola declaración para las nueve: la pantalla real si ya existe, y el marcador
-      // mientras no. Cada módulo de M-24 a M-29 solo agrega una entrada a `CONSTRUIDAS`.
+      // Una sola declaración para las nueve, con sus roles y su pantalla.
       ...pantallas.map((pantalla) => ({
         path: pantalla.path,
-        element: protegida(
-          pantalla.roles,
-          CONSTRUIDAS[pantalla.path] ?? (
-            <PantallaPendiente
-              titulo={pantalla.titulo}
-              modulo={pantalla.modulo}
-            />
-          ),
-        ),
+        element: protegida(pantalla.roles, CONSTRUIDAS[pantalla.path]),
       })),
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.

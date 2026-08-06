@@ -90,6 +90,7 @@ src/
                    banner.util — texto legible sobre el color del banner, y descarga
                    ordenes.util — sobre qué operativos se puede emitir, y por qué no
                    personal.util — nombres en español de los enumerados, y ausencias
+                   parametro.util — rango admisible de un parámetro, y horario de ventana
                    errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
@@ -108,6 +109,10 @@ src/
 | `/administracion/personal` | Personal y disponibilidad | Administrador |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
+
+**Las nueve están construidas desde M-29.** Se declaran en `config/routes.tsx`, en el mapa
+`CONSTRUIDAS`, tipado como `Record<Ruta, ReactNode>`: si agregas una ruta a `pantallas` sin su
+pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 ---
 
