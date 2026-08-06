@@ -1,117 +1,205 @@
 /**
  * App: Cuadro de Colores
  * Módulo: Cuadro de Colores
- * Feature: Registro de operativo
+ * Feature: Operativos
  * Archivo: TablaOperativos.tsx
- * Responsabilidad: Mostrar el resultado inmediato debajo del formulario.
+ * Responsabilidad: Mostrar operativos en tabla, con las columnas que pida la pantalla.
  * Desarrollador: Steven Matute
  * Fecha: 2026-08-06
  *
- * ES EL «RESULTADO INMEDIATO» DE FASE5 §4.1. Quien registra ve la fila aparecer sin
- * cambiar de pantalla: la meta declarada por el Product Owner es registrar un operativo
- * en dos o tres minutos, y navegar a otra vista para comprobar que se guardó cuesta más
- * que el registro entero.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA COMPARTEN P-01 Y P-02, QUE MIRAN LO MISMO CON DISTINTO PROPÓSITO.
  *
- * NO USA EL COMPONENTE `Table` GENÉRICO, y es deliberado. Aquel resuelve paginación,
- * filtros por columna y acciones por fila contra un `findRecordsFn` que consulta al
- * servidor; aquí las filas son **las que se acaban de registrar en esta sesión**, en
- * memoria, sin paginar ni filtrar. Montarlo pediría la lista al servidor en cada cambio y
- * traería una fila de filtros sobre cuatro registros.
+ *   · **P-01** la usa como «resultado inmediato» (FASE5 §4.1): quien registra ve la fila
+ *     aparecer sin cambiar de pantalla. Sin filtros, sin paginar, sin acciones.
+ *   · **P-02** la usa como listado de la jornada: con fila de filtros, paginación y las
+ *     acciones de editar y retirar.
  *
- * `Table` sí es lo correcto para P-02 «Mis operativos» (M-23), que consulta y pagina; y
- * ahí habrá que memoizar `findRecordsFn` con `useCallback`, como advierte el plan.
+ * Las diferencias viajan **como propiedades opcionales cuyo valor por defecto es lo que
+ * P-01 ya hacía**. Duplicar el componente habría sido más cómodo hoy y peor mañana: la
+ * celda con alerta es la pieza que traduce el color a texto (regla 6), y dos copias
+ * empiezan a diferir en cuanto se corrige una.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * NO USA EL COMPONENTE `Table` GENÉRICO, y conviene decir por qué con precisión, porque
+ * al cerrar M-22 anticipé lo contrario:
+ *
+ *   1. `Table` filtra y pagina **contra el servidor** (`manualFiltering`, `manualPagination`).
+ *      `GET /operativos` solo admite `fecha` y `formulario`: los demás filtros llegarían y
+ *      se ignorarían. Una fila de filtros que no filtra es peor que ninguna.
+ *   2. Sus acciones por fila abren modales del registro `ModalType`, y el diseño dice
+ *      justo lo contrario para el retiro: `ModalConfirmacion` se usa directamente
+ *      (FASE5 §4.6, y el comentario de `interfaces/Modal.ts`).
+ *   3. Trae dos botones fijos de exportación a CSV y PDF **que no hacen nada**. Sacar el
+ *      cuadro a un archivo no es una función que nadie haya pedido en esta pantalla, y en
+ *      un sistema que nació de una filtración por WhatsApp no es un detalle menor.
+ *
+ * `Table` sigue siendo lo correcto donde la consulta la resuelva el servidor —P-07, con
+ * cincuenta y dos funcionarios y filtros reales—; y allí sí habrá que memoizar
+ * `findRecordsFn` con `useCallback`, como advierte el plan.
  */
 
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 
 import type { Operativo } from "../../interfaces/Operativo.ts";
+import { colorEstado } from "../../config/env.ts";
+import {
+  COLUMNAS_FILTRABLES,
+  COLUMNAS_SESION,
+  TITULO_COLUMNA,
+  nombreEstadoTransporte,
+  valorDeColumna,
+  type ColumnaOperativo,
+  type FiltrosListado,
+} from "../../utils/listadoOperativos.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+
+/** Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. */
+const CAMPO_ALERTADO = {
+  personal: "personal",
+  punto: "puntoEncuentro",
+  tipo: "tipoControl",
+  conductor: "conductor",
+  observaciones: "observaciones",
+} as const;
 
 type TablaOperativosProps = {
   operativos: Operativo[];
+  /** Por defecto, las de P-01. */
+  columnas?: ColumnaOperativo[];
+  /** Qué decir cuando no hay filas. La pantalla distingue «sin datos» de «sin coincidencias». */
+  mensajeVacio?: ReactNode;
+  /** Con `onFiltroChange` se dibuja la fila de filtros. Sin ella, no. */
+  filtros?: FiltrosListado;
+  onFiltroChange?: (columna: ColumnaOperativo, valor: string) => void;
+  /** Contenido de la columna de acciones. Sin ella, la columna no existe. */
+  acciones?: (operativo: Operativo) => ReactNode;
 };
 
-const TablaOperativos: FC<TablaOperativosProps> = ({ operativos }) => {
-  if (operativos.length === 0) {
-    return (
-      <p className="text-sm text-gray-500">
-        Los operativos que registre en esta sesión aparecerán aquí.
-      </p>
-    );
-  }
+const TablaOperativos: FC<TablaOperativosProps> = ({
+  operativos,
+  columnas = COLUMNAS_SESION,
+  mensajeVacio = "Los operativos que registre en esta sesión aparecerán aquí.",
+  filtros,
+  onFiltroChange,
+  acciones,
+}) => {
+  const conFiltros = Boolean(onFiltroChange);
+  const totalColumnas = columnas.length + (acciones ? 1 : 0);
 
   return (
     <div className="overflow-x-auto">
       <table className="table table-sm">
         <thead>
           <tr>
-            <th scope="col">Identificador</th>
-            <th scope="col">Horario</th>
-            <th scope="col">Personal</th>
-            <th scope="col">Zonal</th>
-            <th scope="col">Punto</th>
-            <th scope="col">Tipo</th>
-            <th scope="col">Conductor</th>
-            <th scope="col">Observaciones</th>
+            {columnas.map((columna) => (
+              <th
+                key={columna}
+                scope="col"
+              >
+                {TITULO_COLUMNA[columna]}
+              </th>
+            ))}
+            {acciones && <th scope="col">Acciones</th>}
           </tr>
-        </thead>
-        <tbody>
-          {operativos.map((operativo) => (
-            <tr key={operativo.id}>
-              <td className="px-2 py-1 align-top font-medium">
-                {operativo.identificador}
-              </td>
-              <td className="px-2 py-1 align-top">{operativo.horario}</td>
 
-              <CeldaAlerta
-                alertas={operativo.alertas}
-                campo="personal"
-              >
-                {operativo.personal.length > 0
-                  ? operativo.personal
-                      .map((persona) => persona.nombre)
-                      .join(", ")
-                  : null}
-              </CeldaAlerta>
-
-              <td className="px-2 py-1 align-top">
-                {operativo.zonales.map((zonal) => zonal.nombre).join(", ")}
-              </td>
-
-              <CeldaAlerta
-                alertas={operativo.alertas}
-                campo="puntoEncuentro"
-              >
-                {operativo.puntoEncuentro?.nombre ?? operativo.puntoLibre}
-              </CeldaAlerta>
-
-              <CeldaAlerta
-                alertas={operativo.alertas}
-                campo="tipoControl"
-              >
-                {operativo.tipoControl?.nombre ?? operativo.tipoLibre}
-              </CeldaAlerta>
-
-              {/* Conductor y placa nacen nulos: solo la DAF los completa (RN-40). */}
-              <CeldaAlerta
-                alertas={operativo.alertas}
-                campo="conductor"
-              >
-                {null}
-              </CeldaAlerta>
-
-              <CeldaAlerta
-                alertas={operativo.alertas}
-                campo="observaciones"
-              >
-                {operativo.observaciones}
-              </CeldaAlerta>
+          {conFiltros && (
+            <tr>
+              {columnas.map((columna) => (
+                <th key={columna}>
+                  {COLUMNAS_FILTRABLES.includes(columna) ? (
+                    <input
+                      type="search"
+                      className="input input-xs w-full"
+                      placeholder="Filtrar…"
+                      aria-label={`Filtrar por ${TITULO_COLUMNA[columna].toLowerCase()}`}
+                      value={filtros?.[columna] ?? ""}
+                      onChange={(evento) =>
+                        onFiltroChange?.(columna, evento.target.value)
+                      }
+                    />
+                  ) : null}
+                </th>
+              ))}
+              {acciones && <th />}
             </tr>
-          ))}
+          )}
+        </thead>
+
+        <tbody>
+          {operativos.length === 0 ? (
+            <tr>
+              <td
+                colSpan={totalColumnas}
+                className="px-2 py-6 text-center text-sm text-gray-500"
+              >
+                {mensajeVacio}
+              </td>
+            </tr>
+          ) : (
+            operativos.map((operativo) => (
+              <tr key={operativo.id}>
+                {columnas.map((columna) => (
+                  <Celda
+                    key={columna}
+                    operativo={operativo}
+                    columna={columna}
+                  />
+                ))}
+                {acciones && (
+                  <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+                )}
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>
   );
+};
+
+/**
+ * Una celda. El texto sale siempre de `valorDeColumna`, que es también por lo que filtra
+ * la fila de arriba: lo que se ve y lo que se busca no pueden separarse.
+ */
+const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
+  operativo,
+  columna,
+}) => {
+  const texto = valorDeColumna(operativo, columna);
+
+  if (columna in CAMPO_ALERTADO) {
+    return (
+      <CeldaAlerta
+        alertas={operativo.alertas}
+        campo={CAMPO_ALERTADO[columna as keyof typeof CAMPO_ALERTADO]}
+      >
+        {texto || null}
+      </CeldaAlerta>
+    );
+  }
+
+  // El estado lleva color **y** palabra: el distintivo se resuelve por el mismo texto que
+  // lee el funcionario, así que nunca pueden desalinearse (regla 6 de CLAUDE.md).
+  if (columna === "estado") {
+    return (
+      <td className="px-2 py-1 align-top">
+        <span
+          className={`badge badge-sm ${colorEstado(
+            nombreEstadoTransporte[operativo.estadoTransporte],
+          )}`}
+        >
+          {texto}
+        </span>
+      </td>
+    );
+  }
+
+  if (columna === "identificador") {
+    return <td className="px-2 py-1 align-top font-medium">{texto}</td>;
+  }
+
+  return <td className="px-2 py-1 align-top">{texto}</td>;
 };
 
 export default TablaOperativos;

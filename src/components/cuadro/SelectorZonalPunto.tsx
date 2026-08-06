@@ -28,9 +28,7 @@ import type {
   TipoControl,
   Zonal,
 } from "../../interfaces/Formulario.ts";
-
-/** Valor que marca la captura libre en los dos desplegables. */
-export const OPCION_ADICIONALES = "ADICIONALES";
+import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
 
 type SelectorZonalPuntoProps = {
   zonales: Zonal[];

@@ -29,11 +29,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
-import FormularioOperativo, {
-  type ValoresOperativo,
-} from "../components/cuadro/FormularioOperativo.tsx";
+import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
-import { OPCION_ADICIONALES } from "../components/cuadro/SelectorZonalPunto.tsx";
+import {
+  OPCION_ADICIONALES,
+  type ValoresOperativo,
+} from "../utils/valoresOperativo.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
@@ -307,7 +308,7 @@ const CuadroRegistroPage = () => {
               )}
 
               <FormularioOperativo
-                formulario={formularioElegido}
+                formularioCodigo={formularioElegido.codigo}
                 catalogos={catalogos.catalogos}
                 puntos={catalogos.puntos}
                 cargandoPuntos={catalogos.cargandoPuntos}

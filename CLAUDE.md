@@ -83,6 +83,9 @@ src/
 ├── services/      Un servicio por dominio
 ├── styles/        Tokens y hojas del sistema visual
 └── utils/         horario.util — espejo de RangoHorario, solo para experiencia de usuario
+                   listadoOperativos.util — texto de cada columna, filtrado y paginación
+                   valoresOperativo.util — valores del formulario de operativo
+                   errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
 ---
@@ -158,7 +161,9 @@ y se retiran esos dos archivos. Nada más cambia.
 1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
 2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
    `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
-   componente. Al usar `Table`, **memoiza `findRecordsFn` con `useCallback`**.
+   componente. `TablaOperativos` sirve a P-01 y P-02 mediante propiedades opcionales.
+   `Table` filtra y pagina **contra el servidor**: úsalo solo donde el endpoint acepte de verdad
+   esos filtros, y entonces **memoiza `findRecordsFn` con `useCallback`**.
 3. Cero variables, imports o funciones sin usar. Sin `console.log`. Sin `any`.
 4. Español en nombres, comentarios y textos de interfaz.
 5. Imports con **extensión explícita** (`.ts` / `.tsx`): Vite lo exige en este proyecto.

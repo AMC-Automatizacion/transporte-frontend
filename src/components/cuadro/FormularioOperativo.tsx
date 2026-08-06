@@ -29,52 +29,30 @@ import { Field, Form, Formik, type FormikHelpers } from "formik";
 import type { FC } from "react";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
-import type {
-  CatalogosFormulario,
-  Formulario,
-} from "../../interfaces/Formulario.ts";
+import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import { TextAreaInput } from "../forms/FormikField.tsx";
 import {
   duracionEnHoras,
   horasSeleccionables,
 } from "../../utils/horario.util.ts";
+import {
+  OPCION_ADICIONALES,
+  VALORES_INICIALES,
+  type ValoresOperativo,
+} from "../../utils/valoresOperativo.util.ts";
 import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
-import SelectorZonalPunto, {
-  OPCION_ADICIONALES,
-} from "./SelectorZonalPunto.tsx";
-
-export type ValoresOperativo = {
-  formularioCodigo: string;
-  horaInicio: string;
-  horaFin: string;
-  zonalId: number | "";
-  punto: string;
-  puntoLibre: string;
-  tipoControl: string;
-  tipoLibre: string;
-  institucionesIds: number[];
-  observaciones: string;
-};
-
-/** No se exporta: solo lo usa este formulario, y exportarlo rompería el refresco rápido. */
-const VALORES_INICIALES: ValoresOperativo = {
-  formularioCodigo: "",
-  horaInicio: "",
-  horaFin: "",
-  zonalId: "",
-  punto: "",
-  puntoLibre: "",
-  tipoControl: "",
-  tipoLibre: "",
-  institucionesIds: [],
-  observaciones: "",
-};
+import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 
 type FormularioOperativoProps = {
-  formulario: Formulario;
+  /**
+   * Solo el código, no el formulario entero: es lo único que este componente necesita
+   * —viaja en el cuerpo de la petición— y pedir el objeto completo obligaría a P-02 a
+   * fabricar uno para editar, cuando lo que tiene es el operativo.
+   */
+  formularioCodigo: string;
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
@@ -87,6 +65,16 @@ type FormularioOperativoProps = {
   onRetirarPersona: (funcionarioId: number) => void;
   avisoPersonal: string | null;
 
+  /**
+   * Valores de partida. Sin ellos el formulario nace vacío, que es el registro (P-01);
+   * con ellos, edita un operativo existente (P-02) con las mismas validaciones.
+   */
+  valoresIniciales?: ValoresOperativo;
+  /** Texto del botón principal. «Registrar operativo» al crear; otro al editar. */
+  textoAccion?: string;
+  /** Acción secundaria, para cancelar la edición. Sin ella no se dibuja el botón. */
+  onCancelar?: () => void;
+
   /** RN-56 y RN-58: la ventana cerrada o el cuadro cerrado bloquean la captura. */
   bloqueado: boolean;
   guardando: boolean;
@@ -97,7 +85,7 @@ type FormularioOperativoProps = {
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
-  formulario,
+  formularioCodigo,
   catalogos,
   puntos,
   cargandoPuntos,
@@ -108,15 +96,17 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onAgregarPersona,
   onRetirarPersona,
   avisoPersonal,
+  valoresIniciales,
+  textoAccion = "Registrar operativo",
+  onCancelar,
   bloqueado,
   guardando,
   onGuardar,
 }) => (
   <Formik<ValoresOperativo>
-    initialValues={{
-      ...VALORES_INICIALES,
-      formularioCodigo: formulario.codigo,
-    }}
+    initialValues={
+      valoresIniciales ?? { ...VALORES_INICIALES, formularioCodigo }
+    }
     enableReinitialize
     validationSchema={esquemaOperativo}
     onSubmit={onGuardar}
@@ -312,12 +302,22 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
           </div>
 
           <div className="flex justify-end gap-2">
+            {onCancelar && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={onCancelar}
+                disabled={guardando}
+              >
+                Cancelar
+              </button>
+            )}
             <button
               type="submit"
               className="btn btn-primary"
               disabled={bloqueado || guardando}
             >
-              {guardando ? "Registrando…" : "Registrar operativo"}
+              {guardando ? "Guardando…" : textoAccion}
             </button>
           </div>
         </Form>

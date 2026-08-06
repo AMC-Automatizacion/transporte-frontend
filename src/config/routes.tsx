@@ -45,6 +45,15 @@ const PantallaPendiente = lazy(() => import("../pages/PantallaPendiente.tsx"));
 // P-01 · registro de operativo. Primera pantalla real (M-22).
 const CuadroRegistroPage = lazy(() => import("../pages/CuadroRegistroPage.tsx"));
 
+// P-02 · mis operativos (M-23).
+const MisOperativosPage = lazy(() => import("../pages/MisOperativosPage.tsx"));
+
+/** Pantallas ya construidas. El recorrido de marcadores las omite. */
+const CONSTRUIDAS: Record<string, ReactNode> = {
+  "cuadro/registro": <CuadroRegistroPage />,
+  "cuadro/mis-operativos": <MisOperativosPage />,
+};
+
 const rolesDepartamentales = [
   rolUser.rolDmipOperativos,
   rolUser.rolDmipInspecciones,
@@ -132,23 +141,20 @@ export const routes: RouteObject[] = [
     path: "/home",
     Component: MainLayout,
     children: [
-      // P-01, ya construida. Se declara antes del recorrido de marcadores, que la omite.
-      {
-        path: "cuadro/registro",
-        element: protegida(rolesDepartamentales, <CuadroRegistroPage />),
-      },
-      ...pantallas
-        .filter((pantalla) => pantalla.path !== "cuadro/registro")
-        .map((pantalla) => ({
-          path: pantalla.path,
-          element: protegida(
-            pantalla.roles,
+      // Una sola declaración para las nueve: la pantalla real si ya existe, y el marcador
+      // mientras no. Cada módulo de M-24 a M-29 solo agrega una entrada a `CONSTRUIDAS`.
+      ...pantallas.map((pantalla) => ({
+        path: pantalla.path,
+        element: protegida(
+          pantalla.roles,
+          CONSTRUIDAS[pantalla.path] ?? (
             <PantallaPendiente
               titulo={pantalla.titulo}
               modulo={pantalla.modulo}
-            />,
+            />
           ),
-        })),
+        ),
+      })),
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
       { path: "*", element: <Navigate to="/home" replace /> },
