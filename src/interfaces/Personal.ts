@@ -56,14 +56,22 @@ export interface PersonaElegible {
   motivo?: string;
 }
 
+/**
+ * Periodo de ausencia. Respuesta de `GET /administracion/personal/:id/disponibilidad`.
+ *
+ * **No trae `funcionarioId`**, y no es un olvido del servidor: el periodo se pide por la
+ * ruta de su funcionario, así que repetirlo en el cuerpo sería un dato que puede
+ * contradecir a la ruta. Se declaró aquí en M-21 por simetría con la tabla, y se corrigió
+ * en M-27 al consumirlo de verdad.
+ */
 export interface Disponibilidad {
   id: number;
-  funcionarioId: number;
   estado: EstadoDisponibilidad;
   desde: string;
   hasta: string;
   /** Solo lo ve el ADMINISTRADOR: puede describir una condición de salud. */
-  motivo?: string | null;
+  motivo: string | null;
+  registradoPor: number;
 }
 
 export interface CrearFuncionario {
@@ -76,6 +84,11 @@ export interface CrearFuncionario {
   tipoContrato: TipoContrato;
   direccion: RolDepartamental;
 }
+
+/** Cuerpo de `PUT /administracion/personal/:id`. Se envía lo que cambia. */
+export type ActualizarFuncionario = Partial<CrearFuncionario> & {
+  activo?: boolean;
+};
 
 export interface RegistrarAusencia {
   estado: EstadoDisponibilidad;

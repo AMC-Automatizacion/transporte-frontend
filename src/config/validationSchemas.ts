@@ -108,3 +108,80 @@ export const esquemaOperativo = Yup.object().shape({
 });
 
 export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
+
+/**
+ * Alta y edición de un funcionario. Pantalla P-07 (M-27).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA CÉDULA SE COMPRUEBA POR SU FORMA, NO POR SU DÍGITO VERIFICADOR.
+ *
+ * Que sean diez dígitos es una ayuda para escribir: detecta el guion de más y el dígito
+ * de menos antes de gastar un viaje al servidor. Que el dígito verificador cuadre es una
+ * **regla**, la comprueba `verificarCedula` en el servidor, y replicar aquí el módulo 10
+ * sería tener dos implementaciones de la misma norma que empiezan a diferir en cuanto se
+ * corrija una. Cuando el servidor la rechaza, su mensaje se muestra tal cual.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const esquemaFuncionario = Yup.object({
+  cedula: Yup.string()
+    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .required("Indique la cédula del funcionario."),
+
+  apellidos: Yup.string()
+    .max(90, "Los apellidos no superan los 90 caracteres.")
+    .required("Indique los apellidos del funcionario."),
+
+  nombres: Yup.string()
+    .max(90, "Los nombres no superan los 90 caracteres.")
+    .required("Indique los nombres del funcionario."),
+
+  telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
+
+  cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
+
+  area: Yup.string().required("Indique el área del funcionario."),
+
+  // De este campo depende RN-26: quién puede salir de noche y en fin de semana.
+  tipoContrato: Yup.string().required(
+    "Indique el tipo de contrato: de él depende si la persona puede salir de noche o en fin de semana.",
+  ),
+
+  direccion: Yup.string().required(
+    "Indique a qué dirección pertenece el funcionario.",
+  ),
+});
+
+/**
+ * Registro de una ausencia. Pantalla P-07 (M-27).
+ *
+ * El rango se comprueba aquí **y** en el servidor **y** en la base, con
+ * `ck_disponibilidad_rango`. No es redundancia inútil: aquí evita el viaje, allá es la
+ * regla, y en la base es la garantía de que ningún camino la esquive.
+ *
+ * El **solape** con otro periodo (INV-14) no se comprueba aquí: depende de los demás
+ * periodos de esa persona, que el formulario no tiene por qué conocer. Llega como `409` y
+ * se muestra tal cual.
+ */
+export const esquemaAusencia = Yup.object({
+  estado: Yup.string().required("Indique la situación de la persona."),
+
+  desde: Yup.string()
+    .matches(/^\d{4}-\d{2}-\d{2}$/, "La fecha se escribe como AAAA-MM-DD.")
+    .required("Indique desde qué día está ausente."),
+
+  hasta: Yup.string()
+    .matches(/^\d{4}-\d{2}-\d{2}$/, "La fecha se escribe como AAAA-MM-DD.")
+    .required("Indique hasta qué día está ausente.")
+    // Las dos son fechas de calendario en `AAAA-MM-DD`: su orden alfabético es el
+    // cronológico, así que comparar cadenas no necesita convertirlas ni desplazarlas.
+    .test(
+      "no-termina-antes",
+      "La ausencia no puede terminar antes de empezar.",
+      function (hasta) {
+        const desde = this.parent.desde as string | undefined;
+        return !desde || !hasta || desde <= hasta;
+      },
+    ),
+
+  motivo: Yup.string().max(220, "El motivo no supera los 220 caracteres."),
+});

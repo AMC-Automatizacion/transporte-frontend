@@ -89,6 +89,7 @@ src/
                    flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
                    banner.util — texto legible sobre el color del banner, y descarga
                    ordenes.util — sobre qué operativos se puede emitir, y por qué no
+                   personal.util — nombres en español de los enumerados, y ausencias
                    errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
@@ -134,6 +135,10 @@ src/
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
     primero en el servidor, que es donde el dato se construye y se guarda.
+11. **Las fechas de calendario viajan como texto `AAAA-MM-DD`.** Las columnas `@db.Date` no tienen
+    hora ni huso; convertirlas a `Date` en Quito —UTC−5— las desplaza un día. Compara cadenas: en
+    ese formato el orden alfabético es el cronológico. `DateInput` de `FormikField` **sí** convierte
+    a `Date`, así que no lo uses para ellas.
 
 ---
 

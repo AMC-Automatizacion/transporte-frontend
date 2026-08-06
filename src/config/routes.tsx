@@ -65,6 +65,9 @@ const OrdenesServicioPage = lazy(
 );
 const MisOrdenesPage = lazy(() => import("../pages/MisOrdenesPage.tsx"));
 
+// P-07 · personal y disponibilidad (M-27).
+const AdminPersonalPage = lazy(() => import("../pages/AdminPersonalPage.tsx"));
+
 /** Pantallas ya construidas. El recorrido de marcadores las omite. */
 const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
@@ -73,6 +76,7 @@ const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/matriz": <MatrizConsolidadaPage />,
   "cuadro/ordenes": <OrdenesServicioPage />,
   "mis-ordenes": <MisOrdenesPage />,
+  "administracion/personal": <AdminPersonalPage />,
 };
 
 const rolesDepartamentales = [

@@ -16,6 +16,7 @@
 
 import httpClient from "../api/httpClient";
 import type {
+  ActualizarFuncionario,
   CrearFuncionario,
   Disponibilidad,
   Funcionario,
@@ -46,10 +47,16 @@ const consultarElegibles = async (
   return data;
 };
 
-/** `GET /administracion/personal`. Solo el ADMINISTRADOR. */
-const listar = async (): Promise<Funcionario[]> => {
+/**
+ * `GET /administracion/personal`. Solo el ADMINISTRADOR.
+ *
+ * `incluirInactivos` es del servidor porque cambia **qué filas existen**, no cómo se ven:
+ * P-07 pide siempre las inactivas para mostrarlas atenuadas, que es el caso 4 del plan.
+ */
+const listar = async (incluirInactivos = false): Promise<Funcionario[]> => {
   const { data } = await httpClient.get<Funcionario[]>(
     "/administracion/personal",
+    { params: incluirInactivos ? { incluirInactivos: "true" } : undefined },
   );
   return data;
 };
@@ -65,6 +72,24 @@ const crear = async (funcionario: CrearFuncionario): Promise<Funcionario> => {
 const obtener = async (id: number): Promise<Funcionario> => {
   const { data } = await httpClient.get<Funcionario>(
     `/administracion/personal/${id}`,
+  );
+  return data;
+};
+
+/**
+ * `PUT /administracion/personal/:id`. Es un `PUT` con cuerpo parcial, no un `PATCH`.
+ *
+ * Así lo expone el controlador: se modifica lo que llega y se conserva lo demás. Enviar
+ * la ficha entera sobrescribiría con valores viejos lo que otro administrador acabara de
+ * corregir.
+ */
+const actualizar = async (
+  id: number,
+  cambios: ActualizarFuncionario,
+): Promise<Funcionario> => {
+  const { data } = await httpClient.put<Funcionario>(
+    `/administracion/personal/${id}`,
+    cambios,
   );
   return data;
 };
@@ -119,6 +144,7 @@ export const PersonalService = {
   listar,
   obtener,
   crear,
+  actualizar,
   desactivar,
   listarAusencias,
   registrarAusencia,
