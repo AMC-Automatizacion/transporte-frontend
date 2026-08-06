@@ -85,6 +85,8 @@ src/
 └── utils/         horario.util — espejo de RangoHorario, solo para experiencia de usuario
                    listadoOperativos.util — texto de cada columna, filtrado y paginación
                    valoresOperativo.util — valores del formulario de operativo
+                   ventanaCarga.util — «todavía no» frente a «ya no», solo para el aviso
+                   flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
                    errorApi.util — traduce el error del servidor a decisión de interfaz
 ```
 
@@ -121,6 +123,9 @@ src/
 7. **Los mensajes de error del servidor se muestran tal cual.** Están redactados para el
    funcionario; no los reescribas ni los reemplaces por textos genéricos.
 8. **Peticiones solo por `httpClient`.**
+9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). En P-03
+   todo lo demás llega deshabilitado, y los dos editables llevan `badge badge-accent badge-xs`.
+   La prueba que lo protege **cuenta** los controles habilitados; si agregas uno, caerá, y debe.
 
 ---
 

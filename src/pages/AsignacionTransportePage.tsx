@@ -1,0 +1,382 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Asignación de transporte
+ * Archivo: AsignacionTransportePage.tsx
+ * Responsabilidad: Pantalla P-03. Resolver el transporte de la jornada.
+ * Desarrollador: Steven Matute
+ * Fecha: 2026-08-06
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * SOLO LA DAF. La ruta la protege `RutaProtegida` y el servidor la protege con
+ * `@Roles(DAF)` en endpoints propios bajo `/transporte`. **Ningún otro perfil monta este
+ * componente**: no se oculta el panel, no se descarga.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * LA VENTANA CIERRA LA ESCRITURA, NO LA CONSULTA. `VentanaCargaGuard` deja pasar toda
+ * petición de lectura, así que la bandeja se ve a cualquier hora. Lo que cambia con la
+ * hora es si se puede escribir, y **cuál de dos frases** acompaña al aviso:
+ *
+ *   · Antes de las 15H00 → aún no es su turno (caso 7). No ha perdido nada.
+ *   · Después de las 16H30 → la ventana ya cerró (caso 8).
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * DE DÓNDE SALE LA LISTA DE VEHÍCULOS, Y POR QUÉ ES UN PROBLEMA.
+ *
+ * `ActualizarTransporte` exige `vehiculoId`, pero **la DAF no tiene ningún endpoint para
+ * listar la flota**: `GET /administracion/vehiculos` es del `ADMINISTRADOR`. El único
+ * vehículo que este perfil llega a conocer es el habitual de cada conductor, que viaja en
+ * `GET /transporte/conductores`.
+ *
+ * Así que la lista se compone con **los vehículos habituales de los conductores
+ * disponibles**, sin repetir. Es lo que se puede ofrecer sin inventar nada, y cubre el
+ * caso 3 del plan; pero un vehículo que no sea habitual de nadie es inasignable desde
+ * aquí. Queda registrado como pendiente de validación, no disimulado.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import BandejaTransporte from "../components/transporte/BandejaTransporte.tsx";
+import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
+import IndicadorFlota from "../components/transporte/IndicadorFlota.tsx";
+import ModalExito from "../components/common/ModalExito.tsx";
+import PanelAsignacionTransporte from "../components/transporte/PanelAsignacionTransporte.tsx";
+import Paginacion from "../components/common/Paginacion.tsx";
+import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
+import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import type {
+  CapacidadFlota,
+  ConductorDisponible,
+  OperativoPendiente,
+} from "../interfaces/Transporte.ts";
+import { TransporteService } from "../services/transporte.service.ts";
+import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { DatetimeUtil } from "../utils/datetime.util.ts";
+import { paginar } from "../utils/listadoOperativos.util.ts";
+import {
+  coincideEnBandeja,
+  vehiculosDeLosConductores,
+} from "../utils/flota.util.ts";
+import { momentoRespectoDeVentana } from "../utils/ventanaCarga.util.ts";
+
+const AsignacionTransportePage = () => {
+  /** Igual que en P-01 y P-02: en hora local, no en UTC. */
+  const fecha = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
+
+  const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
+  const ventana = useVentanaCarga();
+
+  const [pendientes, setPendientes] = useState<OperativoPendiente[]>([]);
+  const [conductores, setConductores] = useState<ConductorDisponible[]>([]);
+  const [capacidad, setCapacidad] = useState<CapacidadFlota | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [cargandoConductores, setCargandoConductores] = useState(true);
+
+  const [seleccionado, setSeleccionado] = useState<OperativoPendiente | null>(
+    null,
+  );
+  const [guardando, setGuardando] = useState(false);
+  const [avisoPanel, setAvisoPanel] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
+    null,
+  );
+  const [exito, setExito] = useState<string | null>(null);
+
+  const [busqueda, setBusqueda] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const [tamanio, setTamanio] = useState(10);
+
+  const momento = momentoRespectoDeVentana(ventana.ventana);
+  const soloLectura = !ventana.puedeEscribir;
+
+  const cargarBandeja = useCallback(async () => {
+    setCargando(true);
+
+    try {
+      const [filas, flota] = await Promise.all([
+        TransporteService.consultarPendientes(fecha),
+        TransporteService.consultarCapacidad(fecha),
+      ]);
+      setPendientes(filas);
+      setCapacidad(flota);
+      setAviso(null);
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setPendientes([]);
+      setCapacidad(null);
+      // Un 404 es una jornada que nadie abrió, no una avería.
+      if (error.estado !== 404) {
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      }
+    } finally {
+      setCargando(false);
+    }
+  }, [fecha]);
+
+  useEffect(() => {
+    void cargarBandeja();
+  }, [cargarBandeja]);
+
+  useEffect(() => {
+    let vigente = true;
+    setCargandoConductores(true);
+
+    TransporteService.consultarConductores(fecha)
+      .then((filas) => {
+        if (vigente) setConductores(filas);
+      })
+      .catch(() => {
+        if (vigente) setConductores([]);
+      })
+      .finally(() => {
+        if (vigente) setCargandoConductores(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [fecha]);
+
+  const vehiculos = useMemo(
+    () => vehiculosDeLosConductores(conductores),
+    [conductores],
+  );
+
+  const coincidentes = useMemo(
+    () => pendientes.filter((operativo) => coincideEnBandeja(operativo, busqueda)),
+    [pendientes, busqueda],
+  );
+
+  const pagina0 = useMemo(
+    () => paginar(coincidentes, pagina, tamanio),
+    [coincidentes, pagina, tamanio],
+  );
+
+  useEffect(() => {
+    if (pagina0.pagina !== pagina) setPagina(pagina0.pagina);
+  }, [pagina0.pagina, pagina]);
+
+  /**
+   * Tras resolver un operativo se recarga la bandeja y **el panel se cierra**: la fila que
+   * lo alimentaba ya no está pendiente, y dejarla en pantalla invitaría a asignarla otra
+   * vez. Es el caso 5 del plan.
+   */
+  const alResolver = useCallback(
+    async (mensaje: string) => {
+      setExito(mensaje);
+      setSeleccionado(null);
+      setAvisoPanel(null);
+      await cargarBandeja();
+    },
+    [cargarBandeja],
+  );
+
+  const asignar = useCallback(
+    async (conductorId: number, vehiculoId: number) => {
+      if (!seleccionado) return;
+
+      setGuardando(true);
+      setAvisoPanel(null);
+
+      try {
+        const resultado = await TransporteService.asignar(seleccionado.id, {
+          conductorId,
+          vehiculoId,
+        });
+        await alResolver(
+          `Transporte asignado a ${resultado.identificador}: ${
+            resultado.conductor?.nombreCompleto ?? "conductor"
+          } · ${resultado.vehiculo?.placa ?? "vehículo"}.`,
+        );
+      } catch (fallo: unknown) {
+        // Caso 4: las reglas de descanso del conductor llegan en el 409, con el nombre y
+        // el motivo. La selección se conserva: el panel sigue abierto tal como estaba.
+        setAvisoPanel(presentarError(fallo).mensaje);
+      } finally {
+        setGuardando(false);
+      }
+    },
+    [seleccionado, alResolver],
+  );
+
+  const declararPropiosMedios = useCallback(async () => {
+    if (!seleccionado) return;
+
+    setGuardando(true);
+    setAvisoPanel(null);
+
+    try {
+      const resultado = await TransporteService.declararPropiosMedios(
+        seleccionado.id,
+      );
+      await alResolver(
+        `${resultado.identificador} se cubrirá por propios medios. No se asignó vehículo.`,
+      );
+    } catch (fallo: unknown) {
+      setAvisoPanel(presentarError(fallo).mensaje);
+    } finally {
+      setGuardando(false);
+    }
+  }, [seleccionado, alResolver]);
+
+  return (
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-xl font-semibold">Asignación de transporte</h1>
+        <CamposCalculados
+          cuadro={cuadro}
+          cargando={cargandoCuadro}
+        />
+      </header>
+
+      {/* La regla, dicha además de mostrada. FASE5 §4.2. */}
+      <div className="alert alert-info">
+        <span>
+          Edición restringida. De cada operativo solo puede completar el conductor
+          y la placa; el resto lo cargó el departamento responsable.
+        </span>
+      </div>
+
+      {/* Casos 7 y 8: la misma ventana cerrada, dos situaciones distintas. */}
+      {!ventana.cargando && soloLectura && (
+        <div
+          className={`alert ${momento === "ANTES" ? "alert-info" : "alert-error"}`}
+        >
+          <span>
+            {momento === "ANTES"
+              ? `Aún no es el turno de la DAF: la bandeja está en solo lectura hasta las ${ventana.ventana?.horaApertura ?? ""}. ${ventana.mensaje}`
+              : `La ventana de asignación ya cerró y la bandeja queda en solo lectura. ${ventana.mensaje}`}
+          </span>
+        </div>
+      )}
+
+      {/* Caso 9: se avisa, no se bloquea. */}
+      {capacidad?.hayAdvertencia && capacidad.advertencia && (
+        <div
+          className="alert alert-warning"
+          role="alert"
+        >
+          <span>{capacidad.advertencia}</span>
+        </div>
+      )}
+
+      {aviso && (
+        <div
+          className={`alert ${aviso.clase}`}
+          role="alert"
+        >
+          <span>{aviso.texto}</span>
+        </div>
+      )}
+
+      {seleccionado && (
+        <PanelAsignacionTransporte
+          // Cambiar de fila vuelve a montar el panel: así la selección del operativo
+          // anterior no sobrevive un instante sobre el nuevo.
+          key={seleccionado.id}
+          operativo={seleccionado}
+          conductores={conductores}
+          vehiculos={vehiculos}
+          cargandoConductores={cargandoConductores}
+          soloLectura={soloLectura}
+          guardando={guardando}
+          aviso={avisoPanel}
+          onAsignar={(conductorId, vehiculoId) =>
+            void asignar(conductorId, vehiculoId)
+          }
+          onPropiosMedios={() => void declararPropiosMedios()}
+          onCancelar={() => {
+            setSeleccionado(null);
+            setAvisoPanel(null);
+          }}
+        />
+      )}
+
+      <div className="card bg-base-100 shadow-sm">
+        <div className="card-body gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title text-base">Planificaciones recibidas</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <IndicadorFlota
+                capacidad={capacidad}
+                cargando={cargando}
+              />
+              <span className="badge badge-ghost badge-sm">
+                {cargando
+                  ? "Cargando…"
+                  : `${pendientes.length} ${
+                      pendientes.length === 1 ? "pendiente" : "pendientes"
+                    }`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              className="input input-bordered input-sm w-full sm:max-w-xs"
+              placeholder="Buscar…"
+              aria-label="Buscar en la bandeja"
+              value={busqueda}
+              onChange={(evento) => {
+                setBusqueda(evento.target.value);
+                setPagina(0);
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setBusqueda("");
+                setPagina(0);
+              }}
+              disabled={busqueda === ""}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+
+          <BandejaTransporte
+            operativos={pagina0.filas}
+            seleccionadoId={seleccionado?.id ?? null}
+            onSeleccionar={(operativo) => {
+              setSeleccionado(operativo);
+              setAvisoPanel(null);
+            }}
+            soloLectura={soloLectura}
+            mensajeVacio={
+              cargando
+                ? "Cargando la bandeja…"
+                : busqueda !== ""
+                  ? "Ningún operativo coincide con la búsqueda."
+                  : // Caso 10: no queda nada por resolver, y se dice así.
+                    "No hay asignaciones de transporte pendientes para hoy."
+            }
+          />
+
+          {coincidentes.length > 0 && (
+            <Paginacion
+              page={pagina0.pagina}
+              pageSize={tamanio}
+              total={pagina0.total}
+              onPage={setPagina}
+              onPageSize={setTamanio}
+              etiqueta="operativos"
+            />
+          )}
+        </div>
+      </div>
+
+      {exito && (
+        <ModalExito
+          abierto
+          mensaje={exito}
+          onClose={() => setExito(null)}
+        />
+      )}
+    </section>
+  );
+};
+
+export default AsignacionTransportePage;

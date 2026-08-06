@@ -48,10 +48,16 @@ const CuadroRegistroPage = lazy(() => import("../pages/CuadroRegistroPage.tsx"))
 // P-02 · mis operativos (M-23).
 const MisOperativosPage = lazy(() => import("../pages/MisOperativosPage.tsx"));
 
+// P-03 · asignación de transporte (M-24).
+const AsignacionTransportePage = lazy(
+  () => import("../pages/AsignacionTransportePage.tsx"),
+);
+
 /** Pantallas ya construidas. El recorrido de marcadores las omite. */
 const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
   "cuadro/mis-operativos": <MisOperativosPage />,
+  "cuadro/transporte": <AsignacionTransportePage />,
 };
 
 const rolesDepartamentales = [
