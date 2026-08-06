@@ -1,0 +1,329 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Registro de operativo
+ * Archivo: FormularioOperativo.tsx
+ * Responsabilidad: Capturar el operativo en disposición horizontal.
+ * Desarrollador: Steven Matute
+ * Fecha: 2026-08-06
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * DISPOSICIÓN HORIZONTAL, EN CUATRO COLUMNAS. FASE5 §4.1.
+ *
+ * La meta declarada por el Product Owner es **registrar un operativo en dos o tres
+ * minutos**. Un formulario en una sola columna obliga a desplazarse para ver lo que ya se
+ * escribió, y a 1440 px desperdicia dos tercios de la pantalla.
+ *
+ * La rejilla es `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`: a 375 px los
+ * campos se apilan sin desbordamiento, y a 1440 px caben las cuatro columnas sin
+ * desplazamiento horizontal.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * FORMIK ES LA ÚNICA FUENTE DE VERDAD del formulario, incluidos los selectores en
+ * cascada. Con la mitad de los valores en Formik y la otra mitad en estado propio de la
+ * página, limpiar el formulario tras registrar habría que hacerlo dos veces, y la segunda
+ * se olvida.
+ */
+
+import { Field, Form, Formik, type FormikHelpers } from "formik";
+import type { FC } from "react";
+
+import { esquemaOperativo } from "../../config/validationSchemas.ts";
+import type {
+  CatalogosFormulario,
+  Formulario,
+} from "../../interfaces/Formulario.ts";
+import type { PersonaElegible } from "../../interfaces/Personal.ts";
+import { TextAreaInput } from "../forms/FormikField.tsx";
+import {
+  duracionEnHoras,
+  horasSeleccionables,
+} from "../../utils/horario.util.ts";
+import SelectorPersonal, {
+  type PersonaAgregada,
+} from "./SelectorPersonal.tsx";
+import SelectorZonalPunto, {
+  OPCION_ADICIONALES,
+} from "./SelectorZonalPunto.tsx";
+
+export type ValoresOperativo = {
+  formularioCodigo: string;
+  horaInicio: string;
+  horaFin: string;
+  zonalId: number | "";
+  punto: string;
+  puntoLibre: string;
+  tipoControl: string;
+  tipoLibre: string;
+  institucionesIds: number[];
+  observaciones: string;
+};
+
+/** No se exporta: solo lo usa este formulario, y exportarlo rompería el refresco rápido. */
+const VALORES_INICIALES: ValoresOperativo = {
+  formularioCodigo: "",
+  horaInicio: "",
+  horaFin: "",
+  zonalId: "",
+  punto: "",
+  puntoLibre: "",
+  tipoControl: "",
+  tipoLibre: "",
+  institucionesIds: [],
+  observaciones: "",
+};
+
+type FormularioOperativoProps = {
+  formulario: Formulario;
+  catalogos: CatalogosFormulario | null;
+  puntos: CatalogosFormulario["puntos"];
+  cargandoPuntos: boolean;
+  onZonalElegida: (zonalId: number | null) => void;
+
+  candidatos: PersonaElegible[];
+  cargandoPersonal: boolean;
+  personalAgregado: PersonaAgregada[];
+  onAgregarPersona: (persona: PersonaElegible) => void;
+  onRetirarPersona: (funcionarioId: number) => void;
+  avisoPersonal: string | null;
+
+  /** RN-56 y RN-58: la ventana cerrada o el cuadro cerrado bloquean la captura. */
+  bloqueado: boolean;
+  guardando: boolean;
+  onGuardar: (
+    valores: ValoresOperativo,
+    ayudas: FormikHelpers<ValoresOperativo>,
+  ) => void | Promise<void>;
+};
+
+const FormularioOperativo: FC<FormularioOperativoProps> = ({
+  formulario,
+  catalogos,
+  puntos,
+  cargandoPuntos,
+  onZonalElegida,
+  candidatos,
+  cargandoPersonal,
+  personalAgregado,
+  onAgregarPersona,
+  onRetirarPersona,
+  avisoPersonal,
+  bloqueado,
+  guardando,
+  onGuardar,
+}) => (
+  <Formik<ValoresOperativo>
+    initialValues={{
+      ...VALORES_INICIALES,
+      formularioCodigo: formulario.codigo,
+    }}
+    enableReinitialize
+    validationSchema={esquemaOperativo}
+    onSubmit={onGuardar}
+  >
+    {({ values, setFieldValue, errors, touched }) => {
+      const duracion = duracionEnHoras(values.horaInicio, values.horaFin);
+
+      return (
+        <Form className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="form-control w-full">
+              <label
+                className="label"
+                htmlFor="horaInicio"
+              >
+                <span className="label-text font-medium">
+                  Hora de inicio<span className="text-error ml-1">*</span>
+                </span>
+              </label>
+              <select
+                id="horaInicio"
+                className={`select select-bordered w-full ${
+                  touched.horaInicio && errors.horaInicio ? "select-error" : ""
+                }`}
+                value={values.horaInicio}
+                disabled={bloqueado}
+                onChange={(e) => void setFieldValue("horaInicio", e.target.value)}
+              >
+                <option value="">Seleccionar…</option>
+                {horasSeleccionables().map((hora) => (
+                  <option
+                    key={hora}
+                    value={hora}
+                  >
+                    {hora}
+                  </option>
+                ))}
+              </select>
+              {touched.horaInicio && errors.horaInicio && (
+                <label className="label">
+                  <span className="label-text-alt text-error">
+                    {errors.horaInicio}
+                  </span>
+                </label>
+              )}
+            </div>
+
+            <div className="form-control w-full">
+              <label
+                className="label"
+                htmlFor="horaFin"
+              >
+                <span className="label-text font-medium">
+                  Hora de fin<span className="text-error ml-1">*</span>
+                </span>
+              </label>
+              <select
+                id="horaFin"
+                className={`select select-bordered w-full ${
+                  touched.horaFin && errors.horaFin ? "select-error" : ""
+                }`}
+                value={values.horaFin}
+                disabled={bloqueado}
+                onChange={(e) => void setFieldValue("horaFin", e.target.value)}
+              >
+                <option value="">Seleccionar…</option>
+                {horasSeleccionables().map((hora) => (
+                  <option
+                    key={hora}
+                    value={hora}
+                  >
+                    {hora}
+                  </option>
+                ))}
+              </select>
+              {touched.horaFin && errors.horaFin && (
+                <label className="label">
+                  <span className="label-text-alt text-error">
+                    {errors.horaFin}
+                  </span>
+                </label>
+              )}
+              {duracion > 0 && (
+                <span className="mt-1 text-xs text-gray-500">
+                  Duración: {duracion} h
+                </span>
+              )}
+            </div>
+
+            <SelectorZonalPunto
+              zonales={catalogos?.zonales ?? []}
+              zonalSeleccionada={values.zonalId === "" ? null : values.zonalId}
+              onZonalChange={(zonalId) => {
+                void setFieldValue("zonalId", zonalId ?? "");
+                // Cambiar de zonal invalida el punto elegido: pertenecía a la anterior
+                // y el servidor lo rechazaría por INV-07.
+                void setFieldValue("punto", "");
+                void setFieldValue("puntoLibre", "");
+                onZonalElegida(zonalId);
+              }}
+              puntos={puntos}
+              cargandoPuntos={cargandoPuntos}
+              puntoSeleccionado={values.punto}
+              onPuntoChange={(valor) => {
+                void setFieldValue("punto", valor);
+                if (valor !== OPCION_ADICIONALES) {
+                  void setFieldValue("puntoLibre", "");
+                }
+              }}
+              puntoLibre={values.puntoLibre}
+              onPuntoLibreChange={(texto) =>
+                void setFieldValue("puntoLibre", texto)
+              }
+              tiposControl={catalogos?.tiposControl ?? []}
+              tipoSeleccionado={values.tipoControl}
+              onTipoChange={(valor) => {
+                void setFieldValue("tipoControl", valor);
+                if (valor !== OPCION_ADICIONALES) {
+                  void setFieldValue("tipoLibre", "");
+                }
+              }}
+              tipoLibre={values.tipoLibre}
+              onTipoLibreChange={(texto) =>
+                void setFieldValue("tipoLibre", texto)
+              }
+              permiteCapturaLibre={catalogos?.permiteCapturaLibre ?? false}
+              deshabilitado={bloqueado}
+            />
+
+            <div className="form-control w-full">
+              <label
+                className="label"
+                htmlFor="instituciones"
+              >
+                <span className="label-text font-medium">
+                  Instituciones<span className="text-error ml-1">*</span>
+                </span>
+              </label>
+              <select
+                id="instituciones"
+                multiple
+                className="select select-bordered h-24 w-full"
+                value={values.institucionesIds.map(String)}
+                disabled={bloqueado}
+                onChange={(e) =>
+                  void setFieldValue(
+                    "institucionesIds",
+                    Array.from(e.target.selectedOptions, (opcion) =>
+                      Number(opcion.value),
+                    ),
+                  )
+                }
+              >
+                {(catalogos?.instituciones ?? []).map((institucion) => (
+                  <option
+                    key={institucion.id}
+                    value={institucion.id}
+                  >
+                    {institucion.sigla} · {institucion.nombre}
+                  </option>
+                ))}
+              </select>
+              {touched.institucionesIds && errors.institucionesIds && (
+                <label className="label">
+                  <span className="label-text-alt text-error">
+                    {String(errors.institucionesIds)}
+                  </span>
+                </label>
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <SelectorPersonal
+                candidatos={candidatos}
+                cargando={cargandoPersonal}
+                agregadas={personalAgregado}
+                onAgregar={onAgregarPersona}
+                onRetirar={onRetirarPersona}
+                deshabilitado={bloqueado}
+                avisoRechazo={avisoPersonal}
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <Field
+                name="observaciones"
+                component={TextAreaInput}
+                label="Observaciones"
+                placeholder="Coordinaciones, novedades o detalles del operativo"
+                disabled={bloqueado}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={bloqueado || guardando}
+            >
+              {guardando ? "Registrando…" : "Registrar operativo"}
+            </button>
+          </div>
+        </Form>
+      );
+    }}
+  </Formik>
+);
+
+export default FormularioOperativo;

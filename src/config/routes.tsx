@@ -42,6 +42,9 @@ import { rolUser } from "./env";
 // la pantalla real, sin tocar el resto de este archivo.
 const PantallaPendiente = lazy(() => import("../pages/PantallaPendiente.tsx"));
 
+// P-01 · registro de operativo. Primera pantalla real (M-22).
+const CuadroRegistroPage = lazy(() => import("../pages/CuadroRegistroPage.tsx"));
+
 const rolesDepartamentales = [
   rolUser.rolDmipOperativos,
   rolUser.rolDmipInspecciones,
@@ -129,16 +132,23 @@ export const routes: RouteObject[] = [
     path: "/home",
     Component: MainLayout,
     children: [
-      ...pantallas.map((pantalla) => ({
-        path: pantalla.path,
-        element: protegida(
-          pantalla.roles,
-          <PantallaPendiente
-            titulo={pantalla.titulo}
-            modulo={pantalla.modulo}
-          />,
-        ),
-      })),
+      // P-01, ya construida. Se declara antes del recorrido de marcadores, que la omite.
+      {
+        path: "cuadro/registro",
+        element: protegida(rolesDepartamentales, <CuadroRegistroPage />),
+      },
+      ...pantallas
+        .filter((pantalla) => pantalla.path !== "cuadro/registro")
+        .map((pantalla) => ({
+          path: pantalla.path,
+          element: protegida(
+            pantalla.roles,
+            <PantallaPendiente
+              titulo={pantalla.titulo}
+              modulo={pantalla.modulo}
+            />,
+          ),
+        })),
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
       { path: "*", element: <Navigate to="/home" replace /> },

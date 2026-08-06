@@ -33,6 +33,7 @@ buena práctica genérica.
 | Tablas | @tanstack/react-table 8.21 |
 | Documentos | react-pdf 10.4 |
 | HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
+| Pruebas | **Vitest 3 + Testing Library + jsdom** (M-22) |
 | Puerto | **5176** · API en **3003** |
 
 Si una tarea parece necesitar una librería nueva, **avisa primero**.
@@ -44,9 +45,19 @@ Si una tarea parece necesitar una librería nueva, **avisa primero**.
 ```bash
 npm install
 npm run dev        # http://localhost:5176
+npm test           # Vitest, una pasada
+npm run test:watch # Vitest en observación
 npm run lint       # debe salir con código 0
 npm run build      # debe salir con código 0
 ```
+
+Las pruebas viven junto al código que verifican, como `*.spec.ts` o `*.spec.tsx`. La configuración
+compartida está en `src/pruebas/configuracion.ts`.
+
+**Qué se prueba y qué no.** Se prueban **decisiones**: que un formulario ajeno no se pueda
+seleccionar, que una persona no elegible muestre su motivo, que el cruce de medianoche se admita.
+**No** se prueba el maquetado —que haya cuatro columnas a 1440 px se comprueba mirando—, y una
+prueba que solo repita el marcado no aporta nada.
 
 ---
 
@@ -68,6 +79,7 @@ src/
 ├── layouts/       MainLayout · LoginLayout
 ├── pages/         Las nueve pantallas
 ├── providers/     AppProviders · ModalProvider · ThemeProvider
+├── pruebas/       configuracion.ts — preparación común de Vitest
 ├── services/      Un servicio por dominio
 ├── styles/        Tokens y hojas del sistema visual
 └── utils/         horario.util — espejo de RangoHorario, solo para experiencia de usuario
@@ -145,9 +157,11 @@ y se retiran esos dos archivos. Nada más cambia.
 
 1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
 2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
+   `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
+   componente. Al usar `Table`, **memoiza `findRecordsFn` con `useCallback`**.
 3. Cero variables, imports o funciones sin usar. Sin `console.log`. Sin `any`.
 4. Español en nombres, comentarios y textos de interfaz.
 5. Imports con **extensión explícita** (`.ts` / `.tsx`): Vite lo exige en este proyecto.
 6. Cabecera de comentario por archivo.
 7. Commits cortos, en español, estilo convencional. **Nunca atribuyas a Claude ni a IA.**
-8. Antes de terminar: `npm run lint` y `npm run build` con código de salida 0.
+8. Antes de terminar: `npm test`, `npm run lint` y `npm run build` con código de salida 0.
