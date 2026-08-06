@@ -68,6 +68,11 @@ const MisOrdenesPage = lazy(() => import("../pages/MisOrdenesPage.tsx"));
 // P-07 · personal y disponibilidad (M-27).
 const AdminPersonalPage = lazy(() => import("../pages/AdminPersonalPage.tsx"));
 
+// P-08 · catálogos del cuadro (M-28).
+const AdminCatalogosCuadroPage = lazy(
+  () => import("../pages/AdminCatalogosCuadroPage.tsx"),
+);
+
 /** Pantallas ya construidas. El recorrido de marcadores las omite. */
 const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
@@ -77,6 +82,7 @@ const CONSTRUIDAS: Record<string, ReactNode> = {
   "cuadro/ordenes": <OrdenesServicioPage />,
   "mis-ordenes": <MisOrdenesPage />,
   "administracion/personal": <AdminPersonalPage />,
+  "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
 };
 
 const rolesDepartamentales = [

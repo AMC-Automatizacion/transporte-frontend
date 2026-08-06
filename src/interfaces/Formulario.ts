@@ -88,6 +88,58 @@ export interface CatalogosFormulario {
   permiteCapturaLibre: boolean;
 }
 
+// ─────────────────── Administración de catálogos (P-08) ───────────────────
+
+/**
+ * Cuerpos de alta. `formularioIds` **no es opcional en la práctica**: omitirlo crea el
+ * valor sin vincularlo a ningún formulario, y entonces no aparece en ninguna cascada.
+ * P-08 envía siempre el formulario que se está administrando.
+ */
+export interface CrearPunto {
+  nombre: string;
+  zonalId: number;
+  formularioIds: number[];
+}
+
+export interface CrearTipoControl {
+  nombre: string;
+  formularioIds: number[];
+}
+
+export interface CrearInstitucion {
+  sigla: string;
+  nombre: string;
+  formularioIds: number[];
+}
+
+export type ActualizarPunto = {
+  nombre?: string;
+  zonalId?: number;
+  activo?: boolean;
+};
+
+export type ActualizarTipoControl = { nombre?: string; activo?: boolean };
+
+export type ActualizarInstitucion = {
+  sigla?: string;
+  nombre?: string;
+  activo?: boolean;
+};
+
+/**
+ * Respuesta de una baja lógica. RF-058 e INV-22.
+ *
+ * `usosHistoricos` es lo que convierte el aviso en una explicación: no dice «no se pudo
+ * borrar», dice **cuántos operativos anteriores usan el valor** y por eso se conserva.
+ */
+export interface BajaCatalogo {
+  id: number;
+  activo: boolean;
+  usosHistoricos: number;
+  /** Redactado por el servidor. Se muestra tal cual. */
+  mensaje: string;
+}
+
 /** Respuesta de `GET /ventanas/mi-estado`. RN-56. */
 export interface EstadoVentana {
   rol: RolDepartamental;

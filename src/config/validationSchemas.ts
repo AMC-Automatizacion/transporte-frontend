@@ -185,3 +185,49 @@ export const esquemaAusencia = Yup.object({
 
   motivo: Yup.string().max(220, "El motivo no supera los 220 caracteres."),
 });
+
+/**
+ * Alta de un punto de encuentro. Pantalla P-08 (M-28).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL NOMBRE ÚNICO DENTRO DE LA ZONAL **NO** SE COMPRUEBA AQUÍ.
+ *
+ * `uq_punto_nombre_zonal` es un índice compuesto y el servidor lo verifica antes de
+ * escribir. Comprobarlo en el navegador exigiría tener todos los puntos de esa zonal
+ * —incluidos los de otros formularios, que esta pantalla no recibe— y aun así dos
+ * administradores trabajando a la vez lo esquivarían. Llega como rechazo del servidor con
+ * el nombre del punto que ya existe, y se muestra tal cual. Es el caso 3 del plan.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const esquemaPunto = Yup.object({
+  nombre: Yup.string()
+    .min(3, "El nombre del punto es demasiado corto.")
+    .max(200, "El nombre del punto no puede superar los 200 caracteres.")
+    .required("Indique el nombre del punto de encuentro."),
+
+  // RN-17: el punto pertenece a una zonal, y de ahí sale el filtrado en cascada de P-01.
+  zonalId: Yup.number()
+    .min(1, "Indique a qué zonal pertenece el punto.")
+    .required("Indique a qué zonal pertenece el punto."),
+});
+
+/** Alta de un tipo de control. Pantalla P-08 (M-28). */
+export const esquemaTipoControl = Yup.object({
+  nombre: Yup.string()
+    .min(3, "El nombre del tipo de control es demasiado corto.")
+    .max(200, "El nombre del tipo de control no puede superar los 200 caracteres.")
+    .required("Indique el nombre del tipo de control."),
+});
+
+/** Alta de una institución participante. Pantalla P-08 (M-28). */
+export const esquemaInstitucion = Yup.object({
+  sigla: Yup.string()
+    .min(2, "La sigla es demasiado corta.")
+    .max(40, "La sigla no puede superar los 40 caracteres.")
+    .required("Indique la sigla de la institución."),
+
+  nombre: Yup.string()
+    .min(3, "La denominación es demasiado corta.")
+    .max(200, "La denominación no puede superar los 200 caracteres.")
+    .required("Indique la denominación completa de la institución."),
+});

@@ -14,10 +14,19 @@
 
 import httpClient from "../api/httpClient";
 import type {
+  ActualizarInstitucion,
+  ActualizarPunto,
+  ActualizarTipoControl,
+  BajaCatalogo,
   CatalogosFormulario,
+  CrearInstitucion,
+  CrearPunto,
+  CrearTipoControl,
   EstadoVentana,
   Formulario,
+  Institucion,
   PuntoEncuentro,
+  TipoControl,
   Zonal,
 } from "../interfaces/Formulario";
 
@@ -70,10 +79,114 @@ const obtenerMiVentana = async (): Promise<EstadoVentana> => {
   return data;
 };
 
+// ─────────────────── Administración de catálogos (P-08) ───────────────────
+
+/**
+ * `CRUD /administracion/catalogos`. Solo el ADMINISTRADOR.
+ *
+ * **No hay `GET` de administración**, y eso condiciona P-08: para leer se usa
+ * `GET /formularios/:codigo/catalogos`, que devuelve únicamente los valores **activos**.
+ * Ver PV-36.
+ *
+ * `DELETE` DESACTIVA, NO BORRA (RF-058). La ruta es la que el administrador espera y la
+ * respuesta explica qué ocurrió realmente, con cuántos operativos anteriores usan el
+ * valor.
+ */
+const crearPunto = async (punto: CrearPunto): Promise<PuntoEncuentro> => {
+  const { data } = await httpClient.post<PuntoEncuentro>(
+    "/administracion/catalogos/puntos",
+    punto,
+  );
+  return data;
+};
+
+const actualizarPunto = async (
+  id: number,
+  cambios: ActualizarPunto,
+): Promise<PuntoEncuentro> => {
+  const { data } = await httpClient.put<PuntoEncuentro>(
+    `/administracion/catalogos/puntos/${id}`,
+    cambios,
+  );
+  return data;
+};
+
+const desactivarPunto = async (id: number): Promise<BajaCatalogo> => {
+  const { data } = await httpClient.delete<BajaCatalogo>(
+    `/administracion/catalogos/puntos/${id}`,
+  );
+  return data;
+};
+
+const crearTipoControl = async (
+  tipo: CrearTipoControl,
+): Promise<TipoControl> => {
+  const { data } = await httpClient.post<TipoControl>(
+    "/administracion/catalogos/tipos-control",
+    tipo,
+  );
+  return data;
+};
+
+const actualizarTipoControl = async (
+  id: number,
+  cambios: ActualizarTipoControl,
+): Promise<TipoControl> => {
+  const { data } = await httpClient.put<TipoControl>(
+    `/administracion/catalogos/tipos-control/${id}`,
+    cambios,
+  );
+  return data;
+};
+
+const desactivarTipoControl = async (id: number): Promise<BajaCatalogo> => {
+  const { data } = await httpClient.delete<BajaCatalogo>(
+    `/administracion/catalogos/tipos-control/${id}`,
+  );
+  return data;
+};
+
+const crearInstitucion = async (
+  institucion: CrearInstitucion,
+): Promise<Institucion> => {
+  const { data } = await httpClient.post<Institucion>(
+    "/administracion/catalogos/instituciones",
+    institucion,
+  );
+  return data;
+};
+
+const actualizarInstitucion = async (
+  id: number,
+  cambios: ActualizarInstitucion,
+): Promise<Institucion> => {
+  const { data } = await httpClient.put<Institucion>(
+    `/administracion/catalogos/instituciones/${id}`,
+    cambios,
+  );
+  return data;
+};
+
+const desactivarInstitucion = async (id: number): Promise<BajaCatalogo> => {
+  const { data } = await httpClient.delete<BajaCatalogo>(
+    `/administracion/catalogos/instituciones/${id}`,
+  );
+  return data;
+};
+
 export const CatalogoCuadroService = {
   listarPermitidos,
   obtenerCatalogos,
   obtenerPuntos,
   listarZonales,
   obtenerMiVentana,
+  crearPunto,
+  actualizarPunto,
+  desactivarPunto,
+  crearTipoControl,
+  actualizarTipoControl,
+  desactivarTipoControl,
+  crearInstitucion,
+  actualizarInstitucion,
+  desactivarInstitucion,
 };
