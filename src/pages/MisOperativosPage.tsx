@@ -1,0 +1,543 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Mis operativos
+ * Archivo: MisOperativosPage.tsx
+ * Responsabilidad: Pantalla P-02. Consultar, editar y retirar los operativos propios.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-08-06
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * CADA PERFIL VE **SUS** FILAS, Y ESO LO DECIDE EL SERVIDOR.
+ *
+ * `GET /operativos` llega ya recortado por rol (PER-02). Aquí no se descarta ninguna
+ * fila por pertenecer a otro departamento: si el recorte viviera en esta pantalla,
+ * bastaría con borrar una línea para leer el cuadro ajeno, y el aislamiento de la
+ * información es el requisito que originó el encargo.
+ *
+ * Lo que sí se filtra aquí es lo que el funcionario escribe en la fila de filtros, sobre
+ * las filas que el servidor ya le entregó.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * LA MATRIZ CONSOLIDADA NO ESTÁ AQUÍ, Y SE DICE. El plan pide mostrar explícitamente que
+ * es exclusiva de la Dirección. Sin esa línea, quien no la encuentra supone que el
+ * sistema falla y termina pidiéndola por WhatsApp, que es el canal que se quiere cerrar.
+ */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormikHelpers } from "formik";
+
+import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
+import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import ModalExito from "../components/common/ModalExito.tsx";
+import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
+import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
+import {
+  OPCION_ADICIONALES,
+  type ValoresOperativo,
+} from "../utils/valoresOperativo.util.ts";
+import Paginacion from "../components/common/Paginacion.tsx";
+import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
+import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
+import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import type { Operativo } from "../interfaces/Operativo.ts";
+import type { PersonaElegible } from "../interfaces/Personal.ts";
+import { OperativoService } from "../services/operativo.service.ts";
+import { PersonalService } from "../services/personal.service.ts";
+import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { DatetimeUtil } from "../utils/datetime.util.ts";
+import {
+  COLUMNAS_LISTADO,
+  descripcionDelRetiro,
+  filtrarOperativos,
+  hayFiltrosActivos,
+  paginar,
+  type ColumnaOperativo,
+  type FiltrosListado,
+} from "../utils/listadoOperativos.util.ts";
+
+/**
+ * Se pide la jornada entera de una vez, y se filtra y pagina en memoria.
+ *
+ * 200 es el máximo que admite `PaginacionDto` en el servidor. Un departamento no llega a
+ * esa cifra en un día —el cuadro completo de la AMC ronda las decenas—, pero si alguna
+ * vez la superara, la pantalla **lo dice** en lugar de mostrar un listado incompleto con
+ * aspecto de completo.
+ */
+const TAMANIO_MAXIMO_SERVIDOR = 200;
+
+const MisOperativosPage = () => {
+  /** Igual que en P-01: `formatDate` usa el huso del navegador; `toISOString` adelantaría
+   *  la fecha un día a partir de las 19H00 en Quito. */
+  const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
+  const [fecha, setFecha] = useState(hoy);
+
+  const { cuadro, cargando: cargandoCuadro, puedeEscribir } =
+    useCuadroDiario(fecha);
+  const ventana = useVentanaCarga();
+
+  const [operativos, setOperativos] = useState<Operativo[]>([]);
+  const [totalServidor, setTotalServidor] = useState(0);
+  const [cargando, setCargando] = useState(true);
+
+  const [filtros, setFiltros] = useState<FiltrosListado>({});
+  const [pagina, setPagina] = useState(0);
+  const [tamanio, setTamanio] = useState(10);
+
+  const [editando, setEditando] = useState<Operativo | null>(null);
+  const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
+  const [procesando, setProcesando] = useState(false);
+
+  const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
+  const [cargandoPersonal, setCargandoPersonal] = useState(false);
+  const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
+
+  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
+    null,
+  );
+  const [exito, setExito] = useState<string | null>(null);
+
+  const catalogos = useCatalogosFormulario(
+    editando?.formulario.codigo ?? null,
+  );
+
+  /**
+   * `RN-56` y `RN-58` juntas: se edita y se retira **solo** con la ventana abierta y el
+   * cuadro sin cerrar. Es la misma condición que en P-01, y por el mismo motivo: descubrir
+   * el bloqueo al guardar obliga a repetir el trabajo.
+   */
+  const bloqueado = !puedeEscribir || !ventana.puedeEscribir;
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setAviso(null);
+
+    try {
+      const respuesta = await OperativoService.consultar({
+        fecha,
+        pagina: 1,
+        tamanio: TAMANIO_MAXIMO_SERVIDOR,
+      });
+      setOperativos(respuesta.datos);
+      setTotalServidor(respuesta.meta.total);
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setOperativos([]);
+      setTotalServidor(0);
+      // Una fecha sin jornada abierta no es un fallo: es un día sin cuadro.
+      if (error.estado !== 404) {
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      }
+    } finally {
+      setCargando(false);
+    }
+  }, [fecha]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  /**
+   * Al abrir la edición se piden los puntos de **su** zonal.
+   *
+   * Sin esto el desplegable de punto nacería vacío: el valor del formulario apuntaría a un
+   * punto que no está entre las opciones, y quien edita el horario vería desaparecer de la
+   * pantalla el punto que ya tenía elegido, sin haberlo tocado.
+   */
+  const cargarPuntosDeZonal = catalogos.cargarPuntosDeZonal;
+  // La zonal, no el operativo entero: al agregar personal `editando` cambia de identidad
+  // y volvería a pedir los mismos puntos en cada alta.
+  const zonalEnEdicion = editando?.zonales[0]?.id;
+
+  useEffect(() => {
+    if (zonalEnEdicion) void cargarPuntosDeZonal(zonalEnEdicion);
+  }, [zonalEnEdicion, cargarPuntosDeZonal]);
+
+  /** Los candidatos dependen del formulario del operativo que se edita. */
+  useEffect(() => {
+    if (!editando) {
+      setCandidatos([]);
+      return;
+    }
+
+    let vigente = true;
+    setCargandoPersonal(true);
+
+    PersonalService.consultarElegibles({
+      formulario: editando.formulario.codigo,
+      inicio: fecha,
+    })
+      .then((personas) => {
+        if (vigente) setCandidatos(personas);
+      })
+      .catch(() => {
+        if (vigente) setCandidatos([]);
+      })
+      .finally(() => {
+        if (vigente) setCargandoPersonal(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [editando, fecha]);
+
+  const coincidentes = useMemo(
+    () => filtrarOperativos(operativos, filtros),
+    [operativos, filtros],
+  );
+
+  const pagina0 = useMemo(
+    () => paginar(coincidentes, pagina, tamanio),
+    [coincidentes, pagina, tamanio],
+  );
+
+  // Si el filtro deja menos páginas de las que había, la página actual se corrige sola:
+  // sin esto, quien filtra desde la página 3 se queda mirando una tabla vacía existiendo
+  // resultados.
+  useEffect(() => {
+    if (pagina0.pagina !== pagina) setPagina(pagina0.pagina);
+  }, [pagina0.pagina, pagina]);
+
+  const cambiarFiltro = useCallback(
+    (columna: ColumnaOperativo, valor: string) => {
+      setFiltros((actuales) => ({ ...actuales, [columna]: valor }));
+      setPagina(0);
+    },
+    [],
+  );
+
+  const limpiarFiltros = useCallback(() => {
+    setFiltros({});
+    setPagina(0);
+  }, []);
+
+  const guardarEdicion = useCallback(
+    async (
+      valores: ValoresOperativo,
+      ayudas: FormikHelpers<ValoresOperativo>,
+    ) => {
+      if (!editando) return;
+
+      setProcesando(true);
+      setAviso(null);
+
+      try {
+        await OperativoService.editar(editando.id, {
+          version: editando.version,
+          horaInicio: valores.horaInicio,
+          horaFin: valores.horaFin,
+          zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+          puntoEncuentroId:
+            valores.punto === OPCION_ADICIONALES || valores.punto === ""
+              ? undefined
+              : Number(valores.punto),
+          puntoLibre:
+            valores.punto === OPCION_ADICIONALES
+              ? valores.puntoLibre
+              : undefined,
+          tipoControlId:
+            valores.tipoControl === OPCION_ADICIONALES ||
+            valores.tipoControl === ""
+              ? undefined
+              : Number(valores.tipoControl),
+          tipoLibre:
+            valores.tipoControl === OPCION_ADICIONALES
+              ? valores.tipoLibre
+              : undefined,
+          institucionesIds: valores.institucionesIds,
+          observaciones: valores.observaciones || undefined,
+        });
+
+        setExito(`Operativo ${editando.identificador} actualizado.`);
+        setEditando(null);
+        ayudas.resetForm();
+        await cargar();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        // `conservaCaptura`: el panel sigue abierto con lo escrito. Un 409 de bloqueo
+        // optimista se resuelve recargando, y el mensaje del servidor lo explica.
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [editando, cargar],
+  );
+
+  const agregarPersona = useCallback(
+    async (persona: PersonaElegible) => {
+      if (!editando) return;
+
+      setAvisoPersonal(null);
+
+      try {
+        const actualizado = await OperativoService.asignarPersonal(editando.id, {
+          funcionarioId: persona.id,
+        });
+        setEditando(actualizado);
+        await cargar();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [editando, cargar],
+  );
+
+  const retirarPersona = useCallback(
+    async (funcionarioId: number) => {
+      if (!editando) return;
+
+      setAvisoPersonal(null);
+
+      try {
+        const actualizado = await OperativoService.retirarPersonal(
+          editando.id,
+          funcionarioId,
+        );
+        setEditando(actualizado);
+        await cargar();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [editando, cargar],
+  );
+
+  const confirmarRetiro = useCallback(async () => {
+    if (!porRetirar) return;
+
+    setProcesando(true);
+    setAviso(null);
+
+    try {
+      const baja = await OperativoService.retirar(
+        porRetirar.id,
+        porRetirar.version,
+      );
+      // PV-10: las dos bajas no son la misma noticia. Si la fila se conservó, quien la
+      // retiró tiene que saberlo, y por qué.
+      setExito(
+        baja.eliminado
+          ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
+          : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
+      );
+      if (editando?.id === porRetirar.id) setEditando(null);
+      setPorRetirar(null);
+      await cargar();
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setPorRetirar(null);
+    } finally {
+      setProcesando(false);
+    }
+  }, [porRetirar, editando, cargar]);
+
+  const filtrando = hayFiltrosActivos(filtros);
+
+  return (
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-xl font-semibold">Mis operativos</h1>
+        <CamposCalculados
+          cuadro={cuadro}
+          cargando={cargandoCuadro}
+        />
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="form-control">
+            <label
+              className="label"
+              htmlFor="fechaCuadro"
+            >
+              <span className="label-text font-medium">Fecha del cuadro</span>
+            </label>
+            <input
+              id="fechaCuadro"
+              type="date"
+              className="input input-bordered input-sm"
+              value={fecha}
+              onChange={(evento) => {
+                setFecha(evento.target.value);
+                setEditando(null);
+                setPagina(0);
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={limpiarFiltros}
+            disabled={!filtrando}
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      </header>
+
+      {/* RN-56 y RN-58. Se avisa antes de intentar editar, no al guardar. */}
+      {!cargandoCuadro && !ventana.cargando && bloqueado && (
+        <div className="alert alert-info">
+          <span>
+            {cuadro && !cuadro.admiteEscritura
+              ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no editarlo ni retirar operativos.`
+              : `${ventana.mensaje} Puede consultar el listado; para editar o retirar, espere a que su ventana vuelva a abrirse.`}
+          </span>
+        </div>
+      )}
+
+      {totalServidor > operativos.length && (
+        <div className="alert alert-warning">
+          <span>
+            La jornada tiene {totalServidor} operativos y esta pantalla muestra
+            los primeros {operativos.length}. Informe al administrador: el
+            listado necesita paginarse contra el servidor.
+          </span>
+        </div>
+      )}
+
+      {aviso && (
+        <div
+          className={`alert ${aviso.clase}`}
+          role="alert"
+        >
+          <span>{aviso.texto}</span>
+        </div>
+      )}
+
+      {editando && (
+        <PanelEdicionOperativo
+          operativo={editando}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalElegida={(zonalId) => {
+            if (zonalId === null) {
+              catalogos.limpiarPuntos();
+              return;
+            }
+            void catalogos.cargarPuntosDeZonal(zonalId);
+          }}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          onAgregarPersona={(persona) => void agregarPersona(persona)}
+          onRetirarPersona={(funcionarioId) => void retirarPersona(funcionarioId)}
+          avisoPersonal={avisoPersonal}
+          bloqueado={bloqueado}
+          guardando={procesando}
+          onGuardar={guardarEdicion}
+          onCancelar={() => setEditando(null)}
+        />
+      )}
+
+      <div className="card bg-base-100 shadow-sm">
+        <div className="card-body gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title text-base">Operativos registrados</h2>
+            <span className="badge badge-ghost badge-sm">
+              {cargando
+                ? "Cargando…"
+                : `${coincidentes.length} de ${operativos.length} registros`}
+            </span>
+          </div>
+
+          <TablaOperativos
+            operativos={pagina0.filas}
+            columnas={COLUMNAS_LISTADO}
+            filtros={filtros}
+            onFiltroChange={cambiarFiltro}
+            mensajeVacio={
+              cargando ? (
+                "Cargando operativos…"
+              ) : filtrando ? (
+                // Caso 4 del plan: el filtro no encontró nada, y se ofrece la salida.
+                <span className="flex flex-col items-center gap-2">
+                  Ningún operativo coincide con el filtro.
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={limpiarFiltros}
+                  >
+                    Limpiar filtros
+                  </button>
+                </span>
+              ) : (
+                // Caso 5: no hay nada que filtrar, hay que registrar.
+                "No hay operativos registrados en esta fecha. Regístrelos desde «Registro de operativo»."
+              )
+            }
+            acciones={(operativo) => (
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => setEditando(operativo)}
+                  disabled={bloqueado || procesando}
+                  title={
+                    bloqueado
+                      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                      : undefined
+                  }
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs text-error"
+                  onClick={() => setPorRetirar(operativo)}
+                  disabled={bloqueado || procesando}
+                  title={
+                    bloqueado
+                      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                      : undefined
+                  }
+                >
+                  Retirar
+                </button>
+              </div>
+            )}
+          />
+
+          {coincidentes.length > 0 && (
+            <Paginacion
+              page={pagina0.pagina}
+              pageSize={tamanio}
+              total={pagina0.total}
+              onPage={setPagina}
+              onPageSize={setTamanio}
+              etiqueta="operativos"
+            />
+          )}
+        </div>
+      </div>
+
+      <p className="text-xs text-gray-500">
+        La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla
+        muestra únicamente los operativos de sus formularios.
+      </p>
+
+      {/* Caso 2 del plan: la confirmación nombra el operativo, no pregunta en abstracto. */}
+      <ModalConfirmacion
+        abierto={porRetirar !== null}
+        titulo="¿Retirar este operativo?"
+        mensaje={porRetirar ? descripcionDelRetiro(porRetirar) : ""}
+        textoSi="Sí, retirar"
+        textoNo="Cancelar"
+        procesando={procesando}
+        onConfirmar={() => void confirmarRetiro()}
+        onCancelar={() => setPorRetirar(null)}
+      />
+
+      {exito && (
+        <ModalExito
+          abierto
+          mensaje={exito}
+          onClose={() => setExito(null)}
+        />
+      )}
+    </section>
+  );
+};
+
+export default MisOperativosPage;

@@ -1,0 +1,152 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Operativos
+ * Archivo: Operativo.ts
+ * Responsabilidad: Declarar el operativo y lo que se envía para registrarlo.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-08-06
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * `CrearOperativo` NO TIENE `conductorId` NI `vehiculoId`, y no es un olvido.
+ *
+ * RN-40: nacen nulos y **solo la DAF los completa**, desde otro contrato y otra
+ * pantalla. El backend rechaza con `400 CAMPOS_NO_PERMITIDOS` cualquier campo que sobre;
+ * declararlos aquí solo serviría para que alguien los enviara y recibiera un error.
+ *
+ * Tampoco lleva campos calculados —identificador, secuencial, duración, alertas—: los
+ * deriva el servidor.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+import type { Alerta } from "./Alerta";
+import type { RolDepartamental } from "../config/env";
+
+export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
+
+/** Datos del formulario que viajan con cada operativo, para pintar la fila. */
+export interface FormularioDelOperativo {
+  codigo: string;
+  nombre: string;
+  numero: number;
+  colorFondo: string;
+  colorAcento: string;
+  colorNombre: string;
+  esPatrulla: boolean;
+  condicionanteNoct: boolean;
+}
+
+export interface PersonaAsignada {
+  funcionarioId: number;
+  nombre: string;
+  area: string;
+  /** RN-34. Viene del maestro; nunca se digita en el formulario. */
+  telefono: string | null;
+  esResponsable: boolean;
+  asignadoPorRol: RolDepartamental;
+}
+
+/** RN-31 y RN-32. Se informa, no bloquea. Ver PV-29. */
+export interface ComposicionOperativo {
+  esPatrulla: boolean;
+  completa: boolean;
+  areasPendientes: string[];
+}
+
+/** Respuesta de `GET /operativos` y `POST /operativos`. */
+export interface Operativo {
+  id: number;
+  identificador: string;
+  secuencial: number;
+  cuadroFecha: string;
+  formulario: FormularioDelOperativo;
+  horaInicio: string;
+  horaFin: string;
+  horario: string;
+  duracionHoras: number;
+  esNocturno: boolean;
+  cruzaMedianoche: boolean;
+  zonales: { id: number; codigo: string; nombre: string }[];
+  puntoEncuentro: { id: number; nombre: string; zonalNombre: string } | null;
+  puntoLibre: string | null;
+  tipoControl: { id: number; nombre: string } | null;
+  tipoLibre: string | null;
+  instituciones: { id: number; sigla: string; nombre: string }[];
+  personal: PersonaAsignada[];
+  composicion: ComposicionOperativo;
+  estadoTransporte: EstadoTransporte;
+  alertaActiva: boolean;
+  alertas: Alerta[];
+  observaciones: string | null;
+  creadoPorRol: RolDepartamental;
+  creadoPor: number;
+  modificadoPorRol: RolDepartamental;
+  modificadoPor: number;
+  /** Bloqueo optimista: se devuelve al editar, y sin ella el servidor responde 400. */
+  version: number;
+  creadoEn: string;
+}
+
+/** Cuerpo de `POST /operativos`. */
+export interface CrearOperativo {
+  cuadroFecha: string;
+  formularioCodigo: string;
+  horaInicio: string;
+  horaFin: string;
+  zonalesIds: number[];
+  puntoEncuentroId?: number;
+  puntoLibre?: string;
+  tipoControlId?: number;
+  tipoLibre?: string;
+  institucionesIds: number[];
+  observaciones?: string;
+}
+
+/** Cuerpo de `PATCH /operativos/:id`. `version` es obligatoria. */
+export interface ActualizarOperativo extends Partial<CrearOperativo> {
+  version: number;
+}
+
+/** Cuerpo de `POST /operativos/:id/personal`. Sin teléfono: RN-34. */
+export interface AsignarPersonal {
+  funcionarioId: number;
+  esResponsable?: boolean;
+}
+
+export interface FiltroOperativos {
+  fecha?: string;
+  formulario?: string;
+  pagina?: number;
+  tamanio?: number;
+}
+
+/**
+ * Respuesta de `DELETE /operativos/:id`. PV-10, decidido el 2026-08-07.
+ *
+ * Hay **dos bajas** y la pantalla debe decir cuál ocurrió:
+ *
+ *   · `eliminado: true`  la fila se borró de la base. Es la corrección de un error de
+ *     captura: nadie fuera del sistema supo que ese operativo existió, y su número queda
+ *     libre para el siguiente.
+ *   · `eliminado: false` se conservó desactivada porque ya tiene órdenes emitidas
+ *     (`ordenesEmitidas`). No es una preferencia: `fk_orden_operativo` es `RESTRICT` y
+ *     una orden ya comunicada a un funcionario no puede quedarse sin origen.
+ */
+export interface ResultadoBaja {
+  id: number;
+  identificador: string;
+  retirado: boolean;
+  eliminado: boolean;
+  ordenesEmitidas: number;
+}
+
+/** Respuesta paginada del backend. FASE4 §8.1. */
+export interface RespuestaPaginada<T> {
+  datos: T[];
+  meta: {
+    pagina: number;
+    tamanio: number;
+    total: number;
+    totalPaginas: number;
+  };
+}

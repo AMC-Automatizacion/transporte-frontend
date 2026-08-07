@@ -1,0 +1,13 @@
+node_modules
+sql
+
+# Environment (secretos - no versionar)
+.env
+.env.local
+.env.*.local
+
+# Build
+dist/
+
+# Claude Code: versionar skills/agents, ignorar config local
+.claude/settings.local.json

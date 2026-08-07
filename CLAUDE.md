@@ -1,0 +1,201 @@
+# CLAUDE.md — Transporte Frontend
+
+Aplicación web del **Módulo Transportes / Cuadro de Colores Operativo** de la Agencia
+Metropolitana de Control (AMC), Quito.
+
+> Este repositorio contiene **un solo módulo**. Las páginas y componentes del sistema de
+> Instrucción fueron retirados. Si encuentras referencias a expedientes, sorteos, dictámenes
+> o sustanciación, son residuos que deben eliminarse.
+
+---
+
+## 1. Qué hace este sistema
+
+El Cuadro de Colores es el compilado diario de los operativos de la AMC. Nueve formularios
+independientes, cada uno propiedad de un departamento, que se consolidan en una matriz que solo
+ve la Dirección, y de la que se emiten órdenes de servicio individuales.
+
+El proyecto nació porque el cuadro circulaba por WhatsApp y los intervenidos se anticipaban al
+operativo. **El aislamiento de la información es el requisito que originó el encargo**, no una
+buena práctica genérica.
+
+---
+
+## 2. Stack
+
+| Capa | Tecnología |
+|---|---|
+| Framework | React 19.2 + TypeScript 5.9 |
+| Construcción | Vite 7.3 |
+| Estilos | Tailwind CSS 4.2 + **daisyUI 5.5** |
+| Rutas | react-router-dom 7.13 |
+| Formularios | Formik + Yup |
+| Tablas | @tanstack/react-table 8.21 |
+| Documentos | react-pdf 10.4 |
+| HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
+| Pruebas | **Vitest 3 + Testing Library + jsdom** (M-22) |
+| Puerto | **5176** · API en **3003** |
+
+Si una tarea parece necesitar una librería nueva, **avisa primero**.
+
+---
+
+## 3. Cómo ejecutar
+
+```bash
+npm install
+npm run dev        # http://localhost:5176
+npm test           # Vitest, una pasada
+npm run test:watch # Vitest en observación
+npm run lint       # debe salir con código 0
+npm run build      # debe salir con código 0
+```
+
+Las pruebas viven junto al código que verifican, como `*.spec.ts` o `*.spec.tsx`. La configuración
+compartida está en `src/pruebas/configuracion.ts`.
+
+**Qué se prueba y qué no.** Se prueban **decisiones**: que un formulario ajeno no se pueda
+seleccionar, que una persona no elegible muestre su motivo, que el cruce de medianoche se admita.
+**No** se prueba el maquetado —que haya cuatro columnas a 1440 px se comprueba mirando—, y una
+prueba que solo repita el marcado no aporta nada.
+
+---
+
+## 4. Estructura
+
+```
+src/
+├── api/           httpClient · correlationId
+├── components/
+│   ├── common/    Table, Alert, Loading, ModalConfirmacion, ModalExito, Paginacion…
+│   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
+│   │               SelectorTokens: elegir varios de un catálogo, con teclado
+│   ├── tabla/     Table, FilterByColumn, RowActions
+│   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
+│   └── cuadro/    Componentes del módulo
+├── config/        routes · navigation · env · usuariosPrueba · validationSchemas
+├── context/       UserContext · ModalContext · ThemeContext
+├── hooks/         useCuadroDiario · useFormulariosPermitidos · useVentanaCarga
+├── interfaces/    Operativo · Formulario · CuadroDiario · Personal · Transporte · Alerta
+├── layouts/       MainLayout · LoginLayout
+├── pages/         Las nueve pantallas
+├── providers/     AppProviders · ModalProvider · ThemeProvider
+├── pruebas/       configuracion.ts — preparación común de Vitest
+├── services/      Un servicio por dominio
+├── styles/        Tokens y hojas del sistema visual
+└── utils/         horario.util — espejo de RangoHorario, solo para experiencia de usuario
+                   listadoOperativos.util — texto de cada columna, filtrado y paginación
+                   valoresOperativo.util — valores del formulario de operativo
+                   ventanaCarga.util — «todavía no» frente a «ya no», solo para el aviso
+                   flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
+                   banner.util — texto legible sobre el color del banner, y descarga
+                   ordenes.util — sobre qué operativos se puede emitir, y por qué no
+                   personal.util — nombres en español de los enumerados, y ausencias
+                   parametro.util — rango admisible de un parámetro, y horario de ventana
+                   errorApi.util — traduce el error del servidor a decisión de interfaz
+                   texto.util — comparar sin tildes ni mayúsculas. **Única copia**: estaba
+                     repetida en listadoOperativos.util y personal.util
+```
+
+---
+
+## 5. Las nueve pantallas
+
+| Ruta | Página | Perfiles |
+|---|---|---|
+| `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
+| `/cuadro/mis-operativos` | Mis operativos | Ídem |
+| `/cuadro/transporte` | Asignación de transporte | DAF |
+| `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
+| `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
+| `/mis-ordenes` | Mis órdenes | Funcionario |
+| `/administracion/personal` | Personal y disponibilidad | Administrador |
+| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
+| `/administracion/ventanas` | Ventanas y parámetros | Administrador |
+
+**Las nueve están construidas desde M-29.** Se declaran en `config/routes.tsx`, en el mapa
+`CONSTRUIDAS`, tipado como `Record<Ruta, ReactNode>`: si agregas una ruta a `pantallas` sin su
+pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
+
+---
+
+## 6. Reglas invariables de interfaz
+
+1. **No se introducen clases CSS nuevas.** El inventario permitido está en
+   `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
+2. **No se alteran los colores del tema** de daisyUI en `src/index.css`.
+3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
+   Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
+   y negro por luminancia (`banner.util.ts`), porque `colorAcento` sigue llevando relleno (PV-25).
+4. **Las pantallas se montan según el rol**, no se ocultan controles. Un perfil no autorizado no
+   tiene el componente en memoria.
+5. **Los campos calculados no son campos.** Número de semana, identificador y fecha se muestran
+   como `badge badge-ghost badge-sm`, nunca como `input` deshabilitado.
+6. **Ninguna información depende solo del color.** En un sistema llamado *cuadro de colores*
+   esto exige atención deliberada: toda señal cromática lleva equivalente textual.
+7. **Los mensajes de error del servidor se muestran tal cual.** Están redactados para el
+   funcionario; no los reescribas ni los reemplaces por textos genéricos.
+8. **Peticiones solo por `httpClient`.**
+9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). En P-03
+   todo lo demás llega deshabilitado, y los dos editables llevan `badge badge-accent badge-xs`.
+   La prueba que lo protege **cuenta** los controles habilitados; si agregas uno, caerá, y debe.
+10. **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
+    placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
+    un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
+    primero en el servidor, que es donde el dato se construye y se guarda.
+11. **Las fechas de calendario viajan como texto `AAAA-MM-DD`.** Las columnas `@db.Date` no tienen
+    hora ni huso; convertirlas a `Date` en Quito —UTC−5— las desplaza un día. Compara cadenas: en
+    ese formato el orden alfabético es el cronológico. `DateInput` de `FormikField` **sí** convierte
+    a `Date`, así que no lo uses para ellas.
+
+---
+
+## 7. Autenticación
+
+El microservicio de identidad contra Active Directory **está en desarrollo**. Hasta que llegue,
+el perfil se simula con `SelectorRolPruebas` y `config/usuariosPrueba.ts`, ambos marcados como
+temporales.
+
+Cuando la autenticación real esté disponible, se registra el resolutor de token en `httpClient`
+y se retiran esos dos archivos. Nada más cambia.
+
+> **Resuelto en M-21 (hallazgo I-01).** `httpClient` envía `x-usuario-prueba` en el interceptor de
+> petición, tomándola de `localStorage` mediante `api/identidadProvisional.ts` —no del contexto de
+> React, porque `httpClient` es un módulo—. Es **el mismo punto** donde entrará el token real: en
+> E12 se sustituye una cabecera por otra y se retiran `identidadProvisional.ts` y `usuariosPrueba.ts`.
+>
+> **El backend debe correr con `MODO_IDENTIDAD_PROVISIONAL=true`.** Con el modo desactivado la
+> cabecera se ignora y toda petición recibe `401`. En el contenedor la variable se toma de `.env`;
+> `.env.example`, que es la plantilla de despliegue, la deja en `false`.
+
+---
+
+## 8. Documentación
+
+| Necesito | Archivo |
+|---|---|
+| Guía de implementación y orden de pantallas | `docs/IMPLEMENTATION_GUIDE.md` §12 |
+| Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
+| Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
+| Contratos de API | `docs/FASE4-arquitectura-tecnica.md` §8 |
+| Reglas de negocio | `docs/FASE2-documentacion-funcional.md` §8 |
+
+---
+
+## 9. Reglas para Claude en este repositorio
+
+1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
+2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
+   `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
+   componente. `TablaOperativos` sirve a P-01 y P-02 mediante propiedades opcionales.
+   `Table` filtra y pagina **contra el servidor**: úsalo solo donde el endpoint acepte de verdad
+   esos filtros, y entonces **memoiza `findRecordsFn` con `useCallback`**.
+   Para elegir **varios** valores de un catálogo usa `SelectorTokens`, no un `<select multiple>`:
+   ahí donde lo había, los nombres largos se partían y hacía falta Ctrl+clic. Sus `etiquetaCorta`
+   y `etiquetaLarga` van **fuera del componente**: son dependencias de su filtro memoizado.
+3. Cero variables, imports o funciones sin usar. Sin `console.log`. Sin `any`.
+4. Español en nombres, comentarios y textos de interfaz.
+5. Imports con **extensión explícita** (`.ts` / `.tsx`): Vite lo exige en este proyecto.
+6. Cabecera de comentario por archivo.
+7. Commits cortos, en español, estilo convencional. **Nunca atribuyas a Claude ni a IA.**
+8. Antes de terminar: `npm test`, `npm run lint` y `npm run build` con código de salida 0.
