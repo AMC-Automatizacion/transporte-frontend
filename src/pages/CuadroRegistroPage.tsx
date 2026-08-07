@@ -43,7 +43,10 @@ import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
-import type { PersonaElegible } from "../interfaces/Personal.ts";
+import {
+  nombreDePersona,
+  type PersonaElegible,
+} from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
@@ -139,8 +142,8 @@ const CuadroRegistroPage = () => {
     setPersonalAgregado((actuales) => [
       ...actuales,
       {
-        funcionarioId: persona.funcionarioId,
-        nombre: persona.nombre,
+        funcionarioId: persona.id,
+        nombre: nombreDePersona(persona),
         // El teléfono lo resuelve el servidor al asignar (RN-34): aquí todavía no se
         // conoce, y **no se inventa**.
         telefono: null,
@@ -195,6 +198,8 @@ const CuadroRegistroPage = () => {
         let ultimo = operativo;
         for (const persona of personalAgregado) {
           try {
+            // `personalAgregado` son `PersonaAgregada`, que ya guardan el identificador
+            // resuelto: no son los candidatos del servidor.
             ultimo = await OperativoService.asignarPersonal(operativo.id, {
               funcionarioId: persona.funcionarioId,
             });

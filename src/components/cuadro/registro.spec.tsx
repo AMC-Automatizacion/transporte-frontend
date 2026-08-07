@@ -227,25 +227,31 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
   });
 });
 
-describe("caso 7 · el personal no elegible se muestra con su motivo", () => {
+/**
+ * Los candidatos se construyen con **los cinco campos del contrato**. Antes se armaban
+ * con `{ funcionarioId, nombre, elegible, motivo }`, que el servidor no envía: la prueba
+ * confirmaba la suposición del código en lugar de comprobarla, y en la aplicación real
+ * `persona.nombre` llegaba `undefined` y la pantalla se rompía al buscar.
+ */
+describe("caso 7 · el personal y el rechazo al asignar", () => {
   const candidatos: PersonaElegible[] = [
     {
-      funcionarioId: 1,
-      nombre: "SEGOVIA MARIA",
+      id: 1,
+      apellidos: "SEGOVIA",
+      nombres: "MARIA",
       area: "GENERAL",
-      elegible: true,
+      cargo: "Agente",
     },
     {
-      funcionarioId: 2,
-      nombre: "BENAVIDES FERNANDO",
+      id: 2,
+      apellidos: "BENAVIDES",
+      nombres: "FERNANDO",
       area: "GENERAL",
-      elegible: false,
-      codigo: "PATRULLA_CONSECUTIVA",
-      motivo: "BENAVIDES FERNANDO salió en patrulla ayer.",
+      cargo: null,
     },
   ];
 
-  it("aparece deshabilitado, y el motivo del servidor se muestra tal cual", () => {
+  it("se muestra a quien el servidor ofrece, con su nombre completo y su área", () => {
     render(
       <SelectorPersonal
         candidatos={candidatos}
@@ -258,13 +264,32 @@ describe("caso 7 · el personal no elegible se muestra con su motivo", () => {
       />,
     );
 
-    expect(
-      screen.getByText("BENAVIDES FERNANDO salió en patrulla ayer."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
-    ).toBeDisabled();
+    expect(screen.getByText("SEGOVIA MARIA")).toBeInTheDocument();
+    expect(screen.getByText("BENAVIDES FERNANDO")).toBeInTheDocument();
+    // La lista llega ya filtrada: todos los que aparecen son seleccionables.
     expect(screen.getByRole("button", { name: /SEGOVIA MARIA/ })).toBeEnabled();
+  });
+
+  it("la búsqueda compara sobre el nombre compuesto, sin romperse", async () => {
+    render(
+      <SelectorPersonal
+        candidatos={candidatos}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    await userEvent.type(
+      screen.getByPlaceholderText("Buscar por apellido…"),
+      "benavides",
+    );
+
+    expect(screen.getByText("BENAVIDES FERNANDO")).toBeInTheDocument();
+    expect(screen.queryByText("SEGOVIA MARIA")).toBeNull();
   });
 
   it("el rechazo del servidor se presenta como aviso, sin ocultar la lista", () => {

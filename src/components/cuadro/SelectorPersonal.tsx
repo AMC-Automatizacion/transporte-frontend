@@ -3,20 +3,30 @@
  * Módulo: Cuadro de Colores
  * Feature: Registro de operativo
  * Archivo: SelectorPersonal.tsx
- * Responsabilidad: Elegir personal con búsqueda, y mostrar por qué alguien no puede.
+ * Responsabilidad: Elegir personal de la lista que el servidor ya filtró.
  * Desarrollador: Steven Matute
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * QUIEN NO ES ELEGIBLE **SE MUESTRA**, DESHABILITADO Y CON SU MOTIVO.
+ * LA LISTA LLEGA FILTRADA, Y EL MOTIVO SE CONOCE AL ASIGNAR.
  *
- * Es la decisión de interfaz más importante de esta pantalla. El servidor devuelve a cada
- * persona con su veredicto y su motivo —«BENAVIDES FERNANDO salió en patrulla ayer»—, y
- * esconder a los no elegibles convertiría una regla explicada en una desaparición
- * inexplicable.
+ * **Corregido el 2026-08-07.** Este componente mostraba a cada persona con su veredicto
+ * —«BENAVIDES FERNANDO salió en patrulla ayer»— y deshabilitaba a los no elegibles. Se
+ * construyó sobre un contrato que no existe: `GET /personal/elegible` **no devuelve
+ * veredictos**, devuelve solo a quien puede salir, ya descartados los ausentes y los que
+ * incumplen las reglas de descanso.
  *
- * Quien arma el cuadro necesita saber **por qué** no puede contar con alguien; si no lo
- * sabe, llama por teléfono, que es el canal que este sistema existe para reemplazar.
+ * El resultado era peor que no tener la función: `persona.nombre` llegaba `undefined` y
+ * la pantalla se rompía al escribir en la búsqueda.
+ *
+ * Ahora se ofrece lo que el servidor ofrece, y el motivo aparece **al intentar asignar**,
+ * en el `409` que llega a `avisoRechazo`. Es el caso 7 del plan: «agregar persona no
+ * elegible → aviso con nombre y motivo, y lo capturado se conserva».
+ *
+ * **Queda una pérdida real, registrada como PV-37:** quien no puede salir **desaparece de
+ * la lista** en lugar de aparecer con su explicación, y una persona que desaparece sin
+ * decir por qué es lo que obliga a llamar por teléfono. Resolverlo exige que el endpoint
+ * devuelva el veredicto, que es trabajo de backend.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * EL TELÉFONO NO SE DIGITA (RN-34): viene del maestro y se muestra en el distintivo de
@@ -25,7 +35,10 @@
 
 import { useMemo, useState, type FC } from "react";
 
-import type { PersonaElegible } from "../../interfaces/Personal.ts";
+import {
+  nombreDePersona,
+  type PersonaElegible,
+} from "../../interfaces/Personal.ts";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -61,8 +74,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     const yaAgregadas = new Set(agregadas.map((persona) => persona.funcionarioId));
 
     return candidatos
-      .filter((persona) => !yaAgregadas.has(persona.funcionarioId))
-      .filter((persona) => persona.nombre.toLowerCase().includes(texto));
+      .filter((persona) => !yaAgregadas.has(persona.id))
+      .filter((persona) =>
+        nombreDePersona(persona).toLowerCase().includes(texto),
+      );
   }, [busqueda, candidatos, agregadas]);
 
   return (
@@ -136,23 +151,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         {!cargando &&
           visibles.map((persona) => (
             <button
-              key={persona.funcionarioId}
+              key={persona.id}
               type="button"
-              disabled={deshabilitado || !persona.elegible}
-              title={persona.motivo}
+              disabled={deshabilitado}
               onClick={() => onAgregar(persona)}
-              className={[
-                "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left",
-                persona.elegible ? "hover:bg-base-200" : "opacity-60",
-              ].join(" ")}
+              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
             >
-              <span className="text-sm font-medium">{persona.nombre}</span>
-              <span className="text-xs text-gray-500">{persona.area}</span>
-              {/* El motivo va como texto, no como color: quien no distingue el
-                  atenuado tiene que poder leer por qué no está disponible. */}
-              {!persona.elegible && persona.motivo && (
-                <span className="text-xs text-error">{persona.motivo}</span>
-              )}
+              <span className="text-sm font-medium">
+                {nombreDePersona(persona)}
+              </span>
+              <span className="text-xs text-gray-500">
+                {persona.area}
+                {persona.cargo ? ` · ${persona.cargo}` : ""}
+              </span>
             </button>
           ))}
       </div>

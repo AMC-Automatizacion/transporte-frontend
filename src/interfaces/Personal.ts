@@ -41,20 +41,38 @@ export interface Funcionario {
 }
 
 /**
- * Persona ofrecida en el desplegable de asignación.
+ * Persona ofrecida en el desplegable de asignación. Respuesta de `GET /personal/elegible`.
  *
- * `elegible` en falso llega **con su motivo** y sin datos personales: el desplegable la
- * muestra deshabilitada con la explicación, en lugar de esconderla. Que desaparezca sin
- * decir por qué es lo que obliga a preguntar por teléfono.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * SON LOS CINCO CAMPOS QUE EL SERVIDOR ENVÍA, Y **LA LISTA YA LLEGA FILTRADA**.
+ *
+ * Hasta el 2026-08-07 esta interfaz declaraba `{ funcionarioId, nombre, elegible,
+ * motivo }`, que **el servidor no envía**. Dos consecuencias:
+ *
+ *   1. `persona.nombre` era `undefined` y la pantalla se rompía al filtrar la búsqueda.
+ *   2. `elegible` y `motivo` nunca llegaban, así que el veredicto por persona que
+ *      `SelectorPersonal` pretendía mostrar no podía funcionar.
+ *
+ * **El endpoint no devuelve veredictos: descarta a quien no puede salir.** El motivo se
+ * conoce al intentar asignar, en el `409` de `POST /operativos/:id/personal`. Ver la nota
+ * de PV-37 en `PENDIENTES-VALIDACION.md`: que la persona desaparezca en lugar de aparecer
+ * con su explicación es una decisión de producto que conviene revisar.
+ *
+ * Sin cédula ni teléfono, a propósito (RN-34): un campo que no existe en el contrato no
+ * se filtra por descuido.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
 export interface PersonaElegible {
-  funcionarioId: number;
-  nombre: string;
+  id: number;
+  apellidos: string;
+  nombres: string;
   area: AreaPersonal;
-  elegible: boolean;
-  codigo?: string;
-  motivo?: string;
+  cargo: string | null;
 }
+
+/** `APELLIDOS NOMBRES`, como se muestra en todo el sistema. */
+export const nombreDePersona = (persona: PersonaElegible): string =>
+  `${persona.apellidos} ${persona.nombres}`;
 
 /**
  * Periodo de ausencia. Respuesta de `GET /administracion/personal/:id/disponibilidad`.

@@ -273,7 +273,7 @@ const MisOperativosPage = () => {
 
       try {
         const actualizado = await OperativoService.asignarPersonal(editando.id, {
-          funcionarioId: persona.funcionarioId,
+          funcionarioId: persona.id,
         });
         setEditando(actualizado);
         await cargar();
