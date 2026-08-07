@@ -33,10 +33,16 @@ export interface CuadroDiario {
   reaperturas: number;
 }
 
-/** Cuerpo de `POST /cuadros`. La semana se deriva en el servidor (RN-06). */
+/**
+ * Cuerpo de `POST /cuadros`. **Una sola propiedad.**
+ *
+ * La semana se deriva en el servidor (RN-06) y **la orden de trabajo también**, con el
+ * formato `AMC-AAAA-MM-DD`, desde que se resolvió PV-28 el 2026-08-07. Enviarla produce
+ * `400 CAMPOS_NO_PERMITIDOS`: el servidor la genera, y dos códigos para el mismo día no
+ * pueden convivir.
+ */
 export interface AbrirCuadro {
   fecha: string;
-  ordenTrabajo: string;
 }
 
 /** Etiqueta legible del estado, para el distintivo de la cabecera. */
