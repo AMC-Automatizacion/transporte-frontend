@@ -56,6 +56,7 @@ import { DatetimeUtil } from "../utils/datetime.util.ts";
 import { paginar } from "../utils/listadoOperativos.util.ts";
 import {
   coincideEnBandeja,
+  SIN_PENDIENTES,
   vehiculosDeLosConductores,
 } from "../utils/flota.util.ts";
 import { momentoRespectoDeVentana } from "../utils/ventanaCarga.util.ts";
@@ -351,7 +352,7 @@ const AsignacionTransportePage = () => {
                 : busqueda !== ""
                   ? "Ningún operativo coincide con la búsqueda."
                   : // Caso 10: no queda nada por resolver, y se dice así.
-                    "No hay asignaciones de transporte pendientes para hoy."
+                    SIN_PENDIENTES
             }
           />
 

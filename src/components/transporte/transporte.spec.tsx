@@ -20,7 +20,10 @@ import { describe, expect, it, vi } from "vitest";
 import BandejaTransporte from "./BandejaTransporte.tsx";
 import IndicadorFlota from "./IndicadorFlota.tsx";
 import PanelAsignacionTransporte from "./PanelAsignacionTransporte.tsx";
-import { vehiculosDeLosConductores } from "../../utils/flota.util.ts";
+import {
+  SIN_PENDIENTES,
+  vehiculosDeLosConductores,
+} from "../../utils/flota.util.ts";
 import type {
   CapacidadFlota,
   ConductorDisponible,
@@ -265,20 +268,24 @@ describe("casos 7 y 8 · fuera de la ventana, la bandeja se consulta pero no se 
 });
 
 describe("caso 10 · sin pendientes", () => {
-  it("se dice que no queda nada por resolver", () => {
+  /**
+   * Se afirma **el mensaje de la pantalla**, no un literal escrito aquí. Con un literal
+   * propio la prueba pasaba dijera lo que dijera P-03, que es justamente lo que dejó
+   * suelto que «no hay pendientes» fuera indistinguible de «no hay nada registrado».
+   */
+  it("se dice que no queda nada por resolver, y por qué puede estar vacía", () => {
     render(
       <BandejaTransporte
         operativos={[]}
         seleccionadoId={null}
         onSeleccionar={vi.fn()}
         soloLectura={false}
-        mensajeVacio="No hay asignaciones de transporte pendientes para hoy."
+        mensajeVacio={SIN_PENDIENTES}
       />,
     );
 
-    expect(
-      screen.getByText("No hay asignaciones de transporte pendientes para hoy."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(SIN_PENDIENTES)).toBeInTheDocument();
+    expect(SIN_PENDIENTES).toContain("propios medios");
   });
 
   it("la fila seleccionada se distingue", () => {

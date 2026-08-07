@@ -29,6 +29,24 @@ import type {
 
 export type VehiculoOfrecido = { id: number; placa: string };
 
+/**
+ * LA BANDEJA VACÍA NO SIGNIFICA QUE NO HAYA OPERATIVOS.
+ *
+ * `GET /transporte/pendientes/:fecha` descarta los operativos cuyo formulario tiene
+ * `politicaVehiculo = NO_APLICA` —hoy los formularios 1, 3 y 9—: operan por propios
+ * medios por definición (RN-41, RN-42), y pedirle a la DAF que los resuelva sería pedirle
+ * que resuelva algo que no existe.
+ *
+ * Una jornada con operativos registrados puede, por tanto, dejar la bandeja vacía y estar
+ * correcta. Decir solo «no hay pendientes» hacía indistinguibles dos situaciones muy
+ * distintas: que nadie haya registrado nada todavía, y que lo registrado no necesite
+ * vehículo. La segunda frase es la que las separa.
+ */
+export const SIN_PENDIENTES =
+  "No hay asignaciones de transporte pendientes para hoy. La bandeja solo recoge los " +
+  "operativos cuyo formulario habilita vehículo; los demás operan por propios medios y " +
+  "no aparecen aquí aunque estén registrados.";
+
 /** Los vehículos habituales de los conductores disponibles, sin repetir y por placa. */
 export const vehiculosDeLosConductores = (
   conductores: ConductorDisponible[],
