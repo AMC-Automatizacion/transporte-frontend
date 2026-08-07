@@ -4,7 +4,7 @@
  * Feature: Catálogos del cuadro
  * Archivo: catalogos.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LO QUE MÁS IMPORTA AQUÍ ES QUE LA PANTALLA NO PROMETA LO QUE NO HACE. RF-058 dice que

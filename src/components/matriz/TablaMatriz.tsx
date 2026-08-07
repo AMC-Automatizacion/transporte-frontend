@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: TablaMatriz.tsx
  * Responsabilidad: Dibujar los nueve formularios en una sola tabla continua.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

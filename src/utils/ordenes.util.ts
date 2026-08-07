@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: ordenes.util.ts
  * Responsabilidad: Decidir sobre qué operativos se puede emitir, y explicar los demás.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

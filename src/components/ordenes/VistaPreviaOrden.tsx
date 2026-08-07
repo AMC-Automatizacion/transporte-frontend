@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: VistaPreviaOrden.tsx
  * Responsabilidad: Mostrar a la Dirección lo que recibirá cada funcionario.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

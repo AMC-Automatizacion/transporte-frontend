@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: CamposCalculados.tsx
  * Responsabilidad: Mostrar semana, fecha y estado como distintivos, no como campos.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

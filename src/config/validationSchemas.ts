@@ -4,7 +4,7 @@
  * Feature: Esquemas de validación de formularios
  * Archivo: validationSchemas.ts
  * Responsabilidad: Centralizar los esquemas de validación con Yup del módulo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

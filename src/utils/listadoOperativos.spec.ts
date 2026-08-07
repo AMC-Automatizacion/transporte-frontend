@@ -4,7 +4,7 @@
  * Feature: Mis operativos
  * Archivo: listadoOperativos.spec.ts
  * Responsabilidad: Verificar el texto de cada columna, el filtrado y la paginación.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ES LA PARTE DEL LISTADO QUE **NO** NECESITA NAVEGADOR: qué texto muestra una columna,

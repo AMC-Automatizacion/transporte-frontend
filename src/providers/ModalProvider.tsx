@@ -4,7 +4,7 @@
  * Feature: Provider de modales
  * Archivo: ModalProvider.tsx
  * Responsabilidad: Gestionar el estado centralizado de los modales.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

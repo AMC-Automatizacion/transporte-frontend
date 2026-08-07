@@ -4,7 +4,7 @@
  * Feature: Catálogos del cuadro
  * Archivo: AdminCatalogosCuadroPage.tsx
  * Responsabilidad: Pantalla P-08. Administrar los tres catálogos, formulario por formulario.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

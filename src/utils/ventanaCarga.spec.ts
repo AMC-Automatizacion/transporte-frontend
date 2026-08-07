@@ -4,7 +4,7 @@
  * Feature: Ventanas de carga
  * Archivo: ventanaCarga.spec.ts
  * Responsabilidad: Verificar que «todavía no» y «ya no» no se confundan.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * SON LOS CASOS 7 Y 8 DEL PLAN DE M-24, y el motivo por el que esta lógica es una función

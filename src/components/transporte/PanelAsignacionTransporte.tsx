@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: PanelAsignacionTransporte.tsx
  * Responsabilidad: Completar conductor y vehículo, y solo eso.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

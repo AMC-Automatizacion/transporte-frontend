@@ -4,7 +4,7 @@
  * Feature: Formularios y catálogos
  * Archivo: useFormulariosPermitidos.ts
  * Responsabilidad: Exponer los formularios que el rol activo puede abrir.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LA LISTA LLEGA FILTRADA DEL SERVIDOR (PER-01). Este hook no descarta ninguno: si

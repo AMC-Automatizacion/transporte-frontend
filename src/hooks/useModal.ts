@@ -4,7 +4,7 @@
  * Feature: Hook de modales
  * Archivo: useModal.ts
  * Responsabilidad: Exponer el contexto de modales a cualquier componente.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

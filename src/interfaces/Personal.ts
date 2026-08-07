@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: Personal.ts
  * Responsabilidad: Declarar el maestro de personal y su disponibilidad.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * EL VEREDICTO DE ELEGIBILIDAD NO TRAE DATOS DEL FUNCIONARIO, y esa ausencia es la

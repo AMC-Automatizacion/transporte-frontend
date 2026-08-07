@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: Transporte.ts
  * Responsabilidad: Declarar la asignación logística de la DAF.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

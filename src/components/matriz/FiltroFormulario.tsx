@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: FiltroFormulario.tsx
  * Responsabilidad: Aislar un formulario de la matriz para revisarlo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * FILTRA LO YA RECIBIDO, SIN VOLVER A PEDIR. `GET /matriz/:fecha` devuelve las nueve

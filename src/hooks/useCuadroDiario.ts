@@ -4,7 +4,7 @@
  * Feature: Cuadro diario
  * Archivo: useCuadroDiario.ts
  * Responsabilidad: Exponer la jornada de una fecha y si admite escritura.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LO CONSULTA LA CABECERA DE TODAS LAS PANTALLAS. RN-58: en un cuadro cerrado no se

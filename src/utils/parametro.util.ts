@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: parametro.util.ts
  * Responsabilidad: Comprobar el valor contra su rango antes de enviarlo, y describirlo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

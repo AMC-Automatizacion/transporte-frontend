@@ -4,7 +4,7 @@
  * Feature: Modales
  * Archivo: ModalContainer.tsx
  * Responsabilidad: Contener y presentar el modal abierto en cada momento.
- * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
  */
 import { useEffect, type FC } from "react";

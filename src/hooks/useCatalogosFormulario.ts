@@ -4,7 +4,7 @@
  * Feature: Formularios y catálogos
  * Archivo: useCatalogosFormulario.ts
  * Responsabilidad: Exponer los catálogos delimitados de un formulario.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * NO PIDE NADA HASTA QUE HAY FORMULARIO. Los catálogos dependen de él —RN-16 y RN-17

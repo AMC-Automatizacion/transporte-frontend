@@ -4,7 +4,7 @@
  * Feature: Avisos del sistema
  * Archivo: AlertList.tsx
  * Responsabilidad: Renderizar los avisos que se presentan en la barra superior.
- * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
  */
 import { type FC } from "react";

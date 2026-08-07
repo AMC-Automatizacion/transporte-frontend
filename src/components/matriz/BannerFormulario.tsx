@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: BannerFormulario.tsx
  * Responsabilidad: Encabezar cada sección con el color institucional de su formulario.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

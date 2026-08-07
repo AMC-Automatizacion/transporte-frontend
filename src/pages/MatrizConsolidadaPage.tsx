@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: MatrizConsolidadaPage.tsx
  * Responsabilidad: Pantalla P-04. Revisar la jornada completa, exportarla y cerrarla.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

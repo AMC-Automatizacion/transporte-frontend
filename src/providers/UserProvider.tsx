@@ -5,7 +5,7 @@
  * Archivo: UserProvider.tsx
  * Responsabilidad: Resolver la identidad y el rol activo, y permitir cambiar de perfil
  *                  mientras el microservicio de identidad no esté disponible.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

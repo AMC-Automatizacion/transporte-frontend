@@ -4,7 +4,7 @@
  * Feature: HTTP
  * Archivo: identidadProvisional.ts
  * Responsabilidad: Resolver el perfil activo para la cabecera de identidad temporal.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

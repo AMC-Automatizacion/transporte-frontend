@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: Administracion.ts
  * Responsabilidad: Declarar los parámetros de política y las ventanas de carga.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Navigation
  * Archivo: navigation.ts
  * Responsabilidad: Definir la estructura del menú lateral del módulo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

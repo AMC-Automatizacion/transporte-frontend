@@ -4,7 +4,7 @@
  * Feature: Mis operativos
  * Archivo: PanelEdicionOperativo.tsx
  * Responsabilidad: Editar un operativo existente con el formulario de registro.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

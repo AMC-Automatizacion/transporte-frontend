@@ -4,7 +4,7 @@
  * Feature: Componentes helper para campos de formulario con Formik
  * Archivo: FormikField.spec.tsx
  * Responsabilidad: Verificar la refactorización D-01 sin cambiar el comportamiento.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ESTAS PRUEBAS SON LA RED DE LA REFACTORIZACIÓN. Seis componentes casi idénticos se

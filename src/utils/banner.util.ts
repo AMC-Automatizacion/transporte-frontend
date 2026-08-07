@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: banner.util.ts
  * Responsabilidad: Elegir un texto legible sobre el color que entrega el servidor, y descargar.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

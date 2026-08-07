@@ -4,7 +4,7 @@
  * Feature: Formularios y catálogos
  * Archivo: catalogoCuadro.service.ts
  * Responsabilidad: Consumir los formularios permitidos, sus catálogos y las ventanas.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LA LISTA DE FORMULARIOS LLEGA YA FILTRADA POR EL SERVIDOR (PER-01). Aquí no se filtra

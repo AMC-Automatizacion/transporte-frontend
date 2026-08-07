@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: flota.util.ts
  * Responsabilidad: Componer lo que la DAF puede ofrecer de la flota, y buscar en la bandeja.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

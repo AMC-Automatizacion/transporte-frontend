@@ -4,7 +4,7 @@
  * Feature: Alertas visuales
  * Archivo: Alerta.ts
  * Responsabilidad: Declarar las alertas que el servidor deriva por operativo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LAS ALERTAS LLEGAN CALCULADAS. POL-06 las deriva en el servidor y las guarda; aquí

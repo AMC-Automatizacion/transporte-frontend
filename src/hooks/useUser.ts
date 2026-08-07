@@ -4,7 +4,7 @@
  * Feature: Hook de identidad
  * Archivo: useUser.ts
  * Responsabilidad: Exponer la identidad y el rol activo a cualquier componente.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

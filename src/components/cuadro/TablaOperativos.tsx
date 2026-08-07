@@ -4,7 +4,7 @@
  * Feature: Operativos
  * Archivo: TablaOperativos.tsx
  * Responsabilidad: Mostrar operativos en tabla, con las columnas que pida la pantalla.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

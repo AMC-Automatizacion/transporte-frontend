@@ -4,7 +4,7 @@
  * Feature: Manejo de errores de la API
  * Archivo: errorApi.util.ts
  * Responsabilidad: Traducir la respuesta de error del servidor a una decisión de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

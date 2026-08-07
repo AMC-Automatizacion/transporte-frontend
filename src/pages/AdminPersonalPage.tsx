@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: AdminPersonalPage.tsx
  * Responsabilidad: Pantalla P-07. Mantener el maestro de personal y sus ausencias.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

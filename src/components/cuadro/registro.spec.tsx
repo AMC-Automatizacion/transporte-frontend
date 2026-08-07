@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: registro.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * SE PRUEBAN LAS DECISIONES, NO EL MAQUETADO. Que el formulario tenga cuatro columnas a

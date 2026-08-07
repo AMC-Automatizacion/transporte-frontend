@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: personal.service.ts
  * Responsabilidad: Consumir el maestro de personal y la consulta de elegibles.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * EL DESPLEGABLE DE PERSONAL LLEGA CON SU VEREDICTO. `GET /personal/elegible` devuelve a

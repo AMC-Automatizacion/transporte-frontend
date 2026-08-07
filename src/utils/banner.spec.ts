@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: banner.spec.ts
  * Responsabilidad: Verificar que el texto del banner se lea sobre cualquier color.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ES EL CASO 9 DEL PLAN —«tema oscuro, todas las combinaciones legibles»— reducido a lo

@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: TablaPersonal.tsx
  * Responsabilidad: Listar el maestro con su situación, y dejar obrar sobre cada ficha.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

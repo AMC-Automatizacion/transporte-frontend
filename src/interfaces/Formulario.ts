@@ -4,7 +4,7 @@
  * Feature: Formularios y catálogos
  * Archivo: Formulario.ts
  * Responsabilidad: Declarar los nueve formularios y sus catálogos delimitados.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LOS COLORES VIENEN DEL SERVIDOR Y NO SE INTERPRETAN AQUÍ. Son dato institucional del

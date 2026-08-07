@@ -4,7 +4,7 @@
  * Feature: Ingreso al sistema
  * Archivo: LoginPage.tsx
  * Responsabilidad: Presentar la pantalla de ingreso mientras no exista identidad real.
- * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
  */
 

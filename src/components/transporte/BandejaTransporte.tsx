@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: BandejaTransporte.tsx
  * Responsabilidad: Listar lo que la DAF tiene por resolver, con los nocturnos primero.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

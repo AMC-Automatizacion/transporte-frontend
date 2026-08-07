@@ -4,7 +4,7 @@
  * Feature: Horarios
  * Archivo: horario.util.ts
  * Responsabilidad: Espejo de RangoHorario, **solo para experiencia de usuario**.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Mis operativos
  * Archivo: listadoOperativos.util.ts
  * Responsabilidad: Decidir qué texto muestra cada columna, filtrar y paginar.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

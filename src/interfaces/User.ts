@@ -4,7 +4,7 @@
  * Feature: Identidad del usuario
  * Archivo: User.ts
  * Responsabilidad: Definir el usuario resuelto y las acciones disponibles por fila.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

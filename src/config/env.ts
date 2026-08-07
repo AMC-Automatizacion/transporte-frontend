@@ -4,7 +4,7 @@
  * Feature: Configuración
  * Archivo: env.ts
  * Responsabilidad: Exponer las variables de entorno, los roles y los distintivos de estado.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: ModalFuncionario.tsx
  * Responsabilidad: Dar de alta o corregir una ficha del maestro.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

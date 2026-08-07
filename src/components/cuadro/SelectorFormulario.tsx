@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: SelectorFormulario.tsx
  * Responsabilidad: Ofrecer los formularios del rol, con la barra de su color.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * OFRECE **SOLO LOS FORMULARIOS DEL ROL**, y no porque aquí se filtren: la lista llega ya

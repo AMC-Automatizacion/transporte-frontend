@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: AdminVentanasPage.tsx
  * Responsabilidad: Pantalla P-09. Configurar las ventanas de carga y los ocho umbrales.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

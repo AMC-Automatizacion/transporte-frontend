@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: transporte.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LA PRUEBA MÁS IMPORTANTE DE ESTE ARCHIVO ES LA DEL CASO 2: que **todo esté

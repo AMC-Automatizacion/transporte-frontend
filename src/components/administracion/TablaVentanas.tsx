@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: TablaVentanas.tsx
  * Responsabilidad: Mostrar las seis ventanas de carga y su estado.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

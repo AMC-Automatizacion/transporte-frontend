@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: administracion.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LOS CASOS 2 Y 3 SON LA MISMA COMPROBACIÓN CON DISTINTO RESULTADO, y por eso se prueban

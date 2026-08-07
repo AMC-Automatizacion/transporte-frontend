@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: personal.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz, y el filtrado.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LOS CASOS 3 Y 4 SON LA MISMA REGLA VISTA DOS VECES: ninguna información depende solo

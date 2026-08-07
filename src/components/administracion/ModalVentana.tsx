@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: ModalVentana.tsx
  * Responsabilidad: Corregir la ventana de carga de un rol.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

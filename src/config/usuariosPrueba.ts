@@ -5,7 +5,7 @@
  * Archivo: usuariosPrueba.ts
  * Responsabilidad: Catálogo de perfiles simulados para cambiar de rol desde la interfaz.
  *                  TEMPORAL: eliminar cuando el microservicio de identidad esté operativo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

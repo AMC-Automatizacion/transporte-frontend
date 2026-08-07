@@ -4,7 +4,7 @@
  * Feature: Esquemas de validación de formularios
  * Archivo: validationSchemas.spec.ts
  * Responsabilidad: Verificar VAL-01 a VAL-11 del registro de operativo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LO QUE **NO** SE PRUEBA AQUÍ ES TAN IMPORTANTE COMO LO QUE SÍ. Las reglas de descanso

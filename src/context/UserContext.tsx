@@ -4,7 +4,7 @@
  * Feature: Contexto de usuario
  * Archivo: UserContext.tsx
  * Responsabilidad: Declarar el contexto de identidad y su contrato.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

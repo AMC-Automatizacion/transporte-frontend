@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: administracion.service.ts
  * Responsabilidad: Consumir los parámetros de política y las ventanas de carga.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * SERVICIO PROPIO Y NO UNA AMPLIACIÓN DE `CatalogoCuadroService`. El plan admitía las dos

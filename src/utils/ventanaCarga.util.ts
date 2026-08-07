@@ -4,7 +4,7 @@
  * Feature: Ventanas de carga
  * Archivo: ventanaCarga.util.ts
  * Responsabilidad: Distinguir «todavía no» de «ya no», solo para redactar el aviso.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

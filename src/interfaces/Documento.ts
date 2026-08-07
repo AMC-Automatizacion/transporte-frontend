@@ -4,7 +4,7 @@
  * Feature: Documentos
  * Archivo: Documento.ts
  * Responsabilidad: Declarar la matriz consolidada y las órdenes de servicio.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

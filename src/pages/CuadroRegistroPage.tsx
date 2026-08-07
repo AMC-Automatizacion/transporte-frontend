@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: CuadroRegistroPage.tsx
  * Responsabilidad: Pantalla P-01. Registrar un operativo y ver el resultado inmediato.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

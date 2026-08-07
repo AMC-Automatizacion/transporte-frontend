@@ -4,7 +4,7 @@
  * Feature: Catálogos del cuadro
  * Archivo: SelectorFormularioAdmin.tsx
  * Responsabilidad: Elegir qué formulario se está administrando.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

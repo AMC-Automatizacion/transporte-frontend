@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: OrdenesServicioPage.tsx
  * Responsabilidad: Pantalla P-05. Emitir las órdenes de la jornada, y comprobar qué dicen.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

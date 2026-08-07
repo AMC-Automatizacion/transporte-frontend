@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: matriz.spec.tsx
  * Responsabilidad: Verificar los casos del plan que son de interfaz.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * TODAS LAS PRUEBAS DE ESTE ARCHIVO COMPRUEBAN LO MISMO DESDE ÁNGULOS DISTINTOS: que en un

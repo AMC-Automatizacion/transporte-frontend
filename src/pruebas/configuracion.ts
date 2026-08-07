@@ -4,7 +4,7 @@
  * Feature: Configuración de pruebas
  * Archivo: configuracion.ts
  * Responsabilidad: Preparar el entorno de cada archivo de prueba.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  */
 

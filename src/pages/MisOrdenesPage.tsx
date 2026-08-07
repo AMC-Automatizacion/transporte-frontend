@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: MisOrdenesPage.tsx
  * Responsabilidad: Pantalla P-06. Entregar al funcionario su propia asignación.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

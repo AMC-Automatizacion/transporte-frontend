@@ -4,7 +4,7 @@
  * Feature: Acciones de cada fila
  * Archivo: RowActions.tsx
  * Responsabilidad: Renderizar las acciones permitidas sobre una fila y abrir su modal.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

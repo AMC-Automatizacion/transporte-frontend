@@ -4,7 +4,7 @@
  * Feature: Operativos
  * Archivo: operativo.service.ts
  * Responsabilidad: Consumir el registro, la edición y la asignación de personal.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * LA LISTA LLEGA YA FILTRADA POR EL SERVIDOR (PER-02). Cada perfil recibe solo sus

@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: SelectorZonalPunto.tsx
  * Responsabilidad: Filtrado en cascada formulario → zonal → punto, con ADICIONALES.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

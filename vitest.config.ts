@@ -4,7 +4,7 @@
  * Feature: Configuración de pruebas
  * Archivo: vitest.config.ts
  * Responsabilidad: Configurar el ejecutor de pruebas unitarias del frontend.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * APARTE DE `vite.config.ts`, a propósito. La configuración de construcción no necesita

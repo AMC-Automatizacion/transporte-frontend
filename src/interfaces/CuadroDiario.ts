@@ -4,7 +4,7 @@
  * Feature: Cuadro diario
  * Archivo: CuadroDiario.ts
  * Responsabilidad: Declarar la jornada tal como la entrega el backend.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ESTAS INTERFACES SON EL CONTRATO DE M-13, NO UN MODELO PROPIO. Se escriben con los

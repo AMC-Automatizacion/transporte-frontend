@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: TarjetaOrden.tsx
  * Responsabilidad: Entregar la orden al funcionario en su teléfono.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

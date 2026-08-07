@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: PanelAusencias.tsx
  * Responsabilidad: Registrar y retirar los periodos de ausencia de una persona.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: TablaParametros.tsx
  * Responsabilidad: Mostrar los ocho umbrales con su rango, y dejar corregirlos en línea.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

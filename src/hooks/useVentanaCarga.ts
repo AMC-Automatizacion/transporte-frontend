@@ -4,7 +4,7 @@
  * Feature: Ventanas de carga
  * Archivo: useVentanaCarga.ts
  * Responsabilidad: Exponer si el rol activo puede escribir ahora, y hasta cuándo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * RN-56. La ventana no es una preferencia: a las 15H00 el departamento deja de cargar.

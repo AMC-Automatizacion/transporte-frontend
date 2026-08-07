@@ -4,7 +4,7 @@
  * Feature: Catálogos del cuadro
  * Archivo: ModalCatalogo.tsx
  * Responsabilidad: Dar de alta o corregir un valor de cualquiera de los tres catálogos.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Órdenes de servicio
  * Archivo: CamposDeLaOrden.tsx
  * Responsabilidad: Dibujar los cuatro campos del dato aislado, y ninguno más.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

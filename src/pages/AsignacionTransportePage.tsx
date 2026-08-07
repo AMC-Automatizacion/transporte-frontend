@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: AsignacionTransportePage.tsx
  * Responsabilidad: Pantalla P-03. Resolver el transporte de la jornada.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

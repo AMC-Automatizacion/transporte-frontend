@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: transporte.service.ts
  * Responsabilidad: Consumir la asignación logística y la capacidad de flota.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * `asignar` ENVÍA EXACTAMENTE DOS CAMPOS, porque el contrato tiene exactamente dos. Es

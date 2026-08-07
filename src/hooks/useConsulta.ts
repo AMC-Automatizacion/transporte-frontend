@@ -4,7 +4,7 @@
  * Feature: Consulta a la API
  * Archivo: useConsulta.ts
  * Responsabilidad: Ejecutar una consulta y exponer su estado, error y recarga.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ES LA BASE DE LOS CUATRO HOOKS DEL MÓDULO. Sin ella, cada uno repetiría el mismo

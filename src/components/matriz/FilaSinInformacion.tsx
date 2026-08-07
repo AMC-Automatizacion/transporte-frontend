@@ -4,7 +4,7 @@
  * Feature: Matriz consolidada
  * Archivo: FilaSinInformacion.tsx
  * Responsabilidad: Dejar constancia de que un formulario no se cargó, y de quién.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

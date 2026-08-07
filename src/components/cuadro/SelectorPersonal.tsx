@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: SelectorPersonal.tsx
  * Responsabilidad: Elegir personal de la lista que el servidor ya filtró.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

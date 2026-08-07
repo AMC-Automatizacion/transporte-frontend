@@ -4,7 +4,7 @@
  * Feature: Documentos
  * Archivo: documento.service.ts
  * Responsabilidad: Consumir la matriz consolidada y las órdenes de servicio.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * `consultarMias` NO RECIBE NINGÚN IDENTIFICADOR, y esa ausencia es la garantía: el

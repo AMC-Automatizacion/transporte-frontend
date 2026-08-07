@@ -4,7 +4,7 @@
  * Feature: Operativos
  * Archivo: Operativo.ts
  * Responsabilidad: Declarar el operativo y lo que se envía para registrarlo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Cuadro diario
  * Archivo: cuadroDiario.service.ts
  * Responsabilidad: Consumir los endpoints de la jornada.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * TODOS LOS SERVICIOS DE ESTE MÓDULO USAN `httpClient`, nunca `axios` directo. Aquel ya

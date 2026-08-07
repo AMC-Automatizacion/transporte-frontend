@@ -4,7 +4,7 @@
  * Feature: Operativos
  * Archivo: valoresOperativo.util.ts
  * Responsabilidad: Declarar los valores del formulario de operativo y su conversión.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * VIVE FUERA DE `FormularioOperativo.tsx` PORQUE LO USAN DOS PANTALLAS. P-01 parte de

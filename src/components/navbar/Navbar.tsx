@@ -4,7 +4,7 @@
  * Feature: Barra de navegación
  * Archivo: Navbar.tsx
  * Responsabilidad: Presentar la barra superior con avisos, tema y selector de perfil.
- * Desarrollador: Johan Freire · adaptado por Steven Matute
+ * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
  */
 

@@ -4,7 +4,7 @@
  * Feature: Registro de operativo
  * Archivo: FormularioOperativo.tsx
  * Responsabilidad: Capturar el operativo en disposición horizontal.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

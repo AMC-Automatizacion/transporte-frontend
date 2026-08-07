@@ -4,7 +4,7 @@
  * Feature: Catálogos del cuadro
  * Archivo: TablaCatalogo.tsx
  * Responsabilidad: Listar un catálogo del formulario y dejar obrar sobre cada valor.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

@@ -4,7 +4,7 @@
  * Feature: Mis operativos
  * Archivo: MisOperativosPage.tsx
  * Responsabilidad: Pantalla P-02. Consultar, editar y retirar los operativos propios.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

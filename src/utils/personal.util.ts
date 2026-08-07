@@ -4,7 +4,7 @@
  * Feature: Personal y disponibilidad
  * Archivo: personal.util.ts
  * Responsabilidad: Nombrar en español lo que el contrato enumera, y decidir si alguien está ausente.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

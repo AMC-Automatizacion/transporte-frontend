@@ -4,7 +4,7 @@
  * Feature: Configuración de rutas
  * Archivo: routes.tsx
  * Responsabilidad: Declarar las rutas de la aplicación y su protección por rol.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════

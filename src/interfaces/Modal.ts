@@ -4,7 +4,7 @@
  * Feature: Interfaces y registro de modales
  * Archivo: Modal.ts
  * Responsabilidad: Definir tipos, interfaces y el registro de modales del módulo.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
  */
 

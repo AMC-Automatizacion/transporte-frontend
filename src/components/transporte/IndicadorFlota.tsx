@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte
  * Archivo: IndicadorFlota.tsx
  * Responsabilidad: Mostrar la holgura de flota del día, sin impedir nada.
- * Desarrollador: Steven Matute
+ * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
