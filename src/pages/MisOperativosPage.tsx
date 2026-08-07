@@ -311,8 +311,17 @@ const MisOperativosPage = () => {
     setAviso(null);
 
     try {
-      await OperativoService.retirar(porRetirar.id, porRetirar.version);
-      setExito(`Operativo ${porRetirar.identificador} retirado del cuadro.`);
+      const baja = await OperativoService.retirar(
+        porRetirar.id,
+        porRetirar.version,
+      );
+      // PV-10: las dos bajas no son la misma noticia. Si la fila se conservó, quien la
+      // retiró tiene que saberlo, y por qué.
+      setExito(
+        baja.eliminado
+          ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
+          : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
+      );
       if (editando?.id === porRetirar.id) setEditando(null);
       setPorRetirar(null);
       await cargar();

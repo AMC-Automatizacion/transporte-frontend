@@ -20,6 +20,7 @@ import type {
   FiltroOperativos,
   Operativo,
   RespuestaPaginada,
+  ResultadoBaja,
 } from "../interfaces/Operativo";
 
 /** `GET /operativos`. Paginado; el servidor decide qué filas ve cada rol. */
@@ -57,15 +58,20 @@ const editar = async (
 };
 
 /** `DELETE /operativos/:id?version=`. La baja es lógica (PV-10). */
+/**
+ * `DELETE /operativos/:id`. PV-10.
+ *
+ * `eliminado` distingue las dos bajas: **borrado real** cuando el operativo no tiene
+ * órdenes emitidas, y baja lógica cuando sí las tiene, porque `fk_orden_operativo` es
+ * `RESTRICT` y una orden ya comunicada no puede quedarse sin origen.
+ */
 const retirar = async (
   id: number,
   version: number,
-): Promise<{ id: number; identificador: string; retirado: boolean }> => {
-  const { data } = await httpClient.delete<{
-    id: number;
-    identificador: string;
-    retirado: boolean;
-  }>(`/operativos/${id}`, { params: { version } });
+): Promise<ResultadoBaja> => {
+  const { data } = await httpClient.delete<ResultadoBaja>(`/operativos/${id}`, {
+    params: { version },
+  });
   return data;
 };
 

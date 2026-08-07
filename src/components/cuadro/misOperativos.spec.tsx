@@ -262,9 +262,22 @@ describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () =>
 
 describe("caso 2 · la confirmación nombra el operativo que se retira", () => {
   it("incluye identificador, punto, horario y formulario", () => {
-    expect(descripcionDelRetiro(operativo())).toBe(
-      "Se quitará IG-002-31-JUL-2026, AMC Matriz, 09H00 A 18H00, del formulario 8. Inspecciones Técnicas y Generales.",
+    expect(descripcionDelRetiro(operativo())).toContain(
+      "IG-002-31-JUL-2026, AMC Matriz, 09H00 A 18H00, del formulario 8. Inspecciones Técnicas y Generales.",
     );
+  });
+
+  /**
+   * PV-10 pasó a borrado real el 2026-08-07. Una confirmación que dice «se quitará» ante
+   * una operación que borra la fila **le miente a quien la acepta**, y es la última
+   * pantalla donde puede arrepentirse.
+   */
+  it("advierte que el borrado es real y no se deshace", () => {
+    const aviso = descripcionDelRetiro(operativo());
+
+    expect(aviso).toContain("Se eliminará");
+    expect(aviso).toContain("no se puede deshacer");
+    expect(aviso).toContain("órdenes");
   });
 
   it("con punto adicional, nombra el texto libre", () => {

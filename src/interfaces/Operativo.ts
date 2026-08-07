@@ -120,6 +120,26 @@ export interface FiltroOperativos {
   tamanio?: number;
 }
 
+/**
+ * Respuesta de `DELETE /operativos/:id`. PV-10, decidido el 2026-08-07.
+ *
+ * Hay **dos bajas** y la pantalla debe decir cuál ocurrió:
+ *
+ *   · `eliminado: true`  la fila se borró de la base. Es la corrección de un error de
+ *     captura: nadie fuera del sistema supo que ese operativo existió, y su número queda
+ *     libre para el siguiente.
+ *   · `eliminado: false` se conservó desactivada porque ya tiene órdenes emitidas
+ *     (`ordenesEmitidas`). No es una preferencia: `fk_orden_operativo` es `RESTRICT` y
+ *     una orden ya comunicada a un funcionario no puede quedarse sin origen.
+ */
+export interface ResultadoBaja {
+  id: number;
+  identificador: string;
+  retirado: boolean;
+  eliminado: boolean;
+  ordenesEmitidas: number;
+}
+
 /** Respuesta paginada del backend. FASE4 §8.1. */
 export interface RespuestaPaginada<T> {
   datos: T[];

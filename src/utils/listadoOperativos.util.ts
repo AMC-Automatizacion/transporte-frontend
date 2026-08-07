@@ -201,7 +201,15 @@ export const descripcionDelRetiro = (operativo: Operativo): string => {
   const punto =
     operativo.puntoEncuentro?.nombre ?? operativo.puntoLibre ?? "sin punto";
 
-  return `Se quitará ${operativo.identificador}, ${punto}, ${operativo.horario}, del formulario ${operativo.formulario.numero}. ${operativo.formulario.nombre}.`;
+  return (
+    `Se eliminará ${operativo.identificador}, ${punto}, ${operativo.horario}, ` +
+    `del formulario ${operativo.formulario.numero}. ${operativo.formulario.nombre}. ` +
+    // PV-10: el borrado es real y no se deshace. Decirlo antes es la única oportunidad
+    // de que quien confirma sepa lo que confirma; la excepción se explica al terminar,
+    // porque hasta preguntarle al servidor no se sabe si hay órdenes emitidas.
+    `Se borra de la base y no se puede deshacer. Si el operativo ya tiene órdenes ` +
+    `emitidas, se conservará desactivado y se le indicará.`
+  );
 };
 
 /**
