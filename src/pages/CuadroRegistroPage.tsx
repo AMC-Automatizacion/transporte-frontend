@@ -93,7 +93,7 @@ const CuadroRegistroPage = () => {
     if (codigoElegido || formularios.length === 0) return;
 
     const primero = formularios.find(
-      (formulario) => formulario.acceso === "DUENO",
+      (formulario) => formulario.acceso === "ESCRITURA",
     );
     if (primero) setCodigoElegido(primero.codigo);
   }, [formularios, codigoElegido]);

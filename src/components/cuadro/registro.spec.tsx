@@ -20,14 +20,25 @@ import CamposCalculados from "./CamposCalculados.tsx";
 import SelectorFormulario from "./SelectorFormulario.tsx";
 import SelectorPersonal from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
-import type { Formulario } from "../../interfaces/Formulario.ts";
+import type {
+  AccesoFormulario,
+  Formulario,
+} from "../../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
 
+/**
+ * El `acceso` se tipa con `AccesoFormulario`, **no con un literal escrito a mano**.
+ *
+ * Esta prueba pasaba con `"DUENO"`, un valor que el servidor nunca envía: el objeto de
+ * prueba repetía la misma suposición equivocada que el código, así que confirmaba el
+ * error en lugar de detectarlo. Los nueve formularios salían deshabilitados en P-01 y
+ * ninguna prueba lo dijo. Corregido el 2026-08-07.
+ */
 const formulario = (
   numero: number,
   codigo: string,
-  acceso: "DUENO" | "COMPARTIDO",
+  acceso: AccesoFormulario,
 ): Formulario =>
   ({
     id: numero,
@@ -46,8 +57,8 @@ const formulario = (
 
 describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
   const formularios = [
-    formulario(1, "OCF", "DUENO"),
-    formulario(2, "PMO", "DUENO"),
+    formulario(1, "OCF", "ESCRITURA"),
+    formulario(2, "PMO", "ESCRITURA"),
     formulario(6, "ICNECU", "COMPARTIDO"),
   ];
 
@@ -86,6 +97,26 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
       expect.stringContaining("cupo de personal"),
     );
     expect(screen.getByText("Solo personal")).toBeInTheDocument();
+  });
+
+  /**
+   * La regresión que estuvo suelta hasta el 2026-08-07: los roles transversales reciben
+   * los nueve con `LECTURA`, y ese valor **tampoco** habilita el registro.
+   */
+  it("LECTURA no habilita el registro: solo ESCRITURA lo hace", () => {
+    render(
+      <SelectorFormulario
+        formularios={[
+          formulario(1, "OCF", "ESCRITURA"),
+          formulario(4, "ECU", "LECTURA"),
+        ]}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /FORMULARIO 1/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toBeDisabled();
   });
 
   it("un perfil sin formularios recibe una explicación, no una lista vacía", () => {

@@ -16,7 +16,27 @@
 import type { RolDepartamental } from "../config/env";
 
 /** Qué puede hacer el rol actual sobre el formulario. PER-01. */
-export type AccesoFormulario = "DUENO" | "COMPARTIDO";
+/**
+ * Acceso del rol sobre un formulario. Lo resuelve el servidor en `accesoDe()`.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * SON LOS TRES VALORES QUE EL BACKEND ENVÍA, NI UNO MÁS NI UNO MENOS.
+ *
+ * Hasta el 2026-08-07 este tipo decía `"DUENO" | "COMPARTIDO"`, y **`DUENO` no existe
+ * en el contrato**: el servidor responde `ESCRITURA`. La comparación `acceso === "DUENO"`
+ * era falsa siempre, así que **los nueve formularios salían deshabilitados** y no se
+ * podía registrar nada.
+ *
+ * No lo detectó ninguna prueba porque los objetos de prueba usaban el mismo valor
+ * inventado que el código: un ficticio que repite la suposición del código no comprueba
+ * nada. Ahora se construyen con los valores del contrato.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ *   · `ESCRITURA`  el rol es dueño del formulario y registra en él
+ *   · `COMPARTIDO` aporta personal dentro de su cupo, pero **no registra** (PER-06)
+ *   · `LECTURA`    lo ve y no lo escribe. Es lo que reciben DAF, Dirección y Administración
+ */
+export type AccesoFormulario = "ESCRITURA" | "COMPARTIDO" | "LECTURA";
 
 /** Política de vehículo del formulario. RN-41 y RN-42. */
 export type PoliticaVehiculo =

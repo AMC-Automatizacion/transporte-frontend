@@ -52,9 +52,11 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
       aria-label="Formularios disponibles"
     >
       {formularios.map((formulario) => {
-        const esDueno = formulario.acceso === "DUENO";
+        // `ESCRITURA` es el valor que envía el servidor cuando el rol es dueño del
+        // formulario. `COMPARTIDO` aporta personal y no registra; `LECTURA` solo mira.
+        const puedeRegistrar = formulario.acceso === "ESCRITURA";
         const activo = formulario.codigo === seleccionado;
-        const bloqueado = deshabilitado || !esDueno;
+        const bloqueado = deshabilitado || !puedeRegistrar;
 
         return (
           <button
@@ -63,7 +65,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
             disabled={bloqueado}
             aria-pressed={activo}
             title={
-              esDueno
+              puedeRegistrar
                 ? formulario.nombre
                 : `Su departamento participa en ${formulario.nombre} con cupo de personal, pero no registra sus operativos.`
             }
@@ -82,7 +84,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
             <span>
               {formulario.numero}. {formulario.nombre}
             </span>
-            {!esDueno && (
+            {!puedeRegistrar && (
               <span className="badge badge-ghost badge-sm">Solo personal</span>
             )}
           </button>

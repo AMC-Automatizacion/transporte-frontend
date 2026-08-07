@@ -46,7 +46,8 @@ export const useFormulariosPermitidos = (): UsoFormularios => {
   const formularios = useMemo(() => datos ?? [], [datos]);
 
   const propios = useMemo(
-    () => formularios.filter((formulario) => formulario.acceso === "DUENO"),
+    () =>
+      formularios.filter((formulario) => formulario.acceso === "ESCRITURA"),
     [formularios],
   );
 
