@@ -305,7 +305,7 @@ const CuadroRegistroPage = () => {
               />
 
               {/* Caso 6 del plan: el aviso del condicionante nocturno. */}
-              {formularioElegido.condicionanteNoct && (
+              {formularioElegido.condicionanteNocturno && (
                 <p className="text-xs text-gray-500">
                   Este formulario exige conductor obligatorio si el horario entra
                   en la franja nocturna. La DAF lo asignará antes del cierre.

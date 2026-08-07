@@ -35,14 +35,30 @@ const punto = (parcial: Partial<PuntoEncuentro> = {}): PuntoEncuentro => ({
   ...parcial,
 });
 
-const formulario = (numero: number, codigo: string): Formulario =>
-  ({
-    id: numero,
-    numero,
-    codigo,
-    nombre: `FORMULARIO ${numero}`,
-    acceso: "LECTURA",
-  }) as unknown as Formulario;
+/**
+ * Completo y sin conversión. La versión anterior declaraba cuatro campos y apagaba al
+ * compilador con `as unknown as`: por eso nadie notó que `id` **no llegaba del
+ * servidor** y que P-08 enviaba `formularioIds: [undefined]` en las tres altas.
+ */
+const formulario = (numero: number, codigo: string): Formulario => ({
+  id: numero,
+  numero,
+  codigo,
+  nombre: `FORMULARIO ${numero}`,
+  colorFondo: "#a2c4c9",
+  colorAcento: "#000000",
+  colorNombre: "Verde azulado",
+  rolDueno: "DMIP_OPERATIVOS",
+  rolCompartido: null,
+  cupoCompartido: null,
+  politicaVehiculo: "NO_APLICA",
+  condicionanteNocturno: false,
+  esPatrulla: false,
+  permiteCapturaLibre: false,
+  orden: numero,
+  areas: [{ area: "OPERATIVOS", esCompartida: false }],
+  acceso: "LECTURA",
+});
 
 const propiedadesTabla = {
   titulo: "Puntos de encuentro",

@@ -34,26 +34,36 @@ import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
  * prueba repetía la misma suposición equivocada que el código, así que confirmaba el
  * error en lugar de detectarlo. Los nueve formularios salían deshabilitados en P-01 y
  * ninguna prueba lo dijo. Corregido el 2026-08-07.
+ *
+ * Y SE CONSTRUYE COMPLETO, SIN `as unknown as`. Esa conversión apagaba al compilador:
+ * con ella el objeto llevaba `condicionanteNoct` —campo que el servidor no envía— y
+ * nadie protestó. Un `Formulario` de prueba al que le falte o le sobre un campo debe
+ * romper la compilación, que es la única comprobación que cubre los campos que ninguna
+ * prueba lee.
  */
 const formulario = (
   numero: number,
   codigo: string,
   acceso: AccesoFormulario,
-): Formulario =>
-  ({
-    id: numero,
-    numero,
-    codigo,
-    nombre: `FORMULARIO ${numero}`,
-    colorFondo: "#2e7d32",
-    colorAcento: "#000000",
-    colorNombre: "verde",
-    acceso,
-    condicionanteNoct: false,
-    esPatrulla: false,
-    permiteCapturaLibre: false,
-    areas: [],
-  }) as unknown as Formulario;
+): Formulario => ({
+  id: numero,
+  numero,
+  codigo,
+  nombre: `FORMULARIO ${numero}`,
+  colorFondo: "#2e7d32",
+  colorAcento: "#000000",
+  colorNombre: "verde",
+  rolDueno: "DMIP_OPERATIVOS",
+  rolCompartido: null,
+  cupoCompartido: null,
+  politicaVehiculo: "NO_APLICA",
+  condicionanteNocturno: false,
+  esPatrulla: false,
+  permiteCapturaLibre: false,
+  orden: numero,
+  areas: [{ area: "OPERATIVOS", esCompartida: false }],
+  acceso,
+});
 
 describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
   const formularios = [

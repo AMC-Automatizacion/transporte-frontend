@@ -53,8 +53,31 @@ export type AreaPersonal =
   | "OPERATIVOS"
   | "CCF";
 
-/** Respuesta de `GET /formularios`. */
+/** Área que el formulario admite, y si el cupo es del rol compartido. RN-15. */
+export interface AreaFormulario {
+  area: AreaPersonal;
+  esCompartida: boolean;
+}
+
+/**
+ * Respuesta de `GET /formularios/permitidos`. **No existe `GET /formularios`**: el
+ * único listado es el que filtra por rol.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * COPIADA DE `FormularioResponseDto`, CAMPO POR CAMPO.
+ *
+ * Hasta el 2026-08-07 esta declaración tenía tres errores frente al servidor:
+ *
+ *   · `condicionanteNoct` — el servidor envía `condicionanteNocturno`. El aviso de
+ *     operativo nocturno de P-01 leía `undefined` y **nunca se mostraba**.
+ *   · `areas: AreaPersonal[]` — el servidor envía objetos `{ area, esCompartida }`.
+ *   · `id` no lo enviaba nadie. P-08 lo mandaba como `formularioIds: [undefined]` y
+ *     **el alta de todo catálogo fallaba** con «Los formularios se indican por su
+ *     identificador». Se agregó al DTO del servidor, que es donde faltaba.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
 export interface Formulario {
+  /** Clave sustituta. La usan las altas de catálogo: `formularioIds`. */
   id: number;
   numero: number;
   codigo: string;
@@ -66,11 +89,13 @@ export interface Formulario {
   rolCompartido: RolDepartamental | null;
   cupoCompartido: number | null;
   politicaVehiculo: PoliticaVehiculo;
-  condicionanteNoct: boolean;
+  condicionanteNocturno: boolean;
   esPatrulla: boolean;
   /** RN-20. Si el formulario ofrece la opción ADICIONALES con texto libre. */
   permiteCapturaLibre: boolean;
-  areas: AreaPersonal[];
+  /** Orden institucional del Excel aprobado. El servidor ya los envía ordenados. */
+  orden: number;
+  areas: AreaFormulario[];
   acceso: AccesoFormulario;
 }
 
