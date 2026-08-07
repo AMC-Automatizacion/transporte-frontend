@@ -32,6 +32,7 @@ import { esquemaOperativo } from "../../config/validationSchemas.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import { TextAreaInput } from "../forms/FormikField.tsx";
+import SelectorTokens from "../forms/SelectorTokens.tsx";
 import {
   duracionEnHoras,
   horasSeleccionables,
@@ -45,6 +46,28 @@ import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
+
+type Institucion = CatalogosFormulario["instituciones"][number];
+
+/**
+ * ETIQUETAS DEL SELECTOR DE INSTITUCIONES, FUERA DEL COMPONENTE A PROPÓSITO.
+ *
+ * `SelectorTokens` las lleva en las dependencias de su filtro memoizado. Declaradas en
+ * línea serían funciones nuevas en cada pintado y el filtro se recalcularía siempre, que
+ * es tanto como no haberlo memoizado.
+ */
+const siglaDeInstitucion = (institucion: Institucion): string =>
+  institucion.sigla;
+
+/**
+ * En la semilla actual varias instituciones traen `sigla` y `nombre` iguales —«AMC · AMC»,
+ * «Secretaría de Seguridad · Secretaría de Seguridad»—. Repetirlo no informa de nada y
+ * duplica el ancho de la fila, así que cuando coinciden se escribe una sola vez.
+ */
+const nombreDeInstitucion = (institucion: Institucion): string =>
+  institucion.sigla === institucion.nombre
+    ? institucion.nombre
+    : `${institucion.sigla} · ${institucion.nombre}`;
 
 type FormularioOperativoProps = {
   /**
@@ -236,47 +259,29 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               deshabilitado={bloqueado}
             />
 
-            <div className="form-control w-full">
-              <label
-                className="label"
-                htmlFor="instituciones"
-              >
-                <span className="label-text font-medium">
-                  Instituciones<span className="text-error ml-1">*</span>
-                </span>
-              </label>
-              <select
-                id="instituciones"
-                multiple
-                className="select select-bordered h-24 w-full"
-                value={values.institucionesIds.map(String)}
-                disabled={bloqueado}
-                onChange={(e) =>
-                  void setFieldValue(
-                    "institucionesIds",
-                    Array.from(e.target.selectedOptions, (opcion) =>
-                      Number(opcion.value),
-                    ),
-                  )
-                }
-              >
-                {(catalogos?.instituciones ?? []).map((institucion) => (
-                  <option
-                    key={institucion.id}
-                    value={institucion.id}
-                  >
-                    {institucion.sigla} · {institucion.nombre}
-                  </option>
-                ))}
-              </select>
-              {touched.institucionesIds && errors.institucionesIds && (
-                <label className="label">
-                  <span className="label-text-alt text-error">
-                    {String(errors.institucionesIds)}
-                  </span>
-                </label>
-              )}
-            </div>
+            {/*
+              VAL-09. Era un `<select multiple>` de 6 rem hasta el 2026-08-07: los nombres
+              largos se partían dentro de la caja y añadir la quinta institución exigía
+              Ctrl+clic. La validación y el valor que sube a Formik no cambiaron: sigue
+              siendo `institucionesIds: number[]`.
+            */}
+            <SelectorTokens
+              id="instituciones"
+              etiqueta="Instituciones"
+              obligatorio
+              opciones={catalogos?.instituciones ?? []}
+              seleccionadas={values.institucionesIds}
+              onCambio={(ids) => void setFieldValue("institucionesIds", ids)}
+              etiquetaCorta={siglaDeInstitucion}
+              etiquetaLarga={nombreDeInstitucion}
+              marcador="Escriba para buscar una institución…"
+              deshabilitado={bloqueado}
+              error={
+                touched.institucionesIds && errors.institucionesIds
+                  ? String(errors.institucionesIds)
+                  : null
+              }
+            />
 
             <div className="sm:col-span-2">
               <SelectorPersonal

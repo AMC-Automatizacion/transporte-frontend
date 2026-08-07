@@ -28,6 +28,7 @@ import type {
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
+import { normalizar } from "./texto.util";
 
 export const NOMBRE_AREA: Record<AreaPersonal, string> = {
   GENERAL: "General",
@@ -119,12 +120,6 @@ export interface FiltrosPersonal {
   estado?: "" | "activos" | "inactivos";
 }
 
-const normalizar = (texto: string): string =>
-  texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
 
 /**
  * Filtra en memoria sobre el maestro ya recibido.

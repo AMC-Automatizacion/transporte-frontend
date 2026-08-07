@@ -69,6 +69,7 @@ src/
 ├── components/
 │   ├── common/    Table, Alert, Loading, ModalConfirmacion, ModalExito, Paginacion…
 │   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
+│   │               SelectorTokens: elegir varios de un catálogo, con teclado
 │   ├── tabla/     Table, FilterByColumn, RowActions
 │   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
 │   └── cuadro/    Componentes del módulo
@@ -92,6 +93,8 @@ src/
                    personal.util — nombres en español de los enumerados, y ausencias
                    parametro.util — rango admisible de un parámetro, y horario de ventana
                    errorApi.util — traduce el error del servidor a decisión de interfaz
+                   texto.util — comparar sin tildes ni mayúsculas. **Única copia**: estaba
+                     repetida en listadoOperativos.util y personal.util
 ```
 
 ---
@@ -187,6 +190,9 @@ y se retiran esos dos archivos. Nada más cambia.
    componente. `TablaOperativos` sirve a P-01 y P-02 mediante propiedades opcionales.
    `Table` filtra y pagina **contra el servidor**: úsalo solo donde el endpoint acepte de verdad
    esos filtros, y entonces **memoiza `findRecordsFn` con `useCallback`**.
+   Para elegir **varios** valores de un catálogo usa `SelectorTokens`, no un `<select multiple>`:
+   ahí donde lo había, los nombres largos se partían y hacía falta Ctrl+clic. Sus `etiquetaCorta`
+   y `etiquetaLarga` van **fuera del componente**: son dependencias de su filtro memoizado.
 3. Cero variables, imports o funciones sin usar. Sin `console.log`. Sin `any`.
 4. Español en nombres, comentarios y textos de interfaz.
 5. Imports con **extensión explícita** (`.ts` / `.tsx`): Vite lo exige en este proyecto.

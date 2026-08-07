@@ -24,6 +24,7 @@
  */
 
 import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
+import { normalizar } from "./texto.util";
 
 /** Columnas que la tabla sabe pintar. El orden lo decide quien la usa. */
 export type ColumnaOperativo =
@@ -153,20 +154,6 @@ export const valorDeColumna = (
       return operativo.observaciones ?? "";
   }
 };
-
-/**
- * Normaliza para comparar: sin mayúsculas y **sin tildes**.
- *
- * Los nombres del maestro llegan acentuados —«REDROVÁN», «BENAVIDES FERNANDO»— y quien
- * busca escribe deprisa y sin tildes. Sin esto, «redrovan» no encontraría «REDROVÁN» y
- * el filtro parecería roto.
- */
-const normalizar = (texto: string): string =>
-  texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
 
 /** `true` si el operativo satisface **todos** los filtros activos. */
 export const coincideConFiltros = (
