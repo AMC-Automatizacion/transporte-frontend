@@ -9,5 +9,11 @@ sql
 # Build
 dist/
 
-# Claude Code: versionar skills/agents, ignorar config local
+# Claude Code: versionar skills/agents del proyecto, ignorar config local
 .claude/settings.local.json
+
+# Herramientas de trabajo personales, no del producto. Las skills propias del
+# proyecto sí se versionan; lo que se ignora aquí es lo que instala cada quien.
+.agents/
+.claude/skills/frontend-design/
+skills-lock.json
