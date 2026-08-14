@@ -84,10 +84,15 @@ const MisOrdenesPage = () => {
   }, []);
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Mis órdenes de servicio</h1>
-        <p className="text-sm text-gray-500">
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          Funcionario
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Mis órdenes de servicio
+        </h1>
+        <p className="page-heading-subtitle text-sm">
           Su asignación para las próximas jornadas.
         </p>
       </header>

@@ -55,25 +55,27 @@ const TablaCatalogo = <T extends FilaCatalogo>({
   onEditar,
   onDesactivar,
 }: TablaCatalogoProps<T>) => (
-  <div className="card bg-base-100 shadow-sm">
-    <div className="card-body gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="card-title text-base">{titulo}</h2>
-        <div className="flex items-center gap-2">
-          <span className="badge badge-ghost badge-sm">
-            {cargando ? "Cargando…" : `${filas.length} vigentes`}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onAgregar}
-            disabled={procesando}
-          >
-            Agregar
-          </button>
-        </div>
+  <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+    <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+        {titulo}
+      </h2>
+      <div className="flex items-center gap-2">
+        <span className="badge badge-ghost badge-sm">
+          {cargando ? "Cargando…" : `${filas.length} vigentes`}
+        </span>
+        <button
+          type="button"
+          className="btn btn-sm app-modules-panel-action"
+          onClick={onAgregar}
+          disabled={procesando}
+        >
+          Agregar
+        </button>
       </div>
+    </div>
 
+    <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
       <div className="overflow-x-auto">
         <table className="table table-sm">
           <thead>

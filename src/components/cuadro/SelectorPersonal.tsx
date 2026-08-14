@@ -3,30 +3,28 @@
  * Módulo: Cuadro de Colores
  * Feature: Registro de operativo
  * Archivo: SelectorPersonal.tsx
- * Responsabilidad: Elegir personal de la lista que el servidor ya filtró.
+ * Responsabilidad: Elegir personal, con el veredicto de cada persona a la vista.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * LA LISTA LLEGA FILTRADA, Y EL MOTIVO SE CONOCE AL ASIGNAR.
+ * CADA PERSONA LLEGA CON SU VEREDICTO · PV-37, RESUELTO EL 2026-08-11.
  *
- * **Corregido el 2026-08-07.** Este componente mostraba a cada persona con su veredicto
- * —«BENAVIDES FERNANDO salió en patrulla ayer»— y deshabilitaba a los no elegibles. Se
- * construyó sobre un contrato que no existe: `GET /personal/elegible` **no devuelve
- * veredictos**, devuelve solo a quien puede salir, ya descartados los ausentes y los que
- * incumplen las reglas de descanso.
+ * `GET /personal/elegible` devuelve **todos** los candidatos del formulario, con
+ * `elegible` y, si no lo es, el motivo redactado. Quien no puede salir aparece
+ * deshabilitado y con su explicación, en lugar de desaparecer.
  *
- * El resultado era peor que no tener la función: `persona.nombre` llegaba `undefined` y
- * la pantalla se rompía al escribir en la búsqueda.
+ * Esa desaparición era la pérdida que el análisis quiso evitar: una persona que falta
+ * sin decir por qué obliga a levantar el teléfono, que es el canal que este sistema
+ * existe para reemplazar. Entre el 07 y el 11 de agosto se ofreció «lo que el servidor
+ * ofrece» —solo los aptos— porque el endpoint no daba más; ahora sí lo da.
  *
- * Ahora se ofrece lo que el servidor ofrece, y el motivo aparece **al intentar asignar**,
- * en el `409` que llega a `avisoRechazo`. Es el caso 7 del plan: «agregar persona no
- * elegible → aviso con nombre y motivo, y lo capturado se conserva».
+ * EL MOTIVO SE MUESTRA TAL CUAL, sin reescribirlo: lo redacta el servidor, que es quien
+ * conoce la regla. Duplicar aquí el texto dejaría dos versiones que acabarían diciendo
+ * cosas distintas de la misma norma.
  *
- * **Queda una pérdida real, registrada como PV-37:** quien no puede salir **desaparece de
- * la lista** en lugar de aparecer con su explicación, y una persona que desaparece sin
- * decir por qué es lo que obliga a llamar por teléfono. Resolverlo exige que el endpoint
- * devuelva el veredicto, que es trabajo de backend.
+ * QUE UNA AUSENCIA NO DIGA SU CAUSA ES DELIBERADO. El servidor informa de que la persona
+ * no está disponible y nunca de si es reposo médico o calamidad doméstica.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * EL TELÉFONO NO SE DIGITA (RN-34): viene del maestro y se muestra en el distintivo de
@@ -153,7 +151,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             <button
               key={persona.id}
               type="button"
-              disabled={deshabilitado}
+              disabled={deshabilitado || !persona.elegible}
+              // El motivo también en `title`: en una lista larga es lo que se lee al
+              // pasar por encima, sin tener que buscar la línea correspondiente.
+              title={persona.motivo ?? undefined}
               onClick={() => onAgregar(persona)}
               className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
             >
@@ -164,6 +165,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 {persona.area}
                 {persona.cargo ? ` · ${persona.cargo}` : ""}
               </span>
+              {/*
+                PV-37. El motivo del servidor se muestra TAL CUAL y con el nombre que él
+                redacta: «SOSA BARZOLA JOSE LUIS ya está asignada al operativo
+                OCF-001-12-AGO-2026 de 08H00 A 14H30, que se cruza con este horario».
+                Reescribirlo aquí duplicaría la regla y las dos versiones se separarían.
+              */}
+              {!persona.elegible && persona.motivo && (
+                <span className="text-xs text-warning">{persona.motivo}</span>
+              )}
             </button>
           ))}
       </div>

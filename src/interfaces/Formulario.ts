@@ -91,8 +91,15 @@ export interface Formulario {
   politicaVehiculo: PoliticaVehiculo;
   condicionanteNocturno: boolean;
   esPatrulla: boolean;
-  /** RN-20. Si el formulario ofrece la opción ADICIONALES con texto libre. */
-  permiteCapturaLibre: boolean;
+  /**
+   * RN-20, y es propiedad de CADA CATÁLOGO: «los catálogos que lo prevén».
+   *
+   * Eran una sola bandera hasta el 2026-08-11, y esta pantalla la aplicaba a los dos
+   * desplegables: ofrecía captura libre del punto de encuentro, que el insumo aprobado
+   * no contempla en ninguno de los nueve formularios.
+   */
+  capturaLibrePunto: boolean;
+  capturaLibreTipo: boolean;
   /** Orden institucional del Excel aprobado. El servidor ya los envía ordenados. */
   orden: number;
   areas: AreaFormulario[];
@@ -130,7 +137,9 @@ export interface CatalogosFormulario {
   puntos: PuntoEncuentro[];
   tiposControl: TipoControl[];
   instituciones: Institucion[];
-  permiteCapturaLibre: boolean;
+  /** RN-20, por catálogo. Ver `Formulario`. */
+  capturaLibrePunto: boolean;
+  capturaLibreTipo: boolean;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────

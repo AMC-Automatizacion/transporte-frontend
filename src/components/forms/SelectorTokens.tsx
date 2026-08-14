@@ -34,7 +34,6 @@
 
 import {
   useCallback,
-  useEffect,
   useId,
   useMemo,
   useRef,
@@ -91,7 +90,6 @@ const SelectorTokens = <T extends OpcionToken>({
   error = null,
 }: SelectorTokensProps<T>) => {
   const [busqueda, setBusqueda] = useState("");
-  const [abierto, setAbierto] = useState(false);
   const [resaltada, setResaltada] = useState(0);
   const [expandido, setExpandido] = useState(false);
 
@@ -135,20 +133,6 @@ const SelectorTokens = <T extends OpcionToken>({
   const activa =
     disponibles.length === 0 ? 0 : Math.min(resaltada, disponibles.length - 1);
 
-  /** Cerrar al pulsar fuera. Sin esto la lista se queda abierta sobre el resto del formulario. */
-  useEffect(() => {
-    if (!abierto) return;
-
-    const alPulsarFuera = (evento: MouseEvent) => {
-      if (!contenedor.current?.contains(evento.target as Node)) {
-        setAbierto(false);
-      }
-    };
-
-    document.addEventListener("mousedown", alPulsarFuera);
-    return () => document.removeEventListener("mousedown", alPulsarFuera);
-  }, [abierto]);
-
   const agregar = useCallback(
     (opcion: T) => {
       if (deshabilitado) return;
@@ -177,7 +161,6 @@ const SelectorTokens = <T extends OpcionToken>({
       // lista se acortó, partir del guardado saltaría a una posición que no existe.
       case "ArrowDown":
         evento.preventDefault();
-        setAbierto(true);
         setResaltada(
           disponibles.length === 0 ? 0 : (activa + 1) % disponibles.length,
         );
@@ -185,7 +168,6 @@ const SelectorTokens = <T extends OpcionToken>({
 
       case "ArrowUp":
         evento.preventDefault();
-        setAbierto(true);
         setResaltada(
           disponibles.length === 0
             ? 0
@@ -198,15 +180,15 @@ const SelectorTokens = <T extends OpcionToken>({
         // medio capturar, que es exactamente lo que el plan pide evitar.
         evento.preventDefault();
         const elegida = disponibles[activa];
-        if (abierto && elegida) agregar(elegida);
-        else setAbierto(true);
+        if (elegida) agregar(elegida);
         break;
       }
 
       case "Escape":
-        // Cierra sin borrar lo escrito: quien se equivocó de tecla no pierde su búsqueda.
+        // Ya no hay nada que cerrar: la lista está siempre a la vista. Escape limpia la
+        // búsqueda, que es lo que queda por deshacer sin levantar las manos del teclado.
         evento.preventDefault();
-        setAbierto(false);
+        setBusqueda("");
         break;
 
       case "Backspace":
@@ -293,12 +275,12 @@ const SelectorTokens = <T extends OpcionToken>({
           ref={entrada}
           type="text"
           role="combobox"
-          aria-expanded={abierto}
+          aria-expanded={!deshabilitado}
           aria-controls={listaId}
           aria-required={obligatorio}
           aria-autocomplete="list"
           aria-activedescendant={
-            abierto && disponibles[activa]
+            disponibles[activa]
               ? `${listaId}-${disponibles[activa].id}`
               : undefined
           }
@@ -306,25 +288,42 @@ const SelectorTokens = <T extends OpcionToken>({
           placeholder={marcador}
           value={busqueda}
           disabled={deshabilitado}
-          onFocus={() => setAbierto(true)}
           onChange={(evento) => {
             setBusqueda(evento.target.value);
             setResaltada(0);
-            setAbierto(true);
           }}
           onKeyDown={alTeclear}
         />
 
-        {abierto && !deshabilitado && (
+        {!deshabilitado && (
           <ul
             id={listaId}
             role="listbox"
             aria-label={etiqueta}
             /*
-              `absolute` para que el desplegable no empuje las filas de la rejilla de
-              cuatro columnas. La superficie es la misma que usa `SubMenuDropdown`.
+              ═══════════════════════════════════════════════════════════════════
+              LA LISTA ESTÁ SIEMPRE A LA VISTA, COMO EN `SelectorPersonal`.
+              ═══════════════════════════════════════════════════════════════════
+
+              Era un desplegable que se abría al enfocar, y en la misma pantalla el
+              control de personal mostraba su lista de entrada. Dos maneras distintas
+              de elegir varios elementos, una al lado de la otra: quien captura tenía
+              que descubrir que aquí había que hacer clic para ver qué instituciones
+              existían.
+
+              Al dejar de flotar deja de necesitar `absolute` y `z-10`: ya no se
+              superpone a nada, ocupa su sitio.
+
+              MÁS BAJA QUE LA DE PERSONAL —`max-h-32` frente a `max-h-48`— porque este
+              campo ocupa **una** columna de la rejilla y aquella ocupa dos. Con la
+              altura de la otra, la fila entera crecía y el formulario dejaba de
+              percibirse corto, que es la meta declarada por el Product Owner: registrar
+              un operativo en dos o tres minutos.
+
+              Se conserva la navegación por teclado, que el desplegable aportó y una
+              lista simple no tiene por qué perder.
             */
-            className="app-shell-surface app-dropdown-surface menu absolute z-10 mt-1 max-h-48 w-full flex-nowrap overflow-y-auto rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+            className="menu max-h-32 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 p-2 text-sm"
           >
             {disponibles.length === 0 && (
               <li className="p-2 text-center text-sm italic text-gray-500">

@@ -68,6 +68,16 @@ export interface PersonaElegible {
   nombres: string;
   area: AreaPersonal;
   cargo: string | null;
+  /**
+   * Si puede recibir la asignación en el horario consultado.
+   *
+   * PV-37, RESUELTO EL 2026-08-11. El endpoint devolvía solo a los aptos y quien no
+   * podía salir desaparecía de la lista sin explicación. Ahora llegan todos, y la
+   * pantalla muestra a los rechazados deshabilitados **con su motivo**.
+   */
+  elegible: boolean;
+  /** Por qué no puede, redactado por el servidor. Nulo si puede. */
+  motivo: string | null;
 }
 
 /** `APELLIDOS NOMBRES`, como se muestra en todo el sistema. */

@@ -137,13 +137,18 @@ describe("el teclado basta para usar el campo", () => {
     expect(cambios).toHaveBeenCalledWith([3]);
   });
 
-  it("Esc cierra la lista y conserva lo escrito", async () => {
+  /**
+   * CAMBIADO EL 2026-08-11. La lista dejó de ser un desplegable y está siempre a la
+   * vista, como la de `SelectorPersonal`: Escape ya no tiene nada que cerrar, así que
+   * limpia la búsqueda, que es lo que queda por deshacer sin soltar el teclado.
+   */
+  it("Esc limpia la búsqueda y la lista vuelve entera", async () => {
     render(<Montado />);
     await userEvent.type(campo(), "amc");
     await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(campo()).toHaveValue("amc");
+    expect(campo()).toHaveValue("");
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(1);
   });
 
   it("Backspace con el campo vacío quita el último token", async () => {
@@ -261,14 +266,21 @@ describe("bloqueado, no deja tocar nada", () => {
 });
 
 describe("lo que ve un lector de pantalla", () => {
-  it("es un combobox obligatorio que anuncia si está abierto", async () => {
+  it("es un combobox obligatorio con su lista siempre desplegada", () => {
+    // La lista ya no se abre ni se cierra: quien no ve la pantalla recibe la misma
+    // información que quien la ve, y las opciones están disponibles desde el principio.
     render(<Montado />);
 
     expect(campo()).toHaveAttribute("aria-required", "true");
-    expect(campo()).toHaveAttribute("aria-expanded", "false");
-
-    await userEvent.click(campo());
     expect(campo()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(0);
+  });
+
+  it("bloqueado no anuncia lista, porque no la hay", () => {
+    render(<Montado deshabilitado />);
+
+    expect(campo()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
   it("señala la opción resaltada con `aria-activedescendant`", async () => {

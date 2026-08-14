@@ -160,12 +160,18 @@ const AdminVentanasPage = () => {
   );
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Ventanas y parámetros</h1>
-        <p className="text-sm text-gray-500">
-          La configuración que gobierna el sistema: a qué hora deja de cargar cada
-          departamento y con qué umbrales se decide si una persona puede salir.
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          Administración
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Ventanas y parámetros
+        </h1>
+        <p className="page-heading-subtitle text-sm">
+          La configuración que gobierna el sistema: a qué hora deja de cargar
+          cada departamento y con qué umbrales se decide si una persona puede
+          salir.
         </p>
       </header>
 
@@ -192,15 +198,17 @@ const AdminVentanasPage = () => {
         </div>
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Ventanas de carga</h2>
-            <span className="badge badge-ghost badge-sm">
-              {cargando ? "Cargando…" : `${ventanas.length} roles`}
-            </span>
-          </div>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Ventanas de carga
+          </h2>
+          <span className="badge badge-ghost badge-sm">
+            {cargando ? "Cargando…" : `${ventanas.length} roles`}
+          </span>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <p className="text-xs text-gray-500">
             Hay una ventana por rol y no se crean ni se eliminan: eliminar una
             abriría la carga de ese rol las veinticuatro horas. Para quitar la
@@ -220,15 +228,17 @@ const AdminVentanasPage = () => {
         </div>
       </div>
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Parámetros de política</h2>
-            <span className="badge badge-ghost badge-sm">
-              {cargando ? "Cargando…" : `${parametros.length} parámetros`}
-            </span>
-          </div>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Parámetros de política
+          </h2>
+          <span className="badge badge-ghost badge-sm">
+            {cargando ? "Cargando…" : `${parametros.length} parámetros`}
+          </span>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <p className="text-xs text-gray-500">
             Cada valor rige desde el momento en que se guarda. Cambiar un umbral
             de descanso altera de inmediato a quién ofrece el sistema al armar el

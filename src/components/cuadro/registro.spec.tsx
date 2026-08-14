@@ -12,7 +12,7 @@
  * una persona no elegible **muestre su motivo** son reglas, y esas sí se afirman aquí.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -59,7 +59,8 @@ const formulario = (
   politicaVehiculo: "NO_APLICA",
   condicionanteNocturno: false,
   esPatrulla: false,
-  permiteCapturaLibre: false,
+  capturaLibrePunto: false,
+  capturaLibreTipo: false,
   orden: numero,
   areas: [{ area: "OPERATIVOS", esCompartida: false }],
   acceso,
@@ -162,6 +163,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     tipoLibre: "",
     onTipoLibreChange: vi.fn(),
     deshabilitado: false,
+    // Sin errores salvo donde la prueba los ponga: estos casos verifican la cascada.
+    errores: {},
   };
 
   it("caso 4 · sin zonal, el desplegable invita a elegirla primero", () => {
@@ -170,7 +173,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         {...propiedadesBase}
         zonalSeleccionada={null}
         onZonalChange={vi.fn()}
-        permiteCapturaLibre={false}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
       />,
     );
 
@@ -185,7 +189,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         {...propiedadesBase}
         zonalSeleccionada={null}
         onZonalChange={alElegirZonal}
-        permiteCapturaLibre={false}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
       />,
     );
 
@@ -201,7 +206,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         {...propiedadesBase}
         zonalSeleccionada={1}
         onZonalChange={vi.fn()}
-        permiteCapturaLibre={false}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
       />,
     );
     expect(screen.queryByRole("option", { name: "ADICIONALES…" })).toBeNull();
@@ -212,12 +218,118 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         {...propiedadesBase}
         zonalSeleccionada={1}
         onZonalChange={vi.fn()}
-        permiteCapturaLibre
+        capturaLibrePunto={false}
+        capturaLibreTipo
       />,
     );
     expect(
       screen.getAllByRole("option", { name: "ADICIONALES…" }).length,
     ).toBeGreaterThan(0);
+  });
+
+  /**
+   * CORREGIDO EL 2026-08-11. RN-20 es propiedad del catálogo, no del formulario: en el
+   * insumo aprobado ADICIONALES solo figura en `tiposControl`. Había una sola bandera y
+   * esta pantalla la aplicaba a los dos desplegables; ahora hay una por catálogo y cada
+   * uno consulta la suya.
+   *
+   * Las tres primeras usan la configuración real de PMO —punto sin captura libre, tipo
+   * con ella—; la cuarta prueba que el comportamiento **lo decide el dato** y no una
+   * regla escrita en el código.
+   */
+  describe("ADICIONALES solo donde su catálogo lo prevé", () => {
+    it("el punto de encuentro no lo ofrece cuando su catálogo no lo prevé", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          capturaLibrePunto={false}
+          capturaLibreTipo
+        />,
+      );
+
+      const punto = screen.getByLabelText(/Punto de encuentro/);
+      expect(
+        within(punto).queryByRole("option", { name: "ADICIONALES…" }),
+      ).toBeNull();
+    });
+
+    it("el tipo de control sí lo ofrece", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          capturaLibrePunto={false}
+          capturaLibreTipo
+        />,
+      );
+
+      const tipo = screen.getByLabelText(/Tipo de control/);
+      expect(
+        within(tipo).getByRole("option", { name: "ADICIONALES…" }),
+      ).toBeInTheDocument();
+    });
+
+    /**
+     * La prueba que sostiene la corrección del modelo: que el punto no ofrezca
+     * ADICIONALES **no está escrito en el código**, sale del dato. Hoy la bandera es
+     * falsa en los nueve formularios del insumo; si el negocio habilitara un catálogo,
+     * bastaría sembrarla. Sin esta prueba, nada distinguiría la corrección de haber
+     * borrado la opción a mano.
+     */
+    it("si su catálogo lo previera, el punto sí lo ofrecería", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          capturaLibrePunto
+          capturaLibreTipo={false}
+        />,
+      );
+
+      const punto = screen.getByLabelText(/Punto de encuentro/);
+      const tipo = screen.getByLabelText(/Tipo de control/);
+
+      expect(
+        within(punto).getByRole("option", { name: "ADICIONALES…" }),
+      ).toBeInTheDocument();
+      expect(
+        within(tipo).queryByRole("option", { name: "ADICIONALES…" }),
+      ).toBeNull();
+    });
+
+    it("sin puntos configurados lo dice y no deja elegir", () => {
+      // Es el caso de PMO mientras PV-01 siga sin entregarse: la zonal está elegida y el
+      // catálogo vuelve vacío. Antes ofrecía ADICIONALES; ahora nombra el motivo.
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          puntos={[]}
+          capturaLibrePunto={false}
+          capturaLibreTipo
+        />,
+      );
+
+      const punto = screen.getByLabelText(/Punto de encuentro/);
+      expect(punto).toBeDisabled();
+      expect(punto).toHaveTextContent("No hay puntos configurados");
+
+      const aviso = screen.getByRole("status");
+      expect(aviso).toHaveTextContent(
+        "El administrador puede cargarlos en Catálogos del cuadro.",
+      );
+      // Va como aviso, con la misma composición que el rechazo del personal, y no como
+      // pie de campo: junto a un desplegable deshabilitado pasaba desapercibido.
+      expect(aviso).toHaveClass("alert");
+    });
   });
 
   it("caso 5 · elegido ADICIONALES, aparece el campo de texto libre", () => {
@@ -227,13 +339,100 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         zonalSeleccionada={1}
         onZonalChange={vi.fn()}
         puntoSeleccionado="ADICIONALES"
-        permiteCapturaLibre
+        capturaLibrePunto={false}
+        capturaLibreTipo
       />,
     );
 
     expect(
       screen.getByPlaceholderText("Escriba el punto de encuentro"),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * CORREGIDO EL 2026-08-11. Los cinco campos llevaban asterisco de obligatorio y no
+   * decían nada al faltar: Formik detenía el envío, la petición no salía del navegador y
+   * la pantalla no cambiaba. Se manifestó en un formulario sin puntos cargados, donde la
+   * única salida es la captura libre. Estas pruebas fijan que el motivo se vea.
+   */
+  describe("el motivo del rechazo se muestra, no se calla", () => {
+    it("el error del punto aparece bajo su control", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          capturaLibrePunto={false}
+          capturaLibreTipo
+          errores={{ punto: "Elija el punto de encuentro." }}
+        />,
+      );
+
+      // El nombre accesible de un `role="alert"` no sale de su texto, así que se
+      // comprueba el contenido: lo que importa es que el funcionario lo lea.
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Elija el punto de encuentro.",
+      );
+    });
+
+    it("el control queda marcado como inválido y apunta a su mensaje", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={null}
+          onZonalChange={vi.fn()}
+          capturaLibrePunto={false}
+          capturaLibreTipo={false}
+          errores={{ zonal: "Elija al menos una zonal." }}
+        />,
+      );
+
+      const zonal = screen.getByLabelText(/Zonal/);
+      expect(zonal).toHaveAttribute("aria-invalid", "true");
+      expect(zonal).toHaveAttribute("aria-describedby", "zonal-error");
+    });
+
+    it("sin error no se pinta nada ni se marca el control", () => {
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          capturaLibrePunto={false}
+          capturaLibreTipo
+          errores={{}}
+        />,
+      );
+
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByLabelText(/Zonal/)).toHaveAttribute(
+        "aria-invalid",
+        "false",
+      );
+    });
+
+    it("el campo de captura libre también explica por qué falta", () => {
+      // Es el caso que destapó el defecto: sin puntos en el catálogo, ADICIONALES es la
+      // única vía, y dejarlo vacío bloqueaba el envío en silencio.
+      render(
+        <SelectorZonalPunto
+          {...propiedadesBase}
+          zonalSeleccionada={1}
+          onZonalChange={vi.fn()}
+          puntoSeleccionado="ADICIONALES"
+          capturaLibrePunto={false}
+          capturaLibreTipo
+          errores={{ puntoLibre: "Escriba el punto de encuentro adicional." }}
+        />,
+      );
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Escriba el punto de encuentro adicional.",
+      );
+      expect(
+        screen.getByLabelText("Punto de encuentro adicional"),
+      ).toHaveAttribute("aria-invalid", "true");
+    });
   });
 });
 
@@ -251,6 +450,8 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       nombres: "MARIA",
       area: "GENERAL",
       cargo: "Agente",
+      elegible: true,
+      motivo: null,
     },
     {
       id: 2,
@@ -258,6 +459,8 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       nombres: "FERNANDO",
       area: "GENERAL",
       cargo: null,
+      elegible: true,
+      motivo: null,
     },
   ];
 
@@ -344,6 +547,64 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       screen.getByRole("button", { name: "Retirar a SEGOVIA MARIA" }),
     );
     expect(retirar).toHaveBeenCalledWith(1);
+  });
+
+  /**
+   * PV-37, RESUELTO EL 2026-08-11. Quien no puede salir **aparece** con su motivo en vez
+   * de desaparecer de la lista. El motivo lo redacta el servidor y se muestra tal cual.
+   */
+  describe("quien no puede salir aparece, con su motivo", () => {
+    const MOTIVO =
+      "BENAVIDES FERNANDO ya está asignada al operativo OCF-001-12-AGO-2026 de 08H00 A 14H30, que se cruza con este horario.";
+
+    const conRechazo = () =>
+      render(
+        <SelectorPersonal
+          candidatos={[
+            candidatos[0],
+            { ...candidatos[1], elegible: false, motivo: MOTIVO },
+          ]}
+          cargando={false}
+          agregadas={[]}
+          onAgregar={vi.fn()}
+          onRetirar={vi.fn()}
+          deshabilitado={false}
+          avisoRechazo={null}
+        />,
+      );
+
+    it("sigue en la lista en lugar de desaparecer", () => {
+      conRechazo();
+
+      expect(
+        screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("muestra el motivo del servidor sin reescribirlo", () => {
+      conRechazo();
+
+      expect(screen.getByText(MOTIVO)).toBeInTheDocument();
+    });
+
+    it("no se puede elegir, y quien sí puede sigue disponible", () => {
+      conRechazo();
+
+      expect(
+        screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: /SEGOVIA MARIA/ }),
+      ).toBeEnabled();
+    });
+
+    it("el motivo también viaja en el title, para listas largas", () => {
+      conRechazo();
+
+      expect(
+        screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+      ).toHaveAttribute("title", MOTIVO);
+    });
   });
 });
 

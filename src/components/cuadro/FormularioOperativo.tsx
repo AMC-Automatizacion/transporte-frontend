@@ -80,6 +80,15 @@ type FormularioOperativoProps = {
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
   onZonalElegida: (zonalId: number | null) => void;
+  /**
+   * Avisa del horario en cuanto se elige, para que la lista de personal se pida con él.
+   *
+   * SIN ESTO EL SERVIDOR NO PUEDE FILTRAR. `GET /personal/elegible` aplica las seis
+   * reglas de descanso **solo si recibe el horario**; sin él únicamente puede descartar
+   * por área y por ausencia. La pantalla lo pedía sin horario, así que ofrecía a gente
+   * ya ocupada y el cruce solo aparecía al asignar, con el operativo ya creado.
+   */
+  onHorarioElegido: (horaInicio: string, horaFin: string) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -113,6 +122,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalElegida,
+  onHorarioElegido,
   candidatos,
   cargandoPersonal,
   personalAgregado,
@@ -156,7 +166,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 }`}
                 value={values.horaInicio}
                 disabled={bloqueado}
-                onChange={(e) => void setFieldValue("horaInicio", e.target.value)}
+                onChange={(e) => {
+                  void setFieldValue("horaInicio", e.target.value);
+                  onHorarioElegido(e.target.value, values.horaFin);
+                }}
               >
                 <option value="">Seleccionar…</option>
                 {horasSeleccionables().map((hora) => (
@@ -193,7 +206,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 }`}
                 value={values.horaFin}
                 disabled={bloqueado}
-                onChange={(e) => void setFieldValue("horaFin", e.target.value)}
+                onChange={(e) => {
+                  void setFieldValue("horaFin", e.target.value);
+                  onHorarioElegido(values.horaInicio, e.target.value);
+                }}
               >
                 <option value="">Seleccionar…</option>
                 {horasSeleccionables().map((hora) => (
@@ -255,8 +271,23 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               onTipoLibreChange={(texto) =>
                 void setFieldValue("tipoLibre", texto)
               }
-              permiteCapturaLibre={catalogos?.permiteCapturaLibre ?? false}
+              capturaLibrePunto={catalogos?.capturaLibrePunto ?? false}
+              capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
               deshabilitado={bloqueado}
+              /*
+               * Un error se muestra cuando el campo se tocó, y al enviar Formik marca
+               * como tocados todos: es el momento en que hacen falta. Mismo criterio
+               * que `horaInicio` y `horaFin`, unas líneas más arriba.
+               */
+              errores={{
+                zonal: touched.zonalId ? errors.zonalId : undefined,
+                punto: touched.punto ? errors.punto : undefined,
+                puntoLibre: touched.puntoLibre ? errors.puntoLibre : undefined,
+                tipoControl: touched.tipoControl
+                  ? errors.tipoControl
+                  : undefined,
+                tipoLibre: touched.tipoLibre ? errors.tipoLibre : undefined,
+              }}
             />
 
             {/*
@@ -264,6 +295,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               largos se partían dentro de la caja y añadir la quinta institución exigía
               Ctrl+clic. La validación y el valor que sube a Formik no cambiaron: sigue
               siendo `institucionesIds: number[]`.
+
+              OCUPA UNA COLUMNA, como el resto de los campos. Estuvo a dos el 2026-08-11,
+              cuando la lista pasó a verse siempre: con la lista más baja ya no hace falta
+              el ancho doble, y a dos columnas descuadraba la rejilla.
             */}
             <SelectorTokens
               id="instituciones"

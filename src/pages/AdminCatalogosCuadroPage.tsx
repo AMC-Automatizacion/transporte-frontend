@@ -216,10 +216,15 @@ const AdminCatalogosCuadroPage = () => {
   const cargando = catalogos.cargando || cargandoFormularios;
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Catálogos del cuadro</h1>
-        <p className="text-sm text-gray-500">
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          Administración
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Catálogos del cuadro
+        </h1>
+        <p className="page-heading-subtitle text-sm">
           Puntos de encuentro, tipos de control e instituciones de cada
           formulario. De aquí salen las opciones del registro de operativos.
         </p>

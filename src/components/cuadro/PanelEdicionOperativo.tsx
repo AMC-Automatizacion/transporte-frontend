@@ -45,6 +45,8 @@ type PanelEdicionOperativoProps = {
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
   onZonalElegida: (zonalId: number | null) => void;
+  /** Ver `FormularioOperativo`: la lista de personal se pide con el horario. */
+  onHorarioElegido: (horaInicio: string, horaFin: string) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -67,6 +69,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalElegida,
+  onHorarioElegido,
   candidatos,
   cargandoPersonal,
   onAgregarPersona,
@@ -90,21 +93,21 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   );
 
   return (
-    <div className="card bg-base-100 shadow-sm">
-      <div className="card-body gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="card-title text-base">
-            Editando {operativo.identificador}
-          </h2>
-          {/* El color del banner lo entrega el servidor (regla 3 de CLAUDE.md). */}
-          <span
-            className="badge badge-sm text-white"
-            style={{ backgroundColor: operativo.formulario.colorFondo }}
-          >
-            {operativo.formulario.numero}. {operativo.formulario.nombre}
-          </span>
-        </div>
+    <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          Editando {operativo.identificador}
+        </h2>
+        {/* El color del banner lo entrega el servidor (regla 3 de CLAUDE.md). */}
+        <span
+          className="badge badge-sm text-white"
+          style={{ backgroundColor: operativo.formulario.colorFondo }}
+        >
+          {operativo.formulario.numero}. {operativo.formulario.nombre}
+        </span>
+      </div>
 
+      <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
         {/* RN-13: el identificador no cambia al editar, y conviene que se vea. */}
         <p className="text-xs text-gray-500">
           El identificador y el secuencial no cambian al editar. El personal se
@@ -117,6 +120,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           puntos={puntos}
           cargandoPuntos={cargandoPuntos}
           onZonalElegida={onZonalElegida}
+          onHorarioElegido={onHorarioElegido}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           personalAgregado={personalAgregado}

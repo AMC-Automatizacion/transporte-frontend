@@ -52,7 +52,7 @@ import type {
 } from "../interfaces/Transporte.ts";
 import { TransporteService } from "../services/transporte.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { DatetimeUtil } from "../utils/datetime.util.ts";
+import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { paginar } from "../utils/listadoOperativos.util.ts";
 import {
   coincideEnBandeja,
@@ -62,8 +62,14 @@ import {
 import { momentoRespectoDeVentana } from "../utils/ventanaCarga.util.ts";
 
 const AsignacionTransportePage = () => {
-  /** Igual que en P-01 y P-02: en hora local, no en UTC. */
-  const fecha = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
+  /**
+   * La misma jornada que arma P-01: la del **día siguiente**, y se puede cambiar.
+   *
+   * La DAF asigna esta tarde el transporte de los operativos de mañana, sobre el mismo
+   * cuadro que los departamentos acaban de cargar. Fijar hoy dejaba la bandeja vacía
+   * sin explicar por qué. Ver `jornada.util.ts`.
+   */
+  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
   const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
   const ventana = useVentanaCarga();
@@ -173,6 +179,20 @@ const AsignacionTransportePage = () => {
     [cargarBandeja],
   );
 
+  /**
+   * Cambiar de jornada cierra el panel y vuelve a la primera página.
+   *
+   * El operativo seleccionado es de la bandeja que se abandona: dejarlo abierto mientras
+   * detrás se carga otra jornada permitiría asignar conductor a un operativo que ya no
+   * está en pantalla.
+   */
+  const cambiarJornada = useCallback((nueva: string) => {
+    setFecha(nueva);
+    setSeleccionado(null);
+    setAvisoPanel(null);
+    setPagina(0);
+  }, []);
+
   const asignar = useCallback(
     async (conductorId: number, vehiculoId: number) => {
       if (!seleccionado) return;
@@ -222,13 +242,43 @@ const AsignacionTransportePage = () => {
   }, [seleccionado, alResolver]);
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Asignación de transporte</h1>
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          DAF
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Asignación de transporte
+        </h1>
         <CamposCalculados
           cuadro={cuadro}
           cargando={cargandoCuadro}
         />
+
+        {/* La misma jornada que P-01, y por el mismo motivo: una bandeja vacía puede
+            serlo porque no hay pendientes o porque se está mirando el día equivocado. */}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="form-control">
+            <label
+              className="label"
+              htmlFor="fechaCuadro"
+            >
+              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+                Fecha de la jornada
+              </span>
+            </label>
+            <input
+              id="fechaCuadro"
+              type="date"
+              className="input input-bordered input-sm"
+              value={fecha}
+              onChange={(evento) => cambiarJornada(evento.target.value)}
+            />
+            <span className="label-text-alt">
+              Se propone la jornada del día siguiente.
+            </span>
+          </div>
+        </div>
       </header>
 
       {/* La regla, dicha además de mostrada. FASE5 §4.2. */}
@@ -294,25 +344,27 @@ const AsignacionTransportePage = () => {
         />
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Planificaciones recibidas</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <IndicadorFlota
-                capacidad={capacidad}
-                cargando={cargando}
-              />
-              <span className="badge badge-ghost badge-sm">
-                {cargando
-                  ? "Cargando…"
-                  : `${pendientes.length} ${
-                      pendientes.length === 1 ? "pendiente" : "pendientes"
-                    }`}
-              </span>
-            </div>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Planificaciones recibidas
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <IndicadorFlota
+              capacidad={capacidad}
+              cargando={cargando}
+            />
+            <span className="badge badge-ghost badge-sm">
+              {cargando
+                ? "Cargando…"
+                : `${pendientes.length} ${
+                    pendientes.length === 1 ? "pendiente" : "pendientes"
+                  }`}
+            </span>
           </div>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"

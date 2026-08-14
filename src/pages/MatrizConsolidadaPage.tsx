@@ -140,54 +140,32 @@ const MatrizConsolidadaPage = () => {
   const sinOperativos = (cabecera?.totalOperativos ?? 0) === 0;
 
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Matriz Consolidada del Día</h1>
+    <section className="app-page-shell">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-1">
+          {/* El antetítulo dice de quién es la pantalla. En un sistema cuyo encargo nació
+              del aislamiento de la información, esa línea no es adorno. */}
+          <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+            Dirección
+          </p>
+          <h1 className="page-heading-title text-2xl font-semibold">
+            Matriz Consolidada del Día
+          </h1>
+          <p className="page-heading-subtitle text-sm">
+            El compilado de los nueve formularios. Ningún otro perfil lo ve
+            completo.
+          </p>
+        </div>
 
-        {cabecera && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="badge badge-ghost badge-sm">
-              {cabecera.ordenTrabajo}
-            </span>
-            <span className="badge badge-ghost badge-sm">
-              {cabecera.fechaNatural}
-            </span>
-            <span className="badge badge-ghost badge-sm">
-              Semana {cabecera.nroSemana} de {cabecera.anioSemana}
-            </span>
-            {/* El estado lleva color **y** palabra (regla 6). */}
-            <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
-              {estado}
-            </span>
-            <span className="badge badge-ghost badge-sm">
-              {cabecera.totalOperativos} operativos
-            </span>
-            <span
-              className={`badge badge-sm ${
-                cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
-              }`}
-            >
-              {cabecera.totalAlertas} alertas
-            </span>
-            {cabecera.flota && (
-              <span
-                className={`badge badge-sm ${
-                  cabecera.flota.hayAdvertencia ? "badge-error" : "badge-ghost"
-                }`}
-              >
-                Flota {cabecera.flota.requeridos}/{cabecera.flota.declarados}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="app-page-header-actions flex">
           <div className="form-control">
             <label
               className="label"
               htmlFor="fechaMatriz"
             >
-              <span className="label-text font-medium">Fecha del cuadro</span>
+              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+                Fecha del cuadro
+              </span>
             </label>
             <input
               id="fechaMatriz"
@@ -202,6 +180,43 @@ const MatrizConsolidadaPage = () => {
           </div>
         </div>
       </header>
+
+      {cabecera && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="badge badge-ghost badge-sm">
+            {cabecera.ordenTrabajo}
+          </span>
+          <span className="badge badge-ghost badge-sm">
+            {cabecera.fechaNatural}
+          </span>
+          <span className="badge badge-ghost badge-sm">
+            Semana {cabecera.nroSemana} de {cabecera.anioSemana}
+          </span>
+          {/* El estado lleva color **y** palabra (regla 6). */}
+          <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
+            {estado}
+          </span>
+          <span className="badge badge-ghost badge-sm">
+            {cabecera.totalOperativos} operativos
+          </span>
+          <span
+            className={`badge badge-sm ${
+              cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
+            }`}
+          >
+            {cabecera.totalAlertas} alertas
+          </span>
+          {cabecera.flota && (
+            <span
+              className={`badge badge-sm ${
+                cabecera.flota.hayAdvertencia ? "badge-error" : "badge-ghost"
+              }`}
+            >
+              Flota {cabecera.flota.requeridos}/{cabecera.flota.declarados}
+            </span>
+          )}
+        </div>
+      )}
 
       {sinJornada && (
         <div className="alert alert-info">
@@ -235,50 +250,52 @@ const MatrizConsolidadaPage = () => {
         </div>
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Matriz consolidada</h2>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Matriz consolidada
+          </h2>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {matriz && (
-                <FiltroFormulario
-                  secciones={matriz.secciones}
-                  seleccionado={formulario}
-                  onSeleccionar={setFormulario}
-                />
-              )}
+          <div className="flex flex-wrap items-center gap-2">
+            {matriz && (
+              <FiltroFormulario
+                secciones={matriz.secciones}
+                seleccionado={formulario}
+                onSeleccionar={setFormulario}
+              />
+            )}
 
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => void exportar()}
-                disabled={!matriz || sinOperativos || exportando}
-                title={
-                  sinOperativos
-                    ? "No hay operativos que exportar en esta jornada."
-                    : undefined
-                }
-              >
-                {exportando ? "Exportando…" : "Exportar PDF"}
-              </button>
+            <button
+              type="button"
+              className="btn btn-sm app-modules-panel-action"
+              onClick={() => void exportar()}
+              disabled={!matriz || sinOperativos || exportando}
+              title={
+                sinOperativos
+                  ? "No hay operativos que exportar en esta jornada."
+                  : undefined
+              }
+            >
+              {exportando ? "Exportando…" : "Exportar PDF"}
+            </button>
 
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => setConfirmandoCierre(true)}
-                disabled={!matriz || cerrado || cerrando}
-                title={
-                  cerrado
-                    ? "El cuadro ya fue cerrado."
-                    : "Cerrar habilita la emisión de órdenes de servicio."
-                }
-              >
-                {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn-sm app-modules-panel-action"
+              onClick={() => setConfirmandoCierre(true)}
+              disabled={!matriz || cerrado || cerrando}
+              title={
+                cerrado
+                  ? "El cuadro ya fue cerrado."
+                  : "Cerrar habilita la emisión de órdenes de servicio."
+              }
+            >
+              {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
+            </button>
           </div>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <TablaMatriz
             secciones={secciones}
             mensajeVacio={
