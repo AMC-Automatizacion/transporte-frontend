@@ -145,9 +145,14 @@ const OrdenesServicioPage = () => {
   const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Órdenes de servicio</h1>
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          Dirección
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Órdenes de servicio
+        </h1>
 
         {cabecera && (
           <div className="flex flex-wrap items-center gap-2">
@@ -168,7 +173,9 @@ const OrdenesServicioPage = () => {
             className="label"
             htmlFor="fechaOrdenes"
           >
-            <span className="label-text font-medium">Fecha del cuadro</span>
+            <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              Fecha del cuadro
+            </span>
           </label>
           <input
             id="fechaOrdenes"
@@ -211,10 +218,14 @@ const OrdenesServicioPage = () => {
         </div>
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <h2 className="card-title text-base">Operativos de la jornada</h2>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Operativos de la jornada
+          </h2>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <div className="overflow-x-auto">
             <table className="table table-sm">
               <thead>
@@ -288,32 +299,32 @@ const OrdenesServicioPage = () => {
       </div>
 
       {seleccionado && (
-        <div className="card bg-base-100 shadow-sm">
-          <div className="card-body gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="card-title text-base">
-                Órdenes de {seleccionado.identificador}
-              </h2>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setSeleccionado(null)}
-                  disabled={emitiendo}
-                >
-                  Cerrar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => setConfirmando(true)}
-                  disabled={emitiendo || !cuadroCerrado}
-                >
-                  {emitidas.length > 0 ? "Reemitir órdenes" : "Emitir órdenes"}
-                </button>
-              </div>
+        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+              Órdenes de {seleccionado.identificador}
+            </h2>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={() => setSeleccionado(null)}
+                disabled={emitiendo}
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={() => setConfirmando(true)}
+                disabled={emitiendo || !cuadroCerrado}
+              >
+                {emitidas.length > 0 ? "Reemitir órdenes" : "Emitir órdenes"}
+              </button>
             </div>
+          </div>
 
+          <div className="app-data-panel-body flex flex-col gap-3 px-4 pb-4 pt-3 md:px-6">
             {cargandoEmitidas ? (
               <span className="badge badge-ghost badge-sm">
                 Consultando lo emitido…

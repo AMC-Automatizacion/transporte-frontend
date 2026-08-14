@@ -39,6 +39,7 @@ import {
 import Paginacion from "../components/common/Paginacion.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
+import { useUser } from "../hooks/useUser.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../interfaces/Personal.ts";
@@ -67,6 +68,9 @@ import {
 const TAMANIO_MAXIMO_SERVIDOR = 200;
 
 const MisOperativosPage = () => {
+  /** El antetítulo nombra al departamento dueño de estos formularios. */
+  const { user } = useUser();
+
   /** Igual que en P-01: `formatDate` usa el huso del navegador; `toISOString` adelantaría
    *  la fecha un día a partir de las 19H00 en Quito. */
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
@@ -382,9 +386,14 @@ const MisOperativosPage = () => {
   const filtrando = hayFiltrosActivos(filtros);
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Mis operativos</h1>
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          {user?.rolName ?? "Departamento"}
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Mis operativos
+        </h1>
         <CamposCalculados
           cuadro={cuadro}
           cargando={cargandoCuadro}
@@ -396,7 +405,9 @@ const MisOperativosPage = () => {
               className="label"
               htmlFor="fechaCuadro"
             >
-              <span className="label-text font-medium">Fecha del cuadro</span>
+              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+                Fecha del cuadro
+              </span>
             </label>
             <input
               id="fechaCuadro"
@@ -479,17 +490,19 @@ const MisOperativosPage = () => {
         />
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Operativos registrados</h2>
-            <span className="badge badge-ghost badge-sm">
-              {cargando
-                ? "Cargando…"
-                : `${coincidentes.length} de ${operativos.length} registros`}
-            </span>
-          </div>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Operativos registrados
+          </h2>
+          <span className="badge badge-ghost badge-sm">
+            {cargando
+              ? "Cargando…"
+              : `${coincidentes.length} de ${operativos.length} registros`}
+          </span>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <TablaOperativos
             operativos={pagina0.filas}
             columnas={COLUMNAS_LISTADO}

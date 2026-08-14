@@ -242,9 +242,14 @@ const AsignacionTransportePage = () => {
   }, [seleccionado, alResolver]);
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Asignación de transporte</h1>
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          DAF
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Asignación de transporte
+        </h1>
         <CamposCalculados
           cuadro={cuadro}
           cargando={cargandoCuadro}
@@ -258,7 +263,9 @@ const AsignacionTransportePage = () => {
               className="label"
               htmlFor="fechaCuadro"
             >
-              <span className="label-text font-medium">Fecha de la jornada</span>
+              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+                Fecha de la jornada
+              </span>
             </label>
             <input
               id="fechaCuadro"
@@ -337,25 +344,27 @@ const AsignacionTransportePage = () => {
         />
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title text-base">Planificaciones recibidas</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <IndicadorFlota
-                capacidad={capacidad}
-                cargando={cargando}
-              />
-              <span className="badge badge-ghost badge-sm">
-                {cargando
-                  ? "Cargando…"
-                  : `${pendientes.length} ${
-                      pendientes.length === 1 ? "pendiente" : "pendientes"
-                    }`}
-              </span>
-            </div>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Planificaciones recibidas
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <IndicadorFlota
+              capacidad={capacidad}
+              cargando={cargando}
+            />
+            <span className="badge badge-ghost badge-sm">
+              {cargando
+                ? "Cargando…"
+                : `${pendientes.length} ${
+                    pendientes.length === 1 ? "pendiente" : "pendientes"
+                  }`}
+            </span>
           </div>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"

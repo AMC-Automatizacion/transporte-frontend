@@ -116,22 +116,22 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
   const vigente = ausenciaVigente(ausencias, hoy);
 
   return (
-    <div className="card bg-base-100 shadow-sm">
-      <div className="card-body gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="card-title text-base">
-            Ausencias de {nombreCompleto(funcionario)}
-          </h2>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onCerrar}
-            disabled={guardando}
-          >
-            Cerrar
-          </button>
-        </div>
+    <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          Ausencias de {nombreCompleto(funcionario)}
+        </h2>
+        <button
+          type="button"
+          className="btn btn-sm app-modules-panel-action"
+          onClick={onCerrar}
+          disabled={guardando}
+        >
+          Cerrar
+        </button>
+      </div>
 
+      <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
         {vigente && (
           <div className="alert alert-warning">
             <span>

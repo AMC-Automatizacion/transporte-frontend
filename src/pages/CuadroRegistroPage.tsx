@@ -41,6 +41,7 @@ import ModalExito from "../components/common/ModalExito.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
+import { useUser } from "../hooks/useUser.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import {
@@ -74,6 +75,9 @@ const RECHAZOS_DE_PERSONAL = [
 ];
 
 const CuadroRegistroPage = () => {
+  /** El antetítulo nombra al departamento dueño de estos formularios. */
+  const { user } = useUser();
+
   /**
    * La jornada que se registra es la del **día siguiente**, y se puede cambiar.
    *
@@ -361,9 +365,14 @@ const CuadroRegistroPage = () => {
   );
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Registro de operativo</h1>
+        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          {user?.rolName ?? "Departamento"}
+        </p>
+        <h1 className="page-heading-title text-2xl font-semibold">
+          Registro de operativo
+        </h1>
         <CamposCalculados
           cuadro={cuadro}
           cargando={cargandoCuadro}
@@ -377,7 +386,9 @@ const CuadroRegistroPage = () => {
               className="label"
               htmlFor="fechaCuadro"
             >
-              <span className="label-text font-medium">Fecha de la jornada</span>
+              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+                Fecha de la jornada
+              </span>
             </label>
             <input
               id="fechaCuadro"
@@ -448,10 +459,14 @@ const CuadroRegistroPage = () => {
         </div>
       )}
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-4">
-          <h2 className="card-title text-base">Formulario</h2>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Formulario
+          </h2>
+        </div>
 
+        <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
           {cargandoFormularios ? (
             <span className="badge badge-ghost badge-sm">
               Cargando formularios…
@@ -510,9 +525,14 @@ const CuadroRegistroPage = () => {
         </div>
       </div>
 
-      <div className="card bg-base-100 shadow-sm">
-        <div className="card-body gap-3">
-          <h2 className="card-title text-base">Registrados en esta sesión</h2>
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            Registrados en esta sesión
+          </h2>
+        </div>
+
+        <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
           <TablaOperativos operativos={registrados} />
         </div>
       </div>
