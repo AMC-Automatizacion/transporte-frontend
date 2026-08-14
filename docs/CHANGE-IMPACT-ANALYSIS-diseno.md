@@ -6,10 +6,11 @@ del manual Nueva Imagen 2025 (`skills/diseno-sigoc`).»
 **Estado.** Aprobado e implementado el 14-AGO-2026, en los commits `0a8a122` —tipografía— y
 `580195b` —composición de las nueve pantallas—, sobre `base/cuadro-colores`.
 
-De las cuatro decisiones del §5 se resolvieron tres: Montserrat se aloja en el repositorio, el
-antetítulo nombra al perfil, y se empezó por la Matriz Consolidada antes de propagar. **La cuarta
-sigue abierta**: `rounded-3xl` frente a «cajas rectas» del manual. Mientras no se resuelva se
-conserva el inventario aprobado.
+**Las cuatro decisiones del §5 quedaron resueltas.** Montserrat se aloja en el repositorio; el
+antetítulo nombra al perfil; se empezó por la Matriz Consolidada antes de propagar; y el radio de
+las cajas baja de `rounded-3xl` a `rounded-md` —24 px a 6 px— después de comparar en pantalla los
+tres valores. Es la lectura que acerca la interfaz a las «cajas rectas» del manual sin llegar a la
+caja literal, que dejaba el contenido con aspecto de hoja de cálculo.
 
 **Fecha.** 14-AGO-2026 · Rama `base/cuadro-colores`
 
@@ -149,9 +150,19 @@ borde, la sombra y el comportamiento en tema oscuro.
 ### 3.4 Cajas rectas
 
 El manual pide **cajas rectas, no formas orgánicas**. El inventario §2.2 especifica
-`rounded-3xl` para el panel de datos, que es un radio generoso. Hay contradicción entre el
-manual de marca y el inventario aprobado, y **no la resuelvo por mi cuenta**: es el punto 4 de
-las decisiones que le pido abajo.
+`rounded-3xl` para el panel de datos, que es un radio generoso. La contradicción entre el manual
+de marca y el inventario aprobado **se resolvió mirándola**: se prepararon los tres valores —24,
+6 y 0 píxeles— y se compararon en la aplicación levantada, sobre las pantallas que más paneles
+apilan.
+
+Queda en **`rounded-md`, 6 px**. Con 24 px los paneles se leían como tarjetas sueltas; con 0 px la
+pantalla perdía la separación entre bloques y el conjunto se acercaba a una hoja de cálculo. La
+banda azul marino de cabecera acompaña con `calc(0.375rem - 1px)`, porque su radio se calcula
+para encajar dentro del borde del panel.
+
+**El marco de la aplicación conserva sus 24 px** —barra lateral, panel de alertas y panel de
+perfil—. Alinearlo con los paneles de contenido es una decisión de mayor alcance que ésta y no se
+tomó aquí.
 
 ### 3.5 Lo que no se toca
 
