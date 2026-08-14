@@ -24,7 +24,7 @@
  * sistema falla y termina pidiéndola por WhatsApp, que es el canal que se quiere cerrar.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
@@ -85,6 +85,16 @@ const MisOperativosPage = () => {
   const [tamanio, setTamanio] = useState(10);
 
   const [editando, setEditando] = useState<Operativo | null>(null);
+  /**
+   * Horario en edición, mientras se cambia en el formulario. Nulo mientras no se toque:
+   * entonces manda el del operativo. Ver el efecto de candidatos.
+   */
+  const [horarioEditado, setHorarioEditado] = useState<{
+    inicio: string;
+    fin: string;
+  } | null>(null);
+  /** Operativo de la última consulta de personal. Ver el efecto de candidatos. */
+  const operativoConsultado = useRef<number | null>(null);
   const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
   const [procesando, setProcesando] = useState(false);
 
@@ -153,7 +163,27 @@ const MisOperativosPage = () => {
     if (zonalEnEdicion) void cargarPuntosDeZonal(zonalEnEdicion);
   }, [zonalEnEdicion, cargarPuntosDeZonal]);
 
-  /** Los candidatos dependen del formulario del operativo que se edita. */
+  /**
+   * Los candidatos dependen del formulario **y del horario** del operativo que se edita.
+   *
+   * CORREGIDO EL 2026-08-11, igual que en P-01. Sin el horario el servidor solo descarta
+   * por área y por ausencia, así que ofrecía a personas ya ocupadas en otro operativo del
+   * mismo día. Aquí el horario se conoce desde el principio —lo trae el operativo— y se
+   * actualiza si se cambia en el formulario.
+   */
+  const horario = horarioEditado ?? {
+    inicio: editando?.horaInicio ?? "",
+    fin: editando?.horaFin ?? "",
+  };
+
+  // Abrir otro operativo —o cerrar el panel— descarta el horario que se estaba editando:
+  // manda otra vez el del operativo. Se observa el identificador y no el objeto, que
+  // cambia de identidad cada vez que se agrega personal.
+  const idEnEdicion = editando?.id ?? null;
+  useEffect(() => {
+    setHorarioEditado(null);
+  }, [idEnEdicion]);
+
   useEffect(() => {
     if (!editando) {
       setCandidatos([]);
@@ -161,11 +191,26 @@ const MisOperativosPage = () => {
     }
 
     let vigente = true;
-    setCargandoPersonal(true);
+
+    // Recarga silenciosa al cambiar el horario, igual que en P-01: solo abrir otro
+    // operativo vacía la lista y muestra «Consultando…». Ver el comentario de esa
+    // pantalla para el porqué.
+    const cambioDePoblacion = operativoConsultado.current !== editando.id;
+    operativoConsultado.current = editando.id;
+
+    if (cambioDePoblacion) {
+      setCandidatos([]);
+      setCargandoPersonal(true);
+    }
+
+    const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
 
     PersonalService.consultarElegibles({
       formulario: editando.formulario.codigo,
       inicio: fecha,
+      ...(conHorario
+        ? { horaInicio: horario.inicio, horaFin: horario.fin }
+        : {}),
     })
       .then((personas) => {
         if (vigente) setCandidatos(personas);
@@ -180,7 +225,7 @@ const MisOperativosPage = () => {
     return () => {
       vigente = false;
     };
-  }, [editando, fecha]);
+  }, [editando, fecha, horario.inicio, horario.fin]);
 
   const coincidentes = useMemo(
     () => filtrarOperativos(operativos, filtros),
@@ -419,6 +464,9 @@ const MisOperativosPage = () => {
             }
             void catalogos.cargarPuntosDeZonal(zonalId);
           }}
+          onHorarioElegido={(inicio, fin) =>
+            setHorarioEditado({ inicio, fin })
+          }
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           onAgregarPersona={(persona) => void agregarPersona(persona)}

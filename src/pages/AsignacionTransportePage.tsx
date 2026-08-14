@@ -52,7 +52,7 @@ import type {
 } from "../interfaces/Transporte.ts";
 import { TransporteService } from "../services/transporte.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { DatetimeUtil } from "../utils/datetime.util.ts";
+import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { paginar } from "../utils/listadoOperativos.util.ts";
 import {
   coincideEnBandeja,
@@ -62,8 +62,14 @@ import {
 import { momentoRespectoDeVentana } from "../utils/ventanaCarga.util.ts";
 
 const AsignacionTransportePage = () => {
-  /** Igual que en P-01 y P-02: en hora local, no en UTC. */
-  const fecha = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
+  /**
+   * La misma jornada que arma P-01: la del **día siguiente**, y se puede cambiar.
+   *
+   * La DAF asigna esta tarde el transporte de los operativos de mañana, sobre el mismo
+   * cuadro que los departamentos acaban de cargar. Fijar hoy dejaba la bandeja vacía
+   * sin explicar por qué. Ver `jornada.util.ts`.
+   */
+  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
   const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
   const ventana = useVentanaCarga();
@@ -173,6 +179,20 @@ const AsignacionTransportePage = () => {
     [cargarBandeja],
   );
 
+  /**
+   * Cambiar de jornada cierra el panel y vuelve a la primera página.
+   *
+   * El operativo seleccionado es de la bandeja que se abandona: dejarlo abierto mientras
+   * detrás se carga otra jornada permitiría asignar conductor a un operativo que ya no
+   * está en pantalla.
+   */
+  const cambiarJornada = useCallback((nueva: string) => {
+    setFecha(nueva);
+    setSeleccionado(null);
+    setAvisoPanel(null);
+    setPagina(0);
+  }, []);
+
   const asignar = useCallback(
     async (conductorId: number, vehiculoId: number) => {
       if (!seleccionado) return;
@@ -229,6 +249,29 @@ const AsignacionTransportePage = () => {
           cuadro={cuadro}
           cargando={cargandoCuadro}
         />
+
+        {/* La misma jornada que P-01, y por el mismo motivo: una bandeja vacía puede
+            serlo porque no hay pendientes o porque se está mirando el día equivocado. */}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="form-control">
+            <label
+              className="label"
+              htmlFor="fechaCuadro"
+            >
+              <span className="label-text font-medium">Fecha de la jornada</span>
+            </label>
+            <input
+              id="fechaCuadro"
+              type="date"
+              className="input input-bordered input-sm"
+              value={fecha}
+              onChange={(evento) => cambiarJornada(evento.target.value)}
+            />
+            <span className="label-text-alt">
+              Se propone la jornada del día siguiente.
+            </span>
+          </div>
+        </div>
       </header>
 
       {/* La regla, dicha además de mostrada. FASE5 §4.2. */}

@@ -45,6 +45,8 @@ type PanelEdicionOperativoProps = {
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
   onZonalElegida: (zonalId: number | null) => void;
+  /** Ver `FormularioOperativo`: la lista de personal se pide con el horario. */
+  onHorarioElegido: (horaInicio: string, horaFin: string) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -67,6 +69,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalElegida,
+  onHorarioElegido,
   candidatos,
   cargandoPersonal,
   onAgregarPersona,
@@ -117,6 +120,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           puntos={puntos}
           cargandoPuntos={cargandoPuntos}
           onZonalElegida={onZonalElegida}
+          onHorarioElegido={onHorarioElegido}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           personalAgregado={personalAgregado}

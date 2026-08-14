@@ -99,6 +99,15 @@ export interface CrearOperativo {
   tipoControlId?: number;
   tipoLibre?: string;
   institucionesIds: number[];
+  /**
+   * Personal que se asigna con el registro. **Todo o nada.**
+   *
+   * Desde el 2026-08-11 viaja con el operativo y el servidor lo guarda en una sola
+   * transacción: si alguien es rechazado no se crea nada y lo capturado se conserva
+   * para corregir esa persona. Antes se creaba el operativo y se asignaba después, una
+   * por petición, así que un rechazo dejaba un operativo vacío en el cuadro.
+   */
+  personalIds?: number[];
   observaciones?: string;
 }
 

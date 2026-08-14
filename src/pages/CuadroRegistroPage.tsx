@@ -25,7 +25,7 @@
  * sigue escrito.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
@@ -50,26 +50,83 @@ import {
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { DatetimeUtil } from "../utils/datetime.util.ts";
+import {
+  fechaDeJornadaPorDefecto,
+  laJornadaSeAbriraSola,
+} from "../utils/jornada.util.ts";
+
+/**
+ * Códigos con los que el servidor rechaza a UNA PERSONA, no al operativo.
+ *
+ * Son los ocho de composición y descanso de `codigos-error.ts`. Se distinguen por el
+ * código y no por el texto: interpretar cadenas de mensaje sería frágil y el propio
+ * manual de estilo del proyecto lo desaconseja.
+ */
+const RECHAZOS_DE_PERSONAL = [
+  "PERSONA_NO_DISPONIBLE",
+  "CONTRATO_NO_ADMITE_TURNO",
+  "PATRULLA_CONSECUTIVA",
+  "TOPE_SALIDAS_PESADAS",
+  "SOLAPAMIENTO_HORARIO",
+  "JORNADA_MAXIMA_SUPERADA",
+  "CUPO_COMPARTIDO_SUPERADO",
+  "AREA_NO_ADMITIDA",
+];
 
 const CuadroRegistroPage = () => {
   /**
-   * La jornada que se registra es **la de hoy**, en hora local.
+   * La jornada que se registra es la del **día siguiente**, y se puede cambiar.
    *
-   * `DatetimeUtil.formatDate` usa `date-fns`, que formatea en el huso del navegador. Con
-   * `toISOString()` la fecha se desplazaría al día siguiente a partir de las 19H00 en
-   * Quito, y el operativo entraría en el cuadro equivocado.
+   * Hasta el 2026-08-11 esta pantalla fijaba la fecha de HOY, sin selector, así que
+   * pedía una jornada que nadie abre: el administrador abre la del día siguiente. El
+   * resultado era el aviso «no hay una jornada abierta» con la fecha equivocada, y sin
+   * forma de corregirlo desde la interfaz. La regla y por qué se propone en vez de
+   * imponerse están en `jornada.util.ts`.
    */
-  const fecha = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
+  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
-  const { cuadro, cargando: cargandoCuadro, puedeEscribir, sinJornada } =
-    useCuadroDiario(fecha);
+  const {
+    cuadro,
+    cargando: cargandoCuadro,
+    puedeEscribir,
+    sinJornada,
+    recargar: recargarCuadro,
+  } = useCuadroDiario(fecha);
+
+  /**
+   * REGLA DEL 2026-08-11. Una jornada que todavía no existe **ya no bloquea**: el primer
+   * registro la abre. Antes `sinJornada` deshabilitaba el formulario, así que el
+   * registro que debía abrirla era justamente el que no se podía hacer.
+   */
+  const jornadaPorAbrir = sinJornada && laJornadaSeAbriraSola(fecha);
   const ventana = useVentanaCarga();
   const { formularios, cargando: cargandoFormularios } =
     useFormulariosPermitidos();
 
   const [codigoElegido, setCodigoElegido] = useState<string | null>(null);
   const catalogos = useCatalogosFormulario(codigoElegido);
+
+  /**
+   * Horario capturado, para pedir el personal elegible con él.
+   *
+   * CORREGIDO EL 2026-08-11. La lista se pedía sin horario, así que el servidor solo
+   * podía descartar por área y por ausencia: ofrecía a personas ya ocupadas en otro
+   * operativo del mismo día y el cruce no aparecía hasta intentar asignarlas, cuando el
+   * operativo ya estaba creado. Con el horario, `GET /personal/elegible` aplica las seis
+   * reglas de descanso y **quien se cruza deja de ofrecerse**.
+   *
+   * Las dos horas van juntas o no van: el servidor rechaza media pareja, y con una sola
+   * no se puede formar el rango.
+   */
+  const [horario, setHorario] = useState({ inicio: "", fin: "" });
+
+  /**
+   * Formulario y fecha de la última consulta. Distingue recargar de cambiar de población.
+   *
+   * Va la FECHA además del formulario porque las ausencias dependen del día: la
+   * referencia sin horario de un día no sirve para contar los ocultos de otro.
+   */
+  const consultaAnterior = useRef<string | null>(null);
 
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
@@ -101,19 +158,51 @@ const CuadroRegistroPage = () => {
     if (primero) setCodigoElegido(primero.codigo);
   }, [formularios, codigoElegido]);
 
-  /** El personal elegible depende del formulario y de la fecha. */
+  /**
+   * El personal elegible depende del formulario, de la fecha **y del horario**.
+   *
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * RECARGA SILENCIOSA AL CAMBIAR EL HORARIO. Es uno de los estados obligatorios de
+   * FASE5 §8, y esta pantalla no lo implementaba: toda consulta vaciaba la lista y
+   * mostraba «Consultando…». Como el horario se elige en dos desplegables, capturar un
+   * operativo hacía parpadear la lista dos veces —una al fijar la hora de inicio y otra
+   * al fijar la de fin—, y el parpadeo se confundía con un fallo.
+   *
+   * Cambiar de FORMULARIO sí vacía: es otra población, y dejar los de antes en pantalla
+   * permitiría agregar a alguien que ya no corresponde a ese formulario.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
   useEffect(() => {
     if (!codigoElegido) {
       setCandidatos([]);
+      consultaAnterior.current = null;
       return;
     }
 
     let vigente = true;
-    setCargandoPersonal(true);
 
-    PersonalService.consultarElegibles({ formulario: codigoElegido, inicio: fecha })
+    const clave = `${codigoElegido}|${fecha}`;
+    const cambioDePoblacion = consultaAnterior.current !== clave;
+    consultaAnterior.current = clave;
+
+    if (cambioDePoblacion) {
+      setCandidatos([]);
+      setCargandoPersonal(true);
+    }
+
+    const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
+
+    PersonalService.consultarElegibles({
+      formulario: codigoElegido,
+      inicio: fecha,
+      ...(conHorario
+        ? { horaInicio: horario.inicio, horaFin: horario.fin }
+        : {}),
+    })
       .then((personas) => {
-        if (vigente) setCandidatos(personas);
+        if (!vigente) return;
+
+        setCandidatos(personas);
       })
       .catch((fallo: unknown) => {
         if (vigente) setCandidatos([]);
@@ -132,10 +221,12 @@ const CuadroRegistroPage = () => {
     return () => {
       vigente = false;
     };
-  }, [codigoElegido, fecha]);
+  }, [codigoElegido, fecha, horario.inicio, horario.fin]);
 
   const bloqueado =
-    !puedeEscribir || !ventana.puedeEscribir || cargandoCuadro || sinJornada;
+    cargandoCuadro ||
+    !ventana.puedeEscribir ||
+    (!puedeEscribir && !jornadaPorAbrir);
 
   const agregarPersona = useCallback((persona: PersonaElegible) => {
     setAvisoPersonal(null);
@@ -155,6 +246,23 @@ const CuadroRegistroPage = () => {
     setPersonalAgregado((actuales) =>
       actuales.filter((persona) => persona.funcionarioId !== funcionarioId),
     );
+  }, []);
+
+  /**
+   * Cambiar de jornada vacía lo capturado y lo ya registrado.
+   *
+   * Las dos cosas pertenecen a un día concreto: el personal se evaluó contra las reglas
+   * de descanso de esa fecha, y arrastrarlo al día siguiente ofrecería para el jueves a
+   * quien se declaró elegible para el miércoles. El listado de registrados es de la
+   * jornada que se acaba de abandonar, y dejarlo en pantalla haría creer que pertenece
+   * a la nueva.
+   */
+  const cambiarJornada = useCallback((nueva: string) => {
+    setFecha(nueva);
+    setPersonalAgregado([]);
+    setRegistrados([]);
+    setAvisoPersonal(null);
+    setAvisoGeneral(null);
   }, []);
 
   const registrar = useCallback(
@@ -190,45 +298,66 @@ const CuadroRegistroPage = () => {
               ? valores.tipoLibre
               : undefined,
           institucionesIds: valores.institucionesIds,
+          // TODO O NADA, desde el 2026-08-11. El personal viaja con el operativo y el
+          // servidor los guarda en una sola transacción. Antes se creaba el operativo y
+          // se asignaba después, una petición por persona, capturando el rechazo de cada
+          // una: al rechazarse alguien quedaba un operativo vacío en el cuadro y el
+          // formulario se limpiaba igual, así que no había forma de corregir a esa
+          // persona sin volver a teclear todo.
+          personalIds: personalAgregado.map(
+            (persona) => persona.funcionarioId,
+          ),
           observaciones: valores.observaciones || undefined,
         });
 
-        // El personal se asigna después: cada persona tiene su propio veredicto, y una
-        // rechazada no debe impedir que entren las demás.
-        let ultimo = operativo;
-        for (const persona of personalAgregado) {
-          try {
-            // `personalAgregado` son `PersonaAgregada`, que ya guardan el identificador
-            // resuelto: no son los candidatos del servidor.
-            ultimo = await OperativoService.asignarPersonal(operativo.id, {
-              funcionarioId: persona.funcionarioId,
-            });
-          } catch (fallo: unknown) {
-            const error = presentarError(fallo);
-            setAvisoPersonal(error.mensaje);
-          }
-        }
-
+        const ultimo = operativo;
         setRegistrados((actuales) => [ultimo, ...actuales]);
-        setExito(`Operativo ${ultimo.identificador} registrado.`);
+
+        // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
+        // la orden de trabajo los compone el servidor, y componerlos aquí duplicaría un
+        // formato que no es nuestro. `jornadaPorAbrir` se evaluó antes de guardar, así
+        // que sigue describiendo cómo estaba la jornada al empezar.
+        if (jornadaPorAbrir) {
+          setExito(
+            `Operativo ${ultimo.identificador} registrado. Se abrió la jornada del ${fecha}.`,
+          );
+          recargarCuadro();
+        } else {
+          setExito(`Operativo ${ultimo.identificador} registrado.`);
+        }
 
         // Se limpia todo **salvo el formulario elegido**: quien registra suele encadenar
         // varios del mismo. Volver a elegirlo cada vez cuesta un clic por operativo.
         ayudas.resetForm();
         setPersonalAgregado([]);
         catalogos.limpiarPuntos();
+        // El horario vive fuera de Formik —lo necesita la consulta de personal—, así que
+        // `resetForm` no lo alcanza. Sin esto los desplegables quedaban vacíos y la lista
+        // seguía filtrada por el horario del operativo anterior, contando como ocultas a
+        // personas descartadas por unas horas que ya no se veían en pantalla.
+        setHorario({ inicio: "", fin: "" });
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
-        setAvisoGeneral({
-          texto: error.mensaje,
-          clase: claseDeAviso(error.trato),
-        });
-        // `conservaCaptura` es cierto en todos los casos: no se limpia nada.
+
+        // El motivo se muestra JUNTO AL SELECTOR DE PERSONAL cuando el rechazo es de una
+        // persona: es ahí donde hay que corregirlo, y un aviso en la cabecera obliga a
+        // buscar a qué campo se refiere. Los demás fallos siguen arriba.
+        if (RECHAZOS_DE_PERSONAL.includes(error.codigo)) {
+          setAvisoPersonal(error.mensaje);
+        } else {
+          setAvisoGeneral({
+            texto: error.mensaje,
+            clase: claseDeAviso(error.trato),
+          });
+        }
+        // `conservaCaptura` es cierto en todos los casos: no se limpia nada, ni el
+        // personal agregado. Quien captura retira a la persona rechazada, elige otra y
+        // reintenta sin volver a teclear el operativo.
       } finally {
         setGuardando(false);
       }
     },
-    [fecha, personalAgregado, catalogos],
+    [fecha, personalAgregado, catalogos, jornadaPorAbrir, recargarCuadro],
   );
 
   return (
@@ -239,13 +368,54 @@ const CuadroRegistroPage = () => {
           cuadro={cuadro}
           cargando={cargandoCuadro}
         />
+
+        {/* La fecha se propone —la del día siguiente— y se dice que se propone: quien
+            arma el cuadro debe poder ver de qué jornada está hablando sin deducirlo. */}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="form-control">
+            <label
+              className="label"
+              htmlFor="fechaCuadro"
+            >
+              <span className="label-text font-medium">Fecha de la jornada</span>
+            </label>
+            <input
+              id="fechaCuadro"
+              type="date"
+              className="input input-bordered input-sm"
+              value={fecha}
+              onChange={(evento) => cambiarJornada(evento.target.value)}
+            />
+            <span className="label-text-alt">
+              Se propone la jornada del día siguiente.
+            </span>
+          </div>
+        </div>
       </header>
 
-      {sinJornada && (
-        <div className="alert alert-info">
+      {/* Se dice ANTES de capturar, no al guardar: que la jornada nazca de un registro
+          es un hecho con consecuencias —la matriz del día sale de ahí— y quien lo
+          provoca debe saberlo de antemano. */}
+      {jornadaPorAbrir && (
+        <div
+          className="alert alert-info"
+          role="status"
+        >
           <span>
-            No hay una jornada abierta para el {fecha}. El administrador debe
-            abrir el cuadro del día antes de registrar operativos.
+            La jornada del {fecha} todavía no está abierta. Se abrirá sola al
+            registrar el primer operativo.
+          </span>
+        </div>
+      )}
+
+      {sinJornada && !jornadaPorAbrir && (
+        <div
+          className="alert alert-warning"
+          role="status"
+        >
+          <span>
+            La jornada del {fecha} ya pasó y no puede abrirse. El cuadro se arma
+            para el día siguiente.
           </span>
         </div>
       )}
@@ -324,6 +494,7 @@ const CuadroRegistroPage = () => {
                   }
                   void catalogos.cargarPuntosDeZonal(zonalId);
                 }}
+                onHorarioElegido={(inicio, fin) => setHorario({ inicio, fin })}
                 candidatos={candidatos}
                 cargandoPersonal={cargandoPersonal}
                 personalAgregado={personalAgregado}
