@@ -9,7 +9,7 @@ Metropolitana de Control. React 19 · Vite 7 · Tailwind 4 · daisyUI 5.
 
 ```bash
 npm install
-npm run dev            # http://localhost:5176
+npm run dev            # http://localhost:5180
 npm run lint           # debe salir con código 0
 npm run build          # debe salir con código 0
 ```

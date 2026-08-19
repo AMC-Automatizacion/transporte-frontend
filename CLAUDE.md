@@ -34,7 +34,7 @@ buena práctica genérica.
 | Documentos | react-pdf 10.4 |
 | HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
 | Pruebas | **Vitest 3 + Testing Library + jsdom** (M-22) |
-| Puerto | **5176** · API en **3003** |
+| Puerto | **5180** · API en **3003** |
 
 Si una tarea parece necesitar una librería nueva, **avisa primero**.
 
@@ -44,7 +44,7 @@ Si una tarea parece necesitar una librería nueva, **avisa primero**.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5176
+npm run dev        # http://localhost:5180
 npm test           # Vitest, una pasada
 npm run test:watch # Vitest en observación
 npm run lint       # debe salir con código 0
@@ -152,21 +152,53 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 ## 7. Autenticación
 
-El microservicio de identidad contra Active Directory **está en desarrollo**. Hasta que llegue,
-el perfil se simula con `SelectorRolPruebas` y `config/usuariosPrueba.ts`, ambos marcados como
-temporales.
+**La identidad la resuelve Auth central.** El ingreso ocurre en el portal institucional; este
+frontend no tiene formulario de acceso y nunca ve un token.
 
-Cuando la autenticación real esté disponible, se registra el resolutor de token en `httpClient`
-y se retiran esos dos archivos. Nada más cambia.
+```
+portal de Auth  →  <origen>/auth/callback?code=…  →  POST /auth/session/exchange
+                                                     ↓  el backend canjea y emite
+                                              cookie HttpOnly que este código no puede leer
+```
 
-> **Resuelto en M-21 (hallazgo I-01).** `httpClient` envía `x-usuario-prueba` en el interceptor de
-> petición, tomándola de `localStorage` mediante `api/identidadProvisional.ts` —no del contexto de
-> React, porque `httpClient` es un módulo—. Es **el mismo punto** donde entrará el token real: en
-> E12 se sustituye una cabecera por otra y se retiran `identidadProvisional.ts` y `usuariosPrueba.ts`.
+**El portal compone `/auth/callback` por su cuenta.** En Auth se registra **solo el origen**, y hoy
+es `localhost:5180` en el módulo 80. El destino no sale de `subsystems.path`, que no se usa, sino
+del primer permiso con `path` ordenado por `order`.
+
+Cuatro piezas, y ninguna guarda credenciales:
+
+| Archivo | Qué hace |
+|---|---|
+| `services/sesion.service.ts` | Las tres llamadas: canje, sesión y cierre. Contra **nuestro** backend, nunca contra Auth |
+| `pages/AuthCallbackPage.tsx` | Ruta pública `/auth/callback`. Canjea el código **una sola vez** |
+| `providers/UserProvider.tsx` | Resuelve la sesión al arrancar y la establece tras el canje |
+| `components/common/RutaConSesion.tsx` | Envuelve el marco entero: sin sesión no se pinta ni la barra lateral |
+
+### Dos reglas que nacieron de defectos reales
+
+**1 · `user` y `estado` son un mismo hecho y solo se mueven juntos.** El contexto **no** expone
+`setUser`: expone `establecerSesion(perfil)`, que fija los dos. Cuando no era así, al llegar del
+portal el arranque fijaba `estado = "sinSesion"` —todavía no hay cookie—, el canje ponía `user` y
+`estado` se quedaba atrás, y `RutaConSesion` devolvía al portal: **había que pulsar el rol dos
+veces**. Si añade estado de sesión, añádalo dentro del provider y muévalo con los demás.
+
+**2 · No dé por hecho el contexto seguro.** `crypto.randomUUID`, `crypto.subtle` y compañía **no
+existen** sobre HTTP en una dirección IP, y `correlationId.ts` corre en **cada** petición: un
+descuido ahí no rompe una pantalla, rompe la aplicación entera. Use el respaldo que ya está escrito
+en ese archivo como modelo.
+
+**`httpClient` lleva `withCredentials: true` y NINGUNA cabecera de identidad.** La cookie viaja
+sola. Un `401` de una API privada se anuncia con un evento, no navegando desde el interceptor, y
+los tres endpoints de sesión quedan exentos para no producir un bucle en el arranque.
+
+> **Retirado el 2026-08-18, etapa 5.** Hasta entonces el perfil se simulaba con
+> `SelectorRolPruebas`, `config/usuariosPrueba.ts` e `api/identidadProvisional.ts`, que enviaba la
+> cabecera `x-usuario-prueba`. Los tres archivos **ya no existen**: mientras existieron, cualquiera
+> que conociera el nombre de esa cabecera podía declararse Dirección enviando un número.
 >
-> **El backend debe correr con `MODO_IDENTIDAD_PROVISIONAL=true`.** Con el modo desactivado la
-> cabecera se ignora y toda petición recibe `401`. En el contenedor la variable se toma de `.env`;
-> `.env.example`, que es la plantilla de despliegue, la deja en `false`.
+> Con ellos desapareció también el rol como número: `rolUser` guarda ahora los valores del
+> enumerado del servidor —`"DAF"`, `"DIRECTOR"`…— porque aquellos códigos del 1 al 7 existían solo
+> para esa cabecera.
 
 ---
 

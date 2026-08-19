@@ -33,10 +33,12 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router-dom";
 
 import Loading from "../components/common/Loading";
+import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
+import AuthCallbackPage from "../pages/AuthCallbackPage.tsx";
 import LoginLayout from "../layouts/LoginLayout";
 import MainLayout from "../layouts/MainLayout";
-import { rolUser } from "./env";
+import { rolUser, type RolDepartamental } from "./env";
 
 // Las nueve pantallas están construidas desde M-29. El marcador temporal que M-21 dejó
 // aquí —`PantallaPendiente`— se retiró con la última: un respaldo que ya no puede
@@ -169,13 +171,33 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
  * descargaría el paquete de una pantalla para descubrir después que el rol no puede
  * verla, que es justo el trabajo que la carga diferida evita.
  */
-const protegida = (roles: readonly number[], contenido: ReactNode): ReactNode => (
+const protegida = (
+  roles: readonly RolDepartamental[],
+  contenido: ReactNode,
+): ReactNode => (
   <RutaProtegida rolesPermitidos={[...roles]}>
     <Suspense fallback={<Loading />}>{contenido}</Suspense>
   </RutaProtegida>
 );
 
 export const routes: RouteObject[] = [
+  /**
+   * RUTA PÚBLICA · el regreso desde Auth central.
+   *
+   * Es el único punto de la aplicación al que se llega sin sesión. Va **fuera** de
+   * `MainLayout` a propósito: el marco de la aplicación —barra lateral, cabecera de la
+   * jornada— necesita saber quién es el usuario, y aquí todavía no se sabe.
+   *
+   * No lleva `RutaProtegida`, y no es un olvido: protegerla haría imposible entrar.
+   */
+  {
+    path: "/auth/callback",
+    element: (
+      <Suspense fallback={<Loading />}>
+        <AuthCallbackPage />
+      </Suspense>
+    ),
+  },
   {
     path: "/",
     Component: LoginLayout,
@@ -183,7 +205,18 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/home",
-    Component: MainLayout,
+    /**
+     * EL MARCO ENTERO EXIGE SESIÓN, no solo las pantallas de dentro.
+     *
+     * Antes se declaraba `Component: MainLayout` a secas, y la barra lateral con los
+     * nombres de las nueve pantallas se pintaba para cualquiera que llegase por URL.
+     * El contenido estaba protegido; la estructura, no.
+     */
+    element: (
+      <RutaConSesion>
+        <MainLayout />
+      </RutaConSesion>
+    ),
     children: [
       // Una sola declaración para las nueve, con sus roles y su pantalla.
       ...pantallas.map((pantalla) => ({

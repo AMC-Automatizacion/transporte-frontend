@@ -5,32 +5,37 @@
  * Archivo: env.ts
  * Responsabilidad: Exponer las variables de entorno, los roles y los distintivos de estado.
  * Desarrollador: Jose Sosa
- * Fecha: 2026-08-04
+ * Fecha: 2026-08-04 · roles pasados al enumerado del servidor el 2026-08-18
  */
 
 const API_BASE_URL_POR_DEFECTO = "http://localhost:3003";
+const PORTAL_AUTH_POR_DEFECTO = "http://172.20.136.127:10006/login";
 
 export const env = {
   /** Base de la API. El prefijo /api/v1 lo agrega httpClient. */
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? API_BASE_URL_POR_DEFECTO,
+  /** Portal visual de Auth central, sin parámetros. Use `urlDelPortal()` para navegar. */
+  portalAuthUrl: import.meta.env.VITE_AUTH_PORTAL_URL ?? PORTAL_AUTH_POR_DEFECTO,
+  /**
+   * Código de este módulo en Auth central. Es el mismo valor que el backend usa como
+   * `JWT_AUDIENCE`: el contrato lo nombra de dos formas.
+   */
+  moduleCode: import.meta.env.VITE_AUTH_MODULE_CODE ?? "TRANSPORTE",
+  /**
+   * A donde se va al CERRAR sesion.
+   *
+   * Variable propia y no reutilizar la del portal, porque el contrato compartido las
+   * distingue: hoy apuntan al mismo sitio, pero el dia que Auth publique una pantalla de
+   * despedida —o un endpoint de revocacion global— cambia solo esta. Por omision toma la
+   * del portal, que es el comportamiento razonable mientras no exista esa pantalla.
+   */
+  logoutAuthUrl:
+    import.meta.env.VITE_AUTH_LOGOUT_URL ??
+    import.meta.env.VITE_AUTH_PORTAL_URL ??
+    PORTAL_AUTH_POR_DEFECTO,
 } as const;
 
-/**
- * Códigos de rol del módulo. Son los seis roles de
- * docs/FASE2-documentacion-funcional.md §4.1, más el funcionario de campo,
- * que solo consulta sus órdenes de servicio (P-06).
- */
-export const rolUser = {
-  rolDmipOperativos: 1,
-  rolDmipInspecciones: 2,
-  rolDmitInstructor: 3,
-  rolDaf: 4,
-  rolDirector: 5,
-  rolAdministrador: 6,
-  rolFuncionario: 7,
-} as const;
-
-/** Rol departamental tal como lo nombra el backend. */
+/** Rol del módulo, tal como lo nombra el servidor. */
 export type RolDepartamental =
   | "DMIP_OPERATIVOS"
   | "DMIP_INSPECCIONES"
@@ -41,19 +46,25 @@ export type RolDepartamental =
   | "FUNCIONARIO";
 
 /**
- * Correspondencia entre el código numérico de la interfaz y el rol del backend.
- * La usa la cabecera de identidad provisional mientras el microservicio de
- * Active Directory no esté disponible. Ver docs/FASE4-arquitectura-tecnica.md §9.2.
+ * Los roles del módulo. Son los seis de `FASE2` §4.1 más el funcionario de campo,
+ * que solo consulta sus órdenes de servicio (P-06).
+ *
+ * ANTES ERAN NÚMEROS —1 a 7— y se traducían al enumerado con un mapa. Esos números
+ * existían por una sola razón: la cabecera `x-usuario-prueba` del modo provisional
+ * viajaba con el identificador del perfil simulado. Al llegar la identidad real esa
+ * cabecera desaparece, y con ella el motivo de los números: conservarlos habría
+ * dejado en pie el residuo de lo que se estaba retirando, y obligado a traducir en
+ * cada comparación. Ahora el frontend nombra el rol igual que el servidor.
  */
-export const rolDepartamentalPorCodigo: Record<number, RolDepartamental> = {
-  [rolUser.rolDmipOperativos]: "DMIP_OPERATIVOS",
-  [rolUser.rolDmipInspecciones]: "DMIP_INSPECCIONES",
-  [rolUser.rolDmitInstructor]: "DMIT_INSTRUCTOR",
-  [rolUser.rolDaf]: "DAF",
-  [rolUser.rolDirector]: "DIRECTOR",
-  [rolUser.rolAdministrador]: "ADMINISTRADOR",
-  [rolUser.rolFuncionario]: "FUNCIONARIO",
-};
+export const rolUser = {
+  rolDmipOperativos: "DMIP_OPERATIVOS",
+  rolDmipInspecciones: "DMIP_INSPECCIONES",
+  rolDmitInstructor: "DMIT_INSTRUCTOR",
+  rolDaf: "DAF",
+  rolDirector: "DIRECTOR",
+  rolAdministrador: "ADMINISTRADOR",
+  rolFuncionario: "FUNCIONARIO",
+} as const satisfies Record<string, RolDepartamental>;
 
 /**
  * Color del distintivo por estado. Ver docs/FASE5-diseno-interfaz.md §5.4.

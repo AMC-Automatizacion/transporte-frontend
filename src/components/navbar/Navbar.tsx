@@ -7,6 +7,7 @@
  * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
  */
+import { useRef } from "react";
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
@@ -14,7 +15,7 @@ import Iconos from "../common/Iconos";
 import AlertList from "./AlertList";
 import type { Alert } from "../../interfaces/Alert";
 import { useTheme } from "../../hooks/useTheme";
-import SelectorRolPruebas from "./SelectorRolPruebas";
+import { useUser } from "../../hooks/useUser";
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -31,6 +32,21 @@ export default function Navbar({
   const alerts: Alert[] = [];
   const totalAlerts = 0;
   const { theme, setTheme } = useTheme();
+  const { cerrarSesion } = useUser();
+  /**
+   * Evita el doble cierre, que pide el contrato compartido.
+   *
+   * Sin esto, dos clics seguidos lanzan dos POST de cierre y la segunda respuesta puede
+   * llegar despues de la redireccion, con la cookie ya borrada. Se ignora el segundo en
+   * lugar de deshabilitar el boton: el menu se cierra al pulsar y el usuario no vuelve a
+   * verlo, asi que un estado deshabilitado no se llegaria a percibir.
+   */
+  const cerrando = useRef(false);
+  const cerrarUnaVez = () => {
+    if (cerrando.current) return;
+    cerrando.current = true;
+    void cerrarSesion();
+  };
   const isDarkTheme = theme === "dark";
 
   const alertProps = {
@@ -52,14 +68,25 @@ export default function Navbar({
     onClick?: () => void;
   };
 
-  // Cerrar sesión y cambiar contraseña dependen del microservicio de identidad, que
-  // está en desarrollo: se incorporan en la etapa E12. Ver docs/IMPLEMENTATION_GUIDE.md §6.
+  /**
+   * CERRAR SESIÓN LLEGÓ CON LA IDENTIDAD REAL (etapa E12). Hasta entonces no existía
+   * porque no había sesión que cerrar: el perfil se elegía en un desplegable de pruebas,
+   * retirado junto con este cambio.
+   *
+   * CAMBIAR LA CONTRASEÑA NO SE INCORPORA, y es deliberado: se hace en el portal
+   * institucional. Ofrecerlo aquí sugeriría que este módulo custodia credenciales, que
+   * es justo lo que el patrón de cookie existe para evitar.
+   */
   const itemsPerfil: PerfilItem[] = [
     {
       label: "Acerca de",
     },
     {
       label: "Versión",
+    },
+    {
+      label: "Cerrar sesión",
+      onClick: cerrarUnaVez,
     },
   ];
 
@@ -162,8 +189,6 @@ export default function Navbar({
         {/* Botones finales para alertas y perfil de usuario */}
         <div className="navbar-end gap-1">
 
-          {/* Selector de rol (modo prueba, mientras no haya login real) */}
-          <SelectorRolPruebas />
 
           {/* Botón para visualización rápida de alertas del usuario */}
           <SubMenuDropdown

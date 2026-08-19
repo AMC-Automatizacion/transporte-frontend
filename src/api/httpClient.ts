@@ -11,10 +11,9 @@
 import axios, { AxiosHeaders } from "axios";
 import { env } from "../config/env";
 import { CORRELATION_ID_HEADER, createCorrelationId } from "./correlationId";
-import {
-  obtenerUsuarioPruebaActivo,
-  USUARIO_PRUEBA_HEADER,
-} from "./identidadProvisional";
+
+/** Trazabilidad por peticion que pide el contrato compartido con Auth central. */
+export const REQUEST_ID_HEADER = "x-request-id";
 
 export type HttpClientError = Error & {
   isHttpClientError: true;
@@ -98,18 +97,23 @@ export const httpClient = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
+  /**
+   * LA SESION VIAJA EN UNA COOKIE HttpOnly QUE ESTE CODIGO NO PUEDE LEER, y ese es
+   * exactamente el patron: el token nunca esta al alcance de un script de la pagina.
+   * Sin `withCredentials` el navegador no la envia a otro origen, y toda peticion
+   * recibiria 401 sin ninguna pista del motivo.
+   */
+  withCredentials: true,
 });
 
 /**
- * PENDIENTE DE LA ETAPA E12 · identidad real.
+ * Trazabilidad de cada petición.
  *
- * Aquí se registrará el resolutor de token contra el microservicio de identidad, y se
- * añadirá la cabecera `Authorization`. **Ese es el punto exacto** en el que hoy se envía
- * `x-usuario-prueba`: cuando el token llegue, se sustituye una por otra y nada más
- * cambia.
- *
- * El código de ejemplo que ocupaba este lugar estaba comentado desde marzo. Se retiró:
- * el código comentado no se compila, no se prueba y envejece sin que nadie lo note.
+ * AQUÍ YA NO SE PONE NINGUNA IDENTIDAD. Hasta la etapa 4 este interceptor enviaba la
+ * cabecera "x-usuario-prueba" con el perfil simulado, y ese era el único modo de que el
+ * servidor supiera quién pedía. Ahora la identidad viaja sola, en la cookie de sesión
+ * que emitió el backend al canjear el código de Auth central, y que este código no
+ * puede leer ni escribir. Ver docs/PLAN_INTEGRACION_AUTH.md §6.2.
  */
 httpClient.interceptors.request.use((config) => {
   const headers = AxiosHeaders.from(config.headers);
@@ -120,20 +124,52 @@ httpClient.interceptors.request.use((config) => {
     headers.set(CORRELATION_ID_HEADER, createCorrelationId());
   }
 
-  // Identidad provisional. Hallazgo I-01: sin esta cabecera el backend responde 401 a
-  // todo. Se resuelve en cada petición y no al crear el cliente, porque el perfil puede
-  // cambiar mientras la aplicación está abierta. TEMPORAL hasta la etapa E12.
-  if (!headers.has(USUARIO_PRUEBA_HEADER)) {
-    headers.set(USUARIO_PRUEBA_HEADER, String(obtenerUsuarioPruebaActivo()));
+  // Uno por petición, a diferencia del de correlación, que puede abarcar varias.
+  if (!headers.has(REQUEST_ID_HEADER)) {
+    headers.set(REQUEST_ID_HEADER, createCorrelationId());
   }
 
   config.headers = headers;
   return config;
 });
 
+/**
+ * Ruta de los tres endpoints de sesión, exenta del tratamiento global del 401.
+ *
+ * Se declara aquí y no se importa del servicio a propósito: importarla crearía un ciclo,
+ * porque el servicio importa este cliente. Es una sola cadena.
+ */
+const RUTA_SESION = "/auth/session";
+
+/** Evento con el que se anuncia que la sesión murió. Lo escucha SesionProvider. */
+export const SESION_EXPIRADA = "sesion-expirada";
+
 httpClient.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(normalizeHttpClientError(error)),
+  (error: unknown) => {
+    const normalizado = normalizeHttpClientError(error);
+    const ruta = axios.isAxiosError(error) ? (error.config?.url ?? "") : "";
+
+    /**
+     * UN 401 EN UNA API PRIVADA SIGNIFICA QUE LA SESIÓN MURIÓ, y hay que sacar al
+     * usuario del área privada.
+     *
+     * SE ANUNCIA CON UN EVENTO EN LUGAR DE NAVEGAR DESDE AQUÍ. `httpClient` es un
+     * módulo: no conoce el enrutador ni el contexto de React, y llamar a
+     * `window.location` desde un interceptor cortaría cualquier flujo a medias sin que
+     * la aplicación pudiera limpiar su estado. Quien decide qué hacer es quien escucha.
+     *
+     * LOS TRES ENDPOINTS DE SESIÓN QUEDAN FUERA, y hace falta: su 401 es la respuesta
+     * normal de quien todavía no ha entrado. Tratarlo como expiración produciría un
+     * bucle de redirecciones justo en el arranque, que es el fallo que la guía de
+     * integración advierte que hay que evitar.
+     */
+    if (normalizado.status === 401 && !ruta.startsWith(RUTA_SESION)) {
+      window.dispatchEvent(new Event(SESION_EXPIRADA));
+    }
+
+    return Promise.reject(normalizado);
+  },
 );
 
 export default httpClient;

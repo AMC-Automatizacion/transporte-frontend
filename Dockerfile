@@ -29,7 +29,7 @@ RUN npm run build
 # Comprobado sobre el contenedor en marcha con `docker exec transporte-front id` -> uid=0.
 #
 # `nginxinc/nginx-unprivileged` es la misma nginx mantenida por el mismo equipo, con el
-# maestro como uid 101. Funciona sin cambios porque el puerto es 5176: por encima de 1024,
+# maestro como uid 101. Funciona sin cambios porque el puerto es 5180: por encima de 1024,
 # que es lo unico que exigiria privilegios.
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 
@@ -40,14 +40,14 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Expose port
-EXPOSE 5176
+EXPOSE 5180
 
 # Comprobacion de salud.
 # Se usa 127.0.0.1 y NO localhost: dentro de la imagen alpine, localhost resuelve a ::1
-# y nginx solo escucha en IPv4 (listen 5176). Con localhost la comprobacion falla
+# y nginx solo escucha en IPv4 (listen 5180). Con localhost la comprobacion falla
 # siempre con "Connection refused" aunque el servicio responda correctamente.
 HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://127.0.0.1:5176/health || exit 1
+  CMD wget --quiet --tries=1 --spider http://127.0.0.1:5180/health || exit 1
 
 # Start Nginx
 CMD ["nginx", "-g", "daemon off;"]

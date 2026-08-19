@@ -8,7 +8,7 @@
  * Fecha: 2026-08-04
  */
 
-import { rolUser } from "./env";
+import { rolUser, type RolDepartamental } from "./env";
 
 export type NavigationItem = {
   id: string;
@@ -19,7 +19,7 @@ export type NavigationItem = {
   requiredRole?: string;
   requiredPermissions?: string[];
   /** Códigos de rol que pueden ver el ítem. Si no se define, lo ven todos. */
-  allowedRoles?: number[];
+  allowedRoles?: RolDepartamental[];
   defaultOpen?: boolean;
 };
 

@@ -8,6 +8,7 @@
  * Fecha: 2026-08-04
  */
 
+import type { RolDepartamental } from "../config/env";
 import type { ModalType } from "./Modal";
 
 /**
@@ -19,8 +20,8 @@ export interface User {
   userid: number;
   usuFullName: string;
   usuEmail: string;
-  /** Código numérico del rol. Ver rolUser en config/env.ts */
-  rolCode: number;
+  /** Rol del módulo, con el mismo nombre que usa el servidor. Ver rolUser en config/env.ts */
+  rolCode: RolDepartamental;
   rolName: string;
   token: string;
   actividades: UserActions[];

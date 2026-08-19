@@ -28,7 +28,7 @@ import type { FC } from "react";
 
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
-import { rolDepartamentalPorCodigo, rolUser } from "../../config/env.ts";
+import { rolUser } from "../../config/env.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type {
   CrearFuncionario,
@@ -50,10 +50,10 @@ import {
  * ningún formulario podría convocar.
  */
 const DIRECCIONES_CON_PERSONAL: RolDepartamental[] = [
-  rolDepartamentalPorCodigo[rolUser.rolDmipOperativos],
-  rolDepartamentalPorCodigo[rolUser.rolDmipInspecciones],
-  rolDepartamentalPorCodigo[rolUser.rolDmitInstructor],
-  rolDepartamentalPorCodigo[rolUser.rolDaf],
+  rolUser.rolDmipOperativos,
+  rolUser.rolDmipInspecciones,
+  rolUser.rolDmitInstructor,
+  rolUser.rolDaf,
 ];
 
 const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
