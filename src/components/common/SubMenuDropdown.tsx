@@ -71,12 +71,19 @@ const SubMenuDropdown = <T,>({
       if (triggerRef.current?.contains(t) || menuRef.current?.contains(t)) return;
       cerrar();
     };
+    // EN CAPTURA Y **PASIVO**. En captura porque el desplazamiento que hay que atender
+    // ocurre dentro de la tabla, no en la ventana, y sin capturar no llegaría aquí.
+    // Pasivo porque `cerrar` no cancela nada: sin la promesa de que no llamará a
+    // `preventDefault`, el navegador retiene cada fotograma de desplazamiento hasta que
+    // este manejador termina, y la tabla se arrastra mientras el menú está abierto.
+    const enCapturaYPasivo = { capture: true, passive: true } as const;
+
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("scroll", cerrar, true);
+    window.addEventListener("scroll", cerrar, enCapturaYPasivo);
     window.addEventListener("resize", cerrar);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("scroll", cerrar, true);
+      window.removeEventListener("scroll", cerrar, { capture: true });
       window.removeEventListener("resize", cerrar);
     };
   }, [abierto]);
@@ -94,7 +101,7 @@ const SubMenuDropdown = <T,>({
         overflowY: "auto",
       }}
       onClick={() => setAbierto(false)}
-      className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
+      className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
     >
       {renderItem(items)}
     </ul>

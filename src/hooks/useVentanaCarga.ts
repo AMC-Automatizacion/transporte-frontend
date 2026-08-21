@@ -19,13 +19,38 @@
  * SE REEVALÚA CADA MINUTO. Una ventana que vence mientras la pantalla está abierta tiene
  * que reflejarse sola: quien está escribiendo a las 14H59 no va a recargar la página
  * para enterarse de que ya no puede guardar.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * CADA PANTALLA PREGUNTA POR LA VENTANA DEL ROL BAJO EL QUE OPERA · corregido el
+ * 2026-08-20, por un defecto reportado con una cuenta que tenía los seis roles.
+ *
+ * La DAF entraba a P-03 y leía «La ventana de asignación ya cerró», con el mensaje de
+ * cierre del DMIP pegado detrás. La bandeja quedaba en solo lectura **justo durante la
+ * hora y media en que la DAF debe trabajar**: a las 15H00 su ventana abre y la del DMIP
+ * cierra.
+ *
+ * El servidor respondía con la ventana del PRIMER rol de la lista, porque
+ * `GET /ventanas/estado` no declara `@Roles` y `RolesGuard` no tenía nada que estrechar.
+ * Con un solo rol daba igual; con seis, casi nunca acertaba.
+ *
+ * LA REGLA ES LA MISMA QUE APLICA `RolesGuard` EN EL SERVIDOR: de los roles que la
+ * pantalla admite, el primero que la persona tenga. Esa simetría es lo que impide que la
+ * vista y la guarda vuelvan a mirar ventanas distintas — porque cuando esa pantalla
+ * escriba, la guarda elegirá exactamente este mismo rol.
+ *
+ * SIN ROLES DECLARADOS SE CONSERVA EL COMPORTAMIENTO ANTERIOR. No es una comodidad: hay
+ * pantallas sin un rol propio, y para ellas el rol efectivo de la sesión es la respuesta
+ * correcta.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useCallback, useEffect } from "react";
 
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service";
+import type { RolDepartamental } from "../config/env";
 import type { EstadoVentana } from "../interfaces/Formulario";
 import { useConsulta } from "./useConsulta";
+import { useUser } from "./useUser";
 import { comoHoraInstitucional } from "../utils/horario.util";
 import type { ErrorPresentado } from "../utils/errorApi.util";
 
@@ -45,10 +70,26 @@ export interface UsoVentanaCarga {
   recargar: () => void;
 }
 
-export const useVentanaCarga = (): UsoVentanaCarga => {
+/**
+ * @param rolesDeLaPantalla roles bajo los que esta pantalla opera, **en el orden en que
+ *   los declara el endpoint que va a escribir**. Se pregunta por el primero que la
+ *   persona tenga. Omitirlo deja que responda el rol efectivo de la sesión.
+ */
+export const useVentanaCarga = (
+  rolesDeLaPantalla?: readonly RolDepartamental[],
+): UsoVentanaCarga => {
+  const { user } = useUser();
+
+  // Misma elección que `RolesGuard`: el primero que el endpoint admite y la persona
+  // tiene. `undefined` cuando la pantalla no declara roles, o cuando no tiene ninguno de
+  // ellos —caso en el que preguntar por uno ajeno daría 403 y no diría nada útil—.
+  const rol = rolesDeLaPantalla?.find((candidato) =>
+    user?.rolCodes.includes(candidato),
+  );
+
   const consulta = useCallback(
-    () => CatalogoCuadroService.obtenerMiVentana(),
-    [],
+    () => CatalogoCuadroService.obtenerMiVentana(rol),
+    [rol],
   );
 
   const { datos, cargando, error, recargar } =

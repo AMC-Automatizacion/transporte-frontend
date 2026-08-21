@@ -22,10 +22,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import type { FiltrosFlota } from "../interfaces/Flota";
 import type {
+  Conductor,
   ConductorDisponible,
   OperativoPendiente,
+  Vehiculo,
 } from "../interfaces/Transporte";
+import { normalizar } from "./texto.util";
 
 export type VehiculoOfrecido = { id: number; placa: string };
 
@@ -89,3 +93,68 @@ export const coincideEnBandeja = (
     .toLowerCase()
     .includes(texto);
 };
+
+// ─────────────────── Administración de la flota (P-12) ───────────────────
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * SE FILTRA EN MEMORIA, Y NO POR COMODIDAD.
+ *
+ * `GET /administracion/conductores` y `GET /administracion/vehiculos` admiten un único
+ * parámetro, `incluirInactivos`: no hay filtro de servidor por nombre, cédula ni placa.
+ * Repartir los filtros entre servidor y memoria daría dos comportamientos distintos en la
+ * misma barra —unos recargarían y otros no—, así que se pide el maestro entero una vez y
+ * se filtra aquí. Es el mismo criterio, y el mismo motivo, que en `personal.util.ts`.
+ *
+ * La flota de la AMC son decenas de registros, no miles.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+/**
+ * Conductores que satisfacen los filtros.
+ *
+ * La búsqueda mira **cédula, nombre, placa habitual y tipo de licencia**: son los cuatro
+ * datos con los que alguien busca a un conductor, y el tercero importa porque quien llega
+ * con una placa en la mano no siempre sabe de quién es.
+ */
+export const filtrarConductores = (
+  conductores: Conductor[],
+  filtros: FiltrosFlota,
+): Conductor[] => {
+  const buscado = normalizar(filtros.busqueda ?? "");
+
+  return conductores.filter((conductor) => {
+    if (filtros.estado === "activos" && !conductor.activo) return false;
+    if (filtros.estado === "inactivos" && conductor.activo) return false;
+
+    if (!buscado) return true;
+
+    return normalizar(
+      `${conductor.cedula} ${conductor.nombreCompleto} ` +
+        `${conductor.vehiculoHabitual?.placa ?? ""} ${conductor.licenciaTipo ?? ""}`,
+    ).includes(buscado);
+  });
+};
+
+/** Vehículos que satisfacen los filtros. Se busca por placa y por descripción. */
+export const filtrarVehiculos = (
+  vehiculos: Vehiculo[],
+  filtros: FiltrosFlota,
+): Vehiculo[] => {
+  const buscado = normalizar(filtros.busqueda ?? "");
+
+  return vehiculos.filter((vehiculo) => {
+    if (filtros.estado === "activos" && !vehiculo.activo) return false;
+    if (filtros.estado === "inactivos" && vehiculo.activo) return false;
+
+    if (!buscado) return true;
+
+    return normalizar(
+      `${vehiculo.placa} ${vehiculo.descripcion ?? ""}`,
+    ).includes(buscado);
+  });
+};
+
+/** `true` si hay algún filtro puesto. Distingue «sin datos» de «sin coincidencias». */
+export const hayFiltrosDeFlota = (filtros: FiltrosFlota): boolean =>
+  Boolean((filtros.busqueda ?? "").trim() || filtros.estado);

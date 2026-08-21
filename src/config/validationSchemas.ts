@@ -231,3 +231,57 @@ export const esquemaInstitucion = Yup.object({
     .max(200, "La denominación no puede superar los 200 caracteres.")
     .required("Indique la denominación completa de la institución."),
 });
+
+/**
+ * Alta y edición de un conductor. Pantalla P-12 (2026-08-20).
+ *
+ * ESPEJO DEL CONTRATO DEL SERVIDOR, no una invención de la pantalla: `CrearConductorDto`
+ * exige cédula y nombre, y acota teléfono a 20, licencia a 10 y nombre a 160. Validar aquí
+ * evita el viaje, no sustituye la comprobación: el servidor sigue rechazando lo que no
+ * cumple, y su mensaje se muestra tal cual (regla 7).
+ *
+ * LA CÉDULA SON DIEZ DÍGITOS, igual que en `esquemaFuncionario`. La columna admite trece
+ * caracteres —`@db.VarChar(13)`, para pasaportes— pero ninguna fuente define ese caso y
+ * aceptar cualquier cosa haría que la unicidad de cédula dejara de significar algo.
+ */
+export const esquemaConductor = Yup.object({
+  cedula: Yup.string()
+    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .required("Indique la cédula del conductor."),
+
+  nombreCompleto: Yup.string()
+    .max(160, "El nombre no supera los 160 caracteres.")
+    .required("Indique el nombre completo del conductor."),
+
+  telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
+
+  licenciaTipo: Yup.string().max(
+    10,
+    "El tipo de licencia no supera los 10 caracteres.",
+  ),
+
+  // Vacío es válido: un conductor puede no tener vehículo habitual asignado todavía.
+  // Lo que no puede es QUITÁRSELO después, porque el contrato del servidor no admite
+  // nulo en este campo. La pantalla lo advierte donde toca.
+  vehiculoHabitualId: Yup.string(),
+});
+
+/**
+ * Alta y edición de un vehículo. Pantalla P-12 (2026-08-20).
+ *
+ * LA PLACA NO SE VALIDA CONTRA UN PATRÓN, y es deliberado: `vehi_placa` es `VarChar(10)`
+ * y **ninguna fuente define su formato**. La flota de la AMC incluye motocicletas y
+ * vehículos con placa institucional, y ninguna transcripción dice cómo se escriben.
+ * Inventar aquí un patrón `AAA-0000` rechazaría placas legítimas el primer día. Se acota
+ * el largo, que es lo único que la base afirma.
+ */
+export const esquemaVehiculo = Yup.object({
+  placa: Yup.string()
+    .max(10, "La placa no supera los 10 caracteres.")
+    .required("Indique la placa del vehículo."),
+
+  descripcion: Yup.string().max(
+    160,
+    "La descripción no supera los 160 caracteres.",
+  ),
+});

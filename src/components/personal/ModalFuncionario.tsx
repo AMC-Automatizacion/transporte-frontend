@@ -26,9 +26,11 @@
 import { Field, Form, Formik } from "formik";
 import type { FC } from "react";
 
+import MarcoModal from "../common/MarcoModal.tsx";
+
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
-import { rolDepartamentalPorCodigo, rolUser } from "../../config/env.ts";
+import { rolUser } from "../../config/env.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type {
   CrearFuncionario,
@@ -50,10 +52,10 @@ import {
  * ningún formulario podría convocar.
  */
 const DIRECCIONES_CON_PERSONAL: RolDepartamental[] = [
-  rolDepartamentalPorCodigo[rolUser.rolDmipOperativos],
-  rolDepartamentalPorCodigo[rolUser.rolDmipInspecciones],
-  rolDepartamentalPorCodigo[rolUser.rolDmitInstructor],
-  rolDepartamentalPorCodigo[rolUser.rolDaf],
+  rolUser.rolDmipOperativos,
+  rolUser.rolDmipInspecciones,
+  rolUser.rolDmitInstructor,
+  rolUser.rolDaf,
 ];
 
 const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
@@ -61,10 +63,32 @@ const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
 type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string };
 
+/**
+ * Lo que se sabe de la persona antes de abrir el formulario, sin ser una ficha todavía.
+ *
+ * Viene del directorio de Auth: cédula y nombre. **Nada más, y es deliberado** — Auth no
+ * conoce el área, el tipo de contrato ni el teléfono, y precargarlos con un valor por
+ * defecto haría que alguien los diera por buenos sin mirarlos. El del contrato decide si
+ * esa persona puede salir de noche (RN-26).
+ */
+export type PrecargaFuncionario = {
+  cedula: string;
+  apellidos: string;
+  nombres: string;
+};
+
 type ModalFuncionarioProps = {
   abierto: boolean;
   /** Con ficha se edita; sin ella se da de alta. */
   funcionario: Funcionario | null;
+  /**
+   * Valores de partida para un alta que nace del directorio de Auth. 2026-08-21.
+   *
+   * **Todos editables**, incluida la cédula: los apellidos y nombres salen de partir el
+   * nombre único de Auth con una heurística —dos primeras palabras como apellidos— que
+   * falla con los apellidos compuestos. Quien da de alta lo confirma mirándolo.
+   */
+  precarga?: PrecargaFuncionario | null;
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -75,6 +99,7 @@ type ModalFuncionarioProps = {
 const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
+  precarga = null,
   guardando,
   aviso,
   onGuardar,
@@ -82,10 +107,11 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
 }) => {
   if (!abierto) return null;
 
+  // La ficha manda sobre la precarga: al editar no hay nada que proponer, ya está escrito.
   const iniciales: ValoresFuncionario = {
-    cedula: funcionario?.cedula ?? "",
-    apellidos: funcionario?.apellidos ?? "",
-    nombres: funcionario?.nombres ?? "",
+    cedula: funcionario?.cedula ?? precarga?.cedula ?? "",
+    apellidos: funcionario?.apellidos ?? precarga?.apellidos ?? "",
+    nombres: funcionario?.nombres ?? precarga?.nombres ?? "",
     telefono: funcionario?.telefono ?? "",
     cargo: funcionario?.cargo ?? "",
     area: funcionario?.area ?? "GENERAL",
@@ -94,18 +120,38 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={funcionario ? "Editar funcionario" : "Nuevo funcionario"}
+    <MarcoModal
+      abierto={abierto}
+      etiqueta={funcionario ? "Editar funcionario" : "Nuevo funcionario"}
+      ancho="2xl"
+      onCerrar={guardando ? undefined : onCancelar}
     >
-      <div className="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl bg-base-100 p-6 shadow-2xl">
         <h3 className="mb-4 text-lg font-bold">
           {funcionario
             ? `Editar a ${funcionario.apellidos} ${funcionario.nombres}`
             : "Nuevo funcionario"}
         </h3>
+
+        {/*
+          SE AVISA DE QUÉ ES PROPUESTA Y QUÉ HAY QUE PONER, y se avisa antes de capturar.
+
+          Auth guarda el nombre en un solo campo, así que apellidos y nombres salen de
+          partirlo por posición: con un apellido compuesto sale mal. Y hay tres datos que
+          Auth no conoce, uno de los cuales decide si esa persona puede salir de noche.
+        */}
+        {!funcionario && precarga && (
+          <div
+            className="alert alert-info mb-4"
+            role="status"
+          >
+            <span className="text-xs">
+              La cédula y el nombre vienen de Auth central.{" "}
+              <strong>Revise cómo quedaron partidos</strong> los apellidos y los
+              nombres. El área, el tipo de contrato y el teléfono no los conoce
+              Auth: complételos aquí.
+            </span>
+          </div>
+        )}
 
         {aviso && (
           <div
@@ -188,7 +234,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                   }))}
                 />
                 {/* RN-26 dicha donde se decide, no en un manual que nadie abre. */}
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-base-content/70">
                   De este dato depende si la persona puede salir de noche o en
                   fin de semana.
                 </span>
@@ -214,8 +260,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             </div>
           </Form>
         </Formik>
-      </div>
-    </div>
+    </MarcoModal>
   );
 };
 

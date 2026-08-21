@@ -209,7 +209,7 @@ const AdminVentanasPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-base-content/70">
             Hay una ventana por rol y no se crean ni se eliminan: eliminar una
             abriría la carga de ese rol las veinticuatro horas. Para quitar la
             restricción se desactiva, que dice lo mismo y deja rastro.
@@ -239,7 +239,7 @@ const AdminVentanasPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-base-content/70">
             Cada valor rige desde el momento en que se guarda. Cambiar un umbral
             de descanso altera de inmediato a quién ofrece el sistema al armar el
             cuadro.

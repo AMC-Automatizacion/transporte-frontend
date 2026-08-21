@@ -43,6 +43,7 @@ import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { ROLES_DE_CARGA } from "../config/env.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import {
   nombreDePersona,
@@ -103,7 +104,9 @@ const CuadroRegistroPage = () => {
    * registro que debía abrirla era justamente el que no se podía hacer.
    */
   const jornadaPorAbrir = sinJornada && laJornadaSeAbriraSola(fecha);
-  const ventana = useVentanaCarga();
+  // La ventana del rol de carga bajo el que se registra, no la del primero de la lista de
+  // quien entra. Ver `useVentanaCarga`.
+  const ventana = useVentanaCarga(ROLES_DE_CARGA);
   const { formularios, cargando: cargandoFormularios } =
     useFormulariosPermitidos();
 
@@ -491,7 +494,7 @@ const CuadroRegistroPage = () => {
 
               {/* Caso 6 del plan: el aviso del condicionante nocturno. */}
               {formularioElegido.condicionanteNocturno && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-base-content/70">
                   Este formulario exige conductor obligatorio si el horario entra
                   en la franja nocturna. La DAF lo asignará antes del cierre.
                 </p>

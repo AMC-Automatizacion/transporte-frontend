@@ -24,6 +24,8 @@ import { Form, Formik, type FormikHelpers } from "formik";
 import type { ReactNode } from "react";
 import type * as Yup from "yup";
 
+import MarcoModal from "../common/MarcoModal.tsx";
+
 type ModalCatalogoProps<T extends Record<string, unknown>> = {
   abierto: boolean;
   titulo: string;
@@ -52,13 +54,12 @@ const ModalCatalogo = <T extends Record<string, unknown>>({
   if (!abierto) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={titulo}
+    <MarcoModal
+      abierto={abierto}
+      etiqueta={titulo}
+      ancho="lg"
+      onCerrar={guardando ? undefined : onCancelar}
     >
-      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-base-100 p-6 shadow-2xl">
         <h3 className="mb-4 text-lg font-bold">{titulo}</h3>
 
         {aviso && (
@@ -98,8 +99,7 @@ const ModalCatalogo = <T extends Record<string, unknown>>({
             </div>
           </Form>
         </Formik>
-      </div>
-    </div>
+    </MarcoModal>
   );
 };
 

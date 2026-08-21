@@ -79,7 +79,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
       <div className="overflow-x-auto">
         <table className="table table-sm">
           <thead>
-            <tr className="text-xs uppercase tracking-wider text-gray-500">
+            <tr className="text-xs uppercase tracking-wider text-base-content/70">
               {columnas.map((columna) => (
                 <th
                   key={columna.titulo}
@@ -96,7 +96,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
               <tr>
                 <td
                   colSpan={columnas.length + 1}
-                  className="px-3 py-6 text-center text-sm text-gray-500"
+                  className="px-3 py-6 text-center text-sm text-base-content/70"
                 >
                   {cargando ? "Cargando el catálogo…" : mensajeVacio}
                 </td>

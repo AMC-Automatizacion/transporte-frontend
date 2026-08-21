@@ -52,7 +52,7 @@ const TablaParametros: FC<TablaParametrosProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-gray-500">
+        <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Parámetro</th>
           <th scope="col">Valor</th>
           <th scope="col">Rango admisible</th>
@@ -65,7 +65,7 @@ const TablaParametros: FC<TablaParametrosProps> = ({
           <tr>
             <td
               colSpan={5}
-              className="px-3 py-6 text-center text-sm text-gray-500"
+              className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {cargando
                 ? "Cargando los parámetros…"
@@ -113,7 +113,7 @@ const FilaParametro: FC<{
           {parametro.clave}
         </span>
         {/* La descripción la redacta el servidor y nombra la regla que gobierna. */}
-        <span className="block max-w-md text-xs text-gray-500">
+        <span className="block max-w-md text-xs text-base-content/70">
           {parametro.descripcion}
         </span>
       </td>
@@ -136,7 +136,7 @@ const FilaParametro: FC<{
           onChange={(evento) => setValor(evento.target.value)}
         />
         {parametro.unidad && (
-          <span className="ml-2 text-xs text-gray-500">{parametro.unidad}</span>
+          <span className="ml-2 text-xs text-base-content/70">{parametro.unidad}</span>
         )}
 
         {/* Caso 2: el rango se indica en el propio rechazo, antes de enviar nada. */}
@@ -162,7 +162,7 @@ const FilaParametro: FC<{
         Caso 5. La traza completa vive en la auditoría del servidor; aquí se muestra la
         última, que es lo que responde a «¿quién cambió esto?» sin abrir la base.
       */}
-      <td className="px-3 py-2 align-top text-xs text-gray-500">
+      <td className="px-3 py-2 align-top text-xs text-base-content/70">
         {parametro.modificadoPor === null ? (
           "Valor de siembra"
         ) : (

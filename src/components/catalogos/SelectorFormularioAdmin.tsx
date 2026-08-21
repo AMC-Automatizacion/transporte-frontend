@@ -68,7 +68,7 @@ const SelectorFormularioAdmin: FC<SelectorFormularioAdminProps> = ({
         </option>
       ))}
     </select>
-    <span className="mt-1 text-xs text-gray-500">
+    <span className="mt-1 text-xs text-base-content/70">
       Los tres catálogos de abajo son los de este formulario. Un mismo punto puede
       pertenecer a varios: al crearlo aquí queda vinculado a este.
     </span>

@@ -64,7 +64,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
   <div className="overflow-x-auto">
     <table className="table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-gray-500">
+        <tr className="text-xs uppercase tracking-wider text-base-content/70">
           {COLUMNAS.map((titulo) => (
             <th
               key={titulo}
@@ -81,7 +81,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
           <tr>
             <td
               colSpan={COLUMNAS.length}
-              className="px-3 py-6 text-center text-sm text-gray-500"
+              className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
             </td>
@@ -131,7 +131,9 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
 
 const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => (
   <tr className="hover:bg-info/10">
-    <td className="px-3 py-1 align-top font-medium">{fila.identificador}</td>
+    <td className="px-3 py-1 align-top font-mono text-xs font-semibold">
+      {fila.identificador}
+    </td>
     <td className="px-3 py-1 align-top">
       {fila.horario}
       {fila.esNocturno && (

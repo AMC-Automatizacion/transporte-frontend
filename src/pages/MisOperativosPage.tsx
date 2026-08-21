@@ -30,7 +30,9 @@ import type { FormikHelpers } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
+import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
+import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import {
   OPCION_ADICIONALES,
@@ -41,12 +43,16 @@ import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { ROLES_DE_CARGA } from "../config/env.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
-import type { PersonaElegible } from "../interfaces/Personal.ts";
+import {
+  nombreDePersona,
+  type PersonaElegible,
+} from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { DatetimeUtil } from "../utils/datetime.util.ts";
+import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import {
   COLUMNAS_LISTADO,
   descripcionDelRetiro,
@@ -71,14 +77,25 @@ const MisOperativosPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
 
-  /** Igual que en P-01: `formatDate` usa el huso del navegador; `toISOString` adelantaría
-   *  la fecha un día a partir de las 19H00 en Quito. */
-  const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
-  const [fecha, setFecha] = useState(hoy);
+  /**
+   * LA JORNADA QUE SE PROPONE ES LA DE MAÑANA, no la de hoy. RN-01.
+   *
+   * El cuadro se elabora la víspera, así que lo que este departamento está armando ahora
+   * mismo es la jornada siguiente. Hasta el 2026-08-21 esta pantalla abría en HOY mientras
+   * P-01 registraba en MAÑANA: **lo que se acababa de registrar no aparecía aquí**, y el
+   * listado vacío se leía como un fallo de guardado.
+   *
+   * Es una propuesta, no una imposición: el selector de fecha la cambia, y hace falta —la
+   * AMC arma el lunes desde el viernes—.
+   */
+  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
   const { cuadro, cargando: cargandoCuadro, puedeEscribir } =
     useCuadroDiario(fecha);
-  const ventana = useVentanaCarga();
+  // La ventana del rol de carga bajo el que se opera, no la del primero de la lista de
+  // quien entra. Ver `useVentanaCarga`: con varios roles, el servidor respondía por el
+  // primero y la pantalla miraba una ventana ajena.
+  const ventana = useVentanaCarga(ROLES_DE_CARGA);
 
   const [operativos, setOperativos] = useState<Operativo[]>([]);
   const [totalServidor, setTotalServidor] = useState(0);
@@ -89,6 +106,26 @@ const MisOperativosPage = () => {
   const [tamanio, setTamanio] = useState(10);
 
   const [editando, setEditando] = useState<Operativo | null>(null);
+  /**
+   * Operativo del que se está capturando un adicional. 2026-08-20.
+   *
+   * SOLO UNO DE LOS DOS PANELES ESTÁ ABIERTO A LA VEZ —abrir uno cierra el otro—, y de
+   * ahí que `enPanel` sirva para los tres efectos que dependen de «qué formulario y qué
+   * horario se están mirando»: catálogos, puntos de la zonal y personal elegible. Con dos
+   * juegos de efectos, corregir uno dejaría el otro atrás, que es exactamente el defecto
+   * que este archivo ya arrastró una vez con el horario del personal.
+   */
+  const [creandoAdicional, setCreandoAdicional] = useState<Operativo | null>(
+    null,
+  );
+  /**
+   * Personal del adicional, mientras se captura. Vive aquí y no en el operativo —como sí
+   * ocurre al editar— porque **todavía no existe el operativo al que colgarlo**: entra con
+   * él en una sola transacción, todo o nada. Es el mismo criterio de P-01.
+   */
+  const [personalAdicional, setPersonalAdicional] = useState<PersonaAgregada[]>(
+    [],
+  );
   /**
    * Horario en edición, mientras se cambia en el formulario. Nulo mientras no se toque:
    * entonces manda el del operativo. Ver el efecto de candidatos.
@@ -111,8 +148,11 @@ const MisOperativosPage = () => {
   );
   const [exito, setExito] = useState<string | null>(null);
 
+  /** El operativo cuyo formulario y horario gobiernan los catálogos y los elegibles. */
+  const enPanel = editando ?? creandoAdicional;
+
   const catalogos = useCatalogosFormulario(
-    editando?.formulario.codigo ?? null,
+    enPanel?.formulario.codigo ?? null,
   );
 
   /**
@@ -121,6 +161,21 @@ const MisOperativosPage = () => {
    * el bloqueo al guardar obliga a repetir el trabajo.
    */
   const bloqueado = !puedeEscribir || !ventana.puedeEscribir;
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ADICIONAL SE MIDE CON OTRA VARA, Y ES TODO EL SENTIDO DEL CAMBIO DEL 2026-08-20.
+   *
+   * Solo lo bloquea el CUADRO cerrado (RN-58); la ventana de carga (RN-56) no cuenta. Un
+   * adicional se dispone por urgencia el mismo día en que se ejecuta, cuando la carga del
+   * departamento ya cerró: exigirle la ventana lo haría imposible justo cuando hace falta.
+   *
+   * La excepción es **solo horaria**. El rol, la propiedad del formulario y el estado del
+   * cuadro los sigue comprobando el servidor, y la auditoría anota si la ventana estaba
+   * abierta o cerrada al crearlo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const bloqueadoParaAdicional = !puedeEscribir;
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -161,7 +216,7 @@ const MisOperativosPage = () => {
   const cargarPuntosDeZonal = catalogos.cargarPuntosDeZonal;
   // La zonal, no el operativo entero: al agregar personal `editando` cambia de identidad
   // y volvería a pedir los mismos puntos en cada alta.
-  const zonalEnEdicion = editando?.zonales[0]?.id;
+  const zonalEnEdicion = enPanel?.zonales[0]?.id;
 
   useEffect(() => {
     if (zonalEnEdicion) void cargarPuntosDeZonal(zonalEnEdicion);
@@ -176,20 +231,20 @@ const MisOperativosPage = () => {
    * actualiza si se cambia en el formulario.
    */
   const horario = horarioEditado ?? {
-    inicio: editando?.horaInicio ?? "",
-    fin: editando?.horaFin ?? "",
+    inicio: enPanel?.horaInicio ?? "",
+    fin: enPanel?.horaFin ?? "",
   };
 
   // Abrir otro operativo —o cerrar el panel— descarta el horario que se estaba editando:
   // manda otra vez el del operativo. Se observa el identificador y no el objeto, que
   // cambia de identidad cada vez que se agrega personal.
-  const idEnEdicion = editando?.id ?? null;
+  const idEnEdicion = enPanel?.id ?? null;
   useEffect(() => {
     setHorarioEditado(null);
   }, [idEnEdicion]);
 
   useEffect(() => {
-    if (!editando) {
+    if (!enPanel) {
       setCandidatos([]);
       return;
     }
@@ -199,8 +254,8 @@ const MisOperativosPage = () => {
     // Recarga silenciosa al cambiar el horario, igual que en P-01: solo abrir otro
     // operativo vacía la lista y muestra «Consultando…». Ver el comentario de esa
     // pantalla para el porqué.
-    const cambioDePoblacion = operativoConsultado.current !== editando.id;
-    operativoConsultado.current = editando.id;
+    const cambioDePoblacion = operativoConsultado.current !== enPanel.id;
+    operativoConsultado.current = enPanel.id;
 
     if (cambioDePoblacion) {
       setCandidatos([]);
@@ -210,7 +265,7 @@ const MisOperativosPage = () => {
     const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
 
     PersonalService.consultarElegibles({
-      formulario: editando.formulario.codigo,
+      formulario: enPanel.formulario.codigo,
       inicio: fecha,
       ...(conHorario
         ? { horaInicio: horario.inicio, horaFin: horario.fin }
@@ -229,7 +284,7 @@ const MisOperativosPage = () => {
     return () => {
       vigente = false;
     };
-  }, [editando, fecha, horario.inicio, horario.fin]);
+  }, [enPanel, fecha, horario.inicio, horario.fin]);
 
   const coincidentes = useMemo(
     () => filtrarOperativos(operativos, filtros),
@@ -312,6 +367,94 @@ const MisOperativosPage = () => {
       }
     },
     [editando, cargar],
+  );
+
+  /**
+   * Abre el panel del adicional. 2026-08-20.
+   *
+   * Cierra la edición si estaba abierta: los dos paneles comparten los efectos de
+   * catálogos y elegibles, y tenerlos a la vez haría que uno pidiera los datos del otro.
+   */
+  const abrirAdicional = useCallback((origen: Operativo) => {
+    setEditando(null);
+    setPersonalAdicional([]);
+    setAvisoPersonal(null);
+    setCreandoAdicional(origen);
+  }, []);
+
+  const guardarAdicional = useCallback(
+    async (
+      valores: ValoresOperativo,
+      ayudas: FormikHelpers<ValoresOperativo>,
+    ) => {
+      if (!creandoAdicional) return;
+
+      setProcesando(true);
+      setAviso(null);
+
+      try {
+        // La jornada y el formulario NO viajan: los hereda del operativo del que nace, y
+        // el servidor rechaza con 400 si se envían. Ver `CrearAdicional`.
+        const adicional = await OperativoService.crearAdicional(
+          creandoAdicional.id,
+          {
+            horaInicio: valores.horaInicio,
+            horaFin: valores.horaFin,
+            zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
+            puntoEncuentroId:
+              valores.punto === OPCION_ADICIONALES || valores.punto === ""
+                ? undefined
+                : Number(valores.punto),
+            puntoLibre:
+              valores.punto === OPCION_ADICIONALES
+                ? valores.puntoLibre
+                : undefined,
+            tipoControlId:
+              valores.tipoControl === OPCION_ADICIONALES ||
+              valores.tipoControl === ""
+                ? undefined
+                : Number(valores.tipoControl),
+            tipoLibre:
+              valores.tipoControl === OPCION_ADICIONALES
+                ? valores.tipoLibre
+                : undefined,
+            institucionesIds: valores.institucionesIds,
+            personalIds: personalAdicional.map(
+              (persona) => persona.funcionarioId,
+            ),
+            observaciones: valores.observaciones || undefined,
+          },
+        );
+
+        // Se nombra el original: quien acaba de capturarlo con prisa necesita confirmar
+        // que colgó de donde quería, y el identificador nuevo no lo dice por sí solo.
+        setExito(
+          `Operativo adicional ${adicional.identificador} registrado sobre ${creandoAdicional.identificador}.` +
+            (ventana.puedeEscribir
+              ? ""
+              : " Se creó fuera de la ventana de carga y queda constancia en la auditoría.") +
+            // El transporte lo hereda el servidor, y solo si el conductor puede conducir
+            // a esa hora. Decirlo evita que alguien lo dé por hecho y el operativo salga
+            // sin vehículo: la ventana de la DAF también está cerrada a esa hora.
+            (adicional.estadoTransporte === "ASIGNADO"
+              ? " Heredó el conductor y la placa del operativo original."
+              : " NO heredó transporte: queda pendiente de la DAF."),
+        );
+        setCreandoAdicional(null);
+        setPersonalAdicional([]);
+        ayudas.resetForm();
+        await cargar();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        // El panel sigue abierto con lo capturado: un rechazo del servidor —una persona
+        // no elegible, el cuadro ya cerrado— se corrige y se reintenta sin volver a
+        // escribirlo todo, que es lo que más importa cuando se captura con prisa.
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [creandoAdicional, personalAdicional, ventana.puedeEscribir, cargar],
   );
 
   const agregarPersona = useCallback(
@@ -462,6 +605,59 @@ const MisOperativosPage = () => {
         </div>
       )}
 
+      {creandoAdicional && (
+        <PanelAdicionalOperativo
+          origen={creandoAdicional}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalElegida={(zonalId) => {
+            if (zonalId === null) {
+              catalogos.limpiarPuntos();
+              return;
+            }
+            void catalogos.cargarPuntosDeZonal(zonalId);
+          }}
+          onHorarioElegido={(inicio, fin) => setHorarioEditado({ inicio, fin })}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          personalAgregado={personalAdicional}
+          // Sin llamada al servidor: el adicional todavía no existe. Entran con él.
+          onAgregarPersona={(persona) =>
+            setPersonalAdicional((actuales) =>
+              actuales.some((agregada) => agregada.funcionarioId === persona.id)
+                ? actuales
+                : [
+                    ...actuales,
+                    {
+                      funcionarioId: persona.id,
+                      nombre: nombreDePersona(persona),
+                      // RN-34: el teléfono lo resuelve el servidor al asignar. Aquí
+                      // todavía no se conoce, y **no se inventa**. Igual que en P-01.
+                      telefono: null,
+                    },
+                  ],
+            )
+          }
+          onRetirarPersona={(funcionarioId) =>
+            setPersonalAdicional((actuales) =>
+              actuales.filter(
+                (agregada) => agregada.funcionarioId !== funcionarioId,
+              ),
+            )
+          }
+          avisoPersonal={avisoPersonal}
+          bloqueado={bloqueadoParaAdicional}
+          ventanaCerrada={!ventana.puedeEscribir}
+          guardando={procesando}
+          onGuardar={guardarAdicional}
+          onCancelar={() => {
+            setCreandoAdicional(null);
+            setPersonalAdicional([]);
+          }}
+        />
+      )}
+
       {editando && (
         <PanelEdicionOperativo
           operativo={editando}
@@ -543,6 +739,34 @@ const MisOperativosPage = () => {
                 >
                   Editar
                 </button>
+
+                {/*
+                  ADICIONAL · 2026-08-20.
+
+                  SE OFRECE AUNQUE LA VENTANA ESTÉ CERRADA, y esa es la diferencia con los
+                  otros dos botones. Es lo único que se salta la ventana, porque un
+                  adicional se dispone el día de la ejecución. El cuadro cerrado sí lo
+                  bloquea: reabrirlo es potestad de la Dirección.
+
+                  SOBRE UN ADICIONAL NO SE OFRECE: no se encadenan. El botón desaparece en
+                  lugar de aparecer apagado, porque «apagado» insinúa que en otras
+                  circunstancias se podría, y aquí nunca.
+                */}
+                {!operativo.esAdicional && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => abrirAdicional(operativo)}
+                    disabled={bloqueadoParaAdicional || procesando}
+                    title={
+                      bloqueadoParaAdicional
+                        ? "El cuadro fue cerrado por la Dirección."
+                        : "Registrar un operativo adicional sobre éste, en su misma jornada."
+                    }
+                  >
+                    Adicional
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-ghost btn-xs text-error"
@@ -573,7 +797,7 @@ const MisOperativosPage = () => {
         </div>
       </div>
 
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-base-content/70">
         La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla
         muestra únicamente los operativos de sus formularios.
       </p>

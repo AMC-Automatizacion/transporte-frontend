@@ -1,89 +1,66 @@
 /**
  * App: Cuadro de Colores
- * Módulo: Acceso
- * Feature: Ingreso al sistema
+ * Módulo: Compartido
+ * Feature: Identidad y acceso
  * Archivo: LoginPage.tsx
- * Responsabilidad: Presentar la pantalla de ingreso mientras no exista identidad real.
- * Desarrollador: Johan Freire · adaptado por Jose Sosa
- * Fecha: 2026-08-04
+ * Responsabilidad: Enviar al portal institucional a quien llega sin sesión.
+ * Desarrollador: Johan Freire · reescrita por Jose Sosa
+ * Fecha: 2026-03-27 · 2026-08-18
+ *
+ * YA NO ES UN FORMULARIO DE INGRESO, y no puede serlo: las credenciales se comprueban
+ * en Auth central. `INTEGRACION_AUTH_CENTRAL_FRONTEND.md` lo prohíbe expresamente —«no
+ * crear un formulario de login local cuando Auth central gestiona el acceso»— y el
+ * motivo es que un segundo sitio donde escribir la contraseña es un segundo sitio del
+ * que puede escaparse.
+ *
+ * SE CONSERVA LA PANTALLA con su marco institucional, porque alguien llegará a `/` por
+ * marcador o por costumbre. Reenvía sola y ofrece el enlace por si el reenvío no ocurre.
+ *
+ * QUIEN YA TIENE SESIÓN NO VA AL PORTAL, va a la aplicación. Sin esta comprobación,
+ * abrir `/` con la sesión abierta producía un rebote: aquí al portal, y el portal de
+ * vuelta aquí.
  */
 
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
 
-/**
- * PROVISIONAL. El microservicio de identidad contra Active Directory está en
- * desarrollo; hasta que llegue, el perfil se elige con SelectorRolPruebas y esta
- * pantalla solo da paso al armazón. La autenticación real es la etapa E12.
- * Ver docs/FASE4-arquitectura-tecnica.md §9.
- */
+import Loading from "../components/common/Loading";
+import { useUser } from "../hooks/useUser";
+import { urlDelPortal } from "../services/sesion.service";
+
+/** Margen antes de reenviar, para que el aviso llegue a leerse. */
+const ESPERA_MS = 1200;
+
 const LoginPage = () => {
-  const navigate = useNavigate();
-  const [correo, setCorreo] = useState("");
-  const [clave, setClave] = useState("");
+  const { estado } = useUser();
+  const debeReenviar = estado === "sinSesion";
 
-  const ingresar = (evento: FormEvent<HTMLFormElement>) => {
-    evento.preventDefault();
-    navigate("/home");
-  };
+  useEffect(() => {
+    if (!debeReenviar) return;
+    const temporizador = window.setTimeout(
+      () => window.location.replace(urlDelPortal()),
+      ESPERA_MS,
+    );
+    return () => window.clearTimeout(temporizador);
+  }, [debeReenviar]);
+
+  if (estado === "resolviendo") return <Loading />;
+  if (estado === "conSesion") return <Navigate to="/home" replace />;
 
   return (
-    <div className="hero">
-      <div className="hero-content flex-row">
-        <div className="text-left">
-          <h1 className="text-5xl font-bold text-white">
-            Sistema de Gestión Orden y Control
-          </h1>
-          <p className="py-6"></p>
-        </div>
-        <div className="card bg-base-100 w-full max-w-sm shrink-0 shadow-2xl">
-          <div className="card-body">
-            <form
-              className="fieldset"
-              onSubmit={ingresar}
-            >
-              <label
-                className="label"
-                htmlFor="correo"
-              >
-                Correo
-              </label>
-              <input
-                id="correo"
-                name="correo"
-                type="email"
-                autoComplete="username"
-                className="input"
-                placeholder="Correo electrónico"
-                value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
-              />
-              <label
-                className="label"
-                htmlFor="clave"
-              >
-                Contraseña
-              </label>
-              <input
-                id="clave"
-                name="clave"
-                type="password"
-                autoComplete="current-password"
-                className="input"
-                placeholder="Contraseña"
-                value={clave}
-                onChange={(e) => setClave(e.target.value)}
-              />
-              <button
-                type="submit"
-                className="btn btn-primary mt-4"
-              >
-                Ingresar
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
+    <div className="flex flex-col items-center gap-4 px-6 text-center">
+      <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em] text-primary-content">
+        Cuadro de Colores Operativo
+      </p>
+      <h1 className="page-heading-title text-2xl font-semibold text-primary-content">
+        El ingreso se realiza en el portal institucional
+      </h1>
+      <p className="text-sm text-primary-content/80">
+        Le estamos llevando allí. Si no ocurre en unos segundos, use el enlace.
+      </p>
+      <a className="btn btn-accent btn-sm" href={urlDelPortal()}>
+        Ir al portal institucional
+      </a>
     </div>
   );
 };

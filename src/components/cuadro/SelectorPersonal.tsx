@@ -135,13 +135,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
       <div className="max-h-48 overflow-y-auto rounded-box border border-base-300">
         {cargando && (
-          <p className="px-3 py-2 text-sm text-gray-500">
+          <p className="px-3 py-2 text-sm text-base-content/70">
             Consultando personal disponible…
           </p>
         )}
 
         {!cargando && visibles.length === 0 && (
-          <p className="px-3 py-2 text-sm text-gray-500">
+          <p className="px-3 py-2 text-sm text-base-content/70">
             No hay personal que coincida con la búsqueda.
           </p>
         )}
@@ -161,7 +161,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               <span className="text-sm font-medium">
                 {nombreDePersona(persona)}
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-base-content/70">
                 {persona.area}
                 {persona.cargo ? ` · ${persona.cargo}` : ""}
               </span>

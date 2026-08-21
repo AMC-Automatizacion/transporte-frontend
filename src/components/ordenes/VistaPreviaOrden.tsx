@@ -31,7 +31,7 @@ type VistaPreviaOrdenProps = {
 
 const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => (
   <div className="flex flex-col gap-3">
-    <p className="text-xs text-gray-500">
+    <p className="text-xs text-base-content/70">
       Una hoja por funcionario. Cada una contiene únicamente su propia
       asignación: horario, funcionario, conductor y placa.
     </p>
@@ -40,7 +40,7 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => (
       {ordenes.map((orden) => (
         <article
           key={orden.codigo}
-          className="rounded-2xl border border-base-300 bg-base-100 p-4"
+          className="rounded-md border border-base-300 bg-base-100 p-4"
         >
           <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xs font-semibold">
@@ -62,7 +62,7 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => (
 
           <CamposDeLaOrden dato={orden.datoAislado} />
 
-          <footer className="mt-3 text-xs text-gray-500">
+          <footer className="mt-3 text-xs text-base-content/70">
             Emitida el {DatetimeUtil.formatDate(new Date(orden.emitidaEn))}
           </footer>
         </article>

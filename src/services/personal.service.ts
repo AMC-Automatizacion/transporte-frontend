@@ -23,6 +23,7 @@ import type {
   PersonaElegible,
   RegistrarAusencia,
 } from "../interfaces/Personal";
+import type { FilaDirectorio } from "../interfaces/DirectorioAuth";
 
 export interface ConsultaElegibles {
   formulario: string;
@@ -110,6 +111,28 @@ const desactivar = async (
   return data;
 };
 
+/**
+ * `GET /administracion/directorio`. Solo el ADMINISTRADOR.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL PERSONAL DE LA INSTITUCIÓN SEGÚN AUTH, cruzado con nuestras fichas.
+ *
+ * Existe para dejar de teclear el maestro —PV-02, bloqueante del negocio—. El servidor
+ * consulta a Auth con el token de la sesión de quien pregunta: **Auth no tiene token de
+ * servicio**, así que la credencial de una persona es la única que hay.
+ *
+ * Puede fallar por motivos que no son avería: sesión anterior al 2026-08-21 sin token de
+ * Auth, Auth caído, o el ambiente sin `AUTH_API_URL`. En los tres casos el servidor
+ * redacta el mensaje y la pantalla lo muestra tal cual (regla 7).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const consultarDirectorio = async (): Promise<FilaDirectorio[]> => {
+  const { data } = await httpClient.get<FilaDirectorio[]>(
+    "/administracion/directorio",
+  );
+  return data;
+};
+
 /** `GET /administracion/personal/:id/disponibilidad`. */
 const listarAusencias = async (id: number): Promise<Disponibilidad[]> => {
   const { data } = await httpClient.get<Disponibilidad[]>(
@@ -141,6 +164,7 @@ const retirarAusencia = async (
 
 export const PersonalService = {
   consultarElegibles,
+  consultarDirectorio,
   listar,
   obtener,
   crear,

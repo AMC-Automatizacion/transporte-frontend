@@ -23,6 +23,8 @@
 
 import { useState, type FC } from "react";
 
+import MarcoModal from "../common/MarcoModal.tsx";
+
 import type {
   ActualizarVentana,
   TipoVentana,
@@ -80,17 +82,16 @@ const ModalVentana: FC<ModalVentanaProps> = ({
         : null;
 
   return (
-    <div
-      className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Ventana de ${NOMBRE_ROL[ventana.rol]}`}
+    <MarcoModal
+      abierto
+      etiqueta={`Ventana de ${NOMBRE_ROL[ventana.rol]}`}
+      ancho="lg"
+      onCerrar={guardando ? undefined : onCancelar}
     >
-      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-base-100 p-6 shadow-2xl">
         <h3 className="mb-1 text-lg font-bold">
           Ventana de {NOMBRE_ROL[ventana.rol]}
         </h3>
-        <p className="mb-4 text-xs text-gray-500">
+        <p className="mb-4 text-xs text-base-content/70">
           Se evalúa en {ventana.zonaHoraria}. Dejar una hora vacía significa
           «sin restricción», no falta de dato.
         </p>
@@ -191,7 +192,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               disabled={guardando}
               onChange={(evento) => setMensajeCierre(evento.target.value)}
             />
-            <span className="mt-1 text-xs text-gray-500">
+            <span className="mt-1 text-xs text-base-content/70">
               Es lo que aparece en su pantalla cuando la ventana está cerrada.
               Debe decirle cuándo vuelve a abrirse.
             </span>
@@ -248,8 +249,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             {guardando ? "Guardando…" : "Guardar"}
           </button>
         </div>
-      </div>
-    </div>
+    </MarcoModal>
   );
 };
 

@@ -45,6 +45,7 @@ import PanelAsignacionTransporte from "../components/transporte/PanelAsignacionT
 import Paginacion from "../components/common/Paginacion.tsx";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { ROLES_DE_TRANSPORTE } from "../config/env.ts";
 import type {
   CapacidadFlota,
   ConductorDisponible,
@@ -72,7 +73,10 @@ const AsignacionTransportePage = () => {
   const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
   const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
-  const ventana = useVentanaCarga();
+  // La ventana de la DAF, no la del primer rol de la lista de quien entra. Sin este
+  // argumento, una cuenta con varios roles recibía la ventana de otro departamento y la
+  // bandeja se bloqueaba sola justo en la hora y media de la DAF. Ver `useVentanaCarga`.
+  const ventana = useVentanaCarga(ROLES_DE_TRANSPORTE);
 
   const [pendientes, setPendientes] = useState<OperativoPendiente[]>([]);
   const [conductores, setConductores] = useState<ConductorDisponible[]>([]);
@@ -306,7 +310,7 @@ const AsignacionTransportePage = () => {
       {capacidad?.hayAdvertencia && capacidad.advertencia && (
         <div
           className="alert alert-warning"
-          role="alert"
+          role="status"
         >
           <span>{capacidad.advertencia}</span>
         </div>

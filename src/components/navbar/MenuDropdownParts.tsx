@@ -84,10 +84,24 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
    */
   const puedeEntrar = (item: NavigationItem) =>
     !item.allowedRoles ||
-    (user != null && item.allowedRoles.includes(user.rolCode));
+    (user != null &&
+      user.rolCodes.some((rol) => item.allowedRoles!.includes(rol)));
 
-  // Un grupo se muestra si él o alguno de sus hijos corresponde al rol; los que no,
-  // quedan atenuados y sin enlace.
+  /**
+   * Un grupo es útil cuando ALGO de dentro es alcanzable.
+   *
+   * SE MIRA A LOS HIJOS Y NO AL PROPIO GRUPO. La cabecera no es un destino —es el tirador
+   * de un `<details>`— así que lo que decide si sirve es si hay algo dentro que abrir.
+   * Con `allowedRoles` del grupo bastaría hoy, porque coincide con el de sus hijos, pero
+   * el día que un grupo tenga hijos de roles distintos esa comprobación mentiría.
+   *
+   * HASTA HOY LA CABECERA NO COMPROBABA NADA. Los hijos sí se atenuaban, pero
+   * «Administración» se pintaba a plena opacidad para cualquiera: un Director la veía
+   * igual que un Administrador y solo al desplegarla descubría que las cinco opciones
+   * estaban apagadas. Detectado el 2026-08-20 al entrar con Dirección y Operativos.
+   */
+  const grupoUtil = (item: NavigationItem) =>
+    item.children ? item.children.some(puedeEntrar) : puedeEntrar(item);
   const menuItems = shellNavigationItems;
 
   return (
@@ -110,12 +124,22 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                 open={hasActiveChild || item.defaultOpen}
                 className="app-sidebar-details"
               >
-                <summary
-                  className={[
-                    "app-sidebar-summary",
-                    hasActiveChild ? "app-sidebar-summary-current" : "",
-                  ].join(" ")}
-                >
+                  <summary
+                    className={[
+                      "app-sidebar-summary",
+                      hasActiveChild ? "app-sidebar-summary-current" : "",
+                      // Atenuado, pero SIN `pointer-events-none`: se sigue pudiendo
+                      // desplegar. Ver que hay dentro y por que esta apagado es
+                      // justamente lo que evita la llamada por telefono.
+                      grupoUtil(item) ? "" : "opacity-40",
+                    ].join(" ")}
+                    aria-disabled={grupoUtil(item) ? undefined : "true"}
+                    title={
+                      grupoUtil(item)
+                        ? undefined
+                        : "Ninguna opción de este grupo corresponde a su perfil."
+                    }
+                  >
                   <span className="app-sidebar-summary-main">
                     <span className="app-sidebar-summary-leading">
                       <Iconos

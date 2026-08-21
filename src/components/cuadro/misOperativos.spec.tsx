@@ -15,9 +15,40 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
+import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
 import TablaOperativos from "./TablaOperativos.tsx";
+import { OperativoService } from "../../services/operativo.service.ts";
+
+vi.mock("../../services/operativo.service.ts", () => ({
+  OperativoService: {
+    consultar: vi.fn(),
+    actualizar: vi.fn(),
+    retirar: vi.fn(),
+    crearAdicional: vi.fn(),
+    obtener: vi.fn(),
+  },
+}));
+vi.mock("../../services/personal.service.ts", () => ({
+  PersonalService: { consultarElegibles: vi.fn() },
+}));
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({ user: { rolCodes: ["DMIP_OPERATIVOS"], displayName: "Prueba" } }),
+}));
+vi.mock("../../hooks/useCuadroDiario.ts", () => ({
+  useCuadroDiario: () => ({ cuadro: null, cargando: false, puedeEscribir: true, sinJornada: false }),
+}));
+vi.mock("../../hooks/useVentanaCarga.ts", () => ({
+  useVentanaCarga: () => ({ ventana: null, puedeEscribir: true, mensaje: null, horaCierre: null }),
+}));
 import {
   COLUMNAS_LISTADO,
   descripcionDelRetiro,
@@ -287,5 +318,54 @@ describe("caso 2 · la confirmación nombra el operativo que se retira", () => {
     });
 
     expect(descripcionDelRetiro(libre)).toContain("Frente al mercado");
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA JORNADA QUE SE PROPONE AL ABRIR · 2026-08-21 · RN-01
+
+   El cuadro se elabora la víspera. Hasta esta fecha P-02 listaba HOY mientras P-01
+   registraba en MAÑANA, así que **lo que se acababa de registrar no aparecía aquí**: el
+   listado salía vacío y eso se lee como un fallo de guardado, no como otro día.
+
+   Se afirma sobre la consulta al servidor, que es lo que decide qué se ve.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("P-02 abre en la jornada que se está armando", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(OperativoService.consultar).mockResolvedValue({
+      datos: [],
+      meta: { total: 0, pagina: 1, tamanio: 200, totalPaginas: 0 },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("consulta los operativos de mañana, no los de hoy", async () => {
+    vi.setSystemTime(new Date(2026, 7, 21, 11, 0));
+
+    render(<MisOperativosPage />);
+
+    await vi.waitFor(() =>
+      expect(OperativoService.consultar).toHaveBeenCalledWith(
+        expect.objectContaining({ fecha: "2026-08-22" }),
+      ),
+    );
+  });
+
+  it("la víspera de fin de año propone el uno de enero", async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 14, 0));
+
+    render(<MisOperativosPage />);
+
+    await vi.waitFor(() =>
+      expect(OperativoService.consultar).toHaveBeenCalledWith(
+        expect.objectContaining({ fecha: "2027-01-01" }),
+      ),
+    );
   });
 });

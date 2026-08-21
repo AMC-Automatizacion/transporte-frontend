@@ -74,9 +74,9 @@ const Campo: FC<{
   vacio?: string;
 }> = ({ rotulo, valor, complemento, vacio = "—" }) => (
   <div>
-    <dt className="text-xs uppercase tracking-wider text-gray-500">{rotulo}</dt>
+    <dt className="text-xs uppercase tracking-wider text-base-content/70">{rotulo}</dt>
     <dd className="font-medium">{valor || vacio}</dd>
-    {complemento && <dd className="text-sm text-gray-500">{complemento}</dd>}
+    {complemento && <dd className="text-sm text-base-content/70">{complemento}</dd>}
   </div>
 );
 

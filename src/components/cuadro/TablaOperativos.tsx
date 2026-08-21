@@ -131,7 +131,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             <tr>
               <td
                 colSpan={totalColumnas}
-                className="px-2 py-6 text-center text-sm text-gray-500"
+                className="px-2 py-6 text-center text-sm text-base-content/70"
               >
                 {mensajeVacio}
               </td>
@@ -195,8 +195,27 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
     );
   }
 
+  /**
+   * El identificador, y debajo de qué operativo nació si es un adicional.
+   *
+   * SE ESCRIBE CON PALABRAS, no con un color ni un icono (regla 6 de CLAUDE.md): en un
+   * sistema llamado *cuadro de colores* esa disciplina exige atención deliberada. Y son
+   * exactamente las palabras que devuelve `valorDeColumna`, así que quien filtre por
+   * `OCPMO-004` encuentra el operativo y sus adicionales.
+   */
   if (columna === "identificador") {
-    return <td className="px-2 py-1 align-top font-medium">{texto}</td>;
+    return (
+      <td className="px-2 py-1 align-top">
+        <span className="font-mono text-xs font-semibold">
+          {operativo.identificador}
+        </span>
+        {operativo.origen && (
+          <span className="badge badge-outline badge-xs mt-1 block w-fit">
+            Adicional de {operativo.origen.identificador}
+          </span>
+        )}
+      </td>
+    );
   }
 
   return <td className="px-2 py-1 align-top">{texto}</td>;

@@ -28,6 +28,17 @@ import type { EstadoTransporte } from "./Operativo";
 export interface FilaMatriz {
   id: number;
   identificador: string;
+  /**
+   * Si nació como ADICIONAL, y de qué operativo. 2026-08-20.
+   *
+   * Desde que la Dirección puede sumar un adicional a un cuadro ya cerrado, **existen dos
+   * versiones del mismo documento firmado**. Quien compare la matriz de las 16H00 con la
+   * de las 18H00 tiene que ver qué se añadió y de dónde salió, no deducirlo de que un
+   * identificador empiece por `OCAPMO`.
+   */
+  esAdicional: boolean;
+  /** Identificador del operativo del que nace. Nulo en un operativo ordinario. */
+  origen: string | null;
   horario: string;
   personal: { funcionarioId: number; nombre: string; esResponsable: boolean }[];
   zonales: string[];

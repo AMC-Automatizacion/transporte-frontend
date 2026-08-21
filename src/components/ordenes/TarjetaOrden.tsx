@@ -36,7 +36,7 @@ const TarjetaOrden: FC<TarjetaOrdenProps> = ({
   descargando,
   onDescargar,
 }) => (
-  <article className="rounded-2xl border border-base-300 bg-base-100 p-4">
+  <article className="rounded-md border border-base-300 bg-base-100 p-4">
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <span className="font-mono text-xs font-semibold">{orden.codigo}</span>
       <span
@@ -48,7 +48,7 @@ const TarjetaOrden: FC<TarjetaOrdenProps> = ({
       </span>
     </header>
 
-    <p className="mb-3 text-sm text-gray-500">
+    <p className="mb-3 text-sm text-base-content/70">
       Jornada del {orden.fechaJornada}
     </p>
 
