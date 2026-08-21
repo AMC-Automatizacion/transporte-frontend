@@ -48,7 +48,7 @@ const USUARIO: User = {
   userid: 0,
   usuFullName: "Analista de Transportes",
   usuEmail: "daf.transportes",
-  rolCode: rolUser.rolDaf,
+  rolCodes: [rolUser.rolDaf],
   rolName: "Analista de Transportes",
   token: "",
   actividades: [],
@@ -181,7 +181,7 @@ describe("Ingreso con Auth central", () => {
       vi.mocked(canjearCodigo).mockResolvedValue({
         username: "daf.transportes",
         displayName: "Analista de Transportes",
-        rolCode: rolUser.rolDaf,
+        rolCodes: [rolUser.rolDaf],
       });
 
       const { rerender } = montar("?code=abc123");
@@ -375,7 +375,7 @@ describe("al volver del portal con el código", () => {
   const PERFIL = {
     username: "ffnavarrete",
     displayName: "Fernando Navarrete",
-    rolCode: rolUser.rolDaf,
+    rolCodes: [rolUser.rolDaf],
   };
 
   const irAlPortal = vi.fn();

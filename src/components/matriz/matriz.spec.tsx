@@ -13,9 +13,26 @@
  * el suyo. Es la regla 6 de CLAUDE.md y son los casos 2, 4 y 5 del plan.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+
+import MatrizConsolidadaPage from "../../pages/MatrizConsolidadaPage.tsx";
+import { DocumentoService } from "../../services/documento.service.ts";
+
+vi.mock("../../services/documento.service.ts", () => ({
+  DocumentoService: { consultarMatriz: vi.fn(), exportarMatriz: vi.fn() },
+}));
+vi.mock("../../services/cuadroDiario.service.ts", () => ({
+  CuadroDiarioService: { cerrar: vi.fn() },
+}));
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import FiltroFormulario from "./FiltroFormulario.tsx";
 import TablaMatriz from "./TablaMatriz.tsx";
@@ -24,6 +41,9 @@ import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
   id: 1,
   identificador: "ICNECU-001-31-JUL-2026",
+  // Adicional del día · 2026-08-20. La fila ordinaria no nace de ninguno.
+  esAdicional: false,
+  origen: null,
   horario: "18H00 A 23H30",
   personal: [
     { funcionarioId: 1, nombre: "YUNDA JESSICA", esResponsable: true },
@@ -318,5 +338,74 @@ describe("el filtro por formulario", () => {
 
     await userEvent.selectOptions(desplegable, "ICNECU");
     expect(elegir).toHaveBeenCalledWith("ICNECU");
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA JORNADA QUE SE PROPONE AL ABRIR · 2026-08-21 · RN-01
+
+   El cuadro se elabora la víspera, así que la matriz que la Dirección viene a consolidar
+   es la del día siguiente. Hasta esta fecha P-04 abría en HOY, que es la jornada ya
+   ejecutada, y P-01 registraba en MAÑANA: dos pantallas del mismo flujo mirando días
+   distintos.
+
+   Se afirma sobre la llamada al servidor y no sobre el valor del campo, porque lo que
+   importa no es qué dice el selector sino **qué jornada se pide**.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("P-04 abre en la jornada que se está armando", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(DocumentoService.consultarMatriz).mockRejectedValue(
+      new Error("sin jornada"),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("pide la matriz de mañana, no la de hoy", async () => {
+    vi.setSystemTime(new Date(2026, 7, 21, 9, 0));
+
+    render(<MatrizConsolidadaPage />);
+
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
+        "2026-08-22",
+      ),
+    );
+  });
+
+  /** El fin de mes es donde una aritmética casera se equivocaría. */
+  it("la víspera de fin de mes pide el día uno del mes siguiente", async () => {
+    vi.setSystemTime(new Date(2026, 7, 31, 22, 30));
+
+    render(<MatrizConsolidadaPage />);
+
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
+        "2026-09-01",
+      ),
+    );
+  });
+
+  it("es una propuesta: el selector sigue admitiendo otra fecha", async () => {
+    vi.setSystemTime(new Date(2026, 7, 21, 9, 0));
+
+    render(<MatrizConsolidadaPage />);
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalled(),
+    );
+
+    const selector = screen.getByLabelText(/Fecha/i);
+    fireEvent.change(selector, { target: { value: "2026-08-13" } });
+
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
+        "2026-08-13",
+      ),
+    );
   });
 });

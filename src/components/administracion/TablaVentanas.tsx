@@ -50,7 +50,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-gray-500">
+        <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Rol</th>
           <th scope="col">Tipo</th>
           <th scope="col">Horario</th>
@@ -64,7 +64,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
           <tr>
             <td
               colSpan={6}
-              className="px-3 py-6 text-center text-sm text-gray-500"
+              className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {cargando
                 ? "Cargando las ventanas…"
@@ -86,7 +86,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
               <td className="px-3 py-2 align-top">
                 {horarioDeVentana(ventana)}
               </td>
-              <td className="px-3 py-2 align-top text-xs text-gray-500">
+              <td className="px-3 py-2 align-top text-xs text-base-content/70">
                 {ventana.zonaHoraria}
               </td>
 

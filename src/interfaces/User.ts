@@ -21,7 +21,8 @@ export interface User {
   usuFullName: string;
   usuEmail: string;
   /** Rol del módulo, con el mismo nombre que usa el servidor. Ver rolUser en config/env.ts */
-  rolCode: RolDepartamental;
+  /** Todos los roles de la persona. Las pantallas se montan con la unión. */
+  rolCodes: RolDepartamental[];
   rolName: string;
   token: string;
   actividades: UserActions[];

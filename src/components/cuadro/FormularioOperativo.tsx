@@ -229,7 +229,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 </label>
               )}
               {duracion > 0 && (
-                <span className="mt-1 text-xs text-gray-500">
+                <span className="mt-1 text-xs text-base-content/70">
                   Duración: {duracion} h
                 </span>
               )}

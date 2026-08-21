@@ -121,8 +121,19 @@ export const valorDeColumna = (
   columna: ColumnaOperativo,
 ): string => {
   switch (columna) {
+    /**
+     * EL ORIGEN VIAJA EN EL TEXTO DE LA COLUMNA, y no es un adorno: es lo que hace que
+     * escribir «OCPMO-004» en el filtro encuentre **el operativo y sus adicionales**,
+     * que es la pregunta que alguien se hace al mirar el cuadro del día.
+     *
+     * La celda lo pinta en dos renglones, con las mismas palabras. Devolver aquí solo el
+     * identificador rompería la invariante de la cabecera de este archivo: se filtra
+     * exactamente lo que se ve.
+     */
     case "identificador":
-      return operativo.identificador;
+      return operativo.origen
+        ? `${operativo.identificador} Adicional de ${operativo.origen.identificador}`
+        : operativo.identificador;
 
     case "formulario":
       return `${operativo.formulario.numero}. ${operativo.formulario.nombre}`;

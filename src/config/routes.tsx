@@ -77,6 +77,13 @@ const AdminCatalogosCuadroPage = lazy(
 
 // P-09 · ventanas y parámetros (M-29). Última de las nueve.
 const AdminVentanasPage = lazy(() => import("../pages/AdminVentanasPage.tsx"));
+const AdminRolesAuthPage = lazy(
+  () => import("../pages/AdminRolesAuthPage.tsx"),
+);
+const AdminUsuariosPage = lazy(() => import("../pages/AdminUsuariosPage.tsx"));
+// P-12 · conductores y vehículos (2026-08-20). Cierra L-11: los ocho endpoints existían
+// desde M-17 y hasta hoy solo se podían usar con curl.
+const AdminFlotaPage = lazy(() => import("../pages/AdminFlotaPage.tsx"));
 
 const rolesDepartamentales = [
   rolUser.rolDmipOperativos,
@@ -140,6 +147,24 @@ const pantallas = [
     modulo: "M-29",
     roles: [rolUser.rolAdministrador],
   },
+  {
+    path: "administracion/roles-auth",
+    titulo: "Roles de Auth central",
+    modulo: "M-31",
+    roles: [rolUser.rolAdministrador],
+  },
+  {
+    path: "administracion/usuarios",
+    titulo: "Cuentas del cuadro",
+    modulo: "M-32",
+    roles: [rolUser.rolAdministrador],
+  },
+  {
+    path: "administracion/flota",
+    titulo: "Conductores y vehículos",
+    modulo: "M-33",
+    roles: [rolUser.rolAdministrador],
+  },
 ] as const;
 
 /**
@@ -162,6 +187,9 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "administracion/personal": <AdminPersonalPage />,
   "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
   "administracion/ventanas": <AdminVentanasPage />,
+  "administracion/roles-auth": <AdminRolesAuthPage />,
+  "administracion/usuarios": <AdminUsuariosPage />,
+  "administracion/flota": <AdminFlotaPage />,
 };
 
 /**

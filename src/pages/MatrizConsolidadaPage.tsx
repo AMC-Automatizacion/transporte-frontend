@@ -41,12 +41,17 @@ import { CuadroDiarioService } from "../services/cuadroDiario.service.ts";
 import { DocumentoService } from "../services/documento.service.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { DatetimeUtil } from "../utils/datetime.util.ts";
+import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 
 const MatrizConsolidadaPage = () => {
-  /** Igual que en las demás pantallas: en hora local, no en UTC. */
-  const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
-  const [fecha, setFecha] = useState(hoy);
+  /**
+   * LA JORNADA QUE SE PROPONE ES LA DE MAÑANA, no la de hoy. RN-01.
+   *
+   * La Dirección consolida la víspera lo que se ejecutará al día siguiente, así que la
+   * matriz que viene a mirar es la que se está armando. Para revisar una jornada ya
+   * ejecutada se retrocede con el selector, que sigue admitiendo cualquier fecha.
+   */
+  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
 
   const [matriz, setMatriz] = useState<Matriz | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -308,7 +313,7 @@ const MatrizConsolidadaPage = () => {
           />
 
           {/* Regla 6: la leyenda traduce a palabras lo que el color señala. */}
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-base-content/70">
             Las celdas en Amarillo de Alerta indican asignación logística
             pendiente; el borde marcado señala un vehículo obligatorio sin
             conductor. Todas llevan el motivo en el texto emergente.

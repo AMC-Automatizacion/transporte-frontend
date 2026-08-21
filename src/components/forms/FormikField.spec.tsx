@@ -242,3 +242,143 @@ describe("CheckboxInput · etiqueta a la derecha, sin envoltura", () => {
     expect(screen.getAllByText("Es responsable")).toHaveLength(1);
   });
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA ETIQUETA NOMBRA AL CAMPO · 2026-08-21
+
+   Se prueba con `getByLabelText` a propósito, porque busca el campo como lo busca un
+   lector de pantalla: por su nombre accesible. Hasta hoy la etiqueta estaba **suelta**
+   —un `<label>` alrededor del texto y el control de hermano, sin `htmlFor` ni `id`— y esta
+   consulta no encontraba ni un campo del sistema. Se descubrió al escribir las pruebas de
+   otra pantalla, donde hubo que rodearla consultando por el marcador de posición.
+
+   Ninguna de estas pruebas consulta de otra forma. Una consulta por `placeholder` habría
+   seguido pasando con el defecto puesto, que es exactamente lo que ocurrió.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("la etiqueta nombra al campo", () => {
+  it("el campo de texto se encuentra por su etiqueta", () => {
+    montar(TextInput as never, { label: "Cédula" });
+
+    expect(screen.getByLabelText("Cédula")).toHaveAttribute("id", "campo");
+  });
+
+  it("pulsar la etiqueta lleva el foco al campo", async () => {
+    // Es la comprobación de que la asociación existe de verdad y no solo en los atributos:
+    // el navegador solo mueve el foco si el `htmlFor` apunta a un `id` que existe.
+    montar(TextInput as never, { label: "Cédula" });
+
+    await userEvent.click(screen.getByText("Cédula"));
+
+    expect(screen.getByLabelText("Cédula")).toHaveFocus();
+  });
+
+  it("el desplegable también queda nombrado", () => {
+    montar(SelectInput as never, {
+      label: "Área",
+      options: [{ value: "GENERAL", label: "General" }],
+    });
+
+    expect(screen.getByLabelText("Área").tagName).toBe("SELECT");
+  });
+
+  it("el área de texto también", () => {
+    montar(TextAreaInput as never, { label: "Observaciones" });
+
+    expect(screen.getByLabelText("Observaciones").tagName).toBe("TEXTAREA");
+  });
+
+  it("la casilla ya envolvía su control, y se comprueba que siga así", () => {
+    // `CheckboxInput` no usa la envoltura: su etiqueta va a la derecha y anida el control.
+    // Es correcto, y esta prueba impide que alguien lo «unifique» y lo rompa.
+    montar(CheckboxInput as never, { label: "Es responsable" });
+
+    expect(screen.getByLabelText("Es responsable")).toHaveAttribute(
+      "type",
+      "checkbox",
+    );
+  });
+});
+
+/**
+ * ¿POR QUÉ AQUÍ SE BUSCA CON EXPRESIÓN REGULAR Y ARRIBA NO?
+ *
+ * Porque el asterisco vive dentro de la etiqueta, y **Testing Library empareja por
+ * `textContent`**: para él la etiqueta dice «Cédula*». El navegador no: el cálculo del
+ * nombre accesible —accname, paso 2A— **descarta los nodos marcados con `aria-hidden`**,
+ * así que un lector de pantalla anuncia «Cédula» a secas.
+ *
+ * El DOM está bien y es la consulta exacta la que se queda corta. Se deja escrito para que
+ * nadie «arregle» el componente persiguiendo esta diferencia.
+ */
+describe("lo obligatorio se anuncia, y el asterisco no se lee", () => {
+  it("un campo obligatorio lo declara en el control", () => {
+    montar(TextInput as never, { label: "Cédula", required: true });
+
+    expect(screen.getByLabelText(/Cédula/)).toHaveAttribute("aria-required");
+  });
+
+  it("el asterisco queda fuera del nombre accesible", () => {
+    // Se pinta para quien mira y se oculta para quien escucha: leído en voz alta, un
+    // «asterisco» detrás del nombre no informa de nada. Lo obligatorio va en `aria-required`.
+    montar(TextInput as never, { label: "Cédula", required: true });
+
+    expect(screen.getByText("*")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByLabelText(/Cédula/)).toHaveAttribute("id", "campo");
+  });
+
+  it("sin `required` no se declara nada", () => {
+    montar(TextInput as never, { label: "Cédula" });
+
+    expect(screen.getByLabelText("Cédula")).not.toHaveAttribute(
+      "aria-required",
+    );
+  });
+});
+
+describe("el error del campo se anuncia y se enlaza", () => {
+  const conError = () =>
+    montar(
+      TextInput as never,
+      { label: "Cédula" },
+      { error: "La cédula debe tener diez dígitos." },
+    );
+
+  it("el control queda marcado como inválido", () => {
+    conError();
+
+    expect(screen.getByLabelText("Cédula")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  it("el control cita el mensaje, y el mensaje existe", () => {
+    conError();
+
+    const citado = screen.getByLabelText("Cédula").getAttribute("aria-describedby");
+
+    expect(citado).toBe("campo-error");
+    expect(document.getElementById(citado ?? "")).toHaveTextContent(
+      "La cédula debe tener diez dígitos.",
+    );
+  });
+
+  it("el mensaje se anuncia al aparecer", () => {
+    conError();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "La cédula debe tener diez dígitos.",
+    );
+  });
+
+  it("sin error no se marca nada: un formulario recién abierto no está mal", () => {
+    montar(TextInput as never, { label: "Cédula" });
+
+    const control = screen.getByLabelText("Cédula");
+
+    expect(control).not.toHaveAttribute("aria-invalid");
+    expect(control).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

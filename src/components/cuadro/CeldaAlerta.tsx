@@ -45,7 +45,7 @@ const CeldaAlerta: FC<CeldaAlertaProps> = ({ alertas, campo, children }) => {
       title={texto || undefined}
     >
       {vacia ? (
-        <span className="text-xs text-gray-500">{texto || "—"}</span>
+        <span className="text-xs text-base-content/70">{texto || "—"}</span>
       ) : (
         children
       )}

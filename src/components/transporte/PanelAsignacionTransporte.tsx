@@ -223,7 +223,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
               ))}
             </select>
             {vehiculos.length === 0 && !cargandoConductores && (
-              <span className="mt-1 text-xs text-gray-500">
+              <span className="mt-1 text-xs text-base-content/70">
                 Ningún conductor disponible tiene vehículo habitual registrado.
                 El administrador debe asignarlos desde la administración de flota.
               </span>

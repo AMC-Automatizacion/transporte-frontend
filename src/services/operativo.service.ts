@@ -16,6 +16,7 @@ import httpClient from "../api/httpClient";
 import type {
   ActualizarOperativo,
   AsignarPersonal,
+  CrearAdicional,
   CrearOperativo,
   FiltroOperativos,
   Operativo,
@@ -42,6 +43,32 @@ const obtener = async (id: number): Promise<Operativo> => {
 /** `POST /operativos`. El identificador y el secuencial los pone el servidor. */
 const registrar = async (operativo: CrearOperativo): Promise<Operativo> => {
   const { data } = await httpClient.post<Operativo>("/operativos", operativo);
+  return data;
+};
+
+/**
+ * `POST /operativos/:id/adicional`. 2026-08-20.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ES LA ÚNICA ESCRITURA DEL SISTEMA QUE FUNCIONA CON LA VENTANA DE CARGA CERRADA, y por
+ * eso vive en un endpoint propio del servidor, con su propio controlador y sin la guarda
+ * de ventana. Un adicional se dispone por urgencia el mismo día en que se ejecuta, cuando
+ * la carga del departamento ya cerró: por el camino ordinario sería imposible de crear
+ * justo cuando hace falta.
+ *
+ * LO DEMÁS SE COMPRUEBA IGUAL. El rol, la propiedad del formulario y el estado del cuadro
+ * siguen decidiéndose en el servidor. Y queda constancia: la traza de auditoría anota si
+ * la ventana estaba abierta o cerrada al crearlo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const crearAdicional = async (
+  origenId: number,
+  adicional: CrearAdicional,
+): Promise<Operativo> => {
+  const { data } = await httpClient.post<Operativo>(
+    `/operativos/${origenId}/adicional`,
+    adicional,
+  );
   return data;
 };
 
@@ -102,6 +129,7 @@ export const OperativoService = {
   consultar,
   obtener,
   registrar,
+  crearAdicional,
   editar,
   retirar,
   asignarPersonal,

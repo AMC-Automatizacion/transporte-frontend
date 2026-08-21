@@ -130,7 +130,7 @@ const MisOrdenesPage = () => {
       )}
 
       {/* El aviso de aislamiento del esquema. Explica una ausencia, no adorna. */}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-base-content/70">
         Este documento contiene únicamente su asignación. No incluye el punto de
         encuentro ni el resto del personal del operativo: esa información se
         entrega por el canal que corresponda a cada jornada.

@@ -13,6 +13,7 @@
  */
 
 import httpClient from "../api/httpClient";
+import type { RolDepartamental } from "../config/env";
 import type {
   ActualizarInstitucion,
   ActualizarPunto,
@@ -74,8 +75,24 @@ const listarZonales = async (): Promise<Zonal[]> => {
  * No lleva parámetro de rol: el servidor lo resuelve de la identidad. Pedirlo permitiría
  * consultar la ventana de otro departamento, que no es asunto de este.
  */
-const obtenerMiVentana = async (): Promise<EstadoVentana> => {
-  const { data } = await httpClient.get<EstadoVentana>("/ventanas/estado");
+/**
+ * `GET /ventanas/estado`. La ventana del rol bajo el que se está trabajando.
+ *
+ * `rol` ES OPCIONAL, Y **DEBE ENVIARSE DESDE UNA PANTALLA**. Desde el 19-AGO-2026 una
+ * persona puede tener varios roles, y entonces «su» ventana deja de ser una sola: sin el
+ * parámetro el servidor responde con la del primero de su lista, que casi nunca es el de
+ * la pantalla. Es lo que dejó a la DAF con la bandeja en solo lectura leyendo el mensaje
+ * de cierre del DMIP. Ver `useVentanaCarga`.
+ *
+ * El servidor **comprueba que el rol sea suyo** y responde `403` si no lo es: pedir uno
+ * ajeno no devuelve el propio en silencio.
+ */
+const obtenerMiVentana = async (
+  rol?: RolDepartamental,
+): Promise<EstadoVentana> => {
+  const { data } = await httpClient.get<EstadoVentana>("/ventanas/estado", {
+    params: rol ? { rol } : undefined,
+  });
   return data;
 };
 

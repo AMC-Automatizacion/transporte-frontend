@@ -58,7 +58,7 @@ export default function Navbar({
       indicativo: { activo: true, cantidad: totalAlerts },
     },
     menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
+      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
     renderItem: (items: Alert[]) => <AlertList items={items} />,
   };
 
@@ -93,7 +93,7 @@ export default function Navbar({
   const propsPerfil = {
     items: itemsPerfil,
     menuClassName:
-      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
+      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
     renderItem: (items: PerfilItem[]) => (
       <>
         <li className="!m-0 !list-none !p-0">

@@ -109,7 +109,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
 
       <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
         {/* RN-13: el identificador no cambia al editar, y conviene que se vea. */}
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-base-content/70">
           El identificador y el secuencial no cambian al editar. El personal se
           guarda en el momento; el resto, al pulsar «Guardar cambios».
         </p>

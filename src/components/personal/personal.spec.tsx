@@ -17,7 +17,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import ModalFuncionario from "./ModalFuncionario.tsx";
+import TablaDirectorioAuth from "./TablaDirectorioAuth.tsx";
 import TablaPersonal from "./TablaPersonal.tsx";
+import {
+  partirNombre,
+  type FilaDirectorio,
+} from "../../interfaces/DirectorioAuth.ts";
 import { esquemaAusencia } from "../../config/validationSchemas.ts";
 import type { Disponibilidad, Funcionario } from "../../interfaces/Personal.ts";
 import {
@@ -306,5 +312,255 @@ describe("el esquema de la ausencia", () => {
 
     expect(campos).not.toContain("funcionarioId");
     expect(campos).toEqual(["estado", "desde", "hasta", "motivo"]);
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   EL DIRECTORIO DE AUTH CENTRAL · 2026-08-21
+
+   Lo que se prueba aquí es **una decisión**, no un maquetado: quién puede ser convocado a
+   un operativo y quién no. La ausencia de ficha no produce ningún error hasta el día en
+   que alguien busca a esa persona en el selector de P-01 y no está, así que la pantalla
+   tiene que decirlo con palabras antes.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("la vista del directorio de Auth", () => {
+  const fila = (parcial: Partial<FilaDirectorio> = {}): FilaDirectorio => ({
+    authId: 501,
+    cedula: "1712345678",
+    nombre: "PEREZ LOPEZ JUAN CARLOS",
+    usuario: "jcperez",
+    correo: "jcperez@amc.gob.ec",
+    dependencia: "DMIP",
+    roles: ["(Cuadro de Colores) Administrador"],
+    inspector: null,
+    ficha: null,
+    ...parcial,
+  });
+
+  const delDirectorio = {
+    procesando: false,
+    onCrearFicha: vi.fn(),
+    mensajeVacio: "Sin personas",
+  };
+
+  it("«Sin ficha» se escribe con palabras, y la fila ofrece crearla", async () => {
+    const crear = vi.fn();
+
+    render(
+      <TablaDirectorioAuth
+        {...delDirectorio}
+        filas={[fila()]}
+        onCrearFicha={crear}
+      />,
+    );
+
+    expect(
+      screen.getByText("Sin ficha: no puede ser convocado"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Crear ficha" }));
+
+    expect(crear).toHaveBeenCalledWith(
+      expect.objectContaining({ cedula: "1712345678" }),
+    );
+  });
+
+  it("quien ya tiene ficha no ofrece crear otra", () => {
+    render(
+      <TablaDirectorioAuth
+        {...delDirectorio}
+        filas={[
+          fila({
+            ficha: {
+              id: 7,
+              apellidos: "PEREZ LOPEZ",
+              nombres: "JUAN CARLOS",
+              area: "GENERAL",
+              tipoContrato: "NOMBRAMIENTO",
+              activo: true,
+            },
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Con ficha")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear ficha" })).toBeNull();
+  });
+
+  it("una ficha dada de baja no se confunde con una vigente, y se dice", () => {
+    render(
+      <TablaDirectorioAuth
+        {...delDirectorio}
+        filas={[
+          fila({
+            ficha: {
+              id: 7,
+              apellidos: "PEREZ LOPEZ",
+              nombres: "JUAN CARLOS",
+              area: "GENERAL",
+              tipoContrato: "NOMBRAMIENTO",
+              activo: false,
+            },
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Ficha dada de baja")).toBeInTheDocument();
+    expect(screen.queryByText("Con ficha")).toBeNull();
+  });
+
+  it("sin cédula en Auth no se puede crear la ficha, y se explica por qué", () => {
+    // La cédula es la llave con la que se enlazan cuenta y ficha: sin ella el alta se
+    // haría a ciegas y quedarían dos personas donde hay una.
+    render(
+      <TablaDirectorioAuth
+        {...delDirectorio}
+        filas={[fila({ cedula: "" })]}
+      />,
+    );
+
+    const boton = screen.getByRole("button", { name: "Crear ficha" });
+
+    expect(boton).toBeDisabled();
+    expect(boton.getAttribute("title")).toContain("es la llave");
+    expect(screen.getByText("Sin cédula en Auth")).toBeInTheDocument();
+  });
+
+  it("el tipo de inspector no se muestra como una sigla suelta", () => {
+    render(
+      <TablaDirectorioAuth
+        {...delDirectorio}
+        filas={[
+          fila({
+            inspector: { tipo: "IT", zonal: "Zonal Norte", codigo: "IT-014" },
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Inspector Técnico")).toBeInTheDocument();
+    expect(screen.queryByText("IT")).toBeNull();
+  });
+});
+
+describe("partirNombre · Auth guarda el nombre en un solo campo", () => {
+  it("las dos primeras palabras son los apellidos", () => {
+    expect(partirNombre("PEREZ LOPEZ JUAN CARLOS")).toEqual({
+      apellidos: "PEREZ LOPEZ",
+      nombres: "JUAN CARLOS",
+    });
+  });
+
+  it("con dos palabras no se inventa un nombre", () => {
+    expect(partirNombre("PEREZ JUAN")).toEqual({
+      apellidos: "PEREZ JUAN",
+      nombres: "",
+    });
+  });
+
+  it("ES UNA HEURÍSTICA Y CON APELLIDO COMPUESTO FALLA: por eso es editable", () => {
+    // «DE LA TORRE» son tres palabras. La partición sale mal a propósito y esta prueba
+    // lo deja escrito: quien da de alta lo corrige en el formulario.
+    expect(partirNombre("DE LA TORRE PEREZ JUAN")).toEqual({
+      apellidos: "DE LA",
+      nombres: "TORRE PEREZ JUAN",
+    });
+  });
+});
+
+describe("el alta que nace del directorio", () => {
+  const delModal = {
+    abierto: true,
+    funcionario: null,
+    guardando: false,
+    aviso: null,
+    onGuardar: vi.fn(),
+    onCancelar: vi.fn(),
+  };
+
+  const PRECARGA = {
+    cedula: "1712345678",
+    apellidos: "PEREZ LOPEZ",
+    nombres: "JUAN CARLOS",
+  };
+
+  it("llega precargado con cédula, apellidos y nombres, y son editables", async () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+      />,
+    );
+
+    const cedula = screen.getByDisplayValue("1712345678");
+    const apellidos = screen.getByDisplayValue("PEREZ LOPEZ");
+
+    expect(screen.getByDisplayValue("JUAN CARLOS")).toBeInTheDocument();
+    expect(cedula).toBeEnabled();
+    expect(apellidos).toBeEnabled();
+
+    await userEvent.clear(apellidos);
+    await userEvent.type(apellidos, "DE LA TORRE");
+
+    expect(screen.getByDisplayValue("DE LA TORRE")).toBeInTheDocument();
+  });
+
+  /**
+   * SE ANUNCIA CON `role="status"`, NO CON `role="alert"`, y la diferencia importa.
+   *
+   * `alert` es asertivo: interrumpe lo que el lector de pantalla esté diciendo. Está para
+   * los errores, no para un texto descriptivo que aparece solo con abrir el modal. Esta
+   * prueba nació afirmando `alert` —copiando el aviso de error que tiene al lado— y con
+   * ello dejaba fijado el defecto. Ver la regla de accesibilidad de `pantallas-cuadro`.
+   */
+  it("se avisa de que el nombre viene partido y de qué falta por poner", () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+      />,
+    );
+
+    const aviso = screen.getByRole("status");
+
+    expect(aviso.textContent).toContain("Revise cómo quedaron partidos");
+    expect(aviso.textContent).toContain("no los conoce");
+    // Y no grita: sin error del servidor no hay nada que interrumpa.
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("el área y el contrato NO vienen de Auth: Auth no los sabe", () => {
+    // Salen en su valor neutro, el mismo de un alta desde cero. RN-26 depende del
+    // contrato, y proponerlo desde un dato que no existe sería inventarlo.
+    const { container } = render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+      />,
+    );
+
+    const area = container.querySelector<HTMLSelectElement>('[name="area"]');
+    const contrato = container.querySelector<HTMLSelectElement>(
+      '[name="tipoContrato"]',
+    );
+
+    expect(area?.value).toBe("GENERAL");
+    expect(contrato?.value).toBe("NOMBRAMIENTO");
+    expect(Object.keys(PRECARGA)).toEqual(["cedula", "apellidos", "nombres"]);
+  });
+
+  it("sin precarga el formulario sigue en blanco y no aparece el aviso", () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={null}
+      />,
+    );
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByDisplayValue("PEREZ LOPEZ")).toBeNull();
   });
 });

@@ -326,7 +326,7 @@ const SelectorTokens = <T extends OpcionToken>({
             className="menu max-h-32 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 p-2 text-sm"
           >
             {disponibles.length === 0 && (
-              <li className="p-2 text-center text-sm italic text-gray-500">
+              <li className="p-2 text-center text-sm italic text-base-content/70">
                 {opciones.length === seleccionadas.length
                   ? "No queda ninguna por elegir."
                   : "Ninguna coincide con la búsqueda."}

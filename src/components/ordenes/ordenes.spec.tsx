@@ -19,8 +19,32 @@
  */
 
 import { render, screen, within } from "@testing-library/react";
+
+import OrdenesServicioPage from "../../pages/OrdenesServicioPage.tsx";
+import { DocumentoService } from "../../services/documento.service.ts";
+
+vi.mock("../../services/documento.service.ts", () => ({
+  DocumentoService: {
+    consultarMatriz: vi.fn(),
+    emitirOrdenes: vi.fn(),
+    consultarOrdenesDeOperativo: vi.fn(),
+  },
+}));
+vi.mock("../../services/operativo.service.ts", () => ({
+  OperativoService: { obtener: vi.fn(), crearAdicional: vi.fn() },
+}));
+vi.mock("../../services/personal.service.ts", () => ({
+  PersonalService: { consultarElegibles: vi.fn() },
+}));
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
 import TarjetaOrden from "./TarjetaOrden.tsx";
@@ -31,6 +55,7 @@ import {
   type OperativoEmisible,
 } from "../../utils/ordenes.util.ts";
 import type {
+  FilaMatriz,
   Matriz,
   OrdenServicio,
   SeccionMatriz,
@@ -145,6 +170,8 @@ describe("caso 4 · el botón deshabilitado siempre dice por qué", () => {
     formulario: "6. Patrulla de Reacción Nocturna",
     horario: "18H00 A 23H30",
     personal,
+    esAdicional: false,
+    origen: null,
   });
 
   it("sin personal, el motivo nombra la causa", () => {
@@ -259,5 +286,143 @@ describe("caso 6 · P-06 entrega la orden en el teléfono", () => {
     );
 
     expect(screen.getByRole("button", { name: "Descargando…" })).toBeDisabled();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL ADICIONAL EN LA MATRIZ Y EN P-05 · 2026-08-20
+ *
+ * Desde que la Dirección puede disponer un adicional sobre un cuadro **ya cerrado**,
+ * existen dos versiones del mismo documento firmado. Lo que se protege aquí es que la
+ * segunda diga qué se añadió: si esto cayera, el adicional seguiría apareciendo, pero
+ * indistinguible de lo planificado salvo por tres letras del prefijo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el adicional en la lista de emisión", () => {
+  const seccion = (filas: FilaMatriz[]): SeccionMatriz =>
+    ({
+      numero: 2,
+      codigo: "PMO",
+      nombre: "PLANIFICACIÓN Y MONITOREO",
+      colorFondo: "#2e7d32",
+      colorAcento: "#000000",
+      colorNombre: "verde",
+      filas,
+      evidencia: null,
+    }) as SeccionMatriz;
+
+  const matrizCon = (filas: FilaMatriz[]): Matriz =>
+    ({ secciones: [seccion(filas)] }) as Matriz;
+
+  const ordinario: FilaMatriz = {
+    id: 1,
+    identificador: "OCPMO-001-21-AGO-2026",
+    esAdicional: false,
+    origen: null,
+    horario: "08H00 A 12H00",
+    personal: [{ funcionarioId: 1, nombre: "YUNDA JESSICA", esResponsable: true }],
+    zonales: [],
+    puntoEncuentro: "",
+    tipoControl: "",
+    instituciones: [],
+    conductor: null,
+    placa: null,
+    observaciones: null,
+    estadoTransporte: "ASIGNADO",
+    esNocturno: false,
+    alertas: [],
+  };
+
+  const adicional: FilaMatriz = {
+    ...ordinario,
+    id: 2,
+    identificador: "OCAPMO-001-21-AGO-2026",
+    esAdicional: true,
+    origen: "OCPMO-001-21-AGO-2026",
+  };
+
+  it("cada operativo llega con si es adicional y de cuál nace", () => {
+    const [uno, otro] = operativosDeLaMatriz(matrizCon([ordinario, adicional]));
+
+    expect(uno.esAdicional).toBe(false);
+    expect(uno.origen).toBeNull();
+    expect(otro.esAdicional).toBe(true);
+    expect(otro.origen).toBe("OCPMO-001-21-AGO-2026");
+  });
+
+  /**
+   * ES LA MISMA REGLA QUE EN LA TABLA: sin personal no se emite. Que un operativo sea
+   * adicional no lo exime, y comprobarlo evita que la excepción de RN-58 se extienda por
+   * descuido a reglas que no tienen nada que ver con ella.
+   */
+  it("un adicional sin personal tampoco se puede emitir", () => {
+    const [fila] = operativosDeLaMatriz(
+      matrizCon([{ ...adicional, personal: [] }]),
+    );
+
+    expect(motivoParaNoEmitir(fila, true)).toContain("personal");
+  });
+
+  it("un adicional con personal y el cuadro cerrado sí se emite", () => {
+    const [fila] = operativosDeLaMatriz(matrizCon([adicional]));
+
+    expect(motivoParaNoEmitir(fila, true)).toBeNull();
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA JORNADA QUE SE PROPONE AL ABRIR · 2026-08-21 · RN-01
+
+   P-05 propone la jornada del día siguiente, como el resto de las pantallas. Es su flujo
+   normal: la Dirección consolida la matriz de mañana, cierra el cuadro y emite las órdenes
+   de esa misma jornada.
+
+   NOTA PARA QUIEN LEA ESTAS PRUEBAS. El **adicional de urgencia** también se dispone desde
+   esta pantalla, y RN-62 dice que se dispone «el mismo día en que se ejecuta». El adicional
+   entra en la jornada de su operativo padre, no en la que muestre el selector, así que para
+   disponer uno hay que retroceder un día. Se decidió así a sabiendas.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("P-05 abre en la jornada que se está armando", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(DocumentoService.consultarMatriz).mockRejectedValue(
+      new Error("sin jornada"),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("pide la matriz de mañana, que es la que se acaba de consolidar", async () => {
+    vi.setSystemTime(new Date(2026, 7, 21, 16, 45));
+
+    render(<OrdenesServicioPage />);
+
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
+        "2026-08-22",
+      ),
+    );
+    expect(DocumentoService.consultarMatriz).not.toHaveBeenCalledWith(
+      "2026-08-21",
+    );
+  });
+
+  it("a última hora de la tarde no suma dos días", async () => {
+    // Con `toISOString()` la fecha ya habría saltado un día a partir de las 19H00 en
+    // Quito —UTC−5—, y se sumaría dos. Es la hora a la que se emiten las órdenes.
+    vi.setSystemTime(new Date(2026, 7, 21, 23, 40));
+
+    render(<OrdenesServicioPage />);
+
+    await vi.waitFor(() =>
+      expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
+        "2026-08-22",
+      ),
+    );
   });
 });

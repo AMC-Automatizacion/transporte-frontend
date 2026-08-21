@@ -116,6 +116,27 @@ export const shellNavigationItems: NavigationItem[] = [
         icon: "documentacion",
         allowedRoles: [rolUser.rolAdministrador],
       },
+      {
+        id: "administracion-roles-auth",
+        label: "Roles de Auth central",
+        path: "administracion/roles-auth",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolAdministrador],
+      },
+      {
+        id: "administracion-usuarios",
+        label: "Cuentas del cuadro",
+        path: "administracion/usuarios",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolAdministrador],
+      },
+      {
+        id: "administracion-flota",
+        label: "Conductores y vehículos",
+        path: "administracion/flota",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolAdministrador],
+      },
     ],
   },
 ];

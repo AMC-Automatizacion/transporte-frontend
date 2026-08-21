@@ -79,6 +79,13 @@ const clasesDeControl = (
   } ${extra}`;
 
 type EnvolturaProps = {
+  /**
+   * Nombre del campo. Es el `id` del control y lo que apunta el `htmlFor`.
+   *
+   * Formik ya obliga a que sea único dentro del formulario —es la llave de `values`—, así
+   * que sirve de identificador sin inventar uno.
+   */
+  id: string;
   label: string;
   required?: boolean;
   error: string;
@@ -91,28 +98,89 @@ type EnvolturaProps = {
  * Es la parte que se repetía seis veces. Tenerla una sola vez significa que el día que
  * cambie la forma de mostrar un error —o el criterio de accesibilidad del asterisco—
  * cambia en un sitio y los seis campos lo heredan.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA ETIQUETA ESTABA SUELTA, Y ESO DEJABA SIN NOMBRE A TODOS LOS CAMPOS. 2026-08-21.
+ *
+ * El `<label>` envolvía únicamente al texto y el control quedaba **de hermano**, sin
+ * `htmlFor` y sin `id`. Para el navegador eran dos cosas sin relación: un lector de
+ * pantalla anunciaba «cuadro de edición» sin decir de qué, en las nueve pantallas a la
+ * vez, y pulsar sobre el texto no llevaba el foco al campo.
+ *
+ * Se detectó al escribir pruebas: `getByLabelText` no encontraba ni un campo. Se
+ * rodeó consultando por el marcador de posición y **se anotó el defecto sin arreglarlo**;
+ * esto es el arreglo. La consulta por etiqueta ahora funciona, que es justo la señal de
+ * que la asociación existe.
+ *
+ * El asterisco pasa a `aria-hidden`: quien lo necesita ya lo recibe por `aria-required`
+ * del control, y leído en voz alta un «asterisco» detrás del nombre no dice nada.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
 export const CampoEnvoltura: React.FC<EnvolturaProps> = ({
+  id,
   label,
   required = false,
   error,
   children,
 }) => (
   <div className="app-modules-modal-field form-control w-full">
-    <label className="label">
+    <label
+      className="label"
+      htmlFor={id}
+    >
       <span className="app-modules-modal-label label-text font-medium">
         {label}
-        {required && <span className="text-error ml-1">*</span>}
+        {required && (
+          <span
+            className="text-error ml-1"
+            aria-hidden="true"
+          >
+            *
+          </span>
+        )}
       </span>
     </label>
     {children}
+    {/*
+      El error NO va dentro de un `<label>`, que es lo que había: un mensaje de error no
+      etiqueta nada. Va en su propio elemento, con `id` para que el control lo cite en
+      `aria-describedby` y con `role="alert"` para que se anuncie al aparecer.
+    */}
     {error && (
-      <label className="label">
-        <span className="label-text-alt text-error">{error}</span>
-      </label>
+      <div className="label">
+        <span
+          id={`${id}-error`}
+          role="alert"
+          className="label-text-alt text-error"
+        >
+          {error}
+        </span>
+      </div>
     )}
   </div>
 );
+
+/**
+ * Lo que enlaza al control con su etiqueta y con su error.
+ *
+ * Vive aquí y no en cada campo por la misma razón que `CampoEnvoltura`: son cuatro
+ * atributos que hay que acertar en cinco sitios, y el que se olvide no rompe nada visible.
+ */
+const atributosDeCampo = (
+  nombre: string,
+  error: string,
+  required: boolean,
+): {
+  id: string;
+  "aria-required": true | undefined;
+  "aria-invalid": true | undefined;
+  "aria-describedby": string | undefined;
+} => ({
+  id: nombre,
+  "aria-required": required || undefined,
+  "aria-invalid": error ? true : undefined,
+  "aria-describedby": error ? `${nombre}-error` : undefined,
+});
 
 /** Los cinco tipos de entrada de texto que comparten implementación. */
 type TipoTexto = "text" | "number" | "email" | "tel";
@@ -137,12 +205,14 @@ const CampoTexto: React.FC<BaseFieldProps & { tipo: TipoTexto }> = ({
 
   return (
     <CampoEnvoltura
+      id={field.name}
       label={label}
       required={required}
       error={error}
     >
       <input
         {...field}
+        {...atributosDeCampo(field.name, error, required)}
         type={tipo}
         placeholder={placeholder}
         disabled={disabled}
@@ -208,12 +278,14 @@ export const DateInput: React.FC<BaseFieldProps> = ({
 
   return (
     <CampoEnvoltura
+      id={field.name}
       label={label}
       required={required}
       error={error}
     >
       <input
         {...field}
+        {...atributosDeCampo(field.name, error, required)}
         type="date"
         disabled={disabled}
         value={valor}
@@ -242,13 +314,14 @@ export const SelectInput: React.FC<SelectInputProps> = ({
 
   return (
     <CampoEnvoltura
+      id={field.name}
       label={label}
       required={required}
       error={error}
     >
       <select
         name={field.name}
-        id={field.name}
+        {...atributosDeCampo(field.name, error, required)}
         value={(field.value as string) || ""}
         onChange={(e) => {
           field.onChange(e);
@@ -286,12 +359,14 @@ export const TextAreaInput: React.FC<BaseFieldProps> = ({
 
   return (
     <CampoEnvoltura
+      id={field.name}
       label={label}
       required={required}
       error={error}
     >
       <textarea
         {...field}
+        {...atributosDeCampo(field.name, error, required)}
         placeholder={placeholder}
         disabled={disabled}
         className={clasesDeControl("textarea", Boolean(error), className)}
@@ -365,11 +440,13 @@ export const FileInput: React.FC<FileInputProps> = ({
 
   return (
     <CampoEnvoltura
+      id={field.name}
       label={label}
       required={required}
       error={error}
     >
       <input
+        {...atributosDeCampo(field.name, error, required)}
         type="file"
         disabled={disabled}
         accept={accept}

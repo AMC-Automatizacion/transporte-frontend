@@ -5,6 +5,11 @@ sql
 .env
 .env.local
 .env.*.local
+# .env.dev dejo de versionarse el 2026-08-19. Se describe a si mismo como "modo LOCAL",
+# asi que era el archivo donde alguien acabaria escribiendo una clave real, y estaba
+# rastreado. Las cuatro VITE_ tienen valor por defecto en config/env.ts, de modo que un
+# clon nuevo arranca sin el; para personalizar, copie .env.example.
+.env.dev
 
 # Build
 dist/

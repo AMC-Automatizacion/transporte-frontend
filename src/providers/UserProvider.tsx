@@ -56,7 +56,7 @@ const construirUser = (perfil: PerfilSesion): User => ({
   userid: 0,
   usuFullName: perfil.displayName,
   usuEmail: perfil.username,
-  rolCode: perfil.rolCode,
+  rolCodes: perfil.rolCodes,
   rolName: perfil.displayName,
   token: "",
   actividades: [],

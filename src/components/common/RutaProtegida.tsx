@@ -48,7 +48,9 @@ const RutaProtegida = ({ rolesPermitidos, children }: RutaProtegidaProps) => {
     return <Loading />;
   }
 
-  if (!rolesPermitidos.includes(user.rolCode)) {
+  // INTERSECCIÓN, no igualdad: basta con que UNO de sus roles esté permitido. Desde el
+  // 2026-08-19 una persona puede tener varios y ve la unión de lo que cada uno abre.
+  if (!user.rolCodes.some((rol) => rolesPermitidos.includes(rol))) {
     return <Navigate to="/home" replace />;
   }
 

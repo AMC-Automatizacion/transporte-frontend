@@ -29,6 +29,15 @@ export interface OperativoEmisible {
   horario: string;
   /** Los nombres, no un conteo: la confirmación dice a cuántos y la tabla, a quiénes. */
   personal: string[];
+  /**
+   * Si es un adicional, y de cuál nace. 2026-08-20.
+   *
+   * P-05 los necesita por dos motivos: para **decirlo en la fila** —el documento tiene dos
+   * versiones desde que la Dirección puede añadir sobre lo cerrado— y para **no ofrecer
+   * crear un adicional sobre un adicional**, que el servidor rechaza.
+   */
+  esAdicional: boolean;
+  origen: string | null;
 }
 
 /**
@@ -50,6 +59,8 @@ export const operativosDeLaMatriz = (
       formulario: `${seccion.numero}. ${seccion.nombre}`,
       horario: fila.horario,
       personal: fila.personal.map((persona) => persona.nombre),
+      esAdicional: fila.esAdicional,
+      origen: fila.origen,
     })),
   );
 };

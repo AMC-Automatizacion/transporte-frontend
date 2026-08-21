@@ -199,7 +199,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
         <div className="overflow-x-auto">
           <table className="table table-sm">
             <thead>
-              <tr className="text-xs uppercase tracking-wider text-gray-500">
+              <tr className="text-xs uppercase tracking-wider text-base-content/70">
                 <th scope="col">Situación</th>
                 <th scope="col">Desde</th>
                 <th scope="col">Hasta</th>
@@ -212,7 +212,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-3 py-6 text-center text-sm text-gray-500"
+                    className="px-3 py-6 text-center text-sm text-base-content/70"
                   >
                     Consultando sus ausencias…
                   </td>
@@ -221,7 +221,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-3 py-6 text-center text-sm text-gray-500"
+                    className="px-3 py-6 text-center text-sm text-base-content/70"
                   >
                     No tiene ausencias registradas.
                   </td>

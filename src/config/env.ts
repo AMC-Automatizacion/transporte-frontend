@@ -67,6 +67,32 @@ export const rolUser = {
 } as const satisfies Record<string, RolDepartamental>;
 
 /**
+ * Roles bajo los que opera cada pantalla, **en el orden en que los declara el `@Roles`
+ * del endpoint que escribe**. 2026-08-20.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL ORDEN NO ES DECORATIVO. `useVentanaCarga` pregunta por la ventana del primero que
+ * la persona tenga, que es exactamente la misma elección que hace `RolesGuard` en el
+ * servidor al estrechar el rol efectivo. Si las dos listas se separaran, la pantalla
+ * volvería a mirar una ventana distinta de la que la guarda va a exigir — que es el
+ * defecto del 2026-08-20: la DAF con la bandeja bloqueada leyendo el horario del DMIP.
+ *
+ * VIVEN AQUÍ Y NO EN CADA PÁGINA para que sean constantes de módulo: declaradas en línea
+ * serían arreglos nuevos en cada pintado.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const ROLES_DE_CARGA = [
+  rolUser.rolDmipOperativos,
+  rolUser.rolDmipInspecciones,
+  rolUser.rolDmitInstructor,
+] as const satisfies readonly RolDepartamental[];
+
+/** P-03. La asignación de transporte la escribe solo la DAF (RN-40, PER-03). */
+export const ROLES_DE_TRANSPORTE = [
+  rolUser.rolDaf,
+] as const satisfies readonly RolDepartamental[];
+
+/**
  * Color del distintivo por estado. Ver docs/FASE5-diseno-interfaz.md §5.4.
  * Toda señal cromática lleva además su texto: el distintivo muestra el estado.
  */

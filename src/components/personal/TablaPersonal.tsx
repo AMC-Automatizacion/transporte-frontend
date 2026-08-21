@@ -59,7 +59,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-gray-500">
+        <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Cédula</th>
           <th scope="col">Apellidos y nombres</th>
           <th scope="col">Área</th>
@@ -74,7 +74,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <tr>
             <td
               colSpan={7}
-              className="px-3 py-6 text-center text-sm text-gray-500"
+              className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
             </td>
@@ -102,7 +102,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 <td className="px-3 py-1 align-top font-medium">
                   {nombreCompleto(funcionario)}
                   {funcionario.cargo && (
-                    <span className="block text-xs font-normal text-gray-500">
+                    <span className="block text-xs font-normal text-base-content/70">
                       {funcionario.cargo}
                     </span>
                   )}

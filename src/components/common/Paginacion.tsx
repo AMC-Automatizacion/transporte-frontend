@@ -29,7 +29,7 @@ const Paginacion: FC<PaginacionProps> = ({
 
   return (
     <div className="mt-3 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row">
-      <span className="text-xs text-base-content/60">
+      <span className="text-xs text-base-content/70">
         Mostrando <b>{desde}–{hasta}</b> de <b>{total}</b> {etiqueta}
       </span>
       <div className="flex items-center gap-2">

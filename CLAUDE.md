@@ -31,7 +31,7 @@ buena práctica genérica.
 | Rutas | react-router-dom 7.13 |
 | Formularios | Formik + Yup |
 | Tablas | @tanstack/react-table 8.21 |
-| Documentos | react-pdf 10.4 |
+| Documentos | **ninguna librería.** El PDF lo genera el servidor y el navegador solo lo descarga |
 | HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
 | Pruebas | **Vitest 3 + Testing Library + jsdom** (M-22) |
 | Puerto | **5180** · API en **3003** |
@@ -99,7 +99,17 @@ src/
 
 ---
 
-## 5. Las nueve pantallas
+## 5. Las doce pantallas
+
+> **Y la duodécima llegó el 2026-08-20: `/administracion/flota`.** No trajo backend: los ocho
+> endpoints de `/administracion/conductores` y `/administracion/vehiculos` existían desde M-17 y
+> **solo se podían usar con curl**. Era la limitación L-11, y dejaba la flota en cero, es decir
+> PV-03, es decir que la DAF no podía asignar transporte a nada.
+>
+> **Eran nueve hasta el 2026-08-19.** Se sumaron dos de administración al retirar la
+> semilla: las cuentas se sembraban desde un archivo de insumo y, sin él, dar de alta a
+> alguien era una sentencia SQL a mano. `CONSTRUIDAS` sigue tipado como
+> `Record<Ruta, ReactNode>`: si agrega una ruta sin su pantalla, TypeScript lo dirá.
 
 | Ruta | Página | Perfiles |
 |---|---|---|
@@ -112,6 +122,13 @@ src/
 | `/administracion/personal` | Personal y disponibilidad | Administrador |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
+| `/administracion/roles-auth` | Roles de Auth central | Administrador |
+| `/administracion/usuarios` | Cuentas del cuadro | Administrador |
+| `/administracion/flota` | Conductores y vehículos | Administrador |
+
+> **`user.rolCode` pasó a `user.rolCodes`, en plural, el 2026-08-19.** Una persona puede
+> tener varios roles y ve la unión de lo que cada uno abre, así que `RutaProtegida` y el
+> menú comprueban **intersección**, no igualdad.
 
 **Las nueve están construidas desde M-29.** Se declaran en `config/routes.tsx`, en el mapa
 `CONSTRUIDAS`, tipado como `Record<Ruta, ReactNode>`: si agregas una ruta a `pantallas` sin su
@@ -136,6 +153,20 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 7. **Los mensajes de error del servidor se muestran tal cual.** Están redactados para el
    funcionario; no los reescribas ni los reemplaces por textos genéricos.
 8. **Peticiones solo por `httpClient`.**
+
+    Y una consecuencia nueva desde el 2026-08-19: **el nginx de la imagen sirve una
+    Content-Security-Policy estricta**, con `script-src 'self'` y `connect-src 'self'`.
+
+    - **No agregues recursos externos** —ni una fuente de Google, ni un script de CDN, ni una
+      imagen remota— sin declararlos en `nginx.conf`. Si no, el navegador los descarta **sin
+      error visible en la interfaz**: el aviso sale en la consola. Hoy todo es local, incluida
+      Montserrat.
+    - **No llames a otro origen desde el navegador.** En Docker la API va por el proxy del
+      mismo origen; `connect-src 'self'` lo respalda. Esto es deliberado: aunque alguien
+      lograra ejecutar código, no podría enviar los datos del cuadro fuera.
+    - `dangerouslySetInnerHTML`, `innerHTML` y `eval` **no aparecen en este proyecto**, y la
+      CSP es la red por si un día aparecen. Los mensajes del servidor se muestran tal cual
+      (regla 7) y es seguro **porque React escapa**, no por casualidad.
 9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). En P-03
    todo lo demás llega deshabilitado, y los dos editables llevan `badge badge-accent badge-xs`.
    La prueba que lo protege **cuenta** los controles habilitados; si agregas uno, caerá, y debe.
@@ -143,7 +174,19 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
     primero en el servidor, que es donde el dato se construye y se guarda.
-11. **Las fechas de calendario viajan como texto `AAAA-MM-DD`.** Las columnas `@db.Date` no tienen
+11. **El operativo adicional es la única escritura que ignora la ventana de carga.** Desde el
+    2026-08-20. Se dispone por urgencia el mismo día en que se ejecuta, cuando la carga del
+    departamento ya cerró, y por eso en P-02 el botón «Adicional» sigue habilitado con la ventana
+    cerrada mientras «Editar» y «Retirar» no. Son **dos varas distintas** —`bloqueado` frente a
+    `bloqueadoParaAdicional`— y unificarlas no rompería nada visible: cerraría una puerta que el
+    negocio pidió abrir. La excepción es **solo horaria**: el cuadro cerrado sí lo bloquea, un
+    adicional no engendra adicionales, y el servidor deja constancia en la auditoría de si la
+    ventana estaba abierta. Ver RN-61 a RN-64.
+
+    > Y no se confunda con `OPCION_ADICIONALES` de `valoresOperativo.util.ts`, que es otra cosa por
+    > completo: la captura libre de un punto o un tipo de control (RN-20).
+
+12. **Las fechas de calendario viajan como texto `AAAA-MM-DD`.** Las columnas `@db.Date` no tienen
     hora ni huso; convertirlas a `Date` en Quito —UTC−5— las desplaza un día. Compara cadenas: en
     ese formato el orden alfabético es el cronológico. `DateInput` de `FormikField` **sí** convierte
     a `Date`, así que no lo uses para ellas.
@@ -190,6 +233,28 @@ en ese archivo como modelo.
 **`httpClient` lleva `withCredentials: true` y NINGUNA cabecera de identidad.** La cookie viaja
 sola. Un `401` de una API privada se anuncia con un evento, no navegando desde el interceptor, y
 los tres endpoints de sesión quedan exentos para no producir un bucle en el arranque.
+
+### El frontend nunca habla con Auth, ni siquiera para leer el personal
+
+Desde el **2026-08-21**, P-07 tiene una vista que lista a las personas activas de Auth central
+(PV-02: el maestro se cargaba a mano). **Esa consulta la hace el backend, no el navegador**, por
+`GET /administracion/directorio`, y la CSP `connect-src 'self'` lo respalda: desde aquí no hay
+forma de llamar a otro origen.
+
+Tres cosas que conviene saber antes de tocar esa vista:
+
+1. **Auth no conoce el tipo de contrato**, ni el área, ni el teléfono. Se siguen capturando en el
+   formulario de la ficha, y el del contrato decide si esa persona puede salir de noche (RN-26).
+   No los precargue con un valor por omisión «razonable»: invita a no mirarlos.
+2. **El nombre viene en un solo campo** y se parte por heurística —`partirNombre`, en
+   `interfaces/DirectorioAuth.ts`, misma regla que aplica el servidor—. Llega **editable** y la
+   pantalla avisa de que puede salir mal.
+3. **`ficha: null` no es un hueco de la tabla: es «no puede ser convocado».** Se escribe con
+   palabras (regla 6), porque no produce ningún error hasta el día en que alguien busca a esa
+   persona en el selector de P-01 y no está.
+
+Si Auth no responde, la vista lo dice y **el maestro sigue administrándose igual**. No acople una
+a la otra.
 
 > **Retirado el 2026-08-18, etapa 5.** Hasta entonces el perfil se simulaba con
 > `SelectorRolPruebas`, `config/usuariosPrueba.ts` e `api/identidadProvisional.ts`, que enviaba la

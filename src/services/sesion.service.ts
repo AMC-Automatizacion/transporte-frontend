@@ -33,7 +33,13 @@ export interface PerfilSesion {
    * interfaz nº 4: un perfil no autorizado no tiene el componente en memoria— y sin el
    * rol no puede decidir qué construir. Ver PLAN_INTEGRACION_AUTH.md §4.3.
    */
-  rolCode: RolDepartamental;
+  /**
+   * TODOS los roles de la persona. Plural desde el 2026-08-19.
+   *
+   * Auth central admite asignar varios roles de Transporte a la misma persona, y el
+   * negocio decidió que valen todos a la vez: se ve la UNIÓN de lo que cada uno permite.
+   */
+  rolCodes: RolDepartamental[];
 }
 
 interface RespuestaSesion {

@@ -53,12 +53,38 @@ export interface ComposicionOperativo {
   areasPendientes: string[];
 }
 
+/**
+ * De qué operativo nació un adicional. `null` en un operativo ordinario.
+ *
+ * VIENE EL IDENTIFICADOR Y NO SOLO EL NÚMERO DE FILA, para que la tabla pueda escribir
+ * «adicional de OCPMO-004» sin pedir el padre entero: sería una consulta por fila del
+ * cuadro para pintar unos pocos caracteres.
+ */
+export interface OrigenDelOperativo {
+  id: number;
+  identificador: string;
+}
+
 /** Respuesta de `GET /operativos` y `POST /operativos`. */
 export interface Operativo {
   id: number;
   identificador: string;
   secuencial: number;
   cuadroFecha: string;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * 2026-08-20 · UN ADICIONAL ES UNA SALIDA EXTRAORDINARIA, dispuesta por urgencia el
+   * mismo día en que se ejecuta, colgando de un operativo ya registrado.
+   *
+   * NO CONFUNDIR CON `OPCION_ADICIONALES` de `valoresOperativo.util.ts`, que es otra
+   * cosa por completo: la captura libre de un punto o un tipo de control (RN-20). Los dos
+   * usan la palabra «adicional» y no tienen ninguna relación.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  esAdicional: boolean;
+  origen: OrigenDelOperativo | null;
+  /** Cuántos adicionales nacieron de este operativo. Cero en la inmensa mayoría. */
+  adicionales: number;
   formulario: FormularioDelOperativo;
   horaInicio: string;
   horaFin: string;
@@ -110,6 +136,19 @@ export interface CrearOperativo {
   personalIds?: number[];
   observaciones?: string;
 }
+
+/**
+ * Cuerpo de `POST /operativos/:id/adicional`. 2026-08-20.
+ *
+ * ES `CrearOperativo` MENOS LA JORNADA Y EL FORMULARIO, y su ausencia es el contrato:
+ * los dos se heredan del operativo del que nace. Un adicional en otra fecha no es un
+ * adicional, y en otro formulario llevaría un prefijo que no corresponde a su padre.
+ * El servidor responde `400 CAMPOS_NO_PERMITIDOS` si se envían.
+ */
+export type CrearAdicional = Omit<
+  CrearOperativo,
+  "cuadroFecha" | "formularioCodigo"
+>;
 
 /** Cuerpo de `PATCH /operativos/:id`. `version` es obligatoria. */
 export interface ActualizarOperativo extends Partial<CrearOperativo> {
