@@ -633,7 +633,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     await userEvent.type(
-      screen.getByPlaceholderText("Buscar por apellido…"),
+      screen.getByPlaceholderText(/Buscar por apellido/),
       "benavides",
     );
 
@@ -676,13 +676,54 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       />,
     );
 
-    // RN-34: el teléfono viene del maestro y se muestra junto al nombre.
-    expect(screen.getByText("0999999999")).toBeInTheDocument();
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      EL TELÉFONO SE MOVIÓ AL `title` EL 2026-08-26, Y NO SE PERDIÓ. D-2.
+
+      Hasta hoy esta prueba pedía `getByText("0999999999")`: el número se pintaba dentro
+      del distintivo y **duplicaba su ancho**. Con los más de treinta asignados del caso
+      real, eso era la diferencia entre dos filas de distintivos y cinco, y las cinco
+      empujaban el botón de registrar fuera de la vista.
+
+      RN-34 no cambió: el teléfono sigue viniendo del maestro y sigue estando. Lo que
+      cambió es **dónde**, y el criterio es el de la propia regla: es dato de consulta,
+      no de identificación. Quien busca a alguien en la bandeja lo busca por el nombre.
+
+      Se afirma sobre el `title` completo —nombre y teléfono— porque así es como se lee
+      al pasar por encima, y porque un `title` que solo dijera el número no se sostendría
+      por sí mismo.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    expect(screen.getByTitle("SEGOVIA MARIA · 0999999999")).toBeInTheDocument();
+    expect(screen.getByText("SEGOVIA MARIA")).toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Retirar a SEGOVIA MARIA" }),
     );
     expect(retirar).toHaveBeenCalledWith(1);
+  });
+
+  /**
+   * Y SIN TELÉFONO NO SE INVENTA UN SEPARADOR SUELTO. El maestro admite `telefono: null`
+   * —lo declara `PersonaAgregada`—, y un `title` que dijera «SEGOVIA MARIA · » con el
+   * punto colgando se leería como un dato que falta en lugar de uno que no existe.
+   */
+  it("sin teléfono, el distintivo solo anuncia el nombre", () => {
+    render(
+      <SelectorPersonal
+        candidatos={candidatos}
+        cargando={false}
+        agregadas={[
+          { funcionarioId: 1, nombre: "SEGOVIA MARIA", telefono: null },
+        ]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    expect(screen.getByTitle("SEGOVIA MARIA")).toBeInTheDocument();
   });
 
   /**
@@ -741,6 +782,297 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
         screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
       ).toHaveAttribute("title", MOTIVO);
     });
+
+    /**
+     * ═══════════════════════════════════════════════════════════════════════════════
+     * `aria-disabled` DISTINGUE POR QUÉ ESTÁ APAGADO. Desde el 2026-08-26.
+     *
+     * `disabled` apaga el botón por dos causas muy distintas: que esa persona no puede
+     * salir hoy, y que el formulario entero está bloqueado por la ventana de carga. Para
+     * quien mira la pantalla las separa el motivo escrito al lado; para un lector de
+     * pantalla, hasta hoy, no las separaba nada.
+     *
+     * Se marca **solo al no elegible**. Si se pusiera también al bloqueado por la
+     * ventana, volvería a decir lo mismo de las dos cosas y no distinguiría nada.
+     *
+     * Y SIGUE SIENDO UN `<button>`: convertirlo en `div` lo sacaría del tabulador, y
+     * quien navega con teclado dejaría de poder recorrer la lista.
+     * ═══════════════════════════════════════════════════════════════════════════════
+     */
+    it("el no elegible se marca con aria-disabled; el elegible no", () => {
+      conRechazo();
+
+      expect(
+        screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+      ).toHaveAttribute("aria-disabled", "true");
+      expect(
+        screen.getByRole("button", { name: /SEGOVIA MARIA/ }),
+      ).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("el bloqueo por la ventana no se marca como aria-disabled", () => {
+      render(
+        <SelectorPersonal
+          candidatos={candidatos}
+          cargando={false}
+          agregadas={[]}
+          onAgregar={vi.fn()}
+          onRetirar={vi.fn()}
+          deshabilitado
+          avisoRechazo={null}
+        />,
+      );
+
+      const elegible = screen.getByRole("button", { name: /SEGOVIA MARIA/ });
+
+      expect(elegible).toBeDisabled();
+      expect(elegible).not.toHaveAttribute("aria-disabled");
+    });
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ESTÁ HECHO PARA TREINTA, NO PARA TRES. 2026-08-26.
+ *
+ * Quien usa P-01 es un operador de central que registra decenas de operativos al día, y
+ * una patrulla lleva más de treinta efectivos. Lo que se prueba aquí no es el maquetado
+ * —cuántas columnas tiene la lista se comprueba mirando— sino las cuatro **decisiones**
+ * que hacen llevable esa cifra:
+ *
+ *   · la búsqueda compara sin tildes y mira nombre, área y cargo;
+ *   · `Enter` asigna, y **nunca** a quien el servidor rechazó;
+ *   · «Asignar visibles» respeta el filtro, no duplica y no cuela no elegibles;
+ *   · el filtro de área se combina con la búsqueda en lugar de sustituirla.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el selector de personal, para treinta asignaciones", () => {
+  const plantilla: PersonaElegible[] = [
+    {
+      id: 1,
+      apellidos: "REDROVÁN CÁRDENAS",
+      nombres: "LUIS",
+      area: "OPERATIVOS",
+      cargo: "Agente",
+      elegible: true,
+      motivo: null,
+    },
+    {
+      id: 2,
+      apellidos: "SEGOVIA",
+      nombres: "MARIA",
+      area: "TECNICO",
+      cargo: "Supervisor",
+      elegible: true,
+      motivo: null,
+    },
+    {
+      id: 3,
+      apellidos: "BENAVIDES",
+      nombres: "FERNANDO",
+      area: "OPERATIVOS",
+      cargo: "Agente",
+      elegible: false,
+      motivo: "BENAVIDES FERNANDO ya está asignada a otro operativo que se cruza.",
+    },
+  ];
+
+  const montar = (parcial: Partial<Parameters<typeof SelectorPersonal>[0]> = {}) => {
+    const onAgregar = vi.fn();
+    const onRetirar = vi.fn();
+
+    render(
+      <SelectorPersonal
+        candidatos={plantilla}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={onAgregar}
+        onRetirar={onRetirar}
+        deshabilitado={false}
+        avisoRechazo={null}
+        {...parcial}
+      />,
+    );
+
+    return { onAgregar, onRetirar };
+  };
+
+  const buscador = () => screen.getByPlaceholderText(/Buscar por apellido/);
+
+  /**
+   * `texto.util.ts` existe para esto y su cabecera lo dice con este ejemplo exacto: «sin
+   * esto, "redrovan" no encontraría "REDROVÁN" y el filtro parecería roto». `SelectorTokens`
+   * —el hermano, en el mismo formulario— ya la usaba; este control no, y eran dos
+   * buscadores contiguos con dos comportamientos distintos.
+   */
+  it("«redrovan» encuentra «REDROVÁN CÁRDENAS»", async () => {
+    montar();
+
+    await userEvent.type(buscador(), "redrovan");
+
+    expect(
+      screen.getByRole("button", { name: /REDROVÁN CÁRDENAS/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /SEGOVIA/ })).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * Y AL REVÉS TAMBIÉN, QUE ES LO QUE FALTABA.
+   *
+   * La prueba de arriba, sola, **no fija la normalización**: se descubrió degradando el
+   * código. Basta con normalizar el lado de los datos para que «redrovan» encuentre
+   * «REDROVÁN», porque el texto escrito ya venía sin tilde.
+   *
+   * Quien escribe con tilde —o copia y pega un nombre del maestro— manda una tilde que
+   * hay que quitar **del lado de la búsqueda**. Con las dos direcciones afirmadas, quitar
+   * `normalizar` de cualquiera de los dos extremos hace caer una prueba.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("y «REDROVÁN» con tilde encuentra lo mismo", async () => {
+    montar();
+
+    await userEvent.type(buscador(), "REDROVÁN");
+
+    expect(
+      screen.getByRole("button", { name: /REDROVÁN CÁRDENAS/ }),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * Cada fila enseña área y cargo, pero hasta hoy escribirlos no encontraba nada. El
+   * marcador decía «Buscar por apellido…» y era la única parte honesta del control.
+   */
+  it("«supervisor» busca por cargo y «operativos» por área", async () => {
+    montar();
+
+    await userEvent.type(buscador(), "supervisor");
+    expect(screen.getByRole("button", { name: /SEGOVIA/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /REDROVÁN/ })).toBeNull();
+
+    await userEvent.clear(buscador());
+    await userEvent.type(buscador(), "operativos");
+    expect(screen.getByRole("button", { name: /REDROVÁN/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /SEGOVIA/ })).toBeNull();
+  });
+
+  it("`Enter` asigna al primer elegible y limpia la búsqueda", async () => {
+    const { onAgregar } = montar();
+
+    await userEvent.type(buscador(), "redrovan{Enter}");
+
+    expect(onAgregar).toHaveBeenCalledTimes(1);
+    expect(onAgregar.mock.calls[0][0].id).toBe(1);
+    expect(buscador()).toHaveValue("");
+  });
+
+  /**
+   * ES LA PRUEBA QUE MÁS IMPORTA DE ESTE BLOQUE. Tomar «el primero de la lista» sin mirar
+   * asignaría a quien el servidor acaba de decir que no puede salir, y el rechazo llegaría
+   * al guardar, con el operativo entero ya capturado.
+   */
+  it("`Enter` NUNCA asigna a un no elegible, aunque sea el único visible", async () => {
+    const { onAgregar } = montar();
+
+    await userEvent.type(buscador(), "benavides{Enter}");
+
+    // Sigue en la lista, con su motivo: no desaparece (PV-37).
+    expect(
+      screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+    ).toBeInTheDocument();
+    expect(onAgregar).not.toHaveBeenCalled();
+  });
+
+  it("«Asignar visibles» agrega solo a los elegibles del filtro", async () => {
+    const { onAgregar } = montar();
+
+    // Los tres a la vista: dos elegibles y uno rechazado.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Asignar visibles (2)" }),
+    );
+
+    expect(onAgregar).toHaveBeenCalledTimes(2);
+    expect(onAgregar.mock.calls.map(([persona]) => persona.id).sort()).toEqual([
+      1, 2,
+    ]);
+  });
+
+  /**
+   * NO DUPLICA, y no por una comprobación añadida: los ya asignados salen de la lista
+   * antes de contarse. Si algún día se contaran sobre `candidatos` en lugar de sobre los
+   * disponibles, esta prueba lo diría.
+   */
+  it("«Asignar visibles» no vuelve a agregar a quien ya está", async () => {
+    const { onAgregar } = montar({
+      agregadas: [{ funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null }],
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Asignar visibles (1)" }),
+    );
+
+    expect(onAgregar).toHaveBeenCalledTimes(1);
+    expect(onAgregar.mock.calls[0][0].id).toBe(2);
+  });
+
+  it("sin nadie elegible a la vista, «Asignar visibles» queda apagado", async () => {
+    montar();
+
+    await userEvent.type(buscador(), "benavides");
+
+    expect(
+      screen.getByRole("button", { name: "Asignar visibles (0)" }),
+    ).toBeDisabled();
+  });
+
+  /**
+   * SE COMBINAN EN AND, no se sustituyen. Elegir un área no borra lo escrito y escribir no
+   * borra el área: son dos cortes del mismo conjunto, y quien los usa espera que se
+   * acumulen. Si uno anulara al otro, el conteo del filtro mentiría.
+   */
+  it("el filtro de área se suma a la búsqueda en lugar de reemplazarla", async () => {
+    montar();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Operativos (2)" }),
+    );
+    expect(screen.queryByRole("button", { name: /SEGOVIA/ })).toBeNull();
+
+    await userEvent.type(buscador(), "redrovan");
+    expect(
+      screen.getByRole("button", { name: /REDROVÁN CÁRDENAS/ }),
+    ).toBeInTheDocument();
+
+    // Y con un texto que no está en esa área, no queda nadie.
+    await userEvent.clear(buscador());
+    await userEvent.type(buscador(), "supervisor");
+    expect(screen.queryByRole("button", { name: /SEGOVIA/ })).toBeNull();
+  });
+
+  it("el contador de asignados se anuncia sin interrumpir", () => {
+    montar({
+      agregadas: [
+        { funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null },
+        { funcionarioId: 2, nombre: "SEGOVIA MARIA", telefono: null },
+      ],
+    });
+
+    const contador = screen.getByText("2 asignados");
+
+    expect(contador).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("«Quitar todos» retira a cada uno de los asignados", async () => {
+    const { onRetirar } = montar({
+      agregadas: [
+        { funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null },
+        { funcionarioId: 2, nombre: "SEGOVIA MARIA", telefono: null },
+      ],
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+
+    expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
   });
 });
 
