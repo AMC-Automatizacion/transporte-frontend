@@ -12,7 +12,7 @@
  *
  * `minimo`, `maximo`, `unidad` y `descripcion` llegan en la misma respuesta que `valor`.
  * La pantalla puede así decir «entre 8 y 16 horas» **sin conocer ningún parámetro en
- * concreto**: los ocho se dibujan con el mismo código y, el día que se agregue un noveno,
+ * concreto**: los siete se dibujan con el mismo código y, el día que se agregue un octavo,
  * aparece solo.
  *
  * Es también lo que permite validar antes de enviar sin duplicar la regla: lo que se

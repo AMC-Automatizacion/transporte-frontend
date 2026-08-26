@@ -28,7 +28,7 @@ import type {
 } from "../interfaces/Administracion";
 import type { RolDepartamental } from "../config/env";
 
-/** `GET /parametros`. Los ocho umbrales, con su rango y su descripción. */
+/** `GET /parametros`. Los siete umbrales, con su rango y su descripción. */
 const listarParametros = async (): Promise<ParametroPolitica[]> => {
   const { data } = await httpClient.get<ParametroPolitica[]>("/parametros");
   return data;
