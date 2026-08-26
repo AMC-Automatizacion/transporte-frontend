@@ -21,4 +21,5 @@ dist/
 # proyecto sí se versionan; lo que se ignora aquí es lo que instala cada quien.
 .agents/
 .claude/skills/frontend-design/
+.claude/skills/impeccable/
 skills-lock.json

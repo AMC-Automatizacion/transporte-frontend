@@ -30,6 +30,7 @@ buena práctica genérica.
 | Estilos | Tailwind CSS 4.2 + **daisyUI 5.5** |
 | Rutas | react-router-dom 7.13 |
 | Formularios | Formik + Yup |
+| Iconos | FontAwesome 7 — **solo `free-solid`**, y solo por `components/common/Iconos.tsx`. Ver regla 13 |
 | Tablas | @tanstack/react-table 8.21 |
 | Documentos | **ninguna librería.** El PDF lo genera el servidor y el navegador solo lo descarga |
 | HTTP | `src/api/httpClient.ts` — **nunca `axios` directo** |
@@ -183,6 +184,14 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     adicional no engendra adicionales, y el servidor deja constancia en la auditoría de si la
     ventana estaba abierta. Ver RN-61 a RN-64.
 
+    > **Y solo lo admite el formulario que tiene prefijo para ellos.** RN-61, precisado el
+    > 2026-08-24: hoy es **uno solo**, `OCAPMO` del **2 · PMO**. Las «A» de `ICA`, `OCA`,
+    > `IGA` e `ITA` —DMIT e INSP— están marcadas **como ordinarias**, y confundirlas es
+    > fácil. El servidor siempre lo hizo cumplir; P-05 y P-02 ofrecían el botón en los nueve
+    > y fallaban en ocho. Viaja como `admiteAdicionales` en **dos** contratos —el de
+    > operativo y el de sección de matriz—, porque las dos pantallas leen de sitios
+    > distintos. **Es un `UPDATE` sobre `t_formulario_prefijo`, no un despliegue.**
+
     > Y no se confunda con `OPCION_ADICIONALES` de `valoresOperativo.util.ts`, que es otra cosa por
     > completo: la captura libre de un punto o un tipo de control (RN-20).
 
@@ -190,6 +199,31 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     hora ni huso; convertirlas a `Date` en Quito —UTC−5— las desplaza un día. Compara cadenas: en
     ese formato el orden alfabético es el cronológico. `DateInput` de `FormikField` **sí** convierte
     a `Date`, así que no lo uses para ellas.
+
+13. **Los iconos entran por un solo sitio y son de un solo estilo.** Añadida el 2026-08-24. El
+    estilo de marca lo fija la skill `diseno-sigoc` —manual *Nueva Imagen 2025*—, que pide
+    minimalismo, cajas rectas y **ningún hexadecimal escrito a mano**. Un icono es un elemento
+    más: entra si dice algo.
+
+    | Regla | Qué significa |
+    |---|---|
+    | **Un único importador** | `components/common/Iconos.tsx` es el **único** archivo que importa de `@fortawesome/*`. Ningún otro, nunca |
+    | **Un solo juego: `free-solid`** | Un trazo y un peso. `free-brands` y `free-regular` están declarados en `package.json` y **no se importan en ninguna parte** |
+    | **El nombre es un tipo, no una cadena** | El mapa se declara `Record<NombreIcono, IconDefinition>` y el componente recibe `NombreIcono`. Una errata la dice el compilador, no la pantalla |
+    | **El icono acompaña, nunca sustituye** | Regla 6. Todo icono va con su texto, o con el nombre accesible del control que lo contiene |
+    | **No le pases `aria-label`** | FontAwesome pone `aria-hidden="true"` y `role="img"` por su cuenta. Pasar `aria-label` lo vuelve **anunciable** y el lector de pantalla repite lo que ya dijo el botón |
+    | **Sin color ni tamaño propios** | Hereda `currentColor` y el tamaño del texto. Nada de `size="2x"` ni `text-primary` sobre el icono: el color lo pone el control, desde las variables del tema |
+    | **Un icono repetido no informa** | Si la misma figura sirve para doce entradas distintas, no está diciendo nada. O cada una lleva la suya, o no lleva ninguna |
+    | **Nombres del Cuadro de Colores** | `retirar`, `adicional`, `matriz`. No `expediente`, `dictamen` ni `providencia`: eso es Instrucción, y el aviso de la cabecera de este archivo también alcanza al mapa de iconos |
+
+    > **Estado al 2026-08-24: el código todavía no cumple, y hay un defecto visible.**
+    > `iconoMap` **no tiene `temaClaro` ni `temaOscuro`**, que son los tres nombres que le pide el
+    > interruptor de tema del panel de perfil (`Navbar.tsx`): los tres caen en el respaldo
+    > `sinIcono` y **pintan un signo de interrogación**. Nada falla, nada se registra — porque
+    > `nombre` es `string` y el respaldo tapa la errata. Es el motivo exacto de la tercera regla
+    > de la tabla. Doce de las trece entradas del menú comparten el mismo `documentacion`
+    > (`faFolderOpen`), y de los 25 nombres del mapa **20 son residuo de Instrucción**.
+    > Está reportado, no corregido: tocarlo mueve la barra lateral y el panel de perfil.
 
 ---
 
@@ -253,8 +287,25 @@ Tres cosas que conviene saber antes de tocar esa vista:
    palabras (regla 6), porque no produce ningún error hasta el día en que alguien busca a esa
    persona en el selector de P-01 y no está.
 
-Si Auth no responde, la vista lo dice y **el maestro sigue administrándose igual**. No acople una
-a la otra.
+Si Auth no responde, la pantalla lo dice y **el maestro sigue administrándose igual**. No acople
+una a la otra.
+
+> **Precisado el 2026-08-24, al mover el directorio al camino del alta.** Ya no es una vista al
+> lado del maestro: **«Nuevo funcionario» abre el directorio**, se elige a la persona y su ficha
+> llega precargada. El directorio de Auth es la base de usuarios de la institución —`GET /users`
+> devuelve la AMC entera y este módulo solo descarta a los inactivos—, así que teclear una ficha
+> desde cero es copiar a mano algo que ya está escrito.
+>
+> **La regla de arriba sigue vigente, y ahora vive en un botón.** «Registrar a mano», dentro de
+> esa misma ventana y visible **también con Auth caído**, abre la ficha en blanco;
+> `POST /administracion/personal` no toca Auth por ningún lado. Sin ese botón, el alta —y con
+> ella el maestro entero— pasaría a depender de que Auth conteste. Lo fijan dos pruebas.
+>
+> Y el fallo de Auth **dejó de ser un 503**: `GET /administracion/directorio` responde
+> `{ disponible, motivo, personas }` y nunca lanza por esa causa. Que Auth no esté es un estado,
+> no un error de la petición; con una excepción, la ventana tendría que distinguir por el `catch`
+> entre «no se pudo preguntar» y «no hay nadie». Es el mismo contrato que usa el módulo de
+> Instrucción. Un fallo **nuestro** sí sigue lanzando, y debe.
 
 > **Retirado el 2026-08-18, etapa 5.** Hasta entonces el perfil se simulaba con
 > `SelectorRolPruebas`, `config/usuariosPrueba.ts` e `api/identidadProvisional.ts`, que enviaba la
@@ -271,6 +322,7 @@ a la otra.
 
 | Necesito | Archivo |
 |---|---|
+| **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de las reglas 2 y 13 |
 | Guía de implementación y orden de pantallas | `docs/IMPLEMENTATION_GUIDE.md` §12 |
 | Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
 | Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
