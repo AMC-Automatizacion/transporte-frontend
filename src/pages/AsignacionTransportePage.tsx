@@ -40,6 +40,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import BandejaTransporte from "../components/transporte/BandejaTransporte.tsx";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import IndicadorFlota from "../components/transporte/IndicadorFlota.tsx";
+import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAsignacionTransporte from "../components/transporte/PanelAsignacionTransporte.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
@@ -278,9 +279,6 @@ const AsignacionTransportePage = () => {
               value={fecha}
               onChange={(evento) => cambiarJornada(evento.target.value)}
             />
-            <span className="label-text-alt">
-              Se propone la jornada del día siguiente.
-            </span>
           </div>
         </div>
       </header>
@@ -305,6 +303,13 @@ const AsignacionTransportePage = () => {
           </span>
         </div>
       )}
+
+      {/*
+        La DAF tiene la ventana más corta del sistema —15H00 a 16H30, hora y media— y es
+        la última en tocar el cuadro antes de que la Dirección lo cierre. Aquí la cuenta
+        atrás es la que más se agradece.
+      */}
+      {!ventana.cargando && <AvisoVentana cuentaAtras={ventana.cuentaAtras} />}
 
       {/* Caso 9: se avisa, no se bloquea. */}
       {capacidad?.hayAdvertencia && capacidad.advertencia && (

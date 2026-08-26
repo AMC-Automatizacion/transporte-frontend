@@ -52,6 +52,10 @@ import type { EstadoVentana } from "../interfaces/Formulario";
 import { useConsulta } from "./useConsulta";
 import { useUser } from "./useUser";
 import { comoHoraInstitucional } from "../utils/horario.util";
+import {
+  cuentaAtrasDeVentana,
+  type CuentaAtrasDeVentana,
+} from "../utils/ventanaCarga.util";
 import type { ErrorPresentado } from "../utils/errorApi.util";
 
 /** Un minuto. La ventana se mide en horas y medias horas: no hace falta más fino. */
@@ -67,6 +71,14 @@ export interface UsoVentanaCarga {
   mensaje: string;
   /** `15H00`, para el aviso de bloqueo. Nulo si la ventana no tiene cierre. */
   horaCierre: string | null;
+  /**
+   * Cuánto falta para el cierre, con su tono. Nulo si no hay nada que contar.
+   *
+   * SE RECALCULA CON EL MISMO PULSO QUE LA CONSULTA: el temporizador de un minuto que ya
+   * existía provoca el render, y la cuenta atrás se rehace con él. No hace falta un
+   * segundo reloj, y tenerlo habría abierto la puerta a que los dos discreparan.
+   */
+  cuentaAtras: CuentaAtrasDeVentana | null;
   recargar: () => void;
 }
 
@@ -113,6 +125,7 @@ export const useVentanaCarga = (
     horaCierre: datos?.horaCierre
       ? comoHoraInstitucional(datos.horaCierre)
       : null,
+    cuentaAtras: cuentaAtrasDeVentana(datos),
     recargar,
   };
 };
