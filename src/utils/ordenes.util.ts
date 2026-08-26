@@ -38,6 +38,13 @@ export interface OperativoEmisible {
    */
   esAdicional: boolean;
   origen: string | null;
+  /**
+   * RN-61. Si el formulario de este operativo admite adicionales.
+   *
+   * Viene de la sección de la matriz, que es de donde nace la fila. Sin esto P-05
+   * ofrecía «Adicional» en los nueve formularios y el servidor lo rechazaba en ocho.
+   */
+  admiteAdicionales: boolean;
 }
 
 /**
@@ -61,6 +68,7 @@ export const operativosDeLaMatriz = (
       personal: fila.personal.map((persona) => persona.nombre),
       esAdicional: fila.esAdicional,
       origen: fila.origen,
+      admiteAdicionales: seccion.admiteAdicionales,
     })),
   );
 };

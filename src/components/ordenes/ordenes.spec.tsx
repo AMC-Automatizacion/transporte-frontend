@@ -170,6 +170,7 @@ describe("caso 4 · el botón deshabilitado siempre dice por qué", () => {
     formulario: "6. Patrulla de Reacción Nocturna",
     horario: "18H00 A 23H30",
     personal,
+    admiteAdicionales: false,
     esAdicional: false,
     origen: null,
   });
@@ -300,20 +301,32 @@ describe("caso 6 · P-06 entrega la orden en el teléfono", () => {
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 describe("el adicional en la lista de emisión", () => {
-  const seccion = (filas: FilaMatriz[]): SeccionMatriz =>
-    ({
-      numero: 2,
-      codigo: "PMO",
-      nombre: "PLANIFICACIÓN Y MONITOREO",
-      colorFondo: "#2e7d32",
-      colorAcento: "#000000",
-      colorNombre: "verde",
-      filas,
-      evidencia: null,
-    }) as SeccionMatriz;
+  /**
+   * SE CONSTRUYE COMPLETA, SIN `as SeccionMatriz`. La conversión que llevaba antes apagaba
+   * al compilador, y al añadir `admiteAdicionales` el 2026-08-24 habría dejado la fixture
+   * con el campo ausente sin que nadie protestara.
+   */
+  const seccion = (
+    filas: FilaMatriz[],
+    admiteAdicionales = true,
+  ): SeccionMatriz => ({
+    numero: 2,
+    codigo: "PMO",
+    nombre: "PLANIFICACIÓN Y MONITOREO",
+    colorFondo: "#2e7d32",
+    colorAcento: "#000000",
+    colorNombre: "verde",
+    responsable: "DMIP Operativos",
+    esPatrulla: false,
+    // 2 · PMO es hoy el único formulario con prefijo de adicional (`OCAPMO`).
+    admiteAdicionales,
+    totalOperativos: filas.length,
+    filas,
+    evidencia: null,
+  });
 
-  const matrizCon = (filas: FilaMatriz[]): Matriz =>
-    ({ secciones: [seccion(filas)] }) as Matriz;
+  const matrizCon = (filas: FilaMatriz[], admite = true): Matriz =>
+    ({ secciones: [seccion(filas, admite)] }) as Matriz;
 
   const ordinario: FilaMatriz = {
     id: 1,
@@ -368,6 +381,31 @@ describe("el adicional en la lista de emisión", () => {
     const [fila] = operativosDeLaMatriz(matrizCon([adicional]));
 
     expect(motivoParaNoEmitir(fila, true)).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SOLO EL 2 · PMO ADMITE ADICIONALES. RN-61, fijado el 2026-08-24.
+   *
+   * Y no está escrito en el código: un formulario los admite **si tiene un prefijo
+   * marcado para ellos**, y hoy lo tiene uno solo, `OCAPMO`. Las «A» de `ICA`, `OCA`,
+   * `IGA` e `ITA` —DMIT e INSP— están marcadas como ordinarias.
+   *
+   * El servidor ya lo rechazaba —«el formulario X no admite operativos adicionales»—,
+   * pero P-05 ofrecía el botón en los nueve formularios: se pulsaba y fallaba en ocho.
+   * Ofrecer lo que va a fallar enseña a desconfiar de lo que se lee.
+   *
+   * La condición viaja en el dato, no se deduce aquí. Si mañana el negocio habilita
+   * otro formulario, es un `UPDATE` sobre `t_formulario_prefijo` y esta prueba sigue
+   * valiendo tal cual.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("cada fila sabe si su formulario admite adicionales", () => {
+    const [dePmo] = operativosDeLaMatriz(matrizCon([ordinario]));
+    const [deOtro] = operativosDeLaMatriz(matrizCon([ordinario], false));
+
+    expect(dePmo.admiteAdicionales).toBe(true);
+    expect(deOtro.admiteAdicionales).toBe(false);
   });
 });
 
