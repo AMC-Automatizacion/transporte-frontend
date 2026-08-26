@@ -323,7 +323,7 @@ una a la otra.
 | Necesito | Archivo |
 |---|---|
 | **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de las reglas 2 y 13 |
-| Guía de implementación y orden de pantallas | `docs/IMPLEMENTATION_GUIDE.md` §12 |
+| Guía de implementación y orden de pantallas | `docs/implementacion/IMPLEMENTATION_GUIDE.md` §12 |
 | Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
 | Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
 | Contratos de API | `docs/FASE4-arquitectura-tecnica.md` §8 |

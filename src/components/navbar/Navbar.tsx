@@ -28,7 +28,8 @@ export default function Navbar({
 }: NavbarProps) {
   // Los canales de notificación (NOT-01 a NOT-07) están pendientes de definición del
   // negocio, así que la campana no consulta nada todavía y la lista llega vacía.
-  // Ver docs/PENDIENTES-VALIDACION.md y docs/FASE2-documentacion-funcional.md §18.
+  // Ver docs/implementacion/PENDIENTES-VALIDACION.md y
+  // docs/FASE2-documentacion-funcional.md §18.
   const alerts: Alert[] = [];
   const totalAlerts = 0;
   const { theme, setTheme } = useTheme();
