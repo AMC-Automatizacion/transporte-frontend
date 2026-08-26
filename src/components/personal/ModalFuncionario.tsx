@@ -125,13 +125,25 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
       etiqueta={funcionario ? "Editar funcionario" : "Nuevo funcionario"}
       ancho="2xl"
       onCerrar={guardando ? undefined : onCancelar}
+      /*
+        EL ANTETÍTULO DICE EN QUÉ PASO SE ESTÁ, y solo cuando hay dos.
+        Al editar no hay recorrido: hay una ficha y se corrige.
+      */
+      antetitulo={
+        funcionario
+          ? "Ficha de personal"
+          : precarga
+            ? "Nuevo funcionario · paso 2 de 2"
+            : "Nuevo funcionario · registro a mano"
+      }
+      titulo={
+        funcionario
+          ? `Editar a ${funcionario.apellidos} ${funcionario.nombres}`
+          : precarga
+            ? `Complete la ficha de ${precarga.nombres} ${precarga.apellidos}`
+            : "Complete la ficha"
+      }
     >
-        <h3 className="mb-4 text-lg font-bold">
-          {funcionario
-            ? `Editar a ${funcionario.apellidos} ${funcionario.nombres}`
-            : "Nuevo funcionario"}
-        </h3>
-
         {/*
           SE AVISA DE QUÉ ES PROPUESTA Y QUÉ HAY QUE PONER, y se avisa antes de capturar.
 

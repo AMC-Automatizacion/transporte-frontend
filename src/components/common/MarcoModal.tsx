@@ -65,6 +65,25 @@ type MarcoModalProps = {
   ancho?: keyof typeof ANCHOS;
   /** Centrado y sin desplazamiento: las ventanas de aviso, no las de captura. */
   deAviso?: boolean;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CABECERA INSTITUCIONAL. Opcional, y añadida el 2026-08-24.
+   *
+   * Con `titulo`, la ventana se enmarca en el azul marino de la Alcaldía —`#20347d`, que
+   * el manual *Nueva Imagen 2025* asigna a «fondos principales, encabezados»— y el
+   * contenido pasa a una tarjeta blanca embutida. Es el mismo patrón que usa el módulo de
+   * Instrucción, y por eso las dos aplicaciones se reconocen como una sola.
+   *
+   * **Sin `titulo` no cambia nada**: las ventanas que no la pasan siguen siendo la tarjeta
+   * blanca de siempre. Se adopta ventana por ventana, no de golpe en las nueve.
+   *
+   * El `antetitulo` va en versalita y dice **el contexto**; el `titulo`, lo que se está
+   * haciendo. No es adorno: en un flujo de dos pasos, el antetítulo es lo único que dice
+   * en cuál de los dos está.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  titulo?: string;
+  antetitulo?: string;
   children: ReactNode;
 };
 
@@ -74,6 +93,8 @@ const MarcoModal: FC<MarcoModalProps> = ({
   onCerrar,
   ancho = "lg",
   deAviso = false,
+  titulo,
+  antetitulo,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -139,9 +160,14 @@ const MarcoModal: FC<MarcoModalProps> = ({
 
   if (!abierto) return null;
 
+  /** Con cabecera institucional, el marco es azul y el contenido va embutido en blanco. */
+  const conCabecera = Boolean(titulo) && !deAviso;
+
   const tarjetaClases = deAviso
     ? `w-full ${ANCHOS[ancho]} rounded-md border border-base-300 bg-base-100 p-6 text-center shadow-2xl`
-    : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 shadow-2xl`;
+    : conCabecera
+      ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2 shadow-2xl`
+      : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 shadow-2xl`;
 
   return (
     <div
@@ -156,7 +182,40 @@ const MarcoModal: FC<MarcoModalProps> = ({
         tabIndex={-1}
         className={`${tarjetaClases} focus:outline-none`}
       >
-        {children}
+        {conCabecera ? (
+          <>
+            <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-2 text-secondary-content">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                {antetitulo && (
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary-content/70">
+                    {antetitulo}
+                  </p>
+                )}
+                <h3 className="text-lg font-bold">{titulo}</h3>
+              </div>
+
+              {/*
+                El aspa hace lo mismo que Escape y que «Cancelar»: no es una tercera vía.
+                Se pinta solo cuando hay `onCerrar`, así que mientras se guarda desaparece
+                —igual que Escape deja de responder— y no interrumpe una escritura.
+              */}
+              {onCerrar && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost text-secondary-content"
+                  onClick={onCerrar}
+                  aria-label="Cerrar"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-md bg-base-100 p-6">{children}</div>
+          </>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

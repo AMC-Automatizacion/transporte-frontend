@@ -76,6 +76,28 @@ export interface FilaDirectorio {
   ficha: FichaDelDirectorio | null;
 }
 
+/**
+ * Respuesta de `GET /administracion/directorio`. Desde el 2026-08-24.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * QUE AUTH NO ESTÉ ES UN ESTADO, NO UN ERROR DE ESTA PETICIÓN.
+ *
+ * Antes el servidor respondía 503 y la pantalla lo atrapaba. Servía mientras el directorio
+ * era una pestaña: fallaba una vista y el resto seguía. Deja de servir cuando el
+ * directorio es **el primer paso del alta**, porque entonces la ventana tiene que
+ * distinguir «no se pudo preguntar» de «preguntamos y no hay nadie», y por el `catch` esa
+ * distinción se pierde.
+ *
+ * Son los mismos tres campos que usa el módulo de Instrucción para lo mismo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export interface RespuestaDirectorio {
+  disponible: boolean;
+  /** Redactado por el servidor. Se muestra tal cual (regla 7). `null` si todo fue bien. */
+  motivo: string | null;
+  personas: FilaDirectorio[];
+}
+
 /** Nombre legible de cada tipo de inspector de Auth. Regla 6: la sigla no basta. */
 export const NOMBRE_TIPO_INSPECTOR: Record<string, string> = {
   IG: "Inspector General",
