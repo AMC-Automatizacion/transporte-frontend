@@ -36,6 +36,7 @@ export type ColumnaOperativo =
   | "punto"
   | "tipo"
   | "conductor"
+  | "vehiculo"
   | "estado"
   | "observaciones";
 
@@ -49,6 +50,7 @@ export const TITULO_COLUMNA: Record<ColumnaOperativo, string> = {
   punto: "Punto",
   tipo: "Tipo",
   conductor: "Conductor",
+  vehiculo: "Vehículo",
   estado: "Estado",
   observaciones: "Observaciones",
 };
@@ -59,6 +61,12 @@ export const TITULO_COLUMNA: Record<ColumnaOperativo, string> = {
  * No lleva estado de transporte porque **allí siempre sería el mismo**: RN-40 dice que
  * conductor y placa nacen nulos, así que una columna recién registrada solo puede decir
  * «Pendiente». Una columna constante ocupa ancho y no informa.
+ *
+ * SÍ LLEVA VEHÍCULO DESDE EL 2026-08-24, y es la pareja de conductor: en los formularios
+ * que operan por propios medios las dos dicen algo —«Propios medios» y «No se activa»—, y
+ * en los demás las dos llevan la alerta de que la DAF todavía no ha asignado. Nunca
+ * muestran un nombre ni una placa: `Operativo` no los trae, porque en esta pantalla el
+ * operativo acaba de nacer y la DAF ni lo ha visto.
  */
 export const COLUMNAS_SESION: ColumnaOperativo[] = [
   "identificador",
@@ -68,6 +76,7 @@ export const COLUMNAS_SESION: ColumnaOperativo[] = [
   "punto",
   "tipo",
   "conductor",
+  "vehiculo",
   "observaciones",
 ];
 
@@ -115,6 +124,17 @@ export const nombreEstadoTransporte: Record<EstadoTransporte, string> = {
   PROPIOS_MEDIOS: "Propios medios",
 };
 
+/**
+ * `true` si el formulario del operativo no habilita vehículo. RN-41 y RN-42.
+ *
+ * Se decide por el **formulario**, no por `estadoTransporte`: ese dice `PENDIENTE` en
+ * estos operativos y seguirá diciéndolo, porque la bandeja de la DAF los excluye y
+ * `PATCH /transporte/operativos/:id` los rechaza con 409. No es una decisión de la DAF
+ * que esté por tomarse: es que no hay ninguna que tomar.
+ */
+export const operaPorPropiosMedios = (operativo: Operativo): boolean =>
+  operativo.formulario.politicaVehiculo === "NO_APLICA";
+
 /** Texto que muestra —y por el que se filtra— una columna. */
 export const valorDeColumna = (
   operativo: Operativo,
@@ -153,10 +173,27 @@ export const valorDeColumna = (
     case "tipo":
       return operativo.tipoControl?.nombre ?? operativo.tipoLibre ?? "";
 
-    // RN-40: conductor y placa los completa la DAF. Mientras no lo haga, la celda no
-    // tiene texto propio; lo que se ve es la alerta, que pone `CeldaAlerta`.
+    /**
+     * ═══════════════════════════════════════════════════════════════════════════════
+     * LAS DOS COLUMNAS DEL TRANSPORTE DICEN «NO LLEVA» CUANDO NO LLEVA. 2026-08-24.
+     *
+     * RN-40: conductor y placa los completa la DAF, y mientras no lo haga la celda no
+     * tiene texto propio: lo que se ve es la alerta que pone `CeldaAlerta`.
+     *
+     * **Salvo en los formularios que no habilitan vehículo** —1 FIJOS, 3 LIMPIA y 9 CBQ,
+     * RN-41 y RN-42—. Ahí no hay alerta, y con razón: el servidor no emite ninguna sobre
+     * un operativo que nadie puede resolver. El resultado era un guion, que se lee como
+     * «todavía no asignado» cuando en realidad nunca va a asignarse.
+     *
+     * Las palabras son las del instrumento aprobado: el operativo se cubre **por propios
+     * medios** y la columna de vehículo **no se activa**.
+     * ═══════════════════════════════════════════════════════════════════════════════
+     */
     case "conductor":
-      return "";
+      return operaPorPropiosMedios(operativo) ? "Propios medios" : "";
+
+    case "vehiculo":
+      return operaPorPropiosMedios(operativo) ? "No se activa" : "";
 
     case "estado":
       return nombreEstadoTransporte[operativo.estadoTransporte];

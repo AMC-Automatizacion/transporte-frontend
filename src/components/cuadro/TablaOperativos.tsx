@@ -60,6 +60,7 @@ const CAMPO_ALERTADO = {
   punto: "puntoEncuentro",
   tipo: "tipoControl",
   conductor: "conductor",
+  vehiculo: "placa",
   observaciones: "observaciones",
 } as const;
 
@@ -169,12 +170,25 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
   const texto = valorDeColumna(operativo, columna);
 
   if (columna in CAMPO_ALERTADO) {
+    /*
+      En conductor y vehículo el único texto propio posible es una condición que deriva
+      del formulario —«Propios medios», «No se activa»—, nunca un nombre ni una placa:
+      `Operativo` no los trae. Se pinta como distintivo para que no se lea como un dato
+      capturado, igual que los campos calculados de la regla 5.
+    */
+    const derivado =
+      texto !== "" && (columna === "conductor" || columna === "vehiculo");
+
     return (
       <CeldaAlerta
         alertas={operativo.alertas}
         campo={CAMPO_ALERTADO[columna as keyof typeof CAMPO_ALERTADO]}
       >
-        {texto || null}
+        {derivado ? (
+          <span className="badge badge-ghost badge-sm">{texto}</span>
+        ) : (
+          texto || null
+        )}
       </CeldaAlerta>
     );
   }
