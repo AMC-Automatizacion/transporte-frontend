@@ -53,6 +53,8 @@ import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import { TextAreaInput } from "../forms/FormikField.tsx";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import {
+  comoDuracion,
+  cruzaMedianoche,
   duracionEnHoras,
   horasSeleccionables,
 } from "../../utils/horario.util.ts";
@@ -294,9 +296,37 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 </label>
               )}
 
+              {/*
+                ═══════════════════════════════════════════════════════════════════
+                LA DURACIÓN ES UN CAMPO CALCULADO, Y DESDE EL 2026-08-26 SE VE COMO TAL.
+
+                Regla 5 de CLAUDE.md: los campos calculados van como
+                `badge badge-ghost badge-sm`. `CamposCalculados` ya lo hace con la semana,
+                el identificador y la fecha **en esta misma pantalla**; la duración se
+                pintaba como texto atenuado suelto, y eran dos tratamientos para la misma
+                clase de dato a dos palmos uno de otro.
+
+                ─────────────────────────────────────────────────────────────────────
+                Y DICE CUÁNDO EL OPERATIVO TERMINA AL DÍA SIGUIENTE. D-4.
+
+                `cruzaMedianoche` existe en `horario.util.ts` desde el 06-AGO y **no lo
+                usaba ninguna pantalla**. Quien capturaba `22:00 → 06:00` leía «Duración:
+                8 h» y ninguna señal de que esas ocho horas caen en dos días.
+
+                La cabecera de ese archivo dice por qué importa: «un defecto en el cruce
+                de medianoche no produce un error visible, produce un funcionario asignado
+                a dieciséis horas seguidas».
+
+                ES INFORMACIÓN, NO VALIDACIÓN. El cruce **se admite** —lo admite el
+                servidor y hay prueba que lo protege—, así que esto no invalida el envío
+                ni pinta un error: acompaña a la duración y se lee al elegir la hora.
+                ═══════════════════════════════════════════════════════════════════
+              */}
               {duracion > 0 && (
-                <span className="mt-1 text-xs text-base-content/70">
-                  Duración: {duracion} h
+                <span className="badge badge-ghost badge-sm mt-1">
+                  {comoDuracion(duracion)}
+                  {cruzaMedianoche(values.horaInicio, values.horaFin) &&
+                    " · termina al día siguiente"}
                 </span>
               )}
             </div>

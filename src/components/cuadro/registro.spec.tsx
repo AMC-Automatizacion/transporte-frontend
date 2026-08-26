@@ -17,13 +17,16 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import CamposCalculados from "./CamposCalculados.tsx";
+import FormularioOperativo from "./FormularioOperativo.tsx";
 import SelectorFormulario from "./SelectorFormulario.tsx";
 import SelectorPersonal from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 import type {
   AccesoFormulario,
+  CatalogosFormulario,
   Formulario,
 } from "../../interfaces/Formulario.ts";
+import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
 
@@ -1073,6 +1076,123 @@ describe("el selector de personal, para treinta asignaciones", () => {
     await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
 
     expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL CRUCE DE MEDIANOCHE SE DICE, Y NO IMPIDE NADA. D-4, 2026-08-26.
+ *
+ * `cruzaMedianoche` vivía en `horario.util.ts` desde el 06-AGO **sin que ninguna pantalla
+ * lo usara**. Quien capturaba `22:00 → 06:00` leía «Duración: 8 h» y ninguna señal de que
+ * esas ocho horas caen en dos días.
+ *
+ * La cabecera de ese archivo explica por qué importa: «un defecto en el cruce de
+ * medianoche no produce un error visible, produce un funcionario asignado a dieciséis
+ * horas seguidas».
+ *
+ * LAS DOS MITADES SE PRUEBAN JUNTAS, y la segunda es la que evita el exceso de celo: el
+ * cruce **se admite** —lo admite el servidor, y las patrullas nocturnas existen—, así que
+ * avisar de él no puede convertirse en bloquearlo. Si alguien lo llevara al esquema de
+ * validación, la segunda prueba caería.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el cruce de medianoche informa y no invalida", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS" }],
+    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+  };
+
+  /** Un operativo válido en todo lo demás, para que el envío dependa solo del horario. */
+  const valores = (horaInicio: string, horaFin: string): ValoresOperativo => ({
+    formularioCodigo: "PMO",
+    horaInicio,
+    horaFin,
+    zonalId: 1,
+    punto: "4",
+    puntoLibre: "",
+    tipoControl: "30",
+    tipoLibre: "",
+    institucionesIds: [7],
+    observaciones: "",
+  });
+
+  const montar = (horaInicio: string, horaFin: string) => {
+    const onGuardar = vi.fn();
+
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        onHorarioElegido={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={valores(horaInicio, horaFin)}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={onGuardar}
+      />,
+    );
+
+    return { onGuardar };
+  };
+
+  it("22:00 → 06:00 avisa de que termina al día siguiente", () => {
+    montar("22:00", "06:00");
+
+    expect(screen.getByText(/termina al día siguiente/)).toBeInTheDocument();
+  });
+
+  it("y un horario que no cruza no lo dice", () => {
+    montar("08:00", "18:00");
+
+    expect(screen.queryByText(/termina al día siguiente/)).toBeNull();
+  });
+
+  /**
+   * ES INFORMACIÓN, NO VALIDACIÓN. Las patrullas nocturnas cruzan medianoche por
+   * definición —la reacción nocturna del formulario 6 es exactamente eso—, así que un
+   * aviso que impidiera guardarlas dejaría sin registrar la mitad del cuadro.
+   */
+  it("el cruce no impide enviar el formulario", async () => {
+    const { onGuardar } = montar("22:00", "06:00");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrar operativo" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(onGuardar).toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * D-5. `duracionEnHoras` devuelve decimal y la pantalla lo pintaba tal cual: «7.5 h».
+   * El sistema escribe horarios como `08H00 A 15H30` en la matriz, en la orden y en la
+   * tabla; el decimal era la única cifra del módulo que se leía así.
+   */
+  it("la media hora se escribe «7 h 30», no «7.5 h»", () => {
+    montar("08:00", "15:30");
+
+    expect(screen.getByText(/7 h 30/)).toBeInTheDocument();
+    expect(screen.queryByText(/7\.5/)).toBeNull();
+  });
+
+  it("y una duración exacta no arrastra minutos", () => {
+    montar("08:00", "18:00");
+
+    expect(screen.getByText("10 h")).toBeInTheDocument();
   });
 });
 
