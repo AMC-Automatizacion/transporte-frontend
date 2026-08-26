@@ -55,6 +55,13 @@ const AsignacionTransportePage = lazy(
   () => import("../pages/AsignacionTransportePage.tsx"),
 );
 
+// P-13 · jornada del día para DMIT Instrucción (M-34).
+//
+// NO ES P-04 NI LA SUSTITUYE. La matriz consolidada sigue siendo del Director, con su
+// exportación y su cierre; esta muestra la misma jornada al DMIT, con el personal
+// editable solo donde su rol participa. Se decidió el 2026-08-26.
+const JornadaDiaPage = lazy(() => import("../pages/JornadaDiaPage.tsx"));
+
 // P-04 · matriz consolidada del día (M-25).
 const MatrizConsolidadaPage = lazy(
   () => import("../pages/MatrizConsolidadaPage.tsx"),
@@ -104,6 +111,12 @@ const pantallas = [
     titulo: "Mis operativos",
     modulo: "M-23",
     roles: rolesDepartamentales,
+  },
+  {
+    path: "cuadro/jornada",
+    titulo: "Jornada del Día",
+    modulo: "M-34",
+    roles: [rolUser.rolDmitInstructor],
   },
   {
     path: "cuadro/transporte",
@@ -180,6 +193,7 @@ type Ruta = (typeof pantallas)[number]["path"];
 const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "cuadro/registro": <CuadroRegistroPage />,
   "cuadro/mis-operativos": <MisOperativosPage />,
+  "cuadro/jornada": <JornadaDiaPage />,
   "cuadro/transporte": <AsignacionTransportePage />,
   "cuadro/matriz": <MatrizConsolidadaPage />,
   "cuadro/ordenes": <OrdenesServicioPage />,

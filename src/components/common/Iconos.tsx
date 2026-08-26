@@ -24,6 +24,7 @@ import {
   faShare,
   faArrowLeft,
   faChartSimple,
+  faTableList,
 
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -55,6 +56,8 @@ const iconoMap: Record<string, IconDefinition> = {
   enviarParaDictamen: faShare,
   return: faArrowLeft,
   estadisticas: faChartSimple,
+  // P-13. Figura propia: un icono repetido no informa (regla 13).
+  jornada: faTableList,
 };
 
 type Props = {

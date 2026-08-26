@@ -58,6 +58,13 @@ export const shellNavigationItems: NavigationItem[] = [
         allowedRoles: rolesDepartamentales,
       },
       {
+        id: "cuadro-jornada",
+        label: "Jornada del Día",
+        path: "cuadro/jornada",
+        icon: "jornada",
+        allowedRoles: [rolUser.rolDmitInstructor],
+      },
+      {
         id: "cuadro-transporte",
         label: "Asignación de transporte",
         path: "cuadro/transporte",
