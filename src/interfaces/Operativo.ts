@@ -20,6 +20,7 @@
  */
 
 import type { Alerta } from "./Alerta";
+import type { PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
 
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
@@ -34,6 +35,52 @@ export interface FormularioDelOperativo {
   colorNombre: string;
   esPatrulla: boolean;
   condicionanteNoct: boolean;
+  /**
+   * RN-41 y RN-42. Llega desde el 2026-08-24.
+   *
+   * `NO_APLICA` son los formularios que operan por propios medios —1 FIJOS, 3 LIMPIA y
+   * 9 CBQ—: no llevan conductor ni placa, no llegan a la bandeja de la DAF y el servidor
+   * **no emite ninguna alerta** sobre ellos, porque nadie podría resolverla. Sin este
+   * dato la celda de conductor no tenía nada que decir y pintaba un guion, que se lee
+   * como «todavía no asignado».
+   */
+  politicaVehiculo: PoliticaVehiculo;
+  /**
+   * RN-61. Si este formulario admite operativos adicionales. Llega desde el 2026-08-24.
+   *
+   * **Hoy solo el 2 · PMO**, y no porque esté escrito en ninguna parte del código: un
+   * formulario los admite si tiene un prefijo marcado como de adicional, y `OCAPMO` es
+   * el único. Las «A» de `ICA`, `OCA`, `IGA` e `ITA` son ordinarias.
+   *
+   * El servidor ya lo hacía cumplir; la pantalla ofrecía «Adicional» en los nueve y
+   * fallaba al pulsarlo en ocho. Esto es lo que le permite dejar de ofrecerlo.
+   */
+  admiteAdicionales: boolean;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUIÉN MANDA SOBRE EL OPERATIVO Y QUIÉN SOLO APORTA. Llega desde el 2026-08-25.
+   *
+   * Hasta hoy la pantalla no lo necesitaba: P-02 solo mostraba operativos del propio
+   * departamento. Al abrir el formulario 4 al cupo del DMIT, «Mis operativos» pasa a
+   * incluir patrullas ECU para quien **solo puede poner personal**.
+   *
+   * Lo interpreta `accesoOperativo.util.ts`, comparando con `user.rolCodes`. Aquí solo
+   * viajan los dos hechos; el veredicto no se guarda en la respuesta porque depende de
+   * quién mire.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  rolDueno: string;
+  /**
+   * Qué puede hacer cada departamento en este formulario.
+   *
+   * ERA `rolCompartido`, un solo invitado. Desde el 2026-08-25 son filas, porque un
+   * formulario puede tener **varios departamentos que registran**: la patrulla ECU tiene
+   * dos, y eso en un campo no cabía.
+   *
+   * SIN EL CUPO: el tope lo aplica el servidor al asignar y su mensaje llega redactado.
+   * Publicarlo invitaría a comprobarlo en el navegador, que es donde no debe comprobarse.
+   */
+  roles: { rol: string; acceso: string }[];
 }
 
 export interface PersonaAsignada {

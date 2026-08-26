@@ -23,7 +23,7 @@ import type {
   PersonaElegible,
   RegistrarAusencia,
 } from "../interfaces/Personal";
-import type { FilaDirectorio } from "../interfaces/DirectorioAuth";
+import type { RespuestaDirectorio } from "../interfaces/DirectorioAuth";
 
 export interface ConsultaElegibles {
   formulario: string;
@@ -125,9 +125,17 @@ const desactivar = async (
  * Auth, Auth caído, o el ambiente sin `AUTH_API_URL`. En los tres casos el servidor
  * redacta el mensaje y la pantalla lo muestra tal cual (regla 7).
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * NO LANZA CUANDO AUTH NO ESTÁ. Desde el 2026-08-24 el servidor responde
+ * `{ disponible, motivo, personas }` en lugar de un 503: la indisponibilidad de Auth es
+ * un **estado**, no un error de esta petición. Importa porque el directorio dejó de ser
+ * una pestaña de consulta y es el primer paso del alta — con una excepción, la ventana
+ * tendría que distinguir por el `catch` entre «no se pudo preguntar» y «no hay nadie».
+ *
+ * Un fallo de nuestro backend **sí** sigue lanzando, y debe.
  */
-const consultarDirectorio = async (): Promise<FilaDirectorio[]> => {
-  const { data } = await httpClient.get<FilaDirectorio[]>(
+const consultarDirectorio = async (): Promise<RespuestaDirectorio> => {
+  const { data } = await httpClient.get<RespuestaDirectorio>(
     "/administracion/directorio",
   );
   return data;

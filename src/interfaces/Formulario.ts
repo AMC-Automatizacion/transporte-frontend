@@ -76,6 +76,15 @@ export interface AreaFormulario {
  *     identificador». Se agregó al DTO del servidor, que es donde faltaba.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+/** Participación de un departamento en un formulario. `t_formulario_rol`. */
+export interface RolDelFormulario {
+  rol: RolDepartamental;
+  /** `ESCRITURA` registra y edita lo suyo; `APORTA` solo asigna personal, con cupo. */
+  acceso: "ESCRITURA" | "APORTA";
+  /** Máximo de personas que puede asignar. Solo en `APORTA`. */
+  cupo: number | null;
+}
+
 export interface Formulario {
   /** Clave sustituta. La usan las altas de catálogo: `formularioIds`. */
   id: number;
@@ -85,9 +94,18 @@ export interface Formulario {
   colorFondo: string;
   colorAcento: string;
   colorNombre: string;
+  /** Departamento responsable. **No decide el permiso**: eso lo dice `acceso`. */
   rolDueno: RolDepartamental;
-  rolCompartido: RolDepartamental | null;
-  cupoCompartido: number | null;
+  /**
+   * Qué puede hacer cada departamento en este formulario. Desde el 2026-08-25.
+   *
+   * SUSTITUYE A `rolCompartido` Y `cupoCompartido`, que solo daban para un invitado. La
+   * patrulla ECU tiene **dos departamentos que registran**, y eso en dos campos no cabía.
+   *
+   * `acceso` sigue siendo lo que la pantalla mira para decidir qué ofrecer: es el
+   * veredicto **para quien pregunta**. Esto es el cuadro completo, para explicarlo.
+   */
+  roles: RolDelFormulario[];
   politicaVehiculo: PoliticaVehiculo;
   condicionanteNocturno: boolean;
   esPatrulla: boolean;

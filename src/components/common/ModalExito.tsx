@@ -37,7 +37,13 @@ const ModalExito = ({ abierto, mensaje, titulo = "¡Listo!", textoBoton = "Acept
         </div>
         <h3 className="text-lg font-bold text-base-content">{titulo}</h3>
         <p className="mt-1 text-sm text-base-content/70">{mensaje}</p>
-        <button type="button" className="btn btn-success mt-6 w-full text-white" onClick={onClose} autoFocus>
+        {/*
+          SIN `text-white`, retirado el 2026-08-26. `--color-success` es `#6ed0bd` —un
+          menta claro, e idéntico en los dos temas— y daisyUI ya resuelve el texto
+          legible con `--color-success-content`. El `text-white` lo pisaba y dejaba
+          **1,84:1**: blanco sobre menta, ilegible en tema claro y en oscuro.
+        */}
+        <button type="button" className="btn btn-success mt-6 w-full" onClick={onClose} autoFocus>
           {textoBoton}
         </button>
     </MarcoModal>

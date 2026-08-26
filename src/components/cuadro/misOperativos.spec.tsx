@@ -51,16 +51,21 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
 }));
 import {
   COLUMNAS_LISTADO,
+  COLUMNAS_SESION,
   descripcionDelRetiro,
 } from "../../utils/listadoOperativos.util.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 
-const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
-  ({
+const operativo = (parcial: Partial<Operativo> = {}): Operativo => ({
     id: 1,
     identificador: "IG-002-31-JUL-2026",
     secuencial: 2,
     cuadroFecha: "2026-07-31",
+    // Los tres del operativo adicional. Faltaban, y el `as Operativo` que llevaba esta
+    // fixture lo tapaba: se retiró el 2026-08-24 al añadir `politicaVehiculo`.
+    esAdicional: false,
+    origen: null,
+    adicionales: 0,
     formulario: {
       codigo: "IG",
       nombre: "Inspecciones Técnicas y Generales",
@@ -70,6 +75,16 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
       colorNombre: "verde",
       esPatrulla: false,
       condicionanteNoct: false,
+      // 8 · INSP: OBLIGATORIO. Es el formulario que la fixture representa.
+      politicaVehiculo: "OBLIGATORIO",
+      // 8 · INSP no tiene prefijo de adicional: `IGA` e `ITA` son ordinarios.
+      admiteAdicionales: false,
+      // El 8 · INSP es de DMIP Inspecciones, pero el usuario de prueba es DMIP
+      // Operativos: se pone como responsable para que estas pruebas sigan mirando lo
+      // que miran —el listado y sus acciones— y no el permiso, que tiene sus propias
+      // pruebas en `aporteCompartido.spec.tsx`.
+      rolDueno: "DMIP_OPERATIVOS",
+      roles: [{ rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA" }],
     },
     horaInicio: "09:00",
     horaFin: "18:00",
@@ -96,7 +111,7 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
     version: 1,
     creadoEn: "2026-07-31T12:00:00.000Z",
     ...parcial,
-  }) as Operativo;
+  });
 
 describe("caso 6 · el estado de transporte lleva texto además de color", () => {
   it("se lee «Pendiente», no solo un distintivo amarillo", () => {
@@ -152,6 +167,91 @@ describe("la alerta de conductor se explica con texto (RN-40)", () => {
 
     expect(
       screen.getByText("Falta asignar conductor. Lo hace la DAF."),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL FORMULARIO QUE NO HABILITA VEHÍCULO LO DICE. RN-41 y RN-42, 2026-08-24.
+ *
+ * Lo que se prueba es una **distinción**, no un texto: «pendiente de asignar» y «no se
+ * va a asignar nunca» eran la misma celda vacía. El servidor no emite alerta sobre estos
+ * operativos —y hace bien: nadie podría resolverla—, así que si la pantalla no lo dice,
+ * no lo dice nadie.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("los formularios que operan por propios medios lo dicen (RN-41, RN-42)", () => {
+  const fijos = (): Operativo =>
+    operativo({
+      formulario: {
+        codigo: "FIJOS",
+        nombre: "OPERATIVOS DE CONTROL FIJOS",
+        numero: 1,
+        colorFondo: "#A2C4C9",
+        colorAcento: "#000000",
+        colorNombre: "Verde azulado",
+        esPatrulla: false,
+        condicionanteNoct: false,
+        politicaVehiculo: "NO_APLICA",
+        admiteAdicionales: false,
+        rolDueno: "DMIP_OPERATIVOS",
+        roles: [{ rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA" }],
+      },
+    });
+
+  it("conductor dice «Propios medios» y vehículo «No se activa»", () => {
+    render(
+      <TablaOperativos
+        operativos={[fijos()]}
+        columnas={COLUMNAS_SESION}
+      />,
+    );
+
+    expect(screen.getByText("Propios medios")).toBeInTheDocument();
+    expect(screen.getByText("No se activa")).toBeInTheDocument();
+  });
+
+  it("un formulario que sí habilita vehículo no dice ninguna de las dos", () => {
+    // La fixture por defecto es 8 · INSP, `OBLIGATORIO`: ahí la DAF sí asigna, y lo que
+    // corresponde es la alerta o el guion, nunca «no se activa».
+    render(
+      <TablaOperativos
+        operativos={[operativo()]}
+        columnas={COLUMNAS_SESION}
+      />,
+    );
+
+    expect(screen.queryByText("Propios medios")).toBeNull();
+    expect(screen.queryByText("No se activa")).toBeNull();
+  });
+
+  /**
+   * No es un nombre ni una placa: `Operativo` no los trae. Se pinta como distintivo para
+   * que no se confunda con un dato capturado, igual que los campos calculados.
+   */
+  it("las dos son condiciones derivadas, no datos capturados", () => {
+    render(
+      <TablaOperativos
+        operativos={[fijos()]}
+        columnas={COLUMNAS_SESION}
+      />,
+    );
+
+    expect(screen.getByText("Propios medios")).toHaveClass("badge");
+    expect(screen.getByText("No se activa")).toHaveClass("badge");
+  });
+
+  it("la columna de vehículo existe en P-01 y se llama «Vehículo»", () => {
+    render(
+      <TablaOperativos
+        operativos={[fijos()]}
+        columnas={COLUMNAS_SESION}
+      />,
+    );
+
+    expect(
+      screen.getByRole("columnheader", { name: "Vehículo" }),
     ).toBeInTheDocument();
   });
 });

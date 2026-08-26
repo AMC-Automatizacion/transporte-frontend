@@ -3,19 +3,19 @@
  * Módulo: Cuadro de Colores
  * Feature: Ventanas y parámetros
  * Archivo: TablaParametros.tsx
- * Responsabilidad: Mostrar los ocho umbrales con su rango, y dejar corregirlos en línea.
+ * Responsabilidad: Mostrar los siete umbrales con su rango, y dejar corregirlos en línea.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * ESTE COMPONENTE NO CONOCE NINGÚN PARÁMETRO EN CONCRETO.
  *
- * No hay un caso para `JORNADA_MAXIMA_HORAS` y otro para `HORA_CIERRE_DEPARTAMENTAL`: la
+ * No hay un caso para `JORNADA_MAXIMA_HORAS` y otro para `HORA_LIMITE_CUADRO`: la
  * clave, la descripción, la unidad y los extremos del rango **llegan en la respuesta**, y
- * la fila se dibuja con ellos. El día que se agregue un noveno parámetro aparecerá aquí
+ * la fila se dibuja con ellos. El día que se agregue un octavo parámetro aparecerá aquí
  * solo, con su rango y su explicación, sin tocar esta pantalla.
  *
- * Es lo que convierte a P-09 en una pantalla de configuración y no en ocho formularios
+ * Es lo que convierte a P-09 en una pantalla de configuración y no en siete formularios
  * disfrazados de tabla.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
@@ -92,7 +92,7 @@ const TablaParametros: FC<TablaParametrosProps> = ({
  * Una fila con su propio valor en edición.
  *
  * El estado vive **en la fila** y no en la tabla: con un mapa de claves a valores en el
- * componente padre, escribir en un parámetro volvería a dibujar los ocho, y el cursor de
+ * componente padre, escribir en un parámetro volvería a dibujar los siete, y el cursor de
  * los demás campos saltaría al final en cada tecla.
  */
 const FilaParametro: FC<{

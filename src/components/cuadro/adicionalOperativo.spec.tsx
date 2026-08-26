@@ -54,8 +54,18 @@ vi.mock("../../services/personal.service.ts", () => ({
   PersonalService: { consultarElegibles: vi.fn() },
 }));
 
+/**
+ * `rolCodes` llegó el 2026-08-25, y no es adorno: desde que P-02 distingue al dueño del
+ * formulario de quien solo aporta personal, el botón «Adicional» solo se pinta para el
+ * dueño. Sin este código el usuario de prueba no sería dueño de nada y la mitad de estas
+ * pruebas fallaría por un motivo que no tiene que ver con lo que comprueban.
+ *
+ * Es `DMIP_OPERATIVOS` porque el formulario de la fixture es el 2 · PMO, que es suyo.
+ */
 vi.mock("../../hooks/useUser.ts", () => ({
-  useUser: () => ({ user: { rolName: "DMIP Inspecciones" } }),
+  useUser: () => ({
+    user: { rolName: "DMIP Inspecciones", rolCodes: ["DMIP_OPERATIVOS"] },
+  }),
 }));
 
 /** El cuadro y la ventana se gobiernan desde aquí: son las dos varas del adicional. */
@@ -106,8 +116,7 @@ vi.mock("../../hooks/useCatalogosFormulario.ts", () => ({
 import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
 
-const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
-  ({
+const operativo = (parcial: Partial<Operativo> = {}): Operativo => ({
     id: 1,
     identificador: "OCPMO-004-31-JUL-2026",
     secuencial: 4,
@@ -124,6 +133,12 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
       colorNombre: "verde",
       esPatrulla: false,
       condicionanteNoct: false,
+      // 2 · PMO: CONDICIONAL. La DAF decide, asi que el transporte si le aplica.
+      politicaVehiculo: "CONDICIONAL",
+      // 2 · PMO es hoy el ÚNICO formulario con prefijo de adicional (`OCAPMO`).
+      admiteAdicionales: true,
+      rolDueno: "DMIP_OPERATIVOS",
+      roles: [{ rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA" }],
     },
     horaInicio: "09:00",
     horaFin: "18:00",
@@ -150,7 +165,7 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
     version: 1,
     creadoEn: "2026-07-31T12:00:00.000Z",
     ...parcial,
-  }) as Operativo;
+  });
 
 /** El adicional que nació del anterior. */
 const ADICIONAL = operativo({
@@ -250,6 +265,37 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     expect(screen.getByRole("button", { name: "Editar" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Retirar" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Adicional" })).toBeEnabled();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SOLO DONDE EL FORMULARIO LOS ADMITE. RN-61, fijado el 2026-08-24.
+   *
+   * La fixture de esta tanda es el **2 · PMO**, que es hoy el único formulario con
+   * prefijo de adicional (`OCAPMO`). En los otros ocho el servidor rechazaba la creación
+   * con un mensaje redactado, y la pantalla ofrecía el botón igual: se pulsaba y fallaba.
+   *
+   * DESAPARECE, NO SE APAGA. Un botón apagado insinúa que en otras circunstancias se
+   * podría, y en un formulario sin prefijo de adicional no se podrá nunca — a diferencia
+   * del cuadro cerrado, que sí es una circunstancia.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("en un formulario que no admite adicionales, el botón no está", async () => {
+    await pintarPantalla([
+      operativo({
+        formulario: {
+          ...operativo().formulario,
+          codigo: "FIJOS",
+          nombre: "OPERATIVOS DE CONTROL FIJOS",
+          numero: 1,
+          admiteAdicionales: false,
+        },
+      }),
+    ]);
+
+    expect(screen.queryByRole("button", { name: "Adicional" })).toBeNull();
+    // Y lo demás sigue estando: la restricción es solo del adicional.
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
   /**

@@ -17,8 +17,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import ModalDirectorioAuth from "./ModalDirectorioAuth.tsx";
 import ModalFuncionario from "./ModalFuncionario.tsx";
-import TablaDirectorioAuth from "./TablaDirectorioAuth.tsx";
 import TablaPersonal from "./TablaPersonal.tsx";
 import {
   partirNombre,
@@ -324,7 +324,23 @@ describe("el esquema de la ausencia", () => {
    tiene que decirlo con palabras antes.
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-describe("la vista del directorio de Auth", () => {
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * 2026-08-24 · EL DIRECTORIO DEJÓ DE SER UNA PESTAÑA Y ES EL PRIMER PASO DEL ALTA.
+ *
+ * Estas pruebas venían de `TablaDirectorioAuth`, que se retiró al quedarse sin
+ * importadores. **No se borraron: se trasladaron**, porque lo que fijan no es el
+ * componente sino lo que la pantalla tiene que decir — «Sin ficha: no puede ser
+ * convocado», la ficha dada de baja que no se confunde con una vigente, la cédula que
+ * falta en Auth, y la sigla de inspector que nunca va sola.
+ *
+ * Lo nuevo, y lo que más importa: **la salida manual**. `CLAUDE.md` §7 exige que el
+ * maestro se siga administrando aunque Auth no responda, y ahora que el alta empieza en
+ * el directorio, esa exigencia vive en un solo botón. Si desaparece, la regla se rompe
+ * sin que nada falle.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el directorio de Auth como primer paso del alta", () => {
   const fila = (parcial: Partial<FilaDirectorio> = {}): FilaDirectorio => ({
     authId: 501,
     cedula: "1712345678",
@@ -338,20 +354,39 @@ describe("la vista del directorio de Auth", () => {
     ...parcial,
   });
 
-  const delDirectorio = {
-    procesando: false,
-    onCrearFicha: vi.fn(),
-    mensajeVacio: "Sin personas",
+  const CON_FICHA = {
+    id: 7,
+    apellidos: "PEREZ LOPEZ",
+    nombres: "JUAN CARLOS",
+    area: "GENERAL",
+    tipoContrato: "NOMBRAMIENTO",
+    activo: true,
   };
 
+  const delDirectorio = {
+    abierto: true,
+    disponible: true,
+    motivo: null,
+    cargando: false,
+    procesando: false,
+    onElegir: vi.fn(),
+    onRegistrarAMano: vi.fn(),
+    onActualizar: vi.fn(),
+    onCerrar: vi.fn(),
+  };
+
+  /** La ventana nace filtrando a quien no tiene ficha: hay que quitarlo para ver al resto. */
+  const verATodos = async () =>
+    userEvent.click(screen.getByLabelText("Solo quienes no tienen ficha"));
+
   it("«Sin ficha» se escribe con palabras, y la fila ofrece crearla", async () => {
-    const crear = vi.fn();
+    const elegir = vi.fn();
 
     render(
-      <TablaDirectorioAuth
+      <ModalDirectorioAuth
         {...delDirectorio}
-        filas={[fila()]}
-        onCrearFicha={crear}
+        personas={[fila()]}
+        onElegir={elegir}
       />,
     );
 
@@ -361,52 +396,34 @@ describe("la vista del directorio de Auth", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Crear ficha" }));
 
-    expect(crear).toHaveBeenCalledWith(
+    expect(elegir).toHaveBeenCalledWith(
       expect.objectContaining({ cedula: "1712345678" }),
     );
   });
 
-  it("quien ya tiene ficha no ofrece crear otra", () => {
+  it("quien ya tiene ficha no ofrece crear otra", async () => {
     render(
-      <TablaDirectorioAuth
+      <ModalDirectorioAuth
         {...delDirectorio}
-        filas={[
-          fila({
-            ficha: {
-              id: 7,
-              apellidos: "PEREZ LOPEZ",
-              nombres: "JUAN CARLOS",
-              area: "GENERAL",
-              tipoContrato: "NOMBRAMIENTO",
-              activo: true,
-            },
-          }),
-        ]}
+        personas={[fila({ ficha: CON_FICHA })]}
       />,
     );
+
+    await verATodos();
 
     expect(screen.getByText("Con ficha")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Crear ficha" })).toBeNull();
   });
 
-  it("una ficha dada de baja no se confunde con una vigente, y se dice", () => {
+  it("una ficha dada de baja no se confunde con una vigente, y se dice", async () => {
     render(
-      <TablaDirectorioAuth
+      <ModalDirectorioAuth
         {...delDirectorio}
-        filas={[
-          fila({
-            ficha: {
-              id: 7,
-              apellidos: "PEREZ LOPEZ",
-              nombres: "JUAN CARLOS",
-              area: "GENERAL",
-              tipoContrato: "NOMBRAMIENTO",
-              activo: false,
-            },
-          }),
-        ]}
+        personas={[fila({ ficha: { ...CON_FICHA, activo: false } })]}
       />,
     );
+
+    await verATodos();
 
     expect(screen.getByText("Ficha dada de baja")).toBeInTheDocument();
     expect(screen.queryByText("Con ficha")).toBeNull();
@@ -416,9 +433,9 @@ describe("la vista del directorio de Auth", () => {
     // La cédula es la llave con la que se enlazan cuenta y ficha: sin ella el alta se
     // haría a ciegas y quedarían dos personas donde hay una.
     render(
-      <TablaDirectorioAuth
+      <ModalDirectorioAuth
         {...delDirectorio}
-        filas={[fila({ cedula: "" })]}
+        personas={[fila({ cedula: "" })]}
       />,
     );
 
@@ -431,9 +448,9 @@ describe("la vista del directorio de Auth", () => {
 
   it("el tipo de inspector no se muestra como una sigla suelta", () => {
     render(
-      <TablaDirectorioAuth
+      <ModalDirectorioAuth
         {...delDirectorio}
-        filas={[
+        personas={[
           fila({
             inspector: { tipo: "IT", zonal: "Zonal Norte", codigo: "IT-014" },
           }),
@@ -441,8 +458,77 @@ describe("la vista del directorio de Auth", () => {
       />,
     );
 
-    expect(screen.getByText("Inspector Técnico")).toBeInTheDocument();
+    expect(screen.getByText(/Inspector Técnico/)).toBeInTheDocument();
     expect(screen.queryByText("IT")).toBeNull();
+  });
+
+  it("nace filtrando a quien no tiene ficha: es a lo que se viene", () => {
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={[
+          fila(),
+          fila({ authId: 502, nombre: "TORRES ANA", ficha: CON_FICHA }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("PEREZ LOPEZ JUAN CARLOS")).toBeInTheDocument();
+    expect(screen.queryByText("TORRES ANA")).toBeNull();
+  });
+
+  /**
+   * ES LA REGLA DE `CLAUDE.md` §7 HECHA BOTÓN. Si esta prueba cae, el alta pasó a
+   * depender de que Auth conteste, y con ella el maestro entero.
+   */
+  it("con Auth caído lo dice, y la salida manual sigue estando", async () => {
+    const aMano = vi.fn();
+
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={[]}
+        disponible={false}
+        motivo="Auth central no respondió. Vuelva a intentarlo en unos minutos."
+        onRegistrarAMano={aMano}
+      />,
+    );
+
+    // El texto es del servidor y se muestra tal cual (regla 7).
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Auth central no respondió",
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrar a mano" }),
+    );
+
+    expect(aMano).toHaveBeenCalled();
+  });
+
+  it("la salida manual también está cuando el directorio sí responde", () => {
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={[fila()]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Registrar a mano" }),
+    ).toBeEnabled();
+  });
+
+  it("cerrada no se monta", () => {
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        abierto={false}
+        personas={[fila()]}
+      />,
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

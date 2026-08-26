@@ -43,11 +43,19 @@ const jornada = (parcial: Partial<ParametroPolitica> = {}): ParametroPolitica =>
   ...parcial,
 });
 
-const horaCierre = (): ParametroPolitica => ({
-  clave: "HORA_CIERRE_DEPARTAMENTAL",
-  valor: "15:00",
+/**
+ * El parámetro de tipo TEXTO con forma de hora.
+ *
+ * Era `HORA_CIERRE_DEPARTAMENTAL` hasta el 2026-08-25, cuando se retiró: la hora a la
+ * que cada rol deja de cargar vive **solo** en su ventana, que es la que gobierna. El
+ * que queda es `HORA_LIMITE_CUADRO`, que dice otra cosa —cuándo debe estar cerrado el
+ * cuadro entero, RN-57— y sí es un hecho de la institución, no de un rol.
+ */
+const horaLimite = (): ParametroPolitica => ({
+  clave: "HORA_LIMITE_CUADRO",
+  valor: "16:30",
   tipo: "TEXTO",
-  descripcion: "RN-59. Hora de cierre de la carga departamental.",
+  descripcion: "RN-57. Hora a la que el cuadro debe estar cerrado y disponible.",
   unidad: null,
   minimo: null,
   maximo: null,
@@ -106,19 +114,19 @@ describe("caso 3 · dentro de rango se acepta", () => {
   });
 });
 
-describe("caso 1 · la hora de cierre se cambia sin desplegar código", () => {
-  it("14:00 es un valor admisible para la hora de cierre", () => {
-    expect(motivoDeRechazo(horaCierre(), "14:00")).toBeNull();
+describe("caso 1 · una hora se cambia sin desplegar código", () => {
+  it("16:30 es un valor admisible para la hora límite del cuadro", () => {
+    expect(motivoDeRechazo(horaLimite(), "16:30")).toBeNull();
   });
 
   it("un texto que no es una hora se rechaza antes de enviarlo", () => {
-    expect(motivoDeRechazo(horaCierre(), "14h")).toContain("formato HH:MM");
-    expect(motivoDeRechazo(horaCierre(), "25:00")).toContain("formato HH:MM");
+    expect(motivoDeRechazo(horaLimite(), "14h")).toContain("formato HH:MM");
+    expect(motivoDeRechazo(horaLimite(), "25:00")).toContain("formato HH:MM");
   });
 
   it("el período de cómputo solo admite sus tres valores", () => {
     const periodo: ParametroPolitica = {
-      ...horaCierre(),
+      ...horaLimite(),
       clave: "PERIODO_COMPUTO_SALIDAS",
       valor: "MENSUAL",
     };
@@ -134,7 +142,7 @@ describe("caso 4 · cada parámetro muestra unidad, mínimo, máximo y descripci
   });
 
   it("sin extremos numéricos se describe por su dominio", () => {
-    expect(descripcionDeRango(horaCierre())).toBe("Hora en formato HH:MM");
+    expect(descripcionDeRango(horaLimite())).toBe("Hora en formato HH:MM");
   });
 
   it("la fila muestra clave, descripción, unidad y rango, todo a la vez", () => {
@@ -245,7 +253,7 @@ describe("caso 5 · la última modificación se ve sin abrir la base", () => {
   it("un valor tocado muestra quién y cuándo", () => {
     render(
       <TablaParametros
-        parametros={[horaCierre()]}
+        parametros={[horaLimite()]}
         cargando={false}
         guardando={null}
         avisos={{}}

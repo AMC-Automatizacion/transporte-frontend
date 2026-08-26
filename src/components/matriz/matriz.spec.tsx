@@ -66,11 +66,14 @@ const seccion = (parcial: Partial<SeccionMatriz> = {}): SeccionMatriz => ({
   numero: 6,
   codigo: "ICNECU",
   nombre: "Patrulla de Reacción Nocturna",
+  // 6 · REACN no tiene prefijo de adicional: hoy solo lo tiene el 2 · PMO.
   colorFondo: "#1b3a5c",
   colorAcento: "#000000",
   colorNombre: "azul",
   responsable: "DMIP Inspecciones + DMIT",
   esPatrulla: true,
+  // 6 · REACN no tiene prefijo de adicional: hoy solo lo tiene el 2 · PMO.
+  admiteAdicionales: false,
   totalOperativos: 1,
   filas: [fila()],
   evidencia: null,

@@ -31,6 +31,7 @@ import { Field } from "formik";
 import ModalCatalogo from "../components/catalogos/ModalCatalogo.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
+import PanelPuntosEncuentro from "../components/catalogos/PanelPuntosEncuentro.tsx";
 import SelectorFormularioAdmin from "../components/catalogos/SelectorFormularioAdmin.tsx";
 import TablaCatalogo from "../components/catalogos/TablaCatalogo.tsx";
 import { SelectInput, TextInput } from "../components/forms/FormikField.tsx";
@@ -72,6 +73,11 @@ const AdminCatalogosCuadroPage = () => {
   const catalogos = useCatalogosFormulario(codigo || null);
 
   const [edicion, setEdicion] = useState<Edicion | null>(null);
+  /**
+   * Zonal en la que se sitúa el alta de un punto. Se fija al agregar desde una zonal
+   * concreta —las que todavía no tienen ninguno—, y en lo demás vale `null`.
+   */
+  const [zonalPropuesta, setZonalPropuesta] = useState<number | null>(null);
   const [baja, setBaja] = useState<Baja | null>(null);
   const [procesando, setProcesando] = useState(false);
 
@@ -99,14 +105,15 @@ const AdminCatalogosCuadroPage = () => {
   );
   const recargar = catalogos.recargar;
 
-  const nombreDeZonal = useCallback(
-    (zonalId: number) =>
-      zonales.find((zonal) => zonal.id === zonalId)?.nombre ?? "—",
-    [zonales],
-  );
-
   const abrirAlta = useCallback((tipo: Edicion["tipo"]) => {
     setEdicion({ tipo, fila: null } as Edicion);
+    setAvisoModal(null);
+  }, []);
+
+  /** El alta de un punto puede nacer situada en una zonal. Ver `PanelPuntosEncuentro`. */
+  const abrirAltaPunto = useCallback((zonalId: number | null) => {
+    setZonalPropuesta(zonalId);
+    setEdicion({ tipo: "punto", fila: null });
     setAvisoModal(null);
   }, []);
 
@@ -255,29 +262,24 @@ const AdminCatalogosCuadroPage = () => {
         </div>
       )}
 
-      {/* RF-058. Se dice antes de que alguien pulse «Desactivar» y se sorprenda. */}
+      {/*
+        RF-058. Se dice antes de que alguien pulse «Desactivar» y se sorprenda, y en una
+        sola línea: la consecuencia completa la vuelve a decir la confirmación, que es
+        donde hace falta.
+      */}
       <div className="alert alert-info">
         <span>
-          Los valores no se eliminan: se desactivan. Un punto o un tipo de control
-          usado en cuadros anteriores debe seguir existiendo para que esos
-          operativos se puedan leer.
+          Los valores no se eliminan: se desactivan, para que los cuadros
+          anteriores que los usaron se sigan pudiendo leer.
         </span>
       </div>
 
-      <TablaCatalogo<PuntoEncuentro>
-        titulo="Puntos de encuentro"
-        filas={catalogos.catalogos?.puntos ?? []}
-        columnas={[
-          { titulo: "Nombre", valor: (punto) => punto.nombre },
-          {
-            titulo: "Zonal",
-            valor: (punto) => punto.zonalNombre ?? nombreDeZonal(punto.zonalId),
-          },
-        ]}
+      <PanelPuntosEncuentro
+        puntos={catalogos.catalogos?.puntos ?? []}
+        zonales={zonales}
         cargando={cargando}
         procesando={procesando}
-        mensajeVacio="Este formulario no tiene puntos de encuentro. Sin ellos, la cascada de P-01 no ofrece nada."
-        onAgregar={() => abrirAlta("punto")}
+        onAgregar={abrirAltaPunto}
         onEditar={(punto) => {
           setEdicion({ tipo: "punto", fila: punto });
           setAvisoModal(null);
@@ -338,7 +340,8 @@ const AdminCatalogosCuadroPage = () => {
           }
           valoresIniciales={{
             nombre: edicion.fila?.nombre ?? "",
-            zonalId: edicion.fila?.zonalId ?? (zonales[0]?.id ?? 0),
+            zonalId:
+              edicion.fila?.zonalId ?? zonalPropuesta ?? zonales[0]?.id ?? 0,
           }}
           esquema={esquemaPunto}
           campos={

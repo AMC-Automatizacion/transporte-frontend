@@ -605,8 +605,20 @@ const OrdenesServicioPage = () => {
                               SOBRE UN ADICIONAL NO SE OFRECE: no se encadenan. El botón
                               desaparece en lugar de aparecer apagado, porque «apagado»
                               insinúa que en otras circunstancias se podría.
+
+                              Y DESDE EL 2026-08-24, TAMPOCO EN LOS FORMULARIOS QUE NO LOS
+                              ADMITEN. Un formulario admite adicionales si tiene un prefijo
+                              marcado para ellos (RN-61), y hoy solo lo tiene el **2 · PMO**
+                              con `OCAPMO`. El servidor ya lo rechazaba —«el formulario X no
+                              admite operativos adicionales»—, pero la pantalla ofrecía el
+                              botón en los nueve y fallaba al pulsarlo en ocho. Ofrecer lo
+                              que va a fallar enseña a desconfiar de lo que se lee.
+
+                              El dato llega del servidor, no se deduce aquí: cambiar qué
+                              formularios los admiten es un `UPDATE`, no un despliegue.
                             */}
-                            {!operativo.esAdicional && (
+                            {!operativo.esAdicional &&
+                              operativo.admiteAdicionales && (
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-xs"

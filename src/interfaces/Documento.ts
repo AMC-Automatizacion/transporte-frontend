@@ -64,6 +64,14 @@ export interface SeccionMatriz {
   colorNombre: string;
   responsable: string;
   esPatrulla: boolean;
+  /**
+   * RN-61. Si este formulario admite adicionales. Desde el 2026-08-24.
+   *
+   * Lo dice el dato: el formulario los admite si tiene un prefijo marcado para ellos, y
+   * hoy solo el 2 · PMO con `OCAPMO`. P-05 arma sus filas desde esta matriz, así que es
+   * por aquí por donde le llega.
+   */
+  admiteAdicionales: boolean;
   totalOperativos: number;
   filas: FilaMatriz[];
   /** RN-53 y RN-54. Presente solo si el formulario quedó vacío y su ventana venció. */

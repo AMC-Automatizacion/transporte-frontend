@@ -1,3 +1,42 @@
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  EL CAMBIO DE TEMA NO SE ANIMA. Añadido el 2026-08-26.
+
+  LOS FONDOS CAMBIAN DE GOLPE Y LOS TEXTOS NO, Y AHÍ ESTABA EL FALLO. `data-theme`
+  no lleva transición, así que el fondo del panel salta de `#ffffff` a `#0d1630` en
+  el mismo fotograma; pero dieciocho selectores —barra lateral, modales, pestañas,
+  y los `.btn` de daisyUI— animan `color` durante 180 ms. Durante esos 180 ms
+  conviven **el fondo nuevo con el color de texto viejo**.
+
+  Medido en el navegador, muestreando cada 20 ms al cambiar de tema:
+
+      botón secundario   claro 11.83 │ t0 1.60 · t20 5.47 · t40 11.25 · t180 17.10
+
+  **1,60:1 es texto invisible**, y duraba unos 100 ms. Eso es lo que se veía
+  «perderse» al pulsar el interruptor.
+
+  LAS TRANSICIONES NO SE RETIRAN, SE SUSPENDEN. Se escribieron para hover y foco,
+  donde hacen su trabajo; el cambio de tema solo las disparaba de rebote. Este
+  bloque las apaga **durante un fotograma** —`ThemeProvider` pone el atributo y lo
+  quita en el `requestAnimationFrame` siguiente— y después todo vuelve a fundirse
+  como antes.
+
+  POR QUÉ VIVE AQUÍ. Es la hoja que gobierna el color base de los dos temas, y esto
+  es una regla sobre el tránsito entre ellos. Va sobre un **atributo de datos**, no
+  sobre una clase: no toca el inventario de FASE5 §2.2 ni la regla 1 de CLAUDE.md.
+
+  EL `!important` ES NECESARIO, y no es de adorno: compite con las declaraciones
+  `transition` de los componentes y con las de daisyUI, que llegan después en el
+  orden de importación. Comprobado sobre el CSS compilado, no sobre las fuentes.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+[data-cambiando-tema],
+[data-cambiando-tema] *,
+[data-cambiando-tema] *::before,
+[data-cambiando-tema] *::after {
+  transition: none !important;
+}
+
 /* Theme Tokens: Base / Light */
 :root,
 [data-theme="light"] {

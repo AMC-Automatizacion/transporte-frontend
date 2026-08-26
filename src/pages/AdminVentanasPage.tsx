@@ -3,25 +3,37 @@
  * Módulo: Cuadro de Colores
  * Feature: Ventanas y parámetros
  * Archivo: AdminVentanasPage.tsx
- * Responsabilidad: Pantalla P-09. Configurar las ventanas de carga y los ocho umbrales.
+ * Responsabilidad: Pantalla P-09. Configurar las ventanas de carga y los siete umbrales.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * ES LA PANTALLA QUE HACE QUE PV-06 DEJE DE BLOQUEAR.
  *
- * Los ocho parámetros de política llevan valores provisionales desde M-06 porque las
- * fuentes se contradicen: la hora de cierre departamental aparece como 14H00 en una
- * sesión y como 15H00 en otra, del mismo interlocutor. Mientras eso no se resuelva, el
- * sistema funciona con un supuesto documentado.
+ * La hora a la que cierra la carga departamental aparece como 14H00 en una sesión y como
+ * 15H00 en otra, del mismo interlocutor. Mientras eso no se resuelva, el sistema funciona
+ * con un supuesto documentado.
  *
  * A partir de aquí, resolverlo **no exige desplegar código**. Es el caso 1 del plan, y es
- * la razón por la que estos valores viven en una tabla y no en constantes.
+ * la razón por la que estos valores viven en tablas y no en constantes.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * DOS PANELES QUE SE MIRAN. La ventana de un rol y `HORA_CIERRE_DEPARTAMENTAL` describen
- * lo mismo desde dos sitios, y el servidor lo sabe: al modificar una ventana devuelve
- * `advertencias` si el cambio deja la jornada sin margen. Se muestran; no impiden nada.
+ * DOS PANELES QUE NO DICEN LO MISMO, Y ESO ES NUEVO. 2026-08-25.
+ *
+ * Hasta hoy la hora de cierre estaba escrita **dos veces**: en la fila de la ventana del
+ * rol y en el parámetro `HORA_CIERRE_DEPARTAMENTAL`. Solo una gobernaba —el servidor lee
+ * la ventana—, así que la otra se limitaba a producir un aviso pidiendo por favor que se
+ * cambiara también. Quien no lo hacía dejaba la pantalla diciendo 15H00 mientras el
+ * sistema cerraba a las 16H00.
+ *
+ * **El parámetro se retiró.** Cada rol tiene su hora en su ventana, que es lo que pide
+ * RF-059 —«parametrizar las ventanas de carga por rol»— y lo que un valor único no podía
+ * expresar: la DAF cierra a las 16H30 y los tres departamentos a las 15H00.
+ *
+ * Arriba se administra **cuándo puede escribir cada rol**; abajo, **los umbrales que no
+ * dependen del rol**: la hora límite del cuadro entero (RN-57), la franja nocturna, el
+ * descanso de patrulla y el tope de salidas pesadas. Las `advertencias` que devuelve el
+ * servidor al guardar una ventana siguen mostrándose, y siguen sin impedir nada.
  */
 
 import { useCallback, useEffect, useState } from "react";

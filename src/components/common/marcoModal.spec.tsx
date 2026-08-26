@@ -159,6 +159,68 @@ describe("el foco no se sale de la ventana", () => {
   });
 });
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA CABECERA INSTITUCIONAL ES OPCIONAL, Y ESO ES LO PRIMERO QUE HAY QUE PROTEGER.
+ *
+ * Se añadió el 2026-08-24 para el alta de personal, con el patrón del módulo de
+ * Instrucción: marco azul marino, antetítulo en versalita y contenido en blanco. Las otras
+ * siete ventanas **no la pasan y no deben cambiar**: si un día lo hacen sin querer, esta
+ * tanda lo dice.
+ *
+ * Y el aspa no es una tercera vía de salida: hace lo mismo que Escape, y desaparece por el
+ * mismo motivo mientras se guarda.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la cabecera institucional", () => {
+  it("con título, se pintan el antetítulo y el título", () => {
+    conDosBotones({
+      antetitulo: "Nuevo funcionario · paso 1 de 2",
+      titulo: "Elegir del directorio de Auth central",
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Elegir del directorio de Auth central" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nuevo funcionario · paso 1 de 2")).toBeInTheDocument();
+  });
+
+  it("el aspa cierra, igual que Escape", async () => {
+    const cerrar = vi.fn();
+    conDosBotones({ titulo: "Elegir del directorio", onCerrar: cerrar });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it("mientras se guarda no hay aspa: no se interrumpe una escritura", () => {
+    // Sin `onCerrar` —que es como el padre dice «estoy guardando»— Escape ya no responde,
+    // y el aspa tampoco debe estar ahí para contradecirlo.
+    conDosBotones({ titulo: "Elegir del directorio" });
+
+    expect(screen.queryByRole("button", { name: "Cerrar" })).toBeNull();
+  });
+
+  it("sin título no hay cabecera ni aspa: es la ventana de siempre", () => {
+    conDosBotones({ onCerrar: vi.fn() });
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cerrar" })).toBeNull();
+  });
+
+  it("el nombre accesible sigue saliendo de `etiqueta`, no del título", () => {
+    conDosBotones({ titulo: "Elegir del directorio de Auth central" });
+
+    // `etiqueta` es obligatoria y es lo que anuncia el lector de pantalla; el título es
+    // lo que se lee en la ventana. Los dos tienen que decir lo mismo, y quien componga
+    // una ventana nueva debe saber cuál manda.
+    expect(
+      screen.getByRole("dialog", { name: "Nuevo funcionario" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("la página de detrás no se mueve", () => {
   it("con la ventana abierta, el cuerpo no se desplaza", () => {
     conDosBotones();
