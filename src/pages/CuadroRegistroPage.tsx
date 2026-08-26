@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
@@ -37,6 +38,7 @@ import {
 } from "../utils/valoresOperativo.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
+import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
@@ -78,6 +80,9 @@ const RECHAZOS_DE_PERSONAL = [
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
+
+  /** Para llevar a P-02 el formulario al que este departamento solo aporta personal. */
+  const navegar = useNavigate();
 
   /**
    * La jornada que se registra es la del **día siguiente**, y se puede cambiar.
@@ -400,9 +405,6 @@ const CuadroRegistroPage = () => {
               value={fecha}
               onChange={(evento) => cambiarJornada(evento.target.value)}
             />
-            <span className="label-text-alt">
-              Se propone la jornada del día siguiente.
-            </span>
           </div>
         </div>
       </header>
@@ -444,6 +446,13 @@ const CuadroRegistroPage = () => {
         </div>
       )}
 
+      {/*
+        Y CON LA VENTANA ABIERTA, CUÁNTO QUEDA. Es la pantalla donde más importa: aquí se
+        captura un operativo entero, y empezarlo a las 14H55 termina en un `423` al
+        guardar con todo escrito.
+      */}
+      {!ventana.cargando && <AvisoVentana cuentaAtras={ventana.cuentaAtras} />}
+
       {cuadro && !cuadro.admiteEscritura && (
         <div className="alert alert-warning">
           <span>
@@ -479,6 +488,25 @@ const CuadroRegistroPage = () => {
               formularios={formularios}
               seleccionado={codigoElegido}
               onSeleccionar={setCodigoElegido}
+              /*
+                ═══════════════════════════════════════════════════════════════════
+                UN FORMULARIO COMPARTIDO NO SE REGISTRA AQUÍ: SE LLEVA A DONDE SÍ SIRVE.
+
+                El departamento que aporta personal —el DMIT en los formularios 4 y 6— no
+                puede crear operativos: el servidor responde 403. Pero el formulario **sí
+                es suyo para una cosa**, poner a su gente, y eso ocurre sobre un operativo
+                que ya existe, en P-02.
+
+                Se navega con el formulario ya filtrado para que no tenga que buscarlo
+                entre los del día. Antes el botón salía apagado y dejaba constancia y nada
+                más: quien necesitaba asignar tenía que adivinar en qué pantalla hacerlo.
+                ═══════════════════════════════════════════════════════════════════
+              */
+              onAportar={(codigo) =>
+                navegar(
+                  "/cuadro/mis-operativos?formulario=" + encodeURIComponent(codigo),
+                )
+              }
               deshabilitado={bloqueado}
             />
           )}

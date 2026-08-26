@@ -29,6 +29,7 @@ import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
@@ -51,6 +52,10 @@ import {
 } from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
+import {
+  accesoAlOperativo,
+  motivoDeSoloLectura,
+} from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import {
@@ -101,7 +106,29 @@ const MisOperativosPage = () => {
   const [totalServidor, setTotalServidor] = useState(0);
   const [cargando, setCargando] = useState(true);
 
-  const [filtros, setFiltros] = useState<FiltrosListado>({});
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SE PUEDE LLEGAR CON UN FORMULARIO YA FILTRADO. 2026-08-25.
+   *
+   * De P-01 · Registro: el departamento que **aporta personal** a un formulario no puede
+   * registrar en él, así que al pulsarlo se le trae aquí, que es donde su participación
+   * tiene efecto. Sin el filtro llegaría al listado entero del día y tendría que buscar
+   * su formulario entre los nueve.
+   *
+   * SE LEE UNA VEZ, AL MONTAR, y después manda el usuario: es una propuesta, no una
+   * imposición. Si lo leyera en cada render, borrar el filtro a mano no serviría de nada
+   * —volvería a ponerse solo— y la fila de filtros dejaría de obedecer.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [filtros, setFiltros] = useState<FiltrosListado>(() => {
+    // Se lee de `window.location` y no con `useSearchParams`: es una lectura ÚNICA al
+    // montar, y atar la pantalla al enrutador obligaría a envolverla en un Router para
+    // poder probarla, sin ganar nada a cambio.
+    const formulario = new URLSearchParams(window.location.search).get(
+      "formulario",
+    );
+    return formulario ? { formulario } : {};
+  });
   const [pagina, setPagina] = useState(0);
   const [tamanio, setTamanio] = useState(10);
 
@@ -176,6 +203,26 @@ const MisOperativosPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const bloqueadoParaAdicional = !puedeEscribir;
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUÉ PUEDE HACER ESTA PERSONA CON CADA FILA. 2026-08-25, PER-06.
+   *
+   * Hasta hoy la respuesta era «lo mismo con todas»: P-02 solo traía operativos del
+   * propio departamento. Desde que el formulario 4 admite el cupo del DMIT, la patrulla
+   * ECU llega también a quien **solo puede poner personal**, y ofrecerle «Editar» sería
+   * ofrecerle un 403 con el formulario ya escrito.
+   *
+   * SE CALCULA POR FILA Y NO UNA VEZ, porque una misma persona puede ser dueña de unos
+   * formularios y aportar a otros: quien tenga DMIP Operativos y DMIT ve las dos cosas
+   * en la misma tabla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const accesoDe = useCallback(
+    (operativo: Operativo) =>
+      accesoAlOperativo(operativo, user?.rolCodes ?? []),
+    [user],
+  );
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -586,6 +633,15 @@ const MisOperativosPage = () => {
         </div>
       )}
 
+      {/*
+        Con la ventana abierta, cuánto queda. Aquí se edita y se retira, y las dos cosas
+        dejan de poderse a la misma hora. El adicional no —regla 11—, y por eso el texto
+        habla de registrar y editar, que es lo que sí caduca.
+      */}
+      {!cargandoCuadro && !ventana.cargando && !bloqueado && (
+        <AvisoVentana cuentaAtras={ventana.cuentaAtras} />
+      )}
+
       {totalServidor > operativos.length && (
         <div className="alert alert-warning">
           <span>
@@ -680,6 +736,7 @@ const MisOperativosPage = () => {
           onRetirarPersona={(funcionarioId) => void retirarPersona(funcionarioId)}
           avisoPersonal={avisoPersonal}
           bloqueado={bloqueado}
+          soloPersonal={accesoDe(editando) !== "PROPIO"}
           guardando={procesando}
           onGuardar={guardarEdicion}
           onCancelar={() => setEditando(null)}
@@ -724,7 +781,28 @@ const MisOperativosPage = () => {
                 "No hay operativos registrados en esta fecha. Regístrelos desde «Registro de operativo»."
               )
             }
-            acciones={(operativo) => (
+            acciones={(operativo) => {
+              /*
+                ═══════════════════════════════════════════════════════════════════
+                TRES BOTONES Y DOS VARAS DISTINTAS. 2026-08-25.
+
+                `bloqueado` es horario —la ventana cerró, el cuadro se cerró— y afecta a
+                todo el mundo. El acceso es de permiso, y solo afecta a quien aporta.
+
+                Quien APORTA no edita ni retira: el botón principal cambia de nombre y
+                abre el mismo panel en modo «solo personal». **No se le apaga el botón**,
+                porque sí tiene algo que hacer ahí; lo que se le apagan son los otros dos,
+                con su motivo escrito (regla 6).
+                ═══════════════════════════════════════════════════════════════════
+              */
+              const acceso = accesoDe(operativo);
+              const esPropio = acceso === "PROPIO";
+              const motivoAjeno = motivoDeSoloLectura(
+                acceso,
+                operativo.creadoPorRol,
+              );
+
+              return (
               <div className="flex gap-1">
                 <button
                   type="button"
@@ -734,10 +812,10 @@ const MisOperativosPage = () => {
                   title={
                     bloqueado
                       ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                      : undefined
+                      : (motivoAjeno ?? undefined)
                   }
                 >
-                  Editar
+                  {esPropio ? "Editar" : "Personal"}
                 </button>
 
                 {/*
@@ -751,8 +829,15 @@ const MisOperativosPage = () => {
                   SOBRE UN ADICIONAL NO SE OFRECE: no se encadenan. El botón desaparece en
                   lugar de aparecer apagado, porque «apagado» insinúa que en otras
                   circunstancias se podría, y aquí nunca.
+
+                  NI EN LOS FORMULARIOS QUE NO LOS ADMITEN, desde el 2026-08-24. RN-61: un
+                  formulario admite adicionales si tiene un prefijo marcado para ellos, y
+                  hoy solo el **2 · PMO** con `OCAPMO`. El servidor ya lo rechazaba; la
+                  pantalla lo ofrecía igual en los nueve.
                 */}
-                {!operativo.esAdicional && (
+                {esPropio &&
+                  !operativo.esAdicional &&
+                  operativo.formulario.admiteAdicionales && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-xs"
@@ -771,17 +856,19 @@ const MisOperativosPage = () => {
                   type="button"
                   className="btn btn-ghost btn-xs text-error"
                   onClick={() => setPorRetirar(operativo)}
-                  disabled={bloqueado || procesando}
+                  disabled={bloqueado || procesando || !esPropio}
                   title={
-                    bloqueado
+                    motivoAjeno ??
+                    (bloqueado
                       ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                      : undefined
+                      : undefined)
                   }
                 >
                   Retirar
                 </button>
               </div>
-            )}
+              );
+            }}
           />
 
           {coincidentes.length > 0 && (

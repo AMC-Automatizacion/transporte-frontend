@@ -75,6 +75,7 @@ import {
   comoValoresDeFormulario,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
+import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
@@ -243,10 +244,18 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
       <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
         Operativo adicional de {origen.identificador}
       </h2>
-      {/* El color del banner lo entrega el servidor (regla 3 de CLAUDE.md). */}
+      {/*
+        EL COLOR DEL BANNER LO ENTREGA EL SERVIDOR, Y EL DEL TEXTO SE CALCULA.
+        Regla 3 de CLAUDE.md, cumplida desde el 2026-08-26. Ver la nota gemela en
+        `PanelEdicionOperativo`: con `text-white` fijo el rótulo del formulario 8 era
+        blanco sobre blanco.
+      */}
       <span
-        className="badge badge-sm text-white"
-        style={{ backgroundColor: origen.formulario.colorFondo }}
+        className="badge badge-sm"
+        style={{
+          backgroundColor: origen.formulario.colorFondo,
+          color: colorDeTextoSobre(origen.formulario.colorFondo),
+        }}
       >
         {origen.formulario.numero}. {origen.formulario.nombre}
       </span>

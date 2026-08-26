@@ -54,8 +54,7 @@ const formulario = (
   colorAcento: "#000000",
   colorNombre: "verde",
   rolDueno: "DMIP_OPERATIVOS",
-  rolCompartido: null,
-  cupoCompartido: null,
+  roles: [{ rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA", cupo: null }],
   politicaVehiculo: "NO_APLICA",
   condicionanteNocturno: false,
   esPatrulla: false,
@@ -66,6 +65,23 @@ const formulario = (
   acceso,
 });
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * 2026-08-24 · SE INVIRTIÓ EL CRITERIO, Y ESTAS PRUEBAS LO DICEN.
+ *
+ * Hasta hoy fijaban lo contrario: que el formulario ajeno **se muestra deshabilitado con
+ * su motivo, en lugar de desaparecer**, siguiendo PER-06 y el mismo criterio con el que
+ * se resolvió PV-37 en el selector de personal.
+ *
+ * Se cambió por decisión expresa, tomada con ese criterio a la vista: una fila de botones
+ * apagados se lee como un fallo antes que como una explicación. Solo se pinta lo que el
+ * rol puede registrar.
+ *
+ * NO SE BORRARON: se reescribieron. Una prueba que desaparece no deja constancia de que
+ * la decisión se tomó al revés un día, y el próximo que lea `SelectorFormulario` tiene
+ * que poder saberlo. Queda anotado como PV-40, pendiente de ratificar.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
 describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
   const formularios = [
     formulario(1, "OCF", "ESCRITURA"),
@@ -73,7 +89,7 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
     formulario(6, "ICNECU", "COMPARTIDO"),
   ];
 
-  it("los propios son seleccionables y los compartidos no", async () => {
+  it("se pintan los propios y se puede elegir uno", async () => {
     const elegir = vi.fn();
     render(
       <SelectorFormulario
@@ -83,17 +99,24 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
       />,
     );
 
-    const propio = screen.getByRole("button", { name: /FORMULARIO 1/ });
-    const compartido = screen.getByRole("button", { name: /FORMULARIO 6/ });
-
-    expect(propio).toBeEnabled();
-    expect(compartido).toBeDisabled();
-
-    await userEvent.click(propio);
+    await userEvent.click(screen.getByRole("button", { name: /FORMULARIO 1/ }));
     expect(elegir).toHaveBeenCalledWith("OCF");
   });
 
-  it("PER-06 · el compartido se muestra, con el motivo, en lugar de desaparecer", () => {
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL COMPARTIDO SÍ SE PINTA, DESDE EL 2026-08-25. Y ANTES NO.
+   *
+   * Del 24 al 25 de agosto se ocultó todo lo que no fuera `ESCRITURA`, y eso metió
+   * `COMPARTIDO` en el mismo saco que `LECTURA`. No son lo mismo: en uno el departamento
+   * no pinta nada, en el otro pone gente.
+   *
+   * Se vio en cuanto hubo un caso real: al abrir el formulario 4 al cupo del DMIT, la
+   * patrulla ECU **desapareció de su pantalla**. El sistema le había dado una
+   * participación que no podía ver por ningún lado.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el compartido se pinta, apagado y diciendo lo que es", () => {
     render(
       <SelectorFormulario
         formularios={formularios}
@@ -103,18 +126,59 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
     );
 
     const compartido = screen.getByRole("button", { name: /FORMULARIO 6/ });
+
+    expect(compartido).toBeDisabled();
     expect(compartido).toHaveAttribute(
       "title",
-      expect.stringContaining("cupo de personal"),
+      expect.stringContaining("aporta personal"),
     );
-    expect(screen.getByText("Solo personal")).toBeInTheDocument();
   });
 
   /**
-   * La regresión que estuvo suelta hasta el 2026-08-07: los roles transversales reciben
-   * los nueve con `LECTURA`, y ese valor **tampoco** habilita el registro.
+   * El distintivo va **solo** sobre el compartido. El que se retiró el 24-AGO se pintaba
+   * también sobre `LECTURA`, donde ese departamento no aporta a nadie, y ese era su
+   * defecto: decía algo que no era cierto.
    */
-  it("LECTURA no habilita el registro: solo ESCRITURA lo hace", () => {
+  it("el distintivo solo lo lleva el que de verdad aporta", () => {
+    render(
+      <SelectorFormulario
+        formularios={[
+          formulario(1, "OCF", "ESCRITURA"),
+          formulario(4, "ECU", "LECTURA"),
+          formulario(6, "ICNECU", "COMPARTIDO"),
+        ]}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText("Aporta personal")).toHaveLength(1);
+  });
+
+  /**
+   * Sin `onAportar` no hay a dónde llevarlo, y entonces el botón sí se apaga: mejor
+   * constancia muda que un botón que no hace nada al pulsarlo.
+   */
+  it("sin destino al que aportar, el compartido queda apagado", async () => {
+    const elegir = vi.fn();
+    render(
+      <SelectorFormulario
+        formularios={formularios}
+        seleccionado={null}
+        onSeleccionar={elegir}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /FORMULARIO 6/ }));
+    expect(elegir).not.toHaveBeenCalled();
+  });
+
+  /**
+   * `LECTURA` solo llega a las cuentas que llevan además un rol transversal: el servidor
+   * resuelve la **unión** de los roles y a `ADMINISTRADOR` o `DIRECTOR` les devuelve los
+   * nueve. Eran los ocho botones apagados que motivaron este cambio.
+   */
+  it("LECTURA tampoco se pinta", () => {
     render(
       <SelectorFormulario
         formularios={[
@@ -127,7 +191,79 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
     );
 
     expect(screen.getByRole("button", { name: /FORMULARIO 1/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /FORMULARIO 4/ })).toBeNull();
+  });
+
+  /**
+   * APORTAR SIN REGISTRAR NADA ES UN PERFIL POSIBLE, y no puede quedar en un hueco mudo.
+   * Se ve el formulario al que aporta —para eso volvió— y se dice **dónde** se aporta,
+   * que es P-02 y no esta pantalla.
+   */
+  it("quien solo aporta ve el formulario y qué hacer con él", () => {
+    render(
+      <SelectorFormulario
+        formularios={[
+          formulario(4, "ECU", "LECTURA"),
+          formulario(6, "ICNECU", "COMPARTIDO"),
+        ]}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+        onAportar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/aporta personal a los/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /FORMULARIO 6/ })).toBeEnabled();
+    // El de LECTURA sigue sin pintarse: ahí no aporta a nadie.
+    expect(screen.queryByRole("button", { name: /FORMULARIO 4/ })).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL BOTÓN NO SE QUEDA EN CONSTANCIA: LLEVA A DONDE SE APORTA.
+   *
+   * Un compartido apagado decía «este formulario existe y usted participa en él», y
+   * dejaba al funcionario adivinando en qué otra pantalla poner a su gente. Se pulsa, y
+   * lleva a P-02 con ese formulario ya filtrado.
+   *
+   * NO LLAMA A `onSeleccionar`, y eso es lo que impide el 403: seleccionar significa «voy
+   * a registrar aquí», y en un compartido el servidor lo rechaza.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("pulsar el compartido lleva a aportar, no a registrar", async () => {
+    const elegir = vi.fn();
+    const aportar = vi.fn();
+    render(
+      <SelectorFormulario
+        formularios={formularios}
+        seleccionado={null}
+        onSeleccionar={elegir}
+        onAportar={aportar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /FORMULARIO 6/ }));
+
+    expect(aportar).toHaveBeenCalledWith("ICNECU");
+    expect(elegir).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Y si no llega ni uno visible —solo lectura—, se explica en lugar de dejar el hueco
+   * en blanco. Es el criterio del 24-AGO, que en `LECTURA` se mantiene entero.
+   */
+  it("recibir solo formularios de lectura se explica", () => {
+    render(
+      <SelectorFormulario
+        formularios={[formulario(4, "ECU", "LECTURA")]}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/no registra operativos en ningún formulario/i),
+    ).toBeInTheDocument();
   });
 
   it("un perfil sin formularios recibe una explicación, no una lista vacía", () => {
@@ -140,7 +276,7 @@ describe("caso 1 · el selector ofrece solo los formularios del rol", () => {
     );
 
     expect(
-      screen.getByText(/no tiene formularios asignados/i),
+      screen.getByText(/no registra operativos en ningún formulario/i),
     ).toBeInTheDocument();
   });
 });
