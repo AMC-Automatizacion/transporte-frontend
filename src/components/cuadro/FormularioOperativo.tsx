@@ -38,14 +38,52 @@
  * un campo cambia el reparto: la rejilla se llena en el orden del DOM.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * QUÉ FALTA SE DICE ANTES DE PULSAR, Y DÓNDE FALLÓ SE SEÑALA DESPUÉS. D-10 y D-11,
+ * 2026-08-26.
+ *
+ * Con siete campos repartidos en cuatro columnas, quien pulsaba «Registrar» y fallaba
+ * no recibía más que un formulario que no se movía: los mensajes estaban ahí, en rojo,
+ * pero **había que encontrarlos recorriendo la rejilla con la vista**. Y para un lector
+ * de pantalla ni eso: el mensaje era un `<span>` de color, sin `role`, sin que el control
+ * dijera estar inválido y sin que lo citara.
+ *
+ * Tres piezas, y ninguna toca las reglas de validación:
+ *
+ *   1. Cada control declara `aria-required`, `aria-invalid` y `aria-describedby` con el
+ *      `id` de su mensaje, que va con `role="alert"`. El color deja de ser la única
+ *      señal, que es lo que la regla 6 no admite.
+ *   2. `ResumenDeEnvio` dice **en palabras** qué falta —«Falta horario, zonal, punto de
+ *      encuentro»— antes de que se pulse nada, y junto al botón, no al final de la
+ *      rejilla.
+ *   3. `FocoAlPrimerError` lleva el cursor al primer campo inválido cuando el envío se
+ *      detiene.
+ *
+ * EL RESUMEN LE PREGUNTA AL MISMO ESQUEMA, no a una lista paralela. `camposConFallo`
+ * llama a `esquemaOperativo.validateSync`: si mañana un campo deja de ser obligatorio,
+ * el resumen se entera solo. Una segunda lista de obligatorios acabaría discrepando de
+ * la primera, y la que se lee en pantalla sería la equivocada.
+ *
+ * NO SE MIRA `errors` DE FORMIK PARA EL RESUMEN, y es deliberado: Formik no valida al
+ * montar, así que hasta el primer cambio `errors` está vacío y el resumen anunciaría
+ * «listo» sobre un formulario en blanco.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
  * FORMIK ES LA ÚNICA FUENTE DE VERDAD del formulario, incluidos los selectores en
  * cascada. Con la mitad de los valores en Formik y la otra mitad en estado propio de la
  * página, limpiar el formulario tras registrar habría que hacerlo dos veces, y la segunda
  * se olvida.
  */
 
-import { Field, Form, Formik, type FormikHelpers } from "formik";
-import type { FC } from "react";
+import {
+  Field,
+  Form,
+  Formik,
+  useFormikContext,
+  type FormikHelpers,
+} from "formik";
+import { useEffect, useMemo, useRef, type FC } from "react";
+import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
@@ -89,6 +127,141 @@ const nombreDeInstitucion = (institucion: Institucion): string =>
   institucion.sigla === institucion.nombre
     ? institucion.nombre
     : `${institucion.sigla} · ${institucion.nombre}`;
+
+/**
+ * LOS CAMPOS EN EL ORDEN DEL DOM, que es el orden en que se leen y en que los recorre
+ * el tabulador. De él salen dos cosas: el orden del resumen y **cuál es «el primero» al
+ * que va el foco**. Mover un campo en la rejilla obliga a moverlo aquí, o el foco
+ * saltará a uno que está más abajo.
+ *
+ * `horaInicio` y `horaFin` comparten el nombre «horario» porque comparten etiqueta y
+ * renglón de error: nombrarlos por separado diría «falta horario, horario».
+ *
+ * `formularioCodigo` no tiene control en esta pantalla —lo elige el selector de
+ * formularios, fuera— y por eso no lleva `id`. Sigue en la lista porque si falla es lo
+ * que hay que decir; sin él el resumen anunciaría «listo» ante un envío que se detiene.
+ */
+const CAMPOS_DEL_FORMULARIO: ReadonlyArray<{
+  campo: keyof ValoresOperativo;
+  nombre: string;
+  id: string | null;
+}> = [
+  { campo: "formularioCodigo", nombre: "formulario", id: null },
+  { campo: "horaInicio", nombre: "horario", id: "horaInicio" },
+  { campo: "horaFin", nombre: "horario", id: "horaFin" },
+  { campo: "zonalId", nombre: "zonal", id: "zonal" },
+  { campo: "punto", nombre: "punto de encuentro", id: "punto" },
+  {
+    campo: "puntoLibre",
+    nombre: "punto de encuentro adicional",
+    id: "puntoLibre",
+  },
+  { campo: "tipoControl", nombre: "tipo de control", id: "tipoControl" },
+  { campo: "tipoLibre", nombre: "tipo de control adicional", id: "tipoLibre" },
+  { campo: "institucionesIds", nombre: "instituciones", id: "instituciones" },
+  { campo: "observaciones", nombre: "observaciones", id: "observaciones" },
+];
+
+/**
+ * Los campos que el esquema rechaza, preguntándole a él y no a una copia de sus reglas.
+ *
+ * `abortEarly: false` es lo que hace que devuelva **todos** los fallos y no solo el
+ * primero: con el valor por omisión el resumen nombraría un campo cada vez, y harían
+ * falta tres envíos para enterarse de los tres que faltan.
+ */
+const camposConFallo = (valores: ValoresOperativo): Set<string> => {
+  try {
+    esquemaOperativo.validateSync(valores, { abortEarly: false });
+    return new Set();
+  } catch (fallo) {
+    // Lo que no sea un rechazo de validación es un defecto nuestro, y debe salir.
+    if (!(fallo instanceof ValidationError)) throw fallo;
+
+    // `inner` viene vacío cuando el rechazo es del objeto entero y no de un campo.
+    const fallos = fallo.inner.length > 0 ? fallo.inner : [fallo];
+
+    return new Set(
+      fallos.map((uno) => uno.path ?? "").filter((ruta) => ruta !== ""),
+    );
+  }
+};
+
+/**
+ * Qué falta para poder enviar, en palabras y junto al botón. D-11.
+ *
+ * El pie era `justify-end` con dos botones y nada más. Con siete campos en cuatro
+ * columnas, quien pulsaba y fallaba tenía que buscar visualmente cuál se había quedado
+ * atrás.
+ *
+ * VA EN `role="status"` Y NO EN `role="alert"`, y la diferencia importa: se lee mientras
+ * se escribe y cambia con cada campo que se completa. Un `alert` interrumpiría al lector
+ * de pantalla en mitad de la frase; `status` espera a que termine.
+ *
+ * EL COLOR NO ES LA SEÑAL (regla 6). La frase dice lo mismo en blanco y negro; el tono
+ * solo la acompaña.
+ */
+const ResumenDeEnvio: FC = () => {
+  const { values } = useFormikContext<ValoresOperativo>();
+
+  const faltantes = useMemo(() => {
+    const fallidos = camposConFallo(values);
+    const nombres: string[] = [];
+
+    for (const { campo, nombre } of CAMPOS_DEL_FORMULARIO) {
+      if (fallidos.has(campo) && !nombres.includes(nombre)) {
+        nombres.push(nombre);
+      }
+    }
+
+    return nombres;
+  }, [values]);
+
+  return (
+    <p
+      role="status"
+      className={`text-sm ${
+        faltantes.length > 0 ? "text-error" : "text-base-content/70"
+      }`}
+    >
+      {faltantes.length > 0
+        ? `Falta ${faltantes.join(", ")}`
+        : "Listo para enviar: no falta ningún campo"}
+    </p>
+  );
+};
+
+/**
+ * Al detenerse el envío, el cursor va al primer campo inválido.
+ *
+ * NO PINTA NADA: existe por su efecto. Se monta dentro de `<Formik>` porque necesita su
+ * contexto, y devolver `null` es más honesto que colgarle el efecto a un componente que
+ * sí dibuja algo.
+ *
+ * SE ACTÚA UNA VEZ POR INTENTO, y de ahí el `useRef`. `errors` está en las dependencias
+ * —el lint lo exige, y con razón—, así que sin ese guardián el foco saltaría al primer
+ * campo inválido **con cada tecla** pulsada después de un envío fallido, y corregir el
+ * segundo campo sería imposible.
+ *
+ * Y SE ESPERA A QUE LA VALIDACIÓN TERMINE: Formik incrementa `submitCount` antes de
+ * validar, así que mirar `errors` mientras `isValidating` es leer el resultado anterior.
+ */
+const FocoAlPrimerError: FC = () => {
+  const { submitCount, isValidating, errors } =
+    useFormikContext<ValoresOperativo>();
+  const intentoAtendido = useRef(0);
+
+  useEffect(() => {
+    if (isValidating || submitCount === intentoAtendido.current) return;
+    intentoAtendido.current = submitCount;
+
+    const primero = CAMPOS_DEL_FORMULARIO.find(({ campo }) => errors[campo]);
+    if (!primero?.id) return;
+
+    document.getElementById(primero.id)?.focus();
+  }, [submitCount, isValidating, errors]);
+
+  return null;
+};
 
 type FormularioOperativoProps = {
   /**
@@ -191,6 +364,19 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
     {({ values, setFieldValue, errors, touched }) => {
       const duracion = duracionEnHoras(values.horaInicio, values.horaFin);
 
+      /*
+        UN SOLO MENSAJE PARA LOS DOS SELECTORES, resuelto aquí y no en tres sitios.
+        Los dos comparten etiqueta, renglón de error e `id` de mensaje, así que los
+        dos citan el mismo `horario-error` en su `aria-describedby`.
+
+        El del inicio manda cuando fallan los dos: es el que se corrige primero.
+      */
+      const errorInicio =
+        touched.horaInicio && errors.horaInicio ? errors.horaInicio : undefined;
+      const errorFin =
+        touched.horaFin && errors.horaFin ? errors.horaFin : undefined;
+      const errorHorario = errorInicio ?? errorFin;
+
       return (
         <Form className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -227,8 +413,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 <select
                   id="horaInicio"
                   aria-label="Hora de inicio"
+                  aria-required="true"
+                  aria-invalid={errorInicio ? true : undefined}
+                  aria-describedby={errorHorario ? "horario-error" : undefined}
                   className={`select select-bordered w-full ${
-                    touched.horaInicio && errors.horaInicio ? "select-error" : ""
+                    errorInicio ? "select-error" : ""
                   }`}
                   value={values.horaInicio}
                   disabled={bloqueado || soloPersonal}
@@ -258,8 +447,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 <select
                   id="horaFin"
                   aria-label="Hora de fin"
+                  aria-required="true"
+                  aria-invalid={errorFin ? true : undefined}
+                  aria-describedby={errorHorario ? "horario-error" : undefined}
                   className={`select select-bordered w-full ${
-                    touched.horaFin && errors.horaFin ? "select-error" : ""
+                    errorFin ? "select-error" : ""
                   }`}
                   value={values.horaFin}
                   disabled={bloqueado || soloPersonal}
@@ -281,19 +473,26 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               </div>
 
               {/*
-                UN SOLO RENGLÓN DE ERROR PARA LOS DOS, y el del inicio manda cuando
-                los dos fallan: es el que se corrige primero. Dos renglones
-                apilados empujaban el resto de la fila hacia abajo y descuadraban
-                la rejilla entera por un campo de cinco caracteres.
+                UN SOLO RENGLÓN DE ERROR PARA LOS DOS. Dos renglones apilados
+                empujaban el resto de la fila hacia abajo y descuadraban la rejilla
+                entera por un campo de cinco caracteres.
+
+                NO VA DENTRO DE UN `<label>`, que es lo que había: un mensaje de error
+                no etiqueta nada, y anidarlo bajo la etiqueta del horario lo convertía
+                en parte del nombre accesible del campo. Lleva `id` para que los dos
+                selectores lo citen y `role="alert"` para que se anuncie al aparecer.
+                Es el mismo tratamiento que ya daban `CampoEnvoltura` y `PieDeError`.
               */}
-              {((touched.horaInicio && errors.horaInicio) ||
-                (touched.horaFin && errors.horaFin)) && (
-                <label className="label">
-                  <span className="label-text-alt text-error">
-                    {(touched.horaInicio && errors.horaInicio) ||
-                      (touched.horaFin && errors.horaFin)}
+              {errorHorario && (
+                <div className="label">
+                  <span
+                    id="horario-error"
+                    role="alert"
+                    className="label-text-alt text-error"
+                  >
+                    {errorHorario}
                   </span>
-                </label>
+                </div>
               )}
 
               {/*
@@ -464,27 +663,44 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            {onCancelar && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={onCancelar}
-                disabled={guardando}
-              >
-                Cancelar
-              </button>
-            )}
-            {!soloPersonal && (
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={bloqueado || guardando}
-              >
-                {guardando ? "Guardando…" : textoAccion}
-              </button>
-            )}
+          {/*
+            EL RESUMEN A LA IZQUIERDA DE LOS BOTONES. D-11.
+
+            Se pinta solo cuando hay algo que enviar: en el modo «solo personal» el
+            botón de guardar no existe —el personal se guarda por su cuenta— y un
+            resumen de envío junto a un formulario que no se envía es ruido.
+          */}
+          <div
+            className={`flex flex-wrap items-center gap-3 ${
+              soloPersonal ? "justify-end" : "justify-between"
+            }`}
+          >
+            {!soloPersonal && <ResumenDeEnvio />}
+
+            <div className="flex gap-2">
+              {onCancelar && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={onCancelar}
+                  disabled={guardando}
+                >
+                  Cancelar
+                </button>
+              )}
+              {!soloPersonal && (
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={bloqueado || guardando}
+                >
+                  {guardando ? "Guardando…" : textoAccion}
+                </button>
+              )}
+            </div>
           </div>
+
+          <FocoAlPrimerError />
         </Form>
       );
     }}

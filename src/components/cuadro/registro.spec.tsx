@@ -1196,6 +1196,192 @@ describe("el cruce de medianoche informa y no invalida", () => {
   });
 });
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL ERROR ESTÁ VINCULADO A SU CAMPO, Y LO QUE FALTA SE DICE ANTES. D-10 y D-11.
+ * 2026-08-26.
+ *
+ * Los mensajes se pintaban como `label-text-alt text-error` y nada más: sin `role`, sin
+ * que el control se declarara inválido y sin que lo citara. Para quien mira la pantalla
+ * eran rojo —señal de color a secas, que la regla 6 no admite—; para un lector de
+ * pantalla, texto suelto que aparecía sin anunciarse.
+ *
+ * Y el pie era `justify-end` con dos botones. Con siete campos en cuatro columnas, quien
+ * pulsaba «Registrar» y fallaba se quedaba ante una rejilla que no se movía, buscando
+ * con la vista cuál de los siete se había quedado atrás.
+ *
+ * LAS TRES PRUEBAS DEL FINAL SON LAS QUE IMPORTAN, y las tres verifican lo mismo desde
+ * ángulos distintos: que la información llegue **en palabras**. Si alguien devolviera el
+ * mensaje a un `<span>` de color, o quitara el resumen, o fundiera las reglas del esquema
+ * en una lista propia de obligatorios, alguna de ellas caería.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("los errores se vinculan con su campo y lo que falta se dice", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS" }],
+    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+  };
+
+  const EN_BLANCO: ValoresOperativo = {
+    formularioCodigo: "PMO",
+    horaInicio: "",
+    horaFin: "",
+    zonalId: "",
+    punto: "",
+    puntoLibre: "",
+    tipoControl: "",
+    tipoLibre: "",
+    institucionesIds: [],
+    observaciones: "",
+  };
+
+  const COMPLETO: ValoresOperativo = {
+    ...EN_BLANCO,
+    horaInicio: "08:00",
+    horaFin: "18:00",
+    zonalId: 1,
+    punto: "4",
+    tipoControl: "30",
+    institucionesIds: [7],
+  };
+
+  const montar = (valores: ValoresOperativo) => {
+    const onGuardar = vi.fn();
+
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        onHorarioElegido={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={valores}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={onGuardar}
+      />,
+    );
+
+    return { onGuardar };
+  };
+
+  const registrar = async () =>
+    userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+
+  it("el resumen dice qué falta antes de que se pulse nada", () => {
+    montar(EN_BLANCO);
+
+    // Sin haber tocado un solo campo. Formik no valida al montar, así que si el resumen
+    // mirara sus `errors` en lugar del esquema, aquí diría «listo».
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Falta horario, zonal, punto de encuentro",
+    );
+  });
+
+  it("y cuando no falta nada, lo dice también", () => {
+    montar(COMPLETO);
+
+    const resumen = screen.getByRole("status");
+    expect(resumen).toHaveTextContent("Listo para enviar");
+    expect(resumen).not.toHaveTextContent("Falta");
+  });
+
+  it("el resumen se lee sin ver el color", () => {
+    montar(EN_BLANCO);
+
+    // Regla 6. Lo que informa es el texto; el tono solo lo acompaña. Si alguien
+    // sustituyera la frase por un punto rojo, esta prueba caería.
+    const resumen = screen.getByRole("status");
+    expect(resumen.textContent?.trim().length ?? 0).toBeGreaterThan(10);
+    expect(resumen).toHaveTextContent(/instituciones/);
+  });
+
+  it("al fallar el envío, el horario queda marcado inválido y cita su mensaje", async () => {
+    montar(EN_BLANCO);
+    await registrar();
+
+    const inicio = screen.getByLabelText("Hora de inicio");
+    const fin = screen.getByLabelText("Hora de fin");
+
+    await vi.waitFor(() => {
+      expect(inicio).toHaveAttribute("aria-invalid", "true");
+    });
+
+    expect(inicio).toHaveAttribute("aria-required", "true");
+    expect(inicio).toHaveAttribute("aria-describedby", "horario-error");
+    // Los dos comparten renglón, así que los dos citan el mismo mensaje.
+    expect(fin).toHaveAttribute("aria-describedby", "horario-error");
+
+    const mensaje = document.getElementById("horario-error");
+    expect(mensaje).toHaveAttribute("role", "alert");
+    expect(mensaje).toHaveTextContent("Indique la hora de inicio del operativo.");
+  });
+
+  it("el rojo del control nunca aparece sin su mensaje", async () => {
+    montar(EN_BLANCO);
+    await registrar();
+
+    const inicio = screen.getByLabelText("Hora de inicio");
+
+    await vi.waitFor(() => {
+      expect(inicio).toHaveClass("select-error");
+    });
+
+    // Regla 6: `select-error` es señal de color. Si se pinta, el texto tiene que estar.
+    expect(document.getElementById("horario-error")).toBeInTheDocument();
+  });
+
+  it("al fallar el envío, el foco va al primer campo inválido", async () => {
+    const { onGuardar } = montar(EN_BLANCO);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Hora de inicio")).toHaveFocus();
+    });
+
+    // Y no se envió nada: el foco es la señal de que el envío se detuvo, no de que salió.
+    expect(onGuardar).not.toHaveBeenCalled();
+  });
+
+  it("el foco no se roba después, mientras se corrige", async () => {
+    montar(EN_BLANCO);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Hora de inicio")).toHaveFocus();
+    });
+
+    // Se corrige el horario y se pasa a otro campo. Sin el guardián de «un intento, una
+    // vez», cada cambio de `errors` devolvería el cursor al primer campo inválido y
+    // corregir el segundo sería imposible.
+    await userEvent.selectOptions(screen.getByLabelText("Hora de inicio"), "08:00");
+    screen.getByLabelText(/^Zonal/).focus();
+    await userEvent.selectOptions(screen.getByLabelText(/^Zonal/), "1");
+
+    expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
+  });
+
+  it("un formulario completo sí llega a enviarse", async () => {
+    const { onGuardar } = montar(COMPLETO);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(onGuardar).toHaveBeenCalled();
+    });
+  });
+});
+
 describe("caso 12 · los campos calculados son distintivos, no campos", () => {
   const cuadro = {
     fecha: "2026-07-31",
