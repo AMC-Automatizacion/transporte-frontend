@@ -450,8 +450,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 <span className="text-sm font-medium">
                   {nombreDePersona(persona)}
                 </span>
+                {/*
+                  EL ÁREA, TRADUCIDA. Hasta el 2026-08-27 aquí se pintaba
+                  `persona.area` en crudo —«INSTRUCCION»— mientras el botón de filtro
+                  de unas líneas más arriba decía «Instrucción». Con los nombres
+                  largos la incoherencia dejó de ser un detalle.
+
+                  La BÚSQUEDA sigue cubriendo las dos formas a propósito: quien
+                  teclea «operativos» y quien teclea «unidad» encuentran lo mismo.
+                */}
                 <span className="text-xs text-base-content/70">
-                  {persona.area}
+                  {NOMBRE_AREA[persona.area]}
                   {persona.cargo ? ` · ${persona.cargo}` : ""}
                 </span>
                 {/*

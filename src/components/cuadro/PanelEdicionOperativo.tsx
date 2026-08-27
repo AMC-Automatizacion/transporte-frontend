@@ -35,6 +35,7 @@ import {
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
+import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
@@ -162,7 +163,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
                   ? "el área"
                   : "las áreas"}{" "}
                 <strong>
-                  {operativo.composicion.areasPendientes.join(", ")}
+                  {operativo.composicion.areasPendientes
+                    .map((area) => NOMBRE_AREA[area])
+                    .join(", ")}
                 </strong>
                 . La patrulla se compone con una persona de cada área que admite el
                 formulario.

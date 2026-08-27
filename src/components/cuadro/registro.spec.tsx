@@ -1033,11 +1033,40 @@ describe("el selector de personal, para treinta asignaciones", () => {
    * borra el área: son dos cortes del mismo conjunto, y quien los usa espera que se
    * acumulen. Si uno anulara al otro, el conteo del filtro mentiría.
    */
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ÁREA SE LEE COMO LA NOMBRA LA INSTITUCIÓN, NO COMO LA GUARDA LA BASE.
+   *
+   * Renombradas el 2026-08-27: el valor sigue siendo `OPERATIVOS` y en pantalla se lee
+   * «Unidad de Operativos». Hasta ese día la ficha del candidato pintaba el código en
+   * crudo mientras el botón de filtro, unas líneas más arriba, ya lo traducía.
+   *
+   * SE AFIRMA SOBRE LA AUSENCIA DEL CÓDIGO, y es la mitad que discrimina: comprobar que
+   * aparece «Unidad de Operativos» pasaría igual con el botón de filtro solo, sin tocar
+   * la ficha. Que NO aparezca «OPERATIVOS» en ninguna parte es lo que obliga a que la
+   * traducción haya llegado a las dos.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el área del candidato se muestra con su nombre, no con su código", () => {
+    montar();
+
+    expect(screen.queryByText(/OPERATIVOS/)).toBeNull();
+    expect(screen.queryByText(/TECNICO/)).toBeNull();
+
+    // Y la ficha de la persona lo lleva, no solo el botón de filtro.
+    expect(
+      screen.getByRole("button", { name: /REDROVÁN CÁRDENAS/ }),
+    ).toHaveTextContent("Unidad de Operativos");
+    expect(
+      screen.getByRole("button", { name: /SEGOVIA MARIA/ }),
+    ).toHaveTextContent("Inspector Técnico - DMIP");
+  });
+
   it("el filtro de área se suma a la búsqueda en lugar de reemplazarla", async () => {
     montar();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Operativos (2)" }),
+      screen.getByRole("button", { name: "Unidad de Operativos (2)" }),
     );
     expect(screen.queryByRole("button", { name: /SEGOVIA/ })).toBeNull();
 

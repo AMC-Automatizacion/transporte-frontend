@@ -30,11 +30,27 @@ import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
 import { normalizar } from "./texto.util";
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL NOMBRE QUE SE VE NO ES EL VALOR QUE SE GUARDA. Renombrado el 2026-08-27.
+ *
+ * El negocio pidió llamar a las áreas por su denominación institucional. **Se cambió el
+ * rótulo, no el enumerado**: en la base sigue diciendo `OPERATIVOS` y `TECNICO`, igual que
+ * el rol sigue siendo `DMIP_OPERATIVOS`. Renombrar los valores habría exigido una
+ * migración irreversible en caliente sobre cuatro columnas para no ganar nada: el código
+ * interno no lo lee ningún usuario.
+ *
+ * ESTE MAPA ES LA ÚNICA TRADUCCIÓN, y por eso importa que nadie pinte `persona.area` en
+ * crudo. Hasta hoy lo hacían dos sitios —la ficha del candidato y el aviso de áreas
+ * pendientes— y con nombres de una palabra apenas se notaba; con «Inspector Técnico -
+ * DMIP» al lado de «TECNICO» se nota mucho. Los dos pasan ya por aquí.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
 export const NOMBRE_AREA: Record<AreaPersonal, string> = {
-  GENERAL: "General",
-  TECNICO: "Técnico",
+  GENERAL: "Inspector General - DMIP",
+  TECNICO: "Inspector Técnico - DMIP",
   INSTRUCCION: "Instrucción",
-  OPERATIVOS: "Operativos",
+  OPERATIVOS: "Unidad de Operativos",
   CCF: "CCF",
 };
 
