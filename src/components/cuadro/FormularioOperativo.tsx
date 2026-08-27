@@ -30,7 +30,7 @@
  * El reparto de ahora, a `xl`:
  *
  *   Horario · Zonal · Punto de encuentro · Tipo de control      ← cuándo y dónde
- *   Personal asignado ×2 · Instituciones ×2                     ← quién, y con qué apoyo
+ *   Instituciones ×2 · Personal asignado ×2                     ← con qué apoyo, y quién
  *   Observaciones ×2                                            ← las notas
  *
  * A `lg` son tres columnas y a `sm` dos; los tramos se declaran por punto de ruptura
@@ -39,6 +39,7 @@
  *
  * ─────────────────────────────────────────────────────────────────────────────────
  * PERSONAL BAJÓ DE CUATRO COLUMNAS A DOS EL 2026-08-27, e Instituciones subió a su lado.
+ * Ese mismo día se invirtió el orden de los dos: **instituciones a la izquierda**.
  *
  * Con el campo a fila entera, los candidatos se pintaban en tres columnas y las dos
  * últimas filas de la rejilla quedaban desequilibradas. Ahora comparten fila.
@@ -603,50 +604,20 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             />
 
             {/*
-              ═══════════════════════════════════════════════════════════════════
-              MEDIA FILA DESDE EL 2026-08-27, COMPARTIÉNDOLA CON INSTITUCIONES.
-
-              Ocupó la fila entera entre el 26 y el 27 de agosto. El motivo de
-              entonces —«a media fila el motivo del servidor se partía en tres
-              renglones»— **era cierto solo con tres columnas internas**: se midió
-              a 1904 px y con dos columnas ocupa los mismos dos renglones que
-              ocupaba a fila entera. Por eso el campo puede estrecharse, y por eso
-              `SelectorPersonal` baja a dos columnas en el mismo cambio: si se
-              quedara en tres, el defecto sí volvería.
-
-              Sigue yendo ANTES de instituciones, que es el orden de la tarea:
-              cuándo, dónde, qué, **quién**, con qué apoyo, y las notas al final.
-
-              NO MIRA `soloPersonal`: es lo único que ese modo deja abierto. Sigue
-              mirando `bloqueado`, porque la ventana y el cuadro cerrado sí lo
-              frenan —también al departamento que aporta—.
-              ═══════════════════════════════════════════════════════════════════
-            */}
-            <div className="sm:col-span-2">
-              <SelectorPersonal
-                candidatos={candidatos}
-                cargando={cargandoPersonal}
-                agregadas={personalAgregado}
-                onAgregar={onAgregarPersona}
-                onRetirar={onRetirarPersona}
-                deshabilitado={bloqueado}
-                avisoRechazo={avisoPersonal}
-              />
-            </div>
-
-            {/*
               VAL-09. Era un `<select multiple>` de 6 rem hasta el 2026-08-07: los nombres
               largos se partían dentro de la caja y añadir la quinta institución exigía
               Ctrl+clic. La validación y el valor que sube a Formik no cambiaron: sigue
               siendo `institucionesIds: number[]`.
 
-              VUELVE A DOS COLUMNAS el 2026-08-26. Estuvo a dos el 11-AGO y se bajó a una
-              porque «descuadraba la rejilla»: con el reparto de entonces sobraba una
-              celda al final. Con el de ahora **la cuadra**, porque comparte fila con
-              observaciones y las dos suman las cuatro columnas exactas. Y los distintivos
-              de las instituciones elegidas caben en una línea en lugar de dos.
+              A LA IZQUIERDA DEL PERSONAL DESDE EL 2026-08-27, por decisión del negocio.
+
+              Es un cambio de orden en el DOM, que es lo que llena la rejilla. Rompe la
+              lectura por orden de tarea que traía el reparto —cuándo, dónde, qué, quién,
+              con qué apoyo— y la cambia por otra: primero con quién se cuenta y después
+              a quién se convoca. Queda anotado porque no es una preferencia estética:
+              quien mueva estos bloques otra vez tiene que mover también los tramos.
             */}
-            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-2">
+            <div className="sm:col-span-2">
               <SelectorTokens
                 id="instituciones"
                 etiqueta="Instituciones"
@@ -663,6 +634,40 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     ? String(errors.institucionesIds)
                     : null
                 }
+              />
+            </div>
+
+            {/*
+              ═══════════════════════════════════════════════════════════════════
+              MEDIA FILA DESDE EL 2026-08-27, Y A LA DERECHA DE INSTITUCIONES.
+
+              Ocupó la fila entera entre el 26 y el 27 de agosto. El motivo de
+              entonces —«a media fila el motivo del servidor se partía en tres
+              renglones»— **era cierto solo con tres columnas internas**: se midió
+              a 1904 px y con dos columnas ocupa los mismos dos renglones que
+              ocupaba a fila entera. Por eso el campo puede estrecharse, y por eso
+              `SelectorPersonal` baja a dos columnas en el mismo cambio: si se
+              quedara en tres, el defecto sí volvería.
+
+              SU TRAMO NO ES EL MISMO QUE EL DE INSTITUCIONES, y por eso no basta
+              con intercambiar los bloques. A `lg` son tres columnas: instituciones
+              cabe junto al tipo de control —1 + 2— y el personal necesita la fila
+              entera detrás. Con los dos a `col-span-2` quedaría una celda huérfana.
+
+              NO MIRA `soloPersonal`: es lo único que ese modo deja abierto. Sigue
+              mirando `bloqueado`, porque la ventana y el cuadro cerrado sí lo
+              frenan —también al departamento que aporta—.
+              ═══════════════════════════════════════════════════════════════════
+            */}
+            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-2">
+              <SelectorPersonal
+                candidatos={candidatos}
+                cargando={cargandoPersonal}
+                agregadas={personalAgregado}
+                onAgregar={onAgregarPersona}
+                onRetirar={onRetirarPersona}
+                deshabilitado={bloqueado}
+                avisoRechazo={avisoPersonal}
               />
             </div>
 
