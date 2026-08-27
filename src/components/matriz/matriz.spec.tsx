@@ -46,8 +46,19 @@ const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
   origen: null,
   horario: "18H00 A 23H30",
   personal: [
-    { funcionarioId: 1, nombre: "YUNDA JESSICA", esResponsable: true },
-    { funcionarioId: 2, nombre: "CAMPAÑA JUAN", esResponsable: false },
+    {
+      funcionarioId: 1,
+      nombre: "YUNDA JESSICA",
+      telefono: "97 969 0786",
+      esResponsable: true,
+    },
+    // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
+    {
+      funcionarioId: 2,
+      nombre: "CAMPAÑA JUAN",
+      telefono: null,
+      esResponsable: false,
+    },
   ],
   zonales: ["DMQ"],
   puntoEncuentro: "AMC Matriz",
@@ -102,7 +113,8 @@ describe("caso 2 · el banner no es solo color", () => {
       />,
     );
 
-    const banner = container.querySelector<HTMLElement>("td[colspan='11']");
+    // Doce desde el 2026-08-27, con la columna de teléfono. El banner las abarca todas.
+    const banner = container.querySelector<HTMLElement>("td[colspan='12']");
 
     expect(banner).not.toBeNull();
     // Regla 3: no existe una clase por formulario, el color es un dato.
@@ -238,9 +250,10 @@ describe("la fila de datos", () => {
       />,
     );
 
-    expect(
-      screen.getByText("YUNDA JESSICA (R), CAMPAÑA JUAN"),
-    ).toBeInTheDocument();
+    // Desde la agrupación del 27-AGO cada persona tiene su propio renglón, así que ya no
+    // hay un texto unido por comas: lo que se comprueba es que la (R) sigue distinguiendo.
+    expect(screen.getByText("YUNDA JESSICA (R)")).toBeInTheDocument();
+    expect(screen.getByText("CAMPAÑA JUAN")).toBeInTheDocument();
   });
 
   it("el estado de transporte lleva color y palabra", () => {
@@ -256,7 +269,7 @@ describe("la fila de datos", () => {
     expect(distintivo.className).toContain("badge");
   });
 
-  it("las once columnas están, y en el orden del esquema", () => {
+  it("las doce columnas están, y en el orden del esquema", () => {
     render(
       <TablaMatriz
         secciones={[seccion()]}
@@ -272,6 +285,7 @@ describe("la fila de datos", () => {
       "Identificador",
       "Horario",
       "Personal",
+      "Teléfono",
       "Zonal",
       "Punto",
       "Tipo",

@@ -334,7 +334,14 @@ describe("el adicional en la lista de emisión", () => {
     esAdicional: false,
     origen: null,
     horario: "08H00 A 12H00",
-    personal: [{ funcionarioId: 1, nombre: "YUNDA JESSICA", esResponsable: true }],
+    personal: [
+      {
+        funcionarioId: 1,
+        nombre: "YUNDA JESSICA",
+        telefono: null,
+        esResponsable: true,
+      },
+    ],
     zonales: [],
     puntoEncuentro: "",
     tipoControl: "",

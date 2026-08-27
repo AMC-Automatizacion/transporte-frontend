@@ -1,0 +1,258 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Cuadro de operativos
+ * Archivo: agrupacionPersonal.spec.tsx
+ * Responsabilidad: Que un operativo con varias personas se lea sin contar con el dedo.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-08-27
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN RENGLÓN POR PERSONA, COMO EN EL EXCEL DEL QUE NACE ESTE CUADRO.
+ *
+ * Antes del 2026-08-27 los nombres iban unidos por coma en una celda. Al añadir el
+ * teléfono —columna 3 de `FASE2 §16.1`, «PERSONAL ASIGNADO / TELÉFONO», y RF-015— eso
+ * habría dado dos listas paralelas, «A, B, C» y «tel1, tel2, tel3», y emparejar el
+ * tercer número con la tercera persona sería contar con el dedo. Con un operativo de
+ * treinta asignados, eso no es una molestia: es un error de llamada.
+ *
+ * LO QUE SE PRUEBA AQUÍ SON TRES DECISIONES, no el maquetado:
+ *
+ *   1. Cada persona ocupa su renglón, y lo que es del operativo se dice **una vez**.
+ *   2. Sin teléfono se escribe con palabras (regla 6), no se deja el hueco. Es un caso
+ *      real: hay fichas del maestro con `telefono: null`.
+ *   3. **El filtro sigue encontrando lo que se ve.** Es la invariante declarada en la
+ *      cabecera de `listadoOperativos.util.ts`, y la agrupación es justo el cambio que
+ *      podía romperla sin que nadie lo notara.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import TablaMatriz from "../matriz/TablaMatriz.tsx";
+import TablaOperativos from "./TablaOperativos.tsx";
+import type { Operativo } from "../../interfaces/Operativo.ts";
+import type { SeccionMatriz } from "../../interfaces/Documento.ts";
+import {
+  COLUMNAS_LISTADO,
+  filtrarOperativos,
+} from "../../utils/listadoOperativos.util.ts";
+
+// ─────────────────────────── P-01 y P-02 ───────────────────────────
+
+const persona = (id: number, nombre: string, telefono: string | null) => ({
+  funcionarioId: id,
+  nombre,
+  area: "OPERATIVOS",
+  telefono,
+  esResponsable: id === 1,
+  asignadoPorRol: "DMIP_OPERATIVOS" as const,
+});
+
+const operativo = (personal: ReturnType<typeof persona>[]): Operativo =>
+  ({
+    id: 1,
+    identificador: "OCF-002-27-AGO-2026",
+    esAdicional: false,
+    origen: null,
+    horario: "08H00 A 12H30",
+    formulario: { numero: 1, nombre: "Operativos de Control Fijos" },
+    personal,
+    zonales: [],
+    puntoEncuentro: { nombre: "HCAM" },
+    puntoLibre: null,
+    tipoControl: null,
+    tipoLibre: null,
+    instituciones: [],
+    observaciones: null,
+    estadoTransporte: "PENDIENTE",
+    alertas: [],
+  }) as unknown as Operativo;
+
+const ULLOA = persona(1, "ULLOA JOSSUE", "97 969 0786");
+const MEJIA = persona(2, "MEJÍA ARIEL", "98 342 9026");
+const SIN_TELEFONO = persona(3, "SOLANO GABRIELA", null);
+
+const pintarListado = (personal: ReturnType<typeof persona>[]) =>
+  render(
+    <TablaOperativos
+      operativos={[operativo(personal)]}
+      columnas={COLUMNAS_LISTADO}
+      acciones={() => <button type="button">Editar</button>}
+    />,
+  );
+
+describe("un operativo con varias personas ocupa un renglón por cada una", () => {
+  it("dos asignados producen dos renglones de datos", () => {
+    pintarListado([ULLOA, MEJIA]);
+
+    // Cabecera más dos renglones.
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. Sin agrupar, el identificador se repetiría en cada renglón y
+   * la tabla diría que hay dos operativos donde hay uno.
+   */
+  it("y lo que es del operativo se dice una sola vez, abarcando los dos", () => {
+    pintarListado([ULLOA, MEJIA]);
+
+    const identificador = screen.getByText("OCF-002-27-AGO-2026");
+    const celda = identificador.closest("td");
+
+    expect(screen.getAllByText("OCF-002-27-AGO-2026")).toHaveLength(1);
+    expect(celda).toHaveAttribute("rowspan", "2");
+  });
+
+  it("cada persona lleva su teléfono en su propio renglón", () => {
+    pintarListado([ULLOA, MEJIA]);
+
+    const filas = screen.getAllByRole("row");
+
+    expect(within(filas[1]).getByText("ULLOA JOSSUE")).toBeInTheDocument();
+    expect(within(filas[1]).getByText("97 969 0786")).toBeInTheDocument();
+    expect(within(filas[2]).getByText("MEJÍA ARIEL")).toBeInTheDocument();
+    expect(within(filas[2]).getByText("98 342 9026")).toBeInTheDocument();
+  });
+
+  it("sin teléfono se dice con palabras, no se deja el hueco", () => {
+    // `telefono: null` es un caso real del maestro, no una hipótesis.
+    pintarListado([SIN_TELEFONO]);
+
+    expect(screen.getByText("Sin teléfono")).toBeInTheDocument();
+  });
+
+  it("la acción no se repite por persona", () => {
+    pintarListado([ULLOA, MEJIA]);
+
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
+  });
+
+  it("un operativo sin nadie sigue ocupando su fila", () => {
+    // Es el que lleva ALV-01. Desaparecerlo sería esconder justo el que hay que ver.
+    pintarListado([]);
+
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByText("OCF-002-27-AGO-2026")).toBeInTheDocument();
+  });
+
+  it("con una sola persona el marcado no cambia: no se emite rowspan", () => {
+    // La mayoría de las filas del cuadro tienen una persona. No deben pagar nada.
+    pintarListado([ULLOA]);
+
+    const celda = screen.getByText("OCF-002-27-AGO-2026").closest("td");
+
+    expect(celda).not.toHaveAttribute("rowspan");
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * SE SIGUE FILTRANDO EXACTAMENTE LO QUE SE VE.
+ *
+ * `listadoOperativos.util.ts` declara esa invariante en su cabecera y la sostiene con una
+ * sola función. Al partir la celda en renglones era fácil dejar el filtro comparando
+ * contra el primero, y el fallo sería invisible: la fila está en pantalla y no aparece al
+ * buscarla.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el filtro encuentra a cualquiera de los renglones", () => {
+  const listado = [operativo([ULLOA, MEJIA])];
+
+  it("por la primera persona", () => {
+    expect(filtrarOperativos(listado, { personal: "ULLOA" })).toHaveLength(1);
+  });
+
+  it("por la segunda, que es la que se perdería", () => {
+    expect(filtrarOperativos(listado, { personal: "MEJÍA" })).toHaveLength(1);
+  });
+
+  it("y por el teléfono de cualquiera de las dos", () => {
+    expect(filtrarOperativos(listado, { telefono: "98 342" })).toHaveLength(1);
+  });
+
+  it("quien no está no aparece", () => {
+    expect(filtrarOperativos(listado, { personal: "REDROVÁN" })).toHaveLength(0);
+  });
+});
+
+// ─────────────────────────── P-04 ───────────────────────────
+
+const seccion = (
+  personal: { funcionarioId: number; nombre: string; telefono: string | null }[],
+): SeccionMatriz =>
+  ({
+    numero: 1,
+    codigo: "FIJOS",
+    nombre: "Operativos de Control Fijos",
+    colorFondo: "#A2C4C9",
+    colorAcento: "#000000",
+    colorNombre: "verde azulado",
+    responsable: "DMIP Operativos",
+    totalOperativos: 1,
+    evidencia: null,
+    filas: [
+      {
+        id: 1,
+        identificador: "OCF-002-27-AGO-2026",
+        esAdicional: false,
+        origen: null,
+        horario: "08H00 A 12H30",
+        personal: personal.map((p) => ({ ...p, esResponsable: false })),
+        zonales: [],
+        puntoEncuentro: "HCAM",
+        tipoControl: "",
+        instituciones: [],
+        conductor: null,
+        placa: null,
+        observaciones: null,
+        estadoTransporte: "PENDIENTE",
+        esNocturno: false,
+        alertas: [],
+      },
+    ],
+  }) as unknown as SeccionMatriz;
+
+describe("la matriz consolidada agrupa igual", () => {
+  const pintar = (
+    personal: {
+      funcionarioId: number;
+      nombre: string;
+      telefono: string | null;
+    }[],
+  ) =>
+    render(
+      <TablaMatriz
+        secciones={[seccion(personal)]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+  it("dos asignados producen dos renglones, y el punto se dice una vez", () => {
+    pintar([
+      { funcionarioId: 1, nombre: "ULLOA JOSSUE", telefono: "97 969 0786" },
+      { funcionarioId: 2, nombre: "MEJÍA ARIEL", telefono: "98 342 9026" },
+    ]);
+
+    expect(screen.getAllByText("HCAM")).toHaveLength(1);
+    expect(screen.getByText("HCAM").closest("td")).toHaveAttribute(
+      "rowspan",
+      "2",
+    );
+    expect(screen.getByText("97 969 0786")).toBeInTheDocument();
+    expect(screen.getByText("98 342 9026")).toBeInTheDocument();
+  });
+
+  it("y sin teléfono lo escribe, igual que el listado", () => {
+    pintar([{ funcionarioId: 1, nombre: "SOLANO GABRIELA", telefono: null }]);
+
+    expect(screen.getByText("Sin teléfono")).toBeInTheDocument();
+  });
+
+  it("un operativo sin personal conserva su fila y su alerta", () => {
+    pintar([]);
+
+    expect(screen.getByText("OCF-002-27-AGO-2026")).toBeInTheDocument();
+  });
+});

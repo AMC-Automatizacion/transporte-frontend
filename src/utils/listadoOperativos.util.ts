@@ -32,6 +32,7 @@ export type ColumnaOperativo =
   | "formulario"
   | "horario"
   | "personal"
+  | "telefono"
   | "zonal"
   | "punto"
   | "tipo"
@@ -46,6 +47,7 @@ export const TITULO_COLUMNA: Record<ColumnaOperativo, string> = {
   formulario: "Formulario",
   horario: "Horario",
   personal: "Personal",
+  telefono: "Teléfono",
   zonal: "Zonal",
   punto: "Punto",
   tipo: "Tipo",
@@ -72,6 +74,7 @@ export const COLUMNAS_SESION: ColumnaOperativo[] = [
   "identificador",
   "horario",
   "personal",
+  "telefono",
   "zonal",
   "punto",
   "tipo",
@@ -86,6 +89,7 @@ export const COLUMNAS_LISTADO: ColumnaOperativo[] = [
   "formulario",
   "horario",
   "personal",
+  "telefono",
   "punto",
   "conductor",
   "estado",
@@ -104,9 +108,38 @@ export const COLUMNAS_FILTRABLES: ColumnaOperativo[] = [
   "formulario",
   "horario",
   "personal",
+  "telefono",
   "punto",
   "estado",
 ];
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN RENGLÓN POR PERSONA. Es lo que la tabla agrupa al estilo del Excel.
+ *
+ * **DEVUELVE UNA FILA AUNQUE NO HAYA NADIE**, con los dos campos vacíos. No es un
+ * descuido: un operativo sin personal tiene que seguir ocupando una fila de la tabla, y
+ * su celda de personal vacía es la que lleva ALV-01 —«todavía no tiene personal
+ * asignado»—. Devolver `[]` borraría el operativo de la pantalla justamente cuando más
+ * falta hace verlo.
+ *
+ * ES LA ÚNICA FUENTE DE LOS DOS TEXTOS, y de ahí salen también los de `valorDeColumna`:
+ * así la invariante de la cabecera de este archivo sigue siendo cierta con la tabla
+ * agrupada. Lo que se ve son estos renglones; lo que se filtra es su unión, palabra por
+ * palabra la misma.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const filasDePersonal = (
+  operativo: Operativo,
+): { nombre: string; telefono: string }[] => {
+  if (operativo.personal.length === 0) return [{ nombre: "", telefono: "" }];
+
+  return operativo.personal.map((persona) => ({
+    nombre: persona.nombre,
+    // RN-34: sale del maestro. Que falte es un caso real, y se dice con palabras.
+    telefono: persona.telefono ?? "Sin teléfono",
+  }));
+};
 
 /** Filtros activos, por columna. Ausente o vacío significa «sin filtrar». */
 export type FiltrosListado = Partial<Record<ColumnaOperativo, string>>;
@@ -161,8 +194,22 @@ export const valorDeColumna = (
     case "horario":
       return operativo.horario;
 
+    /*
+      LOS DOS SALEN DE `filasDePersonal`, que es lo que la tabla pinta renglon a renglon.
+      Derivarlos aparte volveria a separar lo que se ve de lo que se busca, que es la
+      invariante declarada en la cabecera de este archivo.
+    */
     case "personal":
-      return operativo.personal.map((persona) => persona.nombre).join(", ");
+      return filasDePersonal(operativo)
+        .map((fila) => fila.nombre)
+        .filter(Boolean)
+        .join(", ");
+
+    case "telefono":
+      return filasDePersonal(operativo)
+        .map((fila) => fila.telefono)
+        .filter(Boolean)
+        .join(", ");
 
     case "zonal":
       return operativo.zonales.map((zonal) => zonal.nombre).join(", ");
