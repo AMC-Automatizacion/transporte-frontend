@@ -146,7 +146,18 @@ const pantallas = [
     path: "administracion/personal",
     titulo: "Personal y disponibilidad",
     modulo: "M-27",
-    roles: [rolUser.rolAdministrador],
+    /*
+      LOS TRES DEPARTAMENTOS ENTRAN DESDE EL 2026-08-27, por decisión del negocio.
+      Consultan el maestro y anotan las ausencias de su gente; el alta, la edición y la
+      baja siguen siendo del administrador y las cierra el servidor con su propio
+      `@Roles` de método. La pantalla oculta esas acciones, que es otra cosa.
+    */
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolDmipOperativos,
+      rolUser.rolDmipInspecciones,
+      rolUser.rolDmitInstructor,
+    ],
   },
   {
     path: "administracion/catalogos-cuadro",

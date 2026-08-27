@@ -33,6 +33,8 @@ import PanelAusencias from "../components/personal/PanelAusencias.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
+import { rolUser } from "../config/env.ts";
+import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
   partirNombre,
@@ -79,6 +81,27 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const AdminPersonalPage = () => {
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * DOS PERFILES EN LA MISMA PANTALLA DESDE EL 2026-08-27.
+   *
+   * El administrador la usa entera. Los tres roles departamentales entran desde la
+   * bandeja del Cuadro a **consultar** y a anotar las ausencias de su gente: no dan de
+   * alta, no editan la ficha y no dan de baja.
+   *
+   * LO QUE NO PUEDEN HACER NO SE PINTA, y no se pinta apagado. Un botón deshabilitado
+   * insinúa que en otro momento serviría, y a este perfil no le servirá nunca: el
+   * servidor cierra esas tres escrituras con su propio `@Roles` de método.
+   *
+   * ESTO NO ES LA AUTORIZACIÓN, es la presentación. Quien decide es el servidor; si
+   * alguien llamara al endpoint a mano recibiría un 403 igualmente.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const { user } = useUser();
+  const puedeAdministrar = Boolean(
+    user?.rolCodes.includes(rolUser.rolAdministrador),
+  );
+
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
   const [personal, setPersonal] = useState<Funcionario[]>([]);
@@ -475,13 +498,15 @@ const AdminPersonalPage = () => {
                 ? "Cargando…"
                 : `${coincidentes.length} de ${personal.length} registros`}
             </span>
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
-              onClick={abrirDirectorio}
-            >
-              Nuevo funcionario
-            </button>
+            {puedeAdministrar && (
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={abrirDirectorio}
+              >
+                Nuevo funcionario
+              </button>
+            )}
           </div>
         </div>
 
@@ -595,6 +620,7 @@ const AdminPersonalPage = () => {
                 setAvisoFicha(null);
               }}
               onDarDeBaja={setPorDarDeBaja}
+              puedeAdministrar={puedeAdministrar}
               mensajeVacio={
                 cargando
                   ? "Cargando el maestro…"

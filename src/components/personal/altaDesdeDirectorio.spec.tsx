@@ -25,6 +25,19 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+/**
+ * ESTAS PRUEBAS SON DEL ADMINISTRADOR, y desde el 2026-08-27 hay que decirlo.
+ *
+ * P-07 la comparten dos perfiles: el administrador la usa entera y los tres roles
+ * departamentales solo consultan y anotan ausencias. Todo lo que este archivo comprueba
+ * —«Nuevo funcionario», la ficha, «Registrar a mano»— es del primero.
+ */
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({
+    user: { rolCodes: ["ADMINISTRADOR"], usuFullName: "Administrador" },
+  }),
+}));
+
 vi.mock("../../services/personal.service.ts", () => ({
   PersonalService: {
     listar: vi.fn(),

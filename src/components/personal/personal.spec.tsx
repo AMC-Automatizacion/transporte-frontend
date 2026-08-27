@@ -65,6 +65,8 @@ const propiedades = {
   onSeleccionar: vi.fn(),
   onEditar: vi.fn(),
   onDarDeBaja: vi.fn(),
+  // El banco por omisión administra: es lo que comprobaban las pruebas de M-27.
+  puedeAdministrar: true,
   mensajeVacio: "Sin registros",
 };
 
@@ -648,5 +650,78 @@ describe("el alta que nace del directorio", () => {
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByDisplayValue("PEREZ LOPEZ")).toBeNull();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * DOS PERFILES EN LA MISMA TABLA. 2026-08-27.
+ *
+ * P-07 dejó de ser exclusiva del administrador: los tres roles departamentales entran
+ * desde la bandeja del Cuadro a consultar y a anotar ausencias de su gente.
+ *
+ * LO QUE NO PUEDEN HACER NO SE PINTA, y no se pinta apagado. Un botón deshabilitado
+ * insinúa que en otro momento serviría, y a ese perfil no le servirá nunca: el servidor
+ * cierra el alta, la edición y la baja con su propio `@Roles` de método.
+ *
+ * Y conviene no confundirse: **esto no autoriza nada**. Es presentación. Quien decide es
+ * el servidor, y tiene sus propias pruebas.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la tabla del maestro distingue quién administra", () => {
+  it("quien administra ve editar, ausencias y dar de baja", () => {
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario()]}
+        ausencias={{ 1: [] }}
+        puedeAdministrar
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Dar de baja" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ausencias" }),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con una tabla que ignorase la propiedad;
+   * esta exige que las dos escrituras del maestro desaparezcan y que la de ausencias
+   * **se quede**, que es justo lo que ese perfil sí puede hacer.
+   */
+  it("quien solo consulta no ve editar ni dar de baja, pero sí ausencias", () => {
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario()]}
+        ausencias={{ 1: [] }}
+        puedeAdministrar={false}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dar de baja" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ausencias" }),
+    ).toBeInTheDocument();
+  });
+
+  it("y no los deja apagados: no están en el documento", () => {
+    // Se afirma sobre la ausencia y no sobre `toBeDisabled`, porque son dos diseños
+    // distintos y el elegido fue ocultar.
+    const { container } = render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario()]}
+        ausencias={{ 1: [] }}
+        puedeAdministrar={false}
+      />,
+    );
+
+    expect(container.querySelectorAll("button[disabled]")).toHaveLength(0);
   });
 });
