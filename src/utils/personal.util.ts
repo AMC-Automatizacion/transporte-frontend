@@ -51,7 +51,6 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
   TECNICO: "Inspector Técnico - DMIP",
   INSTRUCCION: "Instrucción",
   OPERATIVOS: "Unidad de Operativos",
-  CCF: "CCF",
 };
 
 /**

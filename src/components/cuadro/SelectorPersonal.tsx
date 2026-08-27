@@ -113,7 +113,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * y eso es exactamente lo que el operador necesita saber —«me faltan tres de Técnico»—.
    * Un conteo fijo sobre el total diría lo mismo con la lista ya vacía.
    *
-   * Y SE TOMAN DE LOS DATOS, no del enumerado completo: pintar «CCF (0)» en un formulario
+   * Y SE TOMAN DE LOS DATOS, no del enumerado completo: pintar «Instrucción (0)» en un formulario
    * que no admite esa área es ofrecer un filtro que no filtra nada.
    */
   const areas = useMemo(() => {
