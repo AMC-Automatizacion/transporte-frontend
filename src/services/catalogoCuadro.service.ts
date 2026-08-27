@@ -16,6 +16,8 @@ import httpClient from "../api/httpClient";
 import type { RolDepartamental } from "../config/env";
 import type {
   ActualizarInstitucion,
+  AreaPersonal,
+  AreasDeFormulario,
   ActualizarPunto,
   ActualizarTipoControl,
   BajaCatalogo,
@@ -191,8 +193,30 @@ const desactivarInstitucion = async (id: number): Promise<BajaCatalogo> => {
   return data;
 };
 
+/**
+ * `PUT /administracion/formularios/:codigo/areas`. Solo el ADMINISTRADOR.
+ *
+ * SE MANDA EL CONJUNTO ENTERO, no un alta ni una baja. Con operaciones sueltas existe el
+ * instante en que el formulario se queda sin ninguna área, y ese estado deja el selector
+ * de personal de P-01 vacío sin explicarlo. El servidor iguala lo que hay a lo que llega.
+ *
+ * Devuelve lo que quedó, incluida la marca de compartida —que el servidor conserva y este
+ * contrato no envía—, para que el panel repinte con el estado real y no con el supuesto.
+ */
+const reemplazarAreas = async (
+  codigo: string,
+  areas: AreaPersonal[],
+): Promise<AreasDeFormulario> => {
+  const { data } = await httpClient.put<AreasDeFormulario>(
+    `/administracion/formularios/${codigo}/areas`,
+    { areas },
+  );
+  return data;
+};
+
 export const CatalogoCuadroService = {
   listarPermitidos,
+  reemplazarAreas,
   obtenerCatalogos,
   obtenerPuntos,
   listarZonales,

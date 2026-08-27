@@ -40,9 +40,11 @@ import {
   esquemaPunto,
   esquemaTipoControl,
 } from "../config/validationSchemas.ts";
+import PanelAreasFormulario from "../components/catalogos/PanelAreasFormulario.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import type {
+  AreaPersonal,
   Institucion,
   PuntoEncuentro,
   TipoControl,
@@ -66,8 +68,11 @@ const TITULOS: Record<Edicion["tipo"], string> = {
 };
 
 const AdminCatalogosCuadroPage = () => {
-  const { formularios, cargando: cargandoFormularios } =
-    useFormulariosPermitidos();
+  const {
+    formularios,
+    cargando: cargandoFormularios,
+    recargar: recargarFormularios,
+  } = useFormulariosPermitidos();
   const [codigo, setCodigo] = useState("");
 
   const catalogos = useCatalogosFormulario(codigo || null);
@@ -220,6 +225,40 @@ const AdminCatalogosCuadroPage = () => {
     }
   }, [baja, recargar]);
 
+  /**
+   * Guarda el conjunto de áreas admitidas del formulario.
+   *
+   * RECARGA LOS FORMULARIOS Y NO LOS CATÁLOGOS. Las áreas no viajan en
+   * `GET /formularios/:codigo/catalogos` —ese contrato son puntos, tipos e instituciones—
+   * sino en `GET /formularios/permitidos`, que es de donde sale `formulario.areas`.
+   * Recargar el otro dejaría el panel pintando lo de antes.
+   *
+   * EL RECHAZO SE MUESTRA TAL CUAL (regla 7). El servidor nombra los operativos que
+   * impiden retirar un área, y esa lista es justo lo que hace falta para ir a arreglarlos.
+   */
+  const guardarAreas = useCallback(
+    async (areas: AreaPersonal[]) => {
+      if (!formulario) return;
+
+      setProcesando(true);
+      setAviso(null);
+
+      try {
+        await CatalogoCuadroService.reemplazarAreas(formulario.codigo, areas);
+        setExito(
+          `Las áreas de ${formulario.nombre} quedaron actualizadas. El selector de personal solo ofrecerá gente de esas áreas.`,
+        );
+        recargarFormularios();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [formulario, recargarFormularios],
+  );
+
   const cargando = catalogos.cargando || cargandoFormularios;
 
   return (
@@ -273,6 +312,19 @@ const AdminCatalogosCuadroPage = () => {
           anteriores que los usaron se sigan pudiendo leer.
         </span>
       </div>
+
+      {/*
+        VA EL PRIMERO, y no es orden alfabético: las áreas deciden **quién** puede
+        entrar en un operativo de este formulario, y los otros tres catálogos deciden
+        dónde, de qué y con quién se colabora. Quien viene a configurar un formulario
+        empieza por el personal.
+      */}
+      <PanelAreasFormulario
+        areas={formulario?.areas ?? []}
+        cargando={cargando}
+        procesando={procesando}
+        onGuardar={(areas) => void guardarAreas(areas)}
+      />
 
       <PanelPuntosEncuentro
         puntos={catalogos.catalogos?.puntos ?? []}

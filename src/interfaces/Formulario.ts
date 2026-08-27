@@ -68,6 +68,18 @@ export interface AreaFormulario {
 }
 
 /**
+ * Respuesta de `PUT /administracion/formularios/:codigo/areas`.
+ *
+ * Lleva lo que quedó, no un acuse: la pantalla repinta con el estado real del servidor,
+ * incluida `esCompartida`, que el cambio conserva y la petición no envía.
+ */
+export interface AreasDeFormulario {
+  codigo: string;
+  nombre: string;
+  areas: AreaFormulario[];
+}
+
+/**
  * Respuesta de `GET /formularios/permitidos`. **No existe `GET /formularios`**: el
  * único listado es el que filtra por rol.
  *
