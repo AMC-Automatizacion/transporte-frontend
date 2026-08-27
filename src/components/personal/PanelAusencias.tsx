@@ -25,6 +25,7 @@
 import { ErrorMessage, Field, Form, Formik } from "formik";
 import type { FC } from "react";
 
+import Iconos from "../common/Iconos.tsx";
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
 import { esquemaAusencia } from "../../config/validationSchemas.ts";
 import type {
@@ -246,7 +247,9 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                         onClick={() => onRetirar(periodo.id)}
                         disabled={guardando}
                       >
-                        Retirar
+                        {/* El icono acompaña al rótulo, no lo sustituye (regla 13). */}
+                        <Iconos nombre="eliminar" />
+                        Eliminar
                       </button>
                     </td>
                   </tr>

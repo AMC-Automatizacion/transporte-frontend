@@ -278,10 +278,10 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
     expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
   });
 
-  it("«Retirar» llega apagado, y dice por qué", async () => {
+  it("«Eliminar» llega apagado, y dice por qué", async () => {
     render(<MisOperativosPage />);
 
-    const retirar = await screen.findByRole("button", { name: "Retirar" });
+    const retirar = await screen.findByRole("button", { name: "Eliminar" });
 
     expect(retirar).toBeDisabled();
     // Regla 6: el motivo va escrito, no solo insinuado por el gris.
