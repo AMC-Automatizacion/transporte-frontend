@@ -56,6 +56,7 @@ import type {
   SeccionJornada,
 } from "../interfaces/Jornada.ts";
 import { JornadaService } from "../services/jornada.service.ts";
+import { NOMBRE_AREA } from "../utils/personal.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 
@@ -148,6 +149,39 @@ const JornadaDiaPage = () => {
     [jornada],
   );
 
+  /**
+   * ════════════════════════════════════════════════════════════════════════════════
+   * CUÁNTO TRABAJO DE PERSONAL LE ESPERA, Y DE QUÉ ÁREAS.
+   *
+   * OCUPA EL SITIO DE UNA NOTIFICACIÓN QUE NO EXISTE, y conviene decirlo aquí para que
+   * nadie lo tome por un adorno. El encargo era avisar al DMIT cuando DMIP Operativos
+   * registra un operativo que necesita a su gente. El sistema **no tiene subsistema de
+   * notificaciones** —la campana de la barra superior no consulta nada, y los canales
+   * NOT-01 a NOT-07 de FASE2 §18 siguen sin validar—, así que el aviso se da donde el
+   * DMIT ya trabaja: en su propia jornada.
+   *
+   * SE CUENTA SOBRE LA JORNADA ENTERA, NO SOBRE EL FILTRO. Filtrar es una forma de mirar,
+   * no de que el trabajo desaparezca: si el recuento siguiera al filtro, elegir un
+   * formulario ocultaría lo que falta en los otros, que es justo lo que este aviso existe
+   * para que no pase.
+   *
+   * LAS ÁREAS LLEGAN CALCULADAS del servidor (`areasPendientesDelRol`). Aquí solo se
+   * suman y se traducen: el navegador no sabe de `farea_es_compartida`, y recalcularlo
+   * podría reclamar gente que el servidor rechazaría al asignarla.
+   * ════════════════════════════════════════════════════════════════════════════════
+   */
+  const esperando = useMemo(() => {
+    const filas = (jornada?.secciones ?? [])
+      .flatMap((seccion) => seccion.filas)
+      .filter((fila) => fila.areasPendientesDelRol.length > 0);
+
+    const areas = [
+      ...new Set(filas.flatMap((fila) => fila.areasPendientesDelRol)),
+    ];
+
+    return { operativos: filas.length, areas };
+  }, [jornada]);
+
   return (
     <section className="app-page-shell">
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -230,6 +264,32 @@ const JornadaDiaPage = () => {
           <span>
             No hay una jornada abierta para el {fecha}. El administrador debe
             abrir el cuadro del día.
+          </span>
+        </div>
+      )}
+
+      {/*
+        EL AVISO QUE SUSTITUYE A LA NOTIFICACIÓN. Va antes que el de RN-53 porque es el
+        único de esta pantalla sobre el que el DMIT puede actuar ahora mismo.
+
+        `role="status"` y no `role="alert"`: es un recuento que baja a medida que se
+        asigna personal, no una condición de error que interrumpa. Lleva el número **y**
+        las áreas en palabras (regla 6), de modo que quien no distinga el amarillo lee
+        exactamente lo mismo.
+      */}
+      {esperando.operativos > 0 && (
+        <div
+          className="alert alert-warning"
+          role="status"
+        >
+          <span>
+            {esperando.operativos}{" "}
+            {esperando.operativos === 1
+              ? "operativo espera"
+              : "operativos esperan"}{" "}
+            personal que a su departamento le toca asignar:{" "}
+            {esperando.areas.map((area) => NOMBRE_AREA[area]).join(", ")}. Cada
+            fila lo indica en la columna Acciones.
           </span>
         </div>
       )}

@@ -52,8 +52,19 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   origen: null,
   horario: "18H00 A 23H30",
   personal: [
-    { funcionarioId: 1, nombre: "YUNDA JESSICA", esResponsable: true },
-    { funcionarioId: 2, nombre: "CAMPAÑA JUAN", esResponsable: false },
+    {
+      funcionarioId: 1,
+      nombre: "YUNDA JESSICA",
+      telefono: "97 969 0786",
+      esResponsable: true,
+    },
+    // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
+    {
+      funcionarioId: 2,
+      nombre: "CAMPAÑA JUAN",
+      telefono: null,
+      esResponsable: false,
+    },
   ],
   zonales: ["DMQ"],
   puntoEncuentro: "AMC Matriz",
@@ -64,6 +75,7 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   observaciones: null,
   estadoTransporte: "PENDIENTE",
   esNocturno: true,
+  areasPendientesDelRol: [],
   alertas: [],
   ...parcial,
 });
@@ -99,14 +111,14 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     tabla([seccion({ acceso: "APORTA" })]);
 
     expect(
-      screen.getByRole("button", { name: "Personal" }),
+      screen.getByRole("button", { name: "Agregar personal" }),
     ).toBeInTheDocument();
   });
 
   it("donde no participa, la fila no ofrece nada", () => {
     tabla([seccion({ acceso: "LECTURA" })]);
 
-    expect(screen.queryByRole("button", { name: "Personal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
   });
 
   /**
@@ -126,7 +138,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
       }),
     ]);
 
-    expect(screen.getAllByRole("button", { name: "Personal" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Agregar personal" })).toHaveLength(1);
   });
 
   it("el bloqueo apaga el botón y dice por qué, no lo esconde", () => {
@@ -134,9 +146,145 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     // sistema existe para reemplazar.
     tabla([seccion({ acceso: "ESCRITURA" })], true);
 
-    const boton = screen.getByRole("button", { name: "Personal" });
+    const boton = screen.getByRole("button", { name: "Agregar personal" });
     expect(boton).toBeDisabled();
     expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
+  });
+});
+
+/**
+ * ════════════════════════════════════════════════════════════════════════════════
+ * EL AVISO QUE OCUPA EL SITIO DE UNA NOTIFICACIÓN QUE NO EXISTE.
+ *
+ * El encargo era que el DMIT se enterara cuando DMIP Operativos registra un operativo que
+ * necesita a su gente. No hay subsistema de notificaciones —la campana no consulta nada—,
+ * así que el aviso vive en la jornada: un recuento arriba y una línea por fila.
+ *
+ * SE PRUEBA QUE LO DIGA CON PALABRAS Y CON EL NOMBRE INSTITUCIONAL, no con el código del
+ * enumerado: «Personal de Instrucción» y nunca «INSTRUCCION». Es regla 6 y es el defecto
+ * que `NOMBRE_AREA` se creó para cerrar.
+ * ════════════════════════════════════════════════════════════════════════════════
+ */
+describe("la jornada avisa de qué personal le toca poner", () => {
+  it("la fila que espera su gente lo dice, y con el nombre institucional", () => {
+    tabla([
+      seccion({
+        acceso: "APORTA",
+        filas: [fila({ areasPendientesDelRol: ["INSTRUCCION"] })],
+      }),
+    ]);
+
+    expect(
+      screen.getByText(/Falta Personal de Instrucción/),
+    ).toBeInTheDocument();
+  });
+
+  it("la fila que no espera nada no dice nada", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila()] })]);
+
+    expect(screen.queryByText(/^Falta /)).toBeNull();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. Una sección ajena no lleva botón, y tampoco debe llevar el
+   * aviso: el DMIT ve el formulario entero por decisión del negocio, pero el personal de
+   * ese formulario no es asunto suyo. El servidor ya lo devuelve vacío; esto lo fija.
+   */
+  it("en una sección de solo lectura no reclama personal", () => {
+    tabla([
+      seccion({
+        acceso: "LECTURA",
+        filas: [fila({ areasPendientesDelRol: [] })],
+      }),
+    ]);
+
+    expect(screen.queryByText(/^Falta /)).toBeNull();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN RENGLÓN POR PERSONA, COMO EN LAS OTRAS TRES PANTALLAS DEL CUADRO.
+ *
+ * Llegó a P-13 dos días después que a P-01, P-02 y P-04. Lo que aquí hay que proteger, y
+ * que en las otras no existía, es **la columna de acciones**: «Agregar personal» es del
+ * operativo, no de la persona, y repetirlo por renglón ofrecería tres botones que abren
+ * el mismo panel.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la jornada agrupa la fila por persona", () => {
+  it("dos asignados ocupan dos renglones, y el identificador se dice una vez", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(screen.getAllByText("ICNECU-001-26-AGO-2026")).toHaveLength(1);
+    expect(
+      screen.getByText("ICNECU-001-26-AGO-2026").closest("td"),
+    ).toHaveAttribute("rowspan", "2");
+  });
+
+  it("cada persona lleva su teléfono, y quien no tiene lo dice", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(screen.getByText("97 969 0786")).toBeInTheDocument();
+    // `telefono: null` es un caso real del maestro, no una hipótesis.
+    expect(screen.getByText("Sin teléfono")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA, y es propia de esta pantalla: si la acción se pintara en cada
+   * renglón habría un botón por persona, todos abriendo el mismo panel.
+   */
+  it("y la acción sigue siendo una sola, abarcando los dos renglones", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    const boton = screen.getByRole("button", { name: "Agregar personal" });
+
+    expect(boton.closest("td")).toHaveAttribute("rowspan", "2");
+  });
+
+  it("un operativo sin nadie conserva su fila, que es la que lleva la alerta", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.getByText("ICNECU-001-26-AGO-2026")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Agregar personal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("con una sola persona no se emite rowspan", () => {
+    tabla([
+      seccion({
+        acceso: "APORTA",
+        filas: [
+          fila({
+            personal: [
+              {
+                funcionarioId: 1,
+                nombre: "YUNDA JESSICA",
+                telefono: "97 969 0786",
+                esResponsable: true,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+
+    expect(
+      screen.getByText("ICNECU-001-26-AGO-2026").closest("td"),
+    ).not.toHaveAttribute("rowspan");
+  });
+
+  it("la columna de teléfono está en la cabecera, tras la de personal", () => {
+    tabla([seccion()]);
+
+    const encabezados = screen
+      .getAllByRole("columnheader")
+      .map((celda) => celda.textContent);
+
+    expect(encabezados[2]).toBe("Personal");
+    expect(encabezados[3]).toBe("Teléfono");
+    expect(encabezados).toHaveLength(13);
   });
 });
 
@@ -213,6 +361,39 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     expect(
       screen.getByText(/1 de 2 formularios editables/),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * EL RECUENTO DE ARRIBA. Es lo que el DMIT ve al entrar sin haber mirado fila a fila, y
+   * lo que sustituye a la campana que no consulta nada.
+   */
+  it("resume cuántos operativos esperan su personal, y de qué área", async () => {
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
+      ...jornada,
+      secciones: [
+        seccion({
+          acceso: "APORTA",
+          filas: [
+            fila({ id: 10, areasPendientesDelRol: ["INSTRUCCION"] }),
+            fila({ id: 11, areasPendientesDelRol: ["INSTRUCCION"] }),
+          ],
+        }),
+      ],
+    });
+    render(<JornadaDiaPage />);
+    await screen.findByText("AMC-2026-AGO-26");
+
+    const resumen = screen.getByRole("status");
+    expect(resumen).toHaveTextContent(
+      "2 operativos esperan personal que a su departamento le toca asignar: Personal de Instrucción.",
+    );
+  });
+
+  it("sin nada pendiente no aparece ningún recuento", async () => {
+    // Un aviso permanente deja de ser un aviso. Si no falta personal, no se dice nada.
+    await montar();
+
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("la sección ajena se muestra entera, no se oculta ni se recorta", async () => {

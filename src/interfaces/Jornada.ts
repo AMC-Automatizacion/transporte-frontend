@@ -23,6 +23,7 @@
  */
 
 import type { Alerta } from "./Alerta";
+import type { AreaPersonal } from "./Formulario";
 import type { EstadoCuadro } from "./CuadroDiario";
 import type { EstadoTransporte } from "./Operativo";
 
@@ -44,11 +45,21 @@ export interface FilaJornada {
   origen: string | null;
   horario: string;
   /**
-   * Lo justo para nombrarlo en la tabla. **Sin `area` ni `telefono`**, que sí trae
-   * `PersonaAsignada`: para editar el personal se pide `GET /operativos/:id`, igual que
-   * hace P-05 al abrir una fila.
+   * Nombre y teléfono, que son las dos columnas que el cuadro pinta por persona.
+   *
+   * **CON TELÉFONO DESDE EL 2026-08-27**: la fila se agrupa por persona y el teléfono es
+   * columna del cuadro (`FASE2 §16.1`, RF-015, RN-34). `null` es un caso real del maestro
+   * y se dice con palabras, no se deja el hueco.
+   *
+   * **Sin `area`**, que sí trae `PersonaAsignada`: para editar el personal se pide
+   * `GET /operativos/:id`, igual que hace P-05 al abrir una fila.
    */
-  personal: { funcionarioId: number; nombre: string; esResponsable: boolean }[];
+  personal: {
+    funcionarioId: number;
+    nombre: string;
+    telefono: string | null;
+    esResponsable: boolean;
+  }[];
   zonales: string[];
   puntoEncuentro: string;
   tipoControl: string;
@@ -58,6 +69,26 @@ export interface FilaJornada {
   observaciones: string | null;
   estadoTransporte: EstadoTransporte;
   esNocturno: boolean;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * DE QUÉ ÁREAS ESPERA ESTE OPERATIVO PERSONAL **DE QUIEN CONSULTA**.
+   *
+   * Es el aviso de P-13, y ocupa el sitio de una notificación que no existe: cuando DMIP
+   * Operativos registra un operativo de la 4 · Patrulla ECU Diurna, el DMIT lo ve aquí
+   * con `["INSTRUCCION"]` y sabe que le toca poner a su gente. Vacío si no espera nada,
+   * y vacío siempre en una sección de solo lectura.
+   *
+   * **NO ES `composicion.areasPendientes` de `Operativo`.** Aquella son las áreas que le
+   * faltan al operativo mire quien mire; esta es la parte que le toca a quien mira. En la
+   * 6 · Patrulla Reacción Nocturna un operativo vacío tiene tres pendientes y solo una es
+   * del DMIT.
+   *
+   * **Llega calculada y no se recalcula aquí**, por el mismo motivo que las alertas: el
+   * navegador no sabe de `farea_es_compartida`, y un segundo cálculo podría reclamar
+   * gente que el servidor rechazaría al asignarla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  areasPendientesDelRol: AreaPersonal[];
   /** POL-06. Por celda: la pantalla sabe cuál marcar en Amarillo de Alerta. */
   alertas: Alerta[];
 }
