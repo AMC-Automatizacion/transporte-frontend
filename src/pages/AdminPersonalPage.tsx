@@ -216,6 +216,28 @@ const AdminPersonalPage = () => {
     [personal, filtros],
   );
 
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LAS ÁREAS DEL DESPLEGABLE SALEN DE LO QUE HAY, NO DEL ENUMERADO. PER-09, 27-AGO.
+   *
+   * Desde que el servidor acota el maestro a la dirección de quien consulta, a un rol
+   * departamental le llega **una sola área**. Seguir ofreciendo las cuatro dejaría tres
+   * opciones que vacían la tabla sin explicar por qué, y quien las pulsara concluiría que
+   * el sistema perdió a su gente.
+   *
+   * Se derivan del maestro **sin filtrar** —`personal`, no `coincidentes`—: si salieran de
+   * lo filtrado, elegir un área dejaría el desplegable con una sola opción y no habría
+   * forma de volver atrás.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const areasPresentes = useMemo(
+    () =>
+      (Object.keys(NOMBRE_AREA) as AreaPersonal[]).filter((area) =>
+        personal.some((funcionario) => funcionario.area === area),
+      ),
+    [personal],
+  );
+
   const pagina0 = useMemo(
     () => paginar(coincidentes, pagina, tamanio),
     [coincidentes, pagina, tamanio],
@@ -540,12 +562,12 @@ const AdminPersonalPage = () => {
                 }}
               >
                 <option value="">Todas las áreas</option>
-                {Object.entries(NOMBRE_AREA).map(([valor, nombre]) => (
+                {areasPresentes.map((area) => (
                   <option
-                    key={valor}
-                    value={valor}
+                    key={area}
+                    value={area}
                   >
-                    {nombre}
+                    {NOMBRE_AREA[area]}
                   </option>
                 ))}
               </select>
