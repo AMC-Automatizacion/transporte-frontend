@@ -175,7 +175,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       etiqueta={`Personal de ${fila.identificador}`}
       antetitulo={`${seccion.numero}. ${seccion.nombre}`}
       titulo={`Personal de ${fila.identificador}`}
-      ancho="2xl"
+      ancho="4xl"
       onCerrar={onCerrar}
     >
       <div className="flex flex-col gap-4">
