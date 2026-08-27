@@ -382,14 +382,29 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
         Dos cambios, y el primero es el que más rinde:
 
-        · TRES COLUMNAS a `xl`. El campo ocupa la fila entera de la rejilla del formulario
-          desde el 26-AGO, así que el ancho ya estaba disponible y no se usaba. Solo eso
-          sube de 3 personas visibles a 9.
-        · `max-h-80` en lugar de `max-h-48`, y con las tres columnas son **15 personas**.
+        · VARIAS COLUMNAS. El campo tenía el ancho disponible y no lo usaba. Solo eso subió
+          de 3 personas visibles a 9.
+        · `max-h-80` en lugar de `max-h-48`.
 
         `max-h-80` **no estaba en el proyecto**: los tres valores en uso eran 32, 48 y
         `full`. Se consultó antes de escribirla, como pide la regla 1, y queda anotada en
         el inventario de FASE5 §2.2.
+
+        ─────────────────────────────────────────────────────────────────────────────
+        DOS COLUMNAS, NO TRES, DESDE EL 2026-08-27. Y el número no es una preferencia.
+
+        El campo bajó a media fila de la rejilla para dejarle sitio a Instituciones, así
+        que la caja pasó de 1760 a 874 px. Medido a 1904 px con la hoja compilada:
+
+          · a TRES columnas la celda queda en 291 px y el motivo del servidor pasa a
+            **tres renglones**, que es el defecto que D-3 vino a corregir.
+          · a DOS columnas la celda mide 436 px y el motivo ocupa **dos renglones**,
+            exactamente los mismos que ocupaba con el campo a fila entera.
+
+        El precio está medido y se acepta: de doce candidatos se ven **6 sin desplazar**
+        en lugar de 9. Lo compensan el buscador, los filtros por área y «Asignar visibles»,
+        que es para lo que existen. Subir la caja a `max-h-96` habría sido una clase nueva,
+        y la regla 1 no la admite sin decidirla.
 
         LA REJILLA VA DENTRO Y NO EN EL CONTENEDOR. Los dos mensajes —«Consultando…» y
         «No hay personal que coincida»— son texto de una línea, y como celdas de rejilla
@@ -410,7 +425,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         )}
 
         {!cargando && visibles.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 md:grid-cols-2">
             {visibles.map((persona) => (
               <button
                 key={persona.id}

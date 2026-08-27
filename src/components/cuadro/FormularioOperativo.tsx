@@ -27,15 +27,32 @@
  * 296 a 373 px y el desajuste se volvió visible: **dos cajas de 373 px para `08:00` y
  * `18:00`**, y media rejilla vacía en las dos últimas filas.
  *
- * El reparto de ahora, a `xl`, no deja ni un hueco:
+ * El reparto de ahora, a `xl`:
  *
  *   Horario · Zonal · Punto de encuentro · Tipo de control      ← cuándo y dónde
- *   Personal asignado                                    ×4     ← quién
- *   Instituciones ×2 · Observaciones ×2                         ← apoyo y notas
+ *   Personal asignado ×2 · Instituciones ×2                     ← quién, y con qué apoyo
+ *   Observaciones ×2                                            ← las notas
  *
  * A `lg` son tres columnas y a `sm` dos; los tramos se declaran por punto de ruptura
  * para que **ninguna fila quede a medias en ninguno de los tres**. Cambiar el orden de
  * un campo cambia el reparto: la rejilla se llena en el orden del DOM.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────────
+ * PERSONAL BAJÓ DE CUATRO COLUMNAS A DOS EL 2026-08-27, e Instituciones subió a su lado.
+ *
+ * Con el campo a fila entera, los candidatos se pintaban en tres columnas y las dos
+ * últimas filas de la rejilla quedaban desequilibradas. Ahora comparten fila.
+ *
+ * **La lista interna baja a dos columnas con él, y eso no es cosmético.** A media fila
+ * con tres columnas la celda queda en 291 px y el motivo que redacta el servidor pasa a
+ * tres renglones —el defecto que D-3 corrigió—; con dos columnas mide 436 px y ocupa los
+ * mismos dos renglones que ocupaba antes. Está medido en `SelectorPersonal`.
+ *
+ * **Observaciones se queda a media fila, y la rejilla termina con dos columnas libres.**
+ * A fila entera su renglón pasaría de 229 caracteres; el 26-AGO ya se bajó de fila entera
+ * a media porque 190 estaba «muy por encima de la medida en que se lee cómodo». El hueco
+ * va al final, justo encima del pie de acción, y no parte ninguna fila por la mitad.
+ * ─────────────────────────────────────────────────────────────────────────────────
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -587,22 +604,25 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
 
             {/*
               ═══════════════════════════════════════════════════════════════════
-              EL PERSONAL OCUPA LA FILA ENTERA DESDE EL 2026-08-26, y es el campo
-              que más lo agradece: cada candidato muestra nombre, área, cargo y
-              —cuando no es elegible— **el motivo redactado por el servidor**, que
-              es una frase larga: «SOSA BARZOLA JOSE LUIS ya está asignada al
-              operativo OCF-001-12-AGO-2026 de 08H00 A 14H30, que se cruza con
-              este horario». A media fila se partía en tres renglones.
+              MEDIA FILA DESDE EL 2026-08-27, COMPARTIÉNDOLA CON INSTITUCIONES.
 
-              Va ANTES de instituciones, que es el orden de la tarea: cuándo,
-              dónde, qué, **quién**, con qué apoyo, y las notas al final.
+              Ocupó la fila entera entre el 26 y el 27 de agosto. El motivo de
+              entonces —«a media fila el motivo del servidor se partía en tres
+              renglones»— **era cierto solo con tres columnas internas**: se midió
+              a 1904 px y con dos columnas ocupa los mismos dos renglones que
+              ocupaba a fila entera. Por eso el campo puede estrecharse, y por eso
+              `SelectorPersonal` baja a dos columnas en el mismo cambio: si se
+              quedara en tres, el defecto sí volvería.
+
+              Sigue yendo ANTES de instituciones, que es el orden de la tarea:
+              cuándo, dónde, qué, **quién**, con qué apoyo, y las notas al final.
 
               NO MIRA `soloPersonal`: es lo único que ese modo deja abierto. Sigue
               mirando `bloqueado`, porque la ventana y el cuadro cerrado sí lo
               frenan —también al departamento que aporta—.
               ═══════════════════════════════════════════════════════════════════
             */}
-            <div className="sm:col-span-2 xl:col-span-4">
+            <div className="sm:col-span-2">
               <SelectorPersonal
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
