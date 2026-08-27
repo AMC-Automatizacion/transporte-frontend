@@ -100,7 +100,21 @@ src/
 
 ---
 
-## 5. Las doce pantallas
+## 5. Las trece pantallas
+
+> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día de
+> **DMIT Instrucción**: los nueve formularios con el diseño de la matriz, el personal
+> editable solo donde su rol tiene fila en `t_formulario_rol`, y el resto en lectura.
+>
+> **No es P-04 ni la sustituye, y no comparte con ella ni un componente.** La matriz sigue
+> siendo del Director, con su exportación y su cierre; P-13 no tiene ninguna de las dos, y
+> su endpoint `GET /jornada/:fecha` **no tiene ruta de exportación**. Son dos pantallas con
+> dos permisos, y compartir piezas sería por donde se colara una regresión en la que más se
+> restringe.
+>
+> **Amplía el alcance de lectura del DMIT de cuatro formularios a nueve**, que es una
+> excepción a PER-02 tomada por el negocio con RN-48 sobre la mesa. Está documentada en
+> `docs/FASE2-documentacion-funcional.md` §4.4.
 
 > **Y la duodécima llegó el 2026-08-20: `/administracion/flota`.** No trajo backend: los ocho
 > endpoints de `/administracion/conductores` y `/administracion/vehiculos` existían desde M-17 y
@@ -117,6 +131,7 @@ src/
 | `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
 | `/cuadro/mis-operativos` | Mis operativos | Ídem |
 | `/cuadro/transporte` | Asignación de transporte | DAF |
+| `/cuadro/jornada` | Jornada del Día | **Solo DMIT Instrucción** |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
