@@ -49,7 +49,7 @@ import { normalizar } from "./texto.util";
 export const NOMBRE_AREA: Record<AreaPersonal, string> = {
   GENERAL: "Inspector General - DMIP",
   TECNICO: "Inspector Técnico - DMIP",
-  INSTRUCCION: "Instrucción",
+  INSTRUCCION: "Personal de Instrucción",
   OPERATIVOS: "Unidad de Operativos",
 };
 
