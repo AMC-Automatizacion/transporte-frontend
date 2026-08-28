@@ -47,12 +47,28 @@ import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_SESION,
   TITULO_COLUMNA,
+  filasDePersonal,
   nombreEstadoTransporte,
   valorDeColumna,
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COLUMNAS QUE SE PARTEN POR PERSONA. El resto de la fila se combina.
+ *
+ * Es la agrupación del cuadro en Excel: un operativo con dos asignados ocupa dos
+ * renglones, y todo lo que es **del operativo** —identificador, horario, punto, acciones—
+ * es una sola celda que los abarca con `rowSpan`. Lo que es **de la persona** —su nombre
+ * y su teléfono— tiene un renglón cada uno.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const COLUMNAS_POR_PERSONA: readonly ColumnaOperativo[] = [
+  "personal",
+  "telefono",
+];
 
 /** Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. */
 const CAMPO_ALERTADO = {
@@ -139,18 +155,12 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             </tr>
           ) : (
             operativos.map((operativo) => (
-              <tr key={operativo.id}>
-                {columnas.map((columna) => (
-                  <Celda
-                    key={columna}
-                    operativo={operativo}
-                    columna={columna}
-                  />
-                ))}
-                {acciones && (
-                  <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
-                )}
-              </tr>
+              <FilasDelOperativo
+                key={operativo.id}
+                operativo={operativo}
+                columnas={columnas}
+                acciones={acciones}
+              />
             ))
           )}
         </tbody>
@@ -160,13 +170,103 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
 };
 
 /**
+ * Los renglones de un operativo: uno por persona asignada, y uno si no hay nadie.
+ *
+ * SIN PERSONAL SIGUE HABIENDO UNA FILA, y su celda de personal vacía es la que lleva
+ * ALV-01. Un operativo sin nadie es justo el que hay que ver.
+ *
+ * `rowSpan` solo se emite cuando de verdad hay más de un renglón: con uno, el marcado
+ * queda **idéntico al de antes** de este cambio, que es la mayoría de las filas.
+ */
+const FilasDelOperativo: FC<{
+  operativo: Operativo;
+  columnas: ColumnaOperativo[];
+  acciones?: (operativo: Operativo) => ReactNode;
+}> = ({ operativo, columnas, acciones }) => {
+  const filas = filasDePersonal(operativo);
+  const abarca = filas.length > 1 ? filas.length : undefined;
+
+  return (
+    <>
+      {filas.map((fila, indice) => (
+        <tr
+          key={indice}
+          className="hover:bg-info/10"
+        >
+          {columnas.map((columna) =>
+            COLUMNAS_POR_PERSONA.includes(columna) ? (
+              <CeldaDePersona
+                key={columna}
+                operativo={operativo}
+                columna={columna}
+                texto={columna === "personal" ? fila.nombre : fila.telefono}
+              />
+            ) : (
+              // Lo que es del operativo se pinta una vez, en el primer renglón.
+              indice === 0 && (
+                <Celda
+                  key={columna}
+                  operativo={operativo}
+                  columna={columna}
+                  rowSpan={abarca}
+                />
+              )
+            ),
+          )}
+
+          {acciones && indice === 0 && (
+            <td
+              className="px-2 py-1 align-top"
+              rowSpan={abarca}
+            >
+              {acciones(operativo)}
+            </td>
+          )}
+        </tr>
+      ))}
+    </>
+  );
+};
+
+/**
+ * La celda de una persona: su nombre o su teléfono, en su propio renglón.
+ *
+ * La de personal conserva su `CeldaAlerta` **sin `rowSpan`**: ALV-01 solo se emite cuando
+ * el operativo no tiene a nadie, y entonces hay un único renglón. Con gente asignada no
+ * hay alerta que pintar y la celda es una corriente.
+ */
+const CeldaDePersona: FC<{
+  operativo: Operativo;
+  columna: ColumnaOperativo;
+  texto: string;
+}> = ({ operativo, columna, texto }) => {
+  if (columna === "personal") {
+    return (
+      <CeldaAlerta
+        alertas={operativo.alertas}
+        campo="personal"
+      >
+        {texto || null}
+      </CeldaAlerta>
+    );
+  }
+
+  return (
+    <td className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs">
+      {texto}
+    </td>
+  );
+};
+
+/**
  * Una celda. El texto sale siempre de `valorDeColumna`, que es también por lo que filtra
  * la fila de arriba: lo que se ve y lo que se busca no pueden separarse.
  */
-const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
-  operativo,
-  columna,
-}) => {
+const Celda: FC<{
+  operativo: Operativo;
+  columna: ColumnaOperativo;
+  rowSpan?: number;
+}> = ({ operativo, columna, rowSpan }) => {
   const texto = valorDeColumna(operativo, columna);
 
   if (columna in CAMPO_ALERTADO) {
@@ -183,6 +283,7 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
       <CeldaAlerta
         alertas={operativo.alertas}
         campo={CAMPO_ALERTADO[columna as keyof typeof CAMPO_ALERTADO]}
+        rowSpan={rowSpan}
       >
         {derivado ? (
           <span className="badge badge-ghost badge-sm">{texto}</span>
@@ -197,7 +298,10 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
   // lee el funcionario, así que nunca pueden desalinearse (regla 6 de CLAUDE.md).
   if (columna === "estado") {
     return (
-      <td className="px-2 py-1 align-top">
+      <td
+        className="px-2 py-1 align-top"
+        rowSpan={rowSpan}
+      >
         <span
           className={`badge badge-sm ${colorEstado(
             nombreEstadoTransporte[operativo.estadoTransporte],
@@ -219,7 +323,10 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
    */
   if (columna === "identificador") {
     return (
-      <td className="px-2 py-1 align-top">
+      <td
+        className="px-2 py-1 align-top"
+        rowSpan={rowSpan}
+      >
         <span className="font-mono text-xs font-semibold">
           {operativo.identificador}
         </span>
@@ -232,7 +339,14 @@ const Celda: FC<{ operativo: Operativo; columna: ColumnaOperativo }> = ({
     );
   }
 
-  return <td className="px-2 py-1 align-top">{texto}</td>;
+  return (
+    <td
+      className="px-2 py-1 align-top"
+      rowSpan={rowSpan}
+    >
+      {texto}
+    </td>
+  );
 };
 
 export default TablaOperativos;

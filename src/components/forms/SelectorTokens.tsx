@@ -278,6 +278,8 @@ const SelectorTokens = <T extends OpcionToken>({
           aria-expanded={!deshabilitado}
           aria-controls={listaId}
           aria-required={obligatorio}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           aria-autocomplete="list"
           aria-activedescendant={
             disponibles[activa]
@@ -357,10 +359,21 @@ const SelectorTokens = <T extends OpcionToken>({
         )}
       </div>
 
+      {/*
+        El mensaje NO va dentro de un `<label>`: un error no etiqueta nada. Lleva `id`
+        para que el control lo cite en `aria-describedby` y `role="alert"` para que se
+        anuncie al aparecer. Mismo tratamiento que `CampoEnvoltura` de FormikField.
+      */}
       {error && (
-        <label className="label">
-          <span className="label-text-alt text-error">{error}</span>
-        </label>
+        <div className="label">
+          <span
+            id={`${id}-error`}
+            role="alert"
+            className="label-text-alt text-error"
+          >
+            {error}
+          </span>
+        </div>
       )}
     </div>
   );

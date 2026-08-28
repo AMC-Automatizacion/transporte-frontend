@@ -24,6 +24,8 @@ import {
   faShare,
   faArrowLeft,
   faChartSimple,
+  faTableList,
+  faTrashCan,
 
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -55,6 +57,21 @@ const iconoMap: Record<string, IconDefinition> = {
   enviarParaDictamen: faShare,
   return: faArrowLeft,
   estadisticas: faChartSimple,
+  // P-13. Figura propia: un icono repetido no informa (regla 13).
+  jornada: faTableList,
+  /*
+   * SE LLAMA `eliminar` PORQUE ESO ES LO QUE HACE, y el nombre y el rótulo tienen que
+   * decir lo mismo. Baja de operativo (PV-10) y baja de una ausencia: las dos **borran la
+   * fila**, y la de operativo solo conserva la traza cuando ya hay una orden emitida.
+   *
+   * NO se usa en P-11, donde el botón sigue diciendo «Retirar»: retirar una
+   * correspondencia de rol **no la borra**, y la propia pantalla lo explica encima de la
+   * tabla. Un tacho de basura ahí prometería algo que no ocurre.
+   *
+   * La misma figura para las dos bajas no incumple «un icono repetido no informa»: no son
+   * doce entradas distintas, es la misma acción en dos sitios.
+   */
+  eliminar: faTrashCan,
 };
 
 type Props = {

@@ -66,6 +66,36 @@ export const duracionEnHoras = (horaInicio: string, horaFin: string): number => 
 };
 
 /**
+ * `7.5` → `7 h 30` · `8` → `8 h` · `0.5` → `0 h 30`.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL DECIMAL NO ES DE ESTA FAMILIA. Añadida el 2026-08-26.
+ *
+ * `duracionEnHoras` devuelve un número —y hace bien: es lo que se calcula—, pero la
+ * pantalla lo pintaba tal cual y con `08:00 → 15:30` decía **«7.5 h»**. El sistema
+ * escribe horarios como `08H00 A 15H30` en la matriz, en la orden de servicio y en la
+ * tabla del cuadro; «7.5» es la única cifra de todo el módulo que se lee en decimal.
+ *
+ * VA AQUÍ Y NO EN EL COMPONENTE porque es la forma de decir una duración, no una
+ * decisión de una pantalla: el día que la orden de servicio quiera imprimirla, la toma
+ * de este archivo en lugar de reinventar el redondeo.
+ *
+ * RN-07 solo admite horas en punto y medias, así que los minutos son siempre 0 o 30.
+ * Se redondea de todos modos: si algún día la granularidad cambia, esto sigue diciendo
+ * la verdad en lugar de arrastrar un decimal a la pantalla.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const comoDuracion = (horas: number): string => {
+  const totalMinutos = Math.round(horas * MINUTOS_POR_HORA);
+  const enteras = Math.floor(totalMinutos / MINUTOS_POR_HORA);
+  const minutos = totalMinutos % MINUTOS_POR_HORA;
+
+  return minutos === 0
+    ? `${enteras} h`
+    : `${enteras} h ${String(minutos).padStart(2, "0")}`;
+};
+
+/**
  * Motivo por el que el horario no sirve, o `null` si está bien.
  *
  * El texto acompaña al campo mientras se escribe; el rechazo definitivo, con su mensaje

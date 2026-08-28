@@ -356,7 +356,7 @@ describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () =>
               disabled
               title="La ventana de carga está cerrada o el cuadro fue cerrado."
             >
-              Retirar
+              Eliminar
             </button>
           </>
         )}
@@ -370,7 +370,7 @@ describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () =>
       "title",
       expect.stringContaining("ventana de carga"),
     );
-    expect(screen.getByRole("button", { name: "Retirar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Eliminar" })).toBeDisabled();
   });
 
   it("las acciones van en su propia columna, una por fila", () => {

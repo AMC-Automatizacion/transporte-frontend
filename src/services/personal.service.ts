@@ -49,10 +49,16 @@ const consultarElegibles = async (
 };
 
 /**
- * `GET /administracion/personal`. Solo el ADMINISTRADOR.
+ * `GET /administracion/personal`. El Administrador y los tres roles departamentales.
  *
- * `incluirInactivos` es del servidor porque cambia **qué filas existen**, no cómo se ven:
- * P-07 pide siempre las inactivas para mostrarlas atenuadas, que es el caso 4 del plan.
+ * **NO SE LE MANDA `direccion`, Y ES DELIBERADO.** Desde PER-09 el servidor acota el
+ * maestro a la dirección de quien pregunta, derivada de su sesión. Enviarla desde aquí no
+ * añadiría nada —el servidor descarta el parámetro a los roles departamentales— y daría
+ * a entender que la restricción vive en el navegador, que es justo lo que se corrigió: un
+ * filtro de cliente no restringe, porque la respuesta de red ya trae lo que oculta.
+ *
+ * `incluirInactivos` sí es del servidor porque cambia **qué filas existen**, no cómo se
+ * ven: P-07 pide siempre las inactivas para mostrarlas atenuadas, que es el caso 4 del plan.
  */
 const listar = async (incluirInactivos = false): Promise<Funcionario[]> => {
   const { data } = await httpClient.get<Funcionario[]>(

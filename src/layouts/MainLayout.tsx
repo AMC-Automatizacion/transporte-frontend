@@ -8,6 +8,7 @@
  * Fecha: 2026-03-19
  */
 import React, { useState, type FC } from "react";
+import AvisoPersonalPendiente from "../components/jornada/AvisoPersonalPendiente";
 import Navbar from "../components/navbar/Navbar";
 import { Outlet } from "react-router-dom";
 import Sidebar from "../components/navbar/Sidebar";
@@ -88,6 +89,14 @@ const MainLayout: FC<MainLayoutProps> = () => {
             onToggleSidebar={toggleSidebar}
           />
           <main className="app-shell-main-content px-4 py-6 md:px-6 lg:px-8">
+            {/*
+              VA EN EL MARCO PARA QUE SE VEA EN TODAS LAS PANTALLAS, y no en cada
+              página. Es el sustituto de una notificación que no existe (ALV-08): si solo
+              apareciera en la pantalla a la que hay que entrar para verlo, no avisaría de
+              nada. El propio componente decide si le toca pintarse; para quien no
+              participa devuelve `null` sin pedir nada al servidor.
+            */}
+            <AvisoPersonalPendiente />
             <Outlet />
           </main>
         </div>

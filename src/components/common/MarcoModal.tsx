@@ -39,6 +39,20 @@ const ANCHOS = {
   sm: "max-w-sm",
   lg: "max-w-lg",
   "2xl": "max-w-2xl",
+  /**
+   * Para una ventana que contiene una LISTA, no un formulario. Añadido el 2026-08-27.
+   *
+   * `max-w-4xl` no estaba en el proyecto y se consultó antes de escribirla, como pide la
+   * regla 1. El caso que la trajo es el personal de P-13: en 672 px las dos columnas de
+   * candidatos dejan celdas de 328 px y el motivo que redacta el servidor se parte en
+   * tres renglones. Medido a 1600 px, con 1552 px la celda sube a 768 px, el motivo cabe
+   * en **un renglón** y se ven ocho personas en lugar de cuatro.
+   *
+   * NO SE USE PARA CAPTURAR. Un formulario a 1552 px devuelve las líneas de 200 caracteres
+   * que el reparto de P-01 existe para evitar: aquí sirve porque lo que hay dentro es una
+   * lista de nombres con su motivo, y esa sí quiere ancho.
+   */
+  "4xl": "max-w-4xl",
 } as const;
 
 /** Lo que el navegador considera enfocable dentro de la ventana. */

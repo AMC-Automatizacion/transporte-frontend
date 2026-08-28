@@ -258,12 +258,12 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([]);
   });
 
-  it("con la ventana cerrada, «Editar» y «Retirar» se apagan y «Adicional» no", async () => {
+  it("con la ventana cerrada, «Editar» y «Eliminar» se apagan y «Adicional» no", async () => {
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
     expect(screen.getByRole("button", { name: "Editar" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Retirar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Eliminar" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Adicional" })).toBeEnabled();
   });
 

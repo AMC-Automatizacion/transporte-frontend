@@ -40,7 +40,19 @@ export interface FilaMatriz {
   /** Identificador del operativo del que nace. Nulo en un operativo ordinario. */
   origen: string | null;
   horario: string;
-  personal: { funcionarioId: number; nombre: string; esResponsable: boolean }[];
+  /**
+   * CON TELÉFONO DESDE EL 2026-08-27. Es la columna 3 del cuadro según `FASE2 §16.1`
+   * —**PERSONAL ASIGNADO / TELÉFONO**— y lo pide RF-015 con prioridad alta.
+   *
+   * `null` es un caso real: hay fichas del maestro sin teléfono, y la tabla lo dice con
+   * palabras en vez de dejar el hueco (regla 6).
+   */
+  personal: {
+    funcionarioId: number;
+    nombre: string;
+    telefono: string | null;
+    esResponsable: boolean;
+  }[];
   zonales: string[];
   puntoEncuentro: string;
   tipoControl: string;

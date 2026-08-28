@@ -45,18 +45,38 @@ export type PoliticaVehiculo =
   | "REQUERIDO"
   | "OBLIGATORIO";
 
-/** Área de personal admitida. RN-15. */
+/**
+ * Área de personal admitida. RN-15.
+ *
+ * SON CUATRO DESDE EL 2026-08-27. Se retiró `CCF`, que ningún formulario admitía y en la
+ * que no había nadie. La retirada exigió tocar los dos lados: esta unión es una **copia a
+ * mano** del enumerado del servidor, no algo derivado de él.
+ *
+ * El compilador avisa del descuido por un sitio: `NOMBRE_AREA` es un `Record<AreaPersonal,
+ * string>` y no compila si le sobra o le falta una clave.
+ */
 export type AreaPersonal =
   | "GENERAL"
   | "TECNICO"
   | "INSTRUCCION"
-  | "OPERATIVOS"
-  | "CCF";
+  | "OPERATIVOS";
 
 /** Área que el formulario admite, y si el cupo es del rol compartido. RN-15. */
 export interface AreaFormulario {
   area: AreaPersonal;
   esCompartida: boolean;
+}
+
+/**
+ * Respuesta de `PUT /administracion/formularios/:codigo/areas`.
+ *
+ * Lleva lo que quedó, no un acuse: la pantalla repinta con el estado real del servidor,
+ * incluida `esCompartida`, que el cambio conserva y la petición no envía.
+ */
+export interface AreasDeFormulario {
+  codigo: string;
+  nombre: string;
+  areas: AreaFormulario[];
 }
 
 /**

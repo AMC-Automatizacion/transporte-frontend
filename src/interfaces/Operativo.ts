@@ -20,7 +20,7 @@
  */
 
 import type { Alerta } from "./Alerta";
-import type { PoliticaVehiculo } from "./Formulario";
+import type { AreaPersonal, PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
 
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
@@ -97,7 +97,14 @@ export interface PersonaAsignada {
 export interface ComposicionOperativo {
   esPatrulla: boolean;
   completa: boolean;
-  areasPendientes: string[];
+  /**
+   * Tipado como `AreaPersonal[]` desde el 2026-08-27, no como `string[]`.
+   *
+   * Con `string[]` nada obligaba a traducirlo, y en pantalla salía «Falta personal de el
+   * área INSTRUCCION». Ahora el compilador exige pasarlo por `NOMBRE_AREA`, que es un
+   * `Record` sobre este mismo tipo.
+   */
+  areasPendientes: AreaPersonal[];
 }
 
 /**

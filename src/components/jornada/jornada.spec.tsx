@@ -1,0 +1,410 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Jornada del día (P-13)
+ * Archivo: jornada.spec.tsx
+ * Responsabilidad: Verificar qué se puede tocar, qué no, y que se diga con palabras.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-08-26
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ESTA PANTALLA MUESTRA MÁS DE LO QUE DEJA TOCAR, Y ESO ES LO QUE SE PRUEBA.
+ *
+ * De los nueve formularios, el DMIT participa en cuatro. En los otros cinco solo mira. Si
+ * el marcado de secciones se rompiera, la pantalla ofrecería botones que el servidor
+ * rechaza con 403 —molesto pero inocuo— o escondería los que sí sirven.
+ *
+ * Y LO QUE NO ESTÁ SE PRUEBA IGUAL QUE LO QUE ESTÁ: no hay «Exportar PDF» ni «Cerrar
+ * cuadro». Las dos son de la Dirección, y la de exportar es el artefacto que circulaba
+ * por WhatsApp. Copiar la pantalla del Director las habría arrastrado sin que nadie lo
+ * decidiera; la prueba está para que no vuelvan por descuido.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import JornadaDiaPage from "../../pages/JornadaDiaPage.tsx";
+import TablaJornada from "./TablaJornada.tsx";
+import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
+import { JornadaService } from "../../services/jornada.service.ts";
+
+vi.mock("../../services/jornada.service.ts", () => ({
+  JornadaService: { consultarJornada: vi.fn() },
+}));
+vi.mock("../../hooks/useVentanaCarga.ts", () => ({
+  useVentanaCarga: () => ({
+    ventana: null,
+    cargando: false,
+    error: null,
+    puedeEscribir: true,
+    mensaje: "",
+    horaCierre: null,
+    cuentaAtras: null,
+    recargar: vi.fn(),
+  }),
+}));
+
+const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
+  id: 1,
+  identificador: "ICNECU-001-26-AGO-2026",
+  esAdicional: false,
+  origen: null,
+  horario: "18H00 A 23H30",
+  personal: [
+    {
+      funcionarioId: 1,
+      nombre: "YUNDA JESSICA",
+      telefono: "97 969 0786",
+      esResponsable: true,
+    },
+    // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
+    {
+      funcionarioId: 2,
+      nombre: "CAMPAÑA JUAN",
+      telefono: null,
+      esResponsable: false,
+    },
+  ],
+  zonales: ["DMQ"],
+  puntoEncuentro: "AMC Matriz",
+  tipoControl: "Alertas ECU 911",
+  instituciones: ["AMC"],
+  conductor: null,
+  placa: null,
+  observaciones: null,
+  estadoTransporte: "PENDIENTE",
+  esNocturno: true,
+  areasPendientesDelRol: [],
+  alertas: [],
+  ...parcial,
+});
+
+const seccion = (parcial: Partial<SeccionJornada> = {}): SeccionJornada => ({
+  numero: 6,
+  codigo: "ICNECU",
+  nombre: "Patrulla de Reacción Nocturna",
+  colorFondo: "#1b3a5c",
+  colorAcento: "#000000",
+  colorNombre: "azul",
+  responsable: "DMIP Inspecciones + DMIT",
+  acceso: "APORTA",
+  totalOperativos: 1,
+  filas: [fila()],
+  evidencia: null,
+  ...parcial,
+});
+
+const tabla = (secciones: SeccionJornada[], bloqueado = false) =>
+  render(
+    <TablaJornada
+      secciones={secciones}
+      mensajeVacio="No hay nada."
+      onEditarPersonal={vi.fn()}
+      bloqueado={bloqueado}
+      motivoBloqueo={bloqueado ? "El cuadro del día ya fue cerrado." : null}
+    />,
+  );
+
+describe("la jornada distingue lo editable de lo que solo se mira", () => {
+  it("donde el departamento participa, la fila ofrece su personal", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(
+      screen.getByRole("button", { name: "Agregar personal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("donde no participa, la fila no ofrece nada", () => {
+    tabla([seccion({ acceso: "LECTURA" })]);
+
+    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
+  });
+
+  /**
+   * Es la que discrimina. Las dos anteriores pasarían con un botón que dependiera de
+   * cualquier otra cosa; esta exige que dependa **del acceso de la sección**, con las dos
+   * mitades en la misma tabla.
+   */
+  it("en la misma jornada conviven las dos, y solo una tiene botón", () => {
+    tabla([
+      seccion({ numero: 6, codigo: "ICNECU", acceso: "APORTA" }),
+      seccion({
+        numero: 1,
+        codigo: "FIJOS",
+        nombre: "Operativos de Control Fijos",
+        acceso: "LECTURA",
+        filas: [fila({ id: 2, identificador: "OCF-001-26-AGO-2026" })],
+      }),
+    ]);
+
+    expect(screen.getAllByRole("button", { name: "Agregar personal" })).toHaveLength(1);
+  });
+
+  it("el bloqueo apaga el botón y dice por qué, no lo esconde", () => {
+    // Un botón que desaparece obliga a preguntar por teléfono, que es el canal que este
+    // sistema existe para reemplazar.
+    tabla([seccion({ acceso: "ESCRITURA" })], true);
+
+    const boton = screen.getByRole("button", { name: "Agregar personal" });
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
+  });
+});
+
+/**
+ * ════════════════════════════════════════════════════════════════════════════════
+ * EL AVISO QUE OCUPA EL SITIO DE UNA NOTIFICACIÓN QUE NO EXISTE.
+ *
+ * El encargo era que el DMIT se enterara cuando DMIP Operativos registra un operativo que
+ * necesita a su gente. No hay subsistema de notificaciones —la campana no consulta nada—,
+ * así que el aviso vive en la jornada: un recuento arriba y una línea por fila.
+ *
+ * SE PRUEBA QUE LO DIGA CON PALABRAS Y CON EL NOMBRE INSTITUCIONAL, no con el código del
+ * enumerado: «Personal de Instrucción» y nunca «INSTRUCCION». Es regla 6 y es el defecto
+ * que `NOMBRE_AREA` se creó para cerrar.
+ * ════════════════════════════════════════════════════════════════════════════════
+ */
+describe("la jornada avisa de qué personal le toca poner", () => {
+  it("la fila que espera su gente lo dice, y con el nombre institucional", () => {
+    tabla([
+      seccion({
+        acceso: "APORTA",
+        filas: [fila({ areasPendientesDelRol: ["INSTRUCCION"] })],
+      }),
+    ]);
+
+    expect(
+      screen.getByText(/Falta Personal de Instrucción/),
+    ).toBeInTheDocument();
+  });
+
+  it("la fila que no espera nada no dice nada", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila()] })]);
+
+    expect(screen.queryByText(/^Falta /)).toBeNull();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. Una sección ajena no lleva botón, y tampoco debe llevar el
+   * aviso: el DMIT ve el formulario entero por decisión del negocio, pero el personal de
+   * ese formulario no es asunto suyo. El servidor ya lo devuelve vacío; esto lo fija.
+   */
+  it("en una sección de solo lectura no reclama personal", () => {
+    tabla([
+      seccion({
+        acceso: "LECTURA",
+        filas: [fila({ areasPendientesDelRol: [] })],
+      }),
+    ]);
+
+    expect(screen.queryByText(/^Falta /)).toBeNull();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN RENGLÓN POR PERSONA, COMO EN LAS OTRAS TRES PANTALLAS DEL CUADRO.
+ *
+ * Llegó a P-13 dos días después que a P-01, P-02 y P-04. Lo que aquí hay que proteger, y
+ * que en las otras no existía, es **la columna de acciones**: «Agregar personal» es del
+ * operativo, no de la persona, y repetirlo por renglón ofrecería tres botones que abren
+ * el mismo panel.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la jornada agrupa la fila por persona", () => {
+  it("dos asignados ocupan dos renglones, y el identificador se dice una vez", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(screen.getAllByText("ICNECU-001-26-AGO-2026")).toHaveLength(1);
+    expect(
+      screen.getByText("ICNECU-001-26-AGO-2026").closest("td"),
+    ).toHaveAttribute("rowspan", "2");
+  });
+
+  it("cada persona lleva su teléfono, y quien no tiene lo dice", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(screen.getByText("97 969 0786")).toBeInTheDocument();
+    // `telefono: null` es un caso real del maestro, no una hipótesis.
+    expect(screen.getByText("Sin teléfono")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA, y es propia de esta pantalla: si la acción se pintara en cada
+   * renglón habría un botón por persona, todos abriendo el mismo panel.
+   */
+  it("y la acción sigue siendo una sola, abarcando los dos renglones", () => {
+    tabla([seccion({ acceso: "APORTA" })]);
+
+    const boton = screen.getByRole("button", { name: "Agregar personal" });
+
+    expect(boton.closest("td")).toHaveAttribute("rowspan", "2");
+  });
+
+  it("un operativo sin nadie conserva su fila, que es la que lleva la alerta", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.getByText("ICNECU-001-26-AGO-2026")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Agregar personal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("con una sola persona no se emite rowspan", () => {
+    tabla([
+      seccion({
+        acceso: "APORTA",
+        filas: [
+          fila({
+            personal: [
+              {
+                funcionarioId: 1,
+                nombre: "YUNDA JESSICA",
+                telefono: "97 969 0786",
+                esResponsable: true,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+
+    expect(
+      screen.getByText("ICNECU-001-26-AGO-2026").closest("td"),
+    ).not.toHaveAttribute("rowspan");
+  });
+
+  it("la columna de teléfono está en la cabecera, tras la de personal", () => {
+    tabla([seccion()]);
+
+    const encabezados = screen
+      .getAllByRole("columnheader")
+      .map((celda) => celda.textContent);
+
+    expect(encabezados[2]).toBe("Personal");
+    expect(encabezados[3]).toBe("Teléfono");
+    expect(encabezados).toHaveLength(13);
+  });
+});
+
+describe("el banner dice el acceso con palabras, no con la ausencia de un botón", () => {
+  it("una sección editable lo declara", () => {
+    const { container } = tabla([seccion({ acceso: "ESCRITURA" })]);
+
+    expect(container).toHaveTextContent("personal editable");
+  });
+
+  it("el cupo del rol que aporta también se nombra", () => {
+    const { container } = tabla([seccion({ acceso: "APORTA" })]);
+
+    expect(container).toHaveTextContent("personal editable, con cupo");
+  });
+
+  it("una sección ajena dice que es de solo lectura", () => {
+    const { container } = tabla([seccion({ acceso: "LECTURA" })]);
+
+    expect(container).toHaveTextContent("solo lectura");
+  });
+
+  it("y el banner sigue llevando número y nombre en texto (regla 6)", () => {
+    const { container } = tabla([seccion()]);
+
+    expect(container).toHaveTextContent("6. Patrulla de Reacción Nocturna");
+  });
+});
+
+describe("P-13 no hereda lo que es de la Dirección", () => {
+  const jornada = {
+    cabecera: {
+      ordenTrabajo: "AMC-2026-AGO-26",
+      fecha: "2026-08-26",
+      fechaNatural: "miércoles 26 de agosto de 2026",
+      nroSemana: 35,
+      anioSemana: 2026,
+      estado: "APROBADO" as const,
+      totalOperativos: 1,
+      totalAlertas: 0,
+      formulariosSinCarga: 0,
+    },
+    secciones: [seccion({ acceso: "APORTA" }), seccion({
+      numero: 1,
+      codigo: "FIJOS",
+      nombre: "Operativos de Control Fijos",
+      acceso: "LECTURA",
+      filas: [fila({ id: 2, identificador: "OCF-001-26-AGO-2026" })],
+    })],
+  };
+
+  const montar = async () => {
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue(jornada);
+    render(<JornadaDiaPage />);
+    await screen.findByText("AMC-2026-AGO-26");
+  };
+
+  it("no ofrece exportar el PDF: es RN-44 y es de la Dirección", async () => {
+    await montar();
+
+    expect(screen.queryByRole("button", { name: /Exportar/i })).toBeNull();
+  });
+
+  it("no ofrece cerrar el cuadro", async () => {
+    await montar();
+
+    expect(screen.queryByRole("button", { name: /Cerrar cuadro/i })).toBeNull();
+  });
+
+  it("dice cuántos formularios puede tocar de los que ve", async () => {
+    // Regla 6 otra vez: la diferencia entre ver y poder no se deduce contando botones.
+    await montar();
+
+    expect(
+      screen.getByText(/1 de 2 formularios editables/),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * EL RECUENTO DE ARRIBA. Es lo que el DMIT ve al entrar sin haber mirado fila a fila, y
+   * lo que sustituye a la campana que no consulta nada.
+   */
+  it("resume cuántos operativos esperan su personal, y de qué área", async () => {
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
+      ...jornada,
+      secciones: [
+        seccion({
+          acceso: "APORTA",
+          filas: [
+            fila({ id: 10, areasPendientesDelRol: ["INSTRUCCION"] }),
+            fila({ id: 11, areasPendientesDelRol: ["INSTRUCCION"] }),
+          ],
+        }),
+      ],
+    });
+    render(<JornadaDiaPage />);
+    await screen.findByText("AMC-2026-AGO-26");
+
+    const resumen = screen.getByRole("status");
+    expect(resumen).toHaveTextContent(
+      "2 operativos esperan personal que a su departamento le toca asignar: Personal de Instrucción.",
+    );
+  });
+
+  it("sin nada pendiente no aparece ningún recuento", async () => {
+    // Un aviso permanente deja de ser un aviso. Si no falta personal, no se dice nada.
+    await montar();
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("la sección ajena se muestra entera, no se oculta ni se recorta", async () => {
+    // Es la decisión de negocio del 2026-08-26. Si alguien volviera a esconder lo ajeno,
+    // esta prueba lo diría, y la conversación volvería a la mesa en lugar de ocurrir en
+    // un commit.
+    await montar();
+
+    const tablaEnPantalla = screen.getByRole("table");
+    expect(
+      within(tablaEnPantalla).getByText("OCF-001-26-AGO-2026"),
+    ).toBeInTheDocument();
+  });
+});

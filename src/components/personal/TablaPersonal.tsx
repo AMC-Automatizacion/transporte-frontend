@@ -43,6 +43,16 @@ type TablaPersonalProps = {
   onSeleccionar: (funcionario: Funcionario) => void;
   onEditar: (funcionario: Funcionario) => void;
   onDarDeBaja: (funcionario: Funcionario) => void;
+  /**
+   * Si quien mira administra el maestro. Falso para los tres roles departamentales, que
+   * desde el 2026-08-27 consultan la ficha y anotan ausencias, pero no editan ni dan de
+   * baja.
+   *
+   * SE OCULTAN LOS BOTONES, NO SE APAGAN. Un botón apagado insinúa que en otro momento
+   * serviría, y a ese perfil no le servirá nunca: el servidor los cierra con su propio
+   * `@Roles`. Mismo criterio que el modo «solo personal» de P-02.
+   */
+  puedeAdministrar: boolean;
   mensajeVacio: string;
 };
 
@@ -54,6 +64,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onSeleccionar,
   onEditar,
   onDarDeBaja,
+  puedeAdministrar,
   mensajeVacio,
 }) => (
   <div className="overflow-x-auto">
@@ -139,13 +150,15 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
 
                 <td className="px-3 py-1 align-top">
                   <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs"
-                      onClick={() => onEditar(funcionario)}
-                    >
-                      Editar
-                    </button>
+                    {puedeAdministrar && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs"
+                        onClick={() => onEditar(funcionario)}
+                      >
+                        Editar
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost btn-xs"
@@ -153,19 +166,21 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                     >
                       Ausencias
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs text-error"
-                      onClick={() => onDarDeBaja(funcionario)}
-                      disabled={!funcionario.activo}
-                      title={
-                        funcionario.activo
-                          ? undefined
-                          : "Esta ficha ya está fuera del maestro."
-                      }
-                    >
-                      Dar de baja
-                    </button>
+                    {puedeAdministrar && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs text-error"
+                        onClick={() => onDarDeBaja(funcionario)}
+                        disabled={!funcionario.activo}
+                        title={
+                          funcionario.activo
+                            ? undefined
+                            : "Esta ficha ya está fuera del maestro."
+                        }
+                      >
+                        Dar de baja
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

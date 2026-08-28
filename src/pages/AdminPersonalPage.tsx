@@ -33,6 +33,8 @@ import PanelAusencias from "../components/personal/PanelAusencias.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
+import { rolUser } from "../config/env.ts";
+import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
   partirNombre,
@@ -79,6 +81,27 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const AdminPersonalPage = () => {
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * DOS PERFILES EN LA MISMA PANTALLA DESDE EL 2026-08-27.
+   *
+   * El administrador la usa entera. Los tres roles departamentales entran desde la
+   * bandeja del Cuadro a **consultar** y a anotar las ausencias de su gente: no dan de
+   * alta, no editan la ficha y no dan de baja.
+   *
+   * LO QUE NO PUEDEN HACER NO SE PINTA, y no se pinta apagado. Un botón deshabilitado
+   * insinúa que en otro momento serviría, y a este perfil no le servirá nunca: el
+   * servidor cierra esas tres escrituras con su propio `@Roles` de método.
+   *
+   * ESTO NO ES LA AUTORIZACIÓN, es la presentación. Quien decide es el servidor; si
+   * alguien llamara al endpoint a mano recibiría un 403 igualmente.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const { user } = useUser();
+  const puedeAdministrar = Boolean(
+    user?.rolCodes.includes(rolUser.rolAdministrador),
+  );
+
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
   const [personal, setPersonal] = useState<Funcionario[]>([]);
@@ -191,6 +214,28 @@ const AdminPersonalPage = () => {
   const coincidentes = useMemo(
     () => filtrarPersonal(personal, filtros),
     [personal, filtros],
+  );
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LAS ÁREAS DEL DESPLEGABLE SALEN DE LO QUE HAY, NO DEL ENUMERADO. PER-09, 27-AGO.
+   *
+   * Desde que el servidor acota el maestro a la dirección de quien consulta, a un rol
+   * departamental le llega **una sola área**. Seguir ofreciendo las cuatro dejaría tres
+   * opciones que vacían la tabla sin explicar por qué, y quien las pulsara concluiría que
+   * el sistema perdió a su gente.
+   *
+   * Se derivan del maestro **sin filtrar** —`personal`, no `coincidentes`—: si salieran de
+   * lo filtrado, elegir un área dejaría el desplegable con una sola opción y no habría
+   * forma de volver atrás.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const areasPresentes = useMemo(
+    () =>
+      (Object.keys(NOMBRE_AREA) as AreaPersonal[]).filter((area) =>
+        personal.some((funcionario) => funcionario.area === area),
+      ),
+    [personal],
   );
 
   const pagina0 = useMemo(
@@ -475,13 +520,15 @@ const AdminPersonalPage = () => {
                 ? "Cargando…"
                 : `${coincidentes.length} de ${personal.length} registros`}
             </span>
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
-              onClick={abrirDirectorio}
-            >
-              Nuevo funcionario
-            </button>
+            {puedeAdministrar && (
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={abrirDirectorio}
+              >
+                Nuevo funcionario
+              </button>
+            )}
           </div>
         </div>
 
@@ -515,12 +562,12 @@ const AdminPersonalPage = () => {
                 }}
               >
                 <option value="">Todas las áreas</option>
-                {Object.entries(NOMBRE_AREA).map(([valor, nombre]) => (
+                {areasPresentes.map((area) => (
                   <option
-                    key={valor}
-                    value={valor}
+                    key={area}
+                    value={area}
                   >
-                    {nombre}
+                    {NOMBRE_AREA[area]}
                   </option>
                 ))}
               </select>
@@ -595,6 +642,7 @@ const AdminPersonalPage = () => {
                 setAvisoFicha(null);
               }}
               onDarDeBaja={setPorDarDeBaja}
+              puedeAdministrar={puedeAdministrar}
               mensajeVacio={
                 cargando
                   ? "Cargando el maestro…"

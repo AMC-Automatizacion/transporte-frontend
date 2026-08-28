@@ -33,7 +33,7 @@ export const esquemaHorario = Yup.object().shape({
 
 /**
  * Los esquemas de cada pantalla se agregan en la etapa E10 de
- * docs/IMPLEMENTATION_GUIDE.md §12. Las validaciones del navegador existen para dar
+ * docs/implementacion/IMPLEMENTATION_GUIDE.md §12. Las validaciones del navegador existen para dar
  * respuesta inmediata, nunca como control efectivo: toda regla se verifica también
  * en el servidor. Ver docs/FASE5-diseno-interfaz.md §7.1.
  */

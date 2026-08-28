@@ -58,6 +58,26 @@ export const shellNavigationItems: NavigationItem[] = [
         allowedRoles: rolesDepartamentales,
       },
       {
+        /*
+          LA MISMA RUTA QUE en «Administración», y no hay duplicado para nadie: los
+          `allowedRoles` de las dos entradas son disjuntos, así que cada perfil la ve una
+          sola vez y en el sitio donde la usa. El administrador la sigue teniendo en su
+          grupo; los tres departamentos la tienen aquí, junto a lo que hacen a diario.
+        */
+        id: "cuadro-personal",
+        label: "Personal y disponibilidad",
+        path: "administracion/personal",
+        icon: "personal",
+        allowedRoles: rolesDepartamentales,
+      },
+      {
+        id: "cuadro-jornada",
+        label: "Jornada del Día",
+        path: "cuadro/jornada",
+        icon: "jornada",
+        allowedRoles: [rolUser.rolDmitInstructor],
+      },
+      {
         id: "cuadro-transporte",
         label: "Asignación de transporte",
         path: "cuadro/transporte",

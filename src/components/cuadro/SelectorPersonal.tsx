@@ -27,8 +27,30 @@
  * no está disponible y nunca de si es reposo médico o calamidad doméstica.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * EL TELÉFONO NO SE DIGITA (RN-34): viene del maestro y se muestra en el distintivo de
- * cada persona ya agregada.
+ * EL TELÉFONO NO SE DIGITA (RN-34): viene del maestro y viaja en el `title` del
+ * distintivo de cada persona ya agregada.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ESTÁ HECHO PARA TREINTA, NO PARA TRES. 2026-08-26.
+ *
+ * Quien usa esta pantalla es un operador de central que registra decenas de operativos al
+ * día, y un operativo de patrulla lleva más de treinta efectivos. Con un buscador que solo
+ * miraba el nombre y una lista de una columna, asignar treinta eran treinta viajes al
+ * ratón.
+ *
+ * Cuatro cosas, y todas van hacia lo mismo —no levantar las manos del teclado—:
+ *
+ * · **Filtro por área**, en AND con la búsqueda, con el conteo de cada una.
+ * · **`Enter` asigna** al primer visible elegible y limpia la búsqueda.
+ * · **«Asignar visibles»** vacía de una vez lo que el filtro dejó a la vista.
+ * · **La búsqueda mira nombre, área y cargo**, y compara sin tildes.
+ *
+ * LO ÚLTIMO ERA UN DEFECTO, NO UNA MEJORA. `texto.util.ts` existe justamente para esto
+ * y su cabecera lo dice con el ejemplo exacto: «sin esto, "redrovan" no encontraría
+ * "REDROVÁN" y el filtro parecería roto». `SelectorTokens` —el hermano, en el mismo
+ * formulario— sí la importaba; aquí no, y eran dos controles contiguos con dos
+ * comportamientos de búsqueda distintos.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useMemo, useState, type FC } from "react";
@@ -37,6 +59,9 @@ import {
   nombreDePersona,
   type PersonaElegible,
 } from "../../interfaces/Personal.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
+import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { normalizar } from "../../utils/texto.util.ts";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -66,44 +91,197 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   avisoRechazo,
 }) => {
   const [busqueda, setBusqueda] = useState("");
+  /** Área elegida en la fila de filtros. `null` es «Todas». */
+  const [area, setArea] = useState<AreaPersonal | null>(null);
+
+  /**
+   * Quien todavía no está asignado. Es la base de todo lo demás: de aquí salen los
+   * conteos por área y, tras aplicar los dos filtros, la lista visible.
+   */
+  const disponibles = useMemo(() => {
+    const yaAgregadas = new Set(
+      agregadas.map((persona) => persona.funcionarioId),
+    );
+
+    return candidatos.filter((persona) => !yaAgregadas.has(persona.id));
+  }, [candidatos, agregadas]);
+
+  /**
+   * Las áreas que de verdad hay entre los candidatos, con cuántos quedan en cada una.
+   *
+   * SE CUENTAN LOS DISPONIBLES, no todos los candidatos: el número baja según se asigna,
+   * y eso es exactamente lo que el operador necesita saber —«me faltan tres de Técnico»—.
+   * Un conteo fijo sobre el total diría lo mismo con la lista ya vacía.
+   *
+   * Y SE TOMAN DE LOS DATOS, no del enumerado completo: pintar «Instrucción (0)» en un formulario
+   * que no admite esa área es ofrecer un filtro que no filtra nada.
+   */
+  const areas = useMemo(() => {
+    const cuenta = new Map<AreaPersonal, number>();
+
+    for (const persona of disponibles) {
+      cuenta.set(persona.area, (cuenta.get(persona.area) ?? 0) + 1);
+    }
+
+    return [...cuenta.entries()].sort(([una], [otra]) =>
+      NOMBRE_AREA[una].localeCompare(NOMBRE_AREA[otra]),
+    );
+  }, [disponibles]);
 
   const visibles = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase();
-    const yaAgregadas = new Set(agregadas.map((persona) => persona.funcionarioId));
+    const texto = normalizar(busqueda);
 
-    return candidatos
-      .filter((persona) => !yaAgregadas.has(persona.id))
-      .filter((persona) =>
-        nombreDePersona(persona).toLowerCase().includes(texto),
-      );
-  }, [busqueda, candidatos, agregadas]);
+    return disponibles
+      .filter((persona) => area === null || persona.area === area)
+      .filter((persona) => {
+        if (texto === "") return true;
+
+        /*
+          SE BUSCA SOBRE LO QUE LA FILA ENSEÑA, y hasta hoy solo sobre el nombre: cada
+          fila muestra área y cargo, pero escribir «operativos» o «supervisor» no
+          encontraba nada. El marcador decía «Buscar por apellido…» y era la única parte
+          honesta del control.
+
+          El área entra dos veces —el código del enumerado y su nombre en español— porque
+          el operador puede escribir cualquiera de los dos y ninguno es más correcto.
+        */
+        const donde = normalizar(
+          [
+            nombreDePersona(persona),
+            persona.area,
+            NOMBRE_AREA[persona.area],
+            persona.cargo ?? "",
+          ].join(" "),
+        );
+
+        return donde.includes(texto);
+      });
+  }, [busqueda, area, disponibles]);
+
+  /** Los que «Asignar visibles» agregaría: los de la lista que además pueden salir. */
+  const asignables = useMemo(
+    () => visibles.filter((persona) => persona.elegible),
+    [visibles],
+  );
+
+  /**
+   * ASIGNA EL PRIMER ELEGIBLE Y LIMPIA LA BÚSQUEDA.
+   *
+   * `preventDefault` no es opcional: sin él, `Enter` en un `input` dentro de un `<form>`
+   * **envía el formulario** con el operativo a medio capturar. Está advertido en
+   * `SelectorTokens.alTeclear`, que resolvió lo mismo en este mismo formulario; se
+   * replica el patrón en lugar de inventar otro.
+   *
+   * SOLO ELEGIBLES. Tomar el primero de la lista sin mirar asignaría a quien el servidor
+   * acaba de decir que no puede salir, y el rechazo llegaría después, al guardar.
+   */
+  const alTeclear = (evento: React.KeyboardEvent<HTMLInputElement>) => {
+    if (deshabilitado || evento.key !== "Enter") return;
+
+    evento.preventDefault();
+
+    const primero = asignables[0];
+    if (!primero) return;
+
+    onAgregar(primero);
+    setBusqueda("");
+  };
+
+  /** Agrega de una vez lo que el filtro dejó a la vista. No duplica: salen de `visibles`. */
+  const asignarVisibles = () => {
+    for (const persona of asignables) onAgregar(persona);
+  };
+
+  const quitarTodos = () => {
+    for (const persona of agregadas) onRetirar(persona.funcionarioId);
+  };
 
   return (
     <div className="flex flex-col gap-2">
-      <label
-        className="label"
-        htmlFor="busquedaPersonal"
-      >
-        <span className="label-text font-medium">Personal asignado</span>
-      </label>
+      {/*
+        LA ETIQUETA LLEVA LA CUENTA, y no es adorno: con la bandeja acotada a cuatro filas
+        el resto queda fuera de la vista, así que «cuántos llevo» dejó de poder contarse
+        mirando. `aria-live="polite"` lo anuncia al asignar y al retirar sin interrumpir
+        lo que el lector de pantalla esté diciendo.
+      */}
+      <div className="flex items-center justify-between gap-2">
+        <label
+          className="label"
+          htmlFor="busquedaPersonal"
+        >
+          <span className="label-text font-medium">Personal asignado</span>
+        </label>
 
+        <span className="flex items-center gap-2">
+          {agregadas.length > 0 && (
+            <span
+              aria-live="polite"
+              className="badge badge-primary badge-sm"
+            >
+              {agregadas.length} asignados
+            </span>
+          )}
+
+          {agregadas.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={deshabilitado}
+              onClick={quitarTodos}
+            >
+              Quitar todos
+            </button>
+          )}
+        </span>
+      </div>
+
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LA BANDEJA TIENE TOPE DESDE EL 2026-08-26. D-2.
+
+        No lo tenía, y ése era el defecto: con más de treinta asignados —el caso real
+        declarado— eran treinta distintivos apilados que empujaban hacia abajo todo lo que
+        sigue, **incluido el botón de registrar**, que se iba de la vista.
+
+        Un distintivo mide 24 px y con `gap-2` una fila ocupa 32 px: `max-h-32` deja ver
+        cuatro filas y el resto se desplaza dentro de la caja. Se eligió esa clase porque
+        **ya existe** en el proyecto —`SelectorTokens` la usa para su lista—; dos filas
+        justas habrían pedido una altura que no está en el inventario (regla 1).
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
       {agregadas.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
           {agregadas.map((persona) => (
+            /*
+              EL TELÉFONO SALE DEL ANCHO Y SE VA AL `title`. RN-34 lo llama dato de
+              consulta, no de identificación: quien busca a alguien en esta bandeja lo
+              busca por el nombre. Dentro del distintivo duplicaba su ancho, y con treinta
+              distintivos eso es la diferencia entre dos filas y cinco.
+
+              Va acompañado del nombre completo, no solo, para que el `title` se sostenga
+              por sí mismo al leerlo.
+            */
             <span
               key={persona.funcionarioId}
               className="badge badge-primary gap-2"
+              title={
+                persona.telefono
+                  ? `${persona.nombre} · ${persona.telefono}`
+                  : persona.nombre
+              }
             >
               {persona.nombre}
-              {persona.telefono && (
-                <span className="opacity-80">{persona.telefono}</span>
-              )}
               <button
                 type="button"
                 aria-label={`Retirar a ${persona.nombre}`}
                 disabled={deshabilitado}
                 onClick={() => onRetirar(persona.funcionarioId)}
-                className="btn btn-ghost btn-xs"
+                /*
+                  `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
+                  `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
+                  táctil, y aquí son treinta objetivos de unos 16 px.
+                */
+                className="btn btn-ghost btn-sm"
               >
                 ×
               </button>
@@ -127,13 +305,113 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         id="busquedaPersonal"
         type="search"
         className="input input-bordered w-full"
-        placeholder="Buscar por apellido…"
+        /*
+          EL MARCADOR DICE LO QUE EL FILTRO HACE. Decía «Buscar por apellido…» mientras
+          buscaba solo por nombre y la fila enseñaba área y cargo: era cierto y por eso
+          nadie probaba a escribir «supervisor».
+        */
+        placeholder="Buscar por apellido, unidad o cargo…"
         value={busqueda}
         disabled={deshabilitado}
         onChange={(e) => setBusqueda(e.target.value)}
+        onKeyDown={alTeclear}
       />
 
-      <div className="max-h-48 overflow-y-auto rounded-box border border-base-300">
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        FILTRO POR ÁREA Y ASIGNACIÓN EN BLOQUE.
+
+        Una patrulla se compone por áreas —RN-31 y RN-32 lo dicen: un inspector general,
+        uno técnico, y en la nocturna alguien de Instrucción—, así que «enséñame los de
+        Técnico» es la pregunta que el operador se hace de verdad, y hasta hoy tenía que
+        responderla leyendo cuarenta filas.
+
+        SE COMBINA EN AND CON LA BÚSQUEDA. Elegir un área no borra lo escrito, y escribir
+        no borra el área: son dos cortes del mismo conjunto y quien los usa espera que se
+        acumulen.
+
+        «ASIGNAR VISIBLES» CUENTA SOLO A LOS ELEGIBLES, y por eso su número puede ser
+        menor que el del pie. Si contara a todos, prometería asignar a quien el servidor
+        va a rechazar.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {!cargando && areas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={area === null}
+            disabled={deshabilitado}
+            onClick={() => setArea(null)}
+            className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
+          >
+            Todas ({disponibles.length})
+          </button>
+
+          {areas.map(([codigo, cuantos]) => (
+            <button
+              key={codigo}
+              type="button"
+              aria-pressed={area === codigo}
+              disabled={deshabilitado}
+              onClick={() => setArea(area === codigo ? null : codigo)}
+              className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
+            >
+              {NOMBRE_AREA[codigo]} ({cuantos})
+            </button>
+          ))}
+
+          <button
+            type="button"
+            disabled={deshabilitado || asignables.length === 0}
+            onClick={asignarVisibles}
+            className="btn btn-sm btn-outline"
+          >
+            Asignar visibles ({asignables.length})
+          </button>
+        </div>
+      )}
+
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LA LISTA ERA UNA VENTANA DE TRES FILAS PARA CUARENTA PERSONAS. D-3.
+
+        `max-h-48` en una sola columna, con filas de hasta tres renglones porque el motivo
+        que redacta el servidor es una frase larga. Medido: la fila con motivo ocupa 72 px
+        y la simple 54. En 192 px cabían **tres personas**, y asignar treinta obligaba a
+        desplazar decenas de veces dentro de una caja de dos dedos de alto.
+
+        Dos cambios, y el primero es el que más rinde:
+
+        · VARIAS COLUMNAS. El campo tenía el ancho disponible y no lo usaba. Solo eso subió
+          de 3 personas visibles a 9.
+        · `max-h-80` en lugar de `max-h-48`.
+
+        `max-h-80` **no estaba en el proyecto**: los tres valores en uso eran 32, 48 y
+        `full`. Se consultó antes de escribirla, como pide la regla 1, y queda anotada en
+        el inventario de FASE5 §2.2.
+
+        ─────────────────────────────────────────────────────────────────────────────
+        DOS COLUMNAS, NO TRES, DESDE EL 2026-08-27. Y el número no es una preferencia.
+
+        El campo bajó a media fila de la rejilla para dejarle sitio a Instituciones, así
+        que la caja pasó de 1760 a 874 px. Medido a 1904 px con la hoja compilada:
+
+          · a TRES columnas la celda queda en 291 px y el motivo del servidor pasa a
+            **tres renglones**, que es el defecto que D-3 vino a corregir.
+          · a DOS columnas la celda mide 436 px y el motivo ocupa **dos renglones**,
+            exactamente los mismos que ocupaba con el campo a fila entera.
+
+        El precio está medido y se acepta: de doce candidatos se ven **6 sin desplazar**
+        en lugar de 9. Lo compensan el buscador, los filtros por área y «Asignar visibles»,
+        que es para lo que existen. Subir la caja a `max-h-96` habría sido una clase nueva,
+        y la regla 1 no la admite sin decidirla.
+
+        LA REJILLA VA DENTRO Y NO EN EL CONTENEDOR. Los dos mensajes —«Consultando…» y
+        «No hay personal que coincida»— son texto de una línea, y como celdas de rejilla
+        quedarían encajonados en un tercio del ancho.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      <div className="max-h-80 overflow-y-auto rounded-box border border-base-300">
         {cargando && (
           <p className="px-3 py-2 text-sm text-base-content/70">
             Consultando personal disponible…
@@ -146,37 +424,77 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           </p>
         )}
 
-        {!cargando &&
-          visibles.map((persona) => (
-            <button
-              key={persona.id}
-              type="button"
-              disabled={deshabilitado || !persona.elegible}
-              // El motivo también en `title`: en una lista larga es lo que se lee al
-              // pasar por encima, sin tener que buscar la línea correspondiente.
-              title={persona.motivo ?? undefined}
-              onClick={() => onAgregar(persona)}
-              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
-            >
-              <span className="text-sm font-medium">
-                {nombreDePersona(persona)}
-              </span>
-              <span className="text-xs text-base-content/70">
-                {persona.area}
-                {persona.cargo ? ` · ${persona.cargo}` : ""}
-              </span>
-              {/*
+        {!cargando && visibles.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2">
+            {visibles.map((persona) => (
+              <button
+                key={persona.id}
+                type="button"
+                disabled={deshabilitado || !persona.elegible}
+                /*
+                `aria-disabled` SOLO EN EL NO ELEGIBLE, y no en el bloqueado por la
+                ventana. `disabled` ya lo apaga para todos; esto distingue **por qué**
+                está apagado, que es lo que el lector de pantalla necesita para no
+                confundir «no puede salir hoy» con «el formulario está cerrado».
+
+                Sigue siendo un `<button>`: convertirlo en `div` lo sacaría del tabulador
+                y quien navega con teclado dejaría de poder recorrer la lista.
+              */
+                aria-disabled={!persona.elegible || undefined}
+                // El motivo también en `title`: en una lista larga es lo que se lee al
+                // pasar por encima, sin tener que buscar la línea correspondiente.
+                title={persona.motivo ?? undefined}
+                onClick={() => onAgregar(persona)}
+                className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
+              >
+                <span className="text-sm font-medium">
+                  {nombreDePersona(persona)}
+                </span>
+                {/*
+                  EL ÁREA, TRADUCIDA. Hasta el 2026-08-27 aquí se pintaba
+                  `persona.area` en crudo —«INSTRUCCION»— mientras el botón de filtro
+                  de unas líneas más arriba decía «Instrucción». Con los nombres
+                  largos la incoherencia dejó de ser un detalle.
+
+                  La BÚSQUEDA sigue cubriendo las dos formas a propósito: quien
+                  teclea «operativos» y quien teclea «unidad» encuentran lo mismo.
+                */}
+                <span className="text-xs text-base-content/70">
+                  {NOMBRE_AREA[persona.area]}
+                  {persona.cargo ? ` · ${persona.cargo}` : ""}
+                </span>
+                {/*
                 PV-37. El motivo del servidor se muestra TAL CUAL y con el nombre que él
                 redacta: «SOSA BARZOLA JOSE LUIS ya está asignada al operativo
                 OCF-001-12-AGO-2026 de 08H00 A 14H30, que se cruza con este horario».
                 Reescribirlo aquí duplicaría la regla y las dos versiones se separarían.
               */}
-              {!persona.elegible && persona.motivo && (
-                <span className="text-xs text-warning">{persona.motivo}</span>
-              )}
-            </button>
-          ))}
+                {!persona.elegible && persona.motivo && (
+                  <span className="text-xs text-warning">{persona.motivo}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/*
+        EL PIE DICE CUÁNTO SE ESTÁ VIENDO Y CÓMO SEGUIR SIN EL RATÓN.
+
+        «X de Y» hace visible que hay un filtro puesto: con la lista acotada a 320 px, una
+        búsqueda que deja fuera a treinta personas se parece mucho a una lista vacía.
+
+        La pista del teclado va aquí y no en el marcador porque el marcador desaparece en
+        cuanto se escribe la primera letra, que es justo cuando `Enter` empieza a servir.
+      */}
+      {!cargando && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/70">
+          <span>
+            {visibles.length} de {candidatos.length} efectivos
+          </span>
+          <span>↵ asigna el primer elegible</span>
+        </div>
+      )}
     </div>
   );
 };

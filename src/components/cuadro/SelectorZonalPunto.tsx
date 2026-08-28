@@ -275,6 +275,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       {puntoSeleccionado === OPCION_ADICIONALES && (
         <>
           <input
+            id="puntoLibre"
             type="text"
             className="input input-bordered mt-2 w-full"
             placeholder="Escriba el punto de encuentro"
@@ -338,6 +339,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       {tipoSeleccionado === OPCION_ADICIONALES && (
         <>
           <input
+            id="tipoLibre"
             type="text"
             className="input input-bordered mt-2 w-full"
             placeholder="Escriba el tipo de control"

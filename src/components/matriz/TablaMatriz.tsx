@@ -40,6 +40,7 @@ const COLUMNAS = [
   "Identificador",
   "Horario",
   "Personal",
+  "Teléfono",
   "Zonal",
   "Punto",
   "Tipo",
@@ -129,37 +130,113 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
   </>
 );
 
-const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => (
-  <tr className="hover:bg-info/10">
-    <td className="px-3 py-1 align-top font-mono text-xs font-semibold">
-      {fila.identificador}
-    </td>
-    <td className="px-3 py-1 align-top">
-      {fila.horario}
-      {fila.esNocturno && (
-        <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
-      )}
-    </td>
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN RENGLÓN POR PERSONA, COMO EN EL EXCEL DEL QUE NACE ESTE CUADRO. 2026-08-27.
+ *
+ * Un operativo con dos asignados ocupa dos renglones: nombre y teléfono tienen uno cada
+ * uno, y **todo lo demás es una sola celda que los abarca** con `rowSpan`, porque es del
+ * operativo y no de la persona. Así se lee en el instrumento aprobado, y así queda claro
+ * a quién corresponde cada número: con los nombres unidos por coma y los teléfonos
+ * unidos por coma, emparejarlos era contar con el dedo.
+ *
+ * SIN NADIE ASIGNADO SIGUE HABIENDO UNA FILA, con la celda de personal vacía: es la que
+ * lleva el Amarillo de Alerta de ALV-01. Un operativo sin personal es el que más falta
+ * hace ver.
+ *
+ * `rowSpan` SOLO SE EMITE CON MÁS DE UN RENGLÓN. Con uno —la mayoría de las filas— el
+ * marcado queda idéntico al de antes de este cambio.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
+  const personas =
+    fila.personal.length > 0
+      ? fila.personal
+      : [{ funcionarioId: 0, nombre: "", telefono: null, esResponsable: false }];
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="personal"
+  const abarca = personas.length > 1 ? personas.length : undefined;
+
+  return (
+    <>
+      {personas.map((persona, indice) => (
+        <tr
+          key={persona.funcionarioId || "sin-personal"}
+          className="hover:bg-info/10"
+        >
+          {indice === 0 && (
+            <>
+              <td
+                className="px-3 py-1 align-top font-mono text-xs font-semibold"
+                rowSpan={abarca}
+              >
+                {fila.identificador}
+              </td>
+              <td
+                className="px-3 py-1 align-top"
+                rowSpan={abarca}
+              >
+                {fila.horario}
+                {fila.esNocturno && (
+                  <span className="badge badge-ghost badge-xs ml-2">
+                    Nocturno
+                  </span>
+                )}
+              </td>
+            </>
+          )}
+
+          {/*
+            LA CELDA DE PERSONAL NO LLEVA `rowSpan`: es la que se parte.
+            Conserva su `CeldaAlerta` porque ALV-01 se emite cuando NO hay nadie, y
+            entonces hay un solo renglón. El responsable se sigue distinguiendo.
+          */}
+          <CeldaAlerta
+            alertas={fila.alertas}
+            campo="personal"
+          >
+            {persona.nombre
+              ? persona.esResponsable
+                ? `${persona.nombre} (R)`
+                : persona.nombre
+              : null}
+          </CeldaAlerta>
+
+          {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
+          <td className="px-3 py-1 align-top whitespace-nowrap font-mono text-xs">
+            {persona.nombre
+              ? (persona.telefono ?? "Sin teléfono")
+              : ""}
+          </td>
+
+          {indice === 0 && (
+            <RestoDeLaFila
+              fila={fila}
+              abarca={abarca}
+            />
+          )}
+        </tr>
+      ))}
+    </>
+  );
+};
+
+/** Lo que es del operativo y no de la persona: una celda que abarca los renglones. */
+const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
+  fila,
+  abarca,
+}) => (
+  <>
+    <td
+      className="px-3 py-1 align-top"
+      rowSpan={abarca}
     >
-      {fila.personal.length > 0
-        ? fila.personal
-            .map((persona) =>
-              // El responsable de la patrulla se distingue del resto del personal.
-              persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre,
-            )
-            .join(", ")
-        : null}
-    </CeldaAlerta>
-
-    <td className="px-3 py-1 align-top">{fila.zonales.join(", ")}</td>
+      {fila.zonales.join(", ")}
+    </td>
 
     <CeldaAlerta
       alertas={fila.alertas}
       campo="puntoEncuentro"
+      rowSpan={abarca}
     >
       {fila.puntoEncuentro || null}
     </CeldaAlerta>
@@ -167,15 +244,22 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => (
     <CeldaAlerta
       alertas={fila.alertas}
       campo="tipoControl"
+      rowSpan={abarca}
     >
       {fila.tipoControl || null}
     </CeldaAlerta>
 
-    <td className="px-3 py-1 align-top">{fila.instituciones.join(", ")}</td>
+    <td
+      className="px-3 py-1 align-top"
+      rowSpan={abarca}
+    >
+      {fila.instituciones.join(", ")}
+    </td>
 
     <CeldaAlerta
       alertas={fila.alertas}
       campo="conductor"
+      rowSpan={abarca}
     >
       {fila.conductor}
     </CeldaAlerta>
@@ -183,11 +267,15 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => (
     <CeldaAlerta
       alertas={fila.alertas}
       campo="placa"
+      rowSpan={abarca}
     >
       {fila.placa}
     </CeldaAlerta>
 
-    <td className="px-3 py-1 align-top">
+    <td
+      className="px-3 py-1 align-top"
+      rowSpan={abarca}
+    >
       <span
         className={`badge badge-sm ${colorEstado(
           nombreEstadoTransporte[fila.estadoTransporte],
@@ -200,10 +288,11 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => (
     <CeldaAlerta
       alertas={fila.alertas}
       campo="observaciones"
+      rowSpan={abarca}
     >
       {fila.observaciones}
     </CeldaAlerta>
-  </tr>
+  </>
 );
 
 export default TablaMatriz;

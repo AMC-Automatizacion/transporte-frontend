@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
+import Iconos from "../components/common/Iconos.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
@@ -864,7 +865,17 @@ const MisOperativosPage = () => {
                       : undefined)
                   }
                 >
-                  Retirar
+                  {/*
+                    EL ICONO ACOMPAÑA, NO SUSTITUYE (regla 13). El rótulo se queda: un
+                    botón que solo fuera un dibujo obligaría a adivinar, y en la fila de
+                    al lado «Editar» y «Adicional» son palabras.
+
+                    SIN `aria-label` y sin color propio: FontAwesome ya pone
+                    `aria-hidden`, y el rojo lo pone `text-error` del botón, que el icono
+                    hereda por `currentColor`.
+                  */}
+                  <Iconos nombre="eliminar" />
+                  Eliminar
                 </button>
               </div>
               );
@@ -892,9 +903,9 @@ const MisOperativosPage = () => {
       {/* Caso 2 del plan: la confirmación nombra el operativo, no pregunta en abstracto. */}
       <ModalConfirmacion
         abierto={porRetirar !== null}
-        titulo="¿Retirar este operativo?"
+        titulo="¿Eliminar este operativo?"
         mensaje={porRetirar ? descripcionDelRetiro(porRetirar) : ""}
-        textoSi="Sí, retirar"
+        textoSi="Sí, eliminar"
         textoNo="Cancelar"
         procesando={procesando}
         onConfirmar={() => void confirmarRetiro()}

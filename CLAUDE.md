@@ -100,7 +100,21 @@ src/
 
 ---
 
-## 5. Las doce pantallas
+## 5. Las trece pantallas
+
+> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día de
+> **DMIT Instrucción**: los nueve formularios con el diseño de la matriz, el personal
+> editable solo donde su rol tiene fila en `t_formulario_rol`, y el resto en lectura.
+>
+> **No es P-04 ni la sustituye, y no comparte con ella ni un componente.** La matriz sigue
+> siendo del Director, con su exportación y su cierre; P-13 no tiene ninguna de las dos, y
+> su endpoint `GET /jornada/:fecha` **no tiene ruta de exportación**. Son dos pantallas con
+> dos permisos, y compartir piezas sería por donde se colara una regresión en la que más se
+> restringe.
+>
+> **Amplía el alcance de lectura del DMIT de cuatro formularios a nueve**, que es una
+> excepción a PER-02 tomada por el negocio con RN-48 sobre la mesa. Está documentada en
+> `docs/FASE2-documentacion-funcional.md` §4.4.
 
 > **Y la duodécima llegó el 2026-08-20: `/administracion/flota`.** No trajo backend: los ocho
 > endpoints de `/administracion/conductores` y `/administracion/vehiculos` existían desde M-17 y
@@ -117,10 +131,11 @@ src/
 | `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
 | `/cuadro/mis-operativos` | Mis operativos | Ídem |
 | `/cuadro/transporte` | Asignación de transporte | DAF |
+| `/cuadro/jornada` | Jornada del Día | **Solo DMIT Instrucción** |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
-| `/administracion/personal` | Personal y disponibilidad | Administrador |
+| `/administracion/personal` | Personal y disponibilidad | Administrador. Desde el 2026-08-27 también los tres departamentales, **en consulta y para las ausencias de su dirección** (PER-09); aparece además en la bandeja del Cuadro |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
@@ -225,6 +240,32 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > (`faFolderOpen`), y de los 25 nombres del mapa **20 son residuo de Instrucción**.
     > Está reportado, no corregido: tocarlo mueve la barra lateral y el panel de perfil.
 
+14. **El registro de operativo se percibe corto, o no se usa.** Añadida el 2026-08-26, del
+    rediseño de P-01. La meta declarada es registrar un operativo en dos o tres minutos, y quien lo
+    hace es un operador de central **decenas de veces al día**: se optimiza para repetición y
+    teclado, no para primera visita. Hoy la pantalla obliga a desplazarse hasta el botón porque el
+    formulario convive con la fecha de la jornada, dos avisos y la tabla de la sesión.
+
+    | Regla | Qué significa |
+    |---|---|
+    | **Tres grupos, no una sábana** | Los campos van agrupados y rotulados con `app-section-heading`: `01 · DATOS DEL OPERATIVO`, `02 · PERSONAL ASIGNADO`, `03 · COORDINACIÓN`. Son subtítulos: **no** abren un `<h1>` nuevo |
+    | **La etiqueta del formulario se acorta, el número no** | El nombre completo va en `title`; la etiqueta visible se recorta. Las nueve etiquetas largas empujan el ancho y en tablet parten los tabs en dos filas. El número **siempre** se pinta: es el equivalente textual del banner (regla 6) |
+    | **Para elegir personal se usa `SelectorTokens`** | No se escribe otro selector. Es el caso que lo originó: se asignan **más de 30** efectivos y con lista plana no hay señal de lo ya elegido. Buscador por **apellido, unidad o cargo** —no solo apellido—, filtros por área con su conteo, «Asignar visibles (n)», y `Enter` que asigna el primer elegible visible |
+    | **La bandeja de asignados tiene alto acotado** | Con desplazamiento propio. Treinta asignados no estiran la página; ese estiramiento es el defecto que se está corrigiendo |
+    | **Quien no puede ser convocado se muestra, no se oculta** | Deshabilitado y **con su motivo en palabras** —sin ficha, ausencia, tope de salidas pesadas (RN-25), descanso tras patrulla (RN-24)—. Ocultarlo produce la misma sorpresa que `ficha: null` produjo en P-07 |
+    | **La duración del horario es un campo calculado** | `badge badge-ghost badge-sm`, nunca un `input` deshabilitado (regla 5). Sale de `horario.util.ts`; no se escribe otro cálculo. El **cruce de medianoche se informa**, no se invalida |
+    | **El estado del envío se lee sin color** | Antes del botón, el resumen dice qué falta —«Falta horario, zonal, punto de encuentro»— o que está listo, en `role="status"`. El distintivo lleva el texto dentro (regla 6) |
+    | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts`; el personal asignado **no** es obligatorio |
+
+    > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` y `progress` no
+    > están en el inventario de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite
+    > excepciones por comodidad: **hasta que se amplíe el inventario, el pie va al final del panel**
+    > y el avance se muestra solo con el distintivo. Ampliarlo se decide, no se supone.
+
+    > **Reordenar el pie no unifica las dos varas.** `bloqueado` y `bloqueadoParaAdicional` siguen
+    > separadas (regla 11): al mover los botones es tentador dejar una sola condición, y eso
+    > cerraría la puerta que el negocio pidió abrir para `OCAPMO`.
+
 ---
 
 ## 7. Autenticación
@@ -323,9 +364,10 @@ una a la otra.
 | Necesito | Archivo |
 |---|---|
 | **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de las reglas 2 y 13 |
-| Guía de implementación y orden de pantallas | `docs/IMPLEMENTATION_GUIDE.md` §12 |
+| Guía de implementación y orden de pantallas | `docs/implementacion/IMPLEMENTATION_GUIDE.md` §12 |
 | Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
 | Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
+| **Rediseño de P-01: estructura, personal y pie de acción** | **`docs/handoff_registro_operativo/ANALISIS-codigo.md`** — origen de la regla 14. El prototipo que acompaña es **referencia**: sus hexadecimales y estilos en línea **no se llevan al código** |
 | Contratos de API | `docs/FASE4-arquitectura-tecnica.md` §8 |
 | Reglas de negocio | `docs/FASE2-documentacion-funcional.md` §8 |
 
@@ -348,3 +390,8 @@ una a la otra.
 6. Cabecera de comentario por archivo.
 7. Commits cortos, en español, estilo convencional. **Nunca atribuyas a Claude ni a IA.**
 8. Antes de terminar: `npm test`, `npm run lint` y `npm run build` con código de salida 0.
+9. **Un prototipo externo no es una fuente de estilo.** Los que llegan de fuera del repositorio
+   traen hexadecimales a mano, fuentes remotas y estilos en línea: se leen por su **estructura,
+   orden, densidad y comportamiento**, y se implementan con las clases del inventario, las
+   variables del tema y Montserrat local. Si una composición del prototipo parece exigir una clase
+   nueva, **avisa antes de escribirla** (regla 1); no la introduzcas porque el prototipo la tenga.
