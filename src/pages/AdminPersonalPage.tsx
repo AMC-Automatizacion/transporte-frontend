@@ -32,8 +32,9 @@ import ModalFuncionario, {
 import PanelAusencias from "../components/personal/PanelAusencias.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
+import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
-import { rolUser } from "../config/env.ts";
+import { rolUser, type RolDepartamental } from "../config/env.ts";
 import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
@@ -73,7 +74,7 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
  *
  * Lo que NO cambia, porque `CLAUDE.md` §7 lo exige: **el maestro sigue administrándose
  * igual aunque Auth no responda**. La ventana del directorio lleva siempre la salida
- * «Registrar a mano», y `POST /administracion/personal` no toca Auth por ningún lado.
+ * «Crear Funcionario Operativo», y `POST /administracion/personal` no toca Auth por ningún lado.
  *
  * El directorio se sigue pidiendo **solo cuando hace falta** —al abrir la ventana, no al
  * entrar a la pantalla— y se conserva en memoria: la segunda vez la ventana abre sin
@@ -99,8 +100,31 @@ const AdminPersonalPage = () => {
    */
   const { user } = useUser();
   const puedeAdministrar = Boolean(
-    user?.rolCodes.includes(rolUser.rolAdministrador),
+    user?.rolCodes.includes(rolUser.rolAdministradorDmip),
   );
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUE DIRECCIONES GESTIONA QUIEN ESTA MIRANDO. 2026-09-01.
+   *
+   * SE PREGUNTA AL SERVIDOR, Y ANTES SE DEDUCIA AQUI. La deduccion era
+   * `DIRECCIONES_CON_PERSONAL.find((d) => rolCodes.includes(d))`, que acierta para un rol
+   * departamental —el rol **es** la direccion— y devuelve **undefined** para un
+   * administrador, que no es ninguna: administra unas cuantas.
+   *
+   * Con la administracion repartida eso dejaba al de Instruccion con un formulario que
+   * nacia en DMIP Operativos y un 403 al guardar, sin explicacion. El reparto vive en
+   * `t_rol_direccion` y copiarlo aqui crearia una segunda fuente que se separaria de la
+   * primera en cuanto alguien reorganizara un departamento.
+   *
+   * NACE VACIA Y NO CON TODAS. Mientras la respuesta no llega no se ofrece ninguna: una
+   * lista completa por omision haria que el primer alta cayera en la direccion equivocada
+   * si alguien fuera mas rapido que la red.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [direccionesQueGestiona, setDireccionesQueGestiona] = useState<
+    RolDepartamental[]
+  >([]);
 
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
@@ -147,8 +171,14 @@ const AdminPersonalPage = () => {
     setCargando(true);
 
     try {
-      const fichas = await PersonalService.listar(true);
+      // Las dos juntas: la pantalla no sirve sin el maestro, y el alta no sirve sin saber
+      // en que direcciones se puede escribir.
+      const [fichas, direcciones] = await Promise.all([
+        PersonalService.listar(true),
+        PersonalService.direccionesQueGestiona(),
+      ]);
       setPersonal(fichas);
+      setDireccionesQueGestiona(direcciones);
       setAviso(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -334,8 +364,8 @@ const AdminPersonalPage = () => {
    * Cerrar la ficha: si el alta nació del directorio, se **vuelve** a él.
    *
    * Quien se equivocó de persona quiere elegir otra, no volver al maestro y empezar de
-   * cero. Al editar una ficha existente, o al haber entrado por «Registrar a mano», no hay
-   * directorio al que volver.
+   * cero. Al editar una ficha existente, o al haber entrado por «Crear Funcionario Operativo»,
+   * no hay directorio al que volver.
    */
   const cerrarFicha = useCallback(() => {
     const veniaDelDirectorio = precarga !== null;
@@ -671,8 +701,10 @@ const AdminPersonalPage = () => {
         Se monta solo cuando se está eligiendo, de modo que `MarcoModal` y la ventana de la
         ficha nunca coexisten. Ver `crearFichaDesdeAuth`.
       */}
+      {/* Esta pantalla crea FICHAS. P-11 usa el mismo modal con `PARA_CUENTA`. */}
       <ModalDirectorioAuth
         abierto={eligiendoDeAuth}
+        proposito={PARA_FICHA}
         personas={directorio}
         disponible={directorioDisponible}
         motivo={motivoDirectorio}
@@ -702,6 +734,7 @@ const AdminPersonalPage = () => {
         abierto={creando || editando !== null}
         funcionario={editando}
         precarga={precarga}
+        direccionesQueGestiona={direccionesQueGestiona}
         guardando={procesando}
         aviso={avisoFicha}
         onGuardar={(valores) => void guardarFicha(valores)}

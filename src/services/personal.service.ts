@@ -24,6 +24,7 @@ import type {
   RegistrarAusencia,
 } from "../interfaces/Personal";
 import type { RespuestaDirectorio } from "../interfaces/DirectorioAuth";
+import type { RolDepartamental } from "../config/env.ts";
 
 export interface ConsultaElegibles {
   formulario: string;
@@ -64,6 +65,29 @@ const listar = async (incluirInactivos = false): Promise<Funcionario[]> => {
   const { data } = await httpClient.get<Funcionario[]>(
     "/administracion/personal",
     { params: incluirInactivos ? { incluirInactivos: "true" } : undefined },
+  );
+  return data;
+};
+
+/**
+ * `GET /administracion/personal/direcciones`. Las que quien pregunta puede gestionar.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * NO SE DEDUCE EN EL NAVEGADOR, Y ESA ES LA DECISION. 2026-09-01.
+ *
+ * P-07 lo deducia con `rolCodes.includes(direccion)`, que acierta para un rol
+ * departamental —el rol **es** la direccion— y devuelve **vacio** para un administrador,
+ * que no es ninguna: administra unas cuantas. El reparto vive en `t_rol_direccion`.
+ *
+ * Copiarlo aqui crearia una segunda fuente que se separaria de la primera el dia que se
+ * reorganice un departamento, y la pantalla ofreceria direcciones que el servidor
+ * rechaza con 403 al guardar. Es el mismo error que el filtro de cliente que PER-09
+ * corrigio: lo que decide tiene que estar donde se decide.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const direccionesQueGestiona = async (): Promise<RolDepartamental[]> => {
+  const { data } = await httpClient.get<RolDepartamental[]>(
+    "/administracion/personal/direcciones",
   );
   return data;
 };
@@ -180,6 +204,7 @@ export const PersonalService = {
   consultarElegibles,
   consultarDirectorio,
   listar,
+  direccionesQueGestiona,
   obtener,
   crear,
   actualizar,

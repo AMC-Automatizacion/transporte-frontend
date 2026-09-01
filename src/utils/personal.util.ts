@@ -98,6 +98,12 @@ export const NOMBRE_DIRECCION: Record<RolDepartamental, string> = {
   DIRECTOR: "Dirección",
   ADMINISTRADOR: "Administración",
   FUNCIONARIO: "Funcionario",
+  // Los tres del 2026-09-01. No son direcciones con personal, pero el mapa se pinta
+  // también sobre `func_direccion` de fichas ya guardadas y sobre filas de auditoría,
+  // así que tiene que saber nombrarlos.
+  ADMINISTRADOR_DMIP: "Administración DMIP",
+  ADMINISTRADOR_DMIT: "Administración DMIT",
+  ADMINISTRADOR_DAF: "Administración DAF",
 };
 
 export const nombreCompleto = (funcionario: Funcionario): string =>
@@ -134,7 +140,6 @@ export interface FiltrosPersonal {
   /** `""` todos · `activos` · `inactivos`. */
   estado?: "" | "activos" | "inactivos";
 }
-
 
 /**
  * Filtra en memoria sobre el maestro ya recibido.

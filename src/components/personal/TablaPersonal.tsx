@@ -25,6 +25,8 @@
 
 import type { FC } from "react";
 
+import Iconos from "../common/Iconos.tsx";
+
 import type { Disponibilidad, Funcionario } from "../../interfaces/Personal.ts";
 import {
   NOMBRE_AREA,
@@ -149,6 +151,16 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 </td>
 
                 <td className="px-3 py-1 align-top">
+                  {/*
+                    LOS TRES ICONOS ACOMPAÑAN, NINGUNO SUSTITUYE (regla 13). El rótulo se
+                    queda: es lo que sostiene el significado, y en «Dar de baja» además
+                    corrige lo que el tacho sugiere — la ficha **no se borra**, se retira
+                    del maestro y su histórico sobrevive.
+
+                    Sin `aria-label` y sin color propio: FontAwesome ya pone `aria-hidden`,
+                    y el rojo lo pone `text-error` del botón, que el icono hereda por
+                    `currentColor`.
+                  */}
                   <div className="flex flex-wrap gap-1">
                     {puedeAdministrar && (
                       <button
@@ -156,6 +168,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                         className="btn btn-ghost btn-xs"
                         onClick={() => onEditar(funcionario)}
                       >
+                        <Iconos nombre="editar" />
                         Editar
                       </button>
                     )}
@@ -164,6 +177,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       className="btn btn-ghost btn-xs"
                       onClick={() => onSeleccionar(funcionario)}
                     >
+                      <Iconos nombre="ausencias" />
                       Ausencias
                     </button>
                     {puedeAdministrar && (
@@ -178,6 +192,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                             : "Esta ficha ya está fuera del maestro."
                         }
                       >
+                        <Iconos nombre="eliminar" />
                         Dar de baja
                       </button>
                     )}

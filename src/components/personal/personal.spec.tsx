@@ -18,6 +18,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import ModalDirectorioAuth from "./ModalDirectorioAuth.tsx";
+import { PARA_FICHA } from "./propositoDirectorio.ts";
+import type { RolDepartamental } from "../../config/env.ts";
 import ModalFuncionario from "./ModalFuncionario.tsx";
 import TablaPersonal from "./TablaPersonal.tsx";
 import {
@@ -353,6 +355,7 @@ describe("el directorio de Auth como primer paso del alta", () => {
     roles: ["(Cuadro de Colores) Administrador"],
     inspector: null,
     ficha: null,
+    cuenta: null,
     ...parcial,
   });
 
@@ -367,6 +370,8 @@ describe("el directorio de Auth como primer paso del alta", () => {
 
   const delDirectorio = {
     abierto: true,
+    // P-07 crea fichas. P-11 usa este mismo modal con `PARA_CUENTA`.
+    proposito: PARA_FICHA,
     disponible: true,
     motivo: null,
     cargando: false,
@@ -377,11 +382,104 @@ describe("el directorio de Auth como primer paso del alta", () => {
     onCerrar: vi.fn(),
   };
 
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * BUSCAR SIN ENCONTRAR NO ES FILTRAR SIN ENCONTRAR. 2026-08-31.
+   *
+   * Antes eran dos frases genéricas, y quien buscaba a alguien que no está en Auth se
+   * quedaba sin saber que podía crearlo igualmente: el camino existía, en el pie, y nada
+   * lo señalaba.
+   *
+   * Y la distinción importa: con el filtro puesto la persona probablemente **sí** está,
+   * solo que ya tiene ficha, y decir «no existe» sería falso.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("al buscar sin resultados dice que no existe y adónde ir", async () => {
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={[fila()]}
+      />,
+    );
+
+    await userEvent.type(
+      screen.getByLabelText("Buscar en el directorio de Auth"),
+      "ZZZZ_NO_EXISTE",
+    );
+
+    expect(screen.getByText("Funcionario no existe.")).toBeInTheDocument();
+
+    // El botón del pie lleva el mismo rótulo, así que se afirma la FRASE que señala
+    // hacia él: es lo que faltaba antes, no la existencia del botón.
+    expect(screen.getByText(/para crearlo a mano/)).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA ENTRE LOS DOS VACÍOS. Sin buscar nada, con todo el directorio
+   * ya fichado, afirmar «no existe» sería mentir: están, y por eso se ofrece quitar el
+   * filtro en lugar de crear a nadie.
+   */
+  it("y con todos fichados propone quitar el filtro, no crear", () => {
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={[fila({ ficha: CON_FICHA })]}
+      />,
+    );
+
+    expect(screen.getByText(/ya tienen ficha/)).toBeInTheDocument();
+    expect(screen.queryByText("Funcionario no existe.")).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LA VENTANA MUESTRA CUATRO FILAS, Y EL SELECTOR TIENE QUE OFRECER ESE 4.
+   *
+   * `Paginacion` trae `[10, 25, 50]` por omisión. Con `tamanio = 4` y sin pasarle el 4,
+   * el desplegable queda **en blanco**: ningún `option` coincide con el valor, y el
+   * control aparece vacío sin que nada falle.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el selector de tamaño ofrece el 4 con el que abre la ventana", async () => {
+    const cinco = [1, 2, 3, 4, 5].map((n) =>
+      fila({ authId: 500 + n, cedula: `171234567${n}`, nombre: `PERSONA ${n}` }),
+    );
+
+    render(
+      <ModalDirectorioAuth
+        {...delDirectorio}
+        personas={cinco}
+      />,
+    );
+
+    const selector = screen.getByLabelText("Registros por página");
+
+    expect(selector).toHaveValue("4");
+    expect(
+      within(selector)
+        .getAllByRole("option")
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(["4", "10", "25"]);
+  });
+
   /** La ventana nace filtrando a quien no tiene ficha: hay que quitarlo para ver al resto. */
   const verATodos = async () =>
     userEvent.click(screen.getByLabelText("Solo quienes no tienen ficha"));
 
-  it("«Sin ficha» se escribe con palabras, y la fila ofrece crearla", async () => {
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SE RETIRÓ EL DISTINTIVO «Sin ficha: no puede ser convocado». 2026-08-31.
+   *
+   * Esta prueba lo exigía, por la regla 6: ninguna información depende solo del color.
+   * El negocio pidió quitarlo porque en una lista de la institución entera **la mayoría
+   * no tiene ficha**, y repetir el mismo aviso en cada fila dejaba de informar y solo
+   * ensuciaba: lo que hay que mirar es quién sí la tiene.
+   *
+   * Lo que la regla 6 protege sigue en pie y es lo que esta prueba conserva: la fila
+   * **ofrece la acción con palabras** —«Crear ficha»—, no un color ni un icono suelto.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("quien no tiene ficha ofrece crearla, con palabras y sin distintivo", async () => {
     const elegir = vi.fn();
 
     render(
@@ -392,9 +490,7 @@ describe("el directorio de Auth como primer paso del alta", () => {
       />,
     );
 
-    expect(
-      screen.getByText("Sin ficha: no puede ser convocado"),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/no puede ser convocado/)).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Crear ficha" }));
 
@@ -502,7 +598,7 @@ describe("el directorio de Auth como primer paso del alta", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Registrar a mano" }),
+      screen.getByRole("button", { name: "Crear Funcionario Operativo" }),
     );
 
     expect(aMano).toHaveBeenCalled();
@@ -517,7 +613,7 @@ describe("el directorio de Auth como primer paso del alta", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Registrar a mano" }),
+      screen.getByRole("button", { name: "Crear Funcionario Operativo" }),
     ).toBeEnabled();
   });
 
@@ -565,6 +661,14 @@ describe("el alta que nace del directorio", () => {
     funcionario: null,
     guardando: false,
     aviso: null,
+    /*
+     * Lo que responde `GET /administracion/personal/direcciones` para quien administra la
+     * DMIP: sus dos unidades. Las pruebas del reparto la sustituyen por otra lista.
+     */
+    direccionesQueGestiona: [
+      "DMIP_OPERATIVOS",
+      "DMIP_INSPECCIONES",
+    ] as RolDepartamental[],
     onGuardar: vi.fn(),
     onCancelar: vi.fn(),
   };
@@ -574,6 +678,79 @@ describe("el alta que nace del directorio", () => {
     apellidos: "PEREZ LOPEZ",
     nombres: "JUAN CARLOS",
   };
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ALTA NACE EN UNA DIRECCIÓN QUE ESA PERSONA PUEDE ESCRIBIR. 2026-09-01.
+   *
+   * `func_direccion` decide qué departamento ve esa ficha en el maestro y quién puede
+   * registrarle una ausencia. Antes de repartir la administración bastaba con proponerla
+   * bien; ahora el servidor **rechaza con 403** lo que caiga fuera, así que proponer mal
+   * deja un formulario que no se puede guardar, y sin decir por qué.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("un alta nace en la primera dirección que esa persona gestiona", () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        direccionesQueGestiona={["DMIT_INSTRUCTOR"]}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Dirección/)).toHaveValue("DMIT_INSTRUCTOR");
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * ES LA QUE DISCRIMINA, Y ANTES SE AFIRMABA LO CONTRARIO.
+   *
+   * Había una prueba llamada «el desplegable sigue ofreciendo las cuatro direcciones»,
+   * con este argumento: «administrar es precisamente dar de alta a gente de cualquier
+   * dirección». **Era cierto mientras hubo un solo administrador.** Desde el reparto, el
+   * de Instrucción solo escribe en la suya, y ofrecerle las otras tres sería ofrecerle
+   * tres caminos hacia un 403 al pulsar Guardar.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("y el desplegable no ofrece ninguna que no gestione", () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        direccionesQueGestiona={["DMIT_INSTRUCTOR"]}
+      />,
+    );
+
+    const valores = within(screen.getByLabelText(/Dirección/))
+      .getAllByRole("option")
+      .map((opcion) => (opcion as HTMLOptionElement).value)
+      // El desplegable abre con una opción vacía; lo que se afirma son las direcciones.
+      .filter(Boolean);
+
+    expect(valores).toEqual(["DMIT_INSTRUCTOR"]);
+  });
+
+  it("quien gestiona dos las ofrece las dos", () => {
+    render(<ModalFuncionario {...delModal} />);
+
+    const valores = within(screen.getByLabelText(/Dirección/))
+      .getAllByRole("option")
+      .map((opcion) => (opcion as HTMLOptionElement).value)
+      .filter(Boolean);
+
+    expect(valores).toEqual(["DMIP_OPERATIVOS", "DMIP_INSPECCIONES"]);
+  });
+
+  /** Al editar manda la ficha: no hay nada que proponer, ya está escrito. */
+  it("al editar, la dirección de la ficha gana sobre la propuesta", () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        funcionario={funcionario({ direccion: "DAF" })}
+        direccionesQueGestiona={["DAF"]}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Dirección/)).toHaveValue("DAF");
+  });
 
   it("llega precargado con cédula, apellidos y nombres, y son editables", async () => {
     render(

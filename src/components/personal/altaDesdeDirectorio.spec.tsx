@@ -30,11 +30,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *
  * P-07 la comparten dos perfiles: el administrador la usa entera y los tres roles
  * departamentales solo consultan y anotan ausencias. Todo lo que este archivo comprueba
- * —«Nuevo funcionario», la ficha, «Registrar a mano»— es del primero.
+ * —«Nuevo funcionario», la ficha, «Crear Funcionario Operativo»— es del primero.
  */
 vi.mock("../../hooks/useUser.ts", () => ({
   useUser: () => ({
-    user: { rolCodes: ["ADMINISTRADOR"], usuFullName: "Administrador" },
+    user: { rolCodes: ["ADMINISTRADOR_DMIP"], usuFullName: "Administrador" },
   }),
 }));
 
@@ -65,6 +65,7 @@ const EN_AUTH: FilaDirectorio = {
   roles: ["(Cuadro de Colores) Administrador"],
   inspector: null,
   ficha: null,
+  cuenta: null,
 };
 
 const listar = vi.mocked(PersonalService.listar);
@@ -135,7 +136,7 @@ describe("el alta empieza en el directorio de Auth", () => {
     expect(screen.getByDisplayValue("JUAN CARLOS")).toBeInTheDocument();
 
     // Y el directorio ya no está: una sola ventana a la vez.
-    expect(screen.queryByRole("button", { name: "Registrar a mano" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crear Funcionario Operativo" })).toBeNull();
   });
 
   it("cancelar la ficha devuelve al directorio, no al maestro", async () => {
@@ -149,7 +150,7 @@ describe("el alta empieza en el directorio de Auth", () => {
 
     // Quien se equivocó de persona quiere elegir otra, no empezar de cero.
     expect(
-      await screen.findByRole("button", { name: "Registrar a mano" }),
+      await screen.findByRole("button", { name: "Crear Funcionario Operativo" }),
     ).toBeInTheDocument();
   });
 
@@ -157,12 +158,12 @@ describe("el alta empieza en el directorio de Auth", () => {
    * `CLAUDE.md` §7: «el maestro sigue administrándose igual. No acople una a la otra».
    * Aquí es donde esa regla se cumple o se rompe.
    */
-  it("«Registrar a mano» abre la ficha en blanco, sin nada de Auth", async () => {
+  it("«Crear Funcionario Operativo» abre la ficha en blanco, sin nada de Auth", async () => {
     await abrirPantalla();
     await pulsarNuevoFuncionario();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Registrar a mano" }),
+      await screen.findByRole("button", { name: "Crear Funcionario Operativo" }),
     );
 
     expect(screen.getByLabelText(/Cédula/)).toHaveValue("");
@@ -183,7 +184,7 @@ describe("el alta empieza en el directorio de Auth", () => {
       await screen.findByText(/Auth central no respondió/),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Registrar a mano" }),
+      screen.getByRole("button", { name: "Crear Funcionario Operativo" }),
     ).toBeEnabled();
   });
 

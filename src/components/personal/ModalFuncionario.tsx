@@ -30,7 +30,6 @@ import MarcoModal from "../common/MarcoModal.tsx";
 
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
-import { rolUser } from "../../config/env.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type {
   CrearFuncionario,
@@ -43,20 +42,6 @@ import {
   NOMBRE_CONTRATO,
   NOMBRE_DIRECCION,
 } from "../../utils/personal.util.ts";
-
-/**
- * Direcciones que pueden tener personal en el cuadro.
- *
- * `ADMINISTRADOR` y `FUNCIONARIO` no son direcciones: el primero administra el sistema y
- * el segundo es el perfil de quien recibe una orden. Ofrecerlos aquí crearía fichas que
- * ningún formulario podría convocar.
- */
-const DIRECCIONES_CON_PERSONAL: RolDepartamental[] = [
-  rolUser.rolDmipOperativos,
-  rolUser.rolDmipInspecciones,
-  rolUser.rolDmitInstructor,
-  rolUser.rolDaf,
-];
 
 const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
@@ -89,6 +74,31 @@ type ModalFuncionarioProps = {
    * falla con los apellidos compuestos. Quien da de alta lo confirma mirándolo.
    */
   precarga?: PrecargaFuncionario | null;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LAS DIRECCIONES EN LAS QUE ESTA PERSONA PUEDE DAR DE ALTA. 2026-09-01.
+   *
+   * `func_direccion` no es cosmético: decide qué departamento ve esa ficha en el maestro
+   * y quién puede registrarle una ausencia.
+   *
+   * ANTES ERA `direccionPorDefecto`, UNA SOLA, Y NO ACOTABA EL DESPLEGABLE. Aquello se
+   * escribió con este argumento: «el alta solo la ve el ADMINISTRADOR, y administrar es
+   * precisamente dar de alta a gente de cualquier dirección». **Era cierto mientras hubo
+   * un solo administrador.** Desde el reparto del 2026-09-01 el de Instrucción solo
+   * escribe en la suya, y el servidor responde 403 a lo demás: ofrecer las cuatro sería
+   * ofrecer un fallo garantizado, descubierto al guardar y sin explicación en el
+   * formulario.
+   *
+   * LA LISTA VIENE DEL SERVIDOR, de `GET /administracion/personal/direcciones`, y no se
+   * deduce de `rolCodes`: el reparto vive en `t_rol_direccion` y una copia en el
+   * navegador se separaría de él en cuanto alguien reorganizara un departamento.
+   *
+   * Llega **como propiedad y no se consulta aquí**: este componente es presentacional y
+   * quien habla con el servidor es la página. Así la prueba fija el comportamiento
+   * pasando una lista, sin montar el proveedor ni simular la red.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  direccionesQueGestiona: RolDepartamental[];
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -100,6 +110,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
   precarga = null,
+  direccionesQueGestiona,
   guardando,
   aviso,
   onGuardar,
@@ -116,7 +127,10 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     cargo: funcionario?.cargo ?? "",
     area: funcionario?.area ?? "GENERAL",
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
-    direccion: funcionario?.direccion ?? DIRECCIONES_CON_PERSONAL[0],
+    // Al editar manda la ficha; al dar de alta, la primera que esta persona gestiona.
+    // Quien no gestione ninguna no deberia haber llegado a este formulario: el servidor
+    // le rechazaria el alta, y la pagina no ofrece el boton.
+    direccion: funcionario?.direccion ?? direccionesQueGestiona[0],
   };
 
   return (
@@ -159,8 +173,9 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             <span className="text-xs">
               La cédula y el nombre vienen de Auth central.{" "}
               <strong>Revise cómo quedaron partidos</strong> los apellidos y los
-              nombres. El área, el tipo de contrato y el teléfono no los conoce
-              Auth: complételos aquí.
+              nombres. El área, el tipo de contrato, el teléfono y la dirección
+              no los conoce Auth: complételos aquí. La dirección llega propuesta
+              con la suya.
             </span>
           </div>
         )}
@@ -229,7 +244,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 component={SelectInput}
                 label="Dirección"
                 required
-                options={DIRECCIONES_CON_PERSONAL.map((direccion) => ({
+                options={direccionesQueGestiona.map((direccion) => ({
                   value: direccion,
                   label: NOMBRE_DIRECCION[direccion],
                 }))}
