@@ -187,6 +187,19 @@ const PERMITIDOS = {
       colorFondo: "#EEEEEE",
       colorAcento: "#000000",
     },
+    /*
+      UN SEGUNDO FORMULARIO PROPIO, para poder cambiar de pestaña. Sin él no se puede
+      probar lo que ocurre al pasar de uno a otro, que es la ojeada rápida que esta
+      pantalla existe para dar.
+    */
+    {
+      codigo: "OCPMO",
+      numero: 2,
+      nombre: "Puestos de Mando Operativo",
+      acceso: "ESCRITURA",
+      colorFondo: "#DDDDDD",
+      colorAcento: "#000000",
+    },
   ],
   cargando: false,
 };
@@ -557,6 +570,69 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     expect(OperativoService.consultar).toHaveBeenCalledWith(
       expect.objectContaining({ formulario: "OCF" }),
+    );
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CADA PESTAÑA PINTA LO SUYO, Y NO ARRASTRA LO DE LA ANTERIOR.
+   *
+   * Es la ojeada rápida que esta pantalla existe para dar: se pulsa un formulario y se ve
+   * lo que ese formulario lleva. Entre el clic y la respuesta hay un hueco, y si la tabla
+   * conserva las filas de antes, quien mira lee el rótulo del formulario nuevo sobre los
+   * operativos del viejo —una mezcla que no existe en ningún sitio—.
+   *
+   * LA SEGUNDA RESPUESTA SE DEJA EN VUELO A PROPÓSITO, y es lo que hace que esta prueba
+   * sirva. Con un simulacro que resuelve al instante no hay hueco que observar: para
+   * cuando se mira, la fila nueva ya sustituyó a la vieja, y una implementación que **no**
+   * vaciara pasaría exactamente igual. Se comprobó: con el vaciado desactivado, la
+   * versión inmediata de esta prueba seguía en verde.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("cambiar de formulario suelta lo del anterior antes de que llegue lo nuevo", async () => {
+    let entregarSegunda!: (
+      pagina: Awaited<ReturnType<typeof OperativoService.consultar>>,
+    ) => void;
+
+    vi.mocked(OperativoService.consultar).mockImplementation((filtro) =>
+      filtro?.formulario === "OCF"
+        ? Promise.resolve(
+            pagina([operativo({ id: 9, identificador: "OCF-001-02-SEP-2026" })]),
+          )
+        : new Promise((entregar) => {
+            entregarSegunda = entregar;
+          }),
+    );
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("OCF-001-02-SEP-2026")).toBeInTheDocument(),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
+    );
+
+    // La segunda consulta sigue en vuelo: aquí es donde se vería el rótulo del formulario
+    // nuevo sobre las filas del anterior.
+    await waitFor(() =>
+      expect(screen.queryByText("OCF-001-02-SEP-2026")).toBeNull(),
+    );
+
+    entregarSegunda(
+      pagina([operativo({ id: 10, identificador: "OCPMO-001-02-SEP-2026" })]),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("OCPMO-001-02-SEP-2026")).toBeInTheDocument(),
     );
   });
 

@@ -148,6 +148,16 @@ const CuadroRegistroPage = () => {
    */
   const consultaAnterior = useRef<string | null>(null);
 
+  /**
+   * Lo mismo, para la tabla de operativos: distingue cambiar de formulario de recargarlo.
+   *
+   * VA SEPARADA DE `consultaAnterior` aunque la clave sea la misma. Aquélla gobierna el
+   * personal elegible, que **también depende del horario**; ésta, la tabla de abajo, que
+   * no. Compartirlas ataría dos consultas que se disparan por motivos distintos, y la
+   * primera que cambiara de dependencias rompería la otra en silencio.
+   */
+  const consultaDeOperativos = useRef<string | null>(null);
+
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
   const [personalAgregado, setPersonalAgregado] = useState<PersonaAgregada[]>(
@@ -273,8 +283,33 @@ const CuadroRegistroPage = () => {
   const cargarOperativosDelFormulario = useCallback(async () => {
     if (!formularioElegido) {
       setOperativosDelFormulario([]);
+      consultaDeOperativos.current = null;
       return;
     }
+
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      CAMBIAR DE FORMULARIO VACÍA LA TABLA; RECARGARLA NO. 2026-09-01, tarde.
+
+      Son dos cosas distintas y la diferencia se ve en pantalla. Al pulsar otra pestaña
+      la respuesta tarda, y sin esto la tabla sigue mostrando los operativos del
+      formulario ANTERIOR bajo el rótulo del nuevo: quien mira lee «2 · PMO» sobre una
+      fila `OCF-…` y da por buena una mezcla que no existe. En una pantalla cuyo valor es
+      la ojeada rápida, eso es peor que una tabla vacía medio segundo.
+
+      Recargar la misma población es otro caso: ocurre en cada persona que se asigna, y
+      vaciar ahí haría parpadear la tabla entera a cada clic.
+
+      MISMO CRITERIO Y MISMO MECANISMO QUE `candidatos`, unas líneas más arriba: una
+      referencia con la clave de la última consulta —formulario **y** fecha—, porque los
+      operativos de un día no son los de otro aunque el formulario no cambie.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    const clave = `${formularioElegido.codigo}|${fecha}`;
+    const cambioDePoblacion = consultaDeOperativos.current !== clave;
+    consultaDeOperativos.current = clave;
+
+    if (cambioDePoblacion) setOperativosDelFormulario([]);
 
     setCargandoOperativos(true);
 
