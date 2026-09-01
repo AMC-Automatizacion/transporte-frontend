@@ -100,7 +100,23 @@ src/
 
 ---
 
-## 5. Las trece pantallas
+## 5. Las dieciséis pantallas
+
+> **Y las tres últimas llegaron el 2026-08-31, con la implementación DAF.** Salen del
+> levantamiento con Planificación de Transporte del 28-AGO:
+>
+> | Pantalla | Qué cierra |
+> |---|---|
+> | **P-14 · Jornada de los conductores** | El hallazgo central: el sistema modelaba «un operativo, un conductor» y el **38 % de las asignaciones reales encadenan más de uno**. Es una **vista**: no asigna |
+> | **P-15 · Capacidad de flota** | `PUT /transporte/capacidad/:fecha` existía desde M-18 y **ningún componente lo llamaba**, así que RN-46 no se disparaba nunca en producción |
+> | **P-16 · Mantenimiento de vehículos** | `MANTENIMIENTO` estaba en el enumerado desde el esquema inicial y **nadie podía escribirlo**: parar un vehículo era un `INSERT` a mano |
+>
+> **P-14 no es un tablero de arrastrar y soltar, y es deliberado.** Una línea de tiempo
+> gráfica exige clases CSS que el inventario de `docs/FASE5-diseno-interfaz.md` §2.2 no
+> tiene, y la regla 1 no admite excepciones por comodidad; y arrastrar solo tendría sentido
+> si el sistema pudiera proponer dónde cae cada operativo, lo que exige el tiempo de
+> traslado entre puntos —la pregunta Q-03, sin respuesta—. Ampliar el inventario **se
+> decide, no se supone**.
 
 > **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día de
 > **DMIT Instrucción**: los nueve formularios con el diseño de la matriz, el personal
@@ -130,7 +146,10 @@ src/
 |---|---|---|
 | `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
 | `/cuadro/mis-operativos` | Mis operativos | Ídem |
-| `/cuadro/transporte` | Asignación de transporte | DAF |
+| `/cuadro/transporte` | Asignación de transporte | DAF. Desde el 2026-08-31 ofrece la **flota completa** (PV-33), permite **devolver a pendiente** (P-07) y declara el **destino** de cada vehículo (RN-DAF-03) |
+| `/cuadro/jornada-conductores` | Jornada de los conductores | DAF, Director |
+| `/cuadro/capacidad` | Capacidad de flota | DAF |
+| `/administracion/mantenimiento` | Mantenimiento de vehículos | DAF, Administrador |
 | `/cuadro/jornada` | Jornada del Día | **Solo DMIT Instrucción** |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
@@ -337,7 +356,8 @@ una a la otra.
 > devuelve la AMC entera y este módulo solo descarta a los inactivos—, así que teclear una ficha
 > desde cero es copiar a mano algo que ya está escrito.
 >
-> **La regla de arriba sigue vigente, y ahora vive en un botón.** «Registrar a mano», dentro de
+> **La regla de arriba sigue vigente, y ahora vive en un botón.** «Crear Funcionario Operativo»
+> —«Registrar a mano» hasta el 2026-08-31; cambió el rótulo, no lo que hace—, dentro de
 > esa misma ventana y visible **también con Auth caído**, abre la ficha en blanco;
 > `POST /administracion/personal` no toca Auth por ningún lado. Sin ese botón, el alta —y con
 > ella el maestro entero— pasaría a depender de que Auth conteste. Lo fijan dos pruebas.
