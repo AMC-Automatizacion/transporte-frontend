@@ -27,19 +27,36 @@
  * la lista después. Los dobles solo disparan las devoluciones de llamada que P-01 pasa.
  *
  * SE PRUEBA LA DECISIÓN, NO EL MAQUETADO (CLAUDE.md §3).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * REESCRITA EL 2026-09-01 POR LA TARDE, AL UNIFICAR LOS DOS FORMULARIOS.
+ *
+ * Hasta esa mañana «Editar» abría `PanelEdicionOperativo` debajo de la tabla, y estas
+ * pruebas afirmaban contra su doble. Ahora la corrección ocurre **en el formulario de
+ * captura**, así que lo que hay que fijar cambió de sitio: ya no es «se abrió el panel»
+ * sino «el formulario cargó el operativo», «no hay un segundo formulario en pantalla» y
+ * —lo que más importa— «el borrador de la captura volvió».
+ *
+ * EL DOBLE HACE DE FORMIK, y por eso publica `refFormik`. Es lo único del componente real
+ * que la página necesita para guardar el borrador: sin ello estas pruebas comprobarían
+ * que se restaura un objeto vacío, que es exactamente el fallo que deben detectar.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MutableRefObject, Ref } from "react";
+import type { FormikProps } from "formik";
 
 import CuadroRegistroPage from "../../pages/CuadroRegistroPage.tsx";
 import { OperativoService } from "../../services/operativo.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
+import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 
 /** Lo que el formulario de captura entregaría tras rellenarlo. */
-const VALORES = {
+const VALORES: ValoresOperativo = {
   formularioCodigo: "OCF",
   horaInicio: "08:00",
   horaFin: "12:00",
@@ -52,37 +69,73 @@ const VALORES = {
   observaciones: "",
 };
 
+/**
+ * Lo que en cada momento hay «tecleado» en el formulario.
+ *
+ * ES EL MISMO OBJETO SIEMPRE, y se muta: la referencia que publica el doble apunta a él,
+ * igual que `innerRef` apunta al estado vivo de Formik. Reemplazarlo por uno nuevo dejaría
+ * a la página leyendo el anterior, que es justo lo que no ocurre con el componente real.
+ */
+const TECLEADO: ValoresOperativo = { ...VALORES };
+
 const AYUDAS = { resetForm: vi.fn() };
 
 vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
   default: ({
+    valoresIniciales,
+    textoAccion = "Registrar operativo",
+    onCancelar,
     onGuardar,
+    refFormik,
   }: {
+    valoresIniciales?: ValoresOperativo;
+    textoAccion?: string;
+    onCancelar?: () => void;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
-  }) => (
-    <button
-      type="button"
-      onClick={() => onGuardar(VALORES, AYUDAS)}
-    >
-      captura-de-prueba
-    </button>
-  ),
+    refFormik?: Ref<FormikProps<ValoresOperativo>>;
+  }) => {
+    if (refFormik && typeof refFormik === "object") {
+      (
+        refFormik as MutableRefObject<FormikProps<ValoresOperativo> | null>
+      ).current = {
+        values: TECLEADO,
+      } as FormikProps<ValoresOperativo>;
+    }
+
+    return (
+      <div>
+        {/*
+          QUÉ LLEVA CARGADO EL FORMULARIO, en palabras, para poder afirmar de dónde salen
+          sus valores: del operativo que se corrige, del borrador que se apartó, o de
+          ninguno de los dos.
+        */}
+        <p>
+          {valoresIniciales
+            ? `cargado con: ${valoresIniciales.observaciones || "(sin observaciones)"}`
+            : "cargado con: (formulario en blanco)"}
+        </p>
+        <button
+          type="button"
+          onClick={() => onGuardar({ ...VALORES, horaFin: "13:00" }, AYUDAS)}
+        >
+          {textoAccion}
+        </button>
+        {onCancelar && (
+          <button
+            type="button"
+            onClick={onCancelar}
+          >
+            Cancelar
+          </button>
+        )}
+      </div>
+    );
+  },
 }));
 
 vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
-  default: ({
-    operativo,
-    onGuardar,
-  }: {
-    operativo: { identificador: string };
-    onGuardar: (valores: unknown, ayudas: unknown) => void;
-  }) => (
-    <button
-      type="button"
-      onClick={() => onGuardar({ ...VALORES, horaFin: "13:00" }, AYUDAS)}
-    >
-      guardar-edicion de {operativo.identificador}
-    </button>
+  default: ({ operativo }: { operativo: { identificador: string } }) => (
+    <p>panel de aporte para {operativo.identificador}</p>
   ),
 }));
 
@@ -204,7 +257,7 @@ const registrarUno = async (devuelve: Operativo = operativo()) => {
     screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "captura-de-prueba" }),
+    screen.getByRole("button", { name: "Registrar operativo" }),
   );
 
   await waitFor(() =>
@@ -220,6 +273,7 @@ const cerrarExito = async () => {
 
 beforeEach(() => {
   VENTANA.puedeEscribir = true;
+  Object.assign(TECLEADO, VALORES);
 });
 
 afterEach(() => {
@@ -253,7 +307,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     VENTANA.puedeEscribir = false;
     // Se vuelve a pintar con la ventana cerrada: el estado de la sesión no se pierde.
     await userEvent.click(
-      screen.getByRole("button", { name: "captura-de-prueba" }),
+      screen.getByRole("button", { name: "Registrar operativo" }),
     );
 
     await waitFor(() => {
@@ -328,7 +382,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
-      screen.getByRole("button", { name: /guardar-edicion/ }),
+      screen.getByRole("button", { name: "Guardar cambios" }),
     );
 
     await waitFor(() =>
@@ -342,7 +396,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
-      screen.getByRole("button", { name: /guardar-edicion/ }),
+      screen.getByRole("button", { name: "Guardar cambios" }),
     );
 
     await waitFor(() =>
@@ -354,20 +408,85 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   });
 
   /**
-   * «LO CAPTURADO NUNCA SE PIERDE», dice la cabecera de esta pantalla. Abrir el panel de
-   * corrección **no desmonta el formulario de captura**: quien tuviera media captura
-   * escrita la conservaría. Es la razón de que el panel no sea un modal a pantalla
-   * completa ni sustituya al formulario, y de que P-01 no imite aquí al modo aporte.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SE CORRIGE EN EL MISMO FORMULARIO, Y NO SE ABRE UN SEGUNDO. 2026-09-01, tarde.
+   *
+   * Las dos mitades importan. Que el formulario cargue el operativo es lo que se pidió;
+   * que **no** aparezca un segundo formulario es lo que hace que se haya pedido, porque
+   * el defecto era tener que desplazarse hasta el final de la página para corregir una
+   * hora. Comprobar solo la primera dejaría pasar una pantalla con los dos.
+   * ═══════════════════════════════════════════════════════════════════════════════
    */
-  it("abrir la corrección no se lleva por delante la captura en curso", async () => {
-    await registrarUno();
+  it("editar carga el operativo en el formulario de captura, sin abrir un segundo", async () => {
+    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
     await cerrarExito();
+
+    expect(
+      screen.getByText("cargado con: (formulario en blanco)"),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
 
     expect(
-      screen.getByRole("button", { name: "captura-de-prueba" }),
+      screen.getByText("cargado con: lo ya registrado"),
     ).toBeInTheDocument();
+    // Un solo formulario en pantalla: el de captura, ahora en modo corrección.
+    expect(screen.getAllByText(/^cargado con: /)).toHaveLength(1);
+    expect(screen.queryByText(/panel de aporte/)).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * «LO CAPTURADO NUNCA SE PIERDE», Y AHORA CUESTA MÁS CUMPLIRLO.
+   *
+   * Es la promesa de la cabecera de P-01. Mientras registrar y corregir tenían cada uno
+   * su formulario se cumplía sola: el de captura seguía montado. Con un solo formulario,
+   * los valores del operativo caen **sobre los mismos campos**, así que sin el borrador
+   * pulsar «Editar» borraría media captura sin avisar.
+   *
+   * SE COMPRUEBAN LOS DOS CAMINOS DE SALIDA. Cancelar y guardar salen del modo por sitios
+   * distintos del código, y el segundo pasa además por la respuesta del servidor: una
+   * sola de las dos pruebas dejaría el otro camino sin fijar.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("al cancelar la corrección, vuelve lo que se estaba capturando", async () => {
+    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
+    await cerrarExito();
+
+    TECLEADO.observaciones = "media captura sin enviar";
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect(
+      screen.getByText("cargado con: lo ya registrado"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(
+      screen.getByText("cargado con: media captura sin enviar"),
+    ).toBeInTheDocument();
+  });
+
+  it("al guardar la corrección, vuelve lo que se estaba capturando", async () => {
+    vi.mocked(OperativoService.editar).mockResolvedValue(
+      operativo({ version: 2, horaFin: "13:00" }),
+    );
+
+    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
+    await cerrarExito();
+
+    TECLEADO.observaciones = "media captura sin enviar";
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Guardar cambios" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("cargado con: media captura sin enviar"),
+      ).toBeInTheDocument(),
+    );
   });
   /**
    * ═══════════════════════════════════════════════════════════════════════════════

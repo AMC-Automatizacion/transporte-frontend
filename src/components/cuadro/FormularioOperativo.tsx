@@ -99,8 +99,9 @@ import {
   Formik,
   useFormikContext,
   type FormikHelpers,
+  type FormikProps,
 } from "formik";
-import { useEffect, useMemo, useRef, type FC } from "react";
+import { useEffect, useMemo, useRef, type FC, type Ref } from "react";
 import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
@@ -348,6 +349,21 @@ type FormularioOperativoProps = {
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
   ) => void | Promise<void>;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PARA LEER LO TECLEADO SIN HABERLO ENVIADO. 2026-09-01.
+   *
+   * Lo pide P-01 desde que registrar y corregir comparten una sola instancia de este
+   * formulario: al pulsar «Editar» hay que guardar el borrador de la captura antes de
+   * que los valores del operativo ocupen los mismos campos, y devolverlo al salir. La
+   * promesa de la cabecera de P-01 —«LO CAPTURADO NUNCA SE PIERDE»— depende de esto.
+   *
+   * ES UNA REFERENCIA, NO UN `onChange`. Avisar del valor en cada pulsación obligaría a
+   * la página a guardar estado en cada tecla y a repintar el formulario entero con ella;
+   * aquí solo se lee, y solo en el instante en que se cambia de modo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  refFormik?: Ref<FormikProps<ValoresOperativo>>;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -370,8 +386,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   soloPersonal = false,
   guardando,
   onGuardar,
+  refFormik,
 }) => (
   <Formik<ValoresOperativo>
+    innerRef={refFormik}
     initialValues={
       valoresIniciales ?? { ...VALORES_INICIALES, formularioCodigo }
     }
