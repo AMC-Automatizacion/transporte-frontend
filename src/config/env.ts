@@ -67,7 +67,10 @@ export type RolDepartamental =
   | "DAF"
   | "DIRECTOR"
   | "ADMINISTRADOR"
-  | "FUNCIONARIO";
+  | "FUNCIONARIO"
+  | "ADMINISTRADOR_DMIP"
+  | "ADMINISTRADOR_DMIT"
+  | "ADMINISTRADOR_DAF";
 
 /**
  * Los roles del módulo. Son los seis de `FASE2` §4.1 más el funcionario de campo,
@@ -86,8 +89,28 @@ export const rolUser = {
   rolDmitInstructor: "DMIT_INSTRUCTOR",
   rolDaf: "DAF",
   rolDirector: "DIRECTOR",
-  rolAdministrador: "ADMINISTRADOR",
   rolFuncionario: "FUNCIONARIO",
+  /*
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LA ADMINISTRACIÓN SE REPARTIÓ EN TRES EL 2026-09-01.
+   *
+   * `ADMINISTRADOR_DMIP` heredó **todo** lo que abría el antiguo `ADMINISTRADOR`; los
+   * otros dos se crearon sin accesos, porque el enumerado es la parte cara del cambio
+   * —exige migración en PostgreSQL— y añadirlos hoy evita repetirla.
+   *
+   * NO HAY UNA CLAVE `rolAdministrador` A SECAS, Y ES DELIBERADO. Mientras existiera,
+   * cualquier pantalla nueva la escribiría por costumbre y volvería a comparar contra el
+   * rol vacío: el permiso pasaría en silencio, porque hoy nadie tiene ese rol y el `if`
+   * simplemente no se cumpliría. Al no existir el nombre, el error es de compilación.
+   *
+   * El valor `"ADMINISTRADOR"` sigue en el tipo de más arriba porque el servidor lo
+   * conserva en su enumerado —PostgreSQL no admite retirar un valor— y puede llegar en
+   * filas de auditoría antiguas, que hay que saber pintar.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  rolAdministradorDmip: "ADMINISTRADOR_DMIP",
+  rolAdministradorDmit: "ADMINISTRADOR_DMIT",
+  rolAdministradorDaf: "ADMINISTRADOR_DAF",
 } as const satisfies Record<string, RolDepartamental>;
 
 /**

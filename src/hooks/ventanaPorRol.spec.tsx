@@ -52,7 +52,7 @@ import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 
 const LOS_SEIS: RolDepartamental[] = [
   "DMIP_OPERATIVOS",
-  "ADMINISTRADOR",
+  "ADMINISTRADOR_DMIP",
   "DIRECTOR",
   "DAF",
   "DMIT_INSTRUCTOR",
