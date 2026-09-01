@@ -165,6 +165,55 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.11 · 1 de septiembre de 2026, tarde · **la flota pasa a su administrador, y P-03 vuelve a funcionar**
+
+### 1 · Las dos pantallas de la flota son de `ADMINISTRADOR_DAF`, y de nadie más
+
+«Conductores y vehículos» y «Mantenimiento de vehículos» pasan al administrador de Vehículos.
+Es el **primer trabajo real del reparto de la administración**: los tres administradores se
+crearon esa mañana y dos quedaron sin ningún acceso.
+
+Salen los dos roles que las tenían, y no es lo mismo perder cada uno:
+
+| Rol | Antes | Ahora |
+|---|---|---|
+| `ADMINISTRADOR_DMIP` | Administraba la flota entera | Nada. La flota dejó de ser suya |
+| `DAF` (operativo) | Podía **parar un vehículo** desde mantenimiento | Lo pide al administrador |
+| `ADMINISTRADOR_DAF` | Nada | Las dos pantallas |
+
+**La DAF sigue viendo el vehículo parado.** RN-DAF-05 no cambia y el estado viaja en
+`GET /transporte/vehiculos`, que es otro controlador: lo que se cerró es el camino de
+escritura, no el dato.
+
+**Y el catálogo de zonales se lee, aunque no se administre.** `GET /administracion/ubicaciones-flota`
+lleva ahora su propio `@Roles` con la DAF dentro: es de donde P-03 saca el desplegable para
+declarar dónde queda cada vehículo (RN-DAF-03). Crear y desactivar zonales siguen siendo del
+administrador.
+
+### 2 · Un 403 que dejaba P-03 en blanco, y llevaba ahí desde el 31-AGO
+
+**P-03 estaba rota para la DAF y nadie lo había visto.** El catálogo de zonales colgaba de un
+controlador `@Roles(ADMINISTRADOR_DMIP)`, así que la DAF recibía **403** al abrir la pantalla; y
+como P-03 pide sus cuatro catálogos en un `Promise.all`, el rechazo de uno vaciaba los cuatro:
+**conductores, vehículos, zonales y destinos**. La pantalla de asignación de transporte se abría
+completamente vacía, sin ningún mensaje.
+
+Se descubrió comprobando los permisos contra el servidor en marcha antes de tocarlos, no con las
+pruebas: es un cruce entre dos controladores que ninguna suite miraba. Queda arreglado.
+
+**El mismo tipo de cruce apareció una segunda vez, ya dentro de este cambio.** La pantalla de
+mantenimiento saca su lista de vehículos de `GET /transporte/vehiculos`, que es de otro
+controlador y no admitía a `ADMINISTRADOR_DAF`: se le habría abierto vacía. También detectado
+contra el servidor.
+
+### 3 · Lo que hace falta para poder usarlo
+
+**Nadie tiene el rol `ADMINISTRADOR_DAF` todavía.** Hasta que una cuenta lo reciba en «Cuentas del
+cuadro», esas dos pantallas no las abre nadie. No es un fallo de la ruta: el rol está creado y sin
+asignar.
+
+---
+
 ## 0.6.10 · 1 de septiembre de 2026, tarde · **dos avisos que faltaban y un campo que sobraba**
 
 ### 1 · Asignar personal ahora lo dice

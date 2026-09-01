@@ -135,3 +135,53 @@ describe("la pantalla de personal", () => {
     expect(ofrecidaA).toEqual(["ADMINISTRADOR_DMIP"]);
   });
 });
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS DOS PANTALLAS DE LA FLOTA LAS ABRE UN SOLO ROL. Decidido el 2026-09-01.
+ *
+ * «Conductores y vehículos» y «Mantenimiento de vehículos» pasan a `ADMINISTRADOR_DAF`,
+ * y es el **primer trabajo real del reparto** de la administración: dos de los tres
+ * administradores se crearon esa mañana sin ningún acceso.
+ *
+ * SALEN DOS ROLES, Y NO ES LO MISMO PERDER CADA UNO. `ADMINISTRADOR_DMIP` administraba
+ * la flota entera; el `DAF` operativo podía además parar un vehículo desde
+ * mantenimiento, y desde ahora lo pide al administrador. La regla RN-DAF-05 no cambia y
+ * la DAF **sigue viendo** el vehículo parado: el estado viaja en `GET /transporte/
+ * vehiculos`, que es otro controlador. Lo que se cerró es el camino de escritura.
+ *
+ * SE COMPRUEBAN LAS DOS RUTAS Y LAS DOS ENTRADAS DE MENÚ, que se declaran por separado y
+ * pueden separarse: quien ve una entrada que la ruta no admite rebota sin explicación.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("las dos pantallas de la flota", () => {
+  const RUTAS = ["administracion/flota", "administracion/mantenimiento"];
+
+  it.each(RUTAS)("%s la abre solo el administrador de la DAF", (ruta) => {
+    const pantalla = pantallas.find((una) => una.path === ruta);
+
+    expect(pantalla).toBeDefined();
+    expect(pantalla!.roles).toEqual(["ADMINISTRADOR_DAF"]);
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con un menú que las siguiera ofreciendo al
+   * DMIP o a la DAF operativa, que es justo de donde vienen: los dos las tenían ayer.
+   */
+  it.each(RUTAS)("%s tampoco se ofrece en el menú a nadie más", (ruta) => {
+    const ofrecidaA: string[] = [];
+
+    const recorrer = (entradas: NavigationItem[]): void => {
+      for (const entrada of entradas) {
+        if (entrada.path === ruta) {
+          ofrecidaA.push(...(entrada.allowedRoles ?? []));
+        }
+        if (entrada.children) recorrer(entrada.children);
+      }
+    };
+
+    recorrer(shellNavigationItems);
+
+    expect(ofrecidaA).toEqual(["ADMINISTRADOR_DAF"]);
+  });
+});

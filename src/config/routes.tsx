@@ -221,13 +221,27 @@ export const pantallas = [
     path: "administracion/mantenimiento",
     titulo: "Mantenimiento de vehículos",
     modulo: "M-34",
-    roles: [rolUser.rolDaf, rolUser.rolAdministradorDmip],
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      LAS DOS PANTALLAS DE LA FLOTA PASAN A `ADMINISTRADOR_DAF`. 2026-09-01.
+
+      Es el primer trabajo del reparto de la administración: dos de los tres nacieron
+      vacíos esa mañana. El negocio decidió que la flota la vea únicamente el de
+      Vehículos, y salen los dos que las tenían — el `ADMINISTRADOR_DMIP` de las dos, y
+      el `DAF` operativo del mantenimiento.
+
+      NADIE TIENE ESE ROL TODAVÍA, y por eso conviene decirlo aquí: hasta que una cuenta
+      lo reciba en «Cuentas del cuadro», estas dos entradas no las abre nadie. No es un
+      fallo de la ruta; es que el rol está creado y sin asignar.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    roles: [rolUser.rolAdministradorDaf],
   },
   {
     path: "administracion/flota",
     titulo: "Conductores y vehículos",
     modulo: "M-33",
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministradorDaf],
   },
 ] as const;
 

@@ -161,7 +161,7 @@ src/
 | `/cuadro/transporte` | Asignación de transporte | DAF. Desde el 2026-08-31 ofrece la **flota completa** (PV-33), permite **devolver a pendiente** (P-07) y declara el **destino** de cada vehículo (RN-DAF-03) |
 | `/cuadro/jornada-conductores` | Jornada de los conductores | DAF, Director |
 | `/cuadro/capacidad` | Capacidad de flota | DAF |
-| `/administracion/mantenimiento` | Mantenimiento de vehículos | DAF, Administrador |
+| `/administracion/mantenimiento` | Mantenimiento de vehículos | **Solo Administrador DAF** desde el 2026-09-01. Sale la DAF operativa: sigue **viendo** el vehículo parado —el estado viaja en `GET /transporte/vehiculos`— pero ya no lo para ella |
 | `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
@@ -171,7 +171,7 @@ src/
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
-| `/administracion/flota` | Conductores y vehículos | Administrador |
+| `/administracion/flota` | Conductores y vehículos | **Solo Administrador DAF** desde el 2026-09-01 |
 
 > **`user.rolCode` pasó a `user.rolCodes`, en plural, el 2026-08-19.** Una persona puede
 > tener varios roles y ve la unión de lo que cada uno abre, así que `RutaProtegida` y el

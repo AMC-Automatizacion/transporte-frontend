@@ -171,14 +171,16 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Conductores y vehículos",
         path: "administracion/flota",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        // Las dos de la flota, solo `ADMINISTRADOR_DAF`. Ver la nota en `routes.tsx`:
+        // el menú y la ruta se comprueban por separado y tienen que decir lo mismo.
+        allowedRoles: [rolUser.rolAdministradorDaf],
       },
       {
         id: "administracion-mantenimiento",
         label: "Mantenimiento de vehículos",
         path: "administracion/mantenimiento",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolDaf, rolUser.rolAdministradorDmip],
+        allowedRoles: [rolUser.rolAdministradorDaf],
       },
     ],
   },
