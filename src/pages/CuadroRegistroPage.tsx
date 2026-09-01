@@ -26,11 +26,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
+import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
   OPCION_ADICIONALES,
@@ -39,7 +40,9 @@ import {
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
+import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
+import Iconos from "../components/common/Iconos.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
@@ -54,6 +57,8 @@ import {
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { descripcionDelRetiro } from "../utils/listadoOperativos.util.ts";
+import { NOMBRE_DIRECCION } from "../utils/personal.util.ts";
 import {
   fechaDeJornadaPorDefecto,
   laJornadaSeAbriraSola,
@@ -80,9 +85,6 @@ const RECHAZOS_DE_PERSONAL = [
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
-
-  /** Para llevar a P-02 el formulario al que este departamento solo aporta personal. */
-  const navegar = useNavigate();
 
   /**
    * La jornada que se registra es la del **día siguiente**, y se puede cambiar.
@@ -148,7 +150,44 @@ const CuadroRegistroPage = () => {
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
 
   const [registrados, setRegistrados] = useState<Operativo[]>([]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL MODO APORTE, desde el 2026-08-31. PER-06.
+   *
+   * Cuando el formulario elegido es de los que este departamento **aporta** —el DMIT en
+   * los formularios 4 y 6—, esta pantalla deja de servir para registrar y pasa a servir
+   * para poner personal en lo que otro departamento ya registró.
+   *
+   * NO SE COMPRUEBA EL ROL, y es deliberado. Quién aporta y dónde lo dice
+   * `t_formulario_rol`, y llega resuelto en `acceso`. Un `if (rol === DMIT_INSTRUCTOR)`
+   * sería una segunda fuente de verdad sobre permisos que empezaría a divergir el día
+   * que el negocio diera un cupo a otra dirección.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [operativosDelFormulario, setOperativosDelFormulario] = useState<
+    Operativo[]
+  >([]);
+  const [cargandoOperativos, setCargandoOperativos] = useState(false);
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * UN SOLO ESTADO PARA LOS DOS MODOS DE ABRIR EL PANEL, Y NO DOS PARECIDOS.
+   *
+   * En modo aporte se abre para poner personal en un operativo ajeno (PER-06); desde el
+   * 2026-09-01 se abre también para **corregir uno propio** recién registrado. Son la
+   * misma pregunta —«qué operativo está abierto»— y separarlas en dos estados dejaría
+   * abierto el caso de tener los dos a la vez, que no significa nada.
+   *
+   * Lo que cambia es `soloPersonal` y a dónde va `onGuardar`, y las dos cosas se derivan
+   * de `esAporte`, que es un modo de la pantalla entera: no pueden contradecirse.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [enEdicion, setEnEdicion] = useState<Operativo | null>(null);
+  /** El operativo cuya baja está esperando confirmación. */
+  const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
   const [guardando, setGuardando] = useState(false);
+  /** Una edición o una baja en vuelo. Apaga las acciones para no repetirlas. */
+  const [procesando, setProcesando] = useState(false);
   const [avisoGeneral, setAvisoGeneral] = useState<{
     texto: string;
     clase: string;
@@ -159,6 +198,45 @@ const CuadroRegistroPage = () => {
     () => formularios.find((formulario) => formulario.codigo === codigoElegido),
     [formularios, codigoElegido],
   );
+
+  /** PER-06. Este departamento aporta personal al formulario elegido, no registra en él. */
+  const esAporte = formularioElegido?.acceso === "COMPARTIDO";
+
+  /**
+   * Los operativos del formulario que se está aportando, traídos del servidor.
+   *
+   * SE PIDEN POR CÓDIGO Y NO SE FILTRAN EN MEMORIA. `GET /operativos?formulario=ECU`
+   * acepta el código y aplica PER-02 del lado del servidor. Filtrar aquí contra el texto
+   * visible es exactamente lo que dejaba la pantalla vacía en la patrulla 6.
+   */
+  const cargarOperativosDelFormulario = useCallback(async () => {
+    if (!esAporte || !formularioElegido) {
+      setOperativosDelFormulario([]);
+      return;
+    }
+
+    setCargandoOperativos(true);
+
+    try {
+      const respuesta = await OperativoService.consultar({
+        fecha,
+        formulario: formularioElegido.codigo,
+        pagina: 1,
+        tamanio: 100,
+      });
+      setOperativosDelFormulario(respuesta.datos);
+    } catch {
+      // Una jornada que nadie abrió no es una avería: es un día sin cuadro. Lo dice el
+      // mensaje de la tabla vacía, no un banner rojo sobre la pantalla de captura.
+      setOperativosDelFormulario([]);
+    } finally {
+      setCargandoOperativos(false);
+    }
+  }, [esAporte, formularioElegido, fecha]);
+
+  useEffect(() => {
+    void cargarOperativosDelFormulario();
+  }, [cargarOperativosDelFormulario]);
 
   /** El primero propio se elige solo: ahorra un clic en el noventa por ciento de los días. */
   useEffect(() => {
@@ -259,6 +337,60 @@ const CuadroRegistroPage = () => {
       actuales.filter((persona) => persona.funcionarioId !== funcionarioId),
     );
   }, []);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PERSONAL SOBRE UN OPERATIVO QUE YA EXISTE. Modo aporte, PER-06.
+   *
+   * SE ESCRIBE EN EL SERVIDOR EN CADA CLIC, al revés que los dos manejadores de arriba.
+   * Aquéllos componen un operativo que todavía no existe y guardan una lista en memoria
+   * hasta que se pulsa «Registrar»; aquí el operativo ya está en la base y cada persona
+   * es un `POST` inmediato, igual que hace P-02.
+   *
+   * EL CUPO NO SE COMPRUEBA AQUÍ. Son dos personas del área Instrucción en la ECU y una
+   * en la patrulla 6, y lo hace cumplir el servidor con `CUPO_COMPARTIDO_SUPERADO`.
+   * Repetir el número en la pantalla daría dos sitios que corregir el día que cambie.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const agregarPersonaAlOperativo = useCallback(
+    async (persona: PersonaElegible) => {
+      if (!enEdicion) return;
+
+      setAvisoPersonal(null);
+
+      try {
+        const actualizado = await OperativoService.asignarPersonal(
+          enEdicion.id,
+          { funcionarioId: persona.id },
+        );
+        setEnEdicion(actualizado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, cargarOperativosDelFormulario],
+  );
+
+  const retirarPersonaDelOperativo = useCallback(
+    async (funcionarioId: number) => {
+      if (!enEdicion) return;
+
+      setAvisoPersonal(null);
+
+      try {
+        const actualizado = await OperativoService.retirarPersonal(
+          enEdicion.id,
+          funcionarioId,
+        );
+        setEnEdicion(actualizado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, cargarOperativosDelFormulario],
+  );
 
   /**
    * Cambiar de jornada vacía lo capturado y lo ya registrado.
@@ -371,6 +503,117 @@ const CuadroRegistroPage = () => {
     },
     [fecha, personalAgregado, catalogos, jornadaPorAbrir, recargarCuadro],
   );
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CORREGIR SIN CAMBIAR DE PANTALLA. 2026-09-01.
+   *
+   * Hasta hoy la tabla de la sesión era solo lectura y para arreglar una hora mal
+   * digitada había que ir a P-02. El wireframe de `FASE5` §4.1 ya dibujaba `[✎] [🗑]`
+   * aquí desde el diseño; nunca se construyó ni se desmintió.
+   *
+   * NO SE RECARGA LA LISTA: SE EMPALMA LA RESPUESTA. `registrados` es memoria de la
+   * sesión, no una consulta, y `PATCH` devuelve el operativo ya actualizado **con su
+   * `version` nueva**. Volver a pedir el listado sería otra consulta para lo que ya
+   * tenemos; y dejar la fila vieja sería peor que cosmético — el siguiente guardado
+   * mandaría una versión caduca y el servidor respondería 409.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const guardarEdicion = useCallback(
+    async (valores: ValoresOperativo, ayudas: FormikHelpers<ValoresOperativo>) => {
+      if (!enEdicion) return;
+
+      setProcesando(true);
+      setAvisoGeneral(null);
+
+      try {
+        const actualizado = await OperativoService.editar(enEdicion.id, {
+          version: enEdicion.version,
+          horaInicio: valores.horaInicio,
+          horaFin: valores.horaFin,
+          zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+          puntoEncuentroId:
+            valores.punto === OPCION_ADICIONALES || valores.punto === ""
+              ? undefined
+              : Number(valores.punto),
+          puntoLibre:
+            valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+          tipoControlId:
+            valores.tipoControl === OPCION_ADICIONALES ||
+            valores.tipoControl === ""
+              ? undefined
+              : Number(valores.tipoControl),
+          tipoLibre:
+            valores.tipoControl === OPCION_ADICIONALES
+              ? valores.tipoLibre
+              : undefined,
+          institucionesIds: valores.institucionesIds,
+          observaciones: valores.observaciones || undefined,
+        });
+
+        setRegistrados((actuales) =>
+          actuales.map((fila) =>
+            fila.id === actualizado.id ? actualizado : fila,
+          ),
+        );
+        setExito(`Operativo ${actualizado.identificador} actualizado.`);
+        setEnEdicion(null);
+        ayudas.resetForm();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAvisoGeneral({
+          texto: error.mensaje,
+          clase: claseDeAviso(error.trato),
+        });
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [enEdicion],
+  );
+
+  /**
+   * PV-10. La baja borra de verdad mientras no haya orden emitida.
+   *
+   * Aquí es casi siempre el caso: son operativos de hace un minuto, sin órdenes, así que
+   * el borrado es físico y **el secuencial vuelve a quedar libre**. Es justo lo que
+   * necesita quien se equivocó al teclear y va a registrarlo otra vez. Las dos bajas no
+   * son la misma noticia, y el mensaje lo dice.
+   */
+  const confirmarRetiro = useCallback(async () => {
+    if (!porRetirar) return;
+
+    setProcesando(true);
+    setAvisoGeneral(null);
+
+    try {
+      const baja = await OperativoService.retirar(
+        porRetirar.id,
+        porRetirar.version,
+      );
+
+      setRegistrados((actuales) =>
+        actuales.filter((fila) => fila.id !== porRetirar.id),
+      );
+      if (enEdicion?.id === porRetirar.id) setEnEdicion(null);
+
+      setExito(
+        baja.eliminado
+          ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
+          : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
+      );
+      setPorRetirar(null);
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setAvisoGeneral({
+        texto: error.mensaje,
+        clase: claseDeAviso(error.trato),
+      });
+      setPorRetirar(null);
+    } finally {
+      setProcesando(false);
+    }
+  }, [porRetirar, enEdicion]);
 
   return (
     <section className="app-page-shell">
@@ -490,29 +733,52 @@ const CuadroRegistroPage = () => {
               onSeleccionar={setCodigoElegido}
               /*
                 ═══════════════════════════════════════════════════════════════════
-                UN FORMULARIO COMPARTIDO NO SE REGISTRA AQUÍ: SE LLEVA A DONDE SÍ SIRVE.
+                UN FORMULARIO COMPARTIDO NO SE REGISTRA AQUÍ, PERO SÍ SE RESUELVE AQUÍ.
 
                 El departamento que aporta personal —el DMIT en los formularios 4 y 6— no
-                puede crear operativos: el servidor responde 403. Pero el formulario **sí
-                es suyo para una cosa**, poner a su gente, y eso ocurre sobre un operativo
-                que ya existe, en P-02.
+                puede crear operativos: el servidor responde 403. Lo que sí le toca es
+                poner a su gente, y eso ocurre sobre un operativo que ya existe.
 
-                Se navega con el formulario ya filtrado para que no tenga que buscarlo
-                entre los del día. Antes el botón salía apagado y dejaba constancia y nada
-                más: quien necesitaba asignar tenía que adivinar en qué pantalla hacerlo.
+                HASTA EL 2026-08-31 ESTO NAVEGABA A P-02, con el formulario ya filtrado.
+                Se retiró por una razón concreta: el enlace mandaba el **código** —`ECU`—
+                y P-02 filtraba comparando contra el **texto visible** de la columna,
+                `4. PATRULLA ECU DIURNA`. Con la ECU casaba de milagro, porque el código
+                es subcadena del nombre; con la patrulla 6 —código `REACN`, nombre
+                «PATRULLA REACCIÓN NOCTURNA»— **no casaba**, y la pantalla salía vacía.
+
+                Ahora se queda en esta pantalla: el formulario se abre en lectura y los
+                operativos del día se traen del servidor **por código**, que es una llave
+                estable y no depende de cómo se llame el formulario.
                 ═══════════════════════════════════════════════════════════════════
               */
-              onAportar={(codigo) =>
-                navegar(
-                  "/cuadro/mis-operativos?formulario=" + encodeURIComponent(codigo),
-                )
-              }
+              onAportar={setCodigoElegido}
               deshabilitado={bloqueado}
             />
           )}
 
           {formularioElegido && (
             <>
+              {/*
+                PER-06. Se dice antes que nada: sin explicación, una pantalla que no deja
+                registrar se lee como una avería.
+              */}
+              {esAporte && (
+                <div
+                  className="alert alert-info"
+                  role="status"
+                >
+                  <span>
+                    Su departamento <strong>aporta personal</strong> a este
+                    formulario; los operativos los registra{" "}
+                    {NOMBRE_DIRECCION[formularioElegido.rolDueno]}. Abajo están
+                    los operativos del día: pulse{" "}
+                    <strong>Agregar Personal</strong> en el que le corresponda y
+                    se abrirá <strong>su</strong> formulario, en lectura salvo el
+                    personal.
+                  </span>
+                </div>
+              )}
+
               {/* Caso 2 del plan: la barra toma el color que entrega el servidor. */}
               <div
                 aria-hidden="true"
@@ -528,29 +794,46 @@ const CuadroRegistroPage = () => {
                 </p>
               )}
 
-              <FormularioOperativo
-                formularioCodigo={formularioElegido.codigo}
-                catalogos={catalogos.catalogos}
-                puntos={catalogos.puntos}
-                cargandoPuntos={catalogos.cargandoPuntos}
-                onZonalElegida={(zonalId) => {
-                  if (zonalId === null) {
-                    catalogos.limpiarPuntos();
-                    return;
-                  }
-                  void catalogos.cargarPuntosDeZonal(zonalId);
-                }}
-                onHorarioElegido={(inicio, fin) => setHorario({ inicio, fin })}
-                candidatos={candidatos}
-                cargandoPersonal={cargandoPersonal}
-                personalAgregado={personalAgregado}
-                onAgregarPersona={agregarPersona}
-                onRetirarPersona={retirarPersona}
-                avisoPersonal={avisoPersonal}
-                bloqueado={bloqueado}
-                guardando={guardando}
-                onGuardar={registrar}
-              />
+              {/*
+                ═══════════════════════════════════════════════════════════════════
+                EN MODO APORTE NO SE PINTA ESTE FORMULARIO, Y ES LA CORRECCIÓN DEL
+                2026-08-31 POR LA TARDE.
+
+                La primera versión sí lo pintaba, vacío y bloqueado, para que se viera
+                «el formulario». El resultado era que en pantalla quedaban DOS: éste,
+                vacío y sin salida, y el del operativo al pulsar «Agregar Personal».
+
+                Sobra el vacío. Es un formulario de ALTA para algo que este departamento
+                no puede crear nunca —el servidor responde 403—, así que no hay nada que
+                consultar en él: todos sus campos están en blanco. El formulario útil es
+                el del operativo que ya existe, con sus datos, y ése lo abre el botón.
+                ═══════════════════════════════════════════════════════════════════
+              */}
+              {!esAporte && (
+                <FormularioOperativo
+                  formularioCodigo={formularioElegido.codigo}
+                  catalogos={catalogos.catalogos}
+                  puntos={catalogos.puntos}
+                  cargandoPuntos={catalogos.cargandoPuntos}
+                  onZonalElegida={(zonalId) => {
+                    if (zonalId === null) {
+                      catalogos.limpiarPuntos();
+                      return;
+                    }
+                    void catalogos.cargarPuntosDeZonal(zonalId);
+                  }}
+                  onHorarioElegido={(inicio, fin) => setHorario({ inicio, fin })}
+                  candidatos={candidatos}
+                  cargandoPersonal={cargandoPersonal}
+                  personalAgregado={personalAgregado}
+                  onAgregarPersona={agregarPersona}
+                  onRetirarPersona={retirarPersona}
+                  avisoPersonal={avisoPersonal}
+                  bloqueado={bloqueado}
+                  guardando={guardando}
+                  onGuardar={registrar}
+                />
+              )}
             </>
           )}
         </div>
@@ -558,15 +841,215 @@ const CuadroRegistroPage = () => {
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          {/*
+            EL TÍTULO CAMBIA CON EL MODO, porque cambia lo que hay debajo.
+            «Registrados en esta sesión» es literal: son los que acaba de crear quien mira.
+            En modo aporte la tabla muestra operativos que registró OTRO departamento, y
+            llamarlos «registrados en esta sesión» sería sencillamente falso.
+          */}
           <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
-            Registrados en esta sesión
+            {esAporte ? "Operativos de este formulario" : "Registrados en esta sesión"}
           </h2>
+
+          {/*
+            ═══════════════════════════════════════════════════════════════════════
+            LA VISIÓN GENERAL DEL DÍA, A UN CLIC. 2026-09-01.
+
+            Esta tabla solo recuerda lo de esta sesión; para ver dónde encaja lo que se
+            está registrando hace falta la rejilla completa. P-13 se abrió ese día a los
+            tres roles departamentales justamente para esto.
+
+            VA COMO ENLACE Y NO COMO BOTÓN porque navega. Y **no se comprueba el rol**:
+            los tres que llegan a P-01 son exactamente los tres que P-13 admite desde ese
+            día, así que nadie puede ver este enlace y rebotar al pulsarlo. Repetir la
+            lista aquí sería una segunda fuente de verdad sobre permisos, que es el
+            defecto que el modo aporte ya evita leyendo `acceso` en lugar del rol.
+
+            Si algún día las dos listas se separaran, `rolesDeAdministracion.spec.ts` no
+            lo vería: lo vería el usuario, rebotando. Conviene recordarlo antes de abrir
+            P-01 a un cuarto rol.
+            ═══════════════════════════════════════════════════════════════════════
+          */}
+          <Link
+            to="/home/cuadro/jornada"
+            className="btn btn-ghost btn-sm"
+          >
+            Ver la Jornada del Día
+          </Link>
+          {esAporte && (
+            <span className="badge badge-ghost badge-sm">
+              {cargandoOperativos
+                ? "Cargando…"
+                : `${operativosDelFormulario.length} en la jornada`}
+            </span>
+          )}
         </div>
 
         <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
-          <TablaOperativos operativos={registrados} />
+          {esAporte ? (
+            <TablaOperativos
+              operativos={operativosDelFormulario}
+              mensajeVacio={
+                cargandoOperativos
+                  ? "Cargando los operativos de la jornada…"
+                  : "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
+              }
+              acciones={(operativo) => (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs"
+                  onClick={() => {
+                    setAvisoPersonal(null);
+                    setEnEdicion(operativo);
+                    /*
+                      EL HORARIO SE SIEMBRA CON EL DEL OPERATIVO, y no es un detalle.
+                      `GET /personal/elegible` aplica las seis reglas de descanso contra
+                      el rango que se le pase; sin él solo descarta por área y ausencia, y
+                      ofrecería a gente ya ocupada a esa hora. El rechazo aparecería al
+                      asignar, cuando el operativo ya es de otro departamento y quien
+                      mira no entiende por qué se le ofreció. Mismo criterio que P-02.
+                    */
+                    setHorario({
+                      inicio: operativo.horaInicio,
+                      fin: operativo.horaFin,
+                    });
+                  }}
+                  disabled={bloqueado}
+                  title={
+                    bloqueado
+                      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                      : undefined
+                  }
+                >
+                  Agregar Personal
+                </button>
+              )}
+            />
+          ) : (
+            <TablaOperativos
+              operativos={registrados}
+              acciones={(operativo) => (
+                /*
+                  ═══════════════════════════════════════════════════════════════════
+                  CORREGIR AQUÍ MISMO, SIN IR A P-02. 2026-09-01.
+
+                  Son operativos que quien mira acaba de registrar, así que la propiedad
+                  está garantizada: `exigirPropiedad` compara `oper_creado_por_rol` con
+                  el rol de quien pide, y aquí son el mismo. Por eso no hay `esPropio`
+                  ni motivo de solo lectura, al revés que en P-02, donde la lista trae
+                  operativos ajenos.
+
+                  LOS MISMOS BOTONES QUE P-02, A PROPÓSITO: «Editar» sin icono y
+                  «Eliminar» con tacho. Las dos tablas hacen lo mismo y deben leerse
+                  igual; inventar aquí otra disposición obligaría a aprenderla dos veces.
+                  Las dos clases están en el inventario de FASE5 §2.2 (regla 1).
+                  ═══════════════════════════════════════════════════════════════════
+                */
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => {
+                      setAvisoPersonal(null);
+                      setEnEdicion(operativo);
+                      /*
+                        EL HORARIO SE SIEMBRA CON EL DEL OPERATIVO, por lo mismo que en
+                        modo aporte: `GET /personal/elegible` aplica las seis reglas de
+                        descanso contra el rango que se le pase, y sin él ofrecería a
+                        gente ya ocupada a esa hora.
+                      */
+                      setHorario({
+                        inicio: operativo.horaInicio,
+                        fin: operativo.horaFin,
+                      });
+                    }}
+                    disabled={bloqueado || procesando}
+                    title={
+                      bloqueado
+                        ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                        : undefined
+                    }
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs text-error"
+                    onClick={() => setPorRetirar(operativo)}
+                    disabled={bloqueado || procesando}
+                    title={
+                      bloqueado
+                        ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                        : undefined
+                    }
+                  >
+                    {/*
+                      El icono acompaña, no sustituye (regla 13). Sin `aria-label` y sin
+                      color propio: FontAwesome ya pone `aria-hidden`, y el rojo lo pone
+                      `text-error` del botón, que el icono hereda por `currentColor`.
+                    */}
+                    <Iconos nombre="eliminar" />
+                    Eliminar
+                  </button>
+                </div>
+              )}
+            />
+          )}
         </div>
       </div>
+
+      {/*
+        PER-06. El mismo panel de P-02, en modo solo-personal: todo llega en lectura menos
+        la asignación de gente, y el botón de guardar **no se pinta** —lo decide el propio
+        `FormularioOperativo`—, porque el personal se guarda en cada clic y no hay nada
+        que enviar al final.
+      */}
+      {enEdicion && (
+        <PanelEdicionOperativo
+          operativo={enEdicion}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalElegida={(zonalId) => {
+            if (zonalId === null) {
+              catalogos.limpiarPuntos();
+              return;
+            }
+            void catalogos.cargarPuntosDeZonal(zonalId);
+          }}
+          onHorarioElegido={(inicio, fin) => setHorario({ inicio, fin })}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          onAgregarPersona={(persona) => void agregarPersonaAlOperativo(persona)}
+          onRetirarPersona={(funcionarioId) =>
+            void retirarPersonaDelOperativo(funcionarioId)
+          }
+          avisoPersonal={avisoPersonal}
+          bloqueado={bloqueado}
+          /*
+            EN APORTE, SOLO PERSONAL; EN LO PROPIO, LA FICHA ENTERA. Los dos se derivan
+            del mismo modo de pantalla, así que no pueden contradecirse: en aporte el
+            operativo es de otro departamento y PER-08 dice que aportar personal no es
+            tener el formulario; en registro es de quien mira y acaba de crearlo.
+          */
+          soloPersonal={esAporte}
+          guardando={guardando || procesando}
+          onGuardar={esAporte ? () => undefined : guardarEdicion}
+          onCancelar={() => setEnEdicion(null)}
+        />
+      )}
+
+      {/* Caso 2 de CU-03: la confirmación nombra el operativo, no pregunta en abstracto. */}
+      <ModalConfirmacion
+        abierto={porRetirar !== null}
+        titulo="¿Eliminar este operativo?"
+        mensaje={porRetirar ? descripcionDelRetiro(porRetirar) : ""}
+        textoSi="Sí, eliminar"
+        textoNo="Cancelar"
+        procesando={procesando}
+        onConfirmar={() => void confirmarRetiro()}
+        onCancelar={() => setPorRetirar(null)}
+      />
 
       {exito && (
         <ModalExito

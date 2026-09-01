@@ -805,9 +805,23 @@ const MisOperativosPage = () => {
 
               return (
               <div className="flex gap-1">
+                {/*
+                  LA ACCIÓN DE APORTE SE DESTACA, LA DE EDICIÓN NO. 2026-08-31.
+
+                  Los tres botones de esta fila eran `btn-ghost btn-xs` y se leían como
+                  una sola masa gris. Para el departamento que APORTA —el DMIT en los
+                  formularios 4 y 6— «Agregar Personal» es lo único que puede hacer aquí,
+                  así que pasa a `btn-primary`; para el dueño, «Editar» convive con
+                  «Adicional» y «Eliminar» y destacarlo no ayudaría a elegir.
+
+                  Las dos clases están en el inventario de FASE5 §2.2. No se introduce
+                  ninguna nueva (regla 1).
+                */}
                 <button
                   type="button"
-                  className="btn btn-ghost btn-xs"
+                  className={
+                    esPropio ? "btn btn-ghost btn-xs" : "btn btn-primary btn-xs"
+                  }
                   onClick={() => setEditando(operativo)}
                   disabled={bloqueado || procesando}
                   title={
@@ -816,7 +830,7 @@ const MisOperativosPage = () => {
                       : (motivoAjeno ?? undefined)
                   }
                 >
-                  {esPropio ? "Editar" : "Personal"}
+                  {esPropio ? "Editar" : "Agregar Personal"}
                 </button>
 
                 {/*

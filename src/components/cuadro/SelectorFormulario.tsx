@@ -30,8 +30,15 @@
  * llega a cuentas con rol transversal —`GET /formularios/permitidos` les devuelve los
  * nueve—, eran ocho botones apagados, y el distintivo que llevaban además **mentía**.
  *
- * Y SE PUEDE PULSAR. Lleva a «Mis operativos» con ese formulario ya filtrado, que es
- * donde se asigna el personal: sobre un operativo que ya existe.
+ * Y SE PUEDE PULSAR. **Abre el formulario en la misma pantalla**, en lectura, con los
+ * operativos del día debajo para asignarles personal.
+ *
+ * HASTA EL 2026-08-31 NAVEGABA A «MIS OPERATIVOS» con el formulario ya filtrado. Se
+ * retiró por un defecto concreto: el enlace mandaba el **código** —`ECU`— y P-02 filtraba
+ * comparando contra el **texto visible** de la columna, `4. PATRULLA ECU DIURNA`. Con la
+ * ECU casaba de milagro, porque el código es subcadena del nombre; con la patrulla 6
+ * —código `REACN`, nombre «PATRULLA REACCIÓN NOCTURNA»— **no casaba**, y quien pulsaba
+ * aterrizaba en una pantalla vacía sin saber por qué.
  *
  * No registra —eso es del dueño— pero **hace la única cosa para la que ese formulario le
  * sirve a este departamento**. Un botón apagado dejaba constancia y nada más, y quien
@@ -115,7 +122,15 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
       >
         {visibles.map((formulario) => {
           const aporta = formulario.acceso === "COMPARTIDO";
-          const activo = !aporta && formulario.codigo === seleccionado;
+          /*
+           * ACTIVO TAMBIÉN CUANDO SE APORTA, desde el 2026-08-31.
+           *
+           * Antes se excluía —`!aporta && …`— porque el clic navegaba fuera y el botón
+           * nunca llegaba a quedar seleccionado. Ahora el formulario de aporte se abre
+           * **en esta misma pantalla**, así que tiene que verse cuál está abierto: sin
+           * esto, quedaría un formulario desplegado abajo y ningún botón marcado arriba.
+           */
+          const activo = formulario.codigo === seleccionado;
           // Sin `onAportar` no hay a dónde llevarlo, y entonces sí se apaga.
           const inerte = aporta && !onAportar;
 
@@ -133,7 +148,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
               title={
                 aporta
                   ? formulario.nombre +
-                    ". Su departamento aporta personal a este formulario; los operativos los registra el departamento dueño. Le lleva a «Mis operativos» para asignar a su gente."
+                    ". Su departamento aporta personal a este formulario; los operativos los registra el departamento dueño. Abre los operativos del día para asignar a su gente."
                   : formulario.nombre
               }
               onClick={() =>

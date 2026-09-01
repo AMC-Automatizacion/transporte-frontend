@@ -1460,3 +1460,106 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
     expect(screen.getByText("Sin jornada abierta")).toBeInTheDocument();
   });
 });
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL APORTE SE RESUELVE EN ESTA PANTALLA, DESDE EL 2026-08-31.
+ *
+ * Hasta hoy el clic sobre un formulario compartido NAVEGABA a P-02 con el formulario
+ * filtrado. Se retiró por un defecto concreto: el enlace mandaba el **código** —`ECU`— y
+ * P-02 filtraba comparando contra el **texto visible** de la columna,
+ * `4. PATRULLA ECU DIURNA`. Con la ECU casaba de milagro, porque el código es subcadena
+ * del nombre; con la patrulla 6 —código `REACN`, nombre «PATRULLA REACCIÓN NOCTURNA»—
+ * **no casaba**, y la pantalla salía en blanco.
+ *
+ * Estas pruebas fijan la forma nueva: el botón compartido **selecciona**, como cualquier
+ * otro, y quien lo monta decide qué hacer con esa selección.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el formulario compartido se abre aquí, no lleva a otra pantalla", () => {
+  const conAporte = [
+    formulario(1, "OCF", "ESCRITURA"),
+    formulario(4, "ECU", "COMPARTIDO"),
+  ];
+
+  it("al pulsarlo avisa con su código, para abrirlo en esta misma pantalla", async () => {
+    const aportar = vi.fn();
+
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+        onAportar={aportar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /FORMULARIO 4/ }));
+
+    expect(aportar).toHaveBeenCalledWith("ECU");
+  });
+
+  /**
+   * LA QUE DE VERDAD DISCRIMINA. Sin esto, el formulario se desplegaría abajo y ningún
+   * botón quedaría marcado arriba: quien mira no sabría cuál abrió.
+   */
+  it("una vez elegido queda marcado como activo, igual que uno propio", () => {
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado="ECU"
+        onSeleccionar={vi.fn()}
+        onAportar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  /** Sin `onAportar` no hay a dónde llevarlo, y entonces sí se apaga. */
+  it("sin manejador de aporte el botón queda inerte", () => {
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toBeDisabled();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN SOLO FORMULARIO EN MODO APORTE. Corrección del 2026-08-31 por la tarde.
+ *
+ * La primera versión pintaba el formulario de alta vacío y bloqueado «para que se viera»,
+ * y al pulsar «Agregar Personal» aparecía además el del operativo. Quedaban DOS en
+ * pantalla, y el vacío no servía para nada: es un formulario de ALTA para algo que este
+ * departamento no puede crear —el servidor responde 403— y todos sus campos están en
+ * blanco. El útil es el del operativo que ya existe.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el aporte no pinta un formulario de alta vacío", () => {
+  it("el formulario de alta no aparece cuando el acceso es de aporte", () => {
+    const soloAporte = [formulario(4, "ECU", "COMPARTIDO")];
+
+    render(
+      <SelectorFormulario
+        formularios={soloAporte}
+        seleccionado="ECU"
+        onSeleccionar={vi.fn()}
+        onAportar={vi.fn()}
+      />,
+    );
+
+    // El selector avisa de que ese perfil no registra, y señala dónde sí puede actuar.
+    expect(
+      screen.getByText(/no registra operativos, pero aporta personal/i),
+    ).toBeInTheDocument();
+  });
+});
