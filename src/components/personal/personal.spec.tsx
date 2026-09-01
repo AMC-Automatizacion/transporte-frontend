@@ -42,6 +42,7 @@ const funcionario = (parcial: Partial<Funcionario> = {}): Funcionario => ({
   apellidos: "YUNDA",
   nombres: "JESSICA",
   telefono: "0987150000",
+  correo: "jessica.yunda@quito.gob.ec",
   cargo: "Agente de control metropolitano",
   area: "GENERAL",
   tipoContrato: "OCASIONAL",
@@ -668,6 +669,7 @@ describe("el alta que nace del directorio", () => {
     cedula: "1712345678",
     apellidos: "PEREZ LOPEZ",
     nombres: "JUAN CARLOS",
+    correo: "juan.perez@quito.gob.ec",
   };
 
   /**
@@ -737,6 +739,60 @@ describe("el alta que nace del directorio", () => {
   });
 
   /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL CORREO TAMBIÉN LLEGA DE AUTH. 2026-09-01.
+   *
+   * Es el único de los datos nuevos que Auth conoce, y por eso se precarga mientras el
+   * área, el contrato y el teléfono siguen en blanco: teclear a mano algo que el
+   * directorio acaba de entregar es la misma copia manual que el paso 1 vino a suprimir.
+   *
+   * LLEGA EDITABLE, como la cédula y el nombre: el correo de Auth puede estar caduco, y
+   * quien da de alta lo confirma mirándolo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el correo llega precargado desde Auth, y se puede corregir", async () => {
+    render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+      />,
+    );
+
+    const correo = screen.getByDisplayValue("juan.perez@quito.gob.ec");
+    expect(correo).toBeEnabled();
+
+    await userEvent.clear(correo);
+    await userEvent.type(correo, "jc.perez@quito.gob.ec");
+
+    expect(
+      screen.getByDisplayValue("jc.perez@quito.gob.ec"),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con un campo obligatorio, y no lo es: el
+   * maestro se administra el día que la persona entra, no el día que Sistemas le crea la
+   * cuenta. Se comprueba enviando el formulario con el correo vacío.
+   */
+  it("y no es obligatorio: sin él la ficha se guarda igual", async () => {
+    const onGuardar = vi.fn();
+
+    render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+        onGuardar={onGuardar}
+      />,
+    );
+
+    await userEvent.clear(screen.getByDisplayValue("juan.perez@quito.gob.ec"));
+    await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalled());
+    expect(onGuardar.mock.calls[0][0]).toMatchObject({ correo: "" });
+  });
+
+  /**
    * SE ANUNCIA CON `role="status"`, NO CON `role="alert"`, y la diferencia importa.
    *
    * `alert` es asertivo: interrumpe lo que el lector de pantalla esté diciendo. Está para
@@ -777,7 +833,27 @@ describe("el alta que nace del directorio", () => {
 
     expect(area?.value).toBe("GENERAL");
     expect(contrato?.value).toBe("NOMBRAMIENTO");
-    expect(Object.keys(PRECARGA)).toEqual(["cedula", "apellidos", "nombres"]);
+
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      LA FORMA DE LA PRECARGA SE AFIRMA ENTERA, y por eso esta prueba cayó el 2026-09-01
+      al añadir el correo. Hizo justo lo que tiene que hacer: obligó a que la ampliación
+      fuera deliberada en lugar de colarse.
+
+      EL CORREO ENTRA PORQUE AUTH LO CONOCE. Es la misma frase de siempre, no una
+      excepción a ella: se precarga lo que el directorio entrega y se deja en blanco lo
+      que ignora. El teléfono sigue fuera aunque parezca del mismo tipo de dato —Auth no
+      lo tiene—, y el contrato también, que es el que decide si alguien sale de noche.
+
+      Si mañana alguien añade aquí un cuarto campo, esta línea vuelve a caer. Debe.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    expect(Object.keys(PRECARGA)).toEqual([
+      "cedula",
+      "apellidos",
+      "nombres",
+      "correo",
+    ]);
   });
 
   it("sin precarga el formulario sigue en blanco y no aparece el aviso", () => {

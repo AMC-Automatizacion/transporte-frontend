@@ -165,6 +165,50 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.12 · 1 de septiembre de 2026, tarde · **la ficha de personal guarda el correo**
+
+P-07 tenía un solo canal de contacto —el teléfono, RN-34— y el correo institucional existía en
+Auth central sin conservarse aquí: quien miraba una ficha no tenía forma de escribirle a esa
+persona. Se añade `func_correo`, opcional, y aparece en el formulario y en la tabla.
+
+### Cuatro decisiones
+
+| | |
+|---|---|
+| **Es opcional, como el teléfono** | El maestro se administra el día que la persona entra, no el día que Sistemas le crea la cuenta. Exigirlo bloquearía el alta |
+| **Sin índice único** | La identidad de la ficha es la cédula. Un único sobre el correo añadiría un modo de fallo —un buzón compartido por una unidad— sin añadir garantía |
+| **160 caracteres**, los de `usua_correo` | Los dos guardan la misma clase de dato y salen del mismo sitio; que uno admitiera más produciría un correo válido como cuenta e inválido como ficha |
+| **Se guarda en minúsculas** | En un correo la caja no significa nada. Guardarlo tal como se teclee dejaría dos escrituras del mismo buzón que no se parecen |
+
+### Se precarga desde Auth, y es el único dato nuevo que puede precargarse
+
+El directorio ya entregaba el correo y se descartaba. Ahora llega escrito en el paso 2, editable
+como la cédula y el nombre. **El área, el contrato y el teléfono siguen en blanco**: Auth no los
+conoce, y proponerlos con un valor «razonable» invita a no mirarlos — el del contrato decide si
+esa persona puede salir de noche (RN-26).
+
+La prueba que fija la forma de la precarga **cayó al añadirlo**, que es justo para lo que está:
+obligó a que la ampliación fuera deliberada en lugar de colarse.
+
+### Lo que no cambia, y consta
+
+- **La orden de servicio sigue teniendo cuatro campos** (INV-24, RN-50). El correo no entra ahí.
+- **No sale en la consulta de personal elegible.** Mismo criterio que el teléfono: quien arma el
+  cuadro elige personas, no las contacta. Un campo que no existe en ese contrato no se filtra por
+  descuido en una pantalla nueva.
+- **La auditoría registra que cambió, nunca su valor.** Se suma a `func_cedula` y `func_telefono`
+  en la lista de datos personales que la traza no copia.
+
+### Dónde se valida, y dónde no
+
+`esCorreoValido` vive en `reglas-personal.ts`, con la cédula y el teléfono. Es **deliberadamente
+holgada**: no exige el dominio institucional —la AMC trabaja con personal de otras instituciones—
+ni intenta una expresión de RFC 5322. Solo atrapa el dedazo evidente, como un teléfono pegado en
+el campo equivocado. El navegador no valida el formato: dos definiciones de «correo válido»
+acabarían discrepando, y la que rechazaría primero sería la que nadie recuerda que existe.
+
+---
+
 ## 0.6.11 · 1 de septiembre de 2026, tarde · **la flota pasa a su administrador, y P-03 vuelve a funcionar**
 
 ### 1 · Las dos pantallas de la flota son de `ADMINISTRADOR_DAF`, y de nadie más

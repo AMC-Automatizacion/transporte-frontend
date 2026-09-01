@@ -78,6 +78,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <th scope="col">Área</th>
           <th scope="col">Contrato</th>
           <th scope="col">Teléfono</th>
+          <th scope="col">Correo</th>
           <th scope="col">Estado</th>
           <th scope="col">Acciones</th>
         </tr>
@@ -86,7 +87,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
         {personal.length === 0 ? (
           <tr>
             <td
-              colSpan={7}
+              colSpan={8}
               className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
@@ -128,6 +129,14 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 </td>
                 <td className="px-3 py-1 align-top">
                   {funcionario.telefono ?? "—"}
+                </td>
+                {/*
+                  LA RAYA DICE «NO HAY», IGUAL QUE EN EL TELÉFONO. Una celda vacía se
+                  confunde con una columna que no cargó; el guion afirma que se miró y no
+                  hay dato, que es información distinta (regla 6).
+                */}
+                <td className="px-3 py-1 align-top">
+                  {funcionario.correo ?? "—"}
                 </td>
 
                 <td className="px-3 py-1 align-top">

@@ -137,6 +137,15 @@ export const esquemaFuncionario = Yup.object({
 
   telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
 
+  /*
+    SOLO LA LONGITUD, NO EL FORMATO, y es deliberado. Quien decide si un correo es válido
+    es `esCorreoValido` en el servidor, y su mensaje se muestra tal cual (regla 7). Poner
+    aquí una segunda expresión daría dos definiciones de «correo válido» que acabarían
+    discrepando, y la que rechazara primero sería la del navegador — la que nadie recuerda
+    que existe. Es el mismo criterio con el que el teléfono tampoco valida su formato aquí.
+  */
+  correo: Yup.string().max(160, "El correo no supera los 160 caracteres."),
+
   cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
 
   area: Yup.string().required("Indique el área del funcionario."),

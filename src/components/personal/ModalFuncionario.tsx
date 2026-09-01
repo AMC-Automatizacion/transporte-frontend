@@ -41,20 +41,30 @@ import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
 const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
-type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string };
+type ValoresFuncionario = CrearFuncionario & {
+  telefono: string;
+  correo: string;
+  cargo: string;
+};
 
 /**
  * Lo que se sabe de la persona antes de abrir el formulario, sin ser una ficha todavía.
  *
- * Viene del directorio de Auth: cédula y nombre. **Nada más, y es deliberado** — Auth no
- * conoce el área, el tipo de contrato ni el teléfono, y precargarlos con un valor por
- * defecto haría que alguien los diera por buenos sin mirarlos. El del contrato decide si
- * esa persona puede salir de noche (RN-26).
+ * Viene del directorio de Auth: cédula, nombre y **correo**. Nada más, y es deliberado —
+ * Auth no conoce el área, el tipo de contrato ni el teléfono, y precargarlos con un valor
+ * por defecto haría que alguien los diera por buenos sin mirarlos. El del contrato decide
+ * si esa persona puede salir de noche (RN-26).
+ *
+ * EL CORREO SÍ SE PRECARGA, DESDE EL 2026-09-01, y no contradice lo anterior: **Auth lo
+ * conoce**, es el mismo dato y viene ya escrito. Lo que no se precarga es lo que Auth
+ * ignora; teclear a mano algo que el directorio acaba de entregar es la misma copia
+ * manual que el paso 1 vino a suprimir. Llega editable, como el resto.
  */
 export type PrecargaFuncionario = {
   cedula: string;
   apellidos: string;
   nombres: string;
+  correo: string;
 };
 
 type ModalFuncionarioProps = {
@@ -93,6 +103,8 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     apellidos: funcionario?.apellidos ?? precarga?.apellidos ?? "",
     nombres: funcionario?.nombres ?? precarga?.nombres ?? "",
     telefono: funcionario?.telefono ?? "",
+    // La ficha manda; si no la hay, lo que Auth sepa de esa persona.
+    correo: funcionario?.correo ?? precarga?.correo ?? "",
     cargo: funcionario?.cargo ?? "",
     area: funcionario?.area ?? "GENERAL",
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
@@ -136,7 +148,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             role="status"
           >
             <span className="text-xs">
-              La cédula y el nombre vienen de Auth central.{" "}
+              La cédula, el nombre y el correo vienen de Auth central.{" "}
               <strong>Revise cómo quedaron partidos</strong> los apellidos y los
               nombres. El área, el tipo de contrato y el teléfono no los conoce
               Auth: complételos aquí.
@@ -186,6 +198,22 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 component={TextInput}
                 label="Nombres"
                 required
+              />
+              {/*
+                EL CORREO NO ES OBLIGATORIO, igual que el teléfono. El maestro se
+                administra el día que la persona entra, no el día que Sistemas le crea la
+                cuenta; exigirlo bloquearía el alta de quien todavía no lo tiene.
+
+                `tipo="email"` es del navegador —teclado adecuado en tablet— y **no** es la
+                validación: ésa la hace el servidor con `esCorreoValido`, y su mensaje se
+                muestra tal cual (regla 7).
+              */}
+              <Field
+                name="correo"
+                component={TextInput}
+                label="Correo"
+                tipo="email"
+                placeholder="nombre.apellido@quito.gob.ec"
               />
               <Field
                 name="cargo"

@@ -329,7 +329,7 @@ const AdminPersonalPage = () => {
     // Las dos ventanas van EN SECUENCIA, no anidadas: `MarcoModal` bloquea el
     // desplazamiento y atrapa el foco, y dos a la vez se pelearían por los dos.
     setEligiendoDeAuth(false);
-    setPrecarga({ cedula: fila.cedula, apellidos, nombres });
+    setPrecarga({ cedula: fila.cedula, apellidos, nombres, correo: fila.correo });
     setCreando(true);
     setEditando(null);
     setAvisoFicha(null);
@@ -375,6 +375,7 @@ const AdminPersonalPage = () => {
             apellidos: valores.apellidos,
             nombres: valores.nombres,
             telefono: valores.telefono || undefined,
+            correo: valores.correo || undefined,
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
@@ -386,6 +387,7 @@ const AdminPersonalPage = () => {
             apellidos: valores.apellidos,
             nombres: valores.nombres,
             telefono: valores.telefono || undefined,
+            correo: valores.correo || undefined,
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
