@@ -42,7 +42,10 @@ import { useCallback, useEffect, useState, type FC } from "react";
 import MarcoModal from "../common/MarcoModal.tsx";
 import SelectorPersonal from "../cuadro/SelectorPersonal.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import type { PersonaElegible } from "../../interfaces/Personal.ts";
+import {
+  nombreDePersona,
+  type PersonaElegible,
+} from "../../interfaces/Personal.ts";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
@@ -70,6 +73,15 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
   const [cargando, setCargando] = useState(true);
   const [cargandoPersonal, setCargandoPersonal] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
+  /**
+   * Que la asignación se guardó, dicho en palabras. 2026-09-01.
+   *
+   * Este panel solo hablaba cuando algo fallaba. Quien aporta personal desde la jornada
+   * lo abre para poner a una persona y lo cierra: si el éxito no dice nada, la única
+   * señal es que el nombre aparezca en la bandeja, y ahí aparecería igual si la petición
+   * se hubiera perdido. Mismo criterio y mismo texto que P-01 en modo aporte.
+   */
+  const [confirmacion, setConfirmacion] = useState<string | null>(null);
 
   /**
    * El detalle del operativo: es de donde salen el área, el teléfono y las horas.
@@ -134,12 +146,16 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
   const agregar = useCallback(
     async (persona: PersonaElegible) => {
       setAviso(null);
+      setConfirmacion(null);
 
       try {
         setOperativo(
           await OperativoService.asignarPersonal(fila.id, {
             funcionarioId: persona.id,
           }),
+        );
+        setConfirmacion(
+          `Se agregó a ${nombreDePersona(persona)} al operativo ${fila.identificador}.`,
         );
         onCambio();
       } catch (fallo: unknown) {
@@ -148,16 +164,27 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         setAviso(presentarError(fallo).mensaje);
       }
     },
-    [fila.id, onCambio],
+    [fila.id, fila.identificador, onCambio],
   );
 
   const retirar = useCallback(
     async (funcionarioId: number) => {
       setAviso(null);
+      setConfirmacion(null);
+
+      // El nombre se toma antes de llamar: la respuesta ya no trae a esa persona.
+      const retirada = operativo?.personal.find(
+        (persona) => persona.funcionarioId === funcionarioId,
+      );
 
       try {
         setOperativo(
           await OperativoService.retirarPersonal(fila.id, funcionarioId),
+        );
+        setConfirmacion(
+          retirada
+            ? `Se retiró a ${retirada.nombre} del operativo ${fila.identificador}.`
+            : `Se retiró a la persona del operativo ${fila.identificador}.`,
         );
         onCambio();
       } catch (fallo: unknown) {
@@ -166,7 +193,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         setAviso(presentarError(fallo).mensaje);
       }
     },
-    [fila.id, onCambio],
+    [fila.id, fila.identificador, operativo, onCambio],
   );
 
   return (
@@ -192,6 +219,16 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
             role="alert"
           >
             <span>{aviso}</span>
+          </div>
+        )}
+
+        {/* `role="status"` y no `alert`: confirmar no interrumpe. Ver `SelectorPersonal`. */}
+        {confirmacion && (
+          <div
+            className="alert alert-success"
+            role="status"
+          >
+            <span>{confirmacion}</span>
           </div>
         )}
 

@@ -78,6 +78,18 @@ const VALORES: ValoresOperativo = {
  */
 const TECLEADO: ValoresOperativo = { ...VALORES };
 
+/** La persona que el doble del formulario asigna al pulsar su botón. */
+const PERSONA = {
+  id: 41,
+  apellidos: "YUNDA",
+  nombres: "JESSICA",
+  area: "INSTRUCCION",
+  cargo: "Instructora",
+  telefono: "97 969 0786",
+  elegible: true,
+  motivo: null,
+};
+
 const AYUDAS = { resetForm: vi.fn() };
 
 vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
@@ -86,12 +98,16 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
     textoAccion = "Registrar operativo",
     onCancelar,
     onGuardar,
+    onAgregarPersona,
+    confirmacionPersonal,
     refFormik,
   }: {
     valoresIniciales?: ValoresOperativo;
     textoAccion?: string;
     onCancelar?: () => void;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
+    onAgregarPersona: (persona: { id: number }) => void;
+    confirmacionPersonal?: string | null;
     refFormik?: Ref<FormikProps<ValoresOperativo>>;
   }) => {
     if (refFormik && typeof refFormik === "object") {
@@ -128,6 +144,18 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
             Cancelar
           </button>
         )}
+        {/*
+          El selector de personal real tiene su propia cobertura; aquí solo hace falta
+          disparar la devolución de llamada y enseñar lo que la página conteste, que es
+          lo que esta batería fija: el cableado de la pantalla.
+        */}
+        <button
+          type="button"
+          onClick={() => onAgregarPersona(PERSONA)}
+        >
+          agregar-persona
+        </button>
+        {confirmacionPersonal && <p>{confirmacionPersonal}</p>}
       </div>
     );
   },
@@ -691,6 +719,73 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     expect(
       within(propia as HTMLElement).getByRole("button", { name: "Editar" }),
     ).toBeEnabled();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * ASIGNAR PERSONAL LO DICE. 2026-09-01.
+   *
+   * Sobre un operativo que ya existe, cada persona es un `POST` inmediato, y hasta hoy
+   * el éxito **no decía nada**: el fallo hablaba y el acierto callaba. Quien aporta a un
+   * formulario ajeno abre esta pantalla para poner a una persona y se va sin volver a
+   * comprobar, así que ése es el único momento en que puede enterarse.
+   *
+   * SE EXIGE QUE EL MENSAJE NOMBRE A LA PERSONA. «Guardado» a secas no distingue entre
+   * haber asignado a quien se quería y a quien estaba al lado en la lista, que con
+   * treinta candidatos y `Enter` como atajo no es un caso raro.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("al asignar una persona, la pantalla confirma y la nombra", async () => {
+    vi.mocked(OperativoService.asignarPersonal).mockResolvedValue(
+      operativo({ version: 2 }),
+    );
+
+    await registrarUno();
+    await cerrarExito();
+
+    // La asignación en el acto es del operativo que ya existe, no del que se compone.
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "agregar-persona" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Se agregó a YUNDA JESSICA/),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con una pantalla que confirmara siempre,
+   * incluso cuando el servidor rechaza. Aquí el `POST` falla y lo que debe verse es el
+   * motivo del servidor —tal cual, regla 7— y **ninguna confirmación**.
+   */
+  it("y si el servidor la rechaza, no confirma nada", async () => {
+    vi.mocked(OperativoService.asignarPersonal).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: {
+          data: {
+            codigo: "CUPO_COMPARTIDO_SUPERADO",
+            mensaje: "Su departamento ya asignó las 2 personas de su cupo.",
+          },
+        },
+      },
+    });
+
+    await registrarUno();
+    await cerrarExito();
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "agregar-persona" }),
+    );
+
+    await waitFor(() =>
+      expect(OperativoService.asignarPersonal).toHaveBeenCalled(),
+    );
+    expect(screen.queryByText(/Se agregó a/)).toBeNull();
   });
 
   it("ofrece la visión general del día, con el prefijo de las rutas privadas", async () => {

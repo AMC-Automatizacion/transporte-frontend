@@ -55,6 +55,8 @@ type PanelEdicionOperativoProps = {
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
   avisoPersonal: string | null;
+  /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
+  confirmacionPersonal?: string | null;
 
   bloqueado: boolean;
   /**
@@ -82,6 +84,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   onAgregarPersona,
   onRetirarPersona,
   avisoPersonal,
+  confirmacionPersonal = null,
   bloqueado,
   soloPersonal = false,
   guardando,
@@ -186,6 +189,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           onAgregarPersona={onAgregarPersona}
           onRetirarPersona={onRetirarPersona}
           avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
           valoresIniciales={comoValoresDeFormulario(operativo)}
           textoAccion="Guardar cambios"
           onCancelar={onCancelar}

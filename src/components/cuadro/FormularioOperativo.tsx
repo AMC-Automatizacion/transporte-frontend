@@ -309,6 +309,14 @@ type FormularioOperativoProps = {
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
   avisoPersonal: string | null;
+  /**
+   * Que la asignación se guardó, dicho en palabras. Ver `SelectorPersonal.confirmacion`.
+   *
+   * OPCIONAL PORQUE NO APLICA AL ALTA. Al componer un operativo nuevo el personal viaja
+   * con él al pulsar «Registrar»: no hay nada guardado que confirmar hasta entonces, y
+   * decir que sí lo hay sería mentir sobre el estado del servidor.
+   */
+  confirmacionPersonal?: string | null;
 
   /**
    * Valores de partida. Sin ellos el formulario nace vacío, que es el registro (P-01);
@@ -379,6 +387,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onAgregarPersona,
   onRetirarPersona,
   avisoPersonal,
+  confirmacionPersonal = null,
   valoresIniciales,
   textoAccion = "Registrar operativo",
   onCancelar,
@@ -686,6 +695,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 onRetirar={onRetirarPersona}
                 deshabilitado={bloqueado}
                 avisoRechazo={avisoPersonal}
+                confirmacion={confirmacionPersonal}
               />
             </div>
 

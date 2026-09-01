@@ -79,6 +79,24 @@ type SelectorPersonalProps = {
   deshabilitado: boolean;
   /** Aviso del servidor tras un `409`. Se muestra tal cual. */
   avisoRechazo: string | null;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUE SÍ SE GUARDÓ, DICHO EN PALABRAS. 2026-09-01.
+   *
+   * Solo tiene sentido donde cada persona se escribe **en el acto** —el modo aporte de
+   * P-01 y P-02—, no al componer un operativo nuevo: allí el token que aparece en la
+   * bandeja es todo lo que ha pasado, y anunciar un guardado que aún no ocurrió mentiría.
+   *
+   * POR QUÉ HACE FALTA, si la persona ya se ve en la bandeja: porque ahí se vería igual
+   * si la petición hubiera fallado y el error se hubiera perdido. Quien aporta a un
+   * formulario ajeno no vuelve a esa pantalla a comprobarlo —la abrió para poner a una
+   * persona y se va—, así que el único momento en que puede saberlo es éste.
+   *
+   * VA JUNTO AL RECHAZO Y NO ARRIBA, por el mismo motivo que aquél: es donde está
+   * mirando quien acaba de pulsar.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  confirmacion?: string | null;
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -89,6 +107,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onRetirar,
   deshabilitado,
   avisoRechazo,
+  confirmacion = null,
 }) => {
   const [busqueda, setBusqueda] = useState("");
   /** Área elegida en la fila de filtros. `null` es «Todas». */
@@ -298,6 +317,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           role="alert"
         >
           <span>{avisoRechazo}</span>
+        </div>
+      )}
+
+      {/*
+        `role="status"` Y NO `role="alert"`: confirmar no interrumpe. Un `alert` hace que
+        el lector de pantalla corte lo que esté leyendo, y aquí lo que se anuncia es que
+        todo fue bien. Es la misma distinción que ya hace el resumen de envío del
+        formulario, unas líneas más abajo.
+
+        Y LLEVA LAS PALABRAS DENTRO, no solo el color verde (regla 6). En un sistema
+        llamado «cuadro de colores» eso exige atención deliberada.
+      */}
+      {confirmacion && (
+        <div
+          className="alert alert-success"
+          role="status"
+        >
+          <span>{confirmacion}</span>
         </div>
       )}
 

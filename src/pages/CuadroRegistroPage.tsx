@@ -167,6 +167,29 @@ const CuadroRegistroPage = () => {
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
+   * QUE LA ASIGNACIÓN SE GUARDÓ, DICHO EN PALABRAS. 2026-09-01.
+   *
+   * En modo aporte cada persona es un `POST` inmediato, y hasta hoy el éxito **no decía
+   * nada**: la persona aparecía en la bandeja y ya. Quien aporta a un formulario ajeno
+   * —el DMIT en la ECU y en la 6— entra a esta pantalla a poner a una persona y se va;
+   * no vuelve a comprobar, así que ése es el único momento en que puede saberlo. El
+   * fallo sí hablaba, desde siempre, por `avisoPersonal`.
+   *
+   * VA APARTE DE `avisoPersonal` Y NO ES UN CAMPO CON TONO. Los dos pueden convivir con
+   * sentido —«se agregó a X» seguido de «a Y no se le pudo, porque…»— y fundirlos en un
+   * estado obligaría a elegir cuál se pierde. Se limpian juntos al empezar cada acción.
+   *
+   * NO APLICA AL ALTA: allí el personal viaja con el operativo al pulsar «Registrar», y
+   * anunciar un guardado que todavía no ocurrió sería mentir sobre el estado del
+   * servidor. Por eso lo fijan solo los dos manejadores de abajo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [confirmacionPersonal, setConfirmacionPersonal] = useState<
+    string | null
+  >(null);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
    * EL MODO APORTE, desde el 2026-08-31. PER-06.
    *
    * Cuando el formulario elegido es de los que este departamento **aporta** —el DMIT en
@@ -487,6 +510,7 @@ const CuadroRegistroPage = () => {
       if (!enEdicion) return;
 
       setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
 
       try {
         const actualizado = await OperativoService.asignarPersonal(
@@ -495,6 +519,14 @@ const CuadroRegistroPage = () => {
         );
         setEnEdicion(actualizado);
         empalmarEnLaLista(actualizado);
+        /*
+          EL MENSAJE NOMBRA A LA PERSONA Y AL OPERATIVO. «Guardado» a secas no distingue
+          entre haber asignado a quien se quería y haber asignado a quien estaba al lado
+          en la lista, que con treinta candidatos y `Enter` como atajo no es raro.
+        */
+        setConfirmacionPersonal(
+          `Se agregó a ${nombreDePersona(persona)} al operativo ${actualizado.identificador}.`,
+        );
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
@@ -508,6 +540,15 @@ const CuadroRegistroPage = () => {
       if (!enEdicion) return;
 
       setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+
+      /*
+        EL NOMBRE SE TOMA ANTES DE LLAMAR, porque después ya no está: la respuesta trae el
+        operativo **sin** esa persona. Solo se dispone del identificador del funcionario.
+      */
+      const retirada = enEdicion.personal.find(
+        (persona) => persona.funcionarioId === funcionarioId,
+      );
 
       try {
         const actualizado = await OperativoService.retirarPersonal(
@@ -516,6 +557,11 @@ const CuadroRegistroPage = () => {
         );
         setEnEdicion(actualizado);
         empalmarEnLaLista(actualizado);
+        setConfirmacionPersonal(
+          retirada
+            ? `Se retiró a ${retirada.nombre} del operativo ${actualizado.identificador}.`
+            : `Se retiró a la persona del operativo ${actualizado.identificador}.`,
+        );
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
@@ -676,6 +722,7 @@ const CuadroRegistroPage = () => {
   const abrirEdicion = useCallback(
     (operativo: Operativo) => {
       setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
       setAvisoGeneral(null);
 
       // En aporte este formulario no se pinta, así que no hay captura que apartar ni
@@ -709,6 +756,7 @@ const CuadroRegistroPage = () => {
   const cerrarEdicion = useCallback(() => {
     setEnEdicion(null);
     setAvisoPersonal(null);
+    setConfirmacionPersonal(null);
 
     if (borrador) {
       setPersonalAgregado(borrador.personal);
@@ -1137,6 +1185,7 @@ const CuadroRegistroPage = () => {
                         : retirarPersona
                     }
                     avisoPersonal={avisoPersonal}
+                    confirmacionPersonal={confirmacionPersonal}
                     valoresIniciales={
                       enEdicion
                         ? comoValoresDeFormulario(enEdicion)
@@ -1370,6 +1419,7 @@ const CuadroRegistroPage = () => {
             void retirarPersonaDelOperativo(funcionarioId)
           }
           avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
           bloqueado={bloqueado}
           /*
             SOLO PERSONAL: el operativo es de otro departamento y PER-08 dice que aportar
