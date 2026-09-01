@@ -25,6 +25,7 @@ import {
   partirNombre,
   type FilaDirectorio,
 } from "../../interfaces/DirectorioAuth.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { esquemaAusencia } from "../../config/validationSchemas.ts";
 import type { Disponibilidad, Funcionario } from "../../interfaces/Personal.ts";
 import {
@@ -659,6 +660,11 @@ describe("el alta que nace del directorio", () => {
   const delModal = {
     abierto: true,
     funcionario: null,
+    /*
+     * Lo que `GET /administracion/personal/areas` responde a quien administra la DMIP: sus
+     * tres áreas. Las pruebas del reparto la sustituyen por otra lista.
+     */
+    areasQueGestiona: ["OPERATIVOS", "GENERAL", "TECNICO"] as AreaPersonal[],
     guardando: false,
     aviso: null,
     onGuardar: vi.fn(),
@@ -692,6 +698,58 @@ describe("el alta que nace del directorio", () => {
    * se cerró. La segunda es la que discrimina: un campo escondido pasaría la primera.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CADA ADMINISTRADOR SOLO OFRECE SUS ÁREAS. 2026-09-01, tarde.
+   *
+   * El negocio lo pidió con las etiquetas de pantalla: el de la DMIP da de alta «Unidad de
+   * Operativos», «Inspector General» e «Inspector Técnico»; **«Personal de Instrucción» es
+   * solo del DMIT**.
+   *
+   * NO ES UNA COMPROBACIÓN DE PERMISO, ES EVITAR OFRECER UN CAMINO CERRADO. Quien decide
+   * es el servidor —`exigirEnSuAlcance` sobre la dirección deducida del área— y estas
+   * pruebas fijan que la pantalla no proponga lo que aquél va a rechazar: un 403 al pulsar
+   * Guardar, sin explicación en el formulario, es el defecto que este módulo lleva
+   * evitando desde que la administración se repartió.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el de la DMIP ofrece sus tres áreas y no la de Instrucción", () => {
+    const { container } = render(<ModalFuncionario {...delModal} />);
+
+    const opciones = Array.from(
+      container.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
+    )
+      .map((opcion) => opcion.value)
+      .filter(Boolean);
+
+    expect(opciones).toEqual(["OPERATIVOS", "GENERAL", "TECNICO"]);
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con un desplegable que ignorase la propiedad
+   * y pintara siempre las tres de la DMIP; ésta exige que dependa de lo que llega.
+   */
+  it("y el del DMIT ofrece únicamente Personal de Instrucción", () => {
+    const { container } = render(
+      <ModalFuncionario
+        {...delModal}
+        areasQueGestiona={["INSTRUCCION"]}
+      />,
+    );
+
+    const opciones = Array.from(
+      container.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
+    )
+      .map((opcion) => opcion.value)
+      .filter(Boolean);
+
+    expect(opciones).toEqual(["INSTRUCCION"]);
+    // Y el formulario nace en ella: no en un área que el servidor rechazaría.
+    expect(
+      container.querySelector<HTMLSelectElement>('[name="area"]')?.value,
+    ).toBe("INSTRUCCION");
+  });
+
   it("el formulario de ficha no pide la dirección", () => {
     render(<ModalFuncionario {...delModal} />);
 
@@ -817,8 +875,15 @@ describe("el alta que nace del directorio", () => {
   });
 
   it("el área y el contrato NO vienen de Auth: Auth no los sabe", () => {
-    // Salen en su valor neutro, el mismo de un alta desde cero. RN-26 depende del
-    // contrato, y proponerlo desde un dato que no existe sería inventarlo.
+    /*
+      Salen en su valor neutro, el mismo de un alta desde cero. RN-26 depende del contrato,
+      y proponerlo desde un dato que no existe sería inventarlo.
+
+      EL ÁREA NEUTRA ES LA PRIMERA QUE SE ALCANZA, no `GENERAL` fija, desde el reparto del
+      2026-09-01 por la tarde: para el administrador del DMIT, `GENERAL` es de otro
+      departamento y el formulario habría nacido con un valor que el servidor rechaza. Lo
+      que esta prueba fija sigue siendo lo mismo —que no salga de Auth—, no cuál es.
+    */
     const { container } = render(
       <ModalFuncionario
         {...delModal}
@@ -831,7 +896,7 @@ describe("el alta que nace del directorio", () => {
       '[name="tipoContrato"]',
     );
 
-    expect(area?.value).toBe("GENERAL");
+    expect(area?.value).toBe(delModal.areasQueGestiona[0]);
     expect(contrato?.value).toBe("NOMBRAMIENTO");
 
     /*

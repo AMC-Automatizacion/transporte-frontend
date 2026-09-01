@@ -103,19 +103,25 @@ const AdminPersonalPage = () => {
     user?.rolCodes.includes(rolUser.rolAdministradorDmip),
   );
 
-  /*
-    ═══════════════════════════════════════════════════════════════════════════════
-    AQUÍ SE GUARDABAN LAS DIRECCIONES QUE GESTIONA QUIEN MIRA, Y SE RETIRÓ EL 2026-09-01.
-
-    Alimentaban el desplegable «Dirección» del formulario de ficha, y ese campo dejó de
-    existir: la dirección la deduce el servidor del área. Sin consumidor, el estado y su
-    consulta eran código muerto (regla 3).
-
-    EL ENDPOINT SIGUE EN PIE. `GET /administracion/personal/direcciones` no se retiró: es
-    la respuesta a «qué alcanzo», y volverá a hacer falta el día que esta pantalla se abra
-    a los administradores de área, para ofrecer solo las áreas que cada uno puede crear.
-    ═══════════════════════════════════════════════════════════════════════════════
-  */
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUÉ ÁREAS PUEDE DAR DE ALTA QUIEN ESTÁ MIRANDO. 2026-09-01, tarde.
+   *
+   * El negocio repartió el maestro por áreas: el administrador de la DMIP crea «Unidad de
+   * Operativos», «Inspector General» e «Inspector Técnico»; **«Personal de Instrucción» es
+   * solo del DMIT**. El desplegable del formulario se acota con esto.
+   *
+   * ESTE ESTADO SUSTITUYE AL DE DIRECCIONES, que se retiró esa misma mañana al quitar el
+   * campo «Dirección» del formulario. Entonces quedó anotado que haría falta «el día que
+   * esta pantalla se abra a los administradores de área»; ese día es hoy.
+   *
+   * NACE VACÍO Y NO CON LAS CUATRO. Mientras la respuesta no llega no se ofrece ninguna:
+   * una lista completa por omisión haría que un alta rápida cayera en un área ajena si
+   * alguien fuera más rápido que la red, y el servidor la rechazaría con un 403 que quien
+   * captura no sabría explicarse.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [areasQueGestiona, setAreasQueGestiona] = useState<AreaPersonal[]>([]);
 
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
@@ -162,10 +168,14 @@ const AdminPersonalPage = () => {
     setCargando(true);
 
     try {
-      // UNA SOLA CONSULTA DESDE EL 2026-09-01. Eran dos —el maestro y las direcciones que
-      // se gestionan—, y la segunda alimentaba un campo del formulario que ya no existe.
-      const fichas = await PersonalService.listar(true);
+      // Las dos juntas: la pantalla no sirve sin el maestro, y el alta no sirve sin saber
+      // qué áreas puede crear quien mira.
+      const [fichas, areas] = await Promise.all([
+        PersonalService.listar(true),
+        PersonalService.areasQueGestiona(),
+      ]);
       setPersonal(fichas);
+      setAreasQueGestiona(areas);
       setAviso(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -721,6 +731,7 @@ const AdminPersonalPage = () => {
         abierto={creando || editando !== null}
         funcionario={editando}
         precarga={precarga}
+        areasQueGestiona={areasQueGestiona}
         guardando={procesando}
         aviso={avisoFicha}
         onGuardar={(valores) => void guardarFicha(valores)}

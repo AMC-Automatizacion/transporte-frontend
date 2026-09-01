@@ -252,6 +252,29 @@ flowchart TD
 | PER-07 | Los módulos no autorizados se muestran atenuados y bloqueados en la navegación, no ocultos, para que el usuario comprenda que existen y no le corresponden |
 | PER-09 | Los tres roles departamentales **consultan** el maestro de personal y **registran las ausencias de su propia dirección** (`func_direccion`). El alta, la edición y la baja siguen siendo del Administrador, y las cierra el servidor. Una ausencia solo la retira quien la anotó, o el Administrador |
 
+> **Y el maestro se repartió entre dos administradores el 2026-09-01 por la tarde.**
+>
+> `ADMINISTRADOR_DMIP` administra **Unidad de Operativos**, **Inspector General** e
+> **Inspector Técnico**. **Personal de Instrucción es solo de `ADMINISTRADOR_DMIT`.**
+>
+> **No hizo falta ningún concepto nuevo.** Esas cuatro etiquetas son **áreas**, y cada área
+> pertenece a una dirección desde que existe `ROL_DEL_AREA`. La regla pedida es, palabra por
+> palabra, «cada administrador alcanza las áreas de las direcciones que administra», que es lo
+> que `direccionesAlAlcance` ya resolvía contra `t_rol_direccion`. La migración solo **borró dos
+> filas**: las que daban al DMIP el personal de Instrucción y el de la DAF, puestas esa misma
+> mañana cuando P-07 era de un solo rol.
+>
+> **Quién entra lo dice el `@Roles`; qué ve cada uno lo decide el alcance**, fila por fila, en el
+> listado, en la ficha por identificador, en el alta, en la edición y en la baja. Abrir la
+> pantalla a un rol más no le entrega el personal de nadie.
+>
+> **Y el formulario ofrece solo las áreas alcanzables**, por `GET /administracion/personal/areas`.
+> No es una comprobación de permiso —ésa es del servidor— sino no ofrecer un camino que va a
+> cerrarse: elegir un área ajena sería un 403 al pulsar Guardar, sin explicación en el formulario.
+>
+> `ADMINISTRADOR_DAF` **no entra en P-07**: la DAF tiene gente pero no tiene área, así que no hay
+> ficha suya que crear desde ahí. Si algún día se registra personal de la DAF, hay que decidirlo.
+
 > **`func_direccion` dejó de pedirse en el formulario el 2026-09-01, y sigue gobernando PER-09.**
 >
 > Se retiró el **campo**, no la columna. La dirección la deduce el servidor del **área**, con

@@ -166,7 +166,7 @@ src/
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
-| `/administracion/personal` | Personal y disponibilidad | Administrador. Desde el 2026-08-27 también los tres departamentales, **en consulta y para las ausencias de su dirección** (PER-09); aparece además en la bandeja del Cuadro |
+| `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |

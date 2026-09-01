@@ -136,7 +136,12 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Personal y disponibilidad",
         path: "administracion/personal",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        // Los dos administradores con personal a cargo. Cada uno ve el suyo: lo acota el
+        // servidor por dirección, no esta lista. Ver la nota en `routes.tsx`.
+        allowedRoles: [
+          rolUser.rolAdministradorDmip,
+          rolUser.rolAdministradorDmit,
+        ],
       },
       {
         id: "administracion-catalogos",

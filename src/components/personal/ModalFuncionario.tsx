@@ -38,7 +38,11 @@ import type {
 } from "../../interfaces/Personal.ts";
 import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
 
-const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
+/*
+  AQUÍ HABÍA UN `AREAS` CON LAS CUATRO, y se retiró el 2026-09-01 por la tarde: las que se
+  ofrecen las decide el servidor y llegan en `areasQueGestiona`. Los contratos siguen
+  saliendo del mapa local porque no dependen de quién mire: son los dos que existen.
+*/
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
 type ValoresFuncionario = CrearFuncionario & {
@@ -79,6 +83,25 @@ type ModalFuncionarioProps = {
    * falla con los apellidos compuestos. Quien da de alta lo confirma mirándolo.
    */
   precarga?: PrecargaFuncionario | null;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LAS ÁREAS QUE QUIEN MIRA PUEDE DAR DE ALTA. 2026-09-01, tarde.
+   *
+   * El negocio repartió el maestro por áreas: el administrador de la DMIP crea «Unidad de
+   * Operativos», «Inspector General» e «Inspector Técnico»; **«Personal de Instrucción» es
+   * solo del DMIT**. Ofrecer las cuatro a todos sería ofrecer un 403 al pulsar Guardar.
+   *
+   * LLEGA DEL SERVIDOR Y COMO PROPIEDAD, no se deduce aquí ni se consulta aquí: la
+   * correspondencia área → dirección y el reparto viven los dos en `t_rol_direccion` y
+   * `ROL_DEL_AREA`, y este componente es presentacional. Así la prueba fija el
+   * comportamiento pasando una lista, sin simular la red.
+   *
+   * VACÍA MIENTRAS LA RESPUESTA NO LLEGA, y es deliberado: un desplegable que nace con las
+   * cuatro haría que un alta rápida cayera en un área ajena si alguien fuera más rápido
+   * que la red. Es el mismo criterio que tenía la lista de direcciones.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  areasQueGestiona: AreaPersonal[];
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -90,6 +113,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
   precarga = null,
+  areasQueGestiona,
   guardando,
   aviso,
   onGuardar,
@@ -106,7 +130,12 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     // La ficha manda; si no la hay, lo que Auth sepa de esa persona.
     correo: funcionario?.correo ?? precarga?.correo ?? "",
     cargo: funcionario?.cargo ?? "",
-    area: funcionario?.area ?? "GENERAL",
+    /*
+      AL DAR DE ALTA NACE EN LA PRIMERA QUE SE ALCANZA, no en `GENERAL` fija: para el
+      administrador del DMIT, `GENERAL` es de otro departamento y el formulario habría
+      nacido con un valor que el servidor rechaza.
+    */
+    area: funcionario?.area ?? areasQueGestiona[0],
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
   };
 
@@ -226,7 +255,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 component={SelectInput}
                 label="Área"
                 required
-                options={AREAS.map((area) => ({
+                options={areasQueGestiona.map((area) => ({
                   value: area,
                   label: NOMBRE_AREA[area],
                 }))}

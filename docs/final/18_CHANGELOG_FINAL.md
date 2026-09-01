@@ -165,6 +165,68 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.13 · 1 de septiembre de 2026, tarde · **el maestro de personal se reparte por áreas**
+
+El negocio lo fijó así para P-07:
+
+| Rol | Áreas que ve y da de alta |
+|---|---|
+| `ADMINISTRADOR_DMIP` | Unidad de Operativos · Inspector General · Inspector Técnico |
+| `ADMINISTRADOR_DMIT` | **Personal de Instrucción, y solo él** |
+
+### No hizo falta ningún concepto nuevo
+
+Esas cuatro etiquetas son **áreas**, y cada área pertenece a una dirección desde que existe
+`ROL_DEL_AREA`. La regla pedida es, palabra por palabra, «cada administrador alcanza las áreas de
+las direcciones que administra» — que es lo que `direccionesAlAlcance` ya resolvía contra
+`t_rol_direccion`.
+
+**Por eso la migración solo borra dos filas.** Lo que sobraba era el reparto, no el código: el
+DMIP tenía Instrucción y DAF desde esa misma mañana, cuando P-07 era de un solo rol y había que
+evitar que alguna dirección quedara sin administrador. Hoy Instrucción es del DMIT y la DAF del
+`ADMINISTRADOR_DAF`, que la recibió con las pantallas de flota.
+
+```
+ADMINISTRADOR_DMIP  administra DMIP_OPERATIVOS, DMIP_INSPECCIONES
+ADMINISTRADOR_DMIT  administra DMIT_INSTRUCTOR
+ADMINISTRADOR_DAF   administra DAF
+```
+
+### P-07 vuelve a abrirse a dos roles, y es el tercer movimiento del día
+
+Por la mañana admitía a los tres roles departamentales; luego pasó a `ADMINISTRADOR_DMIP` a
+secas; ahora entra `ADMINISTRADOR_DMIT`. **Las tres veces fueron decisiones**, y las tres las
+señaló el mismo cable trampa —la lista de «roles de administración sin accesos»—, que obligó a
+dejar cada una escrita en lugar de que un decorador se moviera en silencio.
+
+**Abrir la ruta no enseña el personal de nadie.** Quién entra lo dice el `@Roles`; qué ve cada uno
+lo decide el alcance por dirección, fila por fila, en el listado, en la ficha por identificador,
+en el alta, en la edición y en la baja.
+
+### El formulario ofrece solo las áreas alcanzables
+
+Endpoint nuevo `GET /administracion/personal/areas`. No es una comprobación de permiso —ésa es del
+servidor— sino **no ofrecer un camino que va a cerrarse**: elegir un área ajena sería un 403 al
+pulsar Guardar, sin explicación en el formulario. Es el pendiente que quedó anotado esa misma
+mañana al retirar el campo «Dirección»: *«el día que se abra a los otros administradores habrá que
+ofrecer solo las áreas de lo que cada uno alcanza»*.
+
+Se pregunta al servidor y no se deduce en el navegador, por lo mismo que las direcciones: la
+correspondencia área → dirección y el reparto viven los dos allí.
+
+### Comprobado contra el servidor
+
+```
+ADMINISTRADOR_DMIP  /areas -> OPERATIVOS, TECNICO, GENERAL   · 5 fichas, ninguna de Instrucción
+ADMINISTRADOR_DMIT  /areas -> INSTRUCCION                    · 1 ficha, la de Instrucción
+ADMINISTRADOR_DAF   /areas -> 403                            · no entra en P-07
+```
+
+`ADMINISTRADOR_DAF` queda fuera a propósito: la DAF tiene gente pero no tiene área, así que no hay
+ficha suya que crear desde ahí.
+
+---
+
 ## 0.6.12 · 1 de septiembre de 2026, tarde · **la ficha de personal guarda el correo**
 
 P-07 tenía un solo canal de contacto —el teléfono, RN-34— y el correo institucional existía en

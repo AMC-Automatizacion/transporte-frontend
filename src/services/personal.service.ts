@@ -24,6 +24,7 @@ import type {
   RegistrarAusencia,
 } from "../interfaces/Personal";
 import type { RespuestaDirectorio } from "../interfaces/DirectorioAuth";
+import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import type { RolDepartamental } from "../config/env.ts";
 
 export interface ConsultaElegibles {
@@ -88,6 +89,27 @@ const listar = async (incluirInactivos = false): Promise<Funcionario[]> => {
 const direccionesQueGestiona = async (): Promise<RolDepartamental[]> => {
   const { data } = await httpClient.get<RolDepartamental[]>(
     "/administracion/personal/direcciones",
+  );
+  return data;
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS ÁREAS QUE ESTA PERSONA PUEDE DAR DE ALTA. 2026-09-01, tarde.
+ *
+ * Es lo que acota el desplegable «Área» del formulario de ficha. El negocio repartió el
+ * maestro así: el administrador de la DMIP crea Unidad de Operativos, Inspector General e
+ * Inspector Técnico; Personal de Instrucción es solo del DMIT.
+ *
+ * SE PREGUNTA, NO SE DEDUCE, por el mismo motivo que las direcciones: la correspondencia
+ * área → dirección y el reparto viven los dos en el servidor. Deducirlo aquí ofrecería
+ * áreas que el servidor rechaza con 403 al guardar, y ése es el defecto que este módulo
+ * lleva evitando desde que la administración se repartió.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const areasQueGestiona = async (): Promise<AreaPersonal[]> => {
+  const { data } = await httpClient.get<AreaPersonal[]>(
+    "/administracion/personal/areas",
   );
   return data;
 };
@@ -205,6 +227,7 @@ export const PersonalService = {
   consultarDirectorio,
   listar,
   direccionesQueGestiona,
+  areasQueGestiona,
   obtener,
   crear,
   actualizar,

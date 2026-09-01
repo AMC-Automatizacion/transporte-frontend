@@ -174,12 +174,19 @@ export const pantallas = [
     titulo: "Personal y disponibilidad",
     modulo: "M-27",
     /*
-      LOS TRES DEPARTAMENTOS ENTRAN DESDE EL 2026-08-27, por decisión del negocio.
-      Consultan el maestro y anotan las ausencias de su gente; el alta, la edición y la
-      baja siguen siendo del administrador y las cierra el servidor con su propio
-      `@Roles` de método. La pantalla oculta esas acciones, que es otra cosa.
+      ═══════════════════════════════════════════════════════════════════════════════
+      DOS ADMINISTRADORES, Y CADA UNO VE LO SUYO. 2026-09-01, tarde.
+
+      El de la DMIP administra «Unidad de Operativos», «Inspector General» e «Inspector
+      Técnico»; **«Personal de Instrucción» es solo del DMIT**.
+
+      QUIÉN ENTRA LO DICE ESTA LÍNEA; QUÉ VE CADA UNO LO DECIDE EL SERVIDOR, fila por
+      fila, contra `t_rol_direccion`. Abrir la ruta a un rol más no le enseña el personal
+      de nadie: el listado, la ficha por identificador, el alta, la edición y la baja
+      están acotados por dirección desde PER-09.
+      ═══════════════════════════════════════════════════════════════════════════════
     */
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministradorDmip, rolUser.rolAdministradorDmit],
   },
   {
     path: "administracion/catalogos-cuadro",

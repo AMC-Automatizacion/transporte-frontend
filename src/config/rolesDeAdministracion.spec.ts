@@ -106,11 +106,30 @@ describe("el rol de administración retirado", () => {
 describe("la pantalla de personal", () => {
   const RUTA = "administracion/personal";
 
-  it("la abre solo el administrador de la DMIP", () => {
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LA ABREN LOS DOS ADMINISTRADORES CON PERSONAL A CARGO. 2026-09-01, tarde.
+   *
+   * Es el tercer movimiento de este `roles` en un día, y conviene tener la historia entera
+   * para no deshacer una decisión creyendo que se corrige un descuido:
+   *
+   *   · Por la mañana: los tres roles departamentales, que consultaban el maestro.
+   *   · Ese mismo día: solo `ADMINISTRADOR_DMIP`.
+   *   · Ahora: entra `ADMINISTRADOR_DMIT`, porque el personal de Instrucción es suyo.
+   *
+   * ABRIR LA RUTA NO ENSEÑA EL PERSONAL DE NADIE. Quién entra lo dice esta lista; qué ve
+   * cada uno lo acota el servidor por dirección, fila por fila. `ADMINISTRADOR_DAF` no
+   * entra: la DAF tiene gente pero no tiene área, así que no hay ficha suya que crear aquí.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("la abren los dos administradores con personal a cargo", () => {
     const pantalla = pantallas.find((una) => una.path === RUTA);
 
     expect(pantalla).toBeDefined();
-    expect(pantalla!.roles).toEqual(["ADMINISTRADOR_DMIP"]);
+    expect(pantalla!.roles).toEqual([
+      "ADMINISTRADOR_DMIP",
+      "ADMINISTRADOR_DMIT",
+    ]);
   });
 
   /**
@@ -132,7 +151,7 @@ describe("la pantalla de personal", () => {
 
     recorrer(shellNavigationItems);
 
-    expect(ofrecidaA).toEqual(["ADMINISTRADOR_DMIP"]);
+    expect(ofrecidaA).toEqual(["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT"]);
   });
 });
 
