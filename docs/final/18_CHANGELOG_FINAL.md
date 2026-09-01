@@ -165,6 +165,88 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.9 · 1 de septiembre de 2026, tarde · **un solo formulario, una sola lista, y P-13 en lectura**
+
+Tres cambios pedidos juntos, y **dos de ellos corrigen lo entregado esa misma mañana**.
+
+### 1 · Se corrige en el formulario de captura, no en un panel aparte
+
+La versión 0.6.8 puso «Editar» en cada fila, y abría `PanelEdicionOperativo` **debajo de la
+tabla**. Nunca fueron dos formularios distintos —el panel siempre envolvió a
+`FormularioOperativo`—, pero en pantalla había dos, y corregir una hora obligaba a bajar hasta el
+final de la página y volver. Ahora el operativo se carga **en el formulario de arriba**.
+
+**El precio, y cómo se paga.** La cabecera de P-01 promete «LO CAPTURADO NUNCA SE PIERDE», y con
+dos formularios se cumplía sola: el de captura seguía montado. Con uno, los valores del operativo
+caen sobre los mismos campos. El borrador se aparta al entrar —leyendo la referencia de Formik— y
+vuelve **al cancelar y al guardar**. Dos pruebas lo fijan, una por camino.
+
+Y `resetForm()` sin argumentos quedó prohibido en esta pantalla: repone `initialValues`, que
+mientras hay borrador **es el borrador**, así que al registrar el formulario se habría rellenado
+solo con lo que acababa de enviarse.
+
+### 2 · La tabla trae la jornada, no la sesión
+
+«Registrados en esta sesión» era literal: nacía vacía y solo crecía con lo que se creaba en esa
+pestaña. Recargar la página lo borraba, y quien volvía tras el almuerzo registraba sin ver qué
+llevaba ya el día. **La pregunta estaba planteada en el plan de la 0.6.8** —«¿memoria de la
+sesión, o que sobreviva a una recarga?»— y quedó sin responder. El negocio la resolvió a favor de
+lo segundo.
+
+Se pide con la llamada que el modo aporte ya usaba, sin condicionarla: `GET /operativos` por
+**código** de formulario, con PER-02 aplicado en el servidor. Desaparece una de las dos listas que
+convivían.
+
+**Y por eso los botones dejaron de ser incondicionales.** Mientras la tabla solo tuvo lo recién
+creado por quien miraba, todas sus filas eran suyas. Ahora el **formulario 4 tiene dos
+departamentos que registran**, así que aparecen filas ajenas que `exigirPropiedad` rechazaría con
+un 403 que antes no podía ocurrir. Se apagan con su motivo —nombrando al departamento al que hay
+que pedirlo— usando `accesoOperativo.util.ts`, la misma utilidad de P-02.
+
+### 3 · P-13 se abre en lectura, que era la mitad que faltaba
+
+La decisión de la mañana decía, textual: «abrirla **solo en lectura** y sin el personal ajeno». Se
+implementó el recorte del personal y **no la lectura**. La tabla ofrecía la acción donde
+`acceso !== "LECTURA"`, y los dos departamentos recién admitidos tienen ESCRITURA en sus propios
+formularios: podían asignar personal desde P-13.
+
+**No fue una fuga ni una escalada.** Ya podían hacerlo desde P-01 y P-02, que son sus pantallas;
+lo que sobraba era un segundo camino que nadie decidió abrir. PER-02 estuvo intacto en todo
+momento: sobre lo ajeno el acceso es `LECTURA` y el personal no viaja.
+
+**Se cerró con datos, no con un `if`.** La instrucción nombraba un rol y la regla permanente del
+proyecto prohíbe que ningún rol esté quemado en código. Ambas se cumplen con la columna
+`frol_edita_desde_jornada` de `t_formulario_rol`: `acceso` dice qué autoridad tiene el rol sobre el
+formulario, y esa columna dice si **P-13** es el sitio donde la ejerce.
+
+La siembra está escrita por la relación y no por el nombre —la reciben las filas de quien
+**aporta** en algún formulario, que es la situación para la que P-13 se construyó— y la migración
+se niega a aplicarse si nadie quedara con la acción o si la recibiera quien no aporta.
+
+| Formulario | Rol | Acceso | ¿Asigna desde P-13? |
+|---|---|---|---|
+| 1, 2, 3 | DMIP Operativos | ESCRITURA | **No** |
+| 4 · ECU | DMIP Operativos | ESCRITURA | **No** |
+| 4 · ECU | DMIT Instrucción | APORTA | **Sí** |
+| 5, 8 | DMIP Inspecciones | ESCRITURA | **No** |
+| 6 · REACN | DMIP Inspecciones | ESCRITURA | **No** |
+| 6 · REACN | DMIT Instrucción | APORTA | **Sí** |
+| 7, 9 | DMIT Instrucción | ESCRITURA | **Sí** |
+
+**DMIT no pierde nada**, que es lo que el negocio confirmó al aprobar el cambio. Se descartó
+derivarlo de `acceso === 'APORTA'` —que no habría costado migración— justamente porque le habría
+quitado la acción en el 7 y el 9.
+
+### 4 · Lo que queda pendiente de decidir
+
+Quitar el botón **oculta el camino, no cierra la puerta**: `PATCH /operativos/:id/personal` sigue
+aceptando la petición de esos roles sobre sus propios operativos, porque **debe** —es la misma
+llamada que usan P-01 y P-02—. Se tomó como restricción **de pantalla** y no de permiso, con la
+alternativa sobre la mesa: distinguir el origen de la petición exigiría un dato que hoy no viaja y
+rompería P-01 y P-02 si se distinguiera mal.
+
+---
+
 ## 0.6.8 · 1 de septiembre de 2026 · **se corrige donde se registra**
 
 La tabla «Registrados en esta sesión» de P-01 era de solo lectura. Quien digitaba mal una hora

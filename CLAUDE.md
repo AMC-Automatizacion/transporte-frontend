@@ -118,9 +118,21 @@ src/
 > traslado entre puntos —la pregunta Q-03, sin respuesta—. Ampliar el inventario **se
 > decide, no se supone**.
 
-> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día de
-> **DMIT Instrucción**: los nueve formularios con el diseño de la matriz, el personal
-> editable solo donde su rol tiene fila en `t_formulario_rol`, y el resto en lectura.
+> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día:
+> los nueve formularios con el diseño de la matriz, y el personal editable solo donde
+> `t_formulario_rol` lo concede.
+>
+> **La abren los tres departamentales desde el 2026-09-01, y solo uno actúa en ella.** La
+> decisión del negocio fue «abrirla **solo en lectura** y sin el personal ajeno», y esa
+> misma tarde hubo que corregir la primera mitad: la tabla ofrecía la acción de personal
+> donde `acceso !== "LECTURA"`, que es «participo en este formulario», no «asigno desde
+> aquí». Los dos departamentos nuevos tienen ESCRITURA en lo suyo y por tanto la acción.
+>
+> **Son dos preguntas distintas y ahora son dos campos distintos.** `acceso` sigue diciendo
+> qué autoridad tiene el rol; **`puedeEditarPersonal`** dice si esta pantalla es donde la
+> ejerce. Sale de la columna `frol_edita_desde_jornada`, así que **aquí no se comprueba
+> ningún rol** y conceder el camino es un `UPDATE`. Si algún día vuelve a derivarse de
+> `acceso`, cae la prueba «con ESCRITURA pero sin el camino, tampoco ofrece nada».
 >
 > **No es P-04 ni la sustituye, y no comparte con ella ni un componente.** La matriz sigue
 > siendo del Director, con su exportación y su cierre; P-13 no tiene ninguna de las dos, y
@@ -128,8 +140,8 @@ src/
 > dos permisos, y compartir piezas sería por donde se colara una regresión en la que más se
 > restringe.
 >
-> **Amplía el alcance de lectura del DMIT de cuatro formularios a nueve**, que es una
-> excepción a PER-02 tomada por el negocio con RN-48 sobre la mesa. Está documentada en
+> **Amplía el alcance de lectura de cuatro formularios a nueve**, que es una excepción a
+> PER-02 tomada por el negocio con RN-48 sobre la mesa. Está documentada en
 > `docs/FASE2-documentacion-funcional.md` §4.4.
 
 > **Y la duodécima llegó el 2026-08-20: `/administracion/flota`.** No trajo backend: los ocho
@@ -150,7 +162,7 @@ src/
 | `/cuadro/jornada-conductores` | Jornada de los conductores | DAF, Director |
 | `/cuadro/capacidad` | Capacidad de flota | DAF |
 | `/administracion/mantenimiento` | Mantenimiento de vehículos | DAF, Administrador |
-| `/cuadro/jornada` | Jornada del Día | **Solo DMIT Instrucción** |
+| `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
@@ -284,6 +296,20 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > **Reordenar el pie no unifica las dos varas.** `bloqueado` y `bloqueadoParaAdicional` siguen
     > separadas (regla 11): al mover los botones es tentador dejar una sola condición, y eso
     > cerraría la puerta que el negocio pidió abrir para `OCAPMO`.
+
+15. **En P-01 se registra y se corrige en el mismo formulario, y la tabla trae la jornada
+    entera.** Añadida el 2026-09-01 por la tarde. Antes «Editar» abría un segundo panel al final
+    de la página —había que desplazarse hasta él y volver— y la tabla era memoria de la sesión:
+    nacía vacía, así que quien recargaba registraba sin ver lo que ya llevaba el día.
+
+    | Regla | Qué significa |
+    |---|---|
+    | **Un solo formulario, y cinco propiedades que cambian con el modo** | Todas se derivan de `enEdicion`, así que no pueden contradecirse. `PanelEdicionOperativo` **no desaparece**: sigue sirviendo al modo aporte y a P-02 entera |
+    | **Entrar a corregir no pierde la captura** | Es «LO CAPTURADO NUNCA SE PIERDE» de la cabecera del archivo, y con un formulario compartido ya no se cumple solo. El borrador se aparta al entrar —leyendo `refFormik`— y vuelve al cancelar **y** al guardar, por `enableReinitialize` |
+    | **`resetForm()` a secas está prohibido en esta pantalla** | Repone `initialValues`, que mientras hay borrador **es el borrador**: al registrar, el formulario se habría rellenado solo con lo que se acababa de enviar. Se le dice a qué se vuelve |
+    | **La tabla se pide al servidor, por código** | `GET /operativos?formulario=<codigo>`, nunca filtrando en memoria contra el texto visible: ése es el defecto que dejó la patrulla 6 vacía en agosto, porque su código es `REACN` y su nombre «PATRULLA REACCIÓN NOCTURNA» |
+    | **Y por eso no todas sus filas son editables** | El formulario 4 tiene dos departamentos que registran: quien mira verá filas ajenas, y `exigirPropiedad` las rechazaría con 403. Lo decide `accesoOperativo.util.ts`, la misma utilidad que P-02, que **no nombra ningún rol** |
+    | **Quien no puede, lo ve apagado y con el motivo** | Regla 6, y el mensaje nombra al departamento al que hay que pedírselo. Ocultar la acción en una fila y no en la de al lado se lee como una avería |
 
 ---
 

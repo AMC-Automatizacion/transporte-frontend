@@ -65,7 +65,7 @@ El módulo comprende la gestión completa del Cuadro de Colores Operativo diario
 |---|---|---|
 | ALC-01 | Nueve formularios operativos independientes | Registro de operativos por departamento, cada uno con catálogos propios |
 | ALC-02 | Matriz Consolidada del Día | Vista unificada de los nueve formularios, exclusiva de la Dirección. **Con exportación y cierre de jornada** |
-| ALC-07 | Jornada del Día (P-13) | Los mismos nueve formularios para **los tres roles departamentales** (2026-09-01), con el personal editable donde participa y **oculto donde solo se lee**. **Sin exportación y sin cierre.** Ver PER-02 |
+| ALC-07 | Jornada del Día (P-13) | Los mismos nueve formularios para **los tres roles departamentales** (2026-09-01), con el personal **oculto donde solo se lee** y editable únicamente donde `t_formulario_rol` lo concede con `frol_edita_desde_jornada` —hoy el departamento que aporta—. Los demás consultan aquí y escriben en P-01 y P-02. **Sin exportación y sin cierre.** Ver PER-02 |
 | ALC-03 | Asignación logística | Módulo de la DAF para asignar conductor y placa sobre operativos ya registrados |
 | ALC-04 | Motor de validaciones | Reglas de descanso, duplicidad, condicionantes horarios y campos obligatorios |
 | ALC-05 | Alertas visuales | Marcado automático en Amarillo de Alerta de la información pendiente |
@@ -228,8 +228,8 @@ flowchart TD
 | Eliminar operativo | Sus formularios | Sus formularios | Sus formularios | No | No | No |
 | Consultar sus operativos | Sí | Sí | Sí | Todos | Todos | Todos |
 | Ver Matriz Consolidada (P-04) | **No** | **No** | **No** | **No** | **Sí** | **No** |
-| Ver Jornada del Día (P-13) | No | No | **Sí** | No | No | No |
-| Asignar personal desde P-13 | No | No | **Donde participa** | No | No | No |
+| Ver Jornada del Día (P-13) | **Sí** | **Sí** | **Sí** | No | No | No |
+| Asignar personal desde P-13 | **No** | **No** | **Donde participa** | No | No | No |
 | Asignar conductor y placa | No | No | No | **Sí** | No | No |
 | Exportar PDF del cuadro | No | No | No | No | **Sí** | No |
 | Emitir Orden de Servicio | No | No | No | No | **Sí** | No |
@@ -265,6 +265,23 @@ flowchart TD
 > cargaron, con qué horario, en qué zonal y en qué punto— y **no se ve quién va** en el
 > operativo ajeno. Eso último es lo que más daño hace si se filtra, y es lo único que no
 > hace falta para tener una visión general.
+>
+> **Y la ampliación es de LECTURA, lo que no fue así hasta la tarde de ese mismo día.** La
+> decisión decía «abrirla solo en lectura y sin el personal ajeno», y de las dos mitades se
+> implementó únicamente la segunda: la pantalla ofrecía la acción de personal donde el
+> acceso no era `LECTURA`, así que los dos departamentos nuevos podían asignar desde P-13
+> sobre sus propios formularios. No fue una fuga —ya podían hacerlo desde P-01 y P-02, que
+> son sus pantallas— sino un segundo camino que nadie decidió abrir.
+>
+> Se cerró con la columna **`frol_edita_desde_jornada`** de `t_formulario_rol`. Son dos
+> preguntas distintas y ahora son dos campos distintos: `acceso` dice qué autoridad tiene
+> el rol sobre el formulario, y esa columna dice si **P-13** es el sitio donde la ejerce.
+> La conserva el departamento que **aporta** en algún formulario —hoy el DMIT, en los
+> cuatro suyos—, que es la situación para la que P-13 se construyó: poner su gente en
+> operativos que arma otro exige ver la rejilla del día para saber en cuál.
+>
+> **Conceder o retirar ese camino es un `UPDATE`, no un despliegue**, y en ninguna capa
+> aparece escrito el nombre de un rol.
 >
 > La regla sale de `t_formulario_rol` y **no de una lista de roles**: participo, veo; solo
 > leo, no. Por eso alcanza también al DMIT, que con ello pierde el teléfono ajeno que se le

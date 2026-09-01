@@ -224,6 +224,18 @@ documentado en cada caso:
 **Acción.** Actualizar FASE5, o decidir que esos elementos se construyan. Están anotados como
 limitaciones L-04, L-05 en `17_KNOWN_ISSUES.md`.
 
+> **Hubo un cuarto caso, y esta lista no lo tenía. Cerrado el 2026-09-01.**
+>
+> `FASE5` §4.1 (línea 257) dibuja la fila de la tabla de P-01 terminando en `[✎] [🗑]`. El resto de
+> la documentación —prototipo, plan, M-22, M-23 y el manual— describe esa tabla como resultado de
+> solo lectura y sitúa la corrección en P-02, **pero nadie escribió nunca que P-01 no debiera
+> corregir**: la separación se argumentaba por propósito, no por prohibición. Era un hueco, no una
+> decisión revocada, y llevaba meses sin que nadie lo mirara.
+>
+> El negocio lo resolvió a favor del wireframe. Queda anotado aquí porque el valor de I-06 está en
+> **estar completa**: una lista de esquemas no construidos a la que le falta un caso no sirve para
+> revisarla antes de tocar una pantalla, que es para lo que existe.
+
 ### Había un cuarto caso, y no estaba en esta lista
 
 `FASE5` §4.1 dibuja la fila de la tabla de **P-01** terminando en **`[✎] [🗑]`** (línea 257). Se
