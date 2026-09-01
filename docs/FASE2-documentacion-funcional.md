@@ -252,6 +252,28 @@ flowchart TD
 | PER-07 | Los módulos no autorizados se muestran atenuados y bloqueados en la navegación, no ocultos, para que el usuario comprenda que existen y no le corresponden |
 | PER-09 | Los tres roles departamentales **consultan** el maestro de personal y **registran las ausencias de su propia dirección** (`func_direccion`). El alta, la edición y la baja siguen siendo del Administrador, y las cierra el servidor. Una ausencia solo la retira quien la anotó, o el Administrador |
 
+> **`func_direccion` dejó de pedirse en el formulario el 2026-09-01, y sigue gobernando PER-09.**
+>
+> Se retiró el **campo**, no la columna. La dirección la deduce el servidor del **área**, con
+> `ROL_DEL_AREA`, que es el mapa que ya declaraba desde siempre a qué departamento pertenece
+> cada área. Nada cambia en la regla: quién ve cada ficha, quién le registra una ausencia y
+> quién puede retirarla siguen decidiéndose por `func_direccion`.
+>
+> **Por qué sobraba el campo.** Pedía dos veces el mismo hecho y admitía que las dos respuestas
+> se contradijeran: nada impedía guardar a alguien del área `OPERATIVOS` con dirección
+> `DMIT_INSTRUCTOR`, y esa ficha quedaba en un maestro que no le correspondía, invisible para
+> quien tenía que administrarla. El DTO además aceptaba **cualquier** valor del enumerado,
+> incluidos `DIRECTOR` y los tres administradores, que no son direcciones con personal.
+>
+> **Mover a alguien de departamento es ahora cambiarle el área**, y sigue exigiendo alcanzar
+> las dos direcciones —la de antes y la de después—, igual que antes. Conviene saberlo: el área
+> parece un dato descriptivo y decide un permiso.
+>
+> **Lo que se perdió, y consta:** una ficha con dirección `DAF` ya no se crea desde la pantalla,
+> porque la DAF tiene gente y no tiene área. Ese personal nunca fue convocable a un operativo
+> —los formularios admiten gente por área y ninguna es suya—, y las fichas DAF existentes siguen
+> intactas.
+
 > `PENDIENTE DE VALIDACIÓN CON EL USUARIO` — El cupo exacto del rol `DMIT_INSTRUCTOR` en el formulario 6. La transcripción indica *"solo pueden tener acceso a asignar un personal aquí, nada más"*, lo que sugiere una persona, pero no se declara como número formal.
 
 > ### La excepción pasó de un rol a tres el 2026-09-01, y con un recorte

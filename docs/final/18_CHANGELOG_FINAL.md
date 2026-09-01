@@ -165,6 +165,61 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.10 · 1 de septiembre de 2026, tarde · **dos avisos que faltaban y un campo que sobraba**
+
+### 1 · Asignar personal ahora lo dice
+
+Sobre un operativo que ya existe cada persona es un `POST` inmediato, y **el fallo hablaba
+mientras el acierto callaba**: la única señal de éxito era que el nombre apareciera en la
+bandeja, donde aparecería igual si la petición se hubiera perdido. Importa por quién lo usa: el
+departamento que **aporta** abre esa pantalla para poner a una persona en un operativo que no es
+suyo, y se va sin tener dónde volver a comprobarlo.
+
+Ahora un `alert alert-success` junto al selector, con el nombre dentro: «Se agregó a YUNDA
+JESSICA al operativo OCECU-001-02-SEP-2026». En **P-01 modo aporte** y en **P-13**, que son las
+dos pantallas donde se asigna sobre lo existente. Va con `role="status"` y no `role="alert"`:
+confirmar no interrumpe.
+
+### 2 · Cambiar de formulario ya no arrastra la tabla anterior
+
+Entre el clic en una pestaña y la respuesta del servidor, la tabla de P-01 conservaba las filas
+del formulario anterior: se leía «2 · PMO» sobre una fila `OCF-…`. Ahora cambiar de formulario la
+vacía; **recargarla no** —ocurre en cada persona que se asigna, y vaciar ahí la haría parpadear—.
+
+### 3 · El campo «Dirección» del formulario de ficha
+
+Se retiró de «Nuevo funcionario». **La columna `func_direccion` sigue existiendo y sigue
+gobernando PER-09**: de ella dependen qué fichas ve cada departamento, quién les registra
+ausencias y quién puede retirarlas. Lo que se quitó es preguntarla: **la deduce el servidor del
+área**, con el mismo `ROL_DEL_AREA` que ya declaraba a qué departamento pertenece cada área.
+
+**Era un campo que pedía dos veces el mismo hecho y admitía que las dos respuestas se
+contradijeran.** Nada impedía guardar a alguien del área `OPERATIVOS` con dirección
+`DMIT_INSTRUCTOR`: esa ficha quedaba en un maestro que no le correspondía, invisible para quien
+tenía que administrarla. Y el contrato aceptaba **cualquier** valor del enumerado, incluidos
+`DIRECTOR` y los tres administradores, que no son direcciones con personal.
+
+Encima ofrecía nombres de **rol** —«DMIP Operativos»— bajo una etiqueta que decía «Dirección»,
+así que quien lo leía entendía que le estaba dando un acceso al sistema al funcionario, que es
+justo lo que no hacía.
+
+| | Antes | Ahora |
+|---|---|---|
+| Quién la elige | Quien da el alta, en un desplegable | El servidor, desde el área |
+| Mover a alguien de departamento | Cambiarle la dirección | Cambiarle el **área** |
+| Comprobación de alcance | `exigirEnSuAlcance` sobre lo enviado | La misma, sobre lo deducido |
+| Ficha con dirección `DAF` | Se podía crear | **No, desde la pantalla** |
+
+**Lo que se pierde, y consta:** la DAF tiene gente y no tiene área, así que no hay área de la que
+deducirla. Ese personal nunca fue convocable a un operativo —los formularios admiten gente por
+área y ninguna es suya— y las fichas DAF existentes siguen intactas.
+
+**Un defecto que estuvo a punto de salir.** Al quitar el campo, el esquema de validación seguía
+exigiendo `direccion`: con eso **ninguna ficha se podía guardar**, y el mensaje habría señalado
+un campo que ya no se pinta. Lo detectó la prueba nueva «y tampoco la manda al guardar».
+
+---
+
 ## 0.6.9 · 1 de septiembre de 2026, tarde · **un solo formulario, una sola lista, y P-13 en lectura**
 
 Tres cambios pedidos juntos, y **dos de ellos corrigen lo entregado esa misma mañana**.

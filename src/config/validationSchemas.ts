@@ -146,9 +146,12 @@ export const esquemaFuncionario = Yup.object({
     "Indique el tipo de contrato: de él depende si la persona puede salir de noche o en fin de semana.",
   ),
 
-  direccion: Yup.string().required(
-    "Indique a qué dirección pertenece el funcionario.",
-  ),
+  /*
+    SIN `direccion`, DESDE EL 2026-09-01. Se retiró el campo del formulario: la deduce el
+    servidor del área. Dejarla exigida aquí habría impedido guardar cualquier ficha, sin
+    ningún control al que llevar el foco —el defecto que el propio esquema existe para
+    evitar—, porque el mensaje señalaría un campo que ya no se pinta.
+  */
 });
 
 /**

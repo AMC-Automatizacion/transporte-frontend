@@ -36,12 +36,7 @@ import type {
   Funcionario,
   TipoContrato,
 } from "../../interfaces/Personal.ts";
-import type { RolDepartamental } from "../../config/env.ts";
-import {
-  NOMBRE_AREA,
-  NOMBRE_CONTRATO,
-  NOMBRE_DIRECCION,
-} from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
 
 const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
@@ -74,31 +69,6 @@ type ModalFuncionarioProps = {
    * falla con los apellidos compuestos. Quien da de alta lo confirma mirándolo.
    */
   precarga?: PrecargaFuncionario | null;
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════════
-   * LAS DIRECCIONES EN LAS QUE ESTA PERSONA PUEDE DAR DE ALTA. 2026-09-01.
-   *
-   * `func_direccion` no es cosmético: decide qué departamento ve esa ficha en el maestro
-   * y quién puede registrarle una ausencia.
-   *
-   * ANTES ERA `direccionPorDefecto`, UNA SOLA, Y NO ACOTABA EL DESPLEGABLE. Aquello se
-   * escribió con este argumento: «el alta solo la ve el ADMINISTRADOR, y administrar es
-   * precisamente dar de alta a gente de cualquier dirección». **Era cierto mientras hubo
-   * un solo administrador.** Desde el reparto del 2026-09-01 el de Instrucción solo
-   * escribe en la suya, y el servidor responde 403 a lo demás: ofrecer las cuatro sería
-   * ofrecer un fallo garantizado, descubierto al guardar y sin explicación en el
-   * formulario.
-   *
-   * LA LISTA VIENE DEL SERVIDOR, de `GET /administracion/personal/direcciones`, y no se
-   * deduce de `rolCodes`: el reparto vive en `t_rol_direccion` y una copia en el
-   * navegador se separaría de él en cuanto alguien reorganizara un departamento.
-   *
-   * Llega **como propiedad y no se consulta aquí**: este componente es presentacional y
-   * quien habla con el servidor es la página. Así la prueba fija el comportamiento
-   * pasando una lista, sin montar el proveedor ni simular la red.
-   * ═══════════════════════════════════════════════════════════════════════════════
-   */
-  direccionesQueGestiona: RolDepartamental[];
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -110,7 +80,6 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
   precarga = null,
-  direccionesQueGestiona,
   guardando,
   aviso,
   onGuardar,
@@ -127,10 +96,6 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     cargo: funcionario?.cargo ?? "",
     area: funcionario?.area ?? "GENERAL",
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
-    // Al editar manda la ficha; al dar de alta, la primera que esta persona gestiona.
-    // Quien no gestione ninguna no deberia haber llegado a este formulario: el servidor
-    // le rechazaria el alta, y la pagina no ofrece el boton.
-    direccion: funcionario?.direccion ?? direccionesQueGestiona[0],
   };
 
   return (
@@ -173,9 +138,8 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             <span className="text-xs">
               La cédula y el nombre vienen de Auth central.{" "}
               <strong>Revise cómo quedaron partidos</strong> los apellidos y los
-              nombres. El área, el tipo de contrato, el teléfono y la dirección
-              no los conoce Auth: complételos aquí. La dirección llega propuesta
-              con la suya.
+              nombres. El área, el tipo de contrato y el teléfono no los conoce
+              Auth: complételos aquí.
             </span>
           </div>
         )}
@@ -239,16 +203,29 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                   label: NOMBRE_AREA[area],
                 }))}
               />
-              <Field
-                name="direccion"
-                component={SelectInput}
-                label="Dirección"
-                required
-                options={direccionesQueGestiona.map((direccion) => ({
-                  value: direccion,
-                  label: NOMBRE_DIRECCION[direccion],
-                }))}
-              />
+              {/*
+                ═══════════════════════════════════════════════════════════════════
+                AQUÍ HABÍA UN CAMPO «DIRECCIÓN», Y SE RETIRÓ EL 2026-09-01.
+
+                `func_direccion` **sigue existiendo y sigue decidiendo** qué departamento
+                ve la ficha y quién le registra una ausencia (PER-09). Lo que se quitó es
+                preguntarla: la **deduce el servidor del área**, con el mismo mapa que ya
+                declaraba desde siempre a qué departamento pertenece cada área.
+
+                POR QUÉ SOBRABA. Pedía dos veces el mismo hecho, y ofrecía nombres de ROL
+                —«DMIP Operativos»— bajo una etiqueta que decía «Dirección»: quien lo leía
+                entendía que le estaba dando un acceso al sistema al funcionario, que es
+                justo lo que no hacía. Y al ser independiente del área permitía guardar a
+                alguien de OPERATIVOS en el maestro del DMIT, donde nadie lo habría visto.
+
+                NO SE ACOTAN LAS ÁREAS POR EL ALCANCE, y conviene saber por qué no hace
+                falta hoy: esta pantalla es de `ADMINISTRADOR_DMIP`, que administra las
+                cuatro direcciones. El día que se abra a los otros dos administradores
+                habrá que ofrecer solo las áreas de lo que cada uno alcanza, o el servidor
+                responderá 403 al guardar. Esa lista tendría que venir del servidor y no
+                de un mapa escrito aquí: el reparto vive en `t_rol_direccion`.
+                ═══════════════════════════════════════════════════════════════════
+              */}
               <div className="flex flex-col">
                 <Field
                   name="tipoContrato"

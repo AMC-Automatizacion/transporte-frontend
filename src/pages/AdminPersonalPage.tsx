@@ -34,7 +34,7 @@ import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
 import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
-import { rolUser, type RolDepartamental } from "../config/env.ts";
+import { rolUser } from "../config/env.ts";
 import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
@@ -103,28 +103,19 @@ const AdminPersonalPage = () => {
     user?.rolCodes.includes(rolUser.rolAdministradorDmip),
   );
 
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════════
-   * QUE DIRECCIONES GESTIONA QUIEN ESTA MIRANDO. 2026-09-01.
-   *
-   * SE PREGUNTA AL SERVIDOR, Y ANTES SE DEDUCIA AQUI. La deduccion era
-   * `DIRECCIONES_CON_PERSONAL.find((d) => rolCodes.includes(d))`, que acierta para un rol
-   * departamental —el rol **es** la direccion— y devuelve **undefined** para un
-   * administrador, que no es ninguna: administra unas cuantas.
-   *
-   * Con la administracion repartida eso dejaba al de Instruccion con un formulario que
-   * nacia en DMIP Operativos y un 403 al guardar, sin explicacion. El reparto vive en
-   * `t_rol_direccion` y copiarlo aqui crearia una segunda fuente que se separaria de la
-   * primera en cuanto alguien reorganizara un departamento.
-   *
-   * NACE VACIA Y NO CON TODAS. Mientras la respuesta no llega no se ofrece ninguna: una
-   * lista completa por omision haria que el primer alta cayera en la direccion equivocada
-   * si alguien fuera mas rapido que la red.
-   * ═══════════════════════════════════════════════════════════════════════════════
-   */
-  const [direccionesQueGestiona, setDireccionesQueGestiona] = useState<
-    RolDepartamental[]
-  >([]);
+  /*
+    ═══════════════════════════════════════════════════════════════════════════════
+    AQUÍ SE GUARDABAN LAS DIRECCIONES QUE GESTIONA QUIEN MIRA, Y SE RETIRÓ EL 2026-09-01.
+
+    Alimentaban el desplegable «Dirección» del formulario de ficha, y ese campo dejó de
+    existir: la dirección la deduce el servidor del área. Sin consumidor, el estado y su
+    consulta eran código muerto (regla 3).
+
+    EL ENDPOINT SIGUE EN PIE. `GET /administracion/personal/direcciones` no se retiró: es
+    la respuesta a «qué alcanzo», y volverá a hacer falta el día que esta pantalla se abra
+    a los administradores de área, para ofrecer solo las áreas que cada uno puede crear.
+    ═══════════════════════════════════════════════════════════════════════════════
+  */
 
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
@@ -171,14 +162,10 @@ const AdminPersonalPage = () => {
     setCargando(true);
 
     try {
-      // Las dos juntas: la pantalla no sirve sin el maestro, y el alta no sirve sin saber
-      // en que direcciones se puede escribir.
-      const [fichas, direcciones] = await Promise.all([
-        PersonalService.listar(true),
-        PersonalService.direccionesQueGestiona(),
-      ]);
+      // UNA SOLA CONSULTA DESDE EL 2026-09-01. Eran dos —el maestro y las direcciones que
+      // se gestionan—, y la segunda alimentaba un campo del formulario que ya no existe.
+      const fichas = await PersonalService.listar(true);
       setPersonal(fichas);
-      setDireccionesQueGestiona(direcciones);
       setAviso(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -391,7 +378,6 @@ const AdminPersonalPage = () => {
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
-            direccion: valores.direccion,
           });
           setExito(`Ficha de ${valores.apellidos} ${valores.nombres} actualizada.`);
         } else {
@@ -403,7 +389,6 @@ const AdminPersonalPage = () => {
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
-            direccion: valores.direccion,
           });
           setExito(
             `${valores.apellidos} ${valores.nombres} se agregó al maestro. Ya se ofrece en los desplegables de personal.`,
@@ -734,7 +719,6 @@ const AdminPersonalPage = () => {
         abierto={creando || editando !== null}
         funcionario={editando}
         precarga={precarga}
-        direccionesQueGestiona={direccionesQueGestiona}
         guardando={procesando}
         aviso={avisoFicha}
         onGuardar={(valores) => void guardarFicha(valores)}

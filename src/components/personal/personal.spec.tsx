@@ -13,13 +13,12 @@
  * con inactivo significa convocar a alguien que ya no trabaja aquí.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import ModalDirectorioAuth from "./ModalDirectorioAuth.tsx";
 import { PARA_FICHA } from "./propositoDirectorio.ts";
-import type { RolDepartamental } from "../../config/env.ts";
 import ModalFuncionario from "./ModalFuncionario.tsx";
 import TablaPersonal from "./TablaPersonal.tsx";
 import {
@@ -661,14 +660,6 @@ describe("el alta que nace del directorio", () => {
     funcionario: null,
     guardando: false,
     aviso: null,
-    /*
-     * Lo que responde `GET /administracion/personal/direcciones` para quien administra la
-     * DMIP: sus dos unidades. Las pruebas del reparto la sustituyen por otra lista.
-     */
-    direccionesQueGestiona: [
-      "DMIP_OPERATIVOS",
-      "DMIP_INSPECCIONES",
-    ] as RolDepartamental[],
     onGuardar: vi.fn(),
     onCancelar: vi.fn(),
   };
@@ -681,75 +672,47 @@ describe("el alta que nace del directorio", () => {
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
-   * EL ALTA NACE EN UNA DIRECCIÓN QUE ESA PERSONA PUEDE ESCRIBIR. 2026-09-01.
+   * LA DIRECCIÓN NI SE PIDE NI SE ENVÍA. 2026-09-01.
    *
-   * `func_direccion` decide qué departamento ve esa ficha en el maestro y quién puede
-   * registrarle una ausencia. Antes de repartir la administración bastaba con proponerla
-   * bien; ahora el servidor **rechaza con 403** lo que caiga fuera, así que proponer mal
-   * deja un formulario que no se puede guardar, y sin decir por qué.
+   * Aquí había cuatro pruebas del desplegable «Dirección»: cuál se proponía, cuáles se
+   * ofrecían y cuál ganaba al editar. El campo se retiró, y con él la pregunta que
+   * respondían.
+   *
+   * LO QUE NO SE RETIRÓ ES LA REGLA. `func_direccion` sigue decidiendo qué departamento ve
+   * cada ficha (PER-09); la **deduce el servidor del área**, con `ROL_DEL_AREA`, y quien
+   * comprueba que esa dirección esté al alcance de quien da el alta sigue siendo
+   * `exigirEnSuAlcance`. Esa parte se fija en `funcionarios.service.spec.ts`, que es donde
+   * vive: un control de acceso probado solo en el navegador no es un control de acceso.
+   *
+   * ESTAS DOS SON UN CABLE TRAMPA, no una comprobación de maquetado. Si alguien vuelve a
+   * añadir el campo —o peor, lo deja oculto y lo sigue enviando— el servidor tendría que
+   * elegir entre lo que le mandan y lo que deduce, que es exactamente la contradicción que
+   * se cerró. La segunda es la que discrimina: un campo escondido pasaría la primera.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  it("un alta nace en la primera dirección que esa persona gestiona", () => {
-    render(
-      <ModalFuncionario
-        {...delModal}
-        direccionesQueGestiona={["DMIT_INSTRUCTOR"]}
-      />,
-    );
-
-    expect(screen.getByLabelText(/Dirección/)).toHaveValue("DMIT_INSTRUCTOR");
-  });
-
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════════
-   * ES LA QUE DISCRIMINA, Y ANTES SE AFIRMABA LO CONTRARIO.
-   *
-   * Había una prueba llamada «el desplegable sigue ofreciendo las cuatro direcciones»,
-   * con este argumento: «administrar es precisamente dar de alta a gente de cualquier
-   * dirección». **Era cierto mientras hubo un solo administrador.** Desde el reparto, el
-   * de Instrucción solo escribe en la suya, y ofrecerle las otras tres sería ofrecerle
-   * tres caminos hacia un 403 al pulsar Guardar.
-   * ═══════════════════════════════════════════════════════════════════════════════
-   */
-  it("y el desplegable no ofrece ninguna que no gestione", () => {
-    render(
-      <ModalFuncionario
-        {...delModal}
-        direccionesQueGestiona={["DMIT_INSTRUCTOR"]}
-      />,
-    );
-
-    const valores = within(screen.getByLabelText(/Dirección/))
-      .getAllByRole("option")
-      .map((opcion) => (opcion as HTMLOptionElement).value)
-      // El desplegable abre con una opción vacía; lo que se afirma son las direcciones.
-      .filter(Boolean);
-
-    expect(valores).toEqual(["DMIT_INSTRUCTOR"]);
-  });
-
-  it("quien gestiona dos las ofrece las dos", () => {
+  it("el formulario de ficha no pide la dirección", () => {
     render(<ModalFuncionario {...delModal} />);
 
-    const valores = within(screen.getByLabelText(/Dirección/))
-      .getAllByRole("option")
-      .map((opcion) => (opcion as HTMLOptionElement).value)
-      .filter(Boolean);
-
-    expect(valores).toEqual(["DMIP_OPERATIVOS", "DMIP_INSPECCIONES"]);
+    // El área sí se sigue pidiendo: es de donde sale la dirección.
+    expect(screen.getByLabelText(/Área/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Dirección/)).toBeNull();
   });
 
-  /** Al editar manda la ficha: no hay nada que proponer, ya está escrito. */
-  it("al editar, la dirección de la ficha gana sobre la propuesta", () => {
+  it("y tampoco la manda al guardar", async () => {
+    const onGuardar = vi.fn();
+
     render(
       <ModalFuncionario
         {...delModal}
-        funcionario={funcionario({ direccion: "DAF" })}
-        direccionesQueGestiona={["DAF"]}
+        precarga={PRECARGA}
+        onGuardar={onGuardar}
       />,
     );
 
-    expect(screen.getByLabelText(/Dirección/)).toHaveValue("DAF");
+    await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalled());
+    expect(onGuardar.mock.calls[0][0]).not.toHaveProperty("direccion");
   });
 
   it("llega precargado con cédula, apellidos y nombres, y son editables", async () => {

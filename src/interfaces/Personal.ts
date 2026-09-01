@@ -110,7 +110,11 @@ export interface CrearFuncionario {
   cargo?: string;
   area: AreaPersonal;
   tipoContrato: TipoContrato;
-  direccion: RolDepartamental;
+  /*
+    SIN `direccion`, DESDE EL 2026-09-01. La deduce el servidor del área y el contrato ya
+    no la admite. Sigue viajando **de vuelta** en `Funcionario`, porque el maestro la
+    muestra y de ella depende quién ve cada ficha (PER-09).
+  */
 }
 
 /** Cuerpo de `PUT /administracion/personal/:id`. Se envía lo que cambia. */
