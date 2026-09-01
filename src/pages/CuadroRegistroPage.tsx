@@ -58,6 +58,10 @@ import {
 } from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
+import {
+  accesoAlOperativo,
+  motivoDeSoloLectura,
+} from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { descripcionDelRetiro } from "../utils/listadoOperativos.util.ts";
 import { NOMBRE_DIRECCION } from "../utils/personal.util.ts";
@@ -151,8 +155,6 @@ const CuadroRegistroPage = () => {
   );
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
 
-  const [registrados, setRegistrados] = useState<Operativo[]>([]);
-
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * EL MODO APORTE, desde el 2026-08-31. PER-06.
@@ -165,6 +167,20 @@ const CuadroRegistroPage = () => {
    * `t_formulario_rol`, y llega resuelto en `acceso`. Un `if (rol === DMIT_INSTRUCTOR)`
    * sería una segunda fuente de verdad sobre permisos que empezaría a divergir el día
    * que el negocio diera un cupo a otra dirección.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   *
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * Y DESDE EL 2026-09-01 POR LA TARDE ESTA LISTA ES LA ÚNICA, EN LOS DOS MODOS.
+   *
+   * Había dos: ésta, traída del servidor para el aporte, y `registrados`, memoria de la
+   * sesión para el registro. Al pedirse que el registro también muestre lo que ya lleva
+   * la jornada, la segunda dejó de tener contenido propio: sería un subconjunto de la
+   * primera, mantenido a mano y capaz de contradecirla.
+   *
+   * QUIÉN PUEDE EDITAR CADA FILA YA NO ES OBVIO, y ése es el precio. Mientras la tabla
+   * solo tuvo lo recién creado por quien miraba, la propiedad estaba garantizada; ahora
+   * el formulario 4 trae también lo que registró el otro departamento que escribe en él,
+   * y eso lo decide `accesoAlOperativo`, no la pantalla.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const [operativosDelFormulario, setOperativosDelFormulario] = useState<
@@ -234,14 +250,28 @@ const CuadroRegistroPage = () => {
   const esAporte = formularioElegido?.acceso === "COMPARTIDO";
 
   /**
-   * Los operativos del formulario que se está aportando, traídos del servidor.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LOS OPERATIVOS DEL FORMULARIO ELEGIDO, TRAÍDOS DEL SERVIDOR.
    *
    * SE PIDEN POR CÓDIGO Y NO SE FILTRAN EN MEMORIA. `GET /operativos?formulario=ECU`
    * acepta el código y aplica PER-02 del lado del servidor. Filtrar aquí contra el texto
    * visible es exactamente lo que dejaba la pantalla vacía en la patrulla 6.
+   *
+   * SE PIDE TAMBIÉN EN REGISTRO, Y NO SOLO EN APORTE, DESDE EL 2026-09-01 POR LA TARDE.
+   *
+   * Hasta entonces la tabla de abajo era memoria de la sesión: nacía vacía y solo crecía
+   * con lo que se acababa de crear en esa pestaña. Recargar la página lo borraba, y quien
+   * volvía tras el almuerzo registraba a ciegas, sin ver lo que ya llevaba el día. La
+   * pregunta estaba planteada en el plan de esta pantalla —«¿memoria de la sesión, o que
+   * sobreviva a una recarga?»— y el negocio la resolvió a favor de lo segundo.
+   *
+   * ES LA MISMA LLAMADA QUE YA HACÍA EL MODO APORTE. Lo único que cambió es que dejó de
+   * condicionarse; el `catch`, la paginación y el criterio de pedir por código siguen
+   * siendo los que ya estaban probados.
+   * ═══════════════════════════════════════════════════════════════════════════════
    */
   const cargarOperativosDelFormulario = useCallback(async () => {
-    if (!esAporte || !formularioElegido) {
+    if (!formularioElegido) {
       setOperativosDelFormulario([]);
       return;
     }
@@ -263,7 +293,7 @@ const CuadroRegistroPage = () => {
     } finally {
       setCargandoOperativos(false);
     }
-  }, [esAporte, formularioElegido, fecha]);
+  }, [formularioElegido, fecha]);
 
   useEffect(() => {
     void cargarOperativosDelFormulario();
@@ -395,8 +425,8 @@ const CuadroRegistroPage = () => {
    * Si el operativo no está en la lista —modo aporte, donde la tabla es otra— no hace
    * nada, que es lo correcto.
    */
-  const empalmarEnRegistrados = useCallback((actualizado: Operativo) => {
-    setRegistrados((actuales) =>
+  const empalmarEnLaLista = useCallback((actualizado: Operativo) => {
+    setOperativosDelFormulario((actuales) =>
       actuales.map((fila) =>
         fila.id === actualizado.id ? actualizado : fila,
       ),
@@ -429,13 +459,13 @@ const CuadroRegistroPage = () => {
           { funcionarioId: persona.id },
         );
         setEnEdicion(actualizado);
-        empalmarEnRegistrados(actualizado);
+        empalmarEnLaLista(actualizado);
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [enEdicion, empalmarEnRegistrados, cargarOperativosDelFormulario],
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
   );
 
   const retirarPersonaDelOperativo = useCallback(
@@ -450,13 +480,13 @@ const CuadroRegistroPage = () => {
           funcionarioId,
         );
         setEnEdicion(actualizado);
-        empalmarEnRegistrados(actualizado);
+        empalmarEnLaLista(actualizado);
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [enEdicion, empalmarEnRegistrados, cargarOperativosDelFormulario],
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
   );
 
   /**
@@ -464,9 +494,9 @@ const CuadroRegistroPage = () => {
    *
    * Las dos cosas pertenecen a un día concreto: el personal se evaluó contra las reglas
    * de descanso de esa fecha, y arrastrarlo al día siguiente ofrecería para el jueves a
-   * quien se declaró elegible para el miércoles. El listado de registrados es de la
+   * quien se declaró elegible para el miércoles. El listado de operativos es de la
    * jornada que se acaba de abandonar, y dejarlo en pantalla haría creer que pertenece
-   * a la nueva.
+   * a la nueva —hasta que llegue la consulta del día nuevo, que puede tardar—.
    *
    * Y CIERRA LA CORRECCIÓN, desde el 2026-09-01 por la tarde. El operativo abierto es de
    * la jornada que se abandona: con el formulario compartido, dejarlo abierto mostraría
@@ -475,7 +505,7 @@ const CuadroRegistroPage = () => {
   const cambiarJornada = useCallback((nueva: string) => {
     setFecha(nueva);
     setPersonalAgregado([]);
-    setRegistrados([]);
+    setOperativosDelFormulario([]);
     setEnEdicion(null);
     setBorrador(null);
     setHorario({ inicio: "", fin: "" });
@@ -529,7 +559,11 @@ const CuadroRegistroPage = () => {
         });
 
         const ultimo = operativo;
-        setRegistrados((actuales) => [ultimo, ...actuales]);
+        // ARRIBA, Y SIN VOLVER A CONSULTAR. El servidor devuelve el operativo completo,
+        // así que pedir otra vez el listado sería una llamada para lo que ya tenemos; y
+        // ponerlo el primero es lo que hace que quien encadena registros vea el suyo sin
+        // buscarlo entre los que ya llevaba la jornada.
+        setOperativosDelFormulario((actuales) => [ultimo, ...actuales]);
 
         // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
         // la orden de trabajo los compone el servidor, y componerlos aquí duplicaría un
@@ -658,8 +692,8 @@ const CuadroRegistroPage = () => {
    * digitada había que ir a P-02. El wireframe de `FASE5` §4.1 ya dibujaba `[✎] [🗑]`
    * aquí desde el diseño; nunca se construyó ni se desmintió.
    *
-   * NO SE RECARGA LA LISTA: SE EMPALMA LA RESPUESTA. `registrados` es memoria de la
-   * sesión, no una consulta, y `PATCH` devuelve el operativo ya actualizado **con su
+   * NO SE RECARGA LA LISTA: SE EMPALMA LA RESPUESTA. Pedirla otra vez sería
+   * una consulta para lo que ya se tiene: `PATCH` devuelve el operativo actualizado **con su
    * `version` nueva**. Volver a pedir el listado sería otra consulta para lo que ya
    * tenemos; y dejar la fila vieja sería peor que cosmético — el siguiente guardado
    * mandaría una versión caduca y el servidor respondería 409.
@@ -701,7 +735,7 @@ const CuadroRegistroPage = () => {
           observaciones: valores.observaciones || undefined,
         });
 
-        empalmarEnRegistrados(actualizado);
+        empalmarEnLaLista(actualizado);
         setExito(`Operativo ${actualizado.identificador} actualizado.`);
         cerrarEdicion();
       } catch (fallo: unknown) {
@@ -714,7 +748,7 @@ const CuadroRegistroPage = () => {
         setProcesando(false);
       }
     },
-    [enEdicion, empalmarEnRegistrados, cerrarEdicion],
+    [enEdicion, empalmarEnLaLista, cerrarEdicion],
   );
 
   /**
@@ -737,7 +771,7 @@ const CuadroRegistroPage = () => {
         porRetirar.version,
       );
 
-      setRegistrados((actuales) =>
+      setOperativosDelFormulario((actuales) =>
         actuales.filter((fila) => fila.id !== porRetirar.id),
       );
       // Si el operativo que se acaba de eliminar era el que estaba abierto, se cierra la
@@ -1089,22 +1123,31 @@ const CuadroRegistroPage = () => {
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           {/*
-            EL TÍTULO CAMBIA CON EL MODO, porque cambia lo que hay debajo.
-            «Registrados en esta sesión» es literal: son los que acaba de crear quien mira.
-            En modo aporte la tabla muestra operativos que registró OTRO departamento, y
-            llamarlos «registrados en esta sesión» sería sencillamente falso.
+            ═══════════════════════════════════════════════════════════════════════
+            EL TÍTULO YA NO CAMBIA CON EL MODO, PORQUE LA TABLA YA NO CAMBIA.
+
+            Decía «Registrados en esta sesión» en registro y «Operativos de este
+            formulario» en aporte, y las dos frases eran literales: eran dos listas
+            distintas. Desde el 2026-09-01 por la tarde es una sola, traída del servidor
+            en los dos modos, así que la segunda frase describe también al primero.
+
+            Y LA PRIMERA HABRÍA PASADO A SER FALSA. La tabla ya no recuerda lo de esta
+            sesión: trae la jornada entera del formulario, incluida la de ayer por la
+            tarde y la del compañero del otro turno. Dejar el rótulo viejo sería decirle
+            a quien mira que puede borrar sin mirar porque «todo esto lo puse yo».
+            ═══════════════════════════════════════════════════════════════════════
           */}
           <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
-            {esAporte ? "Operativos de este formulario" : "Registrados en esta sesión"}
+            Operativos de este formulario
           </h2>
 
           {/*
             ═══════════════════════════════════════════════════════════════════════
             LA VISIÓN GENERAL DEL DÍA, A UN CLIC. 2026-09-01.
 
-            Esta tabla solo recuerda lo de esta sesión; para ver dónde encaja lo que se
-            está registrando hace falta la rejilla completa. P-13 se abrió ese día a los
-            tres roles departamentales justamente para esto.
+            Esta tabla trae un formulario; para ver dónde encaja lo que se está
+            registrando hace falta la rejilla completa de los nueve. P-13 se abrió ese día
+            a los tres roles departamentales justamente para esto.
 
             VA COMO ENLACE Y NO COMO BOTÓN porque navega. Y **no se comprueba el rol**:
             los tres que llegan a P-01 son exactamente los tres que P-13 admite desde ese
@@ -1123,13 +1166,17 @@ const CuadroRegistroPage = () => {
           >
             Ver la Jornada del Día
           </Link>
-          {esAporte && (
-            <span className="badge badge-ghost badge-sm">
-              {cargandoOperativos
-                ? "Cargando…"
-                : `${operativosDelFormulario.length} en la jornada`}
-            </span>
-          )}
+          {/*
+            EL CONTADOR ES DE LOS DOS MODOS desde que la lista lo es. Es además la única
+            señal de que la tabla se está releyendo: el listado no se vacía mientras llega
+            la respuesta —eso haría parpadear la tabla en cada asignación de personal—,
+            así que sin esto una recarga en curso no se distinguiría de una terminada.
+          */}
+          <span className="badge badge-ghost badge-sm">
+            {cargandoOperativos
+              ? "Cargando…"
+              : `${operativosDelFormulario.length} en la jornada`}
+          </span>
         </div>
 
         <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
@@ -1159,17 +1206,30 @@ const CuadroRegistroPage = () => {
             />
           ) : (
             <TablaOperativos
-              operativos={registrados}
-              acciones={(operativo) => (
+              operativos={operativosDelFormulario}
+              mensajeVacio={
+                cargandoOperativos
+                  ? "Cargando los operativos de la jornada…"
+                  : "Todavía no hay operativos de este formulario en esta jornada. El primero que registre la abre."
+              }
+              acciones={(operativo) => {
                 /*
                   ═══════════════════════════════════════════════════════════════════
                   CORREGIR AQUÍ MISMO, SIN IR A P-02. 2026-09-01.
 
-                  Son operativos que quien mira acaba de registrar, así que la propiedad
-                  está garantizada: `exigirPropiedad` compara `oper_creado_por_rol` con
-                  el rol de quien pide, y aquí son el mismo. Por eso no hay `esPropio`
-                  ni motivo de solo lectura, al revés que en P-02, donde la lista trae
-                  operativos ajenos.
+                  LA PROPIEDAD YA NO ESTÁ GARANTIZADA, Y ÉSE ES EL CAMBIO DE LA TARDE.
+
+                  Cuando esta tabla solo tenía lo que quien miraba acababa de registrar,
+                  todas sus filas eran suyas por construcción. Ahora trae la jornada del
+                  formulario tal como la devuelve el servidor, y el formulario 4 tiene
+                  **dos departamentos que registran** desde el 2026-08-25: el DMIP verá
+                  ahí filas del DMIT, y viceversa.
+
+                  `exigirPropiedad` compara `oper_creado_por_rol` con el rol de quien
+                  pide, así que pulsar «Editar» en una fila ajena daría un 403 que antes
+                  no existía. Se decide con `accesoAlOperativo`, que es la misma utilidad
+                  que usa P-02 y **no nombra ningún rol**: cruza `creadoPorRol` con
+                  `user.rolCodes`, que es plural desde el 19-AGO.
 
                   LOS MISMOS BOTONES QUE P-02, A PROPÓSITO: «Editar» sin icono y
                   «Eliminar» con tacho. Las dos tablas hacen lo mismo y deben leerse
@@ -1177,46 +1237,59 @@ const CuadroRegistroPage = () => {
                   Las dos clases están en el inventario de FASE5 §2.2 (regla 1).
                   ═══════════════════════════════════════════════════════════════════
                 */
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    /*
-                      SUBE AL FORMULARIO, NO ABRE UN PANEL, desde el 2026-09-01 por la
-                      tarde. La corrección ocurre arriba, en el mismo formulario con el
-                      que se registra.
-                    */
-                    onClick={() => abrirEdicion(operativo)}
-                    disabled={bloqueado || procesando}
-                    title={
-                      bloqueado
-                        ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                        : undefined
-                    }
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs text-error"
-                    onClick={() => setPorRetirar(operativo)}
-                    disabled={bloqueado || procesando}
-                    title={
-                      bloqueado
-                        ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                        : undefined
-                    }
-                  >
-                    {/*
-                      El icono acompaña, no sustituye (regla 13). Sin `aria-label` y sin
-                      color propio: FontAwesome ya pone `aria-hidden`, y el rojo lo pone
-                      `text-error` del botón, que el icono hereda por `currentColor`.
-                    */}
-                    <Iconos nombre="eliminar" />
-                    Eliminar
-                  </button>
-                </div>
-              )}
+                const acceso = accesoAlOperativo(operativo, user?.rolCodes ?? []);
+                const motivoAjeno = motivoDeSoloLectura(
+                  acceso,
+                  operativo.creadoPorRol,
+                );
+
+                /*
+                  QUIEN NO PUEDE, LO VE Y SABE POR QUÉ (regla 6). No se le quitan los
+                  botones: se apagan con el motivo en `title`, que es lo que ya hacen los
+                  otros dos bloqueos de esta misma pantalla. Ocultarlos produciría la
+                  sorpresa de no encontrar una acción que en la fila de al lado sí está.
+                */
+                const impedido = bloqueado || procesando || motivoAjeno !== null;
+                const motivo =
+                  motivoAjeno ??
+                  (bloqueado
+                    ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+                    : undefined);
+
+                return (
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      /*
+                        SUBE AL FORMULARIO, NO ABRE UN PANEL, desde el 2026-09-01 por la
+                        tarde. La corrección ocurre arriba, en el mismo formulario con el
+                        que se registra.
+                      */
+                      onClick={() => abrirEdicion(operativo)}
+                      disabled={impedido}
+                      title={motivo}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs text-error"
+                      onClick={() => setPorRetirar(operativo)}
+                      disabled={impedido}
+                      title={motivo}
+                    >
+                      {/*
+                        El icono acompaña, no sustituye (regla 13). Sin `aria-label` y sin
+                        color propio: FontAwesome ya pone `aria-hidden`, y el rojo lo pone
+                        `text-error` del botón, que el icono hereda por `currentColor`.
+                      */}
+                      <Iconos nombre="eliminar" />
+                      Eliminar
+                    </button>
+                  </div>
+                );
+              }}
             />
           )}
         </div>

@@ -144,7 +144,7 @@ vi.mock("../../services/operativo.service.ts", () => ({
     registrar: vi.fn(),
     editar: vi.fn(),
     retirar: vi.fn(),
-    consultarDeFormulario: vi.fn(),
+    consultar: vi.fn(),
     asignarPersonal: vi.fn(),
     retirarPersonal: vi.fn(),
   },
@@ -239,9 +239,25 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
       nombre: "Operativos de Control Fijos",
       admiteAdicionales: false,
       politicaVehiculo: "CONDICIONAL",
+      /*
+        LOS DOS DEPARTAMENTOS QUE ESCRIBEN, y no es adorno del fixture: es la situación
+        real del formulario 4 desde la migración del 2026-08-25, y la única en la que la
+        tabla de P-01 puede traer una fila que quien mira no puede editar.
+      */
+      roles: [
+        { rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA" },
+        { rol: "DMIT_INSTRUCTOR", acceso: "ESCRITURA" },
+      ],
     },
     ...parcial,
   }) as unknown as Operativo;
+
+/** Lo que `GET /operativos` devuelve, con la envoltura de paginación que espera P-01. */
+const pagina = (datos: Operativo[]) =>
+  ({
+    datos,
+    meta: { pagina: 1, tamanio: 100, total: datos.length, totalPaginas: 1 },
+  }) as Awaited<ReturnType<typeof OperativoService.consultar>>;
 
 /** Elige el formulario y dispara una captura: es lo que llena la tabla de la sesión. */
 const registrarUno = async (devuelve: Operativo = operativo()) => {
@@ -274,6 +290,9 @@ const cerrarExito = async () => {
 beforeEach(() => {
   VENTANA.puedeEscribir = true;
   Object.assign(TECLEADO, VALORES);
+  // La jornada arranca vacía salvo que la prueba diga otra cosa: así lo que aparece en
+  // la tabla es lo que la propia prueba puso, y no un residuo de la consulta.
+  vi.mocked(OperativoService.consultar).mockResolvedValue(pagina([]));
 });
 
 afterEach(() => {
@@ -503,6 +522,101 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * declara** en `routes.tsx`.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LA TABLA YA NO NACE VACÍA. 2026-09-01, tarde.
+   *
+   * Era memoria de la sesión: quien volvía tras el almuerzo, o recargaba la página, veía
+   * una tabla en blanco y registraba sin saber qué llevaba ya la jornada. Se pidió que
+   * mostrara «los operativos registrados al momento».
+   *
+   * SE AFIRMA ADEMÁS QUE SE PIDE POR CÓDIGO. Filtrar contra el texto visible del
+   * formulario es el defecto que dejó la patrulla 6 vacía en agosto —su código es
+   * `REACN` y su nombre «PATRULLA REACCIÓN NOCTURNA», y no casaban—, y aquí la llamada
+   * es la única defensa contra que alguien vuelva a intentarlo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("al entrar, la tabla trae lo que ya lleva la jornada", async () => {
+    vi.mocked(OperativoService.consultar).mockResolvedValue(
+      pagina([operativo({ id: 9, identificador: "OCF-002-02-SEP-2026" })]),
+    );
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("OCF-002-02-SEP-2026")).toBeInTheDocument(),
+    );
+
+    expect(OperativoService.consultar).toHaveBeenCalledWith(
+      expect.objectContaining({ formulario: "OCF" }),
+    );
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * ES LA CONSECUENCIA DE LA ANTERIOR, Y HAY QUE FIJARLA JUNTO A ELLA.
+   *
+   * Mientras la tabla solo tuvo lo recién creado por quien miraba, todas sus filas eran
+   * suyas. Al traerse la jornada del formulario aparecen también las del OTRO
+   * departamento que escribe en él —el 4 tiene dos desde el 2026-08-25—, y
+   * `exigirPropiedad` las rechazaría con un 403 que antes no podía ocurrir.
+   *
+   * SE APAGAN CON SU MOTIVO, NO SE OCULTAN (regla 6): una fila sin acciones al lado de
+   * otra que sí las tiene se lee como un fallo de la pantalla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("la fila del otro departamento llega apagada y nombra a quién pedírselo", async () => {
+    vi.mocked(OperativoService.consultar).mockResolvedValue(
+      pagina([
+        operativo({ id: 9, identificador: "OCF-002-02-SEP-2026" }),
+        operativo({
+          id: 10,
+          identificador: "OCF-003-02-SEP-2026",
+          creadoPorRol: "DMIT_INSTRUCTOR",
+        } as Partial<Operativo>),
+      ]),
+    );
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("OCF-003-02-SEP-2026")).toBeInTheDocument(),
+    );
+
+    const ajena = screen.getByText("OCF-003-02-SEP-2026").closest("tr");
+    const editarAjeno = within(ajena as HTMLElement).getByRole("button", {
+      name: "Editar",
+    });
+
+    expect(editarAjeno).toBeDisabled();
+    expect(editarAjeno).toHaveAttribute(
+      "title",
+      expect.stringContaining("DMIT_INSTRUCTOR"),
+    );
+
+    // Y la propia sigue viva: lo que se apaga es la fila ajena, no la columna.
+    const propia = screen.getByText("OCF-002-02-SEP-2026").closest("tr");
+    expect(
+      within(propia as HTMLElement).getByRole("button", { name: "Editar" }),
+    ).toBeEnabled();
+  });
+
   it("ofrece la visión general del día, con el prefijo de las rutas privadas", async () => {
     await registrarUno();
     await cerrarExito();
