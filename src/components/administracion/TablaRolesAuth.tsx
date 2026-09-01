@@ -19,9 +19,15 @@
 import type { FC } from "react";
 
 import type { RolAuth } from "../../interfaces/RolAuth.ts";
-import { NOMBRE_ROL } from "../../utils/parametro.util.ts";
+import type { RolDepartamental } from "../../config/env.ts";
 
 type TablaRolesAuthProps = {
+  /**
+   * Nombre legible de un rol. **Llega como propiedad y no se consulta aquí**: esta tabla
+   * es presentacional, y quien habla con el servidor es la página. Sale del catálogo de
+   * , no de un mapa escrito en el navegador.
+   */
+  nombreDe: (rol: RolDepartamental) => string;
   roles: RolAuth[];
   cargando: boolean;
   procesando: boolean;
@@ -35,6 +41,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
   procesando,
   onEditar,
   onDesactivar,
+  nombreDe,
 }) => (
   <div className="overflow-x-auto">
     <table className="table table-sm">
@@ -70,7 +77,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
               </td>
               <td className="px-3 py-2 align-top">{rol.nombreAuth}</td>
               <td className="px-3 py-2 align-top font-medium">
-                {NOMBRE_ROL[rol.rol]}
+                {nombreDe(rol.rol)}
               </td>
 
               <td className="px-3 py-2 align-top">

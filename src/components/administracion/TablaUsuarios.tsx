@@ -25,9 +25,15 @@
 import type { FC } from "react";
 
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
-import { NOMBRE_ROL } from "../../utils/parametro.util.ts";
+import type { RolDepartamental } from "../../config/env.ts";
 
 type TablaUsuariosProps = {
+  /**
+   * Nombre legible de un rol. **Llega como propiedad y no se consulta aquí**: esta tabla
+   * es presentacional, y quien habla con el servidor es la página. Sale del catálogo de
+   * , no de un mapa escrito en el navegador.
+   */
+  nombreDe: (rol: RolDepartamental) => string;
   usuarios: UsuarioCuadro[];
   cargando: boolean;
   procesando: boolean;
@@ -41,6 +47,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
   procesando,
   onEditar,
   onDesactivar,
+  nombreDe,
 }) => (
   <div className="overflow-x-auto">
     <table className="table table-sm">
@@ -88,7 +95,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
                       key={rol}
                       className="badge badge-outline badge-sm"
                     >
-                      {NOMBRE_ROL[rol]}
+                      {nombreDe(rol)}
                     </span>
                   ))}
                 </div>

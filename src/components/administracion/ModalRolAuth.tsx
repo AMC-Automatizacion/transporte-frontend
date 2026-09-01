@@ -25,9 +25,8 @@ import MarcoModal from "../common/MarcoModal.tsx";
 
 import type { RolDepartamental } from "../../config/env.ts";
 import type { RolAuth } from "../../interfaces/RolAuth.ts";
-import { NOMBRE_ROL } from "../../utils/parametro.util.ts";
+import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
 
-const ROLES = Object.keys(NOMBRE_ROL) as RolDepartamental[];
 
 type ModalRolAuthProps = {
   /** `null` al dar de alta; la fila al editar. */
@@ -51,19 +50,32 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
   onGuardar,
   onCancelar,
 }) => {
+  const { asignables, nombreDe } = useCatalogoRoles();
+
   const esAlta = rolAuth === null;
 
   const [idAuth, setIdAuth] = useState(rolAuth ? String(rolAuth.idAuth) : "");
   const [nombreAuth, setNombreAuth] = useState(rolAuth?.nombreAuth ?? "");
-  const [rol, setRol] = useState<RolDepartamental>(
-    rolAuth?.rol ?? "DMIP_OPERATIVOS",
-  );
+  /*
+    ═══════════════════════════════════════════════════════════════════════════════
+    NACE SIN ROL ELEGIDO, Y ANTES NACÍA CON `DMIP_OPERATIVOS`. 2026-09-01.
+
+    Era el último rol escrito en esta pantalla, y proponía uno concreto por ser el primero
+    de una lista. Una correspondencia de Auth mal apuntada no falla al guardarse: falla el
+    día que alguien entra con ese rol de Auth y recibe un perfil que no le toca.
+
+    El vacío obliga a elegir, y `puedeGuardar` lo exige.
+    ═══════════════════════════════════════════════════════════════════════════════
+  */
+  const [rol, setRol] = useState<RolDepartamental | "">(rolAuth?.rol ?? "");
   const [activo, setActivo] = useState(rolAuth?.activo ?? true);
 
   const identificador = Number(idAuth);
   const identificadorValido = Number.isInteger(identificador) && identificador > 0;
   const puedeGuardar =
-    nombreAuth.trim().length > 0 && (esAlta ? identificadorValido : true);
+    nombreAuth.trim().length > 0 &&
+    rol !== "" &&
+    (esAlta ? identificadorValido : true);
 
   return (
     <MarcoModal
@@ -157,12 +169,19 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
               }
               disabled={guardando}
             >
-              {ROLES.map((codigo) => (
+              {/*
+                LA OPCIÓN VACÍA ES OBLIGATORIA, no cosmética. Sin ella el `<select>` tiene
+                un valor —la cadena vacía— que ninguna de sus opciones contiene, y el
+                navegador lo pinta **en blanco**: parecería que hay un rol elegido y no lo
+                hay. Es el mismo defecto que tuvo el selector de tamaño del directorio.
+              */}
+              <option value="">Elija el rol del cuadro…</option>
+              {asignables.map((codigo) => (
                 <option
                   key={codigo}
                   value={codigo}
                 >
-                  {NOMBRE_ROL[codigo]}
+                  {nombreDe(codigo)}
                 </option>
               ))}
             </select>
@@ -200,7 +219,9 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
               onGuardar({
                 idAuth: esAlta ? identificador : rolAuth.idAuth,
                 nombreAuth: nombreAuth.trim(),
-                rol,
+                // `puedeGuardar` ya exige que se haya elegido uno: el botón está apagado
+                // mientras `rol` esté vacío, así que aquí nunca lo está.
+                rol: rol as RolDepartamental,
                 activo,
               })
             }
