@@ -231,11 +231,31 @@ const Fila: FC<{
             alertas={fila.alertas}
             campo="personal"
           >
-            {persona.nombre
-              ? persona.esResponsable
-                ? `${persona.nombre} (R)`
-                : persona.nombre
-              : null}
+            {persona.nombre ? (
+              persona.esResponsable ? (
+                `${persona.nombre} (R)`
+              ) : (
+                persona.nombre
+              )
+            ) : seccion.acceso === "LECTURA" ? (
+              /*
+                ═══════════════════════════════════════════════════════════════════
+                VACÍO NO ES «NO HAY NADIE». Regla 6, y aquí importa más que de costumbre.
+
+                Desde el 2026-09-01 el servidor **no envía el personal de las secciones
+                que este rol solo lee**: es lo que hace defendible haber abierto la
+                jornada a los tres departamentos sin devolver el cuadro al WhatsApp.
+                Ver `jornada.service.ts`.
+
+                Una celda en blanco diría «ese operativo no tiene gente asignada», que es
+                falso y además preocupante: quien lo leyera podría avisar de una falta
+                que no existe. Se dice con palabras qué ocurre.
+                ═══════════════════════════════════════════════════════════════════
+              */
+              <span className="text-xs text-base-content/70">
+                No se publica
+              </span>
+            ) : null}
           </CeldaAlerta>
 
           {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}

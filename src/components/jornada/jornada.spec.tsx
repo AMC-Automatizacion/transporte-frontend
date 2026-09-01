@@ -408,3 +408,34 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     ).toBeInTheDocument();
   });
 });
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UNA CELDA EN BLANCO NO DICE «NO HAY NADIE». Regla 6, 2026-09-01.
+ *
+ * Desde que la jornada se abrió a los tres departamentos, el servidor **no envía el
+ * personal de las secciones que ese rol solo lee**: es lo que hace defendible la apertura
+ * sin devolver el cuadro al WhatsApp.
+ *
+ * Dejar la celda vacía diría que ese operativo no tiene gente asignada, que es falso y
+ * además preocupante: quien lo leyera podría avisar de una falta inexistente.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el personal recortado se explica con palabras", () => {
+  it("en una sección de solo lectura dice que no se publica", () => {
+    tabla([seccion({ acceso: "LECTURA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.getByText("No se publica")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con un texto puesto en todas partes; ésta
+   * exige que dependa del acceso: donde el rol participa, una celda vacía **sí** significa
+   * que falta gente, y ALV-01 se emite justamente por eso.
+   */
+  it("y donde el rol participa, el vacío sigue significando que falta gente", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.queryByText("No se publica")).toBeNull();
+  });
+});
