@@ -89,6 +89,13 @@ const seccion = (parcial: Partial<SeccionJornada> = {}): SeccionJornada => ({
   colorNombre: "azul",
   responsable: "DMIP Inspecciones + DMIT",
   acceso: "APORTA",
+  /*
+    POR OMISIÓN SÍ, PORQUE ESTA SECCIÓN ES LA DEL DEPARTAMENTO QUE APORTA. Es el caso que
+    esta batería describe desde que se construyó P-13. Las pruebas que miran lo contrario
+    —una sección donde se participa pero no se actúa— lo dicen explícitamente, que es lo
+    que las hace legibles.
+  */
+  puedeEditarPersonal: true,
   totalOperativos: 1,
   filas: [fila()],
   evidencia: null,
@@ -116,15 +123,34 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
   });
 
   it("donde no participa, la fila no ofrece nada", () => {
-    tabla([seccion({ acceso: "LECTURA" })]);
+    tabla([seccion({ acceso: "LECTURA", puedeEditarPersonal: false })]);
 
     expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
   });
 
   /**
-   * Es la que discrimina. Las dos anteriores pasarían con un botón que dependiera de
-   * cualquier otra cosa; esta exige que dependa **del acceso de la sección**, con las dos
-   * mitades en la misma tabla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * ES LA QUE CIERRA EL DEFECTO DEL 2026-09-01, Y LA ÚNICA QUE LO DETECTA.
+   *
+   * La condición era `acceso !== "LECTURA"`. Con ella, esta sección —ESCRITURA— llevaría
+   * botón, y eso es exactamente lo que les pasaba a los dos departamentos a los que se
+   * abrió esta rejilla esa mañana: la decisión decía «solo en lectura» y podían asignar
+   * personal desde aquí sobre sus propios formularios.
+   *
+   * Ninguna de las otras pruebas de este bloque lo habría visto: todas hacen coincidir
+   * las dos condiciones, así que pasan con cualquiera de las dos implementaciones. Ésta
+   * las separa a propósito.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("con ESCRITURA pero sin el camino, tampoco ofrece nada", () => {
+    tabla([seccion({ acceso: "ESCRITURA", puedeEditarPersonal: false })]);
+
+    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
+  });
+
+  /**
+   * Las anteriores pasarían con un botón que dependiera de cualquier otra cosa; esta
+   * exige que dependa de la sección, con las dos mitades en la misma tabla.
    */
   it("en la misma jornada conviven las dos, y solo una tiene botón", () => {
     tabla([
@@ -134,6 +160,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
         codigo: "FIJOS",
         nombre: "Operativos de Control Fijos",
         acceso: "LECTURA",
+        puedeEditarPersonal: false,
         filas: [fila({ id: 2, identificador: "OCF-001-26-AGO-2026" })],
       }),
     ]);
@@ -194,6 +221,7 @@ describe("la jornada avisa de qué personal le toca poner", () => {
     tabla([
       seccion({
         acceso: "LECTURA",
+        puedeEditarPersonal: false,
         filas: [fila({ areasPendientesDelRol: [] })],
       }),
     ]);

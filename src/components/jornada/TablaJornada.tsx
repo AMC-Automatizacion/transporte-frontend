@@ -369,12 +369,27 @@ const RestoDeLaFila: FC<{
       descuadraría las columnas de todas las demás. En lectura queda vacía, y quien
       quiera saber por qué lo lee en el banner de la sección —«solo lectura»—, que es
       donde se dice una vez en lugar de repetirse en cada fila.
+
+      ═══════════════════════════════════════════════════════════════════════════════
+      Y LO DECIDE `puedeEditarPersonal`, NO `acceso`. 2026-09-01.
+
+      Preguntaba `acceso !== "LECTURA"`, que es «participo en este formulario». No es la
+      misma pregunta que «asigno personal DESDE aquí»: cuando esta rejilla se abrió a los
+      tres departamentos, ese mismo día, los dos nuevos tenían ESCRITURA en sus propios
+      formularios y por tanto la acción, cuando la decisión del negocio decía **solo en
+      lectura**. Tienen P-01 y P-02 para eso, que son sus pantallas.
+
+      EL SERVIDOR LO RESUELVE CONTRA `t_formulario_rol`, así que aquí no se comprueba
+      ningún rol y conceder o retirar el camino es un `UPDATE`. Escribir el nombre de un
+      departamento en este `if` habría creado la segunda fuente de verdad sobre permisos
+      que este módulo lleva evitando desde el 2026-08-25.
+      ═══════════════════════════════════════════════════════════════════════════════
     */}
     <td
       className="px-3 py-1 align-top"
       rowSpan={abarca}
     >
-      {seccion.acceso !== "LECTURA" && (
+      {seccion.puedeEditarPersonal && (
         <>
           <button
             type="button"
