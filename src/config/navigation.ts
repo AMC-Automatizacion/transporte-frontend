@@ -57,30 +57,46 @@ export const shellNavigationItems: NavigationItem[] = [
         icon: "documentacion",
         allowedRoles: rolesDepartamentales,
       },
-      {
-        /*
-          LA MISMA RUTA QUE en «Administración», y no hay duplicado para nadie: los
-          `allowedRoles` de las dos entradas son disjuntos, así que cada perfil la ve una
-          sola vez y en el sitio donde la usa. El administrador la sigue teniendo en su
-          grupo; los tres departamentos la tienen aquí, junto a lo que hacen a diario.
-        */
-        id: "cuadro-personal",
-        label: "Personal y disponibilidad",
-        path: "administracion/personal",
-        icon: "personal",
-        allowedRoles: rolesDepartamentales,
-      },
+      /*
+        ═══════════════════════════════════════════════════════════════════════════
+        AQUÍ HUBO UNA ENTRADA A «Personal y disponibilidad», Y SE RETIRÓ EL 2026-09-01.
+
+        La puso PER-09 el 27-AGO para que los tres departamentos vieran a su gente junto
+        a lo que hacen a diario. Compartía ruta con la de «Administración» y no producía
+        duplicado, porque los `allowedRoles` de las dos eran disjuntos.
+
+        El negocio decidió que P-07 la abra **solo `ADMINISTRADOR_DMIP`**, así que esta
+        entrada se quedaba sin nadie a quien mostrarse. Se retira en lugar de dejarla con
+        una lista vacía: una entrada que nunca se pinta es una que nadie recuerda por qué
+        existe. La de «Administración» sigue abajo, y es la única.
+        ═══════════════════════════════════════════════════════════════════════════
+      */
       {
         id: "cuadro-jornada",
         label: "Jornada del Día",
         path: "cuadro/jornada",
         icon: "jornada",
-        allowedRoles: [rolUser.rolDmitInstructor],
+        // Los tres desde el 2026-09-01. Ver la nota de la ruta en `routes.tsx`.
+        allowedRoles: rolesDepartamentales,
       },
       {
         id: "cuadro-transporte",
         label: "Asignación de transporte",
         path: "cuadro/transporte",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolDaf],
+      },
+      {
+        id: "cuadro-jornada-conductores",
+        label: "Jornada de los conductores",
+        path: "cuadro/jornada-conductores",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolDaf, rolUser.rolDirector],
+      },
+      {
+        id: "cuadro-capacidad",
+        label: "Capacidad de flota",
+        path: "cuadro/capacidad",
         icon: "documentacion",
         allowedRoles: [rolUser.rolDaf],
       },
@@ -113,49 +129,56 @@ export const shellNavigationItems: NavigationItem[] = [
     path: "administracion",
     icon: "documentacion",
     defaultOpen: false,
-    allowedRoles: [rolUser.rolAdministrador],
+    allowedRoles: [rolUser.rolAdministradorDmip],
     children: [
       {
         id: "administracion-personal",
         label: "Personal y disponibilidad",
         path: "administracion/personal",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-catalogos",
         label: "Catálogos del cuadro",
         path: "administracion/catalogos-cuadro",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-ventanas",
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-roles-auth",
         label: "Roles de Auth central",
         path: "administracion/roles-auth",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-usuarios",
         label: "Cuentas del cuadro",
         path: "administracion/usuarios",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-flota",
         label: "Conductores y vehículos",
         path: "administracion/flota",
         icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministrador],
+        allowedRoles: [rolUser.rolAdministradorDmip],
+      },
+      {
+        id: "administracion-mantenimiento",
+        label: "Mantenimiento de vehículos",
+        path: "administracion/mantenimiento",
+        icon: "documentacion",
+        allowedRoles: [rolUser.rolDaf, rolUser.rolAdministradorDmip],
       },
     ],
   },

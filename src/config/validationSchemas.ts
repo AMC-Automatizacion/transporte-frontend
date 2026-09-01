@@ -285,3 +285,64 @@ export const esquemaVehiculo = Yup.object({
     "La descripción no supera los 160 caracteres.",
   ),
 });
+
+/**
+ * P-16 · una parada de taller. RN-DAF-05.
+ *
+ * `desde` y `hasta` se comparan **como cadenas**, no como fechas: en `AAAA-MM-DD` el orden
+ * alfabético es el cronológico, y convertirlas a `Date` en Quito —UTC−5— las desplazaría
+ * un día (regla 12 de CLAUDE.md).
+ *
+ * El taller, la hora y el motivo son opcionales a propósito: una avería se registra en
+ * cuanto se sabe, y el taller concreto se conoce después. Exigirlos retrasaría el registro
+ * justo cuando más urge que la placa deje de ofrecerse.
+ */
+export const esquemaMantenimiento = Yup.object({
+  desde: Yup.string().required("Indique desde qué día está parado el vehículo."),
+
+  hasta: Yup.string()
+    .required("Indique hasta qué día está parado el vehículo.")
+    .test(
+      "no-anterior",
+      "La fecha de fin no puede ser anterior a la de inicio.",
+      function (valor) {
+        const { desde } = this.parent as { desde?: string };
+        if (!valor || !desde) return true;
+        return valor >= desde;
+      },
+    ),
+
+  taller: Yup.string().max(120, "El taller no supera los 120 caracteres."),
+
+  hora: Yup.string().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$|^$/, {
+    message: "La hora de la cita se escribe como HH:MM.",
+  }),
+
+  motivo: Yup.string().max(220, "El motivo no supera los 220 caracteres."),
+});
+
+/**
+ * P-15 · la capacidad declarada del día. RN-46.
+ *
+ * Los dos números son ENTEROS y admiten cero: declarar cero vehículos hábiles es una
+ * afirmación legítima —hoy no hay flota— y distinta de no haber declarado nada, que es lo
+ * que el servidor representa con `declarada: null`.
+ */
+export const esquemaCapacidad = Yup.object({
+  vehiculosHabiles: Yup.number()
+    .typeError("Indique cuántos vehículos están hábiles hoy.")
+    .integer("El número de vehículos no admite decimales.")
+    .min(0, "El número de vehículos no puede ser negativo.")
+    .required("Indique cuántos vehículos están hábiles hoy."),
+
+  conductoresHabiles: Yup.number()
+    .typeError("Indique cuántos conductores están hábiles hoy.")
+    .integer("El número de conductores no admite decimales.")
+    .min(0, "El número de conductores no puede ser negativo.")
+    .required("Indique cuántos conductores están hábiles hoy."),
+
+  observacion: Yup.string().max(
+    300,
+    "La observación no supera los 300 caracteres.",
+  ),
+});
