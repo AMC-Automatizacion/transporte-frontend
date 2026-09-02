@@ -907,21 +907,41 @@ const CuadroRegistroPage = () => {
 
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-2">
-        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
-          {user?.rolName ?? "Departamento"}
-        </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
-          Registro de operativo
-        </h1>
-        <CamposCalculados
-          cuadro={cuadro}
-          cargando={cargandoCuadro}
-        />
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LA FECHA SUBE A LA DERECHA DEL TÍTULO. 2026-09-02.
+
+        Ocupaba un renglón entero para sí sola, pegada al margen izquierdo, con el resto
+        del ancho vacío: a 1440 px eran unos mil píxeles sin usar y una fila menos para el
+        formulario, que es lo que esta pantalla existe para llenar deprisa (regla 14).
+
+        ES EL PATRÓN QUE YA USA P-13, y por eso no se inventa uno: mismo `header` en dos
+        columnas a partir de `md`, mismo `app-page-header-actions` —que es quien alinea a
+        la derecha, y solo desde 768 px— y la misma pareja de rótulo y campo. Dos pantallas
+        hermanas con el selector de fecha en sitios distintos obligan a buscarlo dos veces.
+
+        EN MÓVIL SIGUE APILADO, y debe: `flex-col` hasta `md`, y la clase deja el campo
+        alineado a la izquierda por debajo de ese ancho. Alinearlo a la derecha en 375 px
+        lo separaría de su etiqueta sin ganar nada.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-2">
+          <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+            {user?.rolName ?? "Departamento"}
+          </p>
+          <h1 className="page-heading-title text-2xl font-semibold">
+            Registro de operativo
+          </h1>
+          <CamposCalculados
+            cuadro={cuadro}
+            cargando={cargandoCuadro}
+          />
+        </div>
 
         {/* La fecha se propone —la del día siguiente— y se dice que se propone: quien
             arma el cuadro debe poder ver de qué jornada está hablando sin deducirlo. */}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="app-page-header-actions flex">
           <div className="form-control">
             <label
               className="label"
