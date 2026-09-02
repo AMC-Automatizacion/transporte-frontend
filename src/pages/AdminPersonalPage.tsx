@@ -34,8 +34,6 @@ import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
 import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
-import { rolUser } from "../config/env.ts";
-import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
   partirNombre,
@@ -84,27 +82,6 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
 const AdminPersonalPage = () => {
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
-   * DOS PERFILES EN LA MISMA PANTALLA DESDE EL 2026-08-27.
-   *
-   * El administrador la usa entera. Los tres roles departamentales entran desde la
-   * bandeja del Cuadro a **consultar** y a anotar las ausencias de su gente: no dan de
-   * alta, no editan la ficha y no dan de baja.
-   *
-   * LO QUE NO PUEDEN HACER NO SE PINTA, y no se pinta apagado. Un botón deshabilitado
-   * insinúa que en otro momento serviría, y a este perfil no le servirá nunca: el
-   * servidor cierra esas tres escrituras con su propio `@Roles` de método.
-   *
-   * ESTO NO ES LA AUTORIZACIÓN, es la presentación. Quien decide es el servidor; si
-   * alguien llamara al endpoint a mano recibiría un 403 igualmente.
-   * ═══════════════════════════════════════════════════════════════════════════════
-   */
-  const { user } = useUser();
-  const puedeAdministrar = Boolean(
-    user?.rolCodes.includes(rolUser.rolAdministradorDmip),
-  );
-
-  /**
-   * ═══════════════════════════════════════════════════════════════════════════════
    * QUÉ ÁREAS PUEDE DAR DE ALTA QUIEN ESTÁ MIRANDO. 2026-09-01, tarde.
    *
    * El negocio repartió el maestro por áreas: el administrador de la DMIP crea «Unidad de
@@ -122,6 +99,36 @@ const AdminPersonalPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const [areasQueGestiona, setAreasQueGestiona] = useState<AreaPersonal[]>([]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SI QUIEN MIRA ADMINISTRA EL MAESTRO. Reescrito el 2026-09-02.
+   *
+   * PREGUNTABA POR UN ROL —`rolCodes.includes(ADMINISTRADOR_DMIP)`— Y ERA UN DEFECTO. Al
+   * repartirse el maestro entre dos administradores, el del DMIT entraba a la pantalla y
+   * **no le aparecía «Nuevo funcionario»**: la ruta lo admitía, el servidor le habría
+   * aceptado el alta, y la única que decía que no era esta línea. Un rol quemado en el
+   * navegador que contradecía al servidor.
+   *
+   * AHORA SE DERIVA DEL ALCANCE: quien alcanza al menos un área administra, y qué áreas
+   * alcanza lo dice el servidor contra `t_rol_direccion`. No aparece ningún rol escrito, y
+   * el día que el negocio dé personal a un cuarto administrador esta pantalla se entera
+   * sola.
+   *
+   * ES LA MISMA PREGUNTA QUE YA RESPONDE EL DESPLEGABLE DE ÁREA, y por eso sale del mismo
+   * dato: no puede haber un formulario que ofrezca tres áreas y un botón que diga que no
+   * se administra nada.
+   *
+   * MIENTRAS LA RESPUESTA NO LLEGA ES `false`, y es correcto: pintar el botón antes de
+   * saberlo dejaría abrir un formulario cuyo desplegable de área estaría vacío.
+   *
+   * ESTO NO ES LA AUTORIZACIÓN, ES LA PRESENTACIÓN. Quien decide es el servidor; si
+   * alguien llamara al endpoint a mano recibiría un 403 igualmente. Lo que no puede hacer
+   * no se pinta —y no se pinta apagado—: un botón deshabilitado insinúa que en otro
+   * momento serviría.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const puedeAdministrar = areasQueGestiona.length > 0;
 
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 

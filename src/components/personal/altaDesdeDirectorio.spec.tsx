@@ -41,6 +41,12 @@ vi.mock("../../hooks/useUser.ts", () => ({
 vi.mock("../../services/personal.service.ts", () => ({
   PersonalService: {
     listar: vi.fn(),
+    /*
+      DESDE EL 2026-09-02 LA PANTALLA PIDE TAMBIÉN LAS ÁREAS QUE SE ALCANZAN, y de ahí sale
+      `puedeAdministrar`: sin este simulacro la promesa conjunta se rompe, el botón «Nuevo
+      funcionario» no se pinta y las siete pruebas de este archivo caen sin decir por qué.
+    */
+    areasQueGestiona: vi.fn().mockResolvedValue(["GENERAL"]),
     consultarDirectorio: vi.fn(),
     crear: vi.fn(),
     actualizar: vi.fn(),
