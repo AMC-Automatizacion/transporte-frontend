@@ -98,6 +98,7 @@ import {
   Form,
   Formik,
   useFormikContext,
+  type FormikErrors,
   type FormikHelpers,
   type FormikProps,
 } from "formik";
@@ -126,6 +127,22 @@ import SelectorPersonal, {
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
+
+/**
+ * Los errores del formulario, más el del personal.
+ *
+ * `personal` NO ES UNA CLAVE DE `ValoresOperativo`, y no puede serlo: las personas
+ * asignadas viven fuera de Formik. Formik admite que `validate` devuelva claves que no
+ * están en los valores —las trata como cualquier otro error y bloquea el envío— pero su
+ * tipo `FormikErrors<T>` solo conoce las de `T`.
+ *
+ * SE DECLARA AQUÍ EN LUGAR DE FORZAR EL ACCESO en los dos sitios que lo leen: un `as` con
+ * un tipo con nombre dice **qué** se está afirmando; uno anónimo repetido dos veces solo
+ * silencia al compilador.
+ */
+type ErroresDelOperativo = FormikErrors<ValoresOperativo> & {
+  personal?: string;
+};
 
 /**
  * ETIQUETAS DEL SELECTOR DE INSTITUCIONES, FUERA DEL COMPONENTE A PROPÓSITO.
@@ -219,7 +236,7 @@ const camposConFallo = (valores: ValoresOperativo): Set<string> => {
  * EL COLOR NO ES LA SEÑAL (regla 6). La frase dice lo mismo en blanco y negro; el tono
  * solo la acompaña.
  */
-const ResumenDeEnvio: FC = () => {
+const ResumenDeEnvio: FC<{ faltaPersonal: boolean }> = ({ faltaPersonal }) => {
   const { values } = useFormikContext<ValoresOperativo>();
 
   const faltantes = useMemo(() => {
@@ -232,8 +249,20 @@ const ResumenDeEnvio: FC = () => {
       }
     }
 
+    /*
+      EL PERSONAL ENTRA APARTE, Y ES LA ÚNICA EXCEPCIÓN A «EL RESUMEN LE PREGUNTA AL MISMO
+      ESQUEMA». No puede salir de `camposConFallo` porque **no es un campo de Formik**: las
+      personas asignadas viven en un estado de la página —y en modo edición, en el propio
+      operativo—, no en `values`. Meterlas en Formik para poder validarlas ahí obligaría a
+      reescribir el camino de asignación inmediata de P-02 y del modo aporte.
+
+      VA AL FINAL DE LA FRASE a propósito: los campos de arriba se corrigen tecleando y
+      éste exige elegir gente, que es el paso más largo.
+    */
+    if (faltaPersonal) nombres.push("personal asignado");
+
     return nombres;
-  }, [values]);
+  }, [values, faltaPersonal]);
 
   return (
     <p
@@ -404,9 +433,46 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
     }
     enableReinitialize
     validationSchema={esquemaOperativo}
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      EL PERSONAL ES OBLIGATORIO, Y SE VALIDA AQUÍ Y NO EN YUP. 2026-09-02.
+
+      Lo pidió el negocio, y **es lo que `FASE5` §7 especificaba desde el diseño**: «Personal
+      · al menos una persona · al enviar · `alert alert-error` sobre el bloque». Lo que se
+      construyó fue lo contrario, y así quedó escrito en la regla 14 de `CLAUDE.md`. Se
+      resuelve a favor del wireframe.
+
+      NO PUEDE IR EN `esquemaOperativo` porque el personal **no es un campo de Formik**:
+      vive en un estado de la página, y en modo edición en el propio operativo. `validate`
+      sí lo alcanza, porque se declara aquí y cierra sobre la propiedad.
+
+      FORMIK LO TRATA COMO CUALQUIER OTRO ERROR: mientras exista, `handleSubmit` no llama a
+      `onGuardar`. No hace falta apagar el botón —y no se apaga—, que es el mismo criterio
+      que ya sigue el resto del formulario: se pulsa, no sale, y se dice por qué.
+
+      EN MODO APORTE NO APLICA. Allí no hay botón de guardar —el personal se escribe en cada
+      clic— y exigir una lista que ya está guardada bloquearía un envío que no existe.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    validate={() =>
+      !soloPersonal && personalAgregado.length === 0
+        ? {
+            personal:
+              "Asigne al menos una persona al operativo antes de registrarlo.",
+          }
+        : {}
+    }
     onSubmit={onGuardar}
   >
-    {({ values, setFieldValue, errors, touched }) => {
+    {({ values, setFieldValue, errors, touched, submitCount }) => {
+      /*
+        SOLO DESPUÉS DEL PRIMER ENVÍO, como el resto de los errores del formulario: quien
+        abre la pantalla no tiene por qué encontrarse un aviso rojo sobre un bloque que
+        todavía no ha tenido ocasión de llenar. `submitCount` es lo que distingue «aún no
+        lo ha intentado» de «lo intentó y falta».
+      */
+      const errorPersonal = (errors as ErroresDelOperativo).personal;
+      const faltaPersonal = submitCount > 0 && Boolean(errorPersonal);
       const duracion = duracionEnHoras(values.horaInicio, values.horaFin);
 
       /*
@@ -694,7 +760,19 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 onAgregar={onAgregarPersona}
                 onRetirar={onRetirarPersona}
                 deshabilitado={bloqueado}
-                avisoRechazo={avisoPersonal}
+                /*
+                  DOS ORÍGENES, UNA SOLA RANURA, Y MANDA EL DEL SERVIDOR. El rechazo de una
+                  persona concreta —cupo, descanso, área— lo redacta el servidor y describe
+                  algo que acaba de pasar; «asigne al menos una» es local y describe algo
+                  que falta. Si coincidieran, el del servidor es el que hay que atender:
+                  llegó después y explica por qué la lista no creció.
+
+                  `FASE5` §7 pide para este caso «`alert alert-error` sobre el bloque», que
+                  es exactamente lo que `avisoRechazo` pinta desde que existe.
+                */
+                avisoRechazo={
+                  avisoPersonal ?? (faltaPersonal ? (errorPersonal ?? null) : null)
+                }
                 confirmacion={confirmacionPersonal}
               />
             </div>
@@ -728,7 +806,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               soloPersonal ? "justify-end" : "justify-between"
             }`}
           >
-            {!soloPersonal && <ResumenDeEnvio />}
+            {!soloPersonal && <ResumenDeEnvio faltaPersonal={faltaPersonal} />}
 
             <div className="flex gap-2">
               {onCancelar && (

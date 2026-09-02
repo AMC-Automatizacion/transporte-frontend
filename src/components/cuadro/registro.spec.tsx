@@ -1102,7 +1102,14 @@ describe("el selector de personal, para treinta asignaciones", () => {
       ],
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    /*
+      LLEVA EL CONTEO DESDE EL 2026-09-02, al bajar junto a «Asignar visibles»: las dos
+      acciones de lista entera se leen ahora en pareja —«Asignar visibles (n)» frente a
+      «Quitar todos (n)»— y el número es lo que da la ojeada rápida que se pidió.
+    */
+    await userEvent.click(
+      screen.getByRole("button", { name: "Quitar todos (2)" }),
+    );
 
     expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
   });
@@ -1163,7 +1170,11 @@ describe("el cruce de medianoche informa y no invalida", () => {
         onHorarioElegido={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
-        personalAgregado={[]}
+        // Con una persona asignada: desde el 2026-09-02 es obligatoria, y estas dos
+        // baterias comprueban que un formulario COMPLETO llega a enviarse.
+        personalAgregado={[
+          { funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null },
+        ]}
         onAgregarPersona={vi.fn()}
         onRetirarPersona={vi.fn()}
         avisoPersonal={null}
@@ -1278,7 +1289,14 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     institucionesIds: [7],
   };
 
-  const montar = (valores: ValoresOperativo) => {
+  const montar = (
+    valores: ValoresOperativo,
+    /*
+      SIN PERSONAL TAMBIÉN SE PUEDE MONTAR, y hace falta poder: desde el 2026-09-02 es
+      obligatorio, y las pruebas que fijan esa regla necesitan justamente la lista vacía.
+    */
+    conPersonal = true,
+  ) => {
     const onGuardar = vi.fn();
 
     render(
@@ -1291,7 +1309,13 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
         onHorarioElegido={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
-        personalAgregado={[]}
+        // Con una persona asignada salvo que la prueba pida lo contrario: desde el
+        // 2026-09-02 el personal es obligatorio para enviar.
+        personalAgregado={
+          conPersonal
+            ? [{ funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null }]
+            : []
+        }
         onAgregarPersona={vi.fn()}
         onRetirarPersona={vi.fn()}
         avisoPersonal={null}
@@ -1408,6 +1432,57 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     await vi.waitFor(() => {
       expect(onGuardar).toHaveBeenCalled();
     });
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL PERSONAL ES OBLIGATORIO. 2026-09-02.
+   *
+   * Lo pidió el negocio, y **es lo que `FASE5` §7 especificaba desde el diseño**:
+   * «Personal · al menos una persona · al enviar · `alert alert-error` sobre el bloque».
+   * Lo construido decía lo contrario, y así quedó escrito en la regla 14 de `CLAUDE.md`:
+   * «el personal asignado **no** es obligatorio». Se resolvió a favor del wireframe.
+   *
+   * ES LA QUE DISCRIMINA DE LAS TRES: los valores son los mismos que en la prueba de
+   * arriba —un formulario por lo demás completo— y lo único que cambia es la lista de
+   * personas. Sin esa pareja, cualquier otro fallo del formulario explicaría el rechazo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("sin personal asignado, el mismo formulario NO se envía", async () => {
+    const { onGuardar } = montar(COMPLETO, false);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(screen.getByText(/Falta personal asignado/)).toBeInTheDocument();
+    });
+    expect(onGuardar).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Y SE DICE SOBRE EL BLOQUE, que es donde hay que corregirlo. `FASE5` §7 lo pide así
+   * —«`alert alert-error` sobre el bloque»— y es el mismo criterio con el que el rechazo
+   * de una persona concreta se muestra junto al selector y no en la cabecera.
+   */
+  it("y el motivo aparece sobre el bloque de personal", async () => {
+    montar(COMPLETO, false);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(
+        screen.getByText(/Asigne al menos una persona/),
+      ).toBeInTheDocument();
+    });
+  });
+
+  /**
+   * NO SE GRITA ANTES DE TIEMPO. El aviso rojo aparece al primer envío, no al abrir la
+   * pantalla: quien entra no ha tenido ocasión de llenar nada, y un formulario que nace
+   * en rojo enseña a ignorar el rojo.
+   */
+  it("pero no antes del primer envío", () => {
+    montar(COMPLETO, false);
+
+    expect(screen.queryByText(/Asigne al menos una persona/)).toBeNull();
   });
 });
 

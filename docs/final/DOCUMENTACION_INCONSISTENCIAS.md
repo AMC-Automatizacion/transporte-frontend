@@ -224,6 +224,21 @@ documentado en cada caso:
 **Acción.** Actualizar FASE5, o decidir que esos elementos se construyan. Están anotados como
 limitaciones L-04, L-05 en `17_KNOWN_ISSUES.md`.
 
+> **Y un quinto, del mismo tipo. Cerrado el 2026-09-02.**
+>
+> `FASE5` §7 —la tabla de validaciones de P-01— dice desde el diseño: «**Personal · al menos
+> una persona · al enviar · `alert alert-error` sobre el bloque**». La regla 14 de
+> `CLAUDE.md` decía lo contrario, en una sola línea: «el personal asignado **no** es
+> obligatorio». Lo construido siguió a la regla, no al wireframe.
+>
+> No es el mismo caso que los tres de arriba —ahí FASE5 dibuja algo que no se construyó;
+> aquí **dos documentos se contradicen** y el código eligió uno sin dejar constancia de que
+> hubiera dos—. El negocio lo resolvió a favor de FASE5.
+>
+> Conviene notar el patrón: es la segunda vez en dos días que FASE5 tenía razón y la
+> implementación había seguido otra fuente. La primera fue el `[✎] [🗑]` de la tabla de
+> P-01, justo abajo.
+
 > **Hubo un cuarto caso, y esta lista no lo tenía. Cerrado el 2026-09-01.**
 >
 > `FASE5` §4.1 (línea 257) dibuja la fila de la tabla de P-01 terminando en `[✎] [🗑]`. El resto de

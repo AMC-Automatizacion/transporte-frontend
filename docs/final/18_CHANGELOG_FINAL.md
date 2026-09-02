@@ -165,6 +165,46 @@ inercia**». Lo fue.
 
 ---
 
+## 0.6.14 · 2 de septiembre de 2026 · **el personal pasa a ser obligatorio, y las dos acciones de lista se juntan**
+
+### 1 · «Personal asignado» es obligatorio
+
+Lo pidió el negocio, y **es lo que `FASE5` §7 especificaba desde el diseño**: «Personal · al
+menos una persona · al enviar · `alert alert-error` sobre el bloque». La regla 14 de `CLAUDE.md`
+decía exactamente lo contrario —«el personal asignado **no** es obligatorio»— y lo construido
+siguió a la regla, no al wireframe. Se resolvió a favor de FASE5 y queda anotado en
+`DOCUMENTACION_INCONSISTENCIAS.md`.
+
+**No se valida en Yup, y no puede.** El personal **no es un campo de Formik**: vive en un estado
+de la página y, al editar, en el propio operativo. Meterlo en Formik para validarlo allí obligaría
+a reescribir el camino de asignación inmediata de P-02 y del modo aporte. Lo comprueba `validate`
+de `<Formik>`, que sí lo alcanza; Formik lo trata como cualquier otro error y no llama al envío.
+
+Se comporta como el resto del formulario: **se pulsa, no sale, y se dice por qué**. El botón no se
+apaga, el resumen añade «Falta personal asignado» y el motivo aparece sobre el bloque.
+
+**En modo aporte no aplica**: allí no hay botón de guardar —cada persona se escribe en su clic— y
+exigir una lista ya guardada bloquearía un envío que no existe.
+
+**El servidor sigue aceptándolo sin personal.** La obligatoriedad es del formulario. Solo hay
+**un** operativo activo sin personal en toda la base y está en un cuadro cerrado, así que el
+cambio no deja nada bloqueado.
+
+### 2 · «Quitar todos» baja junto a «Asignar visibles»
+
+Las dos acciones que operan sobre la lista entera estaban a dos alturas distintas de la pantalla
+—una junto al rótulo del bloque, la otra en la fila de filtros—, así que decidir entre asignar de
+golpe o vaciar de golpe obligaba a recorrerla con la vista. Ahora van en pareja, y **con su
+conteo**: «Asignar visibles (12)» frente a «Quitar todos (30)» dice de un vistazo qué hace cada
+uno. El contador de la bandeja no se mueve: no es una acción, es el estado.
+
+**Y la fila de filtros ahora se pinta también con la lista de candidatos vacía**, si hay gente
+asignada. Su condición miraba solo a los disponibles: al asignar a todos, la fila desaparecía —y
+con ella se habría ido «Quitar todos» al bajarlo ahí, justo en el caso en que más falta hace, que
+es haber asignado de más con «Asignar visibles».
+
+---
+
 ## 0.6.13 · 1 de septiembre de 2026, tarde · **el maestro de personal se reparte por áreas**
 
 El negocio lo fijó así para P-07:

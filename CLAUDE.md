@@ -286,7 +286,8 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Quien no puede ser convocado se muestra, no se oculta** | Deshabilitado y **con su motivo en palabras** —sin ficha, ausencia, tope de salidas pesadas (RN-25), descanso tras patrulla (RN-24)—. Ocultarlo produce la misma sorpresa que `ficha: null` produjo en P-07 |
     | **La duración del horario es un campo calculado** | `badge badge-ghost badge-sm`, nunca un `input` deshabilitado (regla 5). Sale de `horario.util.ts`; no se escribe otro cálculo. El **cruce de medianoche se informa**, no se invalida |
     | **El estado del envío se lee sin color** | Antes del botón, el resumen dice qué falta —«Falta horario, zonal, punto de encuentro»— o que está listo, en `role="status"`. El distintivo lleva el texto dentro (regla 6) |
-    | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts`; el personal asignado **no** es obligatorio |
+    | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts` |
+    | **El personal asignado SÍ es obligatorio** | Desde el 2026-09-02, y es lo que `FASE5` §7 pedía desde el diseño: «al menos una persona · al enviar · `alert alert-error` sobre el bloque». Esta misma tabla afirmaba lo contrario, y lo construido seguía a la tabla, no al wireframe. **No se valida en Yup**: el personal no es un campo de Formik —vive en la página, y al editar en el propio operativo—, así que lo comprueba `validate` de `<Formik>`, que sí lo alcanza. En modo aporte no aplica: allí no hay botón de guardar |
 
     > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` y `progress` no
     > están en el inventario de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite

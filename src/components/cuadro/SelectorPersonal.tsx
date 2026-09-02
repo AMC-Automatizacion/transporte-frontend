@@ -231,27 +231,26 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           <span className="label-text font-medium">Personal asignado</span>
         </label>
 
-        <span className="flex items-center gap-2">
-          {agregadas.length > 0 && (
-            <span
-              aria-live="polite"
-              className="badge badge-primary badge-sm"
-            >
-              {agregadas.length} asignados
-            </span>
-          )}
+        {/*
+          AQUÍ QUEDA EL CONTADOR; «QUITAR TODOS» BAJÓ CON LOS FILTROS. 2026-09-02.
 
-          {agregadas.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={deshabilitado}
-              onClick={quitarTodos}
-            >
-              Quitar todos
-            </button>
-          )}
-        </span>
+          El botón vivía en este renglón, arriba del todo, y su pareja natural —«Asignar
+          visibles»— está abajo, en la fila de filtros. Las dos acciones que operan sobre
+          la lista entera estaban a dos alturas distintas de la pantalla, así que para
+          decidir entre asignar de golpe o vaciar de golpe había que recorrerla con la
+          vista. Ahora están juntas.
+
+          El contador **no** se mueve: no es una acción, es el estado de la bandeja, y su
+          sitio es junto al rótulo del bloque.
+        */}
+        {agregadas.length > 0 && (
+          <span
+            aria-live="polite"
+            className="badge badge-primary badge-sm"
+          >
+            {agregadas.length} asignados
+          </span>
+        )}
       </div>
 
       {/*
@@ -372,17 +371,32 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         va a rechazar.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {!cargando && areas.length > 0 && (
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LA FILA SE PINTA TAMBIÉN CON LA LISTA VACÍA SI HAY GENTE ASIGNADA. 2026-09-02.
+
+        Antes su condición era solo `areas.length > 0`, y `areas` se cuenta sobre los
+        **disponibles**: al asignar a todos, la lista se vacía, la fila desaparecía y con
+        ella se habría ido «Quitar todos» al bajarlo aquí — justo en el caso en que más
+        falta hace, que es haber asignado de más con «Asignar visibles».
+
+        Los filtros por área sí siguen atados a que haya candidatos: filtrar una lista
+        vacía no filtra nada.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {!cargando && (areas.length > 0 || agregadas.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={area === null}
-            disabled={deshabilitado}
-            onClick={() => setArea(null)}
-            className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
-          >
-            Todas ({disponibles.length})
-          </button>
+          {areas.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={area === null}
+              disabled={deshabilitado}
+              onClick={() => setArea(null)}
+              className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
+            >
+              Todas ({disponibles.length})
+            </button>
+          )}
 
           {areas.map(([codigo, cuantos]) => (
             <button
@@ -397,14 +411,38 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             </button>
           ))}
 
-          <button
-            type="button"
-            disabled={deshabilitado || asignables.length === 0}
-            onClick={asignarVisibles}
-            className="btn btn-sm btn-outline"
-          >
-            Asignar visibles ({asignables.length})
-          </button>
+          {areas.length > 0 && (
+            <button
+              type="button"
+              disabled={deshabilitado || asignables.length === 0}
+              onClick={asignarVisibles}
+              className="btn btn-sm btn-outline"
+            >
+              Asignar visibles ({asignables.length})
+            </button>
+          )}
+
+          {/*
+            LAS DOS ACCIONES DE LISTA ENTERA, JUNTAS Y CON SU NÚMERO. 2026-09-02.
+
+            «Quitar todos» estaba arriba, junto al rótulo del bloque, y su pareja aquí
+            abajo: para decidir entre asignar de golpe o vaciar de golpe había que recorrer
+            la pantalla con la vista.
+
+            LLEVA EL CONTEO COMO SU PAREJA, y no es simetría por gusto: es lo que da la
+            ojeada rápida que se pidió. «Asignar visibles (12)» frente a «Quitar todos
+            (30)» dice de un vistazo qué pasa si se pulsa cada uno.
+          */}
+          {agregadas.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={deshabilitado}
+              onClick={quitarTodos}
+            >
+              Quitar todos ({agregadas.length})
+            </button>
+          )}
         </div>
       )}
 
