@@ -81,6 +81,20 @@ type SelectorPersonalProps = {
   avisoRechazo: string | null;
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
+   * SI EL BLOQUE LLEVA ASTERISCO. 2026-09-02.
+   *
+   * El personal pasó a ser obligatorio y la etiqueta no lo decía: este componente pinta su
+   * propio `<label>` y no pasa por `CampoEnvoltura`, que es quien dibuja el asterisco en
+   * los demás campos. El formulario rechazaba el envío por algo que no estaba marcado.
+   *
+   * LLEGA COMO PROPIEDAD Y NO SE DA POR SUPUESTO, porque **no siempre lo es**: en el modo
+   * aporte no hay botón de guardar —cada persona se escribe en su clic— y un asterisco
+   * anunciaría una exigencia que allí no existe.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  obligatorio?: boolean;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
    * QUE SÍ SE GUARDÓ, DICHO EN PALABRAS. 2026-09-01.
    *
    * Solo tiene sentido donde cada persona se escribe **en el acto** —el modo aporte de
@@ -108,6 +122,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   deshabilitado,
   avisoRechazo,
   confirmacion = null,
+  obligatorio = false,
 }) => {
   const [busqueda, setBusqueda] = useState("");
   /** Área elegida en la fila de filtros. `null` es «Todas». */
@@ -228,7 +243,28 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           className="label"
           htmlFor="busquedaPersonal"
         >
-          <span className="label-text font-medium">Personal asignado</span>
+          <span className="label-text font-medium">
+            Personal asignado
+            {/*
+              MISMO ASTERISCO QUE `CampoEnvoltura`, hasta en el `aria-hidden`: es un signo
+              visual, y quien no lo ve recibe la exigencia por otros dos caminos —el
+              resumen de envío, que nombra «personal asignado» entre lo que falta, y el
+              `alert` con `role="alert"` que aparece sobre este bloque al intentar enviar—.
+
+              NO SE LE PONE `aria-required` AL BUSCADOR, aunque la etiqueta apunte a él:
+              sería mentira. Lo obligatorio no es escribir en la búsqueda, es que la
+              bandeja no quede vacía, y un lector de pantalla que anunciara «campo
+              obligatorio» sobre la caja de buscar mandaría a teclear ahí.
+            */}
+            {obligatorio && (
+              <span
+                className="text-error ml-1"
+                aria-hidden="true"
+              >
+                *
+              </span>
+            )}
+          </span>
         </label>
 
         {/*

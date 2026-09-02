@@ -761,6 +761,13 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 onRetirar={onRetirarPersona}
                 deshabilitado={bloqueado}
                 /*
+                  LA MISMA CONDICIÓN QUE `validate`, y por eso se escribe igual: el
+                  asterisco y el rechazo del envío tienen que decir lo mismo. Con dos
+                  expresiones distintas, el día que una cambie el formulario marcaría como
+                  obligatorio algo que deja pasar, o al revés.
+                */
+                obligatorio={!soloPersonal}
+                /*
                   DOS ORÍGENES, UNA SOLA RANURA, Y MANDA EL DEL SERVIDOR. El rechazo de una
                   persona concreta —cupo, descanso, área— lo redacta el servidor y describe
                   algo que acaba de pasar; «asigne al menos una» es local y describe algo

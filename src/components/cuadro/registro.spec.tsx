@@ -1113,6 +1113,40 @@ describe("el selector de personal, para treinta asignaciones", () => {
 
     expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
   });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ASTERISCO, PORQUE EL BLOQUE ES OBLIGATORIO. 2026-09-02.
+   *
+   * Este componente pinta su propio `<label>` y no pasa por `CampoEnvoltura`, que es quien
+   * dibuja el asterisco en los demás campos. Al volverse obligatorio el personal, el
+   * formulario rechazaba el envío por algo **que no estaba marcado como obligatorio**: se
+   * exigía en silencio.
+   *
+   * SE BUSCA DENTRO DE LA ETIQUETA y no en la pantalla entera: un `*` suelto podría venir
+   * de cualquier otro sitio y la prueba pasaría sin comprobar lo suyo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("la etiqueta lleva asterisco cuando el bloque es obligatorio", () => {
+    montar({ obligatorio: true });
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).getByText("*")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA, y describe un caso real: en el modo aporte no hay botón de
+   * guardar —cada persona se escribe en su clic— así que un asterisco anunciaría una
+   * exigencia que allí no existe. Sin esta prueba bastaría con pintarlo siempre.
+   */
+  it("y no lo lleva cuando no lo es", () => {
+    montar({ obligatorio: false });
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).queryByText("*")).toBeNull();
+  });
 });
 
 /**
@@ -1483,6 +1517,26 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     montar(COMPLETO, false);
 
     expect(screen.queryByText(/Asigne al menos una persona/)).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * Y LA ETIQUETA LO DICE DESDE EL PRINCIPIO, CON SU ASTERISCO.
+   *
+   * SE PRUEBA AQUÍ, SOBRE EL FORMULARIO ENTERO, Y NO SOLO SOBRE EL SELECTOR. La batería
+   * del selector fija que sabe pintarlo cuando se lo piden; ésta fija que **el formulario
+   * se lo pide**. No es lo mismo, y la diferencia costó tres defectos esta semana: en los
+   * tres el componente era correcto y lo que fallaba era el cableado.
+   *
+   * Un formulario que rechaza el envío por algo sin marcar exige en silencio.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("y la etiqueta del personal lleva su asterisco de obligatorio", () => {
+    montar(COMPLETO, false);
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).getByText("*")).toBeInTheDocument();
   });
 });
 
