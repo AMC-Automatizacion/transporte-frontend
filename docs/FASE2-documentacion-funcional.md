@@ -1183,6 +1183,21 @@ Cada regla indica su fuente. Las reglas sin respaldo textual aparecen marcadas.
 | RN-22 | El formato del cuadro pertenece a la DMIP por ordenanza. Ninguna dirección puede añadir columnas propias | Transcripciones |
 | RN-23 | Si se aprueba una columna nueva, todas las áreas deben llenarla | Transcripciones |
 
+> **Precisión sobre RN-18, dos cambios posteriores.** Nació como «las diez zonales se
+> ofrecen siempre», y hoy hay que leerla con dos matices:
+>
+> 1. **Al registrar (2026-09-02) la lista sí se filtra**: cada formulario ofrece solo las
+>    zonales donde tiene al menos un punto de encuentro vigente. El punto es obligatorio y
+>    ningún formulario admite captura libre, así que una zonal sin puntos no es una lista
+>    vacía sino un registro imposible de terminar. La lista completa se conserva para
+>    administración (P-08), que existe justamente para sembrar la zonal que aún no tiene
+>    ninguno.
+> 2. **El catálogo de zonales dejó de ser cerrado (2026-09-04, RF-051b).** El Administrador
+>    puede crear, renombrar, desactivar y reactivar zonales. La matriz CRUD (§13) y
+>    CU-11 ya contemplaban `Zonal | C R U D`; lo que faltaba era el requerimiento explícito
+>    y su implementación, que hasta esa fecha solo cubría la lectura. El ámbito distrital
+>    (DMQ) no se administra: es único y ya existe.
+
 ### 8.4 Personal, descanso y rotación
 
 | ID | Regla | Fuente |
@@ -1372,6 +1387,7 @@ Las que están **implementadas** lo indican; las demás siguen pendientes de una
 | ID | Requerimiento | Prioridad | Regla asociada | Caso de uso |
 |---|---|---|---|---|
 | RF-051 | El sistema debe permitir administrar puntos de encuentro por zonal y por formulario | Alta | RN-16, RN-17 | CU-11 |
+| RF-051b | El sistema debe permitir administrar el catálogo de zonales del cuadro: crear, renombrar, desactivar y reactivar. El código se autogenera del nombre; la baja es lógica (RF-058) y **arrastra la baja de los puntos de encuentro de la zonal**. Mientras la zonal esté desactivada, **sus puntos no se pueden reactivar**: primero se reactiva la zonal, y solo entonces se reactivan sus puntos (uno a uno; reactivar la zonal no los reactiva en bloque). El ámbito distrital (DMQ) no se administra | Alta | RN-18 | CU-11 |
 | RF-052 | El sistema debe permitir administrar tipos de control por formulario | Alta | RN-16 | CU-11 |
 | RF-053 | El sistema debe permitir administrar instituciones por formulario | Alta | RN-16 | CU-11 |
 | RF-054 | El sistema debe permitir administrar el maestro de personal | Alta | RN-34 | CU-12 |
