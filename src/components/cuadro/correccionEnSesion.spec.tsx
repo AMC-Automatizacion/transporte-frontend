@@ -64,9 +64,11 @@ const VALORES: ValoresOperativo = {
   punto: "1",
   puntoLibre: "",
   tipoControl: "1",
+  tiposControlIds: [],
   tipoLibre: "",
   institucionesIds: [] as number[],
-  observaciones: "",
+  observaciones: [],
+  cantidad: 1,
 };
 
 /**
@@ -95,6 +97,7 @@ const AYUDAS = { resetForm: vi.fn() };
 vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
   default: ({
     valoresIniciales,
+    observacionesExistentes = [],
     textoAccion = "Registrar operativo",
     onCancelar,
     onGuardar,
@@ -103,6 +106,7 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
     refFormik,
   }: {
     valoresIniciales?: ValoresOperativo;
+    observacionesExistentes?: { texto: string }[];
     textoAccion?: string;
     onCancelar?: () => void;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
@@ -127,7 +131,14 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
         */}
         <p>
           {valoresIniciales
-            ? `cargado con: ${valoresIniciales.observaciones || "(sin observaciones)"}`
+            ? `cargado con: ${
+                [
+                  // Las notas del operativo (bitácora) y las nuevas del borrador: el marcador
+                  // de estas pruebas para saber de dónde salieron los valores.
+                  ...observacionesExistentes.map((nota) => nota.texto),
+                  ...valoresIniciales.observaciones,
+                ].join(" / ") || "(sin observaciones)"
+              }`
             : "cargado con: (formulario en blanco)"}
         </p>
         <button
@@ -254,6 +265,13 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
   useVentanaCarga: () => VENTANA,
 }));
 
+/** Una nota del operativo (bitácora), para los fixtures. */
+const nota = (texto: string) => ({
+  texto,
+  creadoPorRol: "DMIP_OPERATIVOS",
+  creadoEn: "2026-09-09T00:00:00.000Z",
+});
+
 const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
   ({
     id: 7,
@@ -272,7 +290,7 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
     conductor: null,
     vehiculo: null,
     estadoTransporte: "PENDIENTE",
-    observaciones: null,
+    observaciones: [],
     alertas: [],
     formulario: {
       codigo: "OCF",
@@ -331,6 +349,10 @@ const cerrarExito = async () => {
 beforeEach(() => {
   VENTANA.puedeEscribir = true;
   Object.assign(TECLEADO, VALORES);
+  // Cada prueba arranca con el `sessionStorage` limpio: la página persiste el puntero de
+  // sesión (fecha y formulario) en cada montaje, y un residuo de la prueba anterior haría
+  // que la siguiente naciera apuntando a un formulario que ella no eligió.
+  window.sessionStorage.clear();
   // La jornada arranca vacía salvo que la prueba diga otra cosa: así lo que aparece en
   // la tabla es lo que la propia prueba puso, y no un residuo de la consulta.
   vi.mocked(OperativoService.consultar).mockResolvedValue(pagina([]));
@@ -478,7 +500,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   it("editar carga el operativo en el formulario de captura, sin abrir un segundo", async () => {
-    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
+    await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
     await cerrarExito();
 
     expect(
@@ -497,6 +519,29 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
+   * AL EDITAR SE PIDEN LOS PUNTOS DE LA ZONAL. Añadido el 2026-09-04, por un defecto real.
+   *
+   * La zonal del operativo llega en `valoresIniciales` y pinta el desplegable, pero eso
+   * NO dispara `onZonalElegida` —solo lo hace un cambio del usuario—, así que la lista de
+   * puntos se quedaba vacía y la pantalla decía «esta zonal no tiene puntos de encuentro
+   * en este formulario» sobre una zonal que sí los tiene. Se piden al abrir, con la zonal
+   * del operativo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("editar pide los puntos de la zonal del operativo", async () => {
+    await registrarUno(operativo({ observaciones: [nota("con su zonal")] }));
+    await cerrarExito();
+
+    expect(CATALOGOS.cargarPuntosDeZonal).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+
+    // La zonal del operativo fixture es la 1 (Eugenio Espejo).
+    expect(CATALOGOS.cargarPuntosDeZonal).toHaveBeenCalledWith(1);
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
    * «LO CAPTURADO NUNCA SE PIERDE», Y AHORA CUESTA MÁS CUMPLIRLO.
    *
    * Es la promesa de la cabecera de P-01. Mientras registrar y corregir tenían cada uno
@@ -510,10 +555,10 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   it("al cancelar la corrección, vuelve lo que se estaba capturando", async () => {
-    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
+    await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
     await cerrarExito();
 
-    TECLEADO.observaciones = "media captura sin enviar";
+    TECLEADO.observaciones = ["media captura sin enviar"];
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     expect(
@@ -532,10 +577,10 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       operativo({ version: 2, horaFin: "13:00" }),
     );
 
-    await registrarUno(operativo({ observaciones: "lo ya registrado" }));
+    await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
     await cerrarExito();
 
-    TECLEADO.observaciones = "media captura sin enviar";
+    TECLEADO.observaciones = ["media captura sin enviar"];
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
@@ -661,6 +706,53 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await waitFor(() =>
       expect(screen.getByText("OCPMO-001-02-SEP-2026")).toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CADA FORMULARIO GUARDA SU CAPTURA, Y EL OTRO NO LA VE. 2026-09-10.
+   *
+   * Lo pidió el negocio: «si cambio de formulario, el otro no debe ver la información que
+   * estoy editando». La captura vivía en un solo borrador por usuario, así que el personal
+   * agregado en un formulario viajaba a la pestaña siguiente. Ahora es por (usuario,
+   * formulario): al cambiar de pestaña, lo capturado se queda en la suya.
+   *
+   * SE COMPRUEBA POR EL PERSONAL, que es lo que este arnés puede observar sin conducir a
+   * Formik: se agrega una persona en un formulario, se cambia a otro y se registra allí. Lo
+   * que viaja al servidor NO debe llevar a esa persona; con el borrador único, sí lo hacía.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("el personal agregado en un formulario no viaja al siguiente", async () => {
+    vi.mocked(OperativoService.registrar).mockResolvedValue(operativo());
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+    // Una persona en el primer formulario.
+    await userEvent.click(
+      screen.getByRole("button", { name: "agregar-persona" }),
+    );
+
+    // Se cambia de pestaña y se registra en la segunda.
+    await userEvent.click(
+      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrar operativo" }),
+    );
+
+    // Lo que viaja al servidor no lleva a nadie: el personal se quedó en el otro formulario.
+    await waitFor(() =>
+      expect(OperativoService.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ personal: [] }),
+      ),
     );
   });
 

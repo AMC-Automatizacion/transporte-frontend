@@ -38,6 +38,18 @@ export const esHoraValida = (hora: string): boolean => PATRON_HORA.test(hora);
 export const comoHoraInstitucional = (hora: string): string =>
   hora.replace(":", "H");
 
+/**
+ * `08:00` → `08:00 AM`, `13:00` → `13:00 PM`, `22:30` → `22:30 PM`, `00:00` → `00:00 AM`
+ * (2026-09-09). MANTIENE la hora de 24 h y solo le añade el meridiano —AM antes del mediodía,
+ * PM del mediodía en adelante—, a petición del negocio: las tardes se leen 13, 14… 23, no
+ * 01… 11. Solo para MOSTRAR en los selectores; el valor que se envía sigue siendo `HH:MM`
+ * (RN-07), así que no cambia el dato, solo cómo se lee.
+ */
+export const comoHoraConMeridiano = (hora: string): string => {
+  const horas = Number(hora.split(":")[0]);
+  return `${hora} ${horas < 12 ? "AM" : "PM"}`;
+};
+
 /** `18:00` y `23:30` → `18H00 A 23H30`. */
 export const comoHorario = (horaInicio: string, horaFin: string): string =>
   `${comoHoraInstitucional(horaInicio)} A ${comoHoraInstitucional(horaFin)}`;

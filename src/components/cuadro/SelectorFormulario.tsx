@@ -115,8 +115,14 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
         </div>
       )}
 
+      {/*
+        REJILLA, NO FILA IRREGULAR. Los nueve botones se alinean en columnas de igual
+        ancho —una en móvil, dos en tablet, tres desde `lg` (un 3×3 limpio para los nueve)—
+        en vez de quedar dentados según el largo de cada nombre. Cada botón va `w-full`
+        para llenar su celda; el rótulo largo se parte dentro de ella (`h-auto`).
+      */}
       <div
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
         role="group"
         aria-label="Formularios disponibles"
       >
@@ -157,16 +163,19 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                   : onSeleccionar(formulario.codigo)
               }
               className={[
-                "btn btn-sm justify-start gap-2 normal-case",
+                // `w-full` llena la celda de la rejilla, así los nueve botones tienen el
+                // mismo ancho y quedan alineados. `h-auto` + `py-1` dejan que un nombre
+                // largo se parta en varias líneas (`min-w-0` en el rótulo) sin desbordar.
+                "btn btn-sm h-auto w-full justify-start gap-2 py-1 normal-case",
                 activo ? "btn-primary" : "btn-outline",
               ].join(" ")}
             >
               <span
                 aria-hidden="true"
-                className="inline-block h-4 w-1.5 rounded"
+                className="inline-block h-4 w-1.5 shrink-0 rounded"
                 style={{ backgroundColor: formulario.colorFondo }}
               />
-              <span>
+              <span className="min-w-0 text-left">
                 {formulario.numero}. {formulario.nombre}
               </span>
               {/*

@@ -48,6 +48,7 @@ import {
   COLUMNAS_SESION,
   TITULO_COLUMNA,
   filasDePersonal,
+  horarioBajaPorPersona,
   nombreEstadoTransporte,
   valorDeColumna,
   type ColumnaOperativo,
@@ -186,6 +187,25 @@ const FilasDelOperativo: FC<{
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
 
+  /*
+    RN-66: el horario baja a la fila de cada persona cuando los turnos difieren, igual que
+    en `TablaMatriz`. Con turnos iguales —o una sola persona— sigue abarcando con `rowSpan`.
+  */
+  const horarioPersonal = horarioBajaPorPersona(operativo);
+  const esPorPersona = (columna: ColumnaOperativo): boolean =>
+    COLUMNAS_POR_PERSONA.includes(columna) ||
+    (columna === "horario" && horarioPersonal);
+
+  const textoDePersona = (
+    columna: ColumnaOperativo,
+    fila: { nombre: string; telefono: string; horario: string },
+  ): string =>
+    columna === "personal"
+      ? fila.nombre
+      : columna === "horario"
+        ? fila.horario
+        : fila.telefono;
+
   return (
     <>
       {filas.map((fila, indice) => (
@@ -194,12 +214,12 @@ const FilasDelOperativo: FC<{
           className="hover:bg-info/10"
         >
           {columnas.map((columna) =>
-            COLUMNAS_POR_PERSONA.includes(columna) ? (
+            esPorPersona(columna) ? (
               <CeldaDePersona
                 key={columna}
                 operativo={operativo}
                 columna={columna}
-                texto={columna === "personal" ? fila.nombre : fila.telefono}
+                texto={textoDePersona(columna, fila)}
               />
             ) : (
               // Lo que es del operativo se pinta una vez, en el primer renglón.

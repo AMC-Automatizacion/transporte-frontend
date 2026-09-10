@@ -58,17 +58,12 @@ export const esquemaOperativo = Yup.object().shape({
   // VAL-01. El formulario se elige con el selector, no se escribe.
   formularioCodigo: Yup.string().required("Elija el formulario."),
 
-  // VAL-02 y VAL-03.
-  horaInicio: Yup.string()
-    .required("Indique la hora de inicio del operativo.")
-    .matches(PATRON_HORA_MEDIA, "La hora debe ser en punto o media hora."),
-  horaFin: Yup.string()
-    .required("Indique la hora de fin del operativo.")
-    .matches(PATRON_HORA_MEDIA, "La hora debe ser en punto o media hora.")
-    .notOneOf(
-      [Yup.ref("horaInicio")],
-      "El horario no tiene duración: indique una hora de fin distinta.",
-    ),
+  // VAL-02 y VAL-03. El HORARIO DEL OPERATIVO SALIÓ DEL ESQUEMA el 2026-09-08 (RN-66): en el
+  // registro el operativo ya no tiene horario propio —lo lleva cada persona— y en el modo
+  // clásico (adicional) el horario único lo valida `FormularioOperativo.validate`, que sabe
+  // en qué modo está. Dejarlo obligatorio aquí bloquearía el registro, donde el campo no existe.
+  horaInicio: Yup.string(),
+  horaFin: Yup.string(),
 
   // VAL-04. Al menos una zonal. La pantalla ofrece una, pero el contrato admite varias.
   zonalId: Yup.number()
@@ -85,26 +80,53 @@ export const esquemaOperativo = Yup.object().shape({
         esquema.required("Escriba el punto de encuentro adicional."),
     }),
 
-  // VAL-07 y VAL-08. Ídem para el tipo de control.
-  tipoControl: Yup.string().required("Elija el tipo de control."),
+  // VAL-07 y VAL-08. El tipo de control. En el desplegable único es obligatorio; en el
+  // formulario que admite varios (form 8) el valor único queda vacío y basta con haber
+  // elegido al menos uno en la lista (`tiposControlIds`) O escrito un adicional (`tipoLibre`).
+  // Depende de los DOS para que «solo adicional, sin tipo de catálogo» —válido en el
+  // servidor— también lo sea aquí. El ciclo con `tipoLibre` se evita porque `tipoLibre` lee
+  // `tipoControl` con un `.test` (sin declarar dependencia), no con otro `.when`.
+  tipoControl: Yup.string().when(["tiposControlIds", "tipoLibre"], {
+    is: (ids: number[] | undefined, libre: string | undefined) =>
+      (ids?.length ?? 0) === 0 && (libre ?? "").trim() === "",
+    then: (esquema) => esquema.required("Elija el tipo de control."),
+    otherwise: (esquema) => esquema,
+  }),
+  /** Varios tipos, SOLO en el formulario que lo admite (form 8). */
+  tiposControlIds: Yup.array().of(Yup.number().required()).default([]),
   tipoLibre: Yup.string()
     .max(220, "El tipo adicional no puede superar los 220 caracteres.")
-    .when("tipoControl", {
-      is: "ADICIONALES",
-      then: (esquema) =>
-        esquema.required("Escriba el tipo de control adicional."),
-    }),
+    .test(
+      "adicional-requerido",
+      "Escriba el tipo de control adicional.",
+      function (valor) {
+        // Solo en el desplegable único: al elegir «ADICIONALES» hay que escribirlo. En el
+        // form 8 el adicional es opcional, y allí `tipoControl` nunca vale «ADICIONALES».
+        if (this.parent.tipoControl !== "ADICIONALES") return true;
+        return (valor ?? "").trim() !== "";
+      },
+    ),
 
   // VAL-09. Al menos una institución participante.
   institucionesIds: Yup.array()
     .of(Yup.number().required())
     .min(1, "Elija al menos una institución participante."),
 
-  // VAL-11. Las observaciones son opcionales.
-  observaciones: Yup.string().max(
-    2000,
-    "Las observaciones no pueden superar los 2000 caracteres.",
-  ),
+  // VAL-11. Las observaciones son opcionales. Desde el 2026-09-09 son NOTAS independientes
+  // (bitácora): una lista de textos. El servidor valida el largo y el número de cada una.
+  observaciones: Yup.array()
+    .of(Yup.string().max(2000, "Cada nota no puede superar los 2000 caracteres."))
+    .default([]),
+
+  // Cuántos operativos idénticos generar (2026-09-09). Solo aplica al ALTA; por defecto 1. El
+  // mismo tope (50) lo aplica el servidor —`CrearOperativoDto.cantidad`— y su mensaje se
+  // muestra tal cual (regla 7). Aquí se valida para dar respuesta inmediata y llevar el foco.
+  cantidad: Yup.number()
+    .typeError("La cantidad de operativos debe ser un número entero.")
+    .integer("La cantidad de operativos no admite decimales.")
+    .min(1, "Debe generar al menos un operativo.")
+    .max(50, "No se pueden generar más de 50 operativos en un registro.")
+    .default(1),
 });
 
 export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
@@ -229,6 +251,17 @@ export const esquemaTipoControl = Yup.object({
     .min(3, "El nombre del tipo de control es demasiado corto.")
     .max(200, "El nombre del tipo de control no puede superar los 200 caracteres.")
     .required("Indique el nombre del tipo de control."),
+});
+
+/**
+ * Alta o corrección de una zonal. Pantalla P-08 (2026-09-04). Solo el nombre: el código
+ * lo autogenera el servidor. El máximo es 90, el ancho de `zona_nombre`.
+ */
+export const esquemaZonal = Yup.object({
+  nombre: Yup.string()
+    .min(3, "El nombre de la zonal es demasiado corto.")
+    .max(90, "El nombre de la zonal no puede superar los 90 caracteres.")
+    .required("Indique el nombre de la zonal."),
 });
 
 /** Alta de una institución participante. Pantalla P-08 (M-28). */

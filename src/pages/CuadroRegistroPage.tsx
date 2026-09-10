@@ -49,6 +49,15 @@ import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useUser } from "../hooks/useUser.ts";
+import {
+  esBorradorVacio,
+  guardarBorrador,
+  guardarPuntero,
+  leerBorrador,
+  leerPuntero,
+  limpiarBorrador,
+  limpiarBorradoresDeUsuario,
+} from "../utils/borradorOperativo.util.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
@@ -64,7 +73,7 @@ import {
 } from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { descripcionDelRetiro } from "../utils/listadoOperativos.util.ts";
-import { NOMBRE_DIRECCION } from "../utils/personal.util.ts";
+import { NOMBRE_DIRECCION, turnoDePrimera } from "../utils/personal.util.ts";
 import {
   fechaDeJornadaPorDefecto,
   laJornadaSeAbriraSola,
@@ -93,6 +102,36 @@ const CuadroRegistroPage = () => {
   const { user } = useUser();
 
   /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LO QUE SE ESTÁ CAPTURANDO SE CONSERVA AL SALIR Y VOLVER. 2026-09-04.
+   *
+   * React Router desmonta esta página al navegar a otra —«Jornada del día», por ejemplo—
+   * y su estado se perdía: al volver, el formulario aparecía vacío. Es «LO CAPTURADO
+   * NUNCA SE PIERDE» (regla 15, principio 2 de PRODUCT.md), que aquí no se cumplía.
+   *
+   * Se lee UNA VEZ, en el inicializador perezoso de `useState`, y con eso se siembran los
+   * estados de abajo. Sembrar en el inicializador —no en un efecto— evita el parpadeo de
+   * pintar vacío y luego rellenar, y evita pelearse con el efecto que autoselecciona el
+   * primer formulario: éste ya encuentra `codigoElegido` puesto y no lo pisa.
+   *
+   * Ver `borradorOperativo.util.ts`: por qué `sessionStorage`, cuándo se borra, y la
+   * cautela con los datos personales.
+   *
+   * SON DOS LECTURAS. El PUNTERO dice dónde iba el usuario —fecha y último formulario—; con
+   * ese formulario se lee el BORRADOR de captura de ESE formulario y solo ése (2026-09-10).
+   * Cada formulario guarda lo suyo, así que al montar solo se restaura el que estaba abierto.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [punteroGuardado] = useState(() =>
+    user ? leerPuntero(user.userid) : null,
+  );
+  const [borradorGuardado] = useState(() =>
+    user && punteroGuardado?.codigoElegido
+      ? leerBorrador(user.userid, punteroGuardado.codigoElegido)
+      : null,
+  );
+
+  /**
    * La jornada que se registra es la del **día siguiente**, y se puede cambiar.
    *
    * Hasta el 2026-08-11 esta pantalla fijaba la fecha de HOY, sin selector, así que
@@ -101,7 +140,9 @@ const CuadroRegistroPage = () => {
    * forma de corregirlo desde la interfaz. La regla y por qué se propone en vez de
    * imponerse están en `jornada.util.ts`.
    */
-  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
+  const [fecha, setFecha] = useState(
+    () => punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
+  );
 
   const {
     cuadro,
@@ -123,45 +164,42 @@ const CuadroRegistroPage = () => {
   const { formularios, cargando: cargandoFormularios } =
     useFormulariosPermitidos();
 
-  const [codigoElegido, setCodigoElegido] = useState<string | null>(null);
+  const [codigoElegido, setCodigoElegido] = useState<string | null>(
+    () => punteroGuardado?.codigoElegido ?? null,
+  );
   const catalogos = useCatalogosFormulario(codigoElegido);
-
-  /**
-   * Horario capturado, para pedir el personal elegible con él.
-   *
-   * CORREGIDO EL 2026-08-11. La lista se pedía sin horario, así que el servidor solo
-   * podía descartar por área y por ausencia: ofrecía a personas ya ocupadas en otro
-   * operativo del mismo día y el cruce no aparecía hasta intentar asignarlas, cuando el
-   * operativo ya estaba creado. Con el horario, `GET /personal/elegible` aplica las seis
-   * reglas de descanso y **quien se cruza deja de ofrecerse**.
-   *
-   * Las dos horas van juntas o no van: el servidor rechaza media pareja, y con una sola
-   * no se puede formar el rango.
-   */
-  const [horario, setHorario] = useState({ inicio: "", fin: "" });
+  // Referencia estable de la carga de puntos: la usan `abrirEdicion` y la restauración
+  // del borrador como dependencia, y el objeto `catalogos` cambia de identidad en cada
+  // render, así que depender de él las recrearía sin necesidad.
+  const { cargarPuntosDeZonal } = catalogos;
 
   /**
    * Formulario y fecha de la última consulta. Distingue recargar de cambiar de población.
    *
    * Va la FECHA además del formulario porque las ausencias dependen del día: la
-   * referencia sin horario de un día no sirve para contar los ocultos de otro.
+   * referencia de un día no sirve para contar los ocultos de otro.
+   *
+   * DESDE RN-66 (2026-09-08) NO DEPENDE DEL HORARIO. El operativo ya no tiene un horario
+   * propio con el que filtrar —cada persona lleva el suyo—, así que la lista se pide solo
+   * por formulario y fecha: descarta por área y por ausencia, y el cruce por persona lo
+   * valida el servidor al registrar, con su motivo. Antes se pedía con el horario del
+   * operativo para aplicar las seis reglas de descanso desde el 2026-08-11.
    */
   const consultaAnterior = useRef<string | null>(null);
 
   /**
    * Lo mismo, para la tabla de operativos: distingue cambiar de formulario de recargarlo.
    *
-   * VA SEPARADA DE `consultaAnterior` aunque la clave sea la misma. Aquélla gobierna el
-   * personal elegible, que **también depende del horario**; ésta, la tabla de abajo, que
-   * no. Compartirlas ataría dos consultas que se disparan por motivos distintos, y la
-   * primera que cambiara de dependencias rompería la otra en silencio.
+   * VA SEPARADA DE `consultaAnterior` aunque la clave sea la misma. Se disparan por
+   * motivos distintos, y compartirlas rompería una de las dos en silencio el día que
+   * cambiaran sus dependencias.
    */
   const consultaDeOperativos = useRef<string | null>(null);
 
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
   const [personalAgregado, setPersonalAgregado] = useState<PersonaAgregada[]>(
-    [],
+    () => borradorGuardado?.personal ?? [],
   );
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
 
@@ -258,10 +296,40 @@ const CuadroRegistroPage = () => {
   const [borrador, setBorrador] = useState<{
     valores: ValoresOperativo;
     personal: PersonaAgregada[];
-    horario: { inicio: string; fin: string };
-  } | null>(null);
+  } | null>(
+    // Un borrador restaurado entra por este mismo canal —es el `valoresIniciales` del
+    // formulario en alta—. En edición no aplica: no se persiste una corrección.
+    () =>
+      borradorGuardado
+        ? {
+            valores: borradorGuardado.valores,
+            personal: borradorGuardado.personal,
+          }
+        : null,
+  );
   /** Para leer lo tecleado en el instante de cambiar de modo. Ver `refFormik`. */
   const formularioRef = useRef<FormikProps<ValoresOperativo> | null>(null);
+
+  /**
+   * Los últimos valores del formulario, reportados desde dentro de `<Formik>` (el
+   * `innerRef` se limpia al desmontar, así que no sirve para guardar al salir). Es un
+   * `ref` y no estado: cambia con cada tecla y no debe repintar la página.
+   */
+  const valoresActualesRef = useRef<ValoresOperativo | null>(
+    borradorGuardado?.valores ?? null,
+  );
+
+  /**
+   * EL FORMULARIO DUEÑO DE LO QUE HAY EN MEMORIA. 2026-09-10.
+   *
+   * `valoresActualesRef` y `personalAgregado` pertenecen a ESTE formulario. La referencia se
+   * mueve SOLO en el efecto de cambio de formulario —después de guardar el saliente—, nunca
+   * en el render: así `persistirBorrador` jamás escribe la captura de un formulario bajo la
+   * clave de otro durante el instante en que se cambia de pestaña.
+   */
+  const codigoActivoRef = useRef<string | null>(
+    punteroGuardado?.codigoElegido ?? null,
+  );
 
   /** El operativo cuya baja está esperando confirmación. */
   const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
@@ -371,12 +439,90 @@ const CuadroRegistroPage = () => {
 
     setEnEdicion(null);
     setBorrador(null);
-    setHorario({ inicio: "", fin: "" });
   }, [codigoElegido, enEdicion]);
 
-  /** El primero propio se elige solo: ahorra un clic en el noventa por ciento de los días. */
+  /**
+   * Cambiar de formulario LIMPIA los avisos de error. 2026-09-10.
+   *
+   * `avisoGeneral` y `avisoPersonal` se fijan al fallar un envío y **persisten** hasta que se
+   * los reemplaza. Sin esto, un error de un formulario —p. ej. «Indique el tipo de control» al
+   * intentar registrar uno de tipo ÚNICO (1–4) sin elegir tipo— quedaba colgado sobre otro
+   * formulario al cambiar de pestaña, y parecía un error del formulario nuevo (el 8, que sí
+   * tenía su tipo elegido). El error pertenece al formulario que se abandona; se va con él.
+   */
   useEffect(() => {
-    if (codigoElegido || formularios.length === 0) return;
+    setAvisoGeneral(null);
+    setAvisoPersonal(null);
+  }, [codigoElegido]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CADA FORMULARIO GUARDA SU CAPTURA, Y NO VE LA DEL OTRO. 2026-09-10.
+   *
+   * Antes había un solo borrador por usuario: teclear en el 1 y cambiar al 8 mostraba en el
+   * 8 lo del 1. Ahora el borrador es por (usuario, formulario). Al cambiar de pestaña:
+   *   1. Se GUARDA lo capturado bajo el formulario que se abandona (o se retira si va vacío).
+   *   2. Se CARGA —o se vacía— la captura del formulario que entra.
+   *
+   * `codigoActivoRef` se mueve aquí, tras guardar el saliente, para que `persistirBorrador`
+   * nunca escriba en el formulario equivocado durante el cambio.
+   *
+   * NO GUARDA DURANTE UNA CORRECCIÓN (`enEdicion`): una corrección no se persiste. El
+   * borrador de la captura sigue intacto bajo su clave desde antes de entrar a corregir, así
+   * que se recupera solo al volver a su formulario. El efecto de arriba ya cerró la edición.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  useEffect(() => {
+    const saliente = codigoActivoRef.current;
+    if (saliente === codigoElegido) return;
+
+    if (user && saliente && !enEdicion) {
+      const valores = valoresActualesRef.current;
+      if (valores && !esBorradorVacio(valores, personalAgregado)) {
+        guardarBorrador(user.userid, saliente, {
+          valores,
+          personal: personalAgregado,
+        });
+      } else {
+        limpiarBorrador(user.userid, saliente);
+      }
+    }
+
+    codigoActivoRef.current = codigoElegido;
+
+    const entrante =
+      user && codigoElegido ? leerBorrador(user.userid, codigoElegido) : null;
+    valoresActualesRef.current = entrante?.valores ?? null;
+    setBorrador(
+      entrante ? { valores: entrante.valores, personal: entrante.personal } : null,
+    );
+    setPersonalAgregado(entrante?.personal ?? []);
+
+    // Los puntos de la zonal restaurada se piden a mano: la zonal llega en `valoresIniciales`
+    // y eso NO dispara `onZonalElegida`, como en la restauración del montaje y en `abrirEdicion`.
+    if (entrante && entrante.valores.zonalId !== "") {
+      void cargarPuntosDeZonal(entrante.valores.zonalId);
+    }
+  }, [codigoElegido, user, enEdicion, personalAgregado, cargarPuntosDeZonal]);
+
+  /**
+   * El primero propio se elige solo: ahorra un clic en el noventa por ciento de los días.
+   *
+   * Y SI EL CÓDIGO RESTAURADO YA NO ES DE ESTE USUARIO, SE DESCARTA. Un borrador puede
+   * traer un formulario que el rol ya no puede escribir —el permiso cambió entre sesiones—.
+   * Se pone a `null` para que la autoselección elija uno válido, en lugar de dejar la
+   * pantalla apuntando a un formulario que no existe para quien mira.
+   */
+  useEffect(() => {
+    if (formularios.length === 0) return;
+
+    if (codigoElegido) {
+      const existe = formularios.some(
+        (formulario) => formulario.codigo === codigoElegido,
+      );
+      if (!existe) setCodigoElegido(null);
+      return;
+    }
 
     const primero = formularios.find(
       (formulario) => formulario.acceso === "ESCRITURA",
@@ -385,17 +531,98 @@ const CuadroRegistroPage = () => {
   }, [formularios, codigoElegido]);
 
   /**
-   * El personal elegible depende del formulario, de la fecha **y del horario**.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PERSISTIR LO QUE SE CAPTURA. 2026-09-04.
+   *
+   * Guarda el borrador en cada cambio, de modo que al salir ya está guardado y no hace
+   * falta un guardado al desmontar —el `innerRef` de Formik se limpia entonces y no se
+   * podrían leer los valores—.
+   *
+   * SOLO EN ALTA. Durante una corrección (`enEdicion`) el formulario visible es el del
+   * operativo que se edita, no la captura; la captura está a salvo en `borrador`. Persistir
+   * una edición a medias no es lo que se pidió.
+   *
+   * NO PERSISTE UN BORRADOR VACÍO: lo retira. Tras registrar, el formulario se resetea y
+   * este efecto se dispara con todo vacío —salvo el formulario, que se conserva para
+   * encadenar—; en ese caso se borra la clave en vez de dejar un borrador que al volver
+   * repoblaría un formulario ya enviado.
+   */
+  const persistirBorrador = useCallback(
+    (valores: ValoresOperativo) => {
+      if (!user || enEdicion) return;
+      // Bajo el formulario DUEÑO de estos valores, no bajo el `codigoElegido` reactivo: en
+      // el instante de cambiar de pestaña los dos difieren, y usar el reactivo escribiría la
+      // captura del formulario que se abandona bajo la clave del que entra.
+      const codigo = codigoActivoRef.current;
+      if (!codigo) return;
+      if (esBorradorVacio(valores, personalAgregado)) {
+        limpiarBorrador(user.userid, codigo);
+        return;
+      }
+      guardarBorrador(user.userid, codigo, {
+        personal: personalAgregado,
+        valores,
+      });
+    },
+    [user, enEdicion, personalAgregado],
+  );
+
+  // El puntero de sesión —fecha y último formulario— se guarda aparte del borrador, para
+  // reabrir la pantalla donde iba el usuario. No lleva datos personales.
+  useEffect(() => {
+    if (!user) return;
+    guardarPuntero(user.userid, { fecha, codigoElegido });
+  }, [user, fecha, codigoElegido]);
+
+  // Cambios que NO vienen de Formik —fecha, formulario, personal— también
+  // guardan, con los últimos valores conocidos del formulario.
+  useEffect(() => {
+    if (!valoresActualesRef.current) return;
+    persistirBorrador(valoresActualesRef.current);
+  }, [persistirBorrador]);
+
+  // Cambios que vienen de Formik: el reportero de abajo llama a esto en cada tecla.
+  const alCambiarValores = useCallback(
+    (valores: ValoresOperativo) => {
+      valoresActualesRef.current = valores;
+      persistirBorrador(valores);
+    },
+    [persistirBorrador],
+  );
+
+  /**
+   * Un borrador restaurado también necesita sus puntos, y por la misma razón que la
+   * edición: la zonal llega en `valoresIniciales` y eso NO dispara `onZonalElegida`, así
+   * que sin esto el desplegable de puntos nace vacío al volver a la pantalla. Se piden una
+   * sola vez, en cuanto el formulario del borrador está resuelto.
+   */
+  const puntosDelBorradorPedidos = useRef(false);
+  useEffect(() => {
+    if (puntosDelBorradorPedidos.current) return;
+    if (!borradorGuardado || !codigoElegido) return;
+
+    const zonalDelBorrador = borradorGuardado.valores.zonalId;
+    if (zonalDelBorrador === "") {
+      puntosDelBorradorPedidos.current = true;
+      return;
+    }
+
+    puntosDelBorradorPedidos.current = true;
+    void cargarPuntosDeZonal(zonalDelBorrador);
+  }, [borradorGuardado, codigoElegido, cargarPuntosDeZonal]);
+
+  /**
+   * El personal elegible depende del formulario y de la fecha.
    *
    * ═══════════════════════════════════════════════════════════════════════════════
-   * RECARGA SILENCIOSA AL CAMBIAR EL HORARIO. Es uno de los estados obligatorios de
-   * FASE5 §8, y esta pantalla no lo implementaba: toda consulta vaciaba la lista y
-   * mostraba «Consultando…». Como el horario se elige en dos desplegables, capturar un
-   * operativo hacía parpadear la lista dos veces —una al fijar la hora de inicio y otra
-   * al fijar la de fin—, y el parpadeo se confundía con un fallo.
+   * SIN HORARIO DESDE RN-66 (2026-09-08). El operativo ya no tiene un horario propio con
+   * el que filtrar —cada persona lleva el suyo—, así que la lista se pide solo por
+   * formulario y fecha: el servidor descarta por área y por ausencia, y el cruce por
+   * persona lo valida al registrar, con su motivo. Antes se recargaba al cambiar el
+   * horario del operativo para aplicar las seis reglas de descanso.
    *
-   * Cambiar de FORMULARIO sí vacía: es otra población, y dejar los de antes en pantalla
-   * permitiría agregar a alguien que ya no corresponde a ese formulario.
+   * Cambiar de FORMULARIO vacía la lista: es otra población, y dejar los de antes en
+   * pantalla permitiría agregar a alguien que ya no corresponde a ese formulario.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   useEffect(() => {
@@ -416,14 +643,9 @@ const CuadroRegistroPage = () => {
       setCargandoPersonal(true);
     }
 
-    const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
-
     PersonalService.consultarElegibles({
       formulario: codigoElegido,
       inicio: fecha,
-      ...(conHorario
-        ? { horaInicio: horario.inicio, horaFin: horario.fin }
-        : {}),
     })
       .then((personas) => {
         if (!vigente) return;
@@ -447,7 +669,7 @@ const CuadroRegistroPage = () => {
     return () => {
       vigente = false;
     };
-  }, [codigoElegido, fecha, horario.inicio, horario.fin]);
+  }, [codigoElegido, fecha]);
 
   const bloqueado =
     cargandoCuadro ||
@@ -464,6 +686,12 @@ const CuadroRegistroPage = () => {
         // El teléfono lo resuelve el servidor al asignar (RN-34): aquí todavía no se
         // conoce, y **no se inventa**.
         telefono: null,
+        // El área decide si se puede generar VARIOS operativos (2026-09-09): una sola persona
+        // de Inspector General, Técnico u Operativos habilita el contador.
+        area: persona.area,
+        // DEFAULT-FROM-FIRST: el turno arranca heredando el de la primera asignada; la
+        // primera queda vacía = «Operativo». Editable después en la bandeja.
+        ...turnoDePrimera(actuales),
       },
     ]);
   }, []);
@@ -473,6 +701,28 @@ const CuadroRegistroPage = () => {
       actuales.filter((persona) => persona.funcionarioId !== funcionarioId),
     );
   }, []);
+
+  /**
+   * Fija el horario propio de una persona (2026-09-08, RN-66). Es OBLIGATORIO: el operativo
+   * ya no tiene horario propio y lo toma de las personas. Aquí solo se captura; el servidor
+   * lo valida y deriva la ventana del operativo al registrar.
+   */
+  const cambiarHorarioPersona = useCallback(
+    (funcionarioId: number, horaInicio: string, horaFin: string) => {
+      setPersonalAgregado((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? {
+                ...persona,
+                horaInicio: horaInicio || undefined,
+                horaFin: horaFin || undefined,
+              }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
 
   /**
    * Sustituye una fila de la lista por la respuesta del servidor.
@@ -571,6 +821,52 @@ const CuadroRegistroPage = () => {
   );
 
   /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EDITAR EL HORARIO DE UNA PERSONA YA ASIGNADA. 2026-09-09, RN-66.
+   *
+   * En corrección el horario es editable, y como el resto del personal en este modo se
+   * escribe EN EL ACTO (no con el botón «Guardar cambios»): cada cambio de un `select` es un
+   * `PATCH` inmediato. El servidor re-deriva la ventana del operativo de los turnos de su
+   * gente y devuelve el operativo al día, que se empalma en la lista y en `enEdicion`.
+   *
+   * SOLO SE ENVÍA CON LAS DOS HORAS. El `select` avisa con el par completo (la que cambió y
+   * la que ya estaba), y en edición ambas vienen llenas; el guardián es por si acaso, para no
+   * mandar media ventana que el servidor rechazaría.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const cambiarHorarioPersonaDelOperativo = useCallback(
+    async (funcionarioId: number, horaInicio: string, horaFin: string) => {
+      if (!enEdicion) return;
+      if (!horaInicio || !horaFin) return;
+
+      setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+
+      try {
+        const actualizado = await OperativoService.actualizarTurnoPersonal(
+          enEdicion.id,
+          funcionarioId,
+          { horaInicio, horaFin },
+        );
+        setEnEdicion(actualizado);
+        empalmarEnLaLista(actualizado);
+        const persona = actualizado.personal.find(
+          (fila) => fila.funcionarioId === funcionarioId,
+        );
+        setConfirmacionPersonal(
+          persona
+            ? `Se actualizó el horario de ${persona.nombre} a ${horaInicio}–${horaFin} en el operativo ${actualizado.identificador}.`
+            : `Se actualizó el horario en el operativo ${actualizado.identificador}.`,
+        );
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
+  );
+
+  /**
    * Cambiar de jornada vacía lo capturado y lo ya registrado.
    *
    * Las dos cosas pertenecen a un día concreto: el personal se evaluó contra las reglas
@@ -583,16 +879,23 @@ const CuadroRegistroPage = () => {
    * la jornada que se abandona: con el formulario compartido, dejarlo abierto mostraría
    * los datos de un día bajo el rótulo de otro. El borrador se va con él, por lo mismo.
    */
-  const cambiarJornada = useCallback((nueva: string) => {
-    setFecha(nueva);
-    setPersonalAgregado([]);
-    setOperativosDelFormulario([]);
-    setEnEdicion(null);
-    setBorrador(null);
-    setHorario({ inicio: "", fin: "" });
-    setAvisoPersonal(null);
-    setAvisoGeneral(null);
-  }, []);
+  const cambiarJornada = useCallback(
+    (nueva: string) => {
+      setFecha(nueva);
+      setPersonalAgregado([]);
+      setOperativosDelFormulario([]);
+      setEnEdicion(null);
+      setBorrador(null);
+      setAvisoPersonal(null);
+      setAvisoGeneral(null);
+      // La captura de CADA formulario era del día que se abandona —el personal se evaluó
+      // contra las reglas de descanso de esa fecha (RN-66)—, así que se retiran todas para
+      // que ninguna reaparezca al cambiar de formulario en el día nuevo. El puntero se queda.
+      valoresActualesRef.current = null;
+      if (user) limpiarBorradoresDeUsuario(user.userid);
+    },
+    [user],
+  );
 
   const registrar = useCallback(
     async (
@@ -607,8 +910,6 @@ const CuadroRegistroPage = () => {
         const operativo = await OperativoService.registrar({
           cuadroFecha: fecha,
           formularioCodigo: valores.formularioCodigo,
-          horaInicio: valores.horaInicio,
-          horaFin: valores.horaFin,
           zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES
@@ -618,12 +919,19 @@ const CuadroRegistroPage = () => {
             valores.punto === OPCION_ADICIONALES
               ? valores.puntoLibre
               : undefined,
+          // Form 8: viajan los ids del `SelectorTokens` y el adicional opcional; en el resto,
+          // el tipo único (o el adicional del desplegable). El servidor elige según su flag.
           tipoControlId:
+            catalogos.catalogos?.tipoControlMultiple ||
             valores.tipoControl === OPCION_ADICIONALES
               ? undefined
               : Number(valores.tipoControl),
-          tipoLibre:
-            valores.tipoControl === OPCION_ADICIONALES
+          tipoControlIds: catalogos.catalogos?.tipoControlMultiple
+            ? valores.tiposControlIds
+            : undefined,
+          tipoLibre: catalogos.catalogos?.tipoControlMultiple
+            ? valores.tipoLibre.trim() || undefined
+            : valores.tipoControl === OPCION_ADICIONALES
               ? valores.tipoLibre
               : undefined,
           institucionesIds: valores.institucionesIds,
@@ -633,30 +941,51 @@ const CuadroRegistroPage = () => {
           // una: al rechazarse alguien quedaba un operativo vacío en el cuadro y el
           // formulario se limpiaba igual, así que no había forma de corregir a esa
           // persona sin volver a teclear todo.
-          personalIds: personalAgregado.map(
-            (persona) => persona.funcionarioId,
-          ),
+          // Cada persona con su horario propio, OBLIGATORIO (2026-09-08, RN-66): el operativo
+          // ya no manda su horario; el servidor toma la ventana del operativo de las de su
+          // gente. Se guarda en una sola transacción (todo o nada), como antes.
+          personal: personalAgregado.map((persona) => ({
+            funcionarioId: persona.funcionarioId,
+            horaInicio: persona.horaInicio || undefined,
+            horaFin: persona.horaFin || undefined,
+          })),
           observaciones: valores.observaciones || undefined,
+          // VARIOS OPERATIVOS DE UN REGISTRO (2026-09-09). Una persona puede atender varios
+          // en el mismo turno: el servidor genera N copias idénticas con identificadores
+          // consecutivos. Por defecto 1; solo viaja cuando se pidieron más.
+          cantidad: valores.cantidad > 1 ? valores.cantidad : undefined,
         });
 
         const ultimo = operativo;
-        // ARRIBA, Y SIN VOLVER A CONSULTAR. El servidor devuelve el operativo completo,
-        // así que pedir otra vez el listado sería una llamada para lo que ya tenemos; y
-        // ponerlo el primero es lo que hace que quien encadena registros vea el suyo sin
-        // buscarlo entre los que ya llevaba la jornada.
-        setOperativosDelFormulario((actuales) => [ultimo, ...actuales]);
+        const generados = valores.cantidad > 1 ? valores.cantidad : 1;
+
+        // CON UNO SOLO, ARRIBA Y SIN VOLVER A CONSULTAR: el servidor devuelve el operativo
+        // completo y anteponerlo es lo que hace que quien encadena registros vea el suyo sin
+        // buscarlo. CON VARIOS, el servidor devuelve SOLO EL PRIMERO de los N (el contrato de
+        // `POST /operativos` sigue siendo un operativo), así que hay que releer el listado
+        // para traer también los demás; anteponer solo el primero mentiría sobre lo generado.
+        if (generados > 1) {
+          await cargarOperativosDelFormulario();
+        } else {
+          setOperativosDelFormulario((actuales) => [ultimo, ...actuales]);
+        }
+
+        // El texto del éxito dice cuántos se generaron. Con varios, nombra el PRIMER
+        // identificador —los demás son consecutivos— para que se sepa de dónde arranca el lote.
+        const registrado =
+          generados > 1
+            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: el horario de la persona se repartió en ${generados} tramos. Puede ajustarlos con «Editar».`
+            : `Operativo ${ultimo.identificador} registrado.`;
 
         // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
         // la orden de trabajo los compone el servidor, y componerlos aquí duplicaría un
         // formato que no es nuestro. `jornadaPorAbrir` se evaluó antes de guardar, así
         // que sigue describiendo cómo estaba la jornada al empezar.
         if (jornadaPorAbrir) {
-          setExito(
-            `Operativo ${ultimo.identificador} registrado. Se abrió la jornada del ${fecha}.`,
-          );
+          setExito(`${registrado} Se abrió la jornada del ${fecha}.`);
           recargarCuadro();
         } else {
-          setExito(`Operativo ${ultimo.identificador} registrado.`);
+          setExito(registrado);
         }
 
         // Se limpia todo **salvo el formulario elegido**: quien registra suele encadenar
@@ -668,6 +997,11 @@ const CuadroRegistroPage = () => {
         // que se apartó entonces. El formulario se habría rellenado solo con lo que
         // acababa de registrarse.
         setBorrador(null);
+        // El borrador ya cumplió: lo capturado se registró. Se retira de una vez —el del
+        // formulario recién enviado, no otro—, sin esperar a que el reformateo de abajo lo
+        // vacíe campo a campo, para que un salto a otra pantalla en ese instante no reabra un
+        // operativo ya enviado.
+        if (user) limpiarBorrador(user.userid, valores.formularioCodigo);
         ayudas.resetForm({
           values: {
             ...VALORES_INICIALES,
@@ -676,11 +1010,6 @@ const CuadroRegistroPage = () => {
         });
         setPersonalAgregado([]);
         catalogos.limpiarPuntos();
-        // El horario vive fuera de Formik —lo necesita la consulta de personal—, así que
-        // `resetForm` no lo alcanza. Sin esto los desplegables quedaban vacíos y la lista
-        // seguía filtrada por el horario del operativo anterior, contando como ocultas a
-        // personas descartadas por unas horas que ya no se veían en pantalla.
-        setHorario({ inicio: "", fin: "" });
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
 
@@ -702,7 +1031,15 @@ const CuadroRegistroPage = () => {
         setGuardando(false);
       }
     },
-    [fecha, personalAgregado, catalogos, jornadaPorAbrir, recargarCuadro],
+    [
+      fecha,
+      personalAgregado,
+      catalogos,
+      jornadaPorAbrir,
+      recargarCuadro,
+      user,
+      cargarOperativosDelFormulario,
+    ],
   );
 
   /**
@@ -710,13 +1047,12 @@ const CuadroRegistroPage = () => {
    * ENTRAR A CORREGIR: APARTAR EL BORRADOR Y CARGAR EL OPERATIVO. 2026-09-01, tarde.
    *
    * LO USAN LOS DOS BOTONES, el «Editar» de lo propio y el «Agregar Personal» del modo
-   * aporte, porque los dos hacen la misma pregunta: qué operativo está abierto. Tenerlo
-   * escrito dos veces en el JSX ya había dejado dos copias del comentario del horario.
+   * aporte, porque los dos hacen la misma pregunta: qué operativo está abierto.
    *
-   * EL HORARIO SE SIEMBRA CON EL DEL OPERATIVO. `GET /personal/elegible` aplica las seis
-   * reglas de descanso contra el rango que se le pase; sin él solo descarta por área y
-   * por ausencia, y ofrecería a gente ya ocupada a esa hora. El rechazo aparecería al
-   * asignar, cuando quien mira ya no entiende por qué se le ofreció.
+   * DESDE RN-66 (2026-09-08) NO SE SIEMBRA NINGÚN HORARIO DE OPERATIVO. El operativo ya no
+   * tiene horario propio y la lista de elegibles se pide sin él (área y ausencia). El horario
+   * POR PERSONA sí es editable en corrección desde el 2026-09-09, pero se toma de
+   * `enEdicion.personal` (lo resuelve el servidor) y se escribe en el acto, no se siembra aquí.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const abrirEdicion = useCallback(
@@ -734,14 +1070,22 @@ const CuadroRegistroPage = () => {
             formularioCodigo: operativo.formulario.codigo,
           },
           personal: personalAgregado,
-          horario,
         });
       }
 
       setEnEdicion(operativo);
-      setHorario({ inicio: operativo.horaInicio, fin: operativo.horaFin });
+
+      // LOS PUNTOS DE LA ZONAL SE PIDEN AL ABRIR, y sin esto no llegan. El desplegable de
+      // zonal muestra la del operativo porque viene en `valoresIniciales`, pero eso NO
+      // dispara `onZonalElegida` —solo lo hace un cambio del usuario—, así que la lista de
+      // puntos se quedaba vacía y la pantalla decía «no hay puntos configurados para esta
+      // zonal» sobre una zonal que sí los tiene. Se cargan igual que en la selección manual.
+      const zonalDelOperativo = operativo.zonales[0]?.id;
+      if (zonalDelOperativo !== undefined) {
+        void cargarPuntosDeZonal(zonalDelOperativo);
+      }
     },
-    [esAporte, personalAgregado, horario],
+    [esAporte, personalAgregado, cargarPuntosDeZonal],
   );
 
   /**
@@ -760,11 +1104,8 @@ const CuadroRegistroPage = () => {
 
     if (borrador) {
       setPersonalAgregado(borrador.personal);
-      setHorario(borrador.horario);
       return;
     }
-
-    setHorario({ inicio: "", fin: "" });
   }, [borrador]);
 
   /**
@@ -796,8 +1137,8 @@ const CuadroRegistroPage = () => {
       try {
         const actualizado = await OperativoService.editar(enEdicion.id, {
           version: enEdicion.version,
-          horaInicio: valores.horaInicio,
-          horaFin: valores.horaFin,
+          // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección
+          // no se toca el horario; se editan zonal, punto, tipo, instituciones y notas.
           zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES || valores.punto === ""
@@ -805,17 +1146,25 @@ const CuadroRegistroPage = () => {
               : Number(valores.punto),
           puntoLibre:
             valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+          // Form 8: ids del `SelectorTokens` + adicional opcional; en el resto, el tipo único.
           tipoControlId:
+            catalogos.catalogos?.tipoControlMultiple ||
             valores.tipoControl === OPCION_ADICIONALES ||
             valores.tipoControl === ""
               ? undefined
               : Number(valores.tipoControl),
-          tipoLibre:
-            valores.tipoControl === OPCION_ADICIONALES
+          tipoControlIds: catalogos.catalogos?.tipoControlMultiple
+            ? valores.tiposControlIds
+            : undefined,
+          tipoLibre: catalogos.catalogos?.tipoControlMultiple
+            ? valores.tipoLibre.trim() || undefined
+            : valores.tipoControl === OPCION_ADICIONALES
               ? valores.tipoLibre
               : undefined,
           institucionesIds: valores.institucionesIds,
-          observaciones: valores.observaciones || undefined,
+          // Bitácora (2026-09-09): la edición solo AGREGA notas nuevas; las escritas no cambian.
+          observacionesNuevas:
+            valores.observaciones.length > 0 ? valores.observaciones : undefined,
         });
 
         empalmarEnLaLista(actualizado);
@@ -831,7 +1180,12 @@ const CuadroRegistroPage = () => {
         setProcesando(false);
       }
     },
-    [enEdicion, empalmarEnLaLista, cerrarEdicion],
+    [
+      enEdicion,
+      empalmarEnLaLista,
+      cerrarEdicion,
+      catalogos.catalogos?.tipoControlMultiple,
+    ],
   );
 
   /**
@@ -900,6 +1254,10 @@ const CuadroRegistroPage = () => {
             funcionarioId: persona.funcionarioId,
             nombre: persona.nombre,
             telefono: persona.telefono,
+            // El turno de cada persona, para poder EDITARLO en corrección (RN-66, 2026-09-09).
+            // Viene siempre lleno: es la ventana efectiva que resuelve el servidor.
+            horaInicio: persona.horaInicio,
+            horaFin: persona.horaFin,
           }))
         : personalAgregado,
     [enEdicion, personalAgregado],
@@ -930,7 +1288,7 @@ const CuadroRegistroPage = () => {
           <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
             {user?.rolName ?? "Departamento"}
           </p>
-          <h1 className="page-heading-title text-2xl font-semibold">
+          <h1 className="page-heading-title">
             Registro de operativo
           </h1>
           <CamposCalculados
@@ -1170,6 +1528,12 @@ const CuadroRegistroPage = () => {
                   */}
                   <FormularioOperativo
                     refFormik={formularioRef}
+                    /*
+                      SOLO EN ALTA SE CONSERVA LA CAPTURA. En edición la captura está
+                      apartada en `borrador` y a salvo; persistir lo que se teclea sobre
+                      un operativo que se corrige no es lo que se pidió.
+                    */
+                    onValoresCambian={enEdicion ? undefined : alCambiarValores}
                     formularioCodigo={formularioElegido.codigo}
                     catalogos={catalogos.catalogos}
                     puntos={catalogos.puntos}
@@ -1181,9 +1545,6 @@ const CuadroRegistroPage = () => {
                       }
                       void catalogos.cargarPuntosDeZonal(zonalId);
                     }}
-                    onHorarioElegido={(inicio, fin) =>
-                      setHorario({ inicio, fin })
-                    }
                     candidatos={candidatos}
                     cargandoPersonal={cargandoPersonal}
                     personalAgregado={personalDelFormulario}
@@ -1204,8 +1565,22 @@ const CuadroRegistroPage = () => {
                             void retirarPersonaDelOperativo(funcionarioId)
                         : retirarPersona
                     }
+                    /*
+                      El turno por persona es editable en los DOS modos (RN-66, 2026-09-09).
+                      Al REGISTRAR se acumula en memoria (`cambiarHorarioPersona`); al CORREGIR
+                      se escribe en el acto, como el resto del personal en edición
+                      (`cambiarHorarioPersonaDelOperativo`). Con la función presente, la bandeja
+                      muestra los dos `select` de horario.
+                    */
+                    onCambiarHorarioPersona={
+                      enEdicion
+                        ? cambiarHorarioPersonaDelOperativo
+                        : cambiarHorarioPersona
+                    }
                     avisoPersonal={avisoPersonal}
                     confirmacionPersonal={confirmacionPersonal}
+                    // En corrección se muestran las notas ya escritas (bitácora); en alta no hay.
+                    observacionesExistentes={enEdicion?.observaciones ?? []}
                     valoresIniciales={
                       enEdicion
                         ? comoValoresDeFormulario(enEdicion)
@@ -1216,6 +1591,12 @@ const CuadroRegistroPage = () => {
                     bloqueado={bloqueado}
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}
+                    /*
+                      «GENERAR VARIOS OPERATIVOS» SOLO EN EL ALTA (2026-09-09). Editar un
+                      operativo no genera copias, así que en corrección no se ofrece el
+                      contador. Este bloque ya excluye el aporte (`!esAporte`).
+                    */
+                    permiteCantidad={!enEdicion}
                   />
                 </>
               )}
@@ -1431,7 +1812,6 @@ const CuadroRegistroPage = () => {
             }
             void catalogos.cargarPuntosDeZonal(zonalId);
           }}
-          onHorarioElegido={(inicio, fin) => setHorario({ inicio, fin })}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           onAgregarPersona={(persona) => void agregarPersonaAlOperativo(persona)}

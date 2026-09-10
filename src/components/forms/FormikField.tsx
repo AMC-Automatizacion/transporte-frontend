@@ -74,7 +74,11 @@ const clasesDeControl = (
   hayError: boolean,
   extra: string,
 ): string =>
-  `app-modules-modal-input ${base} w-full transition-all ${
+  // Sin `transition-all`, retirado el 2026-09-02. Animaba TODAS las propiedades del
+  // control —alto, relleno, posición— cuando lo único que cambia al enfocar o al errar
+  // es el color del borde; y por ser una utilidad ganaba a la transición dirigida de
+  // `styles/ui/refinamiento.css`, que es la que se quiere.
+  `app-modules-modal-input ${base} w-full ${
     hayError ? `${base}-error` : `focus:${base}-primary`
   } ${extra}`;
 

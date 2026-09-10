@@ -103,7 +103,7 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo => ({
     estadoTransporte: "PENDIENTE",
     alertaActiva: true,
     alertas: [],
-    observaciones: null,
+    observaciones: [],
     creadoPorRol: "DMIP_INSPECCIONES",
     creadoPor: 1,
     modificadoPorRol: "DMIP_INSPECCIONES",

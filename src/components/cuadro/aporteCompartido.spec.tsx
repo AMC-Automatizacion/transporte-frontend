@@ -242,7 +242,7 @@ const patrullaEcu = (): Operativo => ({
   estadoTransporte: "PENDIENTE",
   alertaActiva: false,
   alertas: [],
-  observaciones: null,
+  observaciones: [],
   // LA REGISTRÓ EL OTRO DEPARTAMENTO. Es lo que hace que el usuario DMIT de estas
   // pruebas —que también escribe en la ECU— no pueda editarla.
   creadoPorRol: "DMIP_OPERATIVOS",

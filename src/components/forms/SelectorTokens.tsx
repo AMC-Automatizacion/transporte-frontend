@@ -228,9 +228,15 @@ const SelectorTokens = <T extends OpcionToken>({
           {visibles.map((opcion) => (
             <span
               key={opcion.id}
-              className="badge badge-primary gap-2"
+              /*
+                `min-w-0` en el distintivo y `min-w-0 truncate` en la etiqueta: un valor
+                largo se recorta con puntos suspensivos en vez de estirar el distintivo y
+                salirse del contenedor `flex-wrap`. El `×` conserva su tamaño. El nombre
+                completo sigue disponible en el `aria-label` del botón de quitar.
+              */
+              className="badge badge-primary gap-2 min-w-0"
             >
-              {etiquetaCorta(opcion)}
+              <span className="min-w-0 truncate">{etiquetaCorta(opcion)}</span>
               <button
                 type="button"
                 aria-label={`Quitar ${etiquetaLarga(opcion)}`}
