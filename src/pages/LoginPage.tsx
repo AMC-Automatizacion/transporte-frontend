@@ -52,7 +52,7 @@ const LoginPage = () => {
       <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em] text-primary-content">
         Cuadro de Colores Operativo
       </p>
-      <h1 className="page-heading-title text-2xl font-semibold text-primary-content">
+      <h1 className="page-heading-title text-primary-content">
         El ingreso se realiza en el portal institucional
       </h1>
       <p className="text-sm text-primary-content/80">

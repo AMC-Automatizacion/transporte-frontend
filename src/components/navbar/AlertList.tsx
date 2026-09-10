@@ -38,7 +38,7 @@ const AlertList: FC<AlertListProps> = ({ items }) => {
                 />
                 <BadgePriority text={item.elapsedTime} />
               </div>
-              <p className="w-96 truncate">{item.message}</p>
+              <p className="w-full truncate">{item.message}</p>
               <div className="card-actions justify-end">
                 <button className="btn btn-xs btn-info">Ver</button>
               </div>

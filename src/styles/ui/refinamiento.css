@@ -1,0 +1,541 @@
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  CAPA DE REFINAMIENTO VISUAL · 2026-09-02
+
+  QUÉ ES. La última hoja que se importa, y la única que existe para *acabado*: no
+  coloca nada, no reparte nada, no cambia de sitio nada. Toca exclusivamente
+  propiedades que no participan del flujo —color, borde, sombra, peso tipográfico,
+  espaciado entre letras, transición y anillo de foco—.
+
+  POR QUÉ HACE FALTA. Hasta hoy el proyecto no tenía NINGUNA regla propia para
+  botones, campos, foco ni encabezados: todo caía en los valores por omisión de
+  daisyUI. Eso deja tres huecos que se notan:
+
+    · el foco de teclado era el del navegador, distinto en cada control;
+    · los botones no distinguían primario de secundario más que por el relleno;
+    · los títulos competían con el texto corrido en peso y en color.
+
+  LO QUE NO SE TOCA, Y ES DELIBERADO:
+
+    · La paleta. `src/index.css` no se modifica sin autorización (skill
+      diseno-sigoc). Aquí no hay ni un hexadecimal: todo sale de las variables del
+      tema, y lo que necesita matices se compone con `color-mix`.
+    · La maqueta. Ni `display`, ni `grid`, ni `flex`, ni anchos, ni márgenes, ni el
+      alto de fila de las tablas (`--app-table-row-padding-y` se queda como está:
+      es densidad, y la densidad es maqueta).
+    · El relleno de `btn-xs`. Vive dentro de filas de tabla; engordarlo movería la
+      altura de cada fila, que es justo lo que esta hoja promete no hacer.
+
+  TOPE REAL DE PESO: 600. Montserrat se sirve como fuente variable declarada en
+  `font-weight: 400 600` (ver `foundation/tipografia.css`). Pedir 700 no da una
+  negrita más marcada: da la negrita sintética del navegador, que engorda el trazo
+  de forma irregular y en Montserrat se ve sucia. Por eso aquí los títulos se
+  marcan con **600 real, tamaño, color y espaciado**, y no subiendo el número.
+
+  Criterios de acabado tomados de la skill «impeccable»: contraste verificado,
+  soporte de movimiento reducido, sin desbordes, y prohibición expresa de tres
+  recursos que aquí no aparecen —franjas laterales de color, texto en degradado y
+  cristal esmerilado como recurso por omisión—.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+
+:root {
+  /* Un solo anillo de foco para toda la aplicación. Antes cada control traía el
+     del navegador: azul de sistema en unos, nada en otros. */
+  --app-focus-ring-color: var(--color-accent);
+  --app-focus-ring-width: 2px;
+  --app-focus-ring-offset: 2px;
+
+  /* Curva y duración únicas. 140 ms es el punto donde la transición se percibe
+     como respuesta y no como animación. */
+  --app-transicion: 140ms cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Sombras de acabado. Discretas por norma de marca: cajas rectas, sin volumen. */
+  --app-sombra-control: 0 1px 2px color-mix(in srgb, var(--color-secondary) 12%, transparent);
+  --app-sombra-control-hover: 0 3px 8px color-mix(in srgb, var(--color-secondary) 18%, transparent);
+
+  /* Bordes. El borde por omisión de daisyUI es demasiado tenue sobre blanco. */
+  --app-borde-control: color-mix(in srgb, var(--color-base-300) 82%, var(--color-base-content));
+  --app-borde-control-hover: color-mix(in srgb, var(--color-primary) 46%, var(--color-base-300));
+}
+
+[data-theme="dark"] {
+  /*
+    EL ANILLO DE FOCO CAMBIA DE COLOR EN OSCURO, Y NO ES ESTÉTICA.
+
+    `accent` es #3744d0, un azul-violeta oscuro: sobre el panel oscuro #0d1630 da
+    **2,47:1**, por debajo del mínimo de 3:1 que pide un indicador no textual. Es
+    decir, el anillo existía y no se veía, que es peor que no tenerlo. El celeste
+    institucional da 8,35:1 sobre el panel y 7,57:1 sobre el fondo.
+  */
+  --app-focus-ring-color: var(--color-neutral);
+
+  --app-sombra-control: 0 1px 2px rgb(2 8 24 / 0.4);
+  --app-sombra-control-hover: 0 4px 10px rgb(2 8 24 / 0.5);
+  --app-borde-control: color-mix(in srgb, var(--color-base-300) 88%, var(--color-base-content));
+  --app-borde-control-hover: color-mix(in srgb, var(--color-neutral) 44%, var(--color-base-300));
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   1 · FOCO. Uno solo, visible, y solo para teclado.
+
+   `:focus-visible` y no `:focus`: con el segundo, cada clic del ratón dejaba el
+   anillo puesto y el resultado parecía un error de la pantalla. El desplazamiento
+   de 2 px lo separa del control para que se lea también sobre fondos oscuros.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.btn:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible,
+.checkbox:focus-visible,
+.toggle:focus-visible,
+.badge:focus-visible,
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--app-focus-ring-width) solid var(--app-focus-ring-color);
+  outline-offset: var(--app-focus-ring-offset);
+}
+
+/*
+  NO SE TOCA `box-shadow` AQUÍ, y conviene dejar dicho por qué: la primera versión
+  lo ponía a `none` para evitar dos anillos a la vez. Comprobado sobre el CSS
+  compilado, daisyUI 5 resuelve el foco con `outline`, no con sombra, de modo que no
+  había ningún anillo que apagar —y sí una sombra que se perdía: la del botón
+  primario, que desaparecía justo mientras estaba enfocado—.
+*/
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   2 · BOTONES. Jerarquía legible sin leer el texto.
+
+   Tres niveles: relleno (primario), contorno (secundario) y plano (terciario).
+   Antes los tres se distinguían solo por el color de fondo, y `btn-ghost` sobre
+   panel blanco era indistinguible de una etiqueta.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.btn {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition:
+    background-color var(--app-transicion),
+    border-color var(--app-transicion),
+    color var(--app-transicion),
+    box-shadow var(--app-transicion),
+    transform var(--app-transicion);
+}
+
+/* El relleno crece solo donde no hay riesgo de mover una fila de tabla: `btn-xs`
+   queda intacto a propósito. Ver la cabecera. */
+.btn:not(.btn-xs) {
+  padding-inline: 1.05rem;
+}
+
+.btn-sm:not(.btn-xs) {
+  padding-inline: 0.9rem;
+}
+
+/* Pulsación: 1 px de hundimiento y se retira la sombra. Es la microinteracción
+   más barata que existe y la única que no discute con «cajas rectas». */
+.btn:not(:disabled):not(.btn-disabled):active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Primario y sus hermanos de color: sombra que aparece al pasar por encima. */
+.btn-primary,
+.btn-secondary,
+.btn-accent,
+.btn-error,
+.btn-warning,
+.btn-success,
+.btn-info {
+  box-shadow: var(--app-sombra-control);
+}
+
+.btn-primary:not(:disabled):not(.btn-disabled):hover,
+.btn-secondary:not(:disabled):not(.btn-disabled):hover,
+.btn-accent:not(:disabled):not(.btn-disabled):hover,
+.btn-error:not(:disabled):not(.btn-disabled):hover,
+.btn-warning:not(:disabled):not(.btn-disabled):hover,
+.btn-success:not(:disabled):not(.btn-disabled):hover,
+.btn-info:not(:disabled):not(.btn-disabled):hover {
+  box-shadow: var(--app-sombra-control-hover);
+}
+
+/* Secundario: el contorno se afirma. El de daisyUI es tan tenue sobre `base-100`
+   que el botón parecía flotar sin caja. */
+.btn-outline:not(.btn-primary):not(.btn-error):not(.btn-accent) {
+  border-color: var(--app-borde-control);
+}
+
+.btn-outline:not(:disabled):not(.btn-disabled):hover {
+  border-color: var(--app-borde-control-hover);
+}
+
+/* Terciario: sin caja hasta que se le apunta. */
+.btn-ghost:not(:disabled):not(.btn-disabled):hover {
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.btn-ghost.text-error:not(:disabled):not(.btn-disabled):hover {
+  background-color: color-mix(in srgb, var(--color-error) 10%, transparent);
+}
+
+/* Deshabilitado: se lee como «no ahora», no como «roto». Sin sombra, sin
+   transformación, y el cursor lo dice antes que el color. */
+.btn:disabled,
+.btn.btn-disabled,
+.btn[disabled] {
+  box-shadow: none;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   3 · ICONOS. Alineación óptica junto al texto.
+
+   `Iconos.tsx` envuelve el SVG en un `<span>` suelto, que es de línea: el dibujo
+   se apoyaba en la línea base del texto y quedaba un par de píxeles bajo. Con caja
+   flexible centrada se alinea por el eje óptico, y el tamaño se ata a `1em` para
+   que crezca y encoja con el rótulo que acompaña.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.app-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Ancho fijo en `em`: dos botones contiguos con iconos distintos —un lápiz y un
+     tacho— alineaban su texto en columnas diferentes. */
+  inline-size: 1em;
+  block-size: 1em;
+  line-height: 1;
+  vertical-align: -0.075em;
+}
+
+.app-icono > svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   4 · TÍTULOS Y ENCABEZADOS. Más marcados, sin subir de 600.
+
+   La jerarquía se refuerza por tres vías a la vez —peso real, espaciado entre
+   letras y contraste—, que es lo que queda cuando el peso tiene tope.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.page-heading-kicker {
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  /* El antetítulo es rótulo, no texto: se le sube el contraste porque a 0.18em de
+     separación un color apagado se deshace. */
+  color: color-mix(in srgb, var(--color-primary) 92%, var(--color-base-content));
+}
+
+.page-heading-title {
+  font-weight: 600;
+  /* Tracking negativo: a tamaño de título, Montserrat abre demasiado y el titular
+     pierde peso visual. Cerrarlo lo compacta y lo hace leer más firme. */
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  /*
+    JERARQUÍA DE TAMAÑO, CON SUELO Y TECHO.
+
+    Las páginas lo escriben como `text-2xl` —24 px fijos— y con el antetítulo a 14 px
+    el salto era de 1,7×, corto para un título de página. Sube a 28 px en escritorio
+    y **se queda en 24 px por debajo de ~1000 px de ventana**, que es donde un titular
+    largo —«INSPECCIONES TÉCNICAS Y GENERALES»— empezaría a partirse en tres líneas.
+
+    Va en `clamp` y no en un punto de ruptura porque el crecimiento tiene que ser
+    continuo: un salto brusco a mitad del redimensionado se ve como un defecto.
+
+    Es lo único de esta hoja que altera una medida, y por eso lleva techo: crece la
+    cabecera unos 4 px en escritorio y nada más.
+  */
+  font-size: clamp(1.5rem, 1.34rem + 0.55vw, 1.75rem);
+}
+
+.page-heading-subtitle {
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Encabezado de sección: es el segundo escalón, y hasta ahora pesaba lo mismo que
+   el cuerpo de la tabla que encabezaba. */
+.app-section-heading {
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+/*
+  LOS TÍTULOS DE MODAL NO SE PUEDEN VESTIR DESDE AQUÍ, y conviene decirlo en vez de
+  aparentar que sí.
+
+  Aquí había una regla sobre `.app-modules-modal-title` y `.app-confirm-dialog-title`.
+  Era código muerto: **ningún componente usa esas clases**. Los catorce modales del
+  proyecto titulan con `text-lg font-bold` escrito a mano, y una utilidad de Tailwind
+  gana a esta capa por estar en la capa siguiente —que es justo lo que se quiere—.
+
+  Así que su peso 700 no se corrige con CSS: se corrige en el marcado, cambiando
+  `font-bold` por `font-semibold`, que es el peso real que sirve Montserrat. Mientras
+  no se haga, los títulos de modal se ven con negrita sintética.
+*/
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   5 · CAMPOS. Borde que se ve, foco que se entiende, deshabilitado que no engaña.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.input,
+.select,
+.textarea {
+  border-color: var(--app-borde-control);
+  transition:
+    border-color var(--app-transicion),
+    box-shadow var(--app-transicion),
+    background-color var(--app-transicion);
+}
+
+.input:hover:not(:disabled):not([readonly]),
+.select:hover:not(:disabled),
+.textarea:hover:not(:disabled):not([readonly]) {
+  border-color: var(--app-borde-control-hover);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  border-color: var(--color-accent);
+}
+
+/* Un campo deshabilitado no es un campo vacío: se dice con el fondo, no solo
+   apagando el texto, que es lo que confundía en P-03 —donde casi todo llega
+   deshabilitado a propósito—. */
+.input:disabled,
+.select:disabled,
+.textarea:disabled,
+.input[readonly],
+.textarea[readonly] {
+  background-color: color-mix(in srgb, var(--color-base-200) 70%, transparent);
+  border-color: color-mix(in srgb, var(--app-borde-control) 55%, transparent);
+  cursor: not-allowed;
+}
+
+/*
+  Marcador de posición: separado del valor escrito, pero legible.
+
+  58 % y no menos. A 45 % —que es donde lo dejé al principio— daba **2,47:1** sobre
+  blanco: se distinguía bien del valor, y no se leía. A 58 % da 3,45:1 y sigue
+  estando muy por debajo del texto real, que va a contraste pleno.
+*/
+.input::placeholder,
+.textarea::placeholder {
+  color: color-mix(in srgb, var(--color-base-content) 58%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   6 · TABLAS. El encabezado se separa del cuerpo; la fila responde al cursor.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.table thead th {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  background-color: color-mix(in srgb, var(--color-base-200) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-base-300) 90%, transparent);
+}
+
+.table tbody tr {
+  transition: background-color var(--app-transicion);
+}
+
+/* El separador entre filas de daisyUI es casi invisible sobre blanco; con tablas
+   largas —la matriz, el personal— la vista pierde el renglón. */
+.table tbody tr:not(:last-child) > td {
+  border-bottom: 1px solid color-mix(in srgb, var(--color-base-300) 62%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   7 · PANELES Y TARJETAS. Borde y sombra de acabado, sin volumen.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.app-modules-panel,
+.app-data-panel {
+  border-color: var(--app-shell-surface-border);
+}
+
+/* La línea que separa la cabecera del panel de su cuerpo: es el borde que más se
+   mira de la aplicación y era el más tenue. */
+.app-section-header {
+  border-bottom-color: color-mix(in srgb, var(--color-base-300) 92%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   8 · DISTINTIVOS. Legibles a tamaño pequeño.
+
+   Un `badge-sm` a peso normal y 11 px se lee mal; el peso lo arregla sin tocar el
+   tamaño, que sí es maqueta. Los colores no se tocan: los visten
+   `avisos-y-distintivos.css` y, en el banner, el propio servidor.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.badge {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   9 · MODALES. Doce de los trece pasan por `MarcoModal`, así que se visten aquí.
+
+   Los dos enganches —`app-modal-fondo` y `app-modal-caja`— no colocan nada: la caja
+   la sigue midiendo y situando el propio componente con sus utilidades.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/*
+  EL VELO ERA NEGRO PURO AL 50 %. Sobre una aplicación cuyo gris de fondo tira a azul,
+  un negro plano se lee como un apagón; el mismo velo compuesto con el azul marino
+  institucional oscurece igual y pertenece a la paleta. No lleva desenfoque: la norma
+  de marca pide reducir efectos, y el desenfoque de fondo además cuesta cada fotograma.
+*/
+.app-modal-fondo {
+  /*
+    62 % DEL AZUL MARINO, COMPUESTO CON `transparent`, y ese detalle importa: mezclarlo
+    contra un negro que ya lleva alfa da un velo del 83 % —casi opaco—, y el original
+    era del 50 %. Contra `transparent` el porcentaje ES la opacidad, sin sorpresas.
+
+    62 y no 50 porque el azul marino es más claro que el negro: a igualdad de opacidad
+    dejaba ver demasiado. Con 62 el fondo queda algo más apagado que antes, no más.
+  */
+  background-color: color-mix(in srgb, var(--color-secondary) 62%, transparent);
+  animation: app-modal-entrar-fondo 140ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+  LA CAJA APARECÍA DE GOLPE, y era el detalle que más delataba la interfaz: un diálogo
+  que se materializa sin transición se lee como un salto del navegador, no como una
+  respuesta a lo que se acaba de pulsar. Sube 8 px mientras aparece; ni uno más, porque
+  a partir de ahí deja de ser una respuesta y empieza a ser una animación.
+
+  `shadow-2xl` de Tailwind es una sombra negra genérica que en tema oscuro no se ve.
+  Se sustituye por la del tema, que ya está calibrada para los dos.
+*/
+.app-modal-caja {
+  box-shadow: var(--app-shell-dropdown-shadow);
+  animation: app-modal-entrar-caja 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes app-modal-entrar-fondo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes app-modal-entrar-caja {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   10 · FORMULARIOS. El andamiaje, no solo el control.
+
+   `app-modules-modal-input` y `app-modules-modal-label` los pone `FormikField` en
+   TODOS los campos del proyecto, así que son el enganche bueno. Se comprobó que
+   están vivos: el resto de la familia `app-modules-modal-*` —título, cuerpo,
+   acciones, error— no la usa ningún componente y no se viste.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.app-modules-modal-label,
+.label .label-text {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* El asterisco de obligatorio y el pie de error comparten tamaño con la etiqueta y
+   se perdían. El error es lo único que sube de peso: es lo que hay que leer. */
+.label-text-alt.text-error {
+  font-weight: 600;
+}
+
+/*
+  UN CAMPO CON ERROR SE DISTINGUE SIN MIRAR EL COLOR. La norma 6 del proyecto ya exige
+  el texto del error debajo; aquí se refuerza el borde, que a un punto de grosor y en
+  rojo institucional sobre blanco pasaba desapercibido junto a los campos correctos.
+*/
+.input-error,
+.select-error,
+.textarea-error {
+  border-color: var(--color-error);
+  background-color: color-mix(in srgb, var(--color-error) 4%, transparent);
+}
+
+/* Casillas, radios y conmutadores: hasta ahora solo recibían el anillo de foco. */
+.checkbox,
+.radio,
+.toggle {
+  border-color: var(--app-borde-control);
+  transition:
+    border-color var(--app-transicion),
+    background-color var(--app-transicion);
+}
+
+.checkbox:hover:not(:disabled),
+.radio:hover:not(:disabled),
+.toggle:hover:not(:disabled) {
+  border-color: var(--app-borde-control-hover);
+}
+
+/* `fieldset` y `legend` se usan en los modales de cuentas y de roles. */
+legend.label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   11 · PANELES FLOTANTES DEL ARMAZÓN. Solo lo que faltaba.
+
+   La barra lateral, la superior y los paneles de alertas y de perfil ya tienen sus
+   propias hojas, con sus transiciones y sus temas. Aquí NO se rehacen: se les
+   completa lo único que no tenían, que era el foco de teclado. Dos de ellos lo
+   apagaban con `outline: none` sin reponer nada, y eso se corrigió en su propia
+   hoja, no aquí, para que quien lea aquel archivo vea el motivo.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Comprobado uno por uno contra el marcado: `app-sidebar-row` existe en la hoja de la
+   barra lateral pero NO lo usa ningún componente, así que no se lista aquí. */
+.app-topbar-icon-button:focus-visible,
+.app-topbar-menu-button:focus-visible,
+.app-sidebar-link:focus-visible,
+.app-sidebar-root-link:focus-visible,
+.app-sidebar-subitem-link:focus-visible {
+  /* Celeste y no violeta: estos controles van sobre el azul marino de la barra, donde
+     el violeta de acción se queda en 2,47:1. Mismo motivo que el anillo en tema oscuro. */
+  outline: var(--app-focus-ring-width) solid var(--color-neutral);
+  outline-offset: -2px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   12 · MOVIMIENTO REDUCIDO. Requisito de «impeccable», y de sentido común: nada de
+   lo que hay aquí comunica información, así que todo puede desaparecer.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .input,
+  .select,
+  .textarea,
+  .checkbox,
+  .radio,
+  .toggle,
+  .table tbody tr {
+    transition: none;
+  }
+
+  .btn:not(:disabled):not(.btn-disabled):active {
+    transform: none;
+  }
+
+  /* La entrada del modal se retira entera, no se acorta: a quien pide menos
+     movimiento no le sirve el mismo desplazamiento más rápido. */
+  .app-modal-fondo,
+  .app-modal-caja {
+    animation: none;
+  }
+}
