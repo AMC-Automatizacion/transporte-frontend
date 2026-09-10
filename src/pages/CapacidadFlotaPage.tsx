@@ -133,7 +133,7 @@ const CapacidadFlotaPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           DAF
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Capacidad de flota
         </h1>
         <CamposCalculados

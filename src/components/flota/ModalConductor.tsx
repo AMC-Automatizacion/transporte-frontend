@@ -109,7 +109,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
       ancho="2xl"
       onCerrar={guardando ? undefined : onCancelar}
     >
-        <h3 className="mb-1 text-lg font-bold">
+        <h3 className="mb-1 text-lg font-semibold">
           {esAlta ? "Nuevo conductor" : `Editar a ${conductor.nombreCompleto}`}
         </h3>
         <p className="mb-4 text-xs text-base-content/70">

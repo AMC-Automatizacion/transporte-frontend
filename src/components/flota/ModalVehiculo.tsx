@@ -63,7 +63,7 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
     >
-        <h3 className="mb-1 text-lg font-bold">
+        <h3 className="mb-1 text-lg font-semibold">
           {vehiculo ? `Editar ${vehiculo.placa}` : "Nuevo vehículo"}
         </h3>
         <p className="mb-4 text-xs text-base-content/70">

@@ -68,7 +68,7 @@ const ModalMantenimiento: FC<ModalMantenimientoProps> = ({
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
     >
-      <h3 className="mb-1 text-lg font-bold">
+      <h3 className="mb-1 text-lg font-semibold">
         Mantenimiento de {vehiculo.placa}
       </h3>
       <p className="mb-4 text-xs text-base-content/70">
