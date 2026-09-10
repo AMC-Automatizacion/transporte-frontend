@@ -89,25 +89,21 @@ export const rolUser = {
   rolDmitInstructor: "DMIT_INSTRUCTOR",
   rolDaf: "DAF",
   rolDirector: "DIRECTOR",
-  rolFuncionario: "FUNCIONARIO",
   /*
    * ═══════════════════════════════════════════════════════════════════════════════
-   * LA ADMINISTRACIÓN SE REPARTIÓ EN TRES EL 2026-09-01.
+   * ADMINISTRADOR REVIVIDO COMO SUPER-ADMINISTRADOR. 2026-09-10.
    *
-   * `ADMINISTRADOR_DMIP` heredó **todo** lo que abría el antiguo `ADMINISTRADOR`; los
-   * otros dos se crearon sin accesos, porque el enumerado es la parte cara del cambio
-   * —exige migración en PostgreSQL— y añadirlos hoy evita repetirla.
+   * El negocio revirtió el retiro del 2026-09-01: `ADMINISTRADOR` vuelve como administrador
+   * GENERAL —ve **todo** el módulo de administración, incluida la flota— y por eso recupera
+   * su clave aquí. `ADMINISTRADOR_DMIP` conserva su alcance (todo menos flota) y los otros
+   * dos su reparto (`_DMIT` el personal de Instrucción, `_DAF` solo la flota).
    *
-   * NO HAY UNA CLAVE `rolAdministrador` A SECAS, Y ES DELIBERADO. Mientras existiera,
-   * cualquier pantalla nueva la escribiría por costumbre y volvería a comparar contra el
-   * rol vacío: el permiso pasaría en silencio, porque hoy nadie tiene ese rol y el `if`
-   * simplemente no se cumpliría. Al no existir el nombre, el error es de compilación.
-   *
-   * El valor `"ADMINISTRADOR"` sigue en el tipo de más arriba porque el servidor lo
-   * conserva en su enumerado —PostgreSQL no admite retirar un valor— y puede llegar en
-   * filas de auditoría antiguas, que hay que saber pintar.
+   * FUNCIONARIO SE RETIRÓ en el mismo cambio: se elimina la pantalla «Mis órdenes» y el rol
+   * de respaldo, así que ya no tiene clave. El valor sigue en el tipo de más arriba mientras
+   * el enumerado del servidor lo conserve, para saber pintar filas de auditoría antiguas.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
+  rolAdministrador: "ADMINISTRADOR",
   rolAdministradorDmip: "ADMINISTRADOR_DMIP",
   rolAdministradorDmit: "ADMINISTRADOR_DMIT",
   rolAdministradorDaf: "ADMINISTRADOR_DAF",

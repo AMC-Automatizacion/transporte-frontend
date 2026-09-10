@@ -3,57 +3,95 @@
  * Módulo: N/A
  * Feature: Iconografía
  * Archivo: iconos.spec.tsx
- * Responsabilidad: Que un nombre de icono que no existe no pase inadvertido.
+ * Responsabilidad: Que ninguna entrada del menú caiga en el respaldo ni repita figura.
  * Desarrollador: Jose Sosa
- * Fecha: 2026-08-27
+ * Fecha: 2026-08-27 · reescrita el 2026-09-03
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * ESTA PRUEBA EXISTE POR UN DEFECTO CONOCIDO Y DOCUMENTADO, NO POR PRECAUCIÓN.
+ * ESTA BATERÍA CAMBIÓ DE TRABAJO, Y CONVIENE DECIR POR QUÉ.
  *
- * `Iconos` recibe `nombre: string` en lugar del tipo de las claves del mapa, y cualquier
- * nombre que no esté cae en el respaldo `sinIcono`, que **pinta un signo de interrogación
- * sin registrar nada**. No falla la compilación, no falla el lint y no falla ninguna
- * prueba: la única señal es mirar la pantalla.
+ * Nació el 2026-08-27 para vigilar a mano un defecto conocido: `Iconos` recibía
+ * `nombre: string`, de modo que una errata no fallaba —caía en el respaldo `sinIcono` y
+ * **pintaba un interrogante sin registrar nada**—. Su cabecera decía «mientras eso siga
+ * así, cada icono nuevo trae aquí su línea».
  *
- * Es exactamente lo que le ocurre hoy al interruptor de tema del panel de perfil, que
- * pide `temaClaro` y `temaOscuro` y recibe dos interrogantes. Está reportado en la regla
- * 13 de `CLAUDE.md` y no corregido, porque tiparlo mueve la barra lateral entera.
+ * Eso dejó de ser así el 2026-09-03: `nombre` es `NombreIcono`, derivado de las claves
+ * del propio mapa, y `navigation.ts` declara su `icon` con ese mismo tipo. **La errata
+ * la dice ahora el compilador**, que es donde debía decirse. La prueba que comprobaba
+ * que un nombre inventado cae en el respaldo ya ni siquiera compila, y esa es la señal
+ * de que el problema se cerró en el sitio correcto.
  *
- * Mientras eso siga así, cada icono nuevo trae aquí su línea. No se prueba **cómo se ve**
- * el dibujo —eso es maquetado y se comprueba mirando—, se prueba que **no sea el
- * respaldo**, que es una decisión: o el icono dice lo suyo, o no dice nada.
+ * LO QUE EL COMPILADOR NO PUEDE DECIR, Y SE PRUEBA AQUÍ. Que un nombre exista no
+ * significa que informe. Dieciséis de las entradas del menú compartían la misma carpeta y
+ * todas compilaban perfectamente: la regla 13 —«un icono repetido no informa»— es
+ * semántica, no de tipos. Estas dos pruebas la sostienen recorriendo la navegación de
+ * verdad, no una lista copiada.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import Iconos from "./Iconos.tsx";
+import Iconos, { type NombreIcono } from "./Iconos.tsx";
+import {
+  shellNavigationItems,
+  type NavigationItem,
+} from "../../config/navigation.ts";
 
 /** El `data-icon` que FontAwesome deja en el SVG. Es el nombre real del dibujo. */
-const dibujoDe = (nombre: string | undefined): string | null => {
+const dibujoDe = (nombre: NombreIcono | undefined): string | null => {
   const { container } = render(<Iconos nombre={nombre} />);
 
   return container.querySelector("svg")?.getAttribute("data-icon") ?? null;
 };
 
-describe("un nombre de icono que no existe no debe pasar inadvertido", () => {
-  it("el respaldo es un interrogante, y por eso hay que vigilarlo", () => {
-    // Fija el hecho del que dependen las dos pruebas siguientes.
-    expect(dibujoDe("noExisteEsteIcono")).toBe("circle-question");
+/** Las diecisiete entradas, padres e hijas, en una sola lista. */
+const todasLasEntradas = (items: NavigationItem[]): NavigationItem[] =>
+  items.flatMap((item) => [item, ...todasLasEntradas(item.children ?? [])]);
+
+const ENTRADAS = todasLasEntradas(shellNavigationItems);
+
+describe("el menú lateral", () => {
+  /**
+   * ES LA QUE HABRÍA CANTADO EL DEFECTO DEL INTERRUPTOR DE TEMA. Un icono que no está en
+   * el mapa se dibuja como interrogante, y eso es lo que se veía en el panel de perfil.
+   */
+  it("ninguna entrada cae en el respaldo", () => {
+    const conInterrogante = ENTRADAS.filter(
+      (entrada) => dibujoDe(entrada.icon) === "circle-question",
+    ).map((entrada) => entrada.id);
+
+    expect(conInterrogante).toEqual([]);
   });
 
-  it("«eliminar» es un tacho de basura, no el respaldo", () => {
-    // Acompaña al rótulo «Eliminar» de P-02 y de las ausencias de P-07.
+  /**
+   * Y ÉSTA ES LA QUE DISCRIMINA. La anterior pasaba en verde cuando dieciséis entradas
+   * compartían `faFolderOpen`: existían todas, y ninguna decía nada.
+   */
+  it("cada entrada lleva su propia figura, sin repetir (regla 13)", () => {
+    const dibujos = ENTRADAS.map((entrada) => dibujoDe(entrada.icon));
+    const repetidos = dibujos.filter(
+      (dibujo, indice) => dibujos.indexOf(dibujo) !== indice,
+    );
+
+    expect(repetidos).toEqual([]);
+    expect(dibujos).toHaveLength(17);
+  });
+});
+
+describe("los iconos que se piden por su nombre", () => {
+  /** Los dos que faltaban hasta el 2026-09-03 y pintaban sendos interrogantes. */
+  it("el interruptor de tema tiene sol y luna, no interrogantes", () => {
+    expect(dibujoDe("temaClaro")).toBe("sun");
+    expect(dibujoDe("temaOscuro")).toBe("moon");
+  });
+
+  /** Acompaña al rótulo «Eliminar» de P-02 y de las ausencias de P-07. */
+  it("«eliminar» es un tacho de basura", () => {
     expect(dibujoDe("eliminar")).toBe("trash-can");
   });
 
-  it("«jornada» sigue teniendo figura propia", () => {
-    // Un icono repetido no informa (regla 13): P-13 no comparte el de documentación.
-    expect(dibujoDe("jornada")).toBe("table-list");
-  });
-
-  it("sin nombre cae en el respaldo, no revienta", () => {
+  it("sin nombre cae en el respaldo, y no revienta", () => {
     expect(dibujoDe(undefined)).toBe("circle-question");
   });
 });

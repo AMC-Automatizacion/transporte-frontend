@@ -57,10 +57,6 @@ const pintar = () =>
           path="/home/cuadro/matriz"
           element={<p>Matriz Consolidada</p>}
         />
-        <Route
-          path="/home/mis-ordenes"
-          element={<p>Mis órdenes</p>}
-        />
       </Routes>
     </MemoryRouter>,
   );
@@ -88,14 +84,6 @@ describe("/home lleva a la primera pantalla que el perfil abre", () => {
     pintar();
 
     expect(screen.getByText("Matriz Consolidada")).toBeInTheDocument();
-  });
-
-  it("el funcionario aterriza en sus órdenes", () => {
-    rolesActuales.rolCodes = ["FUNCIONARIO"];
-
-    pintar();
-
-    expect(screen.getByText("Mis órdenes")).toBeInTheDocument();
   });
 
   /**

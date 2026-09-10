@@ -178,3 +178,30 @@ export const hayFiltrosDePersonal = (filtros: FiltrosPersonal): boolean =>
       filtros.contrato ||
       filtros.estado,
   );
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * TURNO HEREDADO DE LA PRIMERA PERSONA (DEFAULT-FROM-FIRST). 2026-09-08.
+ *
+ * Al AGREGAR a alguien al operativo, su turno propio arranca copiando el de la PRIMERA
+ * persona ya asignada: un operativo casi siempre comparte horario, así que teclearlo una
+ * vez y heredarlo ahorra el trabajo repetido que el operador de central hace decenas de
+ * veces al día. Queda editable después. La primera persona no tiene de quién heredar, así
+ * que sale vacía —`horaInicio`/`horaFin` sin valor—, que es «Operativo» (hereda el del
+ * operativo).
+ *
+ * VIVE AQUÍ, EN UN SOLO SITIO, y no en cada página: P-01 (`agregarPersona`) y el adicional
+ * de P-06 (`OrdenesServicioPage`) construyen la lista igual, y dos copias de esta regla
+ * acabarían separándose. Es genérico —solo mira `horaInicio`/`horaFin`— para no atar la
+ * utilidad al tipo del componente.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const turnoDePrimera = <
+  T extends { horaInicio?: string; horaFin?: string },
+>(
+  agregadas: T[],
+): { horaInicio?: string; horaFin?: string } => {
+  const primera = agregadas[0];
+
+  return { horaInicio: primera?.horaInicio, horaFin: primera?.horaFin };
+};

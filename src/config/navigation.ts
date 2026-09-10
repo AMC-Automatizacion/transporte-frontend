@@ -8,13 +8,15 @@
  * Fecha: 2026-08-04
  */
 
+import type { NombreIcono } from "../components/common/Iconos.tsx";
 import { rolUser, type RolDepartamental } from "./env";
 
 export type NavigationItem = {
   id: string;
   label: string;
   path: string;
-  icon?: string;
+  /** Tipado, no cadena: una errata la dice el compilador (regla 13). */
+  icon?: NombreIcono;
   children?: NavigationItem[];
   requiredRole?: string;
   requiredPermissions?: string[];
@@ -40,21 +42,21 @@ export const shellNavigationItems: NavigationItem[] = [
     id: "cuadro",
     label: "Cuadro de Colores",
     path: "cuadro",
-    icon: "documentacion",
+    icon: "cuadro",
     defaultOpen: true,
     children: [
       {
         id: "cuadro-registro",
         label: "Registro de operativo",
         path: "cuadro/registro",
-        icon: "documentacion",
+        icon: "registro",
         allowedRoles: rolesDepartamentales,
       },
       {
         id: "cuadro-mis-operativos",
         label: "Mis operativos",
         path: "cuadro/mis-operativos",
-        icon: "documentacion",
+        icon: "misOperativos",
         allowedRoles: rolesDepartamentales,
       },
       /*
@@ -83,62 +85,58 @@ export const shellNavigationItems: NavigationItem[] = [
         id: "cuadro-transporte",
         label: "Asignación de transporte",
         path: "cuadro/transporte",
-        icon: "documentacion",
+        icon: "transporte",
         allowedRoles: [rolUser.rolDaf],
       },
       {
         id: "cuadro-jornada-conductores",
         label: "Jornada de los conductores",
         path: "cuadro/jornada-conductores",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolDaf, rolUser.rolDirector],
+        icon: "jornadaConductores",
+        // Solo la DAF desde el 2026-09-10: la Dirección queda con Matriz y Órdenes.
+        allowedRoles: [rolUser.rolDaf],
       },
       {
         id: "cuadro-capacidad",
         label: "Capacidad de flota",
         path: "cuadro/capacidad",
-        icon: "documentacion",
+        icon: "capacidad",
         allowedRoles: [rolUser.rolDaf],
       },
       {
         id: "cuadro-matriz",
         label: "Matriz Consolidada",
         path: "cuadro/matriz",
-        icon: "estadisticas",
+        icon: "matriz",
         allowedRoles: [rolUser.rolDirector],
       },
       {
         id: "cuadro-ordenes",
         label: "Órdenes de servicio",
         path: "cuadro/ordenes",
-        icon: "documentacion",
+        icon: "ordenes",
         allowedRoles: [rolUser.rolDirector],
       },
     ],
   },
   {
-    id: "mis-ordenes",
-    label: "Mis órdenes",
-    path: "mis-ordenes",
-    icon: "documentacion",
-    allowedRoles: [rolUser.rolFuncionario],
-  },
-  {
     id: "administracion",
     label: "Administración",
     path: "administracion",
-    icon: "documentacion",
+    icon: "administracion",
     defaultOpen: false,
-    allowedRoles: [rolUser.rolAdministradorDmip],
+    // El super-administrador general la ve entera; el grupo se habilita además por sus hijos.
+    allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
     children: [
       {
         id: "administracion-personal",
         label: "Personal y disponibilidad",
         path: "administracion/personal",
-        icon: "documentacion",
-        // Los dos administradores con personal a cargo. Cada uno ve el suyo: lo acota el
-        // servidor por dirección, no esta lista. Ver la nota en `routes.tsx`.
+        icon: "personal",
+        // Los dos administradores con personal a cargo, más el general. Cada uno ve el suyo:
+        // lo acota el servidor por dirección, no esta lista. Ver la nota en `routes.tsx`.
         allowedRoles: [
+          rolUser.rolAdministrador,
           rolUser.rolAdministradorDmip,
           rolUser.rolAdministradorDmit,
         ],
@@ -147,45 +145,54 @@ export const shellNavigationItems: NavigationItem[] = [
         id: "administracion-catalogos",
         label: "Catálogos del cuadro",
         path: "administracion/catalogos-cuadro",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        icon: "catalogos",
+        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-ventanas",
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        icon: "ventanas",
+        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-roles-auth",
         label: "Roles de Auth central",
         path: "administracion/roles-auth",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        icon: "rolesAuth",
+        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-usuarios",
         label: "Cuentas del cuadro",
         path: "administracion/usuarios",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDmip],
+        icon: "cuentas",
+        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
       },
       {
         id: "administracion-flota",
         label: "Conductores y vehículos",
         path: "administracion/flota",
-        icon: "documentacion",
-        // Las dos de la flota, solo `ADMINISTRADOR_DAF`. Ver la nota en `routes.tsx`:
-        // el menú y la ruta se comprueban por separado y tienen que decir lo mismo.
-        allowedRoles: [rolUser.rolAdministradorDaf],
+        icon: "flota",
+        // Las dos de la flota: el administrador de Vehículos, la DAF operativa y el
+        // super-administrador general (2026-09-10). Ver la nota en `routes.tsx`: el menú y
+        // la ruta se comprueban por separado y tienen que decir lo mismo.
+        allowedRoles: [
+          rolUser.rolAdministrador,
+          rolUser.rolAdministradorDaf,
+          rolUser.rolDaf,
+        ],
       },
       {
         id: "administracion-mantenimiento",
         label: "Mantenimiento de vehículos",
         path: "administracion/mantenimiento",
-        icon: "documentacion",
-        allowedRoles: [rolUser.rolAdministradorDaf],
+        icon: "mantenimiento",
+        allowedRoles: [
+          rolUser.rolAdministrador,
+          rolUser.rolAdministradorDaf,
+          rolUser.rolDaf,
+        ],
       },
     ],
   },

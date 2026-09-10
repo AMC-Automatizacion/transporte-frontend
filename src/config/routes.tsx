@@ -68,12 +68,12 @@ const MatrizConsolidadaPage = lazy(
   () => import("../pages/MatrizConsolidadaPage.tsx"),
 );
 
-// P-05 y P-06 · órdenes de servicio (M-26). Dos pantallas, dos perfiles opuestos: la
-// Dirección emite, el funcionario recibe únicamente la suya.
+// P-05 · órdenes de servicio (M-26). Las emite la Dirección. La contraparte P-06 «Mis
+// órdenes» (autoservicio del funcionario) se retiró con el rol FUNCIONARIO el 2026-09-10:
+// las órdenes se siguen generando por funcionario, pero ya no se consultan desde la app.
 const OrdenesServicioPage = lazy(
   () => import("../pages/OrdenesServicioPage.tsx"),
 );
-const MisOrdenesPage = lazy(() => import("../pages/MisOrdenesPage.tsx"));
 
 // P-07 · personal y disponibilidad (M-27).
 const AdminPersonalPage = lazy(() => import("../pages/AdminPersonalPage.tsx"));
@@ -164,12 +164,6 @@ export const pantallas = [
     roles: [rolUser.rolDirector],
   },
   {
-    path: "mis-ordenes",
-    titulo: "Mis órdenes",
-    modulo: "M-26",
-    roles: [rolUser.rolFuncionario],
-  },
-  {
     path: "administracion/personal",
     titulo: "Personal y disponibilidad",
     modulo: "M-27",
@@ -186,37 +180,42 @@ export const pantallas = [
       están acotados por dirección desde PER-09.
       ═══════════════════════════════════════════════════════════════════════════════
     */
-    roles: [rolUser.rolAdministradorDmip, rolUser.rolAdministradorDmit],
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDmip,
+      rolUser.rolAdministradorDmit,
+    ],
   },
   {
     path: "administracion/catalogos-cuadro",
     titulo: "Catálogos del cuadro",
     modulo: "M-28",
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/roles-auth",
     titulo: "Roles de Auth central",
     modulo: "M-31",
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/usuarios",
     titulo: "Cuentas del cuadro",
     modulo: "M-32",
-    roles: [rolUser.rolAdministradorDmip],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "cuadro/jornada-conductores",
     titulo: "Jornada de los conductores",
     modulo: "M-35",
-    roles: [rolUser.rolDaf, rolUser.rolDirector],
+    // Solo la DAF desde el 2026-09-10: la Dirección queda con Matriz y Órdenes.
+    roles: [rolUser.rolDaf],
   },
   {
     path: "cuadro/capacidad",
@@ -237,18 +236,26 @@ export const pantallas = [
       Vehículos, y salen los dos que las tenían — el `ADMINISTRADOR_DMIP` de las dos, y
       el `DAF` operativo del mantenimiento.
 
-      NADIE TIENE ESE ROL TODAVÍA, y por eso conviene decirlo aquí: hasta que una cuenta
-      lo reciba en «Cuentas del cuadro», estas dos entradas no las abre nadie. No es un
-      fallo de la ruta; es que el rol está creado y sin asignar.
+      DESDE EL 2026-09-10 LAS VEN TRES: el administrador de Vehículos (`ADMINISTRADOR_DAF`),
+      la DAF operativa (`DAF`) y el super-administrador general (`ADMINISTRADOR`). El negocio
+      devolvió la flota a la DAF operativa y sumó al administrador general.
       ═══════════════════════════════════════════════════════════════════════════════
     */
-    roles: [rolUser.rolAdministradorDaf],
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDaf,
+      rolUser.rolDaf,
+    ],
   },
   {
     path: "administracion/flota",
     titulo: "Conductores y vehículos",
     modulo: "M-33",
-    roles: [rolUser.rolAdministradorDaf],
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDaf,
+      rolUser.rolDaf,
+    ],
   },
 ] as const;
 
@@ -269,7 +276,6 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "cuadro/transporte": <AsignacionTransportePage />,
   "cuadro/matriz": <MatrizConsolidadaPage />,
   "cuadro/ordenes": <OrdenesServicioPage />,
-  "mis-ordenes": <MisOrdenesPage />,
   "administracion/personal": <AdminPersonalPage />,
   "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
   "administracion/ventanas": <AdminVentanasPage />,
