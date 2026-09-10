@@ -57,6 +57,9 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
       nombre: "YUNDA JESSICA",
       telefono: "97 969 0786",
       esResponsable: true,
+      // Ventana efectiva: heredan el horario del operativo (el caso normal).
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
     // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
     {
@@ -64,6 +67,8 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
       nombre: "CAMPAÑA JUAN",
       telefono: null,
       esResponsable: false,
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
   ],
   zonales: ["DMQ"],
@@ -291,6 +296,8 @@ describe("la jornada agrupa la fila por persona", () => {
                 nombre: "YUNDA JESSICA",
                 telefono: "97 969 0786",
                 esResponsable: true,
+                horaInicio: "18:00",
+                horaFin: "23:30",
               },
             ],
           }),

@@ -52,6 +52,14 @@ export interface FilaMatriz {
     nombre: string;
     telefono: string | null;
     esResponsable: boolean;
+    /**
+     * Ventana EFECTIVA de la persona (2026-09-08): su turno propio si lo tiene, o el del
+     * operativo si no. El servidor la resuelve (`fila.horaInicio ?? operativo.horaInicio`).
+     * Cuando difieren entre personas, la tabla pinta el horario por persona en vez del
+     * único del operativo.
+     */
+    horaInicio: string;
+    horaFin: string;
   }[];
   zonales: string[];
   puntoEncuentro: string;
@@ -59,7 +67,8 @@ export interface FilaMatriz {
   instituciones: string[];
   conductor: string | null;
   placa: string | null;
-  observaciones: string | null;
+  /** Notas del operativo (bitácora, 2026-09-09): los textos, en orden. La matriz las pinta separadas. */
+  observaciones: string[];
   estadoTransporte: EstadoTransporte;
   esNocturno: boolean;
   alertas: Alerta[];

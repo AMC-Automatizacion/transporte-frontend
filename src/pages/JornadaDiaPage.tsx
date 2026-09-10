@@ -59,6 +59,7 @@ import { JornadaService } from "../services/jornada.service.ts";
 import { NOMBRE_AREA } from "../utils/personal.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { conDiaYMesEnMayuscula } from "../utils/texto.util.ts";
 
 /** Los roles bajo los que opera esta pantalla. Hoy es uno. */
 const ROLES_DE_LA_PANTALLA = [rolUser.rolDmitInstructor] as const;
@@ -191,7 +192,7 @@ const JornadaDiaPage = () => {
           <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
             DMIT Instrucción
           </p>
-          <h1 className="page-heading-title text-2xl font-semibold">
+          <h1 className="page-heading-title">
             Jornada del Día
           </h1>
           <p className="page-heading-subtitle text-sm">
@@ -232,7 +233,7 @@ const JornadaDiaPage = () => {
             {cabecera.ordenTrabajo}
           </span>
           <span className="badge badge-ghost badge-sm">
-            {cabecera.fechaNatural}
+            {conDiaYMesEnMayuscula(cabecera.fechaNatural)}
           </span>
           <span className="badge badge-ghost badge-sm">
             Semana {cabecera.nroSemana} de {cabecera.anioSemana}

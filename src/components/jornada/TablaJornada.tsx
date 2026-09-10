@@ -39,6 +39,7 @@ import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
+import { comoHorario } from "../../utils/horario.util.ts";
 
 /** Las doce columnas del cuadro, más la de acciones. */
 const COLUMNAS = [
@@ -189,9 +190,28 @@ const Fila: FC<{
   const personas =
     fila.personal.length > 0
       ? fila.personal
-      : [{ funcionarioId: 0, nombre: "", telefono: null, esResponsable: false }];
+      : [
+          {
+            funcionarioId: 0,
+            nombre: "",
+            telefono: null,
+            esResponsable: false,
+            horaInicio: "",
+            horaFin: "",
+          },
+        ];
 
   const abarca = personas.length > 1 ? personas.length : undefined;
+
+  // HORARIO POR PERSONA cuando los turnos difieren (2026-09-08); si todas heredan el del
+  // operativo, el marcado queda idéntico al de antes.
+  const horarioPorPersona =
+    fila.personal.length > 1 &&
+    fila.personal.some(
+      (p) =>
+        p.horaInicio !== fila.personal[0].horaInicio ||
+        p.horaFin !== fila.personal[0].horaFin,
+    );
 
   return (
     <>
@@ -201,13 +221,22 @@ const Fila: FC<{
           className="hover:bg-info/10"
         >
           {indice === 0 && (
-            <>
-              <td
-                className="px-3 py-1 align-top font-mono text-xs font-semibold"
-                rowSpan={abarca}
-              >
-                {fila.identificador}
-              </td>
+            <td
+              className="px-3 py-1 align-top font-mono text-xs font-semibold"
+              rowSpan={abarca}
+            >
+              {fila.identificador}
+            </td>
+          )}
+          {horarioPorPersona ? (
+            <td className="px-3 py-1 align-top">
+              {comoHorario(persona.horaInicio, persona.horaFin)}
+              {indice === 0 && fila.esNocturno && (
+                <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+              )}
+            </td>
+          ) : (
+            indice === 0 && (
               <td
                 className="px-3 py-1 align-top"
                 rowSpan={abarca}
@@ -219,7 +248,7 @@ const Fila: FC<{
                   </span>
                 )}
               </td>
-            </>
+            )
           )}
 
           {/*

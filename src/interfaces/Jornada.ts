@@ -59,6 +59,9 @@ export interface FilaJornada {
     nombre: string;
     telefono: string | null;
     esResponsable: boolean;
+    /** Ventana efectiva de la persona (su turno propio o el del operativo). 2026-09-08. */
+    horaInicio: string;
+    horaFin: string;
   }[];
   zonales: string[];
   puntoEncuentro: string;
