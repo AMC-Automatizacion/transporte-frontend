@@ -164,6 +164,19 @@ const desactivar = async (
 };
 
 /**
+ * `POST /administracion/personal/:id/reactivar`. Reingreso: la ficha vuelve al maestro.
+ *
+ * Es la vuelta de la baja. No borra ni pide confirmación —es reversible—; el servidor
+ * comprueba que quien reactiva alcanza la dirección de la ficha, igual que en la baja.
+ */
+const reactivar = async (id: number): Promise<Funcionario> => {
+  const { data } = await httpClient.post<Funcionario>(
+    `/administracion/personal/${id}/reactivar`,
+  );
+  return data;
+};
+
+/**
  * `GET /administracion/directorio`. Solo el ADMINISTRADOR.
  *
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -232,6 +245,7 @@ export const PersonalService = {
   crear,
   actualizar,
   desactivar,
+  reactivar,
   listarAusencias,
   registrarAusencia,
   retirarAusencia,

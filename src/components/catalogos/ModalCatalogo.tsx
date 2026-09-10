@@ -60,7 +60,7 @@ const ModalCatalogo = <T extends Record<string, unknown>>({
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
     >
-        <h3 className="mb-4 text-lg font-bold">{titulo}</h3>
+        <h3 className="mb-4 text-lg font-semibold">{titulo}</h3>
 
         {aviso && (
           <div

@@ -516,6 +516,31 @@ const AdminPersonalPage = () => {
     }
   }, [porDarDeBaja, cargar]);
 
+  /**
+   * Reingreso. No pide confirmación —es reversible y no destruye nada—; la baja sí,
+   * porque advierte de que el histórico obliga a conservar la ficha. El servidor
+   * comprueba el alcance, igual que en la baja.
+   */
+  const reactivar = useCallback(
+    async (funcionario: Funcionario) => {
+      setProcesando(true);
+      setAviso(null);
+      try {
+        await PersonalService.reactivar(funcionario.id);
+        setExito(
+          `${funcionario.apellidos} ${funcionario.nombres} vuelve al maestro.`,
+        );
+        await cargar();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [cargar],
+  );
+
   const filtrando = hayFiltrosDePersonal(filtros);
 
   return (
@@ -524,7 +549,7 @@ const AdminPersonalPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           Administración
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Personal y disponibilidad
         </h1>
         <p className="page-heading-subtitle text-sm">
@@ -676,6 +701,7 @@ const AdminPersonalPage = () => {
                 setAvisoFicha(null);
               }}
               onDarDeBaja={setPorDarDeBaja}
+              onReactivar={(funcionario) => void reactivar(funcionario)}
               puedeAdministrar={puedeAdministrar}
               mensajeVacio={
                 cargando

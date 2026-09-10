@@ -93,7 +93,13 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
                   {usuario.roles.map((rol) => (
                     <span
                       key={rol}
-                      className="badge badge-outline badge-sm"
+                      /*
+                        `.badge` es de alto fijo: un nombre de rol largo —«DMIP · Unidad de
+                        Operativos»— envolvía y rebosaba la píldora, encimándose con la de al
+                        lado. `h-auto max-w-full py-1` deja que la píldora crezca en alto y
+                        contenga su texto en varias líneas dentro del ancho de la columna.
+                      */
+                      className="badge badge-outline badge-sm h-auto max-w-full py-1"
                     >
                       {nombreDe(rol)}
                     </span>

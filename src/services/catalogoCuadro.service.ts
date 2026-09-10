@@ -20,11 +20,13 @@ import type {
   AreasDeFormulario,
   ActualizarPunto,
   ActualizarTipoControl,
+  ActualizarZonal,
   BajaCatalogo,
   CatalogosFormulario,
   CrearInstitucion,
   CrearPunto,
   CrearTipoControl,
+  CrearZonal,
   EstadoVentana,
   Formulario,
   Institucion,
@@ -66,8 +68,14 @@ const obtenerPuntos = async (
 };
 
 /** `GET /zonales`. Las once filas: las diez zonales más el ámbito distrital. */
-const listarZonales = async (): Promise<Zonal[]> => {
-  const { data } = await httpClient.get<Zonal[]>("/zonales");
+/**
+ * `GET /zonales`. Por omisión solo las vigentes; `incluirInactivas` trae también las
+ * desactivadas, que es lo que P-08 necesita para poder reactivarlas.
+ */
+const listarZonales = async (incluirInactivas = false): Promise<Zonal[]> => {
+  const { data } = await httpClient.get<Zonal[]>("/zonales", {
+    params: incluirInactivas ? { incluirInactivas: "true" } : undefined,
+  });
   return data;
 };
 
@@ -133,6 +141,36 @@ const actualizarPunto = async (
 const desactivarPunto = async (id: number): Promise<BajaCatalogo> => {
   const { data } = await httpClient.delete<BajaCatalogo>(
     `/administracion/catalogos/puntos/${id}`,
+  );
+  return data;
+};
+
+/**
+ * Alta de zonal. El código lo autogenera el servidor del nombre; aquí solo viaja el
+ * nombre. La reactivación es un `PUT` con `activo: true`, como en los demás catálogos.
+ */
+const crearZonal = async (zonal: CrearZonal): Promise<Zonal> => {
+  const { data } = await httpClient.post<Zonal>(
+    "/administracion/catalogos/zonales",
+    zonal,
+  );
+  return data;
+};
+
+const actualizarZonal = async (
+  id: number,
+  cambios: ActualizarZonal,
+): Promise<Zonal> => {
+  const { data } = await httpClient.put<Zonal>(
+    `/administracion/catalogos/zonales/${id}`,
+    cambios,
+  );
+  return data;
+};
+
+const desactivarZonal = async (id: number): Promise<BajaCatalogo> => {
+  const { data } = await httpClient.delete<BajaCatalogo>(
+    `/administracion/catalogos/zonales/${id}`,
   );
   return data;
 };
@@ -214,13 +252,33 @@ const reemplazarAreas = async (
   return data;
 };
 
+/**
+ * `GET /administracion/catalogos/:codigo`. PV-36.
+ *
+ * Como `obtenerCatalogos`, pero INCLUYE LOS DESACTIVADOS, con su bandera `activo`, para
+ * poder reactivarlos. Es solo de P-08: el registro de operativos usa `obtenerCatalogos`,
+ * que filtra lo vigente. Reactivar es un `PUT` con `activo: true` de los que ya existen.
+ */
+const obtenerCatalogosAdmin = async (
+  codigo: string,
+): Promise<CatalogosFormulario> => {
+  const { data } = await httpClient.get<CatalogosFormulario>(
+    `/administracion/catalogos/${codigo}`,
+  );
+  return data;
+};
+
 export const CatalogoCuadroService = {
   listarPermitidos,
   reemplazarAreas,
   obtenerCatalogos,
+  obtenerCatalogosAdmin,
   obtenerPuntos,
   listarZonales,
   obtenerMiVentana,
+  crearZonal,
+  actualizarZonal,
+  desactivarZonal,
   crearPunto,
   actualizarPunto,
   desactivarPunto,

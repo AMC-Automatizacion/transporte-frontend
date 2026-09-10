@@ -144,7 +144,7 @@ const ModalDirectorioAuth: FC<ModalDirectorioAuthProps> = ({
           Los datos que Auth conoce llegan al formulario; el área, el tipo de
           contrato y el teléfono se completan allí.
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/*
             EL RECUENTO SIGUE AL FILTRO, desde el 2026-08-31. Antes decía siempre cuántas
             personas del directorio no tienen ficha, un número fijo que no cambiaba al
@@ -299,18 +299,31 @@ const ModalDirectorioAuth: FC<ModalDirectorioAuthProps> = ({
                     {fila.roles.map((rol) => (
                       <span
                         key={rol}
-                        className="badge badge-outline badge-xs"
+                        /* `min-w-0` + `truncate`: un rol largo de Auth se recorta en la
+                           columna del modal en vez de desbordarla; valor íntegro en `title`. */
+                        className="badge badge-outline badge-xs min-w-0 max-w-full"
+                        title={rol}
                       >
-                        {rol}
+                        <span className="min-w-0 truncate">{rol}</span>
                       </span>
                     ))}
                     {/* La sigla NO va sola: `IT` no significa nada para quien no conoce
                         la nomenclatura de Auth. Regla 6. */}
                     {fila.inspector && (
-                      <span className="badge badge-info badge-xs">
-                        {NOMBRE_TIPO_INSPECTOR[fila.inspector.tipo] ??
-                          fila.inspector.tipo}
-                        {fila.inspector.zonal ? ` · ${fila.inspector.zonal}` : ""}
+                      <span
+                        /* Lleva el nombre de zonal (dato de longitud libre) tras el tipo;
+                           `min-w-0` + `truncate` para que se recorte en vez de desbordar. */
+                        className="badge badge-info badge-xs min-w-0 max-w-full"
+                        title={`${
+                          NOMBRE_TIPO_INSPECTOR[fila.inspector.tipo] ??
+                          fila.inspector.tipo
+                        }${fila.inspector.zonal ? ` · ${fila.inspector.zonal}` : ""}`}
+                      >
+                        <span className="min-w-0 truncate">
+                          {NOMBRE_TIPO_INSPECTOR[fila.inspector.tipo] ??
+                            fila.inspector.tipo}
+                          {fila.inspector.zonal ? ` · ${fila.inspector.zonal}` : ""}
+                        </span>
                       </span>
                     )}
                   </div>

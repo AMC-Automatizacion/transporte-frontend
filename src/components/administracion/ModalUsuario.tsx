@@ -133,10 +133,14 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
       etiqueta={esAlta ? "Nueva cuenta" : `Cuenta de ${usuario.nombre}`}
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
+      /*
+        CABECERA INSTITUCIONAL, como el resto de los modales (p. ej. `ModalFuncionario`).
+        Antes esta ventana no pasaba `titulo`: tarjeta blanca plana con el título repetido
+        en un `<h3>` del cuerpo. Ahora se reconoce como las demás.
+      */
+      antetitulo="Cuenta de acceso"
+      titulo={esAlta ? "Nueva cuenta" : `Editar cuenta de ${usuario.nombre}`}
     >
-        <h3 className="mb-1 text-lg font-bold">
-          {esAlta ? "Nueva cuenta" : "Editar cuenta"}
-        </h3>
         <p className="mb-4 text-xs text-base-content/70">
           Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la
           identidad; esta cuenta decide el perfil dentro del módulo.
@@ -171,9 +175,14 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
                 placeholder="nombre.apellido@quito.gob.ec"
               />
             ) : (
-              // Llave natural de la cuenta: no se edita.
-              <span className="badge badge-ghost badge-sm w-fit">
-                {usuario.correo}
+              // Llave natural de la cuenta: no se edita. `min-w-0` + `truncate` para que
+              // un correo largo se recorte dentro de la columna del modal en vez de
+              // estirar el distintivo; el valor completo queda en el `title`.
+              <span
+                className="badge badge-ghost badge-sm min-w-0 max-w-full"
+                title={usuario.correo}
+              >
+                <span className="min-w-0 truncate">{usuario.correo}</span>
               </span>
             )}
           </div>
@@ -195,12 +204,12 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="Apellidos Nombres"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Es el nombre que se muestra en la barra superior. Auth no lo
-                envía, así que se escribe aquí.
-              </span>
-            </span>
+            {/* `<p>` y no `<span className="label">`: `.label` es `white-space: nowrap`
+                y desbordaba estas líneas largas. */}
+            <p className="mt-1 text-xs text-base-content/70">
+              Es el nombre que se muestra en la barra superior. Auth no lo
+              envía, así que se escribe aquí.
+            </p>
           </div>
 
           {/* CASILLAS Y NO UN <select multiple>: con selección múltiple nativa hacen
@@ -219,22 +228,25 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
                 >
                   <input
                     type="checkbox"
-                    className="checkbox checkbox-sm"
+                    className="checkbox checkbox-sm shrink-0"
                     checked={roles.includes(codigo)}
                     onChange={() => alternar(codigo)}
                     disabled={guardando}
                   />
-                  <span className="label-text">{nombreDe(codigo)}</span>
+                  {/* `.label` es `white-space: nowrap`: un nombre de rol largo —«DMIP ·
+                      Inspecciones Técnicas y Administración DMIP»— se salía de la ventana.
+                      `whitespace-normal min-w-0` deja que la etiqueta envuelva. */}
+                  <span className="label-text min-w-0 whitespace-normal">
+                    {nombreDe(codigo)}
+                  </span>
                 </label>
               ))}
             </div>
 
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Puede elegir varios: esta persona verá la unión de los
-                formularios de todos ellos.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Puede elegir varios: esta persona verá la unión de los
+              formularios de todos ellos.
+            </p>
 
             {roles.length === 0 && (
               <div
@@ -281,12 +293,10 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="ffnavarrete"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Es la llave del ingreso: el canje busca esta cuenta por ese
-                usuario. Si queda vacío, esta persona no podrá entrar.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Es la llave del ingreso: el canje busca esta cuenta por ese
+              usuario. Si queda vacío, esta persona no podrá entrar.
+            </p>
           </div>
 
           <div className="form-control w-full">
@@ -306,13 +316,11 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="0000000000"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Enlaza con el maestro de personal para que reciba sus órdenes de
-                servicio. Déjelo vacío si esta persona no sale a operativos:
-                Dirección y administración no reciben ninguna.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Enlaza con el maestro de personal para que reciba sus órdenes de
+              servicio. Déjelo vacío si esta persona no sale a operativos:
+              Dirección y administración no reciben ninguna.
+            </p>
 
             {/*
               ═══════════════════════════════════════════════════════════════════

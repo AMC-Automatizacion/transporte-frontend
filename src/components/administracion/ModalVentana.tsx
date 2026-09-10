@@ -90,7 +90,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
     >
-        <h3 className="mb-1 text-lg font-bold">
+        <h3 className="mb-1 text-lg font-semibold">
           Ventana de {nombreDe(ventana.rol)}
         </h3>
         <p className="mb-4 text-xs text-base-content/70">

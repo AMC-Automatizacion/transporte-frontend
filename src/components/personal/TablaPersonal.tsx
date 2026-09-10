@@ -45,6 +45,8 @@ type TablaPersonalProps = {
   onSeleccionar: (funcionario: Funcionario) => void;
   onEditar: (funcionario: Funcionario) => void;
   onDarDeBaja: (funcionario: Funcionario) => void;
+  /** Reingreso de una ficha desactivada. Sin él, las inactivas no se pueden readmitir. */
+  onReactivar?: (funcionario: Funcionario) => void;
   /**
    * Si quien mira administra el maestro. Falso para los tres roles departamentales, que
    * desde el 2026-08-27 consultan la ficha y anotan ausencias, pero no editan ni dan de
@@ -66,6 +68,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onSeleccionar,
   onEditar,
   onDarDeBaja,
+  onReactivar,
   puedeAdministrar,
   mensajeVacio,
 }) => (
@@ -189,22 +192,34 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       <Iconos nombre="ausencias" />
                       Ausencias
                     </button>
-                    {puedeAdministrar && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs text-error"
-                        onClick={() => onDarDeBaja(funcionario)}
-                        disabled={!funcionario.activo}
-                        title={
-                          funcionario.activo
-                            ? undefined
-                            : "Esta ficha ya está fuera del maestro."
-                        }
-                      >
-                        <Iconos nombre="eliminar" />
-                        Dar de baja
-                      </button>
-                    )}
+                    {puedeAdministrar &&
+                      (funcionario.activo ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs text-error"
+                          onClick={() => onDarDeBaja(funcionario)}
+                        >
+                          <Iconos nombre="eliminar" />
+                          Dar de baja
+                        </button>
+                      ) : (
+                        /*
+                          REINGRESO. La misma columna que da de baja es la que readmite:
+                          la ficha desactivada vuelve al maestro con su historial intacto.
+                          El icono es un giro de vuelta y el color pasa a `success` —lo que
+                          estaba fuera se readmite—. Antes aquí el botón se deshabilitaba y
+                          la ficha inactiva quedaba atascada.
+                        */
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs text-success"
+                          onClick={() => onReactivar?.(funcionario)}
+                          disabled={!onReactivar}
+                        >
+                          <Iconos nombre="activar" />
+                          Reactivar
+                        </button>
+                      ))}
                   </div>
                 </td>
               </tr>

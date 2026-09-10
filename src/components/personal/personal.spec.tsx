@@ -148,21 +148,41 @@ describe("caso 4 · el funcionario inactivo se atenúa Y se rotula", () => {
     expect(within(fila).getByText("Inactivo")).toBeInTheDocument();
   });
 
-  it("no se puede volver a dar de baja a quien ya lo está, y se dice por qué", () => {
+  /**
+   * ANTES ESTE BOTÓN SE DESHABILITABA Y LA FICHA INACTIVA QUEDABA ATASCADA. Desde el
+   * reingreso, la fila desactivada ofrece «Reactivar» en su lugar, no «Dar de baja».
+   */
+  it("la ficha inactiva ofrece «Reactivar», no «Dar de baja»", () => {
     render(
       <TablaPersonal
         {...propiedades}
         personal={[funcionario({ activo: false })]}
         ausencias={{ 1: [] }}
+        onReactivar={vi.fn()}
       />,
     );
 
-    const boton = screen.getByRole("button", { name: "Dar de baja" });
+    expect(
+      screen.getByRole("button", { name: "Reactivar" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dar de baja" })).toBeNull();
+  });
 
-    expect(boton).toBeDisabled();
-    expect(boton).toHaveAttribute(
-      "title",
-      "Esta ficha ya está fuera del maestro.",
+  it("reactivar entrega la ficha, para readmitirla por su identificador", async () => {
+    const reactivar = vi.fn();
+
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario({ activo: false })]}
+        ausencias={{ 1: [] }}
+        onReactivar={reactivar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
+    expect(reactivar).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, activo: false }),
     );
   });
 

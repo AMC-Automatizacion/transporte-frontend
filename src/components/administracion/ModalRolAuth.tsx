@@ -83,10 +83,16 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
       etiqueta={esAlta ? "Nueva correspondencia" : `Correspondencia ${rolAuth.idAuth}`}
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
+      /*
+        CABECERA INSTITUCIONAL, como el resto de los modales (p. ej. `ModalFuncionario`).
+        Antes esta ventana no pasaba `titulo`, así que caía en la tarjeta blanca plana y
+        repetía el título en un `<h3>` del cuerpo: no se reconocía como las demás.
+      */
+      antetitulo="Homologación de roles"
+      titulo={
+        esAlta ? "Nueva correspondencia" : `Editar correspondencia ${rolAuth.idAuth}`
+      }
     >
-        <h3 className="mb-1 text-lg font-bold">
-          {esAlta ? "Nueva correspondencia" : "Editar correspondencia"}
-        </h3>
         <p className="mb-4 text-xs text-base-content/70">
           Declara a qué rol del Cuadro de Colores corresponde un rol de Auth
           central. No crea roles nuevos del cuadro: eso exige definir sus
@@ -126,12 +132,15 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                 {rolAuth.idAuth}
               </span>
             )}
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                El número que Auth central asigna al rol. Es la llave, y no
-                cambia aunque alguien edite el nombre allí.
-              </span>
-            </span>
+            {/*
+              El texto de ayuda va en un `<p>`, no en `<span className="label">`: la clase
+              `label` de daisyUI es `white-space: nowrap` y hacía que esta línea larga se
+              saliera de la ventana. Un párrafo envuelve con naturalidad.
+            */}
+            <p className="mt-1 text-xs text-base-content/70">
+              El número que Auth central asigna al rol. Es la llave, y no
+              cambia aunque alguien edite el nombre allí.
+            </p>
           </div>
 
           <div className="form-control w-full">

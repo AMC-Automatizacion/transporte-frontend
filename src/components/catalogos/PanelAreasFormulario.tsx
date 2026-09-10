@@ -132,7 +132,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
                 disabled={procesando || cargando}
                 onChange={() => alternar(area)}
               />
-              <span className="label-text">
+              <span className="label-text min-w-0">
                 {NOMBRE_AREA[area]}
                 {/*
                   Regla 6: la marca de compartida va en palabras, no en un color ni en
