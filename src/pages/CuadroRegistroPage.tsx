@@ -686,9 +686,11 @@ const CuadroRegistroPage = () => {
         // El teléfono lo resuelve el servidor al asignar (RN-34): aquí todavía no se
         // conoce, y **no se inventa**.
         telefono: null,
-        // El área decide si se puede generar VARIOS operativos (2026-09-09): una sola persona
-        // de Inspector General, Técnico u Operativos habilita el contador.
+        // El área se conserva para mostrarla/filtrarla (ya no gobierna la cantidad).
         area: persona.area,
+        // Cantidad de operativos por persona (2026-09-10): arranca en 1. Solo el formulario 8
+        // la deja subir; cada persona genera sus propios N operativos independientes.
+        cantidad: 1,
         // DEFAULT-FROM-FIRST: el turno arranca heredando el de la primera asignada; la
         // primera queda vacía = «Operativo». Editable después en la bandeja.
         ...turnoDePrimera(actuales),
@@ -717,6 +719,24 @@ const CuadroRegistroPage = () => {
                 horaInicio: horaInicio || undefined,
                 horaFin: horaFin || undefined,
               }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
+
+  /**
+   * Fija la cantidad de operativos de una persona (2026-09-10). Solo en el formulario 8:
+   * cada persona genera sus propios N operativos independientes, con su horario dividido en N.
+   * Se acota a [1, 50]; el servidor reafirma el tope por persona.
+   */
+  const cambiarCantidadPersona = useCallback(
+    (funcionarioId: number, cantidad: number) => {
+      setPersonalAgregado((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? { ...persona, cantidad }
             : persona,
         ),
       );
@@ -948,16 +968,24 @@ const CuadroRegistroPage = () => {
             funcionarioId: persona.funcionarioId,
             horaInicio: persona.horaInicio || undefined,
             horaFin: persona.horaFin || undefined,
+            // CANTIDAD POR PERSONA (2026-09-10), solo en el formulario 8: cada persona genera
+            // SUS PROPIOS N operativos independientes, con su horario dividido en N. Solo viaja
+            // cuando es >1, para no ensuciar el resto; el servidor lo exige atado al formulario.
+            cantidad: (persona.cantidad ?? 1) > 1 ? persona.cantidad : undefined,
           })),
           observaciones: valores.observaciones || undefined,
-          // VARIOS OPERATIVOS DE UN REGISTRO (2026-09-09). Una persona puede atender varios
-          // en el mismo turno: el servidor genera N copias idénticas con identificadores
-          // consecutivos. Por defecto 1; solo viaja cuando se pidieron más.
-          cantidad: valores.cantidad > 1 ? valores.cantidad : undefined,
         });
 
         const ultimo = operativo;
-        const generados = valores.cantidad > 1 ? valores.cantidad : 1;
+        // Cuántos operativos se generaron. En el formulario 8, la SUMA de las cantidades por
+        // persona (cada persona genera sus propios N); en el resto, uno solo con todo el
+        // personal. Con más de uno, el servidor devuelve solo el PRIMERO.
+        const generados = catalogos.catalogos?.variosPorPersona
+          ? personalAgregado.reduce(
+              (suma, persona) => suma + (persona.cantidad ?? 1),
+              0,
+            )
+          : 1;
 
         // CON UNO SOLO, ARRIBA Y SIN VOLVER A CONSULTAR: el servidor devuelve el operativo
         // completo y anteponerlo es lo que hace que quien encadena registros vea el suyo sin
@@ -974,7 +1002,7 @@ const CuadroRegistroPage = () => {
         // identificador —los demás son consecutivos— para que se sepa de dónde arranca el lote.
         const registrado =
           generados > 1
-            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: el horario de la persona se repartió en ${generados} tramos. Puede ajustarlos con «Editar».`
+            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: cada persona atiende los suyos con su horario repartido en tramos. Puede ajustarlos con «Editar».`
             : `Operativo ${ultimo.identificador} registrado.`;
 
         // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
@@ -1592,11 +1620,16 @@ const CuadroRegistroPage = () => {
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}
                     /*
-                      «GENERAR VARIOS OPERATIVOS» SOLO EN EL ALTA (2026-09-09). Editar un
-                      operativo no genera copias, así que en corrección no se ofrece el
-                      contador. Este bloque ya excluye el aporte (`!esAporte`).
+                      «CANTIDAD DE OPERATIVOS» POR PERSONA, SOLO EN EL ALTA DEL FORMULARIO QUE LO
+                      ADMITE (form 8, `variosPorPersona`). 2026-09-10. En edición no se generan
+                      copias; este bloque ya excluye el aporte (`!esAporte`). Cada persona genera
+                      sus propios operativos: el handler fija la cantidad de cada una.
                     */
-                    permiteCantidad={!enEdicion}
+                    permiteCantidadPorPersona={
+                      !enEdicion &&
+                      (catalogos.catalogos?.variosPorPersona ?? false)
+                    }
+                    onCambiarCantidadPersona={cambiarCantidadPersona}
                   />
                 </>
               )}

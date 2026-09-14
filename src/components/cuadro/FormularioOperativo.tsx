@@ -106,10 +106,7 @@ import { useEffect, useMemo, useRef, type FC, type Ref } from "react";
 import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
-import type {
-  AreaPersonal,
-  CatalogosFormulario,
-} from "../../interfaces/Formulario.ts";
+import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { ObservacionOperativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
@@ -127,19 +124,6 @@ import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
-
-/**
- * Áreas cuyo personal puede atender VARIOS operativos en el mismo turno (2026-09-09).
- *
- * Inspector General, Inspector Técnico y Unidad de Operativos. Instrucción NO: su gente no
- * multiplica el operativo. Es la misma lista que el servidor exige (`AREAS_QUE_MULTIPLICAN`);
- * aquí solo decide si el contador de cantidad se habilita.
- */
-const AREAS_QUE_MULTIPLICAN: ReadonlySet<AreaPersonal> = new Set([
-  "GENERAL",
-  "TECNICO",
-  "OPERATIVOS",
-]);
 
 /**
  * Los errores del formulario, más el del personal.
@@ -208,11 +192,6 @@ const CAMPOS_DEL_FORMULARIO: ReadonlyArray<{
   { campo: "tipoLibre", nombre: "tipo de control adicional", id: "tipoLibre" },
   { campo: "institucionesIds", nombre: "instituciones", id: "instituciones" },
   { campo: "observaciones", nombre: "observaciones", id: "observaciones" },
-  // Solo se pinta en el alta (`permiteCantidad`); en edición no hay control con este `id`
-  // y `getElementById` no encuentra nada, así que el foco no salta a un campo ausente. El
-  // valor por omisión (1) es válido, de modo que nunca aparece en el resumen salvo que se
-  // teclee 0 o más de 50.
-  { campo: "cantidad", nombre: "cantidad de operativos", id: "cantidadOperativos" },
 ];
 
 /**
@@ -333,27 +312,6 @@ const ReporteroDeValores: FC<{
   useEffect(() => {
     onValoresCambian(values);
   }, [values, onValoresCambian]);
-
-  return null;
-};
-
-/**
- * Devuelve la cantidad a 1 cuando el contador se deshabilita (2026-09-09).
- *
- * Sin esto, subir la cantidad a 3 con una persona y luego agregar una segunda —que deshabilita
- * el contador— dejaría el 3 escondido en Formik y viajaría en el envío. Al perder la
- * habilitación se repone a 1, que es lo único que el servidor admite en ese caso.
- *
- * NO PINTA NADA, como los demás ayudantes: vive dentro de `<Formik>` por su contexto.
- */
-const AjusteDeCantidad: FC<{ habilitada: boolean }> = ({ habilitada }) => {
-  const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
-
-  useEffect(() => {
-    if (!habilitada && values.cantidad !== 1) {
-      void setFieldValue("cantidad", 1);
-    }
-  }, [habilitada, values.cantidad, setFieldValue]);
 
   return null;
 };
@@ -488,20 +446,17 @@ type FormularioOperativoProps = {
   onValoresCambian?: (valores: ValoresOperativo) => void;
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
-   * «GENERAR VARIOS OPERATIVOS» · SOLO EN EL ALTA. 2026-09-09.
+   * «CANTIDAD DE OPERATIVOS» POR PERSONA · SOLO EN EL FORMULARIO QUE LO ADMITE (form 8). 2026-09-10.
    *
-   * Una persona puede atender varios operativos en el mismo turno, así que el operador
-   * puede pedir N copias idénticas con identificadores consecutivos (`CrearOperativo.cantidad`).
-   * Se pinta un contador junto al personal —donde vive el horario— con **un solo valor para
-   * todo el registro**, no por persona: las N copias comparten personal y horario y solo se
-   * diferencian en el identificador.
-   *
-   * NO SE OFRECE EN EDICIÓN NI EN EL ADICIONAL. Editar un operativo no genera copias, y un
-   * adicional es una salida única por urgencia. Por eso es una prop propia y no se deriva de
-   * `soloPersonal`: P-01 la enciende únicamente en alta.
+   * Cada persona asignada lleva su propia cantidad (columna en el bloque de Personal) y
+   * genera SUS PROPIOS N operativos independientes, con su horario dividido en N tramos.
+   * `permiteCantidadPorPersona` viene del catálogo del formulario (`variosPorPersona`), y
+   * `onCambiarCantidadPersona` fija la cantidad de una persona. NO se ofrece en edición ni
+   * en el adicional: la página lo enciende solo en el alta del formulario que lo admite.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  permiteCantidad?: boolean;
+  permiteCantidadPorPersona?: boolean;
+  onCambiarCantidadPersona?: (funcionarioId: number, cantidad: number) => void;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -528,7 +483,8 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onGuardar,
   refFormik,
   onValoresCambian,
-  permiteCantidad = false,
+  permiteCantidadPorPersona = false,
+  onCambiarCantidadPersona,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -603,91 +559,6 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
       const faltaHorarioPersonal =
         hayErrorPersonal && personalAgregado.length > 0;
 
-      /*
-        GENERAR VARIOS OPERATIVOS SOLO CON UNA PERSONA DE UN ÁREA QUE LO PERMITA (2026-09-09).
-        Exactamente una persona asignada, y de Inspector General, Técnico u Operativos. Con 2+
-        —o una de Instrucción— el contador se deshabilita y `AjusteDeCantidad` lo repone a 1.
-      */
-      const cantidadHabilitada =
-        permiteCantidad &&
-        !soloPersonal &&
-        personalAgregado.length === 1 &&
-        personalAgregado[0].area != null &&
-        AREAS_QUE_MULTIPLICAN.has(personalAgregado[0].area);
-
-      // El contador de cantidad solo se ofrece en el alta.
-      const conCantidad = permiteCantidad && !soloPersonal;
-
-      /*
-        EL CONTADOR «CANTIDAD DE OPERATIVOS», EN SU PROPIA CAJA ARRIBA DEL BLOQUE DE PERSONAL.
-        2026-09-09.
-
-        Vive en su propia caja, a lo ancho y encima del personal, para que se vea COMPLETO
-        —rótulo, botones − / +, campo y la nota de cuándo se habilita— y no quede cortado como
-        cuando iba embutido en la media columna del horario. Es editable a mano (1–50).
-        `AjusteDeCantidad`, que lo devuelve a 1 al deshabilitarse, se monta aparte (abajo).
-      */
-      const contadorCantidad = conCantidad ? (
-        <div className="flex flex-col gap-1 rounded-md border border-base-300 bg-base-200/40 px-3 py-2">
-          <label
-            className="label p-0"
-            htmlFor="cantidadOperativos"
-          >
-            <span className="label-text font-medium">Cantidad de operativos</span>
-          </label>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Disminuir la cantidad de operativos"
-              disabled={bloqueado || !cantidadHabilitada || values.cantidad <= 1}
-              onClick={() =>
-                void setFieldValue("cantidad", Math.max(1, values.cantidad - 1))
-              }
-            >
-              −
-            </button>
-            <input
-              id="cantidadOperativos"
-              type="number"
-              min={1}
-              max={50}
-              step={1}
-              className="input input-bordered input-sm w-16 text-center"
-              value={values.cantidad}
-              disabled={bloqueado || !cantidadHabilitada}
-              onChange={(evento) => {
-                // Vacío o no numérico vuelve a 1; se acota a [1, 50]. El tope y el mínimo los
-                // reafirma el esquema y, en última instancia, el servidor (mensaje tal cual).
-                const elegido = Number.parseInt(evento.target.value, 10);
-                void setFieldValue(
-                  "cantidad",
-                  Number.isNaN(elegido) ? 1 : Math.min(50, Math.max(1, elegido)),
-                );
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Aumentar la cantidad de operativos"
-              disabled={bloqueado || !cantidadHabilitada || values.cantidad >= 50}
-              onClick={() =>
-                void setFieldValue("cantidad", Math.min(50, values.cantidad + 1))
-              }
-            >
-              +
-            </button>
-          </div>
-          <p className="text-xs text-base-content/70">
-            {cantidadHabilitada
-              ? values.cantidad > 1
-                ? `Se generarán ${values.cantidad} operativos consecutivos; el horario de la persona se dividirá en ${values.cantidad} tramos (editables después de registrar).`
-                : "Una persona puede atender varios operativos en el mismo turno. Suba la cantidad para repartir su horario en varios operativos."
-              : "Para generar varios operativos, asigne una sola persona de Inspector General, Técnico o Unidad de Operativos."}
-          </p>
-        </div>
-      ) : null;
-
       return (
         <Form className="flex flex-col gap-4">
           {/*
@@ -709,12 +580,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
           */}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {/*
-              IZQUIERDA · «Cantidad de operativos» ARRIBA, a lo ancho y en su propia caja, y
-              DEBAJO el bloque de Personal asignado. 2026-09-09. Apilados. En edición/aporte
-              `contadorCantidad` es `null` y solo queda Personal.
+              IZQUIERDA · el bloque de Personal asignado. En el formulario 8 cada persona
+              lleva su columna «Cantidad de operativos»; en el resto, solo Persona y Horario.
             */}
             <div className="flex flex-col gap-3">
-              {contadorCantidad}
               <SelectorPersonal
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
@@ -746,6 +615,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 confirmacion={confirmacionPersonal}
                 onCambiarHorario={onCambiarHorarioPersona}
                 horasHorario={horasSeleccionables()}
+                permiteCantidadPorPersona={
+                  permiteCantidadPorPersona && !soloPersonal
+                }
+                onCambiarCantidad={onCambiarCantidadPersona}
               />
             </div>
 
@@ -939,12 +812,6 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
           </div>
 
           <FocoAlPrimerError />
-          {/*
-            Devuelve la cantidad a 1 cuando el contador se deshabilita. Se monta aquí —no dentro
-            del accesorio de la bandeja— para que el reajuste funcione aunque la cabecera con el
-            contador no esté a la vista (p. ej. sin personas todavía).
-          */}
-          {conCantidad && <AjusteDeCantidad habilitada={cantidadHabilitada} />}
           {onValoresCambian && (
             <ReporteroDeValores onValoresCambian={onValoresCambian} />
           )}

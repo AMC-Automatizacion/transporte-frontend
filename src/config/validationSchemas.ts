@@ -117,16 +117,6 @@ export const esquemaOperativo = Yup.object().shape({
   observaciones: Yup.array()
     .of(Yup.string().max(2000, "Cada nota no puede superar los 2000 caracteres."))
     .default([]),
-
-  // Cuántos operativos idénticos generar (2026-09-09). Solo aplica al ALTA; por defecto 1. El
-  // mismo tope (50) lo aplica el servidor —`CrearOperativoDto.cantidad`— y su mensaje se
-  // muestra tal cual (regla 7). Aquí se valida para dar respuesta inmediata y llevar el foco.
-  cantidad: Yup.number()
-    .typeError("La cantidad de operativos debe ser un número entero.")
-    .integer("La cantidad de operativos no admite decimales.")
-    .min(1, "Debe generar al menos un operativo.")
-    .max(50, "No se pueden generar más de 50 operativos en un registro.")
-    .default(1),
 });
 
 export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;

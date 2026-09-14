@@ -200,6 +200,11 @@ export interface CatalogosFormulario {
   capturaLibreTipo: boolean;
   /** Si el formulario admite VARIOS tipos de control a la vez (form 8). */
   tipoControlMultiple: boolean;
+  /**
+   * Si el formulario genera VARIOS operativos POR PERSONA (form 8, 2026-09-10): cada persona
+   * asignada lleva su propia cantidad y genera sus propios operativos independientes.
+   */
+  variosPorPersona: boolean;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────

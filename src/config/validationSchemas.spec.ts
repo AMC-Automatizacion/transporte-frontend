@@ -156,33 +156,6 @@ describe("VAL-09 y VAL-11 · instituciones y observaciones", () => {
   });
 });
 
-describe("cantidad · generar varios operativos (2026-09-09)", () => {
-  it("sin cantidad se admite: el servidor asume 1", async () => {
-    // El campo es opcional y trae `default(1)`; `VALIDO` no lo trae y es válido.
-    expect(await motivoDeRechazo(VALIDO)).toBeNull();
-  });
-
-  it("uno o más se admite, hasta el tope de 50", async () => {
-    expect(await motivoDeRechazo({ ...VALIDO, cantidad: 1 })).toBeNull();
-    expect(await motivoDeRechazo({ ...VALIDO, cantidad: 50 })).toBeNull();
-  });
-
-  it("cero o menos se rechaza", async () => {
-    const motivo = await motivoDeRechazo({ ...VALIDO, cantidad: 0 });
-    expect(motivo).toContain("al menos un operativo");
-  });
-
-  it("más de 50 se rechaza, con el mismo tope que el servidor", async () => {
-    const motivo = await motivoDeRechazo({ ...VALIDO, cantidad: 51 });
-    expect(motivo).toContain("más de 50");
-  });
-
-  it("un valor con decimales se rechaza", async () => {
-    const motivo = await motivoDeRechazo({ ...VALIDO, cantidad: 2.5 });
-    expect(motivo).toContain("decimales");
-  });
-});
-
 describe("las reglas de descanso NO están en el esquema", () => {
   it("un operativo válido no se rechaza por motivos de personal", async () => {
     // VAL-12 a VAL-18 dependen del historial de la persona, sus otras asignaciones del

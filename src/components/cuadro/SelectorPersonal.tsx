@@ -78,11 +78,16 @@ export type PersonaAgregada = {
   horaInicio?: string;
   horaFin?: string;
   /**
-   * Área del personal (2026-09-09). La usa el registro para decidir si se puede generar
-   * VARIOS operativos: solo una persona de Inspector General, Técnico u Operativos lo habilita.
-   * Opcional porque en algunos usos (aporte) no se necesita.
+   * Área del personal. Se conserva para mostrarla y filtrarla; ya no gobierna la cantidad
+   * (eso pasó al formulario, ver `cantidad`). Opcional porque en aporte no se necesita.
    */
   area?: AreaPersonal;
+  /**
+   * VARIOS OPERATIVOS POR PERSONA (2026-09-10). Solo en el formulario que lo admite (form 8):
+   * cada persona genera SUS PROPIOS `cantidad` operativos independientes, con su horario
+   * dividido en `cantidad` tramos. Por defecto 1. Solo aplica al ALTA.
+   */
+  cantidad?: number;
 };
 
 type SelectorPersonalProps = {
@@ -122,6 +127,14 @@ type SelectorPersonalProps = {
   /** Opciones de hora (`horasSeleccionables()`), solo si se editan turnos por persona. */
   horasHorario?: string[];
   /**
+   * VARIOS OPERATIVOS POR PERSONA (2026-09-10), SOLO en el formulario que lo admite (form 8).
+   * Cuando es true, la bandeja con horario suma una tercera columna «Cantidad de operativos»
+   * por persona. Cada persona genera sus propios N operativos independientes.
+   */
+  permiteCantidadPorPersona?: boolean;
+  /** Fija la cantidad de operativos de una persona. Solo con `permiteCantidadPorPersona`. */
+  onCambiarCantidad?: (funcionarioId: number, cantidad: number) => void;
+  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * QUE SÍ SE GUARDÓ, DICHO EN PALABRAS. 2026-09-01.
    *
@@ -153,8 +166,20 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   obligatorio = false,
   onCambiarHorario,
   horasHorario = [],
+  permiteCantidadPorPersona = false,
+  onCambiarCantidad,
 }) => {
   const [busqueda, setBusqueda] = useState("");
+
+  /** Solo el formulario que lo admite (form 8) muestra la columna de cantidad por persona. */
+  const conCantidad = Boolean(permiteCantidadPorPersona && onCambiarCantidad);
+
+  /** Acota la cantidad tecleada al rango [1, 50]; vacío o NaN vuelve a 1. */
+  const acotarCantidad = (texto: string): number => {
+    const n = Number.parseInt(texto, 10);
+    if (Number.isNaN(n)) return 1;
+    return Math.min(50, Math.max(1, n));
+  };
 
   /**
    * PÁGINA DE LA CAJA DE CANDIDATOS. Seis por página: en dos columnas son tres filas,
@@ -453,18 +478,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             asterisco de un campo obligatorio— lo deja claro. Queda FUERA del scroll, para que
             no se vaya al desplazar la lista. Mismo reparto `grid grid-cols-2` que las filas.
           */}
-          <div className="grid grid-cols-2 items-center gap-2 px-1">
+          <div
+            className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2 px-1`}
+          >
             <span className="label-text font-medium">Persona</span>
             <span className="label-text font-medium">
               Horario<span className="text-error ml-1">*</span>
             </span>
+            {conCantidad && (
+              <span className="label-text font-medium">
+                Cantidad de operativos
+              </span>
+            )}
           </div>
 
           <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {agregadas.map((persona) => (
               <div
                 key={persona.funcionarioId}
-                className="grid grid-cols-2 items-center gap-2"
+                className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2`}
               >
                 {/* Columna 1: la persona. */}
               <span
@@ -526,16 +558,52 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  aria-label={`Retirar a ${persona.nombre}`}
-                  disabled={deshabilitado}
-                  onClick={() => onRetirar(persona.funcionarioId)}
-                  className="btn btn-ghost btn-sm"
-                >
-                  ×
-                </button>
+                {!conCantidad && (
+                  <button
+                    type="button"
+                    aria-label={`Retirar a ${persona.nombre}`}
+                    disabled={deshabilitado}
+                    onClick={() => onRetirar(persona.funcionarioId)}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
+
+              {/*
+                Columna 3: la cantidad de operativos de ESTA persona (solo form 8). Cada
+                persona genera sus propios N operativos independientes. La «×» de retirar baja
+                aquí, para que quede al final de la fila. `w-16` e `input-sm` son del inventario.
+              */}
+              {conCantidad && (
+                <div className="flex min-w-0 items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    aria-label={`Cantidad de operativos de ${persona.nombre}`}
+                    className="input input-bordered input-sm w-16"
+                    value={persona.cantidad ?? 1}
+                    disabled={deshabilitado}
+                    onChange={(evento) =>
+                      onCambiarCantidad?.(
+                        persona.funcionarioId,
+                        acotarCantidad(evento.target.value),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Retirar a ${persona.nombre}`}
+                    disabled={deshabilitado}
+                    onClick={() => onRetirar(persona.funcionarioId)}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
             </div>
             ))}
           </div>
