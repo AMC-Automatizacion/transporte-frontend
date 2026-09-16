@@ -82,7 +82,7 @@ const CapturadorNotas: FC<{
               className="rounded-md border border-base-300 bg-base-200/40 px-3 py-1"
             >
               <span className="text-sm">{nota.texto}</span>
-              <span className="block text-xs text-base-content/60">
+              <span className="block text-xs text-base-content/70">
                 {autorDe(nota.creadoPorRol)} · {fechaDe(nota.creadoEn)}
               </span>
             </li>

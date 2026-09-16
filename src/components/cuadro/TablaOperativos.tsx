@@ -54,6 +54,7 @@ import {
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
+import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
 
 /**
@@ -70,6 +71,37 @@ const COLUMNAS_POR_PERSONA: readonly ColumnaOperativo[] = [
   "personal",
   "telefono",
 ];
+
+/**
+ * Columnas que se comparan para decidir si dos operativos son «la misma copia» del formulario 8
+ * (todas menos identificador y formulario). Se comparan por su TEXTO —lo mismo que ve el usuario—
+ * vía `valorDeColumna`, así la celda fusionada nunca miente.
+ */
+const COLUMNAS_DE_FUSION: readonly ColumnaOperativo[] = [
+  "horario",
+  "personal",
+  "telefono",
+  "zonal",
+  "punto",
+  "tipo",
+  "conductor",
+  "vehiculo",
+  "estado",
+  "observaciones",
+];
+
+/**
+ * Clave de fusión de las copias del formulario 8: operativos de UNA sola persona idénticos salvo
+ * el identificador. `null` = no se agrupa (más de una persona). Ver `agrupacionForm8.util.ts`.
+ */
+const claveDeFusion = (operativo: Operativo): string | null => {
+  if (operativo.personal.length !== 1) return null;
+  return JSON.stringify([
+    operativo.personal[0].funcionarioId,
+    operativo.esAdicional,
+    ...COLUMNAS_DE_FUSION.map((columna) => valorDeColumna(operativo, columna)),
+  ]);
+};
 
 /** Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. */
 const CAMPO_ALERTADO = {
@@ -107,6 +139,12 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
 
   return (
     <div className="overflow-x-auto">
+      {/*
+        SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
+        ocupar varios `<tr>`, así que el bloque salía a dos tonos. La banda se pinta POR OPERATIVO
+        —o por GRUPO— en `FilasDelOperativo`/`GrupoForm8Operativos` (2026-09-14, igual que la matriz
+        y la jornada): un solo tono por operativo, gris y blanco alternos.
+      */}
       <table className="table table-sm">
         <thead>
           <tr>
@@ -155,14 +193,27 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
               </td>
             </tr>
           ) : (
-            operativos.map((operativo) => (
-              <FilasDelOperativo
-                key={operativo.id}
-                operativo={operativo}
-                columnas={columnas}
-                acciones={acciones}
-              />
-            ))
+            // Las copias del formulario 8 (varios operativos idénticos de una persona) se juntan
+            // en un grupo; los demás quedan en grupos de uno. Ver `agrupacionForm8.util.ts`.
+            agruparConsecutivos(operativos, claveDeFusion).map((grupo, indiceGrupo) =>
+              grupo.length === 1 ? (
+                <FilasDelOperativo
+                  key={grupo[0].id}
+                  operativo={grupo[0]}
+                  columnas={columnas}
+                  acciones={acciones}
+                  bandaGris={indiceGrupo % 2 === 0}
+                />
+              ) : (
+                <GrupoForm8Operativos
+                  key={grupo[0].id}
+                  operativos={grupo}
+                  columnas={columnas}
+                  acciones={acciones}
+                  bandaGris={indiceGrupo % 2 === 0}
+                />
+              ),
+            )
           )}
         </tbody>
       </table>
@@ -183,7 +234,8 @@ const FilasDelOperativo: FC<{
   operativo: Operativo;
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
-}> = ({ operativo, columnas, acciones }) => {
+  bandaGris: boolean;
+}> = ({ operativo, columnas, acciones, bandaGris }) => {
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
 
@@ -211,7 +263,7 @@ const FilasDelOperativo: FC<{
       {filas.map((fila, indice) => (
         <tr
           key={indice}
-          className="hover:bg-info/10"
+          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
         >
           {columnas.map((columna) =>
             esPorPersona(columna) ? (
@@ -286,8 +338,11 @@ const Celda: FC<{
   operativo: Operativo;
   columna: ColumnaOperativo;
   rowSpan?: number;
-}> = ({ operativo, columna, rowSpan }) => {
+  /** Centra la celda: los grupos de copias del 8 la fusionan y el dato va centrado. */
+  centrado?: boolean;
+}> = ({ operativo, columna, rowSpan, centrado }) => {
   const texto = valorDeColumna(operativo, columna);
+  const alin = centrado ? "align-middle text-center" : "align-top";
 
   if (columna in CAMPO_ALERTADO) {
     /*
@@ -304,6 +359,7 @@ const Celda: FC<{
         alertas={operativo.alertas}
         campo={CAMPO_ALERTADO[columna as keyof typeof CAMPO_ALERTADO]}
         rowSpan={rowSpan}
+        centrado={centrado}
       >
         {derivado ? (
           <span className="badge badge-ghost badge-sm">{texto}</span>
@@ -319,7 +375,7 @@ const Celda: FC<{
   if (columna === "estado") {
     return (
       <td
-        className="px-2 py-1 align-top"
+        className={`px-2 py-1 ${alin}`}
         rowSpan={rowSpan}
       >
         <span
@@ -361,11 +417,86 @@ const Celda: FC<{
 
   return (
     <td
-      className="px-2 py-1 align-top"
+      className={`px-2 py-1 ${alin}`}
       rowSpan={rowSpan}
     >
       {texto}
     </td>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COPIAS DEL FORMULARIO 8, AGRUPADAS. 2026-09-14, a petición del negocio.
+ *
+ * El 8 genera N operativos idénticos de UNA persona (solo cambia el identificador). Se pintan
+ * como un bloque: el IDENTIFICADOR y las ACCIONES bajan a la fila de cada operativo —así se
+ * puede seguir editando/retirando cada código—, y TODO lo demás se fusiona en una celda que
+ * abarca el grupo (`rowSpan`), con el personal mostrando «Nombre (n)». Reutiliza `Celda` para
+ * cada columna del operativo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm8Operativos: FC<{
+  operativos: Operativo[];
+  columnas: ColumnaOperativo[];
+  acciones?: (operativo: Operativo) => ReactNode;
+  bandaGris: boolean;
+}> = ({ operativos, columnas, acciones, bandaGris }) => {
+  const cabeza = operativos[0];
+  const total = operativos.length;
+  const nombreConConteo = `${valorDeColumna(cabeza, "personal")} (${total})`;
+
+  return (
+    <>
+      {operativos.map((operativo, indice) => (
+        <tr
+          key={operativo.id}
+          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+        >
+          {columnas.map((columna) => {
+            // El identificador NO se fusiona: una fila (y una acción) por operativo.
+            if (columna === "identificador") {
+              return (
+                <Celda
+                  key={columna}
+                  operativo={operativo}
+                  columna={columna}
+                />
+              );
+            }
+            // El resto se pinta una vez, en la primera fila, y abarca el grupo.
+            if (indice !== 0) return null;
+            if (columna === "personal") {
+              return (
+                <CeldaAlerta
+                  key={columna}
+                  alertas={cabeza.alertas}
+                  campo="personal"
+                  rowSpan={total}
+                  centrado
+                >
+                  {nombreConConteo}
+                </CeldaAlerta>
+              );
+            }
+            return (
+              <Celda
+                key={columna}
+                operativo={cabeza}
+                columna={columna}
+                rowSpan={total}
+                centrado
+              />
+            );
+          })}
+
+          {/* La acción va por operativo: se conserva editar/retirar de cada código. */}
+          {acciones && (
+            <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+          )}
+        </tr>
+      ))}
+    </>
   );
 };
 

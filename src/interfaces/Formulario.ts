@@ -198,13 +198,19 @@ export interface CatalogosFormulario {
   /** RN-20, por catálogo. Ver `Formulario`. */
   capturaLibrePunto: boolean;
   capturaLibreTipo: boolean;
-  /** Si el formulario admite VARIOS tipos de control a la vez (form 8). */
+  /** Si el formulario admite VARIOS tipos de control a la vez (los nueve desde 2026-09-14). */
   tipoControlMultiple: boolean;
   /**
-   * Si el formulario genera VARIOS operativos POR PERSONA (form 8, 2026-09-10): cada persona
-   * asignada lleva su propia cantidad y genera sus propios operativos independientes.
+   * SPLIT por persona: cada persona asignada genera su propio operativo independiente, con el
+   * prefijo de su área (el 8 desde 2026-09-10; el 5 desde 2026-09-14, IGECU/ITECU, para que
+   * convivan las dos áreas). NO implica la columna de cantidad: eso es `cantidadPorPersona`.
    */
   variosPorPersona: boolean;
+  /**
+   * Si el formulario OFRECE la columna «Cantidad de operativos» por persona (fijar cantidad > 1).
+   * Solo el 8 (2026-09-14). El 5 divide por persona pero NO la ofrece: por eso no la muestra.
+   */
+  cantidadPorPersona: boolean;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────

@@ -53,7 +53,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useMemo, useState, type FC } from "react";
+import {
+  useMemo,
+  useState,
+  type FC,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 
 import Paginacion from "../common/Paginacion.tsx";
 import {
@@ -84,8 +89,8 @@ export type PersonaAgregada = {
   area?: AreaPersonal;
   /**
    * VARIOS OPERATIVOS POR PERSONA (2026-09-10). Solo en el formulario que lo admite (form 8):
-   * cada persona genera SUS PROPIOS `cantidad` operativos independientes, con su horario
-   * dividido en `cantidad` tramos. Por defecto 1. Solo aplica al ALTA.
+   * cada persona genera SUS PROPIOS `cantidad` operativos independientes, todos con SU MISMA
+   * hora general (desde 2026-09-14 el horario ya NO se segmenta). Por defecto 1. Solo en el ALTA.
    */
   cantidad?: number;
 };
@@ -180,6 +185,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     if (Number.isNaN(n)) return 1;
     return Math.min(50, Math.max(1, n));
   };
+
+  /**
+   * RETIRAR CON UN SOLO CLIC (2026-09-14). El «×» va pegado a los `<select>` nativos del
+   * horario y a veces el PRIMER clic no retiraba: junto a un control nativo, ese clic se
+   * consume —el desplegable abierto se cierra con él, o el `mousedown` mueve el foco y el
+   * re-render deja al `mouseup` sin su nodo, de modo que el `click` no llega a dispararse—.
+   *
+   * Se dispara la remoción en `mousedown`, que es UN SOLO evento e inmune a esa carrera, con
+   * `preventDefault` para no robar el foco; se conserva `onClick` para el teclado (Enter/Espacio,
+   * que no emiten `mousedown`). La remoción es idempotente: si tras el `mousedown` la fila se
+   * desmonta, el `click` ya no encuentra su nodo y no hay doble efecto.
+   */
+  const propsRetirar = (funcionarioId: number) => ({
+    onMouseDown: (evento: ReactMouseEvent<HTMLButtonElement>) => {
+      evento.preventDefault();
+      onRetirar(funcionarioId);
+    },
+    onClick: () => onRetirar(funcionarioId),
+  });
 
   /**
    * PÁGINA DE LA CAJA DE CANDIDATOS. Seis por página: en dos columnas son tres filas,
@@ -432,7 +456,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 type="button"
                 aria-label={`Retirar a ${persona.nombre}`}
                 disabled={deshabilitado}
-                onClick={() => onRetirar(persona.funcionarioId)}
+                {...propsRetirar(persona.funcionarioId)}
                 /*
                   `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
                   `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
@@ -563,7 +587,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     type="button"
                     aria-label={`Retirar a ${persona.nombre}`}
                     disabled={deshabilitado}
-                    onClick={() => onRetirar(persona.funcionarioId)}
+                    {...propsRetirar(persona.funcionarioId)}
                     className="btn btn-ghost btn-sm"
                   >
                     ×
@@ -578,26 +602,56 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               */}
               {conCantidad && (
                 <div className="flex min-w-0 items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    aria-label={`Cantidad de operativos de ${persona.nombre}`}
-                    className="input input-bordered input-sm w-16"
-                    value={persona.cantidad ?? 1}
-                    disabled={deshabilitado}
-                    onChange={(evento) =>
-                      onCambiarCantidad?.(
-                        persona.funcionarioId,
-                        acotarCantidad(evento.target.value),
-                      )
-                    }
-                  />
+                  {/*
+                    CONTADOR «[−] n [+]» (2026-09-14). Sustituye al `<input type="number">` por
+                    un stepper, a petición del negocio. Es el MISMO patrón que `Paginacion`:
+                    un `join` con tres `join-item btn` y el valor de lectura en medio
+                    (`pointer-events-none`). Son clases del inventario —`join`, `join-item`,
+                    `btn`, `btn-sm`, `w-16`, `text-center`—, no una clase nueva (Regla 1).
+                    `acotarCantidad` mantiene el rango [1, 50]; en cada extremo se deshabilita
+                    su botón para no salirse.
+                  */}
+                  <div className="join">
+                    <button
+                      type="button"
+                      aria-label={`Un operativo menos para ${persona.nombre}`}
+                      className="join-item btn btn-sm"
+                      disabled={deshabilitado || (persona.cantidad ?? 1) <= 1}
+                      onClick={() =>
+                        onCambiarCantidad?.(
+                          persona.funcionarioId,
+                          acotarCantidad(String((persona.cantidad ?? 1) - 1)),
+                        )
+                      }
+                    >
+                      −
+                    </button>
+                    <span
+                      aria-label={`Cantidad de operativos de ${persona.nombre}`}
+                      className="join-item btn btn-sm pointer-events-none w-16 text-center"
+                    >
+                      {persona.cantidad ?? 1}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Un operativo más para ${persona.nombre}`}
+                      className="join-item btn btn-sm"
+                      disabled={deshabilitado || (persona.cantidad ?? 1) >= 50}
+                      onClick={() =>
+                        onCambiarCantidad?.(
+                          persona.funcionarioId,
+                          acotarCantidad(String((persona.cantidad ?? 1) + 1)),
+                        )
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
                     aria-label={`Retirar a ${persona.nombre}`}
                     disabled={deshabilitado}
-                    onClick={() => onRetirar(persona.funcionarioId)}
+                    {...propsRetirar(persona.funcionarioId)}
                     className="btn btn-ghost btn-sm"
                   >
                     ×

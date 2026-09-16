@@ -712,6 +712,30 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(retirar).toHaveBeenCalledWith(1);
   });
 
+  it("retira con un solo `mousedown` en la «×» (el clic junto a los <select> a veces se tragaba; 2026-09-14)", () => {
+    const retirar = vi.fn();
+    render(
+      <SelectorPersonal
+        candidatos={candidatos}
+        cargando={false}
+        agregadas={[
+          { funcionarioId: 1, nombre: "SEGOVIA MARIA", telefono: "0999999999" },
+        ]}
+        onAgregar={vi.fn()}
+        onRetirar={retirar}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // La remoción se dispara en `mousedown`, no solo en `click`: es lo que la hace fiable de un
+    // solo intento junto a los controles nativos del horario.
+    fireEvent.mouseDown(
+      screen.getByRole("button", { name: "Retirar a SEGOVIA MARIA" }),
+    );
+    expect(retirar).toHaveBeenCalledWith(1);
+  });
+
   /**
    * Y SIN TELÉFONO NO SE INVENTA UN SEPARADOR SUELTO. El maestro admite `telefono: null`
    * —lo declara `PersonaAgregada`—, y un `title` que dijera «SEGOVIA MARIA · » con el
@@ -1444,6 +1468,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     capturaLibreTipo: false,
     tipoControlMultiple: false,
     variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const EN_BLANCO: ValoresOperativo = {
@@ -1828,6 +1853,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
     capturaLibreTipo: false,
     tipoControlMultiple: false,
     variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const montar = (
@@ -1926,6 +1952,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     capturaLibreTipo: false,
     tipoControlMultiple: false,
     variosPorPersona: true,
+    cantidadPorPersona: true,
   };
 
   const COMPLETO: ValoresOperativo = {
@@ -1997,33 +2024,78 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
   };
 
   it("en el formulario 8 cada persona tiene su cantidad, con 1 por defecto", () => {
+    // El valor vive en la lectura del contador (`[−] n [+]`), no en un input.
     montar(true);
     expect(
       screen.getByLabelText("Cantidad de operativos de REDROVÁN LUIS"),
-    ).toHaveValue(1);
+    ).toHaveTextContent("1");
     expect(
       screen.getByLabelText("Cantidad de operativos de CHOEZ MARÍA"),
-    ).toHaveValue(1);
+    ).toHaveTextContent("1");
   });
 
-  it("cambiar la cantidad de una persona avisa con su id y el nuevo valor", () => {
-    const { onCambiarCantidadPersona } = montar(true);
-    fireEvent.change(
-      screen.getByLabelText("Cantidad de operativos de REDROVÁN LUIS"),
-      { target: { value: "7" } },
+  it("con `personalBloqueado` el personal queda en solo lectura (form 8 en edición, 2026-09-14)", () => {
+    // Al corregir un operativo del 8 no se toca el personal: sus identificadores ya están
+    // generados. La «×» de retirar queda deshabilitada; el resto del formulario no.
+    render(
+      <FormularioOperativo
+        formularioCodigo="INSP"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={DOS}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        onCambiarHorarioPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={COMPLETO}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+        permiteCantidadPorPersona={false}
+        personalBloqueado
+      />,
     );
-    expect(onCambiarCantidadPersona).toHaveBeenCalledWith(1, 7);
+
+    expect(
+      screen.getByRole("button", { name: "Retirar a REDROVÁN LUIS" }),
+    ).toBeDisabled();
   });
 
-  it("la cantidad se acota a [1, 50]", () => {
+  it("subir la cantidad de una persona avisa con su id y el nuevo valor", () => {
+    // REDROVÁN arranca en 1; el botón «+» avisa con el siguiente valor.
     const { onCambiarCantidadPersona } = montar(true);
-    const campo = screen.getByLabelText(
-      "Cantidad de operativos de REDROVÁN LUIS",
+    fireEvent.click(
+      screen.getByLabelText("Un operativo más para REDROVÁN LUIS"),
     );
-    fireEvent.change(campo, { target: { value: "99" } });
-    expect(onCambiarCantidadPersona).toHaveBeenLastCalledWith(1, 50);
-    fireEvent.change(campo, { target: { value: "0" } });
-    expect(onCambiarCantidadPersona).toHaveBeenLastCalledWith(1, 1);
+    expect(onCambiarCantidadPersona).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("en 1 operativo no se puede bajar más: el botón «−» queda deshabilitado", () => {
+    montar(true);
+    expect(
+      screen.getByLabelText("Un operativo menos para REDROVÁN LUIS"),
+    ).toBeDisabled();
+  });
+
+  it("en 50 operativos no se puede subir más: el botón «+» queda deshabilitado", () => {
+    montar(true, [
+      {
+        funcionarioId: 1,
+        nombre: "REDROVÁN LUIS",
+        telefono: null,
+        area: "GENERAL",
+        horaInicio: "08:00",
+        horaFin: "12:00",
+        cantidad: 50,
+      },
+    ]);
+    expect(
+      screen.getByLabelText("Un operativo más para REDROVÁN LUIS"),
+    ).toBeDisabled();
   });
 
   it("fuera del formulario 8 no hay columna de cantidad por persona", () => {
@@ -2054,6 +2126,7 @@ describe("editar el horario por persona (corrección)", () => {
     capturaLibreTipo: false,
     tipoControlMultiple: false,
     variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const montar = (onCambiarHorarioPersona?: (

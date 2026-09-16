@@ -1313,7 +1313,7 @@ const CuadroRegistroPage = () => {
       */}
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-2">
-          <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          <p className="page-heading-kicker font-semibold uppercase">
             {user?.rolName ?? "Departamento"}
           </p>
           <h1 className="page-heading-title">
@@ -1410,9 +1410,9 @@ const CuadroRegistroPage = () => {
         </div>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Formulario
           </h2>
         </div>
@@ -1620,16 +1620,27 @@ const CuadroRegistroPage = () => {
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}
                     /*
-                      «CANTIDAD DE OPERATIVOS» POR PERSONA, SOLO EN EL ALTA DEL FORMULARIO QUE LO
-                      ADMITE (form 8, `variosPorPersona`). 2026-09-10. En edición no se generan
-                      copias; este bloque ya excluye el aporte (`!esAporte`). Cada persona genera
-                      sus propios operativos: el handler fija la cantidad de cada una.
+                      «CANTIDAD DE OPERATIVOS» POR PERSONA, SOLO EN EL ALTA DEL FORMULARIO QUE LA
+                      OFRECE (`cantidadPorPersona`, hoy solo el 8). 2026-09-14: se separó del split
+                      —`variosPorPersona`, que también tiene el 5—, porque el 5 divide por persona
+                      (cada área su código) pero NO ofrece elegir cantidad. En edición no se generan
+                      copias; este bloque ya excluye el aporte (`!esAporte`).
                     */
                     permiteCantidadPorPersona={
                       !enEdicion &&
-                      (catalogos.catalogos?.variosPorPersona ?? false)
+                      (catalogos.catalogos?.cantidadPorPersona ?? false)
                     }
                     onCambiarCantidadPersona={cambiarCantidadPersona}
+                    /*
+                      FORM 8 EN EDICIÓN: EL PERSONAL NO SE TOCA (2026-09-14). Los N operativos
+                      del 8 ya tienen su identificador generado —uno por operativo, no
+                      modificable—, así que al corregir uno solo se cambian zonal, punto,
+                      instituciones y tipo; agregar/retirar/editar personal queda bloqueado.
+                    */
+                    personalBloqueado={
+                      Boolean(enEdicion) &&
+                      (catalogos.catalogos?.cantidadPorPersona ?? false)
+                    }
                   />
                 </>
               )}
@@ -1638,7 +1649,7 @@ const CuadroRegistroPage = () => {
         </div>
       </div>
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           {/*
             ═══════════════════════════════════════════════════════════════════════
@@ -1655,7 +1666,7 @@ const CuadroRegistroPage = () => {
             a quien mira que puede borrar sin mirar porque «todo esto lo puse yo».
             ═══════════════════════════════════════════════════════════════════════
           */}
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Operativos de este formulario
           </h2>
 

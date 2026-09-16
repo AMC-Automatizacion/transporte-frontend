@@ -449,14 +449,22 @@ type FormularioOperativoProps = {
    * «CANTIDAD DE OPERATIVOS» POR PERSONA · SOLO EN EL FORMULARIO QUE LO ADMITE (form 8). 2026-09-10.
    *
    * Cada persona asignada lleva su propia cantidad (columna en el bloque de Personal) y
-   * genera SUS PROPIOS N operativos independientes, con su horario dividido en N tramos.
-   * `permiteCantidadPorPersona` viene del catálogo del formulario (`variosPorPersona`), y
+   * genera SUS PROPIOS N operativos independientes, todos con SU MISMA hora general (desde
+   * 2026-09-14 el horario ya NO se segmenta en tramos).
+   * `permiteCantidadPorPersona` viene del catálogo del formulario (`cantidadPorPersona`), y
    * `onCambiarCantidadPersona` fija la cantidad de una persona. NO se ofrece en edición ni
    * en el adicional: la página lo enciende solo en el alta del formulario que lo admite.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   permiteCantidadPorPersona?: boolean;
   onCambiarCantidadPersona?: (funcionarioId: number, cantidad: number) => void;
+  /**
+   * PERSONAL EN SOLO LECTURA (2026-09-14). En el formulario 8, al EDITAR un operativo el
+   * personal no se toca: sus identificadores ya están generados y no son modificables, así que
+   * solo se pueden cambiar zonal, punto, instituciones y tipo. Deshabilita el bloque de personal
+   * (agregar, retirar, horario y cantidad) sin bloquear el resto del formulario.
+   */
+  personalBloqueado?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -485,6 +493,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onValoresCambian,
   permiteCantidadPorPersona = false,
   onCambiarCantidadPersona,
+  personalBloqueado = false,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -590,7 +599,8 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 agregadas={personalAgregado}
                 onAgregar={onAgregarPersona}
                 onRetirar={onRetirarPersona}
-                deshabilitado={bloqueado}
+                /* Form 8 en edición: el personal queda en solo lectura (ids ya generados). */
+                deshabilitado={bloqueado || personalBloqueado}
                 /*
                   LA MISMA CONDICIÓN QUE `validate`, y por eso se escribe igual: el
                   asterisco y el rechazo del envío tienen que decir lo mismo. Con dos
@@ -805,7 +815,17 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   className="btn btn-primary"
                   disabled={bloqueado || guardando}
                 >
-                  {guardando ? "Guardando…" : textoAccion}
+                  {guardando ? (
+                    <>
+                      <span
+                        className="loading loading-spinner loading-sm"
+                        aria-hidden="true"
+                      />
+                      Guardando…
+                    </>
+                  ) : (
+                    textoAccion
+                  )}
                 </button>
               )}
             </div>
