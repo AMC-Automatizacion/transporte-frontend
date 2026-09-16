@@ -51,6 +51,9 @@ const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
       nombre: "YUNDA JESSICA",
       telefono: "97 969 0786",
       esResponsable: true,
+      // Ventana efectiva: heredan el horario del operativo (el caso normal).
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
     // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
     {
@@ -58,6 +61,8 @@ const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
       nombre: "CAMPAÑA JUAN",
       telefono: null,
       esResponsable: false,
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
   ],
   zonales: ["DMQ"],
@@ -66,7 +71,7 @@ const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
   instituciones: ["AMC"],
   conductor: null,
   placa: null,
-  observaciones: null,
+  observaciones: [],
   estadoTransporte: "PENDIENTE",
   esNocturno: true,
   alertas: [],
@@ -254,6 +259,61 @@ describe("la fila de datos", () => {
     // hay un texto unido por comas: lo que se comprueba es que la (R) sigue distinguiendo.
     expect(screen.getByText("YUNDA JESSICA (R)")).toBeInTheDocument();
     expect(screen.getByText("CAMPAÑA JUAN")).toBeInTheDocument();
+  });
+
+  /*
+    HORARIO POR PERSONA CUANDO LOS TURNOS DIFIEREN. 2026-09-08. Es una decisión, no
+    maquetado: si el operativo reúne ventanas distintas, el horario baja a la fila de cada
+    quien; si todas heredan la del operativo —el caso normal—, se pinta una sola vez.
+  */
+  it("cuando los turnos difieren, pinta el horario de cada persona", () => {
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            filas: [
+              fila({
+                personal: [
+                  {
+                    funcionarioId: 1,
+                    nombre: "YUNDA JESSICA",
+                    telefono: null,
+                    esResponsable: true,
+                    horaInicio: "07:00",
+                    horaFin: "16:00",
+                  },
+                  {
+                    funcionarioId: 2,
+                    nombre: "CAMPAÑA JUAN",
+                    telefono: null,
+                    esResponsable: false,
+                    horaInicio: "09:00",
+                    horaFin: "18:00",
+                  },
+                ],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    expect(screen.getByText("07H00 A 16H00")).toBeInTheDocument();
+    expect(screen.getByText("09H00 A 18H00")).toBeInTheDocument();
+  });
+
+  it("cuando todas heredan el horario del operativo, se pinta una sola vez", () => {
+    render(
+      <TablaMatriz
+        secciones={[seccion()]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    // La fixture da a las dos personas la misma ventana efectiva (18:00–23:30): el
+    // horario del operativo aparece una vez, no uno por persona.
+    expect(screen.getAllByText("18H00 A 23H30")).toHaveLength(1);
   });
 
   it("el estado de transporte lleva color y palabra", () => {

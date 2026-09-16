@@ -28,9 +28,8 @@ import MarcoModal from "../common/MarcoModal.tsx";
 
 import type { RolDepartamental } from "../../config/env.ts";
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
-import { NOMBRE_ROL } from "../../utils/parametro.util.ts";
+import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
 
-const ROLES = Object.keys(NOMBRE_ROL) as RolDepartamental[];
 
 type DatosGuardar = {
   correo: string;
@@ -41,9 +40,30 @@ type DatosGuardar = {
   activo: boolean;
 };
 
+/**
+ * Lo que Auth sabe de la persona elegida en el directorio. 2026-09-01.
+ *
+ * TODO EDITABLE, incluido el usuario de Auth. El nombre llega en un solo campo y se parte
+ * por heurística —las dos primeras palabras son los apellidos—, así que puede salir mal
+ * con un apellido compuesto; quien da de alta lo confirma mirándolo. Es el mismo criterio
+ * que P-07 aplica a la ficha.
+ *
+ * LOS ROLES NO VIENEN DE AQUÍ. Auth los entrega como cadenas de otro subsistema
+ * —«(Cuadro de Colores) Administrador»— y traducirlas a `RolDepartamental` sería adivinar.
+ * Quien administra los elige, que es de lo que trata esta pantalla.
+ */
+export type PrecargaCuenta = {
+  identificadorAd: string;
+  correo: string;
+  nombre: string;
+  cedula: string;
+};
+
 type ModalUsuarioProps = {
   /** `null` al dar de alta; la cuenta al editar. */
   usuario: UsuarioCuadro | null;
+  /** Lo que Auth sabe, si el alta nació en el directorio. */
+  precarga?: PrecargaCuenta | null;
   guardando: boolean;
   /** Rechazo del servidor. Se muestra tal cual (regla 7). */
   aviso: string | null;
@@ -55,23 +75,39 @@ type ModalUsuarioProps = {
 
 const ModalUsuario: FC<ModalUsuarioProps> = ({
   usuario,
+  precarga = null,
   guardando,
   aviso,
   rolesSinAcceso,
   onGuardar,
   onCancelar,
 }) => {
+  const { asignables, nombreDe } = useCatalogoRoles();
+
   const esAlta = usuario === null;
 
-  const [correo, setCorreo] = useState(usuario?.correo ?? "");
-  const [nombre, setNombre] = useState(usuario?.nombre ?? "");
-  const [roles, setRoles] = useState<RolDepartamental[]>(
-    usuario?.roles ?? ["DMIP_OPERATIVOS"],
-  );
+  const [correo, setCorreo] = useState(usuario?.correo ?? precarga?.correo ?? "");
+  const [nombre, setNombre] = useState(usuario?.nombre ?? precarga?.nombre ?? "");
+  /*
+    ═══════════════════════════════════════════════════════════════════════════════
+    NACE SIN NINGÚN ROL, Y ANTES NACÍA CON `DMIP_OPERATIVOS`. 2026-09-01.
+
+    Aquel valor por omisión era el único rol escrito en esta pantalla, y proponía uno
+    concreto por el mero hecho de ser el primero de una lista: toda cuenta nueva nacía
+    ofreciendo DMIP Operativos, acertara o no.
+
+    No hace falta sustituirlo por otro. `puedeGuardar` ya exige al menos un rol y el
+    servidor rechaza el alta sin ninguno, así que quien da de alta **elige**, que es de lo
+    que trata esta pantalla.
+    ═══════════════════════════════════════════════════════════════════════════════
+  */
+  const [roles, setRoles] = useState<RolDepartamental[]>(usuario?.roles ?? []);
   const [identificadorAd, setIdentificadorAd] = useState(
-    usuario?.identificadorAd ?? "",
+    usuario?.identificadorAd ?? precarga?.identificadorAd ?? "",
   );
-  const [cedula, setCedula] = useState(usuario?.funcionario?.cedula ?? "");
+  const [cedula, setCedula] = useState(
+    usuario?.funcionario?.cedula ?? precarga?.cedula ?? "",
+  );
   const [activo, setActivo] = useState(usuario?.activo ?? true);
 
   // SIN NINGÚN ROL NO SE PUEDE GUARDAR. El servidor también lo rechaza, pero aquí el
@@ -97,10 +133,14 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
       etiqueta={esAlta ? "Nueva cuenta" : `Cuenta de ${usuario.nombre}`}
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
+      /*
+        CABECERA INSTITUCIONAL, como el resto de los modales (p. ej. `ModalFuncionario`).
+        Antes esta ventana no pasaba `titulo`: tarjeta blanca plana con el título repetido
+        en un `<h3>` del cuerpo. Ahora se reconoce como las demás.
+      */
+      antetitulo="Cuenta de acceso"
+      titulo={esAlta ? "Nueva cuenta" : `Editar cuenta de ${usuario.nombre}`}
     >
-        <h3 className="mb-1 text-lg font-bold">
-          {esAlta ? "Nueva cuenta" : "Editar cuenta"}
-        </h3>
         <p className="mb-4 text-xs text-base-content/70">
           Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la
           identidad; esta cuenta decide el perfil dentro del módulo.
@@ -135,9 +175,14 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
                 placeholder="nombre.apellido@quito.gob.ec"
               />
             ) : (
-              // Llave natural de la cuenta: no se edita.
-              <span className="badge badge-ghost badge-sm w-fit">
-                {usuario.correo}
+              // Llave natural de la cuenta: no se edita. `min-w-0` + `truncate` para que
+              // un correo largo se recorte dentro de la columna del modal en vez de
+              // estirar el distintivo; el valor completo queda en el `title`.
+              <span
+                className="badge badge-ghost badge-sm min-w-0 max-w-full"
+                title={usuario.correo}
+              >
+                <span className="min-w-0 truncate">{usuario.correo}</span>
               </span>
             )}
           </div>
@@ -159,12 +204,12 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="Apellidos Nombres"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Es el nombre que se muestra en la barra superior. Auth no lo
-                envía, así que se escribe aquí.
-              </span>
-            </span>
+            {/* `<p>` y no `<span className="label">`: `.label` es `white-space: nowrap`
+                y desbordaba estas líneas largas. */}
+            <p className="mt-1 text-xs text-base-content/70">
+              Es el nombre que se muestra en la barra superior. Auth no lo
+              envía, así que se escribe aquí.
+            </p>
           </div>
 
           {/* CASILLAS Y NO UN <select multiple>: con selección múltiple nativa hacen
@@ -176,29 +221,32 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
             </legend>
 
             <div className="flex flex-col gap-1">
-              {ROLES.map((codigo) => (
+              {asignables.map((codigo) => (
                 <label
                   key={codigo}
                   className="label cursor-pointer justify-start gap-3 py-1"
                 >
                   <input
                     type="checkbox"
-                    className="checkbox checkbox-sm"
+                    className="checkbox checkbox-sm shrink-0"
                     checked={roles.includes(codigo)}
                     onChange={() => alternar(codigo)}
                     disabled={guardando}
                   />
-                  <span className="label-text">{NOMBRE_ROL[codigo]}</span>
+                  {/* `.label` es `white-space: nowrap`: un nombre de rol largo —«DMIP ·
+                      Inspecciones Técnicas y Administración DMIP»— se salía de la ventana.
+                      `whitespace-normal min-w-0` deja que la etiqueta envuelva. */}
+                  <span className="label-text min-w-0 whitespace-normal">
+                    {nombreDe(codigo)}
+                  </span>
                 </label>
               ))}
             </div>
 
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Puede elegir varios: esta persona verá la unión de los
-                formularios de todos ellos.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Puede elegir varios: esta persona verá la unión de los
+              formularios de todos ellos.
+            </p>
 
             {roles.length === 0 && (
               <div
@@ -219,7 +267,7 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
                 role="alert"
               >
                 <span className="text-xs">
-                  {elegidosSinAcceso.map((rol) => NOMBRE_ROL[rol]).join(", ")} no
+                  {elegidosSinAcceso.map((rol) => nombreDe(rol)).join(", ")} no
                   tiene ningún rol de Transporte en Auth central. Si es el único
                   que le asigna, esta persona no podrá entrar hasta que se cree
                   allí y se registre en Roles de Auth central.
@@ -245,12 +293,10 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="ffnavarrete"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Es la llave del ingreso: el canje busca esta cuenta por ese
-                usuario. Si queda vacío, esta persona no podrá entrar.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Es la llave del ingreso: el canje busca esta cuenta por ese
+              usuario. Si queda vacío, esta persona no podrá entrar.
+            </p>
           </div>
 
           <div className="form-control w-full">
@@ -270,13 +316,39 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               disabled={guardando}
               placeholder="0000000000"
             />
-            <span className="label">
-              <span className="label-text-alt text-xs text-base-content/70">
-                Enlaza con el maestro de personal para que reciba sus órdenes de
-                servicio. Déjelo vacío si esta persona no sale a operativos:
-                Dirección y administración no reciben ninguna.
-              </span>
-            </span>
+            <p className="mt-1 text-xs text-base-content/70">
+              Enlaza con el maestro de personal para que reciba sus órdenes de
+              servicio. Déjelo vacío si esta persona no sale a operativos:
+              Dirección y administración no reciben ninguna.
+            </p>
+
+            {/*
+              ═══════════════════════════════════════════════════════════════════
+              SE DICE POR QUÉ LLEGÓ VACÍA, y no es un adorno. 2026-09-01.
+
+              El alta que nace del directorio trae el correo y el nombre escritos, así
+              que un campo en blanco entre ellos se lee como un olvido de la precarga.
+              Quien administra escribiría la cédula que ve en Auth «para completarlo»,
+              y el servidor la rechazaría: no hay ficha con esa cédula.
+
+              El rechazo sería correcto —quien administra o dirige no sale a operativos
+              y no tiene por qué estar fichado—, pero llegaría después de intentarlo.
+              Esto lo dice antes.
+              ═══════════════════════════════════════════════════════════════════
+            */}
+            {precarga !== null && cedula === "" && (
+              <div
+                className="alert alert-info mt-2"
+                role="status"
+              >
+                <span className="text-xs">
+                  Esta persona <strong>no tiene ficha de personal</strong> en el
+                  sistema, así que no hay ninguna a la que enlazar. Puede crear la
+                  cuenta igualmente. Si debiera salir a operativos, regístrela
+                  primero en «Personal y disponibilidad».
+                </span>
+              </div>
+            )}
           </div>
 
           {!esAlta && (

@@ -47,6 +47,25 @@
   min-height: calc(100dvh - 11rem);
 }
 
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  UN ELEMENTO ANCHO NO ENSANCHA A SUS HERMANOS. Añadido el 2026-09-07.
+
+  `app-page-shell` es un grid de una sola columna. Los ítems de grid tienen
+  `min-width: auto`, que impide que se encojan por debajo de su contenido mínimo. Si
+  UN ítem tiene un min-content más ancho que la ventana —una fila `flex` que no
+  envuelve, un distintivo largo, una tabla— la pista de la columna crece hasta él y
+  **arrastra a todos los hermanos**: a 400 px hasta el subtítulo se recortaba.
+
+  `min-width: 0` devuelve a cada ítem su capacidad de encogerse a la columna. En
+  escritorio no cambia nada —los ítems ya caben—, así que es seguro para el uso real.
+  No sustituye al reflow de cada elemento ancho: evita que uno contamine al resto.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+.app-page-shell > * {
+  min-width: 0;
+}
+
 .app-page-header-actions {
   justify-content: flex-start;
 }

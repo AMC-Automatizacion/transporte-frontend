@@ -57,6 +57,9 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
       nombre: "YUNDA JESSICA",
       telefono: "97 969 0786",
       esResponsable: true,
+      // Ventana efectiva: heredan el horario del operativo (el caso normal).
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
     // Sin teléfono a propósito: el maestro admite `null` y hay fichas reales así.
     {
@@ -64,6 +67,8 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
       nombre: "CAMPAÑA JUAN",
       telefono: null,
       esResponsable: false,
+      horaInicio: "18:00",
+      horaFin: "23:30",
     },
   ],
   zonales: ["DMQ"],
@@ -89,6 +94,13 @@ const seccion = (parcial: Partial<SeccionJornada> = {}): SeccionJornada => ({
   colorNombre: "azul",
   responsable: "DMIP Inspecciones + DMIT",
   acceso: "APORTA",
+  /*
+    POR OMISIÓN SÍ, PORQUE ESTA SECCIÓN ES LA DEL DEPARTAMENTO QUE APORTA. Es el caso que
+    esta batería describe desde que se construyó P-13. Las pruebas que miran lo contrario
+    —una sección donde se participa pero no se actúa— lo dicen explícitamente, que es lo
+    que las hace legibles.
+  */
+  puedeEditarPersonal: true,
   totalOperativos: 1,
   filas: [fila()],
   evidencia: null,
@@ -116,15 +128,34 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
   });
 
   it("donde no participa, la fila no ofrece nada", () => {
-    tabla([seccion({ acceso: "LECTURA" })]);
+    tabla([seccion({ acceso: "LECTURA", puedeEditarPersonal: false })]);
 
     expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
   });
 
   /**
-   * Es la que discrimina. Las dos anteriores pasarían con un botón que dependiera de
-   * cualquier otra cosa; esta exige que dependa **del acceso de la sección**, con las dos
-   * mitades en la misma tabla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * ES LA QUE CIERRA EL DEFECTO DEL 2026-09-01, Y LA ÚNICA QUE LO DETECTA.
+   *
+   * La condición era `acceso !== "LECTURA"`. Con ella, esta sección —ESCRITURA— llevaría
+   * botón, y eso es exactamente lo que les pasaba a los dos departamentos a los que se
+   * abrió esta rejilla esa mañana: la decisión decía «solo en lectura» y podían asignar
+   * personal desde aquí sobre sus propios formularios.
+   *
+   * Ninguna de las otras pruebas de este bloque lo habría visto: todas hacen coincidir
+   * las dos condiciones, así que pasan con cualquiera de las dos implementaciones. Ésta
+   * las separa a propósito.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("con ESCRITURA pero sin el camino, tampoco ofrece nada", () => {
+    tabla([seccion({ acceso: "ESCRITURA", puedeEditarPersonal: false })]);
+
+    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
+  });
+
+  /**
+   * Las anteriores pasarían con un botón que dependiera de cualquier otra cosa; esta
+   * exige que dependa de la sección, con las dos mitades en la misma tabla.
    */
   it("en la misma jornada conviven las dos, y solo una tiene botón", () => {
     tabla([
@@ -134,6 +165,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
         codigo: "FIJOS",
         nombre: "Operativos de Control Fijos",
         acceso: "LECTURA",
+        puedeEditarPersonal: false,
         filas: [fila({ id: 2, identificador: "OCF-001-26-AGO-2026" })],
       }),
     ]);
@@ -194,6 +226,7 @@ describe("la jornada avisa de qué personal le toca poner", () => {
     tabla([
       seccion({
         acceso: "LECTURA",
+        puedeEditarPersonal: false,
         filas: [fila({ areasPendientesDelRol: [] })],
       }),
     ]);
@@ -263,6 +296,8 @@ describe("la jornada agrupa la fila por persona", () => {
                 nombre: "YUNDA JESSICA",
                 telefono: "97 969 0786",
                 esResponsable: true,
+                horaInicio: "18:00",
+                horaFin: "23:30",
               },
             ],
           }),
@@ -406,5 +441,36 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     expect(
       within(tablaEnPantalla).getByText("OCF-001-26-AGO-2026"),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UNA CELDA EN BLANCO NO DICE «NO HAY NADIE». Regla 6, 2026-09-01.
+ *
+ * Desde que la jornada se abrió a los tres departamentos, el servidor **no envía el
+ * personal de las secciones que ese rol solo lee**: es lo que hace defendible la apertura
+ * sin devolver el cuadro al WhatsApp.
+ *
+ * Dejar la celda vacía diría que ese operativo no tiene gente asignada, que es falso y
+ * además preocupante: quien lo leyera podría avisar de una falta inexistente.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el personal recortado se explica con palabras", () => {
+  it("en una sección de solo lectura dice que no se publica", () => {
+    tabla([seccion({ acceso: "LECTURA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.getByText("No se publica")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA. La anterior pasaría con un texto puesto en todas partes; ésta
+   * exige que dependa del acceso: donde el rol participa, una celda vacía **sí** significa
+   * que falta gente, y ALV-01 se emite justamente por eso.
+   */
+  it("y donde el rol participa, el vacío sigue significando que falta gente", () => {
+    tabla([seccion({ acceso: "APORTA", filas: [fila({ personal: [] })] })]);
+
+    expect(screen.queryByText("No se publica")).toBeNull();
   });
 });

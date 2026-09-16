@@ -12,14 +12,16 @@
  * una persona no elegible **muestre su motivo** son reglas, y esas sí se afirman aquí.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import CamposCalculados from "./CamposCalculados.tsx";
 import FormularioOperativo from "./FormularioOperativo.tsx";
 import SelectorFormulario from "./SelectorFormulario.tsx";
-import SelectorPersonal from "./SelectorPersonal.tsx";
+import SelectorPersonal, {
+  type PersonaAgregada,
+} from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 import type {
   AccesoFormulario,
@@ -27,6 +29,7 @@ import type {
   Formulario,
 } from "../../interfaces/Formulario.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
+import { turnoDePrimera } from "../../utils/personal.util.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
 
@@ -296,9 +299,12 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     onPuntoChange: vi.fn(),
     puntoLibre: "",
     onPuntoLibreChange: vi.fn(),
-    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS" }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
     tipoSeleccionado: "",
     onTipoChange: vi.fn(),
+    tipoMultiple: false,
+    tiposSeleccionadosIds: [],
+    onTiposChange: vi.fn(),
     tipoLibre: "",
     onTipoLibreChange: vi.fn(),
     deshabilitado: false,
@@ -730,6 +736,106 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
   });
 
   /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LA CAJA DE CANDIDATOS SE PAGINA: TRES FILAS, DOS COLUMNAS. 2026-09-04.
+   *
+   * Seis candidatos por página (3×2). El séptimo no cabe en la primera: está en la
+   * segunda, y hasta que no se pasa de página no se muestra. Es lo que garantiza el tope
+   * de tres filas sin scroll.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const SIETE_CANDIDATOS = Array.from({ length: 7 }, (_, indice) => ({
+    id: indice + 1,
+    apellidos: `PERSONA ${String(indice + 1).padStart(2, "0")}`,
+    nombres: "",
+    area: "OPERATIVOS" as const,
+    cargo: null,
+    elegible: true,
+    motivo: null,
+  }));
+
+  it("muestra seis candidatos por página y el resto se pagina", () => {
+    render(
+      <SelectorPersonal
+        candidatos={SIETE_CANDIDATOS}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // El sexto está en la primera página; el séptimo, no.
+    expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
+    expect(screen.queryByText("PERSONA 07")).toBeNull();
+    // Y aparece el paginador —su botón «siguiente»—, que con seis o menos no estaría.
+    expect(screen.getByRole("button", { name: "›" })).toBeInTheDocument();
+  });
+
+  it("al pasar de página aparece el séptimo candidato", async () => {
+    render(
+      <SelectorPersonal
+        candidatos={SIETE_CANDIDATOS}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "›" }));
+
+    expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
+    expect(screen.queryByText("PERSONA 01")).toBeNull();
+  });
+
+  it("con seis o menos candidatos no hay paginador", () => {
+    render(
+      <SelectorPersonal
+        candidatos={SIETE_CANDIDATOS.slice(0, 6)}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "›" })).toBeNull();
+  });
+
+  it("al buscar, la caja vuelve a la primera página", async () => {
+    render(
+      <SelectorPersonal
+        candidatos={SIETE_CANDIDATOS}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // Se pasa a la página 2 (donde está el séptimo)…
+    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
+
+    // …y al filtrar a un solo resultado, se vuelve a la primera y se ve.
+    await userEvent.type(
+      screen.getByPlaceholderText(/Buscar por apellido/),
+      "PERSONA 03",
+    );
+    expect(screen.getByText("PERSONA 03")).toBeInTheDocument();
+  });
+
+  /**
    * PV-37, RESUELTO EL 2026-08-11. Quien no puede salir **aparece** con su motivo en vez
    * de desaparecer de la lista. El motivo lo redacta el servidor y se muestra tal cual.
    */
@@ -1102,126 +1208,209 @@ describe("el selector de personal, para treinta asignaciones", () => {
       ],
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    /*
+      LLEVA EL CONTEO DESDE EL 2026-09-02, al bajar junto a «Asignar visibles»: las dos
+      acciones de lista entera se leen ahora en pareja —«Asignar visibles (n)» frente a
+      «Quitar todos (n)»— y el número es lo que da la ojeada rápida que se pidió.
+    */
+    await userEvent.click(
+      screen.getByRole("button", { name: "Quitar todos (2)" }),
+    );
 
     expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ASTERISCO, PORQUE EL BLOQUE ES OBLIGATORIO. 2026-09-02.
+   *
+   * Este componente pinta su propio `<label>` y no pasa por `CampoEnvoltura`, que es quien
+   * dibuja el asterisco en los demás campos. Al volverse obligatorio el personal, el
+   * formulario rechazaba el envío por algo **que no estaba marcado como obligatorio**: se
+   * exigía en silencio.
+   *
+   * SE BUSCA DENTRO DE LA ETIQUETA y no en la pantalla entera: un `*` suelto podría venir
+   * de cualquier otro sitio y la prueba pasaría sin comprobar lo suyo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("la etiqueta lleva asterisco cuando el bloque es obligatorio", () => {
+    montar({ obligatorio: true });
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).getByText("*")).toBeInTheDocument();
+  });
+
+  /**
+   * ES LA QUE DISCRIMINA, y describe un caso real: en el modo aporte no hay botón de
+   * guardar —cada persona se escribe en su clic— así que un asterisco anunciaría una
+   * exigencia que allí no existe. Sin esta prueba bastaría con pintarlo siempre.
+   */
+  it("y no lo lleva cuando no lo es", () => {
+    montar({ obligatorio: false });
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).queryByText("*")).toBeNull();
   });
 });
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
- * EL CRUCE DE MEDIANOCHE SE DICE, Y NO IMPIDE NADA. D-4, 2026-08-26.
+ * EL TURNO PROPIO POR PERSONA SE CAPTURA EN DOS COLUMNAS. 2026-09-08.
  *
- * `cruzaMedianoche` vivía en `horario.util.ts` desde el 06-AGO **sin que ninguna pantalla
- * lo usara**. Quien capturaba `22:00 → 06:00` leía «Duración: 8 h» y ninguna señal de que
- * esas ocho horas caen en dos días.
- *
- * La cabecera de ese archivo explica por qué importa: «un defecto en el cruce de
- * medianoche no produce un error visible, produce un funcionario asignado a dieciséis
- * horas seguidas».
- *
- * LAS DOS MITADES SE PRUEBAN JUNTAS, y la segunda es la que evita el exceso de celo: el
- * cruce **se admite** —lo admite el servidor, y las patrullas nocturnas existen—, así que
- * avisar de él no puede convertirse en bloquearlo. Si alguien lo llevara al esquema de
- * validación, la segunda prueba caería.
+ * Cuando llega `onCambiarHorario`, la bandeja pasa a un reparto de dos columnas —persona a
+ * la izquierda, horario a la derecha—. Lo que se prueba aquí no es el maquetado —que sean
+ * dos columnas se comprueba mirando— sino el contrato funcional: que cada persona conserve
+ * sus dos selectores con su valor, que el vacío sea un marcador («Inicio…»/«Fin…») porque
+ * el horario es obligatorio por persona (RN-66), y que cambiar una hora avise con los datos
+ * de esa persona.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
-describe("el cruce de medianoche informa y no invalida", () => {
-  const catalogos: CatalogosFormulario = {
-    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
-    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
-    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS" }],
-    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
-    capturaLibrePunto: false,
-    capturaLibreTipo: false,
-  };
+describe("el turno propio por persona, en dos columnas", () => {
+  const HORAS = ["08:00", "09:00", "18:00"];
 
-  /** Un operativo válido en todo lo demás, para que el envío dependa solo del horario. */
-  const valores = (horaInicio: string, horaFin: string): ValoresOperativo => ({
-    formularioCodigo: "PMO",
-    horaInicio,
-    horaFin,
-    zonalId: 1,
-    punto: "4",
-    puntoLibre: "",
-    tipoControl: "30",
-    tipoLibre: "",
-    institucionesIds: [7],
-    observaciones: "",
-  });
-
-  const montar = (horaInicio: string, horaFin: string) => {
-    const onGuardar = vi.fn();
-
+  const montar = (cambiar = vi.fn()) => {
     render(
-      <FormularioOperativo
-        formularioCodigo="PMO"
-        catalogos={catalogos}
-        puntos={catalogos.puntos}
-        cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
-        onHorarioElegido={vi.fn()}
+      <SelectorPersonal
         candidatos={[]}
-        cargandoPersonal={false}
-        personalAgregado={[]}
-        onAgregarPersona={vi.fn()}
-        onRetirarPersona={vi.fn()}
-        avisoPersonal={null}
-        valoresIniciales={valores(horaInicio, horaFin)}
-        bloqueado={false}
-        guardando={false}
-        onGuardar={onGuardar}
+        cargando={false}
+        agregadas={[
+          {
+            funcionarioId: 1,
+            nombre: "ULLOA JOSSUE",
+            telefono: null,
+            horaInicio: "09:00",
+            horaFin: "18:00",
+          },
+          // La segunda sin horario aún: su vacío es el marcador «Inicio…»/«Fin…».
+          { funcionarioId: 2, nombre: "MEJÍA ARIEL", telefono: null },
+        ]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+        onCambiarHorario={cambiar}
+        horasHorario={HORAS}
       />,
     );
-
-    return { onGuardar };
+    return { cambiar };
   };
 
-  it("22:00 → 06:00 avisa de que termina al día siguiente", () => {
-    montar("22:00", "06:00");
+  it("cada persona conserva sus dos selectores con su nombre accesible", () => {
+    montar();
 
-    expect(screen.getByText(/termina al día siguiente/)).toBeInTheDocument();
+    // Uno de inicio y uno de fin por cada una de las dos personas.
+    expect(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hora de fin de ULLOA JOSSUE")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hora de inicio de MEJÍA ARIEL")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hora de fin de MEJÍA ARIEL")).toBeInTheDocument();
   });
 
-  it("y un horario que no cruza no lo dice", () => {
-    montar("08:00", "18:00");
+  it("el horario propio se refleja en los selectores; sin él queda el marcador vacío", () => {
+    montar();
 
-    expect(screen.queryByText(/termina al día siguiente/)).toBeNull();
+    expect(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE")).toHaveValue("09:00");
+    expect(screen.getByLabelText("Hora de fin de ULLOA JOSSUE")).toHaveValue("18:00");
+    // Sin horario aún, el valor es el vacío: el marcador «Inicio…» (obligatorio, no hereda).
+    expect(screen.getByLabelText("Hora de inicio de MEJÍA ARIEL")).toHaveValue("");
+    const sinHorario = screen.getByLabelText<HTMLSelectElement>(
+      "Hora de inicio de MEJÍA ARIEL",
+    );
+    expect(
+      within(sinHorario).getByRole("option", { name: "Inicio…" }),
+    ).toBeInTheDocument();
   });
 
-  /**
-   * ES INFORMACIÓN, NO VALIDACIÓN. Las patrullas nocturnas cruzan medianoche por
-   * definición —la reacción nocturna del formulario 6 es exactamente eso—, así que un
-   * aviso que impidiera guardarlas dejaría sin registrar la mitad del cuadro.
-   */
-  it("el cruce no impide enviar el formulario", async () => {
-    const { onGuardar } = montar("22:00", "06:00");
+  it("las opciones añaden AM/PM manteniendo la hora de 24 h", () => {
+    montar();
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Registrar operativo" }),
+    const inicio = screen.getByLabelText<HTMLSelectElement>(
+      "Hora de inicio de ULLOA JOSSUE",
+    );
+    // La tarde MANTIENE el 24 h: 18:00 se lee «18:00 PM», no «06:00 PM». La mañana lleva AM.
+    expect(within(inicio).getByRole("option", { name: "09:00 AM" })).toHaveValue(
+      "09:00",
+    );
+    expect(within(inicio).getByRole("option", { name: "18:00 PM" })).toHaveValue(
+      "18:00",
+    );
+  });
+
+  it("cambiar una hora avisa con el id de esa persona y conserva la otra", async () => {
+    const { cambiar } = montar();
+
+    await userEvent.selectOptions(
+      screen.getByLabelText("Hora de fin de ULLOA JOSSUE"),
+      "08:00",
     );
 
-    await vi.waitFor(() => {
-      expect(onGuardar).toHaveBeenCalled();
+    // Se envía el id, la hora de inicio ya puesta y la nueva de fin.
+    expect(cambiar).toHaveBeenCalledWith(1, "09:00", "08:00");
+  });
+
+  it("cada persona conserva su «×» para retirarla", () => {
+    montar();
+
+    expect(
+      screen.getByRole("button", { name: "Retirar a ULLOA JOSSUE" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Retirar a MEJÍA ARIEL" }),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * DEFAULT-FROM-FIRST: AL AGREGAR, EL TURNO HEREDA EL DE LA PRIMERA. 2026-09-08.
+ *
+ * Un operativo casi siempre comparte horario, así que al sumar a alguien su turno arranca
+ * copiando el de la primera persona asignada —lo decide `turnoDePrimera`, que P-01 y el
+ * adicional de P-06 usan al construir la lista—. La primera no tiene de quién heredar y
+ * queda vacía = «Operativo». Es la decisión, no el maquetado: se prueba la función pura.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el turno de quien se agrega hereda el de la primera persona", () => {
+  it("la primera persona no hereda nada: queda en «Operativo» (vacío)", () => {
+    expect(turnoDePrimera([])).toEqual({
+      horaInicio: undefined,
+      horaFin: undefined,
     });
   });
 
-  /**
-   * D-5. `duracionEnHoras` devuelve decimal y la pantalla lo pintaba tal cual: «7.5 h».
-   * El sistema escribe horarios como `08H00 A 15H30` en la matriz, en la orden y en la
-   * tabla; el decimal era la única cifra del módulo que se leía así.
-   */
-  it("la media hora se escribe «7 h 30», no «7.5 h»", () => {
-    montar("08:00", "15:30");
+  it("agregar una segunda persona copia el turno de la primera", () => {
+    const agregadas: PersonaAgregada[] = [
+      {
+        funcionarioId: 1,
+        nombre: "ULLOA JOSSUE",
+        telefono: null,
+        horaInicio: "09:00",
+        horaFin: "18:00",
+      },
+    ];
 
-    expect(screen.getByText(/7 h 30/)).toBeInTheDocument();
-    expect(screen.queryByText(/7\.5/)).toBeNull();
+    const nueva = {
+      funcionarioId: 2,
+      nombre: "MEJÍA ARIEL",
+      telefono: null,
+      ...turnoDePrimera(agregadas),
+    };
+
+    expect(nueva.horaInicio).toBe("09:00");
+    expect(nueva.horaFin).toBe("18:00");
   });
 
-  it("y una duración exacta no arrastra minutos", () => {
-    montar("08:00", "18:00");
+  it("si la primera hereda del operativo, la segunda también nace vacía", () => {
+    // La primera sin turno propio: la segunda copia ese vacío, no inventa uno.
+    const agregadas: PersonaAgregada[] = [
+      { funcionarioId: 1, nombre: "ULLOA JOSSUE", telefono: null },
+    ];
 
-    expect(screen.getByText("10 h")).toBeInTheDocument();
+    expect(turnoDePrimera(agregadas)).toEqual({
+      horaInicio: undefined,
+      horaFin: undefined,
+    });
   });
 });
 
@@ -1249,10 +1438,11 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
     puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
-    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS" }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
     instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
     capturaLibrePunto: false,
     capturaLibreTipo: false,
+    tipoControlMultiple: false,
   };
 
   const EN_BLANCO: ValoresOperativo = {
@@ -1263,9 +1453,11 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     punto: "",
     puntoLibre: "",
     tipoControl: "",
+    tiposControlIds: [],
     tipoLibre: "",
     institucionesIds: [],
-    observaciones: "",
+    observaciones: [],
+    cantidad: 1,
   };
 
   const COMPLETO: ValoresOperativo = {
@@ -1278,7 +1470,14 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     institucionesIds: [7],
   };
 
-  const montar = (valores: ValoresOperativo) => {
+  const montar = (
+    valores: ValoresOperativo,
+    /*
+      SIN PERSONAL TAMBIÉN SE PUEDE MONTAR, y hace falta poder: desde el 2026-09-02 es
+      obligatorio, y las pruebas que fijan esa regla necesitan justamente la lista vacía.
+    */
+    conPersonal = true,
+  ) => {
     const onGuardar = vi.fn();
 
     render(
@@ -1288,10 +1487,15 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
         puntos={catalogos.puntos}
         cargandoPuntos={false}
         onZonalElegida={vi.fn()}
-        onHorarioElegido={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
-        personalAgregado={[]}
+        // Con una persona asignada salvo que la prueba pida lo contrario: desde el
+        // 2026-09-02 el personal es obligatorio para enviar.
+        personalAgregado={
+          conPersonal
+            ? [{ funcionarioId: 1, nombre: "REDROVÁN LUIS", telefono: null }]
+            : []
+        }
         onAgregarPersona={vi.fn()}
         onRetirarPersona={vi.fn()}
         avisoPersonal={null}
@@ -1312,9 +1516,10 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     montar(EN_BLANCO);
 
     // Sin haber tocado un solo campo. Formik no valida al montar, así que si el resumen
-    // mirara sus `errors` en lugar del esquema, aquí diría «listo».
+    // mirara sus `errors` en lugar del esquema, aquí diría «listo». Desde RN-66 el horario
+    // ya no es un campo del operativo, así que no encabeza la lista: empieza en la zonal.
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Falta horario, zonal, punto de encuentro",
+      "Falta zonal, punto de encuentro",
     );
   });
 
@@ -1336,47 +1541,13 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     expect(resumen).toHaveTextContent(/instituciones/);
   });
 
-  it("al fallar el envío, el horario queda marcado inválido y cita su mensaje", async () => {
-    montar(EN_BLANCO);
-    await registrar();
-
-    const inicio = screen.getByLabelText("Hora de inicio");
-    const fin = screen.getByLabelText("Hora de fin");
-
-    await vi.waitFor(() => {
-      expect(inicio).toHaveAttribute("aria-invalid", "true");
-    });
-
-    expect(inicio).toHaveAttribute("aria-required", "true");
-    expect(inicio).toHaveAttribute("aria-describedby", "horario-error");
-    // Los dos comparten renglón, así que los dos citan el mismo mensaje.
-    expect(fin).toHaveAttribute("aria-describedby", "horario-error");
-
-    const mensaje = document.getElementById("horario-error");
-    expect(mensaje).toHaveAttribute("role", "alert");
-    expect(mensaje).toHaveTextContent("Indique la hora de inicio del operativo.");
-  });
-
-  it("el rojo del control nunca aparece sin su mensaje", async () => {
-    montar(EN_BLANCO);
-    await registrar();
-
-    const inicio = screen.getByLabelText("Hora de inicio");
-
-    await vi.waitFor(() => {
-      expect(inicio).toHaveClass("select-error");
-    });
-
-    // Regla 6: `select-error` es señal de color. Si se pinta, el texto tiene que estar.
-    expect(document.getElementById("horario-error")).toBeInTheDocument();
-  });
-
   it("al fallar el envío, el foco va al primer campo inválido", async () => {
     const { onGuardar } = montar(EN_BLANCO);
     await registrar();
 
+    // Sin campo de horario del operativo (RN-66), el primer inválido es la zonal.
     await vi.waitFor(() => {
-      expect(screen.getByLabelText("Hora de inicio")).toHaveFocus();
+      expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
     });
 
     // Y no se envió nada: el foco es la señal de que el envío se detuvo, no de que salió.
@@ -1388,17 +1559,16 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     await registrar();
 
     await vi.waitFor(() => {
-      expect(screen.getByLabelText("Hora de inicio")).toHaveFocus();
+      expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
     });
 
-    // Se corrige el horario y se pasa a otro campo. Sin el guardián de «un intento, una
+    // Se corrige la zonal y se pasa a otro campo. Sin el guardián de «un intento, una
     // vez», cada cambio de `errors` devolvería el cursor al primer campo inválido y
     // corregir el segundo sería imposible.
-    await userEvent.selectOptions(screen.getByLabelText("Hora de inicio"), "08:00");
-    screen.getByLabelText(/^Zonal/).focus();
     await userEvent.selectOptions(screen.getByLabelText(/^Zonal/), "1");
+    screen.getByLabelText(/^Punto/).focus();
 
-    expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Punto/)).toHaveFocus();
   });
 
   it("un formulario completo sí llega a enviarse", async () => {
@@ -1408,6 +1578,77 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     await vi.waitFor(() => {
       expect(onGuardar).toHaveBeenCalled();
     });
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL PERSONAL ES OBLIGATORIO. 2026-09-02.
+   *
+   * Lo pidió el negocio, y **es lo que `FASE5` §7 especificaba desde el diseño**:
+   * «Personal · al menos una persona · al enviar · `alert alert-error` sobre el bloque».
+   * Lo construido decía lo contrario, y así quedó escrito en la regla 14 de `CLAUDE.md`:
+   * «el personal asignado **no** es obligatorio». Se resolvió a favor del wireframe.
+   *
+   * ES LA QUE DISCRIMINA DE LAS TRES: los valores son los mismos que en la prueba de
+   * arriba —un formulario por lo demás completo— y lo único que cambia es la lista de
+   * personas. Sin esa pareja, cualquier otro fallo del formulario explicaría el rechazo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("sin personal asignado, el mismo formulario NO se envía", async () => {
+    const { onGuardar } = montar(COMPLETO, false);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(screen.getByText(/Falta personal asignado/)).toBeInTheDocument();
+    });
+    expect(onGuardar).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Y SE DICE SOBRE EL BLOQUE, que es donde hay que corregirlo. `FASE5` §7 lo pide así
+   * —«`alert alert-error` sobre el bloque»— y es el mismo criterio con el que el rechazo
+   * de una persona concreta se muestra junto al selector y no en la cabecera.
+   */
+  it("y el motivo aparece sobre el bloque de personal", async () => {
+    montar(COMPLETO, false);
+    await registrar();
+
+    await vi.waitFor(() => {
+      expect(
+        screen.getByText(/Asigne al menos una persona/),
+      ).toBeInTheDocument();
+    });
+  });
+
+  /**
+   * NO SE GRITA ANTES DE TIEMPO. El aviso rojo aparece al primer envío, no al abrir la
+   * pantalla: quien entra no ha tenido ocasión de llenar nada, y un formulario que nace
+   * en rojo enseña a ignorar el rojo.
+   */
+  it("pero no antes del primer envío", () => {
+    montar(COMPLETO, false);
+
+    expect(screen.queryByText(/Asigne al menos una persona/)).toBeNull();
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * Y LA ETIQUETA LO DICE DESDE EL PRINCIPIO, CON SU ASTERISCO.
+   *
+   * SE PRUEBA AQUÍ, SOBRE EL FORMULARIO ENTERO, Y NO SOLO SOBRE EL SELECTOR. La batería
+   * del selector fija que sabe pintarlo cuando se lo piden; ésta fija que **el formulario
+   * se lo pide**. No es lo mismo, y la diferencia costó tres defectos esta semana: en los
+   * tres el componente era correcto y lo que fallaba era el cableado.
+   *
+   * Un formulario que rechaza el envío por algo sin marcar exige en silencio.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  it("y la etiqueta del personal lleva su asterisco de obligatorio", () => {
+    montar(COMPLETO, false);
+
+    const etiqueta = screen.getByText("Personal asignado").closest("label");
+
+    expect(within(etiqueta as HTMLElement).getByText("*")).toBeInTheDocument();
   });
 });
 
@@ -1458,5 +1699,523 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
     );
 
     expect(screen.getByText("Sin jornada abierta")).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL APORTE SE RESUELVE EN ESTA PANTALLA, DESDE EL 2026-08-31.
+ *
+ * Hasta hoy el clic sobre un formulario compartido NAVEGABA a P-02 con el formulario
+ * filtrado. Se retiró por un defecto concreto: el enlace mandaba el **código** —`ECU`— y
+ * P-02 filtraba comparando contra el **texto visible** de la columna,
+ * `4. PATRULLA ECU DIURNA`. Con la ECU casaba de milagro, porque el código es subcadena
+ * del nombre; con la patrulla 6 —código `REACN`, nombre «PATRULLA REACCIÓN NOCTURNA»—
+ * **no casaba**, y la pantalla salía en blanco.
+ *
+ * Estas pruebas fijan la forma nueva: el botón compartido **selecciona**, como cualquier
+ * otro, y quien lo monta decide qué hacer con esa selección.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el formulario compartido se abre aquí, no lleva a otra pantalla", () => {
+  const conAporte = [
+    formulario(1, "OCF", "ESCRITURA"),
+    formulario(4, "ECU", "COMPARTIDO"),
+  ];
+
+  it("al pulsarlo avisa con su código, para abrirlo en esta misma pantalla", async () => {
+    const aportar = vi.fn();
+
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+        onAportar={aportar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /FORMULARIO 4/ }));
+
+    expect(aportar).toHaveBeenCalledWith("ECU");
+  });
+
+  /**
+   * LA QUE DE VERDAD DISCRIMINA. Sin esto, el formulario se desplegaría abajo y ningún
+   * botón quedaría marcado arriba: quien mira no sabría cuál abrió.
+   */
+  it("una vez elegido queda marcado como activo, igual que uno propio", () => {
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado="ECU"
+        onSeleccionar={vi.fn()}
+        onAportar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  /** Sin `onAportar` no hay a dónde llevarlo, y entonces sí se apaga. */
+  it("sin manejador de aporte el botón queda inerte", () => {
+    render(
+      <SelectorFormulario
+        formularios={conAporte}
+        seleccionado={null}
+        onSeleccionar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /FORMULARIO 4/ })).toBeDisabled();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * UN SOLO FORMULARIO EN MODO APORTE. Corrección del 2026-08-31 por la tarde.
+ *
+ * La primera versión pintaba el formulario de alta vacío y bloqueado «para que se viera»,
+ * y al pulsar «Agregar Personal» aparecía además el del operativo. Quedaban DOS en
+ * pantalla, y el vacío no servía para nada: es un formulario de ALTA para algo que este
+ * departamento no puede crear —el servidor responde 403— y todos sus campos están en
+ * blanco. El útil es el del operativo que ya existe.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el aporte no pinta un formulario de alta vacío", () => {
+  it("el formulario de alta no aparece cuando el acceso es de aporte", () => {
+    const soloAporte = [formulario(4, "ECU", "COMPARTIDO")];
+
+    render(
+      <SelectorFormulario
+        formularios={soloAporte}
+        seleccionado="ECU"
+        onSeleccionar={vi.fn()}
+        onAportar={vi.fn()}
+      />,
+    );
+
+    // El selector avisa de que ese perfil no registra, y señala dónde sí puede actuar.
+    expect(
+      screen.getByText(/no registra operativos, pero aporta personal/i),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL REPORTERO DE VALORES: LA VÍA POR LA QUE P-01 CONSERVA LA CAPTURA. 2026-09-04.
+ *
+ * Al navegar a otra pantalla React Router desmonta P-01 y su estado se pierde. La página
+ * guarda lo tecleado en `sessionStorage` en cada cambio, y `FormularioOperativo` se lo
+ * cuenta por `onValoresCambian`. Aquí se comprueba ese canal: que avise al montar con lo
+ * que hay, que avise al teclear, y que sin la prop no se monte nada.
+ *
+ * La capa de persistencia —qué se guarda y qué se descarta— se prueba aparte, en
+ * `utils/borradorOperativo.spec.ts`. Aquí solo el aviso.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("onValoresCambian conserva la captura de P-01", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
+    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+  };
+
+  const montar = (
+    onValoresCambian: ((valores: ValoresOperativo) => void) | undefined,
+    valoresIniciales?: ValoresOperativo,
+  ) =>
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={valoresIniciales}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+        onValoresCambian={onValoresCambian}
+      />,
+    );
+
+  it("avisa al montar con los valores restaurados", () => {
+    const avisar = vi.fn();
+    const restaurados: ValoresOperativo = {
+      formularioCodigo: "PMO",
+      horaInicio: "08:00",
+      horaFin: "12:00",
+      zonalId: 1,
+      punto: "4",
+      puntoLibre: "",
+      tipoControl: "30",
+      tiposControlIds: [],
+      tipoLibre: "",
+      institucionesIds: [7],
+      observaciones: ["Control restaurado"],
+      cantidad: 1,
+    };
+
+    montar(avisar, restaurados);
+
+    expect(avisar).toHaveBeenCalled();
+    expect(avisar.mock.calls.at(-1)?.[0]).toMatchObject({
+      observaciones: ["Control restaurado"],
+      zonalId: 1,
+    });
+  });
+
+  it("vuelve a avisar cuando se agrega una nota", async () => {
+    const avisar = vi.fn();
+    montar(avisar);
+
+    const antes = avisar.mock.calls.length;
+    // Las observaciones son notas (2026-09-09): se teclea y se agrega, y eso cambia los
+    // valores del formulario, que es lo que dispara el reportero.
+    await userEvent.type(
+      screen.getByPlaceholderText("Escriba una nota y pulse Agregar"),
+      "hola",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Agregar" }));
+
+    expect(avisar.mock.calls.length).toBeGreaterThan(antes);
+    expect(avisar.mock.calls.at(-1)?.[0]).toMatchObject({
+      observaciones: ["hola"],
+    });
+  });
+
+  it("sin la prop no se monta el reportero: no falla ni avisa", () => {
+    // El caso de los demás usos —P-02, modo aporte— que no pasan la prop.
+    expect(() => montar(undefined)).not.toThrow();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * GENERAR VARIOS OPERATIVOS DE UN REGISTRO. 2026-09-09.
+ *
+ * Una persona puede atender varios operativos en el mismo turno, así que el operador puede
+ * pedir N operativos —el servidor reparte el horario de la persona en N tramos—. El
+ * contador se ofrece SOLO EN EL ALTA (`permiteCantidad`): editar no genera copias. Lo que
+ * se prueba es la decisión, no el maquetado: que el contador aparezca solo cuando toca, que
+ * arranque en 1, y que el valor elegido viaje en `onGuardar`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("generar varios operativos (cantidad)", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
+    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+  };
+
+  const COMPLETO: ValoresOperativo = {
+    formularioCodigo: "PMO",
+    horaInicio: "08:00",
+    horaFin: "18:00",
+    zonalId: 1,
+    punto: "4",
+    puntoLibre: "",
+    tipoControl: "30",
+    tiposControlIds: [],
+    tipoLibre: "",
+    institucionesIds: [7],
+    observaciones: [],
+    cantidad: 1,
+  };
+
+  // Una persona GENERAL habilita el contador (2026-09-09). Con su horario, porque el contador
+  // vive junto a «Horario*» en la bandeja: necesita `onCambiarHorarioPersona` y una persona.
+  const UNA_GENERAL: PersonaAgregada[] = [
+    {
+      funcionarioId: 1,
+      nombre: "REDROVÁN LUIS",
+      telefono: null,
+      area: "GENERAL",
+      horaInicio: "08:00",
+      horaFin: "12:00",
+    },
+  ];
+
+  const montar = (
+    permiteCantidad: boolean,
+    personalAgregado: PersonaAgregada[] = UNA_GENERAL,
+  ) => {
+    const onGuardar = vi.fn();
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={personalAgregado}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        // El contador de cantidad se pinta en la cabecera de la bandeja de horarios, así que
+        // esta función debe estar presente (es lo que dibuja esa cabecera).
+        onCambiarHorarioPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={COMPLETO}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={onGuardar}
+        permiteCantidad={permiteCantidad}
+      />,
+    );
+    return { onGuardar };
+  };
+
+  it("en el alta ofrece el contador habilitado con una persona de área que multiplica", () => {
+    montar(true);
+    const contador = screen.getByLabelText("Cantidad de operativos");
+    expect(contador).toHaveValue(1);
+    expect(contador).toBeEnabled();
+  });
+
+  it("el botón + incrementa y el − decrementa la cantidad", async () => {
+    montar(true);
+    const contador = screen.getByLabelText("Cantidad de operativos");
+    const mas = screen.getByRole("button", {
+      name: "Aumentar la cantidad de operativos",
+    });
+    const menos = screen.getByRole("button", {
+      name: "Disminuir la cantidad de operativos",
+    });
+
+    await userEvent.click(mas);
+    await userEvent.click(mas);
+    expect(contador).toHaveValue(3);
+
+    await userEvent.click(menos);
+    expect(contador).toHaveValue(2);
+  });
+
+  it("en 1 el botón − está deshabilitado (no baja de uno)", () => {
+    montar(true);
+    expect(
+      screen.getByRole("button", {
+        name: "Disminuir la cantidad de operativos",
+      }),
+    ).toBeDisabled();
+    // El + sí está disponible en 1.
+    expect(
+      screen.getByRole("button", {
+        name: "Aumentar la cantidad de operativos",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("con dos personas, también se deshabilitan los botones", () => {
+    montar(true, [
+      ...UNA_GENERAL,
+      { funcionarioId: 9, nombre: "SUÁREZ JOSÉ", telefono: null, area: "GENERAL" },
+    ]);
+    expect(
+      screen.getByRole("button", {
+        name: "Aumentar la cantidad de operativos",
+      }),
+    ).toBeDisabled();
+  });
+
+  it("sin permiso de cantidad —edición, aporte— no se pinta el contador", () => {
+    montar(false);
+    expect(
+      screen.queryByLabelText("Cantidad de operativos"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("con dos personas, el contador se deshabilita", () => {
+    montar(true, [
+      ...UNA_GENERAL,
+      { funcionarioId: 2, nombre: "CHOEZ MARÍA", telefono: null, area: "GENERAL" },
+    ]);
+    expect(screen.getByLabelText("Cantidad de operativos")).toBeDisabled();
+  });
+
+  it("con una sola persona de Instrucción, el contador se deshabilita", () => {
+    montar(true, [
+      { funcionarioId: 3, nombre: "PÉREZ ANA", telefono: null, area: "INSTRUCCION" },
+    ]);
+    expect(screen.getByLabelText("Cantidad de operativos")).toBeDisabled();
+  });
+
+  it("al deshabilitarse, la cantidad vuelve a 1 y no viaja un valor mayor", async () => {
+    // Con una persona GENERAL se sube a 3; al agregar una segunda, se deshabilita y `cantidad`
+    // debe volver a 1. Se prueba re-renderizando con dos personas tras fijar 3.
+    const { rerender } = renderFormulario(true, UNA_GENERAL);
+    fireEvent.change(screen.getByLabelText("Cantidad de operativos"), {
+      target: { value: "3" },
+    });
+    expect(screen.getByLabelText("Cantidad de operativos")).toHaveValue(3);
+
+    rerender(true, [
+      ...UNA_GENERAL,
+      { funcionarioId: 2, nombre: "CHOEZ MARÍA", telefono: null, area: "GENERAL" },
+    ]);
+
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Cantidad de operativos")).toHaveValue(1);
+    });
+  });
+
+  it("el valor elegido viaja en el envío", async () => {
+    const { onGuardar } = montar(true);
+
+    // Reemplaza el valor de una vez —como seleccionar y teclear—, en lugar de vaciar y
+    // escribir: al vaciarse, el contador vuelve a 1 (no admite quedar en blanco), y teclear
+    // encima daría «13» en lugar de «3».
+    const contador = screen.getByLabelText("Cantidad de operativos");
+    fireEvent.change(contador, { target: { value: "3" } });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrar operativo" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(onGuardar).toHaveBeenCalled();
+    });
+    expect(onGuardar.mock.calls.at(-1)?.[0]).toMatchObject({ cantidad: 3 });
+  });
+
+  // Auxiliar que expone `rerender` para probar el reajuste de cantidad al perder habilitación.
+  function renderFormulario(
+    permiteCantidad: boolean,
+    personalAgregado: PersonaAgregada[],
+  ) {
+    const props = (personal: PersonaAgregada[]) => ({
+      formularioCodigo: "PMO",
+      catalogos,
+      puntos: catalogos.puntos,
+      cargandoPuntos: false,
+      onZonalElegida: vi.fn(),
+      candidatos: [],
+      cargandoPersonal: false,
+      personalAgregado: personal,
+      onAgregarPersona: vi.fn(),
+      onRetirarPersona: vi.fn(),
+      onCambiarHorarioPersona: vi.fn(),
+      avisoPersonal: null,
+      valoresIniciales: COMPLETO,
+      bloqueado: false,
+      guardando: false,
+      onGuardar: vi.fn(),
+      permiteCantidad,
+    });
+    const util = render(<FormularioOperativo {...props(personalAgregado)} />);
+    return {
+      rerender: (permite: boolean, personal: PersonaAgregada[]) =>
+        util.rerender(
+          <FormularioOperativo {...props(personal)} permiteCantidad={permite} />,
+        ),
+    };
+  }
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EDITAR EL HORARIO POR PERSONA AL CORREGIR. 2026-09-09, RN-66.
+ *
+ * En corrección la bandeja vuelve a mostrar los dos `select` de horario por persona, con su
+ * turno ya lleno, y cambiarlos avisa por `onCambiarHorarioPersona` —que en la página es un
+ * `PATCH` inmediato—. Se prueba la decisión: que el control aparezca con el valor de la
+ * persona y que el cambio se propague con el par completo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("editar el horario por persona (corrección)", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
+    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+  };
+
+  const montar = (onCambiarHorarioPersona?: (
+    funcionarioId: number,
+    horaInicio: string,
+    horaFin: string,
+  ) => void) => {
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        // Como en edición: la persona llega con su turno ya lleno.
+        personalAgregado={[
+          {
+            funcionarioId: 1,
+            nombre: "REDROVÁN LUIS",
+            telefono: null,
+            horaInicio: "08:00",
+            horaFin: "12:00",
+          },
+        ]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        onCambiarHorarioPersona={onCambiarHorarioPersona}
+        avisoPersonal={null}
+        bloqueado={false}
+        guardando={false}
+        textoAccion="Guardar cambios"
+        onGuardar={vi.fn()}
+      />,
+    );
+  };
+
+  it("muestra el horario de la persona, editable", () => {
+    montar(vi.fn());
+    expect(
+      screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"),
+    ).toHaveValue("08:00");
+    expect(screen.getByLabelText("Hora de fin de REDROVÁN LUIS")).toHaveValue(
+      "12:00",
+    );
+  });
+
+  it("al cambiar una hora avisa con el par completo", async () => {
+    const alCambiar = vi.fn();
+    montar(alCambiar);
+
+    await userEvent.selectOptions(
+      screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"),
+      "06:00",
+    );
+
+    // La que cambió y la que ya estaba: el servidor exige las dos.
+    expect(alCambiar).toHaveBeenCalledWith(1, "06:00", "12:00");
+  });
+
+  it("sin la función —P-02 o aporte— no se pinta el horario editable", () => {
+    montar(undefined);
+    expect(
+      screen.queryByLabelText("Hora de inicio de REDROVÁN LUIS"),
+    ).not.toBeInTheDocument();
   });
 });

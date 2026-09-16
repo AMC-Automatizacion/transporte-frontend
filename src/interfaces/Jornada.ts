@@ -59,6 +59,9 @@ export interface FilaJornada {
     nombre: string;
     telefono: string | null;
     esResponsable: boolean;
+    /** Ventana efectiva de la persona (su turno propio o el del operativo). 2026-09-08. */
+    horaInicio: string;
+    horaFin: string;
   }[];
   zonales: string[];
   puntoEncuentro: string;
@@ -108,6 +111,23 @@ export interface SeccionJornada {
    * dos sitios donde consultarlo y dos que podrían discrepar.
    */
   acceso: AccesoSeccion;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SI ESTA PANTALLA OFRECE LA ACCIÓN DE PERSONAL. 2026-09-01.
+   *
+   * NO SE DEDUCE DE `acceso`, Y DEDUCIRLO ERA EL DEFECTO. La tabla ofrecía la acción
+   * donde `acceso !== "LECTURA"`, así que los dos departamentos a los que se abrió esta
+   * rejilla ese mismo día podían asignar personal desde aquí sobre sus propios
+   * formularios, cuando la decisión del negocio decía «solo en lectura».
+   *
+   * Son dos preguntas distintas: `acceso` es qué autoridad tiene el rol sobre el
+   * formulario, y esto es si **P-13** es el sitio donde la ejerce. Un departamento con
+   * ESCRITURA la ejerce en P-01 y P-02, que son sus pantallas.
+   *
+   * LO DECIDE EL SERVIDOR, contra `t_formulario_rol`. Aquí no se comprueba ningún rol.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  puedeEditarPersonal: boolean;
   totalOperativos: number;
   filas: FilaJornada[];
   /** RN-53. Presente solo si el formulario quedó vacío y su ventana venció. */

@@ -26,13 +26,20 @@ import { useCallback, useEffect, useState } from "react";
 
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
-import ModalUsuario from "../components/administracion/ModalUsuario.tsx";
+import ModalUsuario, {
+  type PrecargaCuenta,
+} from "../components/administracion/ModalUsuario.tsx";
+import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
+import { PARA_CUENTA } from "../components/personal/propositoDirectorio.ts";
 import TablaUsuarios from "../components/administracion/TablaUsuarios.tsx";
 import type { RolDepartamental } from "../config/env.ts";
+import type { FilaDirectorio } from "../interfaces/DirectorioAuth.ts";
 import type { UsuarioCuadro } from "../interfaces/UsuarioCuadro.ts";
+import { PersonalService } from "../services/personal.service.ts";
 import { RolesAuthService } from "../services/rolesAuth.service.ts";
 import { UsuariosCuadroService } from "../services/usuariosCuadro.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 
 /** Estado del modal: cerrado, alta, o edición de una cuenta concreta. */
 type Edicion =
@@ -41,6 +48,9 @@ type Edicion =
   | null;
 
 const AdminUsuariosPage = () => {
+  /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
+  const { nombreDe } = useCatalogoRoles();
+
   const [usuarios, setUsuarios] = useState<UsuarioCuadro[]>([]);
   const [rolesSinAcceso, setRolesSinAcceso] = useState<RolDepartamental[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -50,6 +60,63 @@ const AdminUsuariosPage = () => {
   const [avisoModal, setAvisoModal] = useState<string | null>(null);
 
   const [porDesactivar, setPorDesactivar] = useState<UsuarioCuadro | null>(null);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ALTA EMPIEZA EN EL DIRECTORIO DE AUTH. 2026-09-01.
+   *
+   * Hasta hoy se tecleaban correo, nombre y **usuario de Auth** a mano. Ese último es la
+   * llave del canje —`usua_identificador_ad` **es** el `username` de Auth— y el servidor
+   * nunca lo contrasta contra Auth: solo comprueba que no lo ocupe otra cuenta local.
+   * Escribirlo mal producía una cuenta que se guardaba sin problema y que **no podía
+   * entrar**, y el fallo aparecía días después sin pista de dónde estaba el error.
+   *
+   * Elegir del directorio cierra ese hueco por construcción: el usuario ya no se teclea,
+   * viene de Auth. Es el mismo recorrido que P-07 hace con las fichas desde el 24-AGO, con
+   * la misma ventana y otro vocabulario.
+   *
+   * NO SE CONSULTA AL ENTRAR, sino al pulsar «Nueva cuenta». Cuesta una llamada a otro
+   * sistema —hasta cinco segundos— y quien entra a corregir un rol no tiene por qué
+   * pagarla.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const [eligiendoDeAuth, setEligiendoDeAuth] = useState(false);
+  const [directorio, setDirectorio] = useState<FilaDirectorio[]>([]);
+  const [cargandoDirectorio, setCargandoDirectorio] = useState(false);
+  /** Que Auth no esté es un **estado**, no un error de la petición. */
+  const [directorioDisponible, setDirectorioDisponible] = useState(true);
+  const [motivoDirectorio, setMotivoDirectorio] = useState<string | null>(null);
+  /** Lo que Auth sabe de la persona elegida. `null` en un alta a mano. */
+  const [precarga, setPrecarga] = useState<PrecargaCuenta | null>(null);
+
+  const cargarDirectorio = useCallback(async () => {
+    setCargandoDirectorio(true);
+
+    try {
+      const respuesta = await PersonalService.consultarDirectorio();
+
+      setDirectorio(respuesta.personas);
+      setDirectorioDisponible(respuesta.disponible);
+      setMotivoDirectorio(respuesta.motivo);
+    } catch (fallo: unknown) {
+      // Aquí solo llegan los fallos que **no** son de Auth: nuestro backend caído, un 403.
+      const error = presentarError(fallo);
+      setDirectorio([]);
+      setDirectorioDisponible(false);
+      setMotivoDirectorio(error.mensaje);
+    } finally {
+      setCargandoDirectorio(false);
+    }
+  }, []);
+
+  /** «Nueva cuenta» abre el directorio; la ficha en blanco es la salida de abajo. */
+  const abrirDirectorio = useCallback(() => {
+    setAvisoModal(null);
+    setPrecarga(null);
+    setEligiendoDeAuth(true);
+    void cargarDirectorio();
+  }, [cargarDirectorio]);
+
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
@@ -174,7 +241,7 @@ const AdminUsuariosPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           Administración
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Cuentas del cuadro
         </h1>
         <p className="page-heading-subtitle text-sm">
@@ -217,10 +284,7 @@ const AdminUsuariosPage = () => {
             <button
               type="button"
               className="btn btn-primary btn-xs"
-              onClick={() => {
-                setEdicion({ modo: "alta" });
-                setAvisoModal(null);
-              }}
+              onClick={abrirDirectorio}
               disabled={cargando || guardando}
             >
               Nueva cuenta
@@ -236,6 +300,7 @@ const AdminUsuariosPage = () => {
           </p>
 
           <TablaUsuarios
+            nombreDe={nombreDe}
             usuarios={usuarios}
             cargando={cargando}
             procesando={guardando}
@@ -248,6 +313,65 @@ const AdminUsuariosPage = () => {
         </div>
       </div>
 
+      {/*
+        LA MISMA VENTANA QUE P-07, CON OTRO VOCABULARIO. Ver `PropositoDirectorio`.
+
+        `PARA_CUENTA` cambia lo que se busca —quien no tiene **cuenta**, no quien no tiene
+        ficha—, los rótulos y el impedimento: aquí lo que hace falta es el **usuario de
+        Auth**, no la cédula. La cédula solo enlaza con la ficha, y en una cuenta es
+        opcional: quien administra no sale a operativos.
+      */}
+      <ModalDirectorioAuth
+        abierto={eligiendoDeAuth}
+        proposito={PARA_CUENTA}
+        personas={directorio}
+        disponible={directorioDisponible}
+        motivo={motivoDirectorio}
+        cargando={cargandoDirectorio}
+        procesando={guardando}
+        onElegir={(fila) => {
+          /*
+            SE PRECARGA LO QUE AUTH SABE, Y NADA MÁS. Los roles no salen de aquí: los de
+            Auth son cadenas de otro subsistema —`(Cuadro de Colores) Administrador`— y
+            traducirlas a `RolDepartamental` sería adivinar. Quien administra los elige.
+          */
+          /*
+            ═══════════════════════════════════════════════════════════════════════
+            LA CÉDULA SOLO SE PRECARGA SI ESA PERSONA YA TIENE FICHA. Corregido el
+            2026-09-01, el mismo día que se introdujo.
+
+            El campo **no es un dato de la persona**: es el enlace a una ficha de
+            `t_funcionario`, y el servidor lo resuelve por cédula. Precargarlo con la
+            cédula de Auth sin más hacía que el alta de cualquiera que no estuviera
+            fichado —que es la mayoría del directorio— muriera con «No hay ninguna
+            ficha de personal con la cédula…».
+
+            Y ese rechazo es correcto: quien administra o dirige **no sale a
+            operativos** y no tiene por qué tener ficha. Lo que estaba mal era
+            proponer un enlace que no existe.
+
+            Vacío, el campo queda como estaba antes del directorio: opcional, y con su
+            etiqueta explicando que dejarlo así es una respuesta válida.
+            ═══════════════════════════════════════════════════════════════════════
+          */
+          setPrecarga({
+            identificadorAd: fila.usuario,
+            correo: fila.correo,
+            nombre: fila.nombre,
+            cedula: fila.ficha ? fila.cedula : "",
+          });
+          setEligiendoDeAuth(false);
+          setEdicion({ modo: "alta" });
+        }}
+        onRegistrarAMano={() => {
+          setPrecarga(null);
+          setEligiendoDeAuth(false);
+          setEdicion({ modo: "alta" });
+        }}
+        onActualizar={() => void cargarDirectorio()}
+        onCerrar={() => setEligiendoDeAuth(false)}
+      />
+
       {edicion && (
         <ModalUsuario
           // Cambiar de cuenta vuelve a montar el modal: los valores de la anterior no
@@ -256,6 +380,7 @@ const AdminUsuariosPage = () => {
           usuario={edicion.modo === "alta" ? null : edicion.usuario}
           guardando={guardando}
           aviso={avisoModal}
+          precarga={edicion.modo === "alta" ? precarga : null}
           rolesSinAcceso={rolesSinAcceso}
           onGuardar={(datos) => void guardar(datos)}
           onCancelar={() => setEdicion(null)}

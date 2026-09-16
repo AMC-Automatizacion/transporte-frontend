@@ -39,6 +39,7 @@ import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
+import { comoHorario } from "../../utils/horario.util.ts";
 
 /** Las doce columnas del cuadro, más la de acciones. */
 const COLUMNAS = [
@@ -189,9 +190,28 @@ const Fila: FC<{
   const personas =
     fila.personal.length > 0
       ? fila.personal
-      : [{ funcionarioId: 0, nombre: "", telefono: null, esResponsable: false }];
+      : [
+          {
+            funcionarioId: 0,
+            nombre: "",
+            telefono: null,
+            esResponsable: false,
+            horaInicio: "",
+            horaFin: "",
+          },
+        ];
 
   const abarca = personas.length > 1 ? personas.length : undefined;
+
+  // HORARIO POR PERSONA cuando los turnos difieren (2026-09-08); si todas heredan el del
+  // operativo, el marcado queda idéntico al de antes.
+  const horarioPorPersona =
+    fila.personal.length > 1 &&
+    fila.personal.some(
+      (p) =>
+        p.horaInicio !== fila.personal[0].horaInicio ||
+        p.horaFin !== fila.personal[0].horaFin,
+    );
 
   return (
     <>
@@ -201,13 +221,22 @@ const Fila: FC<{
           className="hover:bg-info/10"
         >
           {indice === 0 && (
-            <>
-              <td
-                className="px-3 py-1 align-top font-mono text-xs font-semibold"
-                rowSpan={abarca}
-              >
-                {fila.identificador}
-              </td>
+            <td
+              className="px-3 py-1 align-top font-mono text-xs font-semibold"
+              rowSpan={abarca}
+            >
+              {fila.identificador}
+            </td>
+          )}
+          {horarioPorPersona ? (
+            <td className="px-3 py-1 align-top">
+              {comoHorario(persona.horaInicio, persona.horaFin)}
+              {indice === 0 && fila.esNocturno && (
+                <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+              )}
+            </td>
+          ) : (
+            indice === 0 && (
               <td
                 className="px-3 py-1 align-top"
                 rowSpan={abarca}
@@ -219,7 +248,7 @@ const Fila: FC<{
                   </span>
                 )}
               </td>
-            </>
+            )
           )}
 
           {/*
@@ -231,11 +260,31 @@ const Fila: FC<{
             alertas={fila.alertas}
             campo="personal"
           >
-            {persona.nombre
-              ? persona.esResponsable
-                ? `${persona.nombre} (R)`
-                : persona.nombre
-              : null}
+            {persona.nombre ? (
+              persona.esResponsable ? (
+                `${persona.nombre} (R)`
+              ) : (
+                persona.nombre
+              )
+            ) : seccion.acceso === "LECTURA" ? (
+              /*
+                ═══════════════════════════════════════════════════════════════════
+                VACÍO NO ES «NO HAY NADIE». Regla 6, y aquí importa más que de costumbre.
+
+                Desde el 2026-09-01 el servidor **no envía el personal de las secciones
+                que este rol solo lee**: es lo que hace defendible haber abierto la
+                jornada a los tres departamentos sin devolver el cuadro al WhatsApp.
+                Ver `jornada.service.ts`.
+
+                Una celda en blanco diría «ese operativo no tiene gente asignada», que es
+                falso y además preocupante: quien lo leyera podría avisar de una falta
+                que no existe. Se dice con palabras qué ocurre.
+                ═══════════════════════════════════════════════════════════════════
+              */
+              <span className="text-xs text-base-content/70">
+                No se publica
+              </span>
+            ) : null}
           </CeldaAlerta>
 
           {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
@@ -349,12 +398,27 @@ const RestoDeLaFila: FC<{
       descuadraría las columnas de todas las demás. En lectura queda vacía, y quien
       quiera saber por qué lo lee en el banner de la sección —«solo lectura»—, que es
       donde se dice una vez en lugar de repetirse en cada fila.
+
+      ═══════════════════════════════════════════════════════════════════════════════
+      Y LO DECIDE `puedeEditarPersonal`, NO `acceso`. 2026-09-01.
+
+      Preguntaba `acceso !== "LECTURA"`, que es «participo en este formulario». No es la
+      misma pregunta que «asigno personal DESDE aquí»: cuando esta rejilla se abrió a los
+      tres departamentos, ese mismo día, los dos nuevos tenían ESCRITURA en sus propios
+      formularios y por tanto la acción, cuando la decisión del negocio decía **solo en
+      lectura**. Tienen P-01 y P-02 para eso, que son sus pantallas.
+
+      EL SERVIDOR LO RESUELVE CONTRA `t_formulario_rol`, así que aquí no se comprueba
+      ningún rol y conceder o retirar el camino es un `UPDATE`. Escribir el nombre de un
+      departamento en este `if` habría creado la segunda fuente de verdad sobre permisos
+      que este módulo lleva evitando desde el 2026-08-25.
+      ═══════════════════════════════════════════════════════════════════════════════
     */}
     <td
       className="px-3 py-1 align-top"
       rowSpan={abarca}
     >
-      {seccion.acceso !== "LECTURA" && (
+      {seccion.puedeEditarPersonal && (
         <>
           <button
             type="button"

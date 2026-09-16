@@ -125,6 +125,23 @@ const retirarPersonal = async (
   return data;
 };
 
+/**
+ * `PATCH /operativos/:id/personal/:funcionarioId`. Cambia el turno de una persona ya
+ * asignada (RN-66). El servidor re-deriva la ventana del operativo y devuelve el operativo
+ * con sus alertas al día. Las dos horas son obligatorias.
+ */
+const actualizarTurnoPersonal = async (
+  id: number,
+  funcionarioId: number,
+  turno: { horaInicio: string; horaFin: string },
+): Promise<Operativo> => {
+  const { data } = await httpClient.patch<Operativo>(
+    `/operativos/${id}/personal/${funcionarioId}`,
+    turno,
+  );
+  return data;
+};
+
 export const OperativoService = {
   consultar,
   obtener,
@@ -134,4 +151,5 @@ export const OperativoService = {
   retirar,
   asignarPersonal,
   retirarPersonal,
+  actualizarTurnoPersonal,
 };

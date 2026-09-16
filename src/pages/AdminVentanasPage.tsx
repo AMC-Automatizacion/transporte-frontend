@@ -49,9 +49,12 @@ import type {
 } from "../interfaces/Administracion.ts";
 import { AdministracionService } from "../services/administracion.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { NOMBRE_ROL } from "../utils/parametro.util.ts";
+import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 
 const AdminVentanasPage = () => {
+  /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
+  const { nombreDe } = useCatalogoRoles();
+
   const [parametros, setParametros] = useState<ParametroPolitica[]>([]);
   const [ventanas, setVentanas] = useState<VentanaCarga[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -160,7 +163,7 @@ const AdminVentanasPage = () => {
         setAdvertencias(resultado.advertencias);
         setEnEdicion(null);
         setExito(
-          `La ventana de ${NOMBRE_ROL[enEdicion.rol]} quedó guardada. Rige desde la próxima evaluación.`,
+          `La ventana de ${nombreDe(enEdicion.rol)} quedó guardada. Rige desde la próxima evaluación.`,
         );
       } catch (fallo: unknown) {
         setAvisoVentana(presentarError(fallo).mensaje);
@@ -177,7 +180,7 @@ const AdminVentanasPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           Administración
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Ventanas y parámetros
         </h1>
         <p className="page-heading-subtitle text-sm">
@@ -228,6 +231,7 @@ const AdminVentanasPage = () => {
           </p>
 
           <TablaVentanas
+            nombreDe={nombreDe}
             ventanas={ventanas}
             cargando={cargando}
             procesando={guardandoVentana}

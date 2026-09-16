@@ -30,51 +30,45 @@ import MarcoModal from "../common/MarcoModal.tsx";
 
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
-import { rolUser } from "../../config/env.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type {
   CrearFuncionario,
   Funcionario,
   TipoContrato,
 } from "../../interfaces/Personal.ts";
-import type { RolDepartamental } from "../../config/env.ts";
-import {
-  NOMBRE_AREA,
-  NOMBRE_CONTRATO,
-  NOMBRE_DIRECCION,
-} from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
 
-/**
- * Direcciones que pueden tener personal en el cuadro.
- *
- * `ADMINISTRADOR` y `FUNCIONARIO` no son direcciones: el primero administra el sistema y
- * el segundo es el perfil de quien recibe una orden. Ofrecerlos aquí crearía fichas que
- * ningún formulario podría convocar.
- */
-const DIRECCIONES_CON_PERSONAL: RolDepartamental[] = [
-  rolUser.rolDmipOperativos,
-  rolUser.rolDmipInspecciones,
-  rolUser.rolDmitInstructor,
-  rolUser.rolDaf,
-];
-
-const AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
+/*
+  AQUÍ HABÍA UN `AREAS` CON LAS CUATRO, y se retiró el 2026-09-01 por la tarde: las que se
+  ofrecen las decide el servidor y llegan en `areasQueGestiona`. Los contratos siguen
+  saliendo del mapa local porque no dependen de quién mire: son los dos que existen.
+*/
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
-type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string };
+type ValoresFuncionario = CrearFuncionario & {
+  telefono: string;
+  correo: string;
+  cargo: string;
+};
 
 /**
  * Lo que se sabe de la persona antes de abrir el formulario, sin ser una ficha todavía.
  *
- * Viene del directorio de Auth: cédula y nombre. **Nada más, y es deliberado** — Auth no
- * conoce el área, el tipo de contrato ni el teléfono, y precargarlos con un valor por
- * defecto haría que alguien los diera por buenos sin mirarlos. El del contrato decide si
- * esa persona puede salir de noche (RN-26).
+ * Viene del directorio de Auth: cédula, nombre y **correo**. Nada más, y es deliberado —
+ * Auth no conoce el área, el tipo de contrato ni el teléfono, y precargarlos con un valor
+ * por defecto haría que alguien los diera por buenos sin mirarlos. El del contrato decide
+ * si esa persona puede salir de noche (RN-26).
+ *
+ * EL CORREO SÍ SE PRECARGA, DESDE EL 2026-09-01, y no contradice lo anterior: **Auth lo
+ * conoce**, es el mismo dato y viene ya escrito. Lo que no se precarga es lo que Auth
+ * ignora; teclear a mano algo que el directorio acaba de entregar es la misma copia
+ * manual que el paso 1 vino a suprimir. Llega editable, como el resto.
  */
 export type PrecargaFuncionario = {
   cedula: string;
   apellidos: string;
   nombres: string;
+  correo: string;
 };
 
 type ModalFuncionarioProps = {
@@ -89,6 +83,25 @@ type ModalFuncionarioProps = {
    * falla con los apellidos compuestos. Quien da de alta lo confirma mirándolo.
    */
   precarga?: PrecargaFuncionario | null;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * LAS ÁREAS QUE QUIEN MIRA PUEDE DAR DE ALTA. 2026-09-01, tarde.
+   *
+   * El negocio repartió el maestro por áreas: el administrador de la DMIP crea «Unidad de
+   * Operativos», «Inspector General» e «Inspector Técnico»; **«Personal de Instrucción» es
+   * solo del DMIT**. Ofrecer las cuatro a todos sería ofrecer un 403 al pulsar Guardar.
+   *
+   * LLEGA DEL SERVIDOR Y COMO PROPIEDAD, no se deduce aquí ni se consulta aquí: la
+   * correspondencia área → dirección y el reparto viven los dos en `t_rol_direccion` y
+   * `ROL_DEL_AREA`, y este componente es presentacional. Así la prueba fija el
+   * comportamiento pasando una lista, sin simular la red.
+   *
+   * VACÍA MIENTRAS LA RESPUESTA NO LLEGA, y es deliberado: un desplegable que nace con las
+   * cuatro haría que un alta rápida cayera en un área ajena si alguien fuera más rápido
+   * que la red. Es el mismo criterio que tenía la lista de direcciones.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  areasQueGestiona: AreaPersonal[];
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -100,6 +113,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
   precarga = null,
+  areasQueGestiona,
   guardando,
   aviso,
   onGuardar,
@@ -113,10 +127,16 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     apellidos: funcionario?.apellidos ?? precarga?.apellidos ?? "",
     nombres: funcionario?.nombres ?? precarga?.nombres ?? "",
     telefono: funcionario?.telefono ?? "",
+    // La ficha manda; si no la hay, lo que Auth sepa de esa persona.
+    correo: funcionario?.correo ?? precarga?.correo ?? "",
     cargo: funcionario?.cargo ?? "",
-    area: funcionario?.area ?? "GENERAL",
+    /*
+      AL DAR DE ALTA NACE EN LA PRIMERA QUE SE ALCANZA, no en `GENERAL` fija: para el
+      administrador del DMIT, `GENERAL` es de otro departamento y el formulario habría
+      nacido con un valor que el servidor rechaza.
+    */
+    area: funcionario?.area ?? areasQueGestiona[0],
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
-    direccion: funcionario?.direccion ?? DIRECCIONES_CON_PERSONAL[0],
   };
 
   return (
@@ -157,7 +177,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             role="status"
           >
             <span className="text-xs">
-              La cédula y el nombre vienen de Auth central.{" "}
+              La cédula, el nombre y el correo vienen de Auth central.{" "}
               <strong>Revise cómo quedaron partidos</strong> los apellidos y los
               nombres. El área, el tipo de contrato y el teléfono no los conoce
               Auth: complételos aquí.
@@ -208,6 +228,22 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 label="Nombres"
                 required
               />
+              {/*
+                EL CORREO NO ES OBLIGATORIO, igual que el teléfono. El maestro se
+                administra el día que la persona entra, no el día que Sistemas le crea la
+                cuenta; exigirlo bloquearía el alta de quien todavía no lo tiene.
+
+                `tipo="email"` es del navegador —teclado adecuado en tablet— y **no** es la
+                validación: ésa la hace el servidor con `esCorreoValido`, y su mensaje se
+                muestra tal cual (regla 7).
+              */}
+              <Field
+                name="correo"
+                component={TextInput}
+                label="Correo"
+                tipo="email"
+                placeholder="nombre.apellido@quito.gob.ec"
+              />
               <Field
                 name="cargo"
                 component={TextInput}
@@ -219,21 +255,34 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 component={SelectInput}
                 label="Área"
                 required
-                options={AREAS.map((area) => ({
+                options={areasQueGestiona.map((area) => ({
                   value: area,
                   label: NOMBRE_AREA[area],
                 }))}
               />
-              <Field
-                name="direccion"
-                component={SelectInput}
-                label="Dirección"
-                required
-                options={DIRECCIONES_CON_PERSONAL.map((direccion) => ({
-                  value: direccion,
-                  label: NOMBRE_DIRECCION[direccion],
-                }))}
-              />
+              {/*
+                ═══════════════════════════════════════════════════════════════════
+                AQUÍ HABÍA UN CAMPO «DIRECCIÓN», Y SE RETIRÓ EL 2026-09-01.
+
+                `func_direccion` **sigue existiendo y sigue decidiendo** qué departamento
+                ve la ficha y quién le registra una ausencia (PER-09). Lo que se quitó es
+                preguntarla: la **deduce el servidor del área**, con el mismo mapa que ya
+                declaraba desde siempre a qué departamento pertenece cada área.
+
+                POR QUÉ SOBRABA. Pedía dos veces el mismo hecho, y ofrecía nombres de ROL
+                —«DMIP Operativos»— bajo una etiqueta que decía «Dirección»: quien lo leía
+                entendía que le estaba dando un acceso al sistema al funcionario, que es
+                justo lo que no hacía. Y al ser independiente del área permitía guardar a
+                alguien de OPERATIVOS en el maestro del DMIT, donde nadie lo habría visto.
+
+                NO SE ACOTAN LAS ÁREAS POR EL ALCANCE, y conviene saber por qué no hace
+                falta hoy: esta pantalla es de `ADMINISTRADOR_DMIP`, que administra las
+                cuatro direcciones. El día que se abra a los otros dos administradores
+                habrá que ofrecer solo las áreas de lo que cada uno alcanza, o el servidor
+                responderá 403 al guardar. Esa lista tendría que venir del servidor y no
+                de un mapa escrito aquí: el reparto vive en `t_rol_direccion`.
+                ═══════════════════════════════════════════════════════════════════
+              */}
               <div className="flex flex-col">
                 <Field
                   name="tipoContrato"

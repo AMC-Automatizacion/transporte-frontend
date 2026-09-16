@@ -47,14 +47,14 @@ type PanelEdicionOperativoProps = {
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
   onZonalElegida: (zonalId: number | null) => void;
-  /** Ver `FormularioOperativo`: la lista de personal se pide con el horario. */
-  onHorarioElegido: (horaInicio: string, horaFin: string) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
   avisoPersonal: string | null;
+  /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
+  confirmacionPersonal?: string | null;
 
   bloqueado: boolean;
   /**
@@ -76,12 +76,12 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalElegida,
-  onHorarioElegido,
   candidatos,
   cargandoPersonal,
   onAgregarPersona,
   onRetirarPersona,
   avisoPersonal,
+  confirmacionPersonal = null,
   bloqueado,
   soloPersonal = false,
   guardando,
@@ -119,13 +119,21 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           pasa de 1,00 a 14,88:1.
         */}
         <span
-          className="badge badge-sm"
+          className="badge badge-sm min-w-0 max-w-full"
+          title={`${operativo.formulario.numero}. ${operativo.formulario.nombre}`}
           style={{
             backgroundColor: operativo.formulario.colorFondo,
             color: colorDeTextoSobre(operativo.formulario.colorFondo),
           }}
         >
-          {operativo.formulario.numero}. {operativo.formulario.nombre}
+          {/*
+            `min-w-0` + `truncate`: el nombre del formulario se recorta si compite con el
+            identificador en la cabecera estrecha, en vez de estirar el distintivo. El
+            número —equivalente textual del banner, regla 6/14— va primero y siempre se ve.
+          */}
+          <span className="min-w-0 truncate">
+            {operativo.formulario.numero}. {operativo.formulario.nombre}
+          </span>
         </span>
       </div>
 
@@ -179,13 +187,15 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           puntos={puntos}
           cargandoPuntos={cargandoPuntos}
           onZonalElegida={onZonalElegida}
-          onHorarioElegido={onHorarioElegido}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           personalAgregado={personalAgregado}
           onAgregarPersona={onAgregarPersona}
           onRetirarPersona={onRetirarPersona}
           avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
+          // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.
+          observacionesExistentes={operativo.observaciones}
           valoresIniciales={comoValoresDeFormulario(operativo)}
           textoAccion="Guardar cambios"
           onCancelar={onCancelar}

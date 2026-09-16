@@ -54,7 +54,8 @@ export default function Navbar({
     botonProps: {
       estilos:
         "app-topbar-icon-button btn btn-ghost btn-circle text-primary hover:bg-primary/10 hover:text-primary focus:bg-primary/10 focus:text-primary focus-visible:outline-none active:bg-primary/10 active:text-primary",
-      icono: "notificaciones",
+      // `as const` para que no se ensanche a `string` al pasar por la variable.
+      icono: "notificaciones" as const,
       deshabilitado: false,
       indicativo: { activo: true, cantidad: totalAlerts },
     },
@@ -183,7 +184,7 @@ export default function Navbar({
         </div>
         {/* Título del navbar */}
         <div className="navbar-center">
-          <a className="app-topbar-brand text-xl font-bold tracking-wide text-primary">
+          <a className="app-topbar-brand text-xl font-semibold tracking-wide text-primary">
             SIGOC
           </a>
         </div>

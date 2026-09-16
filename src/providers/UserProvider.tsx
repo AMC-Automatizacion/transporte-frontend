@@ -41,6 +41,7 @@ import {
   type PerfilSesion,
 } from "../services/sesion.service";
 import { UserContext, type EstadoSesion } from "../context/UserContext";
+import { limpiarTodosLosBorradores } from "../utils/borradorOperativo.util.ts";
 
 /**
  * Arma el usuario de la interfaz desde el perfil que devuelve el servidor.
@@ -113,6 +114,9 @@ export const UserProvider: FC<{ children: ReactNode }> = ({ children }) => {
       canjeada.current = false;
       setUser(null);
       setEstado("sinSesion");
+      // El borrador de captura de P-01 no debe sobrevivir a la sesión: en una máquina
+      // compartida, el siguiente no debe ver lo que capturaba el anterior.
+      limpiarTodosLosBorradores();
     };
     window.addEventListener(SESION_EXPIRADA, alExpirar);
     return () => window.removeEventListener(SESION_EXPIRADA, alExpirar);
@@ -130,6 +134,7 @@ export const UserProvider: FC<{ children: ReactNode }> = ({ children }) => {
     canjeada.current = false;
     setUser(null);
     setEstado("sinSesion");
+    limpiarTodosLosBorradores();
     window.location.replace(env.logoutAuthUrl);
   }, []);
 

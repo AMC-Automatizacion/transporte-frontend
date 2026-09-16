@@ -10,8 +10,8 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * NUEVE VENTANAS REPETÍAN EL MISMO VELO Y NINGUNA SE COMPORTABA COMO UNA VENTANA.
  *
- * La cadena `fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4`
- * estaba copiada **nueve veces, idéntica al byte**. Y las nueve se quedaban en el aspecto:
+ * La cadena del velo —`fixed inset-0 z-[10002] flex … bg-black/50 p-4`— estaba copiada
+ * **nueve veces, idéntica al byte**. Y las nueve se quedaban en el aspecto:
  * ninguna cerraba con Escape, ninguna retenía el foco dentro, ninguna lo devolvía al
  * cerrarse y ninguna impedía que la página de detrás siguiera desplazándose.
  *
@@ -22,6 +22,13 @@
  *
  * Aquí vive una sola vez, y las nueve la componen.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * EL VELO Y LA SOMBRA LOS PONE LA HOJA, NO LA UTILIDAD. Desde el 2026-09-02 el color
+ * del velo y la elevación de la tarjeta salen de `app-modal-fondo` y `app-modal-caja`,
+ * en `styles/ui/refinamiento.css`. Aquí llevaban `bg-black/50` y `shadow-2xl`, y hubo
+ * que retirarlas: son utilidades de Tailwind, viven en la capa siguiente a la de la
+ * hoja y **le ganaban**, de modo que el velo compuesto con el azul institucional y la
+ * sombra del tema no llegaban a aplicarse nunca.
  *
  * EL CLIC EN EL VELO NO CIERRA, Y ES UNA DECISIÓN.
  *
@@ -178,14 +185,17 @@ const MarcoModal: FC<MarcoModalProps> = ({
   const conCabecera = Boolean(titulo) && !deAviso;
 
   const tarjetaClases = deAviso
-    ? `w-full ${ANCHOS[ancho]} rounded-md border border-base-300 bg-base-100 p-6 text-center shadow-2xl`
+    ? `w-full ${ANCHOS[ancho]} rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
-      ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2 shadow-2xl`
-      : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 shadow-2xl`;
+      ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
+      : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
   return (
     <div
-      className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4"
+      // `app-modal-fondo` y `app-modal-caja` no colocan: son los dos enganches que
+      // permiten vestir TODOS los modales desde una hoja. Doce de los trece pasan por
+      // aquí. Ver `styles/ui/refinamiento.css`.
+      className="app-modal-fondo fixed inset-0 z-[10002] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={etiqueta}
@@ -194,7 +204,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
         ref={tarjeta}
         // `-1` la hace enfocable por código sin meterla en el recorrido del tabulador.
         tabIndex={-1}
-        className={`${tarjetaClases} focus:outline-none`}
+        className={`app-modal-caja ${tarjetaClases} focus:outline-none`}
       >
         {conCabecera ? (
           <>
@@ -205,7 +215,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
                     {antetitulo}
                   </p>
                 )}
-                <h3 className="text-lg font-bold">{titulo}</h3>
+                <h3 className="text-lg font-semibold">{titulo}</h3>
               </div>
 
               {/*

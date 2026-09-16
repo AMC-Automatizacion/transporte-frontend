@@ -41,13 +41,23 @@ import {
 
 // ─────────────────────────── P-01 y P-02 ───────────────────────────
 
-const persona = (id: number, nombre: string, telefono: string | null) => ({
+const persona = (
+  id: number,
+  nombre: string,
+  telefono: string | null,
+  // Ventana efectiva por persona (RN-66). Por defecto la del operativo del fixture, así que
+  // sin turnos distintos el marcado no cambia; las pruebas del caso «difieren» la sobrescriben.
+  horaInicio = "08:00",
+  horaFin = "12:30",
+) => ({
   funcionarioId: id,
   nombre,
   area: "OPERATIVOS",
   telefono,
   esResponsable: id === 1,
   asignadoPorRol: "DMIP_OPERATIVOS" as const,
+  horaInicio,
+  horaFin,
 });
 
 const operativo = (personal: ReturnType<typeof persona>[]): Operativo =>
@@ -65,7 +75,7 @@ const operativo = (personal: ReturnType<typeof persona>[]): Operativo =>
     tipoControl: null,
     tipoLibre: null,
     instituciones: [],
-    observaciones: null,
+    observaciones: [],
     estadoTransporte: "PENDIENTE",
     alertas: [],
   }) as unknown as Operativo;
@@ -103,6 +113,37 @@ describe("un operativo con varias personas ocupa un renglón por cada una", () =
 
     expect(screen.getAllByText("OCF-002-27-AGO-2026")).toHaveLength(1);
     expect(celda).toHaveAttribute("rowspan", "2");
+  });
+
+  /**
+   * RN-66 (2026-09-08). Cuando el operativo reúne turnos DISTINTOS —07H00 a 16H00 y 09H00 a
+   * 18H00—, el horario baja a la fila de cada persona: la envolvente del operativo no
+   * representa a nadie. Es el defecto que reportó el usuario: se veía «08H00 A 17H30» para
+   * todo el grupo en vez de la hora de cada quien.
+   */
+  it("cuando los turnos difieren, el horario baja a la fila de cada persona", () => {
+    pintarListado([
+      { ...ULLOA, horaInicio: "07:00", horaFin: "16:00" },
+      { ...MEJIA, horaInicio: "09:00", horaFin: "18:00" },
+    ]);
+
+    const filas = screen.getAllByRole("row");
+    expect(within(filas[1]).getByText("07H00 A 16H00")).toBeInTheDocument();
+    expect(within(filas[2]).getByText("09H00 A 18H00")).toBeInTheDocument();
+    // La envolvente del operativo (fixture: 08H00 A 12H30) ya no se pinta.
+    expect(screen.queryByText("08H00 A 12H30")).toBeNull();
+  });
+
+  /** Con turnos IGUALES el horario se dice una sola vez, abarcando los renglones. */
+  it("cuando los turnos coinciden, el horario se dice una vez con rowSpan", () => {
+    pintarListado([
+      { ...ULLOA, horaInicio: "08:00", horaFin: "12:30" },
+      { ...MEJIA, horaInicio: "08:00", horaFin: "12:30" },
+    ]);
+
+    const celdas = screen.getAllByText("08H00 A 12H30");
+    expect(celdas).toHaveLength(1);
+    expect(celdas[0].closest("td")).toHaveAttribute("rowspan", "2");
   });
 
   it("cada persona lleva su teléfono en su propio renglón", () => {
@@ -206,7 +247,7 @@ const seccion = (
         instituciones: [],
         conductor: null,
         placa: null,
-        observaciones: null,
+        observaciones: [],
         estadoTransporte: "PENDIENTE",
         esNocturno: false,
         alertas: [],

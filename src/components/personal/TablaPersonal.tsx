@@ -25,6 +25,8 @@
 
 import type { FC } from "react";
 
+import Iconos from "../common/Iconos.tsx";
+
 import type { Disponibilidad, Funcionario } from "../../interfaces/Personal.ts";
 import {
   NOMBRE_AREA,
@@ -43,6 +45,8 @@ type TablaPersonalProps = {
   onSeleccionar: (funcionario: Funcionario) => void;
   onEditar: (funcionario: Funcionario) => void;
   onDarDeBaja: (funcionario: Funcionario) => void;
+  /** Reingreso de una ficha desactivada. Sin él, las inactivas no se pueden readmitir. */
+  onReactivar?: (funcionario: Funcionario) => void;
   /**
    * Si quien mira administra el maestro. Falso para los tres roles departamentales, que
    * desde el 2026-08-27 consultan la ficha y anotan ausencias, pero no editan ni dan de
@@ -64,6 +68,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onSeleccionar,
   onEditar,
   onDarDeBaja,
+  onReactivar,
   puedeAdministrar,
   mensajeVacio,
 }) => (
@@ -76,6 +81,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <th scope="col">Área</th>
           <th scope="col">Contrato</th>
           <th scope="col">Teléfono</th>
+          <th scope="col">Correo</th>
           <th scope="col">Estado</th>
           <th scope="col">Acciones</th>
         </tr>
@@ -84,7 +90,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
         {personal.length === 0 ? (
           <tr>
             <td
-              colSpan={7}
+              colSpan={8}
               className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
@@ -127,6 +133,14 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 <td className="px-3 py-1 align-top">
                   {funcionario.telefono ?? "—"}
                 </td>
+                {/*
+                  LA RAYA DICE «NO HAY», IGUAL QUE EN EL TELÉFONO. Una celda vacía se
+                  confunde con una columna que no cargó; el guion afirma que se miró y no
+                  hay dato, que es información distinta (regla 6).
+                */}
+                <td className="px-3 py-1 align-top">
+                  {funcionario.correo ?? "—"}
+                </td>
 
                 <td className="px-3 py-1 align-top">
                   {!funcionario.activo ? (
@@ -149,6 +163,16 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 </td>
 
                 <td className="px-3 py-1 align-top">
+                  {/*
+                    LOS TRES ICONOS ACOMPAÑAN, NINGUNO SUSTITUYE (regla 13). El rótulo se
+                    queda: es lo que sostiene el significado, y en «Dar de baja» además
+                    corrige lo que el tacho sugiere — la ficha **no se borra**, se retira
+                    del maestro y su histórico sobrevive.
+
+                    Sin `aria-label` y sin color propio: FontAwesome ya pone `aria-hidden`,
+                    y el rojo lo pone `text-error` del botón, que el icono hereda por
+                    `currentColor`.
+                  */}
                   <div className="flex flex-wrap gap-1">
                     {puedeAdministrar && (
                       <button
@@ -156,6 +180,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                         className="btn btn-ghost btn-xs"
                         onClick={() => onEditar(funcionario)}
                       >
+                        <Iconos nombre="editar" />
                         Editar
                       </button>
                     )}
@@ -164,23 +189,37 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       className="btn btn-ghost btn-xs"
                       onClick={() => onSeleccionar(funcionario)}
                     >
+                      <Iconos nombre="ausencias" />
                       Ausencias
                     </button>
-                    {puedeAdministrar && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs text-error"
-                        onClick={() => onDarDeBaja(funcionario)}
-                        disabled={!funcionario.activo}
-                        title={
-                          funcionario.activo
-                            ? undefined
-                            : "Esta ficha ya está fuera del maestro."
-                        }
-                      >
-                        Dar de baja
-                      </button>
-                    )}
+                    {puedeAdministrar &&
+                      (funcionario.activo ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs text-error"
+                          onClick={() => onDarDeBaja(funcionario)}
+                        >
+                          <Iconos nombre="eliminar" />
+                          Dar de baja
+                        </button>
+                      ) : (
+                        /*
+                          REINGRESO. La misma columna que da de baja es la que readmite:
+                          la ficha desactivada vuelve al maestro con su historial intacto.
+                          El icono es un giro de vuelta y el color pasa a `success` —lo que
+                          estaba fuera se readmite—. Antes aquí el botón se deshabilitaba y
+                          la ficha inactiva quedaba atascada.
+                        */
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs text-success"
+                          onClick={() => onReactivar?.(funcionario)}
+                          disabled={!onReactivar}
+                        >
+                          <Iconos nombre="activar" />
+                          Reactivar
+                        </button>
+                      ))}
                   </div>
                 </td>
               </tr>

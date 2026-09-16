@@ -55,11 +55,13 @@
 
 import { useMemo, useState, type FC } from "react";
 
+import Paginacion from "../common/Paginacion.tsx";
 import {
   nombreDePersona,
   type PersonaElegible,
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
+import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 
@@ -68,6 +70,19 @@ export type PersonaAgregada = {
   funcionarioId: number;
   nombre: string;
   telefono: string | null;
+  /**
+   * Horario propio de la persona (2026-09-08, RN-66). En el registro es OBLIGATORIO —el
+   * operativo ya no tiene horario propio y lo toma de aquí—; se capturan donde llega
+   * `onCambiarHorario`. En edición/aporte no se editan y pueden ir vacías.
+   */
+  horaInicio?: string;
+  horaFin?: string;
+  /**
+   * Área del personal (2026-09-09). La usa el registro para decidir si se puede generar
+   * VARIOS operativos: solo una persona de Inspector General, Técnico u Operativos lo habilita.
+   * Opcional porque en algunos usos (aporte) no se necesita.
+   */
+  area?: AreaPersonal;
 };
 
 type SelectorPersonalProps = {
@@ -79,6 +94,51 @@ type SelectorPersonalProps = {
   deshabilitado: boolean;
   /** Aviso del servidor tras un `409`. Se muestra tal cual. */
   avisoRechazo: string | null;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SI EL BLOQUE LLEVA ASTERISCO. 2026-09-02.
+   *
+   * El personal pasó a ser obligatorio y la etiqueta no lo decía: este componente pinta su
+   * propio `<label>` y no pasa por `CampoEnvoltura`, que es quien dibuja el asterisco en
+   * los demás campos. El formulario rechazaba el envío por algo que no estaba marcado.
+   *
+   * LLEGA COMO PROPIEDAD Y NO SE DA POR SUPUESTO, porque **no siempre lo es**: en el modo
+   * aporte no hay botón de guardar —cada persona se escribe en su clic— y un asterisco
+   * anunciaría una exigencia que allí no existe.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  obligatorio?: boolean;
+  /**
+   * TURNO PROPIO POR PERSONA (2026-09-08). Cuando llega, la bandeja pasa a dos columnas
+   * alineadas —persona a la izquierda, horario a la derecha— y cada persona gana dos
+   * selectores de hora (Inicio/Fin) para cumplir un turno distinto al del operativo dentro
+   * del mismo operativo. Sin esta función, la bandeja es la de siempre (distintivos).
+   */
+  onCambiarHorario?: (
+    funcionarioId: number,
+    horaInicio: string,
+    horaFin: string,
+  ) => void;
+  /** Opciones de hora (`horasSeleccionables()`), solo si se editan turnos por persona. */
+  horasHorario?: string[];
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * QUE SÍ SE GUARDÓ, DICHO EN PALABRAS. 2026-09-01.
+   *
+   * Solo tiene sentido donde cada persona se escribe **en el acto** —el modo aporte de
+   * P-01 y P-02—, no al componer un operativo nuevo: allí el token que aparece en la
+   * bandeja es todo lo que ha pasado, y anunciar un guardado que aún no ocurrió mentiría.
+   *
+   * POR QUÉ HACE FALTA, si la persona ya se ve en la bandeja: porque ahí se vería igual
+   * si la petición hubiera fallado y el error se hubiera perdido. Quien aporta a un
+   * formulario ajeno no vuelve a esa pantalla a comprobarlo —la abrió para poner a una
+   * persona y se va—, así que el único momento en que puede saberlo es éste.
+   *
+   * VA JUNTO AL RECHAZO Y NO ARRIBA, por el mismo motivo que aquél: es donde está
+   * mirando quien acaba de pulsar.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  confirmacion?: string | null;
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -89,10 +149,37 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onRetirar,
   deshabilitado,
   avisoRechazo,
+  confirmacion = null,
+  obligatorio = false,
+  onCambiarHorario,
+  horasHorario = [],
 }) => {
   const [busqueda, setBusqueda] = useState("");
+
+  /**
+   * PÁGINA DE LA CAJA DE CANDIDATOS. Seis por página: en dos columnas son tres filas,
+   * que es el tope que se pidió. Se pagina en vez de desplazar para que la caja no tenga
+   * scroll propio dentro de un formulario que ya se desplaza por fuera.
+   */
+  const [paginaCandidatos, setPaginaCandidatos] = useState(0);
+  const POR_PAGINA = 6;
   /** Área elegida en la fila de filtros. `null` es «Todas». */
   const [area, setArea] = useState<AreaPersonal | null>(null);
+
+  /*
+   * Cambiar el filtro —búsqueda o área— vuelve la caja a la primera página: la lista es
+   * otra y quedarse en una página que ya no existe dejaría la vista en blanco. Se hace
+   * en el propio manejador, no en un efecto, para no encadenar renders.
+   */
+  const filtrarPorBusqueda = (valor: string) => {
+    setBusqueda(valor);
+    setPaginaCandidatos(0);
+  };
+
+  const filtrarPorArea = (siguiente: AreaPersonal | null) => {
+    setArea(siguiente);
+    setPaginaCandidatos(0);
+  };
 
   /**
    * Quien todavía no está asignado. Es la base de todo lo demás: de aquí salen los
@@ -184,7 +271,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     if (!primero) return;
 
     onAgregar(primero);
-    setBusqueda("");
+    filtrarPorBusqueda("");
   };
 
   /** Agrega de una vez lo que el filtro dejó a la vista. No duplica: salen de `visibles`. */
@@ -195,6 +282,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const quitarTodos = () => {
     for (const persona of agregadas) onRetirar(persona.funcionarioId);
   };
+
+  /**
+   * La página que se muestra de la caja de candidatos, ACOTADA al rango válido. Al
+   * asignar a alguien sale de `visibles` y la última página puede encogerse; en vez de
+   * dejar la vista en blanco, se cae a la última que sí existe. Se deriva —no se corrige
+   * con un efecto— para que nunca haya un fotograma con la página fuera de rango.
+   */
+  const totalPaginasCandidatos = Math.max(
+    1,
+    Math.ceil(visibles.length / POR_PAGINA),
+  );
+  const paginaCandidatosValida = Math.min(
+    paginaCandidatos,
+    totalPaginasCandidatos - 1,
+  );
+  const candidatosVisibles = visibles.slice(
+    paginaCandidatosValida * POR_PAGINA,
+    (paginaCandidatosValida + 1) * POR_PAGINA,
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -209,30 +315,50 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           className="label"
           htmlFor="busquedaPersonal"
         >
-          <span className="label-text font-medium">Personal asignado</span>
+          <span className="label-text font-medium">
+            Personal asignado
+            {/*
+              MISMO ASTERISCO QUE `CampoEnvoltura`, hasta en el `aria-hidden`: es un signo
+              visual, y quien no lo ve recibe la exigencia por otros dos caminos —el
+              resumen de envío, que nombra «personal asignado» entre lo que falta, y el
+              `alert` con `role="alert"` que aparece sobre este bloque al intentar enviar—.
+
+              NO SE LE PONE `aria-required` AL BUSCADOR, aunque la etiqueta apunte a él:
+              sería mentira. Lo obligatorio no es escribir en la búsqueda, es que la
+              bandeja no quede vacía, y un lector de pantalla que anunciara «campo
+              obligatorio» sobre la caja de buscar mandaría a teclear ahí.
+            */}
+            {obligatorio && (
+              <span
+                className="text-error ml-1"
+                aria-hidden="true"
+              >
+                *
+              </span>
+            )}
+          </span>
         </label>
 
-        <span className="flex items-center gap-2">
-          {agregadas.length > 0 && (
-            <span
-              aria-live="polite"
-              className="badge badge-primary badge-sm"
-            >
-              {agregadas.length} asignados
-            </span>
-          )}
+        {/*
+          AQUÍ QUEDA EL CONTADOR; «QUITAR TODOS» BAJÓ CON LOS FILTROS. 2026-09-02.
 
-          {agregadas.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={deshabilitado}
-              onClick={quitarTodos}
-            >
-              Quitar todos
-            </button>
-          )}
-        </span>
+          El botón vivía en este renglón, arriba del todo, y su pareja natural —«Asignar
+          visibles»— está abajo, en la fila de filtros. Las dos acciones que operan sobre
+          la lista entera estaban a dos alturas distintas de la pantalla, así que para
+          decidir entre asignar de golpe o vaciar de golpe había que recorrerla con la
+          vista. Ahora están juntas.
+
+          El contador **no** se mueve: no es una acción, es el estado de la bandeja, y su
+          sitio es junto al rótulo del bloque.
+        */}
+        {agregadas.length > 0 && (
+          <span
+            aria-live="polite"
+            className="badge badge-primary badge-sm"
+          >
+            {agregadas.length} asignados
+          </span>
+        )}
       </div>
 
       {/*
@@ -249,7 +375,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         justas habrían pedido una altura que no está en el inventario (regla 1).
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {agregadas.length > 0 && (
+      {agregadas.length > 0 && !onCambiarHorario && (
         <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
           {agregadas.map((persona) => (
             /*
@@ -263,14 +389,20 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             */
             <span
               key={persona.funcionarioId}
-              className="badge badge-primary gap-2"
+              /*
+                `min-w-0` deja que el distintivo se encoja por debajo de su contenido
+                cuando un nombre largo excede la fila; sin él, el distintivo se saldría
+                del contenedor `flex-wrap` en vez de recortarse. El nombre va en su propia
+                caja `min-w-0 truncate` para que el recorte lo sufra el texto, no la «×».
+              */
+              className="badge badge-primary gap-2 min-w-0"
               title={
                 persona.telefono
                   ? `${persona.nombre} · ${persona.telefono}`
                   : persona.nombre
               }
             >
-              {persona.nombre}
+              <span className="min-w-0 truncate">{persona.nombre}</span>
               <button
                 type="button"
                 aria-label={`Retirar a ${persona.nombre}`}
@@ -290,6 +422,126 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         </div>
       )}
 
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        TURNO PROPIO POR PERSONA, EN DOS COLUMNAS. 2026-09-08.
+
+        Cuando el operativo reúne varios horarios, cada persona es una FILA de DOS columnas
+        alineadas: a la IZQUIERDA la persona —su nombre— y a la DERECHA el horario a elegir
+        —los dos selectores, inicio–fin, con su «×» para retirar—. Todas las filas comparten
+        el mismo reparto `grid grid-cols-2`, así que las dos columnas quedan alineadas de una
+        fila a la siguiente en vez de bailar según el largo del nombre. Sustituye a la fila
+        mixta en línea que había antes (nombre y selectores revueltos en un `flex-wrap`).
+
+        DESDE RN-66 (2026-09-08) EL HORARIO ES OBLIGATORIO POR PERSONA: el operativo ya no
+        tiene horario propio, así que cada asignado debe elegir su inicio y su fin —horas
+        libres— y el vacío es un marcador («Inicio…»/«Fin…»), no «heredar». Al AGREGAR a
+        alguien su turno arranca copiando el de la PRIMERA persona asignada —lo fija la
+        página al construir la lista, no este componente—, y sigue editable aquí; la primera
+        arranca vacía y hay que llenarla. `FormularioOperativo.validate` rechaza el envío
+        mientras alguna persona no tenga las dos horas.
+
+        Las clases son las del inventario: `grid grid-cols-2` (§2.2, el mismo reparto que
+        «Hora inicio y fin») y `select select-bordered select-sm` para las horas.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {agregadas.length > 0 && onCambiarHorario && (
+        <>
+          {/*
+            CABECERA DE LAS DOS COLUMNAS. 2026-09-09. Sin ella no se percibía que la segunda
+            columna es el horario que hay que ingresar; el rótulo «Horario*» —con el mismo
+            asterisco de un campo obligatorio— lo deja claro. Queda FUERA del scroll, para que
+            no se vaya al desplazar la lista. Mismo reparto `grid grid-cols-2` que las filas.
+          */}
+          <div className="grid grid-cols-2 items-center gap-2 px-1">
+            <span className="label-text font-medium">Persona</span>
+            <span className="label-text font-medium">
+              Horario<span className="text-error ml-1">*</span>
+            </span>
+          </div>
+
+          <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+            {agregadas.map((persona) => (
+              <div
+                key={persona.funcionarioId}
+                className="grid grid-cols-2 items-center gap-2"
+              >
+                {/* Columna 1: la persona. */}
+              <span
+                className="badge badge-primary min-w-0 max-w-full"
+                title={
+                  persona.telefono
+                    ? `${persona.nombre} · ${persona.telefono}`
+                    : persona.nombre
+                }
+              >
+                <span className="min-w-0 truncate">{persona.nombre}</span>
+              </span>
+
+              {/* Columna 2: el horario a elegir, y la «×» para retirar. */}
+              <div className="flex min-w-0 items-center gap-2">
+                <select
+                  aria-label={`Hora de inicio de ${persona.nombre}`}
+                  className="select select-bordered select-sm min-w-0"
+                  value={persona.horaInicio ?? ""}
+                  disabled={deshabilitado}
+                  onChange={(evento) =>
+                    onCambiarHorario(
+                      persona.funcionarioId,
+                      evento.target.value,
+                      persona.horaFin ?? "",
+                    )
+                  }
+                >
+                  <option value="">Inicio…</option>
+                  {horasHorario.map((hora) => (
+                    <option key={hora} value={hora}>
+                      {comoHoraConMeridiano(hora)}
+                    </option>
+                  ))}
+                </select>
+                <span
+                  aria-hidden="true"
+                  className="text-sm text-base-content/70"
+                >
+                  a
+                </span>
+                <select
+                  aria-label={`Hora de fin de ${persona.nombre}`}
+                  className="select select-bordered select-sm min-w-0"
+                  value={persona.horaFin ?? ""}
+                  disabled={deshabilitado}
+                  onChange={(evento) =>
+                    onCambiarHorario(
+                      persona.funcionarioId,
+                      persona.horaInicio ?? "",
+                      evento.target.value,
+                    )
+                  }
+                >
+                  <option value="">Fin…</option>
+                  {horasHorario.map((hora) => (
+                    <option key={hora} value={hora}>
+                      {comoHoraConMeridiano(hora)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  aria-label={`Retirar a ${persona.nombre}`}
+                  disabled={deshabilitado}
+                  onClick={() => onRetirar(persona.funcionarioId)}
+                  className="btn btn-ghost btn-sm"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            ))}
+          </div>
+        </>
+      )}
+
       {/* Caso 7 del plan: el motivo del servidor se muestra tal cual, y lo capturado en
           el resto del formulario **no se pierde**. */}
       {avisoRechazo && (
@@ -298,6 +550,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           role="alert"
         >
           <span>{avisoRechazo}</span>
+        </div>
+      )}
+
+      {/*
+        `role="status"` Y NO `role="alert"`: confirmar no interrumpe. Un `alert` hace que
+        el lector de pantalla corte lo que esté leyendo, y aquí lo que se anuncia es que
+        todo fue bien. Es la misma distinción que ya hace el resumen de envío del
+        formulario, unas líneas más abajo.
+
+        Y LLEVA LAS PALABRAS DENTRO, no solo el color verde (regla 6). En un sistema
+        llamado «cuadro de colores» eso exige atención deliberada.
+      */}
+      {confirmacion && (
+        <div
+          className="alert alert-success"
+          role="status"
+        >
+          <span>{confirmacion}</span>
         </div>
       )}
 
@@ -313,7 +583,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         placeholder="Buscar por apellido, unidad o cargo…"
         value={busqueda}
         disabled={deshabilitado}
-        onChange={(e) => setBusqueda(e.target.value)}
+        onChange={(e) => filtrarPorBusqueda(e.target.value)}
         onKeyDown={alTeclear}
       />
 
@@ -335,17 +605,32 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         va a rechazar.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {!cargando && areas.length > 0 && (
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LA FILA SE PINTA TAMBIÉN CON LA LISTA VACÍA SI HAY GENTE ASIGNADA. 2026-09-02.
+
+        Antes su condición era solo `areas.length > 0`, y `areas` se cuenta sobre los
+        **disponibles**: al asignar a todos, la lista se vacía, la fila desaparecía y con
+        ella se habría ido «Quitar todos» al bajarlo aquí — justo en el caso en que más
+        falta hace, que es haber asignado de más con «Asignar visibles».
+
+        Los filtros por área sí siguen atados a que haya candidatos: filtrar una lista
+        vacía no filtra nada.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {!cargando && (areas.length > 0 || agregadas.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={area === null}
-            disabled={deshabilitado}
-            onClick={() => setArea(null)}
-            className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
-          >
-            Todas ({disponibles.length})
-          </button>
+          {areas.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={area === null}
+              disabled={deshabilitado}
+              onClick={() => filtrarPorArea(null)}
+              className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
+            >
+              Todas ({disponibles.length})
+            </button>
+          )}
 
           {areas.map(([codigo, cuantos]) => (
             <button
@@ -353,65 +638,74 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               type="button"
               aria-pressed={area === codigo}
               disabled={deshabilitado}
-              onClick={() => setArea(area === codigo ? null : codigo)}
+              onClick={() => filtrarPorArea(area === codigo ? null : codigo)}
               className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
             >
               {NOMBRE_AREA[codigo]} ({cuantos})
             </button>
           ))}
 
-          <button
-            type="button"
-            disabled={deshabilitado || asignables.length === 0}
-            onClick={asignarVisibles}
-            className="btn btn-sm btn-outline"
-          >
-            Asignar visibles ({asignables.length})
-          </button>
+          {areas.length > 0 && (
+            <button
+              type="button"
+              disabled={deshabilitado || asignables.length === 0}
+              onClick={asignarVisibles}
+              className="btn btn-sm btn-outline"
+            >
+              Asignar visibles ({asignables.length})
+            </button>
+          )}
+
+          {/*
+            LAS DOS ACCIONES DE LISTA ENTERA, JUNTAS Y CON SU NÚMERO. 2026-09-02.
+
+            «Quitar todos» estaba arriba, junto al rótulo del bloque, y su pareja aquí
+            abajo: para decidir entre asignar de golpe o vaciar de golpe había que recorrer
+            la pantalla con la vista.
+
+            LLEVA EL CONTEO COMO SU PAREJA, y no es simetría por gusto: es lo que da la
+            ojeada rápida que se pidió. «Asignar visibles (12)» frente a «Quitar todos
+            (30)» dice de un vistazo qué pasa si se pulsa cada uno.
+          */}
+          {agregadas.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={deshabilitado}
+              onClick={quitarTodos}
+            >
+              Quitar todos ({agregadas.length})
+            </button>
+          )}
         </div>
       )}
 
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
-        LA LISTA ERA UNA VENTANA DE TRES FILAS PARA CUARENTA PERSONAS. D-3.
+        LA CAJA SE PAGINA: TRES FILAS, DOS COLUMNAS. 2026-09-04.
 
-        `max-h-48` en una sola columna, con filas de hasta tres renglones porque el motivo
-        que redacta el servidor es una frase larga. Medido: la fila con motivo ocupa 72 px
-        y la simple 54. En 192 px cabían **tres personas**, y asignar treinta obligaba a
-        desplazar decenas de veces dentro de una caja de dos dedos de alto.
+        Historia de la caja, que explica por qué está donde está:
 
-        Dos cambios, y el primero es el que más rinde:
+        · D-3 (26-AGO): era una ventana de tres filas para cuarenta personas, en una
+          columna con scroll. Se abrió a varias columnas y se subió el alto.
+        · 27-AGO: bajó a dos columnas al ceder media fila de la rejilla a Instituciones;
+          a tres columnas el motivo del servidor se partía en tres renglones.
 
-        · VARIAS COLUMNAS. El campo tenía el ancho disponible y no lo usaba. Solo eso subió
-          de 3 personas visibles a 9.
-        · `max-h-80` en lugar de `max-h-48`.
+        Hoy el negocio pide cambiar el scroll por paginación, con TRES filas y DOS
+        columnas a la vista. Son SEIS candidatos por página (3×2). Se quita el scroll
+        —`max-h-80 overflow-y-auto`— porque la propia paginación acota la altura, y una
+        caja con scroll interno dentro de un formulario que ya se desplaza esconde cuántos
+        candidatos hay y obliga a arrastrar dentro de dos dedos de alto.
 
-        `max-h-80` **no estaba en el proyecto**: los tres valores en uso eran 32, 48 y
-        `full`. Se consultó antes de escribirla, como pide la regla 1, y queda anotada en
-        el inventario de FASE5 §2.2.
-
-        ─────────────────────────────────────────────────────────────────────────────
-        DOS COLUMNAS, NO TRES, DESDE EL 2026-08-27. Y el número no es una preferencia.
-
-        El campo bajó a media fila de la rejilla para dejarle sitio a Instituciones, así
-        que la caja pasó de 1760 a 874 px. Medido a 1904 px con la hoja compilada:
-
-          · a TRES columnas la celda queda en 291 px y el motivo del servidor pasa a
-            **tres renglones**, que es el defecto que D-3 vino a corregir.
-          · a DOS columnas la celda mide 436 px y el motivo ocupa **dos renglones**,
-            exactamente los mismos que ocupaba con el campo a fila entera.
-
-        El precio está medido y se acepta: de doce candidatos se ven **6 sin desplazar**
-        en lugar de 9. Lo compensan el buscador, los filtros por área y «Asignar visibles»,
-        que es para lo que existen. Subir la caja a `max-h-96` habría sido una clase nueva,
-        y la regla 1 no la admite sin decidirla.
+        El buscador, los filtros por área y «Asignar visibles» son los que hacen manejable
+        asignar treinta: la caja no está para recorrerla entera, sino para acotarla.
 
         LA REJILLA VA DENTRO Y NO EN EL CONTENEDOR. Los dos mensajes —«Consultando…» y
         «No hay personal que coincida»— son texto de una línea, y como celdas de rejilla
-        quedarían encajonados en un tercio del ancho.
+        quedarían encajonados en media caja.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      <div className="max-h-80 overflow-y-auto rounded-box border border-base-300">
+      <div className="rounded-box border border-base-300">
         {cargando && (
           <p className="px-3 py-2 text-sm text-base-content/70">
             Consultando personal disponible…
@@ -426,7 +720,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
         {!cargando && visibles.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2">
-            {visibles.map((persona) => (
+            {candidatosVisibles.map((persona) => (
               <button
                 key={persona.id}
                 type="button"
@@ -477,6 +771,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           </div>
         )}
       </div>
+
+      {/* El paginador solo aparece cuando hay más de una página de candidatos. */}
+      {!cargando && visibles.length > POR_PAGINA && (
+        <Paginacion
+          page={paginaCandidatosValida}
+          pageSize={POR_PAGINA}
+          total={visibles.length}
+          onPage={setPaginaCandidatos}
+          etiqueta="efectivos"
+        />
+      )}
 
       {/*
         EL PIE DICE CUÁNTO SE ESTÁ VIENDO Y CÓMO SEGUIR SIN EL RATÓN.

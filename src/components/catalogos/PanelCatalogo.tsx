@@ -27,7 +27,13 @@ type PanelCatalogoProps = {
   /** Lo que acompaña al botón. Normalmente el recuento de valores vigentes. */
   distintivo: ReactNode;
   procesando: boolean;
-  onAgregar: () => void;
+  /**
+   * El alta del catálogo. OPCIONAL desde el 2026-09-04: los puntos de encuentro movieron
+   * su «Agregar» dentro de la tabla de zonales —se agrega a una zonal concreta—, así que
+   * su panel ya no lleva botón en la cabecera. Sin esta función, la cabecera solo muestra
+   * el distintivo.
+   */
+  onAgregar?: () => void;
   /**
    * Rótulo del botón. «Agregar» en los tres catálogos de lista.
    *
@@ -57,14 +63,16 @@ const PanelCatalogo: FC<PanelCatalogoProps> = ({
       </h2>
       <div className="flex items-center gap-2">
         {distintivo}
-        <button
-          type="button"
-          className="btn btn-sm app-modules-panel-action"
-          onClick={onAgregar}
-          disabled={procesando || accionDeshabilitada}
-        >
-          {textoAccion}
-        </button>
+        {onAgregar && (
+          <button
+            type="button"
+            className="btn btn-sm app-modules-panel-action"
+            onClick={onAgregar}
+            disabled={procesando || accionDeshabilitada}
+          >
+            {textoAccion}
+          </button>
+        )}
       </div>
     </div>
 

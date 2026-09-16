@@ -33,6 +33,13 @@ export interface Funcionario {
   apellidos: string;
   nombres: string;
   telefono: string | null;
+  /**
+   * Correo institucional. Añadido el 2026-09-01. Opcional, como el teléfono.
+   *
+   * NO ESTÁ EN `PersonaElegible`, y es deliberado: quien arma el cuadro elige personas,
+   * no las contacta. Mismo criterio que el teléfono, RN-34.
+   */
+  correo: string | null;
   cargo: string | null;
   area: AreaPersonal;
   tipoContrato: TipoContrato;
@@ -107,10 +114,15 @@ export interface CrearFuncionario {
   apellidos: string;
   nombres: string;
   telefono?: string;
+  correo?: string;
   cargo?: string;
   area: AreaPersonal;
   tipoContrato: TipoContrato;
-  direccion: RolDepartamental;
+  /*
+    SIN `direccion`, DESDE EL 2026-09-01. La deduce el servidor del área y el contrato ya
+    no la admite. Sigue viajando **de vuelta** en `Funcionario`, porque el maestro la
+    muestra y de ella depende quién ve cada ficha (PER-09).
+  */
 }
 
 /** Cuerpo de `PUT /administracion/personal/:id`. Se envía lo que cambia. */

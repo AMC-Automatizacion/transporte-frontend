@@ -48,7 +48,9 @@ import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type { Matriz, OrdenServicio } from "../interfaces/Documento.ts";
 import { DocumentoService } from "../services/documento.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { turnoDePrimera } from "../utils/personal.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { conDiaYMesEnMayuscula } from "../utils/texto.util.ts";
 import {
   motivoParaNoEmitir,
   operativosDeLaMatriz,
@@ -118,10 +120,28 @@ const OrdenesServicioPage = () => {
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
-  const [horarioAdicional, setHorarioAdicional] = useState<{
-    inicio: string;
-    fin: string;
-  } | null>(null);
+
+  /**
+   * Fija el horario propio de una persona del adicional (2026-09-08, RN-66). Obligatorio: el
+   * adicional no tiene horario propio y el servidor toma su ventana de las de su gente.
+   * Espeja `cambiarHorarioPersona` de P-01.
+   */
+  const cambiarHorarioAdicional = useCallback(
+    (funcionarioId: number, horaInicio: string, horaFin: string) => {
+      setPersonalAdicional((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? {
+                ...persona,
+                horaInicio: horaInicio || undefined,
+                horaFin: horaFin || undefined,
+              }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -166,14 +186,6 @@ const OrdenesServicioPage = () => {
     if (zonalDelAdicional) void cargarPuntosDeZonal(zonalDelAdicional);
   }, [zonalDelAdicional, cargarPuntosDeZonal]);
 
-  // El personal elegible depende del formulario **y del horario**, igual que en P-01 y
-  // P-02: sin el horario el servidor solo descarta por área y por ausencia, y ofrecería
-  // gente ya ocupada a esa hora.
-  const horario = horarioAdicional ?? {
-    inicio: creandoAdicional?.horaInicio ?? "",
-    fin: creandoAdicional?.horaFin ?? "",
-  };
-
   useEffect(() => {
     if (!creandoAdicional) {
       setCandidatos([]);
@@ -183,14 +195,11 @@ const OrdenesServicioPage = () => {
     let vigente = true;
     setCargandoPersonal(true);
 
-    const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
-
+    // RN-66: sin horario. El adicional ya no tiene uno único; los elegibles se piden por
+    // área y ausencia, y el cruce por hora lo valida el servidor por persona al registrar.
     PersonalService.consultarElegibles({
       formulario: creandoAdicional.formulario.codigo,
       inicio: fecha,
-      ...(conHorario
-        ? { horaInicio: horario.inicio, horaFin: horario.fin }
-        : {}),
     })
       .then((personas) => {
         if (vigente) setCandidatos(personas);
@@ -205,7 +214,7 @@ const OrdenesServicioPage = () => {
     return () => {
       vigente = false;
     };
-  }, [creandoAdicional, fecha, horario.inicio, horario.fin]);
+  }, [creandoAdicional, fecha]);
 
   /**
    * Abre el panel con la ficha COMPLETA del operativo padre.
@@ -218,7 +227,6 @@ const OrdenesServicioPage = () => {
     setAbriendoAdicional(true);
     setAvisoPersonal(null);
     setPersonalAdicional([]);
-    setHorarioAdicional(null);
 
     try {
       setCreandoAdicional(await OperativoService.obtener(operativoId));
@@ -234,7 +242,6 @@ const OrdenesServicioPage = () => {
   const cerrarAdicional = useCallback(() => {
     setCreandoAdicional(null);
     setPersonalAdicional([]);
-    setHorarioAdicional(null);
   }, []);
 
   const guardarAdicional = useCallback(
@@ -253,8 +260,7 @@ const OrdenesServicioPage = () => {
         const adicional = await OperativoService.crearAdicional(
           creandoAdicional.id,
           {
-            horaInicio: valores.horaInicio,
-            horaFin: valores.horaFin,
+            // RN-66: el adicional no manda su horario; el servidor lo deriva de las personas.
             zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
             puntoEncuentroId:
               valores.punto === OPCION_ADICIONALES || valores.punto === ""
@@ -274,9 +280,13 @@ const OrdenesServicioPage = () => {
                 ? valores.tipoLibre
                 : undefined,
             institucionesIds: valores.institucionesIds,
-            personalIds: personalAdicional.map(
-              (persona) => persona.funcionarioId,
-            ),
+            // Cada persona lleva su horario, OBLIGATORIO (2026-09-08, RN-66): el adicional no
+            // tiene horario propio; el servidor toma su ventana de las de su gente.
+            personal: personalAdicional.map((persona) => ({
+              funcionarioId: persona.funcionarioId,
+              horaInicio: persona.horaInicio || undefined,
+              horaFin: persona.horaFin || undefined,
+            })),
             observaciones: valores.observaciones || undefined,
           },
         );
@@ -368,7 +378,7 @@ const OrdenesServicioPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           Dirección
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Órdenes de servicio
         </h1>
 
@@ -378,7 +388,7 @@ const OrdenesServicioPage = () => {
               {cabecera.ordenTrabajo}
             </span>
             <span className="badge badge-ghost badge-sm">
-              {cabecera.fechaNatural}
+              {conDiaYMesEnMayuscula(cabecera.fechaNatural)}
             </span>
             <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
               {estado}
@@ -472,9 +482,6 @@ const OrdenesServicioPage = () => {
               }
               void catalogos.cargarPuntosDeZonal(zonalId);
             }}
-            onHorarioElegido={(inicio, fin) =>
-              setHorarioAdicional({ inicio, fin })
-            }
             candidatos={candidatos}
             cargandoPersonal={cargandoPersonal}
             personalAgregado={personalAdicional}
@@ -492,6 +499,9 @@ const OrdenesServicioPage = () => {
                         nombre: nombreDePersona(persona),
                         // RN-34: el teléfono lo resuelve el servidor al asignar.
                         telefono: null,
+                        // DEFAULT-FROM-FIRST (RN-66): el horario arranca copiando el de la
+                        // primera persona; la primera queda vacía y hay que llenarla.
+                        ...turnoDePrimera(actuales),
                       },
                     ],
               )
@@ -503,6 +513,7 @@ const OrdenesServicioPage = () => {
                 ),
               )
             }
+            onCambiarHorarioPersona={cambiarHorarioAdicional}
             avisoPersonal={avisoPersonal}
             // La Dirección no la bloquea el cuadro cerrado: es su autorización.
             bloqueado={false}
@@ -608,11 +619,12 @@ const OrdenesServicioPage = () => {
 
                               Y DESDE EL 2026-08-24, TAMPOCO EN LOS FORMULARIOS QUE NO LOS
                               ADMITEN. Un formulario admite adicionales si tiene un prefijo
-                              marcado para ellos (RN-61), y hoy solo lo tiene el **2 · PMO**
-                              con `OCAPMO`. El servidor ya lo rechazaba —«el formulario X no
+                              marcado para ellos (RN-61): el **2 · PMO** con `OCAPMO`, y desde
+                              el 2026-09-08 el **8 · INSPECCIONES** con `IGA`/`ITA`. El
+                              servidor ya lo rechazaba en los demás —«el formulario X no
                               admite operativos adicionales»—, pero la pantalla ofrecía el
-                              botón en los nueve y fallaba al pulsarlo en ocho. Ofrecer lo
-                              que va a fallar enseña a desconfiar de lo que se lee.
+                              botón en los nueve y fallaba al pulsarlo. Ofrecer lo que va a
+                              fallar enseña a desconfiar de lo que se lee.
 
                               El dato llega del servidor, no se deduce aquí: cambiar qué
                               formularios los admiten es un `UPDATE`, no un despliegue.

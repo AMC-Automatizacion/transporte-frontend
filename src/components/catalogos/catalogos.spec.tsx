@@ -107,6 +107,55 @@ describe("caso 2 · la baja se llama desactivar, porque es lo que hace", () => {
   });
 });
 
+describe("PV-36 · desactivar y activar son la misma acción reversible", () => {
+  /**
+   * La fila desactivada NO ofrece «Desactivar»: ofrece «Activar», y lo dice también en
+   * palabras con el distintivo «inactivo» (regla 6, no solo con la atenuación).
+   */
+  it("una fila desactivada ofrece «Activar», no «Desactivar»", () => {
+    render(
+      <TablaCatalogo<PuntoEncuentro>
+        {...propiedadesTabla}
+        filas={[punto({ activo: false })]}
+        onActivar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Activar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
+    expect(screen.getByText("inactivo")).toBeInTheDocument();
+  });
+
+  it("activar entrega la fila, para reactivarla por su identificador", async () => {
+    const activar = vi.fn();
+
+    render(
+      <TablaCatalogo<PuntoEncuentro>
+        {...propiedadesTabla}
+        filas={[punto({ activo: false })]}
+        onActivar={activar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Activar" }));
+    expect(activar).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, nombre: "AMC Matriz" }),
+    );
+  });
+
+  it("el contador separa vigentes de inactivos cuando los hay", () => {
+    render(
+      <TablaCatalogo<PuntoEncuentro>
+        {...propiedadesTabla}
+        filas={[punto({ id: 1 }), punto({ id: 2, activo: false })]}
+        onActivar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("1 vigentes · 1 inactivas")).toBeInTheDocument();
+  });
+});
+
 describe("la tabla sirve a los tres catálogos", () => {
   it("dibuja las columnas que le pasen, más la de acciones", () => {
     render(

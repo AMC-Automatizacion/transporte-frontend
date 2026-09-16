@@ -34,6 +34,7 @@ import FilaSinInformacion from "./FilaSinInformacion.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
+import { comoHorario } from "../../utils/horario.util.ts";
 
 /** Las once columnas de FASE5 §4.3, en su orden. */
 const COLUMNAS = [
@@ -152,9 +153,32 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
   const personas =
     fila.personal.length > 0
       ? fila.personal
-      : [{ funcionarioId: 0, nombre: "", telefono: null, esResponsable: false }];
+      : [
+          {
+            funcionarioId: 0,
+            nombre: "",
+            telefono: null,
+            esResponsable: false,
+            horaInicio: "",
+            horaFin: "",
+          },
+        ];
 
   const abarca = personas.length > 1 ? personas.length : undefined;
+
+  /*
+    HORARIO POR PERSONA CUANDO LOS TURNOS DIFIEREN. 2026-09-08. Si el operativo reúne
+    personas con ventanas distintas —una de 07H00 a 16H00 y otra de 09H00 a 18H00—, el
+    horario baja a la fila de cada quien en vez de una sola celda del operativo. En el caso
+    normal —todas heredan el horario del operativo— el marcado queda idéntico al de antes.
+  */
+  const horarioPorPersona =
+    fila.personal.length > 1 &&
+    fila.personal.some(
+      (p) =>
+        p.horaInicio !== fila.personal[0].horaInicio ||
+        p.horaFin !== fila.personal[0].horaFin,
+    );
 
   return (
     <>
@@ -164,13 +188,22 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
           className="hover:bg-info/10"
         >
           {indice === 0 && (
-            <>
-              <td
-                className="px-3 py-1 align-top font-mono text-xs font-semibold"
-                rowSpan={abarca}
-              >
-                {fila.identificador}
-              </td>
+            <td
+              className="px-3 py-1 align-top font-mono text-xs font-semibold"
+              rowSpan={abarca}
+            >
+              {fila.identificador}
+            </td>
+          )}
+          {horarioPorPersona ? (
+            <td className="px-3 py-1 align-top">
+              {comoHorario(persona.horaInicio, persona.horaFin)}
+              {indice === 0 && fila.esNocturno && (
+                <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+              )}
+            </td>
+          ) : (
+            indice === 0 && (
               <td
                 className="px-3 py-1 align-top"
                 rowSpan={abarca}
@@ -182,7 +215,7 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
                   </span>
                 )}
               </td>
-            </>
+            )
           )}
 
           {/*
@@ -290,7 +323,19 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       campo="observaciones"
       rowSpan={abarca}
     >
-      {fila.observaciones}
+      {/* Notas independientes (bitácora, 2026-09-09): cada una en su renglón, separadas. */}
+      {fila.observaciones.length > 0
+        ? fila.observaciones.map((texto, indice) => (
+            <div
+              key={indice}
+              className={
+                indice > 0 ? "mt-1 border-t border-base-300 pt-1" : undefined
+              }
+            >
+              {texto}
+            </div>
+          ))
+        : null}
     </CeldaAlerta>
   </>
 );

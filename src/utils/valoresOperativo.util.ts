@@ -32,9 +32,20 @@ export type ValoresOperativo = {
   punto: string;
   puntoLibre: string;
   tipoControl: string;
+  /** Varios tipos, SOLO en el formulario que lo admite (form 8). */
+  tiposControlIds: number[];
   tipoLibre: string;
   institucionesIds: number[];
-  observaciones: string;
+  /**
+   * Notas NUEVAS que se van capturando (bitácora, 2026-09-09). En registro son todas; en
+   * edición son solo las que se AGREGAN (las ya escritas se muestran aparte, en lectura).
+   */
+  observaciones: string[];
+  /**
+   * Cuántos operativos idénticos generar en el registro (2026-09-09). Por defecto 1. Una
+   * persona puede atender varios en el mismo turno. Solo aplica al ALTA; en edición se ignora.
+   */
+  cantidad: number;
 };
 
 export const VALORES_INICIALES: ValoresOperativo = {
@@ -45,9 +56,11 @@ export const VALORES_INICIALES: ValoresOperativo = {
   punto: "",
   puntoLibre: "",
   tipoControl: "",
+  tiposControlIds: [],
   tipoLibre: "",
   institucionesIds: [],
-  observaciones: "",
+  observaciones: [],
+  cantidad: 1,
 };
 
 /**
@@ -75,7 +88,12 @@ export const comoValoresDeFormulario = (
     : operativo.tipoLibre
       ? OPCION_ADICIONALES
       : "",
+  tiposControlIds: (operativo.tiposControl ?? []).map((tipo) => tipo.id),
   tipoLibre: operativo.tipoLibre ?? "",
   institucionesIds: operativo.instituciones.map((institucion) => institucion.id),
-  observaciones: operativo.observaciones ?? "",
+  // En edición las notas NUEVAS arrancan vacías: las ya escritas no se editan (bitácora),
+  // se muestran aparte en lectura. Solo se agregan.
+  observaciones: [],
+  // La cantidad solo aplica al ALTA. En edición se ignora (no se generan copias).
+  cantidad: 1,
 });

@@ -73,3 +73,16 @@
 }
 
 @import "./styles/ui/avisos-y-distintivos.css";
+
+/*
+  ACABADO. Va la última y va EN LA CAPA `components`, que es lo que la coloca en el
+  sitio exacto de la cascada:
+
+    · gana a daisyUI, que vive en esa misma capa y llega antes;
+    · pierde contra las utilidades de Tailwind, que van en la capa siguiente.
+
+  Sin `layer()` la hoja quedaría sin capa y ganaría a TODO, utilidades incluidas: un
+  `px-6` puesto a mano en un botón dejaría de funcionar sin que nadie entendiera por
+  qué. Una capa de acabado pone el suelo, no el techo.
+*/
+@import "./styles/ui/refinamiento.css" layer(components);

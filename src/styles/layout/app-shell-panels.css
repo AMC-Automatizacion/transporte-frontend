@@ -204,8 +204,22 @@
     border-color 180ms ease;
 }
 
+/*
+  EL FOCO SE VE, DESDE EL 2026-09-02.
+
+  Aquí ponía `outline: none` **sin poner nada en su lugar**: quien recorre el panel con
+  el tabulador no tenía forma de saber en qué fila estaba, y en este panel están el
+  cambio de tema y el cierre de sesión. No era una decisión de diseño, era un anillo
+  retirado y no repuesto.
+
+  Se usa el mismo anillo que el resto de la aplicación (`styles/ui/refinamiento.css`),
+  con el color de foco del tema: sobre el azul marino del panel, el violeta de acción no
+  llega al contraste mínimo y el celeste institucional sí.
+*/
 .app-profile-panel-item:focus-visible {
-  outline: none;
+  outline: var(--app-focus-ring-width, 2px) solid
+    var(--app-focus-ring-color, var(--color-neutral));
+  outline-offset: -2px;
 }
 
 .app-profile-panel-item[aria-disabled="true"] {

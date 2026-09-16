@@ -32,6 +32,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router-dom";
 
+import InicioSegunRol from "../components/common/InicioSegunRol.tsx";
 import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
@@ -67,12 +68,12 @@ const MatrizConsolidadaPage = lazy(
   () => import("../pages/MatrizConsolidadaPage.tsx"),
 );
 
-// P-05 y P-06 · órdenes de servicio (M-26). Dos pantallas, dos perfiles opuestos: la
-// Dirección emite, el funcionario recibe únicamente la suya.
+// P-05 · órdenes de servicio (M-26). Las emite la Dirección. La contraparte P-06 «Mis
+// órdenes» (autoservicio del funcionario) se retiró con el rol FUNCIONARIO el 2026-09-10:
+// las órdenes se siguen generando por funcionario, pero ya no se consultan desde la app.
 const OrdenesServicioPage = lazy(
   () => import("../pages/OrdenesServicioPage.tsx"),
 );
-const MisOrdenesPage = lazy(() => import("../pages/MisOrdenesPage.tsx"));
 
 // P-07 · personal y disponibilidad (M-27).
 const AdminPersonalPage = lazy(() => import("../pages/AdminPersonalPage.tsx"));
@@ -92,6 +93,22 @@ const AdminUsuariosPage = lazy(() => import("../pages/AdminUsuariosPage.tsx"));
 // desde M-17 y hasta hoy solo se podían usar con curl.
 const AdminFlotaPage = lazy(() => import("../pages/AdminFlotaPage.tsx"));
 
+// P-14 · jornada de los conductores (2026-08-31). Es la pantalla que cambia el objeto del
+// modulo: P-03 pregunta quien lleva este operativo, esta pregunta que lleva este conductor.
+const JornadaConductoresPage = lazy(
+  () => import("../pages/JornadaConductoresPage.tsx"),
+);
+
+// P-15 · declaracion de capacidad de flota (2026-08-31). El endpoint existia desde M-18
+// y ninguna pantalla lo llamaba, asi que RN-46 no se disparaba nunca.
+const CapacidadFlotaPage = lazy(() => import("../pages/CapacidadFlotaPage.tsx"));
+
+// P-16 · mantenimiento de vehiculos (2026-08-31). RN-DAF-05: hasta hoy parar un vehiculo
+// era un INSERT a mano en la base.
+const MantenimientoFlotaPage = lazy(
+  () => import("../pages/MantenimientoFlotaPage.tsx"),
+);
+
 const rolesDepartamentales = [
   rolUser.rolDmipOperativos,
   rolUser.rolDmipInspecciones,
@@ -99,7 +116,7 @@ const rolesDepartamentales = [
 ];
 
 /** Las nueve pantallas, con los roles que pueden abrirlas. FASE5 §3.1. */
-const pantallas = [
+export const pantallas = [
   {
     path: "cuadro/registro",
     titulo: "Registro de operativo",
@@ -116,7 +133,17 @@ const pantallas = [
     path: "cuadro/jornada",
     titulo: "Jornada del Día",
     modulo: "M-34",
-    roles: [rolUser.rolDmitInstructor],
+    /*
+      LOS TRES DEPARTAMENTOS DESDE EL 2026-09-01. Era del DMIT desde el 26-AGO.
+      Quien registra necesita ver dónde encaja lo suyo en el día. PER-02 pasa de una
+      excepción a tres, y lo que lo hace defendible es el recorte del servidor: en una
+      sección que el rol solo lee, el personal no viaja.
+    */
+    roles: [
+      rolUser.rolDmitInstructor,
+      rolUser.rolDmipOperativos,
+      rolUser.rolDmipInspecciones,
+    ],
   },
   {
     path: "cuadro/transporte",
@@ -137,57 +164,98 @@ const pantallas = [
     roles: [rolUser.rolDirector],
   },
   {
-    path: "mis-ordenes",
-    titulo: "Mis órdenes",
-    modulo: "M-26",
-    roles: [rolUser.rolFuncionario],
-  },
-  {
     path: "administracion/personal",
     titulo: "Personal y disponibilidad",
     modulo: "M-27",
     /*
-      LOS TRES DEPARTAMENTOS ENTRAN DESDE EL 2026-08-27, por decisión del negocio.
-      Consultan el maestro y anotan las ausencias de su gente; el alta, la edición y la
-      baja siguen siendo del administrador y las cierra el servidor con su propio
-      `@Roles` de método. La pantalla oculta esas acciones, que es otra cosa.
+      ═══════════════════════════════════════════════════════════════════════════════
+      DOS ADMINISTRADORES, Y CADA UNO VE LO SUYO. 2026-09-01, tarde.
+
+      El de la DMIP administra «Unidad de Operativos», «Inspector General» e «Inspector
+      Técnico»; **«Personal de Instrucción» es solo del DMIT**.
+
+      QUIÉN ENTRA LO DICE ESTA LÍNEA; QUÉ VE CADA UNO LO DECIDE EL SERVIDOR, fila por
+      fila, contra `t_rol_direccion`. Abrir la ruta a un rol más no le enseña el personal
+      de nadie: el listado, la ficha por identificador, el alta, la edición y la baja
+      están acotados por dirección desde PER-09.
+      ═══════════════════════════════════════════════════════════════════════════════
     */
     roles: [
       rolUser.rolAdministrador,
-      rolUser.rolDmipOperativos,
-      rolUser.rolDmipInspecciones,
-      rolUser.rolDmitInstructor,
+      rolUser.rolAdministradorDmip,
+      rolUser.rolAdministradorDmit,
     ],
   },
   {
     path: "administracion/catalogos-cuadro",
     titulo: "Catálogos del cuadro",
     modulo: "M-28",
-    roles: [rolUser.rolAdministrador],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    roles: [rolUser.rolAdministrador],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/roles-auth",
     titulo: "Roles de Auth central",
     modulo: "M-31",
-    roles: [rolUser.rolAdministrador],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
   },
   {
     path: "administracion/usuarios",
     titulo: "Cuentas del cuadro",
     modulo: "M-32",
-    roles: [rolUser.rolAdministrador],
+    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+  },
+  {
+    path: "cuadro/jornada-conductores",
+    titulo: "Jornada de los conductores",
+    modulo: "M-35",
+    // Solo la DAF desde el 2026-09-10: la Dirección queda con Matriz y Órdenes.
+    roles: [rolUser.rolDaf],
+  },
+  {
+    path: "cuadro/capacidad",
+    titulo: "Capacidad de flota",
+    modulo: "M-18",
+    roles: [rolUser.rolDaf],
+  },
+  {
+    path: "administracion/mantenimiento",
+    titulo: "Mantenimiento de vehículos",
+    modulo: "M-34",
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      LAS DOS PANTALLAS DE LA FLOTA PASAN A `ADMINISTRADOR_DAF`. 2026-09-01.
+
+      Es el primer trabajo del reparto de la administración: dos de los tres nacieron
+      vacíos esa mañana. El negocio decidió que la flota la vea únicamente el de
+      Vehículos, y salen los dos que las tenían — el `ADMINISTRADOR_DMIP` de las dos, y
+      el `DAF` operativo del mantenimiento.
+
+      DESDE EL 2026-09-10 LAS VEN TRES: el administrador de Vehículos (`ADMINISTRADOR_DAF`),
+      la DAF operativa (`DAF`) y el super-administrador general (`ADMINISTRADOR`). El negocio
+      devolvió la flota a la DAF operativa y sumó al administrador general.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDaf,
+      rolUser.rolDaf,
+    ],
   },
   {
     path: "administracion/flota",
     titulo: "Conductores y vehículos",
     modulo: "M-33",
-    roles: [rolUser.rolAdministrador],
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDaf,
+      rolUser.rolDaf,
+    ],
   },
 ] as const;
 
@@ -208,12 +276,14 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "cuadro/transporte": <AsignacionTransportePage />,
   "cuadro/matriz": <MatrizConsolidadaPage />,
   "cuadro/ordenes": <OrdenesServicioPage />,
-  "mis-ordenes": <MisOrdenesPage />,
   "administracion/personal": <AdminPersonalPage />,
   "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
   "administracion/ventanas": <AdminVentanasPage />,
   "administracion/roles-auth": <AdminRolesAuthPage />,
   "administracion/usuarios": <AdminUsuariosPage />,
+  "cuadro/jornada-conductores": <JornadaConductoresPage />,
+  "cuadro/capacidad": <CapacidadFlotaPage />,
+  "administracion/mantenimiento": <MantenimientoFlotaPage />,
   "administracion/flota": <AdminFlotaPage />,
 };
 
@@ -272,6 +342,13 @@ export const routes: RouteObject[] = [
     ),
     children: [
       // Una sola declaración para las nueve, con sus roles y su pantalla.
+      /*
+       * LA RUTA INDICE, desde el 2026-08-31. Sin ella /home montaba el marco con el
+       * Outlet vacio y la aplicacion parecia rota: es el defecto que reporto el usuario
+       * como «se queda en blanco la pantalla».
+       */
+      { index: true, element: <InicioSegunRol /> },
+
       ...pantallas.map((pantalla) => ({
         path: pantalla.path,
         element: protegida(pantalla.roles, CONSTRUIDAS[pantalla.path]),

@@ -42,10 +42,19 @@ export interface UsoCatalogos {
 
 export const useCatalogosFormulario = (
   formularioCodigo: string | null,
+  /**
+   * PV-36. En P-08 se pide el camino de administración, que trae los desactivados con su
+   * bandera `activo` para poder reactivarlos. El registro de operativos lo deja en falso
+   * y recibe solo lo vigente, que es lo único que puede ofrecer.
+   */
+  incluirInactivos = false,
 ): UsoCatalogos => {
   const consulta = useCallback(
-    () => CatalogoCuadroService.obtenerCatalogos(formularioCodigo ?? ""),
-    [formularioCodigo],
+    () =>
+      incluirInactivos
+        ? CatalogoCuadroService.obtenerCatalogosAdmin(formularioCodigo ?? "")
+        : CatalogoCuadroService.obtenerCatalogos(formularioCodigo ?? ""),
+    [formularioCodigo, incluirInactivos],
   );
 
   const { datos, cargando, error, recargar } = useConsulta<CatalogosFormulario>(

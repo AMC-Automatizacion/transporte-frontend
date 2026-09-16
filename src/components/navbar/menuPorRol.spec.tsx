@@ -75,7 +75,7 @@ describe("el menú lateral según el perfil", () => {
   });
 
   it("no atenúa Administración para el Administrador", () => {
-    conRoles(["ADMINISTRADOR"]);
+    conRoles(["ADMINISTRADOR_DMIP"]);
 
     const administracion = grupo("Administración");
 
@@ -88,7 +88,7 @@ describe("el menú lateral según el perfil", () => {
    * alcanza lo de todos ellos.
    */
   it("basta con que UNO de sus roles alcance el grupo", () => {
-    conRoles(["DIRECTOR", "ADMINISTRADOR"]);
+    conRoles(["DIRECTOR", "ADMINISTRADOR_DMIP"]);
 
     expect(grupo("Administración")?.className).not.toContain("opacity-40");
   });

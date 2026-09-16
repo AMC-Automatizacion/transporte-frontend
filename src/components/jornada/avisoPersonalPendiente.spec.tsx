@@ -121,7 +121,9 @@ describe("el aviso llega a quien puede actuar, esté en la pantalla que esté", 
       jornadaCon([["INSTRUCCION"], ["INSTRUCCION"]]) as never,
     );
 
-    pintar("/cuadro/mis-operativos");
+    // Desde el 2026-08-31 el aviso calla en Mis operativos, que es su destino. Se pinta
+    // en cualquier otra pantalla, y aquí lo que se comprueba es la concordancia.
+    pintar("/cuadro/registro");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "2 operativos esperan",
@@ -136,9 +138,24 @@ describe("el aviso llega a quien puede actuar, esté en la pantalla que esté", 
 
     pintar("/cuadro/registro");
 
+    /*
+     * ═══════════════════════════════════════════════════════════════════════════
+     * SE COMPRUEBA EL `href` COMPLETO, CON `/home` DELANTE, Y ESO ES EL PUNTO.
+     *
+     * Esta prueba existía y afirmaba `/cuadro/mis-operativos`, sin prefijo. Pasaba en
+     * verde y **el enlace estaba roto en la aplicación**: las dieciséis pantallas cuelgan
+     * de `/home`, así que la ruta real es `/home/cuadro/mis-operativos`. Con la barra
+     * inicial y sin prefijo, el enlace es absoluto, no casa con ninguna ruta y deja la
+     * pantalla en blanco.
+     *
+     * No lo detectó porque el `MemoryRouter` de arriba declara sus propias rutas sin el
+     * prefijo: la prueba verificaba su propio universo, no el de la aplicación. Afirmar
+     * la cadena entera es lo que la ata a `config/routes.tsx`.
+     * ═══════════════════════════════════════════════════════════════════════════
+     */
     expect(
-      await screen.findByRole("link", { name: "Ir a la Jornada del Día" }),
-    ).toHaveAttribute("href", "/cuadro/jornada");
+      await screen.findByRole("link", { name: "Ir a Mis operativos" }),
+    ).toHaveAttribute("href", "/home/cuadro/mis-operativos");
   });
 });
 
@@ -159,14 +176,16 @@ describe("y calla en los tres casos en que debe callar", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("en la propia Jornada del Día no se repite", async () => {
-    // Allí hay un recuento propio que sigue a la fecha del selector. Dos avisos con el
-    // mismo texto y distinto número serían peor que ninguno.
+  it("en Mis operativos, que es su destino, no se repite", async () => {
+    // Un aviso que sigue gritando en la pantalla a la que acaba de llevarte es ruido.
+    // Hasta el 2026-08-31 la ruta silenciada era la Jornada del Día, porque era el
+    // destino; la regla no cambió, cambió a dónde lleva el enlace.
     vi.mocked(JornadaService.consultarJornada).mockResolvedValue(
       jornadaCon([["INSTRUCCION"]]) as never,
     );
 
-    pintar("/cuadro/jornada");
+    // La ruta real lleva `/home` delante: es la que compara `useLocation().pathname`.
+    pintar("/home/cuadro/mis-operativos");
 
     await waitFor(() => {
       expect(JornadaService.consultarJornada).toHaveBeenCalled();

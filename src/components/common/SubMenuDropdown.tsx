@@ -13,11 +13,12 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import Boton from "./Boton";
+import Boton from "./Boton.tsx";
+import type { NombreIcono } from "./Iconos.tsx";
 import UserProfileButton from "./UserProfileButton";
 
 type MenuDesplegableProps<T> = {
-  botonProps?: { estilos: string; icono: string; deshabilitado: boolean };
+  botonProps?: { estilos: string; icono: NombreIcono; deshabilitado: boolean };
   menuClassName?: string;
   items: T[];
   renderItem: (items: T[]) => ReactNode;

@@ -51,6 +51,7 @@ import {
   nombreDePersona,
   type PersonaElegible,
 } from "../interfaces/Personal.ts";
+import { turnoDePrimera } from "../utils/personal.util.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import {
@@ -310,7 +311,12 @@ const MisOperativosPage = () => {
       setCargandoPersonal(true);
     }
 
-    const conHorario = Boolean(horario.inicio) && Boolean(horario.fin);
+    // RN-66: el ADICIONAL se pide SIN horario (por área y ausencia): ya no tiene uno único,
+    // cada persona lleva el suyo. La EDICIÓN sí filtra por la ventana del operativo, que
+    // conserva su envolvente.
+    const esAdicional = Boolean(creandoAdicional) && !editando;
+    const conHorario =
+      !esAdicional && Boolean(horario.inicio) && Boolean(horario.fin);
 
     PersonalService.consultarElegibles({
       formulario: enPanel.formulario.codigo,
@@ -332,7 +338,7 @@ const MisOperativosPage = () => {
     return () => {
       vigente = false;
     };
-  }, [enPanel, fecha, horario.inicio, horario.fin]);
+  }, [enPanel, editando, creandoAdicional, fecha, horario.inicio, horario.fin]);
 
   const coincidentes = useMemo(
     () => filtrarOperativos(operativos, filtros),
@@ -377,8 +383,8 @@ const MisOperativosPage = () => {
       try {
         await OperativoService.editar(editando.id, {
           version: editando.version,
-          horaInicio: valores.horaInicio,
-          horaFin: valores.horaFin,
+          // RN-66: el operativo conserva su ventana (derivada de las personas). La corrección
+          // no toca el horario; edita zonal, punto, tipo, instituciones y notas.
           zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES || valores.punto === ""
@@ -398,7 +404,9 @@ const MisOperativosPage = () => {
               ? valores.tipoLibre
               : undefined,
           institucionesIds: valores.institucionesIds,
-          observaciones: valores.observaciones || undefined,
+          // Bitácora (2026-09-09): la edición solo AGREGA notas nuevas; las escritas no cambian.
+          observacionesNuevas:
+            valores.observaciones.length > 0 ? valores.observaciones : undefined,
         });
 
         setExito(`Operativo ${editando.identificador} actualizado.`);
@@ -430,6 +438,27 @@ const MisOperativosPage = () => {
     setCreandoAdicional(origen);
   }, []);
 
+  /**
+   * Fija el horario propio de una persona del adicional (2026-09-08, RN-66). Obligatorio: el
+   * adicional no tiene horario propio y el servidor toma su ventana de las de su gente.
+   */
+  const cambiarHorarioAdicional = useCallback(
+    (funcionarioId: number, horaInicio: string, horaFin: string) => {
+      setPersonalAdicional((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? {
+                ...persona,
+                horaInicio: horaInicio || undefined,
+                horaFin: horaFin || undefined,
+              }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
+
   const guardarAdicional = useCallback(
     async (
       valores: ValoresOperativo,
@@ -446,8 +475,7 @@ const MisOperativosPage = () => {
         const adicional = await OperativoService.crearAdicional(
           creandoAdicional.id,
           {
-            horaInicio: valores.horaInicio,
-            horaFin: valores.horaFin,
+            // RN-66: el adicional no manda su horario; el servidor lo deriva de las personas.
             zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
             puntoEncuentroId:
               valores.punto === OPCION_ADICIONALES || valores.punto === ""
@@ -467,9 +495,13 @@ const MisOperativosPage = () => {
                 ? valores.tipoLibre
                 : undefined,
             institucionesIds: valores.institucionesIds,
-            personalIds: personalAdicional.map(
-              (persona) => persona.funcionarioId,
-            ),
+            // Cada persona con su horario, OBLIGATORIO (RN-66): el servidor toma la ventana
+            // del adicional de las de su gente.
+            personal: personalAdicional.map((persona) => ({
+              funcionarioId: persona.funcionarioId,
+              horaInicio: persona.horaInicio || undefined,
+              horaFin: persona.horaFin || undefined,
+            })),
             observaciones: valores.observaciones || undefined,
           },
         );
@@ -582,7 +614,7 @@ const MisOperativosPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           {user?.rolName ?? "Departamento"}
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Mis operativos
         </h1>
         <CamposCalculados
@@ -675,7 +707,6 @@ const MisOperativosPage = () => {
             }
             void catalogos.cargarPuntosDeZonal(zonalId);
           }}
-          onHorarioElegido={(inicio, fin) => setHorarioEditado({ inicio, fin })}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           personalAgregado={personalAdicional}
@@ -692,6 +723,9 @@ const MisOperativosPage = () => {
                       // RN-34: el teléfono lo resuelve el servidor al asignar. Aquí
                       // todavía no se conoce, y **no se inventa**. Igual que en P-01.
                       telefono: null,
+                      // DEFAULT-FROM-FIRST (RN-66): el horario arranca copiando el de la
+                      // primera persona; la primera queda vacía y hay que llenarla.
+                      ...turnoDePrimera(actuales),
                     },
                   ],
             )
@@ -703,6 +737,7 @@ const MisOperativosPage = () => {
               ),
             )
           }
+          onCambiarHorarioPersona={cambiarHorarioAdicional}
           avisoPersonal={avisoPersonal}
           bloqueado={bloqueadoParaAdicional}
           ventanaCerrada={!ventana.puedeEscribir}
@@ -728,9 +763,6 @@ const MisOperativosPage = () => {
             }
             void catalogos.cargarPuntosDeZonal(zonalId);
           }}
-          onHorarioElegido={(inicio, fin) =>
-            setHorarioEditado({ inicio, fin })
-          }
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           onAgregarPersona={(persona) => void agregarPersona(persona)}
@@ -805,9 +837,23 @@ const MisOperativosPage = () => {
 
               return (
               <div className="flex gap-1">
+                {/*
+                  LA ACCIÓN DE APORTE SE DESTACA, LA DE EDICIÓN NO. 2026-08-31.
+
+                  Los tres botones de esta fila eran `btn-ghost btn-xs` y se leían como
+                  una sola masa gris. Para el departamento que APORTA —el DMIT en los
+                  formularios 4 y 6— «Agregar Personal» es lo único que puede hacer aquí,
+                  así que pasa a `btn-primary`; para el dueño, «Editar» convive con
+                  «Adicional» y «Eliminar» y destacarlo no ayudaría a elegir.
+
+                  Las dos clases están en el inventario de FASE5 §2.2. No se introduce
+                  ninguna nueva (regla 1).
+                */}
                 <button
                   type="button"
-                  className="btn btn-ghost btn-xs"
+                  className={
+                    esPropio ? "btn btn-ghost btn-xs" : "btn btn-primary btn-xs"
+                  }
                   onClick={() => setEditando(operativo)}
                   disabled={bloqueado || procesando}
                   title={
@@ -816,7 +862,7 @@ const MisOperativosPage = () => {
                       : (motivoAjeno ?? undefined)
                   }
                 >
-                  {esPropio ? "Editar" : "Personal"}
+                  {esPropio ? "Editar" : "Agregar Personal"}
                 </button>
 
                 {/*
@@ -832,9 +878,9 @@ const MisOperativosPage = () => {
                   circunstancias se podría, y aquí nunca.
 
                   NI EN LOS FORMULARIOS QUE NO LOS ADMITEN, desde el 2026-08-24. RN-61: un
-                  formulario admite adicionales si tiene un prefijo marcado para ellos, y
-                  hoy solo el **2 · PMO** con `OCAPMO`. El servidor ya lo rechazaba; la
-                  pantalla lo ofrecía igual en los nueve.
+                  formulario admite adicionales si tiene un prefijo marcado para ellos —el
+                  **2 · PMO** con `OCAPMO`, y desde el 2026-09-08 el **8 · INSPECCIONES** con
+                  `IGA`/`ITA`—. Se lee de `admiteAdicionales`, no de un código quemado.
                 */}
                 {esPropio &&
                   !operativo.esAdicional &&

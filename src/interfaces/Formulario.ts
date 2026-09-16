@@ -149,24 +149,44 @@ export interface Zonal {
   codigo: string;
   nombre: string;
   esDmq?: boolean;
+  /**
+   * Vigente o desactivada. Al registrar solo llegan las vigentes; importa en
+   * administración (`GET /zonales?incluirInactivas=true`), que ve también las retiradas.
+   */
+  activo?: boolean;
 }
 
-export interface PuntoEncuentro {
+/**
+ * A qué formularios se despliega un valor de catálogo. Solo viaja en la consulta de
+ * catálogos; el alta y la corrección devuelven la fila sin sus puentes. Es lo que P-08
+ * necesita para presentar la delimitación antes de dejar cambiarla (L-07).
+ */
+export interface ConDelimitacion {
+  formularioIds?: number[];
+}
+
+export interface PuntoEncuentro extends ConDelimitacion {
   id: number;
   nombre: string;
   zonalId: number;
   zonalNombre?: string;
+  /** PV-36. Solo lo trae el camino de administración; ausente = vigente. */
+  activo?: boolean;
 }
 
+/** El tipo de control pertenece a UN formulario (2026-09-07): no se comparte. */
 export interface TipoControl {
   id: number;
   nombre: string;
+  activo?: boolean;
+  formularioId: number;
 }
 
-export interface Institucion {
+export interface Institucion extends ConDelimitacion {
   id: number;
   sigla: string;
   nombre: string;
+  activo?: boolean;
 }
 
 /** Respuesta de `GET /formularios/:codigo/catalogos`. */
@@ -178,6 +198,8 @@ export interface CatalogosFormulario {
   /** RN-20, por catálogo. Ver `Formulario`. */
   capturaLibrePunto: boolean;
   capturaLibreTipo: boolean;
+  /** Si el formulario admite VARIOS tipos de control a la vez (form 8). */
+  tipoControlMultiple: boolean;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────
@@ -195,7 +217,7 @@ export interface CrearPunto {
 
 export interface CrearTipoControl {
   nombre: string;
-  formularioIds: number[];
+  formularioId: number;
 }
 
 export interface CrearInstitucion {
@@ -204,18 +226,45 @@ export interface CrearInstitucion {
   formularioIds: number[];
 }
 
+/**
+ * Alta de una zonal. Solo el nombre: el código se autogenera en el servidor a partir de
+ * él y se garantiza único, así que aquí no viaja. La zonal no se delimita por formulario
+ * —es transversal a los nueve—, por eso no lleva `formularioIds`.
+ */
+export interface CrearZonal {
+  nombre: string;
+}
+
+/**
+ * Corrección de una zonal: solo el nombre —el código queda fijo tras crearse— y el estado.
+ * `activo: true` es el camino de reactivación, igual que en los otros catálogos.
+ */
+export type ActualizarZonal = {
+  nombre?: string;
+  activo?: boolean;
+};
+
+/**
+ * L-07. `formularioIds` REEMPLAZA la delimitación: lo que no venga se retira. Omitirlo
+ * la deja como está, que es lo que hace la corrección de un nombre.
+ */
 export type ActualizarPunto = {
   nombre?: string;
   zonalId?: number;
   activo?: boolean;
+  formularioIds?: number[];
 };
 
-export type ActualizarTipoControl = { nombre?: string; activo?: boolean };
+export type ActualizarTipoControl = {
+  nombre?: string;
+  activo?: boolean;
+};
 
 export type ActualizarInstitucion = {
   sigla?: string;
   nombre?: string;
   activo?: boolean;
+  formularioIds?: number[];
 };
 
 /**

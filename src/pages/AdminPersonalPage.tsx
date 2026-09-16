@@ -32,9 +32,8 @@ import ModalFuncionario, {
 import PanelAusencias from "../components/personal/PanelAusencias.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
+import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
-import { rolUser } from "../config/env.ts";
-import { useUser } from "../hooks/useUser.ts";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import {
   partirNombre,
@@ -73,7 +72,7 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
  *
  * Lo que NO cambia, porque `CLAUDE.md` §7 lo exige: **el maestro sigue administrándose
  * igual aunque Auth no responda**. La ventana del directorio lleva siempre la salida
- * «Registrar a mano», y `POST /administracion/personal` no toca Auth por ningún lado.
+ * «Crear Funcionario Operativo», y `POST /administracion/personal` no toca Auth por ningún lado.
  *
  * El directorio se sigue pidiendo **solo cuando hace falta** —al abrir la ventana, no al
  * entrar a la pantalla— y se conserva en memoria: la segunda vez la ventana abre sin
@@ -83,24 +82,53 @@ type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string }
 const AdminPersonalPage = () => {
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
-   * DOS PERFILES EN LA MISMA PANTALLA DESDE EL 2026-08-27.
+   * QUÉ ÁREAS PUEDE DAR DE ALTA QUIEN ESTÁ MIRANDO. 2026-09-01, tarde.
    *
-   * El administrador la usa entera. Los tres roles departamentales entran desde la
-   * bandeja del Cuadro a **consultar** y a anotar las ausencias de su gente: no dan de
-   * alta, no editan la ficha y no dan de baja.
+   * El negocio repartió el maestro por áreas: el administrador de la DMIP crea «Unidad de
+   * Operativos», «Inspector General» e «Inspector Técnico»; **«Personal de Instrucción» es
+   * solo del DMIT**. El desplegable del formulario se acota con esto.
    *
-   * LO QUE NO PUEDEN HACER NO SE PINTA, y no se pinta apagado. Un botón deshabilitado
-   * insinúa que en otro momento serviría, y a este perfil no le servirá nunca: el
-   * servidor cierra esas tres escrituras con su propio `@Roles` de método.
+   * ESTE ESTADO SUSTITUYE AL DE DIRECCIONES, que se retiró esa misma mañana al quitar el
+   * campo «Dirección» del formulario. Entonces quedó anotado que haría falta «el día que
+   * esta pantalla se abra a los administradores de área»; ese día es hoy.
    *
-   * ESTO NO ES LA AUTORIZACIÓN, es la presentación. Quien decide es el servidor; si
-   * alguien llamara al endpoint a mano recibiría un 403 igualmente.
+   * NACE VACÍO Y NO CON LAS CUATRO. Mientras la respuesta no llega no se ofrece ninguna:
+   * una lista completa por omisión haría que un alta rápida cayera en un área ajena si
+   * alguien fuera más rápido que la red, y el servidor la rechazaría con un 403 que quien
+   * captura no sabría explicarse.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  const { user } = useUser();
-  const puedeAdministrar = Boolean(
-    user?.rolCodes.includes(rolUser.rolAdministrador),
-  );
+  const [areasQueGestiona, setAreasQueGestiona] = useState<AreaPersonal[]>([]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * SI QUIEN MIRA ADMINISTRA EL MAESTRO. Reescrito el 2026-09-02.
+   *
+   * PREGUNTABA POR UN ROL —`rolCodes.includes(ADMINISTRADOR_DMIP)`— Y ERA UN DEFECTO. Al
+   * repartirse el maestro entre dos administradores, el del DMIT entraba a la pantalla y
+   * **no le aparecía «Nuevo funcionario»**: la ruta lo admitía, el servidor le habría
+   * aceptado el alta, y la única que decía que no era esta línea. Un rol quemado en el
+   * navegador que contradecía al servidor.
+   *
+   * AHORA SE DERIVA DEL ALCANCE: quien alcanza al menos un área administra, y qué áreas
+   * alcanza lo dice el servidor contra `t_rol_direccion`. No aparece ningún rol escrito, y
+   * el día que el negocio dé personal a un cuarto administrador esta pantalla se entera
+   * sola.
+   *
+   * ES LA MISMA PREGUNTA QUE YA RESPONDE EL DESPLEGABLE DE ÁREA, y por eso sale del mismo
+   * dato: no puede haber un formulario que ofrezca tres áreas y un botón que diga que no
+   * se administra nada.
+   *
+   * MIENTRAS LA RESPUESTA NO LLEGA ES `false`, y es correcto: pintar el botón antes de
+   * saberlo dejaría abrir un formulario cuyo desplegable de área estaría vacío.
+   *
+   * ESTO NO ES LA AUTORIZACIÓN, ES LA PRESENTACIÓN. Quien decide es el servidor; si
+   * alguien llamara al endpoint a mano recibiría un 403 igualmente. Lo que no puede hacer
+   * no se pinta —y no se pinta apagado—: un botón deshabilitado insinúa que en otro
+   * momento serviría.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const puedeAdministrar = areasQueGestiona.length > 0;
 
   const hoy = useMemo(() => DatetimeUtil.formatDate(new Date()), []);
 
@@ -147,8 +175,14 @@ const AdminPersonalPage = () => {
     setCargando(true);
 
     try {
-      const fichas = await PersonalService.listar(true);
+      // Las dos juntas: la pantalla no sirve sin el maestro, y el alta no sirve sin saber
+      // qué áreas puede crear quien mira.
+      const [fichas, areas] = await Promise.all([
+        PersonalService.listar(true),
+        PersonalService.areasQueGestiona(),
+      ]);
       setPersonal(fichas);
+      setAreasQueGestiona(areas);
       setAviso(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -312,7 +346,7 @@ const AdminPersonalPage = () => {
     // Las dos ventanas van EN SECUENCIA, no anidadas: `MarcoModal` bloquea el
     // desplazamiento y atrapa el foco, y dos a la vez se pelearían por los dos.
     setEligiendoDeAuth(false);
-    setPrecarga({ cedula: fila.cedula, apellidos, nombres });
+    setPrecarga({ cedula: fila.cedula, apellidos, nombres, correo: fila.correo });
     setCreando(true);
     setEditando(null);
     setAvisoFicha(null);
@@ -334,8 +368,8 @@ const AdminPersonalPage = () => {
    * Cerrar la ficha: si el alta nació del directorio, se **vuelve** a él.
    *
    * Quien se equivocó de persona quiere elegir otra, no volver al maestro y empezar de
-   * cero. Al editar una ficha existente, o al haber entrado por «Registrar a mano», no hay
-   * directorio al que volver.
+   * cero. Al editar una ficha existente, o al haber entrado por «Crear Funcionario Operativo»,
+   * no hay directorio al que volver.
    */
   const cerrarFicha = useCallback(() => {
     const veniaDelDirectorio = precarga !== null;
@@ -358,10 +392,10 @@ const AdminPersonalPage = () => {
             apellidos: valores.apellidos,
             nombres: valores.nombres,
             telefono: valores.telefono || undefined,
+            correo: valores.correo || undefined,
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
-            direccion: valores.direccion,
           });
           setExito(`Ficha de ${valores.apellidos} ${valores.nombres} actualizada.`);
         } else {
@@ -370,10 +404,10 @@ const AdminPersonalPage = () => {
             apellidos: valores.apellidos,
             nombres: valores.nombres,
             telefono: valores.telefono || undefined,
+            correo: valores.correo || undefined,
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
-            direccion: valores.direccion,
           });
           setExito(
             `${valores.apellidos} ${valores.nombres} se agregó al maestro. Ya se ofrece en los desplegables de personal.`,
@@ -482,6 +516,31 @@ const AdminPersonalPage = () => {
     }
   }, [porDarDeBaja, cargar]);
 
+  /**
+   * Reingreso. No pide confirmación —es reversible y no destruye nada—; la baja sí,
+   * porque advierte de que el histórico obliga a conservar la ficha. El servidor
+   * comprueba el alcance, igual que en la baja.
+   */
+  const reactivar = useCallback(
+    async (funcionario: Funcionario) => {
+      setProcesando(true);
+      setAviso(null);
+      try {
+        await PersonalService.reactivar(funcionario.id);
+        setExito(
+          `${funcionario.apellidos} ${funcionario.nombres} vuelve al maestro.`,
+        );
+        await cargar();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [cargar],
+  );
+
   const filtrando = hayFiltrosDePersonal(filtros);
 
   return (
@@ -490,7 +549,7 @@ const AdminPersonalPage = () => {
         <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
           Administración
         </p>
-        <h1 className="page-heading-title text-2xl font-semibold">
+        <h1 className="page-heading-title">
           Personal y disponibilidad
         </h1>
         <p className="page-heading-subtitle text-sm">
@@ -642,6 +701,7 @@ const AdminPersonalPage = () => {
                 setAvisoFicha(null);
               }}
               onDarDeBaja={setPorDarDeBaja}
+              onReactivar={(funcionario) => void reactivar(funcionario)}
               puedeAdministrar={puedeAdministrar}
               mensajeVacio={
                 cargando
@@ -671,8 +731,10 @@ const AdminPersonalPage = () => {
         Se monta solo cuando se está eligiendo, de modo que `MarcoModal` y la ventana de la
         ficha nunca coexisten. Ver `crearFichaDesdeAuth`.
       */}
+      {/* Esta pantalla crea FICHAS. P-11 usa el mismo modal con `PARA_CUENTA`. */}
       <ModalDirectorioAuth
         abierto={eligiendoDeAuth}
+        proposito={PARA_FICHA}
         personas={directorio}
         disponible={directorioDisponible}
         motivo={motivoDirectorio}
@@ -702,6 +764,7 @@ const AdminPersonalPage = () => {
         abierto={creando || editando !== null}
         funcionario={editando}
         precarga={precarga}
+        areasQueGestiona={areasQueGestiona}
         guardando={procesando}
         aviso={avisoFicha}
         onGuardar={(valores) => void guardarFicha(valores)}

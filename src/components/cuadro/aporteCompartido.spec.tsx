@@ -242,7 +242,7 @@ const patrullaEcu = (): Operativo => ({
   estadoTransporte: "PENDIENTE",
   alertaActiva: false,
   alertas: [],
-  observaciones: null,
+  observaciones: [],
   // LA REGISTRÓ EL OTRO DEPARTAMENTO. Es lo que hace que el usuario DMIT de estas
   // pruebas —que también escribe en la ECU— no pueda editarla.
   creadoPorRol: "DMIP_OPERATIVOS",
@@ -272,10 +272,16 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
   it("el botón principal ofrece el personal, no la edición", async () => {
     render(<MisOperativosPage />);
 
-    expect(
-      await screen.findByRole("button", { name: "Personal" }),
-    ).toBeEnabled();
+    const agregar = await screen.findByRole("button", {
+      name: "Agregar Personal",
+    });
+
+    expect(agregar).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+
+    // Desde el 2026-08-31 se destaca: para quien solo aporta es lo ÚNICO que puede hacer
+    // en esta fila, y con los tres botones en gris no se distinguía de «Eliminar».
+    expect(agregar).toHaveClass("btn-primary");
   });
 
   it("«Eliminar» llega apagado, y dice por qué", async () => {
@@ -300,7 +306,7 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
   it("no se le ofrece registrar un adicional", async () => {
     render(<MisOperativosPage />);
 
-    await screen.findByRole("button", { name: "Personal" });
+    await screen.findByRole("button", { name: "Agregar Personal" });
     expect(screen.queryByRole("button", { name: "Adicional" })).toBeNull();
   });
 });

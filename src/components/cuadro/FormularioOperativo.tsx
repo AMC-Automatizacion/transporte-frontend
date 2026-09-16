@@ -27,24 +27,25 @@
  * 296 a 373 px y el desajuste se volvió visible: **dos cajas de 373 px para `08:00` y
  * `18:00`**, y media rejilla vacía en las dos últimas filas.
  *
- * El reparto de ahora, a `xl`:
+ * El reparto de ahora (2026-09-09), DOS COLUMNAS a partir de `lg`:
  *
- *   Horario · Zonal · Punto de encuentro · Tipo de control      ← cuándo y dónde
- *   Instituciones ×2 · Personal asignado ×2                     ← con qué apoyo, y quién
- *   Observaciones ×2                                            ← las notas
+ *   Personal asignado │ Zonal · Punto de encuentro
+ *                     │ Instituciones · Tipo de control
+ *                     │ Observaciones
  *
- * A `lg` son tres columnas y a `sm` dos; los tramos se declaran por punto de ruptura
- * para que **ninguna fila quede a medias en ninguno de los tres**. Cambiar el orden de
- * un campo cambia el reparto: la rejilla se llena en el orden del DOM.
+ * **Izquierda:** «Cantidad de operativos» ARRIBA (su propia caja, a lo ancho) y debajo el
+ * bloque de Personal asignado; en edición/aporte no hay Cantidad y solo queda Personal.
+ * **Derecha:** una pila —(Zonal, Punto), (Instituciones, Tipo de control) y Observaciones a lo
+ * ancho—. Por debajo de `lg` las dos columnas macro se apilan; la pila derecha usa
+ * `sm:grid-cols-2`.
  *
- * ─────────────────────────────────────────────────────────────────────────────────
- * PERSONAL BAJÓ DE CUATRO COLUMNAS A DOS EL 2026-08-27, e Instituciones subió a su lado.
- * Ese mismo día se invirtió el orden de los dos: **instituciones a la izquierda**.
+ * EL «TIPO DE CONTROL» SE SACÓ DE `SelectorZonalPunto` (`renderTipo={false}`) para poder
+ * ponerlo junto a Instituciones: es el componente `SelectorTipoControl`. `SelectorZonalPunto`
+ * lo sigue pintando por omisión, así que sus pruebas y los paneles no cambian.
  *
- * Con el campo a fila entera, los candidatos se pintaban en tres columnas y las dos
- * últimas filas de la rejilla quedaban desequilibradas. Ahora comparten fila.
+ * Ninguna fila queda huérfana en sm/lg/xl, ni con Cantidad ni sin ella.
  *
- * **La lista interna baja a dos columnas con él, y eso no es cosmético.** A media fila
+ * **La lista interna del personal va a dos columnas, y eso no es cosmético.** A media fila
  * con tres columnas la celda queda en 291 px y el motivo que redacta el servidor pasa a
  * tres renglones —el defecto que D-3 corrigió—; con dos columnas mide 436 px y ocupa los
  * mismos dos renglones que ocupaba antes. Está medido en `SelectorPersonal`.
@@ -94,26 +95,26 @@
  */
 
 import {
-  Field,
   Form,
   Formik,
   useFormikContext,
+  type FormikErrors,
   type FormikHelpers,
+  type FormikProps,
 } from "formik";
-import { useEffect, useMemo, useRef, type FC } from "react";
+import { useEffect, useMemo, useRef, type FC, type Ref } from "react";
 import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
-import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
+import type {
+  AreaPersonal,
+  CatalogosFormulario,
+} from "../../interfaces/Formulario.ts";
+import type { ObservacionOperativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
-import { TextAreaInput } from "../forms/FormikField.tsx";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
-import {
-  comoDuracion,
-  cruzaMedianoche,
-  duracionEnHoras,
-  horasSeleccionables,
-} from "../../utils/horario.util.ts";
+import CapturadorNotas from "./CapturadorNotas.tsx";
+import { horasSeleccionables } from "../../utils/horario.util.ts";
 import {
   OPCION_ADICIONALES,
   VALORES_INICIALES,
@@ -123,8 +124,38 @@ import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
+import SelectorTipoControl from "./SelectorTipoControl.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
+
+/**
+ * Áreas cuyo personal puede atender VARIOS operativos en el mismo turno (2026-09-09).
+ *
+ * Inspector General, Inspector Técnico y Unidad de Operativos. Instrucción NO: su gente no
+ * multiplica el operativo. Es la misma lista que el servidor exige (`AREAS_QUE_MULTIPLICAN`);
+ * aquí solo decide si el contador de cantidad se habilita.
+ */
+const AREAS_QUE_MULTIPLICAN: ReadonlySet<AreaPersonal> = new Set([
+  "GENERAL",
+  "TECNICO",
+  "OPERATIVOS",
+]);
+
+/**
+ * Los errores del formulario, más el del personal.
+ *
+ * `personal` NO ES UNA CLAVE DE `ValoresOperativo`, y no puede serlo: las personas
+ * asignadas viven fuera de Formik. Formik admite que `validate` devuelva claves que no
+ * están en los valores —las trata como cualquier otro error y bloquea el envío— pero su
+ * tipo `FormikErrors<T>` solo conoce las de `T`.
+ *
+ * SE DECLARA AQUÍ EN LUGAR DE FORZAR EL ACCESO en los dos sitios que lo leen: un `as` con
+ * un tipo con nombre dice **qué** se está afirmando; uno anónimo repetido dos veces solo
+ * silencia al compilador.
+ */
+type ErroresDelOperativo = FormikErrors<ValoresOperativo> & {
+  personal?: string;
+};
 
 /**
  * ETIQUETAS DEL SELECTOR DE INSTITUCIONES, FUERA DEL COMPONENTE A PROPÓSITO.
@@ -152,8 +183,9 @@ const nombreDeInstitucion = (institucion: Institucion): string =>
  * que va el foco**. Mover un campo en la rejilla obliga a moverlo aquí, o el foco
  * saltará a uno que está más abajo.
  *
- * `horaInicio` y `horaFin` comparten el nombre «horario» porque comparten etiqueta y
- * renglón de error: nombrarlos por separado diría «falta horario, horario».
+ * El HORARIO del operativo salió de esta lista el 2026-09-08 (RN-66): el operativo ya no
+ * tiene horario propio —lo toma de las personas—, así que no hay campo que anunciar aquí.
+ * El horario obligatorio pasó a ser POR PERSONA y lo vigila `validate`, no el esquema.
  *
  * `formularioCodigo` no tiene control en esta pantalla —lo elige el selector de
  * formularios, fuera— y por eso no lleva `id`. Sigue en la lista porque si falla es lo
@@ -165,8 +197,6 @@ const CAMPOS_DEL_FORMULARIO: ReadonlyArray<{
   id: string | null;
 }> = [
   { campo: "formularioCodigo", nombre: "formulario", id: null },
-  { campo: "horaInicio", nombre: "horario", id: "horaInicio" },
-  { campo: "horaFin", nombre: "horario", id: "horaFin" },
   { campo: "zonalId", nombre: "zonal", id: "zonal" },
   { campo: "punto", nombre: "punto de encuentro", id: "punto" },
   {
@@ -178,6 +208,11 @@ const CAMPOS_DEL_FORMULARIO: ReadonlyArray<{
   { campo: "tipoLibre", nombre: "tipo de control adicional", id: "tipoLibre" },
   { campo: "institucionesIds", nombre: "instituciones", id: "instituciones" },
   { campo: "observaciones", nombre: "observaciones", id: "observaciones" },
+  // Solo se pinta en el alta (`permiteCantidad`); en edición no hay control con este `id`
+  // y `getElementById` no encuentra nada, así que el foco no salta a un campo ausente. El
+  // valor por omisión (1) es válido, de modo que nunca aparece en el resumen salvo que se
+  // teclee 0 o más de 50.
+  { campo: "cantidad", nombre: "cantidad de operativos", id: "cantidadOperativos" },
 ];
 
 /**
@@ -218,7 +253,10 @@ const camposConFallo = (valores: ValoresOperativo): Set<string> => {
  * EL COLOR NO ES LA SEÑAL (regla 6). La frase dice lo mismo en blanco y negro; el tono
  * solo la acompaña.
  */
-const ResumenDeEnvio: FC = () => {
+const ResumenDeEnvio: FC<{
+  faltaPersonal: boolean;
+  faltaHorarioPersonal: boolean;
+}> = ({ faltaPersonal, faltaHorarioPersonal }) => {
   const { values } = useFormikContext<ValoresOperativo>();
 
   const faltantes = useMemo(() => {
@@ -231,8 +269,22 @@ const ResumenDeEnvio: FC = () => {
       }
     }
 
+    /*
+      EL PERSONAL ENTRA APARTE, Y ES LA ÚNICA EXCEPCIÓN A «EL RESUMEN LE PREGUNTA AL MISMO
+      ESQUEMA». No puede salir de `camposConFallo` porque **no es un campo de Formik**: las
+      personas asignadas viven en un estado de la página —y en modo edición, en el propio
+      operativo—, no en `values`. Meterlas en Formik para poder validarlas ahí obligaría a
+      reescribir el camino de asignación inmediata de P-02 y del modo aporte.
+
+      VA AL FINAL DE LA FRASE a propósito: los campos de arriba se corrigen tecleando y
+      éstos exigen elegir gente y su horario, que es el paso más largo. Son dos faltas
+      distintas: no hay nadie asignado, o hay gente sin su horario (RN-66, 2026-09-08).
+    */
+    if (faltaPersonal) nombres.push("personal asignado");
+    else if (faltaHorarioPersonal) nombres.push("horario del personal");
+
     return nombres;
-  }, [values]);
+  }, [values, faltaPersonal, faltaHorarioPersonal]);
 
   return (
     <p
@@ -263,6 +315,49 @@ const ResumenDeEnvio: FC = () => {
  * Y SE ESPERA A QUE LA VALIDACIÓN TERMINE: Formik incrementa `submitCount` antes de
  * validar, así que mirar `errors` mientras `isValidating` es leer el resultado anterior.
  */
+/**
+ * Avisa a la página del valor actual del formulario en cada cambio, para que P-01
+ * conserve la captura en `sessionStorage`.
+ *
+ * NO PINTA NADA, como `FocoAlPrimerError`: vive dentro de `<Formik>` porque necesita su
+ * contexto y devolver `null` es más honesto que colgar el efecto de algo que sí dibuja.
+ *
+ * SOLO SE MONTA CUANDO HAY A QUIÉN AVISAR: P-01 pasa `onValoresCambian` en alta y lo omite
+ * en edición y en los demás usos, y sin él este componente no se pinta.
+ */
+const ReporteroDeValores: FC<{
+  onValoresCambian: (valores: ValoresOperativo) => void;
+}> = ({ onValoresCambian }) => {
+  const { values } = useFormikContext<ValoresOperativo>();
+
+  useEffect(() => {
+    onValoresCambian(values);
+  }, [values, onValoresCambian]);
+
+  return null;
+};
+
+/**
+ * Devuelve la cantidad a 1 cuando el contador se deshabilita (2026-09-09).
+ *
+ * Sin esto, subir la cantidad a 3 con una persona y luego agregar una segunda —que deshabilita
+ * el contador— dejaría el 3 escondido en Formik y viajaría en el envío. Al perder la
+ * habilitación se repone a 1, que es lo único que el servidor admite en ese caso.
+ *
+ * NO PINTA NADA, como los demás ayudantes: vive dentro de `<Formik>` por su contexto.
+ */
+const AjusteDeCantidad: FC<{ habilitada: boolean }> = ({ habilitada }) => {
+  const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
+
+  useEffect(() => {
+    if (!habilitada && values.cantidad !== 1) {
+      void setFieldValue("cantidad", 1);
+    }
+  }, [habilitada, values.cantidad, setFieldValue]);
+
+  return null;
+};
+
 const FocoAlPrimerError: FC = () => {
   const { submitCount, isValidating, errors } =
     useFormikContext<ValoresOperativo>();
@@ -292,22 +387,34 @@ type FormularioOperativoProps = {
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
   onZonalElegida: (zonalId: number | null) => void;
-  /**
-   * Avisa del horario en cuanto se elige, para que la lista de personal se pida con él.
-   *
-   * SIN ESTO EL SERVIDOR NO PUEDE FILTRAR. `GET /personal/elegible` aplica las seis
-   * reglas de descanso **solo si recibe el horario**; sin él únicamente puede descartar
-   * por área y por ausencia. La pantalla lo pedía sin horario, así que ofrecía a gente
-   * ya ocupada y el cruce solo aparecía al asignar, con el operativo ya creado.
-   */
-  onHorarioElegido: (horaInicio: string, horaFin: string) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
   personalAgregado: PersonaAgregada[];
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
+  /** Turno propio por persona (2026-09-08). Sin él, la bandeja es la de siempre. */
+  onCambiarHorarioPersona?: (
+    funcionarioId: number,
+    horaInicio: string,
+    horaFin: string,
+  ) => void;
   avisoPersonal: string | null;
+  /**
+   * Que la asignación se guardó, dicho en palabras. Ver `SelectorPersonal.confirmacion`.
+   *
+   * OPCIONAL PORQUE NO APLICA AL ALTA. Al componer un operativo nuevo el personal viaja
+   * con él al pulsar «Registrar»: no hay nada guardado que confirmar hasta entonces, y
+   * decir que sí lo hay sería mentir sobre el estado del servidor.
+   */
+  confirmacionPersonal?: string | null;
+
+  /**
+   * Notas YA ESCRITAS del operativo (bitácora, 2026-09-09), para mostrarlas en solo lectura
+   * al corregir. En el alta no hay ninguna: llega vacío. No se editan ni se borran; en
+   * corrección solo se agregan nuevas.
+   */
+  observacionesExistentes?: ObservacionOperativo[];
 
   /**
    * Valores de partida. Sin ellos el formulario nace vacío, que es el registro (P-01);
@@ -348,6 +455,53 @@ type FormularioOperativoProps = {
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
   ) => void | Promise<void>;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PARA LEER LO TECLEADO SIN HABERLO ENVIADO. 2026-09-01.
+   *
+   * Lo pide P-01 desde que registrar y corregir comparten una sola instancia de este
+   * formulario: al pulsar «Editar» hay que guardar el borrador de la captura antes de
+   * que los valores del operativo ocupen los mismos campos, y devolverlo al salir. La
+   * promesa de la cabecera de P-01 —«LO CAPTURADO NUNCA SE PIERDE»— depende de esto.
+   *
+   * ES UNA REFERENCIA, NO UN `onChange`. Avisar del valor en cada pulsación obligaría a
+   * la página a guardar estado en cada tecla y a repintar el formulario entero con ella;
+   * aquí solo se lee, y solo en el instante en que se cambia de modo.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  refFormik?: Ref<FormikProps<ValoresOperativo>>;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PARA CONSERVAR LA CAPTURA AL SALIR DE LA PANTALLA. 2026-09-04.
+   *
+   * Distinto de `refFormik`: aquél se lee UNA vez, al cambiar de modo; esto avisa del
+   * valor en cada cambio para que P-01 lo guarde en `sessionStorage`. Hace falta porque
+   * al navegar a otra pantalla React Router DESMONTA la página —y con ella el `innerRef`,
+   * que queda a `null`—, así que no hay un «al salir» donde leer los valores: se guardan
+   * sobre la marcha y al salir ya están guardados.
+   *
+   * OPCIONAL Y SOLO EN ALTA. En edición no se persiste (la captura está aparte, a salvo),
+   * así que P-01 no pasa esta prop en ese modo y el reportero no se monta. Los demás usos
+   * —P-02, modo aporte— tampoco la pasan y siguen igual que antes.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  onValoresCambian?: (valores: ValoresOperativo) => void;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * «GENERAR VARIOS OPERATIVOS» · SOLO EN EL ALTA. 2026-09-09.
+   *
+   * Una persona puede atender varios operativos en el mismo turno, así que el operador
+   * puede pedir N copias idénticas con identificadores consecutivos (`CrearOperativo.cantidad`).
+   * Se pinta un contador junto al personal —donde vive el horario— con **un solo valor para
+   * todo el registro**, no por persona: las N copias comparten personal y horario y solo se
+   * diferencian en el identificador.
+   *
+   * NO SE OFRECE EN EDICIÓN NI EN EL ADICIONAL. Editar un operativo no genera copias, y un
+   * adicional es una salida única por urgencia. Por eso es una prop propia y no se deriva de
+   * `soloPersonal`: P-01 la enciende únicamente en alta.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  permiteCantidad?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -356,13 +510,15 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalElegida,
-  onHorarioElegido,
   candidatos,
   cargandoPersonal,
   personalAgregado,
   onAgregarPersona,
   onRetirarPersona,
+  onCambiarHorarioPersona,
   avisoPersonal,
+  confirmacionPersonal = null,
+  observacionesExistentes = [],
   valoresIniciales,
   textoAccion = "Registrar operativo",
   onCancelar,
@@ -370,296 +526,195 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   soloPersonal = false,
   guardando,
   onGuardar,
+  refFormik,
+  onValoresCambian,
+  permiteCantidad = false,
 }) => (
   <Formik<ValoresOperativo>
+    innerRef={refFormik}
     initialValues={
       valoresIniciales ?? { ...VALORES_INICIALES, formularioCodigo }
     }
     enableReinitialize
     validationSchema={esquemaOperativo}
+    /*
+      ═══════════════════════════════════════════════════════════════════════════════
+      EL PERSONAL ES OBLIGATORIO, Y SE VALIDA AQUÍ Y NO EN YUP. 2026-09-02.
+
+      Lo pidió el negocio, y **es lo que `FASE5` §7 especificaba desde el diseño**: «Personal
+      · al menos una persona · al enviar · `alert alert-error` sobre el bloque». Lo que se
+      construyó fue lo contrario, y así quedó escrito en la regla 14 de `CLAUDE.md`. Se
+      resuelve a favor del wireframe.
+
+      NO PUEDE IR EN `esquemaOperativo` porque el personal **no es un campo de Formik**:
+      vive en un estado de la página, y en modo edición en el propio operativo. `validate`
+      sí lo alcanza, porque se declara aquí y cierra sobre la propiedad.
+
+      FORMIK LO TRATA COMO CUALQUIER OTRO ERROR: mientras exista, `handleSubmit` no llama a
+      `onGuardar`. No hace falta apagar el botón —y no se apaga—, que es el mismo criterio
+      que ya sigue el resto del formulario: se pulsa, no sale, y se dice por qué.
+
+      EN MODO APORTE NO APLICA. Allí no hay botón de guardar —el personal se escribe en cada
+      clic— y exigir una lista que ya está guardada bloquearía un envío que no existe.
+
+      Y DESDE EL 2026-09-08 EXIGE TAMBIÉN EL HORARIO DE CADA PERSONA (RN-66): el operativo ya
+      no tiene horario propio, así que sin la ventana de cada asignado el registro no tiene
+      hora. Solo aplica donde se captura el turno por persona —`onCambiarHorarioPersona`—; en
+      edición y aporte el turno ya está fijado y no se pide aquí.
+      ═══════════════════════════════════════════════════════════════════════════════
+    */
+    validate={() => {
+      if (soloPersonal) return {};
+
+      if (personalAgregado.length === 0) {
+        return {
+          personal:
+            "Asigne al menos una persona al operativo antes de registrarlo.",
+        };
+      }
+      // RN-66: el horario es por persona y obligatorio en cada una.
+      if (
+        onCambiarHorarioPersona &&
+        personalAgregado.some((persona) => !persona.horaInicio || !persona.horaFin)
+      ) {
+        return {
+          personal: "Indique el horario (inicio y fin) de cada persona asignada.",
+        };
+      }
+      return {};
+    }}
     onSubmit={onGuardar}
   >
-    {({ values, setFieldValue, errors, touched }) => {
-      const duracion = duracionEnHoras(values.horaInicio, values.horaFin);
+    {({ values, setFieldValue, errors, touched, submitCount }) => {
+      /*
+        SOLO DESPUÉS DEL PRIMER ENVÍO, como el resto de los errores del formulario: quien
+        abre la pantalla no tiene por qué encontrarse un aviso rojo sobre un bloque que
+        todavía no ha tenido ocasión de llenar. `submitCount` es lo que distingue «aún no
+        lo ha intentado» de «lo intentó y falta».
+      */
+      /*
+        DOS FALTAS DISTINTAS DEL PERSONAL, Y LAS DOS VIVEN EN `errors.personal` (lo pone
+        `validate`): no hay nadie asignado, o hay gente sin su horario (RN-66). El aviso
+        sobre el bloque muestra el mensaje exacto; el resumen las nombra por separado.
+      */
+      const errorPersonal = (errors as ErroresDelOperativo).personal;
+      const hayErrorPersonal = submitCount > 0 && Boolean(errorPersonal);
+      const faltaPersonal = hayErrorPersonal && personalAgregado.length === 0;
+      const faltaHorarioPersonal =
+        hayErrorPersonal && personalAgregado.length > 0;
 
       /*
-        UN SOLO MENSAJE PARA LOS DOS SELECTORES, resuelto aquí y no en tres sitios.
-        Los dos comparten etiqueta, renglón de error e `id` de mensaje, así que los
-        dos citan el mismo `horario-error` en su `aria-describedby`.
-
-        El del inicio manda cuando fallan los dos: es el que se corrige primero.
+        GENERAR VARIOS OPERATIVOS SOLO CON UNA PERSONA DE UN ÁREA QUE LO PERMITA (2026-09-09).
+        Exactamente una persona asignada, y de Inspector General, Técnico u Operativos. Con 2+
+        —o una de Instrucción— el contador se deshabilita y `AjusteDeCantidad` lo repone a 1.
       */
-      const errorInicio =
-        touched.horaInicio && errors.horaInicio ? errors.horaInicio : undefined;
-      const errorFin =
-        touched.horaFin && errors.horaFin ? errors.horaFin : undefined;
-      const errorHorario = errorInicio ?? errorFin;
+      const cantidadHabilitada =
+        permiteCantidad &&
+        !soloPersonal &&
+        personalAgregado.length === 1 &&
+        personalAgregado[0].area != null &&
+        AREAS_QUE_MULTIPLICAN.has(personalAgregado[0].area);
+
+      // El contador de cantidad solo se ofrece en el alta.
+      const conCantidad = permiteCantidad && !soloPersonal;
+
+      /*
+        EL CONTADOR «CANTIDAD DE OPERATIVOS», EN SU PROPIA CAJA ARRIBA DEL BLOQUE DE PERSONAL.
+        2026-09-09.
+
+        Vive en su propia caja, a lo ancho y encima del personal, para que se vea COMPLETO
+        —rótulo, botones − / +, campo y la nota de cuándo se habilita— y no quede cortado como
+        cuando iba embutido en la media columna del horario. Es editable a mano (1–50).
+        `AjusteDeCantidad`, que lo devuelve a 1 al deshabilitarse, se monta aparte (abajo).
+      */
+      const contadorCantidad = conCantidad ? (
+        <div className="flex flex-col gap-1 rounded-md border border-base-300 bg-base-200/40 px-3 py-2">
+          <label
+            className="label p-0"
+            htmlFor="cantidadOperativos"
+          >
+            <span className="label-text font-medium">Cantidad de operativos</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label="Disminuir la cantidad de operativos"
+              disabled={bloqueado || !cantidadHabilitada || values.cantidad <= 1}
+              onClick={() =>
+                void setFieldValue("cantidad", Math.max(1, values.cantidad - 1))
+              }
+            >
+              −
+            </button>
+            <input
+              id="cantidadOperativos"
+              type="number"
+              min={1}
+              max={50}
+              step={1}
+              className="input input-bordered input-sm w-16 text-center"
+              value={values.cantidad}
+              disabled={bloqueado || !cantidadHabilitada}
+              onChange={(evento) => {
+                // Vacío o no numérico vuelve a 1; se acota a [1, 50]. El tope y el mínimo los
+                // reafirma el esquema y, en última instancia, el servidor (mensaje tal cual).
+                const elegido = Number.parseInt(evento.target.value, 10);
+                void setFieldValue(
+                  "cantidad",
+                  Number.isNaN(elegido) ? 1 : Math.min(50, Math.max(1, elegido)),
+                );
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label="Aumentar la cantidad de operativos"
+              disabled={bloqueado || !cantidadHabilitada || values.cantidad >= 50}
+              onClick={() =>
+                void setFieldValue("cantidad", Math.min(50, values.cantidad + 1))
+              }
+            >
+              +
+            </button>
+          </div>
+          <p className="text-xs text-base-content/70">
+            {cantidadHabilitada
+              ? values.cantidad > 1
+                ? `Se generarán ${values.cantidad} operativos consecutivos; el horario de la persona se dividirá en ${values.cantidad} tramos (editables después de registrar).`
+                : "Una persona puede atender varios operativos en el mismo turno. Suba la cantidad para repartir su horario en varios operativos."
+              : "Para generar varios operativos, asigne una sola persona de Inspector General, Técnico o Unidad de Operativos."}
+          </p>
+        </div>
+      ) : null;
 
       return (
         <Form className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {/*
+            ═══════════════════════════════════════════════════════════════════════════
+            DOS COLUMNAS: PERSONAL A LA IZQUIERDA, EL RESTO APILADO A LA DERECHA. 2026-09-09.
+
+            Lo pidió el negocio con este esquema:
+
+              Personal asignado │ Zonal · Punto de encuentro
+                                │ Instituciones · Tipo de control
+                                │ Observaciones
+
+            Izquierda: Personal (alto completo), con el contador «Cantidad» junto a «Horario*»
+            en su cabecera. Derecha: una pila —(Zonal, Punto), (Instituciones, Tipo), y
+            Observaciones a lo ancho—. A `lg` las dos columnas van lado a lado; por debajo se
+            apilan. El «Tipo de control» se sacó de `SelectorZonalPunto` (`renderTipo={false}`)
+            para poder ponerlo junto a Instituciones: es `SelectorTipoControl`.
+            ═══════════════════════════════════════════════════════════════════════════
+          */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {/*
-              ═══════════════════════════════════════════════════════════════════
-              EL HORARIO ES UN RANGO, Y DESDE EL 2026-08-26 SE PINTA COMO UNO.
-
-              Eran dos campos independientes, cada uno en su columna. A 1440 px no
-              se notaba; al ensanchar el contenedor a 110rem cada columna pasó a
-              373 px y quedaron **dos cajas de 373 px conteniendo cinco
-              caracteres**: `08:00` y `18:00`. El ancho de una caja es una promesa
-              sobre lo que cabe dentro, y ésas prometían un párrafo.
-
-              Van juntos en UNA celda, separados por la palabra «a» — que es
-              exactamente como el sistema escribe un horario en todas partes:
-              «08H00 A 14H30» en la matriz, en la orden de servicio y en la tabla.
-
-              LA ETIQUETA VISIBLE ES UNA, «Horario», pero cada select conserva su
-              nombre accesible por `aria-label`. Un lector de pantalla sigue
-              anunciando «Hora de inicio» y «Hora de fin», y las pruebas los
-              siguen encontrando por ese texto.
-              ═══════════════════════════════════════════════════════════════════
+              IZQUIERDA · «Cantidad de operativos» ARRIBA, a lo ancho y en su propia caja, y
+              DEBAJO el bloque de Personal asignado. 2026-09-09. Apilados. En edición/aporte
+              `contadorCantidad` es `null` y solo queda Personal.
             */}
-            <div className="form-control w-full">
-              <label
-                className="label"
-                htmlFor="horaInicio"
-              >
-                <span className="label-text font-medium">
-                  Horario<span className="text-error ml-1">*</span>
-                </span>
-              </label>
-              <div className="flex items-center gap-2">
-                <select
-                  id="horaInicio"
-                  aria-label="Hora de inicio"
-                  aria-required="true"
-                  aria-invalid={errorInicio ? true : undefined}
-                  aria-describedby={errorHorario ? "horario-error" : undefined}
-                  className={`select select-bordered w-full ${
-                    errorInicio ? "select-error" : ""
-                  }`}
-                  value={values.horaInicio}
-                  disabled={bloqueado || soloPersonal}
-                  onChange={(e) => {
-                    void setFieldValue("horaInicio", e.target.value);
-                    onHorarioElegido(e.target.value, values.horaFin);
-                  }}
-                >
-                  <option value="">Inicio…</option>
-                  {horasSeleccionables().map((hora) => (
-                    <option
-                      key={hora}
-                      value={hora}
-                    >
-                      {hora}
-                    </option>
-                  ))}
-                </select>
-
-                <span
-                  aria-hidden="true"
-                  className="text-sm text-base-content/70"
-                >
-                  a
-                </span>
-
-                <select
-                  id="horaFin"
-                  aria-label="Hora de fin"
-                  aria-required="true"
-                  aria-invalid={errorFin ? true : undefined}
-                  aria-describedby={errorHorario ? "horario-error" : undefined}
-                  className={`select select-bordered w-full ${
-                    errorFin ? "select-error" : ""
-                  }`}
-                  value={values.horaFin}
-                  disabled={bloqueado || soloPersonal}
-                  onChange={(e) => {
-                    void setFieldValue("horaFin", e.target.value);
-                    onHorarioElegido(values.horaInicio, e.target.value);
-                  }}
-                >
-                  <option value="">Fin…</option>
-                  {horasSeleccionables().map((hora) => (
-                    <option
-                      key={hora}
-                      value={hora}
-                    >
-                      {hora}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/*
-                UN SOLO RENGLÓN DE ERROR PARA LOS DOS. Dos renglones apilados
-                empujaban el resto de la fila hacia abajo y descuadraban la rejilla
-                entera por un campo de cinco caracteres.
-
-                NO VA DENTRO DE UN `<label>`, que es lo que había: un mensaje de error
-                no etiqueta nada, y anidarlo bajo la etiqueta del horario lo convertía
-                en parte del nombre accesible del campo. Lleva `id` para que los dos
-                selectores lo citen y `role="alert"` para que se anuncie al aparecer.
-                Es el mismo tratamiento que ya daban `CampoEnvoltura` y `PieDeError`.
-              */}
-              {errorHorario && (
-                <div className="label">
-                  <span
-                    id="horario-error"
-                    role="alert"
-                    className="label-text-alt text-error"
-                  >
-                    {errorHorario}
-                  </span>
-                </div>
-              )}
-
-              {/*
-                ═══════════════════════════════════════════════════════════════════
-                LA DURACIÓN ES UN CAMPO CALCULADO, Y DESDE EL 2026-08-26 SE VE COMO TAL.
-
-                Regla 5 de CLAUDE.md: los campos calculados van como
-                `badge badge-ghost badge-sm`. `CamposCalculados` ya lo hace con la semana,
-                el identificador y la fecha **en esta misma pantalla**; la duración se
-                pintaba como texto atenuado suelto, y eran dos tratamientos para la misma
-                clase de dato a dos palmos uno de otro.
-
-                ─────────────────────────────────────────────────────────────────────
-                Y DICE CUÁNDO EL OPERATIVO TERMINA AL DÍA SIGUIENTE. D-4.
-
-                `cruzaMedianoche` existe en `horario.util.ts` desde el 06-AGO y **no lo
-                usaba ninguna pantalla**. Quien capturaba `22:00 → 06:00` leía «Duración:
-                8 h» y ninguna señal de que esas ocho horas caen en dos días.
-
-                La cabecera de ese archivo dice por qué importa: «un defecto en el cruce
-                de medianoche no produce un error visible, produce un funcionario asignado
-                a dieciséis horas seguidas».
-
-                ES INFORMACIÓN, NO VALIDACIÓN. El cruce **se admite** —lo admite el
-                servidor y hay prueba que lo protege—, así que esto no invalida el envío
-                ni pinta un error: acompaña a la duración y se lee al elegir la hora.
-                ═══════════════════════════════════════════════════════════════════
-              */}
-              {duracion > 0 && (
-                <span className="badge badge-ghost badge-sm mt-1">
-                  {comoDuracion(duracion)}
-                  {cruzaMedianoche(values.horaInicio, values.horaFin) &&
-                    " · termina al día siguiente"}
-                </span>
-              )}
-            </div>
-
-            <SelectorZonalPunto
-              zonales={catalogos?.zonales ?? []}
-              zonalSeleccionada={values.zonalId === "" ? null : values.zonalId}
-              onZonalChange={(zonalId) => {
-                void setFieldValue("zonalId", zonalId ?? "");
-                // Cambiar de zonal invalida el punto elegido: pertenecía a la anterior
-                // y el servidor lo rechazaría por INV-07.
-                void setFieldValue("punto", "");
-                void setFieldValue("puntoLibre", "");
-                onZonalElegida(zonalId);
-              }}
-              puntos={puntos}
-              cargandoPuntos={cargandoPuntos}
-              puntoSeleccionado={values.punto}
-              onPuntoChange={(valor) => {
-                void setFieldValue("punto", valor);
-                if (valor !== OPCION_ADICIONALES) {
-                  void setFieldValue("puntoLibre", "");
-                }
-              }}
-              puntoLibre={values.puntoLibre}
-              onPuntoLibreChange={(texto) =>
-                void setFieldValue("puntoLibre", texto)
-              }
-              tiposControl={catalogos?.tiposControl ?? []}
-              tipoSeleccionado={values.tipoControl}
-              onTipoChange={(valor) => {
-                void setFieldValue("tipoControl", valor);
-                if (valor !== OPCION_ADICIONALES) {
-                  void setFieldValue("tipoLibre", "");
-                }
-              }}
-              tipoLibre={values.tipoLibre}
-              onTipoLibreChange={(texto) =>
-                void setFieldValue("tipoLibre", texto)
-              }
-              capturaLibrePunto={catalogos?.capturaLibrePunto ?? false}
-              capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
-              deshabilitado={bloqueado || soloPersonal}
-              /*
-               * Un error se muestra cuando el campo se tocó, y al enviar Formik marca
-               * como tocados todos: es el momento en que hacen falta. Mismo criterio
-               * que `horaInicio` y `horaFin`, unas líneas más arriba.
-               */
-              errores={{
-                zonal: touched.zonalId ? errors.zonalId : undefined,
-                punto: touched.punto ? errors.punto : undefined,
-                puntoLibre: touched.puntoLibre ? errors.puntoLibre : undefined,
-                tipoControl: touched.tipoControl
-                  ? errors.tipoControl
-                  : undefined,
-                tipoLibre: touched.tipoLibre ? errors.tipoLibre : undefined,
-              }}
-            />
-
-            {/*
-              VAL-09. Era un `<select multiple>` de 6 rem hasta el 2026-08-07: los nombres
-              largos se partían dentro de la caja y añadir la quinta institución exigía
-              Ctrl+clic. La validación y el valor que sube a Formik no cambiaron: sigue
-              siendo `institucionesIds: number[]`.
-
-              A LA IZQUIERDA DEL PERSONAL DESDE EL 2026-08-27, por decisión del negocio.
-
-              Es un cambio de orden en el DOM, que es lo que llena la rejilla. Rompe la
-              lectura por orden de tarea que traía el reparto —cuándo, dónde, qué, quién,
-              con qué apoyo— y la cambia por otra: primero con quién se cuenta y después
-              a quién se convoca. Queda anotado porque no es una preferencia estética:
-              quien mueva estos bloques otra vez tiene que mover también los tramos.
-            */}
-            <div className="sm:col-span-2">
-              <SelectorTokens
-                id="instituciones"
-                etiqueta="Instituciones"
-                obligatorio
-                opciones={catalogos?.instituciones ?? []}
-                seleccionadas={values.institucionesIds}
-                onCambio={(ids) => void setFieldValue("institucionesIds", ids)}
-                etiquetaCorta={siglaDeInstitucion}
-                etiquetaLarga={nombreDeInstitucion}
-                marcador="Escriba para buscar una institución…"
-                deshabilitado={bloqueado || soloPersonal}
-                error={
-                  touched.institucionesIds && errors.institucionesIds
-                    ? String(errors.institucionesIds)
-                    : null
-                }
-              />
-            </div>
-
-            {/*
-              ═══════════════════════════════════════════════════════════════════
-              MEDIA FILA DESDE EL 2026-08-27, Y A LA DERECHA DE INSTITUCIONES.
-
-              Ocupó la fila entera entre el 26 y el 27 de agosto. El motivo de
-              entonces —«a media fila el motivo del servidor se partía en tres
-              renglones»— **era cierto solo con tres columnas internas**: se midió
-              a 1904 px y con dos columnas ocupa los mismos dos renglones que
-              ocupaba a fila entera. Por eso el campo puede estrecharse, y por eso
-              `SelectorPersonal` baja a dos columnas en el mismo cambio: si se
-              quedara en tres, el defecto sí volvería.
-
-              SU TRAMO NO ES EL MISMO QUE EL DE INSTITUCIONES, y por eso no basta
-              con intercambiar los bloques. A `lg` son tres columnas: instituciones
-              cabe junto al tipo de control —1 + 2— y el personal necesita la fila
-              entera detrás. Con los dos a `col-span-2` quedaría una celda huérfana.
-
-              NO MIRA `soloPersonal`: es lo único que ese modo deja abierto. Sigue
-              mirando `bloqueado`, porque la ventana y el cuadro cerrado sí lo
-              frenan —también al departamento que aporta—.
-              ═══════════════════════════════════════════════════════════════════
-            */}
-            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-2">
+            <div className="flex flex-col gap-3">
+              {contadorCantidad}
               <SelectorPersonal
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
@@ -667,24 +722,177 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 onAgregar={onAgregarPersona}
                 onRetirar={onRetirarPersona}
                 deshabilitado={bloqueado}
-                avisoRechazo={avisoPersonal}
+                /*
+                  LA MISMA CONDICIÓN QUE `validate`, y por eso se escribe igual: el
+                  asterisco y el rechazo del envío tienen que decir lo mismo. Con dos
+                  expresiones distintas, el día que una cambie el formulario marcaría como
+                  obligatorio algo que deja pasar, o al revés.
+                */
+                obligatorio={!soloPersonal}
+                /*
+                  DOS ORÍGENES, UNA SOLA RANURA, Y MANDA EL DEL SERVIDOR. El rechazo de una
+                  persona concreta —cupo, descanso, área— lo redacta el servidor y describe
+                  algo que acaba de pasar; «asigne al menos una» es local y describe algo
+                  que falta. Si coincidieran, el del servidor es el que hay que atender:
+                  llegó después y explica por qué la lista no creció.
+
+                  `FASE5` §7 pide para este caso «`alert alert-error` sobre el bloque», que
+                  es exactamente lo que `avisoRechazo` pinta desde que existe.
+                */
+                avisoRechazo={
+                  avisoPersonal ??
+                  (hayErrorPersonal ? (errorPersonal ?? null) : null)
+                }
+                confirmacion={confirmacionPersonal}
+                onCambiarHorario={onCambiarHorarioPersona}
+                horasHorario={horasSeleccionables()}
               />
             </div>
 
-            {/*
-              LAS NOTAS AL FINAL, y a media fila y no entera: a 1528 px una línea de
-              texto libre pasa de 190 caracteres, muy por encima de la medida en que se
-              lee cómodo. A dos columnas son unos 95, que es lo que quiere un campo de
-              coordinaciones y novedades.
-            */}
-            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-2">
-              <Field
-                name="observaciones"
-                component={TextAreaInput}
-                label="Observaciones"
-                placeholder="Coordinaciones, novedades o detalles del operativo"
-                disabled={bloqueado || soloPersonal}
-              />
+            {/* DERECHA · la pila de campos del operativo. */}
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/*
+                  Zonal y Punto de encuentro (fila 1 de la pila). El «Tipo de control» NO se
+                  pinta aquí (`renderTipo={false}`): baja a la fila de Instituciones.
+                */}
+                <SelectorZonalPunto
+                  renderTipo={false}
+                  zonales={catalogos?.zonales ?? []}
+                  zonalSeleccionada={
+                    values.zonalId === "" ? null : values.zonalId
+                  }
+                  onZonalChange={(zonalId) => {
+                    void setFieldValue("zonalId", zonalId ?? "");
+                    // Cambiar de zonal invalida el punto elegido: pertenecía a la anterior
+                    // y el servidor lo rechazaría por INV-07.
+                    void setFieldValue("punto", "");
+                    void setFieldValue("puntoLibre", "");
+                    onZonalElegida(zonalId);
+                  }}
+                  puntos={puntos}
+                  cargandoPuntos={cargandoPuntos}
+                  puntoSeleccionado={values.punto}
+                  onPuntoChange={(valor) => {
+                    void setFieldValue("punto", valor);
+                    if (valor !== OPCION_ADICIONALES) {
+                      void setFieldValue("puntoLibre", "");
+                    }
+                  }}
+                  puntoLibre={values.puntoLibre}
+                  onPuntoLibreChange={(texto) =>
+                    void setFieldValue("puntoLibre", texto)
+                  }
+                  tiposControl={catalogos?.tiposControl ?? []}
+                  tipoSeleccionado={values.tipoControl}
+                  onTipoChange={(valor) => {
+                    void setFieldValue("tipoControl", valor);
+                    if (valor !== OPCION_ADICIONALES) {
+                      void setFieldValue("tipoLibre", "");
+                    }
+                  }}
+                  tipoMultiple={catalogos?.tipoControlMultiple ?? false}
+                  tiposSeleccionadosIds={values.tiposControlIds}
+                  onTiposChange={(ids) =>
+                    void setFieldValue("tiposControlIds", ids)
+                  }
+                  tipoLibre={values.tipoLibre}
+                  onTipoLibreChange={(texto) =>
+                    void setFieldValue("tipoLibre", texto)
+                  }
+                  capturaLibrePunto={catalogos?.capturaLibrePunto ?? false}
+                  capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
+                  deshabilitado={bloqueado || soloPersonal}
+                  /*
+                   * Un error se muestra cuando el campo se tocó, y al enviar Formik marca
+                   * como tocados todos: es el momento en que hacen falta. Mismo criterio
+                   * que el resto de los campos del formulario.
+                   */
+                  errores={{
+                    zonal: touched.zonalId ? errors.zonalId : undefined,
+                    punto: touched.punto ? errors.punto : undefined,
+                    puntoLibre: touched.puntoLibre
+                      ? errors.puntoLibre
+                      : undefined,
+                    tipoControl: touched.tipoControl
+                      ? errors.tipoControl
+                      : undefined,
+                    tipoLibre: touched.tipoLibre ? errors.tipoLibre : undefined,
+                  }}
+                />
+
+                {/*
+                  INSTITUCIONES · fila 2 de la pila, a la izquierda de «Tipo de control».
+                  El orden del DOM —punto, Instituciones, tipo— hace que en dos columnas
+                  quede Instituciones|Tipo. El valor a Formik no cambió: `institucionesIds`.
+                */}
+                <div>
+                  <SelectorTokens
+                    id="instituciones"
+                    etiqueta="Instituciones"
+                    obligatorio
+                    opciones={catalogos?.instituciones ?? []}
+                    seleccionadas={values.institucionesIds}
+                    onCambio={(ids) =>
+                      void setFieldValue("institucionesIds", ids)
+                    }
+                    etiquetaCorta={siglaDeInstitucion}
+                    etiquetaLarga={nombreDeInstitucion}
+                    marcador="Escriba para buscar una institución…"
+                    deshabilitado={bloqueado || soloPersonal}
+                    error={
+                      touched.institucionesIds && errors.institucionesIds
+                        ? String(errors.institucionesIds)
+                        : null
+                    }
+                  />
+                </div>
+
+                {/* TIPO DE CONTROL · a la derecha de Instituciones. */}
+                <SelectorTipoControl
+                  tiposControl={catalogos?.tiposControl ?? []}
+                  tipoSeleccionado={values.tipoControl}
+                  onTipoChange={(valor) => {
+                    void setFieldValue("tipoControl", valor);
+                    if (valor !== OPCION_ADICIONALES) {
+                      void setFieldValue("tipoLibre", "");
+                    }
+                  }}
+                  tipoMultiple={catalogos?.tipoControlMultiple ?? false}
+                  tiposSeleccionadosIds={values.tiposControlIds}
+                  onTiposChange={(ids) =>
+                    void setFieldValue("tiposControlIds", ids)
+                  }
+                  tipoLibre={values.tipoLibre}
+                  onTipoLibreChange={(texto) =>
+                    void setFieldValue("tipoLibre", texto)
+                  }
+                  capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
+                  deshabilitado={bloqueado || soloPersonal}
+                  errorTipoControl={
+                    touched.tipoControl ? errors.tipoControl : undefined
+                  }
+                  errorTipoLibre={
+                    touched.tipoLibre ? errors.tipoLibre : undefined
+                  }
+                />
+              </div>
+
+              {/*
+                LAS OBSERVACIONES SON NOTAS INDEPENDIENTES desde el 2026-09-09 (bitácora): se
+                teclea una y se agrega; en corrección se muestran las ya escritas en solo
+                lectura. Van a lo ancho, al pie de la pila derecha.
+              */}
+              <div>
+                <CapturadorNotas
+                  notasNuevas={values.observaciones}
+                  onCambio={(notas) =>
+                    void setFieldValue("observaciones", notas)
+                  }
+                  notasExistentes={observacionesExistentes}
+                  deshabilitado={bloqueado || soloPersonal}
+                />
+              </div>
             </div>
           </div>
 
@@ -700,7 +908,12 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               soloPersonal ? "justify-end" : "justify-between"
             }`}
           >
-            {!soloPersonal && <ResumenDeEnvio />}
+            {!soloPersonal && (
+              <ResumenDeEnvio
+                faltaPersonal={faltaPersonal}
+                faltaHorarioPersonal={faltaHorarioPersonal}
+              />
+            )}
 
             <div className="flex gap-2">
               {onCancelar && (
@@ -726,6 +939,15 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
           </div>
 
           <FocoAlPrimerError />
+          {/*
+            Devuelve la cantidad a 1 cuando el contador se deshabilita. Se monta aquí —no dentro
+            del accesorio de la bandeja— para que el reajuste funcione aunque la cabecera con el
+            contador no esté a la vista (p. ej. sin personas todavía).
+          */}
+          {conCantidad && <AjusteDeCantidad habilitada={cantidadHabilitada} />}
+          {onValoresCambian && (
+            <ReporteroDeValores onValoresCambian={onValoresCambian} />
+          )}
         </Form>
       );
     }}

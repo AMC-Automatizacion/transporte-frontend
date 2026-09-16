@@ -63,6 +63,8 @@ import type {
   Zonal,
 } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
+import SelectorTipoControl from "./SelectorTipoControl.tsx";
+import { PieDeError } from "./PieDeError.tsx";
 
 /**
  * Mensaje a mostrar bajo cada control, o `undefined` si no hay nada que decir.
@@ -79,20 +81,6 @@ export type ErroresZonalPunto = {
   tipoLibre?: string;
 };
 
-/** El pie de error de un control, con el papel que lo anuncia a los lectores. */
-const PieDeError: FC<{ id: string; mensaje?: string }> = ({ id, mensaje }) =>
-  mensaje ? (
-    <label className="label">
-      <span
-        id={id}
-        className="label-text-alt text-error"
-        role="alert"
-      >
-        {mensaje}
-      </span>
-    </label>
-  ) : null;
-
 type SelectorZonalPuntoProps = {
   zonales: Zonal[];
   zonalSeleccionada: number | null;
@@ -108,6 +96,10 @@ type SelectorZonalPuntoProps = {
   tiposControl: TipoControl[];
   tipoSeleccionado: string;
   onTipoChange: (valor: string) => void;
+  /** Selección múltiple de tipos, SOLO donde el formulario lo admite (form 8). */
+  tipoMultiple: boolean;
+  tiposSeleccionadosIds: number[];
+  onTiposChange: (ids: number[]) => void;
   tipoLibre: string;
   onTipoLibreChange: (texto: string) => void;
 
@@ -116,6 +108,12 @@ type SelectorZonalPuntoProps = {
   capturaLibreTipo: boolean;
   deshabilitado: boolean;
   errores: ErroresZonalPunto;
+  /**
+   * Si pinta el campo «Tipo de control» junto a zonal y punto (2026-09-09). Por omisión sí
+   * —es como funcionaba y como lo usan las pruebas y los paneles—; P-01 lo apaga para
+   * colocarlo por separado, junto a Instituciones, con `SelectorTipoControl`.
+   */
+  renderTipo?: boolean;
 };
 
 const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
@@ -131,12 +129,16 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   tiposControl,
   tipoSeleccionado,
   onTipoChange,
+  tipoMultiple,
+  tiposSeleccionadosIds,
+  onTiposChange,
   tipoLibre,
   onTipoLibreChange,
   capturaLibrePunto,
   capturaLibreTipo,
   deshabilitado,
   errores,
+  renderTipo = true,
 }) => {
   /**
    * Zonal elegida, consulta terminada, el catálogo no trajo ninguno **y el formulario
@@ -298,67 +300,27 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       )}
     </div>
 
-    <div className="form-control w-full">
-      <label
-        className="label"
-        htmlFor="tipoControl"
-      >
-        <span className="label-text font-medium">
-          Tipo de control<span className="text-error ml-1">*</span>
-        </span>
-      </label>
-      <select
-        id="tipoControl"
-        className="select select-bordered w-full"
-        value={tipoSeleccionado}
-        disabled={deshabilitado}
-        aria-required="true"
-        aria-invalid={Boolean(errores.tipoControl)}
-        aria-describedby={errores.tipoControl ? "tipoControl-error" : undefined}
-        onChange={(e) => onTipoChange(e.target.value)}
-      >
-        <option value="">Seleccionar…</option>
-        {tiposControl.map((tipo) => (
-          <option
-            key={tipo.id}
-            value={String(tipo.id)}
-          >
-            {tipo.nombre}
-          </option>
-        ))}
-        {capturaLibreTipo && (
-          <option value={OPCION_ADICIONALES}>ADICIONALES…</option>
-        )}
-      </select>
-
-      <PieDeError
-        id="tipoControl-error"
-        mensaje={errores.tipoControl}
+    {/*
+      El «Tipo de control» se extrajo a `SelectorTipoControl` (2026-09-09) para poder colocarlo
+      por separado. Aquí se pinta por omisión —como siempre—; P-01 lo apaga (`renderTipo`) y lo
+      pone junto a Instituciones.
+    */}
+    {renderTipo && (
+      <SelectorTipoControl
+        tiposControl={tiposControl}
+        tipoSeleccionado={tipoSeleccionado}
+        onTipoChange={onTipoChange}
+        tipoMultiple={tipoMultiple}
+        tiposSeleccionadosIds={tiposSeleccionadosIds}
+        onTiposChange={onTiposChange}
+        tipoLibre={tipoLibre}
+        onTipoLibreChange={onTipoLibreChange}
+        capturaLibreTipo={capturaLibreTipo}
+        deshabilitado={deshabilitado}
+        errorTipoControl={errores.tipoControl}
+        errorTipoLibre={errores.tipoLibre}
       />
-
-      {tipoSeleccionado === OPCION_ADICIONALES && (
-        <>
-          <input
-            id="tipoLibre"
-            type="text"
-            className="input input-bordered mt-2 w-full"
-            placeholder="Escriba el tipo de control"
-            aria-label="Tipo de control adicional"
-            maxLength={220}
-            value={tipoLibre}
-            disabled={deshabilitado}
-            aria-required="true"
-            aria-invalid={Boolean(errores.tipoLibre)}
-            aria-describedby={errores.tipoLibre ? "tipoLibre-error" : undefined}
-            onChange={(e) => onTipoLibreChange(e.target.value)}
-          />
-          <PieDeError
-            id="tipoLibre-error"
-            mensaje={errores.tipoLibre}
-          />
-        </>
-      )}
-    </div>
+    )}
   </>
   );
 };

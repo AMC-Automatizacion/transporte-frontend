@@ -54,8 +54,39 @@ import { fechaDeJornadaPorDefecto } from "../../utils/jornada.util.ts";
 import { rolUser } from "../../config/env.ts";
 import { useUser } from "../../hooks/useUser.ts";
 
-/** La ruta que resuelve el aviso, y la única en la que no se pinta. */
-const RUTA_JORNADA = "/cuadro/jornada";
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL DESTINO CAMBIÓ EL 2026-08-31, y con él la ruta en la que el aviso se calla.
+ *
+ * Hasta hoy llevaba a la Jornada del Día, que es donde se contaba lo pendiente. El
+ * negocio pidió que lleve a **Mis operativos**, que es donde el DMIT ve los operativos
+ * ajenos en los que le toca poner gente y tiene el botón para hacerlo.
+ *
+ * `RUTA_SILENCIO` sigue al destino, no se quedó en la jornada: un aviso que sigue
+ * gritando en la pantalla a la que acaba de llevarte es ruido. En la Jornada del Día
+ * vuelve a pintarse, y está bien —allí hay un recuento propio, pero ya no es el sitio
+ * donde el aviso te deja—.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * Y LLEVA `/home` DELANTE, QUE ES LO QUE FALTABA Y ROMPÍA EL ENLACE.
+ *
+ * Las dieciséis pantallas cuelgan de `/home` en `config/routes.tsx`: la ruta real de Mis
+ * operativos es `/home/cuadro/mis-operativos`, no `/cuadro/mis-operativos`. Con la barra
+ * inicial el enlace es ABSOLUTO y no casa con ninguna ruta, así que el enrutador no monta
+ * nada y **la pantalla queda en blanco**, con el marco pintado y el contenido vacío.
+ *
+ * El defecto estuvo aquí desde que este componente se escribió, el 2026-08-27, apuntando
+ * entonces a `/cuadro/jornada`. No lo detectó ninguna prueba porque el `MemoryRouter` de
+ * la suite declara sus propias rutas sin el prefijo, de modo que allí sí casaba. La
+ * prueba que lo fija ahora comprueba **el `href` completo**, que es lo que ve el navegador.
+ *
+ * El menú lateral nunca lo sufrió: usa rutas RELATIVAS —`cuadro/mis-operativos`, sin
+ * barra— y se pinta dentro de `/home`, así que el enrutador las resuelve solas.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const RUTA_DESTINO = "/home/cuadro/mis-operativos";
+const RUTA_SILENCIO = RUTA_DESTINO;
 
 /** Los roles que reciben el aviso: los que tienen la jornada y pueden asignar en ella. */
 const ROLES_CON_JORNADA = [rolUser.rolDmitInstructor] as const;
@@ -125,7 +156,7 @@ const AvisoPersonalPendiente: FC = () => {
 
   if (!corresponde) return null;
   if (!pendiente || pendiente.operativos === 0) return null;
-  if (pathname === RUTA_JORNADA) return null;
+  if (pathname === RUTA_SILENCIO) return null;
 
   return (
     /*
@@ -146,10 +177,10 @@ const AvisoPersonalPendiente: FC = () => {
         personal que a su departamento le toca asignar:{" "}
         {pendiente.areas.map((area) => NOMBRE_AREA[area]).join(", ")}.{" "}
         <Link
-          to={RUTA_JORNADA}
+          to={RUTA_DESTINO}
           className="btn btn-ghost btn-xs"
         >
-          Ir a la Jornada del Día
+          Ir a Mis operativos
         </Link>
       </span>
     </div>

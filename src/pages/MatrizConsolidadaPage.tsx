@@ -42,6 +42,7 @@ import { DocumentoService } from "../services/documento.service.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { conDiaYMesEnMayuscula } from "../utils/texto.util.ts";
 
 const MatrizConsolidadaPage = () => {
   /**
@@ -153,7 +154,7 @@ const MatrizConsolidadaPage = () => {
           <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
             Dirección
           </p>
-          <h1 className="page-heading-title text-2xl font-semibold">
+          <h1 className="page-heading-title">
             Matriz Consolidada del Día
           </h1>
           <p className="page-heading-subtitle text-sm">
@@ -192,7 +193,7 @@ const MatrizConsolidadaPage = () => {
             {cabecera.ordenTrabajo}
           </span>
           <span className="badge badge-ghost badge-sm">
-            {cabecera.fechaNatural}
+            {conDiaYMesEnMayuscula(cabecera.fechaNatural)}
           </span>
           <span className="badge badge-ghost badge-sm">
             Semana {cabecera.nroSemana} de {cabecera.anioSemana}
