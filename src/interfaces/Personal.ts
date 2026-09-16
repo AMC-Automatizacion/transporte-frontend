@@ -44,8 +44,17 @@ export interface Funcionario {
   area: AreaPersonal;
   tipoContrato: TipoContrato;
   direccion: RolDepartamental;
+  /** Zona y denominación de Instrucción (nulos para el resto; opcionales en el tipo). */
+  zonalId?: number | null;
+  denominacion?: DenominacionInstruccion | null;
   activo: boolean;
 }
+
+/** Denominación del personal de Instrucción en la cobertura mensual por turnos. */
+export type DenominacionInstruccion =
+  | "LIDER_ZONAL"
+  | "INSTRUCTOR_METROPOLITANO"
+  | "AUXILIAR_FLAGRANCIA";
 
 /**
  * Persona ofrecida en el desplegable de asignación. Respuesta de `GET /personal/elegible`.
