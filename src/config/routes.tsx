@@ -196,7 +196,13 @@ export const pantallas = [
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+    // El DMIT entra solo por las ventanas de los turnos de la cobertura (el servidor le
+    // filtra los parámetros y la pantalla le oculta las ventanas de carga).
+    roles: [
+      rolUser.rolAdministrador,
+      rolUser.rolAdministradorDmip,
+      rolUser.rolAdministradorDmit,
+    ],
   },
   {
     path: "administracion/roles-auth",

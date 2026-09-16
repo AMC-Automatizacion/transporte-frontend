@@ -185,3 +185,47 @@ describe("las dos pantallas de la flota", () => {
     expect(ofrecidaA).toEqual(ESPERADOS);
   });
 });
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * «VENTANAS Y PARÁMETROS» LA ABRE TAMBIÉN EL ADMINISTRADOR_DMIT, DESDE EL 2026-09-16.
+ *
+ * La pantalla es de la administración general (ventanas de carga + umbrales de política),
+ * pero el DMIT entra por UNA cosa: las ventanas horarias de los turnos de la cobertura de
+ * Instrucción. El servidor le filtra los parámetros a esos cuatro y la pantalla le oculta
+ * la sección de ventanas de carga. Que aparezca en la ruta y el menú es deliberado, y esta
+ * prueba obliga a que quede escrito.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("ventanas y parámetros", () => {
+  const RUTA = "administracion/ventanas";
+  const ESPERADOS: RolDepartamental[] = [
+    "ADMINISTRADOR",
+    "ADMINISTRADOR_DMIP",
+    "ADMINISTRADOR_DMIT",
+  ];
+
+  it("la abren el general, el DMIP y el DMIT", () => {
+    const pantalla = pantallas.find((una) => una.path === RUTA);
+
+    expect(pantalla).toBeDefined();
+    expect(pantalla!.roles).toEqual(ESPERADOS);
+  });
+
+  it("y el menú la ofrece a esos mismos", () => {
+    const ofrecidaA: string[] = [];
+
+    const recorrer = (entradas: NavigationItem[]): void => {
+      for (const entrada of entradas) {
+        if (entrada.path === RUTA) {
+          ofrecidaA.push(...(entrada.allowedRoles ?? []));
+        }
+        if (entrada.children) recorrer(entrada.children);
+      }
+    };
+
+    recorrer(shellNavigationItems);
+
+    expect(ofrecidaA).toEqual(ESPERADOS);
+  });
+});
