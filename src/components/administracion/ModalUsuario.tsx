@@ -131,7 +131,13 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
     <MarcoModal
       abierto
       etiqueta={esAlta ? "Nueva cuenta" : `Cuenta de ${usuario.nombre}`}
-      ancho="lg"
+      /*
+        `2xl` y no `lg`: la lista de roles crece a medida que se crean roles nuevos, y el
+        ancho extra deja repartirla en dos columnas (abajo) para que no se estire tanto. No
+        se sube a `4xl`: `MarcoModal` lo reserva para ventanas de LISTA, no de captura —a ese
+        ancho un formulario devuelve líneas de 200 caracteres (regla 14)—.
+      */
+      ancho="2xl"
       onCerrar={guardando ? undefined : onCancelar}
       /*
         CABECERA INSTITUCIONAL, como el resto de los modales (p. ej. `ModalFuncionario`).
@@ -140,6 +146,40 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
       */
       antetitulo="Cuenta de acceso"
       titulo={esAlta ? "Nueva cuenta" : `Editar cuenta de ${usuario.nombre}`}
+      /*
+        LOS BOTONES VAN AL PIE PERSISTENTE. Esta ventana es la más alta —nueve roles más
+        cuatro campos con su ayuda—, así que su desplazamiento escondía «Guardar» bajo el
+        pliegue. En el pie quedan siempre a la vista (ver `MarcoModal`, prop `pie`).
+      */
+      pie={
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onCancelar}
+            disabled={guardando}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              onGuardar({
+                correo: correo.trim(),
+                nombre: nombre.trim(),
+                roles,
+                identificadorAd: identificadorAd.trim() || null,
+                funcionarioCedula: cedula.trim() || null,
+                activo,
+              })
+            }
+            disabled={guardando || !puedeGuardar}
+          >
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        </div>
+      }
     >
         <p className="mb-4 text-xs text-base-content/70">
           Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la
@@ -220,7 +260,9 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               <span className="label-text">Roles en el cuadro</span>
             </legend>
 
-            <div className="flex flex-col gap-1">
+            {/* DOS COLUMNAS desde `sm`: con el ancho `2xl` la lista de roles se reparte en
+                dos y crece a lo ancho antes que a lo alto. En móvil vuelve a una sola. */}
+            <div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
               {asignables.map((codigo) => (
                 <label
                   key={codigo}
@@ -365,34 +407,6 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
               </label>
             </div>
           )}
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onCancelar}
-            disabled={guardando}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() =>
-              onGuardar({
-                correo: correo.trim(),
-                nombre: nombre.trim(),
-                roles,
-                identificadorAd: identificadorAd.trim() || null,
-                funcionarioCedula: cedula.trim() || null,
-                activo,
-              })
-            }
-            disabled={guardando || !puedeGuardar}
-          >
-            {guardando ? "Guardando…" : "Guardar"}
-          </button>
         </div>
     </MarcoModal>
   );

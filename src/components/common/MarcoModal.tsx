@@ -105,6 +105,25 @@ type MarcoModalProps = {
    */
   titulo?: string;
   antetitulo?: string;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * PIE DE ACCIÓN PERSISTENTE. Opcional, añadido el 2026-09-15.
+   *
+   * Cuando la ventana entrega aquí sus botones, el CUERPO se desplaza pero el PIE no:
+   * queda anclado al fondo de la tarjeta, con un separador, **siempre a la vista**. En un
+   * formulario largo —la cuenta de acceso, con sus nueve roles— los botones dejaban de
+   * verse bajo el pliegue y había que desplazarse hasta el fondo para encontrarlos.
+   *
+   * ES FLEXBOX, NO `sticky`. La regla 14 de CLAUDE.md deja `sticky bottom-0` fuera del
+   * inventario (§2.2) hasta que se amplíe; esto no lo usa. La tarjeta pasa a ser una
+   * columna: cabecera fija · cuerpo con desplazamiento propio · pie fijo. Solo utilidades
+   * ya en uso (`flex`, `flex-col`, `flex-1`, `min-h-0`, `overflow-y-auto`, `border-t`).
+   *
+   * Sin `pie`, la tarjeta se comporta EXACTAMENTE como antes (se desplaza entera). No
+   * aplica a `deAviso`: esas ventanas centran su botón y no se desplazan.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  pie?: ReactNode;
   children: ReactNode;
 };
 
@@ -116,6 +135,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
   deAviso = false,
   titulo,
   antetitulo,
+  pie,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -184,11 +204,18 @@ const MarcoModal: FC<MarcoModalProps> = ({
   /** Con cabecera institucional, el marco es azul y el contenido va embutido en blanco. */
   const conCabecera = Boolean(titulo) && !deAviso;
 
+  /** Con pie persistente, la tarjeta es una columna flex y el desplazamiento vive dentro. */
+  const conPie = Boolean(pie) && !deAviso;
+
   const tarjetaClases = deAviso
     ? `w-full ${ANCHOS[ancho]} rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
-      ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
-      : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
+      ? conPie
+        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
+        : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
+      : conPie
+        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
+        : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
   return (
     <div
@@ -208,10 +235,10 @@ const MarcoModal: FC<MarcoModalProps> = ({
       >
         {conCabecera ? (
           <>
-            <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-2 text-secondary-content">
+            <div className="flex shrink-0 items-start justify-between gap-3 px-4 pb-3 pt-2 text-secondary-content">
               <div className="flex min-w-0 flex-col gap-0.5">
                 {antetitulo && (
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary-content/70">
+                  <p className="text-xs font-semibold uppercase text-secondary-content/70">
                     {antetitulo}
                   </p>
                 )}
@@ -235,7 +262,23 @@ const MarcoModal: FC<MarcoModalProps> = ({
               )}
             </div>
 
-            <div className="rounded-md bg-base-100 p-6">{children}</div>
+            {conPie ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-base-100">
+                <div className="min-h-0 flex-1 overflow-y-auto p-6">
+                  {children}
+                </div>
+                <div className="shrink-0 border-t border-base-300 p-4">
+                  {pie}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-md bg-base-100 p-6">{children}</div>
+            )}
+          </>
+        ) : conPie ? (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+            <div className="shrink-0 border-t border-base-300 p-4">{pie}</div>
           </>
         ) : (
           children

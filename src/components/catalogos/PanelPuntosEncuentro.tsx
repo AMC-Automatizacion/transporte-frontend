@@ -384,7 +384,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                               </p>
                             ) : (
                               <div className="overflow-x-auto">
-                                <table className="app-data-table table table-sm">
+                                <table className="app-data-table table table-sm table-zebra">
                                   <thead>
                                     <tr>
                                       <th>Punto de encuentro</th>

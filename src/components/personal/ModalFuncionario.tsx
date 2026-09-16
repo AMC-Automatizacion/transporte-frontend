@@ -29,6 +29,7 @@ import type { FC } from "react";
 import MarcoModal from "../common/MarcoModal.tsx";
 
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
+import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type {
@@ -163,6 +164,31 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             ? `Complete la ficha de ${precarga.nombres} ${precarga.apellidos}`
             : "Complete la ficha"
       }
+      /*
+        BOTONES AL PIE PERSISTENTE (ver `MarcoModal`). Como esta ventana envía con Formik,
+        el botón de guardar va asociado al `<form>` por su `id` (`form="form-funcionario"`):
+        así puede vivir fuera del formulario —en el pie— y seguir disparando el `onSubmit`.
+      */
+      pie={
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={onCancelar}
+            disabled={guardando}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form="form-funcionario"
+            className="btn btn-primary btn-sm"
+            disabled={guardando}
+          >
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        </div>
+      }
     >
         {/*
           SE AVISA DE QUÉ ES PROPUESTA Y QUÉ HAY QUE PONER, y se avisa antes de capturar.
@@ -200,7 +226,11 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
           validationSchema={esquemaFuncionario}
           onSubmit={onGuardar}
         >
-          <Form className="flex flex-col gap-3">
+          <Form
+            id="form-funcionario"
+            className="flex flex-col gap-3"
+          >
+            <EnfocarPrimerError />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field
                 name="cedula"
@@ -300,24 +330,6 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                   fin de semana.
                 </span>
               </div>
-            </div>
-
-            <div className="mt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={onCancelar}
-                disabled={guardando}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={guardando}
-              >
-                {guardando ? "Guardando…" : "Guardar"}
-              </button>
             </div>
           </Form>
         </Formik>

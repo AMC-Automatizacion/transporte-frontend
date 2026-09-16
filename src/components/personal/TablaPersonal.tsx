@@ -73,7 +73,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   mensajeVacio,
 }) => (
   <div className="overflow-x-auto">
-    <table className="table table-sm">
+    <table className="table table-sm table-zebra">
       <thead>
         <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Cédula</th>
@@ -108,7 +108,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                   funcionario.activo ? "" : "opacity-60",
                   funcionario.id === seleccionadoId
                     ? "bg-primary/5"
-                    : "hover:bg-info/10",
+                    : "hover:bg-primary/5",
                 ]
                   .filter(Boolean)
                   .join(" ")}

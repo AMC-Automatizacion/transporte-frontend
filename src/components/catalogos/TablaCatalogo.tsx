@@ -125,7 +125,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
           (`--app-table-row-padding-y`). Antes llevaba un `py-1` a mano, más apretado
           que todas las demás tablas de la aplicación sin que nadie lo decidiera.
         */}
-        <table className="app-data-table table table-sm">
+        <table className="app-data-table table table-sm table-zebra">
           <thead>
             <tr className="text-xs uppercase tracking-wider text-base-content/70">
               {columnas.map((columna) => (
@@ -159,7 +159,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
                 return (
                   <tr
                     key={fila.id}
-                    className="hover:bg-info/10"
+                    className="hover:bg-primary/5"
                   >
                     {columnas.map((columna, indice) => (
                       <td

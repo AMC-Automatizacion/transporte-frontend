@@ -57,6 +57,45 @@
   /* Bordes. El borde por omisión de daisyUI es demasiado tenue sobre blanco. */
   --app-borde-control: color-mix(in srgb, var(--color-base-300) 82%, var(--color-base-content));
   --app-borde-control-hover: color-mix(in srgb, var(--color-primary) 46%, var(--color-base-300));
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     TIPOGRAFÍA · UN SOLO SISTEMA PARA TODA LA JERARQUÍA. 2026-09-15.
+
+     Se centraliza aquí porque esta es la capa de acabado y estos son sus ejes:
+     PESO, INTERLINEADO e INTERLETRA (y, solo en la familia de títulos, tamaño y
+     color). Antes cada regla repetía sus literales —`600`, `0.18em`, `1.15`…—; ahora
+     salen todos de estas variables, y afinar la jerarquía es tocar el token, no
+     rastrear la hoja.
+
+     LO QUE NO SE TOCA: la FAMILIA (Montserrat, `--font-sans`) y los TAMAÑOS de la
+     maqueta densa —tablas, campos, botones, distintivos—: cambiarlos movería alturas
+     de fila y de control, que es densidad, y la densidad es maqueta. Ahí la jerarquía
+     la dan el peso, el interlineado, la interletra y el color, nunca el tamaño.
+
+     PESO · tope real 600: Montserrat se sirve `400 600` (ver `foundation/tipografia
+     .css`); 700 es la negrita sintética del navegador, sucia en esta fuente.
+     ─────────────────────────────────────────────────────────────────────────── */
+  --app-peso-texto: 400;
+  --app-peso-medio: 500;
+  --app-peso-fuerte: 600;
+
+  /* Interlineado (ritmo vertical): ajustado para titulares, holgado para lectura. */
+  --app-interlineado-titulo: 1.15;
+  --app-interlineado-rotulo: 1.3;
+  --app-interlineado-texto: 1.5;
+
+  /* Interletra por rol, de la más cerrada (título grande) a la más abierta (versal). */
+  --app-tracking-titulo: -0.015em;
+  --app-tracking-control: 0.01em;
+  --app-tracking-etiqueta: 0.02em;
+  --app-tracking-cabecera: 0.08em;
+  --app-tracking-eyebrow: 0.18em;
+
+  /* Tamaño · SOLO la familia de títulos (nunca tablas ni campos). El título de página crece
+     con la ventana; el antetítulo baja a 11px para leer como un rótulo (eyebrow) y no como
+     texto: un escalón claro por debajo del título, que es lo que un antetítulo debe ser. */
+  --app-titulo-pagina: clamp(1.5rem, 1.34rem + 0.55vw, 1.75rem);
+  --app-antetitulo: 0.6875rem;
 }
 
 [data-theme="dark"] {
@@ -116,8 +155,8 @@ summary:focus-visible,
    ───────────────────────────────────────────────────────────────────────────── */
 
 .btn {
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-control);
   transition:
     background-color var(--app-transicion),
     border-color var(--app-transicion),
@@ -143,26 +182,10 @@ summary:focus-visible,
   box-shadow: none;
 }
 
-/* Primario y sus hermanos de color: sombra que aparece al pasar por encima. */
-.btn-primary,
-.btn-secondary,
-.btn-accent,
-.btn-error,
-.btn-warning,
-.btn-success,
-.btn-info {
-  box-shadow: var(--app-sombra-control);
-}
-
-.btn-primary:not(:disabled):not(.btn-disabled):hover,
-.btn-secondary:not(:disabled):not(.btn-disabled):hover,
-.btn-accent:not(:disabled):not(.btn-disabled):hover,
-.btn-error:not(:disabled):not(.btn-disabled):hover,
-.btn-warning:not(:disabled):not(.btn-disabled):hover,
-.btn-success:not(:disabled):not(.btn-disabled):hover,
-.btn-info:not(:disabled):not(.btn-disabled):hover {
-  box-shadow: var(--app-sombra-control-hover);
-}
+/* BOTONES PLANOS (2026-09-14), heredado de instruccion-frontend: los botones de color ya
+   NO llevan sombra propia. Se conserva el resto de la jerarquía —el contorno del secundario y
+   el realce del ghost al pasar por encima— para que `btn-ghost` siga siendo distinguible de
+   una etiqueta sobre panel blanco. */
 
 /* Secundario: el contorno se afirma. El de daisyUI es tan tenue sobre `base-100`
    que el botón parecía flotar sin caja. */
@@ -227,60 +250,60 @@ summary:focus-visible,
    ───────────────────────────────────────────────────────────────────────────── */
 
 .page-heading-kicker {
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-size: var(--app-antetitulo);
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-eyebrow);
+  line-height: var(--app-interlineado-rotulo);
   /* El antetítulo es rótulo, no texto: se le sube el contraste porque a 0.18em de
      separación un color apagado se deshace. */
   color: color-mix(in srgb, var(--color-primary) 92%, var(--color-base-content));
 }
 
 .page-heading-title {
-  font-weight: 600;
+  font-weight: var(--app-peso-fuerte);
   /* Tracking negativo: a tamaño de título, Montserrat abre demasiado y el titular
      pierde peso visual. Cerrarlo lo compacta y lo hace leer más firme. */
-  letter-spacing: -0.015em;
-  line-height: 1.15;
+  letter-spacing: var(--app-tracking-titulo);
+  line-height: var(--app-interlineado-titulo);
   /*
-    JERARQUÍA DE TAMAÑO, CON SUELO Y TECHO.
+    JERARQUÍA DE TAMAÑO, CON SUELO Y TECHO (token `--app-titulo-pagina`).
 
-    Las páginas lo escriben como `text-2xl` —24 px fijos— y con el antetítulo a 14 px
-    el salto era de 1,7×, corto para un título de página. Sube a 28 px en escritorio
-    y **se queda en 24 px por debajo de ~1000 px de ventana**, que es donde un titular
-    largo —«INSPECCIONES TÉCNICAS Y GENERALES»— empezaría a partirse en tres líneas.
-
-    Va en `clamp` y no en un punto de ruptura porque el crecimiento tiene que ser
-    continuo: un salto brusco a mitad del redimensionado se ve como un defecto.
-
-    Es lo único de esta hoja que altera una medida, y por eso lleva techo: crece la
-    cabecera unos 4 px en escritorio y nada más.
+    Con el antetítulo a 14 px el salto era corto para un título de página. Sube a 28 px
+    en escritorio y **se queda en 24 px por debajo de ~1000 px de ventana**, que es donde
+    un titular largo —«INSPECCIONES TÉCNICAS Y GENERALES»— empezaría a partirse en tres
+    líneas. Va en `clamp` para que el crecimiento sea continuo (un salto brusco a mitad
+    del redimensionado se ve como un defecto). Es lo único de esta hoja que altera una
+    medida, y por eso lleva techo. Todos los títulos usan este tamaño: los componentes ya
+    no le ponen `text-xl`/`text-2xl` propio, que los dejaba a tamaños distintos por página.
   */
-  font-size: clamp(1.5rem, 1.34rem + 0.55vw, 1.75rem);
+  font-size: var(--app-titulo-pagina);
 }
 
 .page-heading-subtitle {
-  font-weight: 400;
-  line-height: 1.5;
+  font-weight: var(--app-peso-texto);
+  line-height: var(--app-interlineado-texto);
 }
 
-/* Encabezado de sección: es el segundo escalón, y hasta ahora pesaba lo mismo que
-   el cuerpo de la tabla que encabezaba. */
+/* Encabezado de sección: el segundo escalón. Mismo rótulo en versal que el antetítulo
+   (misma interletra) y con su propio ritmo vertical para los títulos de dos líneas. */
 .app-section-heading {
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-eyebrow);
+  line-height: var(--app-interlineado-rotulo);
 }
 
 /*
-  LOS TÍTULOS DE MODAL NO SE PUEDEN VESTIR DESDE AQUÍ, y conviene decirlo en vez de
-  aparentar que sí.
+  LOS TÍTULOS DE MODAL SE VISTEN EN EL MARCADO, NO DESDE AQUÍ, y conviene decir por qué.
 
-  Aquí había una regla sobre `.app-modules-modal-title` y `.app-confirm-dialog-title`.
-  Era código muerto: **ningún componente usa esas clases**. Los catorce modales del
-  proyecto titulan con `text-lg font-bold` escrito a mano, y una utilidad de Tailwind
-  gana a esta capa por estar en la capa siguiente —que es justo lo que se quiere—.
+  Aquí hubo una regla sobre `.app-modules-modal-title` y `.app-confirm-dialog-title`. Era
+  código muerto: **ningún componente usa esas clases**. Los modales titulan con
+  `text-lg font-semibold` escrito a mano, y una utilidad de Tailwind gana a esta capa por
+  estar en la capa siguiente —que es justo lo que se quiere—.
 
-  Así que su peso 700 no se corrige con CSS: se corrige en el marcado, cambiando
-  `font-bold` por `font-semibold`, que es el peso real que sirve Montserrat. Mientras
-  no se haga, los títulos de modal se ven con negrita sintética.
+  Y el peso YA es el correcto: `font-semibold` (600), el tope real que sirve Montserrat. Se
+  llegó aquí cambiando en el marcado el `font-bold` (700, negrita sintética) que llevaban
+  antes; por eso no hay nada que corregir en esta hoja y una regla de peso aquí no ganaría a
+  la utilidad del marcado. Se deja el apunte para que nadie reintroduzca `font-bold`.
 */
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -339,8 +362,12 @@ summary:focus-visible,
    ───────────────────────────────────────────────────────────────────────────── */
 
 .table thead th {
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  /* CONTRASTE PLENO EN LA CABECERA (2026-09-14). daisyUI deja el texto del `th` casi
+     transparente; en modo claro las columnas (Identificador, Horario, Personal…) no se leían.
+     Se fija el color de texto del tema. */
+  color: var(--color-base-content);
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-cabecera);
   background-color: color-mix(in srgb, var(--color-base-200) 60%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--color-base-300) 90%, transparent);
 }
@@ -379,8 +406,9 @@ summary:focus-visible,
    ───────────────────────────────────────────────────────────────────────────── */
 
 .badge {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-etiqueta);
+  line-height: var(--app-interlineado-rotulo);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -444,14 +472,43 @@ summary:focus-visible,
 
 .app-modules-modal-label,
 .label .label-text {
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  /* CONTRASTE PLENO (2026-09-14). daisyUI apaga `.label-text` (opacidad reducida) y en modo
+     claro apenas se distinguía. Se fija el color de texto del tema, que además es correcto en
+     oscuro. En modo claro, `.app-modules-modal-label` conserva su azul (regla más específica). */
+  color: var(--color-base-content);
+  font-weight: var(--app-peso-fuerte);
+  letter-spacing: var(--app-tracking-etiqueta);
+  line-height: var(--app-interlineado-rotulo);
+}
+
+/*
+  ETIQUETAS TAN MARCADAS COMO LAS CABECERAS (2026-09-14). Pedido: que los títulos de los
+  inputs («Personal asignado», «Zonal») se noten en claro igual que la cabecera de las tablas.
+
+  DOS OBSTÁCULOS, DOS ARREGLOS:
+
+  · COLOR. Las etiquetas `.label .label-text` (los selectores del cuadro) recibían solo
+    `--color-base-content` —#26365f, un gris azulado—, mientras `app-modules-modal-label`
+    (las de FormikField) ya subían al azul marino #20347d por `administration-theme-light.css`.
+    Se iguala a las dos en el mismo azul marino: es el color que llevan las cabeceras y el que
+    de verdad las hace resaltar sobre blanco. El peso no da más de sí —Montserrat se topa en
+    600 (refinamiento §1)—, así que el contraste lo aporta el color, no el trazo.
+
+  · PESO REAL. El `<span>` lleva la utilidad `font-medium` (500), que gana a la capa de
+    componentes por orden de capas. Se lleva a 600 —el tope de marca, ni uno más— para que
+    la etiqueta pese lo mismo que el `th`. Es un `!important` puntual contra una utilidad de
+    Tailwind, no contra daisyUI, y no sube por encima del tope permitido.
+*/
+[data-theme="light"] .app-modules-modal-label,
+[data-theme="light"] .label .label-text {
+  color: #20347d;
+  font-weight: var(--app-peso-fuerte) !important;
 }
 
 /* El asterisco de obligatorio y el pie de error comparten tamaño con la etiqueta y
    se perdían. El error es lo único que sube de peso: es lo que hay que leer. */
 .label-text-alt.text-error {
-  font-weight: 600;
+  font-weight: var(--app-peso-fuerte);
 }
 
 /*
@@ -511,6 +568,23 @@ legend.label {
   outline-offset: -2px;
 }
 
+/*
+  ENTRADA DE LOS FLOTANTES (2026-09-15). Hasta aquí solo el modal aparecía con transición;
+  la campana, el perfil y el menú de acciones de fila —los tres pintan su lista con
+  `SubMenuDropdown`, que SIEMPRE lleva `app-dropdown-surface`— surgían de golpe. Se les da la
+  misma respuesta que al modal: un fundido con 4 px de subida, más corto que el del diálogo
+  (es un menú, no una ventana). El desplazamiento es mínimo a propósito: así se lee igual de
+  bien abra el menú hacia abajo o hacia arriba (`SubMenuDropdown` decide la dirección).
+*/
+.app-dropdown-surface {
+  animation: app-flotante-entrar 140ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes app-flotante-entrar {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    12 · MOVIMIENTO REDUCIDO. Requisito de «impeccable», y de sentido común: nada de
    lo que hay aquí comunica información, así que todo puede desaparecer.
@@ -535,7 +609,8 @@ legend.label {
   /* La entrada del modal se retira entera, no se acorta: a quien pide menos
      movimiento no le sirve el mismo desplazamiento más rápido. */
   .app-modal-fondo,
-  .app-modal-caja {
+  .app-modal-caja,
+  .app-dropdown-surface {
     animation: none;
   }
 }

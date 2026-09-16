@@ -39,9 +39,11 @@
 */
 .app-page-shell {
   display: grid;
+  /* ANCHO COMPLETO (2026-09-14): las páginas ocupan TODO el espacio disponible del área de
+     contenido, sin tope ni margen lateral muerto. Se retiró el `max-width: 80rem` a petición
+     del negocio: en pantallas anchas el formulario debe aprovechar el ancho entero. */
   width: 100%;
-  max-width: 110rem;
-  margin-inline: auto;
+  max-width: none;
   align-content: start;
   gap: 1.5rem;
   min-height: calc(100dvh - 11rem);

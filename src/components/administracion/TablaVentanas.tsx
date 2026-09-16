@@ -55,7 +55,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
   nombreDe,
 }) => (
   <div className="overflow-x-auto">
-    <table className="table table-sm">
+    <table className="table table-sm table-zebra">
       <thead>
         <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Rol</th>
@@ -82,7 +82,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
           ventanas.map((ventana) => (
             <tr
               key={ventana.rol}
-              className={ventana.activo ? "hover:bg-info/10" : "opacity-60"}
+              className={ventana.activo ? "hover:bg-primary/5" : "opacity-60"}
             >
               <td className="px-3 py-2 align-top font-medium">
                 {nombreDe(ventana.rol)}

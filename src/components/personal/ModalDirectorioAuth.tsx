@@ -260,7 +260,7 @@ const ModalDirectorioAuth: FC<ModalDirectorioAuthProps> = ({
           {visibles.map((fila) => (
             <li
               key={fila.authId}
-              className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-base-300 p-2 hover:bg-info/10"
+              className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-base-300 p-2 hover:bg-primary/5"
             >
               {/*
                 `flex-1` para que esta columna absorba el espacio libre, desde el
@@ -269,7 +269,7 @@ const ModalDirectorioAuth: FC<ModalDirectorioAuthProps> = ({
                 «Crear ficha» no formaban columna. Con esto quedan todos al mismo borde.
               */}
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="font-medium">{fila.nombre}</span>
+                <span className="font-semibold">{fila.nombre}</span>
 
                 <span className="text-xs text-base-content/70">
                   {fila.cedula ? (
@@ -407,29 +407,34 @@ const ModalDirectorioAuth: FC<ModalDirectorioAuthProps> = ({
           allí?
         </p>
         <div className="flex gap-2">
+          {/*
+            `btn-ghost`: cancelar es redundante con el aspa de la cabecera y con Escape, así
+            que cede prominencia a la salida manual, que es la acción con contenido del pie.
+          */}
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-ghost btn-sm"
             onClick={onCerrar}
             disabled={procesando}
           >
             Cancelar
           </button>
           {/*
-            SE DESTACA CUANDO ES LA ÚNICA SALIDA, desde el 2026-08-31.
+            AFFORDANCE DE BOTÓN, Y JERARQUÍA POR IMPORTANCIA. 2026-09-15.
 
-            Con resultados en pantalla la acción principal es «Crear ficha» de una fila, y
-            ésta es la alternativa: `btn-ghost`. Cuando la búsqueda no encuentra a nadie
-            —o el directorio está caído— deja de ser alternativa y pasa a ser lo único que
-            se puede hacer, así que toma `btn-primary`. Las dos clases están en el
-            inventario de FASE5 §2.2; no se introduce ninguna nueva (regla 1).
+            Con resultados en pantalla la acción principal es «Crear ficha» de cada fila; esta
+            salida manual es la secundaria y va `btn-outline` —bordeada, se lee como botón—, no
+            `btn-ghost`, que sobre el pie blanco parecía texto. Cuando la búsqueda no encuentra
+            a nadie —o el directorio está caído— deja de ser alternativa y es lo único que se
+            puede hacer: toma `btn-primary`. Las tres clases están en el inventario de FASE5
+            §2.2; no se introduce ninguna nueva (regla 1).
           */}
           <button
             type="button"
             className={
               filtradas.length === 0
                 ? "btn btn-primary btn-sm"
-                : "btn btn-ghost btn-sm"
+                : "btn btn-outline btn-sm"
             }
             onClick={onRegistrarAMano}
             disabled={procesando}

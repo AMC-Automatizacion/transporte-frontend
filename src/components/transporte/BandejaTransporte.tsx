@@ -50,7 +50,7 @@ const BandejaTransporte: FC<BandejaTransporteProps> = ({
   mensajeVacio,
 }) => (
   <div className="overflow-x-auto">
-    <table className="table table-sm">
+    <table className="table table-sm table-zebra">
       <thead>
         <tr>
           <th scope="col">Identificador</th>
