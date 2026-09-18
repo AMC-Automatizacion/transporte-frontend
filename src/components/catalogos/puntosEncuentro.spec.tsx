@@ -107,48 +107,6 @@ describe("los puntos se leen por zonal", () => {
   });
 });
 
-describe("la zonal sin puntos se nombra, que es lo que hay que rellenar", () => {
-  it("dice cuál es y qué pasará en el registro", () => {
-    render(<PanelPuntosEncuentro {...propiedades} />);
-
-    expect(
-      screen.getByText(/la lista de puntos saldrá vacía/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Agregar a Zonal Calderón" }),
-    ).toBeInTheDocument();
-  });
-
-  it("desde ahí el alta nace situada en esa zonal", async () => {
-    const agregar = vi.fn();
-    render(
-      <PanelPuntosEncuentro
-        {...propiedades}
-        onAgregar={agregar}
-      />,
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Agregar a Zonal Calderón" }),
-    );
-
-    expect(agregar).toHaveBeenCalledWith(3);
-  });
-
-  it("cuando todas tienen puntos, lo dice en lugar de callarse", () => {
-    render(
-      <PanelPuntosEncuentro
-        {...propiedades}
-        zonales={[ZONALES[0], ZONALES[1]]}
-      />,
-    );
-
-    expect(
-      screen.getByText(/tienen al menos un punto/),
-    ).toBeInTheDocument();
-  });
-});
-
 describe("agregar un punto desde su zonal", () => {
   it("el «Agregar punto» de la zonal abierta la sitúa en ella", async () => {
     const agregar = vi.fn();
@@ -351,19 +309,6 @@ describe("una zonal se abre al pulsarla", () => {
 });
 
 describe("el catálogo vacío", () => {
-  it("explica su consecuencia sobre P-01, no dice «sin datos»", () => {
-    render(
-      <PanelPuntosEncuentro
-        {...propiedades}
-        puntos={[]}
-      />,
-    );
-
-    expect(
-      screen.getByText(/la lista de puntos saldrá vacía/),
-    ).toBeInTheDocument();
-  });
-
   it("sin puntos no se ofrece el buscador", () => {
     render(
       <PanelPuntosEncuentro

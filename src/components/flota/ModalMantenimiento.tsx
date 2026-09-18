@@ -21,7 +21,7 @@ import { Field, Form, Formik } from "formik";
 import type { FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
-import { TextInput } from "../forms/FormikField.tsx";
+import { DateTextInput, TextInput } from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaMantenimiento } from "../../config/validationSchemas.ts";
 import type { VehiculoDeLaFlota } from "../../interfaces/Transporte.ts";
@@ -97,15 +97,13 @@ const ModalMantenimiento: FC<ModalMantenimientoProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               name="desde"
-              component={TextInput}
-              type="date"
+              component={DateTextInput}
               label="Desde"
               required
             />
             <Field
               name="hasta"
-              component={TextInput}
-              type="date"
+              component={DateTextInput}
               label="Hasta"
               required
             />
@@ -147,7 +145,17 @@ const ModalMantenimiento: FC<ModalMantenimientoProps> = ({
               className="btn btn-primary btn-sm"
               disabled={guardando}
             >
-              {guardando ? "Guardando…" : "Registrar parada"}
+              {guardando ? (
+                <>
+                  <span
+                    className="loading loading-spinner loading-sm"
+                    aria-hidden="true"
+                  />
+                  Guardando…
+                </>
+              ) : (
+                "Registrar parada"
+              )}
             </button>
           </div>
         </Form>

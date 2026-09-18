@@ -50,8 +50,7 @@ import type {
 import { AdministracionService } from "../services/administracion.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
-import { useUser } from "../hooks/useUser.ts";
-import { rolUser } from "../config/env.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
 
 const AdminVentanasPage = () => {
   /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
@@ -63,12 +62,9 @@ const AdminVentanasPage = () => {
     cobertura (el servidor le filtra los parámetros), así que a él no se le pinta esta
     sección ni se le piden sus datos. Quien tenga ambos roles la ve.
   */
-  const { user } = useUser();
-  const gestionaVentanas =
-    user?.rolCodes.some(
-      (rol) =>
-        rol === rolUser.rolAdministrador || rol === rolUser.rolAdministradorDmip,
-    ) ?? false;
+  // RBAC: la sección de «Ventanas de carga» la ve quien tiene el permiso de administrarlas;
+  // el DMIT entra solo por los parámetros de turno y no la ve.
+  const gestionaVentanas = usePermiso("ventanas:administrar");
 
   const [parametros, setParametros] = useState<ParametroPolitica[]>([]);
   const [ventanas, setVentanas] = useState<VentanaCarga[]>([]);

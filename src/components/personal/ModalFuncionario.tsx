@@ -28,7 +28,12 @@ import type { FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 
-import { SelectInput, TextInput } from "../forms/FormikField.tsx";
+import {
+  EmailInput,
+  PhoneInput,
+  SelectInput,
+  TextInput,
+} from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
@@ -185,7 +190,17 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             className="btn btn-primary btn-sm"
             disabled={guardando}
           >
-            {guardando ? "Guardando…" : "Guardar"}
+            {guardando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Guardando…
+              </>
+            ) : (
+              "Guardar"
+            )}
           </button>
         </div>
       }
@@ -242,7 +257,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
               />
               <Field
                 name="telefono"
-                component={TextInput}
+                component={PhoneInput}
                 label="Teléfono"
                 placeholder="0999999999"
               />
@@ -263,15 +278,14 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 administra el día que la persona entra, no el día que Sistemas le crea la
                 cuenta; exigirlo bloquearía el alta de quien todavía no lo tiene.
 
-                `tipo="email"` es del navegador —teclado adecuado en tablet— y **no** es la
-                validación: ésa la hace el servidor con `esCorreoValido`, y su mensaje se
-                muestra tal cual (regla 7).
+                `EmailInput` es del navegador —`type="email"`, teclado adecuado en táctil— y
+                **no** es la validación: ésa la hace el servidor con `esCorreoValido`, y su
+                mensaje se muestra tal cual (regla 7).
               */}
               <Field
                 name="correo"
-                component={TextInput}
+                component={EmailInput}
                 label="Correo"
-                tipo="email"
                 placeholder="nombre.apellido@quito.gob.ec"
               />
               <Field

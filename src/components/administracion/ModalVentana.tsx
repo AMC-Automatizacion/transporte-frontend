@@ -248,7 +248,17 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               })
             }
           >
-            {guardando ? "Guardando…" : "Guardar"}
+            {guardando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Guardando…
+              </>
+            ) : (
+              "Guardar"
+            )}
           </button>
         </div>
     </MarcoModal>

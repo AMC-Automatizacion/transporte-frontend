@@ -117,7 +117,17 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
                 className="btn btn-primary btn-sm"
                 disabled={guardando}
               >
-                {guardando ? "Guardando…" : "Guardar"}
+                {guardando ? (
+                  <>
+                    <span
+                      className="loading loading-spinner loading-sm"
+                      aria-hidden="true"
+                    />
+                    Guardando…
+                  </>
+                ) : (
+                  "Guardar"
+                )}
               </button>
             </div>
           </Form>

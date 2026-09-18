@@ -75,7 +75,7 @@ describe("el menú lateral", () => {
     );
 
     expect(repetidos).toEqual([]);
-    expect(dibujos).toHaveLength(17);
+    expect(dibujos).toHaveLength(18);
   });
 });
 

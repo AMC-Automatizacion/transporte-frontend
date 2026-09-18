@@ -162,18 +162,6 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
     0,
   );
 
-  // Solo las zonales VIGENTES sin puntos son una alerta logística: una desactivada no se
-  // ofrece al registrar, así que su falta de puntos no es un callejón sin salida.
-  const zonalesActivas = new Set(
-    zonales.filter((zonal) => zonal.activo !== false).map((zonal) => zonal.id),
-  );
-  const vacias = grupos.filter(
-    (grupo) =>
-      grupo.id !== SIN_ZONAL &&
-      grupo.puntos.length === 0 &&
-      zonalesActivas.has(grupo.id),
-  );
-
   // Con el camino de administración la lista trae desactivados; el contador los separa.
   const vigentes = puntos.filter((punto) => punto.activo !== false).length;
   const inactivos = puntos.length - vigentes;
@@ -478,54 +466,6 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
             </div>
           </div>
 
-        {/*
-          Solo sin búsqueda: la cobertura es del catálogo entero y decirla sobre una lista
-          filtrada haría creer que faltan zonales que sí tienen puntos.
-        */}
-        {!cargando && termino === "" && zonales.length > 0 && (
-          <div className="border-t border-base-300 pt-3">
-            {vacias.length === 0 ? (
-              <p className="text-xs text-base-content/70">
-                Las {zonalesActivas.size} zonales del formulario tienen al menos un
-                punto.
-              </p>
-            ) : (
-              /*
-                LA ZONAL VACÍA ES EL ESTADO QUE ESTA PANTALLA EXISTE PARA REVELAR. Una zonal
-                sin puntos es un formulario que no ofrecerá nada en la cascada del registro:
-                es la «alerta logística pendiente» que el tema mapea a `warning`. El color
-                refuerza, no sustituye: el texto sigue diciendo qué pasa (regla 6).
-              */
-              <div className="alert alert-warning flex-col items-start gap-2 text-sm">
-                <p>
-                  Sin puntos todavía. Al registrar un operativo en estas zonales, la
-                  lista de puntos saldrá vacía:
-                </p>
-                {/*
-                  UN NOMBRE DE ZONAL LARGO —«HOSPITAL CARLOS ANDRADE MARÍN»— desbordaba
-                  el aviso: `.btn` de daisyUI es `flex-shrink:0` y de alto fijo, así que
-                  crecía a lo ancho en una sola línea y se salía de la caja. `w-full` en la
-                  fila fija el ancho de referencia; `max-w-full` limita el botón a ese ancho
-                  y `h-auto` lo deja crecer hacia abajo, de modo que el rótulo se parte en
-                  varias líneas dentro del aviso en vez de salirse.
-                */}
-                <div className="flex w-full flex-wrap gap-1">
-                  {vacias.map((zonal) => (
-                    <button
-                      key={zonal.id}
-                      type="button"
-                      className="btn btn-ghost btn-xs h-auto max-w-full py-1"
-                      onClick={() => onAgregar(zonal.id)}
-                      disabled={procesando}
-                    >
-                      Agregar a {zonal.nombre}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </PanelCatalogo>
   );

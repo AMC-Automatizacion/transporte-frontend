@@ -188,7 +188,17 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                 className="btn btn-primary btn-sm"
                 disabled={guardando}
               >
-                {guardando ? "Registrando…" : "Registrar ausencia"}
+                {guardando ? (
+                  <>
+                    <span
+                      className="loading loading-spinner loading-sm"
+                      aria-hidden="true"
+                    />
+                    Registrando…
+                  </>
+                ) : (
+                  "Registrar ausencia"
+                )}
               </button>
             </div>
           </Form>
