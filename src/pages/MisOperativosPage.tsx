@@ -57,6 +57,7 @@ import { PersonalService } from "../services/personal.service.ts";
 import {
   accesoAlOperativo,
   motivoDeSoloLectura,
+  puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
@@ -459,6 +460,10 @@ const MisOperativosPage = () => {
   const accionesDePatrulla = (grupo: Operativo[]) => {
     const cabeza = grupo[0];
     const esRegistrante = accesoDe(cabeza) === "PROPIO";
+    // «Agregar Personal» es el APORTE de Instrucción: solo se ofrece a quien aporta a este
+    // formulario —en el Form 6, el DMIT de Instrucción—, no al dueño, que registra a los suyos al
+    // crear la patrulla. Espejo de `reglaCupoCompartido` del servidor. 2026-09-18.
+    const puedeAgregarPersonal = puedeAportarA(cabeza, user?.rolCodes ?? []);
     const motivoBloqueo = bloqueado
       ? "La ventana de carga está cerrada o el cuadro fue cerrado."
       : undefined;
@@ -478,15 +483,17 @@ const MisOperativosPage = () => {
             Editar
           </button>
         )}
-        <button
-          type="button"
-          className="btn btn-primary btn-xs"
-          onClick={() => abrirAgregarPatrulla(cabeza)}
-          disabled={bloqueado}
-          title={motivoBloqueo}
-        >
-          Agregar Personal
-        </button>
+        {puedeAgregarPersonal && (
+          <button
+            type="button"
+            className="btn btn-primary btn-xs"
+            onClick={() => abrirAgregarPatrulla(cabeza)}
+            disabled={bloqueado}
+            title={motivoBloqueo}
+          >
+            Agregar Personal
+          </button>
+        )}
       </div>
     );
   };
