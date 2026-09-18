@@ -485,4 +485,35 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     expect(horario).toHaveClass("align-top");
     expect(horario).not.toHaveClass("text-center");
   });
+
+  /**
+   * LA CABEZA DE LA PATRULLA ES SIEMPRE EL MISMO CÓDIGO (2026-09-18). De la cabeza cuelgan
+   * «Editar»/«Agregar Personal», así que si dependiera del orden de llegada las dos tablas
+   * (Registro y Mis operativos) ofrecerían botones distintos: en Registro el aporte (INECU) llega
+   * primero. Se ordena por identificador, así que la cabeza es el IGNECU del registrante venga
+   * como venga el grupo. Es lo que hace que los botones funcionen IGUAL en las dos tablas.
+   */
+  it("la cabeza de la patrulla no depende del orden de llegada del grupo", () => {
+    const general = persona(1, "BENAVIDES FERNANDO", null);
+    const instruccion = persona(2, "DIAZ ANA", null);
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          // El INECU (aporte) llega PRIMERO, como en Registro al recién aportarlo.
+          { ...base, id: 2, identificador: "INECU-001", personal: [instruccion] },
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        accionesPatrulla={(grupo) => (
+          <button type="button">Editar {grupo[0].identificador}</button>
+        )}
+      />,
+    );
+
+    // La cabeza se ordena por identificador: IGNECU va antes que INECU.
+    expect(
+      screen.getByRole("button", { name: "Editar IGNECU-001" }),
+    ).toBeInTheDocument();
+  });
 });

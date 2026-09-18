@@ -579,12 +579,20 @@ const GrupoForm6Operativos: FC<{
   accionPersona,
   bandaGris,
 }) => {
-  const cabeza = operativos[0];
-  const total = operativos.length;
+  // ORDEN DETERMINISTA DE LA PATRULLA (2026-09-18). Los códigos del grupo pueden llegar en distinto
+  // orden según la pantalla (P-01 antepone los aportes recién puestos; P-02 los trae del servidor).
+  // Se ordenan por identificador para que la CABEZA —de la que cuelgan «Editar»/«Agregar Personal»—
+  // sea SIEMPRE la misma (el código del registrante, IGNECU), y así los botones se comporten IGUAL
+  // en las dos tablas.
+  const ordenados = [...operativos].sort((una, otra) =>
+    una.identificador.localeCompare(otra.identificador),
+  );
+  const cabeza = ordenados[0];
+  const total = ordenados.length;
 
   return (
     <>
-      {operativos.map((operativo, indice) => {
+      {ordenados.map((operativo, indice) => {
         // Cada operativo de la patrulla lleva UNA persona: su nombre y teléfono van por fila.
         const persona = filasDePersonal(operativo)[0];
 
@@ -636,7 +644,7 @@ const GrupoForm6Operativos: FC<{
             {accionesPatrulla ? (
               <td className="px-2 py-1 align-top">
                 <div className="flex flex-col items-start gap-1">
-                  {indice === 0 && accionesPatrulla(operativos)}
+                  {indice === 0 && accionesPatrulla(ordenados)}
                   {accionPersona?.(operativo)}
                 </div>
               </td>
