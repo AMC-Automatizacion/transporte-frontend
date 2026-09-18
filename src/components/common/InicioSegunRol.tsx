@@ -48,7 +48,7 @@ const InicioSegunRol = () => {
   const { user } = useUser();
 
   const primera = pantallas.find((pantalla) =>
-    pantalla.roles.some((rol) => user?.rolCodes.includes(rol)),
+    pantalla.permisos.some((permiso) => user?.permisos.includes(permiso)),
   );
 
   if (primera) {

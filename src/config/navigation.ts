@@ -6,10 +6,13 @@
  * Responsabilidad: Definir la estructura del menú lateral del módulo.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-04
+ *
+ * RBAC (2026-09-16): cada ítem se ofrece por PERMISO (`requiredPermissions`), no por rol
+ * fijo. Coincide con los permisos de la ruta en `routes.tsx`: menú y ruta deben decir lo
+ * mismo, o quien ve la entrada y la abre recibe un 403.
  */
 
 import type { NombreIcono } from "../components/common/Iconos.tsx";
-import { rolUser, type RolDepartamental } from "./env";
 
 export type NavigationItem = {
   id: string;
@@ -18,19 +21,10 @@ export type NavigationItem = {
   /** Tipado, no cadena: una errata la dice el compilador (regla 13). */
   icon?: NombreIcono;
   children?: NavigationItem[];
-  requiredRole?: string;
+  /** Permisos que abren el ítem. Si no se define, lo ven todos. Basta tener UNO. */
   requiredPermissions?: string[];
-  /** Códigos de rol que pueden ver el ítem. Si no se define, lo ven todos. */
-  allowedRoles?: RolDepartamental[];
   defaultOpen?: boolean;
 };
-
-// Departamentos que registran operativos en sus propios formularios.
-const rolesDepartamentales = [
-  rolUser.rolDmipOperativos,
-  rolUser.rolDmipInspecciones,
-  rolUser.rolDmitInstructor,
-];
 
 /**
  * PER-07: los ítems no autorizados se muestran atenuados y bloqueados, no ocultos,
@@ -50,72 +44,57 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Registro de operativo",
         path: "cuadro/registro",
         icon: "registro",
-        allowedRoles: rolesDepartamentales,
+        requiredPermissions: ["operativos:registrar"],
       },
       {
         id: "cuadro-mis-operativos",
         label: "Mis operativos",
         path: "cuadro/mis-operativos",
         icon: "misOperativos",
-        allowedRoles: rolesDepartamentales,
+        requiredPermissions: ["operativos:registrar"],
       },
-      /*
-        ═══════════════════════════════════════════════════════════════════════════
-        AQUÍ HUBO UNA ENTRADA A «Personal y disponibilidad», Y SE RETIRÓ EL 2026-09-01.
-
-        La puso PER-09 el 27-AGO para que los tres departamentos vieran a su gente junto
-        a lo que hacen a diario. Compartía ruta con la de «Administración» y no producía
-        duplicado, porque los `allowedRoles` de las dos eran disjuntos.
-
-        El negocio decidió que P-07 la abra **solo `ADMINISTRADOR_DMIP`**, así que esta
-        entrada se quedaba sin nadie a quien mostrarse. Se retira en lugar de dejarla con
-        una lista vacía: una entrada que nunca se pinta es una que nadie recuerda por qué
-        existe. La de «Administración» sigue abajo, y es la única.
-        ═══════════════════════════════════════════════════════════════════════════
-      */
       {
         id: "cuadro-jornada",
         label: "Jornada del Día",
         path: "cuadro/jornada",
         icon: "jornada",
-        // Los tres desde el 2026-09-01. Ver la nota de la ruta en `routes.tsx`.
-        allowedRoles: rolesDepartamentales,
+        requiredPermissions: ["jornada:ver"],
       },
       {
         id: "cuadro-transporte",
         label: "Asignación de transporte",
         path: "cuadro/transporte",
         icon: "transporte",
-        allowedRoles: [rolUser.rolDaf],
+        requiredPermissions: ["transporte:asignar"],
       },
       {
         id: "cuadro-jornada-conductores",
         label: "Jornada de los conductores",
         path: "cuadro/jornada-conductores",
         icon: "jornadaConductores",
-        // Solo la DAF desde el 2026-09-10: la Dirección queda con Matriz y Órdenes.
-        allowedRoles: [rolUser.rolDaf],
+        requiredPermissions: ["transporte:jornada:ver"],
       },
       {
         id: "cuadro-capacidad",
         label: "Capacidad de flota",
         path: "cuadro/capacidad",
         icon: "capacidad",
-        allowedRoles: [rolUser.rolDaf],
+        // Pantalla operativa solo de la DAF (ver la nota en routes.tsx): permiso solo-DAF.
+        requiredPermissions: ["transporte:asignar"],
       },
       {
         id: "cuadro-matriz",
         label: "Matriz Consolidada",
         path: "cuadro/matriz",
         icon: "matriz",
-        allowedRoles: [rolUser.rolDirector],
+        requiredPermissions: ["matriz:ver"],
       },
       {
         id: "cuadro-ordenes",
         label: "Órdenes de servicio",
         path: "cuadro/ordenes",
         icon: "ordenes",
-        allowedRoles: [rolUser.rolDirector],
+        requiredPermissions: ["ordenes:gestionar"],
       },
     ],
   },
@@ -125,78 +104,65 @@ export const shellNavigationItems: NavigationItem[] = [
     path: "administracion",
     icon: "administracion",
     defaultOpen: false,
-    // El super-administrador general la ve entera; el grupo se habilita además por sus hijos.
-    allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+    // El grupo se habilita por sus hijos (grupoUtil): si alguno es alcanzable, se muestra.
     children: [
       {
         id: "administracion-personal",
         label: "Personal y disponibilidad",
         path: "administracion/personal",
         icon: "personal",
-        // Los dos administradores con personal a cargo, más el general. Cada uno ve el suyo:
-        // lo acota el servidor por dirección, no esta lista. Ver la nota en `routes.tsx`.
-        allowedRoles: [
-          rolUser.rolAdministrador,
-          rolUser.rolAdministradorDmip,
-          rolUser.rolAdministradorDmit,
-        ],
+        // Quién entra lo dice el permiso; qué ve cada uno lo acota el servidor por dirección.
+        requiredPermissions: ["personal:administrar"],
       },
       {
         id: "administracion-catalogos",
         label: "Catálogos del cuadro",
         path: "administracion/catalogos-cuadro",
         icon: "catalogos",
-        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+        requiredPermissions: ["catalogos:administrar"],
       },
       {
         id: "administracion-ventanas",
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",
         icon: "ventanas",
-        allowedRoles: [
-          rolUser.rolAdministrador,
-          rolUser.rolAdministradorDmip,
-          rolUser.rolAdministradorDmit,
-        ],
+        // El DMIT entra por los parámetros de turno; la administración general por las ventanas.
+        requiredPermissions: ["ventanas:administrar", "parametros:administrar"],
       },
       {
         id: "administracion-roles-auth",
         label: "Roles de Auth central",
         path: "administracion/roles-auth",
         icon: "rolesAuth",
-        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+        requiredPermissions: ["roles-auth:administrar"],
       },
       {
         id: "administracion-usuarios",
         label: "Cuentas del cuadro",
         path: "administracion/usuarios",
         icon: "cuentas",
-        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+        requiredPermissions: ["usuarios:administrar"],
+      },
+      {
+        id: "administracion-permisos",
+        label: "Permisos por rol",
+        path: "administracion/permisos",
+        icon: "permisos",
+        requiredPermissions: ["permisos:administrar"],
       },
       {
         id: "administracion-flota",
         label: "Conductores y vehículos",
         path: "administracion/flota",
         icon: "flota",
-        // Las dos de la flota: el administrador de Vehículos, la DAF operativa y el
-        // super-administrador general (2026-09-10). Ver la nota en `routes.tsx`: el menú y
-        // la ruta se comprueban por separado y tienen que decir lo mismo.
-        allowedRoles: [
-          rolUser.rolAdministrador,
-          rolUser.rolAdministradorDaf,
-          rolUser.rolDaf,
-        ],
+        requiredPermissions: ["flota:administrar"],
       },
       {
         id: "administracion-mantenimiento",
         label: "Mantenimiento de vehículos",
         path: "administracion/mantenimiento",
         icon: "mantenimiento",
-        allowedRoles: [
-          rolUser.rolAdministrador,
-          rolUser.rolAdministradorDaf,
-          rolUser.rolDaf,
-        ],
+        requiredPermissions: ["flota:mantenimiento"],
       },
     ],
   },
