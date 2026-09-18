@@ -460,7 +460,16 @@ const MisOperativosPage = () => {
   // registrante) + un solo «Agregar Personal»; el «Eliminar» va por persona. 2026-09-18.
   const accionesDePatrulla = (grupo: Operativo[]) => {
     const cabeza = grupo[0];
-    const esRegistrante = accesoDe(cabeza) === "PROPIO";
+    // «Editar» los generales es del REGISTRANTE de la patrulla (el dueño del formulario, DMIP), y
+    // NO se decide por `grupo[0]` —cuyo orden varía y puede ser el INECU del DMIT—: se decide por
+    // el `rolDueno`. Así el aportante (DMIT) nunca ve «Editar», mire el grupo como lo mire, y se
+    // edita sobre un código que el registrante creó (para que el roster abra en modo propio).
+    const rolDueno = cabeza.formulario.rolDueno;
+    const esRegistrante = (user?.rolCodes ?? []).some(
+      (rol) => rol === rolDueno,
+    );
+    const paraEditar =
+      grupo.find((operativo) => operativo.creadoPorRol === rolDueno) ?? cabeza;
     // «Agregar Personal» es el APORTE de Instrucción: solo se ofrece a quien aporta a este
     // formulario —en el Form 6, el DMIT de Instrucción—, no al dueño, que registra a los suyos al
     // crear la patrulla. Espejo de `reglaCupoCompartido` del servidor. 2026-09-18.
@@ -476,7 +485,7 @@ const MisOperativosPage = () => {
             className="btn btn-ghost btn-xs"
             onClick={() => {
               setAgregandoAPatrulla(false);
-              setEditando(cabeza);
+              setEditando(paraEditar);
             }}
             disabled={bloqueado || procesando}
             title={motivoBloqueo}
