@@ -32,6 +32,9 @@ import type { FormikHelpers, FormikProps } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
+import RosterPatrulla, {
+  type MiembroPatrulla,
+} from "../components/cuadro/RosterPatrulla.tsx";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
   comoValoresDeFormulario,
@@ -872,6 +875,80 @@ const CuadroRegistroPage = () => {
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
+   * EDITAR EL PERSONAL DE UNA PATRULLA (Form 5/6). 2026-09-18.
+   *
+   * Al pulsar «Editar» sobre una patrulla propia, el roster deja CAMBIAR cada inspector
+   * conservando su código (misma área) → `reemplazarPersonal`, y AGREGAR una persona nueva
+   * → `asignarPersonal` la crea como un código más de su área en el mismo `grupoRegistro`.
+   * QUITAR un código usa el mismo modal de retiro por operativo (`setPorRetirar`).
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const reemplazarPersonaPatrulla = useCallback(
+    async (operativoId: number, funcionarioId: number) => {
+      setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+      try {
+        const actualizado = await OperativoService.reemplazarPersonal(
+          operativoId,
+          funcionarioId,
+        );
+        empalmarEnLaLista(actualizado);
+        if (enEdicion?.id === operativoId) setEnEdicion(actualizado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
+  );
+
+  const agregarMiembroPatrulla = useCallback(
+    async (funcionarioId: number) => {
+      if (!enEdicion) return;
+
+      setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+      try {
+        // El servidor adopta el `grupoRegistro` y numera el nuevo código por el área de la
+        // persona (p. ej. un 2.º General → IGNECU-002).
+        const creado = await OperativoService.asignarPersonal(enEdicion.id, {
+          funcionarioId,
+        });
+        empalmarEnLaLista(creado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
+  );
+
+  /** ¿Estoy editando (no aportando) una patrulla que registré yo? Entonces se pinta el roster. */
+  const editandoPatrulla =
+    enEdicion != null &&
+    Boolean(enEdicion.grupoRegistro) &&
+    !agregandoAPatrulla &&
+    accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO";
+
+  /** Los códigos de la patrulla en edición, cada uno con su persona y si lo puedo tocar. */
+  const miembrosPatrulla = useMemo<MiembroPatrulla[]>(() => {
+    if (!enEdicion?.grupoRegistro) return [];
+    return operativosDelFormulario
+      .filter((operativo) => operativo.grupoRegistro === enEdicion.grupoRegistro)
+      .slice()
+      .sort((una, otra) => una.identificador.localeCompare(otra.identificador))
+      .map((operativo) => ({
+        operativo,
+        persona: operativo.personal[0],
+        // Puedo cambiar/quitar los códigos que registré yo (General/Técnico); el INECU del DMIT
+        // llega en lectura.
+        editable: accesoAlOperativo(operativo, user?.rolCodes ?? []) === "PROPIO",
+      }))
+      .filter((miembro) => miembro.persona != null);
+  }, [operativosDelFormulario, enEdicion, user]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
    * EDITAR EL HORARIO DE UNA PERSONA YA ASIGNADA. 2026-09-09, RN-66.
    *
    * En corrección el horario es editable, y como el resto del personal en este modo se
@@ -1669,6 +1746,27 @@ const CuadroRegistroPage = () => {
                     a P-02 entera, donde es la pantalla y no un añadido.
                     ═══════════════════════════════════════════════════════════════════
                   */}
+                  {/*
+                    ROSTER DE LA PATRULLA (2026-09-18): al editar una patrulla propia, el personal
+                    se gestiona aquí —cambiar inspector conservando el código + agregar persona—, y
+                    el bloque de personal del formulario de abajo va OCULTO (solo generales).
+                  */}
+                  {editandoPatrulla && (
+                    <RosterPatrulla
+                      miembros={miembrosPatrulla}
+                      candidatos={candidatos}
+                      onCambiar={(operativoId, funcionarioId) =>
+                        void reemplazarPersonaPatrulla(operativoId, funcionarioId)
+                      }
+                      onQuitar={(operativo) => setPorRetirar(operativo)}
+                      onAgregar={(funcionarioId) =>
+                        void agregarMiembroPatrulla(funcionarioId)
+                      }
+                      aviso={avisoPersonal}
+                      bloqueado={bloqueado}
+                    />
+                  )}
+
                   <FormularioOperativo
                     refFormik={formularioRef}
                     /*
@@ -1755,6 +1853,9 @@ const CuadroRegistroPage = () => {
                         // (Agregar / Eliminar por persona), no dentro del editor de generales.
                         Boolean(enEdicion?.grupoRegistro))
                     }
+                    // Al editar una patrulla propia, el personal vive en el roster de arriba: aquí
+                    // se OCULTA el bloque de personal y el formulario solo edita los generales.
+                    personalOculto={editandoPatrulla}
                   />
                 </>
               )}
