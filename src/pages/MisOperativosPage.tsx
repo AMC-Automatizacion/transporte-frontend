@@ -463,7 +463,7 @@ const MisOperativosPage = () => {
       ? "La ventana de carga está cerrada o el cuadro fue cerrado."
       : undefined;
     return (
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-start gap-1">
         {esRegistrante && (
           <button
             type="button"

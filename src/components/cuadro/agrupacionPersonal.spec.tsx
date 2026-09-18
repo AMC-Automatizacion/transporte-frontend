@@ -410,9 +410,9 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
   /**
    * ACCIONES FUSIONADAS (2026-09-18). La patrulla es UN operativo: «Editar» y «Agregar Personal»
    * se pintan UNA sola vez para todo el grupo (`accionesPatrulla`), y «Eliminar» va por persona
-   * (`accionPersona`), junto a cada nombre. Es lo que el usuario pidió: no un juego por código.
+   * (`accionPersona`), EN LA COLUMNA ACCIONES —no pegado al nombre—. Es lo que el usuario pidió.
    */
-  it("las acciones de patrulla se fusionan: un solo Editar/Agregar, y Eliminar por persona", () => {
+  it("las acciones de patrulla se fusionan: un solo Editar/Agregar, y Eliminar por persona en Acciones", () => {
     const general = persona(1, "BENAVIDES FERNANDO", null);
     const tecnico = persona(2, "CAMPAÑA JUAN", null);
     const instruccion = persona(3, "DIAZ ANA", null);
@@ -447,5 +447,42 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     expect(
       screen.getByRole("button", { name: "Eliminar INECU-001" }),
     ).toBeInTheDocument();
+
+    // El «Eliminar» vive en la columna Acciones, junto a los generales del grupo en la primera
+    // fila —no dentro de la celda del nombre—.
+    const acciones = screen
+      .getByRole("button", { name: "Agregar Personal" })
+      .closest("td")!;
+    expect(
+      within(acciones).getByRole("button", { name: "Eliminar IGNECU-001" }),
+    ).toBeInTheDocument();
+
+    // La celda del nombre NO lleva botón de eliminar.
+    const celdaNombre = screen.getByText("BENAVIDES FERNANDO").closest("td")!;
+    expect(within(celdaNombre).queryByRole("button")).toBeNull();
+  });
+
+  /**
+   * ALINEADA COMO LAS DEMÁS (2026-09-18). La patrulla recién registrada debe salir alineada con el
+   * resto de operativos —arriba, no centrada—: la celda fusionada usa `align-top`, no
+   * `align-middle text-center`. Fue lo reportado: «no lo centralices».
+   */
+  it("la patrulla NO se centra: la celda fusionada se alinea arriba, como los demás", () => {
+    const general = persona(1, "BENAVIDES FERNANDO", null);
+    const instruccion = persona(2, "DIAZ ANA", null);
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general] },
+          { ...base, id: 2, identificador: "INECU-001", personal: [instruccion] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    const horario = screen.getByText("08H00 A 12H30").closest("td")!;
+    expect(horario).toHaveClass("align-top");
+    expect(horario).not.toHaveClass("text-center");
   });
 });

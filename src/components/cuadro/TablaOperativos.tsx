@@ -357,23 +357,14 @@ const CeldaDePersona: FC<{
   operativo: Operativo;
   columna: ColumnaOperativo;
   texto: string;
-  /** Acción por persona (Eliminar en la patrulla), junto al nombre. Solo en la columna personal. */
-  accion?: ReactNode;
-}> = ({ operativo, columna, texto, accion }) => {
+}> = ({ operativo, columna, texto }) => {
   if (columna === "personal") {
     return (
       <CeldaAlerta
         alertas={operativo.alertas}
         campo="personal"
       >
-        {accion ? (
-          <span className="flex items-center gap-2">
-            <span>{texto || null}</span>
-            {accion}
-          </span>
-        ) : (
-          texto || null
-        )}
+        {texto || null}
       </CeldaAlerta>
     );
   }
@@ -563,9 +554,14 @@ const GrupoForm8Operativos: FC<{
  * área (IGNECU/ITNECU/INECU). El IDENTIFICADOR, la PERSONA y el TELÉFONO bajan a la fila de cada
  * quien; el resto se fusiona con `rowSpan`.
  *
- * ACCIONES (2026-09-18): la patrulla es UN operativo. Si llegan `accionesPatrulla`, se pintan UNA
- * vez, fusionadas para todo el grupo (Editar los generales + Agregar Personal), y el «Eliminar» de
- * cada persona (`accionPersona`) baja junto a su nombre. Sin ellas, cae a la acción por operativo.
+ * ALINEADA COMO LAS DEMÁS (2026-09-18): las celdas fusionadas NO se centran —`align-top`, como
+ * cualquier otro operativo—, para que la patrulla recién registrada salga alineada con el resto y
+ * no como un bloque centrado aparte.
+ *
+ * ACCIONES (2026-09-18): la patrulla es UN operativo. Todas las acciones viven en la columna
+ * «Acciones»: en la PRIMERA fila los generales del grupo (Editar, solo el registrante + Agregar
+ * Personal), y en CADA fila el «Eliminar» de esa persona (`accionPersona`). Sin `accionesPatrulla`,
+ * cae a la acción por operativo.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const GrupoForm6Operativos: FC<{
@@ -615,16 +611,11 @@ const GrupoForm6Operativos: FC<{
                     operativo={operativo}
                     columna={columna}
                     texto={columna === "personal" ? persona.nombre : persona.telefono}
-                    // El «Eliminar» de cada persona va junto a su nombre (solo en personal).
-                    accion={
-                      columna === "personal"
-                        ? accionPersona?.(operativo)
-                        : undefined
-                    }
                   />
                 );
               }
               // El resto —horario, zonal, punto…— se fusiona en la primera fila y abarca el grupo.
+              // SIN `centrado`: se alinea arriba, como cualquier otro operativo (no centrado).
               if (indice !== 0) return null;
               return (
                 <Celda
@@ -632,28 +623,28 @@ const GrupoForm6Operativos: FC<{
                   operativo={cabeza}
                   columna={columna}
                   rowSpan={total}
-                  centrado
                 />
               );
             })}
 
             {/*
-              Acciones de PATRULLA: fusionadas una sola vez (Editar + Agregar Personal). Si no
-              llegan, cae a la acción por operativo (compatibilidad). El «Eliminar» por persona
-              no va aquí: baja junto a cada nombre.
+              Acciones en su columna: los generales del grupo (Editar + Agregar Personal) UNA vez en
+              la primera fila, y el «Eliminar» de cada persona en SU fila. La celda NO se fusiona:
+              así el «Eliminar» sale en Acciones, por persona. Sin `accionesPatrulla`, cae a la
+              acción por operativo (compatibilidad).
             */}
-            {accionesPatrulla
-              ? indice === 0 && (
-                  <td
-                    className="px-2 py-1 align-middle text-center"
-                    rowSpan={total}
-                  >
-                    {accionesPatrulla(operativos)}
-                  </td>
-                )
-              : acciones && (
-                  <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
-                )}
+            {accionesPatrulla ? (
+              <td className="px-2 py-1 align-top">
+                <div className="flex flex-col items-start gap-1">
+                  {indice === 0 && accionesPatrulla(operativos)}
+                  {accionPersona?.(operativo)}
+                </div>
+              </td>
+            ) : (
+              acciones && (
+                <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+              )
+            )}
           </tr>
         );
       })}
