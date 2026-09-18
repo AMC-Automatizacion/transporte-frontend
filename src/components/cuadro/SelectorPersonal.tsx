@@ -94,6 +94,12 @@ export type PersonaAgregada = {
    * hora general (desde 2026-09-14 el horario ya NO se segmenta). Por defecto 1. Solo en el ALTA.
    */
   cantidad?: number;
+  /**
+   * Si quien edita puede RETIRAR a esta persona. Por defecto sí. En el modo aporte (Form 4 ECU),
+   * el departamento que aporta solo maneja SU propio personal —el de Instrucción—; el del dueño
+   * del formulario llega en lectura, sin «×». 2026-09-18. El servidor lo reafirma con un 403.
+   */
+  editable?: boolean;
 };
 
 type SelectorPersonalProps = {
@@ -331,8 +337,18 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     for (const persona of asignables) onAgregar(persona);
   };
 
+  /**
+   * Las asignadas que quien edita puede retirar. En el modo aporte, solo las de su propio
+   * departamento; las del dueño del formulario llegan en lectura (`editable === false`), así
+   * que ni «Quitar todos» ni la «×» las tocan. Por defecto todas son retirables. 2026-09-18.
+   */
+  const retirables = useMemo(
+    () => agregadas.filter((persona) => persona.editable !== false),
+    [agregadas],
+  );
+
   const quitarTodos = () => {
-    for (const persona of agregadas) onRetirar(persona.funcionarioId);
+    for (const persona of retirables) onRetirar(persona.funcionarioId);
   };
 
   /**
@@ -455,20 +471,27 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               }
             >
               <span className="min-w-0 truncate">{persona.nombre}</span>
-              <button
-                type="button"
-                aria-label={`Retirar a ${persona.nombre}`}
-                disabled={deshabilitado}
-                {...propsRetirar(persona.funcionarioId)}
-                /*
-                  `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
-                  `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
-                  táctil, y aquí son treinta objetivos de unos 16 px.
-                */
-                className="btn btn-ghost btn-sm"
-              >
-                ×
-              </button>
+              {/*
+                LA «×» SOLO SI QUIEN EDITA PUEDE RETIRAR A ESTA PERSONA. En el aporte (Form 4
+                ECU) el departamento que aporta ve al personal del dueño en LECTURA —sin «×»— y
+                solo retira el suyo. 2026-09-18. El servidor lo reafirma con un 403.
+              */}
+              {persona.editable !== false && (
+                <button
+                  type="button"
+                  aria-label={`Retirar a ${persona.nombre}`}
+                  disabled={deshabilitado}
+                  {...propsRetirar(persona.funcionarioId)}
+                  /*
+                    `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
+                    `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
+                    táctil, y aquí son treinta objetivos de unos 16 px.
+                  */
+                  className="btn btn-ghost btn-sm"
+                >
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>
@@ -600,7 +623,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     )
                   }
                 />
-                {!conCantidad && (
+                {!conCantidad && persona.editable !== false && (
                   <button
                     type="button"
                     aria-label={`Retirar a ${persona.nombre}`}
@@ -665,15 +688,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       +
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Retirar a ${persona.nombre}`}
-                    disabled={deshabilitado}
-                    {...propsRetirar(persona.funcionarioId)}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    ×
-                  </button>
+                  {persona.editable !== false && (
+                    <button
+                      type="button"
+                      aria-label={`Retirar a ${persona.nombre}`}
+                      disabled={deshabilitado}
+                      {...propsRetirar(persona.funcionarioId)}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -807,14 +832,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             ojeada rápida que se pidió. «Asignar visibles (12)» frente a «Quitar todos
             (30)» dice de un vistazo qué pasa si se pulsa cada uno.
           */}
-          {agregadas.length > 0 && (
+          {retirables.length > 0 && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               disabled={deshabilitado}
               onClick={quitarTodos}
             >
-              Quitar todos ({agregadas.length})
+              Quitar todos ({retirables.length})
             </button>
           )}
         </div>

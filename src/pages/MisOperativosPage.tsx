@@ -844,10 +844,22 @@ const MisOperativosPage = () => {
           onZonalesElegidas={(zonalesIds) => {
             void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
-          candidatos={candidatos}
+          // APORTE (Form 4 ECU / patrulla): quien aporta solo pone y quita personal de INSTRUCCIÓN;
+          // ofrecerle candidatos de otras áreas sería ofrecerle un 409. El dueño ve todas las áreas.
+          candidatos={
+            agregandoAPatrulla || accesoDe(editando) !== "PROPIO"
+              ? candidatos.filter((persona) => persona.area === "INSTRUCCION")
+              : candidatos
+          }
           cargandoPersonal={cargandoPersonal}
           onAgregarPersona={(persona) => void agregarPersona(persona)}
           onRetirarPersona={(funcionarioId) => void retirarPersona(funcionarioId)}
+          // En el aporte, solo son retirables las personas que este departamento asignó (las de
+          // Instrucción); las del dueño del formulario llegan en lectura. El servidor lo reafirma.
+          puedeEditarPersona={(persona) =>
+            accesoDe(editando) === "PROPIO" ||
+            (user?.rolCodes ?? []).includes(persona.asignadoPorRol)
+          }
           avisoPersonal={avisoPersonal}
           bloqueado={bloqueado}
           // PATRULLA: «Agregar Personal» abre en solo-personal; «Editar» de generales bloquea el

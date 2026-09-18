@@ -37,7 +37,7 @@ import {
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
-import type { Operativo } from "../../interfaces/Operativo.ts";
+import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 
@@ -52,6 +52,12 @@ type PanelEdicionOperativoProps = {
   cargandoPersonal: boolean;
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
+  /**
+   * Si quien edita puede RETIRAR a una persona ya asignada. En el aporte (Form 4 ECU) el
+   * departamento que aporta solo maneja el personal que él asignó —el de Instrucción—; el del
+   * dueño del formulario llega en lectura. Por defecto, todo el personal es editable. 2026-09-18.
+   */
+  puedeEditarPersona?: (persona: PersonaAsignada) => boolean;
   avisoPersonal: string | null;
   /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
   confirmacionPersonal?: string | null;
@@ -85,6 +91,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   cargandoPersonal,
   onAgregarPersona,
   onRetirarPersona,
+  puedeEditarPersona = () => true,
   avisoPersonal,
   confirmacionPersonal = null,
   bloqueado,
@@ -103,6 +110,8 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
       funcionarioId: persona.funcionarioId,
       nombre: persona.nombre,
       telefono: persona.telefono,
+      // Quien aporta al formulario ajeno solo retira SU personal; el resto va en lectura.
+      editable: puedeEditarPersona(persona),
     }),
   );
 
