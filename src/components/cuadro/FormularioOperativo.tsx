@@ -181,7 +181,7 @@ const CAMPOS_DEL_FORMULARIO: ReadonlyArray<{
   id: string | null;
 }> = [
   { campo: "formularioCodigo", nombre: "formulario", id: null },
-  { campo: "zonalId", nombre: "zonal", id: "zonal" },
+  { campo: "zonalesIds", nombre: "zonal", id: "zonales" },
   { campo: "punto", nombre: "punto de encuentro", id: "punto" },
   {
     campo: "puntoLibre",
@@ -344,7 +344,8 @@ type FormularioOperativoProps = {
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
-  onZonalElegida: (zonalId: number | null) => void;
+  /** VARIAS zonales (2026-09-21): recarga la UNIÓN de los puntos de las elegidas. */
+  onZonalesElegidas: (zonalesIds: number[]) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -472,7 +473,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   catalogos,
   puntos,
   cargandoPuntos,
-  onZonalElegida,
+  onZonalesElegidas,
   candidatos,
   cargandoPersonal,
   personalAgregado,
@@ -642,16 +643,18 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 <SelectorZonalPunto
                   renderTipo={false}
                   zonales={catalogos?.zonales ?? []}
-                  zonalSeleccionada={
-                    values.zonalId === "" ? null : values.zonalId
-                  }
-                  onZonalChange={(zonalId) => {
-                    void setFieldValue("zonalId", zonalId ?? "");
-                    // Cambiar de zonal invalida el punto elegido: pertenecía a la anterior
-                    // y el servidor lo rechazaría por INV-07.
-                    void setFieldValue("punto", "");
-                    void setFieldValue("puntoLibre", "");
-                    onZonalElegida(zonalId);
+                  zonalesSeleccionadas={values.zonalesIds}
+                  onZonalesChange={(ids) => {
+                    void setFieldValue("zonalesIds", ids);
+                    // Sin zonales no hay punto posible; se limpia. Con varias, el punto se
+                    // CONSERVA y se recargan los puntos de la UNIÓN: agregar una zonal no invalida
+                    // el punto ya elegido. Si se quitó la zonal a la que pertenecía, el servidor
+                    // lo rechaza al enviar (INV-07), con su mensaje.
+                    if (ids.length === 0) {
+                      void setFieldValue("punto", "");
+                      void setFieldValue("puntoLibre", "");
+                    }
+                    onZonalesElegidas(ids);
                   }}
                   puntos={puntos}
                   cargandoPuntos={cargandoPuntos}
@@ -692,7 +695,9 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                    * que el resto de los campos del formulario.
                    */
                   errores={{
-                    zonal: touched.zonalId ? errors.zonalId : undefined,
+                    zonal: touched.zonalesIds
+                      ? (errors.zonalesIds as string | undefined)
+                      : undefined,
                     punto: touched.punto ? errors.punto : undefined,
                     puntoLibre: touched.puntoLibre
                       ? errors.puntoLibre

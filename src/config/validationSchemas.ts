@@ -65,10 +65,10 @@ export const esquemaOperativo = Yup.object().shape({
   horaInicio: Yup.string(),
   horaFin: Yup.string(),
 
-  // VAL-04. Al menos una zonal. La pantalla ofrece una, pero el contrato admite varias.
-  zonalId: Yup.number()
-    .typeError("Elija al menos una zonal.")
-    .required("Elija al menos una zonal."),
+  // VAL-04. Al menos una zonal (RN-19): la pantalla ya ofrece varias desde el 2026-09-21.
+  zonalesIds: Yup.array()
+    .of(Yup.number())
+    .min(1, "Elija al menos una zonal."),
 
   // VAL-05 y VAL-06. El punto es del catálogo o capturado como adicional.
   punto: Yup.string().required("Elija el punto de encuentro."),
@@ -161,6 +161,17 @@ export const esquemaFuncionario = Yup.object({
   cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
 
   area: Yup.string().required("Indique el área del funcionario."),
+
+  /*
+    ZONAL OBLIGATORIA SOLO PARA EL PERSONAL DMIP (2026-09-21). Para OPERATIVOS/GENERAL/TECNICO se
+    captura en la ficha; para INSTRUCCION el campo ni se pinta (su zonal la fija la matriz de
+    cobertura), así que no se exige. El valor es el id como texto (valor del `<select>`).
+  */
+  zonalId: Yup.string().when("area", {
+    is: (area: string) => ["OPERATIVOS", "GENERAL", "TECNICO"].includes(area),
+    then: (esquema) => esquema.required("Elija la zonal del funcionario."),
+    otherwise: (esquema) => esquema,
+  }),
 
   // De este campo depende RN-26: quién puede salir de noche y en fin de semana.
   tipoContrato: Yup.string().required(

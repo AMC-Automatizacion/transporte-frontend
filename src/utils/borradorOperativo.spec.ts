@@ -35,8 +35,9 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
 const USUARIO = 7;
 const FORM_A = "OCAPMO";
 const FORM_B = "INSP";
-const CLAVE_A = `cco.borradorOperativo.v5.form.7.${FORM_A}`;
-const CLAVE_PTR = "cco.borradorOperativo.v5.ptr.7";
+const FECHA = "2026-09-11";
+const CLAVE_A = `cco.borradorOperativo.v6.form.7.${FECHA}.${FORM_A}`;
+const CLAVE_PTR = "cco.borradorOperativo.v6.ptr.7";
 
 const persona: PersonaAgregada = {
   funcionarioId: 41,
@@ -47,7 +48,7 @@ const persona: PersonaAgregada = {
 const conDatos: ValoresOperativo = {
   ...VALORES_INICIALES,
   formularioCodigo: FORM_A,
-  zonalId: 3,
+  zonalesIds: [3],
   punto: "12",
   observaciones: ["Control en el mercado"],
 };
@@ -93,16 +94,16 @@ describe("esBorradorVacio", () => {
 
 describe("guardar y leer un borrador de formulario", () => {
   it("lo que se guarda se recupera con la misma forma", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
-    const leido = leerBorrador(USUARIO, FORM_A);
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
+    const leido = leerBorrador(USUARIO, FORM_A, FECHA);
 
     expect(leido).not.toBeNull();
     expect(leido?.personal).toEqual([persona]);
-    expect(leido?.valores.zonalId).toBe(3);
+    expect(leido?.valores.zonalesIds).toEqual([3]);
   });
 
   it("sin borrador guardado, leer devuelve null", () => {
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
   });
 
   it("descarta y retira un borrador de otra versión de esquema", () => {
@@ -111,47 +112,68 @@ describe("guardar y leer un borrador de formulario", () => {
       JSON.stringify({ ...borradorLleno, v: 999 }),
     );
 
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
     // Además lo retira, para no reintentar leer una forma que ya no se entiende.
     expect(window.sessionStorage.getItem(CLAVE_A)).toBeNull();
   });
 
   it("un contenido corrupto no revienta: devuelve null", () => {
     window.sessionStorage.setItem(CLAVE_A, "{ esto no es json");
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
   });
 
   it("el borrador de un usuario no se lee en la sesión de otro", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
-    expect(leerBorrador(USUARIO + 1, FORM_A)).toBeNull();
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
+    expect(leerBorrador(USUARIO + 1, FORM_A, FECHA)).toBeNull();
   });
 });
 
 describe("aislamiento entre formularios (2026-09-10)", () => {
   it("lo capturado en un formulario NO se ve en otro", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
 
     // El otro formulario del mismo usuario nace vacío: no ve la captura del primero.
-    expect(leerBorrador(USUARIO, FORM_B)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_B, FECHA)).toBeNull();
     // Y el suyo, cuando lo tenga, es independiente.
     const soloB: BorradorOperativo = {
       personal: [],
-      valores: { ...VALORES_INICIALES, formularioCodigo: FORM_B, zonalId: 9 },
+      valores: { ...VALORES_INICIALES, formularioCodigo: FORM_B, zonalesIds: [9] },
     };
-    guardarBorrador(USUARIO, FORM_B, soloB);
+    guardarBorrador(USUARIO, FORM_B, FECHA, soloB);
 
-    expect(leerBorrador(USUARIO, FORM_A)?.valores.zonalId).toBe(3);
-    expect(leerBorrador(USUARIO, FORM_B)?.valores.zonalId).toBe(9);
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)?.valores.zonalesIds).toEqual([3]);
+    expect(leerBorrador(USUARIO, FORM_B, FECHA)?.valores.zonalesIds).toEqual([9]);
   });
 
   it("retirar el de un formulario no toca el del otro", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
-    guardarBorrador(USUARIO, FORM_B, borradorLleno);
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
+    guardarBorrador(USUARIO, FORM_B, FECHA, borradorLleno);
 
-    limpiarBorrador(USUARIO, FORM_A);
+    limpiarBorrador(USUARIO, FORM_A, FECHA);
 
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
-    expect(leerBorrador(USUARIO, FORM_B)).not.toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_B, FECHA)).not.toBeNull();
+  });
+});
+
+describe("aislamiento entre FECHAS (2026-09-21)", () => {
+  it("lo capturado un día NO se ve en otro, y cada día conserva el suyo", () => {
+    const OTRA_FECHA = "2026-09-12";
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
+
+    // El mismo formulario, otra fecha de jornada: nace vacío (no arrastra la captura del otro día).
+    expect(leerBorrador(USUARIO, FORM_A, OTRA_FECHA)).toBeNull();
+    // Y al volver a la fecha original, la captura sigue ahí: cambiar la fecha ya no la pierde.
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).not.toBeNull();
+
+    // Cada día guarda lo suyo, independiente.
+    const otroDia: BorradorOperativo = {
+      personal: [],
+      valores: { ...VALORES_INICIALES, formularioCodigo: FORM_A, zonalesIds: [7] },
+    };
+    guardarBorrador(USUARIO, FORM_A, OTRA_FECHA, otroDia);
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)?.valores.zonalesIds).toEqual([3]);
+    expect(leerBorrador(USUARIO, FORM_A, OTRA_FECHA)?.valores.zonalesIds).toEqual([7]);
   });
 });
 
@@ -179,23 +201,23 @@ describe("puntero de sesión", () => {
 
 describe("limpiar", () => {
   it("limpiarBorradoresDeUsuario retira todos los formularios de un usuario, y conserva su puntero", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
-    guardarBorrador(USUARIO, FORM_B, borradorLleno);
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
+    guardarBorrador(USUARIO, FORM_B, FECHA, borradorLleno);
     guardarPuntero(USUARIO, { fecha: "2026-09-11", codigoElegido: FORM_A });
-    guardarBorrador(USUARIO + 1, FORM_A, borradorLleno);
+    guardarBorrador(USUARIO + 1, FORM_A, FECHA, borradorLleno);
 
     limpiarBorradoresDeUsuario(USUARIO);
 
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
-    expect(leerBorrador(USUARIO, FORM_B)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_B, FECHA)).toBeNull();
     // El puntero se queda: la fecha y el formulario abierto no son captura del día.
     expect(leerPuntero(USUARIO)).not.toBeNull();
     // Y el de otro usuario, intacto.
-    expect(leerBorrador(USUARIO + 1, FORM_A)).not.toBeNull();
+    expect(leerBorrador(USUARIO + 1, FORM_A, FECHA)).not.toBeNull();
   });
 
   it("limpiarTodosLosBorradores barre todo lo del prefijo —incluidas versiones viejas y punteros— y nada más", () => {
-    guardarBorrador(USUARIO, FORM_A, borradorLleno);
+    guardarBorrador(USUARIO, FORM_A, FECHA, borradorLleno);
     guardarPuntero(USUARIO, { fecha: "2026-09-11", codigoElegido: FORM_A });
     // Un borrador de una versión anterior debe barrerse también.
     window.sessionStorage.setItem("cco.borradorOperativo.v4.7", "{}");
@@ -203,7 +225,7 @@ describe("limpiar", () => {
 
     limpiarTodosLosBorradores();
 
-    expect(leerBorrador(USUARIO, FORM_A)).toBeNull();
+    expect(leerBorrador(USUARIO, FORM_A, FECHA)).toBeNull();
     expect(leerPuntero(USUARIO)).toBeNull();
     expect(window.sessionStorage.getItem("cco.borradorOperativo.v4.7")).toBeNull();
     expect(window.sessionStorage.getItem("otra.cosa")).toBe("no tocar");

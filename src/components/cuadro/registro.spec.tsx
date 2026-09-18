@@ -316,8 +316,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     render(
       <SelectorZonalPunto
         {...propiedadesBase}
-        zonalSeleccionada={null}
-        onZonalChange={vi.fn()}
+        zonalesSeleccionadas={[]}
+        onZonalesChange={vi.fn()}
         capturaLibrePunto={false}
         capturaLibreTipo={false}
       />,
@@ -332,25 +332,30 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     render(
       <SelectorZonalPunto
         {...propiedadesBase}
-        zonalSeleccionada={null}
-        onZonalChange={alElegirZonal}
+        zonalesSeleccionadas={[]}
+        onZonalesChange={alElegirZonal}
         capturaLibrePunto={false}
         capturaLibreTipo={false}
       />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText(/Zonal/), "2");
+    // Con tokens: se busca y se elige con Enter. La zonal 2 es «Eugenio Espejo».
+    await userEvent.type(
+      screen.getByRole("combobox", { name: /^Zonales/ }),
+      "Eugenio",
+    );
+    await userEvent.keyboard("{Enter}");
 
-    // La cascada no filtra en memoria: avisa para que se consulte (RN-17, PV-01).
-    expect(alElegirZonal).toHaveBeenCalledWith(2);
+    // La cascada no filtra en memoria: avisa para que se consulten los puntos (RN-17, PV-01).
+    expect(alElegirZonal).toHaveBeenCalledWith([2]);
   });
 
   it("caso 5 · ADICIONALES solo se ofrece donde el formulario lo permite", () => {
     const { unmount } = render(
       <SelectorZonalPunto
         {...propiedadesBase}
-        zonalSeleccionada={1}
-        onZonalChange={vi.fn()}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
         capturaLibrePunto={false}
         capturaLibreTipo={false}
       />,
@@ -361,8 +366,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     render(
       <SelectorZonalPunto
         {...propiedadesBase}
-        zonalSeleccionada={1}
-        onZonalChange={vi.fn()}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
         capturaLibrePunto={false}
         capturaLibreTipo
       />,
@@ -387,8 +392,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto={false}
           capturaLibreTipo
@@ -405,8 +410,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto={false}
           capturaLibreTipo
@@ -430,8 +435,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto
           capturaLibreTipo={false}
@@ -455,8 +460,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           puntos={[]}
           capturaLibrePunto={false}
           capturaLibreTipo
@@ -481,8 +486,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
     render(
       <SelectorZonalPunto
         {...propiedadesBase}
-        zonalSeleccionada={1}
-        onZonalChange={vi.fn()}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
         puntoSeleccionado="ADICIONALES"
         capturaLibrePunto={false}
         capturaLibreTipo
@@ -505,8 +510,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           capturaLibrePunto={false}
           capturaLibreTipo
           errores={{ punto: "Elija el punto de encuentro." }}
@@ -524,25 +529,25 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={null}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[]}
+          onZonalesChange={vi.fn()}
           capturaLibrePunto={false}
           capturaLibreTipo={false}
           errores={{ zonal: "Elija al menos una zonal." }}
         />,
       );
 
-      const zonal = screen.getByLabelText(/Zonal/);
+      const zonal = screen.getByRole("combobox", { name: /^Zonales/ });
       expect(zonal).toHaveAttribute("aria-invalid", "true");
-      expect(zonal).toHaveAttribute("aria-describedby", "zonal-error");
+      expect(zonal).toHaveAttribute("aria-describedby", "zonales-error");
     });
 
     it("sin error no se pinta nada ni se marca el control", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           capturaLibrePunto={false}
           capturaLibreTipo
           errores={{}}
@@ -550,10 +555,10 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       );
 
       expect(screen.queryByRole("alert")).toBeNull();
-      expect(screen.getByLabelText(/Zonal/)).toHaveAttribute(
-        "aria-invalid",
-        "false",
-      );
+      // Sin error, `SelectorTokens` deja el atributo AUSENTE (no "false").
+      expect(
+        screen.getByRole("combobox", { name: /^Zonales/ }),
+      ).not.toHaveAttribute("aria-invalid");
     });
 
     it("el campo de captura libre también explica por qué falta", () => {
@@ -562,8 +567,8 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       render(
         <SelectorZonalPunto
           {...propiedadesBase}
-          zonalSeleccionada={1}
-          onZonalChange={vi.fn()}
+          zonalesSeleccionadas={[1]}
+          onZonalesChange={vi.fn()}
           puntoSeleccionado="ADICIONALES"
           capturaLibrePunto={false}
           capturaLibreTipo
@@ -1336,38 +1341,35 @@ describe("el turno propio por persona, en dos columnas", () => {
 
     expect(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE")).toHaveValue("09:00");
     expect(screen.getByLabelText("Hora de fin de ULLOA JOSSUE")).toHaveValue("18:00");
-    // Sin horario aún, el valor es el vacío: el marcador «Inicio…» (obligatorio, no hereda).
-    expect(screen.getByLabelText("Hora de inicio de MEJÍA ARIEL")).toHaveValue("");
-    const sinHorario = screen.getByLabelText<HTMLSelectElement>(
-      "Hora de inicio de MEJÍA ARIEL",
-    );
-    expect(
-      within(sinHorario).getByRole("option", { name: "Inicio…" }),
-    ).toBeInTheDocument();
+    // Sin horario aún, el valor es el vacío y el campo muestra el marcador «Inicio…» (obligatorio,
+    // no hereda). Ahora es un `input` escribible con `placeholder`, no un `<select>`.
+    const sinHorario =
+      screen.getByLabelText<HTMLInputElement>("Hora de inicio de MEJÍA ARIEL");
+    expect(sinHorario).toHaveValue("");
+    expect(sinHorario).toHaveAttribute("placeholder", "Inicio…");
   });
 
   it("las opciones añaden AM/PM manteniendo la hora de 24 h", () => {
     montar();
 
-    const inicio = screen.getByLabelText<HTMLSelectElement>(
-      "Hora de inicio de ULLOA JOSSUE",
-    );
-    // La tarde MANTIENE el 24 h: 18:00 se lee «18:00 PM», no «06:00 PM». La mañana lleva AM.
-    expect(within(inicio).getByRole("option", { name: "09:00 AM" })).toHaveValue(
-      "09:00",
-    );
-    expect(within(inicio).getByRole("option", { name: "18:00 PM" })).toHaveValue(
-      "18:00",
-    );
+    // Las opciones ahora viven en el `<datalist>` compartido: el valor es 24h y el texto la pista
+    // AM/PM. La tarde MANTIENE el 24 h: 18:00 se lee «18:00 PM», no «06:00 PM».
+    const opciones = [
+      ...document.querySelectorAll<HTMLOptionElement>("datalist option"),
+    ];
+    const nueve = opciones.find((opcion) => opcion.value === "09:00");
+    const dieciocho = opciones.find((opcion) => opcion.value === "18:00");
+    expect(nueve?.textContent).toBe("09:00 AM");
+    expect(dieciocho?.textContent).toBe("18:00 PM");
   });
 
   it("cambiar una hora avisa con el id de esa persona y conserva la otra", async () => {
     const { cambiar } = montar();
 
-    await userEvent.selectOptions(
-      screen.getByLabelText("Hora de fin de ULLOA JOSSUE"),
-      "08:00",
-    );
+    // La hora ahora se teclea (input + datalist); un solo evento con el valor completo.
+    fireEvent.change(screen.getByLabelText("Hora de fin de ULLOA JOSSUE"), {
+      target: { value: "08:00" },
+    });
 
     // Se envía el id, la hora de inicio ya puesta y la nueva de fin.
     expect(cambiar).toHaveBeenCalledWith(1, "09:00", "08:00");
@@ -1475,7 +1477,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     formularioCodigo: "PMO",
     horaInicio: "",
     horaFin: "",
-    zonalId: "",
+    zonalesIds: [],
     punto: "",
     puntoLibre: "",
     tipoControl: "",
@@ -1489,7 +1491,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     ...EN_BLANCO,
     horaInicio: "08:00",
     horaFin: "18:00",
-    zonalId: 1,
+    zonalesIds: [1],
     punto: "4",
     tipoControl: "30",
     institucionesIds: [7],
@@ -1511,7 +1513,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
+        onZonalesElegidas={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
         // Con una persona asignada salvo que la prueba pida lo contrario: desde el
@@ -1572,7 +1574,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
 
     // Sin campo de horario del operativo (RN-66), el primer inválido es la zonal.
     await vi.waitFor(() => {
-      expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
+      expect(screen.getByRole("combobox", { name: /^Zonales/ })).toHaveFocus();
     });
 
     // Y no se envió nada: el foco es la señal de que el envío se detuvo, no de que salió.
@@ -1584,13 +1586,18 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     await registrar();
 
     await vi.waitFor(() => {
-      expect(screen.getByLabelText(/^Zonal/)).toHaveFocus();
+      expect(screen.getByRole("combobox", { name: /^Zonales/ })).toHaveFocus();
     });
 
     // Se corrige la zonal y se pasa a otro campo. Sin el guardián de «un intento, una
     // vez», cada cambio de `errors` devolvería el cursor al primer campo inválido y
     // corregir el segundo sería imposible.
-    await userEvent.selectOptions(screen.getByLabelText(/^Zonal/), "1");
+    // Con tokens, corregir la zonal es buscarla y elegirla con Enter (id 1 = «La Delicia»).
+    await userEvent.type(
+      screen.getByRole("combobox", { name: /^Zonales/ }),
+      "La Delicia",
+    );
+    await userEvent.keyboard("{Enter}");
     screen.getByLabelText(/^Punto/).focus();
 
     expect(screen.getByLabelText(/^Punto/)).toHaveFocus();
@@ -1866,7 +1873,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
+        onZonalesElegidas={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
         personalAgregado={[]}
@@ -1887,7 +1894,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
       formularioCodigo: "PMO",
       horaInicio: "08:00",
       horaFin: "12:00",
-      zonalId: 1,
+      zonalesIds: [1],
       punto: "4",
       puntoLibre: "",
       tipoControl: "30",
@@ -1902,7 +1909,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
     expect(avisar).toHaveBeenCalled();
     expect(avisar.mock.calls.at(-1)?.[0]).toMatchObject({
       observaciones: ["Control restaurado"],
-      zonalId: 1,
+      zonalesIds: [1],
     });
   });
 
@@ -1959,7 +1966,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     formularioCodigo: "INSP",
     horaInicio: "08:00",
     horaFin: "18:00",
-    zonalId: 1,
+    zonalesIds: [1],
     punto: "4",
     puntoLibre: "",
     tipoControl: "30",
@@ -2003,7 +2010,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
+        onZonalesElegidas={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
         personalAgregado={personalAgregado}
@@ -2043,7 +2050,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
+        onZonalesElegidas={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
         personalAgregado={DOS}
@@ -2140,7 +2147,7 @@ describe("editar el horario por persona (corrección)", () => {
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
-        onZonalElegida={vi.fn()}
+        onZonalesElegidas={vi.fn()}
         candidatos={[]}
         cargandoPersonal={false}
         // Como en edición: la persona llega con su turno ya lleno.
@@ -2179,10 +2186,9 @@ describe("editar el horario por persona (corrección)", () => {
     const alCambiar = vi.fn();
     montar(alCambiar);
 
-    await userEvent.selectOptions(
-      screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"),
-      "06:00",
-    );
+    fireEvent.change(screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"), {
+      target: { value: "06:00" },
+    });
 
     // La que cambió y la que ya estaba: el servidor exige las dos.
     expect(alCambiar).toHaveBeenCalledWith(1, "06:00", "12:00");

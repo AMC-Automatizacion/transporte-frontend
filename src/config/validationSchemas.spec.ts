@@ -21,7 +21,7 @@ const VALIDO = {
   formularioCodigo: "OCF",
   horaInicio: "08:00",
   horaFin: "12:00",
-  zonalId: 1,
+  zonalesIds: [1],
   punto: "10",
   puntoLibre: "",
   tipoControl: "30",
@@ -63,7 +63,7 @@ describe("VAL-02 y VAL-03 · el horario del operativo salió del esquema (RN-66)
 
 describe("VAL-04 · la zonal", () => {
   it("es obligatoria", async () => {
-    const motivo = await motivoDeRechazo({ ...VALIDO, zonalId: undefined });
+    const motivo = await motivoDeRechazo({ ...VALIDO, zonalesIds: [] });
     expect(motivo).toContain("al menos una zonal");
   });
 });

@@ -47,7 +47,7 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
  * borradores viejos se descartan al leerlos en lugar de restaurar una forma que el
  * código ya no entiende.
  */
-const VERSION = 5;
+const VERSION = 6;
 
 /** Raíz común a todas las versiones: el barrido de cierre de sesión limpia también las viejas. */
 const BASE = "cco.borradorOperativo.";
@@ -56,9 +56,17 @@ const PREFIJO = `${BASE}v${VERSION}.`;
 /** El puntero de sesión: uno por usuario. Fecha y último formulario abierto, para reabrir donde iba. */
 const clavePuntero = (usuarioId: number): string => `${PREFIJO}ptr.${usuarioId}`;
 
-/** El borrador de captura: uno por (usuario, formulario). El de un formulario no se ve en otro. */
-const claveBorrador = (usuarioId: number, codigo: string): string =>
-  `${PREFIJO}form.${usuarioId}.${codigo}`;
+/**
+ * El borrador de captura: uno por (usuario, formulario, FECHA). Desde el 2026-09-21 incluye la
+ * fecha de la jornada, para que cambiar «Fecha de la jornada» NO borre lo capturado (RN-66: cada
+ * captura queda con SU día; al volver a esa fecha se restaura). El de un formulario/día no se ve
+ * en otro.
+ */
+const claveBorrador = (
+  usuarioId: number,
+  codigo: string,
+  fecha: string,
+): string => `${PREFIJO}form.${usuarioId}.${fecha}.${codigo}`;
 
 /** Prefijo de TODOS los borradores de captura de un usuario. Para barrerlos al cambiar de jornada. */
 const prefijoBorradoresDeUsuario = (usuarioId: number): string =>
@@ -87,7 +95,7 @@ export const esBorradorVacio = (
   personal: PersonaAgregada[],
 ): boolean =>
   personal.length === 0 &&
-  valores.zonalId === "" &&
+  valores.zonalesIds.length === 0 &&
   valores.punto === "" &&
   valores.puntoLibre === "" &&
   valores.tipoControl === "" &&
@@ -134,11 +142,12 @@ export const leerPuntero = (usuarioId: number): PunteroSesion | null => {
 export const guardarBorrador = (
   usuarioId: number,
   codigo: string,
+  fecha: string,
   borrador: BorradorOperativo,
 ): void => {
   try {
     window.sessionStorage.setItem(
-      claveBorrador(usuarioId, codigo),
+      claveBorrador(usuarioId, codigo, fecha),
       JSON.stringify({ v: VERSION, ...borrador }),
     );
   } catch {
@@ -154,14 +163,17 @@ export const guardarBorrador = (
 export const leerBorrador = (
   usuarioId: number,
   codigo: string,
+  fecha: string,
 ): BorradorOperativo | null => {
   try {
-    const crudo = window.sessionStorage.getItem(claveBorrador(usuarioId, codigo));
+    const crudo = window.sessionStorage.getItem(
+      claveBorrador(usuarioId, codigo, fecha),
+    );
     if (!crudo) return null;
 
     const dato = JSON.parse(crudo) as Partial<BorradorOperativo> & { v?: number };
     if (dato?.v !== VERSION || !dato.valores) {
-      window.sessionStorage.removeItem(claveBorrador(usuarioId, codigo));
+      window.sessionStorage.removeItem(claveBorrador(usuarioId, codigo, fecha));
       return null;
     }
     return { valores: dato.valores, personal: dato.personal ?? [] };
@@ -171,9 +183,13 @@ export const leerBorrador = (
 };
 
 /** Retira el borrador de un usuario para UN formulario. Tras registrar con éxito ese formulario. */
-export const limpiarBorrador = (usuarioId: number, codigo: string): void => {
+export const limpiarBorrador = (
+  usuarioId: number,
+  codigo: string,
+  fecha: string,
+): void => {
   try {
-    window.sessionStorage.removeItem(claveBorrador(usuarioId, codigo));
+    window.sessionStorage.removeItem(claveBorrador(usuarioId, codigo, fecha));
   } catch {
     // Nada que hacer: si no se puede escribir, tampoco se pudo guardar.
   }

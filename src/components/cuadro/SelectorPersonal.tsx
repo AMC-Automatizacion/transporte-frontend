@@ -54,6 +54,7 @@
  */
 
 import {
+  useId,
   useMemo,
   useState,
   type FC,
@@ -175,6 +176,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onCambiarCantidad,
 }) => {
   const [busqueda, setBusqueda] = useState("");
+  // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
+  const idHoras = useId();
 
   /** Solo el formulario que lo admite (form 8) muestra la columna de cantidad por persona. */
   const conCantidad = Boolean(permiteCantidadPorPersona && onCambiarCantidad);
@@ -516,6 +519,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             )}
           </div>
 
+          {/*
+            Las opciones de hora (00:00–23:30, cada 30 min), compartidas por todos los campos de
+            hora. Se teclea la hora y el navegador sugiere; el valor insertado es 24h («14:00») y el
+            texto muestra su AM/PM como pista.
+          */}
+          <datalist id={idHoras}>
+            {horasHorario.map((hora) => (
+              <option
+                key={hora}
+                value={hora}
+              >
+                {comoHoraConMeridiano(hora)}
+              </option>
+            ))}
+          </datalist>
+
           <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {agregadas.map((persona) => (
               <div
@@ -536,9 +555,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
               {/* Columna 2: el horario a elegir, y la «×» para retirar. */}
               <div className="flex min-w-0 items-center gap-2">
-                <select
+                {/*
+                  ENTRADA DE HORA ESCRIBIBLE (2026-09-21). Antes eran dos `<select>` de 48 opciones
+                  cada uno; ahora se teclea la hora («14» sugiere 14:00/14:30) o se elige de la
+                  lista (`<datalist>`). Reutiliza `input input-bordered input-sm` (inventario, sin
+                  clase nueva — regla 1). El formato `:00/:30` lo garantiza la lista y lo revalida
+                  el servidor (RN-07).
+                */}
+                <input
+                  type="text"
+                  list={idHoras}
                   aria-label={`Hora de inicio de ${persona.nombre}`}
-                  className="select select-bordered select-sm min-w-0"
+                  className="input input-bordered input-sm min-w-0"
+                  placeholder="Inicio…"
                   value={persona.horaInicio ?? ""}
                   disabled={deshabilitado}
                   onChange={(evento) =>
@@ -548,23 +577,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       persona.horaFin ?? "",
                     )
                   }
-                >
-                  <option value="">Inicio…</option>
-                  {horasHorario.map((hora) => (
-                    <option key={hora} value={hora}>
-                      {comoHoraConMeridiano(hora)}
-                    </option>
-                  ))}
-                </select>
+                />
                 <span
                   aria-hidden="true"
                   className="text-sm text-base-content/70"
                 >
                   a
                 </span>
-                <select
+                <input
+                  type="text"
+                  list={idHoras}
                   aria-label={`Hora de fin de ${persona.nombre}`}
-                  className="select select-bordered select-sm min-w-0"
+                  className="input input-bordered input-sm min-w-0"
+                  placeholder="Fin…"
                   value={persona.horaFin ?? ""}
                   disabled={deshabilitado}
                   onChange={(evento) =>
@@ -574,14 +599,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       evento.target.value,
                     )
                   }
-                >
-                  <option value="">Fin…</option>
-                  {horasHorario.map((hora) => (
-                    <option key={hora} value={hora}>
-                      {comoHoraConMeridiano(hora)}
-                    </option>
-                  ))}
-                </select>
+                />
                 {!conCantidad && (
                   <button
                     type="button"

@@ -265,14 +265,19 @@ const MisOperativosPage = () => {
    * punto que no está entre las opciones, y quien edita el horario vería desaparecer de la
    * pantalla el punto que ya tenía elegido, sin haberlo tocado.
    */
-  const cargarPuntosDeZonal = catalogos.cargarPuntosDeZonal;
-  // La zonal, no el operativo entero: al agregar personal `editando` cambia de identidad
-  // y volvería a pedir los mismos puntos en cada alta.
-  const zonalEnEdicion = enPanel?.zonales[0]?.id;
+  const cargarPuntosDeZonales = catalogos.cargarPuntosDeZonales;
+  // Las zonales (varias, 2026-09-21), no el operativo entero: al agregar personal `enPanel`
+  // cambia de identidad y volvería a pedir los mismos puntos. La clave estable evita el bucle.
+  const zonalesEnEdicionKey = (enPanel?.zonales ?? [])
+    .map((zonal) => zonal.id)
+    .join(",");
 
   useEffect(() => {
-    if (zonalEnEdicion) void cargarPuntosDeZonal(zonalEnEdicion);
-  }, [zonalEnEdicion, cargarPuntosDeZonal]);
+    const ids = zonalesEnEdicionKey
+      ? zonalesEnEdicionKey.split(",").map(Number)
+      : [];
+    if (ids.length > 0) void cargarPuntosDeZonales(ids);
+  }, [zonalesEnEdicionKey, cargarPuntosDeZonales]);
 
   /**
    * Los candidatos dependen del formulario **y del horario** del operativo que se edita.
@@ -386,7 +391,7 @@ const MisOperativosPage = () => {
       // RN-66: el operativo conserva su ventana; la corrección edita zonal, punto, tipo,
       // instituciones y notas (los campos GENERALES), no el horario.
       const generales = {
-        zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+        zonalesIds: valores.zonalesIds,
         puntoEncuentroId:
           valores.punto === OPCION_ADICIONALES || valores.punto === ""
             ? undefined
@@ -560,7 +565,7 @@ const MisOperativosPage = () => {
           creandoAdicional.id,
           {
             // RN-66: el adicional no manda su horario; el servidor lo deriva de las personas.
-            zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
+            zonalesIds: valores.zonalesIds,
             puntoEncuentroId:
               valores.punto === OPCION_ADICIONALES || valores.punto === ""
                 ? undefined
@@ -784,12 +789,8 @@ const MisOperativosPage = () => {
           catalogos={catalogos.catalogos}
           puntos={catalogos.puntos}
           cargandoPuntos={catalogos.cargandoPuntos}
-          onZonalElegida={(zonalId) => {
-            if (zonalId === null) {
-              catalogos.limpiarPuntos();
-              return;
-            }
-            void catalogos.cargarPuntosDeZonal(zonalId);
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
@@ -840,12 +841,8 @@ const MisOperativosPage = () => {
           catalogos={catalogos.catalogos}
           puntos={catalogos.puntos}
           cargandoPuntos={catalogos.cargandoPuntos}
-          onZonalElegida={(zonalId) => {
-            if (zonalId === null) {
-              catalogos.limpiarPuntos();
-              return;
-            }
-            void catalogos.cargarPuntosDeZonal(zonalId);
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}

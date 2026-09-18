@@ -46,7 +46,7 @@ type PanelEdicionOperativoProps = {
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
-  onZonalElegida: (zonalId: number | null) => void;
+  onZonalesElegidas: (zonalesIds: number[]) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -80,7 +80,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   catalogos,
   puntos,
   cargandoPuntos,
-  onZonalElegida,
+  onZonalesElegidas,
   candidatos,
   cargandoPersonal,
   onAgregarPersona,
@@ -192,7 +192,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           catalogos={catalogos}
           puntos={puntos}
           cargandoPuntos={cargandoPuntos}
-          onZonalElegida={onZonalElegida}
+          onZonalesElegidas={onZonalesElegidas}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           personalAgregado={personalAgregado}

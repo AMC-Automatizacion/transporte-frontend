@@ -56,7 +56,6 @@ import {
   leerBorrador,
   leerPuntero,
   limpiarBorrador,
-  limpiarBorradoresDeUsuario,
 } from "../utils/borradorOperativo.util.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
@@ -127,7 +126,11 @@ const CuadroRegistroPage = () => {
   );
   const [borradorGuardado] = useState(() =>
     user && punteroGuardado?.codigoElegido
-      ? leerBorrador(user.userid, punteroGuardado.codigoElegido)
+      ? leerBorrador(
+          user.userid,
+          punteroGuardado.codigoElegido,
+          punteroGuardado.fecha,
+        )
       : null,
   );
 
@@ -171,7 +174,7 @@ const CuadroRegistroPage = () => {
   // Referencia estable de la carga de puntos: la usan `abrirEdicion` y la restauración
   // del borrador como dependencia, y el objeto `catalogos` cambia de identidad en cada
   // render, así que depender de él las recrearía sin necesidad.
-  const { cargarPuntosDeZonal } = catalogos;
+  const { cargarPuntosDeZonales } = catalogos;
 
   /**
    * Formulario y fecha de la última consulta. Distingue recargar de cambiar de población.
@@ -334,6 +337,14 @@ const CuadroRegistroPage = () => {
     punteroGuardado?.codigoElegido ?? null,
   );
 
+  /**
+   * La FECHA dueña de lo que hay en memoria (2026-09-21). Como el formulario, se mueve solo tras
+   * guardar el saliente, para que cambiar «Fecha de la jornada» conserve la captura de cada día.
+   */
+  const fechaActivaRef = useRef<string>(
+    punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
+  );
+
   /** El operativo cuya baja está esperando confirmación. */
   const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -476,25 +487,31 @@ const CuadroRegistroPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   useEffect(() => {
-    const saliente = codigoActivoRef.current;
-    if (saliente === codigoElegido) return;
+    const salienteCodigo = codigoActivoRef.current;
+    const salienteFecha = fechaActivaRef.current;
+    // Cambió el formulario O la fecha (2026-09-21): en ambos casos hay que guardar lo saliente
+    // bajo SU clave y cargar lo del (formulario, fecha) entrante.
+    if (salienteCodigo === codigoElegido && salienteFecha === fecha) return;
 
-    if (user && saliente && !enEdicion) {
+    if (user && salienteCodigo && !enEdicion) {
       const valores = valoresActualesRef.current;
       if (valores && !esBorradorVacio(valores, personalAgregado)) {
-        guardarBorrador(user.userid, saliente, {
+        guardarBorrador(user.userid, salienteCodigo, salienteFecha, {
           valores,
           personal: personalAgregado,
         });
       } else {
-        limpiarBorrador(user.userid, saliente);
+        limpiarBorrador(user.userid, salienteCodigo, salienteFecha);
       }
     }
 
     codigoActivoRef.current = codigoElegido;
+    fechaActivaRef.current = fecha;
 
     const entrante =
-      user && codigoElegido ? leerBorrador(user.userid, codigoElegido) : null;
+      user && codigoElegido
+        ? leerBorrador(user.userid, codigoElegido, fecha)
+        : null;
     valoresActualesRef.current = entrante?.valores ?? null;
     setBorrador(
       entrante ? { valores: entrante.valores, personal: entrante.personal } : null,
@@ -502,11 +519,18 @@ const CuadroRegistroPage = () => {
     setPersonalAgregado(entrante?.personal ?? []);
 
     // Los puntos de la zonal restaurada se piden a mano: la zonal llega en `valoresIniciales`
-    // y eso NO dispara `onZonalElegida`, como en la restauración del montaje y en `abrirEdicion`.
-    if (entrante && entrante.valores.zonalId !== "") {
-      void cargarPuntosDeZonal(entrante.valores.zonalId);
+    // y eso NO dispara `onZonalesElegidas`, como en la restauración del montaje y en `abrirEdicion`.
+    if (entrante && entrante.valores.zonalesIds.length > 0) {
+      void cargarPuntosDeZonales(entrante.valores.zonalesIds);
     }
-  }, [codigoElegido, user, enEdicion, personalAgregado, cargarPuntosDeZonal]);
+  }, [
+    codigoElegido,
+    fecha,
+    user,
+    enEdicion,
+    personalAgregado,
+    cargarPuntosDeZonales,
+  ]);
 
   /**
    * El primero propio se elige solo: ahorra un clic en el noventa por ciento de los días.
@@ -558,11 +582,13 @@ const CuadroRegistroPage = () => {
       // captura del formulario que se abandona bajo la clave del que entra.
       const codigo = codigoActivoRef.current;
       if (!codigo) return;
+      // Bajo la FECHA dueña de estos valores, por el mismo motivo que el formulario.
+      const fechaDueña = fechaActivaRef.current;
       if (esBorradorVacio(valores, personalAgregado)) {
-        limpiarBorrador(user.userid, codigo);
+        limpiarBorrador(user.userid, codigo, fechaDueña);
         return;
       }
-      guardarBorrador(user.userid, codigo, {
+      guardarBorrador(user.userid, codigo, fechaDueña, {
         personal: personalAgregado,
         valores,
       });
@@ -604,15 +630,15 @@ const CuadroRegistroPage = () => {
     if (puntosDelBorradorPedidos.current) return;
     if (!borradorGuardado || !codigoElegido) return;
 
-    const zonalDelBorrador = borradorGuardado.valores.zonalId;
-    if (zonalDelBorrador === "") {
+    const zonalesDelBorrador = borradorGuardado.valores.zonalesIds;
+    if (zonalesDelBorrador.length === 0) {
       puntosDelBorradorPedidos.current = true;
       return;
     }
 
     puntosDelBorradorPedidos.current = true;
-    void cargarPuntosDeZonal(zonalDelBorrador);
-  }, [borradorGuardado, codigoElegido, cargarPuntosDeZonal]);
+    void cargarPuntosDeZonales(zonalesDelBorrador);
+  }, [borradorGuardado, codigoElegido, cargarPuntosDeZonales]);
 
   /**
    * El personal elegible depende del formulario y de la fecha.
@@ -890,35 +916,22 @@ const CuadroRegistroPage = () => {
   );
 
   /**
-   * Cambiar de jornada vacía lo capturado y lo ya registrado.
+   * Cambiar de jornada CONSERVA lo capturado de cada día (2026-09-21). Antes se borraba todo, y
+   * quien tocaba «Fecha de la jornada» perdía lo que llevaba escrito. Ahora el borrador se guarda
+   * por (formulario, FECHA): el efecto de cambio guarda la captura del día saliente bajo su clave
+   * y carga la del entrante, así que volver a la fecha anterior la restaura. Respeta RN-66 —cada
+   * captura queda con su día, el personal no se arrastra a otra fecha—.
    *
-   * Las dos cosas pertenecen a un día concreto: el personal se evaluó contra las reglas
-   * de descanso de esa fecha, y arrastrarlo al día siguiente ofrecería para el jueves a
-   * quien se declaró elegible para el miércoles. El listado de operativos es de la
-   * jornada que se acaba de abandonar, y dejarlo en pantalla haría creer que pertenece
-   * a la nueva —hasta que llegue la consulta del día nuevo, que puede tardar—.
-   *
-   * Y CIERRA LA CORRECCIÓN, desde el 2026-09-01 por la tarde. El operativo abierto es de
-   * la jornada que se abandona: con el formulario compartido, dejarlo abierto mostraría
-   * los datos de un día bajo el rótulo de otro. El borrador se va con él, por lo mismo.
+   * Solo se vacía el LISTADO de operativos (es de la jornada abandonada, y dejarlo confundiría) y
+   * se CIERRA la corrección abierta (era de otro día). El puntero se queda.
    */
-  const cambiarJornada = useCallback(
-    (nueva: string) => {
-      setFecha(nueva);
-      setPersonalAgregado([]);
-      setOperativosDelFormulario([]);
-      setEnEdicion(null);
-      setBorrador(null);
-      setAvisoPersonal(null);
-      setAvisoGeneral(null);
-      // La captura de CADA formulario era del día que se abandona —el personal se evaluó
-      // contra las reglas de descanso de esa fecha (RN-66)—, así que se retiran todas para
-      // que ninguna reaparezca al cambiar de formulario en el día nuevo. El puntero se queda.
-      valoresActualesRef.current = null;
-      if (user) limpiarBorradoresDeUsuario(user.userid);
-    },
-    [user],
-  );
+  const cambiarJornada = useCallback((nueva: string) => {
+    setFecha(nueva);
+    setOperativosDelFormulario([]);
+    setEnEdicion(null);
+    setAvisoPersonal(null);
+    setAvisoGeneral(null);
+  }, []);
 
   const registrar = useCallback(
     async (
@@ -933,7 +946,7 @@ const CuadroRegistroPage = () => {
         const operativo = await OperativoService.registrar({
           cuadroFecha: fecha,
           formularioCodigo: valores.formularioCodigo,
-          zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
+          zonalesIds: valores.zonalesIds,
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES
               ? undefined
@@ -1032,7 +1045,8 @@ const CuadroRegistroPage = () => {
         // formulario recién enviado, no otro—, sin esperar a que el reformateo de abajo lo
         // vacíe campo a campo, para que un salto a otra pantalla en ese instante no reabra un
         // operativo ya enviado.
-        if (user) limpiarBorrador(user.userid, valores.formularioCodigo);
+        if (user)
+          limpiarBorrador(user.userid, valores.formularioCodigo, fecha);
         ayudas.resetForm({
           values: {
             ...VALORES_INICIALES,
@@ -1111,12 +1125,12 @@ const CuadroRegistroPage = () => {
       // dispara `onZonalElegida` —solo lo hace un cambio del usuario—, así que la lista de
       // puntos se quedaba vacía y la pantalla decía «no hay puntos configurados para esta
       // zonal» sobre una zonal que sí los tiene. Se cargan igual que en la selección manual.
-      const zonalDelOperativo = operativo.zonales[0]?.id;
-      if (zonalDelOperativo !== undefined) {
-        void cargarPuntosDeZonal(zonalDelOperativo);
+      const zonalesDelOperativo = operativo.zonales.map((zonal) => zonal.id);
+      if (zonalesDelOperativo.length > 0) {
+        void cargarPuntosDeZonales(zonalesDelOperativo);
       }
     },
-    [esAporte, personalAgregado, cargarPuntosDeZonal],
+    [esAporte, personalAgregado, cargarPuntosDeZonales],
   );
 
   /**
@@ -1241,7 +1255,7 @@ const CuadroRegistroPage = () => {
 
       // Los campos generales, comunes a `editar` (un operativo) y `editarPatrulla` (todo el lote).
       const generales = {
-        zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+        zonalesIds: valores.zonalesIds,
         puntoEncuentroId:
           valores.punto === OPCION_ADICIONALES || valores.punto === ""
             ? undefined
@@ -1660,12 +1674,8 @@ const CuadroRegistroPage = () => {
                     catalogos={catalogos.catalogos}
                     puntos={catalogos.puntos}
                     cargandoPuntos={catalogos.cargandoPuntos}
-                    onZonalElegida={(zonalId) => {
-                      if (zonalId === null) {
-                        catalogos.limpiarPuntos();
-                        return;
-                      }
-                      void catalogos.cargarPuntosDeZonal(zonalId);
+                    onZonalesElegidas={(zonalesIds) => {
+                      void catalogos.cargarPuntosDeZonales(zonalesIds);
                     }}
                     candidatos={candidatos}
                     cargandoPersonal={cargandoPersonal}
@@ -1952,12 +1962,8 @@ const CuadroRegistroPage = () => {
           catalogos={catalogos.catalogos}
           puntos={catalogos.puntos}
           cargandoPuntos={catalogos.cargandoPuntos}
-          onZonalElegida={(zonalId) => {
-            if (zonalId === null) {
-              catalogos.limpiarPuntos();
-              return;
-            }
-            void catalogos.cargarPuntosDeZonal(zonalId);
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
