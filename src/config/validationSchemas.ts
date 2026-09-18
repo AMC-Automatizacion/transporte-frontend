@@ -163,15 +163,11 @@ export const esquemaFuncionario = Yup.object({
   area: Yup.string().required("Indique el área del funcionario."),
 
   /*
-    ZONAL OBLIGATORIA SOLO PARA EL PERSONAL DMIP (2026-09-21). Para OPERATIVOS/GENERAL/TECNICO se
-    captura en la ficha; para INSTRUCCION el campo ni se pinta (su zonal la fija la matriz de
-    cobertura), así que no se exige. El valor es el id como texto (valor del `<select>`).
+    ZONAL OPCIONAL EN LA FICHA (2026-09-21). Se ofrece al personal DMIP (OPERATIVOS/GENERAL/TECNICO);
+    para INSTRUCCION el campo ni se pinta (su zonal la fija la matriz de cobertura). Nunca se exige:
+    es un dato optativo. El valor es el id como texto (valor del `<select>`).
   */
-  zonalId: Yup.string().when("area", {
-    is: (area: string) => ["OPERATIVOS", "GENERAL", "TECNICO"].includes(area),
-    then: (esquema) => esquema.required("Elija la zonal del funcionario."),
-    otherwise: (esquema) => esquema,
-  }),
+  zonalId: Yup.string(),
 
   // De este campo depende RN-26: quién puede salir de noche y en fin de semana.
   tipoContrato: Yup.string().required(

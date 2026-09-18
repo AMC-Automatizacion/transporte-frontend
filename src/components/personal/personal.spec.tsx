@@ -685,7 +685,7 @@ describe("el alta que nace del directorio", () => {
      * tres áreas. Las pruebas del reparto la sustituyen por otra lista.
      */
     areasQueGestiona: ["OPERATIVOS", "GENERAL", "TECNICO"] as AreaPersonal[],
-    // Zonal obligatoria para el personal DMIP (2026-09-21): el catálogo para el `<select>`.
+    // Zonal opcional para el personal DMIP (2026-09-21): el catálogo para el `<select>`.
     zonales: [
       { id: 1, codigo: "Z1", nombre: "LA DELICIA", esDmq: false, orden: 1, activo: true },
     ],
@@ -785,7 +785,7 @@ describe("el alta que nace del directorio", () => {
   it("y tampoco la manda al guardar", async () => {
     const onGuardar = vi.fn();
 
-    const { container } = render(
+    render(
       <ModalFuncionario
         {...delModal}
         precarga={PRECARGA}
@@ -793,11 +793,6 @@ describe("el alta que nace del directorio", () => {
       />,
     );
 
-    // La zonal es obligatoria para el área DMIP por defecto (2026-09-21).
-    await userEvent.selectOptions(
-      container.querySelector<HTMLSelectElement>('[name="zonalId"]')!,
-      "1",
-    );
     await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
 
     await waitFor(() => expect(onGuardar).toHaveBeenCalled());
@@ -820,6 +815,29 @@ describe("el alta que nace del directorio", () => {
     expect(
       soloInstruccion.container.querySelector('[name="zonalId"]'),
     ).toBeNull();
+  });
+
+  it("la zonal NO es obligatoria: la ficha DMIP se guarda sin elegirla (2026-09-21)", async () => {
+    const onGuardar = vi.fn();
+
+    const { container } = render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+        onGuardar={onGuardar}
+      />,
+    );
+
+    // Área DMIP por defecto: la zonal se pinta, pero se deja en blanco a propósito.
+    const zonal = container.querySelector<HTMLSelectElement>('[name="zonalId"]');
+    expect(zonal).not.toBeNull();
+    expect(zonal!.value).toBe("");
+    // No lleva asterisco ni `aria-required`: es un dato optativo.
+    expect(zonal!.getAttribute("aria-required")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalled());
   });
 
   it("llega precargado con cédula, apellidos y nombres, y son editables", async () => {
@@ -882,7 +900,7 @@ describe("el alta que nace del directorio", () => {
   it("y no es obligatorio: sin él la ficha se guarda igual", async () => {
     const onGuardar = vi.fn();
 
-    const { container } = render(
+    render(
       <ModalFuncionario
         {...delModal}
         precarga={PRECARGA}
@@ -891,11 +909,6 @@ describe("el alta que nace del directorio", () => {
     );
 
     await userEvent.clear(screen.getByDisplayValue("juan.perez@quito.gob.ec"));
-    // La zonal es obligatoria para el área DMIP por defecto (2026-09-21).
-    await userEvent.selectOptions(
-      container.querySelector<HTMLSelectElement>('[name="zonalId"]')!,
-      "1",
-    );
     await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
 
     await waitFor(() => expect(onGuardar).toHaveBeenCalled());

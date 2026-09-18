@@ -123,9 +123,10 @@ type ModalFuncionarioProps = {
 };
 
 /**
- * El campo Zonal, que solo se pinta para el personal de la DMIP (OPERATIVOS/GENERAL/TECNICO).
- * 2026-09-21. Vive en su propio componente porque necesita leer `values.area` de Formik y el
- * `<Form>` de arriba no expone los valores. Para Instrucción no aparece: su zonal la fija la matriz.
+ * El campo Zonal, OPCIONAL, que solo se pinta para el personal de la DMIP (OPERATIVOS/GENERAL/
+ * TECNICO). 2026-09-21. Vive en su propio componente porque necesita leer `values.area` de Formik
+ * y el `<Form>` de arriba no expone los valores. Para Instrucción no aparece: su zonal la fija la
+ * matriz. Se puede dejar sin elegir.
  */
 const CampoZonal: FC<{ zonales: Zonal[] }> = ({ zonales }) => {
   const { values } = useFormikContext<ValoresFuncionario>();
@@ -136,7 +137,6 @@ const CampoZonal: FC<{ zonales: Zonal[] }> = ({ zonales }) => {
       name="zonalId"
       component={SelectInput}
       label="Zonal"
-      required
       options={zonales.map((zonal) => ({
         value: String(zonal.id),
         label: zonal.nombre,
