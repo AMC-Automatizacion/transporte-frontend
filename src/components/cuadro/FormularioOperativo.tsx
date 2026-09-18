@@ -466,6 +466,13 @@ type FormularioOperativoProps = {
    * (agregar, retirar, horario y cantidad) sin bloquear el resto del formulario.
    */
   personalBloqueado?: boolean;
+  /**
+   * OCULTA por completo el bloque de personal (2026-09-18). En la PATRULLA (Form 5/6), al editar,
+   * el personal se gestiona con el «roster» de la patrulla —cada código de área con su «Cambiar»/
+   * «Agregar»— que vive en el panel, no aquí; este formulario solo edita los GENERALES. Con esto la
+   * columna de campos ocupa todo el ancho.
+   */
+  personalOculto?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -495,6 +502,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   permiteCantidadPorPersona = false,
   onCambiarCantidadPersona,
   personalBloqueado = false,
+  personalOculto = false,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -588,11 +596,17 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             para poder ponerlo junto a Instituciones: es `SelectorTipoControl`.
             ═══════════════════════════════════════════════════════════════════════════
           */}
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              personalOculto ? "" : "lg:grid-cols-2"
+            }`}
+          >
             {/*
               IZQUIERDA · el bloque de Personal asignado. En el formulario 8 cada persona
               lleva su columna «Cantidad de operativos»; en el resto, solo Persona y Horario.
+              En la PATRULLA al editar se OCULTA: su personal se gestiona con el roster del panel.
             */}
+            {!personalOculto && (
             <div className="flex flex-col gap-3">
               <SelectorPersonal
                 candidatos={candidatos}
@@ -632,6 +646,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 onCambiarCantidad={onCambiarCantidadPersona}
               />
             </div>
+            )}
 
             {/* DERECHA · la pila de campos del operativo. */}
             <div className="flex flex-col gap-3">

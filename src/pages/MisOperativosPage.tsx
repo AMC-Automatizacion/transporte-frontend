@@ -34,6 +34,7 @@ import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
+import type { MiembroPatrulla } from "../components/cuadro/RosterPatrulla.tsx";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import {
@@ -672,6 +673,71 @@ const MisOperativosPage = () => {
     [editando, cargar],
   );
 
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EDITAR EL PERSONAL DE UNA PATRULLA (Form 5/6). 2026-09-18.
+   *
+   * La patrulla es un grupo de operativos de UNA persona (IGNECU/ITNECU/INECU). Al pulsar
+   * «Editar», el registrante ve el roster y, sobre lo suyo (Inspector General/Técnico):
+   *   · CAMBIA la persona conservando el código (misma área) → `reemplazarPersonal`.
+   *   · AGREGA una persona nueva → `asignarPersonal` la crea como un código más de su área.
+   *   · QUITA un código → el mismo modal de retiro por operativo (`setPorRetirar`).
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const reemplazarPersonaPatrulla = useCallback(
+    async (operativoId: number, funcionarioId: number) => {
+      setAvisoPersonal(null);
+      try {
+        await OperativoService.reemplazarPersonal(operativoId, funcionarioId);
+        await cargar();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [cargar],
+  );
+
+  const agregarMiembroPatrulla = useCallback(
+    async (funcionarioId: number) => {
+      if (!editando) return;
+
+      setAvisoPersonal(null);
+      try {
+        // El servidor adopta el `grupoRegistro` de la patrulla y numera el nuevo código por el
+        // área de la persona (p. ej. un 2.º General → IGNECU-002).
+        await OperativoService.asignarPersonal(editando.id, { funcionarioId });
+        await cargar();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [editando, cargar],
+  );
+
+  /** ¿Estoy editando (no aportando) una patrulla que registré yo? Entonces se pinta el roster. */
+  const editandoPatrulla =
+    editando != null &&
+    Boolean(editando.grupoRegistro) &&
+    !agregandoAPatrulla &&
+    accesoDe(editando) === "PROPIO";
+
+  /** Los códigos de la patrulla en edición, cada uno con su persona y si lo puedo tocar. */
+  const miembrosPatrulla = useMemo<MiembroPatrulla[]>(() => {
+    if (!editando?.grupoRegistro) return [];
+    return operativos
+      .filter((operativo) => operativo.grupoRegistro === editando.grupoRegistro)
+      .slice()
+      .sort((una, otra) => una.identificador.localeCompare(otra.identificador))
+      .map((operativo) => ({
+        operativo,
+        persona: operativo.personal[0],
+        // Puedo cambiar/quitar los códigos que registré yo (General/Técnico); el INECU del DMIT
+        // llega en lectura.
+        editable: accesoDe(operativo) === "PROPIO",
+      }))
+      .filter((miembro) => miembro.persona != null);
+  }, [operativos, editando, accesoDe]);
+
   const confirmarRetiro = useCallback(async () => {
     if (!porRetirar) return;
 
@@ -874,6 +940,16 @@ const MisOperativosPage = () => {
           soloPersonal={agregandoAPatrulla || accesoDe(editando) !== "PROPIO"}
           personalBloqueado={
             !agregandoAPatrulla && Boolean(editando.grupoRegistro)
+          }
+          // ROSTER: al editar una patrulla propia, el personal se gestiona con el roster (cambiar
+          // inspector conservando el código + agregar persona), no con el bloque de personal.
+          miembrosPatrulla={editandoPatrulla ? miembrosPatrulla : undefined}
+          onCambiarPersonaPatrulla={(operativoId, funcionarioId) =>
+            void reemplazarPersonaPatrulla(operativoId, funcionarioId)
+          }
+          onQuitarMiembroPatrulla={(operativo) => setPorRetirar(operativo)}
+          onAgregarMiembroPatrulla={(funcionarioId) =>
+            void agregarMiembroPatrulla(funcionarioId)
           }
           guardando={procesando}
           onGuardar={guardarEdicion}

@@ -40,6 +40,7 @@ import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
+import RosterPatrulla, { type MiembroPatrulla } from "./RosterPatrulla.tsx";
 
 type PanelEdicionOperativoProps = {
   operativo: Operativo;
@@ -73,6 +74,16 @@ type PanelEdicionOperativoProps = {
    * 5/6) el personal se gestiona con las acciones fusionadas, no dentro del editor. 2026-09-18.
    */
   personalBloqueado?: boolean;
+  /**
+   * ROSTER DE LA PATRULLA (2026-09-18). Al editar una patrulla (Form 5/6) como registrante, en
+   * lugar del bloque de personal se pinta el roster: cada código de área (IGNECU/ITNECU/INECU) con
+   * su «Cambiar» (misma área, conserva el código) y «Agregar persona». Vacío = no es patrulla o no
+   * corresponde editarla, y se pinta el personal normal.
+   */
+  miembrosPatrulla?: MiembroPatrulla[];
+  onCambiarPersonaPatrulla?: (operativoId: number, funcionarioId: number) => void;
+  onQuitarMiembroPatrulla?: (operativo: Operativo) => void;
+  onAgregarMiembroPatrulla?: (funcionarioId: number) => void;
   guardando: boolean;
   onGuardar: (
     valores: ValoresOperativo,
@@ -97,10 +108,26 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   bloqueado,
   soloPersonal = false,
   personalBloqueado = false,
+  miembrosPatrulla,
+  onCambiarPersonaPatrulla,
+  onQuitarMiembroPatrulla,
+  onAgregarMiembroPatrulla,
   guardando,
   onGuardar,
   onCancelar,
 }) => {
+  /**
+   * ROSTER DE LA PATRULLA: se pinta cuando la página lo entrega y hay miembros. Sustituye al
+   * bloque de personal del formulario, que se OCULTA (aquí solo se editan los generales).
+   */
+  const conRoster = Boolean(
+    miembrosPatrulla &&
+      miembrosPatrulla.length > 0 &&
+      onCambiarPersonaPatrulla &&
+      onQuitarMiembroPatrulla &&
+      onAgregarMiembroPatrulla,
+  );
+
   /**
    * El personal ya asignado se toma **del operativo**, no de un estado propio: así lo que
    * muestra el panel es siempre lo que el servidor acaba de confirmar.
@@ -196,6 +223,22 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
             </div>
           )}
 
+        {/*
+          ROSTER DE LA PATRULLA: cambiar/agregar/quitar cada código de área. Reemplaza al bloque de
+          personal del formulario (que abajo va OCULTO); los generales se siguen editando abajo.
+        */}
+        {conRoster && (
+          <RosterPatrulla
+            miembros={miembrosPatrulla ?? []}
+            candidatos={candidatos}
+            onCambiar={onCambiarPersonaPatrulla!}
+            onQuitar={onQuitarMiembroPatrulla!}
+            onAgregar={onAgregarMiembroPatrulla!}
+            aviso={avisoPersonal}
+            bloqueado={bloqueado}
+          />
+        )}
+
         <FormularioOperativo
           formularioCodigo={operativo.formulario.codigo}
           catalogos={catalogos}
@@ -217,6 +260,8 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
           personalBloqueado={personalBloqueado}
+          // Con roster, el personal se gestiona arriba: aquí se oculta y solo quedan los generales.
+          personalOculto={conRoster}
           guardando={guardando}
           onGuardar={onGuardar}
         />
