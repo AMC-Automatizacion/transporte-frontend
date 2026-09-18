@@ -95,8 +95,31 @@ const COLUMNAS_DE_FUSION: readonly ColumnaOperativo[] = [
  * el identificador. `null` = no se agrupa (más de una persona). Ver `agrupacionForm8.util.ts`.
  */
 const claveDeFusion = (operativo: Operativo): string | null => {
+  // PATRULLA (Form 5/6): los operativos de un mismo registro-lote (`grupoRegistro`) se agrupan como
+  // «una sola patrulla», cada persona con su código por área en su fila. Se comparan las columnas
+  // fusionadas —SIN personal ni teléfono, que bajan por fila— para que la celda combinada nunca
+  // mienta; el UUID evita fusionar patrullas distintas del mismo horario.
+  //
+  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
+  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
+  // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
+  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
+  if (operativo.grupoRegistro) {
+    return JSON.stringify([
+      "F6",
+      operativo.grupoRegistro,
+      operativo.esAdicional,
+      ...COLUMNAS_DE_FUSION.filter(
+        (columna) =>
+          columna !== "personal" &&
+          columna !== "telefono" &&
+          columna !== "observaciones",
+      ).map((columna) => valorDeColumna(operativo, columna)),
+    ]);
+  }
   if (operativo.personal.length !== 1) return null;
   return JSON.stringify([
+    "F8",
     operativo.personal[0].funcionarioId,
     operativo.esAdicional,
     ...COLUMNAS_DE_FUSION.map((columna) => valorDeColumna(operativo, columna)),
@@ -122,8 +145,15 @@ type TablaOperativosProps = {
   /** Con `onFiltroChange` se dibuja la fila de filtros. Sin ella, no. */
   filtros?: FiltrosListado;
   onFiltroChange?: (columna: ColumnaOperativo, valor: string) => void;
-  /** Contenido de la columna de acciones. Sin ella, la columna no existe. */
+  /** Contenido de la columna de acciones, POR OPERATIVO (no-patrulla). Sin ella, la columna no existe. */
   acciones?: (operativo: Operativo) => ReactNode;
+  /**
+   * PATRULLA (Form 5/6). Acciones de PATRULLA, fusionadas una sola vez para todo el grupo
+   * (Editar los generales + Agregar Personal). 2026-09-18. Si falta, la patrulla cae a `acciones`.
+   */
+  accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
+  /** PATRULLA. Acción POR PERSONA (Eliminar), pintada junto al nombre de cada quien. */
+  accionPersona?: (operativo: Operativo) => ReactNode;
 };
 
 const TablaOperativos: FC<TablaOperativosProps> = ({
@@ -133,9 +163,13 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   filtros,
   onFiltroChange,
   acciones,
+  accionesPatrulla,
+  accionPersona,
 }) => {
   const conFiltros = Boolean(onFiltroChange);
-  const totalColumnas = columnas.length + (acciones ? 1 : 0);
+  // La columna de acciones existe si hay acción por operativo O de patrulla.
+  const hayAcciones = Boolean(acciones ?? accionesPatrulla);
+  const totalColumnas = columnas.length + (hayAcciones ? 1 : 0);
 
   return (
     <div className="overflow-x-auto">
@@ -156,7 +190,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                 {TITULO_COLUMNA[columna]}
               </th>
             ))}
-            {acciones && <th scope="col">Acciones</th>}
+            {hayAcciones && <th scope="col">Acciones</th>}
           </tr>
 
           {conFiltros && (
@@ -177,7 +211,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                   ) : null}
                 </th>
               ))}
-              {acciones && <th />}
+              {hayAcciones && <th />}
             </tr>
           )}
         </thead>
@@ -196,7 +230,19 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             // Las copias del formulario 8 (varios operativos idénticos de una persona) se juntan
             // en un grupo; los demás quedan en grupos de uno. Ver `agrupacionForm8.util.ts`.
             agruparConsecutivos(operativos, claveDeFusion).map((grupo, indiceGrupo) =>
-              grupo.length === 1 ? (
+              // La PATRULLA (Form 5/6, con `grupoRegistro`) va SIEMPRE por su componente, aunque
+              // lleve un solo código: así sus acciones fusionadas se ofrecen desde el primero.
+              grupo[0].grupoRegistro ? (
+                <GrupoForm6Operativos
+                  key={grupo[0].id}
+                  operativos={grupo}
+                  columnas={columnas}
+                  acciones={acciones}
+                  accionesPatrulla={accionesPatrulla}
+                  accionPersona={accionPersona}
+                  bandaGris={indiceGrupo % 2 === 0}
+                />
+              ) : grupo.length === 1 ? (
                 <FilasDelOperativo
                   key={grupo[0].id}
                   operativo={grupo[0]}
@@ -311,14 +357,23 @@ const CeldaDePersona: FC<{
   operativo: Operativo;
   columna: ColumnaOperativo;
   texto: string;
-}> = ({ operativo, columna, texto }) => {
+  /** Acción por persona (Eliminar en la patrulla), junto al nombre. Solo en la columna personal. */
+  accion?: ReactNode;
+}> = ({ operativo, columna, texto, accion }) => {
   if (columna === "personal") {
     return (
       <CeldaAlerta
         alertas={operativo.alertas}
         campo="personal"
       >
-        {texto || null}
+        {accion ? (
+          <span className="flex items-center gap-2">
+            <span>{texto || null}</span>
+            {accion}
+          </span>
+        ) : (
+          texto || null
+        )}
       </CeldaAlerta>
     );
   }
@@ -496,6 +551,112 @@ const GrupoForm8Operativos: FC<{
           )}
         </tr>
       ))}
+    </>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17 (igual que la matriz y la jornada).
+ *
+ * Personas DISTINTAS del mismo registro-patrulla (`grupoRegistro`), cada una con su código por
+ * área (IGNECU/ITNECU/INECU). El IDENTIFICADOR, la PERSONA y el TELÉFONO bajan a la fila de cada
+ * quien; el resto se fusiona con `rowSpan`.
+ *
+ * ACCIONES (2026-09-18): la patrulla es UN operativo. Si llegan `accionesPatrulla`, se pintan UNA
+ * vez, fusionadas para todo el grupo (Editar los generales + Agregar Personal), y el «Eliminar» de
+ * cada persona (`accionPersona`) baja junto a su nombre. Sin ellas, cae a la acción por operativo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm6Operativos: FC<{
+  operativos: Operativo[];
+  columnas: ColumnaOperativo[];
+  acciones?: (operativo: Operativo) => ReactNode;
+  accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
+  accionPersona?: (operativo: Operativo) => ReactNode;
+  bandaGris: boolean;
+}> = ({
+  operativos,
+  columnas,
+  acciones,
+  accionesPatrulla,
+  accionPersona,
+  bandaGris,
+}) => {
+  const cabeza = operativos[0];
+  const total = operativos.length;
+
+  return (
+    <>
+      {operativos.map((operativo, indice) => {
+        // Cada operativo de la patrulla lleva UNA persona: su nombre y teléfono van por fila.
+        const persona = filasDePersonal(operativo)[0];
+
+        return (
+          <tr
+            key={operativo.id}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {columnas.map((columna) => {
+              // Identificador y las columnas por-persona (personal, teléfono) bajan POR FILA.
+              if (columna === "identificador") {
+                return (
+                  <Celda
+                    key={columna}
+                    operativo={operativo}
+                    columna={columna}
+                  />
+                );
+              }
+              if (COLUMNAS_POR_PERSONA.includes(columna)) {
+                return (
+                  <CeldaDePersona
+                    key={columna}
+                    operativo={operativo}
+                    columna={columna}
+                    texto={columna === "personal" ? persona.nombre : persona.telefono}
+                    // El «Eliminar» de cada persona va junto a su nombre (solo en personal).
+                    accion={
+                      columna === "personal"
+                        ? accionPersona?.(operativo)
+                        : undefined
+                    }
+                  />
+                );
+              }
+              // El resto —horario, zonal, punto…— se fusiona en la primera fila y abarca el grupo.
+              if (indice !== 0) return null;
+              return (
+                <Celda
+                  key={columna}
+                  operativo={cabeza}
+                  columna={columna}
+                  rowSpan={total}
+                  centrado
+                />
+              );
+            })}
+
+            {/*
+              Acciones de PATRULLA: fusionadas una sola vez (Editar + Agregar Personal). Si no
+              llegan, cae a la acción por operativo (compatibilidad). El «Eliminar» por persona
+              no va aquí: baja junto a cada nombre.
+            */}
+            {accionesPatrulla
+              ? indice === 0 && (
+                  <td
+                    className="px-2 py-1 align-middle text-center"
+                    rowSpan={total}
+                  >
+                    {accionesPatrulla(operativos)}
+                  </td>
+                )
+              : acciones && (
+                  <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+                )}
+          </tr>
+        );
+      })}
     </>
   );
 };

@@ -62,6 +62,11 @@ type PanelEdicionOperativoProps = {
    * menos el personal. Ver la nota de `FormularioOperativo`.
    */
   soloPersonal?: boolean;
+  /**
+   * Bloquea SOLO el bloque de personal, dejando editables los generales. En la PATRULLA (Form
+   * 5/6) el personal se gestiona con las acciones fusionadas, no dentro del editor. 2026-09-18.
+   */
+  personalBloqueado?: boolean;
   guardando: boolean;
   onGuardar: (
     valores: ValoresOperativo,
@@ -84,6 +89,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   confirmacionPersonal = null,
   bloqueado,
   soloPersonal = false,
+  personalBloqueado = false,
   guardando,
   onGuardar,
   onCancelar,
@@ -201,6 +207,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           onCancelar={onCancelar}
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
+          personalBloqueado={personalBloqueado}
           guardando={guardando}
           onGuardar={onGuardar}
         />

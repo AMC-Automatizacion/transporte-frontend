@@ -40,6 +40,8 @@ export type AccesoSeccion = "ESCRITURA" | "APORTA" | "LECTURA";
 export interface FilaJornada {
   id: number;
   identificador: string;
+  /** Lote del registro-patrulla (Form 5/6): agrupa los N en la jornada. Nulo en el resto. */
+  grupoRegistro: string | null;
   esAdicional: boolean;
   /** Identificador del operativo del que nace. Nulo en uno ordinario. */
   origen: string | null;

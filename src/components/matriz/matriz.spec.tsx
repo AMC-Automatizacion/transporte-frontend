@@ -41,6 +41,7 @@ import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
   id: 1,
   identificador: "ICNECU-001-31-JUL-2026",
+  grupoRegistro: null,
   // Adicional del día · 2026-08-20. La fila ordinaria no nace de ninguno.
   esAdicional: false,
   origen: null,
@@ -301,6 +302,81 @@ describe("agrupación de las copias del formulario 8", () => {
     // La celda fusionada va CENTRADA en el bloque (vertical y horizontal).
     expect(celdaPersonal?.className).toContain("align-middle");
     expect(celdaPersonal?.className).toContain("text-center");
+  });
+});
+
+describe("agrupación de la patrulla (formulario 6)", () => {
+  it("junta las personas del mismo grupoRegistro, cada una con su código, y fusiona el resto", () => {
+    // A diferencia del 8, son personas DISTINTAS de una misma patrulla: cada una con su código por
+    // área (IGNECU/ITNECU/INECU), sin «(n)», y el resto del operativo fusionado con `rowSpan`.
+    const persona = (funcionarioId: number, nombre: string) => ({
+      funcionarioId,
+      nombre,
+      telefono: null,
+      esResponsable: false,
+      horaInicio: "20:00",
+      horaFin: "02:00",
+    });
+    const comun = {
+      grupoRegistro: "lote-1",
+      horario: "20H00 A 02H00",
+      zonales: ["DMQ"],
+      puntoEncuentro: "AMC Matriz",
+      tipoControl: "Alertas ECU 911",
+      instituciones: ["AMC"],
+      conductor: null,
+      placa: null,
+      observaciones: [],
+      estadoTransporte: "PENDIENTE" as const,
+      esNocturno: true,
+      esAdicional: false,
+      origen: null,
+      alertas: [],
+    };
+
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            totalOperativos: 3,
+            filas: [
+              fila({
+                ...comun,
+                id: 1,
+                identificador: "IGNECU-001",
+                personal: [persona(1, "BENAVIDES FERNANDO")],
+              }),
+              fila({
+                ...comun,
+                id: 2,
+                identificador: "ITNECU-001",
+                personal: [persona(2, "CAMPAÑA JUAN")],
+              }),
+              fila({
+                ...comun,
+                id: 3,
+                identificador: "INECU-001",
+                personal: [persona(3, "DIAZ ANA")],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    // Cada persona con su propio código, uno por fila; y su nombre, sin «(n)».
+    for (const codigo of ["IGNECU-001", "ITNECU-001", "INECU-001"]) {
+      expect(screen.getByText(codigo)).toBeInTheDocument();
+    }
+    for (const nombre of ["BENAVIDES FERNANDO", "CAMPAÑA JUAN", "DIAZ ANA"]) {
+      expect(screen.getByText(nombre)).toBeInTheDocument();
+    }
+
+    // El resto se fusiona: el punto de encuentro aparece UNA vez, abarcando las tres filas.
+    const puntos = screen.getAllByText("AMC Matriz");
+    expect(puntos).toHaveLength(1);
+    expect(puntos[0].closest("td")?.getAttribute("rowspan")).toBe("3");
   });
 });
 

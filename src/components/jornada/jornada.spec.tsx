@@ -48,6 +48,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
 const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   id: 1,
   identificador: "ICNECU-001-26-AGO-2026",
+  grupoRegistro: null,
   esAdicional: false,
   origen: null,
   horario: "18H00 A 23H30",

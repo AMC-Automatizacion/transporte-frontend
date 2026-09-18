@@ -327,3 +327,125 @@ describe("las copias del formulario 8 se agrupan en la lista", () => {
     expect(screen.getAllByRole("button", { name: /Editar/ })).toHaveLength(3);
   });
 });
+
+describe("la patrulla del formulario 6 se agrupa en la lista", () => {
+  it("cada persona con su código y su acción; el personal por fila y el resto fusionado", () => {
+    // A diferencia del 8, son personas DISTINTAS del mismo registro-patrulla (`grupoRegistro`):
+    // cada una con su código por área (IGNECU/ITNECU/INECU), sin «(n)».
+    const general = persona(1, "BENAVIDES FERNANDO", null);
+    const tecnico = persona(2, "CAMPAÑA JUAN", null);
+    const instruccion = persona(3, "DIAZ ANA", null);
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general] },
+          { ...base, id: 2, identificador: "ITNECU-001", personal: [tecnico] },
+          { ...base, id: 3, identificador: "INECU-001", personal: [instruccion] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={(operativoDeLaFila) => (
+          <button type="button">Editar {operativoDeLaFila.identificador}</button>
+        )}
+      />,
+    );
+
+    // Cada persona con su propio código, uno por fila; y su nombre, SIN «(n)».
+    for (const codigo of ["IGNECU-001", "ITNECU-001", "INECU-001"]) {
+      expect(screen.getByText(codigo)).toBeInTheDocument();
+    }
+    for (const nombre of ["BENAVIDES FERNANDO", "CAMPAÑA JUAN", "DIAZ ANA"]) {
+      expect(screen.getByText(nombre)).toBeInTheDocument();
+    }
+    // La acción se conserva POR operativo: tres botones de editar.
+    expect(screen.getAllByRole("button", { name: /Editar/ })).toHaveLength(3);
+    // Lo que es del operativo (el horario) se fusiona: una vez, abarcando las tres filas.
+    const horario = screen.getByText("08H00 A 12H30");
+    expect(horario.closest("td")).toHaveAttribute("rowspan", "3");
+  });
+
+  /**
+   * REGRESIÓN (2026-09-17). La bitácora es POR operativo: el registrante (IGNECU/ITNECU) captura
+   * una nota de coordinación al registrar la patrulla, pero la persona que APORTA el DMIT (INECU)
+   * nace SIN notas propias. Antes eso metía a las observaciones en la clave de fusión y separaba
+   * al aportado en un grupo propio —la patrulla salía partida en pantalla, que fue lo reportado—.
+   * Ahora las observaciones NO entran en la clave: la patrulla se agrupa igual y la celda fusionada
+   * muestra las notas del registrante.
+   */
+  it("agrupa la patrulla aunque el personal aportado no tenga las mismas observaciones", () => {
+    const general = persona(1, "BENAVIDES FERNANDO", null);
+    const tecnico = persona(2, "CAMPAÑA JUAN", null);
+    const instruccion = persona(3, "DIAZ ANA", null);
+    const nota = [
+      {
+        texto: "Salen de AMC Matriz a las 20h00",
+        creadoPorRol: "DMIP_INSPECCIONES",
+        creadoEn: "2026-09-17T20:00:00.000Z",
+      },
+    ];
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          // El registrante lleva la nota; el aportado (INECU) NO.
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general], observaciones: nota },
+          { ...base, id: 2, identificador: "ITNECU-001", personal: [tecnico], observaciones: nota },
+          { ...base, id: 3, identificador: "INECU-001", personal: [instruccion], observaciones: [] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={() => <button type="button">Editar</button>}
+      />,
+    );
+
+    // Los tres códigos siguen presentes…
+    for (const codigo of ["IGNECU-001", "ITNECU-001", "INECU-001"]) {
+      expect(screen.getByText(codigo)).toBeInTheDocument();
+    }
+    // …y el horario se fusiona UNA sola vez abarcando las tres filas: es una sola patrulla,
+    // no un grupo de dos más el aportado suelto.
+    const horario = screen.getByText("08H00 A 12H30");
+    expect(horario.closest("td")).toHaveAttribute("rowspan", "3");
+  });
+
+  /**
+   * ACCIONES FUSIONADAS (2026-09-18). La patrulla es UN operativo: «Editar» y «Agregar Personal»
+   * se pintan UNA sola vez para todo el grupo (`accionesPatrulla`), y «Eliminar» va por persona
+   * (`accionPersona`), junto a cada nombre. Es lo que el usuario pidió: no un juego por código.
+   */
+  it("las acciones de patrulla se fusionan: un solo Editar/Agregar, y Eliminar por persona", () => {
+    const general = persona(1, "BENAVIDES FERNANDO", null);
+    const tecnico = persona(2, "CAMPAÑA JUAN", null);
+    const instruccion = persona(3, "DIAZ ANA", null);
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general] },
+          { ...base, id: 2, identificador: "ITNECU-001", personal: [tecnico] },
+          { ...base, id: 3, identificador: "INECU-001", personal: [instruccion] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        accionesPatrulla={() => (
+          <>
+            <button type="button">Editar</button>
+            <button type="button">Agregar Personal</button>
+          </>
+        )}
+        accionPersona={(operativoDeLaFila) => (
+          <button type="button">Eliminar {operativoDeLaFila.identificador}</button>
+        )}
+      />,
+    );
+
+    // Editar y Agregar Personal: UNA sola vez cada uno para toda la patrulla.
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Agregar Personal" }),
+    ).toHaveLength(1);
+    // Eliminar: uno por persona (tres códigos, tres botones), cada uno con su identificador.
+    expect(screen.getAllByRole("button", { name: /Eliminar/ })).toHaveLength(3);
+    expect(
+      screen.getByRole("button", { name: "Eliminar INECU-001" }),
+    ).toBeInTheDocument();
+  });
+});

@@ -48,9 +48,36 @@ import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
  * agrupa. Se comparan TODOS los campos que se fusionan, incluida el área pendiente del rol.
  */
 const claveDeFusion = (fila: FilaJornada): string | null => {
+  // PATRULLA (Form 5/6): mismo criterio que `TablaMatriz`. Los operativos de un mismo
+  // registro-lote (`grupoRegistro`) se agrupan como «una sola patrulla», cada persona con su
+  // código por área en su fila. Incluye las columnas fusionadas para que la celda combinada nunca
+  // mienta. Van SIN persona ni identificador (bajan por fila).
+  //
+  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
+  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
+  // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
+  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
+  if (fila.grupoRegistro) {
+    return JSON.stringify([
+      "F6",
+      fila.grupoRegistro,
+      fila.horario,
+      fila.esNocturno,
+      fila.esAdicional,
+      fila.zonales,
+      fila.puntoEncuentro,
+      fila.tipoControl,
+      fila.instituciones,
+      fila.conductor,
+      fila.placa,
+      fila.estadoTransporte,
+      fila.areasPendientesDelRol,
+    ]);
+  }
   if (fila.personal.length !== 1) return null;
   const persona = fila.personal[0];
   return JSON.stringify([
+    "F8",
     persona.funcionarioId,
     persona.horaInicio,
     persona.horaFin,
@@ -202,6 +229,16 @@ const Seccion: FC<{
         <Fila
           key={grupo[0].id}
           fila={grupo[0]}
+          seccion={seccion}
+          onEditarPersonal={onEditarPersonal}
+          bloqueado={bloqueado}
+          motivoBloqueo={motivoBloqueo}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ) : grupo[0].grupoRegistro ? (
+        <GrupoForm6
+          key={grupo[0].id}
+          filas={grupo}
           seccion={seccion}
           onEditarPersonal={onEditarPersonal}
           bloqueado={bloqueado}
@@ -631,6 +668,94 @@ const GrupoForm8: FC<{
           )}
         </tr>
       ))}
+    </>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17 (igual que `TablaMatriz`).
+ *
+ * Personas DISTINTAS del mismo registro-patrulla (`grupoRegistro`), cada una con su código por
+ * área. El identificador, la persona y el teléfono bajan por fila; el resto —incluida la acción
+ * «Agregar personal»— se fusiona con `rowSpan` para toda la patrulla.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm6: FC<{
+  filas: FilaJornada[];
+  seccion: SeccionJornada;
+  onEditarPersonal: (fila: FilaJornada, seccion: SeccionJornada) => void;
+  bloqueado: boolean;
+  motivoBloqueo: string | null;
+  bandaGris: boolean;
+}> = ({ filas, seccion, onEditarPersonal, bloqueado, motivoBloqueo, bandaGris }) => {
+  const cabeza = filas[0];
+  const total = filas.length;
+
+  return (
+    <>
+      {filas.map((fila, indice) => {
+        const persona = fila.personal[0];
+
+        return (
+          <tr
+            key={fila.id}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
+            <td
+              className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {fila.identificador}
+            </td>
+
+            {/* Horario fusionado: la patrulla comparte ventana (si difiere, la clave los separa). */}
+            {indice === 0 && (
+              <td
+                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                rowSpan={total}
+              >
+                {cabeza.horario}
+                {cabeza.esNocturno && (
+                  <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+                )}
+              </td>
+            )}
+
+            {/* Personal y teléfono POR FILA, con su alerta propia. */}
+            <CeldaAlerta
+              alertas={fila.alertas}
+              campo="personal"
+              className={indice === 0 ? BORDE_OPERATIVO : undefined}
+            >
+              {persona?.nombre
+                ? persona.esResponsable
+                  ? `${persona.nombre} (R)`
+                  : persona.nombre
+                : null}
+            </CeldaAlerta>
+
+            <td
+              className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {persona?.telefono ?? "Sin teléfono"}
+            </td>
+
+            {/* El resto del operativo y la acción, fusionados para toda la patrulla. */}
+            {indice === 0 && (
+              <RestoDeLaFila
+                fila={cabeza}
+                seccion={seccion}
+                onEditarPersonal={onEditarPersonal}
+                bloqueado={bloqueado}
+                motivoBloqueo={motivoBloqueo}
+                abarca={total}
+                centrado
+              />
+            )}
+          </tr>
+        );
+      })}
     </>
   );
 };

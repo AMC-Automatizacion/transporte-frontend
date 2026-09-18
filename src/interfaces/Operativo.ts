@@ -149,6 +149,12 @@ export interface Operativo {
   id: number;
   identificador: string;
   secuencial: number;
+  /**
+   * Lote del registro-patrulla (Form 5/6): los N operativos de una misma patrulla lo comparten,
+   * para agruparlos en las listas como «una sola patrulla». Nulo en el resto (registro de uno,
+   * adicional, copias del 8). Lo entrega el servidor; el navegador solo agrupa por él.
+   */
+  grupoRegistro: string | null;
   cuadroFecha: string;
   /**
    * ═══════════════════════════════════════════════════════════════════════════════

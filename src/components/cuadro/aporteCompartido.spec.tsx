@@ -199,6 +199,7 @@ describe("el motivo se dice con palabras, no con un botón gris", () => {
 const patrullaEcu = (): Operativo => ({
   id: 7,
   identificador: "ICECU-001-26-AGO-2026",
+  grupoRegistro: null,
   secuencial: 1,
   cuadroFecha: "2026-08-26",
   esAdicional: false,

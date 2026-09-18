@@ -43,9 +43,37 @@ import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
  * Se comparan TODOS los campos que se fusionan, para que la celda combinada nunca mienta.
  */
 const claveDeFusion = (fila: FilaMatriz): string | null => {
+  // PATRULLA (Form 5/6): los operativos de un mismo registro-lote (`grupoRegistro`) se agrupan como
+  // «una sola patrulla» —cada persona con su código por área en su fila—. Se incluyen las columnas
+  // fusionadas para que la celda combinada nunca mienta: si un conductor u horario difiere, se
+  // separan; el UUID evita fusionar patrullas distintas del mismo horario. Van SIN persona ni
+  // identificador (esos bajan por fila).
+  //
+  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
+  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
+  // entrara en la clave, el aportado quedaría SIEMPRE en un grupo aparte en cuanto la patrulla
+  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante, que
+  // describen a toda la patrulla.
+  if (fila.grupoRegistro) {
+    return JSON.stringify([
+      "F6",
+      fila.grupoRegistro,
+      fila.horario,
+      fila.esNocturno,
+      fila.esAdicional,
+      fila.zonales,
+      fila.puntoEncuentro,
+      fila.tipoControl,
+      fila.instituciones,
+      fila.conductor,
+      fila.placa,
+      fila.estadoTransporte,
+    ]);
+  }
   if (fila.personal.length !== 1) return null;
   const persona = fila.personal[0];
   return JSON.stringify([
+    "F8",
     persona.funcionarioId,
     persona.horaInicio,
     persona.horaFin,
@@ -179,6 +207,12 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
         <Fila
           key={grupo[0].id}
           fila={grupo[0]}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ) : grupo[0].grupoRegistro ? (
+        <GrupoForm6
+          key={grupo[0].id}
+          filas={grupo}
           bandaGris={indiceGrupo % 2 === 0}
         />
       ) : (
@@ -503,6 +537,88 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           )}
         </tr>
       ))}
+    </>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17, a petición del negocio.
+ *
+ * A diferencia del 8 (copias de la MISMA persona), aquí son personas DISTINTAS del mismo
+ * registro-patrulla (`grupoRegistro`), cada una con su código por área (IGNECU/ITNECU/INECU). Se
+ * pintan como UN bloque: el IDENTIFICADOR, la PERSONA y el TELÉFONO bajan a la fila de cada quien,
+ * y todo lo demás —horario, zonal, punto, tipo, conductor…— se fusiona con `rowSpan`. Reutiliza
+ * `RestoDeLaFila`; el borde de separación va en la PRIMERA fila del grupo, como en `Fila`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
+  filas,
+  bandaGris,
+}) => {
+  const cabeza = filas[0];
+  const total = filas.length;
+
+  return (
+    <>
+      {filas.map((fila, indice) => {
+        const persona = fila.personal[0];
+
+        return (
+          <tr
+            key={fila.id}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
+            <td
+              className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {fila.identificador}
+            </td>
+
+            {/* El horario se fusiona: la patrulla comparte ventana (si difiere, la clave los separa). */}
+            {indice === 0 && (
+              <td
+                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                rowSpan={total}
+              >
+                {cabeza.horario}
+                {cabeza.esNocturno && (
+                  <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+                )}
+              </td>
+            )}
+
+            {/* Personal y teléfono POR FILA: cada persona en su renglón, con su alerta propia. */}
+            <CeldaAlerta
+              alertas={fila.alertas}
+              campo="personal"
+              className={indice === 0 ? BORDE_OPERATIVO : undefined}
+            >
+              {persona?.nombre
+                ? persona.esResponsable
+                  ? `${persona.nombre} (R)`
+                  : persona.nombre
+                : null}
+            </CeldaAlerta>
+
+            <td
+              className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {persona?.telefono ?? "Sin teléfono"}
+            </td>
+
+            {/* El resto del operativo, fusionado para toda la patrulla. */}
+            {indice === 0 && (
+              <RestoDeLaFila
+                fila={cabeza}
+                abarca={total}
+                centrado
+              />
+            )}
+          </tr>
+        );
+      })}
     </>
   );
 };

@@ -100,7 +100,7 @@ src/
 
 ---
 
-## 5. Las dieciséis pantallas
+## 5. Las diecisiete pantallas
 
 > **Y las tres últimas llegaron el 2026-08-31, con la implementación DAF.** Salen del
 > levantamiento con Planificación de Transporte del 28-AGO:
@@ -173,10 +173,17 @@ src/
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
 | `/administracion/flota` | Conductores y vehículos | **Solo Administrador DAF** desde el 2026-09-01 |
+| `/administracion/permisos` | Permisos por rol | Permiso `permisos:administrar` (hoy el Administrador general). Edita la matriz rol↔permiso sin desplegar (RBAC, 2026-09-16) |
+
+> **QUIÉN ABRE CADA PANTALLA SE DECIDE POR PERMISO, no por rol (RBAC, 2026-09-16).** La
+> columna «Perfiles» describe los roles que HOY tienen el permiso de cada pantalla, pero el
+> gate es el permiso (`routes.tsx` → `permisos`, `navigation.ts` → `requiredPermissions`). Ver
+> la regla 4 de §6. Cambiar quién entra es marcar una casilla en «Permisos por rol», no editar
+> estas listas.
 
 > **`user.rolCode` pasó a `user.rolCodes`, en plural, el 2026-08-19.** Una persona puede
-> tener varios roles y ve la unión de lo que cada uno abre, así que `RutaProtegida` y el
-> menú comprueban **intersección**, no igualdad.
+> tener varios roles y ve la unión de lo que cada uno abre. Desde el RBAC (2026-09-16) la
+> intersección se comprueba sobre **`user.permisos`**, no sobre los roles.
 
 **Las nueve están construidas desde M-29.** Se declaran en `config/routes.tsx`, en el mapa
 `CONSTRUIDAS`, tipado como `Record<Ruta, ReactNode>`: si agregas una ruta a `pantallas` sin su
@@ -202,8 +209,30 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
    Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
    y negro por luminancia (`banner.util.ts`), porque `colorAcento` sigue llevando relleno (PV-25).
-4. **Las pantallas se montan según el rol**, no se ocultan controles. Un perfil no autorizado no
-   tiene el componente en memoria.
+4. **Las pantallas se montan según el PERMISO** (RBAC, 2026-09-16), no se ocultan controles. Un
+   perfil no autorizado no tiene el componente en memoria.
+
+   > Antes se gateaba por rol quemado (`rolUser`, `allowedRoles`, `roles`). Ahora la sesión trae
+   > `user.permisos: string[]` (de `GET /auth/session`) y se gatea por permiso atómico
+   > (`modulo:accion`): `RutaProtegida` recibe `permisosPermitidos`, `routes.tsx` declara
+   > `permisos` por pantalla, `navigation.ts` declara `requiredPermissions`, y el filtro del menú
+   > (`MenuDropdownParts`) y `InicioSegunRol` comparan contra `user.permisos`. Basta tener UNO
+   > (intersección). El hook `usePermiso('...')` / `tienePermiso` decide dentro de una pantalla
+   > (p. ej. `AdminVentanasPage` muestra «Ventanas de carga» solo con `ventanas:administrar`).
+   >
+   > **El servidor sigue siendo la autoridad** (`PermisosGuard`): esto solo evita ofrecer lo que
+   > daría 403. **Ruta y menú deben declarar los MISMOS permisos** —`rolesDeAdministracion.spec`
+   > lo fija—, o quien ve la entrada y la abre rebota. Los **nombres** de rol siguen viniendo del
+   > servidor (`useCatalogoRoles` → `GET /administracion/roles`).
+   >
+   > **Sigue por rol, a propósito** (es lógica de dominio, no de acceso): la ventana de carga
+   > (`useVentanaCarga`, `ROLES_DE_CARGA`/`ROLES_DE_TRANSPORTE`), el aviso de personal pendiente y
+   > el acceso a operativo por fila (`accesoOperativo.util`, contra `creado_por_rol`).
+   >
+   > **La matriz rol↔permiso se administra en «Permisos por rol»** (`administracion/permisos`,
+   > `AdminPermisosPage`, permiso `permisos:administrar`): marcar/desmarcar y guardar cambia el
+   > acceso sin desplegar. Las pruebas de gating derivan los permisos de los roles con
+   > `pruebas/permisos.ts` (espejo de la semilla del servidor).
 5. **Los campos calculados no son campos.** Número de semana, identificador y fecha se muestran
    como `badge badge-ghost badge-sm`, nunca como `input` deshabilitado.
 6. **Ninguna información depende solo del color.** En un sistema llamado *cuadro de colores*
@@ -345,6 +374,27 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Quien no puede, lo ve apagado y con el motivo** | Regla 6, y el mensaje nombra al departamento al que hay que pedírselo. Ocultar la acción en una fila y no en la de al lado se lee como una avería |
     | **Salir a otra pantalla y volver tampoco pierde la captura** | Añadido el 2026-09-04. React Router **desmonta** P-01 al navegar —a la Jornada del día, por ejemplo—, así que el borrador que ya sobrevivía a «Editar» no sobrevivía a esto: al volver, el formulario nacía vacío. Se conserva en `sessionStorage`, **no `localStorage`**, y es decisión de seguridad: lleva datos personales del personal (RN-34), es por pestaña y se borra al cerrarla; `UserProvider` ya declara que aquí no se persiste nada sensible en disco. Vive en `utils/borradorOperativo.util.ts`, se guarda en cada cambio —`FormularioOperativo` lo avisa por `onValoresCambian`, y no por `refFormik`, que al desmontar queda a `null`—, y **se retira al cerrar sesión** (`limpiarTodosLosBorradores`, desde `UserProvider`) y **al registrar con éxito**. Solo en alta: una corrección no se persiste, su captura ya está a salvo en `borrador` |
     | **Cada formulario guarda SU captura, y el otro no la ve** | Añadido el 2026-09-10, a petición del negocio: «si cambio de formulario, el otro no debe ver lo que estoy editando». El borrador dejó de ser uno por usuario a ser uno por **(usuario, formulario)** —clave `…v5.form.<usuario>.<codigo>`—; aparte va un **puntero de sesión** (`…v5.ptr.<usuario>`) con la fecha y el último formulario, para reabrir donde iba. Al cambiar de pestaña se guarda lo capturado bajo el formulario que se abandona y se carga —o se vacía— lo del que entra; `codigoActivoRef` es el formulario dueño de lo que hay en memoria y solo se mueve tras guardar, para que `persistirBorrador` nunca escriba en el formulario equivocado durante el cambio. Cambiar de **jornada** retira las capturas de todos los formularios (eran de otro día, RN-66) y conserva el puntero |
+
+16. **Responsivo y móvil-first.** El sistema ya es móvil-first y su especificación es
+    `docs/FASE5-diseno-interfaz.md §9`. Los puntos de corte son los del proyecto —`sm/md/lg/xl` de
+    Tailwind, **sin agregar ninguno**—: estilos base para móvil y modificadores en orden
+    ascendente, con las utilidades responsive **ya inventariadas** en §2.2 (`sm:flex-row`,
+    `md:grid-cols-2`, `overflow-x-auto`…). Todo cambio va con clases del inventario (regla 1).
+
+    | Regla | Qué significa |
+    |---|---|
+    | **Tablas: scroll, no tarjetas** | En móvil las tablas del cuadro conservan `overflow-x-auto` con la columna de identificador visible (§9.4). El **card-view fue rechazado por el PO** y no se introduce. La única pantalla concebida con tarjetas es P-06 |
+    | **El armazón ya colapsa** | La barra lateral pasa a **cajón deslizante (drawer)** por debajo de `lg` y la topbar queda `sticky` (§9.2, `MainLayout` + `MenuDropdown`). No se reinventa el patrón |
+    | **Área táctil por `btn-sm`, no a mano** | El mínimo lo dan `btn-sm`/`input-sm`/`select-sm` (§10.6); se evita `btn-xs` en móvil. **Nada de `min-h-[44px]`** ni otros valores arbitrarios fuera del inventario |
+    | **Nada de `w-screen`** | `100vw` incluye la barra de scroll y desborda en <375px: se usa `w-full` (con `relative` en el contenedor cuando hay que anclar un absoluto) |
+    | **El teclado táctil lo fija el `type`** | En `FormikField`: correo → `EmailInput` (`type=email`), teléfono → `PhoneInput` (`type=tel`), fecha de calendario → **`DateTextInput`** (`type=date` que **conserva la cadena `AAAA-MM-DD`**, regla 12; distinto de `DateInput`, que convierte a `Date`). Pasar `tipo=`/`type=` a `TextInput` **no** surte efecto: se usa el componente dedicado |
+    | **El error de Yup envuelve** | `.label` de daisyUI es `nowrap`; el pie de error de `FormikField` lleva `whitespace-normal` + `min-w-0` (§2.2) para que un mensaje largo no desborde un modal angosto |
+    | **Los envíos muestran carga uniforme** | Un submit en proceso va `disabled` + `loading loading-spinner loading-sm` (con `aria-hidden`) **junto** al rótulo («Guardando…»/«Registrando…»), patrón de `FormularioOperativo`. El texto se conserva (regla 6) y el `<span>` vacío no cambia el nombre accesible, así que las pruebas por nombre siguen pasando |
+
+    > **Lo que NO se hace sin decisión del PO (ampliar el inventario, regla 1):** card-view de
+    > tablas, bottom-sheets, `min-h-[44px]`, nuevos breakpoints, `btn-md` global y los botones
+    > sólidos `btn-error`/`btn-success` (el manual prohíbe rojo/complementarios como fondo
+    > completo, regla 2; el patrón vigente para eliminar es `btn-ghost … text-error`).
 
 ---
 

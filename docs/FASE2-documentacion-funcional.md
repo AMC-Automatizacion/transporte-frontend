@@ -2077,6 +2077,14 @@ Los nueve formularios comparten la misma estructura de nueve columnas, verificad
 > **Inconsistencia en la fuente.** El formulario 9 declara simultáneamente el condicionante nocturno y la no habilitación de conductor y placa. `PENDIENTE DE VALIDACIÓN CON EL USUARIO`.
 
 > **Observación sobre el número de códigos.** La Hoja2 indica textualmente que el formulario 5 debe generar tres códigos pero enumera dos prefijos; el formulario 6 indica un código y enumera tres; el formulario 8 indica dos y enumera cuatro. `PENDIENTE DE VALIDACIÓN CON EL USUARIO`.
+>
+> **RESUELTO PARA EL FORMULARIO 6 (2026-09-17):** genera **tres** códigos, uno por área —`IGNECU`
+> (Inspector General), `ITNECU` (Inspector Técnico) e `INECU` (Instrucción)—, un operativo por
+> persona (`form_varios_por_persona`, como el 5 y el 8). Y **el DMIT pasa a REGISTRAR** su cupo de
+> Instrucción como operativo propio `INECU` (antes solo lo aportaba y quedaba sin código): es una
+> **excepción a PER-08 acotada a este cupo del 6**, con la restricción de área que impone
+> `reglaAreaDelRegistranteInvitado` (un registrante invitado —ESCRITURA no dueño— solo pone áreas
+> compartidas).
 
 ### 16.3 Catálogos por formulario
 

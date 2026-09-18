@@ -59,6 +59,7 @@ import type { Operativo } from "../../interfaces/Operativo.ts";
 const operativo = (parcial: Partial<Operativo> = {}): Operativo => ({
     id: 1,
     identificador: "IG-002-31-JUL-2026",
+    grupoRegistro: null,
     secuencial: 2,
     cuadroFecha: "2026-07-31",
     // Los tres del operativo adicional. Faltaban, y el `as Operativo` que llevaba esta

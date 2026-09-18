@@ -135,6 +135,9 @@ const MisOperativosPage = () => {
   const [tamanio, setTamanio] = useState(10);
 
   const [editando, setEditando] = useState<Operativo | null>(null);
+  // PATRULLA (2026-09-18): «Agregar Personal» abre el panel en modo solo-personal aunque el que
+  // mira sea el registrante (que si no vería el editor de generales completo).
+  const [agregandoAPatrulla, setAgregandoAPatrulla] = useState(false);
   /**
    * Operativo del que se está capturando un adicional. 2026-08-20.
    *
@@ -380,33 +383,47 @@ const MisOperativosPage = () => {
       setProcesando(true);
       setAviso(null);
 
+      // RN-66: el operativo conserva su ventana; la corrección edita zonal, punto, tipo,
+      // instituciones y notas (los campos GENERALES), no el horario.
+      const generales = {
+        zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+        puntoEncuentroId:
+          valores.punto === OPCION_ADICIONALES || valores.punto === ""
+            ? undefined
+            : Number(valores.punto),
+        puntoLibre:
+          valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+        tipoControlId:
+          valores.tipoControl === OPCION_ADICIONALES ||
+          valores.tipoControl === ""
+            ? undefined
+            : Number(valores.tipoControl),
+        tipoLibre:
+          valores.tipoControl === OPCION_ADICIONALES
+            ? valores.tipoLibre
+            : undefined,
+        institucionesIds: valores.institucionesIds,
+        observacionesNuevas:
+          valores.observaciones.length > 0 ? valores.observaciones : undefined,
+      };
+
       try {
+        // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
+        if (editando.grupoRegistro) {
+          await OperativoService.editarPatrulla(
+            editando.grupoRegistro,
+            generales,
+          );
+          setExito("Patrulla actualizada en todos sus códigos.");
+          setEditando(null);
+          ayudas.resetForm();
+          await cargar();
+          return;
+        }
+
         await OperativoService.editar(editando.id, {
           version: editando.version,
-          // RN-66: el operativo conserva su ventana (derivada de las personas). La corrección
-          // no toca el horario; edita zonal, punto, tipo, instituciones y notas.
-          zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
-          puntoEncuentroId:
-            valores.punto === OPCION_ADICIONALES || valores.punto === ""
-              ? undefined
-              : Number(valores.punto),
-          puntoLibre:
-            valores.punto === OPCION_ADICIONALES
-              ? valores.puntoLibre
-              : undefined,
-          tipoControlId:
-            valores.tipoControl === OPCION_ADICIONALES ||
-            valores.tipoControl === ""
-              ? undefined
-              : Number(valores.tipoControl),
-          tipoLibre:
-            valores.tipoControl === OPCION_ADICIONALES
-              ? valores.tipoLibre
-              : undefined,
-          institucionesIds: valores.institucionesIds,
-          // Bitácora (2026-09-09): la edición solo AGREGA notas nuevas; las escritas no cambian.
-          observacionesNuevas:
-            valores.observaciones.length > 0 ? valores.observaciones : undefined,
+          ...generales,
         });
 
         setExito(`Operativo ${editando.identificador} actualizado.`);
@@ -424,6 +441,73 @@ const MisOperativosPage = () => {
     },
     [editando, cargar],
   );
+
+  // «Agregar Personal» a una patrulla: abre el panel en modo solo-personal sobre un miembro del
+  // grupo. El servidor adopta el `grupoRegistro`. 2026-09-18.
+  const abrirAgregarPatrulla = useCallback((operativo: Operativo) => {
+    setEditando(operativo);
+    setAgregandoAPatrulla(true);
+  }, []);
+
+  // Acciones FUSIONADAS de la patrulla (Form 5/6). Un solo «Editar» (los generales, solo el
+  // registrante) + un solo «Agregar Personal»; el «Eliminar» va por persona. 2026-09-18.
+  const accionesDePatrulla = (grupo: Operativo[]) => {
+    const cabeza = grupo[0];
+    const esRegistrante = accesoDe(cabeza) === "PROPIO";
+    const motivoBloqueo = bloqueado
+      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+      : undefined;
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {esRegistrante && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            onClick={() => {
+              setAgregandoAPatrulla(false);
+              setEditando(cabeza);
+            }}
+            disabled={bloqueado || procesando}
+            title={motivoBloqueo}
+          >
+            Editar
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary btn-xs"
+          onClick={() => abrirAgregarPatrulla(cabeza)}
+          disabled={bloqueado}
+          title={motivoBloqueo}
+        >
+          Agregar Personal
+        </button>
+      </div>
+    );
+  };
+
+  const accionDePersonaPatrulla = (operativo: Operativo) => {
+    const acceso = accesoDe(operativo);
+    const motivoAjeno = motivoDeSoloLectura(acceso, operativo.creadoPorRol);
+    const impedido = bloqueado || procesando || motivoAjeno !== null;
+    return (
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs text-error"
+        onClick={() => setPorRetirar(operativo)}
+        disabled={impedido}
+        title={
+          motivoAjeno ??
+          (bloqueado
+            ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+            : undefined)
+        }
+      >
+        <Iconos nombre="eliminar" />
+        Eliminar
+      </button>
+    );
+  };
 
   /**
    * Abre el panel del adicional. 2026-08-20.
@@ -769,10 +853,18 @@ const MisOperativosPage = () => {
           onRetirarPersona={(funcionarioId) => void retirarPersona(funcionarioId)}
           avisoPersonal={avisoPersonal}
           bloqueado={bloqueado}
-          soloPersonal={accesoDe(editando) !== "PROPIO"}
+          // PATRULLA: «Agregar Personal» abre en solo-personal; «Editar» de generales bloquea el
+          // personal (se gestiona con las acciones fusionadas), pero deja los generales editables.
+          soloPersonal={agregandoAPatrulla || accesoDe(editando) !== "PROPIO"}
+          personalBloqueado={
+            !agregandoAPatrulla && Boolean(editando.grupoRegistro)
+          }
           guardando={procesando}
           onGuardar={guardarEdicion}
-          onCancelar={() => setEditando(null)}
+          onCancelar={() => {
+            setEditando(null);
+            setAgregandoAPatrulla(false);
+          }}
         />
       )}
 
@@ -794,6 +886,9 @@ const MisOperativosPage = () => {
             columnas={COLUMNAS_LISTADO}
             filtros={filtros}
             onFiltroChange={cambiarFiltro}
+            // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
+            accionesPatrulla={accionesDePatrulla}
+            accionPersona={accionDePersonaPatrulla}
             mensajeVacio={
               cargando ? (
                 "Cargando operativos…"

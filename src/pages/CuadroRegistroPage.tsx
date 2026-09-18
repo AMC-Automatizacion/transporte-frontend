@@ -272,6 +272,9 @@ const CuadroRegistroPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const [enEdicion, setEnEdicion] = useState<Operativo | null>(null);
+  // PATRULLA (2026-09-18): «Agregar Personal» abre el MISMO panel de aporte que el modo
+  // compartido, aunque el que mira sea el registrante (que si no vería el formulario de edición).
+  const [agregandoAPatrulla, setAgregandoAPatrulla] = useState(false);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1127,6 +1130,7 @@ const CuadroRegistroPage = () => {
    */
   const cerrarEdicion = useCallback(() => {
     setEnEdicion(null);
+    setAgregandoAPatrulla(false);
     setAvisoPersonal(null);
     setConfirmacionPersonal(null);
 
@@ -1135,6 +1139,79 @@ const CuadroRegistroPage = () => {
       return;
     }
   }, [borrador]);
+
+  /**
+   * «Agregar Personal» a una patrulla: abre el panel de aporte (solo personal) sobre un miembro
+   * del grupo, sea quien sea el que mira. El servidor adopta el `grupoRegistro`, así que agregar a
+   * cualquier miembro suma a la misma patrulla, con el código del área de la persona. 2026-09-18.
+   */
+  const abrirAgregarPatrulla = useCallback(
+    (operativo: Operativo) => {
+      abrirEdicion(operativo);
+      setAgregandoAPatrulla(true);
+    },
+    [abrirEdicion],
+  );
+
+  // Acciones FUSIONADAS de la patrulla (Form 5/6). 2026-09-18. Un solo «Editar» (los generales, y
+  // SOLO el registrante) + un solo «Agregar Personal»; el «Eliminar» va por persona (más abajo).
+  const accionesDePatrulla = (grupo: Operativo[]) => {
+    const cabeza = grupo[0];
+    const esRegistrante =
+      accesoAlOperativo(cabeza, user?.rolCodes ?? []) === "PROPIO";
+    const motivoBloqueo = bloqueado
+      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+      : undefined;
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {esRegistrante && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            onClick={() => abrirEdicion(cabeza)}
+            disabled={bloqueado || procesando}
+            title={motivoBloqueo}
+          >
+            Editar
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary btn-xs"
+          onClick={() => abrirAgregarPatrulla(cabeza)}
+          disabled={bloqueado}
+          title={motivoBloqueo}
+        >
+          Agregar Personal
+        </button>
+      </div>
+    );
+  };
+
+  // El «Eliminar» de cada persona de la patrulla: habilitado solo en el código propio de quien
+  // mira (PER-08); en los ajenos, apagado con su motivo (regla 6). Va junto a cada nombre.
+  const accionDePersonaPatrulla = (operativo: Operativo) => {
+    const acceso = accesoAlOperativo(operativo, user?.rolCodes ?? []);
+    const motivoAjeno = motivoDeSoloLectura(acceso, operativo.creadoPorRol);
+    const impedido = bloqueado || procesando || motivoAjeno !== null;
+    return (
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs text-error"
+        onClick={() => setPorRetirar(operativo)}
+        disabled={impedido}
+        title={
+          motivoAjeno ??
+          (bloqueado
+            ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+            : undefined)
+        }
+      >
+        <Iconos nombre="eliminar" />
+        Eliminar
+      </button>
+    );
+  };
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1162,37 +1239,54 @@ const CuadroRegistroPage = () => {
       setProcesando(true);
       setAvisoGeneral(null);
 
+      // Los campos generales, comunes a `editar` (un operativo) y `editarPatrulla` (todo el lote).
+      const generales = {
+        zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
+        puntoEncuentroId:
+          valores.punto === OPCION_ADICIONALES || valores.punto === ""
+            ? undefined
+            : Number(valores.punto),
+        puntoLibre:
+          valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+        tipoControlId:
+          catalogos.catalogos?.tipoControlMultiple ||
+          valores.tipoControl === OPCION_ADICIONALES ||
+          valores.tipoControl === ""
+            ? undefined
+            : Number(valores.tipoControl),
+        tipoControlIds: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tiposControlIds
+          : undefined,
+        tipoLibre: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tipoLibre.trim() || undefined
+          : valores.tipoControl === OPCION_ADICIONALES
+            ? valores.tipoLibre
+            : undefined,
+        institucionesIds: valores.institucionesIds,
+        observacionesNuevas:
+          valores.observaciones.length > 0 ? valores.observaciones : undefined,
+      };
+
       try {
+        // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
+        if (enEdicion.grupoRegistro) {
+          const actualizados = await OperativoService.editarPatrulla(
+            enEdicion.grupoRegistro,
+            generales,
+          );
+          actualizados.forEach(empalmarEnLaLista);
+          setExito(
+            `Patrulla actualizada: ${actualizados.length} códigos al día.`,
+          );
+          cerrarEdicion();
+          return;
+        }
+
+        // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección no se
+        // toca el horario; se editan zonal, punto, tipo, instituciones y notas (`generales`).
         const actualizado = await OperativoService.editar(enEdicion.id, {
           version: enEdicion.version,
-          // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección
-          // no se toca el horario; se editan zonal, punto, tipo, instituciones y notas.
-          zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
-          puntoEncuentroId:
-            valores.punto === OPCION_ADICIONALES || valores.punto === ""
-              ? undefined
-              : Number(valores.punto),
-          puntoLibre:
-            valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
-          // Form 8: ids del `SelectorTokens` + adicional opcional; en el resto, el tipo único.
-          tipoControlId:
-            catalogos.catalogos?.tipoControlMultiple ||
-            valores.tipoControl === OPCION_ADICIONALES ||
-            valores.tipoControl === ""
-              ? undefined
-              : Number(valores.tipoControl),
-          tipoControlIds: catalogos.catalogos?.tipoControlMultiple
-            ? valores.tiposControlIds
-            : undefined,
-          tipoLibre: catalogos.catalogos?.tipoControlMultiple
-            ? valores.tipoLibre.trim() || undefined
-            : valores.tipoControl === OPCION_ADICIONALES
-              ? valores.tipoLibre
-              : undefined,
-          institucionesIds: valores.institucionesIds,
-          // Bitácora (2026-09-09): la edición solo AGREGA notas nuevas; las escritas no cambian.
-          observacionesNuevas:
-            valores.observaciones.length > 0 ? valores.observaciones : undefined,
+          ...generales,
         });
 
         empalmarEnLaLista(actualizado);
@@ -1505,7 +1599,7 @@ const CuadroRegistroPage = () => {
                 el del operativo que ya existe, con sus datos, y ése lo abre el botón.
                 ═══════════════════════════════════════════════════════════════════
               */}
-              {!esAporte && (
+              {!esAporte && !agregandoAPatrulla && (
                 <>
                   {/*
                     ═══════════════════════════════════════════════════════════════════
@@ -1639,7 +1733,10 @@ const CuadroRegistroPage = () => {
                     */
                     personalBloqueado={
                       Boolean(enEdicion) &&
-                      (catalogos.catalogos?.cantidadPorPersona ?? false)
+                      ((catalogos.catalogos?.cantidadPorPersona ?? false) ||
+                        // En una patrulla el personal se gestiona con las acciones fusionadas
+                        // (Agregar / Eliminar por persona), no dentro del editor de generales.
+                        Boolean(enEdicion?.grupoRegistro))
                     }
                   />
                 </>
@@ -1717,6 +1814,9 @@ const CuadroRegistroPage = () => {
                   ? "Cargando los operativos de la jornada…"
                   : "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
               }
+              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
+              accionesPatrulla={accionesDePatrulla}
+              accionPersona={accionDePersonaPatrulla}
               acciones={(operativo) => (
                 <button
                   type="button"
@@ -1741,6 +1841,9 @@ const CuadroRegistroPage = () => {
                   ? "Cargando los operativos de la jornada…"
                   : "Todavía no hay operativos de este formulario en esta jornada. El primero que registre la abre."
               }
+              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
+              accionesPatrulla={accionesDePatrulla}
+              accionPersona={accionDePersonaPatrulla}
               acciones={(operativo) => {
                 /*
                   ═══════════════════════════════════════════════════════════════════
@@ -1843,7 +1946,7 @@ const CuadroRegistroPage = () => {
         puede pintar aquí un operativo propio, que es justo lo que dejó de hacer.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {esAporte && enEdicion && (
+      {(esAporte || agregandoAPatrulla) && enEdicion && (
         <PanelEdicionOperativo
           operativo={enEdicion}
           catalogos={catalogos.catalogos}
