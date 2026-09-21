@@ -516,4 +516,44 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
       screen.getByRole("button", { name: "Editar IGNECU-001" }),
     ).toBeInTheDocument();
   });
+
+  /**
+   * LA PATRULLA NO SE PARTE POR EL HORARIO (2026-09-21). Cada persona lleva su ventana efectiva
+   * (RN-66) y el aporte del DMIT puede ir a otra hora; si el horario partiera la fusión, ese
+   * código se pintaría como un operativo aparte —lo reportado—. Se agrupa igual y el horario baja
+   * POR PERSONA cuando difiere.
+   */
+  it("la patrulla se agrupa aunque los códigos tengan horarios distintos", () => {
+    const general = persona(1, "BENAVIDES", null);
+    const instruccion = persona(2, "DIAZ", null);
+    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    render(
+      <TablaOperativos
+        operativos={[
+          {
+            ...base,
+            id: 1,
+            identificador: "IGNECU-001",
+            personal: [general],
+            horario: "08H00 A 16H30",
+          },
+          {
+            ...base,
+            id: 2,
+            identificador: "INECU-001",
+            personal: [instruccion],
+            horario: "08H30 A 16H30",
+          },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        accionesPatrulla={() => <button type="button">Editar</button>}
+      />,
+    );
+
+    // UN solo grupo: `accionesPatrulla` se pinta UNA vez (si se partiera, saldrían dos «Editar»).
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
+    // El horario baja POR PERSONA: se ven los dos, no uno fusionado.
+    expect(screen.getByText("08H00 A 16H30")).toBeInTheDocument();
+    expect(screen.getByText("08H30 A 16H30")).toBeInTheDocument();
+  });
 });

@@ -104,6 +104,11 @@ const claveDeFusion = (operativo: Operativo): string | null => {
   // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
   // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
   // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
+  // Y SIN horario (2026-09-21): el `grupoRegistro` (UUID) YA identifica a la patrulla —no hace falta
+  // el horario para no fundir dos distintas—, y cada persona lleva su ventana EFECTIVA (RN-66), que
+  // puede diferir (el aporte del DMIT a otra hora). Si el horario entrara en la clave, ese código se
+  // saldría de la patrulla y se pintaría como un operativo aparte —lo reportado—. Baja POR PERSONA
+  // cuando difiere (ver `GrupoForm6Operativos`).
   if (operativo.grupoRegistro) {
     return JSON.stringify([
       "F6",
@@ -113,7 +118,8 @@ const claveDeFusion = (operativo: Operativo): string | null => {
         (columna) =>
           columna !== "personal" &&
           columna !== "telefono" &&
-          columna !== "observaciones",
+          columna !== "observaciones" &&
+          columna !== "horario",
       ).map((columna) => valorDeColumna(operativo, columna)),
     ]);
   }
@@ -590,6 +596,13 @@ const GrupoForm6Operativos: FC<{
   const cabeza = ordenados[0];
   const total = ordenados.length;
 
+  // HORARIO POR PERSONA cuando las ventanas de los códigos difieren (RN-66): cada persona de la
+  // patrulla puede tener su turno propio. Si difieren, el horario BAJA por fila (como personal); si
+  // todos coinciden, se fusiona como el resto. Así el código a otra hora deja de salirse del grupo.
+  const horarioPorPersona =
+    new Set(ordenados.map((operativo) => valorDeColumna(operativo, "horario")))
+      .size > 1;
+
   return (
     <>
       {ordenados.map((operativo, indice) => {
@@ -622,8 +635,18 @@ const GrupoForm6Operativos: FC<{
                   />
                 );
               }
-              // El resto —horario, zonal, punto…— se fusiona en la primera fila y abarca el grupo.
-              // SIN `centrado`: se alinea arriba, como cualquier otro operativo (no centrado).
+              // El horario baja POR FILA cuando difiere entre los códigos (cada uno el suyo).
+              if (columna === "horario" && horarioPorPersona) {
+                return (
+                  <Celda
+                    key={columna}
+                    operativo={operativo}
+                    columna={columna}
+                  />
+                );
+              }
+              // El resto —horario (si coincide), zonal, punto…— se fusiona en la primera fila y
+              // abarca el grupo. SIN `centrado`: se alinea arriba, como cualquier otro operativo.
               if (indice !== 0) return null;
               return (
                 <Celda

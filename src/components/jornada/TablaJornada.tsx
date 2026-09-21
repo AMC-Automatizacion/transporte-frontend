@@ -64,10 +64,13 @@ const claveDeFusion = (fila: FilaJornada): string | null => {
     // patrulla (el IGNECU «reclama» Instrucción aunque el INECU ya la cubra). Si entrara en la
     // clave, partiría la patrulla en filas sueltas —lo reportado—. La fusión muestra el pendiente
     // COLECTIVO de la patrulla (ver `GrupoForm6`). Mismo criterio que `TablaMatriz`.
+    // Y SIN `horario` (2026-09-21): el `grupoRegistro` YA identifica a la patrulla, y cada persona
+    // lleva su ventana EFECTIVA (RN-66), que puede diferir (el aporte del DMIT a otra hora). Con el
+    // horario en la clave, ese código se saldría de la patrulla y se pintaría aparte. Baja POR
+    // PERSONA cuando difiere (ver `GrupoForm6`).
     return JSON.stringify([
       "F6",
       fila.grupoRegistro,
-      fila.horario,
       fila.esNocturno,
       fila.esAdicional,
       fila.zonales,
@@ -713,6 +716,10 @@ const GrupoForm6: FC<{
       comunes.filter((area) => propias.includes(area)),
     );
 
+  // HORARIO POR PERSONA cuando las ventanas de los códigos difieren (RN-66): el horario baja por
+  // fila (cada código el suyo) en vez de fusionarse; si todas coinciden, se fusiona como antes.
+  const horarioPorPersona = new Set(filas.map((fila) => fila.horario)).size > 1;
+
   return (
     <>
       {filas.map((fila, indice) => {
@@ -730,17 +737,30 @@ const GrupoForm6: FC<{
               {fila.identificador}
             </td>
 
-            {/* Horario fusionado: la patrulla comparte ventana (si difiere, la clave los separa). */}
-            {indice === 0 && (
+            {/* Horario: fusionado si las ventanas coinciden; POR FILA si difieren (RN-66). */}
+            {horarioPorPersona ? (
               <td
-                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
-                rowSpan={total}
+                className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
               >
-                {cabeza.horario}
-                {cabeza.esNocturno && (
+                {fila.horario}
+                {indice === 0 && fila.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
                 )}
               </td>
+            ) : (
+              indice === 0 && (
+                <td
+                  className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                  rowSpan={total}
+                >
+                  {cabeza.horario}
+                  {cabeza.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
             )}
 
             {/* Personal y teléfono POR FILA, con su alerta propia. */}
