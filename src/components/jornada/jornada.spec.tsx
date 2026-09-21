@@ -194,6 +194,63 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
  * anterior. Mismo criterio que `TablaMatriz`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COPIAS DEL FORMULARIO 8 SON UN SOLO OPERATIVO. 2026-09-21.
+ *
+ * El 8 genera N operativos de UNA persona, idénticos salvo el identificador. Se pintan como un
+ * bloque —«Nombre (n)», un solo color, los datos fusionados— para que se lea como un operativo.
+ * Aquí se prueba que se agrupan; la clave de fusión compara los campos, así que el orden de los
+ * arreglos (zonales, instituciones) tiene que ser determinista para no partirlos (lo garantiza el
+ * `orderBy` del servidor).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("las copias del formulario 8 se agrupan en un solo bloque", () => {
+  it("misma persona y mismos datos: un bloque «Nombre (n)», no filas sueltas", () => {
+    const copia = (id: number, identificador: string): FilaJornada =>
+      fila({
+        id,
+        identificador,
+        grupoRegistro: null,
+        horario: "08H00 A 16H30",
+        esNocturno: false,
+        observaciones: ["Pruebas tecnicas"],
+        areasPendientesDelRol: [],
+        zonales: ["DMQ"],
+        puntoEncuentro: "HCAM",
+        tipoControl: "CONTROL",
+        instituciones: ["AMC"],
+        conductor: null,
+        placa: null,
+        estadoTransporte: "PENDIENTE",
+        personal: [
+          {
+            funcionarioId: 1,
+            nombre: "GUAYAQUIL",
+            telefono: null,
+            esResponsable: false,
+            horaInicio: "08:00",
+            horaFin: "16:30",
+          },
+        ],
+      });
+    tabla([
+      seccion({
+        numero: 8,
+        codigo: "IG",
+        nombre: "Inspecciones Técnicas y Generales",
+        acceso: "LECTURA",
+        puedeEditarPersonal: false,
+        filas: [copia(1, "IG-001"), copia(2, "IG-002")],
+      }),
+    ]);
+
+    expect(screen.getByText("GUAYAQUIL (2)")).toBeInTheDocument();
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IG-002")).toBeInTheDocument();
+  });
+});
+
 describe("las observaciones se ven como notas separadas", () => {
   it("cada nota va en su propio elemento, no mezclada con la siguiente", () => {
     tabla([
