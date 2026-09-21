@@ -556,4 +556,45 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     expect(screen.getByText("08H00 A 16H30")).toBeInTheDocument();
     expect(screen.getByText("08H30 A 16H30")).toBeInTheDocument();
   });
+
+  /**
+   * EL CASO REPORTADO (2026-09-21). El servidor entrega los códigos de una patrulla INTERCALADOS
+   * con los de otra (A, A, B, A, B). Antes, el código de A que llegaba entre los de B quedaba
+   * suelto y se pintaba como un operativo aparte. Ahora cada patrulla se junta por su
+   * `grupoRegistro` esté donde esté su código.
+   */
+  it("agrupa la patrulla aunque sus códigos lleguen intercalados con los de otra", () => {
+    const base = operativo([persona(1, "X", null)]);
+    const enA = { ...base, grupoRegistro: "lote-A" };
+    const enB = { ...base, grupoRegistro: "lote-B" };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...enA, id: 1, identificador: "IGNECU-001", personal: [persona(1, "A1", null)] },
+          { ...enA, id: 2, identificador: "INECU-001", personal: [persona(2, "A2", null)] },
+          { ...enB, id: 3, identificador: "IGNECU-002", personal: [persona(3, "B1", null)] },
+          // El código de A que llega ENTRE los de B (antes quedaba suelto).
+          { ...enA, id: 4, identificador: "INECU-002", personal: [persona(4, "A3", null)] },
+          { ...enB, id: 5, identificador: "ITNECU-002", personal: [persona(5, "B2", null)] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        accionesPatrulla={(grupo) => (
+          <button type="button">
+            Editar {grupo.map((operativo) => operativo.identificador).join(",")}
+          </button>
+        )}
+      />,
+    );
+
+    // La patrulla A recoge sus TRES códigos (incluido el intercalado), ordenados por identificador.
+    expect(
+      screen.getByRole("button", {
+        name: "Editar IGNECU-001,INECU-001,INECU-002",
+      }),
+    ).toBeInTheDocument();
+    // La patrulla B, sus dos.
+    expect(
+      screen.getByRole("button", { name: "Editar IGNECU-002,ITNECU-002" }),
+    ).toBeInTheDocument();
+  });
 });

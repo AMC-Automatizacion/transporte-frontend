@@ -41,7 +41,7 @@ import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
-import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8 (mismo criterio que `TablaMatriz`): los
@@ -232,7 +232,7 @@ const Seccion: FC<{
       (mismo criterio que `TablaMatriz`); los demás quedan en grupos de uno. La banda alterna por
       GRUPO, reiniciando en cada sección.
     */}
-    {agruparConsecutivos(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+    {agruparPorClave(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
       grupo.length === 1 ? (
         <Fila
           key={grupo[0].id}

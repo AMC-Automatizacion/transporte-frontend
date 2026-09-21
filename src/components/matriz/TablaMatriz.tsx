@@ -35,7 +35,7 @@ import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
-import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8: los operativos de UNA sola persona que son
@@ -205,7 +205,7 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
       idénticos de una persona) se juntan en un grupo; los demás operativos quedan en grupos de
       uno. La banda alterna por GRUPO —el grupo entero es un bloque—, reiniciando en cada sección.
     */}
-    {agruparConsecutivos(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+    {agruparPorClave(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
       grupo.length === 1 ? (
         <Fila
           key={grupo[0].id}

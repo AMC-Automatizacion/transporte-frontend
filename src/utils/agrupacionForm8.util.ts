@@ -15,9 +15,9 @@
  * la MISMA hora general y de UNA sola persona: solo cambia el identificador (IG-002, IG-003…).
  * Sin agrupar, la lista muestra N filas casi idénticas y el cuadro se vuelve ilegible.
  *
- * La agrupación junta **operativos CONSECUTIVOS que son idénticos salvo el identificador**: la
- * misma —y única— persona, y el mismo valor en todo lo que se fusiona (horario, punto, zonal,
- * tipo, instituciones, conductor, placa, estado y observaciones). Así:
+ * La agrupación junta **operativos idénticos salvo el identificador**: la misma —y única—
+ * persona, y el mismo valor en todo lo que se fusiona (punto, zonal, tipo, instituciones,
+ * conductor, placa, estado y observaciones). No hace falta que lleguen seguidos. Así:
  *
  *   · el IDENTIFICADOR se mantiene por operativo (una fila por código),
  *   · y TODO lo demás se fusiona en una celda que abarca el grupo (`rowSpan`),
@@ -31,26 +31,36 @@
  */
 
 /**
- * Parte una lista ORDENADA en grupos de elementos consecutivos que comparten `clave`. `clave`
- * devuelve `null` para un elemento que no se agrupa (p. ej. con más de una persona): ese
- * elemento queda en un grupo propio y no arrastra a sus vecinos. Dos `null` seguidos NO se
- * agrupan entre sí. El orden se conserva.
+ * Agrupa TODOS los elementos que comparten `clave`, conservando el orden de PRIMERA APARICIÓN de
+ * cada grupo. `clave` devuelve `null` para un elemento que no se agrupa (p. ej. con más de una
+ * persona): ese elemento queda en un grupo propio. Dos `null` NO se agrupan entre sí.
+ *
+ * NO EXIGE QUE LOS MIEMBROS DE UN GRUPO LLEGUEN SEGUIDOS (2026-09-21). El servidor entrega los
+ * códigos de una misma patrulla (mismo `grupoRegistro`) INTERCALADOS con los de otra; con el
+ * criterio anterior —solo consecutivos— un código que no llegaba pegado a los suyos quedaba
+ * suelto, pintado como un operativo aparte. Aquí se juntan estén donde estén. El orden DENTRO de
+ * cada grupo es el de aparición; la pantalla lo reordena si lo necesita.
  */
-export function agruparConsecutivos<T>(
+export function agruparPorClave<T>(
   items: readonly T[],
   clave: (item: T) => string | null,
 ): T[][] {
   const grupos: T[][] = [];
-  let claveActual: string | null = null;
+  const porClave = new Map<string, T[]>();
 
   for (const item of items) {
     const k = clave(item);
-    const ultimo = grupos[grupos.length - 1];
-    if (k !== null && k === claveActual && ultimo) {
-      ultimo.push(item);
-    } else {
+    if (k === null) {
       grupos.push([item]);
-      claveActual = k;
+      continue;
+    }
+    const existente = porClave.get(k);
+    if (existente) {
+      existente.push(item);
+    } else {
+      const nuevo = [item];
+      porClave.set(k, nuevo);
+      grupos.push(nuevo);
     }
   }
 

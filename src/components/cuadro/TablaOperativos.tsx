@@ -54,7 +54,7 @@ import {
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
-import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
 
 /**
@@ -235,7 +235,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
           ) : (
             // Las copias del formulario 8 (varios operativos idénticos de una persona) se juntan
             // en un grupo; los demás quedan en grupos de uno. Ver `agrupacionForm8.util.ts`.
-            agruparConsecutivos(operativos, claveDeFusion).map((grupo, indiceGrupo) =>
+            agruparPorClave(operativos, claveDeFusion).map((grupo, indiceGrupo) =>
               // La PATRULLA (Form 5/6, con `grupoRegistro`) va SIEMPRE por su componente, aunque
               // lleve un solo código: así sus acciones fusionadas se ofrecen desde el primero.
               grupo[0].grupoRegistro ? (
