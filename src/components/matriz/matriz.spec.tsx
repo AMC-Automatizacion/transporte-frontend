@@ -378,6 +378,62 @@ describe("agrupación de la patrulla (formulario 6)", () => {
     expect(puntos).toHaveLength(1);
     expect(puntos[0].closest("td")?.getAttribute("rowspan")).toBe("3");
   });
+
+  it("el registro del 8 (varias personas con copias) agrupa cada nombre con su «(n)»", () => {
+    // Cada inspector con sus copias, todos en el mismo lote: el nombre se fusiona por persona con
+    // el total de operativos de esa persona, y su celda abarca sus códigos.
+    const persona = (funcionarioId: number, nombre: string) => ({
+      funcionarioId,
+      nombre,
+      telefono: null,
+      esResponsable: false,
+      horaInicio: "08:00",
+      horaFin: "12:30",
+    });
+    const comun = {
+      grupoRegistro: "lote-8",
+      horario: "08H00 A 12H30",
+      zonales: ["DMQ"],
+      puntoEncuentro: "AMC Matriz",
+      tipoControl: "Alertas ECU 911",
+      instituciones: ["AMC"],
+      conductor: null,
+      placa: null,
+      observaciones: [],
+      estadoTransporte: "PENDIENTE" as const,
+      esNocturno: false,
+      esAdicional: false,
+      origen: null,
+      alertas: [],
+    };
+
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            totalOperativos: 4,
+            filas: [
+              fila({ ...comun, id: 1, identificador: "IG-001", personal: [persona(1, "VILLAVICENCIO VACA MIGUEL ANGEL")] }),
+              fila({ ...comun, id: 2, identificador: "IG-002", personal: [persona(1, "VILLAVICENCIO VACA MIGUEL ANGEL")] }),
+              fila({ ...comun, id: 3, identificador: "IT-001", personal: [persona(2, "ALVARADO")] }),
+              fila({ ...comun, id: 4, identificador: "IT-002", personal: [persona(2, "ALVARADO")] }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    // Un nombre por persona con «(2)», cada celda abarcando sus dos códigos.
+    const villa = screen.getByText("VILLAVICENCIO VACA MIGUEL ANGEL (2)");
+    expect(villa.closest("td")?.getAttribute("rowspan")).toBe("2");
+    const alv = screen.getByText("ALVARADO (2)");
+    expect(alv.closest("td")?.getAttribute("rowspan")).toBe("2");
+    // Los cuatro identificadores siguen visibles, uno por fila.
+    for (const codigo of ["IG-001", "IG-002", "IT-001", "IT-002"]) {
+      expect(screen.getByText(codigo)).toBeInTheDocument();
+    }
+  });
 });
 
 describe("separación entre operativos", () => {

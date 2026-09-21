@@ -629,6 +629,68 @@ describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
+ * EL REGISTRO DEL 8 = UN SOLO OPERATIVO, CON EL PERSONAL AGRUPADO POR PERSONA. 2026-09-21.
+ *
+ * Cuando los códigos del 8 comparten `lote` (`grupoRegistro`) —cada inspector con sus copias—,
+ * se pintan como un bloque, y el nombre de cada persona se fusiona con «Nombre (n)», el total de
+ * operativos de esa persona. Mismo cambio que P-01/P-02.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el registro del Form 8 agrupa el personal por persona con su total", () => {
+  const copia = (
+    id: number,
+    identificador: string,
+    funcionarioId: number,
+    nombre: string,
+  ): FilaJornada =>
+    fila({
+      id,
+      identificador,
+      grupoRegistro: "lote-8",
+      horario: "08H00 A 12H30",
+      esNocturno: false,
+      areasPendientesDelRol: [],
+      personal: [
+        {
+          funcionarioId,
+          nombre,
+          telefono: null,
+          esResponsable: false,
+          horaInicio: "08:00",
+          horaFin: "12:30",
+        },
+      ],
+    });
+
+  it("cada persona muestra «Nombre (n)» y su celda abarca sus códigos", () => {
+    tabla([
+      seccion({
+        numero: 8,
+        codigo: "IGECU",
+        filas: [
+          copia(1, "IG-001", 1, "VILLAVICENCIO VACA MIGUEL ANGEL"),
+          copia(2, "IG-002", 1, "VILLAVICENCIO VACA MIGUEL ANGEL"),
+          copia(3, "IT-001", 2, "ALVARADO"),
+          copia(4, "IT-002", 2, "ALVARADO"),
+        ],
+      }),
+    ]);
+
+    // Un solo nombre por persona, con «(2)», y su celda abarca los dos códigos de esa persona.
+    const villa = screen.getByText("VILLAVICENCIO VACA MIGUEL ANGEL (2)");
+    expect(villa.closest("td")).toHaveAttribute("rowspan", "2");
+    const alv = screen.getByText("ALVARADO (2)");
+    expect(alv.closest("td")).toHaveAttribute("rowspan", "2");
+    // Los cuatro identificadores siguen visibles, cada uno en su fila.
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IT-002")).toBeInTheDocument();
+    // El horario compartido se fusiona: aparece UNA vez para todo el bloque.
+    expect(screen.getAllByText("08H00 A 12H30")).toHaveLength(1);
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
  * UNA CELDA EN BLANCO NO DICE «NO HAY NADIE». Regla 6, 2026-09-01.
  *
  * Desde que la jornada se abrió a los tres departamentos, el servidor **no envía el

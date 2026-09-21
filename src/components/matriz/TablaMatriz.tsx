@@ -548,11 +548,12 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
  * ═══════════════════════════════════════════════════════════════════════════════
  * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17, a petición del negocio.
  *
- * A diferencia del 8 (copias de la MISMA persona), aquí son personas DISTINTAS del mismo
- * registro-patrulla (`grupoRegistro`), cada una con su código por área (IGNECU/ITNECU/INECU). Se
- * pintan como UN bloque: el IDENTIFICADOR, la PERSONA y el TELÉFONO bajan a la fila de cada quien,
- * y todo lo demás —horario, zonal, punto, tipo, conductor…— se fusiona con `rowSpan`. Reutiliza
- * `RestoDeLaFila`; el borde de separación va en la PRIMERA fila del grupo, como en `Fila`.
+ * Personas DISTINTAS del mismo registro-lote (`grupoRegistro`): la PATRULLA del 5/6 (una por área,
+ * IGNECU/ITNECU/INECU) y el REGISTRO del 8 (varias personas, cada una con sus copias). Se pintan
+ * como UN bloque: el IDENTIFICADOR baja a la fila de cada código; la PERSONA y el TELÉFONO se
+ * fusionan POR PERSONA —con «(n)» cuando lleva varios operativos—; el resto —horario, zonal, punto,
+ * tipo, conductor…— se fusiona con `rowSpan`. Reutiliza `RestoDeLaFila`; el borde de separación va
+ * en la PRIMERA fila del grupo, como en `Fila`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
@@ -566,10 +567,37 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
   // fila (cada código el suyo) en vez de fusionarse; si todas coinciden, se fusiona como antes.
   const horarioPorPersona = new Set(filas.map((fila) => fila.horario)).size > 1;
 
+  // FUSIÓN POR PERSONA (2026-09-21). Una persona puede traer VARIOS códigos: las copias del 8
+  // comparten funcionario (el mismo inspector con «cantidad de operativos» N). El nombre, el
+  // teléfono y —si difiere— el horario se fusionan por persona en vez de repetirse por fila, y el
+  // nombre muestra el total de operativos de esa persona: «VILLAVICENCIO VACA MIGUEL ANGEL (2)».
+  // En la patrulla cada persona trae UN código (n=1): no se muestra el conteo y el marcado queda
+  // idéntico al de antes. Los códigos de una persona van contiguos, así que el `rowSpan` calza.
+  const idDePersona = (fila: FilaMatriz): string =>
+    String(fila.personal[0]?.funcionarioId ?? `sin-${fila.id}`);
+  const conteoPorPersona = new Map<string, number>();
+  for (const fila of filas) {
+    const clave = idDePersona(fila);
+    conteoPorPersona.set(clave, (conteoPorPersona.get(clave) ?? 0) + 1);
+  }
+
   return (
     <>
       {filas.map((fila, indice) => {
         const persona = fila.personal[0];
+        // Cuántos códigos lleva esta persona, y si esta es su PRIMERA fila (donde se pintan sus
+        // celdas fusionadas). El resto de sus filas las cubre el `rowSpan`.
+        const codigosDeLaPersona = conteoPorPersona.get(idDePersona(fila)) ?? 1;
+        const abarcaPersona =
+          codigosDeLaPersona > 1 ? codigosDeLaPersona : undefined;
+        const esPrimeraDeLaPersona =
+          filas.findIndex((otra) => idDePersona(otra) === idDePersona(fila)) ===
+          indice;
+        // El nombre con «(R)» del responsable y «(n)» cuando la persona lleva varios operativos.
+        const etiquetaPersonal = persona?.nombre
+          ? (persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre) +
+            (codigosDeLaPersona > 1 ? ` (${codigosDeLaPersona})` : "")
+          : null;
 
         return (
           <tr
@@ -583,16 +611,22 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
               {fila.identificador}
             </td>
 
-            {/* Horario: fusionado si las ventanas coinciden; POR FILA si difieren (RN-66). */}
+            {/* Horario: fusionado si las ventanas coinciden; POR PERSONA si difieren (RN-66),
+                abarcando las copias de cada quien. */}
             {horarioPorPersona ? (
-              <td
-                className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
-              >
-                {fila.horario}
-                {indice === 0 && fila.esNocturno && (
-                  <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
-                )}
-              </td>
+              esPrimeraDeLaPersona && (
+                <td
+                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  rowSpan={abarcaPersona}
+                >
+                  {fila.horario}
+                  {indice === 0 && fila.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
             ) : (
               indice === 0 && (
                 <td
@@ -609,24 +643,27 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
               )
             )}
 
-            {/* Personal y teléfono POR FILA: cada persona en su renglón, con su alerta propia. */}
-            <CeldaAlerta
-              alertas={fila.alertas}
-              campo="personal"
-              className={indice === 0 ? BORDE_OPERATIVO : undefined}
-            >
-              {persona?.nombre
-                ? persona.esResponsable
-                  ? `${persona.nombre} (R)`
-                  : persona.nombre
-                : null}
-            </CeldaAlerta>
+            {/* Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
+                el nombre cuando la persona lleva varios operativos (las copias del 8). */}
+            {esPrimeraDeLaPersona && (
+              <CeldaAlerta
+                alertas={fila.alertas}
+                campo="personal"
+                rowSpan={abarcaPersona}
+                className={indice === 0 ? BORDE_OPERATIVO : undefined}
+              >
+                {etiquetaPersonal}
+              </CeldaAlerta>
+            )}
 
-            <td
-              className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
-            >
-              {persona?.telefono ?? "Sin teléfono"}
-            </td>
+            {esPrimeraDeLaPersona && (
+              <td
+                className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                rowSpan={abarcaPersona}
+              >
+                {persona?.telefono ?? "Sin teléfono"}
+              </td>
+            )}
 
             {/* El resto del operativo, fusionado para toda la patrulla. */}
             {indice === 0 && (
