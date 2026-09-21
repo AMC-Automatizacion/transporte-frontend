@@ -189,7 +189,7 @@ const JornadaDiaPage = () => {
         <div className="flex flex-col gap-1">
           {/* El antetítulo dice de quién es la pantalla. En un sistema cuyo encargo nació
               del aislamiento de la información, esa línea no es adorno. */}
-          <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          <p className="page-heading-kicker font-semibold uppercase">
             DMIT Instrucción
           </p>
           <h1 className="page-heading-title">
@@ -318,9 +318,9 @@ const JornadaDiaPage = () => {
         </div>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Jornada del día
           </h2>
 
@@ -354,9 +354,8 @@ const JornadaDiaPage = () => {
           <p className="text-xs text-base-content/70">
             Las celdas en Amarillo de Alerta indican asignación logística
             pendiente; el borde marcado señala un vehículo obligatorio sin
-            conductor. Todas llevan el motivo en el texto emergente. Las
-            secciones sin acción son las de los formularios en los que su
-            departamento no participa.
+            conductor. Todas llevan el motivo en el texto emergente. Aquí solo
+            aparecen los formularios en los que su departamento participa.
           </p>
         </div>
       </div>

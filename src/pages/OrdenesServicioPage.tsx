@@ -31,6 +31,7 @@ import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import VistaPreviaOrden from "../components/ordenes/VistaPreviaOrden.tsx";
+import ModalPlantillaOrden from "../components/ordenes/ModalPlantillaOrden.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import {
@@ -89,6 +90,7 @@ const OrdenesServicioPage = () => {
   const [emitidas, setEmitidas] = useState<OrdenServicio[]>([]);
   const [cargandoEmitidas, setCargandoEmitidas] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
@@ -375,7 +377,7 @@ const OrdenesServicioPage = () => {
   return (
     <section className="app-page-shell">
       <header className="flex flex-col gap-2">
-        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+        <p className="page-heading-kicker font-semibold uppercase">
           Dirección
         </p>
         <h1 className="page-heading-title">
@@ -525,16 +527,16 @@ const OrdenesServicioPage = () => {
         </>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Operativos de la jornada
           </h2>
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
           <div className="overflow-x-auto">
-            <table className="table table-sm">
+            <table className="table table-sm table-zebra">
               <thead>
                 <tr className="text-xs uppercase tracking-wider text-base-content/70">
                   <th scope="col">Identificador</th>
@@ -566,7 +568,7 @@ const OrdenesServicioPage = () => {
                         className={
                           operativo.id === seleccionado?.id
                             ? "bg-primary/5"
-                            : "hover:bg-info/10"
+                            : "hover:bg-primary/5"
                         }
                       >
                         <td className="px-3 py-1 align-top">
@@ -654,12 +656,19 @@ const OrdenesServicioPage = () => {
       </div>
 
       {seleccionado && (
-        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
               Órdenes de {seleccionado.identificador}
             </h2>
             <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={() => setPlantillaAbierta(true)}
+              >
+                Editar plantilla
+              </button>
               <button
                 type="button"
                 className="btn btn-sm app-modules-panel-action"
@@ -696,6 +705,10 @@ const OrdenesServicioPage = () => {
             )}
           </div>
         </div>
+      )}
+
+      {plantillaAbierta && (
+        <ModalPlantillaOrden onCerrar={() => setPlantillaAbierta(false)} />
       )}
 
       <ModalConfirmacion

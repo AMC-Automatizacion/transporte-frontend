@@ -42,6 +42,18 @@ const MainLayout: FC<MainLayoutProps> = () => {
   return (
     // La clase bg-system es la contenedora del fondo con la textura de la Amc
     <div className="app-shell-frame bg-system relative overflow-hidden bg-base-200 text-base-content">
+      {/*
+        SALTAR AL CONTENIDO. Primer elemento enfocable del armazón: quien navega con teclado
+        no tiene que recorrer la barra lateral entera en cada pantalla. Solo se ve al recibir
+        el foco (`focus:not-sr-only`); en reposo es invisible y no ocupa maqueta (`sr-only`).
+        El anillo de foco se lo pone `refinamiento.css` por ser un `<a>`.
+      */}
+      <a
+        href="#contenido-principal"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-base-100 focus:px-4 focus:py-2 focus:font-semibold focus:text-base-content focus:shadow-lg"
+      >
+        Saltar al contenido
+      </a>
       <div className="app-shell-overlay pointer-events-none absolute inset-0"></div>
       <div
         className="app-shell-frame relative z-10 flex min-h-full flex-col overflow-hidden lg:grid lg:transition-[grid-template-columns] lg:duration-460 lg:ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -88,7 +100,11 @@ const MainLayout: FC<MainLayoutProps> = () => {
             isSidebarOpen={isSidebarOpen}
             onToggleSidebar={toggleSidebar}
           />
-          <main className="app-shell-main-content px-4 py-6 md:px-6 lg:px-8">
+          <main
+            id="contenido-principal"
+            tabIndex={-1}
+            className="app-shell-main-content px-4 py-6 md:px-6 lg:px-8"
+          >
             {/*
               VA EN EL MARCO PARA QUE SE VEA EN TODAS LAS PANTALLAS, y no en cada
               página. Es el sustituto de una notificación que no existe (ALV-08): si solo

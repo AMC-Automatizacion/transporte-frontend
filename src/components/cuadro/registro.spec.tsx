@@ -712,6 +712,30 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(retirar).toHaveBeenCalledWith(1);
   });
 
+  it("retira con un solo `mousedown` en la «×» (el clic junto a los <select> a veces se tragaba; 2026-09-14)", () => {
+    const retirar = vi.fn();
+    render(
+      <SelectorPersonal
+        candidatos={candidatos}
+        cargando={false}
+        agregadas={[
+          { funcionarioId: 1, nombre: "SEGOVIA MARIA", telefono: "0999999999" },
+        ]}
+        onAgregar={vi.fn()}
+        onRetirar={retirar}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // La remoción se dispara en `mousedown`, no solo en `click`: es lo que la hace fiable de un
+    // solo intento junto a los controles nativos del horario.
+    fireEvent.mouseDown(
+      screen.getByRole("button", { name: "Retirar a SEGOVIA MARIA" }),
+    );
+    expect(retirar).toHaveBeenCalledWith(1);
+  });
+
   /**
    * Y SIN TELÉFONO NO SE INVENTA UN SEPARADOR SUELTO. El maestro admite `telefono: null`
    * —lo declara `PersonaAgregada`—, y un `title` que dijera «SEGOVIA MARIA · » con el
@@ -1443,6 +1467,8 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const EN_BLANCO: ValoresOperativo = {
@@ -1457,7 +1483,6 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     tipoLibre: "",
     institucionesIds: [],
     observaciones: [],
-    cantidad: 1,
   };
 
   const COMPLETO: ValoresOperativo = {
@@ -1827,6 +1852,8 @@ describe("onValoresCambian conserva la captura de P-01", () => {
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const montar = (
@@ -1868,7 +1895,6 @@ describe("onValoresCambian conserva la captura de P-01", () => {
       tipoLibre: "",
       institucionesIds: [7],
       observaciones: ["Control restaurado"],
-      cantidad: 1,
     };
 
     montar(avisar, restaurados);
@@ -1907,16 +1933,16 @@ describe("onValoresCambian conserva la captura de P-01", () => {
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
- * GENERAR VARIOS OPERATIVOS DE UN REGISTRO. 2026-09-09.
+ * CANTIDAD DE OPERATIVOS POR PERSONA · SOLO EN EL FORMULARIO 8. 2026-09-10.
  *
- * Una persona puede atender varios operativos en el mismo turno, así que el operador puede
- * pedir N operativos —el servidor reparte el horario de la persona en N tramos—. El
- * contador se ofrece SOLO EN EL ALTA (`permiteCantidad`): editar no genera copias. Lo que
- * se prueba es la decisión, no el maquetado: que el contador aparezca solo cuando toca, que
- * arranque en 1, y que el valor elegido viaje en `onGuardar`.
+ * En el formulario que lo admite (`variosPorPersona`), cada persona asignada lleva una columna
+ * «Cantidad de operativos»: genera SUS PROPIOS N operativos independientes, con su horario
+ * dividido en N tramos. Fuera de ese formulario la columna no aparece. Se prueba la decisión:
+ * que aparezca solo cuando toca, arranque en 1, se acote a [1, 50] y avise el cambio con el id
+ * de la persona.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
-describe("generar varios operativos (cantidad)", () => {
+describe("cantidad de operativos por persona (formulario 8)", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
     puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
@@ -1925,10 +1951,12 @@ describe("generar varios operativos (cantidad)", () => {
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
+    variosPorPersona: true,
+    cantidadPorPersona: true,
   };
 
   const COMPLETO: ValoresOperativo = {
-    formularioCodigo: "PMO",
+    formularioCodigo: "INSP",
     horaInicio: "08:00",
     horaFin: "18:00",
     zonalId: 1,
@@ -1939,12 +1967,11 @@ describe("generar varios operativos (cantidad)", () => {
     tipoLibre: "",
     institucionesIds: [7],
     observaciones: [],
-    cantidad: 1,
   };
 
-  // Una persona GENERAL habilita el contador (2026-09-09). Con su horario, porque el contador
-  // vive junto a «Horario*» en la bandeja: necesita `onCambiarHorarioPersona` y una persona.
-  const UNA_GENERAL: PersonaAgregada[] = [
+  // Dos personas con su horario: en el 8 interactúan Inspector General y Técnico, y cada una
+  // lleva su propia cantidad. Con horario porque la columna vive en la bandeja con `onCambiarHorario`.
+  const DOS: PersonaAgregada[] = [
     {
       funcionarioId: 1,
       nombre: "REDROVÁN LUIS",
@@ -1952,17 +1979,27 @@ describe("generar varios operativos (cantidad)", () => {
       area: "GENERAL",
       horaInicio: "08:00",
       horaFin: "12:00",
+      cantidad: 1,
+    },
+    {
+      funcionarioId: 2,
+      nombre: "CHOEZ MARÍA",
+      telefono: null,
+      area: "TECNICO",
+      horaInicio: "09:00",
+      horaFin: "13:00",
+      cantidad: 1,
     },
   ];
 
   const montar = (
-    permiteCantidad: boolean,
-    personalAgregado: PersonaAgregada[] = UNA_GENERAL,
+    permiteCantidadPorPersona: boolean,
+    personalAgregado: PersonaAgregada[] = DOS,
   ) => {
-    const onGuardar = vi.fn();
+    const onCambiarCantidadPersona = vi.fn();
     render(
       <FormularioOperativo
-        formularioCodigo="PMO"
+        formularioCodigo="INSP"
         catalogos={catalogos}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
@@ -1972,164 +2009,101 @@ describe("generar varios operativos (cantidad)", () => {
         personalAgregado={personalAgregado}
         onAgregarPersona={vi.fn()}
         onRetirarPersona={vi.fn()}
-        // El contador de cantidad se pinta en la cabecera de la bandeja de horarios, así que
-        // esta función debe estar presente (es lo que dibuja esa cabecera).
+        // La columna de cantidad vive en la bandeja con horario, así que esta función debe estar.
         onCambiarHorarioPersona={vi.fn()}
         avisoPersonal={null}
         valoresIniciales={COMPLETO}
         bloqueado={false}
         guardando={false}
-        onGuardar={onGuardar}
-        permiteCantidad={permiteCantidad}
+        onGuardar={vi.fn()}
+        permiteCantidadPorPersona={permiteCantidadPorPersona}
+        onCambiarCantidadPersona={onCambiarCantidadPersona}
       />,
     );
-    return { onGuardar };
+    return { onCambiarCantidadPersona };
   };
 
-  it("en el alta ofrece el contador habilitado con una persona de área que multiplica", () => {
-    montar(true);
-    const contador = screen.getByLabelText("Cantidad de operativos");
-    expect(contador).toHaveValue(1);
-    expect(contador).toBeEnabled();
-  });
-
-  it("el botón + incrementa y el − decrementa la cantidad", async () => {
-    montar(true);
-    const contador = screen.getByLabelText("Cantidad de operativos");
-    const mas = screen.getByRole("button", {
-      name: "Aumentar la cantidad de operativos",
-    });
-    const menos = screen.getByRole("button", {
-      name: "Disminuir la cantidad de operativos",
-    });
-
-    await userEvent.click(mas);
-    await userEvent.click(mas);
-    expect(contador).toHaveValue(3);
-
-    await userEvent.click(menos);
-    expect(contador).toHaveValue(2);
-  });
-
-  it("en 1 el botón − está deshabilitado (no baja de uno)", () => {
+  it("en el formulario 8 cada persona tiene su cantidad, con 1 por defecto", () => {
+    // El valor vive en la lectura del contador (`[−] n [+]`), no en un input.
     montar(true);
     expect(
-      screen.getByRole("button", {
-        name: "Disminuir la cantidad de operativos",
-      }),
-    ).toBeDisabled();
-    // El + sí está disponible en 1.
+      screen.getByLabelText("Cantidad de operativos de REDROVÁN LUIS"),
+    ).toHaveTextContent("1");
     expect(
-      screen.getByRole("button", {
-        name: "Aumentar la cantidad de operativos",
-      }),
-    ).toBeEnabled();
+      screen.getByLabelText("Cantidad de operativos de CHOEZ MARÍA"),
+    ).toHaveTextContent("1");
   });
 
-  it("con dos personas, también se deshabilitan los botones", () => {
-    montar(true, [
-      ...UNA_GENERAL,
-      { funcionarioId: 9, nombre: "SUÁREZ JOSÉ", telefono: null, area: "GENERAL" },
-    ]);
-    expect(
-      screen.getByRole("button", {
-        name: "Aumentar la cantidad de operativos",
-      }),
-    ).toBeDisabled();
-  });
-
-  it("sin permiso de cantidad —edición, aporte— no se pinta el contador", () => {
-    montar(false);
-    expect(
-      screen.queryByLabelText("Cantidad de operativos"),
-    ).not.toBeInTheDocument();
-  });
-
-  it("con dos personas, el contador se deshabilita", () => {
-    montar(true, [
-      ...UNA_GENERAL,
-      { funcionarioId: 2, nombre: "CHOEZ MARÍA", telefono: null, area: "GENERAL" },
-    ]);
-    expect(screen.getByLabelText("Cantidad de operativos")).toBeDisabled();
-  });
-
-  it("con una sola persona de Instrucción, el contador se deshabilita", () => {
-    montar(true, [
-      { funcionarioId: 3, nombre: "PÉREZ ANA", telefono: null, area: "INSTRUCCION" },
-    ]);
-    expect(screen.getByLabelText("Cantidad de operativos")).toBeDisabled();
-  });
-
-  it("al deshabilitarse, la cantidad vuelve a 1 y no viaja un valor mayor", async () => {
-    // Con una persona GENERAL se sube a 3; al agregar una segunda, se deshabilita y `cantidad`
-    // debe volver a 1. Se prueba re-renderizando con dos personas tras fijar 3.
-    const { rerender } = renderFormulario(true, UNA_GENERAL);
-    fireEvent.change(screen.getByLabelText("Cantidad de operativos"), {
-      target: { value: "3" },
-    });
-    expect(screen.getByLabelText("Cantidad de operativos")).toHaveValue(3);
-
-    rerender(true, [
-      ...UNA_GENERAL,
-      { funcionarioId: 2, nombre: "CHOEZ MARÍA", telefono: null, area: "GENERAL" },
-    ]);
-
-    await vi.waitFor(() => {
-      expect(screen.getByLabelText("Cantidad de operativos")).toHaveValue(1);
-    });
-  });
-
-  it("el valor elegido viaja en el envío", async () => {
-    const { onGuardar } = montar(true);
-
-    // Reemplaza el valor de una vez —como seleccionar y teclear—, en lugar de vaciar y
-    // escribir: al vaciarse, el contador vuelve a 1 (no admite quedar en blanco), y teclear
-    // encima daría «13» en lugar de «3».
-    const contador = screen.getByLabelText("Cantidad de operativos");
-    fireEvent.change(contador, { target: { value: "3" } });
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Registrar operativo" }),
+  it("con `personalBloqueado` el personal queda en solo lectura (form 8 en edición, 2026-09-14)", () => {
+    // Al corregir un operativo del 8 no se toca el personal: sus identificadores ya están
+    // generados. La «×» de retirar queda deshabilitada; el resto del formulario no.
+    render(
+      <FormularioOperativo
+        formularioCodigo="INSP"
+        catalogos={catalogos}
+        puntos={catalogos.puntos}
+        cargandoPuntos={false}
+        onZonalElegida={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={DOS}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        onCambiarHorarioPersona={vi.fn()}
+        avisoPersonal={null}
+        valoresIniciales={COMPLETO}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+        permiteCantidadPorPersona={false}
+        personalBloqueado
+      />,
     );
 
-    await vi.waitFor(() => {
-      expect(onGuardar).toHaveBeenCalled();
-    });
-    expect(onGuardar.mock.calls.at(-1)?.[0]).toMatchObject({ cantidad: 3 });
+    expect(
+      screen.getByRole("button", { name: "Retirar a REDROVÁN LUIS" }),
+    ).toBeDisabled();
   });
 
-  // Auxiliar que expone `rerender` para probar el reajuste de cantidad al perder habilitación.
-  function renderFormulario(
-    permiteCantidad: boolean,
-    personalAgregado: PersonaAgregada[],
-  ) {
-    const props = (personal: PersonaAgregada[]) => ({
-      formularioCodigo: "PMO",
-      catalogos,
-      puntos: catalogos.puntos,
-      cargandoPuntos: false,
-      onZonalElegida: vi.fn(),
-      candidatos: [],
-      cargandoPersonal: false,
-      personalAgregado: personal,
-      onAgregarPersona: vi.fn(),
-      onRetirarPersona: vi.fn(),
-      onCambiarHorarioPersona: vi.fn(),
-      avisoPersonal: null,
-      valoresIniciales: COMPLETO,
-      bloqueado: false,
-      guardando: false,
-      onGuardar: vi.fn(),
-      permiteCantidad,
-    });
-    const util = render(<FormularioOperativo {...props(personalAgregado)} />);
-    return {
-      rerender: (permite: boolean, personal: PersonaAgregada[]) =>
-        util.rerender(
-          <FormularioOperativo {...props(personal)} permiteCantidad={permite} />,
-        ),
-    };
-  }
+  it("subir la cantidad de una persona avisa con su id y el nuevo valor", () => {
+    // REDROVÁN arranca en 1; el botón «+» avisa con el siguiente valor.
+    const { onCambiarCantidadPersona } = montar(true);
+    fireEvent.click(
+      screen.getByLabelText("Un operativo más para REDROVÁN LUIS"),
+    );
+    expect(onCambiarCantidadPersona).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("en 1 operativo no se puede bajar más: el botón «−» queda deshabilitado", () => {
+    montar(true);
+    expect(
+      screen.getByLabelText("Un operativo menos para REDROVÁN LUIS"),
+    ).toBeDisabled();
+  });
+
+  it("en 50 operativos no se puede subir más: el botón «+» queda deshabilitado", () => {
+    montar(true, [
+      {
+        funcionarioId: 1,
+        nombre: "REDROVÁN LUIS",
+        telefono: null,
+        area: "GENERAL",
+        horaInicio: "08:00",
+        horaFin: "12:00",
+        cantidad: 50,
+      },
+    ]);
+    expect(
+      screen.getByLabelText("Un operativo más para REDROVÁN LUIS"),
+    ).toBeDisabled();
+  });
+
+  it("fuera del formulario 8 no hay columna de cantidad por persona", () => {
+    montar(false);
+    expect(
+      screen.queryByLabelText(/Cantidad de operativos de/),
+    ).not.toBeInTheDocument();
+  });
 });
 
 /**
@@ -2151,6 +2125,8 @@ describe("editar el horario por persona (corrección)", () => {
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
   };
 
   const montar = (onCambiarHorarioPersona?: (

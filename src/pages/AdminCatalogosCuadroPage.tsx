@@ -479,7 +479,7 @@ const AdminCatalogosCuadroPage = () => {
   return (
     <section className="app-page-shell">
       <header className="flex flex-col gap-1">
-        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+        <p className="page-heading-kicker font-semibold uppercase">
           Administración
         </p>
         <h1 className="page-heading-title">

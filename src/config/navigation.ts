@@ -153,7 +153,11 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",
         icon: "ventanas",
-        allowedRoles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+        allowedRoles: [
+          rolUser.rolAdministrador,
+          rolUser.rolAdministradorDmip,
+          rolUser.rolAdministradorDmit,
+        ],
       },
       {
         id: "administracion-roles-auth",

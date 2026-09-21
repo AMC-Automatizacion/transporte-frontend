@@ -234,14 +234,123 @@ describe("casos 4 y 5 · la celda alertada lleva siempre su motivo", () => {
 
     const celda = container.querySelector<HTMLElement>("td.ring-error");
 
-    // FASE5 §5.3. `border` desplazaría el contenido de las celdas vecinas y dejaría la
-    // fila crítica desalineada respecto de las demás.
+    // FASE5 §5.3. La crítica se marca con `ring`, no con un `border` DE COLOR propio, que
+    // desplazaría el contenido y desalinearía la fila. El `border-t` que la celda pueda
+    // llevar es el SEPARADOR DE OPERATIVO (`BORDE_OPERATIVO` de TablaMatriz): va en todas las
+    // celdas del renglón por igual y no desalinea, así que se excluye solo el borde de color.
     expect(celda?.className).toContain("ring-1");
     expect(celda?.className).toContain("ring-inset");
-    expect(celda?.className).not.toContain("border");
+    expect(celda?.className).not.toMatch(/border-(error|warning)/);
     expect(celda).toHaveAttribute(
       "title",
       "Operativo nocturno sin conductor: impide cerrar la jornada.",
+    );
+  });
+});
+
+describe("agrupación de las copias del formulario 8", () => {
+  it("junta los operativos idénticos de una persona: identificador por fila, personal fusionado con «(n)»", () => {
+    const persona = {
+      funcionarioId: 9,
+      nombre: "SOSA JOSE",
+      telefono: null,
+      esResponsable: false,
+      horaInicio: "08:00",
+      horaFin: "12:00",
+    };
+    // Tres operativos idénticos salvo el identificador: las copias que genera el 8.
+    const comun = {
+      horario: "08H00 A 12H00",
+      personal: [persona],
+      zonales: ["DMQ"],
+      puntoEncuentro: "AMC",
+      tipoControl: "X",
+      instituciones: ["AMC"],
+      conductor: null,
+      placa: null,
+      observaciones: [],
+      estadoTransporte: "PENDIENTE" as const,
+      esNocturno: false,
+      esAdicional: false,
+      origen: null,
+      alertas: [],
+    };
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            totalOperativos: 3,
+            filas: [
+              fila({ ...comun, id: 1, identificador: "IG-001" }),
+              fila({ ...comun, id: 2, identificador: "IG-002" }),
+              fila({ ...comun, id: 3, identificador: "IG-003" }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    // Los tres identificadores, cada uno en su fila.
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IG-002")).toBeInTheDocument();
+    expect(screen.getByText("IG-003")).toBeInTheDocument();
+    // El personal aparece UNA sola vez, con el conteo de operativos del grupo.
+    const celdaPersonal = screen.getByText("SOSA JOSE (3)").closest("td");
+    expect(celdaPersonal).toBeInTheDocument();
+    // La celda fusionada va CENTRADA en el bloque (vertical y horizontal).
+    expect(celdaPersonal?.className).toContain("align-middle");
+    expect(celdaPersonal?.className).toContain("text-center");
+  });
+});
+
+describe("separación entre operativos", () => {
+  it("marca el borde superior en la primera fila del operativo, no en las de sus personas internas", () => {
+    // `fila()` trae un operativo de dos personas: la primera abre el operativo (lleva el
+    // separador `border-t`); la segunda es un renglón interno del mismo y no debe llevarlo.
+    render(
+      <TablaMatriz
+        secciones={[seccion()]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    const celdaIdentificador = screen
+      .getByText("ICNECU-001-31-JUL-2026")
+      .closest("td");
+    expect(celdaIdentificador?.className).toContain("border-t");
+
+    const celdaSegundaPersona = screen.getByText("CAMPAÑA JUAN").closest("td");
+    expect(celdaSegundaPersona?.className).not.toContain("border-t");
+  });
+
+  it("alterna la banda por operativo: el primero en gris, el segundo en blanco", () => {
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            totalOperativos: 2,
+            filas: [
+              fila({ id: 1, identificador: "OCF-001" }),
+              fila({
+                id: 2,
+                identificador: "OCF-002",
+                personal: [fila().personal[0]],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    // Primer operativo (índice par): su renglón lleva el gris de banda.
+    expect(screen.getByText("OCF-001").closest("tr")?.className).toContain(
+      "bg-base-200",
+    );
+    // Segundo operativo (índice impar): blanco, sin la clase de banda.
+    expect(screen.getByText("OCF-002").closest("tr")?.className).not.toContain(
+      "bg-base-200",
     );
   });
 });

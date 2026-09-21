@@ -462,7 +462,7 @@ export const FileInput: React.FC<FileInputProps> = ({
       />
       {nombreArchivo && (
         <label className="label py-1">
-          <span className="label-text-alt text-success text-xs">
+          <span className="label-text-alt text-base-content text-xs">
             ✓{" "}
             {nombreArchivo.length > 40
               ? `${nombreArchivo.substring(0, 40)}...`

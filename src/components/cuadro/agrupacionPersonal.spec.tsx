@@ -297,3 +297,33 @@ describe("la matriz consolidada agrupa igual", () => {
     expect(screen.getByText("OCF-002-27-AGO-2026")).toBeInTheDocument();
   });
 });
+
+describe("las copias del formulario 8 se agrupan en la lista", () => {
+  it("identificador y acción por operativo; el personal aparece una vez con «(n)»", () => {
+    // Tres operativos idénticos de la misma persona (las copias del 8): solo cambia el código.
+    const jose = persona(9, "SOSA JOSE", null);
+    const base = operativo([jose]);
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IG-001" },
+          { ...base, id: 2, identificador: "IG-002" },
+          { ...base, id: 3, identificador: "IG-003" },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={(operativoDeLaFila) => (
+          <button type="button">Editar {operativoDeLaFila.identificador}</button>
+        )}
+      />,
+    );
+
+    // Los tres identificadores, cada uno en su fila.
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IG-002")).toBeInTheDocument();
+    expect(screen.getByText("IG-003")).toBeInTheDocument();
+    // El personal, fusionado, una sola vez y con el conteo del grupo.
+    expect(screen.getByText("SOSA JOSE (3)")).toBeInTheDocument();
+    // La acción se conserva POR operativo: tres botones de editar.
+    expect(screen.getAllByRole("button", { name: /Editar/ })).toHaveLength(3);
+  });
+});

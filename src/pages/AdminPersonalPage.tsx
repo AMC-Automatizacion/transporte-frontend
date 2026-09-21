@@ -35,6 +35,7 @@ import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx"
 import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
+import MatrizCobertura from "../components/personal/MatrizCobertura.tsx";
 import {
   partirNombre,
   type FilaDirectorio,
@@ -546,7 +547,7 @@ const AdminPersonalPage = () => {
   return (
     <section className="app-page-shell">
       <header className="flex flex-col gap-1">
-        <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+        <p className="page-heading-kicker font-semibold uppercase">
           Administración
         </p>
         <h1 className="page-heading-title">
@@ -567,9 +568,9 @@ const AdminPersonalPage = () => {
         </div>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Maestro de personal
           </h2>
 
@@ -724,6 +725,15 @@ const AdminPersonalPage = () => {
           )}
         </div>
       </div>
+
+      {/*
+        COBERTURA POR TURNOS · SOLO INSTRUCCIÓN. Se monta únicamente cuando quien entró
+        gestiona el área de Instrucción, así que la vista de Inspección (DMIP) no cambia.
+        Adapta el Excel «COBERTURA POR TURNOS» a la pantalla, reutilizando el maestro.
+      */}
+      {areasQueGestiona.includes("INSTRUCCION" as AreaPersonal) && (
+        <MatrizCobertura />
+      )}
 
       {/*
         LA VENTANA DEL ALTA. Va aquí y no dentro del panel: es del alta, no del maestro.

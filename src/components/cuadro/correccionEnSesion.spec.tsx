@@ -68,7 +68,6 @@ const VALORES: ValoresOperativo = {
   tipoLibre: "",
   institucionesIds: [] as number[],
   observaciones: [],
-  cantidad: 1,
 };
 
 /**

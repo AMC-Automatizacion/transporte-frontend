@@ -12,11 +12,22 @@
  *
  * SIN AUTOSERVICIO DEL FUNCIONARIO desde el 2026-09-10: al retirarse el rol FUNCIONARIO se
  * eliminó P-06 «Mis órdenes» y con ella `consultarMias` y `descargarOrden`. Las órdenes se
- * siguen emitiendo desde la Dirección (P-05); la entrega individual ya no pasa por la app.
+ * siguen emitiendo desde la Dirección (P-05).
+ *
+ * LA VISTA DEL PDF VUELVE, PERO PARA LA DIRECCIÓN (2026-09-15). Desde P-05 se puede ver el
+ * PDF de una orden en formato **memorando** (`verOrdenMemorando`): enumera los operativos
+ * de esa persona en su jornada, sigue siendo solo de ELLA (RN-51). No es autoservicio del
+ * funcionario: la genera y la revisa quien emite.
  */
 
 import httpClient from "../api/httpClient";
-import type { Matriz, OrdenServicio } from "../interfaces/Documento";
+import type {
+  Apartado,
+  DatosMemorando,
+  EditablesMemorando,
+  Matriz,
+  OrdenServicio,
+} from "../interfaces/Documento";
 
 /** `GET /matriz/:fecha`. Solo la Dirección (RN-48). */
 const consultarMatriz = async (fecha: string): Promise<Matriz> => {
@@ -52,9 +63,63 @@ const consultarOrdenesDeOperativo = async (
   return data;
 };
 
+/**
+ * `GET /ordenes-servicio/:codigo/memorando`. El PDF de la orden en formato memorando, para
+ * que la Dirección lo vea desde P-05. Solo DIRECTOR (lo hace cumplir el servidor).
+ */
+const verOrdenMemorando = async (codigo: string): Promise<Blob> => {
+  const { data } = await httpClient.get<Blob>(
+    `/ordenes-servicio/${codigo}/memorando`,
+    { responseType: "blob" },
+  );
+  return data;
+};
+
+/** `GET …/memorando/datos`. Lo que el editor precarga (sistema + valores por omisión). */
+const obtenerDatosMemorando = async (
+  codigo: string,
+): Promise<DatosMemorando> => {
+  const { data } = await httpClient.get<DatosMemorando>(
+    `/ordenes-servicio/${codigo}/memorando/datos`,
+  );
+  return data;
+};
+
+/** `POST …/memorando`. El PDF con lo que la Dirección completó en el editor. */
+const generarMemorandoEditado = async (
+  codigo: string,
+  editables: EditablesMemorando,
+): Promise<Blob> => {
+  const { data } = await httpClient.post<Blob>(
+    `/ordenes-servicio/${codigo}/memorando`,
+    editables,
+    { responseType: "blob" },
+  );
+  return data;
+};
+
+/** `GET /plantilla-orden`. La plantilla compartida (apartados). Solo Dirección. */
+const obtenerPlantilla = async (): Promise<Apartado[]> => {
+  const { data } = await httpClient.get<Apartado[]>("/plantilla-orden");
+  return data;
+};
+
+/** `PUT /plantilla-orden`. Guarda la plantilla; se aplica a todas las órdenes futuras. */
+const guardarPlantilla = async (apartados: Apartado[]): Promise<Apartado[]> => {
+  const { data } = await httpClient.put<Apartado[]>("/plantilla-orden", {
+    apartados,
+  });
+  return data;
+};
+
 export const DocumentoService = {
   consultarMatriz,
   exportarMatriz,
   emitirOrdenes,
   consultarOrdenesDeOperativo,
+  verOrdenMemorando,
+  obtenerDatosMemorando,
+  generarMemorandoEditado,
+  obtenerPlantilla,
+  guardarPlantilla,
 };

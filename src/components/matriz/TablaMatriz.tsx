@@ -35,6 +35,33 @@ import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
+import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+
+/**
+ * Clave de fusión de las copias del formulario 8: los operativos de UNA sola persona que son
+ * idénticos salvo el identificador se agrupan. `null` = no se agrupa (más de una persona).
+ * Se comparan TODOS los campos que se fusionan, para que la celda combinada nunca mienta.
+ */
+const claveDeFusion = (fila: FilaMatriz): string | null => {
+  if (fila.personal.length !== 1) return null;
+  const persona = fila.personal[0];
+  return JSON.stringify([
+    persona.funcionarioId,
+    persona.horaInicio,
+    persona.horaFin,
+    fila.horario,
+    fila.esNocturno,
+    fila.esAdicional,
+    fila.zonales,
+    fila.puntoEncuentro,
+    fila.tipoControl,
+    fila.instituciones,
+    fila.conductor,
+    fila.placa,
+    fila.estadoTransporte,
+    fila.observaciones,
+  ]);
+};
 
 /** Las once columnas de FASE5 §4.3, en su orden. */
 const COLUMNAS = [
@@ -52,6 +79,19 @@ const COLUMNAS = [
   "Observaciones",
 ];
 
+/*
+  BORDE QUE SEPARA UN OPERATIVO DEL ANTERIOR. 2026-09-14, a petición del negocio: cuando un
+  operativo ocupa varios renglones (uno por persona), la línea entre operativos se leía igual
+  que la línea entre las personas de un mismo operativo y no se distinguía dónde empezaba uno y
+  terminaba otro. Se marca el borde SUPERIOR de la PRIMERA fila de cada operativo —la única que
+  tiene celda en las doce columnas—, así el divisor cruza toda la tabla; la línea interna entre
+  personas queda solo bajo Personal y Teléfono (las demás columnas van con `rowSpan`), y por
+  contraste el corte de operativo se ve de un vistazo. daisyUI usa `border-collapse: separate`,
+  así que este borde de celda no colapsa con el de abajo. `border-t` y `border-base-300` son del
+  inventario (regla 1); es más marcado que la línea interna, que va en `base-300` al 62 %.
+*/
+const BORDE_OPERATIVO = "border-t border-base-300";
+
 type TablaMatrizProps = {
   secciones: SeccionMatriz[];
   mensajeVacio: string;
@@ -64,6 +104,13 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
    * es que la página entera se desplace en horizontal y arrastre la navegación con ella.
    */
   <div className="overflow-x-auto">
+    {/*
+      SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
+      VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
+      operativos seguidos podían salir del mismo gris—. La banda se pinta POR OPERATIVO en
+      `Fila` (2026-09-14, a petición del negocio): gris y blanco alternos por operativo, para
+      que cada uno se lea como un bloque distinto. Ver la banda en `Seccion`/`Fila`.
+    */}
     <table className="table table-sm">
       <thead>
         <tr className="text-xs uppercase tracking-wider text-base-content/70">
@@ -122,12 +169,26 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
       />
     )}
 
-    {seccion.filas.map((fila) => (
-      <Fila
-        key={fila.id}
-        fila={fila}
-      />
-    ))}
+    {/*
+      AGRUPACIÓN DEL FORMULARIO 8 + BANDA POR OPERATIVO. Las copias del 8 (varios operativos
+      idénticos de una persona) se juntan en un grupo; los demás operativos quedan en grupos de
+      uno. La banda alterna por GRUPO —el grupo entero es un bloque—, reiniciando en cada sección.
+    */}
+    {agruparConsecutivos(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+      grupo.length === 1 ? (
+        <Fila
+          key={grupo[0].id}
+          fila={grupo[0]}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ) : (
+        <GrupoForm8
+          key={grupo[0].id}
+          filas={grupo}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ),
+    )}
   </>
 );
 
@@ -149,7 +210,10 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
  * marcado queda idéntico al de antes de este cambio.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
-const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
+const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
+  fila,
+  bandaGris,
+}) => {
   const personas =
     fila.personal.length > 0
       ? fila.personal
@@ -182,85 +246,99 @@ const Fila: FC<{ fila: FilaMatriz }> = ({ fila }) => {
 
   return (
     <>
-      {personas.map((persona, indice) => (
-        <tr
-          key={persona.funcionarioId || "sin-personal"}
-          className="hover:bg-info/10"
-        >
-          {indice === 0 && (
-            <td
-              className="px-3 py-1 align-top font-mono text-xs font-semibold"
-              rowSpan={abarca}
-            >
-              {fila.identificador}
-            </td>
-          )}
-          {horarioPorPersona ? (
-            <td className="px-3 py-1 align-top">
-              {comoHorario(persona.horaInicio, persona.horaFin)}
-              {indice === 0 && fila.esNocturno && (
-                <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
-              )}
-            </td>
-          ) : (
-            indice === 0 && (
+      {personas.map((persona, indice) => {
+        // Solo la primera fila del operativo lleva el borde de separación (regla arriba).
+        const borde = indice === 0 ? ` ${BORDE_OPERATIVO}` : "";
+
+        return (
+          <tr
+            key={persona.funcionarioId || "sin-personal"}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {indice === 0 && (
               <td
-                className="px-3 py-1 align-top"
+                className={`px-3 py-1 align-top font-mono text-xs font-semibold${borde}`}
                 rowSpan={abarca}
               >
-                {fila.horario}
-                {fila.esNocturno && (
+                {fila.identificador}
+              </td>
+            )}
+            {horarioPorPersona ? (
+              <td className={`px-3 py-1 align-top${borde}`}>
+                {comoHorario(persona.horaInicio, persona.horaFin)}
+                {indice === 0 && fila.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">
                     Nocturno
                   </span>
                 )}
               </td>
-            )
-          )}
+            ) : (
+              indice === 0 && (
+                <td
+                  className={`px-3 py-1 align-top${borde}`}
+                  rowSpan={abarca}
+                >
+                  {fila.horario}
+                  {fila.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
+            )}
 
-          {/*
-            LA CELDA DE PERSONAL NO LLEVA `rowSpan`: es la que se parte.
-            Conserva su `CeldaAlerta` porque ALV-01 se emite cuando NO hay nadie, y
-            entonces hay un solo renglón. El responsable se sigue distinguiendo.
-          */}
-          <CeldaAlerta
-            alertas={fila.alertas}
-            campo="personal"
-          >
-            {persona.nombre
-              ? persona.esResponsable
-                ? `${persona.nombre} (R)`
-                : persona.nombre
-              : null}
-          </CeldaAlerta>
+            {/*
+              LA CELDA DE PERSONAL NO LLEVA `rowSpan`: es la que se parte.
+              Conserva su `CeldaAlerta` porque ALV-01 se emite cuando NO hay nadie, y
+              entonces hay un solo renglón. El responsable se sigue distinguiendo.
+            */}
+            <CeldaAlerta
+              alertas={fila.alertas}
+              campo="personal"
+              className={indice === 0 ? BORDE_OPERATIVO : undefined}
+            >
+              {persona.nombre
+                ? persona.esResponsable
+                  ? `${persona.nombre} (R)`
+                  : persona.nombre
+                : null}
+            </CeldaAlerta>
 
-          {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
-          <td className="px-3 py-1 align-top whitespace-nowrap font-mono text-xs">
-            {persona.nombre
-              ? (persona.telefono ?? "Sin teléfono")
-              : ""}
-          </td>
+            {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
+            <td
+              className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${borde}`}
+            >
+              {persona.nombre ? (persona.telefono ?? "Sin teléfono") : ""}
+            </td>
 
-          {indice === 0 && (
-            <RestoDeLaFila
-              fila={fila}
-              abarca={abarca}
-            />
-          )}
-        </tr>
-      ))}
+            {indice === 0 && (
+              <RestoDeLaFila
+                fila={fila}
+                abarca={abarca}
+              />
+            )}
+          </tr>
+        );
+      })}
     </>
   );
 };
 
-/** Lo que es del operativo y no de la persona: una celda que abarca los renglones. */
-const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
-  fila,
-  abarca,
-}) => (
+/*
+  Lo que es del operativo y no de la persona: una celda que abarca los renglones. Solo se
+  pinta en la PRIMERA fila del operativo, así que todas sus celdas llevan el borde superior
+  de separación (`BORDE_OPERATIVO`) para que el divisor cruce también estas columnas.
+*/
+const RestoDeLaFila: FC<{
+  fila: FilaMatriz;
+  abarca?: number;
+  /** Centra las celdas: los grupos del 8 las fusionan y el dato va centrado en el bloque. */
+  centrado?: boolean;
+}> = ({ fila, abarca, centrado }) => (
   <>
     <td
-      className="px-3 py-1 align-top"
+      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
       {fila.zonales.join(", ")}
@@ -270,6 +348,8 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       alertas={fila.alertas}
       campo="puntoEncuentro"
       rowSpan={abarca}
+      className={BORDE_OPERATIVO}
+      centrado={centrado}
     >
       {fila.puntoEncuentro || null}
     </CeldaAlerta>
@@ -278,12 +358,14 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       alertas={fila.alertas}
       campo="tipoControl"
       rowSpan={abarca}
+      className={BORDE_OPERATIVO}
+      centrado={centrado}
     >
       {fila.tipoControl || null}
     </CeldaAlerta>
 
     <td
-      className="px-3 py-1 align-top"
+      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
       {fila.instituciones.join(", ")}
@@ -293,6 +375,8 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       alertas={fila.alertas}
       campo="conductor"
       rowSpan={abarca}
+      className={BORDE_OPERATIVO}
+      centrado={centrado}
     >
       {fila.conductor}
     </CeldaAlerta>
@@ -301,12 +385,14 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       alertas={fila.alertas}
       campo="placa"
       rowSpan={abarca}
+      className={BORDE_OPERATIVO}
+      centrado={centrado}
     >
       {fila.placa}
     </CeldaAlerta>
 
     <td
-      className="px-3 py-1 align-top"
+      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
       <span
@@ -318,12 +404,16 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
       </span>
     </td>
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="observaciones"
+    {/*
+      OBSERVACIONES SIN ALERTA (2026-09-14). Ya no es `CeldaAlerta`: la única alerta que tenía
+      —ALV-05, «este operativo no tiene ninguna nota»— se retiró por ruido a petición del
+      negocio, así que cuando no hay notas la celda queda VACÍA (ni «—» ni mensaje ni el
+      Amarillo de Alerta). Notas independientes (bitácora, 2026-09-09): cada una en su renglón.
+    */}
+    <td
+      className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
-      {/* Notas independientes (bitácora, 2026-09-09): cada una en su renglón, separadas. */}
       {fila.observaciones.length > 0
         ? fila.observaciones.map((texto, indice) => (
             <div
@@ -336,8 +426,85 @@ const RestoDeLaFila: FC<{ fila: FilaMatriz; abarca?: number }> = ({
             </div>
           ))
         : null}
-    </CeldaAlerta>
+    </td>
   </>
 );
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COPIAS DEL FORMULARIO 8, AGRUPADAS. 2026-09-14, a petición del negocio.
+ *
+ * El 8 genera N operativos idénticos de UNA persona (solo cambia el identificador). Se pintan
+ * como UN bloque: el IDENTIFICADOR baja a la fila de cada operativo (IG-002, IG-003…) y TODO lo
+ * demás se fusiona en una celda que abarca el grupo (`rowSpan`), con el personal mostrando
+ * «Nombre (n)». Reutiliza `RestoDeLaFila` para las columnas del operativo; el borde superior de
+ * separación va en la PRIMERA fila del grupo, como en `Fila`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
+  filas,
+  bandaGris,
+}) => {
+  const cabeza = filas[0];
+  const persona = cabeza.personal[0];
+  const total = filas.length;
+  const nombreConConteo = `${persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre} (${total})`;
+
+  return (
+    <>
+      {filas.map((fila, indice) => (
+        <tr
+          key={fila.id}
+          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+        >
+          {/* El identificador NO se fusiona: una fila por operativo. Borde solo en la primera. */}
+          <td
+            className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+          >
+            {fila.identificador}
+          </td>
+
+          {/* Todo lo demás se fusiona en la primera fila, abarca el grupo y va CENTRADO. */}
+          {indice === 0 && (
+            <>
+              <td
+                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                rowSpan={total}
+              >
+                {cabeza.horario}
+                {cabeza.esNocturno && (
+                  <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+                )}
+              </td>
+
+              <CeldaAlerta
+                alertas={cabeza.alertas}
+                campo="personal"
+                rowSpan={total}
+                className={BORDE_OPERATIVO}
+                centrado
+              >
+                {nombreConConteo}
+              </CeldaAlerta>
+
+              <td
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs ${BORDE_OPERATIVO}`}
+                rowSpan={total}
+              >
+                {persona.telefono ?? "Sin teléfono"}
+              </td>
+
+              <RestoDeLaFila
+                fila={cabeza}
+                abarca={total}
+                centrado
+              />
+            </>
+          )}
+        </tr>
+      ))}
+    </>
+  );
+};
 
 export default TablaMatriz;

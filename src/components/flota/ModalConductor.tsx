@@ -34,6 +34,7 @@ import type { FC } from "react";
 import MarcoModal from "../common/MarcoModal.tsx";
 
 import { SelectInput, TextInput } from "../forms/FormikField.tsx";
+import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaConductor } from "../../config/validationSchemas.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
 
@@ -148,6 +149,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
           onSubmit={onGuardar}
         >
           <Form className="flex flex-col gap-3">
+            <EnfocarPrimerError />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {esAlta ? (
                 <Field

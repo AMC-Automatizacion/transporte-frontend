@@ -44,6 +44,18 @@ type CeldaAlertaProps = {
    * persona de las que sí— siguen emitiendo exactamente el mismo `<td>` que antes.
    */
   rowSpan?: number;
+  /**
+   * Clases extra para el `<td>`. Sin valor por omisión: quien no la pasa emite exactamente
+   * el mismo marcado que antes. La usa la matriz para marcar el borde superior de la primera
+   * fila de cada operativo (`border-t border-base-300`), y así separar un operativo del otro.
+   */
+  className?: string;
+  /**
+   * Centra el contenido (vertical y horizontal) en vez de alinearlo arriba a la izquierda.
+   * Lo usan los grupos de copias del formulario 8: su celda fusionada abarca varios renglones
+   * y el dato queda centrado en el bloque, como una celda combinada de Excel (2026-09-14).
+   */
+  centrado?: boolean;
 };
 
 const CeldaAlerta: FC<CeldaAlertaProps> = ({
@@ -51,14 +63,17 @@ const CeldaAlerta: FC<CeldaAlertaProps> = ({
   campo,
   children,
   rowSpan,
+  className,
+  centrado,
 }) => {
   const clase = claseDeAlerta(alertas, campo);
   const texto = textoDeAlerta(alertas, campo);
   const vacia = children === null || children === undefined || children === "";
+  const alineacion = centrado ? "align-middle text-center" : "align-top";
 
   return (
     <td
-      className={`px-2 py-1 align-top ${clase}`}
+      className={`px-2 py-1 ${alineacion} ${clase}${className ? ` ${className}` : ""}`}
       title={texto || undefined}
       rowSpan={rowSpan}
     >

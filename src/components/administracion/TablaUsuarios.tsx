@@ -50,7 +50,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
   nombreDe,
 }) => (
   <div className="overflow-x-auto">
-    <table className="table table-sm">
+    <table className="table table-sm table-zebra">
       <thead>
         <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Nombre</th>
@@ -78,7 +78,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
           usuarios.map((usuario) => (
             <tr
               key={usuario.id}
-              className={usuario.activo ? "hover:bg-info/10" : "opacity-60"}
+              className={usuario.activo ? "hover:bg-primary/5" : "opacity-60"}
             >
               <td className="px-3 py-2 align-top font-medium">
                 {usuario.nombre}

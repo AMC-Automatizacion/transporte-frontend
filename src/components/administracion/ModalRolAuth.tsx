@@ -92,6 +92,35 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
       titulo={
         esAlta ? "Nueva correspondencia" : `Editar correspondencia ${rolAuth.idAuth}`
       }
+      /* Botones al pie persistente (ver `MarcoModal`): quedan siempre a la vista. */
+      pie={
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onCancelar}
+            disabled={guardando}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              onGuardar({
+                idAuth: esAlta ? identificador : rolAuth.idAuth,
+                nombreAuth: nombreAuth.trim(),
+                // `puedeGuardar` ya exige un rol elegido: aquí `rol` nunca está vacío.
+                rol: rol as RolDepartamental,
+                activo,
+              })
+            }
+            disabled={guardando || !puedeGuardar}
+          >
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        </div>
+      }
     >
         <p className="mb-4 text-xs text-base-content/70">
           Declara a qué rol del Cuadro de Colores corresponde un rol de Auth
@@ -210,34 +239,6 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
               </label>
             </div>
           )}
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onCancelar}
-            disabled={guardando}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() =>
-              onGuardar({
-                idAuth: esAlta ? identificador : rolAuth.idAuth,
-                nombreAuth: nombreAuth.trim(),
-                // `puedeGuardar` ya exige que se haya elegido uno: el botón está apagado
-                // mientras `rol` esté vacío, así que aquí nunca lo está.
-                rol: rol as RolDepartamental,
-                activo,
-              })
-            }
-            disabled={guardando || !puedeGuardar}
-          >
-            {guardando ? "Guardando…" : "Guardar"}
-          </button>
         </div>
     </MarcoModal>
   );

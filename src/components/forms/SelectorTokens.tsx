@@ -242,7 +242,11 @@ const SelectorTokens = <T extends OpcionToken>({
                 aria-label={`Quitar ${etiquetaLarga(opcion)}`}
                 disabled={deshabilitado}
                 onClick={() => quitar(opcion.id)}
-                className="btn btn-ghost btn-xs"
+                /*
+                  `btn-sm` y no `btn-xs`: mismo criterio de área táctil (D-9) que la «×» de
+                  `SelectorPersonal`, para que los dos multiselección hermanos coincidan.
+                */
+                className="btn btn-ghost btn-sm"
               >
                 ×
               </button>
@@ -257,7 +261,7 @@ const SelectorTokens = <T extends OpcionToken>({
           {resumido && (
             <button
               type="button"
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-sm"
               onClick={() => setExpandido(true)}
             >
               +{ocultas}
@@ -266,7 +270,7 @@ const SelectorTokens = <T extends OpcionToken>({
           {expandido && elegidas.length > TOPE_VISIBLE && (
             <button
               type="button"
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-sm"
               onClick={() => setExpandido(false)}
             >
               Resumir

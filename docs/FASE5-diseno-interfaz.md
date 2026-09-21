@@ -50,25 +50,43 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 > —regla de marca de cajas rectas—, y el gris de Tailwind salió de la interfaz el 21-AGO en favor
 > del token del tema, que sí cumple contraste en tema oscuro. El estado vacío nunca fue cursivo.
 >
+> **Actualizado el 2026-09-14 para heredar el diseño de `instruccion-frontend`:** paneles y
+> sidebar vuelven a `rounded-3xl` (esquinas redondeadas). El contenedor de página (`.app-page-shell`)
+> pasa a **ancho completo** (`max-width: none`): las pantallas aprovechan todo el espacio disponible
+> del área de contenido, sin margen lateral muerto en pantallas anchas. Las tablas suman
+> **`table-zebra`** (filas alternas) y el paso del cursor pasa de
+> `hover:bg-info/10` a **`hover:bg-primary/5`**. Y los botones de color quedan **planos** —sin la
+> sombra propia que añadía `refinamiento.css`—, como los de instruccion; se conserva el contorno
+> del secundario y el realce del ghost para no perder contraste. Todo del mismo sistema AMC.
+>
 > **Esta tabla es la fuente de verdad de la regla 1 de `CLAUDE.md`** —«no se introducen clases
 > nuevas»—, así que mantenerla al día no es cortesía: si miente, la regla no se puede cumplir.
+>
+> **TIPOGRAFÍA CENTRALIZADA EN TOKENS (2026-09-15).** El peso, el interlineado y la interletra
+> de toda la jerarquía —títulos, antetítulos, encabezados de sección, cabeceras de tabla,
+> etiquetas, botones y distintivos— salen de un solo bloque de variables en `refinamiento.css`
+> (`--app-peso-*`, `--app-interlineado-*`, `--app-tracking-*`, `--app-titulo-pagina`), no de
+> literales repetidos ni de utilidades por componente. Por eso las clases de antetítulo y título
+> de sección de arriba **ya no llevan `tracking-[0.18em]`**: la interletra la pone el token. La
+> familia (Montserrat) y los tamaños de la maqueta densa no se tocan; el tope de peso sigue en 600.
 
 | Elemento | Clases exactas del proyecto |
 |---|---|
-| Contenedor de página | `app-page-shell` — rejilla, ancho completo hasta **110rem** y centrada |
-| Antetítulo | `page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]` |
+| Contenedor de página | `app-page-shell` — rejilla, ancho completo hasta **80rem** y centrada (heredado de instruccion, 2026-09-14) |
+| Antetítulo | `page-heading-kicker font-semibold uppercase` — el tamaño (11px, eyebrow) lo fija el token `--app-antetitulo` en `refinamiento.css`, no una utilidad en línea |
 | Título de página | `page-heading-title` |
 | Subtítulo | `page-heading-subtitle` |
-| Panel de datos | `app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]` |
+| Panel de datos | `app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]` |
 | Cabecera de sección | `app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between` |
-| Título de sección | `app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95` |
+| Título de sección | `app-section-heading text-sm font-semibold uppercase text-primary/95` |
 | Cuerpo del panel | `app-data-panel-body px-2 pb-4 pt-2 md:px-4` |
 | Rejilla de tarjetas | `grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3` — órdenes en P-06, zonales en P-08 |
 | Tarjeta | `rounded-md border border-base-300 bg-base-100 p-4` — `p-3` cuando va **dentro** de un panel |
-| Tabla | `table table-sm w-full text-sm` |
+| Tabla | `table table-sm table-zebra w-full text-sm` |
+| Tabla de operativos (matriz P-04, jornada P-13, registro P-01, mis operativos P-02) | `table table-sm` **sin `table-zebra`** — la banda se pinta POR OPERATIVO (o por GRUPO del 8), no por `<tr>` (2026-09-14). Un operativo ocupa varios renglones (uno por persona, o las copias agrupadas del 8); `table-zebra` los rayaba a ellos y el bloque salía a dos tonos. Se alterna `bg-base-200` (impares en blanco, sin clase) según el índice del operativo/grupo. En la matriz y la jornada, además, `border-t border-base-300` en la primera fila hace de separador |
 | Encabezado de tabla | `text-xs uppercase tracking-wider text-base-content/70` |
 | Fila de filtros | `input input-bordered input-xs w-full font-normal normal-case` |
-| Fila con paso del cursor | `hover:bg-info/10` |
+| Fila con paso del cursor | `hover:bg-primary/5` |
 | Fila seleccionada | `bg-primary/5` |
 | Buscador | `input input-bordered input-sm w-full sm:max-w-md` |
 | Botón principal | `btn btn-primary btn-sm` |
@@ -425,7 +443,7 @@ Cada mockup indica las clases exactas del proyecto que se emplean. No hay ningun
 | Zona | Composición |
 |---|---|
 | Contenedor | `app-page-shell` |
-| Antetítulo | `<p class="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">` con la dirección y rama del usuario |
+| Antetítulo | `<p class="page-heading-kicker font-semibold uppercase">` con la dirección y rama del usuario |
 | Título | `<h1 class="page-heading-title text-2xl font-bold">Registro de operativo</h1>` |
 | Subtítulo | `<p class="page-heading-subtitle text-sm">` con la fecha del cuadro y el número de semana |
 | Aviso de ventana | `alert alert-info` cuando está abierta, `alert alert-error` cuando está cerrada |
@@ -436,7 +454,7 @@ Cada mockup indica las clases exactas del proyecto que se emplean. No hay ningun
 |---|---|
 | Panel | `app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]` |
 | Cabecera | `app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between` |
-| Título de sección | `app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95` |
+| Título de sección | `app-section-heading text-sm font-semibold uppercase text-primary/95` |
 | Datos calculados | Tres `badge badge-ghost badge-sm` con semana, identificador y fecha. **No son campos**: son información de solo lectura, conforme a RN-06 y RN-09 |
 | Cuerpo | `px-6 py-5` con rejilla `grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` |
 
@@ -476,7 +494,7 @@ Es la pantalla donde el diseño expresa visualmente una regla de negocio. El con
 |---|---|
 | Fila de banner | `<tr>` con `<td colSpan>` y `style` con el color de fondo recibido del backend. Texto `text-xs font-bold uppercase tracking-[0.1em]` |
 | Cabecera de columnas | `text-xs uppercase tracking-wider text-gray-500` |
-| Fila de datos | `hover:bg-info/10` |
+| Fila de datos | `hover:bg-primary/5` |
 | Celda con alerta | `bg-warning/25 font-semibold` más `title` con el motivo |
 | Celda con alerta crítica | `bg-warning/25 font-semibold ring-1 ring-error ring-inset` |
 | Fila de evidencia | `<tr>` con `bg-error/10 text-sm italic` y el mensaje de formulario no ingresado |

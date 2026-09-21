@@ -140,3 +140,52 @@ export interface OrdenServicio {
   fechaJornada: string;
   datoAislado: DatoAislado;
 }
+
+/** Un operativo de la persona, como se lista en el apartado cuarto del memorando. */
+export interface OperativoDeMemorando {
+  identificador: string;
+  horario: string;
+  zonal: string;
+}
+
+/** Cómo se pinta el contenido de un apartado de la plantilla. */
+export type TipoApartado = "texto" | "lista" | "campos" | "operativos";
+
+/** Un apartado de la plantilla de la orden de servicio. */
+export interface Apartado {
+  id: string;
+  titulo: string;
+  tipo: TipoApartado;
+  contenido: string;
+}
+
+/** Los datos base del memorando que el editor precarga (`GET …/memorando/datos`). */
+export interface DatosMemorando {
+  numeroMemorando: string;
+  ciudadFecha: string;
+  para: { nombre: string; cargo: string; dependencia: string };
+  numeroOrden: string;
+  fechaEmision: string;
+  direccionResponsable: string;
+  operativos: OperativoDeMemorando[];
+  firmante: { nombre: string; cargo: string; dependencia: string };
+  nut: string;
+  elaboradoPor: string;
+  siglasUnidad: string;
+  apartados: Apartado[];
+}
+
+/** Lo que el editor por-orden envía (`POST …/memorando`). Solo huecos; los textos van en la plantilla. */
+export interface EditablesMemorando {
+  numeroMemorando?: string;
+  numeroOrden?: string;
+  nut?: string;
+  paraCargo?: string;
+  paraDependencia?: string;
+  direccionResponsable?: string;
+  firmanteNombre?: string;
+  firmanteCargo?: string;
+  firmanteDependencia?: string;
+  elaboradoPor?: string;
+  siglasUnidad?: string;
+}

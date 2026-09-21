@@ -686,9 +686,11 @@ const CuadroRegistroPage = () => {
         // El teléfono lo resuelve el servidor al asignar (RN-34): aquí todavía no se
         // conoce, y **no se inventa**.
         telefono: null,
-        // El área decide si se puede generar VARIOS operativos (2026-09-09): una sola persona
-        // de Inspector General, Técnico u Operativos habilita el contador.
+        // El área se conserva para mostrarla/filtrarla (ya no gobierna la cantidad).
         area: persona.area,
+        // Cantidad de operativos por persona (2026-09-10): arranca en 1. Solo el formulario 8
+        // la deja subir; cada persona genera sus propios N operativos independientes.
+        cantidad: 1,
         // DEFAULT-FROM-FIRST: el turno arranca heredando el de la primera asignada; la
         // primera queda vacía = «Operativo». Editable después en la bandeja.
         ...turnoDePrimera(actuales),
@@ -717,6 +719,24 @@ const CuadroRegistroPage = () => {
                 horaInicio: horaInicio || undefined,
                 horaFin: horaFin || undefined,
               }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
+
+  /**
+   * Fija la cantidad de operativos de una persona (2026-09-10). Solo en el formulario 8:
+   * cada persona genera sus propios N operativos independientes, con su horario dividido en N.
+   * Se acota a [1, 50]; el servidor reafirma el tope por persona.
+   */
+  const cambiarCantidadPersona = useCallback(
+    (funcionarioId: number, cantidad: number) => {
+      setPersonalAgregado((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? { ...persona, cantidad }
             : persona,
         ),
       );
@@ -948,16 +968,24 @@ const CuadroRegistroPage = () => {
             funcionarioId: persona.funcionarioId,
             horaInicio: persona.horaInicio || undefined,
             horaFin: persona.horaFin || undefined,
+            // CANTIDAD POR PERSONA (2026-09-10), solo en el formulario 8: cada persona genera
+            // SUS PROPIOS N operativos independientes, con su horario dividido en N. Solo viaja
+            // cuando es >1, para no ensuciar el resto; el servidor lo exige atado al formulario.
+            cantidad: (persona.cantidad ?? 1) > 1 ? persona.cantidad : undefined,
           })),
           observaciones: valores.observaciones || undefined,
-          // VARIOS OPERATIVOS DE UN REGISTRO (2026-09-09). Una persona puede atender varios
-          // en el mismo turno: el servidor genera N copias idénticas con identificadores
-          // consecutivos. Por defecto 1; solo viaja cuando se pidieron más.
-          cantidad: valores.cantidad > 1 ? valores.cantidad : undefined,
         });
 
         const ultimo = operativo;
-        const generados = valores.cantidad > 1 ? valores.cantidad : 1;
+        // Cuántos operativos se generaron. En el formulario 8, la SUMA de las cantidades por
+        // persona (cada persona genera sus propios N); en el resto, uno solo con todo el
+        // personal. Con más de uno, el servidor devuelve solo el PRIMERO.
+        const generados = catalogos.catalogos?.variosPorPersona
+          ? personalAgregado.reduce(
+              (suma, persona) => suma + (persona.cantidad ?? 1),
+              0,
+            )
+          : 1;
 
         // CON UNO SOLO, ARRIBA Y SIN VOLVER A CONSULTAR: el servidor devuelve el operativo
         // completo y anteponerlo es lo que hace que quien encadena registros vea el suyo sin
@@ -974,7 +1002,7 @@ const CuadroRegistroPage = () => {
         // identificador —los demás son consecutivos— para que se sepa de dónde arranca el lote.
         const registrado =
           generados > 1
-            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: el horario de la persona se repartió en ${generados} tramos. Puede ajustarlos con «Editar».`
+            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: cada persona atiende los suyos con su horario repartido en tramos. Puede ajustarlos con «Editar».`
             : `Operativo ${ultimo.identificador} registrado.`;
 
         // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
@@ -1285,7 +1313,7 @@ const CuadroRegistroPage = () => {
       */}
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-2">
-          <p className="page-heading-kicker text-sm font-semibold uppercase tracking-[0.18em]">
+          <p className="page-heading-kicker font-semibold uppercase">
             {user?.rolName ?? "Departamento"}
           </p>
           <h1 className="page-heading-title">
@@ -1382,9 +1410,9 @@ const CuadroRegistroPage = () => {
         </div>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Formulario
           </h2>
         </div>
@@ -1592,11 +1620,27 @@ const CuadroRegistroPage = () => {
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}
                     /*
-                      «GENERAR VARIOS OPERATIVOS» SOLO EN EL ALTA (2026-09-09). Editar un
-                      operativo no genera copias, así que en corrección no se ofrece el
-                      contador. Este bloque ya excluye el aporte (`!esAporte`).
+                      «CANTIDAD DE OPERATIVOS» POR PERSONA, SOLO EN EL ALTA DEL FORMULARIO QUE LA
+                      OFRECE (`cantidadPorPersona`, hoy solo el 8). 2026-09-14: se separó del split
+                      —`variosPorPersona`, que también tiene el 5—, porque el 5 divide por persona
+                      (cada área su código) pero NO ofrece elegir cantidad. En edición no se generan
+                      copias; este bloque ya excluye el aporte (`!esAporte`).
                     */
-                    permiteCantidad={!enEdicion}
+                    permiteCantidadPorPersona={
+                      !enEdicion &&
+                      (catalogos.catalogos?.cantidadPorPersona ?? false)
+                    }
+                    onCambiarCantidadPersona={cambiarCantidadPersona}
+                    /*
+                      FORM 8 EN EDICIÓN: EL PERSONAL NO SE TOCA (2026-09-14). Los N operativos
+                      del 8 ya tienen su identificador generado —uno por operativo, no
+                      modificable—, así que al corregir uno solo se cambian zonal, punto,
+                      instituciones y tipo; agregar/retirar/editar personal queda bloqueado.
+                    */
+                    personalBloqueado={
+                      Boolean(enEdicion) &&
+                      (catalogos.catalogos?.cantidadPorPersona ?? false)
+                    }
                   />
                 </>
               )}
@@ -1605,7 +1649,7 @@ const CuadroRegistroPage = () => {
         </div>
       </div>
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-md border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           {/*
             ═══════════════════════════════════════════════════════════════════════
@@ -1622,7 +1666,7 @@ const CuadroRegistroPage = () => {
             a quien mira que puede borrar sin mirar porque «todo esto lo puse yo».
             ═══════════════════════════════════════════════════════════════════════
           */}
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
+          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Operativos de este formulario
           </h2>
 

@@ -24,6 +24,7 @@ import type { FC } from "react";
 import MarcoModal from "../common/MarcoModal.tsx";
 
 import { TextInput } from "../forms/FormikField.tsx";
+import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaVehiculo } from "../../config/validationSchemas.ts";
 import type { Vehiculo } from "../../interfaces/Transporte.ts";
 
@@ -87,6 +88,7 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
           onSubmit={onGuardar}
         >
           <Form className="flex flex-col gap-3">
+            <EnfocarPrimerError />
             <Field
               name="placa"
               component={TextInput}

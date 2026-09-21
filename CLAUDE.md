@@ -118,15 +118,16 @@ src/
 > traslado entre puntos —la pregunta Q-03, sin respuesta—. Ampliar el inventario **se
 > decide, no se supone**.
 
-> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día:
-> los nueve formularios con el diseño de la matriz, y el personal editable solo donde
-> `t_formulario_rol` lo concede.
+> **Y la decimotercera llegó el 2026-08-26: `/cuadro/jornada`.** Es la Jornada del Día,
+> con el diseño de la matriz y el personal editable solo donde `t_formulario_rol` lo concede.
 >
-> **La abren los tres departamentales desde el 2026-09-01, y solo uno actúa en ella.** La
-> decisión del negocio fue «abrirla **solo en lectura** y sin el personal ajeno», y esa
-> misma tarde hubo que corregir la primera mitad: la tabla ofrecía la acción de personal
-> donde `acceso !== "LECTURA"`, que es «participo en este formulario», no «asigno desde
-> aquí». Los dos departamentos nuevos tienen ESCRITURA en lo suyo y por tanto la acción.
+> **La abren los tres departamentales desde el 2026-09-01, y CADA UNO VE SOLO SUS FORMULARIOS
+> (2026-09-15).** Al principio la jornada mostraba los **nueve** formularios «solo en lectura y
+> sin el personal ajeno», para dar visibilidad del día. El 2026-09-15 el negocio revirtió esa
+> apertura: `componer` (backend) descarta las secciones que el rol solo leería (por
+> `t_formulario_rol`, sobre la UNIÓN de sus roles), así que **el resto ni siquiera aparece**.
+> DMIP_OPERATIVOS ve 1,2,3,4; INSPECCIONES 5,6,8; DMIT 4,6,7,9. Pesa más el aislamiento (RN-48)
+> que ver el volumen ajeno; ya no hay «personal ajeno» que recortar porque la sección no viaja.
 >
 > **Son dos preguntas distintas y ahora son dos campos distintos.** `acceso` sigue diciendo
 > qué autoridad tiene el rol; **`puedeEditarPersonal`** dice si esta pantalla es donde la
@@ -162,7 +163,7 @@ src/
 | `/cuadro/jornada-conductores` | Jornada de los conductores | DAF, Director |
 | `/cuadro/capacidad` | Capacidad de flota | DAF |
 | `/administracion/mantenimiento` | Mantenimiento de vehículos | **Solo Administrador DAF** desde el 2026-09-01. Sale la DAF operativa: sigue **viendo** el vehículo parado —el estado viaja en `GET /transporte/vehiculos`— pero ya no lo para ella |
-| `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
+| `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. Cada rol ve **solo sus formularios** (los que escribe o aporta) desde el 2026-09-15. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
@@ -184,6 +185,16 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 ---
 
 ## 6. Reglas invariables de interfaz
+
+> **El estándar visual es el de `instruccion-frontend` (2026-09-14).** Ambos son proyectos de la
+> AMC sobre el mismo sistema de diseño (misma paleta daisyUI, mismas familias de clases `app-*`,
+> mismo armazón). El diseño de este módulo se alineó con el de `instruccion-frontend`: esquinas
+> `rounded-3xl`, contenedor de página a **80rem**, tablas con `table-zebra` y paso del cursor
+> `hover:bg-primary/5`, y botones de color **planos** (sin sombra propia). Lo que este módulo
+> **conserva por encima de instruccion**, porque es marca oficial o calidad, no se pierde:
+> **Montserrat** local (skill `diseno-sigoc`, *Nueva Imagen 2025*), la capa de acabado
+> `refinamiento.css`/`avisos-y-distintivos.css`, y los modales `MarcoModal` (theme-aware). El
+> detalle vive en `docs/FASE5-diseno-interfaz.md` §2.2, que sigue siendo la fuente de verdad.
 
 1. **No se introducen clases CSS nuevas.** El inventario permitido está en
    `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
@@ -303,7 +314,9 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Quien no puede ser convocado se muestra, no se oculta** | Deshabilitado y **con su motivo en palabras** —sin ficha, ausencia, tope de salidas pesadas (RN-25), descanso tras patrulla (RN-24)—. Ocultarlo produce la misma sorpresa que `ficha: null` produjo en P-07 |
     | **Los campos calculados van como distintivo** | `badge badge-ghost badge-sm`, nunca un `input` deshabilitado (regla 5): la semana, el identificador y la fecha (`CamposCalculados`). Desde RN-66 el operativo **ya no tiene horario propio**, así que **no hay distintivo de duración ni de cruce de medianoche** en su formulario; el horario y su cruce viven por persona |
     | **El estado del envío se lee sin color** | Antes del botón, el resumen dice qué falta —«Falta zonal, punto de encuentro…» y, si toca, «personal asignado» o «horario del personal»— o que está listo, en `role="status"`. El distintivo lleva el texto dentro (regla 6) |
-    | **«Generar varios operativos» reparte el horario de UNA persona en N tramos** | Desde el 2026-09-09. En el ALTA hay un contador «Cantidad de operativos» (por defecto 1, máx. 50), en su propia caja encima del personal: el servidor crea N operativos consecutivos y **divide el horario de la persona en N tramos iguales** (bloques de 30 min, sobrante al último) —p. ej. 08:00–16:30 en 4 → 08–10, 10–12, 12–14, 14–16:30—, un tramo por operativo; luego cada horario es **editable** con «Editar» (turno por persona). Si la ventana es demasiado corta para N tramos de media hora, **no se rechaza**: los N toman la ventana completa (el horario general). **Solo se habilita con exactamente una persona de área Inspector General, Técnico o Unidad de Operativos** (no Instrucción); con 2+ personas —o una de Instrucción— se deshabilita y `AjusteDeCantidad` lo devuelve a 1. Viaja en `CrearOperativo.cantidad` (solo si >1) y con N>1 la página **relee** el listado. No se ofrece en edición ni en el adicional (`permiteCantidad`). El servidor aplica la MISMA regla (`AREAS_QUE_MULTIPLICAN`) y la división (`RangoHorario.dividir`): el navegador no es el control |
+    | **«Cantidad de operativos» genera N operativos por persona, con la misma hora general** | Desde el 2026-09-09. En el ALTA, cada persona lleva un contador «Cantidad de operativos» (columna en el bloque de Personal, con el stepper `[− n +]`; por defecto 1, máx. 50): el servidor crea N operativos independientes por persona, **todos con SU MISMA hora general**. **Desde el 2026-09-14 el horario ya NO se segmenta en tramos** —el negocio pidió una sola hora ini/fin para los N—. Lo enciende el flag **`cantidadPorPersona`** del catálogo (hoy solo el 8), que es **distinto de `variosPorPersona`** (el *split* por persona —un operativo por persona— que también tiene el 5, para que cada área lleve su código, pero SIN ofrecer cantidad). Viaja en `CrearOperativo.personal[].cantidad` (solo si >1) y con N>1 la página **relee** el listado. No se ofrece en edición ni en el adicional. El servidor compone los operativos (`componerOperativosDelRegistro`): el navegador no es el control |
+    | **Los N operativos idénticos del 8 se AGRUPAN en las listas** | Desde el 2026-09-14. En las cuatro tablas —registro (P-01), mis operativos (P-02), matriz (P-04) y jornada (P-13)— las copias del 8 (operativos consecutivos de UNA persona, idénticos salvo el identificador) se pintan como **un bloque**: el **identificador** —y, donde existe, la **acción** (editar/retirar)— baja a la fila de cada operativo, y **todo lo demás se fusiona** en una celda que abarca el grupo (`rowSpan`), con el personal mostrando **«Nombre (n)»**. Lo decide `agrupacionForm8.util.ts` (`agruparConsecutivos`) comparando TODOS los campos que se fusionan, así la celda combinada nunca miente; **no cablea ningún número de formulario** —solo el 8 produce copias idénticas de una persona—. Si dos difieren en algo (otro conductor, otro punto), quedan en grupos distintos. Además, la celda fusionada va **centrada** (`align-middle text-center`), como una celda combinada de Excel; el identificador y la acción, por fila, siguen arriba a la izquierda |
+    | **En el form 8, al EDITAR no se toca el personal** | Desde el 2026-09-14. Los N operativos del 8 tienen su identificador **ya generado** (uno por operativo, no modificable), así que corregir uno solo cambia **zonal, punto de encuentro, instituciones y tipo de control**; agregar/retirar/editar personal (y su horario y cantidad) queda **bloqueado**. Lo enciende `personalBloqueado` de `FormularioOperativo` —deshabilita solo el bloque de personal, no el resto—, que la página activa cuando `enEdicion` y el formulario tiene `cantidadPorPersona` (hoy solo el 8). Es UI: el servidor no lo fuerza |
     | **Las observaciones son NOTAS independientes, no un campo de texto** | Desde el 2026-09-09 (bitácora append-only). El `textarea` se sustituyó por `CapturadorNotas`: se teclea una nota y se **Agrega** (queda como renglón removible); al registrar viajan en `CrearOperativo.observaciones` (`string[]`). Cada nota se guarda como una fila propia (`t_operativo_observacion`) con su autor (rol) y fecha. En **corrección** las ya escritas se muestran en **solo lectura** (no se editan ni se borran) y solo se **agregan** nuevas, que viajan en `observacionesNuevas`. La **matriz** las pinta separadas, una por renglón. Solo clases del inventario (regla 1) |
     | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts` |
     | **El personal asignado SÍ es obligatorio** | Desde el 2026-09-02, y es lo que `FASE5` §7 pedía desde el diseño: «al menos una persona · al enviar · `alert alert-error` sobre el bloque». Esta misma tabla afirmaba lo contrario, y lo construido seguía a la tabla, no al wireframe. **No se valida en Yup**: el personal no es un campo de Formik —vive en la página, y al editar en el propio operativo—, así que lo comprueba `validate` de `<Formik>`, que sí lo alcanza. En modo aporte no aplica: allí no hay botón de guardar |

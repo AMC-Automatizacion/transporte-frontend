@@ -96,7 +96,7 @@ type SelectorZonalPuntoProps = {
   tiposControl: TipoControl[];
   tipoSeleccionado: string;
   onTipoChange: (valor: string) => void;
-  /** Selección múltiple de tipos, SOLO donde el formulario lo admite (form 8). */
+  /** Selección múltiple de tipos, donde el formulario lo admite (los nueve desde 2026-09-14). */
   tipoMultiple: boolean;
   tiposSeleccionadosIds: number[];
   onTiposChange: (ids: number[]) => void;

@@ -32,7 +32,7 @@ type SelectorTipoControlProps = {
   tiposControl: TipoControl[];
   tipoSeleccionado: string;
   onTipoChange: (valor: string) => void;
-  /** Selección múltiple de tipos, SOLO donde el formulario lo admite (form 8). */
+  /** Selección múltiple de tipos, donde el formulario lo admite (los nueve desde 2026-09-14). */
   tipoMultiple: boolean;
   tiposSeleccionadosIds: number[];
   onTiposChange: (ids: number[]) => void;
@@ -62,9 +62,11 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
     {tipoMultiple ? (
       <>
         {/*
-          FORM 8: varios tipos a la vez con `SelectorTokens`, como instituciones. El
-          adicional (RN-20) convive con ellos: es un campo opcional aparte, no una opción
-          del desplegable. En el resto de formularios sigue el desplegable único de abajo.
+          MULTIPLE: varios tipos a la vez con `SelectorTokens`, como instituciones. Lo activa
+          el flag `tipoControlMultiple` del formulario —verdadero en los nueve desde el
+          2026-09-14—. El adicional (RN-20) convive con ellos donde el formulario admite
+          captura libre (`capturaLibreTipo`, hoy 2 y 8): es un campo opcional aparte, no una
+          opción del desplegable.
         */}
         <SelectorTokens
           id="tiposControl"

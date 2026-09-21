@@ -44,7 +44,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
   nombreDe,
 }) => (
   <div className="overflow-x-auto">
-    <table className="table table-sm">
+    <table className="table table-sm table-zebra">
       <thead>
         <tr className="text-xs uppercase tracking-wider text-base-content/70">
           <th scope="col">Id en Auth</th>
@@ -70,7 +70,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
           roles.map((rol) => (
             <tr
               key={rol.idAuth}
-              className={rol.activo ? "hover:bg-info/10" : "opacity-60"}
+              className={rol.activo ? "hover:bg-primary/5" : "opacity-60"}
             >
               <td className="px-3 py-2 align-top font-mono text-sm">
                 {rol.idAuth}

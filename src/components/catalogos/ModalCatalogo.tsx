@@ -25,6 +25,7 @@ import type { ReactNode } from "react";
 import type * as Yup from "yup";
 
 import MarcoModal from "../common/MarcoModal.tsx";
+import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 
 type ModalCatalogoProps<T extends Record<string, unknown>> = {
   abierto: boolean;
@@ -78,6 +79,7 @@ const ModalCatalogo = <T extends Record<string, unknown>>({
           onSubmit={onGuardar}
         >
           <Form className="flex flex-col gap-3">
+            <EnfocarPrimerError />
             {campos}
 
             <div className="mt-2 flex justify-end gap-2">
