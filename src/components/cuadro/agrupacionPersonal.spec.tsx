@@ -598,3 +598,36 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     ).toBeInTheDocument();
   });
 });
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COPIAS DEL FORMULARIO 8 SON UN SOLO OPERATIVO. 2026-09-21.
+ *
+ * El 8 genera N operativos idénticos de una persona. Se agrupan («Nombre (n)») y el bloque se
+ * ALINEA ARRIBA —no centrado—: antes los datos salían en la fila del medio y las otras parecían
+ * filas vacías, a la vista operativos distintos. Es lo reportado.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el bloque del formulario 8 se lee como un solo operativo", () => {
+  it("se agrupa «Nombre (n)» y se alinea arriba, no centrado", () => {
+    const base = operativo([persona(1, "GUAYAQUIL", null)]);
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IG-001" },
+          { ...base, id: 2, identificador: "IG-002" },
+          { ...base, id: 3, identificador: "IG-003" },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={() => <button type="button">Editar</button>}
+      />,
+    );
+
+    // Las tres copias se juntan en un bloque con el conteo.
+    expect(screen.getByText("GUAYAQUIL (3)")).toBeInTheDocument();
+    // La celda fusionada se alinea ARRIBA (con la primera fila), no centrada en el medio.
+    const horario = screen.getByText("08H00 A 12H30").closest("td")!;
+    expect(horario).toHaveClass("align-top");
+    expect(horario).not.toHaveClass("text-center");
+  });
+});

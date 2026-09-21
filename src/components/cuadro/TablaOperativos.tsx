@@ -486,6 +486,11 @@ const Celda: FC<{
  * puede seguir editando/retirando cada código—, y TODO lo demás se fusiona en una celda que
  * abarca el grupo (`rowSpan`), con el personal mostrando «Nombre (n)». Reutiliza `Celda` para
  * cada columna del operativo.
+ *
+ * ALINEADO ARRIBA, NO CENTRADO (2026-09-21). Antes las celdas fusionadas se centraban
+ * verticalmente, así que en un grupo de tres los datos salían pegados a la fila del MEDIO y las
+ * otras dos parecían filas vacías —a la vista, operativos distintos—. Con `align-top` los datos
+ * arrancan en la primera fila y el bloque se lee como UN solo operativo. Igual que la patrulla.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const GrupoForm8Operativos: FC<{
@@ -525,7 +530,6 @@ const GrupoForm8Operativos: FC<{
                   alertas={cabeza.alertas}
                   campo="personal"
                   rowSpan={total}
-                  centrado
                 >
                   {nombreConConteo}
                 </CeldaAlerta>
@@ -537,7 +541,6 @@ const GrupoForm8Operativos: FC<{
                 operativo={cabeza}
                 columna={columna}
                 rowSpan={total}
-                centrado
               />
             );
           })}
