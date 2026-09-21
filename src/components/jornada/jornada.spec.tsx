@@ -78,7 +78,7 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   instituciones: ["AMC"],
   conductor: null,
   placa: null,
-  observaciones: null,
+  observaciones: [],
   estadoTransporte: "PENDIENTE",
   esNocturno: true,
   areasPendientesDelRol: [],
@@ -182,6 +182,36 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     const boton = screen.getByRole("button", { name: "Agregar personal" });
     expect(boton).toBeDisabled();
     expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * VARIAS OBSERVACIONES SON VARIAS NOTAS, NO UN BLOQUE. 2026-09-21.
+ *
+ * La bitácora es una LISTA de notas independientes. Se pintaban seguidas y sin separación, así
+ * que dos notas se leían como una sola —lo reportado—. Cada una va en su renglón, separada de la
+ * anterior. Mismo criterio que `TablaMatriz`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("las observaciones se ven como notas separadas", () => {
+  it("cada nota va en su propio elemento, no mezclada con la siguiente", () => {
+    tabla([
+      seccion({
+        acceso: "LECTURA",
+        puedeEditarPersonal: false,
+        filas: [
+          fila({ observaciones: ["Primera nota del operativo", "Segunda nota"] }),
+        ],
+      }),
+    ]);
+
+    // Si estuvieran pegadas, el `<td>` sería «Primera nota…Segunda nota» y estas búsquedas
+    // exactas fallarían: que cada texto se encuentre por separado prueba que son notas distintas.
+    expect(screen.getByText("Primera nota del operativo")).toBeInTheDocument();
+    expect(screen.getByText("Segunda nota")).toBeInTheDocument();
+    // La segunda lleva su separador (borde superior), para que se lea aparte.
+    expect(screen.getByText("Segunda nota").className).toContain("border-t");
   });
 });
 
@@ -474,7 +504,7 @@ describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
       instituciones: ["EMGIRS"],
       conductor: null,
       placa: null,
-      observaciones: null,
+      observaciones: [],
       estadoTransporte: "PENDIENTE",
       areasPendientesDelRol: pendientes,
       personal: [

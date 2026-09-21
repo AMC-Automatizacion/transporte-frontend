@@ -532,12 +532,27 @@ const RestoDeLaFila: FC<{
       OBSERVACIONES SIN ALERTA (2026-09-14). Ya no es `CeldaAlerta`: la única alerta que tenía
       —ALV-05, «este operativo no tiene ninguna nota»— se retiró por ruido a petición del
       negocio, así que sin notas la celda queda VACÍA (ni «—» ni mensaje ni Amarillo de Alerta).
+
+      NOTAS INDEPENDIENTES (bitácora, 2026-09-21): cada observación es una nota aparte y se pinta
+      en SU renglón, separada de la anterior. Antes se pintaban seguidas y varias notas se leían
+      como una sola. Mismo criterio que `TablaMatriz`.
     */}
     <td
       className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
-      {fila.observaciones}
+      {fila.observaciones.length > 0
+        ? fila.observaciones.map((texto, indice) => (
+            <div
+              key={indice}
+              className={
+                indice > 0 ? "mt-1 border-t border-base-300 pt-1" : undefined
+              }
+            >
+              {texto}
+            </div>
+          ))
+        : null}
     </td>
 
     {/*

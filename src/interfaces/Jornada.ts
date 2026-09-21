@@ -71,7 +71,9 @@ export interface FilaJornada {
   instituciones: string[];
   conductor: string | null;
   placa: string | null;
-  observaciones: string | null;
+  /** Notas del operativo (bitácora, 2026-09-09): los textos, EN ORDEN. Cada una es una nota
+   * independiente y se pinta por separado; vacío si no hay ninguna. */
+  observaciones: string[];
   estadoTransporte: EstadoTransporte;
   esNocturno: boolean;
   /**
