@@ -609,6 +609,32 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 describe("el bloque del formulario 8 se lee como un solo operativo", () => {
+  it("cada operativo (copias de una persona) es UNA banda; el siguiente alterna", () => {
+    const alv = operativo([persona(1, "ALVARADO", null)]);
+    const gua = operativo([persona(2, "GUAYAQUIL", null)]);
+    const { container } = render(
+      <TablaOperativos
+        operativos={[
+          { ...alv, id: 1, identificador: "IT-001" },
+          { ...alv, id: 2, identificador: "IT-002" },
+          { ...gua, id: 3, identificador: "IG-003" },
+          { ...gua, id: 4, identificador: "IG-004" },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={() => <button type="button">Editar</button>}
+      />,
+    );
+    const banda = (texto: string) =>
+      [...container.querySelectorAll("tbody tr")]
+        .find((fila) => fila.textContent?.includes(texto))!
+        .className.includes("bg-base-200");
+
+    // Las dos copias de ALVARADO comparten banda; las dos de GUAYAQUIL, la otra.
+    expect(banda("IT-001")).toBe(banda("IT-002"));
+    expect(banda("IG-003")).toBe(banda("IG-004"));
+    expect(banda("IT-001")).not.toBe(banda("IG-003"));
+  });
+
   it("se agrupa «Nombre (n)» y se alinea arriba, no centrado", () => {
     const base = operativo([persona(1, "GUAYAQUIL", null)]);
     render(
