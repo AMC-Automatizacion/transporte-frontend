@@ -447,6 +447,101 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 6 ES UN SOLO OPERATIVO, AUNQUE SEAN VARIOS CÓDIGOS. 2026-09-21.
+ *
+ * Cada código (IGNECU/ITNECU/INECU) es un operativo de una persona, y `areasPendientesDelRol`
+ * se calcula POR CÓDIGO: el IGNECU (General) «reclama» Instrucción aunque el INECU ya la cubra.
+ * Si ese campo partiera la fusión, la patrulla se pintaría como operativos distintos —lo
+ * reportado—. Se agrupa igual, y «Falta …» muestra el pendiente COLECTIVO.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
+  const miembro = (
+    id: number,
+    identificador: string,
+    nombre: string,
+    pendientes: FilaJornada["areasPendientesDelRol"],
+  ): FilaJornada =>
+    fila({
+      id,
+      identificador,
+      grupoRegistro: "lote-6",
+      horario: "08H30 A 16H30",
+      esNocturno: true,
+      zonales: ["DMQ"],
+      puntoEncuentro: "AMC Matriz",
+      tipoControl: "Alertas ECU 911",
+      instituciones: ["EMGIRS"],
+      conductor: null,
+      placa: null,
+      observaciones: null,
+      estadoTransporte: "PENDIENTE",
+      areasPendientesDelRol: pendientes,
+      personal: [
+        {
+          funcionarioId: id,
+          nombre,
+          telefono: null,
+          esResponsable: false,
+          horaInicio: "08:30",
+          horaFin: "16:30",
+        },
+      ],
+    });
+
+  it("no se pinta como operativos distintos aunque el pendiente por código difiera", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(2, "INECU-001", "CONNY", []),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // Un solo operativo: el horario compartido se fusiona y aparece UNA vez, no tres.
+    expect(screen.getAllByText("08H30 A 16H30")).toHaveLength(1);
+    // Los tres códigos siguen visibles, cada uno en su fila.
+    expect(screen.getByText("IGNECU-001")).toBeInTheDocument();
+    expect(screen.getByText("INECU-001")).toBeInTheDocument();
+    expect(screen.getByText("ITNECU-001")).toBeInTheDocument();
+  });
+
+  it("«Falta …» muestra el pendiente COLECTIVO: si un código cubre el área, no la reclama", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(2, "INECU-001", "CONNY", []),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // El INECU cubre Instrucción → colectivamente no falta nada.
+    expect(screen.queryByText(/Falta/)).toBeNull();
+  });
+
+  it("«Falta …» sí aparece cuando el área está pendiente en TODOS los códigos", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // Ningún código de Instrucción: la intersección conserva INSTRUCCION.
+    expect(screen.getByText(/Falta/)).toHaveTextContent(
+      "Personal de Instrucción",
+    );
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
  * UNA CELDA EN BLANCO NO DICE «NO HAY NADIE». Regla 6, 2026-09-01.
  *
  * Desde que la jornada se abrió a los tres departamentos, el servidor **no envía el

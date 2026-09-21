@@ -36,6 +36,7 @@ import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import FilaSinCarga from "./FilaSinCarga.tsx";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
@@ -58,6 +59,11 @@ const claveDeFusion = (fila: FilaJornada): string | null => {
   // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
   // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
   if (fila.grupoRegistro) {
+    // SIN `areasPendientesDelRol` (2026-09-21): se calcula POR OPERATIVO —cada código de una
+    // persona reclama las áreas que ÉL no tiene—, así que difiere entre los códigos de la misma
+    // patrulla (el IGNECU «reclama» Instrucción aunque el INECU ya la cubra). Si entrara en la
+    // clave, partiría la patrulla en filas sueltas —lo reportado—. La fusión muestra el pendiente
+    // COLECTIVO de la patrulla (ver `GrupoForm6`). Mismo criterio que `TablaMatriz`.
     return JSON.stringify([
       "F6",
       fila.grupoRegistro,
@@ -71,7 +77,6 @@ const claveDeFusion = (fila: FilaJornada): string | null => {
       fila.conductor,
       fila.placa,
       fila.estadoTransporte,
-      fila.areasPendientesDelRol,
     ]);
   }
   if (fila.personal.length !== 1) return null;
@@ -436,6 +441,12 @@ const RestoDeLaFila: FC<{
   abarca?: number;
   /** Centra las celdas: los grupos del 8 las fusionan y el dato va centrado en el bloque. */
   centrado?: boolean;
+  /**
+   * Áreas pendientes a mostrar en «Falta …», si difieren de las de `fila`. En la PATRULLA es el
+   * pendiente COLECTIVO del grupo (no el del código cabeza, que reclamaría áreas que otro código ya
+   * cubre). 2026-09-21.
+   */
+  areasPendientes?: AreaPersonal[];
 }> = ({
   fila,
   seccion,
@@ -444,6 +455,7 @@ const RestoDeLaFila: FC<{
   motivoBloqueo,
   abarca,
   centrado,
+  areasPendientes,
 }) => (
   <>
     <td
@@ -575,10 +587,10 @@ const RestoDeLaFila: FC<{
             escribe entero —nunca el código del enumerado— porque `NOMBRE_AREA` es la
             única traducción del sistema.
           */}
-          {fila.areasPendientesDelRol.length > 0 && (
+          {(areasPendientes ?? fila.areasPendientesDelRol).length > 0 && (
             <span className="mt-1 block text-xs text-base-content/70">
               Falta{" "}
-              {fila.areasPendientesDelRol
+              {(areasPendientes ?? fila.areasPendientesDelRol)
                 .map((area) => NOMBRE_AREA[area])
                 .join(", ")}
             </span>
@@ -692,6 +704,15 @@ const GrupoForm6: FC<{
   const cabeza = filas[0];
   const total = filas.length;
 
+  // PENDIENTE COLECTIVO DE LA PATRULLA (2026-09-21). Cada código reclama las áreas que ÉL no tiene;
+  // un área solo le falta a la patrulla si NO la cubre NINGÚN código, es decir, si está pendiente en
+  // TODOS ellos: la INTERSECCIÓN. Así «Falta …» no reclama Instrucción cuando otro código ya la puso.
+  const areasPendientes = filas
+    .map((fila) => fila.areasPendientesDelRol)
+    .reduce((comunes, propias) =>
+      comunes.filter((area) => propias.includes(area)),
+    );
+
   return (
     <>
       {filas.map((fila, indice) => {
@@ -751,6 +772,8 @@ const GrupoForm6: FC<{
                 motivoBloqueo={motivoBloqueo}
                 abarca={total}
                 centrado
+                // «Falta …» muestra el pendiente COLECTIVO, no el del código cabeza.
+                areasPendientes={areasPendientes}
               />
             )}
           </tr>
