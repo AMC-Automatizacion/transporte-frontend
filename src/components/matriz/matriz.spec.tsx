@@ -424,9 +424,12 @@ describe("agrupación de la patrulla (formulario 6)", () => {
       />,
     );
 
-    // Un nombre por persona con «(2)», cada celda abarcando sus dos códigos.
+    // Un nombre por persona con «(2)», cada celda abarcando sus dos códigos y CENTRADA.
     const villa = screen.getByText("VILLAVICENCIO VACA MIGUEL ANGEL (2)");
-    expect(villa.closest("td")?.getAttribute("rowspan")).toBe("2");
+    const celdaVilla = villa.closest("td");
+    expect(celdaVilla?.getAttribute("rowspan")).toBe("2");
+    expect(celdaVilla?.className).toContain("align-middle");
+    expect(celdaVilla?.className).toContain("text-center");
     const alv = screen.getByText("ALVARADO (2)");
     expect(alv.closest("td")?.getAttribute("rowspan")).toBe("2");
     // Los cuatro identificadores siguen visibles, uno por fila.

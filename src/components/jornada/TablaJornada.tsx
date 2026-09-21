@@ -813,13 +813,15 @@ const GrupoForm6: FC<{
             )}
 
             {/* Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
-                el nombre cuando la persona lleva varios operativos (las copias del 8). */}
+                el nombre cuando la persona lleva varios operativos (las copias del 8). CENTRADOS
+                (2026-09-22), como el resto de la celda combinada del bloque. */}
             {esPrimeraDeLaPersona && (
               <CeldaAlerta
                 alertas={fila.alertas}
                 campo="personal"
                 rowSpan={abarcaPersona}
                 className={indice === 0 ? BORDE_OPERATIVO : undefined}
+                centrado
               >
                 {etiquetaPersonal}
               </CeldaAlerta>
@@ -827,7 +829,7 @@ const GrupoForm6: FC<{
 
             {esPrimeraDeLaPersona && (
               <td
-                className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                 rowSpan={abarcaPersona}
               >
                 {persona?.telefono ?? "Sin teléfono"}
