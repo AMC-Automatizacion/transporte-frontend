@@ -668,6 +668,38 @@ describe("el bloque del formulario 8 se lee como un solo operativo", () => {
     expect(banda("IG-003")).toBe(banda("IT-002"));
   });
 
+  /**
+   * EL NOMBRE SE AGRUPA POR PERSONA CON SU TOTAL (2026-09-21). En el registro del 8 cada inspector
+   * puede llevar varios operativos (cantidad N). El nombre no se repite por fila: se fusiona en una
+   * celda con «Nombre (n)», el total de operativos de esa persona. Es lo que pidió el usuario.
+   */
+  it("en el registro del 8 el nombre se agrupa por persona con su total entre paréntesis", () => {
+    const villavicencio = persona(1, "VILLAVICENCIO VACA MIGUEL ANGEL", null);
+    const alvarado = persona(2, "ALVARADO", null);
+    const base = { ...operativo([villavicencio]), grupoRegistro: "reg-8" };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IG-001", personal: [villavicencio] },
+          { ...base, id: 2, identificador: "IG-002", personal: [villavicencio] },
+          { ...base, id: 3, identificador: "IT-001", personal: [alvarado] },
+          { ...base, id: 4, identificador: "IT-002", personal: [alvarado] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={() => <button type="button">Editar</button>}
+      />,
+    );
+
+    // Un solo nombre por persona, con «(2)», y su celda abarca los dos códigos de esa persona.
+    const villa = screen.getByText("VILLAVICENCIO VACA MIGUEL ANGEL (2)");
+    expect(villa.closest("td")).toHaveAttribute("rowspan", "2");
+    const alv = screen.getByText("ALVARADO (2)");
+    expect(alv.closest("td")).toHaveAttribute("rowspan", "2");
+    // El identificador de cada código SÍ sigue por fila: cuatro identificadores.
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IT-002")).toBeInTheDocument();
+  });
+
   it("se agrupa «Nombre (n)» y se alinea arriba, no centrado", () => {
     const base = operativo([persona(1, "GUAYAQUIL", null)]);
     render(

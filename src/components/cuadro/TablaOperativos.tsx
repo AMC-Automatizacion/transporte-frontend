@@ -560,10 +560,11 @@ const GrupoForm8Operativos: FC<{
  * UN REGISTRO CON LOTE, AGRUPADO. 2026-09-17 (igual que la matriz y la jornada).
  *
  * Los operativos de un mismo `grupoRegistro`: la PATRULLA del 5/6 (una persona por área) y —desde
- * el 2026-09-21— el REGISTRO del 8 (varias personas/copias del mismo registro). El IDENTIFICADOR,
- * la PERSONA y el TELÉFONO bajan a la fila de cada quien; el resto se fusiona con `rowSpan`, y todo
- * el bloque lleva UN solo color. La patrulla ofrece «Agregar Personal» (aporte); el 8 no —su rol no
- * aporta—, así que sale solo «Editar» y el «Eliminar» por código.
+ * el 2026-09-21— el REGISTRO del 8 (varias personas/copias del mismo registro). El IDENTIFICADOR
+ * baja a la fila de cada código; la PERSONA y el TELÉFONO se fusionan POR PERSONA —con «(n)» en el
+ * nombre cuando lleva varios operativos, las copias del 8—; el resto se fusiona sobre todo el grupo
+ * con `rowSpan`, y el bloque lleva UN solo color. La patrulla ofrece «Agregar Personal» (aporte); el
+ * 8 no —su rol no aporta—, así que sale solo «Editar» y el «Eliminar» por código.
  *
  * ALINEADA COMO LAS DEMÁS (2026-09-18): las celdas fusionadas NO se centran —`align-top`, como
  * cualquier otro operativo—, para que la patrulla recién registrada salga alineada con el resto y
@@ -608,11 +609,35 @@ const GrupoForm6Operativos: FC<{
     new Set(ordenados.map((operativo) => valorDeColumna(operativo, "horario")))
       .size > 1;
 
+  // FUSIÓN POR PERSONA (2026-09-21). Una persona puede traer VARIOS códigos: las copias del 8
+  // comparten funcionario (el mismo inspector con «cantidad de operativos» N). El NOMBRE, el
+  // TELÉFONO y —si difiere— el HORARIO se fusionan por persona en vez de repetirse por fila, y el
+  // nombre muestra el total de operativos de esa persona: «VILLAVICENCIO VACA MIGUEL ANGEL (2)».
+  // En la patrulla (Form 5/6) cada persona trae UN solo código (n=1): no se muestra el conteo y el
+  // marcado queda idéntico al de antes. Como `ordenados` va por identificador y el prefijo codifica
+  // el área de cada persona, los códigos de una misma persona quedan contiguos y el `rowSpan` calza.
+  const idDePersona = (operativo: Operativo): string =>
+    String(operativo.personal[0]?.funcionarioId ?? `sin-${operativo.id}`);
+  const conteoPorPersona = new Map<string, number>();
+  for (const operativo of ordenados) {
+    const clave = idDePersona(operativo);
+    conteoPorPersona.set(clave, (conteoPorPersona.get(clave) ?? 0) + 1);
+  }
+
   return (
     <>
       {ordenados.map((operativo, indice) => {
         // Cada operativo de la patrulla lleva UNA persona: su nombre y teléfono van por fila.
         const persona = filasDePersonal(operativo)[0];
+        // Cuántos códigos lleva esta persona en el grupo, y si esta es su PRIMERA fila (donde se
+        // pintan sus celdas fusionadas). El resto de sus filas las omite el `rowSpan`.
+        const codigosDeLaPersona = conteoPorPersona.get(idDePersona(operativo)) ?? 1;
+        const abarcaPersona =
+          codigosDeLaPersona > 1 ? codigosDeLaPersona : undefined;
+        const esPrimeraDeLaPersona =
+          ordenados.findIndex(
+            (otro) => idDePersona(otro) === idDePersona(operativo),
+          ) === indice;
 
         return (
           <tr
@@ -620,7 +645,7 @@ const GrupoForm6Operativos: FC<{
             className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
           >
             {columnas.map((columna) => {
-              // Identificador y las columnas por-persona (personal, teléfono) bajan POR FILA.
+              // El identificador baja POR FILA: una fila (y una acción) por cada código.
               if (columna === "identificador") {
                 return (
                   <Celda
@@ -630,23 +655,46 @@ const GrupoForm6Operativos: FC<{
                   />
                 );
               }
+              // Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
+              // el nombre cuando la persona lleva varios operativos (las copias del 8).
               if (COLUMNAS_POR_PERSONA.includes(columna)) {
+                if (!esPrimeraDeLaPersona) return null;
+                if (columna === "personal") {
+                  const etiqueta =
+                    codigosDeLaPersona > 1
+                      ? `${persona.nombre} (${codigosDeLaPersona})`
+                      : persona.nombre;
+                  return (
+                    <CeldaAlerta
+                      key={columna}
+                      alertas={operativo.alertas}
+                      campo="personal"
+                      rowSpan={abarcaPersona}
+                    >
+                      {etiqueta || null}
+                    </CeldaAlerta>
+                  );
+                }
                 return (
-                  <CeldaDePersona
+                  <td
                     key={columna}
-                    operativo={operativo}
-                    columna={columna}
-                    texto={columna === "personal" ? persona.nombre : persona.telefono}
-                  />
+                    className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs"
+                    rowSpan={abarcaPersona}
+                  >
+                    {persona.telefono}
+                  </td>
                 );
               }
-              // El horario baja POR FILA cuando difiere entre los códigos (cada uno el suyo).
+              // El horario baja POR PERSONA cuando difiere entre los códigos (cada persona el suyo,
+              // fusionado sobre sus copias).
               if (columna === "horario" && horarioPorPersona) {
+                if (!esPrimeraDeLaPersona) return null;
                 return (
                   <Celda
                     key={columna}
                     operativo={operativo}
                     columna={columna}
+                    rowSpan={abarcaPersona}
                   />
                 );
               }
