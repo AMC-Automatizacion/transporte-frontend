@@ -635,6 +635,39 @@ describe("el bloque del formulario 8 se lee como un solo operativo", () => {
     expect(banda("IT-001")).not.toBe(banda("IG-003"));
   });
 
+  /**
+   * TODO EL REGISTRO DEL 8 ES UN BLOQUE (2026-09-21). Cuando los códigos del 8 comparten `lote`
+   * (`grupoRegistro`) —aunque sean personas distintas—, se pintan como UN solo operativo: un color,
+   * los generales fusionados. Es lo que pidió el usuario. (No es patrulla: `esPatrulla` es falso.)
+   */
+  it("los códigos del 8 con el mismo lote son un bloque de un solo color", () => {
+    const gua = persona(1, "GUAYAQUIL", null);
+    const alv = persona(2, "ALVARADO", null);
+    const base = { ...operativo([gua]), grupoRegistro: "reg-8" };
+    const { container } = render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IG-003", personal: [gua] },
+          { ...base, id: 2, identificador: "IG-004", personal: [gua] },
+          { ...base, id: 3, identificador: "IT-001", personal: [alv] },
+          { ...base, id: 4, identificador: "IT-002", personal: [alv] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+        acciones={() => <button type="button">Editar</button>}
+      />,
+    );
+
+    const banda = (texto: string) =>
+      [...container.querySelectorAll("tbody tr")]
+        .find((fila) => fila.textContent?.includes(texto))!
+        .className.includes("bg-base-200");
+
+    // Las CUATRO filas (2 personas × 2 copias) comparten la MISMA banda: un solo operativo.
+    expect(banda("IG-003")).toBe(banda("IG-004"));
+    expect(banda("IG-003")).toBe(banda("IT-001"));
+    expect(banda("IG-003")).toBe(banda("IT-002"));
+  });
+
   it("se agrupa «Nombre (n)» y se alinea arriba, no centrado", () => {
     const base = operativo([persona(1, "GUAYAQUIL", null)]);
     render(

@@ -718,6 +718,9 @@ const MisOperativosPage = () => {
   const editandoPatrulla =
     editando != null &&
     Boolean(editando.grupoRegistro) &&
+    // El roster (cambiar inspector/aportar) es SOLO de la patrulla. El Form 8 comparte lote pero
+    // no es patrulla: se edita con los generales normales, sin roster.
+    editando.formulario.esPatrulla &&
     !agregandoAPatrulla &&
     accesoDe(editando) === "PROPIO";
 

@@ -557,11 +557,13 @@ const GrupoForm8Operativos: FC<{
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
- * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17 (igual que la matriz y la jornada).
+ * UN REGISTRO CON LOTE, AGRUPADO. 2026-09-17 (igual que la matriz y la jornada).
  *
- * Personas DISTINTAS del mismo registro-patrulla (`grupoRegistro`), cada una con su código por
- * área (IGNECU/ITNECU/INECU). El IDENTIFICADOR, la PERSONA y el TELÉFONO bajan a la fila de cada
- * quien; el resto se fusiona con `rowSpan`.
+ * Los operativos de un mismo `grupoRegistro`: la PATRULLA del 5/6 (una persona por área) y —desde
+ * el 2026-09-21— el REGISTRO del 8 (varias personas/copias del mismo registro). El IDENTIFICADOR,
+ * la PERSONA y el TELÉFONO bajan a la fila de cada quien; el resto se fusiona con `rowSpan`, y todo
+ * el bloque lleva UN solo color. La patrulla ofrece «Agregar Personal» (aporte); el 8 no —su rol no
+ * aporta—, así que sale solo «Editar» y el «Eliminar» por código.
  *
  * ALINEADA COMO LAS DEMÁS (2026-09-18): las celdas fusionadas NO se centran —`align-top`, como
  * cualquier otro operativo—, para que la patrulla recién registrada salga alineada con el resto y

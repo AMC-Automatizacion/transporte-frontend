@@ -927,6 +927,9 @@ const CuadroRegistroPage = () => {
   const editandoPatrulla =
     enEdicion != null &&
     Boolean(enEdicion.grupoRegistro) &&
+    // El roster (cambiar inspector/aportar) es SOLO de la patrulla. El Form 8 comparte lote pero
+    // no es patrulla: se edita con los generales normales, sin roster.
+    enEdicion.formulario.esPatrulla &&
     !agregandoAPatrulla &&
     accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO";
 
