@@ -65,6 +65,7 @@ const ausencia = (parcial: Partial<Disponibilidad> = {}): Disponibilidad => ({
 const propiedades = {
   hoy: HOY,
   seleccionadoId: null,
+  zonales: [{ id: 1, codigo: "CAL", nombre: "Zonal Calderón" }],
   onSeleccionar: vi.fn(),
   onEditar: vi.fn(),
   onDarDeBaja: vi.fn(),
@@ -1069,5 +1070,37 @@ describe("la tabla del maestro distingue quién administra", () => {
     );
 
     expect(container.querySelectorAll("button[disabled]")).toHaveLength(0);
+  });
+});
+
+describe("la tabla muestra la zona que gestiona la persona", () => {
+  it("pinta el NOMBRE de la zonal de la ficha, no su id", () => {
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario({ zonalId: 1, area: "OPERATIVOS" })]}
+        ausencias={{ 1: [] }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("columnheader", { name: "Zonal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Zonal Calderón")).toBeInTheDocument();
+  });
+
+  it("sin zonal (no es DMIP), la columna existe y la persona no muestra ninguna", () => {
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario({ zonalId: null })]}
+        ausencias={{ 1: [] }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("columnheader", { name: "Zonal" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Zonal Calderón")).toBeNull();
   });
 });
