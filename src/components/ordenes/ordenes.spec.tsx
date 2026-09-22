@@ -28,6 +28,7 @@ vi.mock("../../services/documento.service.ts", () => ({
     consultarMatriz: vi.fn(),
     emitirOrdenes: vi.fn(),
     consultarOrdenesDeOperativo: vi.fn(),
+    verOrdenMemorando: vi.fn(),
   },
 }));
 vi.mock("../../services/operativo.service.ts", () => ({
@@ -160,6 +161,23 @@ describe("casos 1 y 3 · una hoja por persona, y ninguna nombra a las otras", ()
     );
 
     expect(screen.getByText("Sustituida")).toBeInTheDocument();
+  });
+
+  it("«Ver PDF» abre el visor del memorando (ya no descarga)", async () => {
+    // El memorando queda «cargando» a propósito: la prueba comprueba el CABLEADO —que el
+    // botón abre el visor y pide el PDF— sin ejercitar el render de react-pdf en jsdom.
+    vi.mocked(DocumentoService.verOrdenMemorando).mockReturnValue(
+      new Promise<Blob>(() => {}),
+    );
+    render(<VistaPreviaOrden ordenes={[orden("YUNDA JESSICA")]} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver PDF" }));
+
+    expect(
+      screen.getByRole("dialog", { name: /Orden de servicio/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Cargando el documento…")).toBeInTheDocument();
+    expect(DocumentoService.verOrdenMemorando).toHaveBeenCalled();
   });
 });
 
