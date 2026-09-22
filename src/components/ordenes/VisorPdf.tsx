@@ -25,6 +25,9 @@
 import { useMemo, useState, type FC } from "react";
 import { Document as DocumentoPdf, Page as PaginaPdf, pdfjs } from "react-pdf";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+// La capa de texto hace el PDF SELECCIONABLE, como el visor de resolución. Su hoja usa estilos
+// en línea, que la CSP admite (`style-src 'unsafe-inline'`).
+import "react-pdf/dist/Page/TextLayer.css";
 
 // El worker vive en el propio origen (Vite lo emite como asset); sin CDN, la CSP lo admite.
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -74,6 +77,12 @@ const VisorPdf: FC<VisorPdfProps> = ({
     [ancho],
   );
 
+  // Salto a una página escribiendo su número (como el visor de resolución), acotado a [1, total].
+  const irAPagina = (numero: number): void => {
+    if (Number.isNaN(numero)) return;
+    setPagina(Math.min(Math.max(1, numero), Math.max(1, paginas)));
+  };
+
   const problema = error ?? errorRender;
 
   if (problema) {
@@ -93,8 +102,9 @@ const VisorPdf: FC<VisorPdfProps> = ({
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="w-full overflow-x-auto">
+    // El PDF a la izquierda y los controles VERTICALES a la derecha, como el visor de resolución.
+    <div className="flex items-start justify-center gap-3">
+      <div className="min-w-0 overflow-x-auto">
         <DocumentoPdf
           file={pdf}
           onLoadSuccess={({ numPages }) => setPaginas(numPages)}
@@ -113,34 +123,48 @@ const VisorPdf: FC<VisorPdfProps> = ({
           <PaginaPdf
             pageNumber={pagina}
             width={anchoPagina}
-            renderTextLayer={false}
             renderAnnotationLayer={false}
           />
         </DocumentoPdf>
       </div>
 
       {paginas > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-col items-center gap-1 pt-2">
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-sm"
             disabled={pagina <= 1}
             onClick={() => setPagina((numero) => Math.max(1, numero - 1))}
+            aria-label="Página anterior"
+            title="Página anterior"
           >
-            Anterior
+            ↑
           </button>
-          <span className="text-xs text-base-content/70">
-            Página {pagina} de {paginas}
-          </span>
+
+          <div className="flex flex-col items-center">
+            <input
+              type="number"
+              min={1}
+              max={paginas}
+              value={pagina}
+              onChange={(evento) =>
+                irAPagina(Number.parseInt(evento.target.value, 10))
+              }
+              className="input input-bordered input-xs w-12 text-center"
+              aria-label={`Página ${pagina} de ${paginas}`}
+            />
+            <span className="text-xs text-base-content/70">/ {paginas}</span>
+          </div>
+
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-sm"
             disabled={pagina >= paginas}
-            onClick={() =>
-              setPagina((numero) => Math.min(paginas, numero + 1))
-            }
+            onClick={() => setPagina((numero) => Math.min(paginas, numero + 1))}
+            aria-label="Página siguiente"
+            title="Página siguiente"
           >
-            Siguiente
+            ↓
           </button>
         </div>
       )}

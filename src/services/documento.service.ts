@@ -112,6 +112,21 @@ const guardarPlantilla = async (apartados: Apartado[]): Promise<Apartado[]> => {
   return data;
 };
 
+/**
+ * `POST /plantilla-orden/previsualizar`. El PDF de la plantilla EN EDICIÓN (aún sin guardar), con
+ * datos de muestra, para la vista previa real del editor de plantilla. Solo Dirección.
+ */
+const previsualizarPlantilla = async (
+  apartados: Apartado[],
+): Promise<Blob> => {
+  const { data } = await httpClient.post<Blob>(
+    "/plantilla-orden/previsualizar",
+    { apartados },
+    { responseType: "blob" },
+  );
+  return data;
+};
+
 export const DocumentoService = {
   consultarMatriz,
   exportarMatriz,
@@ -122,4 +137,5 @@ export const DocumentoService = {
   generarMemorandoEditado,
   obtenerPlantilla,
   guardarPlantilla,
+  previsualizarPlantilla,
 };
