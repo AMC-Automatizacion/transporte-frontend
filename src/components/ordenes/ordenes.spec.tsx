@@ -29,6 +29,8 @@ vi.mock("../../services/documento.service.ts", () => ({
     emitirOrdenes: vi.fn(),
     consultarOrdenesDeOperativo: vi.fn(),
     verOrdenMemorando: vi.fn(),
+    obtenerDatosMemorando: vi.fn(),
+    generarMemorandoEditado: vi.fn(),
   },
 }));
 vi.mock("../../services/operativo.service.ts", () => ({
@@ -178,6 +180,35 @@ describe("casos 1 y 3 · una hoja por persona, y ninguna nombra a las otras", ()
     ).toBeInTheDocument();
     expect(screen.getByText("Cargando el documento…")).toBeInTheDocument();
     expect(DocumentoService.verOrdenMemorando).toHaveBeenCalled();
+  });
+
+  it("«Editar» abre el editor con vista previa (editar → previsualizar → generar)", async () => {
+    vi.mocked(DocumentoService.obtenerDatosMemorando).mockResolvedValue({
+      numeroMemorando: "XXXX",
+      ciudadFecha: "Quito, D.M., 22 de septiembre de 2026",
+      para: { nombre: "YUNDA JESSICA", cargo: "Agente", dependencia: "XXXX" },
+      numeroOrden: "XXXX",
+      fechaEmision: "22/09/2026",
+      direccionResponsable: "DMI",
+      operativos: [],
+      firmante: { nombre: "XXXX", cargo: "XXXX", dependencia: "XXXX" },
+      nut: "XXXX",
+      elaboradoPor: "XXXX",
+      siglasUnidad: "XXXX",
+      apartados: [],
+    });
+    render(<VistaPreviaOrden ordenes={[orden("YUNDA JESSICA")]} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+
+    // El editor ofrece «Previsualizar» y muestra el hueco de la vista previa (aún sin PDF).
+    expect(
+      await screen.findByRole("button", { name: "Previsualizar" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Vista previa")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pulse «Previsualizar» para ver el documento/),
+    ).toBeInTheDocument();
   });
 });
 

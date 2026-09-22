@@ -1,0 +1,151 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Órdenes de servicio
+ * Archivo: VisorPdf.tsx
+ * Responsabilidad: Renderizar un PDF (ya en memoria) DENTRO de la app, con paginación.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-09-22
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * VISOR REUTILIZABLE, SOBRE UN BLOB QUE YA SE TIENE.
+ *
+ * No pide nada al servidor: recibe el PDF como Blob y lo pinta con react-pdf. Así sirve a
+ * dos casos: el modal «Ver PDF» del memorando emitido, y la VISTA PREVIA EN VIVO del editor
+ * (editar → previsualizar → generar), que ya tiene el Blob de `generarMemorandoEditado`.
+ *
+ * EL WORKER DE pdf.js SE SIRVE DESDE EL PROPIO ORIGEN. Vite lo emite como asset con `?url`
+ * (misma versión que instala react-pdf, sin CDN); la CSP lo admite con `worker-src 'self'
+ * blob:`, y nginx sirve el `.mjs` como `text/javascript` (sin eso el worker no ejecuta).
+ *
+ * SIN CAPA DE TEXTO NI DE ANOTACIONES: es una vista para revisar, a un solo lienzo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+import { useMemo, useState, type FC } from "react";
+import { Document as DocumentoPdf, Page as PaginaPdf, pdfjs } from "react-pdf";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+// El worker vive en el propio origen (Vite lo emite como asset); sin CDN, la CSP lo admite.
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+type VisorPdfProps = {
+  /** El PDF a mostrar. `null` mientras se genera o carga. */
+  pdf: Blob | null;
+  /** Aún no hay PDF porque se está generando/pidiendo. */
+  cargando?: boolean;
+  /** Mensaje de error del servidor, si lo hubo. Se muestra tal cual (regla 7). */
+  error?: string | null;
+  /** Texto mientras no hay nada que mostrar (ni cargando ni error). */
+  vacio?: string;
+  /** Ancho de la página, en px. Por omisión se acota a la pantalla. */
+  ancho?: number;
+};
+
+const VisorPdf: FC<VisorPdfProps> = ({
+  pdf,
+  cargando,
+  error,
+  vacio,
+  ancho,
+}) => {
+  const [paginas, setPaginas] = useState(0);
+  const [pagina, setPagina] = useState(1);
+  const [errorRender, setErrorRender] = useState<string | null>(null);
+
+  // Al cambiar el PDF (nueva vista previa) se reinicia el estado. Es el patrón de React de
+  // «ajustar estado durante el render» comparando con el valor anterior, no un efecto: así no
+  // se pinta un instante la paginación del documento viejo sobre el nuevo.
+  const [pdfPrevio, setPdfPrevio] = useState(pdf);
+  if (pdf !== pdfPrevio) {
+    setPdfPrevio(pdf);
+    setPagina(1);
+    setPaginas(0);
+    setErrorRender(null);
+  }
+
+  const anchoPagina = useMemo(
+    () =>
+      ancho ??
+      Math.min(
+        600,
+        (typeof window !== "undefined" ? window.innerWidth : 800) - 96,
+      ),
+    [ancho],
+  );
+
+  const problema = error ?? errorRender;
+
+  if (problema) {
+    return (
+      <div className="alert alert-error" role="alert">
+        <span className="text-xs">{problema}</span>
+      </div>
+    );
+  }
+
+  if (cargando || !pdf) {
+    return (
+      <p className="py-8 text-center text-sm text-base-content/70">
+        {cargando ? "Cargando el documento…" : (vacio ?? "Sin documento.")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="w-full overflow-x-auto">
+        <DocumentoPdf
+          file={pdf}
+          onLoadSuccess={({ numPages }) => setPaginas(numPages)}
+          onLoadError={(fallo) => setErrorRender(fallo.message)}
+          loading={
+            <p className="py-8 text-center text-sm text-base-content/70">
+              Cargando el documento…
+            </p>
+          }
+          error={
+            <div className="alert alert-error" role="alert">
+              <span className="text-xs">No se pudo mostrar el PDF.</span>
+            </div>
+          }
+        >
+          <PaginaPdf
+            pageNumber={pagina}
+            width={anchoPagina}
+            renderTextLayer={false}
+            renderAnnotationLayer={false}
+          />
+        </DocumentoPdf>
+      </div>
+
+      {paginas > 1 && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            disabled={pagina <= 1}
+            onClick={() => setPagina((numero) => Math.max(1, numero - 1))}
+          >
+            Anterior
+          </button>
+          <span className="text-xs text-base-content/70">
+            Página {pagina} de {paginas}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            disabled={pagina >= paginas}
+            onClick={() =>
+              setPagina((numero) => Math.min(paginas, numero + 1))
+            }
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default VisorPdf;
