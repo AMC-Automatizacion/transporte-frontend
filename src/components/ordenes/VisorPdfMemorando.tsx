@@ -61,7 +61,7 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
       etiqueta={`Orden de servicio ${codigo}`}
       titulo="Orden de servicio"
       antetitulo={codigo}
-      ancho="6xl"
+      ancho="full"
       onCerrar={onCerrar}
       pie={
         <div className="flex justify-end">
@@ -80,7 +80,7 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
         pdf={pdf}
         cargando={!pdf && !error}
         error={error}
-        ancho={820}
+        ancho={1000}
       />
     </MarcoModal>
   );

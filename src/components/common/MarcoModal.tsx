@@ -68,6 +68,12 @@ const ANCHOS = {
    */
   "6xl": "max-w-6xl",
   "7xl": "max-w-7xl",
+  /**
+   * Casi a pantalla completa (2026-09-22), para VER el PDF lo más grande posible. `max-w-full`
+   * deja la tarjeta al ancho de la ventana (menos el margen del velo). Es solo para el visor del
+   * PDF; no se usa para capturar (mismo criterio que 4xl/6xl/7xl).
+   */
+  full: "max-w-full",
 } as const;
 
 /** Lo que el navegador considera enfocable dentro de la ventana. */
