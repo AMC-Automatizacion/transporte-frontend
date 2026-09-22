@@ -139,7 +139,7 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
     <MarcoModal
       abierto
       etiqueta="Editar la plantilla de la orden de servicio"
-      ancho="4xl"
+      ancho="7xl"
       onCerrar={ocupado ? undefined : onCerrar}
       antetitulo="Orden de servicio"
       titulo="Plantilla del documento"
@@ -313,7 +313,7 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
                 <VisorPdf
                   pdf={vistaPrevia}
                   cargando={previsualizando}
-                  ancho={420}
+                  ancho={560}
                   vacio="Pulse «Previsualizar» para ver el documento con la plantilla actual."
                 />
               </div>

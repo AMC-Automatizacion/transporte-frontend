@@ -60,6 +60,14 @@ const ANCHOS = {
    * lista de nombres con su motivo, y esa sí quiere ancho.
    */
   "4xl": "max-w-4xl",
+  /**
+   * Para ver/editar un DOCUMENTO con su PDF al lado (2026-09-22). `max-w-6xl` y `max-w-7xl` no
+   * estaban en el proyecto y se añaden a pedido: el visor de PDF y el editor de plantilla/orden
+   * muestran el memorando a tamaño legible, y con `4xl` el documento salía demasiado pequeño.
+   * Como el 4xl, NO se usan para capturar un formulario: son para lienzos anchos (el PDF).
+   */
+  "6xl": "max-w-6xl",
+  "7xl": "max-w-7xl",
 } as const;
 
 /** Lo que el navegador considera enfocable dentro de la ventana. */

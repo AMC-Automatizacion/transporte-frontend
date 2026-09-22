@@ -137,7 +137,7 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
     <MarcoModal
       abierto
       etiqueta={`Editar orden ${codigo}`}
-      ancho="4xl"
+      ancho="7xl"
       onCerrar={ocupado ? undefined : onCerrar}
       antetitulo="Orden de servicio"
       titulo="Completar los datos de la orden"
@@ -246,7 +246,7 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
                 <VisorPdf
                   pdf={vistaPrevia}
                   cargando={previsualizando}
-                  ancho={420}
+                  ancho={560}
                   vacio="Pulse «Previsualizar» para ver el documento con lo que escribió."
                 />
               </div>

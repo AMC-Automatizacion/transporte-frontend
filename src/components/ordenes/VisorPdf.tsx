@@ -67,15 +67,12 @@ const VisorPdf: FC<VisorPdfProps> = ({
     setErrorRender(null);
   }
 
-  const anchoPagina = useMemo(
-    () =>
-      ancho ??
-      Math.min(
-        600,
-        (typeof window !== "undefined" ? window.innerWidth : 800) - 96,
-      ),
-    [ancho],
-  );
+  // El ancho pedido, pero nunca más que la pantalla disponible (en móvil no desborda).
+  const anchoPagina = useMemo(() => {
+    const disponible =
+      (typeof window !== "undefined" ? window.innerWidth : 800) - 96;
+    return Math.min(ancho ?? 600, disponible);
+  }, [ancho]);
 
   // Salto a una página escribiendo su número (como el visor de resolución), acotado a [1, total].
   const irAPagina = (numero: number): void => {
