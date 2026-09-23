@@ -3,7 +3,7 @@
  * Módulo: Cuadro de Colores
  * Feature: Órdenes de servicio
  * Archivo: VisorPdf.tsx
- * Responsabilidad: Renderizar un PDF (ya en memoria) DENTRO de la app, con paginación.
+ * Responsabilidad: Renderizar un PDF (ya en memoria) DENTRO de la app, con desplazamiento continuo.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-09-22
  *
@@ -18,11 +18,14 @@
  * (misma versión que instala react-pdf, sin CDN); la CSP lo admite con `worker-src 'self'
  * blob:`, y nginx sirve el `.mjs` como `text/javascript` (sin eso el worker no ejecuta).
  *
- * SIN CAPA DE TEXTO NI DE ANOTACIONES: es una vista para revisar, a un solo lienzo.
+ * TODAS LAS PÁGINAS SE PINTAN A LA VEZ, apiladas y con UN SOLO scroll (2026-09-23). La
+ * botonera y el número de página DESPLAZAN a una página; no cambian la que se renderiza. Antes
+ * se pintaba una sola página y avanzar desmontaba el lienzo para montar el siguiente, y ese
+ * parpadeo se veía como si «se recargara» todo. Ahora avanzar solo desliza el scroll.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useMemo, useState, type FC } from "react";
+import { useEffect, useMemo, useRef, useState, type FC } from "react";
 import { Document as DocumentoPdf, Page as PaginaPdf, pdfjs } from "react-pdf";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 // La capa de texto hace el PDF SELECCIONABLE, como el visor de resolución. Su hoja usa estilos
@@ -80,6 +83,10 @@ const VisorPdf: FC<VisorPdfProps> = ({
   const [pagina, setPagina] = useState(1);
   const [errorRender, setErrorRender] = useState<string | null>(null);
 
+  // La caja de scroll y una referencia por página, para desplazarse a una sin remontar nada.
+  const cajaRef = useRef<HTMLDivElement>(null);
+  const paginaRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   // Al cambiar el PDF (nueva vista previa) se reinicia el estado. Es el patrón de React de
   // «ajustar estado durante el render» comparando con el valor anterior, no un efecto: así no
   // se pinta un instante la paginación del documento viejo sobre el nuevo.
@@ -106,11 +113,45 @@ const VisorPdf: FC<VisorPdfProps> = ({
     return Math.max(320, Math.min(maxAlto ?? 900, disponible));
   }, [maxAlto]);
 
-  // Salto a una página escribiendo su número (como el visor de resolución), acotado a [1, total].
+  // TODAS LAS PÁGINAS SE PINTAN A LA VEZ, apiladas (2026-09-23). La botonera DESPLAZA a una
+  // página; NO cambia la que se renderiza. Antes se pintaba una sola y cambiar de página
+  // desmontaba el lienzo y remontaba el nuevo: ese parpadeo se veía como si «se recargara»
+  // todo. Así solo se desliza el scroll y el documento nunca se vuelve a montar.
   const irAPagina = (numero: number): void => {
     if (Number.isNaN(numero)) return;
-    setPagina(Math.min(Math.max(1, numero), Math.max(1, paginas)));
+    const destino = Math.min(Math.max(1, numero), Math.max(1, paginas));
+    setPagina(destino);
+    paginaRefs.current[destino - 1]?.scrollIntoView({ block: "start" });
   };
+
+  // El indicador «X / N» sigue a lo que se ve al desplazarse a mano: la página más visible
+  // dentro de la caja manda. Sin PDF cargado (o en pruebas) no se observa nada.
+  useEffect(() => {
+    const caja = cajaRef.current;
+    if (paginas < 1 || !caja || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        const visible = entradas
+          .filter((entrada) => entrada.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const indice = paginaRefs.current.indexOf(
+          visible.target as HTMLDivElement,
+        );
+        if (indice >= 0) setPagina(indice + 1);
+      },
+      { root: caja, threshold: [0.1, 0.5, 0.9] },
+    );
+
+    paginaRefs.current
+      .slice(0, paginas)
+      .forEach((elemento) => elemento && observador.observe(elemento));
+
+    return () => observador.disconnect();
+  }, [paginas]);
 
   const problema = error ?? errorRender;
 
@@ -219,6 +260,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
       {/* LA ÚNICA caja de scroll: desplaza el documento a lo largo (vertical) y a lo ancho
           (horizontal). Con `llenarAlto` crece con `flex-1`; si no, se acota con `maxAlto`. */}
       <div
+        ref={cajaRef}
         className={`min-w-0 overflow-auto rounded-md bg-base-200/40 ${
           llenarAlto ? "flex-1" : ""
         }`}
@@ -240,11 +282,23 @@ const VisorPdf: FC<VisorPdfProps> = ({
               </div>
             }
           >
-            <PaginaPdf
-              pageNumber={pagina}
-              width={anchoPagina}
-              renderAnnotationLayer={false}
-            />
+            {/* Todas las páginas apiladas: cambiar de página desplaza, no remonta. Antes de
+                conocer el total se pinta una, para que el documento tenga qué renderizar. */}
+            {Array.from({ length: Math.max(paginas, 1) }, (_, indice) => (
+              <div
+                key={indice}
+                ref={(elemento) => {
+                  paginaRefs.current[indice] = elemento;
+                }}
+                className={indice > 0 ? "mt-3" : ""}
+              >
+                <PaginaPdf
+                  pageNumber={indice + 1}
+                  width={anchoPagina}
+                  renderAnnotationLayer={false}
+                />
+              </div>
+            ))}
           </DocumentoPdf>
         </div>
       </div>
