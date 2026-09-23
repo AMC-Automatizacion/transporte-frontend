@@ -819,11 +819,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             botón, `ResumenDeEnvio` no dice nada hasta el primer intento de envío
             (`submitCount > 0`): antes de eso ni siquiera ocupa espacio.
           */}
-          <div
-            className={`flex flex-wrap items-center gap-3 ${
-              soloPersonal ? "justify-end" : "justify-between"
-            }`}
-          >
+          <div className="flex flex-wrap items-center gap-3">
             {!soloPersonal && (
               <ResumenDeEnvio
                 faltaPersonal={faltaPersonal}
@@ -831,7 +827,14 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               />
             )}
 
-            <div className="flex gap-2">
+            {/*
+              `ml-auto` ANCLA LOS BOTONES A LA DERECHA, SIEMPRE. Antes el pie era
+              `justify-between`, que con un solo hijo —cuando el resumen aún no aparece
+              (`submitCount === 0`)— empujaba el botón a la IZQUIERDA, y al primer intento
+              «Registrar operativo» saltaba a la derecha. Con `ml-auto` los botones quedan
+              fijos a la derecha aparezca o no el resumen a su izquierda, y no se mueven.
+            */}
+            <div className="ml-auto flex gap-2">
               {onCancelar && (
                 <button
                   type="button"
