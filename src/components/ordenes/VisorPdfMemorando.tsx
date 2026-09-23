@@ -37,6 +37,9 @@ type VisorPdfMemorandoProps = {
 const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => {
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Maximizar/minimizar: el modal pasa de ancho `4xl` a `full` y la página se pinta más grande.
+  // El alto ya es completo siempre (`altoCompleto`), para tener UNA sola caja de scroll.
+  const [maximizado, setMaximizado] = useState(false);
 
   // El padre remonta el visor por `key={codigo}`, así que el estado nace limpio en cada apertura.
   useEffect(() => {
@@ -61,7 +64,8 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
       etiqueta={`Orden de servicio ${codigo}`}
       titulo="Orden de servicio"
       antetitulo={codigo}
-      ancho="4xl"
+      ancho={maximizado ? "full" : "4xl"}
+      altoCompleto
       onCerrar={onCerrar}
       pie={
         <div className="flex justify-end">
@@ -80,7 +84,10 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
         pdf={pdf}
         cargando={!pdf && !error}
         error={error}
-        ancho={740}
+        ancho={maximizado ? 980 : 740}
+        llenarAlto
+        maximizado={maximizado}
+        onAlternarMaximizar={() => setMaximizado((valor) => !valor)}
       />
     </MarcoModal>
   );

@@ -46,8 +46,23 @@ type VisorPdfProps = {
   /**
    * Alto máximo del área del PDF, en px. Dentro de esa caja el documento HACE SCROLL (como el
    * visor de resolución), en vez de estirar el modal. Por omisión se acota a la ventana.
+   * Se ignora con `llenarAlto`.
    */
   maxAlto?: number;
+  /**
+   * El visor LLENA EL ALTO de su contenedor (2026-09-23), en lugar de acotarse con `maxAlto`.
+   * Así hay UN SOLO scroll: la caja del PDF ocupa exactamente el cuerpo del modal (que ya no
+   * necesita su propia barra) y desplaza el documento a lo largo y ancho. Requiere que el
+   * contenedor tenga alto definido (el modal a pantalla completa lo da con `altoCompleto`).
+   */
+  llenarAlto?: boolean;
+  /**
+   * Estado del botón maximizar/minimizar. Solo pinta el botón si además llega `onAlternarMaximizar`;
+   * el tamaño real (ancho del modal y de la página) lo decide quien lo usa.
+   */
+  maximizado?: boolean;
+  /** Si llega, se pinta el botón de maximizar/minimizar y se llama al pulsarlo. */
+  onAlternarMaximizar?: () => void;
 };
 
 const VisorPdf: FC<VisorPdfProps> = ({
@@ -57,6 +72,9 @@ const VisorPdf: FC<VisorPdfProps> = ({
   vacio,
   ancho,
   maxAlto,
+  llenarAlto = false,
+  maximizado = false,
+  onAlternarMaximizar,
 }) => {
   const [paginas, setPaginas] = useState(0);
   const [pagina, setPagina] = useState(1);
@@ -113,76 +131,123 @@ const VisorPdf: FC<VisorPdfProps> = ({
   }
 
   return (
-    // El PDF a la izquierda y los controles VERTICALES a la derecha, como el visor de resolución.
-    <div className="flex items-start justify-center gap-3">
-      {/* Caja de altura acotada: el documento hace SCROLL aquí dentro (no estira el modal). */}
-      <div
-        className="min-w-0 overflow-auto rounded-md bg-base-200/40"
-        style={{ maxHeight: `${alturaMaxima}px` }}
-      >
-        <DocumentoPdf
-          file={pdf}
-          onLoadSuccess={({ numPages }) => setPaginas(numPages)}
-          onLoadError={(fallo) => setErrorRender(fallo.message)}
-          loading={
-            <p className="py-8 text-center text-sm text-base-content/70">
-              Cargando el documento…
-            </p>
-          }
-          error={
-            <div className="alert alert-error" role="alert">
-              <span className="text-xs">No se pudo mostrar el PDF.</span>
+    // Columna: BOTONERA arriba y, debajo, UNA SOLA caja de scroll (vertical y horizontal).
+    // Con `llenarAlto` la columna ocupa todo el alto del cuerpo del modal (`h-full`), y la
+    // caja crece (`flex-1`): así el modal ya no necesita su propia barra y solo scrollea aquí.
+    <div className={`flex flex-col gap-2 ${llenarAlto ? "h-full" : ""}`}>
+      {(paginas > 1 || onAlternarMaximizar) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {paginas > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={pagina <= 1}
+                onClick={() => setPagina(1)}
+                aria-label="Primera página"
+                title="Primera página"
+              >
+                «
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={pagina <= 1}
+                onClick={() => setPagina((numero) => Math.max(1, numero - 1))}
+                aria-label="Página anterior"
+                title="Página anterior"
+              >
+                ‹
+              </button>
+
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={1}
+                  max={paginas}
+                  value={pagina}
+                  onChange={(evento) =>
+                    irAPagina(Number.parseInt(evento.target.value, 10))
+                  }
+                  className="input input-bordered input-xs w-12 text-center"
+                  aria-label={`Página ${pagina} de ${paginas}`}
+                />
+                <span className="text-xs text-base-content/70">
+                  / {paginas}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={pagina >= paginas}
+                onClick={() =>
+                  setPagina((numero) => Math.min(paginas, numero + 1))
+                }
+                aria-label="Página siguiente"
+                title="Página siguiente"
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={pagina >= paginas}
+                onClick={() => setPagina(paginas)}
+                aria-label="Última página"
+                title="Última página"
+              >
+                »
+              </button>
             </div>
-          }
-        >
-          <PaginaPdf
-            pageNumber={pagina}
-            width={anchoPagina}
-            renderAnnotationLayer={false}
-          />
-        </DocumentoPdf>
-      </div>
+          )}
 
-      {paginas > 1 && (
-        <div className="flex shrink-0 flex-col items-center gap-1 pt-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={pagina <= 1}
-            onClick={() => setPagina((numero) => Math.max(1, numero - 1))}
-            aria-label="Página anterior"
-            title="Página anterior"
-          >
-            ↑
-          </button>
-
-          <div className="flex flex-col items-center">
-            <input
-              type="number"
-              min={1}
-              max={paginas}
-              value={pagina}
-              onChange={(evento) =>
-                irAPagina(Number.parseInt(evento.target.value, 10))
-              }
-              className="input input-bordered input-xs w-12 text-center"
-              aria-label={`Página ${pagina} de ${paginas}`}
-            />
-            <span className="text-xs text-base-content/70">/ {paginas}</span>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={pagina >= paginas}
-            onClick={() => setPagina((numero) => Math.min(paginas, numero + 1))}
-            aria-label="Página siguiente"
-            title="Página siguiente"
-          >
-            ↓
-          </button>
+          {onAlternarMaximizar && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm ml-auto"
+              onClick={onAlternarMaximizar}
+              aria-label={maximizado ? "Minimizar el PDF" : "Maximizar el PDF"}
+              title={maximizado ? "Minimizar el PDF" : "Maximizar el PDF"}
+            >
+              {maximizado ? "⤡ Minimizar" : "⤢ Maximizar"}
+            </button>
+          )}
         </div>
       )}
+
+      {/* LA ÚNICA caja de scroll: desplaza el documento a lo largo (vertical) y a lo ancho
+          (horizontal). Con `llenarAlto` crece con `flex-1`; si no, se acota con `maxAlto`. */}
+      <div
+        className={`min-w-0 overflow-auto rounded-md bg-base-200/40 ${
+          llenarAlto ? "flex-1" : ""
+        }`}
+        style={llenarAlto ? undefined : { maxHeight: `${alturaMaxima}px` }}
+      >
+        <div className="mx-auto w-fit p-2">
+          <DocumentoPdf
+            file={pdf}
+            onLoadSuccess={({ numPages }) => setPaginas(numPages)}
+            onLoadError={(fallo) => setErrorRender(fallo.message)}
+            loading={
+              <p className="py-8 text-center text-sm text-base-content/70">
+                Cargando el documento…
+              </p>
+            }
+            error={
+              <div className="alert alert-error" role="alert">
+                <span className="text-xs">No se pudo mostrar el PDF.</span>
+              </div>
+            }
+          >
+            <PaginaPdf
+              pageNumber={pagina}
+              width={anchoPagina}
+              renderAnnotationLayer={false}
+            />
+          </DocumentoPdf>
+        </div>
+      </div>
     </div>
   );
 };
