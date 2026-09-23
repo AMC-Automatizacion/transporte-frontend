@@ -523,3 +523,119 @@ describe("P-05 abre en la jornada que se está armando", () => {
     );
   });
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   EMITIR TODA LA JORNADA CON UN SOLO CLIC · 2026-09-23
+
+   Un botón «Emitir todas» reemplaza el ir operativo por operativo. Abarca solo los
+   EMISIBLES —los que cada fila ofrecería—: con personal y el cuadro cerrado. Lo hace de
+   uno en uno con el mismo endpoint por operativo (el servidor no tiene uno masivo).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("emitir todas las órdenes de la jornada con un solo clic", () => {
+  const fila = (
+    id: number,
+    identificador: string,
+    nombres: string[],
+  ): FilaMatriz => ({
+    id,
+    identificador,
+    grupoRegistro: null,
+    esAdicional: false,
+    origen: null,
+    horario: "08H00 A 12H00",
+    personal: nombres.map((nombre, indice) => ({
+      funcionarioId: id * 10 + indice,
+      nombre,
+      telefono: null,
+      esResponsable: indice === 0,
+      horaInicio: "08:00",
+      horaFin: "12:00",
+    })),
+    zonales: [],
+    puntoEncuentro: "",
+    tipoControl: "",
+    instituciones: [],
+    conductor: null,
+    placa: null,
+    observaciones: [],
+    estadoTransporte: "ASIGNADO",
+    esNocturno: false,
+    alertas: [],
+  });
+
+  const matrizDeLaJornada = (
+    filas: FilaMatriz[],
+    estado: "CERRADO" | "BORRADOR" = "CERRADO",
+  ): Matriz =>
+    ({
+      cabecera: {
+        estado,
+        ordenTrabajo: "AMC-2026-08-22",
+        fechaNatural: "viernes 22 de agosto de 2026",
+      },
+      secciones: [
+        {
+          numero: 2,
+          codigo: "PMO",
+          nombre: "PLANIFICACIÓN Y MONITOREO",
+          colorFondo: "#2e7d32",
+          colorAcento: "#000000",
+          colorNombre: "verde",
+          responsable: "DMIP Operativos",
+          esPatrulla: false,
+          admiteAdicionales: true,
+          totalOperativos: filas.length,
+          filas,
+          evidencia: null,
+        },
+      ],
+    }) as unknown as Matriz;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("emite cada operativo con personal —y no el que no lo tiene— tras confirmar", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada([
+        fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"]),
+        fila(2, "OCPMO-002-22-AGO-2026", ["CAMPAÑA JUAN"]),
+        fila(3, "OCPMO-003-22-AGO-2026", []),
+      ]),
+    );
+    vi.mocked(DocumentoService.emitirOrdenes).mockResolvedValue([]);
+
+    render(<OrdenesServicioPage />);
+
+    const boton = await screen.findByRole("button", { name: /Emitir todas/ });
+    expect(boton).toBeEnabled();
+
+    await userEvent.click(boton);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sí, emitir todas" }),
+    );
+
+    // Uno por operativo con personal; el que no tiene personal no es emisible.
+    await vi.waitFor(() => {
+      expect(DocumentoService.emitirOrdenes).toHaveBeenCalledWith(1);
+      expect(DocumentoService.emitirOrdenes).toHaveBeenCalledWith(2);
+    });
+    expect(DocumentoService.emitirOrdenes).not.toHaveBeenCalledWith(3);
+    expect(DocumentoService.emitirOrdenes).toHaveBeenCalledTimes(2);
+  });
+
+  it("está deshabilitado mientras el cuadro no esté cerrado", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada(
+        [fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])],
+        "BORRADOR",
+      ),
+    );
+
+    render(<OrdenesServicioPage />);
+
+    const boton = await screen.findByRole("button", { name: /Emitir todas/ });
+    expect(boton).toBeDisabled();
+  });
+});
