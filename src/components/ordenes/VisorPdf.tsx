@@ -43,6 +43,11 @@ type VisorPdfProps = {
   vacio?: string;
   /** Ancho de la página, en px. Por omisión se acota a la pantalla. */
   ancho?: number;
+  /**
+   * Alto máximo del área del PDF, en px. Dentro de esa caja el documento HACE SCROLL (como el
+   * visor de resolución), en vez de estirar el modal. Por omisión se acota a la ventana.
+   */
+  maxAlto?: number;
 };
 
 const VisorPdf: FC<VisorPdfProps> = ({
@@ -51,6 +56,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
   error,
   vacio,
   ancho,
+  maxAlto,
 }) => {
   const [paginas, setPaginas] = useState(0);
   const [pagina, setPagina] = useState(1);
@@ -73,6 +79,14 @@ const VisorPdf: FC<VisorPdfProps> = ({
       (typeof window !== "undefined" ? window.innerWidth : 800) - 96;
     return Math.min(ancho ?? 600, disponible);
   }, [ancho]);
+
+  // El alto del área del PDF: acotado a la ventana, para que el documento haga SCROLL dentro de
+  // una caja (como el visor de resolución) y el modal no se estire.
+  const alturaMaxima = useMemo(() => {
+    const disponible =
+      (typeof window !== "undefined" ? window.innerHeight : 800) - 220;
+    return Math.max(320, Math.min(maxAlto ?? 900, disponible));
+  }, [maxAlto]);
 
   // Salto a una página escribiendo su número (como el visor de resolución), acotado a [1, total].
   const irAPagina = (numero: number): void => {
@@ -101,7 +115,11 @@ const VisorPdf: FC<VisorPdfProps> = ({
   return (
     // El PDF a la izquierda y los controles VERTICALES a la derecha, como el visor de resolución.
     <div className="flex items-start justify-center gap-3">
-      <div className="min-w-0 overflow-x-auto">
+      {/* Caja de altura acotada: el documento hace SCROLL aquí dentro (no estira el modal). */}
+      <div
+        className="min-w-0 overflow-auto rounded-md bg-base-200/40"
+        style={{ maxHeight: `${alturaMaxima}px` }}
+      >
         <DocumentoPdf
           file={pdf}
           onLoadSuccess={({ numPages }) => setPaginas(numPages)}
