@@ -100,7 +100,7 @@ src/
 
 ---
 
-## 5. Las dieciséis pantallas
+## 5. Las diecisiete pantallas
 
 > **Y las tres últimas llegaron el 2026-08-31, con la implementación DAF.** Salen del
 > levantamiento con Planificación de Transporte del 28-AGO:
@@ -173,10 +173,17 @@ src/
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
 | `/administracion/flota` | Conductores y vehículos | **Solo Administrador DAF** desde el 2026-09-01 |
+| `/administracion/permisos` | Permisos por rol | Permiso `permisos:administrar` (hoy el Administrador general). Edita la matriz rol↔permiso sin desplegar (RBAC, 2026-09-16) |
+
+> **QUIÉN ABRE CADA PANTALLA SE DECIDE POR PERMISO, no por rol (RBAC, 2026-09-16).** La
+> columna «Perfiles» describe los roles que HOY tienen el permiso de cada pantalla, pero el
+> gate es el permiso (`routes.tsx` → `permisos`, `navigation.ts` → `requiredPermissions`). Ver
+> la regla 4 de §6. Cambiar quién entra es marcar una casilla en «Permisos por rol», no editar
+> estas listas.
 
 > **`user.rolCode` pasó a `user.rolCodes`, en plural, el 2026-08-19.** Una persona puede
-> tener varios roles y ve la unión de lo que cada uno abre, así que `RutaProtegida` y el
-> menú comprueban **intersección**, no igualdad.
+> tener varios roles y ve la unión de lo que cada uno abre. Desde el RBAC (2026-09-16) la
+> intersección se comprueba sobre **`user.permisos`**, no sobre los roles.
 
 **Las nueve están construidas desde M-29.** Se declaran en `config/routes.tsx`, en el mapa
 `CONSTRUIDAS`, tipado como `Record<Ruta, ReactNode>`: si agregas una ruta a `pantallas` sin su
@@ -202,8 +209,30 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
    Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
    y negro por luminancia (`banner.util.ts`), porque `colorAcento` sigue llevando relleno (PV-25).
-4. **Las pantallas se montan según el rol**, no se ocultan controles. Un perfil no autorizado no
-   tiene el componente en memoria.
+4. **Las pantallas se montan según el PERMISO** (RBAC, 2026-09-16), no se ocultan controles. Un
+   perfil no autorizado no tiene el componente en memoria.
+
+   > Antes se gateaba por rol quemado (`rolUser`, `allowedRoles`, `roles`). Ahora la sesión trae
+   > `user.permisos: string[]` (de `GET /auth/session`) y se gatea por permiso atómico
+   > (`modulo:accion`): `RutaProtegida` recibe `permisosPermitidos`, `routes.tsx` declara
+   > `permisos` por pantalla, `navigation.ts` declara `requiredPermissions`, y el filtro del menú
+   > (`MenuDropdownParts`) y `InicioSegunRol` comparan contra `user.permisos`. Basta tener UNO
+   > (intersección). El hook `usePermiso('...')` / `tienePermiso` decide dentro de una pantalla
+   > (p. ej. `AdminVentanasPage` muestra «Ventanas de carga» solo con `ventanas:administrar`).
+   >
+   > **El servidor sigue siendo la autoridad** (`PermisosGuard`): esto solo evita ofrecer lo que
+   > daría 403. **Ruta y menú deben declarar los MISMOS permisos** —`rolesDeAdministracion.spec`
+   > lo fija—, o quien ve la entrada y la abre rebota. Los **nombres** de rol siguen viniendo del
+   > servidor (`useCatalogoRoles` → `GET /administracion/roles`).
+   >
+   > **Sigue por rol, a propósito** (es lógica de dominio, no de acceso): la ventana de carga
+   > (`useVentanaCarga`, `ROLES_DE_CARGA`/`ROLES_DE_TRANSPORTE`), el aviso de personal pendiente y
+   > el acceso a operativo por fila (`accesoOperativo.util`, contra `creado_por_rol`).
+   >
+   > **La matriz rol↔permiso se administra en «Permisos por rol»** (`administracion/permisos`,
+   > `AdminPermisosPage`, permiso `permisos:administrar`): marcar/desmarcar y guardar cambia el
+   > acceso sin desplegar. Las pruebas de gating derivan los permisos de los roles con
+   > `pruebas/permisos.ts` (espejo de la semilla del servidor).
 5. **Los campos calculados no son campos.** Número de semana, identificador y fecha se muestran
    como `badge badge-ghost badge-sm`, nunca como `input` deshabilitado.
 6. **Ninguna información depende solo del color.** En un sistema llamado *cuadro de colores*
@@ -310,7 +339,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **La etiqueta del formulario se acorta, el número no** | El nombre completo va en `title`; la etiqueta visible se recorta. Las nueve etiquetas largas empujan el ancho y en tablet parten los tabs en dos filas. El número **siempre** se pinta: es el equivalente textual del banner (regla 6) |
     | **Para elegir personal se usa `SelectorTokens`** | No se escribe otro selector. Es el caso que lo originó: se asignan **más de 30** efectivos y con lista plana no hay señal de lo ya elegido. Buscador por **apellido, unidad o cargo** —no solo apellido—, filtros por área con su conteo, «Asignar visibles (n)», y `Enter` que asigna el primer elegible visible |
     | **La bandeja de asignados tiene alto acotado** | Con desplazamiento propio. Treinta asignados no estiran la página; ese estiramiento es el defecto que se está corrigiendo |
-    | **El horario del operativo desapareció; se captura POR PERSONA, en dos columnas** | Desde el 2026-09-08 (RN-66). **El operativo ya no tiene campo de horario en el registro**: cada persona lleva el suyo. La bandeja es un reparto de **dos columnas alineadas** —persona a la izquierda, horario a la derecha (`grid grid-cols-2`)—: cada asignado lleva dos `select select-bordered select-sm` —inicio y fin— con **horas libres 00:00–23:30** (`horasSeleccionables()`), y es **OBLIGATORIO**: el vacío es un marcador («Inicio…»/«Fin…»), no «heredar». `FormularioOperativo.validate` rechaza el envío mientras alguna persona no tenga las dos horas. **Default-from-first**: al agregar a alguien su turno arranca copiando el de la **primera** persona asignada (`turnoDePrimera`), editable; la primera arranca vacía y hay que llenarla. Viaja en `CrearOperativo.personal` (`{ funcionarioId, horaInicio, horaFin }`); **no** se envía `horaInicio/horaFin` del operativo. El **servidor deriva la ventana del operativo** de las personas (`RangoHorario.envolvente`) y lo hace nocturno si **alguna** persona lo es; devuelve la ventana **efectiva** en `PersonaAsignada`. La lista de elegibles se pide **sin horario** (área+ausencia); el cruce lo valida el servidor por persona. El **adicional funciona igual** (por persona): hereda a su equipo en cuanto llegan los elegibles —sin horario, se dispara solo—, y a cada heredado se le fija su horario abajo. La **edición SÍ ofrece horario por persona desde el 2026-09-09**: la bandeja de corrección muestra los mismos dos `select` por persona (con su turno ya lleno) y cambiarlo es un `PATCH /operativos/:id/personal/:funcionarioId` **inmediato** —como asignar o retirar en edición—; el servidor **re-deriva la ventana del operativo** (envolvente) de los turnos y revalida el descanso/cruce de esa persona. `FormularioOperativo` ya no tiene un «modo clásico» de horario único |
+    | **El horario del operativo desapareció; se captura POR PERSONA, en dos columnas** | Desde el 2026-09-08 (RN-66). **El operativo ya no tiene campo de horario en el registro**: cada persona lleva el suyo. La bandeja es un reparto de **dos columnas alineadas** —persona a la izquierda, horario a la derecha (`grid grid-cols-2`)—: cada asignado lleva dos **campos de hora ESCRIBIBLES** —inicio y fin— (`input input-bordered input-sm` + un `<datalist>` compartido con las horas 00:00–23:30 de `horasSeleccionables()`, desde el 2026-09-21): se teclea la hora («14» sugiere 14:00/14:30) o se elige de la lista, y es **OBLIGATORIO**: el vacío es el `placeholder` («Inicio…»/«Fin…»), no «heredar». El `:00/:30` lo garantiza la lista y lo revalida el servidor (RN-07). `FormularioOperativo.validate` rechaza el envío mientras alguna persona no tenga las dos horas. **Default-from-first**: al agregar a alguien su turno arranca copiando el de la **primera** persona asignada (`turnoDePrimera`), editable; la primera arranca vacía y hay que llenarla. Viaja en `CrearOperativo.personal` (`{ funcionarioId, horaInicio, horaFin }`); **no** se envía `horaInicio/horaFin` del operativo. El **servidor deriva la ventana del operativo** de las personas (`RangoHorario.envolvente`) y lo hace nocturno si **alguna** persona lo es; devuelve la ventana **efectiva** en `PersonaAsignada`. La lista de elegibles se pide **sin horario** (área+ausencia); el cruce lo valida el servidor por persona. El **adicional funciona igual** (por persona): hereda a su equipo en cuanto llegan los elegibles —sin horario, se dispara solo—, y a cada heredado se le fija su horario abajo. La **edición SÍ ofrece horario por persona desde el 2026-09-09**: la bandeja de corrección muestra los mismos dos campos de hora escribibles por persona (con su turno ya lleno) y cambiarlo es un `PATCH /operativos/:id/personal/:funcionarioId` **inmediato** —como asignar o retirar en edición—; el servidor **re-deriva la ventana del operativo** (envolvente) de los turnos y revalida el descanso/cruce de esa persona. `FormularioOperativo` ya no tiene un «modo clásico» de horario único |
     | **Quien no puede ser convocado se muestra, no se oculta** | Deshabilitado y **con su motivo en palabras** —sin ficha, ausencia, tope de salidas pesadas (RN-25), descanso tras patrulla (RN-24)—. Ocultarlo produce la misma sorpresa que `ficha: null` produjo en P-07 |
     | **Los campos calculados van como distintivo** | `badge badge-ghost badge-sm`, nunca un `input` deshabilitado (regla 5): la semana, el identificador y la fecha (`CamposCalculados`). Desde RN-66 el operativo **ya no tiene horario propio**, así que **no hay distintivo de duración ni de cruce de medianoche** en su formulario; el horario y su cruce viven por persona |
     | **El estado del envío se lee sin color** | Antes del botón, el resumen dice qué falta —«Falta zonal, punto de encuentro…» y, si toca, «personal asignado» o «horario del personal»— o que está listo, en `role="status"`. El distintivo lleva el texto dentro (regla 6) |
@@ -344,7 +373,28 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Y por eso no todas sus filas son editables** | El formulario 4 tiene dos departamentos que registran: quien mira verá filas ajenas, y `exigirPropiedad` las rechazaría con 403. Lo decide `accesoOperativo.util.ts`, la misma utilidad que P-02, que **no nombra ningún rol** |
     | **Quien no puede, lo ve apagado y con el motivo** | Regla 6, y el mensaje nombra al departamento al que hay que pedírselo. Ocultar la acción en una fila y no en la de al lado se lee como una avería |
     | **Salir a otra pantalla y volver tampoco pierde la captura** | Añadido el 2026-09-04. React Router **desmonta** P-01 al navegar —a la Jornada del día, por ejemplo—, así que el borrador que ya sobrevivía a «Editar» no sobrevivía a esto: al volver, el formulario nacía vacío. Se conserva en `sessionStorage`, **no `localStorage`**, y es decisión de seguridad: lleva datos personales del personal (RN-34), es por pestaña y se borra al cerrarla; `UserProvider` ya declara que aquí no se persiste nada sensible en disco. Vive en `utils/borradorOperativo.util.ts`, se guarda en cada cambio —`FormularioOperativo` lo avisa por `onValoresCambian`, y no por `refFormik`, que al desmontar queda a `null`—, y **se retira al cerrar sesión** (`limpiarTodosLosBorradores`, desde `UserProvider`) y **al registrar con éxito**. Solo en alta: una corrección no se persiste, su captura ya está a salvo en `borrador` |
-    | **Cada formulario guarda SU captura, y el otro no la ve** | Añadido el 2026-09-10, a petición del negocio: «si cambio de formulario, el otro no debe ver lo que estoy editando». El borrador dejó de ser uno por usuario a ser uno por **(usuario, formulario)** —clave `…v5.form.<usuario>.<codigo>`—; aparte va un **puntero de sesión** (`…v5.ptr.<usuario>`) con la fecha y el último formulario, para reabrir donde iba. Al cambiar de pestaña se guarda lo capturado bajo el formulario que se abandona y se carga —o se vacía— lo del que entra; `codigoActivoRef` es el formulario dueño de lo que hay en memoria y solo se mueve tras guardar, para que `persistirBorrador` nunca escriba en el formulario equivocado durante el cambio. Cambiar de **jornada** retira las capturas de todos los formularios (eran de otro día, RN-66) y conserva el puntero |
+    | **Cada formulario guarda SU captura, y el otro no la ve** | Añadido el 2026-09-10, a petición del negocio: «si cambio de formulario, el otro no debe ver lo que estoy editando». El borrador dejó de ser uno por usuario a ser uno por **(usuario, formulario, FECHA)** —clave `…v6.form.<usuario>.<fecha>.<codigo>` desde el 2026-09-21—; aparte va un **puntero de sesión** (`…v6.ptr.<usuario>`) con la fecha y el último formulario, para reabrir donde iba. Al cambiar de pestaña —o de **fecha de la jornada**— se guarda lo capturado bajo el (formulario, fecha) que se abandona y se carga —o se vacía— lo del que entra; `codigoActivoRef` **y `fechaActivaRef`** son el formulario y el día dueños de lo que hay en memoria y solo se mueven tras guardar, para que `persistirBorrador` nunca escriba bajo la clave equivocada durante el cambio. **Cambiar la fecha de la jornada YA NO borra** (2026-09-21): cada día conserva su captura bajo su clave (RN-66: cada captura queda con su día), así que volver a una fecha la restaura; solo se vacía el listado de operativos y se cierra la corrección abierta |
+
+16. **Responsivo y móvil-first.** El sistema ya es móvil-first y su especificación es
+    `docs/FASE5-diseno-interfaz.md §9`. Los puntos de corte son los del proyecto —`sm/md/lg/xl` de
+    Tailwind, **sin agregar ninguno**—: estilos base para móvil y modificadores en orden
+    ascendente, con las utilidades responsive **ya inventariadas** en §2.2 (`sm:flex-row`,
+    `md:grid-cols-2`, `overflow-x-auto`…). Todo cambio va con clases del inventario (regla 1).
+
+    | Regla | Qué significa |
+    |---|---|
+    | **Tablas: scroll, no tarjetas** | En móvil las tablas del cuadro conservan `overflow-x-auto` con la columna de identificador visible (§9.4). El **card-view fue rechazado por el PO** y no se introduce. La única pantalla concebida con tarjetas es P-06 |
+    | **El armazón ya colapsa** | La barra lateral pasa a **cajón deslizante (drawer)** por debajo de `lg` y la topbar queda `sticky` (§9.2, `MainLayout` + `MenuDropdown`). No se reinventa el patrón |
+    | **Área táctil por `btn-sm`, no a mano** | El mínimo lo dan `btn-sm`/`input-sm`/`select-sm` (§10.6); se evita `btn-xs` en móvil. **Nada de `min-h-[44px]`** ni otros valores arbitrarios fuera del inventario |
+    | **Nada de `w-screen`** | `100vw` incluye la barra de scroll y desborda en <375px: se usa `w-full` (con `relative` en el contenedor cuando hay que anclar un absoluto) |
+    | **El teclado táctil lo fija el `type`** | En `FormikField`: correo → `EmailInput` (`type=email`), teléfono → `PhoneInput` (`type=tel`), fecha de calendario → **`DateTextInput`** (`type=date` que **conserva la cadena `AAAA-MM-DD`**, regla 12; distinto de `DateInput`, que convierte a `Date`). Pasar `tipo=`/`type=` a `TextInput` **no** surte efecto: se usa el componente dedicado |
+    | **El error de Yup envuelve** | `.label` de daisyUI es `nowrap`; el pie de error de `FormikField` lleva `whitespace-normal` + `min-w-0` (§2.2) para que un mensaje largo no desborde un modal angosto |
+    | **Los envíos muestran carga uniforme** | Un submit en proceso va `disabled` + `loading loading-spinner loading-sm` (con `aria-hidden`) **junto** al rótulo («Guardando…»/«Registrando…»), patrón de `FormularioOperativo`. El texto se conserva (regla 6) y el `<span>` vacío no cambia el nombre accesible, así que las pruebas por nombre siguen pasando |
+
+    > **Lo que NO se hace sin decisión del PO (ampliar el inventario, regla 1):** card-view de
+    > tablas, bottom-sheets, `min-h-[44px]`, nuevos breakpoints, `btn-md` global y los botones
+    > sólidos `btn-error`/`btn-success` (el manual prohíbe rojo/complementarios como fondo
+    > completo, regla 2; el patrón vigente para eliminar es `btn-ghost … text-error`).
 
 ---
 

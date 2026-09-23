@@ -208,7 +208,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
   const conPie = Boolean(pie) && !deAviso;
 
   const tarjetaClases = deAviso
-    ? `w-full ${ANCHOS[ancho]} rounded-md border border-base-300 bg-base-100 p-6 text-center`
+    ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
       ? conPie
         ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`

@@ -331,6 +331,7 @@ describe("el adicional en la lista de emisión", () => {
   const ordinario: FilaMatriz = {
     id: 1,
     identificador: "OCPMO-001-21-AGO-2026",
+    grupoRegistro: null,
     esAdicional: false,
     origen: null,
     horario: "08H00 A 12H00",

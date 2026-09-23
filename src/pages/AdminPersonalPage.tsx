@@ -28,26 +28,27 @@ import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import ModalFuncionario, {
   type PrecargaFuncionario,
+  type ValoresFuncionario as ValoresFuncionarioModal,
 } from "../components/personal/ModalFuncionario.tsx";
 import PanelAusencias from "../components/personal/PanelAusencias.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
 import { PARA_FICHA } from "../components/personal/propositoDirectorio.ts";
 import TablaPersonal from "../components/personal/TablaPersonal.tsx";
-import type { AreaPersonal } from "../interfaces/Formulario.ts";
+import type { AreaPersonal, Zonal } from "../interfaces/Formulario.ts";
 import MatrizCobertura from "../components/personal/MatrizCobertura.tsx";
 import {
   partirNombre,
   type FilaDirectorio,
 } from "../interfaces/DirectorioAuth.ts";
 import type {
-  CrearFuncionario,
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
   TipoContrato,
 } from "../interfaces/Personal.ts";
 import { PersonalService } from "../services/personal.service.ts";
+import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { DatetimeUtil } from "../utils/datetime.util.ts";
 import { paginar } from "../utils/listadoOperativos.util.ts";
@@ -60,7 +61,7 @@ import {
   type FiltrosPersonal,
 } from "../utils/personal.util.ts";
 
-type ValoresFuncionario = CrearFuncionario & { telefono: string; cargo: string };
+type ValoresFuncionario = ValoresFuncionarioModal;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -100,6 +101,8 @@ const AdminPersonalPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const [areasQueGestiona, setAreasQueGestiona] = useState<AreaPersonal[]>([]);
+  // Catálogo de zonales para la ficha del personal DMIP (2026-09-21).
+  const [zonales, setZonales] = useState<Zonal[]>([]);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -178,12 +181,15 @@ const AdminPersonalPage = () => {
     try {
       // Las dos juntas: la pantalla no sirve sin el maestro, y el alta no sirve sin saber
       // qué áreas puede crear quien mira.
-      const [fichas, areas] = await Promise.all([
+      const [fichas, areas, zonalesDelCatalogo] = await Promise.all([
         PersonalService.listar(true),
         PersonalService.areasQueGestiona(),
+        // Para el campo Zonal de la ficha (personal DMIP). Si falla, el maestro sigue sirviendo.
+        CatalogoCuadroService.listarZonales().catch(() => [] as Zonal[]),
       ]);
       setPersonal(fichas);
       setAreasQueGestiona(areas);
+      setZonales(zonalesDelCatalogo);
       setAviso(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -387,6 +393,15 @@ const AdminPersonalPage = () => {
       setProcesando(true);
       setAvisoFicha(null);
 
+      // ZONAL SOLO PARA EL PERSONAL DMIP (2026-09-21). El campo solo se pinta para
+      // OPERATIVOS/GENERAL/TECNICO; para Instrucción va `undefined` (no se envía) y el servidor
+      // conserva la que fijó su matriz de cobertura.
+      const zonalId =
+        ["OPERATIVOS", "GENERAL", "TECNICO"].includes(valores.area) &&
+        valores.zonalId !== ""
+          ? Number(valores.zonalId)
+          : undefined;
+
       try {
         if (editando) {
           await PersonalService.actualizar(editando.id, {
@@ -397,6 +412,7 @@ const AdminPersonalPage = () => {
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
+            zonalId,
           });
           setExito(`Ficha de ${valores.apellidos} ${valores.nombres} actualizada.`);
         } else {
@@ -409,6 +425,7 @@ const AdminPersonalPage = () => {
             cargo: valores.cargo || undefined,
             area: valores.area,
             tipoContrato: valores.tipoContrato,
+            zonalId,
           });
           setExito(
             `${valores.apellidos} ${valores.nombres} se agregó al maestro. Ya se ofrece en los desplegables de personal.`,
@@ -775,6 +792,7 @@ const AdminPersonalPage = () => {
         funcionario={editando}
         precarga={precarga}
         areasQueGestiona={areasQueGestiona}
+        zonales={zonales}
         guardando={procesando}
         aviso={avisoFicha}
         onGuardar={(valores) => void guardarFicha(valores)}

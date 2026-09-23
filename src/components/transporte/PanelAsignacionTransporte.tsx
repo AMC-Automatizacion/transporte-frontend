@@ -288,7 +288,17 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
             }
             disabled={!puedeGuardar}
           >
-            {guardando ? "Guardando…" : "Guardar asignación"}
+            {guardando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Guardando…
+              </>
+            ) : (
+              "Guardar asignación"
+            )}
           </button>
         </div>
       </div>

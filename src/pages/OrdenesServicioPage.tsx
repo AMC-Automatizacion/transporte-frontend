@@ -181,12 +181,18 @@ const OrdenesServicioPage = () => {
     creandoAdicional?.formulario.codigo ?? null,
   );
 
-  const zonalDelAdicional = creandoAdicional?.zonales[0]?.id;
-  const cargarPuntosDeZonal = catalogos.cargarPuntosDeZonal;
+  // Varias zonales (2026-09-21): la clave estable evita re-pedir los puntos en cada render.
+  const zonalesDelAdicionalKey = (creandoAdicional?.zonales ?? [])
+    .map((zonal) => zonal.id)
+    .join(",");
+  const cargarPuntosDeZonales = catalogos.cargarPuntosDeZonales;
 
   useEffect(() => {
-    if (zonalDelAdicional) void cargarPuntosDeZonal(zonalDelAdicional);
-  }, [zonalDelAdicional, cargarPuntosDeZonal]);
+    const ids = zonalesDelAdicionalKey
+      ? zonalesDelAdicionalKey.split(",").map(Number)
+      : [];
+    if (ids.length > 0) void cargarPuntosDeZonales(ids);
+  }, [zonalesDelAdicionalKey, cargarPuntosDeZonales]);
 
   useEffect(() => {
     if (!creandoAdicional) {
@@ -263,7 +269,7 @@ const OrdenesServicioPage = () => {
           creandoAdicional.id,
           {
             // RN-66: el adicional no manda su horario; el servidor lo deriva de las personas.
-            zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
+            zonalesIds: valores.zonalesIds,
             puntoEncuentroId:
               valores.punto === OPCION_ADICIONALES || valores.punto === ""
                 ? undefined
@@ -477,12 +483,8 @@ const OrdenesServicioPage = () => {
             catalogos={catalogos.catalogos}
             puntos={catalogos.puntos}
             cargandoPuntos={catalogos.cargandoPuntos}
-            onZonalElegida={(zonalId) => {
-              if (zonalId === null) {
-                catalogos.limpiarPuntos();
-                return;
-              }
-              void catalogos.cargarPuntosDeZonal(zonalId);
+            onZonalesElegidas={(zonalesIds) => {
+              void catalogos.cargarPuntosDeZonales(zonalesIds);
             }}
             candidatos={candidatos}
             cargandoPersonal={cargandoPersonal}

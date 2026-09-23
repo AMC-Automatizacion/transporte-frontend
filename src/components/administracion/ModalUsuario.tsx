@@ -176,7 +176,17 @@ const ModalUsuario: FC<ModalUsuarioProps> = ({
             }
             disabled={guardando || !puedeGuardar}
           >
-            {guardando ? "Guardando…" : "Guardar"}
+            {guardando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Guardando…
+              </>
+            ) : (
+              "Guardar"
+            )}
           </button>
         </div>
       }

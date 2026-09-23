@@ -64,6 +64,7 @@ import {
   faTableColumns,
   faTableList,
   faTrashCan,
+  faKey,
   faUserClock,
   faUserGear,
   faUserShield,
@@ -105,6 +106,7 @@ const NAVEGACION = {
   /** P-09 son ventanas horarias: lo que gobierna es el reloj, no el parámetro. */
   ventanas: faClock,
   rolesAuth: faUserShield,
+  permisos: faKey,
   cuentas: faUserGear,
   flota: faCarSide,
   mantenimiento: faScrewdriverWrench,

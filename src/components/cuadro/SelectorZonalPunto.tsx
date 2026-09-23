@@ -63,8 +63,13 @@ import type {
   Zonal,
 } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
+import SelectorTokens from "../forms/SelectorTokens.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
+
+// Etiqueta del token y de la lista de zonales. Fuera del componente: son dependencias del filtro
+// memoizado de `SelectorTokens` (regla 2 de CLAUDE.md), y recrearlas cada render lo invalidaría.
+const nombreDeZonal = (zonal: Zonal): string => zonal.nombre;
 
 /**
  * Mensaje a mostrar bajo cada control, o `undefined` si no hay nada que decir.
@@ -83,8 +88,9 @@ export type ErroresZonalPunto = {
 
 type SelectorZonalPuntoProps = {
   zonales: Zonal[];
-  zonalSeleccionada: number | null;
-  onZonalChange: (zonalId: number | null) => void;
+  /** VARIAS zonales (RN-19), desde el 2026-09-21. El punto pertenece a alguna de ellas. */
+  zonalesSeleccionadas: number[];
+  onZonalesChange: (ids: number[]) => void;
 
   puntos: PuntoEncuentro[];
   cargandoPuntos: boolean;
@@ -118,8 +124,8 @@ type SelectorZonalPuntoProps = {
 
 const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   zonales,
-  zonalSeleccionada,
-  onZonalChange,
+  zonalesSeleccionadas,
+  onZonalesChange,
   puntos,
   cargandoPuntos,
   puntoSeleccionado,
@@ -145,50 +151,27 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
    * tampoco admite capturarlo a mano**: entonces no hay nada que elegir y decirlo es lo
    * único útil. Con la captura libre habilitada sí queda salida, así que no se bloquea.
    */
+  const sinZonal = zonalesSeleccionadas.length === 0;
   const sinPuntos =
-    zonalSeleccionada !== null &&
-    !cargandoPuntos &&
-    puntos.length === 0 &&
-    !capturaLibrePunto;
+    !sinZonal && !cargandoPuntos && puntos.length === 0 && !capturaLibrePunto;
 
   return (
   <>
-    <div className="form-control w-full">
-      <label
-        className="label"
-        htmlFor="zonal"
-      >
-        <span className="label-text font-medium">
-          Zonal<span className="text-error ml-1">*</span>
-        </span>
-      </label>
-      <select
-        id="zonal"
-        className="select select-bordered w-full"
-        value={zonalSeleccionada ?? ""}
-        disabled={deshabilitado}
-        aria-required="true"
-        aria-invalid={Boolean(errores.zonal)}
-        aria-describedby={errores.zonal ? "zonal-error" : undefined}
-        onChange={(e) =>
-          onZonalChange(e.target.value ? Number(e.target.value) : null)
-        }
-      >
-        <option value="">Seleccionar…</option>
-        {zonales.map((zonal) => (
-          <option
-            key={zonal.id}
-            value={zonal.id}
-          >
-            {zonal.nombre}
-          </option>
-        ))}
-      </select>
-      <PieDeError
-        id="zonal-error"
-        mensaje={errores.zonal}
-      />
-    </div>
+    {/* VARIAS zonales (RN-19, 2026-09-21): tokens con buscador, como Instituciones. El punto de
+        encuentro pertenece a alguna de las elegidas (lo valida el servidor). */}
+    <SelectorTokens
+      id="zonales"
+      etiqueta="Zonales"
+      obligatorio
+      opciones={zonales}
+      seleccionadas={zonalesSeleccionadas}
+      onCambio={onZonalesChange}
+      etiquetaCorta={nombreDeZonal}
+      etiquetaLarga={nombreDeZonal}
+      marcador="Buscar zonal…"
+      deshabilitado={deshabilitado}
+      error={errores.zonal}
+    />
 
     <div className="form-control w-full">
       <label
@@ -203,12 +186,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         id="punto"
         className="select select-bordered w-full"
         value={puntoSeleccionado}
-        disabled={
-          deshabilitado ||
-          zonalSeleccionada === null ||
-          cargandoPuntos ||
-          sinPuntos
-        }
+        disabled={deshabilitado || sinZonal || cargandoPuntos || sinPuntos}
         aria-required="true"
         aria-invalid={Boolean(errores.punto)}
         aria-describedby={errores.punto ? "punto-error" : undefined}
@@ -221,7 +199,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
             zonal elegida pero sin puntos, lo dice: un desplegable que solo ofrece
             «Seleccionar…» y nada más deja al funcionario buscando qué hizo mal. */}
         <option value="">
-          {zonalSeleccionada === null
+          {sinZonal
             ? "Elija primero una zonal"
             : cargandoPuntos
               ? "Cargando puntos…"

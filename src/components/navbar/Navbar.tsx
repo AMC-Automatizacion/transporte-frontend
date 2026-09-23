@@ -202,25 +202,6 @@ export default function Navbar({
           <SubMenuDropdown {...propsPerfil} />
         </div>
       </div>
-
-      {/* Sidebar desplegable */}
-      {/* {isSidebarOpen && (
-        <div className="flex">
-          <div 
-            className="fixed inset-0 top-16 bg-black/20 z-10"
-            onClick={onToggleSidebar}
-          ></div>
-          <aside className="app-sidebar fixed top-16 left-0 h-[calc(100vh-4rem)] z-50 flex flex-col overflow-hidden">
-            <div className="app-shell-sidebar-scroll flex flex-col">
-              <Header />
-              <Content onNavigate={onToggleSidebar} />
-            </div>
-            <div className="mt-auto">
-              <Footer />
-            </div>
-          </aside>
-        </div>
-      )} */}
     </>
   );
 }

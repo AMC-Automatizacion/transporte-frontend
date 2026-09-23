@@ -127,6 +127,11 @@ export interface CrearFuncionario {
   cargo?: string;
   area: AreaPersonal;
   tipoContrato: TipoContrato;
+  /**
+   * Zonal de trabajo. Se envía para el personal DMIP (OPERATIVOS/GENERAL/TECNICO), donde el
+   * servidor la exige; para Instrucción no viaja (la fija la matriz de cobertura). 2026-09-21.
+   */
+  zonalId?: number | null;
   /*
     SIN `direccion`, DESDE EL 2026-09-01. La deduce el servidor del área y el contrato ya
     no la admite. Sigue viajando **de vuelta** en `Funcionario`, porque el maestro la

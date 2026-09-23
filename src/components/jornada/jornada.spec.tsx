@@ -48,6 +48,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
 const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   id: 1,
   identificador: "ICNECU-001-26-AGO-2026",
+  grupoRegistro: null,
   esAdicional: false,
   origen: null,
   horario: "18H00 A 23H30",
@@ -77,7 +78,7 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   instituciones: ["AMC"],
   conductor: null,
   placa: null,
-  observaciones: null,
+  observaciones: [],
   estadoTransporte: "PENDIENTE",
   esNocturno: true,
   areasPendientesDelRol: [],
@@ -181,6 +182,93 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     const boton = screen.getByRole("button", { name: "Agregar personal" });
     expect(boton).toBeDisabled();
     expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * VARIAS OBSERVACIONES SON VARIAS NOTAS, NO UN BLOQUE. 2026-09-21.
+ *
+ * La bitácora es una LISTA de notas independientes. Se pintaban seguidas y sin separación, así
+ * que dos notas se leían como una sola —lo reportado—. Cada una va en su renglón, separada de la
+ * anterior. Mismo criterio que `TablaMatriz`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LAS COPIAS DEL FORMULARIO 8 SON UN SOLO OPERATIVO. 2026-09-21.
+ *
+ * El 8 genera N operativos de UNA persona, idénticos salvo el identificador. Se pintan como un
+ * bloque —«Nombre (n)», un solo color, los datos fusionados— para que se lea como un operativo.
+ * Aquí se prueba que se agrupan; la clave de fusión compara los campos, así que el orden de los
+ * arreglos (zonales, instituciones) tiene que ser determinista para no partirlos (lo garantiza el
+ * `orderBy` del servidor).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("las copias del formulario 8 se agrupan en un solo bloque", () => {
+  it("misma persona y mismos datos: un bloque «Nombre (n)», no filas sueltas", () => {
+    const copia = (id: number, identificador: string): FilaJornada =>
+      fila({
+        id,
+        identificador,
+        grupoRegistro: null,
+        horario: "08H00 A 16H30",
+        esNocturno: false,
+        observaciones: ["Pruebas tecnicas"],
+        areasPendientesDelRol: [],
+        zonales: ["DMQ"],
+        puntoEncuentro: "HCAM",
+        tipoControl: "CONTROL",
+        instituciones: ["AMC"],
+        conductor: null,
+        placa: null,
+        estadoTransporte: "PENDIENTE",
+        personal: [
+          {
+            funcionarioId: 1,
+            nombre: "GUAYAQUIL",
+            telefono: null,
+            esResponsable: false,
+            horaInicio: "08:00",
+            horaFin: "16:30",
+          },
+        ],
+      });
+    tabla([
+      seccion({
+        numero: 8,
+        codigo: "IG",
+        nombre: "Inspecciones Técnicas y Generales",
+        acceso: "LECTURA",
+        puedeEditarPersonal: false,
+        filas: [copia(1, "IG-001"), copia(2, "IG-002")],
+      }),
+    ]);
+
+    expect(screen.getByText("GUAYAQUIL (2)")).toBeInTheDocument();
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IG-002")).toBeInTheDocument();
+  });
+});
+
+describe("las observaciones se ven como notas separadas", () => {
+  it("cada nota va en su propio elemento, no mezclada con la siguiente", () => {
+    tabla([
+      seccion({
+        acceso: "LECTURA",
+        puedeEditarPersonal: false,
+        filas: [
+          fila({ observaciones: ["Primera nota del operativo", "Segunda nota"] }),
+        ],
+      }),
+    ]);
+
+    // Si estuvieran pegadas, el `<td>` sería «Primera nota…Segunda nota» y estas búsquedas
+    // exactas fallarían: que cada texto se encuentre por separado prueba que son notas distintas.
+    expect(screen.getByText("Primera nota del operativo")).toBeInTheDocument();
+    expect(screen.getByText("Segunda nota")).toBeInTheDocument();
+    // La segunda lleva su separador (borde superior), para que se lea aparte.
+    expect(screen.getByText("Segunda nota").className).toContain("border-t");
   });
 });
 
@@ -441,6 +529,163 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     expect(
       within(tablaEnPantalla).getByText("OCF-001-26-AGO-2026"),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 6 ES UN SOLO OPERATIVO, AUNQUE SEAN VARIOS CÓDIGOS. 2026-09-21.
+ *
+ * Cada código (IGNECU/ITNECU/INECU) es un operativo de una persona, y `areasPendientesDelRol`
+ * se calcula POR CÓDIGO: el IGNECU (General) «reclama» Instrucción aunque el INECU ya la cubra.
+ * Si ese campo partiera la fusión, la patrulla se pintaría como operativos distintos —lo
+ * reportado—. Se agrupa igual, y «Falta …» muestra el pendiente COLECTIVO.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
+  const miembro = (
+    id: number,
+    identificador: string,
+    nombre: string,
+    pendientes: FilaJornada["areasPendientesDelRol"],
+  ): FilaJornada =>
+    fila({
+      id,
+      identificador,
+      grupoRegistro: "lote-6",
+      horario: "08H30 A 16H30",
+      esNocturno: true,
+      zonales: ["DMQ"],
+      puntoEncuentro: "AMC Matriz",
+      tipoControl: "Alertas ECU 911",
+      instituciones: ["EMGIRS"],
+      conductor: null,
+      placa: null,
+      observaciones: [],
+      estadoTransporte: "PENDIENTE",
+      areasPendientesDelRol: pendientes,
+      personal: [
+        {
+          funcionarioId: id,
+          nombre,
+          telefono: null,
+          esResponsable: false,
+          horaInicio: "08:30",
+          horaFin: "16:30",
+        },
+      ],
+    });
+
+  it("no se pinta como operativos distintos aunque el pendiente por código difiera", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(2, "INECU-001", "CONNY", []),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // Un solo operativo: el horario compartido se fusiona y aparece UNA vez, no tres.
+    expect(screen.getAllByText("08H30 A 16H30")).toHaveLength(1);
+    // Los tres códigos siguen visibles, cada uno en su fila.
+    expect(screen.getByText("IGNECU-001")).toBeInTheDocument();
+    expect(screen.getByText("INECU-001")).toBeInTheDocument();
+    expect(screen.getByText("ITNECU-001")).toBeInTheDocument();
+  });
+
+  it("«Falta …» muestra el pendiente COLECTIVO: si un código cubre el área, no la reclama", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(2, "INECU-001", "CONNY", []),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // El INECU cubre Instrucción → colectivamente no falta nada.
+    expect(screen.queryByText(/Falta/)).toBeNull();
+  });
+
+  it("«Falta …» sí aparece cuando el área está pendiente en TODOS los códigos", () => {
+    tabla([
+      seccion({
+        filas: [
+          miembro(1, "IGNECU-001", "BAUTISTA", ["INSTRUCCION"]),
+          miembro(3, "ITNECU-001", "AGUAS", ["INSTRUCCION"]),
+        ],
+      }),
+    ]);
+
+    // Ningún código de Instrucción: la intersección conserva INSTRUCCION.
+    expect(screen.getByText(/Falta/)).toHaveTextContent(
+      "Personal de Instrucción",
+    );
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL REGISTRO DEL 8 = UN SOLO OPERATIVO, CON EL PERSONAL AGRUPADO POR PERSONA. 2026-09-21.
+ *
+ * Cuando los códigos del 8 comparten `lote` (`grupoRegistro`) —cada inspector con sus copias—,
+ * se pintan como un bloque, y el nombre de cada persona se fusiona con «Nombre (n)», el total de
+ * operativos de esa persona. Mismo cambio que P-01/P-02.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("el registro del Form 8 agrupa el personal por persona con su total", () => {
+  const copia = (
+    id: number,
+    identificador: string,
+    funcionarioId: number,
+    nombre: string,
+  ): FilaJornada =>
+    fila({
+      id,
+      identificador,
+      grupoRegistro: "lote-8",
+      horario: "08H00 A 12H30",
+      esNocturno: false,
+      areasPendientesDelRol: [],
+      personal: [
+        {
+          funcionarioId,
+          nombre,
+          telefono: null,
+          esResponsable: false,
+          horaInicio: "08:00",
+          horaFin: "12:30",
+        },
+      ],
+    });
+
+  it("cada persona muestra «Nombre (n)» y su celda abarca sus códigos", () => {
+    tabla([
+      seccion({
+        numero: 8,
+        codigo: "IGECU",
+        filas: [
+          copia(1, "IG-001", 1, "VILLAVICENCIO VACA MIGUEL ANGEL"),
+          copia(2, "IG-002", 1, "VILLAVICENCIO VACA MIGUEL ANGEL"),
+          copia(3, "IT-001", 2, "ALVARADO"),
+          copia(4, "IT-002", 2, "ALVARADO"),
+        ],
+      }),
+    ]);
+
+    // Un solo nombre por persona, con «(2)», y su celda abarca los dos códigos de esa persona.
+    const villa = screen.getByText("VILLAVICENCIO VACA MIGUEL ANGEL (2)");
+    expect(villa.closest("td")).toHaveAttribute("rowspan", "2");
+    const alv = screen.getByText("ALVARADO (2)");
+    expect(alv.closest("td")).toHaveAttribute("rowspan", "2");
+    // Los cuatro identificadores siguen visibles, cada uno en su fila.
+    expect(screen.getByText("IG-001")).toBeInTheDocument();
+    expect(screen.getByText("IT-002")).toBeInTheDocument();
+    // El horario compartido se fusiona: aparece UNA vez para todo el bloque.
+    expect(screen.getAllByText("08H00 A 12H30")).toHaveLength(1);
   });
 });
 

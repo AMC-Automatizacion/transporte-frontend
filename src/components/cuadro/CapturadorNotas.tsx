@@ -131,7 +131,7 @@ const CapturadorNotas: FC<{
         />
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-neutral btn-sm"
           disabled={deshabilitado || borrador.trim() === ""}
           onClick={agregar}
         >

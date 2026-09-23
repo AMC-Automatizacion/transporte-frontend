@@ -39,7 +39,6 @@ import RutaProtegida from "../components/common/RutaProtegida";
 import AuthCallbackPage from "../pages/AuthCallbackPage.tsx";
 import LoginLayout from "../layouts/LoginLayout";
 import MainLayout from "../layouts/MainLayout";
-import { rolUser, type RolDepartamental } from "./env";
 
 // Las nueve pantallas están construidas desde M-29. El marcador temporal que M-21 dejó
 // aquí —`PantallaPendiente`— se retiró con la última: un respaldo que ya no puede
@@ -89,6 +88,7 @@ const AdminRolesAuthPage = lazy(
   () => import("../pages/AdminRolesAuthPage.tsx"),
 );
 const AdminUsuariosPage = lazy(() => import("../pages/AdminUsuariosPage.tsx"));
+const AdminPermisosPage = lazy(() => import("../pages/AdminPermisosPage.tsx"));
 // P-12 · conductores y vehículos (2026-08-20). Cierra L-11: los ocho endpoints existían
 // desde M-17 y hasta hoy solo se podían usar con curl.
 const AdminFlotaPage = lazy(() => import("../pages/AdminFlotaPage.tsx"));
@@ -109,159 +109,119 @@ const MantenimientoFlotaPage = lazy(
   () => import("../pages/MantenimientoFlotaPage.tsx"),
 );
 
-const rolesDepartamentales = [
-  rolUser.rolDmipOperativos,
-  rolUser.rolDmipInspecciones,
-  rolUser.rolDmitInstructor,
-];
-
-/** Las nueve pantallas, con los roles que pueden abrirlas. FASE5 §3.1. */
+/**
+ * Las pantallas, con los PERMISOS atómicos que las abren (RBAC). Basta tener UNO.
+ *
+ * QUIÉN ENTRA LO DICE EL PERMISO, no un rol fijo: un rol nuevo al que se le otorgue el
+ * permiso ve la pantalla sin tocar el frontend. QUÉ VE CADA UNO DENTRO lo sigue acotando el
+ * servidor (p. ej. el personal por `t_rol_direccion`, o los parámetros por su alcance).
+ */
 export const pantallas = [
   {
     path: "cuadro/registro",
     titulo: "Registro de operativo",
     modulo: "M-22",
-    roles: rolesDepartamentales,
+    permisos: ["operativos:registrar"],
   },
   {
     path: "cuadro/mis-operativos",
     titulo: "Mis operativos",
     modulo: "M-23",
-    roles: rolesDepartamentales,
+    // Es de quien REGISTRA (departamentales): mismo público que hoy, aunque la API de
+    // lectura la admita a más. La lectura ajena la corta el servidor por propiedad.
+    permisos: ["operativos:registrar"],
   },
   {
     path: "cuadro/jornada",
     titulo: "Jornada del Día",
     modulo: "M-34",
-    /*
-      LOS TRES DEPARTAMENTOS DESDE EL 2026-09-01. Era del DMIT desde el 26-AGO.
-      Quien registra necesita ver dónde encaja lo suyo en el día. PER-02 pasa de una
-      excepción a tres, y lo que lo hace defendible es el recorte del servidor: en una
-      sección que el rol solo lee, el personal no viaja.
-    */
-    roles: [
-      rolUser.rolDmitInstructor,
-      rolUser.rolDmipOperativos,
-      rolUser.rolDmipInspecciones,
-    ],
+    permisos: ["jornada:ver"],
   },
   {
     path: "cuadro/transporte",
     titulo: "Asignación de transporte",
     modulo: "M-24",
-    roles: [rolUser.rolDaf],
+    // Es la pantalla donde la DAF ASIGNA (mismo público que hoy: solo DAF).
+    permisos: ["transporte:asignar"],
   },
   {
     path: "cuadro/matriz",
     titulo: "Matriz Consolidada del Día",
     modulo: "M-25",
-    roles: [rolUser.rolDirector],
+    permisos: ["matriz:ver"],
   },
   {
     path: "cuadro/ordenes",
     titulo: "Órdenes de servicio",
     modulo: "M-26",
-    roles: [rolUser.rolDirector],
+    permisos: ["ordenes:gestionar"],
   },
   {
     path: "administracion/personal",
     titulo: "Personal y disponibilidad",
     modulo: "M-27",
-    /*
-      ═══════════════════════════════════════════════════════════════════════════════
-      DOS ADMINISTRADORES, Y CADA UNO VE LO SUYO. 2026-09-01, tarde.
-
-      El de la DMIP administra «Unidad de Operativos», «Inspector General» e «Inspector
-      Técnico»; **«Personal de Instrucción» es solo del DMIT**.
-
-      QUIÉN ENTRA LO DICE ESTA LÍNEA; QUÉ VE CADA UNO LO DECIDE EL SERVIDOR, fila por
-      fila, contra `t_rol_direccion`. Abrir la ruta a un rol más no le enseña el personal
-      de nadie: el listado, la ficha por identificador, el alta, la edición y la baja
-      están acotados por dirección desde PER-09.
-      ═══════════════════════════════════════════════════════════════════════════════
-    */
-    roles: [
-      rolUser.rolAdministrador,
-      rolUser.rolAdministradorDmip,
-      rolUser.rolAdministradorDmit,
-    ],
+    permisos: ["personal:administrar"],
   },
   {
     path: "administracion/catalogos-cuadro",
     titulo: "Catálogos del cuadro",
     modulo: "M-28",
-    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+    permisos: ["catalogos:administrar"],
   },
   {
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    // El DMIT entra solo por las ventanas de los turnos de la cobertura (el servidor le
-    // filtra los parámetros y la pantalla le oculta las ventanas de carga).
-    roles: [
-      rolUser.rolAdministrador,
-      rolUser.rolAdministradorDmip,
-      rolUser.rolAdministradorDmit,
-    ],
+    // El DMIT entra por los parámetros de turno; la administración general por las ventanas.
+    permisos: ["ventanas:administrar", "parametros:administrar"],
   },
   {
     path: "administracion/roles-auth",
     titulo: "Roles de Auth central",
     modulo: "M-31",
-    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+    permisos: ["roles-auth:administrar"],
   },
   {
     path: "administracion/usuarios",
     titulo: "Cuentas del cuadro",
     modulo: "M-32",
-    roles: [rolUser.rolAdministrador, rolUser.rolAdministradorDmip],
+    permisos: ["usuarios:administrar"],
+  },
+  {
+    path: "administracion/permisos",
+    titulo: "Permisos por rol",
+    modulo: "M-36",
+    permisos: ["permisos:administrar"],
   },
   {
     path: "cuadro/jornada-conductores",
     titulo: "Jornada de los conductores",
     modulo: "M-35",
-    // Solo la DAF desde el 2026-09-10: la Dirección queda con Matriz y Órdenes.
-    roles: [rolUser.rolDaf],
+    permisos: ["transporte:jornada:ver"],
   },
   {
     path: "cuadro/capacidad",
     titulo: "Capacidad de flota",
     modulo: "M-18",
-    roles: [rolUser.rolDaf],
+    /*
+      PANTALLA OPERATIVA DE LA DAF, solo DAF (como hoy). No se gatea con un permiso de
+      `capacidad` porque esos los comparte con Dirección (`:ver`) o con la administración
+      (`:declarar`), y ni la Dirección ni el administrador general deben ver esta pantalla.
+      Se usa `transporte:asignar` —solo-DAF— como capacidad operativa de transporte.
+    */
+    permisos: ["transporte:asignar"],
   },
   {
     path: "administracion/mantenimiento",
     titulo: "Mantenimiento de vehículos",
     modulo: "M-34",
-    /*
-      ═══════════════════════════════════════════════════════════════════════════════
-      LAS DOS PANTALLAS DE LA FLOTA PASAN A `ADMINISTRADOR_DAF`. 2026-09-01.
-
-      Es el primer trabajo del reparto de la administración: dos de los tres nacieron
-      vacíos esa mañana. El negocio decidió que la flota la vea únicamente el de
-      Vehículos, y salen los dos que las tenían — el `ADMINISTRADOR_DMIP` de las dos, y
-      el `DAF` operativo del mantenimiento.
-
-      DESDE EL 2026-09-10 LAS VEN TRES: el administrador de Vehículos (`ADMINISTRADOR_DAF`),
-      la DAF operativa (`DAF`) y el super-administrador general (`ADMINISTRADOR`). El negocio
-      devolvió la flota a la DAF operativa y sumó al administrador general.
-      ═══════════════════════════════════════════════════════════════════════════════
-    */
-    roles: [
-      rolUser.rolAdministrador,
-      rolUser.rolAdministradorDaf,
-      rolUser.rolDaf,
-    ],
+    permisos: ["flota:mantenimiento"],
   },
   {
     path: "administracion/flota",
     titulo: "Conductores y vehículos",
     modulo: "M-33",
-    roles: [
-      rolUser.rolAdministrador,
-      rolUser.rolAdministradorDaf,
-      rolUser.rolDaf,
-    ],
+    permisos: ["flota:administrar"],
   },
 ] as const;
 
@@ -287,6 +247,7 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "administracion/ventanas": <AdminVentanasPage />,
   "administracion/roles-auth": <AdminRolesAuthPage />,
   "administracion/usuarios": <AdminUsuariosPage />,
+  "administracion/permisos": <AdminPermisosPage />,
   "cuadro/jornada-conductores": <JornadaConductoresPage />,
   "cuadro/capacidad": <CapacidadFlotaPage />,
   "administracion/mantenimiento": <MantenimientoFlotaPage />,
@@ -301,10 +262,10 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
  * verla, que es justo el trabajo que la carga diferida evita.
  */
 const protegida = (
-  roles: readonly RolDepartamental[],
+  permisos: readonly string[],
   contenido: ReactNode,
 ): ReactNode => (
-  <RutaProtegida rolesPermitidos={[...roles]}>
+  <RutaProtegida permisosPermitidos={[...permisos]}>
     <Suspense fallback={<Loading />}>{contenido}</Suspense>
   </RutaProtegida>
 );
@@ -357,7 +318,7 @@ export const routes: RouteObject[] = [
 
       ...pantallas.map((pantalla) => ({
         path: pantalla.path,
-        element: protegida(pantalla.roles, CONSTRUIDAS[pantalla.path]),
+        element: protegida(pantalla.permisos, CONSTRUIDAS[pantalla.path]),
       })),
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.

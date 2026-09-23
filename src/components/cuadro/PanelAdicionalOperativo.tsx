@@ -87,7 +87,7 @@ type PanelAdicionalOperativoProps = {
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
-  onZonalElegida: (zonalId: number | null) => void;
+  onZonalesElegidas: (zonalesIds: number[]) => void;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -129,7 +129,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
   catalogos,
   puntos,
   cargandoPuntos,
-  onZonalElegida,
+  onZonalesElegidas,
   candidatos,
   cargandoPersonal,
   personalAgregado,
@@ -394,7 +394,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         catalogos={catalogos}
         puntos={puntos}
         cargandoPuntos={cargandoPuntos}
-        onZonalElegida={onZonalElegida}
+        onZonalesElegidas={onZonalesElegidas}
         candidatos={candidatos}
         cargandoPersonal={cargandoPersonal}
         personalAgregado={personalAgregado}

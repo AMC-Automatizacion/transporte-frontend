@@ -33,7 +33,7 @@ import type { FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 
-import { SelectInput, TextInput } from "../forms/FormikField.tsx";
+import { PhoneInput, SelectInput, TextInput } from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaConductor } from "../../config/validationSchemas.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
@@ -173,7 +173,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
 
               <Field
                 name="telefono"
-                component={TextInput}
+                component={PhoneInput}
                 label="Teléfono"
                 placeholder="0999999999"
               />
@@ -298,7 +298,17 @@ const ModalConductor: FC<ModalConductorProps> = ({
                 className="btn btn-primary btn-sm"
                 disabled={guardando}
               >
-                {guardando ? "Guardando…" : "Guardar"}
+                {guardando ? (
+                  <>
+                    <span
+                      className="loading loading-spinner loading-sm"
+                      aria-hidden="true"
+                    />
+                    Guardando…
+                  </>
+                ) : (
+                  "Guardar"
+                )}
               </button>
             </div>
           </Form>

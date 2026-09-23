@@ -28,7 +28,11 @@ export type ValoresOperativo = {
   formularioCodigo: string;
   horaInicio: string;
   horaFin: string;
-  zonalId: number | "";
+  /**
+   * VARIAS zonales (RN-19), desde el 2026-09-21. Antes era una sola (`zonalId`); ahora el operativo
+   * puede abarcar varias. El punto de encuentro pertenece a alguna de ellas (el servidor lo valida).
+   */
+  zonalesIds: number[];
   punto: string;
   puntoLibre: string;
   tipoControl: string;
@@ -47,7 +51,7 @@ export const VALORES_INICIALES: ValoresOperativo = {
   formularioCodigo: "",
   horaInicio: "",
   horaFin: "",
-  zonalId: "",
+  zonalesIds: [],
   punto: "",
   puntoLibre: "",
   tipoControl: "",
@@ -61,8 +65,8 @@ export const VALORES_INICIALES: ValoresOperativo = {
  * Valores de un operativo existente, para editarlo con el mismo formulario y las mismas
  * validaciones con que se registró (lo que pide M-23).
  *
- * `zonalId` toma **la primera** zonal: la interfaz ofrece una sola, aunque RN-19 admita
- * varias y el contrato las transporte como arreglo. Está registrado como PV-31.
+ * `zonalesIds` toma TODAS las zonales del operativo (2026-09-21): la interfaz ya ofrece varias, así
+ * que se dejan de descartar las adicionales (cierra PV-31).
  */
 export const comoValoresDeFormulario = (
   operativo: Operativo,
@@ -70,7 +74,7 @@ export const comoValoresDeFormulario = (
   formularioCodigo: operativo.formulario.codigo,
   horaInicio: operativo.horaInicio,
   horaFin: operativo.horaFin,
-  zonalId: operativo.zonales[0]?.id ?? "",
+  zonalesIds: operativo.zonales.map((zonal) => zonal.id),
   punto: operativo.puntoEncuentro
     ? String(operativo.puntoEncuentro.id)
     : operativo.puntoLibre

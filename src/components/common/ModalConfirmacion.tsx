@@ -54,7 +54,17 @@ const ModalConfirmacion = ({
             {textoNo}
           </button>
           <button type="button" className="btn btn-primary flex-1" onClick={onConfirmar} disabled={procesando} autoFocus>
-            {procesando ? "Procesando…" : textoSi}
+            {procesando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Procesando…
+              </>
+            ) : (
+              textoSi
+            )}
           </button>
         </div>
     </MarcoModal>

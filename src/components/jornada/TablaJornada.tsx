@@ -36,11 +36,12 @@ import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import FilaSinCarga from "./FilaSinCarga.tsx";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
-import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8 (mismo criterio que `TablaMatriz`): los
@@ -48,9 +49,43 @@ import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
  * agrupa. Se comparan TODOS los campos que se fusionan, incluida el área pendiente del rol.
  */
 const claveDeFusion = (fila: FilaJornada): string | null => {
+  // PATRULLA (Form 5/6): mismo criterio que `TablaMatriz`. Los operativos de un mismo
+  // registro-lote (`grupoRegistro`) se agrupan como «una sola patrulla», cada persona con su
+  // código por área en su fila. Incluye las columnas fusionadas para que la celda combinada nunca
+  // mienta. Van SIN persona ni identificador (bajan por fila).
+  //
+  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
+  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
+  // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
+  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
+  if (fila.grupoRegistro) {
+    // SIN `areasPendientesDelRol` (2026-09-21): se calcula POR OPERATIVO —cada código de una
+    // persona reclama las áreas que ÉL no tiene—, así que difiere entre los códigos de la misma
+    // patrulla (el IGNECU «reclama» Instrucción aunque el INECU ya la cubra). Si entrara en la
+    // clave, partiría la patrulla en filas sueltas —lo reportado—. La fusión muestra el pendiente
+    // COLECTIVO de la patrulla (ver `GrupoForm6`). Mismo criterio que `TablaMatriz`.
+    // Y SIN `horario` (2026-09-21): el `grupoRegistro` YA identifica a la patrulla, y cada persona
+    // lleva su ventana EFECTIVA (RN-66), que puede diferir (el aporte del DMIT a otra hora). Con el
+    // horario en la clave, ese código se saldría de la patrulla y se pintaría aparte. Baja POR
+    // PERSONA cuando difiere (ver `GrupoForm6`).
+    return JSON.stringify([
+      "F6",
+      fila.grupoRegistro,
+      fila.esNocturno,
+      fila.esAdicional,
+      fila.zonales,
+      fila.puntoEncuentro,
+      fila.tipoControl,
+      fila.instituciones,
+      fila.conductor,
+      fila.placa,
+      fila.estadoTransporte,
+    ]);
+  }
   if (fila.personal.length !== 1) return null;
   const persona = fila.personal[0];
   return JSON.stringify([
+    "F8",
     persona.funcionarioId,
     persona.horaInicio,
     persona.horaFin,
@@ -197,11 +232,21 @@ const Seccion: FC<{
       (mismo criterio que `TablaMatriz`); los demás quedan en grupos de uno. La banda alterna por
       GRUPO, reiniciando en cada sección.
     */}
-    {agruparConsecutivos(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+    {agruparPorClave(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
       grupo.length === 1 ? (
         <Fila
           key={grupo[0].id}
           fila={grupo[0]}
+          seccion={seccion}
+          onEditarPersonal={onEditarPersonal}
+          bloqueado={bloqueado}
+          motivoBloqueo={motivoBloqueo}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ) : grupo[0].grupoRegistro ? (
+        <GrupoForm6
+          key={grupo[0].id}
+          filas={grupo}
           seccion={seccion}
           onEditarPersonal={onEditarPersonal}
           bloqueado={bloqueado}
@@ -399,6 +444,12 @@ const RestoDeLaFila: FC<{
   abarca?: number;
   /** Centra las celdas: los grupos del 8 las fusionan y el dato va centrado en el bloque. */
   centrado?: boolean;
+  /**
+   * Áreas pendientes a mostrar en «Falta …», si difieren de las de `fila`. En la PATRULLA es el
+   * pendiente COLECTIVO del grupo (no el del código cabeza, que reclamaría áreas que otro código ya
+   * cubre). 2026-09-21.
+   */
+  areasPendientes?: AreaPersonal[];
 }> = ({
   fila,
   seccion,
@@ -407,6 +458,7 @@ const RestoDeLaFila: FC<{
   motivoBloqueo,
   abarca,
   centrado,
+  areasPendientes,
 }) => (
   <>
     <td
@@ -480,12 +532,27 @@ const RestoDeLaFila: FC<{
       OBSERVACIONES SIN ALERTA (2026-09-14). Ya no es `CeldaAlerta`: la única alerta que tenía
       —ALV-05, «este operativo no tiene ninguna nota»— se retiró por ruido a petición del
       negocio, así que sin notas la celda queda VACÍA (ni «—» ni mensaje ni Amarillo de Alerta).
+
+      NOTAS INDEPENDIENTES (bitácora, 2026-09-21): cada observación es una nota aparte y se pinta
+      en SU renglón, separada de la anterior. Antes se pintaban seguidas y varias notas se leían
+      como una sola. Mismo criterio que `TablaMatriz`.
     */}
     <td
       className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
-      {fila.observaciones}
+      {fila.observaciones.length > 0
+        ? fila.observaciones.map((texto, indice) => (
+            <div
+              key={indice}
+              className={
+                indice > 0 ? "mt-1 border-t border-base-300 pt-1" : undefined
+              }
+            >
+              {texto}
+            </div>
+          ))
+        : null}
     </td>
 
     {/*
@@ -538,10 +605,10 @@ const RestoDeLaFila: FC<{
             escribe entero —nunca el código del enumerado— porque `NOMBRE_AREA` es la
             única traducción del sistema.
           */}
-          {fila.areasPendientesDelRol.length > 0 && (
+          {(areasPendientes ?? fila.areasPendientesDelRol).length > 0 && (
             <span className="mt-1 block text-xs text-base-content/70">
               Falta{" "}
-              {fila.areasPendientesDelRol
+              {(areasPendientes ?? fila.areasPendientesDelRol)
                 .map((area) => NOMBRE_AREA[area])
                 .join(", ")}
             </span>
@@ -631,6 +698,161 @@ const GrupoForm8: FC<{
           )}
         </tr>
       ))}
+    </>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17 (igual que `TablaMatriz`).
+ *
+ * Personas DISTINTAS del mismo registro-lote (`grupoRegistro`): la PATRULLA del 5/6 (una por área) y
+ * el REGISTRO del 8 (varias personas, cada una con sus copias). El identificador baja por fila; la
+ * PERSONA y el TELÉFONO se fusionan POR PERSONA —con «(n)» cuando lleva varios operativos—; el resto
+ * —incluida la acción «Agregar personal»— se fusiona con `rowSpan` para todo el grupo.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm6: FC<{
+  filas: FilaJornada[];
+  seccion: SeccionJornada;
+  onEditarPersonal: (fila: FilaJornada, seccion: SeccionJornada) => void;
+  bloqueado: boolean;
+  motivoBloqueo: string | null;
+  bandaGris: boolean;
+}> = ({ filas, seccion, onEditarPersonal, bloqueado, motivoBloqueo, bandaGris }) => {
+  const cabeza = filas[0];
+  const total = filas.length;
+
+  // PENDIENTE COLECTIVO DE LA PATRULLA (2026-09-21). Cada código reclama las áreas que ÉL no tiene;
+  // un área solo le falta a la patrulla si NO la cubre NINGÚN código, es decir, si está pendiente en
+  // TODOS ellos: la INTERSECCIÓN. Así «Falta …» no reclama Instrucción cuando otro código ya la puso.
+  const areasPendientes = filas
+    .map((fila) => fila.areasPendientesDelRol)
+    .reduce((comunes, propias) =>
+      comunes.filter((area) => propias.includes(area)),
+    );
+
+  // HORARIO POR PERSONA cuando las ventanas de los códigos difieren (RN-66): el horario baja por
+  // fila (cada código el suyo) en vez de fusionarse; si todas coinciden, se fusiona como antes.
+  const horarioPorPersona = new Set(filas.map((fila) => fila.horario)).size > 1;
+
+  // FUSIÓN POR PERSONA (2026-09-21). Una persona puede traer VARIOS códigos: las copias del 8
+  // comparten funcionario (el mismo inspector con «cantidad de operativos» N). El nombre, el
+  // teléfono y —si difiere— el horario se fusionan por persona en vez de repetirse por fila, y el
+  // nombre muestra el total de operativos de esa persona: «VILLAVICENCIO VACA MIGUEL ANGEL (2)».
+  // En la patrulla cada persona trae UN código (n=1): no se muestra el conteo y el marcado queda
+  // idéntico al de antes. Los códigos de una persona van contiguos, así que el `rowSpan` calza.
+  const idDePersona = (fila: FilaJornada): string =>
+    String(fila.personal[0]?.funcionarioId ?? `sin-${fila.id}`);
+  const conteoPorPersona = new Map<string, number>();
+  for (const fila of filas) {
+    const clave = idDePersona(fila);
+    conteoPorPersona.set(clave, (conteoPorPersona.get(clave) ?? 0) + 1);
+  }
+
+  return (
+    <>
+      {filas.map((fila, indice) => {
+        const persona = fila.personal[0];
+        // Cuántos códigos lleva esta persona, y si esta es su PRIMERA fila (donde se pintan sus
+        // celdas fusionadas). El resto de sus filas las cubre el `rowSpan`.
+        const codigosDeLaPersona = conteoPorPersona.get(idDePersona(fila)) ?? 1;
+        const abarcaPersona =
+          codigosDeLaPersona > 1 ? codigosDeLaPersona : undefined;
+        const esPrimeraDeLaPersona =
+          filas.findIndex((otra) => idDePersona(otra) === idDePersona(fila)) ===
+          indice;
+        // El nombre con «(R)» del responsable y «(n)» cuando la persona lleva varios operativos.
+        const etiquetaPersonal = persona?.nombre
+          ? (persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre) +
+            (codigosDeLaPersona > 1 ? ` (${codigosDeLaPersona})` : "")
+          : null;
+
+        return (
+          <tr
+            key={fila.id}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
+            <td
+              className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {fila.identificador}
+            </td>
+
+            {/* Horario: fusionado si las ventanas coinciden; POR PERSONA si difieren (RN-66),
+                abarcando las copias de cada quien. */}
+            {horarioPorPersona ? (
+              esPrimeraDeLaPersona && (
+                <td
+                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  rowSpan={abarcaPersona}
+                >
+                  {fila.horario}
+                  {indice === 0 && fila.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
+            ) : (
+              indice === 0 && (
+                <td
+                  className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                  rowSpan={total}
+                >
+                  {cabeza.horario}
+                  {cabeza.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
+            )}
+
+            {/* Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
+                el nombre cuando la persona lleva varios operativos (las copias del 8). CENTRADOS
+                (2026-09-22), como el resto de la celda combinada del bloque. */}
+            {esPrimeraDeLaPersona && (
+              <CeldaAlerta
+                alertas={fila.alertas}
+                campo="personal"
+                rowSpan={abarcaPersona}
+                className={indice === 0 ? BORDE_OPERATIVO : undefined}
+                centrado
+              >
+                {etiquetaPersonal}
+              </CeldaAlerta>
+            )}
+
+            {esPrimeraDeLaPersona && (
+              <td
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                rowSpan={abarcaPersona}
+              >
+                {persona?.telefono ?? "Sin teléfono"}
+              </td>
+            )}
+
+            {/* El resto del operativo y la acción, fusionados para toda la patrulla. */}
+            {indice === 0 && (
+              <RestoDeLaFila
+                fila={cabeza}
+                seccion={seccion}
+                onEditarPersonal={onEditarPersonal}
+                bloqueado={bloqueado}
+                motivoBloqueo={motivoBloqueo}
+                abarca={total}
+                centrado
+                // «Falta …» muestra el pendiente COLECTIVO, no el del código cabeza.
+                areasPendientes={areasPendientes}
+              />
+            )}
+          </tr>
+        );
+      })}
     </>
   );
 };

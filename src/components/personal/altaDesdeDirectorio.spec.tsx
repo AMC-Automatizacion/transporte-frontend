@@ -57,6 +57,12 @@ vi.mock("../../services/personal.service.ts", () => ({
   },
 }));
 
+// Desde el 2026-09-21 la página también pide las zonales (para el campo Zonal de la ficha DMIP).
+// Sin este simulacro la promesa conjunta de `cargar` se rompe y el maestro no se pinta.
+vi.mock("../../services/catalogoCuadro.service.ts", () => ({
+  CatalogoCuadroService: { listarZonales: vi.fn().mockResolvedValue([]) },
+}));
+
 import AdminPersonalPage from "../../pages/AdminPersonalPage.tsx";
 import { PersonalService } from "../../services/personal.service.ts";
 import type { FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";

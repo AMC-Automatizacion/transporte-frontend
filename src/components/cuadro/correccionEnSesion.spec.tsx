@@ -60,7 +60,7 @@ const VALORES: ValoresOperativo = {
   formularioCodigo: "OCF",
   horaInicio: "08:00",
   horaFin: "12:00",
-  zonalId: 1,
+  zonalesIds: [1],
   punto: "1",
   puntoLibre: "",
   tipoControl: "1",
@@ -213,6 +213,7 @@ const CATALOGOS = {
   puntos: [],
   cargandoPuntos: false,
   cargarPuntosDeZonal: vi.fn(),
+  cargarPuntosDeZonales: vi.fn(),
   limpiarPuntos: vi.fn(),
 };
 const PERMITIDOS = {
@@ -531,12 +532,12 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await registrarUno(operativo({ observaciones: [nota("con su zonal")] }));
     await cerrarExito();
 
-    expect(CATALOGOS.cargarPuntosDeZonal).not.toHaveBeenCalled();
+    expect(CATALOGOS.cargarPuntosDeZonales).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
 
     // La zonal del operativo fixture es la 1 (Eugenio Espejo).
-    expect(CATALOGOS.cargarPuntosDeZonal).toHaveBeenCalledWith(1);
+    expect(CATALOGOS.cargarPuntosDeZonales).toHaveBeenCalledWith([1]);
   });
 
   /**

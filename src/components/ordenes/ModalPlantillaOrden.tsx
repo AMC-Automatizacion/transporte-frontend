@@ -148,7 +148,17 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
               onClick={() => void guardar()}
               disabled={cargando || guardando}
             >
-              {guardando ? "Guardando…" : "Guardar plantilla"}
+              {guardando ? (
+                <>
+                  <span
+                    className="loading loading-spinner loading-sm"
+                    aria-hidden="true"
+                  />
+                  Guardando…
+                </>
+              ) : (
+                "Guardar plantilla"
+              )}
             </button>
           </div>
         </div>

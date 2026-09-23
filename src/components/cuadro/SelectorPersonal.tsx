@@ -54,6 +54,7 @@
  */
 
 import {
+  useId,
   useMemo,
   useState,
   type FC,
@@ -93,6 +94,12 @@ export type PersonaAgregada = {
    * hora general (desde 2026-09-14 el horario ya NO se segmenta). Por defecto 1. Solo en el ALTA.
    */
   cantidad?: number;
+  /**
+   * Si quien edita puede RETIRAR a esta persona. Por defecto sí. En el modo aporte (Form 4 ECU),
+   * el departamento que aporta solo maneja SU propio personal —el de Instrucción—; el del dueño
+   * del formulario llega en lectura, sin «×». 2026-09-18. El servidor lo reafirma con un 403.
+   */
+  editable?: boolean;
 };
 
 type SelectorPersonalProps = {
@@ -175,6 +182,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onCambiarCantidad,
 }) => {
   const [busqueda, setBusqueda] = useState("");
+  // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
+  const idHoras = useId();
 
   /** Solo el formulario que lo admite (form 8) muestra la columna de cantidad por persona. */
   const conCantidad = Boolean(permiteCantidadPorPersona && onCambiarCantidad);
@@ -328,8 +337,18 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     for (const persona of asignables) onAgregar(persona);
   };
 
+  /**
+   * Las asignadas que quien edita puede retirar. En el modo aporte, solo las de su propio
+   * departamento; las del dueño del formulario llegan en lectura (`editable === false`), así
+   * que ni «Quitar todos» ni la «×» las tocan. Por defecto todas son retirables. 2026-09-18.
+   */
+  const retirables = useMemo(
+    () => agregadas.filter((persona) => persona.editable !== false),
+    [agregadas],
+  );
+
   const quitarTodos = () => {
-    for (const persona of agregadas) onRetirar(persona.funcionarioId);
+    for (const persona of retirables) onRetirar(persona.funcionarioId);
   };
 
   /**
@@ -452,20 +471,27 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               }
             >
               <span className="min-w-0 truncate">{persona.nombre}</span>
-              <button
-                type="button"
-                aria-label={`Retirar a ${persona.nombre}`}
-                disabled={deshabilitado}
-                {...propsRetirar(persona.funcionarioId)}
-                /*
-                  `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
-                  `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
-                  táctil, y aquí son treinta objetivos de unos 16 px.
-                */
-                className="btn btn-ghost btn-sm"
-              >
-                ×
-              </button>
+              {/*
+                LA «×» SOLO SI QUIEN EDITA PUEDE RETIRAR A ESTA PERSONA. En el aporte (Form 4
+                ECU) el departamento que aporta ve al personal del dueño en LECTURA —sin «×»— y
+                solo retira el suyo. 2026-09-18. El servidor lo reafirma con un 403.
+              */}
+              {persona.editable !== false && (
+                <button
+                  type="button"
+                  aria-label={`Retirar a ${persona.nombre}`}
+                  disabled={deshabilitado}
+                  {...propsRetirar(persona.funcionarioId)}
+                  /*
+                    `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
+                    `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
+                    táctil, y aquí son treinta objetivos de unos 16 px.
+                  */
+                  className="btn btn-ghost btn-sm"
+                >
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>
@@ -516,6 +542,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             )}
           </div>
 
+          {/*
+            Las opciones de hora (00:00–23:30, cada 30 min), compartidas por todos los campos de
+            hora. Se teclea la hora y el navegador sugiere; el valor insertado es 24h («14:00») y el
+            texto muestra su AM/PM como pista.
+          */}
+          <datalist id={idHoras}>
+            {horasHorario.map((hora) => (
+              <option
+                key={hora}
+                value={hora}
+              >
+                {comoHoraConMeridiano(hora)}
+              </option>
+            ))}
+          </datalist>
+
           <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {agregadas.map((persona) => (
               <div
@@ -536,9 +578,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
               {/* Columna 2: el horario a elegir, y la «×» para retirar. */}
               <div className="flex min-w-0 items-center gap-2">
-                <select
+                {/*
+                  ENTRADA DE HORA ESCRIBIBLE (2026-09-21). Antes eran dos `<select>` de 48 opciones
+                  cada uno; ahora se teclea la hora («14» sugiere 14:00/14:30) o se elige de la
+                  lista (`<datalist>`). Reutiliza `input input-bordered input-sm` (inventario, sin
+                  clase nueva — regla 1). El formato `:00/:30` lo garantiza la lista y lo revalida
+                  el servidor (RN-07).
+                */}
+                <input
+                  type="text"
+                  list={idHoras}
                   aria-label={`Hora de inicio de ${persona.nombre}`}
-                  className="select select-bordered select-sm min-w-0"
+                  className="input input-bordered input-sm min-w-0"
+                  placeholder="Inicio…"
                   value={persona.horaInicio ?? ""}
                   disabled={deshabilitado}
                   onChange={(evento) =>
@@ -548,23 +600,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       persona.horaFin ?? "",
                     )
                   }
-                >
-                  <option value="">Inicio…</option>
-                  {horasHorario.map((hora) => (
-                    <option key={hora} value={hora}>
-                      {comoHoraConMeridiano(hora)}
-                    </option>
-                  ))}
-                </select>
+                />
                 <span
                   aria-hidden="true"
                   className="text-sm text-base-content/70"
                 >
                   a
                 </span>
-                <select
+                <input
+                  type="text"
+                  list={idHoras}
                   aria-label={`Hora de fin de ${persona.nombre}`}
-                  className="select select-bordered select-sm min-w-0"
+                  className="input input-bordered input-sm min-w-0"
+                  placeholder="Fin…"
                   value={persona.horaFin ?? ""}
                   disabled={deshabilitado}
                   onChange={(evento) =>
@@ -574,15 +622,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       evento.target.value,
                     )
                   }
-                >
-                  <option value="">Fin…</option>
-                  {horasHorario.map((hora) => (
-                    <option key={hora} value={hora}>
-                      {comoHoraConMeridiano(hora)}
-                    </option>
-                  ))}
-                </select>
-                {!conCantidad && (
+                />
+                {!conCantidad && persona.editable !== false && (
                   <button
                     type="button"
                     aria-label={`Retirar a ${persona.nombre}`}
@@ -647,15 +688,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       +
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Retirar a ${persona.nombre}`}
-                    disabled={deshabilitado}
-                    {...propsRetirar(persona.funcionarioId)}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    ×
-                  </button>
+                  {persona.editable !== false && (
+                    <button
+                      type="button"
+                      aria-label={`Retirar a ${persona.nombre}`}
+                      disabled={deshabilitado}
+                      {...propsRetirar(persona.funcionarioId)}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -789,14 +832,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             ojeada rápida que se pidió. «Asignar visibles (12)» frente a «Quitar todos
             (30)» dice de un vistazo qué pasa si se pulsa cada uno.
           */}
-          {agregadas.length > 0 && (
+          {retirables.length > 0 && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               disabled={deshabilitado}
               onClick={quitarTodos}
             >
-              Quitar todos ({agregadas.length})
+              Quitar todos ({retirables.length})
             </button>
           )}
         </div>

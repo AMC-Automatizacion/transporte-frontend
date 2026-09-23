@@ -81,7 +81,7 @@ const jornadaCon = (pendientes: string[][]) => ({
         instituciones: [],
         conductor: null,
         placa: null,
-        observaciones: null,
+        observaciones: [],
         estadoTransporte: "PENDIENTE" as const,
         esNocturno: false,
         areasPendientesDelRol: areas as never,

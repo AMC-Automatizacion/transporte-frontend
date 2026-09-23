@@ -26,11 +26,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import InicioSegunRol from "./InicioSegunRol.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
+import { permisosDeRoles } from "../../pruebas/permisos.ts";
 
 const rolesActuales: { rolCodes: RolDepartamental[] } = { rolCodes: [] };
 
 vi.mock("../../hooks/useUser.ts", () => ({
-  useUser: () => ({ user: { rolCodes: rolesActuales.rolCodes } }),
+  // El aterrizaje se decide por permisos (RBAC), derivados de los roles como en el servidor.
+  useUser: () => ({
+    user: {
+      rolCodes: rolesActuales.rolCodes,
+      permisos: permisosDeRoles(rolesActuales.rolCodes),
+    },
+  }),
 }));
 
 /**

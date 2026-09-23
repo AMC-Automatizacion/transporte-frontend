@@ -28,6 +28,8 @@ import type { EstadoTransporte } from "./Operativo";
 export interface FilaMatriz {
   id: number;
   identificador: string;
+  /** Lote del registro-patrulla (Form 5/6): agrupa los N en la matriz. Nulo en el resto. */
+  grupoRegistro: string | null;
   /**
    * Si nació como ADICIONAL, y de qué operativo. 2026-08-20.
    *

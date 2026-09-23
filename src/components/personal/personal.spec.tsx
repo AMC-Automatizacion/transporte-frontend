@@ -685,6 +685,10 @@ describe("el alta que nace del directorio", () => {
      * tres áreas. Las pruebas del reparto la sustituyen por otra lista.
      */
     areasQueGestiona: ["OPERATIVOS", "GENERAL", "TECNICO"] as AreaPersonal[],
+    // Zonal opcional para el personal DMIP (2026-09-21): el catálogo para el `<select>`.
+    zonales: [
+      { id: 1, codigo: "Z1", nombre: "LA DELICIA", esDmq: false, orden: 1, activo: true },
+    ],
     guardando: false,
     aviso: null,
     onGuardar: vi.fn(),
@@ -793,6 +797,47 @@ describe("el alta que nace del directorio", () => {
 
     await waitFor(() => expect(onGuardar).toHaveBeenCalled());
     expect(onGuardar.mock.calls[0][0]).not.toHaveProperty("direccion");
+  });
+
+  it("la zonal aparece para el personal DMIP y NO para Instrucción (2026-09-21)", () => {
+    // Área DMIP por defecto (OPERATIVOS): el campo zonal se pinta.
+    const { container, unmount } = render(<ModalFuncionario {...delModal} />);
+    expect(container.querySelector('[name="zonalId"]')).not.toBeNull();
+    unmount();
+
+    // Con solo Instrucción, la zonal no aparece (la fija su matriz de cobertura).
+    const soloInstruccion = render(
+      <ModalFuncionario
+        {...delModal}
+        areasQueGestiona={["INSTRUCCION"] as AreaPersonal[]}
+      />,
+    );
+    expect(
+      soloInstruccion.container.querySelector('[name="zonalId"]'),
+    ).toBeNull();
+  });
+
+  it("la zonal NO es obligatoria: la ficha DMIP se guarda sin elegirla (2026-09-21)", async () => {
+    const onGuardar = vi.fn();
+
+    const { container } = render(
+      <ModalFuncionario
+        {...delModal}
+        precarga={PRECARGA}
+        onGuardar={onGuardar}
+      />,
+    );
+
+    // Área DMIP por defecto: la zonal se pinta, pero se deja en blanco a propósito.
+    const zonal = container.querySelector<HTMLSelectElement>('[name="zonalId"]');
+    expect(zonal).not.toBeNull();
+    expect(zonal!.value).toBe("");
+    // No lleva asterisco ni `aria-required`: es un dato optativo.
+    expect(zonal!.getAttribute("aria-required")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalled());
   });
 
   it("llega precargado con cédula, apellidos y nombres, y son editables", async () => {

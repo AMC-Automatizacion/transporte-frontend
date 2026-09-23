@@ -23,15 +23,20 @@
  * lo que deja traza.
  */
 
-import { Field, Form, Formik } from "formik";
+import { Field, Form, Formik, useFormikContext } from "formik";
 import type { FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 
-import { SelectInput, TextInput } from "../forms/FormikField.tsx";
+import {
+  EmailInput,
+  PhoneInput,
+  SelectInput,
+  TextInput,
+} from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
-import type { AreaPersonal } from "../../interfaces/Formulario.ts";
+import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import type {
   CrearFuncionario,
   Funcionario,
@@ -46,10 +51,15 @@ import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
 */
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
-type ValoresFuncionario = CrearFuncionario & {
+/** Áreas de la DMIP que capturan zonal en la ficha (2026-09-21). Instrucción no: la fija su matriz. */
+const AREAS_CON_ZONAL: AreaPersonal[] = ["OPERATIVOS", "GENERAL", "TECNICO"];
+
+export type ValoresFuncionario = Omit<CrearFuncionario, "zonalId"> & {
   telefono: string;
   correo: string;
   cargo: string;
+  /** Id de la zonal como texto (valor del `<select>`); "" = sin elegir. */
+  zonalId: string;
 };
 
 /**
@@ -103,6 +113,8 @@ type ModalFuncionarioProps = {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   areasQueGestiona: AreaPersonal[];
+  /** Catálogo de zonales para el personal de la DMIP. 2026-09-21. Vacío mientras no llega. */
+  zonales?: Zonal[];
   guardando: boolean;
   /** Mensaje del servidor tras un rechazo. Se muestra tal cual. */
   aviso: string | null;
@@ -110,11 +122,35 @@ type ModalFuncionarioProps = {
   onCancelar: () => void;
 };
 
+/**
+ * El campo Zonal, OPCIONAL, que solo se pinta para el personal de la DMIP (OPERATIVOS/GENERAL/
+ * TECNICO). 2026-09-21. Vive en su propio componente porque necesita leer `values.area` de Formik
+ * y el `<Form>` de arriba no expone los valores. Para Instrucción no aparece: su zonal la fija la
+ * matriz. Se puede dejar sin elegir.
+ */
+const CampoZonal: FC<{ zonales: Zonal[] }> = ({ zonales }) => {
+  const { values } = useFormikContext<ValoresFuncionario>();
+  if (!AREAS_CON_ZONAL.includes(values.area)) return null;
+
+  return (
+    <Field
+      name="zonalId"
+      component={SelectInput}
+      label="Zonal"
+      options={zonales.map((zonal) => ({
+        value: String(zonal.id),
+        label: zonal.nombre,
+      }))}
+    />
+  );
+};
+
 const ModalFuncionario: FC<ModalFuncionarioProps> = ({
   abierto,
   funcionario,
   precarga = null,
   areasQueGestiona,
+  zonales = [],
   guardando,
   aviso,
   onGuardar,
@@ -138,6 +174,8 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
     */
     area: funcionario?.area ?? areasQueGestiona[0],
     tipoContrato: funcionario?.tipoContrato ?? "NOMBRAMIENTO",
+    // Zonal como texto para el `<select>`. La ficha manda; si no hay, vacío (se elige).
+    zonalId: funcionario?.zonalId != null ? String(funcionario.zonalId) : "",
   };
 
   return (
@@ -185,7 +223,17 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
             className="btn btn-primary btn-sm"
             disabled={guardando}
           >
-            {guardando ? "Guardando…" : "Guardar"}
+            {guardando ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Guardando…
+              </>
+            ) : (
+              "Guardar"
+            )}
           </button>
         </div>
       }
@@ -242,7 +290,7 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
               />
               <Field
                 name="telefono"
-                component={TextInput}
+                component={PhoneInput}
                 label="Teléfono"
                 placeholder="0999999999"
               />
@@ -263,15 +311,14 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                 administra el día que la persona entra, no el día que Sistemas le crea la
                 cuenta; exigirlo bloquearía el alta de quien todavía no lo tiene.
 
-                `tipo="email"` es del navegador —teclado adecuado en tablet— y **no** es la
-                validación: ésa la hace el servidor con `esCorreoValido`, y su mensaje se
-                muestra tal cual (regla 7).
+                `EmailInput` es del navegador —`type="email"`, teclado adecuado en táctil— y
+                **no** es la validación: ésa la hace el servidor con `esCorreoValido`, y su
+                mensaje se muestra tal cual (regla 7).
               */}
               <Field
                 name="correo"
-                component={TextInput}
+                component={EmailInput}
                 label="Correo"
-                tipo="email"
                 placeholder="nombre.apellido@quito.gob.ec"
               />
               <Field
@@ -290,6 +337,8 @@ const ModalFuncionario: FC<ModalFuncionarioProps> = ({
                   label: NOMBRE_AREA[area],
                 }))}
               />
+              {/* Zonal: solo para el personal de la DMIP; para Instrucción no aparece. */}
+              <CampoZonal zonales={zonales} />
               {/*
                 ═══════════════════════════════════════════════════════════════════
                 AQUÍ HABÍA UN CAMPO «DIRECCIÓN», Y SE RETIRÓ EL 2026-09-01.

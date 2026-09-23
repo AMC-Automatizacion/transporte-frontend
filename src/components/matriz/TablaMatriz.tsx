@@ -35,7 +35,7 @@ import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
-import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
+import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8: los operativos de UNA sola persona que son
@@ -43,9 +43,40 @@ import { agruparConsecutivos } from "../../utils/agrupacionForm8.util.ts";
  * Se comparan TODOS los campos que se fusionan, para que la celda combinada nunca mienta.
  */
 const claveDeFusion = (fila: FilaMatriz): string | null => {
+  // PATRULLA (Form 5/6): los operativos de un mismo registro-lote (`grupoRegistro`) se agrupan como
+  // «una sola patrulla» —cada persona con su código por área en su fila—. Se incluyen las columnas
+  // fusionadas para que la celda combinada nunca mienta: si un conductor u horario difiere, se
+  // separan; el UUID evita fusionar patrullas distintas del mismo horario. Van SIN persona ni
+  // identificador (esos bajan por fila).
+  //
+  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
+  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
+  // entrara en la clave, el aportado quedaría SIEMPRE en un grupo aparte en cuanto la patrulla
+  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante, que
+  // describen a toda la patrulla.
+  if (fila.grupoRegistro) {
+    // SIN `horario` (2026-09-21): el `grupoRegistro` YA identifica a la patrulla, y cada persona
+    // lleva su ventana EFECTIVA (RN-66), que puede diferir (el aporte del DMIT a otra hora). Con el
+    // horario en la clave ese código se saldría de la patrulla y se pintaría aparte. Baja POR
+    // PERSONA cuando difiere (ver `GrupoForm6`).
+    return JSON.stringify([
+      "F6",
+      fila.grupoRegistro,
+      fila.esNocturno,
+      fila.esAdicional,
+      fila.zonales,
+      fila.puntoEncuentro,
+      fila.tipoControl,
+      fila.instituciones,
+      fila.conductor,
+      fila.placa,
+      fila.estadoTransporte,
+    ]);
+  }
   if (fila.personal.length !== 1) return null;
   const persona = fila.personal[0];
   return JSON.stringify([
+    "F8",
     persona.funcionarioId,
     persona.horaInicio,
     persona.horaFin,
@@ -174,11 +205,17 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
       idénticos de una persona) se juntan en un grupo; los demás operativos quedan en grupos de
       uno. La banda alterna por GRUPO —el grupo entero es un bloque—, reiniciando en cada sección.
     */}
-    {agruparConsecutivos(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+    {agruparPorClave(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
       grupo.length === 1 ? (
         <Fila
           key={grupo[0].id}
           fila={grupo[0]}
+          bandaGris={indiceGrupo % 2 === 0}
+        />
+      ) : grupo[0].grupoRegistro ? (
+        <GrupoForm6
+          key={grupo[0].id}
+          filas={grupo}
           bandaGris={indiceGrupo % 2 === 0}
         />
       ) : (
@@ -503,6 +540,144 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           )}
         </tr>
       ))}
+    </>
+  );
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA PATRULLA DEL FORM 5/6, AGRUPADA. 2026-09-17, a petición del negocio.
+ *
+ * Personas DISTINTAS del mismo registro-lote (`grupoRegistro`): la PATRULLA del 5/6 (una por área,
+ * IGNECU/ITNECU/INECU) y el REGISTRO del 8 (varias personas, cada una con sus copias). Se pintan
+ * como UN bloque: el IDENTIFICADOR baja a la fila de cada código; la PERSONA y el TELÉFONO se
+ * fusionan POR PERSONA —con «(n)» cuando lleva varios operativos—; el resto —horario, zonal, punto,
+ * tipo, conductor…— se fusiona con `rowSpan`. Reutiliza `RestoDeLaFila`; el borde de separación va
+ * en la PRIMERA fila del grupo, como en `Fila`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
+  filas,
+  bandaGris,
+}) => {
+  const cabeza = filas[0];
+  const total = filas.length;
+
+  // HORARIO POR PERSONA cuando las ventanas de los códigos difieren (RN-66): el horario baja por
+  // fila (cada código el suyo) en vez de fusionarse; si todas coinciden, se fusiona como antes.
+  const horarioPorPersona = new Set(filas.map((fila) => fila.horario)).size > 1;
+
+  // FUSIÓN POR PERSONA (2026-09-21). Una persona puede traer VARIOS códigos: las copias del 8
+  // comparten funcionario (el mismo inspector con «cantidad de operativos» N). El nombre, el
+  // teléfono y —si difiere— el horario se fusionan por persona en vez de repetirse por fila, y el
+  // nombre muestra el total de operativos de esa persona: «VILLAVICENCIO VACA MIGUEL ANGEL (2)».
+  // En la patrulla cada persona trae UN código (n=1): no se muestra el conteo y el marcado queda
+  // idéntico al de antes. Los códigos de una persona van contiguos, así que el `rowSpan` calza.
+  const idDePersona = (fila: FilaMatriz): string =>
+    String(fila.personal[0]?.funcionarioId ?? `sin-${fila.id}`);
+  const conteoPorPersona = new Map<string, number>();
+  for (const fila of filas) {
+    const clave = idDePersona(fila);
+    conteoPorPersona.set(clave, (conteoPorPersona.get(clave) ?? 0) + 1);
+  }
+
+  return (
+    <>
+      {filas.map((fila, indice) => {
+        const persona = fila.personal[0];
+        // Cuántos códigos lleva esta persona, y si esta es su PRIMERA fila (donde se pintan sus
+        // celdas fusionadas). El resto de sus filas las cubre el `rowSpan`.
+        const codigosDeLaPersona = conteoPorPersona.get(idDePersona(fila)) ?? 1;
+        const abarcaPersona =
+          codigosDeLaPersona > 1 ? codigosDeLaPersona : undefined;
+        const esPrimeraDeLaPersona =
+          filas.findIndex((otra) => idDePersona(otra) === idDePersona(fila)) ===
+          indice;
+        // El nombre con «(R)» del responsable y «(n)» cuando la persona lleva varios operativos.
+        const etiquetaPersonal = persona?.nombre
+          ? (persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre) +
+            (codigosDeLaPersona > 1 ? ` (${codigosDeLaPersona})` : "")
+          : null;
+
+        return (
+          <tr
+            key={fila.id}
+            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          >
+            {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
+            <td
+              className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            >
+              {fila.identificador}
+            </td>
+
+            {/* Horario: fusionado si las ventanas coinciden; POR PERSONA si difieren (RN-66),
+                abarcando las copias de cada quien. */}
+            {horarioPorPersona ? (
+              esPrimeraDeLaPersona && (
+                <td
+                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  rowSpan={abarcaPersona}
+                >
+                  {fila.horario}
+                  {indice === 0 && fila.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
+            ) : (
+              indice === 0 && (
+                <td
+                  className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                  rowSpan={total}
+                >
+                  {cabeza.horario}
+                  {cabeza.esNocturno && (
+                    <span className="badge badge-ghost badge-xs ml-2">
+                      Nocturno
+                    </span>
+                  )}
+                </td>
+              )
+            )}
+
+            {/* Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
+                el nombre cuando la persona lleva varios operativos (las copias del 8). CENTRADOS
+                (2026-09-22), como el resto de la celda combinada del bloque. */}
+            {esPrimeraDeLaPersona && (
+              <CeldaAlerta
+                alertas={fila.alertas}
+                campo="personal"
+                rowSpan={abarcaPersona}
+                className={indice === 0 ? BORDE_OPERATIVO : undefined}
+                centrado
+              >
+                {etiquetaPersonal}
+              </CeldaAlerta>
+            )}
+
+            {esPrimeraDeLaPersona && (
+              <td
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                rowSpan={abarcaPersona}
+              >
+                {persona?.telefono ?? "Sin teléfono"}
+              </td>
+            )}
+
+            {/* El resto del operativo, fusionado para toda la patrulla. */}
+            {indice === 0 && (
+              <RestoDeLaFila
+                fila={cabeza}
+                abarca={total}
+                centrado
+              />
+            )}
+          </tr>
+        );
+      })}
     </>
   );
 };

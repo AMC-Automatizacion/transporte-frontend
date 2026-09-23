@@ -32,6 +32,9 @@ import type { FormikHelpers, FormikProps } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
+import RosterPatrulla, {
+  type MiembroPatrulla,
+} from "../components/cuadro/RosterPatrulla.tsx";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
   comoValoresDeFormulario,
@@ -56,7 +59,6 @@ import {
   leerBorrador,
   leerPuntero,
   limpiarBorrador,
-  limpiarBorradoresDeUsuario,
 } from "../utils/borradorOperativo.util.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
@@ -70,6 +72,7 @@ import { PersonalService } from "../services/personal.service.ts";
 import {
   accesoAlOperativo,
   motivoDeSoloLectura,
+  puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { descripcionDelRetiro } from "../utils/listadoOperativos.util.ts";
@@ -127,7 +130,11 @@ const CuadroRegistroPage = () => {
   );
   const [borradorGuardado] = useState(() =>
     user && punteroGuardado?.codigoElegido
-      ? leerBorrador(user.userid, punteroGuardado.codigoElegido)
+      ? leerBorrador(
+          user.userid,
+          punteroGuardado.codigoElegido,
+          punteroGuardado.fecha,
+        )
       : null,
   );
 
@@ -171,7 +178,7 @@ const CuadroRegistroPage = () => {
   // Referencia estable de la carga de puntos: la usan `abrirEdicion` y la restauración
   // del borrador como dependencia, y el objeto `catalogos` cambia de identidad en cada
   // render, así que depender de él las recrearía sin necesidad.
-  const { cargarPuntosDeZonal } = catalogos;
+  const { cargarPuntosDeZonales } = catalogos;
 
   /**
    * Formulario y fecha de la última consulta. Distingue recargar de cambiar de población.
@@ -272,6 +279,9 @@ const CuadroRegistroPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const [enEdicion, setEnEdicion] = useState<Operativo | null>(null);
+  // PATRULLA (2026-09-18): «Agregar Personal» abre el MISMO panel de aporte que el modo
+  // compartido, aunque el que mira sea el registrante (que si no vería el formulario de edición).
+  const [agregandoAPatrulla, setAgregandoAPatrulla] = useState(false);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -329,6 +339,14 @@ const CuadroRegistroPage = () => {
    */
   const codigoActivoRef = useRef<string | null>(
     punteroGuardado?.codigoElegido ?? null,
+  );
+
+  /**
+   * La FECHA dueña de lo que hay en memoria (2026-09-21). Como el formulario, se mueve solo tras
+   * guardar el saliente, para que cambiar «Fecha de la jornada» conserve la captura de cada día.
+   */
+  const fechaActivaRef = useRef<string>(
+    punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
   );
 
   /** El operativo cuya baja está esperando confirmación. */
@@ -473,25 +491,31 @@ const CuadroRegistroPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   useEffect(() => {
-    const saliente = codigoActivoRef.current;
-    if (saliente === codigoElegido) return;
+    const salienteCodigo = codigoActivoRef.current;
+    const salienteFecha = fechaActivaRef.current;
+    // Cambió el formulario O la fecha (2026-09-21): en ambos casos hay que guardar lo saliente
+    // bajo SU clave y cargar lo del (formulario, fecha) entrante.
+    if (salienteCodigo === codigoElegido && salienteFecha === fecha) return;
 
-    if (user && saliente && !enEdicion) {
+    if (user && salienteCodigo && !enEdicion) {
       const valores = valoresActualesRef.current;
       if (valores && !esBorradorVacio(valores, personalAgregado)) {
-        guardarBorrador(user.userid, saliente, {
+        guardarBorrador(user.userid, salienteCodigo, salienteFecha, {
           valores,
           personal: personalAgregado,
         });
       } else {
-        limpiarBorrador(user.userid, saliente);
+        limpiarBorrador(user.userid, salienteCodigo, salienteFecha);
       }
     }
 
     codigoActivoRef.current = codigoElegido;
+    fechaActivaRef.current = fecha;
 
     const entrante =
-      user && codigoElegido ? leerBorrador(user.userid, codigoElegido) : null;
+      user && codigoElegido
+        ? leerBorrador(user.userid, codigoElegido, fecha)
+        : null;
     valoresActualesRef.current = entrante?.valores ?? null;
     setBorrador(
       entrante ? { valores: entrante.valores, personal: entrante.personal } : null,
@@ -499,11 +523,18 @@ const CuadroRegistroPage = () => {
     setPersonalAgregado(entrante?.personal ?? []);
 
     // Los puntos de la zonal restaurada se piden a mano: la zonal llega en `valoresIniciales`
-    // y eso NO dispara `onZonalElegida`, como en la restauración del montaje y en `abrirEdicion`.
-    if (entrante && entrante.valores.zonalId !== "") {
-      void cargarPuntosDeZonal(entrante.valores.zonalId);
+    // y eso NO dispara `onZonalesElegidas`, como en la restauración del montaje y en `abrirEdicion`.
+    if (entrante && entrante.valores.zonalesIds.length > 0) {
+      void cargarPuntosDeZonales(entrante.valores.zonalesIds);
     }
-  }, [codigoElegido, user, enEdicion, personalAgregado, cargarPuntosDeZonal]);
+  }, [
+    codigoElegido,
+    fecha,
+    user,
+    enEdicion,
+    personalAgregado,
+    cargarPuntosDeZonales,
+  ]);
 
   /**
    * El primero propio se elige solo: ahorra un clic en el noventa por ciento de los días.
@@ -555,11 +586,13 @@ const CuadroRegistroPage = () => {
       // captura del formulario que se abandona bajo la clave del que entra.
       const codigo = codigoActivoRef.current;
       if (!codigo) return;
+      // Bajo la FECHA dueña de estos valores, por el mismo motivo que el formulario.
+      const fechaDueña = fechaActivaRef.current;
       if (esBorradorVacio(valores, personalAgregado)) {
-        limpiarBorrador(user.userid, codigo);
+        limpiarBorrador(user.userid, codigo, fechaDueña);
         return;
       }
-      guardarBorrador(user.userid, codigo, {
+      guardarBorrador(user.userid, codigo, fechaDueña, {
         personal: personalAgregado,
         valores,
       });
@@ -601,15 +634,15 @@ const CuadroRegistroPage = () => {
     if (puntosDelBorradorPedidos.current) return;
     if (!borradorGuardado || !codigoElegido) return;
 
-    const zonalDelBorrador = borradorGuardado.valores.zonalId;
-    if (zonalDelBorrador === "") {
+    const zonalesDelBorrador = borradorGuardado.valores.zonalesIds;
+    if (zonalesDelBorrador.length === 0) {
       puntosDelBorradorPedidos.current = true;
       return;
     }
 
     puntosDelBorradorPedidos.current = true;
-    void cargarPuntosDeZonal(zonalDelBorrador);
-  }, [borradorGuardado, codigoElegido, cargarPuntosDeZonal]);
+    void cargarPuntosDeZonales(zonalesDelBorrador);
+  }, [borradorGuardado, codigoElegido, cargarPuntosDeZonales]);
 
   /**
    * El personal elegible depende del formulario y de la fecha.
@@ -842,6 +875,83 @@ const CuadroRegistroPage = () => {
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
+   * EDITAR EL PERSONAL DE UNA PATRULLA (Form 5/6). 2026-09-18.
+   *
+   * Al pulsar «Editar» sobre una patrulla propia, el roster deja CAMBIAR cada inspector
+   * conservando su código (misma área) → `reemplazarPersonal`, y AGREGAR una persona nueva
+   * → `asignarPersonal` la crea como un código más de su área en el mismo `grupoRegistro`.
+   * QUITAR un código usa el mismo modal de retiro por operativo (`setPorRetirar`).
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const reemplazarPersonaPatrulla = useCallback(
+    async (operativoId: number, funcionarioId: number) => {
+      setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+      try {
+        const actualizado = await OperativoService.reemplazarPersonal(
+          operativoId,
+          funcionarioId,
+        );
+        empalmarEnLaLista(actualizado);
+        if (enEdicion?.id === operativoId) setEnEdicion(actualizado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
+  );
+
+  const agregarMiembroPatrulla = useCallback(
+    async (funcionarioId: number) => {
+      if (!enEdicion) return;
+
+      setAvisoPersonal(null);
+      setConfirmacionPersonal(null);
+      try {
+        // El servidor adopta el `grupoRegistro` y numera el nuevo código por el área de la
+        // persona (p. ej. un 2.º General → IGNECU-002).
+        const creado = await OperativoService.asignarPersonal(enEdicion.id, {
+          funcionarioId,
+        });
+        empalmarEnLaLista(creado);
+        await cargarOperativosDelFormulario();
+      } catch (fallo: unknown) {
+        setAvisoPersonal(presentarError(fallo).mensaje);
+      }
+    },
+    [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
+  );
+
+  /** ¿Estoy editando (no aportando) una patrulla que registré yo? Entonces se pinta el roster. */
+  const editandoPatrulla =
+    enEdicion != null &&
+    Boolean(enEdicion.grupoRegistro) &&
+    // El roster (cambiar inspector/aportar) es SOLO de la patrulla. El Form 8 comparte lote pero
+    // no es patrulla: se edita con los generales normales, sin roster.
+    enEdicion.formulario.esPatrulla &&
+    !agregandoAPatrulla &&
+    accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO";
+
+  /** Los códigos de la patrulla en edición, cada uno con su persona y si lo puedo tocar. */
+  const miembrosPatrulla = useMemo<MiembroPatrulla[]>(() => {
+    if (!enEdicion?.grupoRegistro) return [];
+    return operativosDelFormulario
+      .filter((operativo) => operativo.grupoRegistro === enEdicion.grupoRegistro)
+      .slice()
+      .sort((una, otra) => una.identificador.localeCompare(otra.identificador))
+      .map((operativo) => ({
+        operativo,
+        persona: operativo.personal[0],
+        // Puedo cambiar/quitar los códigos que registré yo (General/Técnico); el INECU del DMIT
+        // llega en lectura.
+        editable: accesoAlOperativo(operativo, user?.rolCodes ?? []) === "PROPIO",
+      }))
+      .filter((miembro) => miembro.persona != null);
+  }, [operativosDelFormulario, enEdicion, user]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
    * EDITAR EL HORARIO DE UNA PERSONA YA ASIGNADA. 2026-09-09, RN-66.
    *
    * En corrección el horario es editable, y como el resto del personal en este modo se
@@ -887,35 +997,22 @@ const CuadroRegistroPage = () => {
   );
 
   /**
-   * Cambiar de jornada vacía lo capturado y lo ya registrado.
+   * Cambiar de jornada CONSERVA lo capturado de cada día (2026-09-21). Antes se borraba todo, y
+   * quien tocaba «Fecha de la jornada» perdía lo que llevaba escrito. Ahora el borrador se guarda
+   * por (formulario, FECHA): el efecto de cambio guarda la captura del día saliente bajo su clave
+   * y carga la del entrante, así que volver a la fecha anterior la restaura. Respeta RN-66 —cada
+   * captura queda con su día, el personal no se arrastra a otra fecha—.
    *
-   * Las dos cosas pertenecen a un día concreto: el personal se evaluó contra las reglas
-   * de descanso de esa fecha, y arrastrarlo al día siguiente ofrecería para el jueves a
-   * quien se declaró elegible para el miércoles. El listado de operativos es de la
-   * jornada que se acaba de abandonar, y dejarlo en pantalla haría creer que pertenece
-   * a la nueva —hasta que llegue la consulta del día nuevo, que puede tardar—.
-   *
-   * Y CIERRA LA CORRECCIÓN, desde el 2026-09-01 por la tarde. El operativo abierto es de
-   * la jornada que se abandona: con el formulario compartido, dejarlo abierto mostraría
-   * los datos de un día bajo el rótulo de otro. El borrador se va con él, por lo mismo.
+   * Solo se vacía el LISTADO de operativos (es de la jornada abandonada, y dejarlo confundiría) y
+   * se CIERRA la corrección abierta (era de otro día). El puntero se queda.
    */
-  const cambiarJornada = useCallback(
-    (nueva: string) => {
-      setFecha(nueva);
-      setPersonalAgregado([]);
-      setOperativosDelFormulario([]);
-      setEnEdicion(null);
-      setBorrador(null);
-      setAvisoPersonal(null);
-      setAvisoGeneral(null);
-      // La captura de CADA formulario era del día que se abandona —el personal se evaluó
-      // contra las reglas de descanso de esa fecha (RN-66)—, así que se retiran todas para
-      // que ninguna reaparezca al cambiar de formulario en el día nuevo. El puntero se queda.
-      valoresActualesRef.current = null;
-      if (user) limpiarBorradoresDeUsuario(user.userid);
-    },
-    [user],
-  );
+  const cambiarJornada = useCallback((nueva: string) => {
+    setFecha(nueva);
+    setOperativosDelFormulario([]);
+    setEnEdicion(null);
+    setAvisoPersonal(null);
+    setAvisoGeneral(null);
+  }, []);
 
   const registrar = useCallback(
     async (
@@ -930,7 +1027,7 @@ const CuadroRegistroPage = () => {
         const operativo = await OperativoService.registrar({
           cuadroFecha: fecha,
           formularioCodigo: valores.formularioCodigo,
-          zonalesIds: valores.zonalId === "" ? [] : [valores.zonalId],
+          zonalesIds: valores.zonalesIds,
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES
               ? undefined
@@ -1029,7 +1126,8 @@ const CuadroRegistroPage = () => {
         // formulario recién enviado, no otro—, sin esperar a que el reformateo de abajo lo
         // vacíe campo a campo, para que un salto a otra pantalla en ese instante no reabra un
         // operativo ya enviado.
-        if (user) limpiarBorrador(user.userid, valores.formularioCodigo);
+        if (user)
+          limpiarBorrador(user.userid, valores.formularioCodigo, fecha);
         ayudas.resetForm({
           values: {
             ...VALORES_INICIALES,
@@ -1108,12 +1206,12 @@ const CuadroRegistroPage = () => {
       // dispara `onZonalElegida` —solo lo hace un cambio del usuario—, así que la lista de
       // puntos se quedaba vacía y la pantalla decía «no hay puntos configurados para esta
       // zonal» sobre una zonal que sí los tiene. Se cargan igual que en la selección manual.
-      const zonalDelOperativo = operativo.zonales[0]?.id;
-      if (zonalDelOperativo !== undefined) {
-        void cargarPuntosDeZonal(zonalDelOperativo);
+      const zonalesDelOperativo = operativo.zonales.map((zonal) => zonal.id);
+      if (zonalesDelOperativo.length > 0) {
+        void cargarPuntosDeZonales(zonalesDelOperativo);
       }
     },
-    [esAporte, personalAgregado, cargarPuntosDeZonal],
+    [esAporte, personalAgregado, cargarPuntosDeZonales],
   );
 
   /**
@@ -1127,6 +1225,7 @@ const CuadroRegistroPage = () => {
    */
   const cerrarEdicion = useCallback(() => {
     setEnEdicion(null);
+    setAgregandoAPatrulla(false);
     setAvisoPersonal(null);
     setConfirmacionPersonal(null);
 
@@ -1135,6 +1234,85 @@ const CuadroRegistroPage = () => {
       return;
     }
   }, [borrador]);
+
+  /**
+   * «Agregar Personal» a una patrulla: abre el panel de aporte (solo personal) sobre un miembro
+   * del grupo, sea quien sea el que mira. El servidor adopta el `grupoRegistro`, así que agregar a
+   * cualquier miembro suma a la misma patrulla, con el código del área de la persona. 2026-09-18.
+   */
+  const abrirAgregarPatrulla = useCallback(
+    (operativo: Operativo) => {
+      abrirEdicion(operativo);
+      setAgregandoAPatrulla(true);
+    },
+    [abrirEdicion],
+  );
+
+  // Acciones FUSIONADAS de la patrulla (Form 5/6). 2026-09-18. Un solo «Editar» (los generales, y
+  // SOLO el registrante) + un solo «Agregar Personal»; el «Eliminar» va por persona (más abajo).
+  const accionesDePatrulla = (grupo: Operativo[]) => {
+    const cabeza = grupo[0];
+    const esRegistrante =
+      accesoAlOperativo(cabeza, user?.rolCodes ?? []) === "PROPIO";
+    // «Agregar Personal» es el APORTE de Instrucción: solo se ofrece a quien aporta a este
+    // formulario —en el Form 6, el DMIT de Instrucción—, no al dueño (DMIP), que registra a los
+    // suyos al crear la patrulla. Espejo de `reglaCupoCompartido` del servidor. 2026-09-18.
+    const puedeAgregarPersonal = puedeAportarA(cabeza, user?.rolCodes ?? []);
+    const motivoBloqueo = bloqueado
+      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+      : undefined;
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {esRegistrante && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            onClick={() => abrirEdicion(cabeza)}
+            disabled={bloqueado || procesando}
+            title={motivoBloqueo}
+          >
+            Editar
+          </button>
+        )}
+        {puedeAgregarPersonal && (
+          <button
+            type="button"
+            className="btn btn-primary btn-xs"
+            onClick={() => abrirAgregarPatrulla(cabeza)}
+            disabled={bloqueado}
+            title={motivoBloqueo}
+          >
+            Agregar Personal
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  // El «Eliminar» de cada persona de la patrulla: habilitado solo en el código propio de quien
+  // mira (PER-08); en los ajenos, apagado con su motivo (regla 6). Va junto a cada nombre.
+  const accionDePersonaPatrulla = (operativo: Operativo) => {
+    const acceso = accesoAlOperativo(operativo, user?.rolCodes ?? []);
+    const motivoAjeno = motivoDeSoloLectura(acceso, operativo.creadoPorRol);
+    const impedido = bloqueado || procesando || motivoAjeno !== null;
+    return (
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs text-error"
+        onClick={() => setPorRetirar(operativo)}
+        disabled={impedido}
+        title={
+          motivoAjeno ??
+          (bloqueado
+            ? "La ventana de carga está cerrada o el cuadro fue cerrado."
+            : undefined)
+        }
+      >
+        <Iconos nombre="eliminar" />
+        Eliminar
+      </button>
+    );
+  };
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1162,37 +1340,54 @@ const CuadroRegistroPage = () => {
       setProcesando(true);
       setAvisoGeneral(null);
 
+      // Los campos generales, comunes a `editar` (un operativo) y `editarPatrulla` (todo el lote).
+      const generales = {
+        zonalesIds: valores.zonalesIds,
+        puntoEncuentroId:
+          valores.punto === OPCION_ADICIONALES || valores.punto === ""
+            ? undefined
+            : Number(valores.punto),
+        puntoLibre:
+          valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+        tipoControlId:
+          catalogos.catalogos?.tipoControlMultiple ||
+          valores.tipoControl === OPCION_ADICIONALES ||
+          valores.tipoControl === ""
+            ? undefined
+            : Number(valores.tipoControl),
+        tipoControlIds: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tiposControlIds
+          : undefined,
+        tipoLibre: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tipoLibre.trim() || undefined
+          : valores.tipoControl === OPCION_ADICIONALES
+            ? valores.tipoLibre
+            : undefined,
+        institucionesIds: valores.institucionesIds,
+        observacionesNuevas:
+          valores.observaciones.length > 0 ? valores.observaciones : undefined,
+      };
+
       try {
+        // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
+        if (enEdicion.grupoRegistro) {
+          const actualizados = await OperativoService.editarPatrulla(
+            enEdicion.grupoRegistro,
+            generales,
+          );
+          actualizados.forEach(empalmarEnLaLista);
+          setExito(
+            `Patrulla actualizada: ${actualizados.length} códigos al día.`,
+          );
+          cerrarEdicion();
+          return;
+        }
+
+        // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección no se
+        // toca el horario; se editan zonal, punto, tipo, instituciones y notas (`generales`).
         const actualizado = await OperativoService.editar(enEdicion.id, {
           version: enEdicion.version,
-          // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección
-          // no se toca el horario; se editan zonal, punto, tipo, instituciones y notas.
-          zonalesIds: valores.zonalId === "" ? undefined : [valores.zonalId],
-          puntoEncuentroId:
-            valores.punto === OPCION_ADICIONALES || valores.punto === ""
-              ? undefined
-              : Number(valores.punto),
-          puntoLibre:
-            valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
-          // Form 8: ids del `SelectorTokens` + adicional opcional; en el resto, el tipo único.
-          tipoControlId:
-            catalogos.catalogos?.tipoControlMultiple ||
-            valores.tipoControl === OPCION_ADICIONALES ||
-            valores.tipoControl === ""
-              ? undefined
-              : Number(valores.tipoControl),
-          tipoControlIds: catalogos.catalogos?.tipoControlMultiple
-            ? valores.tiposControlIds
-            : undefined,
-          tipoLibre: catalogos.catalogos?.tipoControlMultiple
-            ? valores.tipoLibre.trim() || undefined
-            : valores.tipoControl === OPCION_ADICIONALES
-              ? valores.tipoLibre
-              : undefined,
-          institucionesIds: valores.institucionesIds,
-          // Bitácora (2026-09-09): la edición solo AGREGA notas nuevas; las escritas no cambian.
-          observacionesNuevas:
-            valores.observaciones.length > 0 ? valores.observaciones : undefined,
+          ...generales,
         });
 
         empalmarEnLaLista(actualizado);
@@ -1505,7 +1700,7 @@ const CuadroRegistroPage = () => {
                 el del operativo que ya existe, con sus datos, y ése lo abre el botón.
                 ═══════════════════════════════════════════════════════════════════
               */}
-              {!esAporte && (
+              {!esAporte && !agregandoAPatrulla && (
                 <>
                   {/*
                     ═══════════════════════════════════════════════════════════════════
@@ -1554,6 +1749,27 @@ const CuadroRegistroPage = () => {
                     a P-02 entera, donde es la pantalla y no un añadido.
                     ═══════════════════════════════════════════════════════════════════
                   */}
+                  {/*
+                    ROSTER DE LA PATRULLA (2026-09-18): al editar una patrulla propia, el personal
+                    se gestiona aquí —cambiar inspector conservando el código + agregar persona—, y
+                    el bloque de personal del formulario de abajo va OCULTO (solo generales).
+                  */}
+                  {editandoPatrulla && (
+                    <RosterPatrulla
+                      miembros={miembrosPatrulla}
+                      candidatos={candidatos}
+                      onCambiar={(operativoId, funcionarioId) =>
+                        void reemplazarPersonaPatrulla(operativoId, funcionarioId)
+                      }
+                      onQuitar={(operativo) => setPorRetirar(operativo)}
+                      onAgregar={(funcionarioId) =>
+                        void agregarMiembroPatrulla(funcionarioId)
+                      }
+                      aviso={avisoPersonal}
+                      bloqueado={bloqueado}
+                    />
+                  )}
+
                   <FormularioOperativo
                     refFormik={formularioRef}
                     /*
@@ -1566,12 +1782,8 @@ const CuadroRegistroPage = () => {
                     catalogos={catalogos.catalogos}
                     puntos={catalogos.puntos}
                     cargandoPuntos={catalogos.cargandoPuntos}
-                    onZonalElegida={(zonalId) => {
-                      if (zonalId === null) {
-                        catalogos.limpiarPuntos();
-                        return;
-                      }
-                      void catalogos.cargarPuntosDeZonal(zonalId);
+                    onZonalesElegidas={(zonalesIds) => {
+                      void catalogos.cargarPuntosDeZonales(zonalesIds);
                     }}
                     candidatos={candidatos}
                     cargandoPersonal={cargandoPersonal}
@@ -1639,8 +1851,14 @@ const CuadroRegistroPage = () => {
                     */
                     personalBloqueado={
                       Boolean(enEdicion) &&
-                      (catalogos.catalogos?.cantidadPorPersona ?? false)
+                      ((catalogos.catalogos?.cantidadPorPersona ?? false) ||
+                        // En una patrulla el personal se gestiona con las acciones fusionadas
+                        // (Agregar / Eliminar por persona), no dentro del editor de generales.
+                        Boolean(enEdicion?.grupoRegistro))
                     }
+                    // Al editar una patrulla propia, el personal vive en el roster de arriba: aquí
+                    // se OCULTA el bloque de personal y el formulario solo edita los generales.
+                    personalOculto={editandoPatrulla}
                   />
                 </>
               )}
@@ -1717,6 +1935,9 @@ const CuadroRegistroPage = () => {
                   ? "Cargando los operativos de la jornada…"
                   : "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
               }
+              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
+              accionesPatrulla={accionesDePatrulla}
+              accionPersona={accionDePersonaPatrulla}
               acciones={(operativo) => (
                 <button
                   type="button"
@@ -1741,6 +1962,9 @@ const CuadroRegistroPage = () => {
                   ? "Cargando los operativos de la jornada…"
                   : "Todavía no hay operativos de este formulario en esta jornada. El primero que registre la abre."
               }
+              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
+              accionesPatrulla={accionesDePatrulla}
+              accionPersona={accionDePersonaPatrulla}
               acciones={(operativo) => {
                 /*
                   ═══════════════════════════════════════════════════════════════════
@@ -1843,18 +2067,14 @@ const CuadroRegistroPage = () => {
         puede pintar aquí un operativo propio, que es justo lo que dejó de hacer.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {esAporte && enEdicion && (
+      {(esAporte || agregandoAPatrulla) && enEdicion && (
         <PanelEdicionOperativo
           operativo={enEdicion}
           catalogos={catalogos.catalogos}
           puntos={catalogos.puntos}
           cargandoPuntos={catalogos.cargandoPuntos}
-          onZonalElegida={(zonalId) => {
-            if (zonalId === null) {
-              catalogos.limpiarPuntos();
-              return;
-            }
-            void catalogos.cargarPuntosDeZonal(zonalId);
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
