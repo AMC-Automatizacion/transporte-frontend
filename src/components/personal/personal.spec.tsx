@@ -739,10 +739,11 @@ describe("el alta que nace del directorio", () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   it("el de la DMIP ofrece sus tres áreas y no la de Instrucción", () => {
-    const { container } = render(<ModalFuncionario {...delModal} />);
+    // `document`, no `container`: MarcoModal se pinta por portal en `document.body` (2026-09-22).
+    render(<ModalFuncionario {...delModal} />);
 
     const opciones = Array.from(
-      container.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
+      document.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
     )
       .map((opcion) => opcion.value)
       .filter(Boolean);
@@ -755,7 +756,8 @@ describe("el alta que nace del directorio", () => {
    * y pintara siempre las tres de la DMIP; ésta exige que dependa de lo que llega.
    */
   it("y el del DMIT ofrece únicamente Personal de Instrucción", () => {
-    const { container } = render(
+    // `document`, no `container`: el modal se pinta por portal en `document.body`.
+    render(
       <ModalFuncionario
         {...delModal}
         areasQueGestiona={["INSTRUCCION"]}
@@ -763,7 +765,7 @@ describe("el alta que nace del directorio", () => {
     );
 
     const opciones = Array.from(
-      container.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
+      document.querySelectorAll<HTMLOptionElement>('[name="area"] option'),
     )
       .map((opcion) => opcion.value)
       .filter(Boolean);
@@ -771,7 +773,7 @@ describe("el alta que nace del directorio", () => {
     expect(opciones).toEqual(["INSTRUCCION"]);
     // Y el formulario nace en ella: no en un área que el servidor rechazaría.
     expect(
-      container.querySelector<HTMLSelectElement>('[name="area"]')?.value,
+      document.querySelector<HTMLSelectElement>('[name="area"]')?.value,
     ).toBe("INSTRUCCION");
   });
 
@@ -802,26 +804,26 @@ describe("el alta que nace del directorio", () => {
 
   it("la zonal aparece para el personal DMIP y NO para Instrucción (2026-09-21)", () => {
     // Área DMIP por defecto (OPERATIVOS): el campo zonal se pinta.
-    const { container, unmount } = render(<ModalFuncionario {...delModal} />);
-    expect(container.querySelector('[name="zonalId"]')).not.toBeNull();
+    // `document`, no `container`: el modal se pinta por portal en `document.body`.
+    const { unmount } = render(<ModalFuncionario {...delModal} />);
+    expect(document.querySelector('[name="zonalId"]')).not.toBeNull();
     unmount();
 
     // Con solo Instrucción, la zonal no aparece (la fija su matriz de cobertura).
-    const soloInstruccion = render(
+    render(
       <ModalFuncionario
         {...delModal}
         areasQueGestiona={["INSTRUCCION"] as AreaPersonal[]}
       />,
     );
-    expect(
-      soloInstruccion.container.querySelector('[name="zonalId"]'),
-    ).toBeNull();
+    expect(document.querySelector('[name="zonalId"]')).toBeNull();
   });
 
   it("la zonal NO es obligatoria: la ficha DMIP se guarda sin elegirla (2026-09-21)", async () => {
     const onGuardar = vi.fn();
 
-    const { container } = render(
+    // `document`, no `container`: el modal se pinta por portal en `document.body`.
+    render(
       <ModalFuncionario
         {...delModal}
         precarga={PRECARGA}
@@ -830,7 +832,7 @@ describe("el alta que nace del directorio", () => {
     );
 
     // Área DMIP por defecto: la zonal se pinta, pero se deja en blanco a propósito.
-    const zonal = container.querySelector<HTMLSelectElement>('[name="zonalId"]');
+    const zonal = document.querySelector<HTMLSelectElement>('[name="zonalId"]');
     expect(zonal).not.toBeNull();
     expect(zonal!.value).toBe("");
     // No lleva asterisco ni `aria-required`: es un dato optativo.
@@ -950,15 +952,16 @@ describe("el alta que nace del directorio", () => {
       departamento y el formulario habría nacido con un valor que el servidor rechaza. Lo
       que esta prueba fija sigue siendo lo mismo —que no salga de Auth—, no cuál es.
     */
-    const { container } = render(
+    // `document`, no `container`: el modal se pinta por portal en `document.body`.
+    render(
       <ModalFuncionario
         {...delModal}
         precarga={PRECARGA}
       />,
     );
 
-    const area = container.querySelector<HTMLSelectElement>('[name="area"]');
-    const contrato = container.querySelector<HTMLSelectElement>(
+    const area = document.querySelector<HTMLSelectElement>('[name="area"]');
+    const contrato = document.querySelector<HTMLSelectElement>(
       '[name="tipoContrato"]',
     );
 

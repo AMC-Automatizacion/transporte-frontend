@@ -40,6 +40,7 @@
  */
 
 import { useEffect, useRef, type FC, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /** Anchos en uso. No se admiten otros: son los tres tamaños del sistema. */
 const ANCHOS = {
@@ -242,7 +243,15 @@ const MarcoModal: FC<MarcoModalProps> = ({
         ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
-  return (
+  /*
+    PORTAL A `document.body` (2026-09-22). El velo es `position: fixed`, pero si CUALQUIER
+    ancestro tiene `transform`, `filter` o `contain`, ese ancestro pasa a ser el bloque contenedor
+    del fijo y el modal queda ATRAPADO dentro de esa caja (se vio en el panel «Órdenes de …»: el
+    velo cubría solo la tarjeta, no la ventana). Renderizar en `body` lo saca de cualquier ancestro
+    y el `inset-0` vuelve a ser el de la ventana. El foco, Escape y el bloqueo de scroll usan
+    escuchas de documento y refs, así que siguen funcionando igual.
+  */
+  return createPortal(
     <div
       // `app-modal-fondo` y `app-modal-caja` no colocan: son los dos enganches que
       // permiten vestir TODOS los modales desde una hoja. Doce de los trece pasan por
@@ -309,7 +318,8 @@ const MarcoModal: FC<MarcoModalProps> = ({
           children
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
