@@ -1539,31 +1539,43 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
   const registrar = async () =>
     userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
 
-  it("el resumen dice qué falta antes de que se pulse nada", () => {
+  it("el resumen NO aparece hasta que se intenta registrar", async () => {
     montar(EN_BLANCO);
 
-    // Sin haber tocado un solo campo. Formik no valida al montar, así que si el resumen
-    // mirara sus `errors` en lugar del esquema, aquí diría «listo». Desde RN-66 el horario
-    // ya no es un campo del operativo, así que no encabeza la lista: empieza en la zonal.
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Falta zonal, punto de encuentro",
+    // Antes de pulsar nada no hay resumen: no se molesta al operador con lo que aún no ha
+    // intentado enviar (regla 14). El «Falta zonal…» colgado desde que se abre era ruido.
+    expect(screen.queryByRole("status")).toBeNull();
+
+    // Tras el intento fallido sí dice qué falta. Desde RN-66 el horario ya no es un campo
+    // del operativo, así que no encabeza la lista: empieza en la zonal.
+    await registrar();
+    await vi.waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Falta zonal, punto de encuentro",
+      ),
     );
   });
 
-  it("y cuando no falta nada, lo dice también", () => {
+  it("y cuando no falta nada, lo dice también (tras intentar enviar)", async () => {
     montar(COMPLETO);
 
-    const resumen = screen.getByRole("status");
+    // Igual que arriba: nada hasta pulsar. Con todo completo, tras el envío el resumen
+    // confirma que no falta ningún campo.
+    expect(screen.queryByRole("status")).toBeNull();
+
+    await registrar();
+    const resumen = await screen.findByRole("status");
     expect(resumen).toHaveTextContent("Listo para enviar");
     expect(resumen).not.toHaveTextContent("Falta");
   });
 
-  it("el resumen se lee sin ver el color", () => {
+  it("el resumen se lee sin ver el color", async () => {
     montar(EN_BLANCO);
+    await registrar();
 
     // Regla 6. Lo que informa es el texto; el tono solo lo acompaña. Si alguien
     // sustituyera la frase por un punto rojo, esta prueba caería.
-    const resumen = screen.getByRole("status");
+    const resumen = await screen.findByRole("status");
     expect(resumen.textContent?.trim().length ?? 0).toBeGreaterThan(10);
     expect(resumen).toHaveTextContent(/instituciones/);
   });

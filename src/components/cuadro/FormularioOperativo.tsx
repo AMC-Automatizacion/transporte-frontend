@@ -58,8 +58,8 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * QUÉ FALTA SE DICE ANTES DE PULSAR, Y DÓNDE FALLÓ SE SEÑALA DESPUÉS. D-10 y D-11,
- * 2026-08-26.
+ * QUÉ FALTA SE DICE AL INTENTAR ENVIAR, Y DÓNDE FALLÓ SE SEÑALA DESPUÉS. D-10 y D-11,
+ * 2026-08-26 (el resumen pasó a mostrarse solo tras el primer envío el 2026-09-23).
  *
  * Con siete campos repartidos en cuatro columnas, quien pulsaba «Registrar» y fallaba
  * no recibía más que un formulario que no se movía: los mensajes estaban ahí, en rojo,
@@ -72,9 +72,10 @@
  *   1. Cada control declara `aria-required`, `aria-invalid` y `aria-describedby` con el
  *      `id` de su mensaje, que va con `role="alert"`. El color deja de ser la única
  *      señal, que es lo que la regla 6 no admite.
- *   2. `ResumenDeEnvio` dice **en palabras** qué falta —«Falta horario, zonal, punto de
- *      encuentro»— antes de que se pulse nada, y junto al botón, no al final de la
- *      rejilla.
+ *   2. `ResumenDeEnvio` dice **en palabras** qué falta —«Falta zonal, punto de
+ *      encuentro»— junto al botón, no al final de la rejilla, y solo **tras el primer
+ *      intento de envío** (`submitCount > 0`): un resumen colgado desde que se abre el
+ *      formulario en blanco es ruido permanente, no una ayuda (regla 14).
  *   3. `FocoAlPrimerError` lleva el cursor al primer campo inválido cuando el envío se
  *      detiene.
  *
@@ -225,9 +226,15 @@ const camposConFallo = (valores: ValoresOperativo): Set<string> => {
  * columnas, quien pulsaba y fallaba tenía que buscar visualmente cuál se había quedado
  * atrás.
  *
- * VA EN `role="status"` Y NO EN `role="alert"`, y la diferencia importa: se lee mientras
- * se escribe y cambia con cada campo que se completa. Un `alert` interrumpiría al lector
- * de pantalla en mitad de la frase; `status` espera a que termine.
+ * SOLO APARECE TRAS EL PRIMER INTENTO DE ENVÍO (`submitCount > 0`), no antes. El operador
+ * registra decenas de operativos al día (regla 14) y un «Falta zonal, punto de encuentro…»
+ * colgado desde que se abre el formulario —cuando aún no ha tecleado nada— es ruido
+ * permanente, no una ayuda. Es el mismo criterio que los errores de campo: aparecen al
+ * primer envío, no antes. Hasta entonces no se pinta nada.
+ *
+ * VA EN `role="status"` Y NO EN `role="alert"`, y la diferencia importa: una vez visible se
+ * lee mientras se corrige y cambia con cada campo que se completa. Un `alert` interrumpiría
+ * al lector de pantalla en mitad de la frase; `status` espera a que termine.
  *
  * EL COLOR NO ES LA SEÑAL (regla 6). La frase dice lo mismo en blanco y negro; el tono
  * solo la acompaña.
@@ -236,7 +243,7 @@ const ResumenDeEnvio: FC<{
   faltaPersonal: boolean;
   faltaHorarioPersonal: boolean;
 }> = ({ faltaPersonal, faltaHorarioPersonal }) => {
-  const { values } = useFormikContext<ValoresOperativo>();
+  const { values, submitCount } = useFormikContext<ValoresOperativo>();
 
   const faltantes = useMemo(() => {
     const fallidos = camposConFallo(values);
@@ -264,6 +271,10 @@ const ResumenDeEnvio: FC<{
 
     return nombres;
   }, [values, faltaPersonal, faltaHorarioPersonal]);
+
+  // Antes del primer intento de envío no se dice nada: no se molesta al operador con lo
+  // que aún no ha intentado registrar. Los hooks de arriba se llaman siempre (orden fijo).
+  if (submitCount === 0) return null;
 
   return (
     <p
@@ -804,7 +815,9 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
 
             Se pinta solo cuando hay algo que enviar: en el modo «solo personal» el
             botón de guardar no existe —el personal se guarda por su cuenta— y un
-            resumen de envío junto a un formulario que no se envía es ruido.
+            resumen de envío junto a un formulario que no se envía es ruido. Y aun con
+            botón, `ResumenDeEnvio` no dice nada hasta el primer intento de envío
+            (`submitCount > 0`): antes de eso ni siquiera ocupa espacio.
           */}
           <div
             className={`flex flex-wrap items-center gap-3 ${
