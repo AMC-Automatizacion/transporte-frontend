@@ -37,9 +37,6 @@ type VisorPdfMemorandoProps = {
 const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => {
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Maximizar/minimizar: el modal pasa de ancho `4xl` a `full` y la página se pinta más grande.
-  // El alto ya es completo siempre (`altoCompleto`), para tener UNA sola caja de scroll.
-  const [maximizado, setMaximizado] = useState(false);
 
   // El padre remonta el visor por `key={codigo}`, así que el estado nace limpio en cada apertura.
   useEffect(() => {
@@ -64,11 +61,10 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
       etiqueta={`Orden de servicio ${codigo}`}
       titulo="Orden de servicio"
       antetitulo={codigo}
-      ancho={maximizado ? "full" : "4xl"}
-      // Solo a PANTALLA COMPLETA cuando se maximiza. Por defecto es un diálogo acotado y
-      // centrado: se ve la página de Órdenes alrededor, así queda claro que es una ventana
-      // encima —no una recarga de la pantalla—. Maximizar lo lleva a pantalla completa.
-      altoCompleto={maximizado}
+      // Diálogo ACOTADO y centrado: se ve la página de Órdenes alrededor, así queda claro que es
+      // una ventana encima —no una recarga—. Para verlo grande, el visor tiene su propio botón de
+      // pantalla completa (Fullscreen del navegador), que no depende del tamaño del modal.
+      ancho="4xl"
       onCerrar={onCerrar}
       pie={
         <div className="flex justify-end">
@@ -87,21 +83,12 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
         pdf={pdf}
         cargando={!pdf && !error}
         error={error}
-        ancho={maximizado ? 980 : 740}
-        // Maximizado: llena el alto (una sola caja de scroll a pantalla completa). Acotado:
-        // la caja del PDF se limita al 68 % de la ventana, que cabe dentro del cuerpo del
-        // modal —así el modal NO añade su propia barra y el scroll sigue siendo uno solo—.
-        llenarAlto={maximizado}
-        maxAlto={
-          maximizado
-            ? undefined
-            : Math.round(
-                (typeof window !== "undefined" ? window.innerHeight : 900) *
-                  0.68,
-              )
-        }
-        maximizado={maximizado}
-        onAlternarMaximizar={() => setMaximizado((valor) => !valor)}
+        ancho={740}
+        // La caja del PDF se limita al 68 % de la ventana, que cabe dentro del cuerpo del modal
+        // —así el modal NO añade su propia barra y el scroll sigue siendo uno solo—.
+        maxAlto={Math.round(
+          (typeof window !== "undefined" ? window.innerHeight : 900) * 0.68,
+        )}
       />
     </MarcoModal>
   );
