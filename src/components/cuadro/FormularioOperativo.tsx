@@ -588,6 +588,26 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
       const faltaHorarioPersonal =
         hayErrorPersonal && personalAgregado.length > 0;
 
+      /*
+        AL ASIGNAR UNA PERSONA SE PROPONE SU ZONAL COMO ZONAL DEL OPERATIVO (2026-09-24).
+        Si la persona gestiona una zona (`zonalId`) y aún no está elegida, se añade a
+        `zonalesIds` (unión, no reemplaza) y se recargan los puntos de esa unión —el mismo
+        efecto que elegirla a mano—. Si no tiene zonal, no se toca nada. Se envuelve
+        `onAgregarPersona` aquí porque `zonalesIds` es un valor de Formik y solo desde el
+        render-prop se tiene `setFieldValue`.
+      */
+      const agregarConZonal = (persona: PersonaElegible): void => {
+        onAgregarPersona(persona);
+        // SOLO EN EL ALTA. En edición (`valoresIniciales`) y en aporte (`soloPersonal`) el
+        // operativo ya tiene su zonal y agregar a alguien no debe cambiarla.
+        if (valoresIniciales || soloPersonal) return;
+        const zonal = persona.zonalId;
+        if (zonal == null || values.zonalesIds.includes(zonal)) return;
+        const zonales = [...values.zonalesIds, zonal];
+        void setFieldValue("zonalesIds", zonales);
+        onZonalesElegidas(zonales);
+      };
+
       return (
         <Form className="flex flex-col gap-4">
           {/*
@@ -623,7 +643,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
                 agregadas={personalAgregado}
-                onAgregar={onAgregarPersona}
+                onAgregar={agregarConZonal}
                 onRetirar={onRetirarPersona}
                 /* Form 8 en edición: el personal queda en solo lectura (ids ya generados). */
                 deshabilitado={bloqueado || personalBloqueado}

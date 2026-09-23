@@ -94,6 +94,11 @@ export interface PersonaElegible {
   elegible: boolean;
   /** Por qué no puede, redactado por el servidor. Nulo si puede. */
   motivo: string | null;
+  /**
+   * Zona que la persona gestiona (`func_zonal_id`). Al asignarla, el registro la propone como
+   * zonal del operativo (2026-09-24). Nula/ausente si no tiene: entonces no se propone nada.
+   */
+  zonalId?: number | null;
 }
 
 /** `APELLIDOS NOMBRES`, como se muestra en todo el sistema. */

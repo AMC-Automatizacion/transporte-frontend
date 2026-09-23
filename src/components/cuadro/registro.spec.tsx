@@ -2213,3 +2213,87 @@ describe("editar el horario por persona (corrección)", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA ZONAL DE LA PERSONA SE PROPONE AL ASIGNARLA · 2026-09-24
+
+   Cada persona tiene en la base su zona asignada (`zonalId`). Al asignarla en el ALTA, esa
+   zona se propone como zonal del operativo (se añade a `zonalesIds` y se recargan sus puntos).
+   Si no tiene zona, no se propone nada. En edición/aporte no aplica (el operativo ya la tiene).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("la zonal de la persona se propone al asignarla en el alta", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 5, codigo: "Z5", nombre: "Eugenio Espejo" }],
+    puntos: [],
+    tiposControl: [],
+    instituciones: [],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
+  };
+
+  const montarAlta = (candidato: PersonaElegible) => {
+    const onZonalesElegidas = vi.fn();
+    render(
+      // SIN `valoresIniciales`: es el alta pura (P-01), que es donde se propone la zonal.
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={[]}
+        cargandoPuntos={false}
+        onZonalesElegidas={onZonalesElegidas}
+        candidatos={[candidato]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+      />,
+    );
+    return { onZonalesElegidas };
+  };
+
+  it("con zonal, la añade a la zonal del operativo", async () => {
+    const { onZonalesElegidas } = montarAlta({
+      id: 1,
+      apellidos: "REDROVÁN",
+      nombres: "LUIS",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: 5,
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /REDROVÁN LUIS/ }),
+    );
+
+    await vi.waitFor(() =>
+      expect(onZonalesElegidas).toHaveBeenCalledWith([5]),
+    );
+  });
+
+  it("sin zonal, no propone ninguna", async () => {
+    const { onZonalesElegidas } = montarAlta({
+      id: 2,
+      apellidos: "SIN",
+      nombres: "ZONA",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: null,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /SIN ZONA/ }));
+
+    expect(onZonalesElegidas).not.toHaveBeenCalled();
+  });
+});
