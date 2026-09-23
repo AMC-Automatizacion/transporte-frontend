@@ -8,15 +8,17 @@
  * Fecha: 2026-09-15
  *
  * UNA PLANTILLA ÚNICA, PARA TODAS LAS ÓRDENES. Se pueden añadir, quitar, reordenar y editar
- * apartados. La PREVISUALIZACIÓN es HTML en vivo (la CSP no permite embeber el PDF); el PDF
- * real se ve al generar una orden. Los `{{tokens}}` se sustituyen por los datos de cada
- * persona al generar.
+ * apartados. La VISTA PREVIA ES EL PDF REAL (2026-09-22): «Previsualizar» genera el memorando con
+ * los apartados en pantalla —aún sin guardar— y datos de muestra, y lo pinta con `VisorPdf`, tal
+ * cual saldrá. Antes era un mock HTML porque la CSP no dejaba embeber el PDF; ya está resuelto. Los
+ * `{{tokens}}` se sustituyen por los datos de cada persona al generar cada orden.
  */
 
 import { useEffect, useState, type ChangeEvent, type FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 import Iconos from "../common/Iconos.tsx";
+import VisorPdf from "./VisorPdf.tsx";
 import type { Apartado, TipoApartado } from "../../interfaces/Documento.ts";
 import { DocumentoService } from "../../services/documento.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
@@ -51,6 +53,8 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
   const [apartados, setApartados] = useState<Apartado[]>([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const [previsualizando, setPrevisualizando] = useState(false);
+  const [vistaPrevia, setVistaPrevia] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +105,20 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
       },
     ]);
 
+  /** Genera el PDF de la plantilla en edición (datos de muestra) y lo muestra a la derecha. */
+  const previsualizar = async (): Promise<void> => {
+    setPrevisualizando(true);
+    setError(null);
+    try {
+      const pdf = await DocumentoService.previsualizarPlantilla(apartados);
+      setVistaPrevia(pdf);
+    } catch (fallo: unknown) {
+      setError(presentarError(fallo).mensaje);
+    } finally {
+      setPrevisualizando(false);
+    }
+  };
+
   const guardar = async (): Promise<void> => {
     setGuardando(true);
     setError(null);
@@ -115,12 +133,14 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
     }
   };
 
+  const ocupado = guardando || previsualizando;
+
   return (
     <MarcoModal
       abierto
       etiqueta="Editar la plantilla de la orden de servicio"
-      ancho="2xl"
-      onCerrar={guardando ? undefined : onCerrar}
+      ancho="7xl"
+      onCerrar={ocupado ? undefined : onCerrar}
       antetitulo="Orden de servicio"
       titulo="Plantilla del documento"
       pie={
@@ -129,24 +149,42 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
             type="button"
             className="btn btn-outline btn-sm"
             onClick={anadir}
-            disabled={cargando || guardando}
+            disabled={cargando || ocupado}
           >
             <Iconos nombre="agregar" /> Añadir apartado
           </button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={onCerrar}
-              disabled={guardando}
+              disabled={ocupado}
             >
               Cancelar
             </button>
             <button
               type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => void previsualizar()}
+              disabled={cargando || ocupado}
+            >
+              {previsualizando ? (
+                <>
+                  <span
+                    className="loading loading-spinner loading-sm"
+                    aria-hidden="true"
+                  />
+                  Generando…
+                </>
+              ) : (
+                "Previsualizar"
+              )}
+            </button>
+            <button
+              type="button"
               className="btn btn-primary btn-sm"
               onClick={() => void guardar()}
-              disabled={cargando || guardando}
+              disabled={cargando || ocupado}
             >
               {guardando ? (
                 <>
@@ -182,8 +220,9 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
             {TOKENS.map((t) => `{{${t}}}`).join(", ")}.
           </p>
 
-          {/* Editor de apartados */}
-          <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Izquierda: editor de apartados */}
+            <div className="flex flex-col gap-3">
             {apartados.map((apartado, indice) => (
               <div
                 key={apartado.id}
@@ -265,81 +304,25 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
                 )}
               </div>
             ))}
-          </div>
+            </div>
 
-          {/* Previsualización HTML en vivo */}
-          <div>
-            <p className="app-section-heading mb-2">VISTA PREVIA</p>
-            <div className="rounded-md border border-base-300 bg-base-100 p-4">
-              <Previsualizacion apartados={apartados} />
+            {/* Derecha: el PDF REAL de la plantilla (con datos de muestra), tras «Previsualizar». */}
+            <div className="flex flex-col gap-2">
+              <span className="app-section-heading">Vista previa</span>
+              <div className="rounded-md border border-base-300 bg-base-200/30 p-2">
+                <VisorPdf
+                  pdf={vistaPrevia}
+                  cargando={previsualizando}
+                  ancho={560}
+                  vacio="Pulse «Previsualizar» para ver el documento con la plantilla actual."
+                />
+              </div>
             </div>
           </div>
         </div>
       )}
     </MarcoModal>
   );
-};
-
-/** Render HTML de la plantilla, fiel a cómo saldrá el PDF (con los tokens literales). */
-const Previsualizacion: FC<{ apartados: Apartado[] }> = ({ apartados }) => (
-  <div className="flex flex-col gap-2 text-xs">
-    <p className="text-center font-semibold text-primary">
-      ORDEN DE SERVICIO Nro. {"{{numeroOrden}}"}
-    </p>
-    {apartados.map((apartado) => (
-      <div key={apartado.id} className="border-t border-base-300 pt-2">
-        <p className="bg-base-200/60 px-2 py-1 text-center font-semibold text-primary">
-          {apartado.titulo}
-        </p>
-        <ContenidoPrevio apartado={apartado} />
-      </div>
-    ))}
-  </div>
-);
-
-const ContenidoPrevio: FC<{ apartado: Apartado }> = ({ apartado }) => {
-  if (apartado.tipo === "operativos") {
-    return (
-      <p className="px-2 py-1 italic text-base-content/70">
-        [Tabla de operativos de la persona: IDS · Memorando u oficio · Motivo]
-      </p>
-    );
-  }
-
-  const lineas = apartado.contenido
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-
-  if (apartado.tipo === "lista") {
-    return (
-      <ul className="list-disc px-6 py-1">
-        {lineas.map((linea, i) => (
-          <li key={i}>{linea}</li>
-        ))}
-      </ul>
-    );
-  }
-
-  if (apartado.tipo === "campos") {
-    return (
-      <div className="px-2 py-1">
-        {lineas.map((linea, i) => {
-          const sep = linea.indexOf(":");
-          return sep === -1 ? (
-            <p key={i}>{linea}</p>
-          ) : (
-            <p key={i}>
-              <span className="font-semibold">{linea.slice(0, sep)}:</span>
-              {linea.slice(sep + 1)}
-            </p>
-          );
-        })}
-      </div>
-    );
-  }
-
-  return <p className="px-2 py-1 text-justify">{apartado.contenido}</p>;
 };
 
 export default ModalPlantillaOrden;

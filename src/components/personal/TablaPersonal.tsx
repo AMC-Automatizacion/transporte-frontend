@@ -28,6 +28,7 @@ import type { FC } from "react";
 import Iconos from "../common/Iconos.tsx";
 
 import type { Disponibilidad, Funcionario } from "../../interfaces/Personal.ts";
+import type { Zonal } from "../../interfaces/Formulario.ts";
 import {
   NOMBRE_AREA,
   NOMBRE_CONTRATO,
@@ -38,6 +39,11 @@ import {
 
 type TablaPersonalProps = {
   personal: Funcionario[];
+  /**
+   * Catálogo de zonales, para mostrar el NOMBRE de la zona que gestiona cada persona
+   * (la ficha guarda solo el `zonalId`). Solo el personal DMIP la lleva; el resto va sin ella.
+   */
+  zonales: Zonal[];
   /** Ausencias ya consultadas, por funcionario. Ausente = todavía no se sabe. */
   ausencias: Record<number, Disponibilidad[]>;
   hoy: string;
@@ -62,6 +68,7 @@ type TablaPersonalProps = {
 
 const TablaPersonal: FC<TablaPersonalProps> = ({
   personal,
+  zonales,
   ausencias,
   hoy,
   seleccionadoId,
@@ -71,7 +78,11 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onReactivar,
   puedeAdministrar,
   mensajeVacio,
-}) => (
+}) => {
+  // La ficha guarda `zonalId`; aquí se pinta el nombre de la zona que gestiona la persona.
+  const nombreZonal = new Map(zonales.map((zonal) => [zonal.id, zonal.nombre]));
+
+  return (
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
@@ -79,6 +90,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <th scope="col">Cédula</th>
           <th scope="col">Apellidos y nombres</th>
           <th scope="col">Área</th>
+          <th scope="col">Zonal</th>
           <th scope="col">Contrato</th>
           <th scope="col">Teléfono</th>
           <th scope="col">Correo</th>
@@ -90,7 +102,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
         {personal.length === 0 ? (
           <tr>
             <td
-              colSpan={8}
+              colSpan={9}
               className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
@@ -126,6 +138,16 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 </td>
                 <td className="px-3 py-1 align-top">
                   {NOMBRE_AREA[funcionario.area]}
+                </td>
+                {/*
+                  LA ZONA QUE GESTIONA LA PERSONA. Solo el personal DMIP la lleva; para el resto,
+                  la raya dice «no hay», igual que en teléfono y correo (regla 6). Si la zonal
+                  quedó fuera del catálogo vigente, también se ve la raya en vez de un id crudo.
+                */}
+                <td className="px-3 py-1 align-top">
+                  {funcionario.zonalId != null
+                    ? (nombreZonal.get(funcionario.zonalId) ?? "—")
+                    : "—"}
                 </td>
                 <td className="px-3 py-1 align-top">
                   {NOMBRE_CONTRATO[funcionario.tipoContrato]}
@@ -229,6 +251,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
       </tbody>
     </table>
   </div>
-);
+  );
+};
 
 export default TablaPersonal;

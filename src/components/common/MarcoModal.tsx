@@ -40,6 +40,7 @@
  */
 
 import { useEffect, useRef, type FC, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /** Anchos en uso. No se admiten otros: son los tres tamaños del sistema. */
 const ANCHOS = {
@@ -60,6 +61,20 @@ const ANCHOS = {
    * lista de nombres con su motivo, y esa sí quiere ancho.
    */
   "4xl": "max-w-4xl",
+  /**
+   * Para ver/editar un DOCUMENTO con su PDF al lado (2026-09-22). `max-w-6xl` y `max-w-7xl` no
+   * estaban en el proyecto y se añaden a pedido: el visor de PDF y el editor de plantilla/orden
+   * muestran el memorando a tamaño legible, y con `4xl` el documento salía demasiado pequeño.
+   * Como el 4xl, NO se usan para capturar un formulario: son para lienzos anchos (el PDF).
+   */
+  "6xl": "max-w-6xl",
+  "7xl": "max-w-7xl",
+  /**
+   * Casi a pantalla completa (2026-09-22), para VER el PDF lo más grande posible. `max-w-full`
+   * deja la tarjeta al ancho de la ventana (menos el margen del velo). Es solo para el visor del
+   * PDF; no se usa para capturar (mismo criterio que 4xl/6xl/7xl).
+   */
+  full: "max-w-full",
 } as const;
 
 /** Lo que el navegador considera enfocable dentro de la ventana. */
@@ -124,6 +139,12 @@ type MarcoModalProps = {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   pie?: ReactNode;
+  /**
+   * La tarjeta ocupa TODO el alto de la ventana (2026-09-22), no solo el que pide su contenido.
+   * Para VER un documento (PDF) a pantalla completa: el cuerpo se estira y el PDF se ve a lo largo,
+   * no en una franja. Solo con `pie` (la columna flex); sin pie no aplica.
+   */
+  altoCompleto?: boolean;
   children: ReactNode;
 };
 
@@ -132,6 +153,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
   etiqueta,
   onCerrar,
   ancho = "lg",
+  altoCompleto = false,
   deAviso = false,
   titulo,
   antetitulo,
@@ -150,8 +172,22 @@ const MarcoModal: FC<MarcoModalProps> = ({
 
     // La página de detrás deja de desplazarse. Sin esto, la rueda del ratón mueve la
     // tabla que hay bajo el velo y la ventana parece flotar sobre algo que se escapa.
-    const desplazamiento = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    //
+    // SE BLOQUEA EL CONTENEDOR REAL, NO EL `body` (2026-09-23). En este marco el scroll vive
+    // en `<main class="app-shell-main-content">` (`overflow-y:auto`), no en el `body`; ponerle
+    // `overflow:hidden` al `body` no hacía NADA y el fondo se seguía moviendo tras el velo. Se
+    // bloquea el contenedor que de verdad desplaza (con respaldo al `body` fuera del marco).
+    //
+    // Y SE COMPENSA EL ANCHO DE SU BARRA: al ocultarla, su contenido se correría ~15px; se
+    // repone como `padding-right` para que nada salte. `offset - client` es el ancho de la barra.
+    const scroller =
+      document.querySelector<HTMLElement>(".app-shell-main-content") ??
+      document.body;
+    const anchoBarra = scroller.offsetWidth - scroller.clientWidth;
+    const desplazamiento = scroller.style.overflow;
+    const rellenoPrevio = scroller.style.paddingRight;
+    scroller.style.overflow = "hidden";
+    if (anchoBarra > 0) scroller.style.paddingRight = `${anchoBarra}px`;
 
     // El foco entra en la ventana, salvo que algo dentro ya lo haya tomado por su cuenta
     // —los avisos enfocan su botón con `autoFocus`, y ése es mejor destino que la tarjeta—.
@@ -189,7 +225,8 @@ const MarcoModal: FC<MarcoModalProps> = ({
 
     return () => {
       document.removeEventListener("keydown", alPulsar);
-      document.body.style.overflow = desplazamiento;
+      scroller.style.overflow = desplazamiento;
+      scroller.style.paddingRight = rellenoPrevio;
 
       // El foco vuelve a donde estaba. Sin esto queda en el `<body>` y el siguiente
       // tabulador empieza desde el principio de la página.
@@ -207,17 +244,29 @@ const MarcoModal: FC<MarcoModalProps> = ({
   /** Con pie persistente, la tarjeta es una columna flex y el desplazamiento vive dentro. */
   const conPie = Boolean(pie) && !deAviso;
 
+  // Con `altoCompleto` la tarjeta ocupa todo el alto (solo tiene sentido con pie, que estira el
+  // cuerpo). `h-full` fija la altura y `max-h-full` la acota al velo: juntas, pantalla completa.
+  const alto = altoCompleto && conPie ? "h-full " : "";
+
   const tarjetaClases = deAviso
     ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
       ? conPie
-        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
+        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
       : conPie
-        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
+        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
-  return (
+  /*
+    PORTAL A `document.body` (2026-09-22). El velo es `position: fixed`, pero si CUALQUIER
+    ancestro tiene `transform`, `filter` o `contain`, ese ancestro pasa a ser el bloque contenedor
+    del fijo y el modal queda ATRAPADO dentro de esa caja (se vio en el panel «Órdenes de …»: el
+    velo cubría solo la tarjeta, no la ventana). Renderizar en `body` lo saca de cualquier ancestro
+    y el `inset-0` vuelve a ser el de la ventana. El foco, Escape y el bloqueo de scroll usan
+    escuchas de documento y refs, así que siguen funcionando igual.
+  */
+  return createPortal(
     <div
       // `app-modal-fondo` y `app-modal-caja` no colocan: son los dos enganches que
       // permiten vestir TODOS los modales desde una hoja. Doce de los trece pasan por
@@ -284,7 +333,8 @@ const MarcoModal: FC<MarcoModalProps> = ({
           children
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

@@ -27,36 +27,19 @@ import { useState, type FC } from "react";
 
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
 import ModalEditarOrden from "./ModalEditarOrden.tsx";
+import VisorPdfMemorando from "./VisorPdfMemorando.tsx";
 import type { OrdenServicio } from "../../interfaces/Documento.ts";
 import { DatetimeUtil } from "../../utils/datetime.util.ts";
-import { DocumentoService } from "../../services/documento.service.ts";
-import { descargarArchivo } from "../../utils/banner.util.ts";
-import { presentarError } from "../../utils/errorApi.util.ts";
 
 type VistaPreviaOrdenProps = {
   ordenes: OrdenServicio[];
 };
 
 const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => {
-  /** El código cuyo PDF se está generando; `null` cuando no hay ninguno en curso. */
-  const [generando, setGenerando] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   /** La orden que se está editando en el modal; `null` con el modal cerrado. */
   const [editando, setEditando] = useState<string | null>(null);
-
-  const verPdf = async (codigo: string): Promise<void> => {
-    setGenerando(codigo);
-    setError(null);
-
-    try {
-      const pdf = await DocumentoService.verOrdenMemorando(codigo);
-      descargarArchivo(pdf, `orden-${codigo}.pdf`);
-    } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
-    } finally {
-      setGenerando(null);
-    }
-  };
+  /** La orden cuyo PDF se está viendo en el visor; `null` con el visor cerrado. */
+  const [viendo, setViendo] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-3">
@@ -64,13 +47,6 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => {
         Una hoja por funcionario. Cada una contiene únicamente su propia
         asignación: horario, funcionario, conductor y placa.
       </p>
-
-      {/* El mensaje del servidor se muestra tal cual (regla 7). */}
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span className="text-xs">{error}</span>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {ordenes.map((orden) => (
@@ -107,17 +83,15 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => {
                   type="button"
                   className="btn btn-ghost btn-xs"
                   onClick={() => setEditando(orden.codigo)}
-                  disabled={generando !== null}
                 >
                   Editar
                 </button>
                 <button
                   type="button"
                   className="btn btn-outline btn-xs"
-                  onClick={() => void verPdf(orden.codigo)}
-                  disabled={generando !== null}
+                  onClick={() => setViendo(orden.codigo)}
                 >
-                  {generando === orden.codigo ? "Generando…" : "Ver PDF"}
+                  Ver PDF
                 </button>
               </div>
             </footer>
@@ -129,6 +103,14 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({ ordenes }) => {
         <ModalEditarOrden
           codigo={editando}
           onCerrar={() => setEditando(null)}
+        />
+      )}
+
+      {viendo && (
+        <VisorPdfMemorando
+          key={viendo}
+          codigo={viendo}
+          onCerrar={() => setViendo(null)}
         />
       )}
     </div>

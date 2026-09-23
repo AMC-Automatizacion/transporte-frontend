@@ -704,6 +704,7 @@ const AdminPersonalPage = () => {
 
             <TablaPersonal
               personal={visibles}
+              zonales={zonales}
               ausencias={ausencias}
               hoy={hoy}
               seleccionadoId={enAusencias?.id ?? null}

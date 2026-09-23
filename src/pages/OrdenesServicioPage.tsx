@@ -90,7 +90,13 @@ const OrdenesServicioPage = () => {
   const [emitidas, setEmitidas] = useState<OrdenServicio[]>([]);
   const [cargandoEmitidas, setCargandoEmitidas] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  const [confirmandoTodas, setConfirmandoTodas] = useState(false);
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
+
+  // Los operativos cuya orden NO se generó al emitir en bloque: se muestran para revisarlos y
+  // reenviarlos uno a uno. `reintentandoId` es el que se está reenviando en este momento.
+  const [fallidas, setFallidas] = useState<OperativoEmisible[]>([]);
+  const [reintentandoId, setReintentandoId] = useState<number | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
@@ -174,6 +180,29 @@ const OrdenesServicioPage = () => {
 
   const cuadroCerrado = matriz?.cabecera.estado === "CERRADO";
   const operativos = useMemo(() => operativosDeLaMatriz(matriz), [matriz]);
+
+  // Los operativos sobre los que HOY se puede emitir (con personal y cuadro cerrado): son los
+  // que abarca el botón «Emitir todas». Se calcula con el MISMO `motivoParaNoEmitir` que cada
+  // fila, para que lo que el botón hace coincida con lo que las filas ofrecen.
+  const emisibles = useMemo(
+    () =>
+      operativos.filter(
+        (operativo) => motivoParaNoEmitir(operativo, cuadroCerrado) === null,
+      ),
+    [operativos, cuadroCerrado],
+  );
+
+  /** Por qué NO se puede emitir en bloque, o `null` si sí. Va en el `title` del botón (regla 6). */
+  const motivoNoEmitirTodas = (() => {
+    if (operativos.length === 0) return "No hay operativos en la jornada.";
+    if (!cuadroCerrado) {
+      return "El cuadro del día todavía no está cerrado. Las órdenes se emiten después del cierre.";
+    }
+    if (emisibles.length === 0) {
+      return "Ningún operativo tiene personal asignado: no hay a quién entregar la orden.";
+    }
+    return null;
+  })();
 
   // ─────────────────── El adicional de la Dirección ───────────────────
 
@@ -377,6 +406,87 @@ const OrdenesServicioPage = () => {
     }
   }, [seleccionado]);
 
+  /**
+   * EMITE LAS ÓRDENES DE TODA LA JORNADA CON UN SOLO CLIC. 2026-09-23.
+   *
+   * El servidor no tiene endpoint masivo: se emite operativo por operativo con el mismo
+   * `POST /operativos/:id/ordenes-servicio`, de uno en uno, así cada fallo se atribuye a SU
+   * operativo y los demás se emiten igual (una emisión defectuosa no aborta el resto). Abarca
+   * solo los EMISIBLES —la misma vara que cada fila—; los demás ya salen apagados con su motivo.
+   */
+  const emitirTodas = useCallback(async () => {
+    setConfirmandoTodas(false);
+    setEmitiendo(true);
+    setAviso(null);
+    setFallidas([]);
+
+    let operativosOk = 0;
+    let ordenesTotales = 0;
+    const noGeneradas: OperativoEmisible[] = [];
+
+    for (const operativo of emisibles) {
+      try {
+        const nuevas = await DocumentoService.emitirOrdenes(operativo.id);
+        operativosOk += 1;
+        ordenesTotales += nuevas.length;
+      } catch {
+        // No se aborta el resto: la que falla se aparta para revisarla y reenviarla.
+        noGeneradas.push(operativo);
+      }
+    }
+
+    setEmitiendo(false);
+    setFallidas(noGeneradas);
+
+    // Si hay un operativo abierto en la vista previa, se refresca lo suyo para verlo emitido.
+    if (seleccionado) void cargarEmitidas(seleccionado.id);
+
+    if (noGeneradas.length === 0) {
+      setExito(
+        `Se emitieron ${ordenesTotales} ${
+          ordenesTotales === 1 ? "orden" : "órdenes"
+        } de ${operativosOk} ${
+          operativosOk === 1 ? "operativo" : "operativos"
+        } de la jornada, una por funcionario.`,
+      );
+    } else {
+      // El detalle —cuáles y con su botón de reenviar— vive en el panel «Órdenes no generadas».
+      setAviso({
+        texto: `Se emitieron ${operativosOk} de ${emisibles.length} operativos. Las ${noGeneradas.length} no generadas aparecen abajo para revisarlas y reenviarlas.`,
+        clase: claseDeAviso("generico"),
+      });
+    }
+  }, [emisibles, seleccionado, cargarEmitidas]);
+
+  /** Reenvía SOLO la orden de un operativo que falló; si sale, desaparece de la lista. */
+  const reintentar = useCallback(
+    async (operativo: OperativoEmisible) => {
+      setReintentandoId(operativo.id);
+      setAviso(null);
+
+      try {
+        const nuevas = await DocumentoService.emitirOrdenes(operativo.id);
+        setFallidas((actuales) =>
+          actuales.filter((otro) => otro.id !== operativo.id),
+        );
+        // Si es el que está abierto en la vista previa, se refleja lo recién emitido.
+        if (seleccionado?.id === operativo.id) setEmitidas(nuevas);
+        setExito(
+          `Se emitió la orden de ${operativo.identificador}, una por funcionario.`,
+        );
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({
+          texto: `No se pudo emitir ${operativo.identificador}: ${error.mensaje}`,
+          clase: claseDeAviso(error.trato),
+        });
+      } finally {
+        setReintentandoId(null);
+      }
+    },
+    [seleccionado],
+  );
+
   const cabecera = matriz?.cabecera;
   const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
 
@@ -534,6 +644,33 @@ const OrdenesServicioPage = () => {
           <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Operativos de la jornada
           </h2>
+
+          {/*
+            EMITIR TODAS DE UNA VEZ. Abarca solo los operativos EMISIBLES; si no hay ninguno,
+            queda deshabilitado con el motivo en el `title` (regla 6), igual que cada fila.
+          */}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={motivoNoEmitirTodas !== null || emitiendo}
+            title={
+              motivoNoEmitirTodas ??
+              `Emitir las órdenes de los ${emisibles.length} operativos de la jornada.`
+            }
+            onClick={() => setConfirmandoTodas(true)}
+          >
+            {emitiendo ? (
+              <>
+                <span
+                  className="loading loading-spinner loading-sm"
+                  aria-hidden="true"
+                />
+                Emitiendo…
+              </>
+            ) : (
+              `Emitir todas${emisibles.length > 0 ? ` (${emisibles.length})` : ""}`
+            )}
+          </button>
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
@@ -657,6 +794,63 @@ const OrdenesServicioPage = () => {
         </div>
       </div>
 
+      {/*
+        ÓRDENES NO GENERADAS. Aparece solo si alguna falló al emitir en bloque. Cada una lleva
+        su mensaje «Orden no generada» —texto, no solo color (regla 6)— y un botón para
+        REENVIAR solo esa; al salir bien, desaparece de la lista.
+      */}
+      {fallidas.length > 0 && (
+        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+              Órdenes no generadas ({fallidas.length})
+            </h2>
+          </div>
+
+          <div className="app-data-panel-body flex flex-col gap-2 px-2 pb-4 pt-2 md:px-4">
+            {fallidas.map((operativo) => (
+              <div
+                key={operativo.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-base-300 p-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {operativo.identificador}
+                    </span>
+                    <span className="badge badge-error badge-sm">
+                      Orden no generada
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-base-content/70">
+                    {operativo.formulario}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={reintentandoId !== null || emitiendo}
+                  onClick={() => void reintentar(operativo)}
+                >
+                  {reintentandoId === operativo.id ? (
+                    <>
+                      <span
+                        className="loading loading-spinner loading-sm"
+                        aria-hidden="true"
+                      />
+                      Reenviando…
+                    </>
+                  ) : (
+                    "Reintentar"
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {seleccionado && (
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -734,6 +928,19 @@ const OrdenesServicioPage = () => {
         procesando={emitiendo}
         onConfirmar={() => void emitir()}
         onCancelar={() => setConfirmando(false)}
+      />
+
+      <ModalConfirmacion
+        abierto={confirmandoTodas}
+        titulo="¿Emitir todas las órdenes de la jornada?"
+        mensaje={`Se emitirán las órdenes de ${emisibles.length} ${
+          emisibles.length === 1 ? "operativo" : "operativos"
+        } de la jornada, una por cada funcionario asignado. Si alguno ya tenía órdenes, las anteriores quedarán marcadas como sustituidas; no se borran.`}
+        textoSi="Sí, emitir todas"
+        textoNo="Cancelar"
+        procesando={emitiendo}
+        onConfirmar={() => void emitirTodas()}
+        onCancelar={() => setConfirmandoTodas(false)}
       />
 
       {exito && (
