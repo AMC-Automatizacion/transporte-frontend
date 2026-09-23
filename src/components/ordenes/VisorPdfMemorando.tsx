@@ -65,7 +65,10 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
       titulo="Orden de servicio"
       antetitulo={codigo}
       ancho={maximizado ? "full" : "4xl"}
-      altoCompleto
+      // Solo a PANTALLA COMPLETA cuando se maximiza. Por defecto es un diálogo acotado y
+      // centrado: se ve la página de Órdenes alrededor, así queda claro que es una ventana
+      // encima —no una recarga de la pantalla—. Maximizar lo lleva a pantalla completa.
+      altoCompleto={maximizado}
       onCerrar={onCerrar}
       pie={
         <div className="flex justify-end">
@@ -85,7 +88,18 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
         cargando={!pdf && !error}
         error={error}
         ancho={maximizado ? 980 : 740}
-        llenarAlto
+        // Maximizado: llena el alto (una sola caja de scroll a pantalla completa). Acotado:
+        // la caja del PDF se limita al 68 % de la ventana, que cabe dentro del cuerpo del
+        // modal —así el modal NO añade su propia barra y el scroll sigue siendo uno solo—.
+        llenarAlto={maximizado}
+        maxAlto={
+          maximizado
+            ? undefined
+            : Math.round(
+                (typeof window !== "undefined" ? window.innerHeight : 900) *
+                  0.68,
+              )
+        }
         maximizado={maximizado}
         onAlternarMaximizar={() => setMaximizado((valor) => !valor)}
       />

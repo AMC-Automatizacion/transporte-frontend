@@ -173,16 +173,21 @@ const MarcoModal: FC<MarcoModalProps> = ({
     // La página de detrás deja de desplazarse. Sin esto, la rueda del ratón mueve la
     // tabla que hay bajo el velo y la ventana parece flotar sobre algo que se escapa.
     //
-    // SE COMPENSA EL ANCHO DE LA BARRA DE SCROLL (2026-09-23). Al ocultar el desbordamiento
-    // desaparece la barra vertical de la página y, sin compensar, TODO el contenido se corre
-    // ~15px a la derecha al abrir el modal y vuelve al cerrarlo. Ese salto se percibía como si
-    // «se recargara toda la página». Se repone ese ancho como `padding-right` del `body`, así
-    // el contenido no se mueve. `clientWidth` excluye la barra; la diferencia es su ancho.
-    const anchoBarra = window.innerWidth - document.documentElement.clientWidth;
-    const desplazamiento = document.body.style.overflow;
-    const rellenoPrevio = document.body.style.paddingRight;
-    document.body.style.overflow = "hidden";
-    if (anchoBarra > 0) document.body.style.paddingRight = `${anchoBarra}px`;
+    // SE BLOQUEA EL CONTENEDOR REAL, NO EL `body` (2026-09-23). En este marco el scroll vive
+    // en `<main class="app-shell-main-content">` (`overflow-y:auto`), no en el `body`; ponerle
+    // `overflow:hidden` al `body` no hacía NADA y el fondo se seguía moviendo tras el velo. Se
+    // bloquea el contenedor que de verdad desplaza (con respaldo al `body` fuera del marco).
+    //
+    // Y SE COMPENSA EL ANCHO DE SU BARRA: al ocultarla, su contenido se correría ~15px; se
+    // repone como `padding-right` para que nada salte. `offset - client` es el ancho de la barra.
+    const scroller =
+      document.querySelector<HTMLElement>(".app-shell-main-content") ??
+      document.body;
+    const anchoBarra = scroller.offsetWidth - scroller.clientWidth;
+    const desplazamiento = scroller.style.overflow;
+    const rellenoPrevio = scroller.style.paddingRight;
+    scroller.style.overflow = "hidden";
+    if (anchoBarra > 0) scroller.style.paddingRight = `${anchoBarra}px`;
 
     // El foco entra en la ventana, salvo que algo dentro ya lo haya tomado por su cuenta
     // —los avisos enfocan su botón con `autoFocus`, y ése es mejor destino que la tarjeta—.
@@ -220,8 +225,8 @@ const MarcoModal: FC<MarcoModalProps> = ({
 
     return () => {
       document.removeEventListener("keydown", alPulsar);
-      document.body.style.overflow = desplazamiento;
-      document.body.style.paddingRight = rellenoPrevio;
+      scroller.style.overflow = desplazamiento;
+      scroller.style.paddingRight = rellenoPrevio;
 
       // El foco vuelve a donde estaba. Sin esto queda en el `<body>` y el siguiente
       // tabulador empieza desde el principio de la página.
