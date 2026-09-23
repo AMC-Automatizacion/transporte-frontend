@@ -138,6 +138,12 @@ type MarcoModalProps = {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   pie?: ReactNode;
+  /**
+   * La tarjeta ocupa TODO el alto de la ventana (2026-09-22), no solo el que pide su contenido.
+   * Para VER un documento (PDF) a pantalla completa: el cuerpo se estira y el PDF se ve a lo largo,
+   * no en una franja. Solo con `pie` (la columna flex); sin pie no aplica.
+   */
+  altoCompleto?: boolean;
   children: ReactNode;
 };
 
@@ -146,6 +152,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
   etiqueta,
   onCerrar,
   ancho = "lg",
+  altoCompleto = false,
   deAviso = false,
   titulo,
   antetitulo,
@@ -221,14 +228,18 @@ const MarcoModal: FC<MarcoModalProps> = ({
   /** Con pie persistente, la tarjeta es una columna flex y el desplazamiento vive dentro. */
   const conPie = Boolean(pie) && !deAviso;
 
+  // Con `altoCompleto` la tarjeta ocupa todo el alto (solo tiene sentido con pie, que estira el
+  // cuerpo). `h-full` fija la altura y `max-h-full` la acota al velo: juntas, pantalla completa.
+  const alto = altoCompleto && conPie ? "h-full " : "";
+
   const tarjetaClases = deAviso
     ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
       ? conPie
-        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
+        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
       : conPie
-        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
+        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
   return (

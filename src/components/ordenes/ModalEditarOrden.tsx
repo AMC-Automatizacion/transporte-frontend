@@ -138,6 +138,7 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
       abierto
       etiqueta={`Editar orden ${codigo}`}
       ancho="7xl"
+      altoCompleto
       onCerrar={ocupado ? undefined : onCerrar}
       antetitulo="Orden de servicio"
       titulo="Completar los datos de la orden"

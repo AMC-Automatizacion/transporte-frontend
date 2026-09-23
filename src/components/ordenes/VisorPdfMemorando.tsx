@@ -62,6 +62,7 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({ codigo, onCerrar }) => 
       titulo="Orden de servicio"
       antetitulo={codigo}
       ancho="full"
+      altoCompleto
       onCerrar={onCerrar}
       pie={
         <div className="flex justify-end">

@@ -140,6 +140,7 @@ const ModalPlantillaOrden: FC<ModalPlantillaOrdenProps> = ({ onCerrar }) => {
       abierto
       etiqueta="Editar la plantilla de la orden de servicio"
       ancho="7xl"
+      altoCompleto
       onCerrar={ocupado ? undefined : onCerrar}
       antetitulo="Orden de servicio"
       titulo="Plantilla del documento"
