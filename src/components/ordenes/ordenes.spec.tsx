@@ -638,4 +638,41 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     const boton = await screen.findByRole("button", { name: /Emitir todas/ });
     expect(boton).toBeDisabled();
   });
+
+  it("la orden que falla se muestra como «no generada» y se puede reenviar", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada([
+        fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"]),
+        fila(2, "OCPMO-002-22-AGO-2026", ["CAMPAÑA JUAN"]),
+      ]),
+    );
+    // El segundo falla al emitir en bloque; el primero sale.
+    vi.mocked(DocumentoService.emitirOrdenes).mockImplementation(
+      (id: number) =>
+        id === 2 ? Promise.reject(new Error("boom")) : Promise.resolve([]),
+    );
+
+    render(<OrdenesServicioPage />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Emitir todas/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sí, emitir todas" }),
+    );
+
+    // Aparece el panel con la orden no generada del operativo que falló.
+    await screen.findByText("Órdenes no generadas (1)");
+    expect(screen.getByText("Orden no generada")).toBeInTheDocument();
+
+    // El reenvío de esa —y solo esa— sí sale: desaparece de la lista.
+    vi.mocked(DocumentoService.emitirOrdenes).mockResolvedValue([]);
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Órdenes no generadas (1)")).toBeNull(),
+    );
+    // Se volvió a emitir el operativo 2 (dos veces en total: el bloque y el reenvío).
+    expect(DocumentoService.emitirOrdenes).toHaveBeenCalledWith(2);
+  });
 });
