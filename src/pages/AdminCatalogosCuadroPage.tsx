@@ -100,6 +100,8 @@ const AdminCatalogosCuadroPage = () => {
    */
   const [zonalPropuesta, setZonalPropuesta] = useState<number | null>(null);
   const [baja, setBaja] = useState<Baja | null>(null);
+  /** Baja FÍSICA pendiente de confirmar (2026-09-24). Distinta de `baja` (desactivar). */
+  const [eliminacion, setEliminacion] = useState<Baja | null>(null);
   const [procesando, setProcesando] = useState(false);
 
   const [avisoModal, setAvisoModal] = useState<string | null>(null);
@@ -406,6 +408,44 @@ const AdminCatalogosCuadroPage = () => {
   }, [baja, recargar, cargarZonales]);
 
   /**
+   * BAJA FÍSICA (eliminar), 2026-09-24. Borra la fila, y SOLO si nunca se usó (y la zonal,
+   * si no tiene puntos): el servidor lo hace cumplir y, si está en uso, responde con el
+   * motivo, que se muestra tal cual (regla 7). Es irreversible, por eso pasa por confirmación.
+   */
+  const eliminar = useCallback(async () => {
+    if (!eliminacion) return;
+
+    setProcesando(true);
+    setAviso(null);
+
+    try {
+      const resultado =
+        eliminacion.tipo === "punto"
+          ? await CatalogoCuadroService.eliminarPunto(eliminacion.id)
+          : eliminacion.tipo === "tipoControl"
+            ? await CatalogoCuadroService.eliminarTipoControl(eliminacion.id)
+            : eliminacion.tipo === "institucion"
+              ? await CatalogoCuadroService.eliminarInstitucion(eliminacion.id)
+              : await CatalogoCuadroService.eliminarZonal(eliminacion.id);
+
+      setEliminacion(null);
+      setExito(resultado.mensaje);
+      if (eliminacion.tipo === "zonal") {
+        await cargarZonales();
+        recargar();
+      } else {
+        recargar();
+      }
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setEliminacion(null);
+      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+    } finally {
+      setProcesando(false);
+    }
+  }, [eliminacion, recargar, cargarZonales]);
+
+  /**
    * PV-36. Reactivar un valor desactivado. Es un `PUT` con `activo: true` de los que ya
    * existen —el servidor lo aceptaba desde siempre; lo que faltaba era poder VER el valor
    * retirado para pulsarlo, que es lo que abre el camino de administración—.
@@ -569,6 +609,14 @@ const AdminCatalogosCuadroPage = () => {
             })
           }
           onActivar={(punto) => void activar("punto", punto.id, punto.nombre)}
+          onEliminar={(punto) =>
+            setEliminacion({
+              tipo: "punto",
+              id: punto.id,
+              nombre: punto.nombre,
+              compartidoCon: compartidoCon(punto.formularioIds),
+            })
+          }
           onAgregarZonal={() => {
             setEdicion({ tipo: "zonal", fila: null });
             setAvisoModal(null);
@@ -587,6 +635,14 @@ const AdminCatalogosCuadroPage = () => {
             })
           }
           onActivarZonal={(zonal) => void activar("zonal", zonal.id, zonal.nombre)}
+          onEliminarZonal={(zonal) =>
+            setEliminacion({
+              tipo: "zonal",
+              id: zonal.id,
+              nombre: zonal.nombre,
+              compartidoCon: [],
+            })
+          }
         />
 
         <div className="flex flex-col gap-6">
@@ -619,6 +675,14 @@ const AdminCatalogosCuadroPage = () => {
               })
             }
             onActivar={(tipo) => void activar("tipoControl", tipo.id, tipo.nombre)}
+            onEliminar={(tipo) =>
+              setEliminacion({
+                tipo: "tipoControl",
+                id: tipo.id,
+                nombre: tipo.nombre,
+                compartidoCon: [],
+              })
+            }
           />
 
           <TablaCatalogo<Institucion>
@@ -664,6 +728,14 @@ const AdminCatalogosCuadroPage = () => {
                 institucion.id,
                 `${institucion.sigla} · ${institucion.nombre}`,
               )
+            }
+            onEliminar={(institucion) =>
+              setEliminacion({
+                tipo: "institucion",
+                id: institucion.id,
+                nombre: `${institucion.sigla} · ${institucion.nombre}`,
+                compartidoCon: compartidoCon(institucion.formularioIds),
+              })
             }
           />
         </div>
@@ -826,6 +898,22 @@ const AdminCatalogosCuadroPage = () => {
         procesando={procesando}
         onConfirmar={() => void desactivar()}
         onCancelar={() => setBaja(null)}
+      />
+
+      {/* Baja FÍSICA: irreversible, y solo procede si nunca se usó. Se advierte con claridad. */}
+      <ModalConfirmacion
+        abierto={eliminacion !== null}
+        titulo="¿Eliminar definitivamente?"
+        mensaje={
+          eliminacion
+            ? `«${eliminacion.nombre}» se BORRARÁ del catálogo y no se podrá recuperar. Solo es posible si nunca se usó en un operativo: si ya se usó, no se borrará y deberá desactivarlo en su lugar.`
+            : ""
+        }
+        textoSi="Sí, eliminar"
+        textoNo="Cancelar"
+        procesando={procesando}
+        onConfirmar={() => void eliminar()}
+        onCancelar={() => setEliminacion(null)}
       />
 
       {exito && (
