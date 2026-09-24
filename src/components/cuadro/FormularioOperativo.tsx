@@ -484,6 +484,12 @@ type FormularioOperativoProps = {
    * columna de campos ocupa todo el ancho.
    */
   personalOculto?: boolean;
+  /**
+   * AL ASIGNAR UNA PERSONA, PROPONE SU ZONAL COMO ZONAL DEL OPERATIVO (2026-09-24). Solo lo
+   * enciende el ALTA del registro (P-01): en edición y en aporte el operativo ya tiene su zonal.
+   * No se puede deducir de `valoresIniciales` porque el alta también los pasa (el borrador).
+   */
+  proponerZonalDePersona?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -514,6 +520,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onCambiarCantidadPersona,
   personalBloqueado = false,
   personalOculto = false,
+  proponerZonalDePersona = false,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -598,9 +605,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
       */
       const agregarConZonal = (persona: PersonaElegible): void => {
         onAgregarPersona(persona);
-        // SOLO EN EL ALTA. En edición (`valoresIniciales`) y en aporte (`soloPersonal`) el
-        // operativo ya tiene su zonal y agregar a alguien no debe cambiarla.
-        if (valoresIniciales || soloPersonal) return;
+        // SOLO EN EL ALTA (lo enciende la página con `proponerZonalDePersona`). En edición y en
+        // aporte el operativo ya tiene su zonal y agregar a alguien no debe cambiarla. No se
+        // deduce de `valoresIniciales`: el alta también los pasa (el borrador de la captura).
+        if (!proponerZonalDePersona) return;
         const zonal = persona.zonalId;
         if (zonal == null || values.zonalesIds.includes(zonal)) return;
         const zonales = [...values.zonalesIds, zonal];

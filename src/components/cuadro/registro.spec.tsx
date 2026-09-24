@@ -2254,6 +2254,7 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
         bloqueado={false}
         guardando={false}
         onGuardar={vi.fn()}
+        proponerZonalDePersona
       />,
     );
     return { onZonalesElegidas };

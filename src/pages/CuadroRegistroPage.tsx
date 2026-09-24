@@ -1828,6 +1828,9 @@ const CuadroRegistroPage = () => {
                     }
                     textoAccion={enEdicion ? "Guardar cambios" : undefined}
                     onCancelar={enEdicion ? cerrarEdicion : undefined}
+                    // Solo en el ALTA se propone la zonal de la persona al asignarla; en
+                    // edición el operativo ya tiene la suya y no se cambia por agregar gente.
+                    proponerZonalDePersona={!enEdicion}
                     bloqueado={bloqueado}
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}
