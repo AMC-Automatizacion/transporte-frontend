@@ -39,6 +39,7 @@ import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
   comoValoresDeFormulario,
   OPCION_ADICIONALES,
+  OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
@@ -1029,12 +1030,20 @@ const CuadroRegistroPage = () => {
           formularioCodigo: valores.formularioCodigo,
           zonalesIds: valores.zonalesIds,
           puntoEncuentroId:
-            valores.punto === OPCION_ADICIONALES
+            valores.punto === OPCION_ADICIONALES ||
+            valores.punto === OPCION_PUNTO_NUEVO
               ? undefined
               : Number(valores.punto),
           puntoLibre:
             valores.punto === OPCION_ADICIONALES
               ? valores.puntoLibre
+              : undefined,
+          // PUNTO NUEVO (Unidad de Operativos, 2026-09-24): viaja solo el nombre y la zonal; el
+          // servidor lo CREA al registrar, dentro de la misma transacción del operativo. Si el
+          // operativo no se crea, el punto tampoco queda.
+          puntoNuevo:
+            valores.punto === OPCION_PUNTO_NUEVO && valores.puntoNuevo
+              ? valores.puntoNuevo
               : undefined,
           // Form 8: viajan los ids del `SelectorTokens` y el adicional opcional; en el resto,
           // el tipo único (o el adicional del desplegable). El servidor elige según su flag.
@@ -1785,6 +1794,13 @@ const CuadroRegistroPage = () => {
                     onZonalesElegidas={(zonalesIds) => {
                       void catalogos.cargarPuntosDeZonales(zonalesIds);
                     }}
+                    /*
+                      AGREGAR UN PUNTO AL CATÁLOGO desde el registro (Unidad de Operativos, 2026-09-24).
+                      Solo en el ALTA, y solo si el formulario lo permite (`puntoManual`, hoy el 1-4);
+                      `FormularioOperativo` combina esto con esa bandera. Al teclearlo queda pendiente y
+                      el servidor lo crea al registrar, en la misma transacción del operativo.
+                    */
+                    permiteAgregarPunto={!enEdicion}
                     candidatos={candidatos}
                     cargandoPersonal={cargandoPersonal}
                     personalAgregado={personalDelFormulario}

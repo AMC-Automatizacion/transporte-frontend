@@ -63,6 +63,7 @@ const VALORES: ValoresOperativo = {
   zonalesIds: [1],
   punto: "1",
   puntoLibre: "",
+  puntoNuevo: null,
   tipoControl: "1",
   tiposControlIds: [],
   tipoLibre: "",

@@ -115,6 +115,7 @@ import CapturadorNotas from "./CapturadorNotas.tsx";
 import { horasSeleccionables } from "../../utils/horario.util.ts";
 import {
   OPCION_ADICIONALES,
+  OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
@@ -357,6 +358,15 @@ type FormularioOperativoProps = {
   cargandoPuntos: boolean;
   /** VARIAS zonales (2026-09-21): recarga la UNIÓN de los puntos de las elegidas. */
   onZonalesElegidas: (zonalesIds: number[]) => void;
+  /**
+   * AGREGAR UN PUNTO AL CATÁLOGO desde el registro (Unidad de Operativos, 2026-09-24). Habilita el
+   * «Agregar punto de encuentro»: al teclearlo NO se crea nada todavía —queda pendiente en el
+   * formulario (`punto = OPCION_PUNTO_NUEVO`, `puntoNuevo`)— y el servidor lo crea al REGISTRAR,
+   * dentro de la misma transacción del operativo, de modo que si el operativo no se crea el punto
+   * tampoco queda. Solo el ALTA lo enciende (`true`); en edición y aporte el punto ya existe. Se
+   * combina además con la bandera `puntoManual` del catálogo (hoy los formularios 1-4).
+   */
+  permiteAgregarPunto?: boolean;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -498,6 +508,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalesElegidas,
+  permiteAgregarPunto = false,
   candidatos,
   cargandoPersonal,
   personalAgregado,
@@ -712,6 +723,16 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     if (ids.length === 0) {
                       void setFieldValue("punto", "");
                       void setFieldValue("puntoLibre", "");
+                      void setFieldValue("puntoNuevo", null);
+                    }
+                    // Un PUNTO NUEVO pendiente se descarta si se deselecciona su zonal: el punto
+                    // pertenece a esa zonal y crearlo fuera de las elegidas no tendría sentido.
+                    if (
+                      values.puntoNuevo &&
+                      !ids.includes(values.puntoNuevo.zonalId)
+                    ) {
+                      void setFieldValue("punto", "");
+                      void setFieldValue("puntoNuevo", null);
                     }
                     onZonalesElegidas(ids);
                   }}
@@ -722,6 +743,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     void setFieldValue("punto", valor);
                     if (valor !== OPCION_ADICIONALES) {
                       void setFieldValue("puntoLibre", "");
+                    }
+                    // Al elegir otro punto se descarta el punto nuevo pendiente.
+                    if (valor !== OPCION_PUNTO_NUEVO) {
+                      void setFieldValue("puntoNuevo", null);
                     }
                   }}
                   puntoLibre={values.puntoLibre}
@@ -747,6 +772,21 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   }
                   capturaLibrePunto={catalogos?.capturaLibrePunto ?? false}
                   capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
+                  permiteAgregarPunto={
+                    (catalogos?.puntoManual ?? false) && permiteAgregarPunto
+                  }
+                  /*
+                    Al teclear un punto nuevo NO se crea nada todavía: queda pendiente en el
+                    formulario (`punto = OPCION_PUNTO_NUEVO`, `puntoNuevo`), y el servidor lo crea
+                    al REGISTRAR, dentro de la misma transacción del operativo. Así, si el operativo
+                    se rechaza, el punto tampoco queda registrado.
+                  */
+                  onAgregarPunto={(nombre, zonalId) => {
+                    void setFieldValue("punto", OPCION_PUNTO_NUEVO);
+                    void setFieldValue("puntoNuevo", { nombre, zonalId });
+                    void setFieldValue("puntoLibre", "");
+                  }}
+                  puntoNuevoNombre={values.puntoNuevo?.nombre}
                   deshabilitado={bloqueado || soloPersonal}
                   /*
                    * Un error se muestra cuando el campo se tocó, y al enviar Formik marca

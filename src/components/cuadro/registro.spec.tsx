@@ -378,6 +378,58 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
   });
 
   /**
+   * AGREGAR UN PUNTO NUEVO al registrar (Unidad de Operativos, 2026-09-24). Al teclearlo NO se
+   * crea nada: se avisa con `onAgregarPunto(nombre, zonalId)` y el formulario lo deja pendiente
+   * para que el servidor lo cree al registrar. Con una sola zonal elegida, se usa esa.
+   */
+  it("punto nuevo · «Agregar» deja pendiente el punto sin crearlo, ligado a la zonal elegida", async () => {
+    const alAgregar = vi.fn();
+    render(
+      <SelectorZonalPunto
+        {...propiedadesBase}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
+        permiteAgregarPunto
+        onAgregarPunto={alAgregar}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Agregar punto de encuentro/ }),
+    );
+    await userEvent.type(
+      screen.getByLabelText("Nombre del nuevo punto de encuentro"),
+      "Plaza Nueva",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Agregar" }));
+
+    // Se avisa con el nombre y la zonal (la única elegida), sin ninguna llamada al servidor.
+    expect(alAgregar).toHaveBeenCalledWith("Plaza Nueva", 1);
+  });
+
+  it("punto nuevo · muestra el punto pendiente como opción elegida del desplegable", () => {
+    render(
+      <SelectorZonalPunto
+        {...propiedadesBase}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
+        permiteAgregarPunto
+        onAgregarPunto={vi.fn()}
+        puntoNuevoNombre="Plaza Nueva"
+        puntoSeleccionado="PUNTO_NUEVO"
+      />,
+    );
+
+    expect(
+      screen.getByRole("option", { name: /Nuevo: Plaza Nueva/ }),
+    ).toBeInTheDocument();
+  });
+
+  /**
    * CORREGIDO EL 2026-08-11. RN-20 es propiedad del catálogo, no del formulario: en el
    * insumo aprobado ADICIONALES solo figura en `tiposControl`. Había una sola bandera y
    * esta pantalla la aplicaba a los dos desplegables; ahora hay una por catálogo y cada
@@ -1471,6 +1523,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const EN_BLANCO: ValoresOperativo = {
@@ -1480,6 +1533,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     zonalesIds: [],
     punto: "",
     puntoLibre: "",
+    puntoNuevo: null,
     tipoControl: "",
     tiposControlIds: [],
     tipoLibre: "",
@@ -1873,6 +1927,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const montar = (
@@ -1909,6 +1964,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
       zonalesIds: [1],
       punto: "4",
       puntoLibre: "",
+      puntoNuevo: null,
       tipoControl: "30",
       tiposControlIds: [],
       tipoLibre: "",
@@ -1972,6 +2028,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     tipoControlMultiple: false,
     variosPorPersona: true,
     cantidadPorPersona: true,
+    puntoManual: false,
   };
 
   const COMPLETO: ValoresOperativo = {
@@ -1981,6 +2038,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     zonalesIds: [1],
     punto: "4",
     puntoLibre: "",
+    puntoNuevo: null,
     tipoControl: "30",
     tiposControlIds: [],
     tipoLibre: "",
@@ -2146,6 +2204,7 @@ describe("editar el horario por persona (corrección)", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const montar = (onCambiarHorarioPersona?: (
@@ -2233,6 +2292,7 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const montarAlta = (candidato: PersonaElegible) => {

@@ -219,6 +219,13 @@ export interface CrearOperativo {
   zonalesIds: number[];
   puntoEncuentroId?: number;
   puntoLibre?: string;
+  /**
+   * PUNTO NUEVO a crear al registrar (Unidad de Operativos, 2026-09-24). Excluyente con
+   * `puntoEncuentroId` y `puntoLibre`. El servidor lo crea en el catálogo DENTRO de la misma
+   * transacción del operativo, ligado a este formulario: si el operativo no se crea, el punto
+   * tampoco queda. Solo lo admiten los formularios con `puntoManual` (1-4).
+   */
+  puntoNuevo?: { nombre: string; zonalId: number };
   tipoControlId?: number;
   /** Varios tipos, SOLO en el formulario que lo admite (form 8). */
   tipoControlIds?: number[];

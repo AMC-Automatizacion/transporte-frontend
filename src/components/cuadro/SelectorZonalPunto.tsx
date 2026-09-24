@@ -55,14 +55,17 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import { useState, type FC } from "react";
 
 import type {
   PuntoEncuentro,
   TipoControl,
   Zonal,
 } from "../../interfaces/Formulario.ts";
-import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
+import {
+  OPCION_ADICIONALES,
+  OPCION_PUNTO_NUEVO,
+} from "../../utils/valoresOperativo.util.ts";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
@@ -112,6 +115,17 @@ type SelectorZonalPuntoProps = {
   /** RN-20, por catálogo: cada desplegable consulta el suyo. */
   capturaLibrePunto: boolean;
   capturaLibreTipo: boolean;
+  /**
+   * AGREGAR UN PUNTO AL CATÁLOGO desde aquí (Unidad de Operativos, 1-4). Con esto se ofrece un
+   * «Agregar punto de encuentro» que deja pendiente un punto nuevo ligado a una de las zonales
+   * elegidas. NO se crea al teclearlo: se crea al REGISTRAR el operativo (misma transacción), de
+   * modo que si el operativo no se crea, el punto tampoco.
+   */
+  permiteAgregarPunto?: boolean;
+  /** Deja pendiente el punto nuevo (nombre + zonal elegida). Lo registra el formulario al enviar. */
+  onAgregarPunto?: (nombre: string, zonalId: number) => void;
+  /** Nombre del punto nuevo pendiente, para mostrarlo como opción elegida del desplegable. */
+  puntoNuevoNombre?: string;
   deshabilitado: boolean;
   errores: ErroresZonalPunto;
   /**
@@ -142,10 +156,46 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   onTipoLibreChange,
   capturaLibrePunto,
   capturaLibreTipo,
+  permiteAgregarPunto = false,
+  onAgregarPunto,
+  puntoNuevoNombre,
   deshabilitado,
   errores,
   renderTipo = true,
 }) => {
+  // Formulario en línea para agregar un punto al catálogo (Unidad de Operativos).
+  const [agregando, setAgregando] = useState(false);
+  const [nombrePunto, setNombrePunto] = useState("");
+  // A qué zonal se liga. Con una sola elegida se usa esa; con varias, se elige aquí.
+  const [zonalPunto, setZonalPunto] = useState<number | "">("");
+
+  const zonalDestino =
+    zonalesSeleccionadas.length === 1
+      ? zonalesSeleccionadas[0]
+      : typeof zonalPunto === "number"
+        ? zonalPunto
+        : null;
+
+  const abrirAgregar = (): void => {
+    setNombrePunto("");
+    setZonalPunto(
+      zonalesSeleccionadas.length === 1 ? zonalesSeleccionadas[0] : "",
+    );
+    setAgregando(true);
+  };
+
+  const guardarPunto = (): void => {
+    const nombre = nombrePunto.trim();
+    if (nombre.length < 3 || zonalDestino === null || !onAgregarPunto) return;
+    onAgregarPunto(nombre, zonalDestino);
+    setAgregando(false);
+    setNombrePunto("");
+  };
+
+  const nombreZonalDe = (id: number): string => {
+    const zonal = zonales.find((z) => z.id === id);
+    return zonal ? zonal.nombre : `Zonal ${id}`;
+  };
   /**
    * Zonal elegida, consulta terminada, el catálogo no trajo ninguno **y el formulario
    * tampoco admite capturarlo a mano**: entonces no hay nada que elegir y decirlo es lo
@@ -186,7 +236,14 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         id="punto"
         className="select select-bordered w-full"
         value={puntoSeleccionado}
-        disabled={deshabilitado || sinZonal || cargandoPuntos || sinPuntos}
+        // Con un punto NUEVO pendiente hay al menos una opción elegible, así que el «sin puntos»
+        // no debe deshabilitar el desplegable.
+        disabled={
+          deshabilitado ||
+          sinZonal ||
+          cargandoPuntos ||
+          (sinPuntos && !puntoNuevoNombre)
+        }
         aria-required="true"
         aria-invalid={Boolean(errores.punto)}
         aria-describedby={errores.punto ? "punto-error" : undefined}
@@ -215,6 +272,12 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
             {punto.nombre}
           </option>
         ))}
+        {/* Punto NUEVO pendiente (Unidad de Operativos): se registra al crear el operativo. */}
+        {puntoNuevoNombre && (
+          <option value={OPCION_PUNTO_NUEVO}>
+            Nuevo: {puntoNuevoNombre} (se registra al guardar)
+          </option>
+        )}
         {capturaLibrePunto && (
           <option value={OPCION_ADICIONALES}>ADICIONALES…</option>
         )}
@@ -240,7 +303,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         configuración que falta. El color no carga solo con el significado —el texto dice
         qué pasa y a quién acudir—, como exige la regla 6 de CLAUDE.md.
       */}
-      {sinPuntos && (
+      {sinPuntos && !puntoNuevoNombre && (
         <div
           className="alert alert-warning mt-2"
           role="status"
@@ -249,6 +312,82 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
             Esta zonal no tiene puntos de encuentro en este formulario. El
             administrador puede cargarlos en Catálogos del cuadro.
           </span>
+        </div>
+      )}
+
+      {/*
+        AGREGAR UN PUNTO AL CATÁLOGO (Unidad de Operativos, 2026-09-24). Solo con al menos una
+        zonal elegida: el punto pertenece a una zonal. Con varias, se elige a cuál. Al agregar, el
+        punto queda PENDIENTE (no se crea todavía) y se registra al guardar el operativo, en la
+        misma transacción: si el operativo no se crea, el punto tampoco.
+      */}
+      {permiteAgregarPunto && !sinZonal && (
+        <div className="mt-2">
+          {!agregando ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              disabled={deshabilitado}
+              onClick={abrirAgregar}
+            >
+              + Agregar punto de encuentro
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-md border border-base-300 p-2">
+              <input
+                type="text"
+                className="input input-bordered input-sm w-full"
+                placeholder="Nombre del punto de encuentro"
+                aria-label="Nombre del nuevo punto de encuentro"
+                maxLength={200}
+                value={nombrePunto}
+                onChange={(e) => setNombrePunto(e.target.value)}
+              />
+              {zonalesSeleccionadas.length > 1 && (
+                <select
+                  className="select select-bordered select-sm w-full"
+                  aria-label="Zonal a la que pertenece el punto"
+                  value={zonalPunto === "" ? "" : String(zonalPunto)}
+                  onChange={(e) =>
+                    setZonalPunto(
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
+                >
+                  <option value="">Elija la zonal del punto…</option>
+                  {zonalesSeleccionadas.map((id) => (
+                    <option
+                      key={id}
+                      value={String(id)}
+                    >
+                      {nombreZonalDe(id)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={
+                    deshabilitado ||
+                    nombrePunto.trim().length < 3 ||
+                    zonalDestino === null
+                  }
+                  onClick={guardarPunto}
+                >
+                  Agregar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setAgregando(false)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
