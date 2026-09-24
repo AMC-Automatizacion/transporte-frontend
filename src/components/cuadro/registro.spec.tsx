@@ -2297,4 +2297,25 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
 
     expect(onZonalesElegidas).not.toHaveBeenCalled();
   });
+
+  it("si la zonal de la persona NO está en el catálogo del formulario, no la propone", async () => {
+    // El catálogo solo ofrece la zonal 5; esta persona gestiona la 99 (sin puntos aquí), así
+    // que ponerla dejaría un token que no se pinta y un envío sin punto. No se propone.
+    const { onZonalesElegidas } = montarAlta({
+      id: 3,
+      apellidos: "FUERA",
+      nombres: "CATALOGO",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: 99,
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /FUERA CATALOGO/ }),
+    );
+
+    expect(onZonalesElegidas).not.toHaveBeenCalled();
+  });
 });

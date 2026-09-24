@@ -611,6 +611,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
         if (!proponerZonalDePersona) return;
         const zonal = persona.zonalId;
         if (zonal == null || values.zonalesIds.includes(zonal)) return;
+        // SOLO SI EL FORMULARIO OFRECE ESA ZONAL (tiene puntos en ella, RN-16). Si la zonal de
+        // la persona no está en el catálogo de este formulario, ponerla dejaría un token que no
+        // se puede pintar y un envío inválido (sin punto). En ese caso no se propone nada.
+        const laOfrece = (catalogos?.zonales ?? []).some((z) => z.id === zonal);
+        if (!laOfrece) return;
         const zonales = [...values.zonalesIds, zonal];
         void setFieldValue("zonalesIds", zonales);
         onZonalesElegidas(zonales);
