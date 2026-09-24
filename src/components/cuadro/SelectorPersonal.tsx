@@ -68,7 +68,7 @@ import {
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
-import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { NIVEL_FATIGA, NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 
 /** Persona ya agregada al operativo en construcción. */
@@ -922,6 +922,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   {NOMBRE_AREA[persona.area]}
                   {persona.cargo ? ` · ${persona.cargo}` : ""}
                 </span>
+                {/*
+                  ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS, 2026-09-24). ADVISORY: el texto es
+                  la señal (regla 6), no el color —`badge-ghost` es neutro, del inventario (regla
+                  1)—. NO deshabilita a nadie: un elegible con «Carga alta» sigue asignable; el
+                  `disabled` de arriba solo mira `elegible` y la ventana. «Sugerido» marca a los
+                  elegibles de menor carga, para repartir de forma equitativa.
+                */}
+                {persona.nivelFatiga && (
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    <span className="badge badge-ghost badge-sm">
+                      {NIVEL_FATIGA[persona.nivelFatiga]}
+                    </span>
+                    {persona.sugerido && (
+                      <span className="badge badge-ghost badge-sm">
+                        Sugerido
+                      </span>
+                    )}
+                  </span>
+                )}
                 {/*
                 PV-37. El motivo del servidor se muestra TAL CUAL y con el nombre que él
                 redacta: «SOSA BARZOLA JOSE LUIS ya está asignada al operativo

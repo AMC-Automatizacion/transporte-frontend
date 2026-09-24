@@ -24,6 +24,7 @@ import type {
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
+  NivelFatiga,
   TipoContrato,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
@@ -62,6 +63,17 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
   NOMBRAMIENTO: "Nombramiento",
   OCASIONAL: "Ocasional",
+};
+
+/**
+ * SEMÁFORO DE FATIGA EN PALABRAS (FRMS / ISO 45001). El servidor manda el nivel
+ * (`VERDE/AMBAR/ROJO`); la pantalla lo muestra como carga baja/media/alta. El texto es la señal
+ * (regla 6): no se depende del color, y el badge va en `badge-ghost` (neutro, del inventario).
+ */
+export const NIVEL_FATIGA: Record<NivelFatiga, string> = {
+  VERDE: "Carga baja",
+  AMBAR: "Carga media",
+  ROJO: "Carga alta",
 };
 
 export const NOMBRE_ESTADO_DISPONIBILIDAD: Record<EstadoDisponibilidad, string> =

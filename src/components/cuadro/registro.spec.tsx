@@ -685,6 +685,37 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(screen.getByRole("button", { name: /SEGOVIA MARIA/ })).toBeEnabled();
   });
 
+  /**
+   * ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS, 2026-09-24). ES ADVISORY: muestra el nivel en
+   * palabras y marca «Sugerido», pero NO bloquea —un elegible con «Carga alta» sigue asignable—.
+   */
+  it("muestra el semáforo de carga y «Sugerido» sin bloquear al de carga alta", () => {
+    render(
+      <SelectorPersonal
+        candidatos={[
+          { ...candidatos[0], nivelFatiga: "VERDE", sugerido: true },
+          { ...candidatos[1], nivelFatiga: "ROJO", sugerido: false },
+        ]}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // El texto es la señal (regla 6): «Carga baja/alta» y «Sugerido».
+    expect(screen.getByText("Carga baja")).toBeInTheDocument();
+    expect(screen.getByText("Sugerido")).toBeInTheDocument();
+    expect(screen.getByText("Carga alta")).toBeInTheDocument();
+
+    // El de carga alta es elegible: sigue asignable (no se bloquea por fatiga).
+    expect(
+      screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+    ).toBeEnabled();
+  });
+
   it("la búsqueda compara sobre el nombre compuesto, sin romperse", async () => {
     render(
       <SelectorPersonal
