@@ -19,6 +19,7 @@
  */
 
 import type { EstadoTransporte } from "./Operativo";
+import type { NivelFatiga } from "./Personal";
 
 /** Cuerpo de `PATCH /transporte/operativos/:id`. Dos propiedades. */
 export interface ActualizarTransporte {
@@ -64,6 +65,13 @@ export interface ConductorDisponible {
   nombreCompleto: string;
   licenciaTipo: string | null;
   vehiculoHabitual: { id: number; placa: string } | null;
+  /**
+   * Semáforo de carga del conductor (FRMS / ISO 39001+45001, 2026-09-24). **Advisory**: da
+   * visibilidad de cuánto lleva ese día/período para repartir de forma pareja; NO lo saca del
+   * desplegable ni bloquea (la fatiga que impide conducir la comprueba el servidor al asignar).
+   * Opcional: solo llega si el servidor lo calculó.
+   */
+  nivelCarga?: NivelFatiga;
 }
 
 /**

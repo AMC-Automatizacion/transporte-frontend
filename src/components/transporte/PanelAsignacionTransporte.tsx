@@ -36,6 +36,7 @@ import type {
   OperativoPendiente,
   VehiculoDeLaFlota,
 } from "../../interfaces/Transporte.ts";
+import { NIVEL_FATIGA } from "../../utils/personal.util.ts";
 
 type PanelAsignacionTransporteProps = {
   operativo: OperativoPendiente;
@@ -201,6 +202,14 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
                 >
                   {conductor.nombreCompleto}
                   {conductor.licenciaTipo ? ` · ${conductor.licenciaTipo}` : ""}
+                  {/*
+                    Semáforo de carga (FRMS, advisory) EN EL TEXTO de la opción —un `<option>`
+                    no admite más—: es la señal (regla 6), no bloquea, la DAF decide. Un
+                    conductor con «Carga alta» sigue en la lista.
+                  */}
+                  {conductor.nivelCarga
+                    ? ` · ${NIVEL_FATIGA[conductor.nivelCarga]}`
+                    : ""}
                 </option>
               ))}
             </select>
