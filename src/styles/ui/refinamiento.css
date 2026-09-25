@@ -165,15 +165,9 @@ summary:focus-visible,
     transform var(--app-transicion);
 }
 
-/* El relleno crece solo donde no hay riesgo de mover una fila de tabla: `btn-xs`
-   queda intacto a propósito. Ver la cabecera. */
-.btn:not(.btn-xs) {
-  padding-inline: 1.05rem;
-}
-
-.btn-sm:not(.btn-xs) {
-  padding-inline: 0.9rem;
-}
+/* PADDING DE BOTÓN ALINEADO CON resolucion-frontend (2026-09-25): se retiró el ensanchado
+   propio (`padding-inline` 1.05rem / 0.9rem) para que los botones queden con el tamaño daisyUI
+   por defecto, igual que resolución, y mantener la imagen corporativa entre los dos sistemas. */
 
 /* Pulsación: 1 px de hundimiento y se retira la sombra. Es la microinteracción
    más barata que existe y la única que no discute con «cajas rectas». */
