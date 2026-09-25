@@ -25,6 +25,7 @@ import type {
   EstadoDisponibilidad,
   Funcionario,
   NivelFatiga,
+  PersonaElegible,
   TipoContrato,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
@@ -85,6 +86,45 @@ export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
   VERDE: "badge-success",
   AMBAR: "badge-warning",
   ROJO: "badge-error",
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ORDEN POR CARGA EN EL SELECTOR DE ASIGNACIÓN. 2026-09-25.
+ *
+ * El personal se ofrece SIEMPRE de menor a mayor carga —carga baja, luego media, luego
+ * alta—, para que quien arma el cuadro vea arriba a quien menos acumula y reparta de forma
+ * equitativa (la misma intención que «Sugerido»). El servidor calcula el índice pero **no
+ * reordena** —es advisory (ver `personal-elegible.service.ts`)—, así que el orden es una
+ * decisión de la pantalla y por eso vive aquí, en un solo sitio.
+ *
+ * LOS ELEGIBLES VAN PRIMERO: a quien no se puede convocar tampoco se le puede elegir, así que
+ * no encabeza la lista aunque su carga sea baja —quedaría por encima de gente que sí es
+ * asignable—. A igualdad de nivel, el índice afina (menor arriba); quien no trae carga
+ * calculada va al final. Es ESTABLE: los empates conservan el orden que ya traían (el
+ * alfabético del servidor).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const ORDEN_FATIGA: Record<NivelFatiga, number> = { VERDE: 0, AMBAR: 1, ROJO: 2 };
+
+/** Peso de carga para ordenar; sin nivel calculado va al final (tras VERDE/AMBAR/ROJO). */
+const pesoDeCarga = (persona: PersonaElegible): number =>
+  persona.nivelFatiga ? ORDEN_FATIGA[persona.nivelFatiga] : 3;
+
+/**
+ * Compara dos candidatos por carga para ordenar el selector: elegibles primero y, dentro de
+ * cada grupo, de menor a mayor carga (nivel del semáforo y, a igualdad, el índice).
+ */
+export const compararPorCarga = (
+  a: PersonaElegible,
+  b: PersonaElegible,
+): number => {
+  if (a.elegible !== b.elegible) return a.elegible ? -1 : 1;
+
+  const porNivel = pesoDeCarga(a) - pesoDeCarga(b);
+  if (porNivel !== 0) return porNivel;
+
+  return (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0);
 };
 
 export const NOMBRE_ESTADO_DISPONIBILIDAD: Record<EstadoDisponibilidad, string> =

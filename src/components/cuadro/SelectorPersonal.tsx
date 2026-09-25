@@ -70,6 +70,7 @@ import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
 import {
   CLASE_BADGE_FATIGA,
+  compararPorCarga,
   NIVEL_FATIGA,
   NOMBRE_AREA,
 } from "../../utils/personal.util.ts";
@@ -246,13 +247,20 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   /**
    * Quien todavía no está asignado. Es la base de todo lo demás: de aquí salen los
    * conteos por área y, tras aplicar los dos filtros, la lista visible.
+   *
+   * SE ORDENA POR CARGA (`compararPorCarga`): el personal se ve siempre de menor a mayor carga
+   * —carga baja, luego media, luego alta—, con los elegibles primero, para repartir de forma
+   * equitativa. Los filtros y la paginación conservan ese orden (solo recortan), así que basta
+   * ordenar aquí. El servidor no reordena: es advisory (ver `personal-elegible.service.ts`).
    */
   const disponibles = useMemo(() => {
     const yaAgregadas = new Set(
       agregadas.map((persona) => persona.funcionarioId),
     );
 
-    return candidatos.filter((persona) => !yaAgregadas.has(persona.id));
+    return candidatos
+      .filter((persona) => !yaAgregadas.has(persona.id))
+      .sort(compararPorCarga);
   }, [candidatos, agregadas]);
 
   /**
