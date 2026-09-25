@@ -68,7 +68,11 @@ import {
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
-import { NIVEL_FATIGA, NOMBRE_AREA } from "../../utils/personal.util.ts";
+import {
+  CLASE_BADGE_FATIGA,
+  NIVEL_FATIGA,
+  NOMBRE_AREA,
+} from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 
 /** Persona ya agregada al operativo en construcción. */
@@ -931,11 +935,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 */}
                 {persona.nivelFatiga && (
                   <span className="mt-0.5 flex flex-wrap gap-1">
-                    <span className="badge badge-ghost badge-sm">
+                    <span
+                      className={`badge badge-sm ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
+                    >
                       {NIVEL_FATIGA[persona.nivelFatiga]}
                     </span>
                     {persona.sugerido && (
-                      <span className="badge badge-ghost badge-sm">
+                      <span className="badge badge-primary badge-sm">
                         Sugerido
                       </span>
                     )}

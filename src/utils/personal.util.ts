@@ -76,6 +76,17 @@ export const NIVEL_FATIGA: Record<NivelFatiga, string> = {
   ROJO: "Carga alta",
 };
 
+/**
+ * Color del badge por nivel (semáforo). El COLOR ACOMPAÑA al texto de `NIVEL_FATIGA`, no lo
+ * sustituye (regla 6): quien no distingue color sigue leyendo «Carga alta». Clases de badge de
+ * daisyUI (chips pequeños, no fondos sólidos de botón).
+ */
+export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
+  VERDE: "badge-success",
+  AMBAR: "badge-warning",
+  ROJO: "badge-error",
+};
+
 export const NOMBRE_ESTADO_DISPONIBILIDAD: Record<EstadoDisponibilidad, string> =
   {
     DISPONIBLE: "Disponible",
