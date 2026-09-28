@@ -134,9 +134,19 @@ export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
  * corrija una. Cuando el servidor la rechaza, su mensaje se muestra tal cual.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+// LONGITUD DE LA CÉDULA, EN UN SOLO SITIO (Opción B, 2026-09-28). Gemelo del backend
+// (`LONGITUD_CEDULA` en reglas-personal.ts). Cambiar aquí ajusta los dos esquemas de este
+// archivo (funcionario y conductor). Es solo formato —esa cantidad de dígitos—, no el
+// verificador, que el servidor ya no exige.
+const LONGITUD_CEDULA = 10;
+const PATRON_CEDULA = new RegExp(`^\\d{${LONGITUD_CEDULA}}$`);
+
 export const esquemaFuncionario = Yup.object({
   cedula: Yup.string()
-    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .matches(
+      PATRON_CEDULA,
+      `La cédula son ${LONGITUD_CEDULA} dígitos, sin guiones ni espacios.`,
+    )
     .required("Indique la cédula del funcionario."),
 
   apellidos: Yup.string()
@@ -288,7 +298,10 @@ export const esquemaInstitucion = Yup.object({
  */
 export const esquemaConductor = Yup.object({
   cedula: Yup.string()
-    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .matches(
+      PATRON_CEDULA,
+      `La cédula son ${LONGITUD_CEDULA} dígitos, sin guiones ni espacios.`,
+    )
     .required("Indique la cédula del conductor."),
 
   nombreCompleto: Yup.string()
