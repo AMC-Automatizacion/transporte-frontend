@@ -29,6 +29,7 @@ import type { Formulario, PuntoEncuentro } from "../../interfaces/Formulario.ts"
 
 const punto = (parcial: Partial<PuntoEncuentro> = {}): PuntoEncuentro => ({
   id: 1,
+  formularioId: 1,
   nombre: "AMC Matriz",
   zonalId: 3,
   zonalNombre: "Eugenio Espejo",
@@ -376,12 +377,12 @@ describe("los esquemas de los tres catálogos", () => {
   });
 
   it("el nombre único dentro de la zonal NO está en el esquema", () => {
-    // `uq_punto_nombre_zonal` es compuesto y el navegador no tiene todos los puntos de
-    // la zonal —solo los de este formulario—. Además, dos administradores a la vez lo
-    // esquivarían. Lo decide el servidor, y su mensaje se muestra tal cual.
+    // `uq_punto_form_zona_nombre` es compuesto y el navegador no tiene todos los puntos
+    // del formulario y la zonal. Además, dos administradores a la vez lo esquivarían. Lo
+    // decide el servidor, y su mensaje se muestra tal cual.
     const campos = Object.keys(esquemaPunto.fields);
 
     expect(campos).toEqual(["nombre", "zonalId"]);
-    expect(campos).not.toContain("formularioIds");
+    expect(campos).not.toContain("formularioId");
   });
 });

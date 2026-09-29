@@ -29,7 +29,7 @@
  * agrega el primero.
  */
 
-import { useMemo, useState, type FC, type ReactNode } from "react";
+import { useMemo, useState, type FC } from "react";
 
 import PanelCatalogo from "./PanelCatalogo.tsx";
 import Iconos from "../common/Iconos.tsx";
@@ -50,13 +50,6 @@ type PanelPuntosEncuentroProps = {
   zonales: Zonal[];
   cargando: boolean;
   procesando: boolean;
-  /**
-   * Distintivo del punto compartido entre formularios (L-07). Lo compone la página,
-   * que es quien conoce los formularios; aquí solo se pinta junto al nombre. Sin él,
-   * renombrar o desactivar «AMC Matriz» desde un formulario sorprendería a los otros
-   * dos que lo despliegan.
-   */
-  alcanceDe?: (punto: PuntoEncuentro) => ReactNode;
   /** Con zonal, el alta se abre ya situada en ella; sin ella, en la primera. */
   onAgregar: (zonalId: number | null) => void;
   onEditar: (punto: PuntoEncuentro) => void;
@@ -94,7 +87,6 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
   zonales,
   cargando,
   procesando,
-  alcanceDe,
   onAgregar,
   onEditar,
   onDesactivar,
@@ -411,7 +403,6 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                                             }
                                           >
                                             {punto.nombre}
-                                            {alcanceDe?.(punto)}
                                             {desactivado && (
                                               <span className="badge badge-ghost badge-sm ml-2">
                                                 inactivo

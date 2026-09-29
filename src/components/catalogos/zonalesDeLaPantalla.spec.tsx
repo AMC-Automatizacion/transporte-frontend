@@ -155,37 +155,6 @@ describe("P-08 · de qué lista salen las zonales", () => {
   });
 });
 
-describe("P-08 · el valor compartido se declara (L-07)", () => {
-  /**
-   * Desde que un valor puede servir a varios formularios, renombrarlo o desactivarlo
-   * desde uno alcanza a los demás. La fila tiene que decirlo ANTES de que alguien actúe:
-   * una fila muda prepara una sorpresa en otro departamento.
-   */
-  it("un punto que sirve a varios formularios lo dice en su fila", async () => {
-    abrirPantalla({
-      puntos: [
-        {
-          id: 90,
-          nombre: "AMC Matriz",
-          zonalId: 11,
-          zonalNombre: "DMQ",
-          formularioIds: [4, 5, 6],
-        },
-      ],
-    });
-
-    // Las zonales nacen plegadas: se abre la de DMQ para ver sus puntos.
-    const zonal = await screen.findByRole("button", { name: /DMQ/ });
-    zonal.click();
-
-    await waitFor(() =>
-      expect(
-        screen.getByText(/compartido · 3 formularios/),
-      ).toBeInTheDocument(),
-    );
-  });
-});
-
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * GESTIÓN DEL CATÁLOGO DE ZONALES. 2026-09-04.

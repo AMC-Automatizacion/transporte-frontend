@@ -37,7 +37,7 @@ const punto = (
   id: number,
   nombre: string,
   zonalId: number,
-): PuntoEncuentro => ({ id, nombre, zonalId });
+): PuntoEncuentro => ({ id, formularioId: 1, nombre, zonalId });
 
 const ZONALES = [
   zonal(1, "Zonal Eugenio Espejo"),

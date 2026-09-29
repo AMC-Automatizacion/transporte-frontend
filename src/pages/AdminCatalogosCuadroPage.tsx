@@ -35,7 +35,6 @@ import PanelPuntosEncuentro from "../components/catalogos/PanelPuntosEncuentro.t
 import SelectorFormularioAdmin from "../components/catalogos/SelectorFormularioAdmin.tsx";
 import TablaCatalogo from "../components/catalogos/TablaCatalogo.tsx";
 import { SelectInput, TextInput } from "../components/forms/FormikField.tsx";
-import SelectorTokens from "../components/forms/SelectorTokens.tsx";
 import {
   esquemaInstitucion,
   esquemaPunto,
@@ -62,16 +61,11 @@ type Edicion =
   | { tipo: "institucion"; fila: Institucion | null }
   | { tipo: "zonal"; fila: Zonal | null };
 
-/**
- * Qué valor se va a desactivar. Lleva su nombre para poder nombrarlo al confirmar y,
- * desde L-07, los OTROS formularios que lo despliegan: desactivarlo aquí lo desactiva
- * para todos a la vez, y eso se dice antes, no después.
- */
+/** Qué valor se va a desactivar. Lleva su nombre para poder nombrarlo al confirmar. */
 type Baja = {
   tipo: Edicion["tipo"];
   id: number;
   nombre: string;
-  compartidoCon: string[];
 };
 
 const TITULOS: Record<Edicion["tipo"], string> = {
@@ -131,104 +125,6 @@ const AdminCatalogosCuadroPage = () => {
    * se administran desde aquí —crear, renombrar, desactivar y reactivar—.
    */
   const [zonales, setZonales] = useState<Zonal[]>([]);
-
-  /**
-   * L-07. A qué formularios se despliega el valor que se está corrigiendo.
-   *
-   * Vive fuera de Formik a propósito: los tres esquemas de validación son compartidos con
-   * el alta, y añadirles un campo que solo existe al corregir los obligaría a distinguir
-   * entre dos formas del mismo formulario. Aquí es un dato de la pantalla, no del campo.
-   */
-  const [delimitacion, setDelimitacion] = useState<number[]>([]);
-
-  useEffect(() => {
-    // Ni la zonal (global) ni el tipo de control (pertenece a UN formulario desde el
-    // 2026-09-07) se delimitan a varios formularios, así que no participan aquí.
-    if (
-      !edicion?.fila ||
-      !formulario ||
-      edicion.tipo === "zonal" ||
-      edicion.tipo === "tipoControl"
-    ) {
-      setDelimitacion([]);
-      return;
-    }
-    // Un valor sin puentes no existiría en esta pantalla: si no vinieran, el que se está
-    // administrando es el único que se sabe cierto.
-    setDelimitacion(edicion.fila.formularioIds ?? [formulario.id]);
-  }, [edicion, formulario]);
-
-  /**
-   * DESDE L-07 UN VALOR PUEDE SERVIR A VARIOS FORMULARIOS, y eso tiene que verse en la
-   * fila: renombrar o desactivar «AMC Matriz» desde el formulario 4 alcanza también al
-   * 5 y al 6, y una fila que no lo dice prepara una sorpresa. El distintivo es texto
-   * —«compartido · 3 formularios»— y el `title` los nombra uno a uno (regla 6).
-   */
-  const nombraFormularios = useCallback(
-    (ids: readonly number[]): string[] =>
-      ids
-        .map((id) => formularios.find((candidato) => candidato.id === id))
-        .filter((f): f is (typeof formularios)[number] => f !== undefined)
-        .map((f) => `${f.numero} · ${f.codigo}`),
-    [formularios],
-  );
-
-  const distintivoDeAlcance = useCallback(
-    (formularioIds?: number[]) => {
-      if (!formularioIds || formularioIds.length <= 1) return null;
-      return (
-        // `badge-info`, no `badge-ghost`: que un valor sirva a varios formularios es un
-        // estado transversal —tocarlo aquí alcanza a otros departamentos—, no un dato
-        // neutro. El tema mapea `info` a «realce de fila, aviso informativo», y el aviso
-        // va con el relleno tenue de marca. El texto dice «compartido», así que el color
-        // refuerza, no sustituye (regla 6).
-        <span
-          className="badge badge-info badge-sm ml-2"
-          title={`Lo despliegan los formularios ${nombraFormularios(formularioIds).join(", ")}. Renombrarlo o desactivarlo alcanza a todos.`}
-        >
-          compartido · {formularioIds.length} formularios
-        </span>
-      );
-    },
-    [nombraFormularios],
-  );
-
-  /** Los formularios AJENOS que también despliegan el valor, para avisar en la baja. */
-  const compartidoCon = useCallback(
-    (formularioIds?: number[]): string[] => {
-      if (!formulario || !formularioIds) return [];
-      return nombraFormularios(
-        formularioIds.filter((id) => id !== formulario.id),
-      );
-    },
-    [formulario, nombraFormularios],
-  );
-
-  /**
-   * SOLO AL CORREGIR, y esa es la diferencia que cierra L-07.
-   *
-   * Al dar de alta la delimitación es el formulario que se está administrando y no hay
-   * nada que elegir. Al corregir, sí: un mismo lugar puede servir a varios formularios
-   * —«AMC Matriz» sirve a tres— y hasta hoy no había forma de decirlo sin volver a
-   * crearlo, cosa que el nombre único de la zonal impedía.
-   */
-  const selectorDelimitacion =
-    edicion?.fila && formularios.length > 0 ? (
-      <SelectorTokens
-        id="formularios-del-valor"
-        etiqueta="Formularios que lo despliegan"
-        obligatorio
-        opciones={formularios}
-        seleccionadas={delimitacion}
-        onCambio={setDelimitacion}
-        etiquetaCorta={(candidato) => String(candidato.numero)}
-        etiquetaLarga={(candidato) =>
-          `${candidato.numero}. ${candidato.nombre}`
-        }
-        marcador="Escriba para buscar un formulario…"
-        deshabilitado={procesando}
-      />
-    ) : null;
 
   /**
    * `incluirInactivas`: P-08 necesita ver también las zonales desactivadas para poder
@@ -305,16 +201,12 @@ const AdminCatalogosCuadroPage = () => {
           };
 
           if (edicion.fila) {
-            await CatalogoCuadroService.actualizarPunto(edicion.fila.id, {
-              ...datos,
-              formularioIds: delimitacion,
-            });
+            await CatalogoCuadroService.actualizarPunto(edicion.fila.id, datos);
           } else {
-            // Sin `formularioIds` el punto se crearía sin vincular a ningún formulario, y
-            // no aparecería en ninguna cascada. Se envía siempre el que se administra.
+            // El punto PERTENECE al formulario que se está administrando (2026-09-29).
             await CatalogoCuadroService.crearPunto({
               ...datos,
-              formularioIds: [formulario.id],
+              formularioId: formulario.id,
             });
           }
         } else if (edicion.tipo === "tipoControl") {
@@ -340,14 +232,14 @@ const AdminCatalogosCuadroPage = () => {
           };
 
           if (edicion.fila) {
-            await CatalogoCuadroService.actualizarInstitucion(edicion.fila.id, {
-              ...datos,
-              formularioIds: delimitacion,
-            });
+            await CatalogoCuadroService.actualizarInstitucion(
+              edicion.fila.id,
+              datos,
+            );
           } else {
             await CatalogoCuadroService.crearInstitucion({
               ...datos,
-              formularioIds: [formulario.id],
+              formularioId: formulario.id,
             });
           }
         }
@@ -367,7 +259,7 @@ const AdminCatalogosCuadroPage = () => {
         setProcesando(false);
       }
     },
-    [edicion, formulario, recargar, delimitacion, cargarZonales],
+    [edicion, formulario, recargar, cargarZonales],
   );
 
   const desactivar = useCallback(async () => {
@@ -594,28 +486,17 @@ const AdminCatalogosCuadroPage = () => {
           zonales={zonales}
           cargando={cargando}
           procesando={procesando}
-          alcanceDe={(punto) => distintivoDeAlcance(punto.formularioIds)}
           onAgregar={abrirAltaPunto}
           onEditar={(punto) => {
             setEdicion({ tipo: "punto", fila: punto });
             setAvisoModal(null);
           }}
           onDesactivar={(punto) =>
-            setBaja({
-              tipo: "punto",
-              id: punto.id,
-              nombre: punto.nombre,
-              compartidoCon: compartidoCon(punto.formularioIds),
-            })
+            setBaja({ tipo: "punto", id: punto.id, nombre: punto.nombre })
           }
           onActivar={(punto) => void activar("punto", punto.id, punto.nombre)}
           onEliminar={(punto) =>
-            setEliminacion({
-              tipo: "punto",
-              id: punto.id,
-              nombre: punto.nombre,
-              compartidoCon: compartidoCon(punto.formularioIds),
-            })
+            setEliminacion({ tipo: "punto", id: punto.id, nombre: punto.nombre })
           }
           onAgregarZonal={() => {
             setEdicion({ tipo: "zonal", fila: null });
@@ -626,22 +507,11 @@ const AdminCatalogosCuadroPage = () => {
             setAvisoModal(null);
           }}
           onDesactivarZonal={(zonal) =>
-            // La zonal no se comparte entre formularios: es global. Sin `compartidoCon`.
-            setBaja({
-              tipo: "zonal",
-              id: zonal.id,
-              nombre: zonal.nombre,
-              compartidoCon: [],
-            })
+            setBaja({ tipo: "zonal", id: zonal.id, nombre: zonal.nombre })
           }
           onActivarZonal={(zonal) => void activar("zonal", zonal.id, zonal.nombre)}
           onEliminarZonal={(zonal) =>
-            setEliminacion({
-              tipo: "zonal",
-              id: zonal.id,
-              nombre: zonal.nombre,
-              compartidoCon: [],
-            })
+            setEliminacion({ tipo: "zonal", id: zonal.id, nombre: zonal.nombre })
           }
         />
 
@@ -666,13 +536,7 @@ const AdminCatalogosCuadroPage = () => {
               setAvisoModal(null);
             }}
             onDesactivar={(tipo) =>
-              setBaja({
-                tipo: "tipoControl",
-                id: tipo.id,
-                nombre: tipo.nombre,
-                // Pertenece a un solo formulario: su baja no alcanza a ningún otro.
-                compartidoCon: [],
-              })
+              setBaja({ tipo: "tipoControl", id: tipo.id, nombre: tipo.nombre })
             }
             onActivar={(tipo) => void activar("tipoControl", tipo.id, tipo.nombre)}
             onEliminar={(tipo) =>
@@ -680,7 +544,6 @@ const AdminCatalogosCuadroPage = () => {
                 tipo: "tipoControl",
                 id: tipo.id,
                 nombre: tipo.nombre,
-                compartidoCon: [],
               })
             }
           />
@@ -691,12 +554,7 @@ const AdminCatalogosCuadroPage = () => {
             columnas={[
               {
                 titulo: "Sigla",
-                valor: (institucion) => (
-                  <>
-                    {institucion.sigla}
-                    {distintivoDeAlcance(institucion.formularioIds)}
-                  </>
-                ),
+                valor: (institucion) => institucion.sigla,
               },
               {
                 titulo: "Denominación",
@@ -719,7 +577,6 @@ const AdminCatalogosCuadroPage = () => {
                 tipo: "institucion",
                 id: institucion.id,
                 nombre: `${institucion.sigla} · ${institucion.nombre}`,
-                compartidoCon: compartidoCon(institucion.formularioIds),
               })
             }
             onActivar={(institucion) =>
@@ -734,7 +591,6 @@ const AdminCatalogosCuadroPage = () => {
                 tipo: "institucion",
                 id: institucion.id,
                 nombre: `${institucion.sigla} · ${institucion.nombre}`,
-                compartidoCon: compartidoCon(institucion.formularioIds),
               })
             }
           />
@@ -774,7 +630,6 @@ const AdminCatalogosCuadroPage = () => {
                   label: zonal.nombre,
                 }))}
               />
-              {selectorDelimitacion}
             </>
           }
           guardando={procesando}
@@ -840,7 +695,6 @@ const AdminCatalogosCuadroPage = () => {
                 required
                 placeholder="Agencia Metropolitana de Control"
               />
-              {selectorDelimitacion}
             </>
           }
           guardando={procesando}
@@ -885,11 +739,6 @@ const AdminCatalogosCuadroPage = () => {
         mensaje={
           baja
             ? `«${baja.nombre}» dejará de ofrecerse al registrar operativos.` +
-              // L-07: la baja alcanza a todos los formularios que lo despliegan, y el
-              // aviso lo dice ANTES de confirmar, nombrándolos.
-              (baja.compartidoCon.length > 0
-                ? ` También lo despliegan los formularios ${baja.compartidoCon.join(", ")}: se desactiva para todos a la vez.`
-                : "") +
               ` NO se elimina: los cuadros anteriores que lo usaron deben seguir pudiéndose leer. Se puede reactivar más tarde desde su lista.`
             : ""
         }
