@@ -24,6 +24,7 @@ import type {
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
+  NivelEquidad,
   NivelFatiga,
   PersonaElegible,
   TipoContrato,
@@ -86,6 +87,28 @@ export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
   VERDE: "badge-success",
   AMBAR: "badge-warning",
   ROJO: "badge-error",
+};
+
+/**
+ * SEÑAL DE EQUIDAD EN PALABRAS (reparto). Distinta de la fatiga: la fatiga es seguridad (absoluta);
+ * esto dice si la persona carga más o menos que su PARTE JUSTA —la media del grupo—. El servidor
+ * manda `DEBAJO/EQUILIBRADO/ENCIMA`; la pantalla lo muestra así. El texto es la señal (regla 6).
+ */
+export const NIVEL_EQUIDAD: Record<NivelEquidad, string> = {
+  DEBAJO: "Bajo su parte",
+  EQUILIBRADO: "En su parte",
+  ENCIMA: "Sobre su parte",
+};
+
+/**
+ * Color del badge de equidad. El COLOR ACOMPAÑA al texto de `NIVEL_EQUIDAD`, no lo sustituye
+ * (regla 6). Quien carga por ENCIMA de su parte va en aviso (warning); DEBAJO en éxito —tiene
+ * margen para recibir más—; en su parte, neutro. Clases de badge del inventario.
+ */
+export const CLASE_BADGE_EQUIDAD: Record<NivelEquidad, string> = {
+  DEBAJO: "badge-success",
+  EQUILIBRADO: "badge-ghost",
+  ENCIMA: "badge-warning",
 };
 
 /**
