@@ -122,6 +122,13 @@ export const shellNavigationItems: NavigationItem[] = [
         requiredPermissions: ["catalogos:administrar"],
       },
       {
+        id: "administracion-formularios",
+        label: "Formularios del cuadro",
+        path: "administracion/formularios-cuadro",
+        icon: "formularios",
+        requiredPermissions: ["catalogos:administrar"],
+      },
+      {
         id: "administracion-ventanas",
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",

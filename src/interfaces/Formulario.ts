@@ -106,7 +106,7 @@ export interface RolDelFormulario {
 }
 
 export interface Formulario {
-  /** Clave sustituta. La usan las altas de catálogo: `formularioIds`. */
+  /** Clave sustituta. La usan las altas de catálogo para fijar su `formularioId`. */
   id: number;
   numero: number;
   codigo: string;
@@ -156,17 +156,10 @@ export interface Zonal {
   activo?: boolean;
 }
 
-/**
- * A qué formularios se despliega un valor de catálogo. Solo viaja en la consulta de
- * catálogos; el alta y la corrección devuelven la fila sin sus puentes. Es lo que P-08
- * necesita para presentar la delimitación antes de dejar cambiarla (L-07).
- */
-export interface ConDelimitacion {
-  formularioIds?: number[];
-}
-
-export interface PuntoEncuentro extends ConDelimitacion {
+export interface PuntoEncuentro {
   id: number;
+  /** El punto PERTENECE A UN FORMULARIO (2026-09-29): ya no se comparte entre formularios. */
+  formularioId: number;
   nombre: string;
   zonalId: number;
   zonalNombre?: string;
@@ -182,8 +175,10 @@ export interface TipoControl {
   formularioId: number;
 }
 
-export interface Institucion extends ConDelimitacion {
+export interface Institucion {
   id: number;
+  /** La institución PERTENECE A UN FORMULARIO (2026-09-29): ya no se comparte. */
+  formularioId: number;
   sigla: string;
   nombre: string;
   activo?: boolean;
@@ -222,14 +217,13 @@ export interface CatalogosFormulario {
 // ─────────────────── Administración de catálogos (P-08) ───────────────────
 
 /**
- * Cuerpos de alta. `formularioIds` **no es opcional en la práctica**: omitirlo crea el
- * valor sin vincularlo a ningún formulario, y entonces no aparece en ninguna cascada.
- * P-08 envía siempre el formulario que se está administrando.
+ * Cuerpos de alta. Cada valor PERTENECE A UN FORMULARIO (2026-09-29): `formularioId` es
+ * obligatorio y P-08 envía siempre el formulario que se está administrando.
  */
 export interface CrearPunto {
   nombre: string;
   zonalId: number;
-  formularioIds: number[];
+  formularioId: number;
 }
 
 export interface CrearTipoControl {
@@ -240,17 +234,89 @@ export interface CrearTipoControl {
 export interface CrearInstitucion {
   sigla: string;
   nombre: string;
-  formularioIds: number[];
+  formularioId: number;
 }
 
 /**
  * Alta de una zonal. Solo el nombre: el código se autogenera en el servidor a partir de
- * él y se garantiza único, así que aquí no viaja. La zonal no se delimita por formulario
- * —es transversal a los nueve—, por eso no lleva `formularioIds`.
+ * él y se garantiza único, así que aquí no viaja. La zonal es GLOBAL —transversal a los
+ * nueve formularios—, por eso no lleva `formularioId`.
  */
 export interface CrearZonal {
   nombre: string;
 }
+
+// ─────────────────── Administración de formularios (2026-09-29) ───────────────────
+
+/**
+ * Un color de la paleta institucional: cómo se pinta (fondo/acento) y cómo se llama.
+ * `GET /administracion/formularios/paleta`. El administrador elige uno; no teclea hexadecimales.
+ */
+export interface ColorPaleta {
+  nombre: string;
+  fondo: string;
+  acento: string;
+}
+
+/**
+ * La definición completa de un formulario para la pantalla de administración.
+ * `GET /administracion/formularios` (incluye los dados de baja, para poder reactivarlos).
+ */
+export interface FormularioAdmin {
+  id: number;
+  numero: number;
+  codigo: string;
+  nombre: string;
+  colorFondo: string;
+  colorAcento: string;
+  colorNombre: string;
+  rolDueno: RolDepartamental;
+  politicaVehiculo: PoliticaVehiculo;
+  condicionanteNoct: boolean;
+  esPatrulla: boolean;
+  capturaLibrePunto: boolean;
+  capturaLibreTipo: boolean;
+  puntoManual: boolean;
+  filtraPersonalPorRol: boolean;
+  tipoControlMultiple: boolean;
+  variosPorPersona: boolean;
+  cantidadPorPersona: boolean;
+  orden: number;
+  activo: boolean;
+  areas: AreaPersonal[];
+  prefijo: string;
+}
+
+/** Alta de un formulario. Número y código SOLO viajan aquí: son inmutables tras crear. */
+export interface CrearFormulario {
+  numero: number;
+  codigo: string;
+  nombre: string;
+  colorFondo: string;
+  colorAcento: string;
+  colorNombre: string;
+  rolDueno: RolDepartamental;
+  prefijo: string;
+  areas: AreaPersonal[];
+  politicaVehiculo: PoliticaVehiculo;
+  condicionanteNoct: boolean;
+  esPatrulla: boolean;
+  capturaLibrePunto: boolean;
+  capturaLibreTipo: boolean;
+  puntoManual: boolean;
+  filtraPersonalPorRol: boolean;
+  tipoControlMultiple: boolean;
+  variosPorPersona: boolean;
+  cantidadPorPersona: boolean;
+  orden?: number;
+}
+
+/** Edición: todo opcional, SIN número ni código. `activo: true` reactiva. */
+export type ActualizarFormulario = Partial<
+  Omit<CrearFormulario, "numero" | "codigo">
+> & {
+  activo?: boolean;
+};
 
 /**
  * Corrección de una zonal: solo el nombre —el código queda fijo tras crearse— y el estado.
@@ -262,14 +328,13 @@ export type ActualizarZonal = {
 };
 
 /**
- * L-07. `formularioIds` REEMPLAZA la delimitación: lo que no venga se retira. Omitirlo
- * la deja como está, que es lo que hace la corrección de un nombre.
+ * Corrección de un punto: nombre, zonal y estado. El formulario al que pertenece es
+ * inmutable (2026-09-29), así que no viaja aquí.
  */
 export type ActualizarPunto = {
   nombre?: string;
   zonalId?: number;
   activo?: boolean;
-  formularioIds?: number[];
 };
 
 export type ActualizarTipoControl = {
@@ -281,7 +346,6 @@ export type ActualizarInstitucion = {
   sigla?: string;
   nombre?: string;
   activo?: boolean;
-  formularioIds?: number[];
 };
 
 /**

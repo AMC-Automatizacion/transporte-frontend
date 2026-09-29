@@ -48,6 +48,7 @@ import {
   faCircleQuestion,
   faClock,
   faEllipsisVertical,
+  faFileLines,
   faFileSignature,
   faGaugeHigh,
   faGear,
@@ -77,7 +78,7 @@ import type { FC } from "react";
 
 /*
  * ─────────────────────────────────────────────────────────────────────────────
- * NAVEGACIÓN. Una figura por entrada, y las dieciocho distintas.
+ * NAVEGACIÓN. Una figura por entrada, y las diecinueve distintas.
  *
  * El criterio no es decorar: es que quien recorre la barra lateral pueda volver a una
  * pantalla por la forma antes de leer el rótulo. Por eso las dos que se parecen —el
@@ -103,6 +104,8 @@ const NAVEGACION = {
   administracion: faGear,
   personal: faUsers,
   catalogos: faListUl,
+  /** Administración de formularios: un documento con renglones, distinto de la lista de catálogos. */
+  formularios: faFileLines,
   /** P-09 son ventanas horarias: lo que gobierna es el reloj, no el parámetro. */
   ventanas: faClock,
   rolesAuth: faUserShield,
