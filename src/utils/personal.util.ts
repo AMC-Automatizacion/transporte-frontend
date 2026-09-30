@@ -24,6 +24,8 @@ import type {
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
+  MotivoBaja,
+  NivelEquidad,
   NivelFatiga,
   PersonaElegible,
   TipoContrato,
@@ -67,6 +69,17 @@ export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
 };
 
 /**
+ * MOTIVO DE LA BAJA en palabras (2026-09-30). El servidor guarda el código; la pantalla lo ofrece y
+ * lo muestra así. «Otro» exige un detalle escrito (lo valida el modal de baja).
+ */
+export const NOMBRE_MOTIVO_BAJA: Record<MotivoBaja, string> = {
+  FIN_CONTRATO: "Fin de contrato",
+  RENUNCIA: "Renuncia",
+  TRASLADO: "Traslado",
+  OTRO: "Otro",
+};
+
+/**
  * SEMÁFORO DE FATIGA EN PALABRAS (FRMS / ISO 45001). El servidor manda el nivel
  * (`VERDE/AMBAR/ROJO`); la pantalla lo muestra como carga baja/media/alta. El texto es la señal
  * (regla 6): no se depende del color, y el badge va en `badge-ghost` (neutro, del inventario).
@@ -86,6 +99,28 @@ export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
   VERDE: "badge-success",
   AMBAR: "badge-warning",
   ROJO: "badge-error",
+};
+
+/**
+ * SEÑAL DE EQUIDAD EN PALABRAS (reparto). Distinta de la fatiga: la fatiga es seguridad (absoluta);
+ * esto dice si la persona carga más o menos que su PARTE JUSTA —la media del grupo—. El servidor
+ * manda `DEBAJO/EQUILIBRADO/ENCIMA`; la pantalla lo muestra así. El texto es la señal (regla 6).
+ */
+export const NIVEL_EQUIDAD: Record<NivelEquidad, string> = {
+  DEBAJO: "Bajo su parte",
+  EQUILIBRADO: "En su parte",
+  ENCIMA: "Sobre su parte",
+};
+
+/**
+ * Color del badge de equidad. El COLOR ACOMPAÑA al texto de `NIVEL_EQUIDAD`, no lo sustituye
+ * (regla 6). Quien carga por ENCIMA de su parte va en aviso (warning); DEBAJO en éxito —tiene
+ * margen para recibir más—; en su parte, neutro. Clases de badge del inventario.
+ */
+export const CLASE_BADGE_EQUIDAD: Record<NivelEquidad, string> = {
+  DEBAJO: "badge-success",
+  EQUILIBRADO: "badge-ghost",
+  ENCIMA: "badge-warning",
 };
 
 /**

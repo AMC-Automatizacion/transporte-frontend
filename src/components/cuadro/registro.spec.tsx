@@ -446,7 +446,7 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
           {...propiedadesBase}
           zonalesSeleccionadas={[1]}
           onZonalesChange={vi.fn()}
-          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          puntos={[{ id: 10, formularioId: 1, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto={false}
           capturaLibreTipo
         />,
@@ -464,7 +464,7 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
           {...propiedadesBase}
           zonalesSeleccionadas={[1]}
           onZonalesChange={vi.fn()}
-          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          puntos={[{ id: 10, formularioId: 1, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto={false}
           capturaLibreTipo
         />,
@@ -489,7 +489,7 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
           {...propiedadesBase}
           zonalesSeleccionadas={[1]}
           onZonalesChange={vi.fn()}
-          puntos={[{ id: 10, nombre: "HCAM", zonalId: 1 }]}
+          puntos={[{ id: 10, formularioId: 1, nombre: "HCAM", zonalId: 1 }]}
           capturaLibrePunto
           capturaLibreTipo={false}
         />,
@@ -714,6 +714,67 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(
       screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
     ).toBeEnabled();
+  });
+
+  /**
+   * VISIÓN GLOBAL DEL REPARTO (2026-09-29). El botón abre una ventana con las DOS señales de todo
+   * el formulario: fatiga (seguridad) y equidad (reparto frente a la cuota justa). Reusa los
+   * candidatos ya cargados; no pide nada al servidor. La equidad («Sobre/Bajo su parte») solo se
+   * ve en esta ventana, no en la lista del selector, así que sirve para afirmar que abrió.
+   */
+  it("el botón «Ver reparto de carga» abre la ventana con fatiga y equidad", async () => {
+    const conSenales: PersonaElegible[] = [
+      {
+        ...candidatos[0],
+        indiceCarga: 34,
+        operativosAsignados: 4,
+        nivelFatiga: "ROJO",
+        cuotaJusta: 17,
+        desviacionCarga: 17,
+        nivelEquidad: "ENCIMA",
+        sugerido: false,
+      },
+      {
+        ...candidatos[1],
+        indiceCarga: 0,
+        operativosAsignados: 0,
+        nivelFatiga: "VERDE",
+        cuotaJusta: 17,
+        desviacionCarga: -17,
+        nivelEquidad: "DEBAJO",
+        sugerido: true,
+      },
+    ];
+
+    render(
+      <SelectorPersonal
+        candidatos={conSenales}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // La equidad no se ve hasta abrir la ventana.
+    expect(screen.queryByText("Sobre su parte")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ver reparto de carga" }),
+    );
+
+    const ventana = screen.getByRole("dialog", { name: /Reparto de carga/ });
+    // Las dos señales de equidad, en palabras (regla 6), y la desviación con signo.
+    expect(within(ventana).getByText("Sobre su parte")).toBeInTheDocument();
+    expect(within(ventana).getByText("Bajo su parte")).toBeInTheDocument();
+    expect(within(ventana).getByText("+17")).toBeInTheDocument();
+    // La columna de operativos asignados de la semana, con su encabezado.
+    expect(within(ventana).getByText("Operativos")).toBeInTheDocument();
+    expect(
+      within(ventana).getByRole("cell", { name: "4" }),
+    ).toBeInTheDocument();
   });
 
   it("la búsqueda compara sobre el nombre compuesto, sin romperse", async () => {
@@ -1546,9 +1607,9 @@ describe("el turno de quien se agrega hereda el de la primera persona", () => {
 describe("los errores se vinculan con su campo y lo que falta se dice", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
-    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    puntos: [{ id: 4, formularioId: 1, nombre: "AMC Matriz", zonalId: 1 }],
     tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
-    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    instituciones: [{ id: 7, formularioId: 1, sigla: "AMT", nombre: "AMT" }],
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
@@ -1950,9 +2011,9 @@ describe("el aporte no pinta un formulario de alta vacío", () => {
 describe("onValoresCambian conserva la captura de P-01", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
-    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    puntos: [{ id: 4, formularioId: 1, nombre: "AMC Matriz", zonalId: 1 }],
     tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
-    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    instituciones: [{ id: 7, formularioId: 1, sigla: "AMT", nombre: "AMT" }],
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
@@ -2051,9 +2112,9 @@ describe("onValoresCambian conserva la captura de P-01", () => {
 describe("cantidad de operativos por persona (formulario 8)", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
-    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    puntos: [{ id: 4, formularioId: 1, nombre: "AMC Matriz", zonalId: 1 }],
     tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
-    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    instituciones: [{ id: 7, formularioId: 1, sigla: "AMT", nombre: "AMT" }],
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,
@@ -2227,9 +2288,9 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
 describe("editar el horario por persona (corrección)", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
-    puntos: [{ id: 4, nombre: "AMC Matriz", zonalId: 1 }],
+    puntos: [{ id: 4, formularioId: 1, nombre: "AMC Matriz", zonalId: 1 }],
     tiposControl: [{ id: 30, nombre: "CONTROL DE VENTAS", formularioId: 8 }],
-    instituciones: [{ id: 7, sigla: "AMT", nombre: "AMT" }],
+    instituciones: [{ id: 7, formularioId: 1, sigla: "AMT", nombre: "AMT" }],
     capturaLibrePunto: false,
     capturaLibreTipo: false,
     tipoControlMultiple: false,

@@ -18,6 +18,18 @@ import type { RolDepartamental } from "../config/env";
 
 export type TipoContrato = "NOMBRAMIENTO" | "OCASIONAL";
 
+/**
+ * Motivo de la baja lógica (2026-09-30). Códigos fijos que reconoce el servidor; «OTRO» exige un
+ * detalle escrito. El nombre legible lo pone `NOMBRE_MOTIVO_BAJA` (regla 6).
+ */
+export type MotivoBaja = "FIN_CONTRATO" | "RENUNCIA" | "TRASLADO" | "OTRO";
+
+/** Cuerpo de `DELETE /administracion/personal/:id`: el motivo y, solo con «OTRO», su detalle. */
+export interface BajaFuncionario {
+  motivo: MotivoBaja;
+  detalle?: string;
+}
+
 export type EstadoDisponibilidad =
   | "DISPONIBLE"
   | "VACACIONES"
@@ -100,18 +112,31 @@ export interface PersonaElegible {
    */
   zonalId?: number | null;
   /**
-   * ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS / ISO 45001, 2026-09-24). **Advisory**: NO cambian
-   * `elegible` ni bloquean; solo dan visibilidad de la carga acumulada para repartir de forma
-   * equitativa. `sugerido` marca a los elegibles de menor carga. Opcionales: solo llegan si el
-   * servidor los calculó. Un elegible con `nivelFatiga: "ROJO"` sigue siendo asignable.
+   * DOS SEÑALES ADVISORY DISTINTAS (2026-09-29). NO cambian `elegible` ni bloquean; opcionales
+   * (solo llegan si el servidor las calculó). Un elegible con `nivelFatiga: "ROJO"` sigue asignable.
+   *
+   *   1) FATIGA (seguridad, FRMS / ISO 45001): `indiceCarga` + `nivelFatiga`, por umbrales
+   *      ABSOLUTOS. Mide si la persona se acerca a un límite de fatiga; no depende del grupo.
+   *   2) EQUIDAD (reparto): `cuotaJusta` (media del grupo), `desviacionCarga` (carga − cuota) y
+   *      `nivelEquidad` (DEBAJO/EQUILIBRADO/ENCIMA). Mide si carga más o menos que su parte justa.
+   *
+   * `sugerido` marca a los elegibles por DEBAJO de su cuota, para repartir de forma equitativa.
    */
   indiceCarga?: number;
   nivelFatiga?: NivelFatiga;
+  /** Cuántos operativos tiene asignados la persona en el período de equidad (semana). */
+  operativosAsignados?: number;
+  cuotaJusta?: number;
+  desviacionCarga?: number;
+  nivelEquidad?: NivelEquidad;
   sugerido?: boolean;
 }
 
 /** Nivel del semáforo de fatiga. El texto legible lo pone `NIVEL_FATIGA` (regla 6). */
 export type NivelFatiga = "VERDE" | "AMBAR" | "ROJO";
+
+/** Nivel de equidad del reparto. El texto legible lo pone `NIVEL_EQUIDAD` (regla 6). */
+export type NivelEquidad = "DEBAJO" | "EQUILIBRADO" | "ENCIMA";
 
 /** `APELLIDOS NOMBRES`, como se muestra en todo el sistema. */
 export const nombreDePersona = (persona: PersonaElegible): string =>

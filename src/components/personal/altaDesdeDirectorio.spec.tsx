@@ -134,35 +134,40 @@ describe("el alta empieza en el directorio de Auth", () => {
     expect(screen.queryByLabelText(/Tipo de contrato/)).toBeNull();
   });
 
-  it("elegir a alguien cierra el directorio y abre su ficha con lo que Auth sabe", async () => {
+  it("elegir a alguien y «Continuar» cierra el directorio y abre su ficha con lo que Auth sabe", async () => {
     await abrirPantalla();
     await pulsarNuevoFuncionario();
 
+    // En el cajón se ELIGE la fila y luego se «Continúa» (ya no hay «Crear ficha» por fila).
     await userEvent.click(
-      await screen.findByRole("button", { name: "Crear ficha" }),
+      await screen.findByRole("button", { name: /PEREZ LOPEZ JUAN CARLOS/ }),
     );
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    // La cédula y el nombre partido llegan al formulario.
-    expect(screen.getByDisplayValue("1712345678")).toBeInTheDocument();
+    // La cédula (solo lectura, en la tarjeta) y el nombre partido (editable) llegan al paso 2.
+    expect(screen.getByText("1712345678")).toBeInTheDocument();
     expect(screen.getByDisplayValue("PEREZ LOPEZ")).toBeInTheDocument();
     expect(screen.getByDisplayValue("JUAN CARLOS")).toBeInTheDocument();
 
-    // Y el directorio ya no está: una sola ventana a la vez.
-    expect(screen.queryByRole("button", { name: "Crear Funcionario Operativo" })).toBeNull();
+    // Ya está en el paso 2: no hay «Continuar» (eso es del paso 1).
+    expect(
+      screen.queryByRole("button", { name: "Continuar" }),
+    ).toBeNull();
   });
 
-  it("cancelar la ficha devuelve al directorio, no al maestro", async () => {
+  it("«← Atrás» devuelve al directorio a elegir otra persona, no al maestro", async () => {
     await abrirPantalla();
     await pulsarNuevoFuncionario();
     await userEvent.click(
-      await screen.findByRole("button", { name: "Crear ficha" }),
+      await screen.findByRole("button", { name: /PEREZ LOPEZ JUAN CARLOS/ }),
     );
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    // Quien se equivocó de persona quiere elegir otra, no empezar de cero: «← Atrás» al directorio.
+    await userEvent.click(screen.getByRole("button", { name: "← Atrás" }));
 
-    // Quien se equivocó de persona quiere elegir otra, no empezar de cero.
     expect(
-      await screen.findByRole("button", { name: "Crear Funcionario Operativo" }),
+      await screen.findByText("PEREZ LOPEZ JUAN CARLOS"),
     ).toBeInTheDocument();
   });
 
@@ -170,12 +175,13 @@ describe("el alta empieza en el directorio de Auth", () => {
    * `CLAUDE.md` §7: «el maestro sigue administrándose igual. No acople una a la otra».
    * Aquí es donde esa regla se cumple o se rompe.
    */
-  it("«Crear Funcionario Operativo» abre la ficha en blanco, sin nada de Auth", async () => {
+  it("«Registro manual» abre la ficha en blanco, sin nada de Auth", async () => {
     await abrirPantalla();
     await pulsarNuevoFuncionario();
 
+    // Con resultados a la vista, la salida manual es la del pie del cajón (una sola).
     await userEvent.click(
-      await screen.findByRole("button", { name: "Crear Funcionario Operativo" }),
+      await screen.findByRole("button", { name: "¿No aparece? Registro manual" }),
     );
 
     expect(screen.getByLabelText(/Cédula/)).toHaveValue("");
@@ -195,8 +201,9 @@ describe("el alta empieza en el directorio de Auth", () => {
     expect(
       await screen.findByText(/Auth central no respondió/),
     ).toBeInTheDocument();
+    // Con Auth caído la salida manual sigue disponible (pie del cajón y el estado del paso 1).
     expect(
-      screen.getByRole("button", { name: "Crear Funcionario Operativo" }),
+      screen.getAllByRole("button", { name: /Registro manual/ })[0],
     ).toBeEnabled();
   });
 

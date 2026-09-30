@@ -41,18 +41,22 @@
  */
 
 import {
+  faArrowLeft,
   faBell,
   faBan,
   faCalendarDays,
   faCarSide,
+  faCheck,
   faCircleQuestion,
   faClock,
   faEllipsisVertical,
+  faFileLines,
   faFileSignature,
   faGaugeHigh,
   faGear,
   faListCheck,
   faListUl,
+  faMagnifyingGlass,
   faMoon,
   faPenToSquare,
   faPlus,
@@ -70,6 +74,7 @@ import {
   faUserShield,
   faUsers,
   faVanShuttle,
+  faXmark,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -77,7 +82,7 @@ import type { FC } from "react";
 
 /*
  * ─────────────────────────────────────────────────────────────────────────────
- * NAVEGACIÓN. Una figura por entrada, y las dieciocho distintas.
+ * NAVEGACIÓN. Una figura por entrada, y las diecinueve distintas.
  *
  * El criterio no es decorar: es que quien recorre la barra lateral pueda volver a una
  * pantalla por la forma antes de leer el rótulo. Por eso las dos que se parecen —el
@@ -103,6 +108,8 @@ const NAVEGACION = {
   administracion: faGear,
   personal: faUsers,
   catalogos: faListUl,
+  /** Administración de formularios: un documento con renglones, distinto de la lista de catálogos. */
+  formularios: faFileLines,
   /** P-09 son ventanas horarias: lo que gobierna es el reloj, no el parámetro. */
   ventanas: faClock,
   rolesAuth: faUserShield,
@@ -163,6 +170,15 @@ const ACCIONES = {
   activar: faRotateLeft,
   /** El «+» del alta de un valor de catálogo. */
   agregar: faPlus,
+  /*
+   * Los cuatro del rediseño de P-07 (cajón + stepper), 2026-09-30. Cada uno acompaña un control
+   * con su rótulo o nombre accesible (regla 13): el aspa del cajón, la lupa del buscador, el check
+   * del paso hecho en el stepper y la flecha de «Atrás».
+   */
+  cerrar: faXmark,
+  buscar: faMagnifyingGlass,
+  check: faCheck,
+  atras: faArrowLeft,
 } as const;
 
 /*

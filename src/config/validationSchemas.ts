@@ -134,9 +134,19 @@ export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
  * corrija una. Cuando el servidor la rechaza, su mensaje se muestra tal cual.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+// LONGITUD DE LA CÉDULA, EN UN SOLO SITIO (Opción B, 2026-09-28). Gemelo del backend
+// (`LONGITUD_CEDULA` en reglas-personal.ts). Cambiar aquí ajusta los dos esquemas de este
+// archivo (funcionario y conductor). Es solo formato —esa cantidad de dígitos—, no el
+// verificador, que el servidor ya no exige.
+const LONGITUD_CEDULA = 10;
+const PATRON_CEDULA = new RegExp(`^\\d{${LONGITUD_CEDULA}}$`);
+
 export const esquemaFuncionario = Yup.object({
   cedula: Yup.string()
-    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .matches(
+      PATRON_CEDULA,
+      `La cédula son ${LONGITUD_CEDULA} dígitos, sin guiones ni espacios.`,
+    )
     .required("Indique la cédula del funcionario."),
 
   apellidos: Yup.string()
@@ -275,6 +285,45 @@ export const esquemaInstitucion = Yup.object({
 });
 
 /**
+ * Alta y edición de un formulario. Pantalla de administración de formularios (2026-09-29).
+ *
+ * Valida en el borde lo que la pantalla puede: número (1..99), código, nombre, que se haya
+ * elegido un color de la paleta (`colorFondo`), el rol dueño, el prefijo y al menos un área.
+ * El resto (paleta exacta, unicidad) lo revalida el servidor y su mensaje se muestra tal cual.
+ */
+export const esquemaFormulario = Yup.object({
+  numero: Yup.number()
+    .typeError("El número del formulario es un entero.")
+    .integer("El número del formulario es un entero.")
+    .min(1, "El número del formulario va del 1 al 99.")
+    .max(99, "El número del formulario va del 1 al 99.")
+    .required("Indique el número del formulario."),
+
+  codigo: Yup.string()
+    .trim()
+    .max(40, "El código no puede superar los 40 caracteres.")
+    .required("Indique el código del formulario."),
+
+  nombre: Yup.string()
+    .trim()
+    .max(160, "El nombre no puede superar los 160 caracteres.")
+    .required("Indique el nombre del formulario."),
+
+  colorFondo: Yup.string().required("Elija un color de la paleta."),
+
+  rolDueno: Yup.string().required("Elija el departamento dueño del formulario."),
+
+  prefijo: Yup.string()
+    .trim()
+    .max(12, "El prefijo no puede superar los 12 caracteres.")
+    .required("Indique el prefijo del identificador."),
+
+  areas: Yup.array()
+    .of(Yup.string())
+    .min(1, "El formulario debe admitir al menos un área."),
+});
+
+/**
  * Alta y edición de un conductor. Pantalla P-12 (2026-08-20).
  *
  * ESPEJO DEL CONTRATO DEL SERVIDOR, no una invención de la pantalla: `CrearConductorDto`
@@ -288,7 +337,10 @@ export const esquemaInstitucion = Yup.object({
  */
 export const esquemaConductor = Yup.object({
   cedula: Yup.string()
-    .matches(/^\d{10}$/, "La cédula son diez dígitos, sin guiones ni espacios.")
+    .matches(
+      PATRON_CEDULA,
+      `La cédula son ${LONGITUD_CEDULA} dígitos, sin guiones ni espacios.`,
+    )
     .required("Indique la cédula del conductor."),
 
   nombreCompleto: Yup.string()

@@ -61,6 +61,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
+import ModalRepartoCarga from "./ModalRepartoCarga.tsx";
 import Paginacion from "../common/Paginacion.tsx";
 import {
   nombreDePersona,
@@ -187,8 +188,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onCambiarCantidad,
 }) => {
   const [busqueda, setBusqueda] = useState("");
+  // Ventana de «reparto de carga»: visión global de las dos señales del formulario. 2026-09-29.
+  const [verReparto, setVerReparto] = useState(false);
   // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
   const idHoras = useId();
+
+  /**
+   * El reparto solo tiene sentido si el servidor calculó las señales (llegan en los candidatos).
+   * Sin ellas —contrato anterior, o lista vacía— el botón no se ofrece.
+   */
+  const hayCarga = useMemo(
+    () => candidatos.some((persona) => persona.indiceCarga !== undefined),
+    [candidatos],
+  );
 
   /** Solo el formulario que lo admite (form 8) muestra la columna de cantidad por persona. */
   const conCantidad = Boolean(permiteCantidadPorPersona && onCambiarCantidad);
@@ -431,15 +443,36 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           El contador **no** se mueve: no es una acción, es el estado de la bandeja, y su
           sitio es junto al rótulo del bloque.
         */}
-        {agregadas.length > 0 && (
-          <span
-            aria-live="polite"
-            className="badge badge-primary badge-sm"
-          >
-            {agregadas.length} asignados
-          </span>
-        )}
+        {/*
+          A LA DERECHA, LAS DOS PIEZAS DE ESTADO/ACCIÓN DEL BLOQUE: el botón que abre la visión
+          global del reparto (solo si el servidor calculó las señales) y el contador de asignados.
+        */}
+        <div className="flex items-center gap-2">
+          {hayCarga && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setVerReparto(true)}
+            >
+              Ver reparto de carga
+            </button>
+          )}
+          {agregadas.length > 0 && (
+            <span
+              aria-live="polite"
+              className="badge badge-primary badge-sm"
+            >
+              {agregadas.length} asignados
+            </span>
+          )}
+        </div>
       </div>
+
+      <ModalRepartoCarga
+        abierto={verReparto}
+        onCerrar={() => setVerReparto(false)}
+        candidatos={candidatos}
+      />
 
       {/*
         ═══════════════════════════════════════════════════════════════════════════════

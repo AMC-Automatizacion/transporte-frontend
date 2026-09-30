@@ -82,6 +82,11 @@ const AdminCatalogosCuadroPage = lazy(
   () => import("../pages/AdminCatalogosCuadroPage.tsx"),
 );
 
+// P-37 · formularios del cuadro (2026-09-29). Crea/edita/da de baja formularios por pantalla.
+const AdminFormulariosPage = lazy(
+  () => import("../pages/AdminFormulariosPage.tsx"),
+);
+
 // P-09 · ventanas y parámetros (M-29). Última de las nueve.
 const AdminVentanasPage = lazy(() => import("../pages/AdminVentanasPage.tsx"));
 const AdminRolesAuthPage = lazy(
@@ -169,6 +174,12 @@ export const pantallas = [
     permisos: ["catalogos:administrar"],
   },
   {
+    path: "administracion/formularios-cuadro",
+    titulo: "Formularios del cuadro",
+    modulo: "M-37",
+    permisos: ["catalogos:administrar"],
+  },
+  {
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
@@ -244,6 +255,7 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "cuadro/ordenes": <OrdenesServicioPage />,
   "administracion/personal": <AdminPersonalPage />,
   "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
+  "administracion/formularios-cuadro": <AdminFormulariosPage />,
   "administracion/ventanas": <AdminVentanasPage />,
   "administracion/roles-auth": <AdminRolesAuthPage />,
   "administracion/usuarios": <AdminUsuariosPage />,

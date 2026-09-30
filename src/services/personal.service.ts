@@ -17,6 +17,7 @@
 import httpClient from "../api/httpClient";
 import type {
   ActualizarFuncionario,
+  BajaFuncionario,
   CrearFuncionario,
   Disponibilidad,
   Funcionario,
@@ -148,18 +149,19 @@ const actualizar = async (
 };
 
 /**
- * `DELETE /administracion/personal/:id`. La baja es **lógica**.
- *
- * La respuesta trae cuántos operativos históricos conserva la persona, para que el
+ * `DELETE /administracion/personal/:id`. La baja es **lógica** y desde 2026-09-30 exige un MOTIVO
+ * (código + detalle solo con «OTRO»), que viaja en el CUERPO del `DELETE` (`data`, como admite
+ * axios). La respuesta trae cuántos operativos históricos conserva la persona, para que el
  * administrador vea que no está borrando nada.
  */
 const desactivar = async (
   id: number,
+  baja: BajaFuncionario,
 ): Promise<{ mensaje: string; operativosHistoricos: number }> => {
   const { data } = await httpClient.delete<{
     mensaje: string;
     operativosHistoricos: number;
-  }>(`/administracion/personal/${id}`);
+  }>(`/administracion/personal/${id}`, { data: baja });
   return data;
 };
 
