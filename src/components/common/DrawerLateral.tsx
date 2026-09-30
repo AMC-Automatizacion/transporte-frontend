@@ -34,6 +34,8 @@ type DrawerLateralProps = {
   antetitulo?: string;
   /** Título del cajón; es el nombre accesible del diálogo (`aria-labelledby`). */
   titulo: string;
+  /** Subtítulo opcional bajo el título (contexto secundario, p. ej. «formulario · horario»). */
+  subtitulo?: string;
   /** Sin `onCerrar` no se pinta el aspa ni cierra con Escape/velo (p. ej. mientras se guarda). */
   onCerrar?: () => void;
   /** Pie de acción persistente, anclado al fondo con separador; el cuerpo se desplaza aparte. */
@@ -45,6 +47,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   abierto,
   antetitulo,
   titulo,
+  subtitulo,
   onCerrar,
   pie,
   children,
@@ -66,7 +69,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
         type="button"
         aria-label="Cerrar"
         onClick={onCerrar}
-        className="absolute inset-0 bg-slate-950/38 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-slate-950/38"
       />
 
       <div
@@ -91,6 +94,9 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
             >
               {titulo}
             </h2>
+            {subtitulo && (
+              <p className="text-sm text-base-content/70">{subtitulo}</p>
+            )}
           </div>
 
           {/* El aspa hace lo mismo que Escape y que «Cancelar»; solo si hay `onCerrar`. */}
@@ -106,8 +112,12 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
           )}
         </div>
 
-        {/* El cuerpo es lo único que se desplaza; la cabecera y el pie quedan fijos. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        {/*
+          El cuerpo es lo único que se desplaza; la cabecera y el pie quedan fijos. Es una COLUMNA
+          flex para que su contenido (p. ej. la lista del paso 1) pueda ocupar todo el alto hasta el
+          pie con su propio scroll, en vez de quedarse corto.
+        */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4">
           {children}
         </div>
 

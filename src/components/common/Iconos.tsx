@@ -42,6 +42,7 @@
 
 import {
   faArrowLeft,
+  faArrowsRotate,
   faBell,
   faBan,
   faCalendarDays,
@@ -179,6 +180,8 @@ const ACCIONES = {
   buscar: faMagnifyingGlass,
   check: faCheck,
   atras: faArrowLeft,
+  /** Re-consultar el directorio de Auth en el paso 1 del cajón (botón «Actualizar»). */
+  actualizar: faArrowsRotate,
 } as const;
 
 /*

@@ -240,7 +240,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="self-start text-sm text-primary underline"
           onClick={registroManual}
         >
           ¿No aparece? Registro manual
@@ -330,7 +330,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     >
       <Form
         id={ID_FORM}
-        className="flex flex-col gap-3"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
       >
         <EnfocarPrimerError />
         {avisoDrawer && (
@@ -360,13 +360,13 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
         edicion
           ? "Editar ficha"
           : paso === 1
-            ? "Buscar persona"
+            ? "Buscar en Auth central"
             : "Completar ficha"
       }
       onCerrar={cerrar}
       pie={pie}
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         {!edicion && (
           <Stepper
             pasos={PASOS}
