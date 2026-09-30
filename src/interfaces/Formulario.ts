@@ -211,6 +211,12 @@ export interface CatalogosFormulario {
    * Solo el 8 (2026-09-14). El 5 divide por persona pero NO la ofrece: por eso no la muestra.
    */
   cantidadPorPersona: boolean;
+  /**
+   * Si al REGISTRAR se puede AGREGAR un punto de encuentro al catálogo, ligado a la zonal
+   * elegida (Unidad de Operativos, formularios 1-4). Distinto de `capturaLibrePunto` (que solo
+   * teclea texto en el operativo): esto CREA el punto y queda para todos. 2026-09-24.
+   */
+  puntoManual: boolean;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────

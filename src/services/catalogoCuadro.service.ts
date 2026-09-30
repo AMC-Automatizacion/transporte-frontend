@@ -232,6 +232,46 @@ const desactivarInstitucion = async (id: number): Promise<BajaCatalogo> => {
 };
 
 /**
+ * BAJA FÍSICA (eliminación definitiva) de un valor de catálogo (2026-09-24). Borra la fila,
+ * y SOLO si nunca se usó en un operativo (y, en la zonal, si no tiene puntos): si está en uso,
+ * el servidor responde 409 con el motivo, que se muestra tal cual (regla 7). Para lo usado, se
+ * desactiva. Cada `eliminar*` pega a `.../:id/permanente`, distinto del `DELETE` que desactiva.
+ */
+type EliminacionCatalogo = { id: number; mensaje: string };
+
+const eliminarZonal = async (id: number): Promise<EliminacionCatalogo> => {
+  const { data } = await httpClient.delete<EliminacionCatalogo>(
+    `/administracion/catalogos/zonales/${id}/permanente`,
+  );
+  return data;
+};
+
+const eliminarPunto = async (id: number): Promise<EliminacionCatalogo> => {
+  const { data } = await httpClient.delete<EliminacionCatalogo>(
+    `/administracion/catalogos/puntos/${id}/permanente`,
+  );
+  return data;
+};
+
+const eliminarTipoControl = async (
+  id: number,
+): Promise<EliminacionCatalogo> => {
+  const { data } = await httpClient.delete<EliminacionCatalogo>(
+    `/administracion/catalogos/tipos-control/${id}/permanente`,
+  );
+  return data;
+};
+
+const eliminarInstitucion = async (
+  id: number,
+): Promise<EliminacionCatalogo> => {
+  const { data } = await httpClient.delete<EliminacionCatalogo>(
+    `/administracion/catalogos/instituciones/${id}/permanente`,
+  );
+  return data;
+};
+
+/**
  * `PUT /administracion/formularios/:codigo/areas`. Solo el ADMINISTRADOR.
  *
  * SE MANDA EL CONJUNTO ENTERO, no un alta ni una baja. Con operaciones sueltas existe el
@@ -288,4 +328,8 @@ export const CatalogoCuadroService = {
   crearInstitucion,
   actualizarInstitucion,
   desactivarInstitucion,
+  eliminarZonal,
+  eliminarPunto,
+  eliminarTipoControl,
+  eliminarInstitucion,
 };

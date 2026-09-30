@@ -107,6 +107,25 @@ describe("caso 2 · la baja se llama desactivar, porque es lo que hace", () => {
   });
 });
 
+describe("eliminar (baja física) · solo cuando la pantalla lo conecta", () => {
+  it("con onEliminar ofrece «Eliminar» y entrega la fila para confirmarla", async () => {
+    const eliminar = vi.fn();
+
+    render(
+      <TablaCatalogo<PuntoEncuentro>
+        {...propiedadesTabla}
+        filas={[punto()]}
+        onEliminar={eliminar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    expect(eliminar).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, nombre: "AMC Matriz" }),
+    );
+  });
+});
+
 describe("PV-36 · desactivar y activar son la misma acción reversible", () => {
   /**
    * La fila desactivada NO ofrece «Desactivar»: ofrece «Activar», y lo dice también en

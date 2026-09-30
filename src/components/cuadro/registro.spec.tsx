@@ -378,6 +378,58 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
   });
 
   /**
+   * AGREGAR UN PUNTO NUEVO al registrar (Unidad de Operativos, 2026-09-24). Al teclearlo NO se
+   * crea nada: se avisa con `onAgregarPunto(nombre, zonalId)` y el formulario lo deja pendiente
+   * para que el servidor lo cree al registrar. Con una sola zonal elegida, se usa esa.
+   */
+  it("punto nuevo · «Agregar» deja pendiente el punto sin crearlo, ligado a la zonal elegida", async () => {
+    const alAgregar = vi.fn();
+    render(
+      <SelectorZonalPunto
+        {...propiedadesBase}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
+        permiteAgregarPunto
+        onAgregarPunto={alAgregar}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Agregar punto de encuentro/ }),
+    );
+    await userEvent.type(
+      screen.getByLabelText("Nombre del nuevo punto de encuentro"),
+      "Plaza Nueva",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Agregar" }));
+
+    // Se avisa con el nombre y la zonal (la única elegida), sin ninguna llamada al servidor.
+    expect(alAgregar).toHaveBeenCalledWith("Plaza Nueva", 1);
+  });
+
+  it("punto nuevo · muestra el punto pendiente como opción elegida del desplegable", () => {
+    render(
+      <SelectorZonalPunto
+        {...propiedadesBase}
+        zonalesSeleccionadas={[1]}
+        onZonalesChange={vi.fn()}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
+        permiteAgregarPunto
+        onAgregarPunto={vi.fn()}
+        puntoNuevoNombre="Plaza Nueva"
+        puntoSeleccionado="PUNTO_NUEVO"
+      />,
+    );
+
+    expect(
+      screen.getByRole("option", { name: /Nuevo: Plaza Nueva/ }),
+    ).toBeInTheDocument();
+  });
+
+  /**
    * CORREGIDO EL 2026-08-11. RN-20 es propiedad del catálogo, no del formulario: en el
    * insumo aprobado ADICIONALES solo figura en `tiposControl`. Había una sola bandera y
    * esta pantalla la aplicaba a los dos desplegables; ahora hay una por catálogo y cada
@@ -631,6 +683,37 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(screen.getByText("BENAVIDES FERNANDO")).toBeInTheDocument();
     // La lista llega ya filtrada: todos los que aparecen son seleccionables.
     expect(screen.getByRole("button", { name: /SEGOVIA MARIA/ })).toBeEnabled();
+  });
+
+  /**
+   * ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS, 2026-09-24). ES ADVISORY: muestra el nivel en
+   * palabras y marca «Sugerido», pero NO bloquea —un elegible con «Carga alta» sigue asignable—.
+   */
+  it("muestra el semáforo de carga y «Sugerido» sin bloquear al de carga alta", () => {
+    render(
+      <SelectorPersonal
+        candidatos={[
+          { ...candidatos[0], nivelFatiga: "VERDE", sugerido: true },
+          { ...candidatos[1], nivelFatiga: "ROJO", sugerido: false },
+        ]}
+        cargando={false}
+        agregadas={[]}
+        onAgregar={vi.fn()}
+        onRetirar={vi.fn()}
+        deshabilitado={false}
+        avisoRechazo={null}
+      />,
+    );
+
+    // El texto es la señal (regla 6): «Carga baja/alta» y «Sugerido».
+    expect(screen.getByText("Carga baja")).toBeInTheDocument();
+    expect(screen.getByText("Sugerido")).toBeInTheDocument();
+    expect(screen.getByText("Carga alta")).toBeInTheDocument();
+
+    // El de carga alta es elegible: sigue asignable (no se bloquea por fatiga).
+    expect(
+      screen.getByRole("button", { name: /BENAVIDES FERNANDO/ }),
+    ).toBeEnabled();
   });
 
   it("la búsqueda compara sobre el nombre compuesto, sin romperse", async () => {
@@ -1471,6 +1554,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const EN_BLANCO: ValoresOperativo = {
@@ -1480,6 +1564,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     zonalesIds: [],
     punto: "",
     puntoLibre: "",
+    puntoNuevo: null,
     tipoControl: "",
     tiposControlIds: [],
     tipoLibre: "",
@@ -1873,6 +1958,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const montar = (
@@ -1909,6 +1995,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
       zonalesIds: [1],
       punto: "4",
       puntoLibre: "",
+      puntoNuevo: null,
       tipoControl: "30",
       tiposControlIds: [],
       tipoLibre: "",
@@ -1972,6 +2059,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     tipoControlMultiple: false,
     variosPorPersona: true,
     cantidadPorPersona: true,
+    puntoManual: false,
   };
 
   const COMPLETO: ValoresOperativo = {
@@ -1981,6 +2069,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     zonalesIds: [1],
     punto: "4",
     puntoLibre: "",
+    puntoNuevo: null,
     tipoControl: "30",
     tiposControlIds: [],
     tipoLibre: "",
@@ -2146,6 +2235,7 @@ describe("editar el horario por persona (corrección)", () => {
     tipoControlMultiple: false,
     variosPorPersona: false,
     cantidadPorPersona: false,
+    puntoManual: false,
   };
 
   const montar = (onCambiarHorarioPersona?: (
@@ -2211,5 +2301,112 @@ describe("editar el horario por persona (corrección)", () => {
     expect(
       screen.queryByLabelText("Hora de inicio de REDROVÁN LUIS"),
     ).not.toBeInTheDocument();
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   LA ZONAL DE LA PERSONA SE PROPONE AL ASIGNARLA · 2026-09-24
+
+   Cada persona tiene en la base su zona asignada (`zonalId`). Al asignarla en el ALTA, esa
+   zona se propone como zonal del operativo (se añade a `zonalesIds` y se recargan sus puntos).
+   Si no tiene zona, no se propone nada. En edición/aporte no aplica (el operativo ya la tiene).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("la zonal de la persona se propone al asignarla en el alta", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 5, codigo: "Z5", nombre: "Eugenio Espejo" }],
+    puntos: [],
+    tiposControl: [],
+    instituciones: [],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
+    puntoManual: false,
+  };
+
+  const montarAlta = (candidato: PersonaElegible) => {
+    const onZonalesElegidas = vi.fn();
+    render(
+      // SIN `valoresIniciales`: es el alta pura (P-01), que es donde se propone la zonal.
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        catalogos={catalogos}
+        puntos={[]}
+        cargandoPuntos={false}
+        onZonalesElegidas={onZonalesElegidas}
+        candidatos={[candidato]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+        proponerZonalDePersona
+      />,
+    );
+    return { onZonalesElegidas };
+  };
+
+  it("con zonal, la añade a la zonal del operativo", async () => {
+    const { onZonalesElegidas } = montarAlta({
+      id: 1,
+      apellidos: "REDROVÁN",
+      nombres: "LUIS",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: 5,
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /REDROVÁN LUIS/ }),
+    );
+
+    await vi.waitFor(() =>
+      expect(onZonalesElegidas).toHaveBeenCalledWith([5]),
+    );
+  });
+
+  it("sin zonal, no propone ninguna", async () => {
+    const { onZonalesElegidas } = montarAlta({
+      id: 2,
+      apellidos: "SIN",
+      nombres: "ZONA",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: null,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /SIN ZONA/ }));
+
+    expect(onZonalesElegidas).not.toHaveBeenCalled();
+  });
+
+  it("si la zonal de la persona NO está en el catálogo del formulario, no la propone", async () => {
+    // El catálogo solo ofrece la zonal 5; esta persona gestiona la 99 (sin puntos aquí), así
+    // que ponerla dejaría un token que no se pinta y un envío sin punto. No se propone.
+    const { onZonalesElegidas } = montarAlta({
+      id: 3,
+      apellidos: "FUERA",
+      nombres: "CATALOGO",
+      area: "GENERAL",
+      cargo: null,
+      elegible: true,
+      motivo: null,
+      zonalId: 99,
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /FUERA CATALOGO/ }),
+    );
+
+    expect(onZonalesElegidas).not.toHaveBeenCalled();
   });
 });

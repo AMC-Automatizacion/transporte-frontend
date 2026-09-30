@@ -24,6 +24,15 @@ import type { Operativo } from "../interfaces/Operativo";
  */
 export const OPCION_ADICIONALES = "ADICIONALES";
 
+/**
+ * Opción del desplegable de punto que representa un PUNTO NUEVO tecleado al registrar (Unidad de
+ * Operativos, 2026-09-24). Como `OPCION_ADICIONALES`, no es una fila del catálogo: es una elección
+ * del formulario, y por eso su valor es una palabra y no un identificador. Cuando el punto vale
+ * esto, `puntoNuevo` lleva el nombre y la zonal, y el servidor CREA el punto al registrar —dentro
+ * de la misma transacción del operativo—, de modo que si el operativo no se crea, el punto tampoco.
+ */
+export const OPCION_PUNTO_NUEVO = "PUNTO_NUEVO";
+
 export type ValoresOperativo = {
   formularioCodigo: string;
   horaInicio: string;
@@ -35,6 +44,12 @@ export type ValoresOperativo = {
   zonalesIds: number[];
   punto: string;
   puntoLibre: string;
+  /**
+   * PUNTO NUEVO a crear al registrar (Unidad de Operativos, 2026-09-24). Solo tiene contenido cuando
+   * `punto === OPCION_PUNTO_NUEVO`; en cualquier otro caso es `null`. NO se crea al teclearlo: viaja
+   * con el registro y el servidor lo crea en la misma transacción del operativo.
+   */
+  puntoNuevo: { nombre: string; zonalId: number } | null;
   tipoControl: string;
   /** Varios tipos, SOLO en el formulario que lo admite (form 8). */
   tiposControlIds: number[];
@@ -54,6 +69,7 @@ export const VALORES_INICIALES: ValoresOperativo = {
   zonalesIds: [],
   punto: "",
   puntoLibre: "",
+  puntoNuevo: null,
   tipoControl: "",
   tiposControlIds: [],
   tipoLibre: "",
@@ -81,6 +97,9 @@ export const comoValoresDeFormulario = (
       ? OPCION_ADICIONALES
       : "",
   puntoLibre: operativo.puntoLibre ?? "",
+  // Al EDITAR nunca hay un punto nuevo pendiente: los puntos ya existen. La creación de un punto
+  // solo ocurre en el ALTA (Unidad de Operativos), y ya quedó hecha si el operativo existe.
+  puntoNuevo: null,
   tipoControl: operativo.tipoControl
     ? String(operativo.tipoControl.id)
     : operativo.tipoLibre

@@ -24,6 +24,8 @@ import type {
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
+  NivelFatiga,
+  PersonaElegible,
   TipoContrato,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
@@ -62,6 +64,67 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
   NOMBRAMIENTO: "Nombramiento",
   OCASIONAL: "Ocasional",
+};
+
+/**
+ * SEMÁFORO DE FATIGA EN PALABRAS (FRMS / ISO 45001). El servidor manda el nivel
+ * (`VERDE/AMBAR/ROJO`); la pantalla lo muestra como carga baja/media/alta. El texto es la señal
+ * (regla 6): no se depende del color, y el badge va en `badge-ghost` (neutro, del inventario).
+ */
+export const NIVEL_FATIGA: Record<NivelFatiga, string> = {
+  VERDE: "Carga baja",
+  AMBAR: "Carga media",
+  ROJO: "Carga alta",
+};
+
+/**
+ * Color del badge por nivel (semáforo). El COLOR ACOMPAÑA al texto de `NIVEL_FATIGA`, no lo
+ * sustituye (regla 6): quien no distingue color sigue leyendo «Carga alta». Clases de badge de
+ * daisyUI (chips pequeños, no fondos sólidos de botón).
+ */
+export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
+  VERDE: "badge-success",
+  AMBAR: "badge-warning",
+  ROJO: "badge-error",
+};
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * ORDEN POR CARGA EN EL SELECTOR DE ASIGNACIÓN. 2026-09-25.
+ *
+ * El personal se ofrece SIEMPRE de menor a mayor carga —carga baja, luego media, luego
+ * alta—, para que quien arma el cuadro vea arriba a quien menos acumula y reparta de forma
+ * equitativa (la misma intención que «Sugerido»). El servidor calcula el índice pero **no
+ * reordena** —es advisory (ver `personal-elegible.service.ts`)—, así que el orden es una
+ * decisión de la pantalla y por eso vive aquí, en un solo sitio.
+ *
+ * LOS ELEGIBLES VAN PRIMERO: a quien no se puede convocar tampoco se le puede elegir, así que
+ * no encabeza la lista aunque su carga sea baja —quedaría por encima de gente que sí es
+ * asignable—. A igualdad de nivel, el índice afina (menor arriba); quien no trae carga
+ * calculada va al final. Es ESTABLE: los empates conservan el orden que ya traían (el
+ * alfabético del servidor).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const ORDEN_FATIGA: Record<NivelFatiga, number> = { VERDE: 0, AMBAR: 1, ROJO: 2 };
+
+/** Peso de carga para ordenar; sin nivel calculado va al final (tras VERDE/AMBAR/ROJO). */
+const pesoDeCarga = (persona: PersonaElegible): number =>
+  persona.nivelFatiga ? ORDEN_FATIGA[persona.nivelFatiga] : 3;
+
+/**
+ * Compara dos candidatos por carga para ordenar el selector: elegibles primero y, dentro de
+ * cada grupo, de menor a mayor carga (nivel del semáforo y, a igualdad, el índice).
+ */
+export const compararPorCarga = (
+  a: PersonaElegible,
+  b: PersonaElegible,
+): number => {
+  if (a.elegible !== b.elegible) return a.elegible ? -1 : 1;
+
+  const porNivel = pesoDeCarga(a) - pesoDeCarga(b);
+  if (porNivel !== 0) return porNivel;
+
+  return (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0);
 };
 
 export const NOMBRE_ESTADO_DISPONIBILIDAD: Record<EstadoDisponibilidad, string> =

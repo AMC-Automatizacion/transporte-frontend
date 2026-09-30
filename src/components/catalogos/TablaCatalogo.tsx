@@ -54,6 +54,11 @@ type TablaCatalogoProps<T extends FilaCatalogo> = {
   onDesactivar: (fila: T) => void;
   /** PV-36. Sin él, la tabla es de solo-vigentes y no ofrece reactivar. */
   onActivar?: (fila: T) => void;
+  /**
+   * BAJA FÍSICA (2026-09-24). Sin él, la tabla no ofrece «Eliminar». El servidor solo lo
+   * permite si el valor nunca se usó; si está en uso, responde 409 y hay que desactivar.
+   */
+  onEliminar?: (fila: T) => void;
 };
 
 const TablaCatalogo = <T extends FilaCatalogo>({
@@ -68,6 +73,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
   onEditar,
   onDesactivar,
   onActivar,
+  onEliminar,
 }: TablaCatalogoProps<T>) => {
   const [busqueda, setBusqueda] = useState("");
   const termino = normalizar(busqueda);
@@ -217,6 +223,23 @@ const TablaCatalogo = <T extends FilaCatalogo>({
                           >
                             <Iconos nombre="desactivar" />
                             Desactivar
+                          </button>
+                        )}
+                        {/*
+                          ELIMINAR (baja física). Solo si el valor NUNCA se usó; el servidor
+                          lo hace cumplir y responde 409 con el motivo si está en uso, que se
+                          muestra tal cual. Distinto de «Desactivar», que conserva el historial.
+                        */}
+                        {onEliminar && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs text-error"
+                            onClick={() => onEliminar(fila)}
+                            disabled={procesando}
+                            title="Eliminar definitivamente. Solo se puede si nunca se usó en un operativo."
+                          >
+                            <Iconos nombre="eliminar" />
+                            Eliminar
                           </button>
                         )}
                       </div>

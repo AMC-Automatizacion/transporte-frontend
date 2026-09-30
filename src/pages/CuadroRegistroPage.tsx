@@ -39,6 +39,7 @@ import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
   comoValoresDeFormulario,
   OPCION_ADICIONALES,
+  OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
@@ -205,6 +206,17 @@ const CuadroRegistroPage = () => {
 
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
+  /**
+   * Fuerza recargar la lista de elegibles SIN cambiar de población (2026-09-25). El semáforo de
+   * carga/fatiga lo calcula el servidor con lo que la persona lleva ese día; al registrar o
+   * asignar personal, esa carga cambia, así que se vuelve a pedir la lista para que el semáforo
+   * se actualice en el momento —antes solo se refrescaba al reabrir sesión—.
+   */
+  const [recargaPersonal, setRecargaPersonal] = useState(0);
+  const refrescarElegibles = useCallback(
+    () => setRecargaPersonal((valor) => valor + 1),
+    [],
+  );
   const [personalAgregado, setPersonalAgregado] = useState<PersonaAgregada[]>(
     () => borradorGuardado?.personal ?? [],
   );
@@ -702,7 +714,9 @@ const CuadroRegistroPage = () => {
     return () => {
       vigente = false;
     };
-  }, [codigoElegido, fecha]);
+    // `recargaPersonal` re-pide la lista tras registrar/asignar sin cambiar de población: la clave
+    // (`codigoElegido|fecha`) no cambia, así que no se vacía ni parpadea, solo se refresca el semáforo.
+  }, [codigoElegido, fecha, recargaPersonal]);
 
   const bloqueado =
     cargandoCuadro ||
@@ -786,13 +800,19 @@ const CuadroRegistroPage = () => {
    * Si el operativo no está en la lista —modo aporte, donde la tabla es otra— no hace
    * nada, que es lo correcto.
    */
-  const empalmarEnLaLista = useCallback((actualizado: Operativo) => {
-    setOperativosDelFormulario((actuales) =>
-      actuales.map((fila) =>
-        fila.id === actualizado.id ? actualizado : fila,
-      ),
-    );
-  }, []);
+  const empalmarEnLaLista = useCallback(
+    (actualizado: Operativo) => {
+      setOperativosDelFormulario((actuales) =>
+        actuales.map((fila) =>
+          fila.id === actualizado.id ? actualizado : fila,
+        ),
+      );
+      // Asignar/retirar/cambiar horario a un operativo altera la carga de esa persona ese día:
+      // se re-pide la lista de elegibles para que el semáforo de carga/fatiga se actualice ya.
+      refrescarElegibles();
+    },
+    [refrescarElegibles],
+  );
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1029,12 +1049,20 @@ const CuadroRegistroPage = () => {
           formularioCodigo: valores.formularioCodigo,
           zonalesIds: valores.zonalesIds,
           puntoEncuentroId:
-            valores.punto === OPCION_ADICIONALES
+            valores.punto === OPCION_ADICIONALES ||
+            valores.punto === OPCION_PUNTO_NUEVO
               ? undefined
               : Number(valores.punto),
           puntoLibre:
             valores.punto === OPCION_ADICIONALES
               ? valores.puntoLibre
+              : undefined,
+          // PUNTO NUEVO (Unidad de Operativos, 2026-09-24): viaja solo el nombre y la zonal; el
+          // servidor lo CREA al registrar, dentro de la misma transacción del operativo. Si el
+          // operativo no se crea, el punto tampoco queda.
+          puntoNuevo:
+            valores.punto === OPCION_PUNTO_NUEVO && valores.puntoNuevo
+              ? valores.puntoNuevo
               : undefined,
           // Form 8: viajan los ids del `SelectorTokens` y el adicional opcional; en el resto,
           // el tipo único (o el adicional del desplegable). El servidor elige según su flag.
@@ -1136,6 +1164,10 @@ const CuadroRegistroPage = () => {
         });
         setPersonalAgregado([]);
         catalogos.limpiarPuntos();
+        // Las personas recién registradas ya cargan un operativo más ese día: se re-pide la lista
+        // de elegibles para que su semáforo de carga/fatiga se actualice de inmediato (antes solo
+        // se veía tras cerrar sesión y volver a entrar).
+        refrescarElegibles();
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
 
@@ -1165,6 +1197,7 @@ const CuadroRegistroPage = () => {
       recargarCuadro,
       user,
       cargarOperativosDelFormulario,
+      refrescarElegibles,
     ],
   );
 
@@ -1519,28 +1552,6 @@ const CuadroRegistroPage = () => {
             cargando={cargandoCuadro}
           />
         </div>
-
-        {/* La fecha se propone —la del día siguiente— y se dice que se propone: quien
-            arma el cuadro debe poder ver de qué jornada está hablando sin deducirlo. */}
-        <div className="app-page-header-actions flex">
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaCuadro"
-            >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
-                Fecha de la jornada
-              </span>
-            </label>
-            <input
-              id="fechaCuadro"
-              type="date"
-              className="input input-bordered input-sm"
-              value={fecha}
-              onChange={(evento) => cambiarJornada(evento.target.value)}
-            />
-          </div>
-        </div>
       </header>
 
       {/* Se dice ANTES de capturar, no al guardar: que la jornada nazca de un registro
@@ -1610,6 +1621,29 @@ const CuadroRegistroPage = () => {
           <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
             Formulario
           </h2>
+
+          {/*
+            LA FECHA DE LA JORNADA VIVE EN LA BARRA DEL FORMULARIO (2026-09-25). El operador la
+            necesita muy a la vista —de qué jornada está armando el cuadro— y esta franja azul
+            tenía el espacio libre. La etiqueta va en blanco (`text-primary-content`) para leerse
+            sobre el degradado; el `input` blanco resalta. Al cambiarla, `cambiarJornada` conserva
+            la captura de cada día (borrador por fecha).
+          */}
+          <label
+            htmlFor="fechaCuadro"
+            className="flex items-center gap-2 self-start sm:self-auto"
+          >
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-content">
+              Fecha de la jornada
+            </span>
+            <input
+              id="fechaCuadro"
+              type="date"
+              className="input input-bordered input-sm"
+              value={fecha}
+              onChange={(evento) => cambiarJornada(evento.target.value)}
+            />
+          </label>
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
@@ -1785,6 +1819,13 @@ const CuadroRegistroPage = () => {
                     onZonalesElegidas={(zonalesIds) => {
                       void catalogos.cargarPuntosDeZonales(zonalesIds);
                     }}
+                    /*
+                      AGREGAR UN PUNTO AL CATÁLOGO desde el registro (Unidad de Operativos, 2026-09-24).
+                      Solo en el ALTA, y solo si el formulario lo permite (`puntoManual`, hoy el 1-4);
+                      `FormularioOperativo` combina esto con esa bandera. Al teclearlo queda pendiente y
+                      el servidor lo crea al registrar, en la misma transacción del operativo.
+                    */
+                    permiteAgregarPunto={!enEdicion}
                     candidatos={candidatos}
                     cargandoPersonal={cargandoPersonal}
                     personalAgregado={personalDelFormulario}
@@ -1828,6 +1869,9 @@ const CuadroRegistroPage = () => {
                     }
                     textoAccion={enEdicion ? "Guardar cambios" : undefined}
                     onCancelar={enEdicion ? cerrarEdicion : undefined}
+                    // Solo en el ALTA se propone la zonal de la persona al asignarla; en
+                    // edición el operativo ya tiene la suya y no se cambia por agregar gente.
+                    proponerZonalDePersona={!enEdicion}
                     bloqueado={bloqueado}
                     guardando={enEdicion ? procesando : guardando}
                     onGuardar={enEdicion ? guardarEdicion : registrar}

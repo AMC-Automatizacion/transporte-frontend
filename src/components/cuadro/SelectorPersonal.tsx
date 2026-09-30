@@ -68,7 +68,12 @@ import {
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
-import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import {
+  CLASE_BADGE_FATIGA,
+  compararPorCarga,
+  NIVEL_FATIGA,
+  NOMBRE_AREA,
+} from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 
 /** Persona ya agregada al operativo en construcción. */
@@ -242,13 +247,20 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   /**
    * Quien todavía no está asignado. Es la base de todo lo demás: de aquí salen los
    * conteos por área y, tras aplicar los dos filtros, la lista visible.
+   *
+   * SE ORDENA POR CARGA (`compararPorCarga`): el personal se ve siempre de menor a mayor carga
+   * —carga baja, luego media, luego alta—, con los elegibles primero, para repartir de forma
+   * equitativa. Los filtros y la paginación conservan ese orden (solo recortan), así que basta
+   * ordenar aquí. El servidor no reordena: es advisory (ver `personal-elegible.service.ts`).
    */
   const disponibles = useMemo(() => {
     const yaAgregadas = new Set(
       agregadas.map((persona) => persona.funcionarioId),
     );
 
-    return candidatos.filter((persona) => !yaAgregadas.has(persona.id));
+    return candidatos
+      .filter((persona) => !yaAgregadas.has(persona.id))
+      .sort(compararPorCarga);
   }, [candidatos, agregadas]);
 
   /**
@@ -922,6 +934,27 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   {NOMBRE_AREA[persona.area]}
                   {persona.cargo ? ` · ${persona.cargo}` : ""}
                 </span>
+                {/*
+                  ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS, 2026-09-24). ADVISORY: el texto es
+                  la señal (regla 6), no el color —`badge-ghost` es neutro, del inventario (regla
+                  1)—. NO deshabilita a nadie: un elegible con «Carga alta» sigue asignable; el
+                  `disabled` de arriba solo mira `elegible` y la ventana. «Sugerido» marca a los
+                  elegibles de menor carga, para repartir de forma equitativa.
+                */}
+                {persona.nivelFatiga && (
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    <span
+                      className={`badge badge-sm ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
+                    >
+                      {NIVEL_FATIGA[persona.nivelFatiga]}
+                    </span>
+                    {persona.sugerido && (
+                      <span className="badge badge-primary badge-sm">
+                        Sugerido
+                      </span>
+                    )}
+                  </span>
+                )}
                 {/*
                 PV-37. El motivo del servidor se muestra TAL CUAL y con el nombre que él
                 redacta: «SOSA BARZOLA JOSE LUIS ya está asignada al operativo

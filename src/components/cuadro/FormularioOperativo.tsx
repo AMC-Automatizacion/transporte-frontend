@@ -115,6 +115,7 @@ import CapturadorNotas from "./CapturadorNotas.tsx";
 import { horasSeleccionables } from "../../utils/horario.util.ts";
 import {
   OPCION_ADICIONALES,
+  OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
@@ -357,6 +358,15 @@ type FormularioOperativoProps = {
   cargandoPuntos: boolean;
   /** VARIAS zonales (2026-09-21): recarga la UNIÓN de los puntos de las elegidas. */
   onZonalesElegidas: (zonalesIds: number[]) => void;
+  /**
+   * AGREGAR UN PUNTO AL CATÁLOGO desde el registro (Unidad de Operativos, 2026-09-24). Habilita el
+   * «Agregar punto de encuentro»: al teclearlo NO se crea nada todavía —queda pendiente en el
+   * formulario (`punto = OPCION_PUNTO_NUEVO`, `puntoNuevo`)— y el servidor lo crea al REGISTRAR,
+   * dentro de la misma transacción del operativo, de modo que si el operativo no se crea el punto
+   * tampoco queda. Solo el ALTA lo enciende (`true`); en edición y aporte el punto ya existe. Se
+   * combina además con la bandera `puntoManual` del catálogo (hoy los formularios 1-4).
+   */
+  permiteAgregarPunto?: boolean;
 
   candidatos: PersonaElegible[];
   cargandoPersonal: boolean;
@@ -484,6 +494,12 @@ type FormularioOperativoProps = {
    * columna de campos ocupa todo el ancho.
    */
   personalOculto?: boolean;
+  /**
+   * AL ASIGNAR UNA PERSONA, PROPONE SU ZONAL COMO ZONAL DEL OPERATIVO (2026-09-24). Solo lo
+   * enciende el ALTA del registro (P-01): en edición y en aporte el operativo ya tiene su zonal.
+   * No se puede deducir de `valoresIniciales` porque el alta también los pasa (el borrador).
+   */
+  proponerZonalDePersona?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -492,6 +508,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   puntos,
   cargandoPuntos,
   onZonalesElegidas,
+  permiteAgregarPunto = false,
   candidatos,
   cargandoPersonal,
   personalAgregado,
@@ -514,6 +531,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onCambiarCantidadPersona,
   personalBloqueado = false,
   personalOculto = false,
+  proponerZonalDePersona = false,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -588,6 +606,32 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
       const faltaHorarioPersonal =
         hayErrorPersonal && personalAgregado.length > 0;
 
+      /*
+        AL ASIGNAR UNA PERSONA SE PROPONE SU ZONAL COMO ZONAL DEL OPERATIVO (2026-09-24).
+        Si la persona gestiona una zona (`zonalId`) y aún no está elegida, se añade a
+        `zonalesIds` (unión, no reemplaza) y se recargan los puntos de esa unión —el mismo
+        efecto que elegirla a mano—. Si no tiene zonal, no se toca nada. Se envuelve
+        `onAgregarPersona` aquí porque `zonalesIds` es un valor de Formik y solo desde el
+        render-prop se tiene `setFieldValue`.
+      */
+      const agregarConZonal = (persona: PersonaElegible): void => {
+        onAgregarPersona(persona);
+        // SOLO EN EL ALTA (lo enciende la página con `proponerZonalDePersona`). En edición y en
+        // aporte el operativo ya tiene su zonal y agregar a alguien no debe cambiarla. No se
+        // deduce de `valoresIniciales`: el alta también los pasa (el borrador de la captura).
+        if (!proponerZonalDePersona) return;
+        const zonal = persona.zonalId;
+        if (zonal == null || values.zonalesIds.includes(zonal)) return;
+        // SOLO SI EL FORMULARIO OFRECE ESA ZONAL (tiene puntos en ella, RN-16). Si la zonal de
+        // la persona no está en el catálogo de este formulario, ponerla dejaría un token que no
+        // se puede pintar y un envío inválido (sin punto). En ese caso no se propone nada.
+        const laOfrece = (catalogos?.zonales ?? []).some((z) => z.id === zonal);
+        if (!laOfrece) return;
+        const zonales = [...values.zonalesIds, zonal];
+        void setFieldValue("zonalesIds", zonales);
+        onZonalesElegidas(zonales);
+      };
+
       return (
         <Form className="flex flex-col gap-4">
           {/*
@@ -623,7 +667,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
                 agregadas={personalAgregado}
-                onAgregar={onAgregarPersona}
+                onAgregar={agregarConZonal}
                 onRetirar={onRetirarPersona}
                 /* Form 8 en edición: el personal queda en solo lectura (ids ya generados). */
                 deshabilitado={bloqueado || personalBloqueado}
@@ -679,6 +723,16 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     if (ids.length === 0) {
                       void setFieldValue("punto", "");
                       void setFieldValue("puntoLibre", "");
+                      void setFieldValue("puntoNuevo", null);
+                    }
+                    // Un PUNTO NUEVO pendiente se descarta si se deselecciona su zonal: el punto
+                    // pertenece a esa zonal y crearlo fuera de las elegidas no tendría sentido.
+                    if (
+                      values.puntoNuevo &&
+                      !ids.includes(values.puntoNuevo.zonalId)
+                    ) {
+                      void setFieldValue("punto", "");
+                      void setFieldValue("puntoNuevo", null);
                     }
                     onZonalesElegidas(ids);
                   }}
@@ -689,6 +743,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     void setFieldValue("punto", valor);
                     if (valor !== OPCION_ADICIONALES) {
                       void setFieldValue("puntoLibre", "");
+                    }
+                    // Al elegir otro punto se descarta el punto nuevo pendiente.
+                    if (valor !== OPCION_PUNTO_NUEVO) {
+                      void setFieldValue("puntoNuevo", null);
                     }
                   }}
                   puntoLibre={values.puntoLibre}
@@ -714,6 +772,21 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   }
                   capturaLibrePunto={catalogos?.capturaLibrePunto ?? false}
                   capturaLibreTipo={catalogos?.capturaLibreTipo ?? false}
+                  permiteAgregarPunto={
+                    (catalogos?.puntoManual ?? false) && permiteAgregarPunto
+                  }
+                  /*
+                    Al teclear un punto nuevo NO se crea nada todavía: queda pendiente en el
+                    formulario (`punto = OPCION_PUNTO_NUEVO`, `puntoNuevo`), y el servidor lo crea
+                    al REGISTRAR, dentro de la misma transacción del operativo. Así, si el operativo
+                    se rechaza, el punto tampoco queda registrado.
+                  */
+                  onAgregarPunto={(nombre, zonalId) => {
+                    void setFieldValue("punto", OPCION_PUNTO_NUEVO);
+                    void setFieldValue("puntoNuevo", { nombre, zonalId });
+                    void setFieldValue("puntoLibre", "");
+                  }}
+                  puntoNuevoNombre={values.puntoNuevo?.nombre}
                   deshabilitado={bloqueado || soloPersonal}
                   /*
                    * Un error se muestra cuando el campo se tocó, y al enviar Formik marca

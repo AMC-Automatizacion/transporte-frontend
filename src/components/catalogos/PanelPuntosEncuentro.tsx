@@ -63,6 +63,8 @@ type PanelPuntosEncuentroProps = {
   onDesactivar: (punto: PuntoEncuentro) => void;
   /** PV-36. Reactivar un punto desactivado. Sin él, la lista es de solo-vigentes. */
   onActivar?: (punto: PuntoEncuentro) => void;
+  /** Baja FÍSICA del punto (2026-09-24). Solo si nunca se usó; si no, el servidor lo bloquea. */
+  onEliminar?: (punto: PuntoEncuentro) => void;
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * GESTIÓN DEL CATÁLOGO DE ZONALES. 2026-09-04.
@@ -80,6 +82,8 @@ type PanelPuntosEncuentroProps = {
   onEditarZonal?: (zonal: Zonal) => void;
   onDesactivarZonal?: (zonal: Zonal) => void;
   onActivarZonal?: (zonal: Zonal) => void;
+  /** Baja FÍSICA de la zonal (2026-09-24). Solo si nunca se usó y no tiene puntos. */
+  onEliminarZonal?: (zonal: Zonal) => void;
 };
 
 const contarPuntos = (cuantos: number): string =>
@@ -95,10 +99,12 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
   onEditar,
   onDesactivar,
   onActivar,
+  onEliminar,
   onAgregarZonal,
   onEditarZonal,
   onDesactivarZonal,
   onActivarZonal,
+  onEliminarZonal,
 }) => {
   const [busqueda, setBusqueda] = useState("");
 
@@ -337,6 +343,20 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                                     Desactivar
                                   </button>
                                 )}
+                                {onEliminarZonal && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-xs text-error"
+                                    onClick={() =>
+                                      zonal && onEliminarZonal(zonal)
+                                    }
+                                    disabled={procesando}
+                                    title="Eliminar definitivamente. Solo si nunca se usó y no tiene puntos."
+                                  >
+                                    <Iconos nombre="eliminar" />
+                                    Eliminar
+                                  </button>
+                                )}
                               </>
                             )}
                           </span>
@@ -445,6 +465,20 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                                                 >
                                                   <Iconos nombre="desactivar" />
                                                   Desactivar
+                                                </button>
+                                              )}
+                                              {onEliminar && (
+                                                <button
+                                                  type="button"
+                                                  className="btn btn-ghost btn-xs text-error"
+                                                  onClick={() =>
+                                                    onEliminar(punto)
+                                                  }
+                                                  disabled={procesando}
+                                                  title="Eliminar definitivamente. Solo si nunca se usó en un operativo."
+                                                >
+                                                  <Iconos nombre="eliminar" />
+                                                  Eliminar
                                                 </button>
                                               )}
                                             </span>

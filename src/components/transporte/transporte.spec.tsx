@@ -529,3 +529,26 @@ describe("caso 9 · flota excedida avisa pero no bloquea", () => {
     expect(screen.getByText("Flota sin declarar")).toBeInTheDocument();
   });
 });
+
+/**
+ * SEMÁFORO DE CARGA DEL CONDUCTOR (FRMS / ISO 39001+45001, 2026-09-24). ADVISORY: el nivel se
+ * muestra en el texto de la opción (un `<select>` no admite más) y NO saca al conductor del
+ * desplegable —la DAF decide—.
+ */
+describe("FRMS · semáforo de carga del conductor (advisory)", () => {
+  it("muestra el nivel de carga en la opción, sin sacar al conductor de la lista", () => {
+    render(
+      <PanelAsignacionTransporte
+        {...propiedadesDelPanel}
+        conductores={[
+          { ...conductores[0], nivelCarga: "ROJO" },
+          conductores[1],
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("option", { name: /VIVANCO LUIS.*Carga alta/ }),
+    ).toBeInTheDocument();
+  });
+});

@@ -94,7 +94,24 @@ export interface PersonaElegible {
   elegible: boolean;
   /** Por qué no puede, redactado por el servidor. Nulo si puede. */
   motivo: string | null;
+  /**
+   * Zona que la persona gestiona (`func_zonal_id`). Al asignarla, el registro la propone como
+   * zonal del operativo (2026-09-24). Nula/ausente si no tiene: entonces no se propone nada.
+   */
+  zonalId?: number | null;
+  /**
+   * ÍNDICE DE CARGA / SEMÁFORO DE FATIGA (FRMS / ISO 45001, 2026-09-24). **Advisory**: NO cambian
+   * `elegible` ni bloquean; solo dan visibilidad de la carga acumulada para repartir de forma
+   * equitativa. `sugerido` marca a los elegibles de menor carga. Opcionales: solo llegan si el
+   * servidor los calculó. Un elegible con `nivelFatiga: "ROJO"` sigue siendo asignable.
+   */
+  indiceCarga?: number;
+  nivelFatiga?: NivelFatiga;
+  sugerido?: boolean;
 }
+
+/** Nivel del semáforo de fatiga. El texto legible lo pone `NIVEL_FATIGA` (regla 6). */
+export type NivelFatiga = "VERDE" | "AMBAR" | "ROJO";
 
 /** `APELLIDOS NOMBRES`, como se muestra en todo el sistema. */
 export const nombreDePersona = (persona: PersonaElegible): string =>
