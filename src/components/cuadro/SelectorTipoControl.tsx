@@ -42,6 +42,8 @@ type SelectorTipoControlProps = {
   deshabilitado: boolean;
   errorTipoControl?: string;
   errorTipoLibre?: string;
+  /** Variante en el cajón de edición (2026-09-30): desplegable flotante y opción «Otro…». */
+  enCajon?: boolean;
 };
 
 const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
@@ -57,6 +59,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   deshabilitado,
   errorTipoControl,
   errorTipoLibre,
+  enCajon = false,
 }) => (
   <div className="form-control w-full">
     {tipoMultiple ? (
@@ -78,6 +81,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           etiquetaCorta={nombreDeTipo}
           etiquetaLarga={nombreDeTipo}
           marcador="Escriba para buscar un tipo de control…"
+          flotante={enCajon}
           deshabilitado={deshabilitado}
           error={errorTipoControl ?? null}
         />
@@ -141,7 +145,9 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
             </option>
           ))}
           {capturaLibreTipo && (
-            <option value={OPCION_ADICIONALES}>ADICIONALES…</option>
+            <option value={OPCION_ADICIONALES}>
+              {enCajon ? "Otro…" : "ADICIONALES…"}
+            </option>
           )}
         </select>
 

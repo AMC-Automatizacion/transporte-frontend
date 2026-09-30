@@ -328,6 +328,25 @@ const ReporteroDeValores: FC<{
   return null;
 };
 
+/**
+ * Avisa a la página de si el formulario tiene GENERALES sin guardar (`dirty` de Formik), para el
+ * indicador «Cambios sin guardar / Sin cambios» del pie del cajón de edición (P-02, Fase D). El
+ * personal se guarda al instante y NO entra en `dirty`, así que el indicador habla solo de los
+ * campos del operativo. No pinta nada, como `ReporteroDeValores`: vive dentro de `<Formik>` por su
+ * contexto. Solo se monta cuando la página pasa `onCambiosSinGuardar` (el cajón de P-02).
+ */
+const ReporteroDeCambios: FC<{
+  onCambiosSinGuardar: (hayCambios: boolean) => void;
+}> = ({ onCambiosSinGuardar }) => {
+  const { dirty } = useFormikContext<ValoresOperativo>();
+
+  useEffect(() => {
+    onCambiosSinGuardar(dirty);
+  }, [dirty, onCambiosSinGuardar]);
+
+  return null;
+};
+
 const FocoAlPrimerError: FC = () => {
   const { submitCount, isValidating, errors } =
     useFormikContext<ValoresOperativo>();
@@ -467,6 +486,11 @@ type FormularioOperativoProps = {
    */
   onValoresCambian?: (valores: ValoresOperativo) => void;
   /**
+   * AVISA SI HAY GENERALES SIN GUARDAR (`dirty`), para el indicador del pie del cajón de P-02
+   * (Fase D). Opcional y solo en ese uso; el personal se guarda al instante y no entra en `dirty`.
+   */
+  onCambiosSinGuardar?: (hayCambios: boolean) => void;
+  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * «CANTIDAD DE OPERATIVOS» POR PERSONA · SOLO EN EL FORMULARIO QUE LO ADMITE (form 8). 2026-09-10.
    *
@@ -500,6 +524,27 @@ type FormularioOperativoProps = {
    * No se puede deducir de `valoresIniciales` porque el alta también los pasa (el borrador).
    */
   proponerZonalDePersona?: boolean;
+  /**
+   * PIE EN OTRO SITIO (2026-09-30). En el cajón de edición de P-02 los botones Cancelar/Guardar
+   * viven en el PIE FIJO del cajón, no en el formulario: `idForm` da al `<Form>` un `id` para que
+   * un `<button type="submit" form={idForm}>` externo lo envíe, y `ocultarAcciones` esconde el pie
+   * interno. Por omisión (P-01) el pie interno se mantiene.
+   */
+  idForm?: string;
+  ocultarAcciones?: boolean;
+  /** Aplana las bandejas de personal (sin tope/scroll) dentro del cajón. Ver `SelectorPersonal`. */
+  bandejaSinTope?: boolean;
+  /**
+   * DENTRO DEL CAJÓN (2026-09-30). Reflujo a UNA columna: el bloque de Personal deja de ir lado a
+   * lado con los campos y se apila, para caber en `max-w-2xl`. Los pares cortos (Zonal|Punto,
+   * Instituciones|Tipo) conservan sus dos columnas. Por omisión (P-01) la rejilla no cambia.
+   */
+  enCajon?: boolean;
+  /**
+   * Si el personal se guarda AL INSTANTE (edición de P-02) o entra al registrar (alta, adicional).
+   * Solo cambia el rótulo «Se guarda al instante» de la lista compacta del cajón. Por omisión no.
+   */
+  personalInmediato?: boolean;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -527,11 +572,17 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onGuardar,
   refFormik,
   onValoresCambian,
+  onCambiosSinGuardar,
   permiteCantidadPorPersona = false,
   onCambiarCantidadPersona,
   personalBloqueado = false,
   personalOculto = false,
   proponerZonalDePersona = false,
+  idForm,
+  ocultarAcciones = false,
+  bandejaSinTope = false,
+  enCajon = false,
+  personalInmediato = false,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -633,7 +684,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
       };
 
       return (
-        <Form className="flex flex-col gap-4">
+        <Form
+          id={idForm}
+          className="flex flex-col gap-4"
+        >
           {/*
             ═══════════════════════════════════════════════════════════════════════════
             DOS COLUMNAS: PERSONAL A LA IZQUIERDA, EL RESTO APILADO A LA DERECHA. 2026-09-09.
@@ -653,7 +707,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
           */}
           <div
             className={`grid grid-cols-1 gap-3 ${
-              personalOculto ? "" : "lg:grid-cols-2"
+              personalOculto || enCajon ? "" : "lg:grid-cols-2"
             }`}
           >
             {/*
@@ -693,6 +747,19 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   (hayErrorPersonal ? (errorPersonal ?? null) : null)
                 }
                 confirmacion={confirmacionPersonal}
+                bandejaSinTope={bandejaSinTope}
+                /*
+                  DENTRO DEL CAJÓN DE EDICIÓN (Fase C): el personal asignado se pinta como lista
+                  compacta de una columna, no como bandeja de distintivos. Solo en el cajón
+                  (`enCajon`); P-01 y el adicional conservan su bandeja.
+                */
+                listaCompacta={enCajon}
+                /*
+                  El rótulo «Se guarda al instante» de la lista compacta solo es cierto en la EDICIÓN
+                  (asignar/retirar/turno son al vuelo). En el adicional el personal entra con él al
+                  registrar, así que la página pasa `personalInmediato={false}` y el rótulo se calla.
+                */
+                guardadoInmediato={personalInmediato}
                 onCambiarHorario={onCambiarHorarioPersona}
                 horasHorario={horasSeleccionables()}
                 permiteCantidadPorPersona={
@@ -712,6 +779,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 */}
                 <SelectorZonalPunto
                   renderTipo={false}
+                  enCajon={enCajon}
                   zonales={catalogos?.zonales ?? []}
                   zonalesSeleccionadas={values.zonalesIds}
                   onZonalesChange={(ids) => {
@@ -826,6 +894,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     etiquetaCorta={siglaDeInstitucion}
                     etiquetaLarga={nombreDeInstitucion}
                     marcador="Escriba para buscar una institución…"
+                    flotante={enCajon}
                     deshabilitado={bloqueado || soloPersonal}
                     error={
                       touched.institucionesIds && errors.institucionesIds
@@ -837,6 +906,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
 
                 {/* TIPO DE CONTROL · a la derecha de Instituciones. */}
                 <SelectorTipoControl
+                  enCajon={enCajon}
                   tiposControl={catalogos?.tiposControl ?? []}
                   tipoSeleccionado={values.tipoControl}
                   onTipoChange={(valor) => {
@@ -907,42 +977,48 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               «Registrar operativo» saltaba a la derecha. Con `ml-auto` los botones quedan
               fijos a la derecha aparezca o no el resumen a su izquierda, y no se mueven.
             */}
-            <div className="ml-auto flex gap-2">
-              {onCancelar && (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={onCancelar}
-                  disabled={guardando}
-                >
-                  Cancelar
-                </button>
-              )}
-              {!soloPersonal && (
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={bloqueado || guardando}
-                >
-                  {guardando ? (
-                    <>
-                      <span
-                        className="loading loading-spinner loading-sm"
-                        aria-hidden="true"
-                      />
-                      Guardando…
-                    </>
-                  ) : (
-                    textoAccion
-                  )}
-                </button>
-              )}
-            </div>
+            {/* Pie interno: se OCULTA cuando el cajón de P-02 lleva sus botones al pie fijo. */}
+            {!ocultarAcciones && (
+              <div className="ml-auto flex gap-2">
+                {onCancelar && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={onCancelar}
+                    disabled={guardando}
+                  >
+                    Cancelar
+                  </button>
+                )}
+                {!soloPersonal && (
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={bloqueado || guardando}
+                  >
+                    {guardando ? (
+                      <>
+                        <span
+                          className="loading loading-spinner loading-sm"
+                          aria-hidden="true"
+                        />
+                        Guardando…
+                      </>
+                    ) : (
+                      textoAccion
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <FocoAlPrimerError />
           {onValoresCambian && (
             <ReporteroDeValores onValoresCambian={onValoresCambian} />
+          )}
+          {onCambiosSinGuardar && (
+            <ReporteroDeCambios onCambiosSinGuardar={onCambiosSinGuardar} />
           )}
         </Form>
       );

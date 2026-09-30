@@ -65,6 +65,13 @@ export type SelectorTokensProps<T extends OpcionToken> = {
   deshabilitado?: boolean;
   /** Mensaje de validación. Se muestra tal cual, como en el resto del formulario. */
   error?: string | null;
+  /**
+   * VARIANTE «EN CAJÓN» (2026-09-30, D3, solo para el drawer de edición). Cuando es true: los chips
+   * muestran el TEXTO COMPLETO con salto de línea (sin truncar ni resumir con «+N»), y la lista es
+   * un desplegable FLOTANTE (`absolute`) que se abre al enfocar, en vez de una caja `max-h` dentro
+   * del flujo. Por omisión (P-01) la lista sigue siempre visible y los tokens se resumen: sin cambio.
+   */
+  flotante?: boolean;
 };
 
 /**
@@ -88,10 +95,13 @@ const SelectorTokens = <T extends OpcionToken>({
   marcador = "Escriba para buscar…",
   deshabilitado = false,
   error = null,
+  flotante = false,
 }: SelectorTokensProps<T>) => {
   const [busqueda, setBusqueda] = useState("");
   const [resaltada, setResaltada] = useState(0);
   const [expandido, setExpandido] = useState(false);
+  // Solo en la variante flotante: la lista se abre al enfocar y se cierra al salir.
+  const [abiertaLista, setAbiertaLista] = useState(false);
 
   const contenedor = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -204,7 +214,8 @@ const SelectorTokens = <T extends OpcionToken>({
     }
   };
 
-  const resumido = elegidas.length > TOPE_VISIBLE && !expandido;
+  // En la variante flotante se muestran TODOS los chips (con wrap), sin el resumen «+N».
+  const resumido = !flotante && elegidas.length > TOPE_VISIBLE && !expandido;
   const visibles = resumido ? elegidas.slice(0, RESUMIDOS) : elegidas;
   const ocultas = elegidas.length - visibles.length;
 
@@ -234,9 +245,15 @@ const SelectorTokens = <T extends OpcionToken>({
                 salirse del contenedor `flex-wrap`. El `×` conserva su tamaño. El nombre
                 completo sigue disponible en el `aria-label` del botón de quitar.
               */
-              className="badge badge-primary gap-2 min-w-0"
+              className={
+                flotante
+                  ? "badge badge-primary gap-2 h-auto whitespace-normal text-left"
+                  : "badge badge-primary gap-2 min-w-0"
+              }
             >
-              <span className="min-w-0 truncate">{etiquetaCorta(opcion)}</span>
+              <span className={flotante ? "" : "min-w-0 truncate"}>
+                {etiquetaCorta(opcion)}
+              </span>
               <button
                 type="button"
                 aria-label={`Quitar ${etiquetaLarga(opcion)}`}
@@ -305,9 +322,13 @@ const SelectorTokens = <T extends OpcionToken>({
             setResaltada(0);
           }}
           onKeyDown={alTeclear}
+          // Flotante: abre al enfocar y cierra al salir. Las opciones usan `onMouseDown` +
+          // `preventDefault`, así que elegir NO dispara el blur y la lista sigue abierta.
+          onFocus={flotante ? () => setAbiertaLista(true) : undefined}
+          onBlur={flotante ? () => setAbiertaLista(false) : undefined}
         />
 
-        {!deshabilitado && (
+        {!deshabilitado && (!flotante || abiertaLista) && (
           <ul
             id={listaId}
             role="listbox"
@@ -335,7 +356,11 @@ const SelectorTokens = <T extends OpcionToken>({
               Se conserva la navegación por teclado, que el desplegable aportó y una
               lista simple no tiene por qué perder.
             */
-            className="menu max-h-32 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 p-2 text-sm"
+            className={
+              flotante
+                ? "menu absolute left-0 right-0 top-full z-10 mt-1 max-h-60 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 text-sm shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+                : "menu max-h-32 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 p-2 text-sm"
+            }
           >
             {disponibles.length === 0 && (
               <li className="p-2 text-center text-sm italic text-base-content/70">

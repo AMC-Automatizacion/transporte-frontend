@@ -170,6 +170,28 @@ type SelectorPersonalProps = {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   confirmacion?: string | null;
+  /**
+   * BANDEJAS SIN TOPE (2026-09-30). Por defecto las bandejas de asignados llevan tope de alto con
+   * scroll propio (regla 14, el registro corto). Dentro del cajón de edición de P-02 —que ya
+   * desplaza— se APLANAN (sin `max-h`/scroll) para no anidar scrolls. P-01 no lo pasa: conserva el tope.
+   */
+  bandejaSinTope?: boolean;
+  /**
+   * LISTA COMPACTA DE ASIGNADOS (Fase C, 2026-09-30). SOLO para el cajón de edición de P-02. En
+   * vez de las bandejas de distintivos (P-01) o de las dos columnas de horario, el personal ya
+   * asignado se pinta como una LISTA de una columna: cada persona con su nombre, unidad·cargo, su
+   * distintivo de carga y «Sugerido», un botón «Quitar» y —cuando se editan turnos
+   * (`onCambiarHorario`)— un «Cambiar turno» que despliega dos horas en línea. Es donde el guardado
+   * es inmediato (asignar/retirar/turno son `PATCH`/`POST`/`DELETE` al vuelo), así que la cabecera
+   * lo dice en palabras. P-01 y el adicional NO lo pasan: conservan sus bandejas.
+   */
+  listaCompacta?: boolean;
+  /**
+   * SOLO en `listaCompacta`: si asignar/retirar/turno se guardan al instante (edición de P-02) o no
+   * (el adicional, cuyo personal entra con él al registrar). Gobierna el rótulo «Se guarda al
+   * instante» de la cabecera: no se pinta cuando el guardado es diferido, para no mentir (regla 6).
+   */
+  guardadoInmediato?: boolean;
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -186,12 +208,32 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   horasHorario = [],
   permiteCantidadPorPersona = false,
   onCambiarCantidad,
+  bandejaSinTope = false,
+  listaCompacta = false,
+  guardadoInmediato = false,
 }) => {
   const [busqueda, setBusqueda] = useState("");
   // Ventana de «reparto de carga»: visión global de las dos señales del formulario. 2026-09-29.
   const [verReparto, setVerReparto] = useState(false);
   // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
   const idHoras = useId();
+
+  /**
+   * LISTA COMPACTA (Fase C): qué persona tiene desplegado el editor de turno en línea, y el
+   * BORRADOR de sus dos horas. Es local para no lanzar un `PATCH` en cada tecla —el guardado del
+   * turno es una llamada al servidor—: se teclea sobre el borrador y se confirma al pulsar «Guardar
+   * turno», que es cuando se llama a `onCambiarHorario`. Solo hay un editor abierto a la vez.
+   */
+  const [turnoAbierto, setTurnoAbierto] = useState<number | null>(null);
+  const [borradorIni, setBorradorIni] = useState("");
+  const [borradorFin, setBorradorFin] = useState("");
+
+  /** Abre el editor de turno de una persona, sembrando el borrador con su horario actual. */
+  const abrirTurno = (persona: PersonaAgregada) => {
+    setTurnoAbierto(persona.funcionarioId);
+    setBorradorIni(persona.horaInicio ?? "");
+    setBorradorFin(persona.horaFin ?? "");
+  };
 
   /**
    * El reparto solo tiene sentido si el servidor calculó las señales (llegan en los candidatos).
@@ -201,6 +243,18 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     () => candidatos.some((persona) => persona.indiceCarga !== undefined),
     [candidatos],
   );
+
+  /**
+   * LISTA COMPACTA: la carga, el «Sugerido» y el cargo de una persona ya asignada viven en los
+   * `candidatos` (la persona agregada solo trae nombre y horario). Se indexan por id para pintarlos
+   * en la lista sin recorrer el arreglo en cada fila. Si alguien ya no está entre los candidatos
+   * —caso raro—, su fila se pinta sin distintivo, no con un dato inventado.
+   */
+  const infoCandidato = useMemo(() => {
+    const mapa = new Map<number, PersonaElegible>();
+    for (const persona of candidatos) mapa.set(persona.id, persona);
+    return mapa;
+  }, [candidatos]);
 
   /** Solo el formulario que lo admite (form 8) muestra la columna de cantidad por persona. */
   const conCantidad = Boolean(permiteCantidadPorPersona && onCambiarCantidad);
@@ -457,7 +511,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               Ver reparto de carga
             </button>
           )}
-          {agregadas.length > 0 && (
+          {/* En la lista compacta el conteo lo lleva su propia cabecera; aquí sobraría. */}
+          {agregadas.length > 0 && !listaCompacta && (
             <span
               aria-live="polite"
               className="badge badge-primary badge-sm"
@@ -488,8 +543,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         justas habrían pedido una altura que no está en el inventario (regla 1).
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {agregadas.length > 0 && !onCambiarHorario && (
-        <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
+      {agregadas.length > 0 && !onCambiarHorario && !listaCompacta && (
+        <div
+          className={`flex flex-wrap gap-2 ${bandejaSinTope ? "" : "max-h-32 overflow-y-auto"}`}
+        >
           {agregadas.map((persona) => (
             /*
               EL TELÉFONO SALE DEL ANCHO Y SE VA AL `title`. RN-34 lo llama dato de
@@ -565,7 +622,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         «Hora inicio y fin») y `select select-bordered select-sm` para las horas.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      {agregadas.length > 0 && onCambiarHorario && (
+      {agregadas.length > 0 && onCambiarHorario && !listaCompacta && (
         <>
           {/*
             CABECERA DE LAS DOS COLUMNAS. 2026-09-09. Sin ella no se percibía que la segunda
@@ -603,7 +660,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             ))}
           </datalist>
 
-          <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+          <div
+            className={`flex flex-col gap-1 ${bandejaSinTope ? "" : "max-h-48 overflow-y-auto"}`}
+          >
             {agregadas.map((persona) => (
               <div
                 key={persona.funcionarioId}
@@ -752,6 +811,210 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         </>
       )}
 
+      {/*
+        ═══════════════════════════════════════════════════════════════════════════════
+        LISTA COMPACTA DE ASIGNADOS (Fase C, 2026-09-30). SOLO en el cajón de edición de P-02.
+
+        En vez de las bandejas de distintivos (P-01) o de las dos columnas de horario, aquí el
+        personal ya asignado es una LISTA de una columna: cada persona con su nombre, su unidad·cargo,
+        su distintivo de carga y «Sugerido» —tomados de `candidatos` por id—, un «Quitar» y, cuando se
+        editan turnos (`onCambiarHorario`), un «Cambiar turno» que despliega dos horas en línea. Como
+        el cajón ya se desplaza, la lista NO lleva scroll propio (regla 14 solo aplica al registro
+        corto de P-01). Todas las clases son del inventario (regla 1).
+
+        EL GUARDADO ES INMEDIATO y se dice con palabras (regla 6): asignar, retirar y cambiar el turno
+        son llamadas al servidor al vuelo, así que la cabecera lleva «Se guarda al instante» y la lista
+        no tiene botón propio de guardar. El turno, en cambio, se confirma con «Guardar turno» para no
+        lanzar una llamada por cada tecla.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {listaCompacta && (
+        <>
+          {/* La cabecera cuenta los efectivos y avisa del guardado inmediato. Sin color solo. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              aria-live="polite"
+              className={`text-sm font-medium ${
+                agregadas.length === 0 ? "text-warning" : ""
+              }`}
+            >
+              {agregadas.length === 0
+                ? "Sin personal asignado"
+                : `${agregadas.length} ${
+                    agregadas.length === 1 ? "efectivo" : "efectivos"
+                  }`}
+            </span>
+            {/* El rótulo solo donde el guardado ES inmediato (edición); en el adicional mentiría. */}
+            {guardadoInmediato && (
+              <span className="badge badge-ghost badge-sm">
+                Se guarda al instante
+              </span>
+            )}
+          </div>
+
+          {/* Horas sugeridas, compartidas por los editores de turno en línea. */}
+          {onCambiarHorario && (
+            <datalist id={idHoras}>
+              {horasHorario.map((hora) => (
+                <option
+                  key={hora}
+                  value={hora}
+                >
+                  {comoHoraConMeridiano(hora)}
+                </option>
+              ))}
+            </datalist>
+          )}
+
+          {agregadas.length > 0 && (
+            <ul className="flex flex-col divide-y divide-base-200 rounded-box border border-base-300">
+              {agregadas.map((persona) => {
+                const info = infoCandidato.get(persona.funcionarioId);
+                const editandoTurno = turnoAbierto === persona.funcionarioId;
+                return (
+                  <li
+                    key={persona.funcionarioId}
+                    className="flex flex-col gap-2 px-3 py-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span
+                          className="text-sm font-medium"
+                          title={
+                            persona.telefono
+                              ? `${persona.nombre} · ${persona.telefono}`
+                              : persona.nombre
+                          }
+                        >
+                          {persona.nombre}
+                        </span>
+                        {info && (
+                          <span className="text-xs text-base-content/70">
+                            {NOMBRE_AREA[info.area]}
+                            {info.cargo ? ` · ${info.cargo}` : ""}
+                          </span>
+                        )}
+                        {info?.nivelFatiga && (
+                          <span className="mt-0.5 flex flex-wrap gap-1">
+                            <span
+                              className={`badge badge-sm ${CLASE_BADGE_FATIGA[info.nivelFatiga]}`}
+                            >
+                              {NIVEL_FATIGA[info.nivelFatiga]}
+                            </span>
+                            {info.sugerido && (
+                              <span className="badge badge-primary badge-sm">
+                                Sugerido
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {/* El turno actual, en palabras, cuando hay horas y no se está editando. */}
+                        {onCambiarHorario &&
+                          !editandoTurno &&
+                          persona.horaInicio &&
+                          persona.horaFin && (
+                            <span className="text-xs text-base-content/70">
+                              Turno {persona.horaInicio} a {persona.horaFin}
+                            </span>
+                          )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {onCambiarHorario && !editandoTurno && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={deshabilitado}
+                            onClick={() => abrirTurno(persona)}
+                          >
+                            Cambiar turno
+                          </button>
+                        )}
+                        {persona.editable !== false && (
+                          <button
+                            type="button"
+                            aria-label={`Quitar a ${persona.nombre}`}
+                            disabled={deshabilitado}
+                            {...propsRetirar(persona.funcionarioId)}
+                            className="btn btn-ghost btn-sm text-error"
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/*
+                      EDITOR DE TURNO EN LÍNEA. Se teclea sobre el borrador (o se elige de la lista) y
+                      «Guardar turno» confirma con una sola llamada al servidor. Las horas son
+                      OBLIGATORIAS (RN-66): sin las dos, el botón se apaga. Reutiliza `input
+                      input-bordered input-sm` (inventario, regla 1).
+                    */}
+                    {onCambiarHorario && editandoTurno && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          list={idHoras}
+                          aria-label={`Hora de inicio de ${persona.nombre}`}
+                          className="input input-bordered input-sm min-w-0"
+                          placeholder="Inicio…"
+                          value={borradorIni}
+                          disabled={deshabilitado}
+                          onChange={(evento) => setBorradorIni(evento.target.value)}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="text-sm text-base-content/70"
+                        >
+                          a
+                        </span>
+                        <input
+                          type="text"
+                          list={idHoras}
+                          aria-label={`Hora de fin de ${persona.nombre}`}
+                          className="input input-bordered input-sm min-w-0"
+                          placeholder="Fin…"
+                          value={borradorFin}
+                          disabled={deshabilitado}
+                          onChange={(evento) => setBorradorFin(evento.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={
+                            deshabilitado ||
+                            borradorIni.trim() === "" ||
+                            borradorFin.trim() === ""
+                          }
+                          onClick={() => {
+                            onCambiarHorario(
+                              persona.funcionarioId,
+                              borradorIni,
+                              borradorFin,
+                            );
+                            setTurnoAbierto(null);
+                          }}
+                        >
+                          Guardar turno
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={deshabilitado}
+                          onClick={() => setTurnoAbierto(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+
       {/* Caso 7 del plan: el motivo del servidor se muestra tal cual, y lo capturado en
           el resto del formulario **no se pierde**. */}
       {avisoRechazo && (
@@ -862,7 +1125,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               onClick={asignarVisibles}
               className="btn btn-sm btn-outline"
             >
-              Asignar visibles ({asignables.length})
+              {listaCompacta
+                ? `Asignar ${asignables.length} sugeridos`
+                : `Asignar visibles (${asignables.length})`}
             </button>
           )}
 
