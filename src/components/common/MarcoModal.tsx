@@ -39,8 +39,10 @@
  * que es un botón que ya está ahí. Se admite el segundo y no el primero.
  */
 
-import { useEffect, useRef, type FC, type ReactNode } from "react";
+import { useRef, type FC, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+import { usePanelAccesible } from "../../hooks/usePanelAccesible.ts";
 
 /** Anchos en uso. No se admiten otros: son los tres tamaños del sistema. */
 const ANCHOS = {
@@ -76,10 +78,6 @@ const ANCHOS = {
    */
   full: "max-w-full",
 } as const;
-
-/** Lo que el navegador considera enfocable dentro de la ventana. */
-const ENFOCABLES =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type MarcoModalProps = {
   abierto: boolean;
@@ -162,79 +160,9 @@ const MarcoModal: FC<MarcoModalProps> = ({
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
 
-  /** Quién tenía el foco antes de abrir, para devolvérselo al cerrar. */
-  const enfocadoAntes = useRef<Element | null>(null);
-
-  useEffect(() => {
-    if (!abierto) return;
-
-    enfocadoAntes.current = document.activeElement;
-
-    // La página de detrás deja de desplazarse. Sin esto, la rueda del ratón mueve la
-    // tabla que hay bajo el velo y la ventana parece flotar sobre algo que se escapa.
-    //
-    // SE BLOQUEA EL CONTENEDOR REAL, NO EL `body` (2026-09-23). En este marco el scroll vive
-    // en `<main class="app-shell-main-content">` (`overflow-y:auto`), no en el `body`; ponerle
-    // `overflow:hidden` al `body` no hacía NADA y el fondo se seguía moviendo tras el velo. Se
-    // bloquea el contenedor que de verdad desplaza (con respaldo al `body` fuera del marco).
-    //
-    // Y SE COMPENSA EL ANCHO DE SU BARRA: al ocultarla, su contenido se correría ~15px; se
-    // repone como `padding-right` para que nada salte. `offset - client` es el ancho de la barra.
-    const scroller =
-      document.querySelector<HTMLElement>(".app-shell-main-content") ??
-      document.body;
-    const anchoBarra = scroller.offsetWidth - scroller.clientWidth;
-    const desplazamiento = scroller.style.overflow;
-    const rellenoPrevio = scroller.style.paddingRight;
-    scroller.style.overflow = "hidden";
-    if (anchoBarra > 0) scroller.style.paddingRight = `${anchoBarra}px`;
-
-    // El foco entra en la ventana, salvo que algo dentro ya lo haya tomado por su cuenta
-    // —los avisos enfocan su botón con `autoFocus`, y ése es mejor destino que la tarjeta—.
-    const dentro = tarjeta.current?.contains(document.activeElement) ?? false;
-    if (!dentro) tarjeta.current?.focus();
-
-    const alPulsar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape" && onCerrar) {
-        evento.stopPropagation();
-        onCerrar();
-        return;
-      }
-
-      if (evento.key !== "Tab" || !tarjeta.current) return;
-
-      // La trampa de foco: el tabulador da la vuelta dentro de la ventana en lugar de
-      // salirse a los controles que quedan bajo el velo.
-      const enfocables =
-        tarjeta.current.querySelectorAll<HTMLElement>(ENFOCABLES);
-      if (enfocables.length === 0) return;
-
-      const primero = enfocables[0];
-      const ultimo = enfocables[enfocables.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primero) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primero.focus();
-      }
-    };
-
-    document.addEventListener("keydown", alPulsar);
-
-    return () => {
-      document.removeEventListener("keydown", alPulsar);
-      scroller.style.overflow = desplazamiento;
-      scroller.style.paddingRight = rellenoPrevio;
-
-      // El foco vuelve a donde estaba. Sin esto queda en el `<body>` y el siguiente
-      // tabulador empieza desde el principio de la página.
-      if (enfocadoAntes.current instanceof HTMLElement) {
-        enfocadoAntes.current.focus();
-      }
-    };
-  }, [abierto, onCerrar]);
+  // Foco atrapado, Escape, devolución de foco y bloqueo del fondo: la mecánica común a toda ventana
+  // superpuesta, extraída para que el cajón (`DrawerLateral`) no la duplique.
+  usePanelAccesible(abierto, onCerrar, tarjeta);
 
   if (!abierto) return null;
 

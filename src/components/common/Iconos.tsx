@@ -41,10 +41,12 @@
  */
 
 import {
+  faArrowLeft,
   faBell,
   faBan,
   faCalendarDays,
   faCarSide,
+  faCheck,
   faCircleQuestion,
   faClock,
   faEllipsisVertical,
@@ -54,6 +56,7 @@ import {
   faGear,
   faListCheck,
   faListUl,
+  faMagnifyingGlass,
   faMoon,
   faPenToSquare,
   faPlus,
@@ -71,6 +74,7 @@ import {
   faUserShield,
   faUsers,
   faVanShuttle,
+  faXmark,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -166,6 +170,15 @@ const ACCIONES = {
   activar: faRotateLeft,
   /** El «+» del alta de un valor de catálogo. */
   agregar: faPlus,
+  /*
+   * Los cuatro del rediseño de P-07 (cajón + stepper), 2026-09-30. Cada uno acompaña un control
+   * con su rótulo o nombre accesible (regla 13): el aspa del cajón, la lupa del buscador, el check
+   * del paso hecho en el stepper y la flecha de «Atrás».
+   */
+  cerrar: faXmark,
+  buscar: faMagnifyingGlass,
+  check: faCheck,
+  atras: faArrowLeft,
 } as const;
 
 /*

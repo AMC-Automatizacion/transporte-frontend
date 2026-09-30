@@ -15,22 +15,23 @@
  * información cuyo filtrado originó este proyecto.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * SE CONSULTAN LOS ROLES DE AUTH TAMBIÉN, y no es un adorno: sirve para avisar cuando el
- * rol elegido no tiene ningún rol de Transporte en Auth. Hoy le pasa a Funcionario, y
- * significa que esa persona **no podrá entrar** por mucho que la cuenta exista. Sin este
- * aviso, el alta parecería correcta y el problema aparecería cuando esa persona lo
- * intentara.
+ * EL ALTA Y LA EDICIÓN VIVEN EN EL CAJÓN COMPARTIDO (2026-09-30). El alta empieza en el
+ * paso 1 (buscar en el directorio de Auth) y sigue en el paso 2 (completar la cuenta); la
+ * edición abre directo en el paso 2. Es la misma ventana que P-07, con otro vocabulario
+ * (`PARA_CUENTA`) y otro paso 2. `ModalDirectorioAuth` y `ModalUsuario` se retiraron.
+ *
+ * SE CONSULTAN LOS ROLES DE AUTH TAMBIÉN, y no es un adorno: avisa cuando el rol elegido no
+ * tiene ningún rol de Transporte en Auth. Sin ese aviso, el alta parecería correcta y la
+ * persona descubriría que no puede entrar cuando lo intentara.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
-import ModalUsuario, {
-  type PrecargaCuenta,
-} from "../components/administracion/ModalUsuario.tsx";
-import ModalDirectorioAuth from "../components/personal/ModalDirectorioAuth.tsx";
-import { PARA_CUENTA } from "../components/personal/propositoDirectorio.ts";
+import DrawerFlujoCuenta, {
+  type DatosCuenta,
+} from "../components/administracion/DrawerFlujoCuenta.tsx";
 import TablaUsuarios from "../components/administracion/TablaUsuarios.tsx";
 import type { RolDepartamental } from "../config/env.ts";
 import type { FilaDirectorio } from "../interfaces/DirectorioAuth.ts";
@@ -41,8 +42,8 @@ import { UsuariosCuadroService } from "../services/usuariosCuadro.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 
-/** Estado del modal: cerrado, alta, o edición de una cuenta concreta. */
-type Edicion =
+/** Estado del cajón: cerrado, alta, o edición de una cuenta concreta. */
+type Flujo =
   | { modo: "alta" }
   | { modo: "edicion"; usuario: UsuarioCuadro }
   | null;
@@ -55,39 +56,22 @@ const AdminUsuariosPage = () => {
   const [rolesSinAcceso, setRolesSinAcceso] = useState<RolDepartamental[]>([]);
   const [cargando, setCargando] = useState(true);
 
-  const [edicion, setEdicion] = useState<Edicion>(null);
+  const [flujo, setFlujo] = useState<Flujo>(null);
   const [guardando, setGuardando] = useState(false);
   const [avisoModal, setAvisoModal] = useState<string | null>(null);
 
   const [porDesactivar, setPorDesactivar] = useState<UsuarioCuadro | null>(null);
 
   /**
-   * ═══════════════════════════════════════════════════════════════════════════════
-   * EL ALTA EMPIEZA EN EL DIRECTORIO DE AUTH. 2026-09-01.
-   *
-   * Hasta hoy se tecleaban correo, nombre y **usuario de Auth** a mano. Ese último es la
-   * llave del canje —`usua_identificador_ad` **es** el `username` de Auth— y el servidor
-   * nunca lo contrasta contra Auth: solo comprueba que no lo ocupe otra cuenta local.
-   * Escribirlo mal producía una cuenta que se guardaba sin problema y que **no podía
-   * entrar**, y el fallo aparecía días después sin pista de dónde estaba el error.
-   *
-   * Elegir del directorio cierra ese hueco por construcción: el usuario ya no se teclea,
-   * viene de Auth. Es el mismo recorrido que P-07 hace con las fichas desde el 24-AGO, con
-   * la misma ventana y otro vocabulario.
-   *
-   * NO SE CONSULTA AL ENTRAR, sino al pulsar «Nueva cuenta». Cuesta una llamada a otro
-   * sistema —hasta cinco segundos— y quien entra a corregir un rol no tiene por qué
-   * pagarla.
-   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL ALTA EMPIEZA EN EL DIRECTORIO DE AUTH, que NO se consulta al entrar sino al pulsar
+   * «Nueva cuenta»: cuesta una llamada a otro sistema —hasta cinco segundos— y quien entra a
+   * corregir un rol no tiene por qué pagarla.
    */
-  const [eligiendoDeAuth, setEligiendoDeAuth] = useState(false);
   const [directorio, setDirectorio] = useState<FilaDirectorio[]>([]);
   const [cargandoDirectorio, setCargandoDirectorio] = useState(false);
   /** Que Auth no esté es un **estado**, no un error de la petición. */
   const [directorioDisponible, setDirectorioDisponible] = useState(true);
   const [motivoDirectorio, setMotivoDirectorio] = useState<string | null>(null);
-  /** Lo que Auth sabe de la persona elegida. `null` en un alta a mano. */
-  const [precarga, setPrecarga] = useState<PrecargaCuenta | null>(null);
 
   const cargarDirectorio = useCallback(async () => {
     setCargandoDirectorio(true);
@@ -109,14 +93,12 @@ const AdminUsuariosPage = () => {
     }
   }, []);
 
-  /** «Nueva cuenta» abre el directorio; la ficha en blanco es la salida de abajo. */
-  const abrirDirectorio = useCallback(() => {
+  /** «Nueva cuenta» abre el cajón en el paso 1 y pide el directorio. */
+  const abrirAlta = useCallback(() => {
     setAvisoModal(null);
-    setPrecarga(null);
-    setEligiendoDeAuth(true);
+    setFlujo({ modo: "alta" });
     void cargarDirectorio();
   }, [cargarDirectorio]);
-
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
@@ -127,8 +109,8 @@ const AdminUsuariosPage = () => {
     setCargando(true);
 
     try {
-      // Las dos a la vez: la segunda solo alimenta el aviso del modal, así que un fallo
-      // suyo no debe impedir administrar cuentas. Por eso se resuelve aparte.
+      // Las dos a la vez: la segunda solo alimenta el aviso del cajón, así que un fallo suyo
+      // no debe impedir administrar cuentas. Por eso se resuelve aparte.
       const [lista, panorama] = await Promise.all([
         UsuariosCuadroService.listar(),
         RolesAuthService.consultar().catch(() => null),
@@ -151,21 +133,14 @@ const AdminUsuariosPage = () => {
   }, [cargar]);
 
   const guardar = useCallback(
-    async (datos: {
-      correo: string;
-      nombre: string;
-      roles: RolDepartamental[];
-      identificadorAd: string | null;
-      funcionarioCedula: string | null;
-      activo: boolean;
-    }) => {
-      if (!edicion) return;
+    async (datos: DatosCuenta) => {
+      if (!flujo) return;
 
       setGuardando(true);
       setAvisoModal(null);
 
       try {
-        if (edicion.modo === "alta") {
+        if (flujo.modo === "alta") {
           const creada = await UsuariosCuadroService.crear({
             correo: datos.correo,
             nombre: datos.nombre,
@@ -181,7 +156,7 @@ const AdminUsuariosPage = () => {
           );
         } else {
           const actualizada = await UsuariosCuadroService.actualizar(
-            edicion.usuario.id,
+            flujo.usuario.id,
             {
               nombre: datos.nombre,
               roles: datos.roles,
@@ -196,7 +171,7 @@ const AdminUsuariosPage = () => {
           );
         }
 
-        setEdicion(null);
+        setFlujo(null);
         await cargar();
       } catch (fallo: unknown) {
         setAvisoModal(presentarError(fallo).mensaje);
@@ -204,7 +179,7 @@ const AdminUsuariosPage = () => {
         setGuardando(false);
       }
     },
-    [cargar, edicion],
+    [cargar, flujo],
   );
 
   const desactivar = useCallback(async () => {
@@ -241,9 +216,7 @@ const AdminUsuariosPage = () => {
         <p className="page-heading-kicker font-semibold uppercase">
           Administración
         </p>
-        <h1 className="page-heading-title">
-          Cuentas del cuadro
-        </h1>
+        <h1 className="page-heading-title">Cuentas del cuadro</h1>
         <p className="page-heading-subtitle text-sm">
           Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la
           identidad; esta lista decide el perfil dentro del módulo.
@@ -284,7 +257,7 @@ const AdminUsuariosPage = () => {
             <button
               type="button"
               className="btn btn-primary btn-xs"
-              onClick={abrirDirectorio}
+              onClick={abrirAlta}
               disabled={cargando || guardando}
             >
               Nueva cuenta
@@ -305,7 +278,7 @@ const AdminUsuariosPage = () => {
             cargando={cargando}
             procesando={guardando}
             onEditar={(usuario) => {
-              setEdicion({ modo: "edicion", usuario });
+              setFlujo({ modo: "edicion", usuario });
               setAvisoModal(null);
             }}
             onDesactivar={setPorDesactivar}
@@ -314,78 +287,37 @@ const AdminUsuariosPage = () => {
       </div>
 
       {/*
-        LA MISMA VENTANA QUE P-07, CON OTRO VOCABULARIO. Ver `PropositoDirectorio`.
-
-        `PARA_CUENTA` cambia lo que se busca —quien no tiene **cuenta**, no quien no tiene
-        ficha—, los rótulos y el impedimento: aquí lo que hace falta es el **usuario de
-        Auth**, no la cédula. La cédula solo enlaza con la ficha, y en una cuenta es
-        opcional: quien administra no sale a operativos.
+        LA MISMA VENTANA QUE P-07, CON OTRO VOCABULARIO. Ver `PropositoDirectorio`. `PARA_CUENTA`
+        cambia lo que se busca —quien no tiene **cuenta**—, los rótulos y el impedimento: aquí la
+        llave es el **usuario de Auth**, no la cédula.
       */}
-      <ModalDirectorioAuth
-        abierto={eligiendoDeAuth}
-        proposito={PARA_CUENTA}
-        personas={directorio}
+      <DrawerFlujoCuenta
+        // El `key` REMONTA el cajón al cambiar de flujo (alta / editar a alguien): así reinicia su
+        // estado desde los inicializadores, sin un efecto que llame a `setState`.
+        key={
+          flujo
+            ? flujo.modo === "edicion"
+              ? `ed-${flujo.usuario.id}`
+              : "alta"
+            : "cerrado"
+        }
+        abierto={flujo !== null}
+        modo={flujo?.modo ?? "alta"}
+        usuarioEdicion={flujo?.modo === "edicion" ? flujo.usuario : null}
+        filas={directorio}
         disponible={directorioDisponible}
         motivo={motivoDirectorio}
         cargando={cargandoDirectorio}
-        procesando={guardando}
-        onElegir={(fila) => {
-          /*
-            SE PRECARGA LO QUE AUTH SABE, Y NADA MÁS. Los roles no salen de aquí: los de
-            Auth son cadenas de otro subsistema —`(Cuadro de Colores) Administrador`— y
-            traducirlas a `RolDepartamental` sería adivinar. Quien administra los elige.
-          */
-          /*
-            ═══════════════════════════════════════════════════════════════════════
-            LA CÉDULA SOLO SE PRECARGA SI ESA PERSONA YA TIENE FICHA. Corregido el
-            2026-09-01, el mismo día que se introdujo.
-
-            El campo **no es un dato de la persona**: es el enlace a una ficha de
-            `t_funcionario`, y el servidor lo resuelve por cédula. Precargarlo con la
-            cédula de Auth sin más hacía que el alta de cualquiera que no estuviera
-            fichado —que es la mayoría del directorio— muriera con «No hay ninguna
-            ficha de personal con la cédula…».
-
-            Y ese rechazo es correcto: quien administra o dirige **no sale a
-            operativos** y no tiene por qué tener ficha. Lo que estaba mal era
-            proponer un enlace que no existe.
-
-            Vacío, el campo queda como estaba antes del directorio: opcional, y con su
-            etiqueta explicando que dejarlo así es una respuesta válida.
-            ═══════════════════════════════════════════════════════════════════════
-          */
-          setPrecarga({
-            identificadorAd: fila.usuario,
-            correo: fila.correo,
-            nombre: fila.nombre,
-            cedula: fila.ficha ? fila.cedula : "",
-          });
-          setEligiendoDeAuth(false);
-          setEdicion({ modo: "alta" });
-        }}
-        onRegistrarAMano={() => {
-          setPrecarga(null);
-          setEligiendoDeAuth(false);
-          setEdicion({ modo: "alta" });
-        }}
         onActualizar={() => void cargarDirectorio()}
-        onCerrar={() => setEligiendoDeAuth(false)}
+        rolesSinAcceso={rolesSinAcceso}
+        guardando={guardando}
+        aviso={avisoModal}
+        onGuardar={(datos) => void guardar(datos)}
+        onCerrar={() => {
+          setFlujo(null);
+          setAvisoModal(null);
+        }}
       />
-
-      {edicion && (
-        <ModalUsuario
-          // Cambiar de cuenta vuelve a montar el modal: los valores de la anterior no
-          // sobreviven bajo el nombre de la siguiente.
-          key={edicion.modo === "alta" ? "alta" : edicion.usuario.id}
-          usuario={edicion.modo === "alta" ? null : edicion.usuario}
-          guardando={guardando}
-          aviso={avisoModal}
-          precarga={edicion.modo === "alta" ? precarga : null}
-          rolesSinAcceso={rolesSinAcceso}
-          onGuardar={(datos) => void guardar(datos)}
-          onCancelar={() => setEdicion(null)}
-        />
-      )}
 
       {porDesactivar && (
         <ModalConfirmacion

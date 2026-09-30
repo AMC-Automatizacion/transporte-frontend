@@ -84,7 +84,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
       ancho="lg"
       onCerrar={guardando ? undefined : onCancelar}
       /*
-        CABECERA INSTITUCIONAL, como el resto de los modales (p. ej. `ModalFuncionario`).
+        CABECERA INSTITUCIONAL, como el resto de los modales institucionales.
         Antes esta ventana no pasaba `titulo`, así que caía en la tarjeta blanca plana y
         repetía el título en un `<h3>` del cuerpo: no se reconocía como las demás.
       */

@@ -154,7 +154,7 @@ export const CampoEnvoltura: React.FC<EnvolturaProps> = ({
       // `.label` de daisyUI es `white-space: nowrap`: un mensaje largo de Yup no envolvía
       // y desbordaba el modal en pantallas angostas. `whitespace-normal` en el rótulo y
       // `min-w-0` en el hijo lo devuelven al flujo (§2.2, mismo remedio que las casillas de
-      // rol de ModalUsuario).
+      // rol del formulario de cuenta).
       <div className="label whitespace-normal">
         <span
           id={`${id}-error`}

@@ -24,6 +24,7 @@ import type {
   Disponibilidad,
   EstadoDisponibilidad,
   Funcionario,
+  MotivoBaja,
   NivelEquidad,
   NivelFatiga,
   PersonaElegible,
@@ -65,6 +66,17 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
   NOMBRAMIENTO: "Nombramiento",
   OCASIONAL: "Ocasional",
+};
+
+/**
+ * MOTIVO DE LA BAJA en palabras (2026-09-30). El servidor guarda el código; la pantalla lo ofrece y
+ * lo muestra así. «Otro» exige un detalle escrito (lo valida el modal de baja).
+ */
+export const NOMBRE_MOTIVO_BAJA: Record<MotivoBaja, string> = {
+  FIN_CONTRATO: "Fin de contrato",
+  RENUNCIA: "Renuncia",
+  TRASLADO: "Traslado",
+  OTRO: "Otro",
 };
 
 /**

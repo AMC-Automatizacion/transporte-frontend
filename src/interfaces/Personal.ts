@@ -18,6 +18,18 @@ import type { RolDepartamental } from "../config/env";
 
 export type TipoContrato = "NOMBRAMIENTO" | "OCASIONAL";
 
+/**
+ * Motivo de la baja lógica (2026-09-30). Códigos fijos que reconoce el servidor; «OTRO» exige un
+ * detalle escrito. El nombre legible lo pone `NOMBRE_MOTIVO_BAJA` (regla 6).
+ */
+export type MotivoBaja = "FIN_CONTRATO" | "RENUNCIA" | "TRASLADO" | "OTRO";
+
+/** Cuerpo de `DELETE /administracion/personal/:id`: el motivo y, solo con «OTRO», su detalle. */
+export interface BajaFuncionario {
+  motivo: MotivoBaja;
+  detalle?: string;
+}
+
 export type EstadoDisponibilidad =
   | "DISPONIBLE"
   | "VACACIONES"
