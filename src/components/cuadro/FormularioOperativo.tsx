@@ -541,6 +541,14 @@ type FormularioOperativoProps = {
    */
   enCajon?: boolean;
   /**
+   * SOLO los SELECTORES flotantes (2026-10-01), SIN el reflujo a una columna ni la lista compacta.
+   * Activa la variante `flotante` de Zonales, Instituciones y Tipo de control —chips con texto
+   * completo y desplegable `absolute`, en vez de la lista con scroll dentro del flujo— manteniendo
+   * el layout de dos columnas de P-01 y el Punto/los rótulos como están. `enCajon` ya los activa
+   * por su cuenta; esto es para usarlos en la ventana principal sin lo demás del cajón.
+   */
+  selectoresFlotantes?: boolean;
+  /**
    * Si el personal se guarda AL INSTANTE (edición de P-02) o entra al registrar (alta, adicional).
    * Solo cambia el rótulo «Se guarda al instante» de la lista compacta del cajón. Por omisión no.
    */
@@ -582,6 +590,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   ocultarAcciones = false,
   bandejaSinTope = false,
   enCajon = false,
+  selectoresFlotantes = false,
   personalInmediato = false,
 }) => (
   <Formik<ValoresOperativo>
@@ -780,6 +789,8 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 <SelectorZonalPunto
                   renderTipo={false}
                   enCajon={enCajon}
+                  zonalesFlotante={enCajon || selectoresFlotantes}
+                  tiposFlotante={enCajon || selectoresFlotantes}
                   zonales={catalogos?.zonales ?? []}
                   zonalesSeleccionadas={values.zonalesIds}
                   onZonalesChange={(ids) => {
@@ -894,7 +905,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     etiquetaCorta={siglaDeInstitucion}
                     etiquetaLarga={nombreDeInstitucion}
                     marcador="Escriba para buscar una institución…"
-                    flotante={enCajon}
+                    flotante={enCajon || selectoresFlotantes}
                     deshabilitado={bloqueado || soloPersonal}
                     error={
                       touched.institucionesIds && errors.institucionesIds
@@ -907,6 +918,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 {/* TIPO DE CONTROL · a la derecha de Instituciones. */}
                 <SelectorTipoControl
                   enCajon={enCajon}
+                  tiposFlotante={enCajon || selectoresFlotantes}
                   tiposControl={catalogos?.tiposControl ?? []}
                   tipoSeleccionado={values.tipoControl}
                   onTipoChange={(valor) => {

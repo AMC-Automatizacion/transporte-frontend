@@ -139,6 +139,13 @@ type SelectorZonalPuntoProps = {
    * wrap; punto/tipo con la opción «Otro…» (en vez de «ADICIONALES…»). Por omisión, P-01 no cambia.
    */
   enCajon?: boolean;
+  /**
+   * Solo los selectores flotantes (2026-10-01), sin el «Otro…» ni el resto del cajón: `zonalesFlotante`
+   * activa la variante `flotante` de los chips de zonales; `tiposFlotante` la del tipo interno (cuando
+   * `renderTipo`). Se usan en la ventana principal (P-01) para igualar el aspecto del cajón sin lo demás.
+   */
+  zonalesFlotante?: boolean;
+  tiposFlotante?: boolean;
 };
 
 const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
@@ -168,6 +175,8 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   errores,
   renderTipo = true,
   enCajon = false,
+  zonalesFlotante = false,
+  tiposFlotante = false,
 }) => {
   // Formulario en línea para agregar un punto al catálogo (Unidad de Operativos).
   const [agregando, setAgregando] = useState(false);
@@ -225,7 +234,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       etiquetaCorta={nombreDeZonal}
       etiquetaLarga={nombreDeZonal}
       marcador="Buscar zonal…"
-      flotante={enCajon}
+      flotante={zonalesFlotante || enCajon}
       deshabilitado={deshabilitado}
       error={errores.zonal}
     />
@@ -434,6 +443,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
     {renderTipo && (
       <SelectorTipoControl
         enCajon={enCajon}
+        tiposFlotante={tiposFlotante || enCajon}
         tiposControl={tiposControl}
         tipoSeleccionado={tipoSeleccionado}
         onTipoChange={onTipoChange}

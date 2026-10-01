@@ -1807,6 +1807,13 @@ const CuadroRegistroPage = () => {
                   <FormularioOperativo
                     refFormik={formularioRef}
                     /*
+                      ESTILO FLOTANTE DE LOS SELECTORES (2026-10-01). La ventana principal de
+                      registro hereda el desplegable flotante + chips de Zonales, Instituciones y
+                      Tipo de control del cajón lateral, SIN su reflujo a una columna ni las
+                      etiquetas «Otro…»: solo el aspecto flotante.
+                    */
+                    selectoresFlotantes
+                    /*
                       SOLO EN ALTA SE CONSERVA LA CAPTURA. En edición la captura está
                       apartada en `borrador` y a salvo; persistir lo que se teclea sobre
                       un operativo que se corrige no es lo que se pidió.

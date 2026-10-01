@@ -44,6 +44,12 @@ type SelectorTipoControlProps = {
   errorTipoLibre?: string;
   /** Variante en el cajón de edición (2026-09-30): desplegable flotante y opción «Otro…». */
   enCajon?: boolean;
+  /**
+   * Solo el desplegable flotante de los chips, sin la opción «Otro…» ni el resto de la
+   * variante de cajón. Lo usa la ventana principal de registro (P-01) para heredar el
+   * estilo flotante del cajón sin su reflujo a una columna. 2026-10-01.
+   */
+  tiposFlotante?: boolean;
 };
 
 const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
@@ -60,6 +66,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   errorTipoControl,
   errorTipoLibre,
   enCajon = false,
+  tiposFlotante = false,
 }) => (
   <div className="form-control w-full">
     {tipoMultiple ? (
@@ -81,7 +88,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           etiquetaCorta={nombreDeTipo}
           etiquetaLarga={nombreDeTipo}
           marcador="Escriba para buscar un tipo de control…"
-          flotante={enCajon}
+          flotante={tiposFlotante || enCajon}
           deshabilitado={deshabilitado}
           error={errorTipoControl ?? null}
         />
