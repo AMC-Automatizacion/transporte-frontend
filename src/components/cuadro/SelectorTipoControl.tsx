@@ -89,10 +89,29 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           etiquetaLarga={nombreDeTipo}
           marcador="Escriba para buscar un tipo de control…"
           flotante={tiposFlotante || enCajon}
+          cajaUnica={enCajon}
+          /*
+            EN EL CAJÓN, EL «OTRO» LIBRE SE INTEGRA EN EL COMBOBOX (2026-10-01): si lo tecleado no
+            coincide con un tipo del catálogo, el desplegable ofrece «+ Agregar … como otro tipo»
+            (o «Reemplazar…»), y el libre se pinta como chip «OTRO ·». Así desaparece el campo
+            separado «Otro tipo (adicional)», que queda SOLO en P-01 (fuera del cajón).
+          */
+          valorLibre={enCajon && capturaLibreTipo ? tipoLibre : undefined}
+          onValorLibre={
+            enCajon && capturaLibreTipo ? onTipoLibreChange : undefined
+          }
           deshabilitado={deshabilitado}
           error={errorTipoControl ?? null}
         />
-        {capturaLibreTipo && (
+        {/* Ayuda del «otro tipo» integrado (solo en el cajón). */}
+        {enCajon && capturaLibreTipo && (
+          <p className="mt-1 text-xs text-base-content/80">
+            Si no encuentra el tipo, escríbalo y elija «Agregar como otro tipo».
+          </p>
+        )}
+        {/* CAMPO SEPARADO «Otro tipo (adicional)»: SOLO fuera del cajón (P-01). En el cajón se
+            integró en el combobox de arriba. */}
+        {capturaLibreTipo && !enCajon && (
           <>
             <label
               className="label mt-2"

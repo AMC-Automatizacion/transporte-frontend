@@ -88,8 +88,8 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
   it("cuenta los efectivos y avisa del guardado inmediato", () => {
     pintar();
 
-    expect(screen.getByText("1 efectivo")).toBeInTheDocument();
-    expect(screen.getByText("Se guarda al instante")).toBeInTheDocument();
+    expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
+    expect(screen.getByText(/Se guarda al instante/)).toBeInTheDocument();
     // El distintivo de carga y «Sugerido» salen de los candidatos por id.
     expect(screen.getByText("Carga baja")).toBeInTheDocument();
   });
@@ -97,17 +97,48 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
   it("sin guardado inmediato (adicional) NO promete «Se guarda al instante»", () => {
     pintar({ guardadoInmediato: false });
 
-    expect(screen.getByText("1 efectivo")).toBeInTheDocument();
-    expect(screen.queryByText("Se guarda al instante")).toBeNull();
+    expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
+    expect(screen.queryByText(/Se guarda al instante/)).toBeNull();
   });
 
-  it("«Asignar visibles» se rotula como sugeridos en la lista compacta", () => {
+  it("el botón de lista se rotula «Completar con N de menor carga» (no «N sugeridos»)", () => {
     pintar();
 
-    // Solo BAUTISTA (id 2) queda disponible y es elegible.
+    // Solo BAUTISTA (id 2) queda disponible y es elegible: el botón agrega a los elegibles visibles,
+    // no solo a los marcados «Sugerido», así que se rotula por lo que de verdad hace.
     expect(
-      screen.getByRole("button", { name: "Asignar 1 sugeridos" }),
+      screen.getByRole("button", { name: "Completar con 1 de menor carga" }),
     ).toBeInTheDocument();
+  });
+
+  it("el contador único cambia de color según haya personal o no", () => {
+    // Con gente: verde (text-success).
+    const { unmount } = pintar();
+    expect(screen.getByText("1 de 2 efectivos")).toHaveClass("text-success");
+    unmount();
+
+    // Sin gente: naranja (text-warning) y «0 de N efectivos».
+    pintar({ agregadas: [] });
+    const vacio = screen.getByText("0 de 2 efectivos");
+    expect(vacio).toHaveClass("text-warning");
+  });
+
+  it("«Quitar todos» pide confirmación y retira a todos al confirmar", async () => {
+    const onRetirar = vi.fn();
+    pintar({ onRetirar });
+
+    // Abre la confirmación (no retira todavía).
+    await userEvent.click(
+      screen.getByRole("button", { name: "Quitar todos (1)" }),
+    );
+    expect(onRetirar).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/¿Quitar a los 1 asignados\?/),
+    ).toBeInTheDocument();
+
+    // Confirmar retira a cada asignado.
+    await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    expect(onRetirar).toHaveBeenCalledWith(1);
   });
 
   it("«Cambiar turno» despliega las horas y «Guardar turno» las envía", async () => {
@@ -176,5 +207,86 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(
       within(lista).getByRole("button", { name: "Quitar a YUNDA JESSICA" }),
     ).toBeInTheDocument();
+  });
+
+  it("en el cajón, «Ver reparto de carga» abre una VISTA (no un drawer) con «← Volver al operativo»", async () => {
+    const usuario = userEvent.setup();
+    // Con señales de carga aparece el botón del reparto.
+    const conCarga: PersonaElegible[] = CANDIDATOS.map((persona, indice) => ({
+      ...persona,
+      indiceCarga: indice === 0 ? 20 : 5,
+      cuotaJusta: 12,
+      desviacionCarga: indice === 0 ? 8 : -7,
+      nivelEquidad: indice === 0 ? "ENCIMA" : "DEBAJO",
+    }));
+    pintar({ candidatos: conCarga, repartoEnCajon: true });
+
+    await usuario.click(
+      screen.getByRole("button", { name: "Ver reparto de carga" }),
+    );
+
+    // Es una VISTA dentro del cajón, no un diálogo aparte.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Cuota justa")).toBeInTheDocument();
+    const volver = screen.getByRole("button", {
+      name: "← Volver al operativo",
+    });
+
+    // «← Volver» regresa al selector (reaparece su buscador).
+    await usuario.click(volver);
+    expect(
+      screen.getByPlaceholderText(/Buscar por apellido/),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra los candidatos en grilla de 2 columnas (md:grid-cols-2)", () => {
+    const { container } = pintar();
+    expect(container.querySelector(".md\\:grid-cols-2")).not.toBeNull();
+  });
+
+  it("oculta las pestañas de unidad cuando todo el personal es de la misma unidad", () => {
+    // Los dos candidatos son de INSTRUCCION: una sola unidad, así que no hay pestañas.
+    pintar();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("muestra las pestañas de unidad cuando hay más de una", () => {
+    const dosUnidades: PersonaElegible[] = [
+      { ...CANDIDATOS[1] },
+      {
+        id: 3,
+        apellidos: "RIVERA",
+        nombres: "ANA",
+        area: "OPERATIVOS",
+        cargo: "Agente",
+        elegible: true,
+        motivo: null,
+      },
+    ];
+    pintar({ candidatos: dosUnidades, agregadas: [] });
+    expect(screen.getAllByRole("tab").length).toBeGreaterThan(1);
+  });
+
+  it("al cerrar el reparto (P-01) el foco vuelve al botón «Ver reparto de carga»", async () => {
+    const usuario = userEvent.setup();
+    const conCarga: PersonaElegible[] = CANDIDATOS.map((persona, indice) => ({
+      ...persona,
+      indiceCarga: indice === 0 ? 20 : 5,
+      cuotaJusta: 12,
+      nivelEquidad: indice === 0 ? "ENCIMA" : "DEBAJO",
+    }));
+    // Alta de P-01: fuera del cajón, el reparto abre en DrawerLateral con «Listo».
+    pintar({
+      candidatos: conCarga,
+      repartoEnCajon: false,
+      horarioInline: true,
+      guardadoInmediato: false,
+    });
+
+    const boton = screen.getByRole("button", { name: "Ver reparto de carga" });
+    await usuario.click(boton);
+    // Se cierra con «Listo»; el foco vuelve al botón (usePanelAccesible lo devuelve).
+    await usuario.click(screen.getByRole("button", { name: "Listo" }));
+    expect(document.activeElement).toBe(boton);
   });
 });

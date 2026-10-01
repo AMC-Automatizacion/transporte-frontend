@@ -107,6 +107,12 @@ type PanelEdicionOperativoProps = {
    * `bandejaSinTope` aplana las bandejas de personal. Por omisión (uso en línea de P-01) nada cambia.
    */
   sinMarco?: boolean;
+  /**
+   * ¿El personal se guarda al instante? (2026-10-01). Por omisión true (conducta de P-02 hasta hoy y
+   * del aporte). En la edición DIFERIDA del operativo propio la página lo pasa false: el personal se
+   * acumula y se aplica al «Guardar cambios», así que se apaga el rótulo «Se guarda al instante».
+   */
+  personalInmediato?: boolean;
   /** Reflujo a 1 columna dentro del cajón (`max-w-2xl`). Se pasa al formulario. */
   enCajon?: boolean;
   idForm?: string;
@@ -142,6 +148,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   onGuardar,
   onCancelar,
   sinMarco = false,
+  personalInmediato = true,
   enCajon = false,
   idForm,
   ocultarAcciones = false,
@@ -272,9 +279,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           guardando={guardando}
           onGuardar={onGuardar}
           enCajon={enCajon}
-          // En P-02 el personal se guarda al instante (asignar/retirar/turno son al vuelo), a
-          // diferencia del adicional; gobierna el rótulo «Se guarda al instante» de la lista compacta.
-          personalInmediato
+          // Gobierna el rótulo «Se guarda al instante» de la lista compacta. En el aporte el
+          // personal es inmediato; en la edición diferida del operativo propio, false.
+          personalInmediato={personalInmediato}
           idForm={idForm}
           ocultarAcciones={ocultarAcciones}
           bandejaSinTope={bandejaSinTope}

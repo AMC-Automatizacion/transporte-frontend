@@ -214,36 +214,70 @@ describe("Fase B · el tipo de control en el cajón", () => {
   });
 
   /**
-   * ES LA QUE PROTEGE EL PAYLOAD DE LOS NUEVE. Todos usan `tipoMultiple`, y ahí el adicional
-   * libre (`tipoLibre`, RN-20) NO es una opción del desplegable: es un campo aparte que
-   * convive con los chips. El rediseño del cajón no lo quita.
+   * ES LA QUE PROTEGE EL PAYLOAD DE LOS NUEVE. Todos usan `tipoMultiple`. Desde el 2026-10-01 el
+   * «otro tipo» (`tipoLibre`, RN-20) YA NO es un campo aparte en el cajón: se integra en el
+   * combobox —«+ Agregar … como otro tipo»— y se pinta como chip «OTRO ·». El contrato no cambia:
+   * el libre sigue viajando por `tipoLibre` y los del catálogo por `tiposControlIds`.
    */
-  it("selección múltiple: conserva el adicional libre (`tipoLibre`) junto a los chips", async () => {
+  it("selección múltiple en el cajón: el «otro tipo» se integra en el combobox", async () => {
+    const onTipoLibreChange = vi.fn();
+    const onTiposChange = vi.fn();
+    render(
+      <SelectorTipoControl
+        {...propiedadesTipo}
+        tipoMultiple
+        onTipoLibreChange={onTipoLibreChange}
+        onTiposChange={onTiposChange}
+        capturaLibreTipo
+        enCajon
+      />,
+    );
+
+    // Ya NO hay un campo separado «Tipo de control adicional»: se integró en el combobox.
+    expect(screen.queryByLabelText("Tipo de control adicional")).toBeNull();
+
+    const combo = screen.getByRole("combobox", { name: /^Tipo de control/ });
+
+    // Un texto que NO coincide ofrece «+ Agregar … como otro tipo», que alimenta `tipoLibre`.
+    await userEvent.type(combo, "Patrullaje mixto");
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Agregar «Patrullaje mixto» como otro tipo/,
+      }),
+    );
+    expect(onTipoLibreChange).toHaveBeenCalledWith("Patrullaje mixto");
+
+    // Una coincidencia EXACTA (sin tildes ni mayúsculas) elige la opción del catálogo, no crea.
+    await userEvent.type(combo, "control de ventas{enter}");
+    expect(onTiposChange).toHaveBeenCalledWith([30]);
+  });
+
+  it("el «otro tipo» ya existente se ofrece REEMPLAZAR, no agregar otro", async () => {
     const onTipoLibreChange = vi.fn();
     render(
       <SelectorTipoControl
         {...propiedadesTipo}
         tipoMultiple
+        tipoLibre="Patrullaje mixto"
         onTipoLibreChange={onTipoLibreChange}
         capturaLibreTipo
         enCajon
       />,
     );
 
-    // El campo del adicional libre sigue presente, y escribir en él alimenta `tipoLibre`.
-    await userEvent.type(
-      screen.getByLabelText("Tipo de control adicional"),
-      "Z",
-    );
-    expect(onTipoLibreChange).toHaveBeenCalledWith("Z");
+    // El libre vigente se pinta como chip «OTRO ·».
+    expect(screen.getByText(/OTRO · Patrullaje mixto/)).toBeInTheDocument();
 
-    // Y los tipos se eligen con el combobox flotante (lista fuera del flujo hasta enfocar).
-    expect(screen.queryByRole("listbox", { name: "Tipo de control" })).toBeNull();
-    await userEvent.click(
+    // Al teclear otro texto, la opción dice «Reemplazar», no «Agregar».
+    await userEvent.type(
       screen.getByRole("combobox", { name: /^Tipo de control/ }),
+      "Control vehicular",
     );
-    expect(
-      screen.getByRole("listbox", { name: "Tipo de control" }),
-    ).toHaveClass("absolute");
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Reemplazar otro tipo por «Control vehicular»/,
+      }),
+    );
+    expect(onTipoLibreChange).toHaveBeenCalledWith("Control vehicular");
   });
 });

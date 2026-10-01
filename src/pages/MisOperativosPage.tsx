@@ -48,7 +48,7 @@ import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
-import type { Operativo } from "../interfaces/Operativo.ts";
+import type { Operativo, PersonaAsignada } from "../interfaces/Operativo.ts";
 import {
   nombreDePersona,
   type PersonaElegible,
@@ -82,6 +82,28 @@ import {
  * aspecto de completo.
  */
 const TAMANIO_MAXIMO_SERVIDOR = 200;
+
+/**
+ * ¿El borrador de personal difiere del original del servidor? (2026-10-01). En la edición de un
+ * operativo PROPIO el personal ya no se guarda al instante: se acumula en el borrador y se aplica
+ * al pulsar «Guardar cambios». Esto mira si hay alta/baja o cambio de turno pendiente, para que el
+ * pie diga «Cambios sin guardar» y el cierre pregunte antes de descartar.
+ */
+const hayCambiosDePersonal = (
+  actual: PersonaAsignada[],
+  original: PersonaAsignada[],
+): boolean => {
+  if (actual.length !== original.length) return true;
+  const porId = new Map(original.map((persona) => [persona.funcionarioId, persona]));
+  return actual.some((persona) => {
+    const antes = porId.get(persona.funcionarioId);
+    return (
+      !antes ||
+      antes.horaInicio !== persona.horaInicio ||
+      antes.horaFin !== persona.horaFin
+    );
+  });
+};
 
 const MisOperativosPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
@@ -144,9 +166,24 @@ const MisOperativosPage = () => {
   // Cajón de edición (2026-09-30): ref al Formik para saber si hay GENERALES sin guardar (`dirty`)
   // y confirmar el descarte al cerrar. El personal ya se guardó al instante (no entra en `dirty`).
   const refFormikEdicion = useRef<FormikProps<ValoresOperativo>>(null);
+  /**
+   * EDICIÓN DIFERIDA (2026-10-01). El personal de un operativo PROPIO ya no se guarda al instante:
+   * los cambios (alta/baja/turno) se acumulan en el borrador local —`editando.personal`— y se
+   * aplican al pulsar «Guardar cambios». Aquí se guarda el personal ORIGINAL del servidor (al abrir
+   * o recargar) para calcular el diff a aplicar y para saber si hay cambios pendientes.
+   */
+  const personalOriginalRef = useRef<PersonaAsignada[]>([]);
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
   // Fase D: indicador «Cambios sin guardar / Sin cambios» del pie del cajón (Formik `dirty`).
   const [hayCambiosSinGuardar, setHayCambiosSinGuardar] = useState(false);
+  /**
+   * Confirmación en palabras tras asignar/retirar personal en el cajón (2026-10-01). El personal se
+   * guarda al instante; esta franja («… asignado/retirado · guardado») lo dice sin color solo
+   * (regla 6). Se limpia al cerrar el cajón.
+   */
+  const [confirmacionPersonal, setConfirmacionPersonal] = useState<
+    string | null
+  >(null);
   // Fase D: mensaje del servidor tras un 409 al guardar. Se muestra DENTRO del cajón, con
   // «Recargar datos», y conserva lo capturado (RN de bloqueo optimista). Nulo si no hay conflicto.
   const [conflictoEdicion, setConflictoEdicion] = useState<string | null>(null);
@@ -202,23 +239,43 @@ const MisOperativosPage = () => {
    */
   useEffect(() => {
     setConflictoEdicion(null);
+    // Al abrir/cambiar de operativo, el personal del servidor es el punto de partida del borrador.
+    // SOLO al cambiar de `id`, NO en cada mutación local: incluir `editando.personal` en las
+    // dependencias recapturaría el «original» en cada alta/baja del borrador y anularía el diff.
+    personalOriginalRef.current = editando?.personal ?? [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando?.id]);
 
-  /** Sale de la edición. Con GENERALES sin guardar pregunta antes; el personal ya se guardó solo. */
+  /**
+   * Sale de la edición. Con cambios sin guardar pregunta antes. Desde 2026-10-01, en la edición
+   * DIFERIDA de un operativo propio los cambios de personal TAMPOCO están guardados, así que cuentan
+   * junto a los generales (`dirty`). En el aporte el personal sí se guardó al instante y no cuenta.
+   */
   const cerrarEdicion = useCallback(() => {
-    if (refFormikEdicion.current?.dirty) {
+    const diferida =
+      editando != null &&
+      !agregandoAPatrulla &&
+      !editando.formulario.esPatrulla &&
+      accesoAlOperativo(editando, user?.rolCodes ?? []) === "PROPIO";
+    const personalPendiente =
+      diferida &&
+      editando != null &&
+      hayCambiosDePersonal(editando.personal, personalOriginalRef.current);
+    if (refFormikEdicion.current?.dirty || personalPendiente) {
       setConfirmandoDescarte(true);
       return;
     }
     setEditando(null);
     setAgregandoAPatrulla(false);
-  }, []);
+    setConfirmacionPersonal(null);
+  }, [editando, agregandoAPatrulla, user]);
 
   /** Descarta sin guardar los generales y cierra (el personal ya quedó guardado). */
   const descartarEdicion = useCallback(() => {
     setConfirmandoDescarte(false);
     setEditando(null);
     setAgregandoAPatrulla(false);
+    setConfirmacionPersonal(null);
   }, []);
 
   const catalogos = useCatalogosFormulario(
@@ -265,6 +322,21 @@ const MisOperativosPage = () => {
     (operativo: Operativo) =>
       accesoAlOperativo(operativo, user?.rolCodes ?? []),
     [user],
+  );
+
+  /**
+   * ¿Esta edición usa el guardado DIFERIDO del personal? (2026-10-01). Solo el operativo PROPIO que
+   * se corrige con «Guardar cambios» y NO es patrulla (la patrulla gestiona su personal con el
+   * roster, al instante). El APORTE (operativo ajeno, solo-personal) NO tiene «Guardar cambios», así
+   * que ahí el personal sigue al instante: no hay a dónde diferirlo.
+   */
+  const esEdicionDiferida = useCallback(
+    (operativo: Operativo | null, aportandoAPatrulla: boolean): boolean =>
+      operativo !== null &&
+      !aportandoAPatrulla &&
+      !operativo.formulario.esPatrulla &&
+      accesoDe(operativo) === "PROPIO",
+    [accesoDe],
   );
 
   const cargar = useCallback(async () => {
@@ -416,6 +488,21 @@ const MisOperativosPage = () => {
     setPagina(0);
   }, []);
 
+  /**
+   * BUG #9 (2026-09-30): reemplaza en la lista de la jornada el operativo COMPLETO que devuelve una
+   * mutación de personal (`asignarPersonal`/`retirarPersonal` traen el operativo con su personal al
+   * día). El endpoint de LISTA puede devolver el operativo sin el detalle de personal, así que
+   * `cargar()` no basta: sin esto la fila seguía diciendo «todavía no tiene personal asignado» aun
+   * con asignados. Solo cambia ese operativo; el resto de la lista no se toca.
+   */
+  const empalmarEnLaLista = useCallback((actualizado: Operativo) => {
+    setOperativos((previos) =>
+      previos.map((operativo) =>
+        operativo.id === actualizado.id ? actualizado : operativo,
+      ),
+    );
+  }, []);
+
   const guardarEdicion = useCallback(
     async (
       valores: ValoresOperativo,
@@ -437,13 +524,26 @@ const MisOperativosPage = () => {
             : Number(valores.punto),
         puntoLibre:
           valores.punto === OPCION_ADICIONALES ? valores.puntoLibre : undefined,
+        /*
+          TIPO DE CONTROL — MISMA REGLA QUE EL ALTA (P-01), y se decide por el flag del catálogo
+          `tipoControlMultiple`, no por si el arreglo trae datos. En el form 8 (múltiple) viajan los
+          ids en `tipoControlIds` y el «otro tipo» integrado en `tipoLibre`; en el resto, el tipo
+          único (o el adicional de la rama «ADICIONALES»). OJO: la clave del contrato es
+          `tipoControlIds` (NO `tiposControlIds`, que es solo el nombre del valor local); enviar un
+          campo ajeno al DTO hace que el servidor rechace el PATCH (400) y el guardado «no haga nada».
+        */
         tipoControlId:
+          catalogos.catalogos?.tipoControlMultiple ||
           valores.tipoControl === OPCION_ADICIONALES ||
           valores.tipoControl === ""
             ? undefined
             : Number(valores.tipoControl),
-        tipoLibre:
-          valores.tipoControl === OPCION_ADICIONALES
+        tipoControlIds: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tiposControlIds
+          : undefined,
+        tipoLibre: catalogos.catalogos?.tipoControlMultiple
+          ? valores.tipoLibre.trim() || undefined
+          : valores.tipoControl === OPCION_ADICIONALES
             ? valores.tipoLibre
             : undefined,
         institucionesIds: valores.institucionesIds,
@@ -465,8 +565,89 @@ const MisOperativosPage = () => {
           return;
         }
 
+        // DIFERIDO (operativo propio): aplicar el borrador de personal acumulado ANTES de los
+        // generales. Cada alta/baja/turno es su propia petición y NO son una transacción: si el
+        // servidor rechaza una persona (descanso/cruce, RN-24/25), se detiene ahí, se avisa en el
+        // bloque de personal y NO se tocan los generales; lo ya aplicado queda guardado y el cajón
+        // sigue abierto para corregir. Se usa la `version` al día que devuelve cada respuesta.
+        let versionVigente = editando.version;
+        if (esEdicionDiferida(editando, agregandoAPatrulla)) {
+          const original = personalOriginalRef.current;
+          const idsActual = new Set(
+            editando.personal.map((persona) => persona.funcionarioId),
+          );
+          const idsOriginal = new Set(
+            original.map((persona) => persona.funcionarioId),
+          );
+          const bajas = original.filter(
+            (persona) => !idsActual.has(persona.funcionarioId),
+          );
+          const altas = editando.personal.filter(
+            (persona) => !idsOriginal.has(persona.funcionarioId),
+          );
+          const turnos = editando.personal.filter((persona) => {
+            const antes = original.find(
+              (otra) => otra.funcionarioId === persona.funcionarioId,
+            );
+            return (
+              antes !== undefined &&
+              (antes.horaInicio !== persona.horaInicio ||
+                antes.horaFin !== persona.horaFin)
+            );
+          });
+
+          let actual = editando;
+          const aplicado = (operativoAlDia: Operativo) => {
+            actual = operativoAlDia;
+            versionVigente = operativoAlDia.version;
+            // Lo ya aplicado se consolida: la fila de la tabla y el «original» del borrador avanzan,
+            // así un reintento tras un fallo no vuelve a aplicar lo que ya quedó guardado.
+            personalOriginalRef.current = operativoAlDia.personal;
+            empalmarEnLaLista(operativoAlDia);
+          };
+
+          try {
+            for (const baja of bajas) {
+              aplicado(
+                await OperativoService.retirarPersonal(
+                  actual.id,
+                  baja.funcionarioId,
+                ),
+              );
+            }
+            for (const alta of altas) {
+              aplicado(
+                await OperativoService.asignarPersonal(actual.id, {
+                  funcionarioId: alta.funcionarioId,
+                }),
+              );
+              aplicado(
+                await OperativoService.actualizarTurnoPersonal(
+                  actual.id,
+                  alta.funcionarioId,
+                  { horaInicio: alta.horaInicio, horaFin: alta.horaFin },
+                ),
+              );
+            }
+            for (const turno of turnos) {
+              aplicado(
+                await OperativoService.actualizarTurnoPersonal(
+                  actual.id,
+                  turno.funcionarioId,
+                  { horaInicio: turno.horaInicio, horaFin: turno.horaFin },
+                ),
+              );
+            }
+          } catch (falloPersonal: unknown) {
+            // Se detiene y se avisa en el bloque de personal; los generales no se tocan (el `finally`
+            // del `try` externo repone `procesando`). El cajón queda abierto con lo ya aplicado.
+            setAvisoPersonal(presentarError(falloPersonal).mensaje);
+            return;
+          }
+        }
+
         await OperativoService.editar(editando.id, {
-          version: editando.version,
+          version: versionVigente,
           ...generales,
         });
 
@@ -488,7 +669,14 @@ const MisOperativosPage = () => {
         setProcesando(false);
       }
     },
-    [editando, cargar],
+    [
+      editando,
+      cargar,
+      catalogos.catalogos?.tipoControlMultiple,
+      agregandoAPatrulla,
+      esEdicionDiferida,
+      empalmarEnLaLista,
+    ],
   );
 
   // «Agregar Personal» a una patrulla: abre el panel en modo solo-personal sobre un miembro del
@@ -682,38 +870,54 @@ const MisOperativosPage = () => {
     [creandoAdicional, personalAdicional, ventana.puedeEscribir, cargar],
   );
 
-  /**
-   * BUG #9 (2026-09-30): reemplaza en la lista de la jornada el operativo COMPLETO que devuelve una
-   * mutación de personal (`asignarPersonal`/`retirarPersonal` traen el operativo con su personal al
-   * día). El endpoint de LISTA puede devolver el operativo sin el detalle de personal, así que
-   * `cargar()` no basta: sin esto la fila seguía diciendo «todavía no tiene personal asignado» aun
-   * con asignados. Solo cambia ese operativo; el resto de la lista no se toca.
-   */
-  const empalmarEnLaLista = useCallback((actualizado: Operativo) => {
-    setOperativos((previos) =>
-      previos.map((operativo) =>
-        operativo.id === actualizado.id ? actualizado : operativo,
-      ),
-    );
-  }, []);
-
   const agregarPersona = useCallback(
     async (persona: PersonaElegible) => {
       if (!editando) return;
 
       setAvisoPersonal(null);
 
+      // DIFERIDO (operativo propio): se acumula en el borrador local; NO toca el servidor ni la
+      // tabla hasta «Guardar cambios». El turno arranca heredando la ventana del operativo (lo
+      // mismo que hace el servidor al asignar); se puede ajustar con «Cambiar turno».
+      if (esEdicionDiferida(editando, agregandoAPatrulla)) {
+        setEditando((actual) =>
+          actual
+            ? {
+                ...actual,
+                personal: [
+                  ...actual.personal,
+                  {
+                    funcionarioId: persona.id,
+                    nombre: nombreDePersona(persona),
+                    area: persona.area,
+                    telefono: null,
+                    esResponsable: false,
+                    asignadoPorRol: actual.creadoPorRol,
+                    horaInicio: actual.horaInicio,
+                    horaFin: actual.horaFin,
+                  },
+                ],
+              }
+            : actual,
+        );
+        return;
+      }
+
+      // INMEDIATO (aporte a formulario ajeno: no hay «Guardar cambios»).
       try {
         const actualizado = await OperativoService.asignarPersonal(editando.id, {
           funcionarioId: persona.id,
         });
         setEditando(actualizado);
         empalmarEnLaLista(actualizado);
+        setConfirmacionPersonal(
+          `Se guarda al instante · ${nombreDePersona(persona)} asignado · guardado.`,
+        );
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [editando, empalmarEnLaLista],
+    [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
   );
 
   const retirarPersona = useCallback(
@@ -722,6 +926,28 @@ const MisOperativosPage = () => {
 
       setAvisoPersonal(null);
 
+      // DIFERIDO (operativo propio): se quita del borrador local; se aplica al «Guardar cambios».
+      if (esEdicionDiferida(editando, agregandoAPatrulla)) {
+        setEditando((actual) =>
+          actual
+            ? {
+                ...actual,
+                personal: actual.personal.filter(
+                  (persona) => persona.funcionarioId !== funcionarioId,
+                ),
+              }
+            : actual,
+        );
+        return;
+      }
+
+      // El nombre se toma ANTES de retirar: tras la respuesta ya no está en el operativo.
+      const nombreRetirado =
+        editando.personal.find(
+          (persona) => persona.funcionarioId === funcionarioId,
+        )?.nombre ?? "La persona";
+
+      // INMEDIATO (aporte).
       try {
         const actualizado = await OperativoService.retirarPersonal(
           editando.id,
@@ -729,11 +955,14 @@ const MisOperativosPage = () => {
         );
         setEditando(actualizado);
         empalmarEnLaLista(actualizado);
+        setConfirmacionPersonal(
+          `Se guarda al instante · ${nombreRetirado} retirado · guardado.`,
+        );
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [editando, empalmarEnLaLista],
+    [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
   );
 
   /**
@@ -748,6 +977,23 @@ const MisOperativosPage = () => {
 
       setAvisoPersonal(null);
 
+      // DIFERIDO (operativo propio): el turno se ajusta en el borrador; se aplica al guardar.
+      if (esEdicionDiferida(editando, agregandoAPatrulla)) {
+        setEditando((actual) =>
+          actual
+            ? {
+                ...actual,
+                personal: actual.personal.map((persona) =>
+                  persona.funcionarioId === funcionarioId
+                    ? { ...persona, horaInicio, horaFin }
+                    : persona,
+                ),
+              }
+            : actual,
+        );
+        return;
+      }
+
       try {
         const actualizado = await OperativoService.actualizarTurnoPersonal(
           editando.id,
@@ -760,7 +1006,7 @@ const MisOperativosPage = () => {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [editando, empalmarEnLaLista],
+    [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
   );
 
   /**
@@ -777,6 +1023,8 @@ const MisOperativosPage = () => {
       const fresco = await OperativoService.obtener(editando.id);
       setEditando(fresco);
       empalmarEnLaLista(fresco);
+      // Mismo id: el efecto no repone el original, hay que resincronizarlo a mano con la versión al día.
+      personalOriginalRef.current = fresco.personal;
       setConflictoEdicion(null);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -836,6 +1084,16 @@ const MisOperativosPage = () => {
     editando.formulario.esPatrulla &&
     !agregandoAPatrulla &&
     accesoDe(editando) === "PROPIO";
+
+  // EDICIÓN DIFERIDA (2026-10-01): el personal del operativo propio se aplica al «Guardar cambios».
+  const edicionDiferida = esEdicionDiferida(editando, agregandoAPatrulla);
+  // ¿Hay personal pendiente de aplicar (alta/baja/turno en el borrador)?
+  const personalSucio =
+    edicionDiferida && editando != null
+      ? hayCambiosDePersonal(editando.personal, personalOriginalRef.current)
+      : false;
+  // El pie y el cierre miran los generales (`dirty`) Y el personal pendiente.
+  const hayCambiosPendientes = hayCambiosSinGuardar || personalSucio;
 
   /** Los códigos de la patrulla en edición, cada uno con su persona y si lo puedo tocar. */
   const miembrosPatrulla = useMemo<MiembroPatrulla[]>(() => {
@@ -1111,9 +1369,15 @@ const MisOperativosPage = () => {
               {!(agregandoAPatrulla || accesoDe(editando) !== "PROPIO") && (
                 <span
                   role="status"
-                  className="mr-auto text-xs text-base-content/70"
+                  className={`mr-auto text-xs ${
+                    hayCambiosPendientes
+                      ? "text-warning"
+                      : "text-base-content/70"
+                  }`}
                 >
-                  {hayCambiosSinGuardar ? "Cambios sin guardar" : "Sin cambios"}
+                  {hayCambiosPendientes
+                    ? "Cambios sin guardar"
+                    : "Sin cambios pendientes"}
                 </span>
               )}
               <button
@@ -1227,7 +1491,12 @@ const MisOperativosPage = () => {
             (user?.rolCodes ?? []).includes(persona.asignadoPorRol)
           }
           avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
           bloqueado={bloqueado}
+          // DIFERIDO (2026-10-01): en la edición propia el personal se aplica al «Guardar cambios»,
+          // no al instante; se apaga el rótulo «Se guarda al instante» de la lista. En el aporte
+          // (no diferido) sigue siendo inmediato.
+          personalInmediato={!edicionDiferida}
           // PATRULLA: «Agregar Personal» abre en solo-personal; «Editar» de generales bloquea el
           // personal (se gestiona con las acciones fusionadas), pero deja los generales editables.
           soloPersonal={agregandoAPatrulla || accesoDe(editando) !== "PROPIO"}
@@ -1437,11 +1706,19 @@ const MisOperativosPage = () => {
         onCancelar={() => setPorRetirar(null)}
       />
 
-      {/* Descartar la edición con GENERALES sin guardar. El personal ya se guardó al instante. */}
+      {/*
+        Descartar la edición con cambios sin guardar. En la edición DIFERIDA (operativo propio) el
+        personal tampoco está guardado y también se pierde; en la patrulla el personal se gestiona
+        al instante con el roster, así que ahí sí quedó guardado.
+      */}
       <ModalConfirmacion
         abierto={confirmandoDescarte}
         titulo="Descartar cambios"
-        mensaje="¿Descartar los cambios de datos del operativo? El personal ya quedó guardado."
+        mensaje={
+          edicionDiferida
+            ? "¿Descartar los cambios? Se perderán los cambios en el personal asignado y en los datos del operativo (punto de encuentro, zonales, instituciones, tipo de control y observaciones nuevas). Nada se ha guardado todavía."
+            : "¿Descartar los cambios de datos del operativo? Se perderán los cambios en punto de encuentro, zonales, instituciones, tipo de control y las observaciones nuevas. El personal ya quedó guardado."
+        }
         textoSi="Descartar"
         textoNo="Seguir editando"
         onConfirmar={descartarEdicion}

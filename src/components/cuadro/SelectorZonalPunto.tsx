@@ -235,6 +235,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       etiquetaLarga={nombreDeZonal}
       marcador="Buscar zonal…"
       flotante={zonalesFlotante || enCajon}
+      cajaUnica={enCajon}
       deshabilitado={deshabilitado}
       error={errores.zonal}
     />

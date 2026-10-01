@@ -34,6 +34,15 @@ import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 /** Estado del doble del formulario: si tiene cambios sin guardar (`dirty`). Se ajusta por prueba. */
 const estadoForm = { dirty: false };
 
+/**
+ * Catálogo que ve la página. Por omisión null; la prueba del payload lo fija a un formulario de
+ * tipos MÚLTIPLES, porque `guardarEdicion` decide enviar `tipoControlIds`/`tipoLibre` por el flag
+ * `tipoControlMultiple` (igual que el alta de P-01), no por si el arreglo trae datos.
+ */
+const { catalogosRef } = vi.hoisted(() => ({
+  catalogosRef: { current: null as unknown },
+}));
+
 const VALORES: ValoresOperativo = {
   formularioCodigo: "PMO",
   horaInicio: "09:00",
@@ -144,7 +153,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
 
 vi.mock("../../hooks/useCatalogosFormulario.ts", () => ({
   useCatalogosFormulario: () => ({
-    catalogos: null,
+    catalogos: catalogosRef.current,
     cargando: false,
     error: null,
     recargar: vi.fn(),
@@ -237,16 +246,22 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
   it("el pie indica «Sin cambios» y pasa a «Cambios sin guardar» al editar", async () => {
     const dialogo = await abrirEdicion();
 
-    expect(within(dialogo).getByText("Sin cambios")).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText("Sin cambios pendientes"),
+    ).toBeInTheDocument();
 
     await userEvent.click(
       within(dialogo).getByRole("button", { name: "ensuciar formulario" }),
     );
 
-    expect(within(dialogo).getByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText("Cambios sin guardar"),
+    ).toBeInTheDocument();
   });
 
-  it("descartar con cambios avisa de que el personal ya se guardó", async () => {
+  it("descartar con cambios avisa de que nada se guardó todavía (personal incluido)", async () => {
+    // EDICIÓN DIFERIDA (2026-10-01): el operativo propio no guarda el personal al instante, así que
+    // descartar también pierde los cambios de personal. El texto lo dice en palabras.
     estadoForm.dirty = true;
     const dialogo = await abrirEdicion();
 
@@ -255,9 +270,12 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     );
 
     expect(
-      screen.getByText(
-        "¿Descartar los cambios de datos del operativo? El personal ya quedó guardado.",
-      ),
+      screen.getByText(/Nada se ha guardado todavía\./),
+    ).toBeInTheDocument();
+    // El texto nombra qué se pierde: el personal y los generales (punto, zonales, instituciones…).
+    expect(screen.getByText(/personal asignado/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/punto de encuentro, zonales, instituciones, tipo de control/),
     ).toBeInTheDocument();
   });
 
@@ -302,5 +320,36 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     await waitFor(() =>
       expect(OperativoService.obtener).toHaveBeenCalledWith(1),
     );
+  });
+
+  it("al guardar, el payload lleva los tipos del catálogo y el «otro tipo» libre", async () => {
+    // Form de tipos MÚLTIPLES (p. ej. el 8): es la condición que hace viajar `tipoControlIds`.
+    catalogosRef.current = { tipoControlMultiple: true };
+    // Varios tipos elegidos + un «otro tipo» libre (lo que produce el combobox del cajón).
+    VALORES.tipoControl = "";
+    VALORES.tiposControlIds = [30, 31];
+    VALORES.tipoLibre = "Patrullaje mixto";
+    vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+
+    const dialogo = await abrirEdicion();
+    await userEvent.click(
+      within(dialogo).getByRole("button", { name: "Guardar cambios" }),
+    );
+
+    await waitFor(() => expect(OperativoService.editar).toHaveBeenCalled());
+    // La CLAVE del contrato es `tipoControlIds` (no `tiposControlIds`, que es el valor local).
+    expect(OperativoService.editar).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        tipoControlIds: [30, 31],
+        tipoLibre: "Patrullaje mixto",
+      }),
+    );
+
+    // Se restaura el fixture compartido para no contaminar otras pruebas.
+    catalogosRef.current = null;
+    VALORES.tipoControl = "30";
+    VALORES.tiposControlIds = [];
+    VALORES.tipoLibre = "";
   });
 });
