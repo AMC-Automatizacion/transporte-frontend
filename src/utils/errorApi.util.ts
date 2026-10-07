@@ -187,3 +187,37 @@ const camposImplicados = (cuerpo: ErrorApi | null): string[] => {
 
   return Object.keys(detalles);
 };
+
+/**
+ * ¿El fallo es una CANCELACIÓN pedida por la propia app (AbortController), no un error? (2026-10-05)
+ *
+ * La vista previa del editor aborta la petición anterior cuando llega una edición nueva; ese aborto
+ * NO es un fallo del servidor y no debe mostrarse. `httpClient` normaliza el error conservando el
+ * `code` de axios (`ERR_CANCELED`); se mira también el nombre por si llega sin normalizar.
+ */
+export const esCancelacion = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, name } = error as { code?: unknown; name?: unknown };
+  return code === "ERR_CANCELED" || name === "CanceledError" || name === "AbortError";
+};
+
+/**
+ * Los MOTIVOS que el servidor adjunta a un rechazo de asignación (2026-10-06): un 409
+ * `ASIGNACION_NO_VIABLE` trae en `detalles.motivos` la lista `{ codigo, mensaje }` de la política.
+ * Se devuelven los mensajes tal cual (regla 7); sin motivos, lista vacía.
+ */
+export const motivosDelServidor = (error: unknown): string[] => {
+  const cuerpo = cuerpoDeError(error as HttpClientError);
+  if (!cuerpo || typeof cuerpo.detalles !== "object" || cuerpo.detalles === null) {
+    return [];
+  }
+  const motivos = (cuerpo.detalles as { motivos?: unknown }).motivos;
+  if (!Array.isArray(motivos)) return [];
+  return motivos
+    .map((motivo) =>
+      typeof motivo === "object" && motivo !== null
+        ? (motivo as { mensaje?: unknown }).mensaje
+        : undefined,
+    )
+    .filter((mensaje): mensaje is string => typeof mensaje === "string");
+};
