@@ -11,6 +11,9 @@
  * lleva su nombre en palabras (regla 6) y fija los tres campos de color a la vez. Las áreas
  * son casillas —al menos una—; las banderas de comportamiento, casillas también. Número y
  * código quedan deshabilitados al editar: son la identidad del formulario y no cambian.
+ *
+ * «Transporte por defecto» (2026-10-06): lo que el registro propone en «Transporte» para este
+ * formulario. Solo se pinta si el servidor ya lo maneja (`conTransporte`).
  */
 
 import { Field, useFormikContext } from "formik";
@@ -29,6 +32,7 @@ import type {
   PoliticaVehiculo,
 } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
+import { OPCIONES_TRANSPORTE } from "../../utils/valoresOperativo.util.ts";
 
 /** Los campos de color y áreas que este componente controla por fuera de `<Field>`. */
 interface ValoresConColorYAreas {
@@ -68,10 +72,12 @@ const BANDERAS: { nombre: string; etiqueta: string }[] = [
   { nombre: "cantidadPorPersona", etiqueta: "Ofrece fijar cantidad de operativos por persona" },
 ];
 
-const CamposFormulario: FC<{ paleta: ColorPaleta[]; esEdicion: boolean }> = ({
-  paleta,
-  esEdicion,
-}) => {
+const CamposFormulario: FC<{
+  paleta: ColorPaleta[];
+  esEdicion: boolean;
+  /** El servidor maneja `tipoTransportePorDefecto`: se ofrece su selector. */
+  conTransporte?: boolean;
+}> = ({ paleta, esEdicion, conTransporte = false }) => {
   const { values, errors, touched, setFieldValue, setFieldTouched } =
     useFormikContext<ValoresConColorYAreas>();
 
@@ -205,6 +211,18 @@ const CamposFormulario: FC<{ paleta: ColorPaleta[]; esEdicion: boolean }> = ({
           label: politica.etiqueta,
         }))}
       />
+
+      {conTransporte && (
+        <Field
+          name="tipoTransportePorDefecto"
+          component={SelectInput}
+          label="Transporte por defecto al registrar"
+          options={OPCIONES_TRANSPORTE.map((opcion) => ({
+            value: opcion.valor,
+            label: opcion.nombre,
+          }))}
+        />
+      )}
 
       <div className="app-modules-modal-field form-control w-full">
         <label className="label">

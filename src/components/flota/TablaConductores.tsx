@@ -24,6 +24,19 @@
 import type { FC } from "react";
 
 import type { Conductor } from "../../interfaces/Transporte.ts";
+import { faltantesDeConductor } from "../../utils/flota.util.ts";
+
+/** Nombres en español de los enumerados (2026-10-06). */
+const NOMBRE_SECTOR: Record<NonNullable<Conductor["sector"]>, string> = {
+  NORTE: "Norte",
+  SUR: "Sur",
+  CENTRO: "Centro",
+  VALLE: "Valle",
+};
+const NOMBRE_CONTRATO: Record<NonNullable<Conductor["tipoContrato"]>, string> = {
+  NOMBRAMIENTO: "Nombramiento",
+  OCASIONAL: "Ocasional",
+};
 
 type TablaConductoresProps = {
   conductores: Conductor[];
@@ -49,6 +62,10 @@ const TablaConductores: FC<TablaConductoresProps> = ({
           <th scope="col">Teléfono</th>
           <th scope="col">Licencia</th>
           <th scope="col">Vehículo habitual</th>
+          <th scope="col">Sector</th>
+          <th scope="col">Contrato</th>
+          <th scope="col">Parqueadero</th>
+          <th scope="col">Patrón</th>
           <th scope="col">Estado</th>
           <th scope="col">Acciones</th>
         </tr>
@@ -57,14 +74,16 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         {conductores.length === 0 ? (
           <tr>
             <td
-              colSpan={7}
+              colSpan={11}
               className="px-3 py-6 text-center text-sm text-base-content/70"
             >
               {mensajeVacio}
             </td>
           </tr>
         ) : (
-          conductores.map((conductor) => (
+          conductores.map((conductor) => {
+            const faltan = conductor.activo ? faltantesDeConductor(conductor) : [];
+            return (
             <tr
               key={conductor.id}
               className={conductor.activo ? "hover:bg-primary/5" : "opacity-60"}
@@ -74,6 +93,21 @@ const TablaConductores: FC<TablaConductoresProps> = ({
               </td>
               <td className="px-3 py-1 align-top font-medium">
                 {conductor.nombreCompleto}
+                {/*
+                  «⚠ INCOMPLETO» (2026-10-06): lo mismo que «Antes de asignar» cuenta. Es un botón:
+                  abre la edición, que es donde se resuelve.
+                */}
+                {faltan.length > 0 && (
+                  <button
+                    type="button"
+                    className="badge badge-warning badge-sm ml-2 cursor-pointer"
+                    title={`Falta: ${faltan.join(", ")}`}
+                    onClick={() => onEditar(conductor)}
+                    disabled={procesando}
+                  >
+                    ⚠ Incompleto
+                  </button>
+                )}
               </td>
               <td className="px-3 py-1 align-top">
                 {conductor.telefono ?? (
@@ -95,6 +129,37 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   <span className="badge badge-warning badge-sm">
                     Sin vehículo: la DAF no podrá proponerle placa
                   </span>
+                )}
+              </td>
+              <td className="px-3 py-1 align-top">
+                {conductor.sector ? (
+                  NOMBRE_SECTOR[conductor.sector]
+                ) : (
+                  <span className="text-xs text-base-content/70">Sin sector</span>
+                )}
+              </td>
+              <td className="px-3 py-1 align-top">
+                {conductor.tipoContrato ? (
+                  NOMBRE_CONTRATO[conductor.tipoContrato]
+                ) : (
+                  <span className="text-xs text-base-content/70">Sin contrato</span>
+                )}
+              </td>
+              <td className="px-3 py-1 align-top">
+                {!conductor.parqueaderoAutorizado ? (
+                  <span className="text-xs text-base-content/70">No autorizado</span>
+                ) : faltan.includes("parqueadero") ? (
+                  <span className="text-xs">Autorizado, sin acta vigente</span>
+                ) : (
+                  <span className="text-xs">Autorizado con acta</span>
+                )}
+              </td>
+              {/* Patrón de rotación (2026-10-06): informativo, NO cuenta para «Incompleto». */}
+              <td className="px-3 py-1 align-top">
+                {conductor.patronRotacion ? (
+                  <span className="font-mono text-xs">{conductor.patronRotacion}</span>
+                ) : (
+                  <span className="text-xs text-base-content/70">Sin patrón</span>
                 )}
               </td>
 
@@ -134,7 +199,8 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 </div>
               </td>
             </tr>
-          ))
+            );
+          })
         )}
       </tbody>
     </table>

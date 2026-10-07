@@ -16,6 +16,12 @@
  * **ninguna fuente define el formato**. La flota de la AMC incluye motocicletas y vehículos
  * con placa institucional, y ninguna transcripción dice cómo se escriben. Inventar aquí un
  * `AAA-0000` rechazaría placas legítimas el primer día.
+ *
+ * LA FICHA DEL VEHÍCULO (2026-10-06): tipo, asientos, kilometraje y vencimientos de matrícula y
+ * SOAT. Los ASIENTOS deciden si cabe el personal de un operativo (bloqueo duro de la asignación);
+ * los vencimientos se avisan en palabras (regla 6). Desde la versión consolidada (2026-10-06) el
+ * aviso es el que CALCULA EL SERVIDOR (`alertasVencimiento`, con `DAF_DIAS_AVISO_VENCIMIENTO`):
+ * aquí ya no se cuentan días contra un 30 fijo (regla 2).
  */
 
 import { Field, Form, Formik } from "formik";
@@ -23,13 +29,32 @@ import type { FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 
-import { TextInput } from "../forms/FormikField.tsx";
+import {
+  DateTextInput,
+  NumberInput,
+  TextInput,
+} from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaVehiculo } from "../../config/validationSchemas.ts";
-import type { Vehiculo } from "../../interfaces/Transporte.ts";
+import type {
+  AlertaVencimiento,
+  Vehiculo,
+} from "../../interfaces/Transporte.ts";
+import { textoAlertaVencimiento } from "../../utils/flota.util.ts";
 
-/** Los dos campos que el contrato admite, con la descripción siempre presente. */
-export type ValoresVehiculo = { placa: string; descripcion: string };
+/**
+ * Lo que el formulario maneja. Los números viajan como TEXTO (un input vacío es «no consta», no
+ * cero); la página los convierte antes de enviarlos.
+ */
+export type ValoresVehiculo = {
+  placa: string;
+  descripcion: string;
+  tipo: string;
+  asientos: string;
+  kilometraje: string;
+  matriculaVencimiento: string;
+  soatVencimiento: string;
+};
 
 type ModalVehiculoProps = {
   abierto: boolean;
@@ -40,6 +65,21 @@ type ModalVehiculoProps = {
   aviso: string | null;
   onGuardar: (valores: ValoresVehiculo) => void;
   onCancelar: () => void;
+};
+
+/** El aviso del servidor bajo su campo: «SOAT: vencido desde…» / «Matrícula: vence en N días». */
+const AvisoVencimiento: FC<{ alerta: AlertaVencimiento | undefined }> = ({
+  alerta,
+}) => {
+  if (!alerta) return null;
+  return (
+    <span
+      className={`text-xs ${alerta.estado === "VENCIDO" ? "text-error" : "text-warning"}`}
+      role="status"
+    >
+      {textoAlertaVencimiento(alerta)}
+    </span>
+  );
 };
 
 const ModalVehiculo: FC<ModalVehiculoProps> = ({
@@ -55,13 +95,24 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
   const iniciales: ValoresVehiculo = {
     placa: vehiculo?.placa ?? "",
     descripcion: vehiculo?.descripcion ?? "",
+    tipo: vehiculo?.tipo ?? "",
+    asientos:
+      vehiculo?.asientos !== null && vehiculo?.asientos !== undefined
+        ? String(vehiculo.asientos)
+        : "",
+    kilometraje:
+      vehiculo?.kilometraje !== null && vehiculo?.kilometraje !== undefined
+        ? String(vehiculo.kilometraje)
+        : "",
+    matriculaVencimiento: vehiculo?.matriculaVencimiento ?? "",
+    soatVencimiento: vehiculo?.soatVencimiento ?? "",
   };
 
   return (
     <MarcoModal
       abierto={abierto}
       etiqueta={vehiculo ? "Editar vehículo" : "Nuevo vehículo"}
-      ancho="lg"
+      ancho="2xl"
       onCerrar={guardando ? undefined : onCancelar}
     >
         <h3 className="mb-1 text-lg font-semibold">
@@ -87,6 +138,7 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
           validationSchema={esquemaVehiculo}
           onSubmit={onGuardar}
         >
+          {() => (
           <Form className="flex flex-col gap-3">
             <EnfocarPrimerError />
             <Field
@@ -102,6 +154,54 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
               label="Descripción"
               placeholder="Camioneta doble cabina blanca"
             />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field
+                name="tipo"
+                component={TextInput}
+                label="Tipo"
+                placeholder="Camioneta"
+              />
+              <Field
+                name="asientos"
+                component={NumberInput}
+                label="Asientos (pasajeros)"
+                placeholder="4"
+              />
+              <Field
+                name="kilometraje"
+                component={NumberInput}
+                label="Kilometraje"
+                placeholder="85000"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col">
+                <Field
+                  name="matriculaVencimiento"
+                  component={DateTextInput}
+                  label="Matrícula vence"
+                />
+                <AvisoVencimiento
+                  alerta={vehiculo?.alertasVencimiento?.find(
+                    (alerta) => alerta.documento === "MATRICULA",
+                  )}
+                />
+              </div>
+              <div className="flex flex-col">
+                <Field
+                  name="soatVencimiento"
+                  component={DateTextInput}
+                  label="SOAT vence"
+                />
+                <AvisoVencimiento
+                  alerta={vehiculo?.alertasVencimiento?.find(
+                    (alerta) => alerta.documento === "SOAT",
+                  )}
+                />
+              </div>
+            </div>
 
             <div className="mt-2 flex justify-end gap-2">
               <button
@@ -131,6 +231,7 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
               </button>
             </div>
           </Form>
+          )}
         </Formik>
     </MarcoModal>
   );

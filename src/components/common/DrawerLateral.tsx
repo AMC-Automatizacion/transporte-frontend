@@ -40,7 +40,18 @@ type DrawerLateralProps = {
   onCerrar?: () => void;
   /** Pie de acción persistente, anclado al fondo con separador; el cuerpo se desplaza aparte. */
   pie?: ReactNode;
+  /**
+   * Ancho máximo del panel. Por omisión «2xl» (el de edición de P-01/P-02). «3xl» (~768px) lo usa
+   * el VISOR del documento de una orden, que necesita más espacio para el PDF. 2026-10-01.
+   */
+  ancho?: "2xl" | "3xl";
   children: ReactNode;
+};
+
+/** Clase de ancho máximo del panel por variante (del inventario; «3xl» es la excepción del visor). */
+const MAX_ANCHO: Record<NonNullable<DrawerLateralProps["ancho"]>, string> = {
+  "2xl": "max-w-2xl",
+  "3xl": "max-w-3xl",
 };
 
 const DrawerLateral: FC<DrawerLateralProps> = ({
@@ -50,6 +61,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   subtitulo,
   onCerrar,
   pie,
+  ancho = "2xl",
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -79,7 +91,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
         aria-labelledby={idTitulo}
         // `-1` la hace enfocable por código sin meterla en el recorrido del tabulador.
         tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col border-l border-base-300 bg-base-100 shadow-[0_20px_45px_rgba(15,23,42,0.20)] focus:outline-none"
+        className={`absolute inset-y-0 right-0 flex w-full ${MAX_ANCHO[ancho]} flex-col border-l border-base-300 bg-base-100 shadow-[0_20px_45px_rgba(15,23,42,0.20)] focus:outline-none`}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-base-300 px-6 py-4">
           <div className="flex min-w-0 flex-col gap-0.5">

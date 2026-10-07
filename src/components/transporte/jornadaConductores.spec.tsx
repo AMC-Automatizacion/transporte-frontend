@@ -223,7 +223,7 @@ describe("RN-DAF-03 · declarar dónde queda el vehículo", () => {
     );
 
     expect(
-      screen.getByText(/no hay zonales de reposo registradas/i),
+      screen.getByText(/no hay garajes registrados/i),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Destino de PMA7056")).toBeNull();
   });

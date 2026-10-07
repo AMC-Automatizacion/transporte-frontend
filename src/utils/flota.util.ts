@@ -27,6 +27,7 @@
 
 import type { FiltrosFlota } from "../interfaces/Flota";
 import type {
+  AlertaVencimiento,
   Conductor,
   OperativoPendiente,
   Vehiculo,
@@ -141,3 +142,50 @@ export const filtrarVehiculos = (
 /** `true` si hay algún filtro puesto. Distingue «sin datos» de «sin coincidencias». */
 export const hayFiltrosDeFlota = (filtros: FiltrosFlota): boolean =>
   Boolean((filtros.busqueda ?? "").trim() || filtros.estado);
+
+/** El documento del vehículo en palabras. */
+const NOMBRE_DOCUMENTO: Record<AlertaVencimiento["documento"], string> = {
+  SOAT: "SOAT",
+  MATRICULA: "Matrícula",
+};
+
+/**
+ * El aviso de vencimiento EN PALABRAS (regla 6), a partir de la alerta que calcula el servidor
+ * (versión consolidada, 2026-10-06). Aquí no se decide si avisar ni con cuántos días: eso es el
+ * parámetro `DAF_DIAS_AVISO_VENCIMIENTO` del servidor (regla 2). Solo se redacta.
+ */
+export const textoAlertaVencimiento = (alerta: AlertaVencimiento): string => {
+  const documento = NOMBRE_DOCUMENTO[alerta.documento];
+  if (alerta.estado === "VENCIDO") return `${documento}: vencido desde el ${alerta.vence}`;
+  if (alerta.dias <= 0) return `${documento}: vence hoy`;
+  return `${documento}: vence en ${alerta.dias} ${alerta.dias === 1 ? "día" : "días"}`;
+};
+
+/** Hoy como AAAA-MM-DD en la hora local (regla 12: sin pasar por `toISOString`). */
+export const hoyCalendario = (): string => {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * Qué le falta a la ficha de un conductor para planificar con él (2026-10-06). ESPEJO de
+ * `faltantesDeConductor` del servidor, que alimenta «Antes de asignar»: sin sector, sin contrato,
+ * o con parqueadero autorizado y sin acta VIGENTE en `fecha`. Solo pinta el distintivo
+ * «⚠ Incompleto» de la tabla; la autoridad sigue siendo el servidor.
+ */
+export const faltantesDeConductor = (
+  conductor: Conductor,
+  fecha: string = hoyCalendario(),
+): ("sector" | "contrato" | "parqueadero")[] => {
+  const faltan: ("sector" | "contrato" | "parqueadero")[] = [];
+  if (!conductor.sector) faltan.push("sector");
+  if (!conductor.tipoContrato) faltan.push("contrato");
+  const actaVigente =
+    !!conductor.actaParqueaderoNumero &&
+    !!conductor.actaParqueaderoDesde &&
+    !!conductor.actaParqueaderoHasta &&
+    conductor.actaParqueaderoDesde <= fecha &&
+    conductor.actaParqueaderoHasta >= fecha;
+  if (conductor.parqueaderoAutorizado && !actaVigente) faltan.push("parqueadero");
+  return faltan;
+};

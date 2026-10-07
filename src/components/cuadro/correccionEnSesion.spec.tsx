@@ -951,3 +951,20 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   });
 });
 
+
+/**
+ * TRANSPORTE (2026-10-06, rediseño de la DAF): sin elegir nada, el registro viaja como COMPLETO y
+ * no macrooperativo. Un borrador anterior a esa fecha no trae los campos y aun así se envían.
+ */
+describe("el tipo de transporte al registrar", () => {
+  it("por defecto viaja COMPLETO y sin macrooperativo", async () => {
+    await registrarUno();
+
+    expect(OperativoService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipoTransporte: "COMPLETO",
+        esMacrooperativo: false,
+      }),
+    );
+  });
+});

@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RolDepartamental } from "./env.ts";
 import { shellNavigationItems, type NavigationItem } from "./navigation.ts";
-import { pantallas } from "./routes.tsx";
+import { pantallas, ROLES_REQUERIDOS } from "./routes.tsx";
 import { permisosDeRoles } from "../pruebas/permisos.ts";
 
 /** El super-administrador general: abre todo lo de administración, nada más. */
@@ -108,6 +108,11 @@ describe("ruta y menú declaran los mismos permisos", () => {
     { ruta: "administracion/personal", permisos: ["personal:administrar"] },
     { ruta: "administracion/flota", permisos: ["flota:administrar"] },
     { ruta: "administracion/mantenimiento", permisos: ["flota:mantenimiento"] },
+    // Rediseño de la DAF (2026-10-06): las dos pantallas nuevas, con el permiso de la flota.
+    { ruta: "administracion/traslados", permisos: ["flota:administrar"] },
+    { ruta: "administracion/turnos-conductores", permisos: ["flota:administrar"] },
+    // Versión consolidada (2026-10-06): la carga inicial, con su permiso propio.
+    { ruta: "administracion/carga-inicial", permisos: ["carga-inicial:administrar"] },
     {
       ruta: "administracion/ventanas",
       permisos: ["ventanas:administrar", "parametros:administrar"],
@@ -117,5 +122,38 @@ describe("ruta y menú declaran los mismos permisos", () => {
   it.each(CASOS)("$ruta", ({ ruta, permisos }) => {
     expect(permisosDeRuta(ruta).sort()).toEqual([...permisos].sort());
     expect(permisosDeMenu(ruta).sort()).toEqual([...permisos].sort());
+  });
+
+  it("«Carga inicial» solo la ve el ADMINISTRADOR: ni la DAF ni los demás administradores", () => {
+    expect(rutasDeMenuQueAbre(permisosSuper)).toContain("administracion/carga-inicial");
+    for (const rol of ["ADMINISTRADOR_DAF", "DAF", "ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT"] as const) {
+      expect(rutasDeMenuQueAbre(permisosDeRoles([rol]))).not.toContain(
+        "administracion/carga-inicial",
+      );
+    }
+  });
+});
+
+describe("roles exigidos además del permiso (excepción a la regla 4)", () => {
+  /** El `requiredRoles` que el menú declara para una ruta. */
+  const rolesDeMenu = (ruta: string): string[] => {
+    let encontrado: string[] = [];
+    const recorrer = (entradas: NavigationItem[]): void => {
+      for (const entrada of entradas) {
+        if (entrada.path === ruta) encontrado = [...(entrada.requiredRoles ?? [])];
+        if (entrada.children) recorrer(entrada.children);
+      }
+    };
+    recorrer(shellNavigationItems);
+    return encontrado;
+  };
+
+  it("ruta y menú exigen los MISMOS roles (Órdenes de servicio → DIRECTOR)", () => {
+    for (const pantalla of pantallas) {
+      expect(rolesDeMenu(pantalla.path)).toEqual([
+        ...(ROLES_REQUERIDOS[pantalla.path] ?? []),
+      ]);
+    }
+    expect(ROLES_REQUERIDOS["cuadro/ordenes"]).toEqual(["DIRECTOR"]);
   });
 });

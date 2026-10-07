@@ -49,7 +49,17 @@ export interface CrearConductor {
   sector?: "NORTE" | "SUR" | "CENTRO" | "VALLE";
   /** RN-DAF-04. Quien lo tiene se lleva el vehículo a casa y al día siguiente repite. */
   parqueaderoAutorizado?: boolean;
-  tipoContrato?: "NOMBRAMIENTO" | "CONTRATO";
+  /** Enumerado del servidor: NOMBRAMIENTO | OCASIONAL (antes se enviaba «CONTRATO», rechazado). */
+  tipoContrato?: "NOMBRAMIENTO" | "OCASIONAL";
+  /** Acta de parqueadero (Art. 8): obligatoria si hay parqueadero autorizado. AAAA-MM-DD. */
+  actaParqueaderoNumero?: string | null;
+  actaParqueaderoDesde?: string | null;
+  actaParqueaderoHasta?: string | null;
+  /**
+   * Patrón de rotación (versión consolidada, 2026-10-06): de 2 a 14 letras D (día), N (noche),
+   * E (ECU noche), L (libre), A (administrativo). La propuesta del mes lo sigue. `null` lo quita.
+   */
+  patronRotacion?: string | null;
 }
 
 /**
@@ -68,6 +78,12 @@ export type ActualizarConductor = Omit<CrearConductor, "cedula">;
 export interface CrearVehiculo {
   placa: string;
   descripcion?: string;
+  /** Ficha (2026-10-06). `null` borra el dato al editar. */
+  tipo?: string | null;
+  asientos?: number | null;
+  kilometraje?: number | null;
+  matriculaVencimiento?: string | null;
+  soatVencimiento?: string | null;
 }
 
 /**
@@ -123,9 +139,14 @@ export interface FiltrosFlota {
  */
 export interface CrearUbicacion {
   nombre: string;
+  /** Garaje autorizado (Art. 8) y su zonal, 2026-10-06. */
+  garajeAutorizado?: boolean;
+  zonalId?: number | null;
 }
 
 export interface ActualizarUbicacion {
   nombre?: string;
   activo?: boolean;
+  garajeAutorizado?: boolean;
+  zonalId?: number | null;
 }

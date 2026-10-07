@@ -400,7 +400,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         onCambiarHorarioPersona={onCambiarHorarioPersona}
         avisoPersonal={avisoPersonal}
         /*
-          Del padre, menos dos cosas:
+          Del padre, menos dos cosas (y el transporte, que propone el formulario):
 
           · el HORARIO, que nace en blanco. Es lo único que por definición difiere, y
             copiarlo garantizaría que el equipo heredado chocara consigo mismo (RN-28).
@@ -411,6 +411,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
           horaInicio: "",
           horaFin: "",
           observaciones: [],
+          // El transporte que propone el formulario (2026-10-06); sin él, el del padre. Editable.
+          tipoTransporte:
+            catalogos?.tipoTransportePorDefecto ??
+            origen.tipoTransporte ??
+            "COMPLETO",
         }}
         textoAccion="Registrar adicional"
         onCancelar={onCancelar}

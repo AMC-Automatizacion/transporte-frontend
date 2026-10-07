@@ -1,60 +1,32 @@
 /**
  * App: Cuadro de Colores
- * Módulo: Cuadro de Colores
- * Feature: Jornada de los conductores
- * Archivo: JornadaConductoresPage.tsx
- * Responsabilidad: Pantalla P-14. Ver qué lleva encadenado cada conductor del día.
+ * Módulo: Transporte
+ * Feature: Planificar el día (vista de tabla)
+ * Archivo: TablaJornadaConductores.tsx
+ * Responsabilidad: Mostrar qué lleva encadenado cada conductor en la jornada (antes, P-14).
  * Desarrollador: Jose Sosa
- * Fecha: 2026-08-31
+ * Fecha: 2026-10-06
  *
- * ═══════════════════════════════════════════════════════════════════════════════
- * ES LA PANTALLA QUE CAMBIA EL OBJETO DEL MÓDULO.
- *
- * P-03 pregunta «¿quién lleva este operativo?». Ésta pregunta «¿qué lleva este conductor?»,
- * que es como planifica la DAF: *«ahorita está de uno a uno… pero en la realidad así no
- * funciona, porque hay varios operativos por cubrir»*.
- *
- * El Excel lo confirma sobre el mes completo: de 422 celdas de actividad con horario, 263
- * llevan un rango, **106 llevan dos y 53 llevan tres o más**.
- * ═══════════════════════════════════════════════════════════════════════════════
- *
- * ─────────────────────────────────────────────────────────────────────────────
- * NO ES UN TABLERO DE ARRASTRAR Y SOLTAR, Y HAY QUE DECIRLO.
- *
- * El análisis lo describió como «una línea de tiempo con sus huecos», y la analista
- * recordaba «un tipo tetris» de otro sistema. **Esta versión es una tabla**, por dos
- * motivos, y ninguno es la comodidad:
- *
- *   1. La regla 1 de CLAUDE.md prohíbe introducir clases CSS nuevas, y una línea de tiempo
- *      gráfica las necesita —anchos proporcionales, posiciones absolutas—. Ampliar el
- *      inventario de `docs/FASE5-diseno-interfaz.md` §2.2 **se decide, no se supone**.
- *   2. El arrastrar y soltar solo tiene sentido cuando el sistema puede PROPONER dónde
- *      cae cada operativo, y eso exige el tiempo de traslado entre puntos: la pregunta
- *      Q-03, todavía sin respuesta. Sin ella, arrastrar sería adivinar.
- *
- * Lo que la tabla sí resuelve, que es lo que hoy no existe: ver de un vistazo qué lleva
- * cada conductor, en orden, con sus horas acumuladas y sus placas.
- * ─────────────────────────────────────────────────────────────────────────────
- *
- * NO ASIGNA. Es una vista; la asignación sigue estando en P-03 con todas sus reglas. El
- * análisis lo recomienda expresamente: *el sistema debe proponer y avisar, no decidir*.
+ * ERA LA PANTALLA «Jornada de los conductores» (P-14, 2026-08-31) y desde el 2026-10-06 es la
+ * pestaña «Vista de tabla» de Planificar el día: la misma información —conductor, sector,
+ * contrato, estado, operativos encadenados y horas— con la fecha de trabajo compartida de la DAF.
+ * Sigue sin asignar: es una vista. La ruta vieja redirige aquí (`?vista=tabla`).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FC } from "react";
 
-import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
-import FilaJornadaConductor from "../components/transporte/FilaJornadaConductor.tsx";
-import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
-import type { JornadaDeConductor } from "../interfaces/Transporte.ts";
-import { TransporteService } from "../services/transporte.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
-import { normalizar } from "../utils/texto.util.ts";
+import FilaJornadaConductor from "./FilaJornadaConductor.tsx";
+import type { JornadaDeConductor } from "../../interfaces/Transporte.ts";
+import { TransporteService } from "../../services/transporte.service.ts";
+import { claseDeAviso, presentarError } from "../../utils/errorApi.util.ts";
+import { normalizar } from "../../utils/texto.util.ts";
 
-const JornadaConductoresPage = () => {
-  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
+type TablaJornadaConductoresProps = {
+  /** La fecha de trabajo compartida de la DAF: la elige la cabecera de Planificar el día. */
+  fecha: string;
+};
 
-  const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
+const TablaJornadaConductores: FC<TablaJornadaConductoresProps> = ({ fecha }) => {
 
   const [jornadas, setJornadas] = useState<JornadaDeConductor[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -111,42 +83,11 @@ const JornadaConductoresPage = () => {
   }, [jornadas]);
 
   return (
-    <section className="app-page-shell">
-      <header className="flex flex-col gap-2">
-        <p className="page-heading-kicker font-semibold uppercase">
-          DAF
-        </p>
-        <h1 className="page-heading-title">
-          Jornada de los conductores
-        </h1>
-        <CamposCalculados
-          cuadro={cuadro}
-          cargando={cargandoCuadro}
-        />
-        <p className="text-sm text-base-content/70">
-          Qué lleva encadenado cada conductor ese día. Esta pantalla no asigna:
-          la asignación se hace en «Asignación de transporte», con sus reglas.
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaJornada"
-            >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
-                Fecha de la jornada
-              </span>
-            </label>
-            <input
-              id="fechaJornada"
-              type="date"
-              className="input input-bordered input-sm"
-              value={fecha}
-              onChange={(evento) => setFecha(evento.target.value)}
-            />
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-base-content/70">
+        Qué lleva encadenado cada conductor ese día: sector, contrato, estado, los operativos que
+        lleva y sus horas. Para asignar, use la «Línea de tiempo».
+      </p>
 
       {aviso && (
         <div
@@ -240,8 +181,8 @@ const JornadaConductoresPage = () => {
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 };
 
-export default JornadaConductoresPage;
+export default TablaJornadaConductores;

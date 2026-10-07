@@ -352,4 +352,28 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     VALORES.tiposControlIds = [];
     VALORES.tipoLibre = "";
   });
+
+  it("al guardar, el payload lleva el tipo de transporte y el macrooperativo (2026-10-06)", async () => {
+    VALORES.tipoTransporte = "SOLO_INICIO";
+    VALORES.esMacrooperativo = true;
+    vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+
+    const dialogo = await abrirEdicion();
+    await userEvent.click(
+      within(dialogo).getByRole("button", { name: "Guardar cambios" }),
+    );
+
+    await waitFor(() =>
+      expect(OperativoService.editar).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          tipoTransporte: "SOLO_INICIO",
+          esMacrooperativo: true,
+        }),
+      ),
+    );
+
+    delete VALORES.tipoTransporte;
+    delete VALORES.esMacrooperativo;
+  });
 });

@@ -547,6 +547,9 @@ const MisOperativosPage = () => {
             ? valores.tipoLibre
             : undefined,
         institucionesIds: valores.institucionesIds,
+            // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
+            tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
+            esMacrooperativo: valores.esMacrooperativo ?? false,
         observacionesNuevas:
           valores.observaciones.length > 0 ? valores.observaciones : undefined,
       };
@@ -828,6 +831,9 @@ const MisOperativosPage = () => {
                 ? valores.tipoLibre
                 : undefined,
             institucionesIds: valores.institucionesIds,
+            // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
+            tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
+            esMacrooperativo: valores.esMacrooperativo ?? false,
             // Cada persona con su horario, OBLIGATORIO (RN-66): el servidor toma la ventana
             // del adicional de las de su gente.
             personal: personalAdicional.map((persona) => ({

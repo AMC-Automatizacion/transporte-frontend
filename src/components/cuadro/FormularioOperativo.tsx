@@ -108,7 +108,10 @@ import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
-import type { ObservacionOperativo } from "../../interfaces/Operativo.ts";
+import type {
+  ObservacionOperativo,
+  TipoTransporte,
+} from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import CapturadorNotas from "./CapturadorNotas.tsx";
@@ -117,6 +120,7 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
+  OPCIONES_TRANSPORTE,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
 import SelectorPersonal, {
@@ -420,6 +424,12 @@ type FormularioOperativoProps = {
    * con ellos, edita un operativo existente (P-02) con las mismas validaciones.
    */
   valoresIniciales?: ValoresOperativo;
+  /**
+   * El «Transporte» que el formulario propone al registrar (`tipoTransportePorDefecto` del catálogo,
+   * 2026-10-06): p. ej. el PMO propone «Dejar y retirar». Solo vale para el alta en blanco; sigue
+   * siendo editable. Sin él, «Completo».
+   */
+  tipoTransportePorDefecto?: TipoTransporte;
   /** Texto del botón principal. «Registrar operativo» al crear; otro al editar. */
   textoAccion?: string;
   /** Acción secundaria, para cancelar la edición. Sin ella no se dibuja el botón. */
@@ -559,6 +569,7 @@ type FormularioOperativoProps = {
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
   formularioCodigo,
+  tipoTransportePorDefecto,
   catalogos,
   puntos,
   cargandoPuntos,
@@ -599,7 +610,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   <Formik<ValoresOperativo>
     innerRef={refFormik}
     initialValues={
-      valoresIniciales ?? { ...VALORES_INICIALES, formularioCodigo }
+      valoresIniciales ?? {
+        ...VALORES_INICIALES,
+        formularioCodigo,
+        tipoTransporte: tipoTransportePorDefecto ?? "COMPLETO",
+      }
     }
     enableReinitialize
     validationSchema={esquemaOperativo}
@@ -980,6 +995,45 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     touched.tipoLibre ? errors.tipoLibre : undefined
                   }
                 />
+              </div>
+
+              {/*
+                TRANSPORTE (2026-10-06, rediseño de la DAF). Quien registra dice CÓMO se moviliza: los
+                PMO suelen pedir solo dejar y/o retirar, y entre medio el conductor queda libre para
+                encadenar otro operativo. «Macrooperativo» impide compartir carro.
+              */}
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium">Transporte</span>
+                  <select
+                    className="select select-bordered select-sm"
+                    name="tipoTransporte"
+                    value={values.tipoTransporte ?? "COMPLETO"}
+                    disabled={bloqueado || soloPersonal}
+                    onChange={(evento) =>
+                      void setFieldValue("tipoTransporte", evento.target.value)
+                    }
+                  >
+                    {OPCIONES_TRANSPORTE.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor}>
+                        {opcion.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 pb-1 text-xs">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    name="esMacrooperativo"
+                    checked={values.esMacrooperativo ?? false}
+                    disabled={bloqueado || soloPersonal}
+                    onChange={(evento) =>
+                      void setFieldValue("esMacrooperativo", evento.target.checked)
+                    }
+                  />
+                  Macrooperativo (no comparte carro)
+                </label>
               </div>
 
               {/* SECCIÓN 3 (solo en el cajón): «Observaciones (opcional)». */}

@@ -22,6 +22,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ModalConductor from "./ModalConductor.tsx";
@@ -117,6 +118,22 @@ describe("la tabla de conductores", () => {
 
     expect(screen.getByText("PBA-1234")).toBeInTheDocument();
     expect(screen.queryByText(/Sin vehículo/)).toBeNull();
+  });
+
+  it("muestra el patrón de rotación, y sin él NO marca «Incompleto» (2026-10-06)", () => {
+    render(
+      <TablaConductores
+        {...props}
+        conductores={[
+          conductor({ id: 1, sector: "NORTE", tipoContrato: "OCASIONAL", patronRotacion: "DDDDDLL" }),
+          conductor({ id: 2, sector: "SUR", tipoContrato: "NOMBRAMIENTO", patronRotacion: null }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("DDDDDLL")).toBeInTheDocument();
+    expect(screen.getByText("Sin patrón")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Incompleto/ })).toBeNull();
   });
 
   /** Regla 6 de CLAUDE.md: el estado lleva color **y** palabra. */
@@ -228,6 +245,37 @@ describe("el modal de conductor", () => {
     );
 
     expect(screen.getByPlaceholderText("1712345678")).toBeInTheDocument();
+  });
+
+  /** Versión consolidada (2026-10-06): el patrón de rotación, con su ayuda y su validación. */
+  it("valida el patrón de rotación (D, N, E, L, A; de 2 a 14) antes de guardar", async () => {
+    const usuario = userEvent.setup();
+    const onGuardar = vi.fn();
+    render(
+      <ModalConductor
+        {...delModal}
+        onGuardar={onGuardar}
+        conductor={conductor()}
+        vehiculos={[vehiculo()]}
+      />,
+    );
+
+    expect(screen.getByText(/D día, N noche, E ECU noche, L\s+libre, A administrativo/)).toBeInTheDocument();
+    const patron = screen.getByPlaceholderText("DDDDDLL");
+    await usuario.type(patron, "DDXL");
+    await usuario.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(
+      await screen.findByText(
+        "El patrón son de 2 a 14 letras: D día, N noche, E ECU noche, L libre, A administrativo.",
+      ),
+    ).toBeInTheDocument();
+    expect(onGuardar).not.toHaveBeenCalled();
+
+    await usuario.clear(patron);
+    await usuario.type(patron, "ddddnnll");
+    await usuario.click(screen.getByRole("button", { name: "Guardar" }));
+    await vi.waitFor(() => expect(onGuardar).toHaveBeenCalledTimes(1));
+    expect(onGuardar.mock.calls[0][0]).toMatchObject({ patronRotacion: "ddddnnll" });
   });
 
   /**
@@ -352,7 +400,11 @@ describe("la pantalla", () => {
    * único y el sistema parece averiado.
    */
   it("pide los dos maestros incluyendo los dados de baja", async () => {
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
 
     await screen.findAllByText("PBA-1234");
 
@@ -365,7 +417,11 @@ describe("la pantalla", () => {
       conductor({ vehiculoHabitual: null }),
     ]);
 
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
 
     expect(
       await screen.findByText(
@@ -375,7 +431,11 @@ describe("la pantalla", () => {
   });
 
   it("no avisa cuando todos tienen vehículo", async () => {
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
 
     await screen.findAllByText("PBA-1234");
     expect(screen.queryByText(/sin vehículo habitual/)).toBeNull();
@@ -391,7 +451,11 @@ describe("la pantalla", () => {
    * ═══════════════════════════════════════════════════════════════════════════
    */
   it("la confirmación nombra el registro y advierte que no se deshace", async () => {
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
 
     await screen.findAllByText("PBA-1234");
 
@@ -426,7 +490,11 @@ describe("la pantalla", () => {
       mensaje: delServidor,
     });
 
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
     await screen.findAllByText("PBA-1234");
 
     const filaDelVehiculo = screen
@@ -450,7 +518,11 @@ describe("la pantalla", () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([]);
     vi.mocked(FlotaService.listarConductores).mockResolvedValue([]);
 
-    render(<AdminFlotaPage />);
+    render(
+      <MemoryRouter>
+        <AdminFlotaPage />
+      </MemoryRouter>,
+    );
 
     expect(
       await screen.findByText(/Empiece por aquí: sin vehículos/),

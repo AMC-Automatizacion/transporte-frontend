@@ -44,24 +44,37 @@ import {
   faArrowLeft,
   faArrowsRotate,
   faBell,
+  faCalendarWeek,
   faBan,
   faCalendarDays,
   faCarSide,
   faCheck,
+  faClipboardCheck,
+  faCloudMoon,
+  faFlagCheckered,
+  faGasPump,
+  faHouse,
+  faLink,
+  faWandMagicSparkles,
   faCircleQuestion,
   faClock,
   faEllipsisVertical,
+  faFileImport,
   faFileLines,
   faFileSignature,
   faGaugeHigh,
   faGear,
   faListCheck,
   faListUl,
+  faLock,
   faMagnifyingGlass,
   faMoon,
   faPenToSquare,
   faPlus,
   faRotateLeft,
+  faRoute,
+  faTruck,
+  faScaleBalanced,
   faScrewdriverWrench,
   faSquarePlus,
   faSun,
@@ -98,6 +111,11 @@ const NAVEGACION = {
   misOperativos: faListCheck,
   /** P-13. Una tabla con renglones: es la jornada leída de arriba abajo. */
   jornada: faTableList,
+  /**
+   * Grupo «Transporte · DAF» (2026-10-06): el camión dice «la flota de la Agencia» y no se repite
+   * con ninguna de sus entradas (la furgoneta es «Planificar el día»).
+   */
+  transporteDaf: faTruck,
   transporte: faVanShuttle,
   /** P-14 es una vista de horarios por conductor, de ahí el reloj sobre la persona. */
   jornadaConductores: faUserClock,
@@ -118,6 +136,12 @@ const NAVEGACION = {
   cuentas: faUserGear,
   flota: faCarSide,
   mantenimiento: faScrewdriverWrench,
+  /** Traslados entre zonales (2026-10-06): la ruta de un punto a otro, en minutos. */
+  traslados: faRoute,
+  /** Turnos de conductores (2026-10-06): la planificación de la semana/mes, en calendario. */
+  turnosConductores: faCalendarWeek,
+  /** Carga inicial (2026-10-06): un archivo que ENTRA al sistema, una sola vez. */
+  cargaInicial: faFileImport,
 } as const;
 
 /*
@@ -182,6 +206,29 @@ const ACCIONES = {
   atras: faArrowLeft,
   /** Re-consultar el directorio de Auth en el paso 1 del cajón (botón «Actualizar»). */
   actualizar: faArrowsRotate,
+  /**
+   * «Ver reparto de carga» (P-01 y cajón de P-02, 2026-10-05): la balanza dice «equilibrio del
+   * trabajo entre el personal». Acompaña al rótulo del botón, nunca lo sustituye (regla 13).
+   */
+  reparto: faScaleBalanced,
+  /**
+   * Celda de AUSENCIA en la cobertura por turnos (2026-10-05): el candado dice «no se edita aquí»
+   * —la ausencia viene de «Ausencias»—. Acompaña a la letra (V, RM, C, P), nunca la sustituye.
+   */
+  candado: faLock,
+  /*
+   * LÍNEA DE TIEMPO DE TRANSPORTE (Fase 4, 2026-10-06). Cada figura acompaña a su texto o al nombre
+   * accesible del control (regla 13): la CADENA de operativos de un funcionario; el conductor que
+   * VINO DE NOCHE; el que tiene PARQUEADERO autorizado con acta; «Cubrir al máximo» (optimizador);
+   * «Fin del día»; la operación del vehículo (checklist) y el vale de combustible.
+   */
+  cadena: faLink,
+  vinoDeNoche: faCloudMoon,
+  parqueadero: faHouse,
+  optimizar: faWandMagicSparkles,
+  finDelDia: faFlagCheckered,
+  checklist: faClipboardCheck,
+  combustible: faGasPump,
 } as const;
 
 /*

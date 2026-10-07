@@ -2499,3 +2499,60 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
     expect(screen.queryByText(/asigna el primer elegible/)).toBeNull();
   });
 });
+
+/**
+ * VERSIÓN CONSOLIDADA DE LA DAF (2026-10-06): cada formulario trae `tipoTransportePorDefecto`, y el
+ * alta en blanco lo propone en «Transporte». Es una propuesta: se puede cambiar.
+ */
+describe("«Transporte» propone el del formulario", () => {
+  const catalogos: CatalogosFormulario = {
+    zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
+    puntos: [],
+    tiposControl: [],
+    instituciones: [],
+    capturaLibrePunto: false,
+    capturaLibreTipo: false,
+    tipoControlMultiple: false,
+    variosPorPersona: false,
+    cantidadPorPersona: false,
+    puntoManual: false,
+  };
+
+  const montar = (tipoTransportePorDefecto?: "INICIO_Y_FIN") =>
+    render(
+      <FormularioOperativo
+        formularioCodigo="PMO"
+        tipoTransportePorDefecto={tipoTransportePorDefecto}
+        catalogos={catalogos}
+        puntos={[]}
+        cargandoPuntos={false}
+        onZonalesElegidas={vi.fn()}
+        candidatos={[]}
+        cargandoPersonal={false}
+        personalAgregado={[]}
+        onAgregarPersona={vi.fn()}
+        onRetirarPersona={vi.fn()}
+        avisoPersonal={null}
+        bloqueado={false}
+        guardando={false}
+        onGuardar={vi.fn()}
+      />,
+    );
+
+  it("PMO → «Dejar y retirar», y sigue siendo editable", async () => {
+    montar("INICIO_Y_FIN");
+
+    const transporte = screen.getByRole("combobox", { name: "Transporte" });
+    expect(transporte).toHaveDisplayValue("Dejar y retirar");
+    expect(transporte).toBeEnabled();
+
+    await userEvent.selectOptions(transporte, "COMPLETO");
+    expect(transporte).toHaveDisplayValue("Completo");
+  });
+
+  it("sin propuesta del formulario, «Completo»", () => {
+    montar();
+
+    expect(screen.getByRole("combobox", { name: "Transporte" })).toHaveDisplayValue("Completo");
+  });
+});
