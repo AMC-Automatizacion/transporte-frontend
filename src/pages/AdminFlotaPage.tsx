@@ -32,7 +32,8 @@
  * `ActualizarVehiculoDto` no admiten `activo`, a diferencia del contrato de personal.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import ModalConductor, {
   type ValoresConductor,
@@ -52,7 +53,10 @@ import type {
   Vehiculo,
 } from "../interfaces/Transporte.ts";
 import { FlotaService } from "../services/flota.service.ts";
+import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
+import type { ActualizarUbicacion } from "../interfaces/Flota.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { ANTETITULO_DAF } from "../utils/daf.util.ts";
 import {
   filtrarConductores,
   filtrarVehiculos,
@@ -83,6 +87,13 @@ const AdminFlotaPage = () => {
   const [edicionVehiculo, setEdicionVehiculo] = useState<EdicionVehiculo>(null);
   const [edicionConductor, setEdicionConductor] =
     useState<EdicionConductor>(null);
+
+  /**
+   * `?conductor=<id>` abre su edición al cargar (2026-10-06): es el enlace de «Antes de asignar»
+   * para un conductor incompleto. Se lee UNA vez; después la URL se limpia.
+   */
+  const [params, setParams] = useSearchParams();
+  const conductorDeUrl = useRef(params.get("conductor"));
   const [porDarDeBaja, setPorDarDeBaja] = useState<PorDarDeBaja>(null);
 
   const [guardando, setGuardando] = useState(false);
@@ -101,6 +112,19 @@ const AdminFlotaPage = () => {
 
   /** RN-DAF-03. Zonales donde puede quedar un vehiculo. Nace vacio: es Q-01. */
   const [ubicaciones, setUbicaciones] = useState<UbicacionFlota[]>([]);
+  /** Zonales del cuadro, para ubicar cada garaje autorizado (Art. 8, 2026-10-06). */
+  const [zonalesCuadro, setZonalesCuadro] = useState<
+    { id: number; nombre: string }[]
+  >([]);
+
+  useEffect(() => {
+    // Aparte de la carga principal: si el catálogo de zonales falla, la flota se administra igual.
+    void CatalogoCuadroService.listarZonales()
+      .then((zonales) =>
+        setZonalesCuadro(zonales.map((z) => ({ id: z.id, nombre: z.nombre }))),
+      )
+      .catch(() => setZonalesCuadro([]));
+  }, []);
 
   /**
    * Los dos maestros a la vez, **siempre con inactivos**.
@@ -124,6 +148,22 @@ const AdminFlotaPage = () => {
       setConductores(personas);
       setUbicaciones(zonales);
       setAviso(null);
+
+      if (conductorDeUrl.current) {
+        const pedido = personas.find(
+          (persona) => String(persona.id) === conductorDeUrl.current,
+        );
+        conductorDeUrl.current = null;
+        if (pedido) setEdicionConductor({ modo: "edicion", conductor: pedido });
+        setParams(
+          (actuales) => {
+            const siguiente = new URLSearchParams(actuales);
+            siguiente.delete("conductor");
+            return siguiente;
+          },
+          { replace: true },
+        );
+      }
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
       setVehiculos([]);
@@ -133,7 +173,7 @@ const AdminFlotaPage = () => {
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [setParams]);
 
   useEffect(() => {
     void cargar();
@@ -152,15 +192,37 @@ const AdminFlotaPage = () => {
   // ────────── Zonales de reposo · RN-DAF-03 ──────────
 
   const crearUbicacion = useCallback(
-    async (nombre: string) => {
+    async (
+      nombre: string,
+      datos?: { garajeAutorizado: boolean; zonalId: number | null },
+    ) => {
       setGuardando(true);
 
       try {
-        const creada = await FlotaService.crearUbicacion({ nombre });
+        const creada = await FlotaService.crearUbicacion(
+          datos ? { nombre, ...datos } : { nombre },
+        );
         setExito(
           creada.nombre +
-            " quedo registrada como zonal de reposo. La DAF ya puede declarar que un vehiculo queda alli.",
+            " quedó registrado como garaje. La DAF ya puede declarar que un vehículo queda allí.",
         );
+        await cargar();
+      } catch (fallo: unknown) {
+        setAviso({ texto: presentarError(fallo).mensaje, clase: "alert-error" });
+      } finally {
+        setGuardando(false);
+      }
+    },
+    [cargar],
+  );
+
+  /** Garaje autorizado / zonal de una ubicación (Art. 8, 2026-10-06). */
+  const actualizarUbicacion = useCallback(
+    async (id: number, cambios: ActualizarUbicacion) => {
+      setGuardando(true);
+
+      try {
+        await FlotaService.actualizarUbicacion(id, cambios);
         await cargar();
       } catch (fallo: unknown) {
         setAviso({ texto: presentarError(fallo).mensaje, clase: "alert-error" });
@@ -201,11 +263,20 @@ const AdminFlotaPage = () => {
         // Vacío se envía como ausente, no como cadena vacía: el contrato declara la
         // descripción opcional, y una cadena vacía guardaría un dato que no es un dato.
         const descripcion = valores.descripcion.trim() || undefined;
+        // Ficha del vehículo (2026-10-06): vacío viaja como `null` (borra el dato al editar).
+        const ficha = {
+          tipo: valores.tipo.trim() || null,
+          asientos: valores.asientos ? Number(valores.asientos) : null,
+          kilometraje: valores.kilometraje ? Number(valores.kilometraje) : null,
+          matriculaVencimiento: valores.matriculaVencimiento || null,
+          soatVencimiento: valores.soatVencimiento || null,
+        };
 
         if (edicionVehiculo.modo === "alta") {
           const creado = await FlotaService.crearVehiculo({
             placa: valores.placa.trim(),
             descripcion,
+            ...ficha,
           });
           setExito(
             `El vehículo ${creado.placa} quedó registrado. Asígnelo como habitual a un conductor para que la DAF pueda usarlo.`,
@@ -213,7 +284,7 @@ const AdminFlotaPage = () => {
         } else {
           const actualizado = await FlotaService.actualizarVehiculo(
             edicionVehiculo.vehiculo.id,
-            { placa: valores.placa.trim(), descripcion },
+            { placa: valores.placa.trim(), descripcion, ...ficha },
           );
           setExito(`El vehículo ${actualizado.placa} quedó guardado.`);
         }
@@ -251,6 +322,18 @@ const AdminFlotaPage = () => {
         // contrato se aplique o no.
         const sector = valores.sector || undefined;
         const tipoContrato = valores.tipoContrato || undefined;
+        // Acta de parqueadero (Art. 8, 2026-10-06): solo viaja con parqueadero autorizado. Al
+        // quitarlo en una edición se envía `null`, que la borra; en el alta, simplemente no va.
+        const conActa = valores.parqueaderoAutorizado;
+        const acta = {
+          actaParqueaderoNumero: conActa
+            ? valores.actaParqueaderoNumero.trim()
+            : null,
+          actaParqueaderoDesde: conActa ? valores.actaParqueaderoDesde : null,
+          actaParqueaderoHasta: conActa ? valores.actaParqueaderoHasta : null,
+        };
+        // Patrón de rotación (2026-10-06): en mayúsculas; vacío es «sin patrón» (`null` al editar).
+        const patronRotacion = valores.patronRotacion.trim().toUpperCase() || null;
 
         if (edicionConductor.modo === "alta") {
           const creado = await FlotaService.crearConductor({
@@ -262,6 +345,8 @@ const AdminFlotaPage = () => {
             sector,
             parqueaderoAutorizado: valores.parqueaderoAutorizado,
             tipoContrato,
+            ...(conActa ? acta : {}),
+            ...(patronRotacion ? { patronRotacion } : {}),
           });
           setExito(
             `${creado.nombreCompleto} quedó registrado como conductor.` +
@@ -280,6 +365,8 @@ const AdminFlotaPage = () => {
               sector,
               parqueaderoAutorizado: valores.parqueaderoAutorizado,
               tipoContrato,
+              ...acta,
+              patronRotacion,
             },
           );
           setExito(`Los datos de ${actualizado.nombreCompleto} quedaron guardados.`);
@@ -353,7 +440,7 @@ const AdminFlotaPage = () => {
     <section className="app-page-shell">
       <header className="flex flex-col gap-1">
         <p className="page-heading-kicker font-semibold uppercase">
-          Administración
+          {ANTETITULO_DAF}
         </p>
         <h1 className="page-heading-title">
           Conductores y vehículos
@@ -569,8 +656,10 @@ const AdminFlotaPage = () => {
         ubicaciones={ubicaciones}
         cargando={cargando}
         procesando={guardando}
-        onCrear={(nombre) => void crearUbicacion(nombre)}
+        zonales={zonalesCuadro}
+        onCrear={(nombre, datos) => void crearUbicacion(nombre, datos)}
         onDesactivar={(id) => void desactivarUbicacion(id)}
+        onActualizar={(id, cambios) => void actualizarUbicacion(id, cambios)}
       />
 
       {exito && (

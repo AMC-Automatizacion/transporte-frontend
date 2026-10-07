@@ -55,6 +55,18 @@ const listarVentanas = async (): Promise<VentanaCarga[]> => {
 };
 
 /**
+ * `GET /administracion/ventanas/errores-configuracion` (2026-10-06). Incoherencias de RN-56 —la
+ * ventana de transporte abriendo antes de que cierre el registro de operativos—, para avisar al
+ * administrador aunque nadie esté guardando.
+ */
+const erroresConfiguracionVentanas = async (): Promise<string[]> => {
+  const { data } = await httpClient.get<{ erroresConfiguracion: string[] }>(
+    "/administracion/ventanas/errores-configuracion",
+  );
+  return data.erroresConfiguracion;
+};
+
+/**
  * `PUT /administracion/ventanas/:rol`.
  *
  * Devuelve la ventana guardada **y las advertencias**: el servidor puede aceptar un
@@ -72,6 +84,7 @@ const actualizarVentana = async (
 };
 
 export const AdministracionService = {
+  erroresConfiguracionVentanas,
   listarParametros,
   actualizarParametro,
   listarVentanas,

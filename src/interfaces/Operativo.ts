@@ -25,6 +25,18 @@ import type { RolDepartamental } from "../config/env";
 
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
 
+/**
+ * Cómo se moviliza el operativo (2026-10-06, rediseño de la DAF). Lo elige quien registra:
+ * COMPLETO (el conductor lleva, espera y trae), SOLO_INICIO (solo dejar), SOLO_FIN (solo retirar),
+ * INICIO_Y_FIN (dejar y retirar; entre medio el conductor queda libre) o PROPIOS_MEDIOS.
+ */
+export type TipoTransporte =
+  | "COMPLETO"
+  | "SOLO_INICIO"
+  | "SOLO_FIN"
+  | "INICIO_Y_FIN"
+  | "PROPIOS_MEDIOS";
+
 /** Datos del formulario que viajan con cada operativo, para pintar la fila. */
 export interface FormularioDelOperativo {
   codigo: string;
@@ -192,6 +204,9 @@ export interface Operativo {
   personal: PersonaAsignada[];
   composicion: ComposicionOperativo;
   estadoTransporte: EstadoTransporte;
+  /** Opcionales: contratos anteriores al 2026-10-06 no los traen (se leen con `??`). */
+  tipoTransporte?: TipoTransporte;
+  esMacrooperativo?: boolean;
   alertaActiva: boolean;
   alertas: Alerta[];
   /** Notas del operativo (bitácora append-only, 2026-09-09), en el orden en que se escribieron. */
@@ -256,6 +271,10 @@ export interface CrearOperativo {
    * y la edición no lo llevan. Las copias quedan **exentas** del cruce mutuo entre ellas (RN-28).
    */
   cantidad?: number;
+  /** Cómo se moviliza (2026-10-06). Opcional: sin él, el servidor asume COMPLETO. */
+  tipoTransporte?: TipoTransporte;
+  /** Macrooperativo: no admite compartir carro. */
+  esMacrooperativo?: boolean;
 }
 
 /**

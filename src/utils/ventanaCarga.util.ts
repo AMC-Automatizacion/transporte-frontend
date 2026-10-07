@@ -251,3 +251,79 @@ export const cuentaAtrasDeVentana = (
     texto: comun,
   };
 };
+
+/**
+ * El estado de la ventana, en una frase (2026-10-06). Lo comparten «Antes de asignar» y el aviso
+ * único de P-03.
+ */
+export const textoDeVentana = (
+  momento: MomentoDeVentana,
+  cuentaAtras: CuentaAtrasDeVentana | null,
+  horaApertura: string | null,
+  horaCierre: string | null,
+  /**
+   * Por qué abre a esa hora (2026-10-06): «cuando cierra el registro de operativos». Lo calcula el
+   * servidor de las horas reales; así la lista dice UN horario con su motivo.
+   */
+  motivoApertura: string | null = null,
+): { ok: boolean; texto: string } => {
+  switch (momento) {
+    case "SIN_RESTRICCION":
+      return { ok: true, texto: "Ventana de asignación sin restricción horaria" };
+    case "DENTRO":
+      return {
+        ok: true,
+        texto: cuentaAtras
+          ? `Ventana abierta: cierra en ${cuentaAtras.tiempo}`
+          : "Ventana de asignación abierta",
+      };
+    case "ANTES":
+      return {
+        ok: false,
+        texto: horaApertura
+          ? `Abre a las ${horaApertura}${motivoApertura ? `, ${motivoApertura}` : ""}`
+          : "La ventana aún no abre",
+      };
+    case "DESPUES":
+      return {
+        ok: false,
+        texto: horaCierre
+          ? `La ventana cerró a las ${horaCierre}`
+          : "La ventana ya cerró",
+      };
+    default:
+      return { ok: false, texto: "La ventana de asignación está cerrada" };
+  }
+};
+
+/** Los tres departamentos que registran operativos; su cierre abre la ventana de la DAF (RN-56). */
+const ROLES_DE_REGISTRO = [
+  "DMIP_OPERATIVOS",
+  "DMIP_INSPECCIONES",
+  "DMIT_INSTRUCTOR",
+];
+
+/**
+ * La hora del ÚLTIMO cierre del registro de operativos entre las ventanas activas, o null. La usa
+ * «Ventanas y parámetros» para decirle al administrador desde cuándo puede abrir la DAF (RN-56).
+ */
+export const ultimoCierreDeRegistro = (
+  ventanas: readonly {
+    rol: string;
+    horaCierre: string | null;
+    activo: boolean;
+  }[],
+): string | null => {
+  const cierres = ventanas
+    .filter(
+      (ventana) =>
+        ventana.activo &&
+        ROLES_DE_REGISTRO.includes(ventana.rol) &&
+        ventana.horaCierre !== null,
+    )
+    .map((ventana) => ventana.horaCierre as string);
+  if (cierres.length === 0) return null;
+  return cierres.reduce((mayor, hora) =>
+    aMinutos(hora) > aMinutos(mayor) ? hora : mayor,
+  );
+};

@@ -13,6 +13,7 @@ import { ThemeProvider } from "./ThemeProvider";
 import { ModalProvider } from "./ModalProvider";
 import { UserProvider } from "./UserProvider";
 import ModalContainer from "../components/modals/ModalContainer";
+import { FechaDafProvider } from "../context/FechaDafContext.tsx";
 
 /** Compone los providers globales del módulo. */
 export function AppProviders({ children }: PropsWithChildren) {
@@ -20,8 +21,11 @@ export function AppProviders({ children }: PropsWithChildren) {
     <ThemeProvider>
       <UserProvider>
         <ModalProvider>
-          {children}
-          <ModalContainer />
+          {/* La fecha de trabajo de la DAF, compartida entre sus pantallas (2026-10-06). */}
+          <FechaDafProvider>
+            {children}
+            <ModalContainer />
+          </FechaDafProvider>
         </ModalProvider>
       </UserProvider>
     </ThemeProvider>

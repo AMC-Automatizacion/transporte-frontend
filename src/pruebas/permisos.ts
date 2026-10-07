@@ -50,8 +50,10 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
   "ventanas:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "roles-auth:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "roles:ver": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
-  "parametros:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR", "ADMINISTRADOR_DMIT"],
+  "parametros:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR", "ADMINISTRADOR_DMIT", "ADMINISTRADOR_DAF"],
   "permisos:administrar": ["ADMINISTRADOR"],
+  // Versión consolidada de la DAF (2026-10-06): la carga inicial, solo el administrador general.
+  "carga-inicial:administrar": ["ADMINISTRADOR"],
 };
 
 /** Los permisos efectivos (unión) de un conjunto de roles, como los daría el servidor. */

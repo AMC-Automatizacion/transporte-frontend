@@ -26,17 +26,29 @@
  * como entero y rechaza nulo. Es una limitación heredada, no una decisión de esta
  * pantalla, y se dice donde se nota.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * LO QUE FALTA SE SEÑALA (2026-10-06). Un conductor activo «⚠ Incompleto» (sector, contrato o acta
+ * de parqueadero vigente, `faltantesDeConductor`) abre su edición con esos campos en borde de error,
+ * el texto «Falta este dato» (regla 6) y el foco en el primero. Es una SEÑAL, no una validación: los
+ * datos siguen siendo opcionales y se puede guardar sin completarlos. Se apaga en cuanto el campo
+ * cambia de su valor original.
  */
 
 import { Field, Form, Formik } from "formik";
-import type { FC } from "react";
+import { useEffect, type FC } from "react";
 
 import MarcoModal from "../common/MarcoModal.tsx";
 
-import { PhoneInput, SelectInput, TextInput } from "../forms/FormikField.tsx";
+import {
+  DateTextInput,
+  PhoneInput,
+  SelectInput,
+  TextInput,
+} from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaConductor } from "../../config/validationSchemas.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
+import { faltantesDeConductor } from "../../utils/flota.util.ts";
 
 /**
  * Lo que el formulario maneja. `vehiculoHabitualId` viaja como **texto** porque un
@@ -57,8 +69,43 @@ export type ValoresConductor = {
    */
   sector: "" | "NORTE" | "SUR" | "CENTRO" | "VALLE";
   parqueaderoAutorizado: boolean;
-  tipoContrato: "" | "NOMBRAMIENTO" | "CONTRATO";
+  tipoContrato: "" | "NOMBRAMIENTO" | "OCASIONAL";
+  /** Acta de parqueadero (Art. 8, 2026-10-06): obligatoria si hay parqueadero autorizado. */
+  actaParqueaderoNumero: string;
+  actaParqueaderoDesde: string;
+  actaParqueaderoHasta: string;
+  /** Patrón de rotación (2026-10-06): «DDDDDLL». Vacío, sin patrón. No cuenta para «Incompleto». */
+  patronRotacion: string;
 };
+
+/** Los campos del formulario que señala cada dato faltante, en el orden en que se enfocan. */
+const camposFaltantes = (
+  conductor: Conductor | null,
+): (keyof ValoresConductor)[] => {
+  if (!conductor?.activo) return [];
+  const faltan = faltantesDeConductor(conductor);
+  const campos: (keyof ValoresConductor)[] = [];
+  if (faltan.includes("sector")) campos.push("sector");
+  if (faltan.includes("contrato")) campos.push("tipoContrato");
+  if (faltan.includes("parqueadero")) {
+    campos.push("actaParqueaderoNumero", "actaParqueaderoDesde", "actaParqueaderoHasta");
+  }
+  return campos;
+};
+
+/** Lleva el foco al primer campo faltante al abrir. Tras el foco del marco, que corre después. */
+const EnfocarFaltante: FC<{ campo: string | undefined }> = ({ campo }) => {
+  useEffect(() => {
+    if (!campo) return;
+    const temporizador = window.setTimeout(() => {
+      document.getElementById(campo)?.focus();
+    }, 0);
+    return () => window.clearTimeout(temporizador);
+  }, [campo]);
+  return null;
+};
+
+const AVISO_FALTA = "Falta este dato";
 
 type ModalConductorProps = {
   abierto: boolean;
@@ -101,7 +148,13 @@ const ModalConductor: FC<ModalConductorProps> = ({
     sector: conductor?.sector ?? "",
     parqueaderoAutorizado: conductor?.parqueaderoAutorizado ?? false,
     tipoContrato: conductor?.tipoContrato ?? "",
+    actaParqueaderoNumero: conductor?.actaParqueaderoNumero ?? "",
+    actaParqueaderoDesde: conductor?.actaParqueaderoDesde ?? "",
+    actaParqueaderoHasta: conductor?.actaParqueaderoHasta ?? "",
+    patronRotacion: conductor?.patronRotacion ?? "",
   };
+
+  const faltantes = camposFaltantes(conductor);
 
   return (
     <MarcoModal
@@ -148,8 +201,18 @@ const ModalConductor: FC<ModalConductorProps> = ({
           validationSchema={esquemaConductor}
           onSubmit={onGuardar}
         >
+          {({ values }) => {
+          // Señalado mientras siga con su valor original (no se ha corregido).
+          const falta = (campo: keyof ValoresConductor): boolean =>
+            faltantes.includes(campo) && values[campo] === iniciales[campo];
+          const pista = (campo: keyof ValoresConductor) =>
+            falta(campo) ? (
+              <span className="text-xs font-medium text-error">{AVISO_FALTA}</span>
+            ) : null;
+          return (
           <Form className="flex flex-col gap-3">
             <EnfocarPrimerError />
+            <EnfocarFaltante campo={faltantes[0]} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {esAlta ? (
                 <Field
@@ -234,29 +297,54 @@ const ModalConductor: FC<ModalConductorProps> = ({
                 Cada regla comprueba primero si el dato consta.
                 ═══════════════════════════════════════════════════════════════
               */}
-              <Field
-                name="sector"
-                component={SelectInput}
-                label="Sector donde vive"
-                options={[
-                  { value: "", label: "Sin registrar" },
-                  { value: "NORTE", label: "Norte" },
-                  { value: "SUR", label: "Sur" },
-                  { value: "CENTRO", label: "Centro" },
-                  { value: "VALLE", label: "Valle" },
-                ]}
-              />
+              <div className="flex flex-col">
+                <Field
+                  name="sector"
+                  component={SelectInput}
+                  label="Sector donde vive"
+                  className={falta("sector") ? "select-error" : ""}
+                  options={[
+                    { value: "", label: "Sin registrar" },
+                    { value: "NORTE", label: "Norte" },
+                    { value: "SUR", label: "Sur" },
+                    { value: "CENTRO", label: "Centro" },
+                    { value: "VALLE", label: "Valle" },
+                  ]}
+                />
+                {pista("sector")}
+              </div>
 
-              <Field
-                name="tipoContrato"
-                component={SelectInput}
-                label="Tipo de contrato"
-                options={[
-                  { value: "", label: "Sin registrar" },
-                  { value: "NOMBRAMIENTO", label: "Nombramiento" },
-                  { value: "CONTRATO", label: "Contrato" },
-                ]}
-              />
+              <div className="flex flex-col">
+                <Field
+                  name="tipoContrato"
+                  component={SelectInput}
+                  label="Tipo de contrato"
+                  className={falta("tipoContrato") ? "select-error" : ""}
+                  options={[
+                    { value: "", label: "Sin registrar" },
+                    { value: "NOMBRAMIENTO", label: "Nombramiento" },
+                    { value: "OCASIONAL", label: "Ocasional (contrato)" },
+                  ]}
+                />
+                {pista("tipoContrato")}
+              </div>
+
+              {/*
+                PATRÓN DE ROTACIÓN (versión consolidada, 2026-10-06). Lo sigue «Generar propuesta del
+                mes». Opcional y NO cuenta para «Incompleto».
+              */}
+              <div className="flex flex-col sm:col-span-2">
+                <Field
+                  name="patronRotacion"
+                  component={TextInput}
+                  label="Patrón de rotación"
+                  placeholder="DDDDDLL"
+                />
+                <span className="text-xs text-base-content/70">
+                  De 2 a 14 letras que se repiten: D día, N noche, E ECU noche, L
+                  libre, A administrativo. La propuesta del mes lo sigue.
+                </span>
+              </div>
 
               <div className="flex flex-col sm:col-span-2">
                 <label className="label cursor-pointer justify-start gap-3">
@@ -275,6 +363,48 @@ const ModalConductor: FC<ModalConductorProps> = ({
                   vehículo debe quedar en una zonal.
                 </span>
               </div>
+
+              {/*
+                ACTA DE PARQUEADERO (Art. 8, 2026-10-06). Solo con parqueadero autorizado, y
+                entonces OBLIGATORIA: sin acta vigente ese día, la guarda en DOMICILIO se rechaza.
+              */}
+              {values.parqueaderoAutorizado && (
+                <>
+                  <div className="flex flex-col">
+                    <Field
+                      name="actaParqueaderoNumero"
+                      component={TextInput}
+                      label="Número de acta de parqueadero"
+                      required
+                      placeholder="ACTA-2026-001"
+                      className={falta("actaParqueaderoNumero") ? "input-error" : ""}
+                    />
+                    {pista("actaParqueaderoNumero")}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col">
+                      <Field
+                        name="actaParqueaderoDesde"
+                        component={DateTextInput}
+                        label="Acta vigente desde"
+                        required
+                        className={falta("actaParqueaderoDesde") ? "input-error" : ""}
+                      />
+                      {pista("actaParqueaderoDesde")}
+                    </div>
+                    <div className="flex flex-col">
+                      <Field
+                        name="actaParqueaderoHasta"
+                        component={DateTextInput}
+                        label="Acta vigente hasta"
+                        required
+                        className={falta("actaParqueaderoHasta") ? "input-error" : ""}
+                      />
+                      {pista("actaParqueaderoHasta")}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Regla 6: el efecto de un dato ausente se escribe, no se deduce. */}
@@ -312,6 +442,8 @@ const ModalConductor: FC<ModalConductorProps> = ({
               </button>
             </div>
           </Form>
+          );
+          }}
         </Formik>
     </MarcoModal>
   );

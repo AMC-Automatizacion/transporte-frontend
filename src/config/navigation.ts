@@ -23,7 +23,19 @@ export type NavigationItem = {
   children?: NavigationItem[];
   /** Permisos que abren el ítem. Si no se define, lo ven todos. Basta tener UNO. */
   requiredPermissions?: string[];
+  /**
+   * Roles exigidos ADEMÁS del permiso (basta uno). Debe coincidir con `ROLES_REQUERIDOS` de la
+   * ruta (hoy solo Órdenes de servicio → DIRECTOR; excepción deliberada a la regla 4).
+   */
+  requiredRoles?: string[];
   defaultOpen?: boolean;
+  /**
+   * Encabezado de SECCIÓN no clicable que precede a este ítem dentro de su grupo (2026-10-06,
+   * «Transporte · DAF»: «Uso diario» / «Configuración»). Se pinta antes del primero de cada sección.
+   */
+  seccion?: string;
+  /** Solo en grupos. Sus enlaces llevan `?fecha=` de la fecha de trabajo compartida de la DAF. */
+  conFechaDaf?: boolean;
 };
 
 /**
@@ -61,28 +73,6 @@ export const shellNavigationItems: NavigationItem[] = [
         requiredPermissions: ["jornada:ver"],
       },
       {
-        id: "cuadro-transporte",
-        label: "Asignación de transporte",
-        path: "cuadro/transporte",
-        icon: "transporte",
-        requiredPermissions: ["transporte:asignar"],
-      },
-      {
-        id: "cuadro-jornada-conductores",
-        label: "Jornada de los conductores",
-        path: "cuadro/jornada-conductores",
-        icon: "jornadaConductores",
-        requiredPermissions: ["transporte:jornada:ver"],
-      },
-      {
-        id: "cuadro-capacidad",
-        label: "Capacidad de flota",
-        path: "cuadro/capacidad",
-        icon: "capacidad",
-        // Pantalla operativa solo de la DAF (ver la nota en routes.tsx): permiso solo-DAF.
-        requiredPermissions: ["transporte:asignar"],
-      },
-      {
         id: "cuadro-matriz",
         label: "Matriz Consolidada",
         path: "cuadro/matriz",
@@ -95,6 +85,62 @@ export const shellNavigationItems: NavigationItem[] = [
         path: "cuadro/ordenes",
         icon: "ordenes",
         requiredPermissions: ["ordenes:gestionar"],
+        requiredRoles: ["DIRECTOR"],
+      },
+    ],
+  },
+  /*
+   * TRANSPORTE · DAF (2026-10-06). Todo lo de la DAF en un solo grupo, en el orden en que se usa:
+   * lo de cada día arriba y la configuración abajo. Las rutas NO cambian (siguen bajo `cuadro/` y
+   * `administracion/`): solo cambia dónde se ofrecen. Los permisos son los mismos de cada ruta.
+   */
+  {
+    id: "transporte-daf",
+    label: "Transporte · DAF",
+    path: "transporte-daf",
+    icon: "transporteDaf",
+    defaultOpen: false,
+    conFechaDaf: true,
+    children: [
+      {
+        id: "cuadro-transporte",
+        label: "Planificar el día",
+        path: "cuadro/transporte",
+        icon: "transporte",
+        seccion: "Uso diario",
+        requiredPermissions: ["transporte:asignar"],
+      },
+      {
+        id: "administracion-turnos-conductores",
+        label: "Turnos del mes",
+        path: "administracion/turnos-conductores",
+        icon: "turnosConductores",
+        seccion: "Uso diario",
+        requiredPermissions: ["flota:administrar"],
+      },
+      {
+        id: "administracion-mantenimiento",
+        label: "Mantenimiento",
+        path: "administracion/mantenimiento",
+        icon: "mantenimiento",
+        seccion: "Uso diario",
+        requiredPermissions: ["flota:mantenimiento"],
+      },
+      {
+        id: "administracion-flota",
+        label: "Flota: vehículos, conductores y garajes",
+        path: "administracion/flota",
+        icon: "flota",
+        seccion: "Configuración",
+        requiredPermissions: ["flota:administrar"],
+      },
+      {
+        id: "administracion-traslados",
+        label: "Traslados entre zonales",
+        path: "administracion/traslados",
+        icon: "traslados",
+        seccion: "Configuración",
+        requiredPermissions: ["flota:administrar"],
       },
     ],
   },
@@ -158,18 +204,12 @@ export const shellNavigationItems: NavigationItem[] = [
         requiredPermissions: ["permisos:administrar"],
       },
       {
-        id: "administracion-flota",
-        label: "Conductores y vehículos",
-        path: "administracion/flota",
-        icon: "flota",
-        requiredPermissions: ["flota:administrar"],
-      },
-      {
-        id: "administracion-mantenimiento",
-        label: "Mantenimiento de vehículos",
-        path: "administracion/mantenimiento",
-        icon: "mantenimiento",
-        requiredPermissions: ["flota:mantenimiento"],
+        // Versión consolidada (2026-10-06). El mismo permiso que la ruta: hoy solo ADMINISTRADOR.
+        id: "administracion-carga-inicial",
+        label: "Carga inicial",
+        path: "administracion/carga-inicial",
+        icon: "cargaInicial",
+        requiredPermissions: ["carga-inicial:administrar"],
       },
     ],
   },

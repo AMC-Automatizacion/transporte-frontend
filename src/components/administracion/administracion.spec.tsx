@@ -111,6 +111,38 @@ describe("caso 2 · fuera de rango se rechaza indicando el rango", () => {
   });
 });
 
+/** Versión consolidada de la DAF (2026-10-06): los mínimos por día de la semana. */
+describe("parámetros de la DAF por día de la semana", () => {
+  const minimos = (clave = "DAF_MIN_CONDUCTORES_DIA"): ParametroPolitica => ({
+    ...horaLimite(),
+    clave,
+    valor: "SIN_CONFIGURAR",
+    descripcion: "Mínimo de conductores por día.",
+  });
+
+  it("la ayuda dice «7 números L,M,X,J,V,S,D o SIN_CONFIGURAR»", () => {
+    expect(descripcionDeRango(minimos())).toBe("7 números L,M,X,J,V,S,D o SIN_CONFIGURAR");
+    expect(descripcionDeRango(minimos("DAF_MIN_CONDUCTORES_NOCHE"))).toBe(
+      "7 números L,M,X,J,V,S,D o SIN_CONFIGURAR",
+    );
+  });
+
+  it("admite siete números o SIN_CONFIGURAR, y rechaza otra cosa", () => {
+    expect(motivoDeRechazo(minimos(), "SIN_CONFIGURAR")).toBeNull();
+    expect(motivoDeRechazo(minimos(), "6,6,6,6,6,4,3")).toBeNull();
+    expect(motivoDeRechazo(minimos(), "6,6,6")).toBe(
+      "DAF_MIN_CONDUCTORES_DIA admite 7 números L,M,X,J,V,S,D o SIN_CONFIGURAR.",
+    );
+  });
+
+  it("DAF_PERMITE_NOCHE_A_DIA: SIN_CONFIGURAR, SI o NO", () => {
+    const nocheADia = minimos("DAF_PERMITE_NOCHE_A_DIA");
+    expect(descripcionDeRango(nocheADia)).toBe("SIN_CONFIGURAR · SI · NO");
+    expect(motivoDeRechazo(nocheADia, "SI")).toBeNull();
+    expect(motivoDeRechazo(nocheADia, "QUIZA")).toContain("SIN_CONFIGURAR, SI, NO");
+  });
+});
+
 describe("caso 3 · dentro de rango se acepta", () => {
   it("8 horas es admisible: es el mínimo, y los extremos entran", () => {
     expect(motivoDeRechazo(jornada(), "8")).toBeNull();

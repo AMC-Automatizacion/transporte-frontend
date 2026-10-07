@@ -166,7 +166,14 @@ export const esquemaFuncionario = Yup.object({
     discrepando, y la que rechazara primero sería la del navegador — la que nadie recuerda
     que existe. Es el mismo criterio con el que el teléfono tampoco valida su formato aquí.
   */
-  correo: Yup.string().max(160, "El correo no supera los 160 caracteres."),
+  correoInstitucional: Yup.string().max(
+    160,
+    "El correo institucional no supera los 160 caracteres.",
+  ),
+  correoPersonal: Yup.string().max(
+    160,
+    "El correo personal no supera los 160 caracteres.",
+  ),
 
   cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
 
@@ -358,6 +365,49 @@ export const esquemaConductor = Yup.object({
   // Lo que no puede es QUITÁRSELO después, porque el contrato del servidor no admite
   // nulo en este campo. La pantalla lo advierte donde toca.
   vehiculoHabitualId: Yup.string(),
+
+  /*
+    ACTA DE PARQUEADERO (Art. 8, 2026-10-06): obligatoria SOLO si hay parqueadero autorizado. El
+    servidor es la autoridad y su mensaje se muestra tal cual (regla 7); esto solo adelanta lo obvio.
+    Las fechas se comparan como cadenas AAAA-MM-DD (regla 12).
+  */
+  actaParqueaderoNumero: Yup.string()
+    .max(40, "El número de acta no supera los 40 caracteres.")
+    .when("parqueaderoAutorizado", {
+      is: true,
+      then: (campo) =>
+        campo.required("Con parqueadero autorizado, indique el número de acta."),
+    }),
+  actaParqueaderoDesde: Yup.string().when("parqueaderoAutorizado", {
+    is: true,
+    then: (campo) =>
+      campo.required("Indique desde cuándo rige el acta de parqueadero."),
+  }),
+  actaParqueaderoHasta: Yup.string()
+    .when("parqueaderoAutorizado", {
+      is: true,
+      then: (campo) =>
+        campo.required("Indique hasta cuándo rige el acta de parqueadero."),
+    })
+    .test(
+      "acta-orden",
+      "La vigencia del acta termina antes de empezar.",
+      function (hasta) {
+        const desde = this.parent.actaParqueaderoDesde as string | undefined;
+        return !desde || !hasta || desde <= hasta;
+      },
+    ),
+
+  /*
+    PATRÓN DE ROTACIÓN (versión consolidada, 2026-10-06): opcional; si se escribe, de 2 a 14 letras
+    D, N, E, L o A (el mismo ^[DNELA]{2,14}$ del servidor). Se compara en mayúsculas: la pantalla
+    lo envía así.
+  */
+  patronRotacion: Yup.string().test(
+    "patron-rotacion",
+    "El patrón son de 2 a 14 letras: D día, N noche, E ECU noche, L libre, A administrativo.",
+    (patron) => !patron?.trim() || /^[DNELA]{2,14}$/.test(patron.trim().toUpperCase()),
+  ),
 });
 
 /**
@@ -378,6 +428,19 @@ export const esquemaVehiculo = Yup.object({
     160,
     "La descripción no supera los 160 caracteres.",
   ),
+
+  // Ficha del vehículo (2026-10-06). Todo opcional; el servidor revalida.
+  tipo: Yup.string().max(40, "El tipo no supera los 40 caracteres."),
+  asientos: Yup.string().matches(
+    /^$|^([1-9]|[1-5][0-9]|60)$/,
+    "Los asientos son un número entero de 1 a 60.",
+  ),
+  kilometraje: Yup.string().matches(
+    /^$|^\d{1,7}$/,
+    "El kilometraje es un número entero, sin puntos ni comas.",
+  ),
+  matriculaVencimiento: Yup.string(),
+  soatVencimiento: Yup.string(),
 });
 
 /**

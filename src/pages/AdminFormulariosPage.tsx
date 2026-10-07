@@ -37,6 +37,7 @@ import type {
   FormularioAdmin,
   PoliticaVehiculo,
 } from "../interfaces/Formulario.ts";
+import type { TipoTransporte } from "../interfaces/Operativo.ts";
 import { FormulariosAdminService } from "../services/formulariosAdmin.service.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../utils/personal.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
@@ -66,6 +67,7 @@ interface ValoresFormulario extends Record<string, unknown> {
   filtraPersonalPorRol: boolean;
   variosPorPersona: boolean;
   cantidadPorPersona: boolean;
+  tipoTransportePorDefecto: string;
 }
 
 /** Un aviso de página (fuera del modal): su color y su texto. */
@@ -110,6 +112,11 @@ const AdminFormulariosPage = () => {
     void cargar();
   }, [cargar]);
 
+  // «Transporte por defecto» solo si el servidor ya lo envía en alguno (2026-10-06).
+  const conTransporte = formularios.some(
+    (fila) => fila.tipoTransportePorDefecto !== undefined,
+  );
+
   const siguienteNumero = (): number => {
     const mayor = formularios.reduce((tope, fila) => Math.max(tope, fila.numero), 0);
     return Math.min(99, mayor + 1);
@@ -138,6 +145,7 @@ const AdminFormulariosPage = () => {
       filtraPersonalPorRol: fila?.filtraPersonalPorRol ?? true,
       variosPorPersona: fila?.variosPorPersona ?? false,
       cantidadPorPersona: fila?.cantidadPorPersona ?? false,
+      tipoTransportePorDefecto: fila?.tipoTransportePorDefecto ?? "COMPLETO",
     };
   };
 
@@ -166,6 +174,13 @@ const AdminFormulariosPage = () => {
         areas: valores.areas,
         politicaVehiculo: valores.politicaVehiculo as PoliticaVehiculo,
         ...banderas,
+        // Solo si el servidor ya maneja el campo (versión consolidada, 2026-10-06).
+        ...(conTransporte
+          ? {
+              tipoTransportePorDefecto:
+                valores.tipoTransportePorDefecto as TipoTransporte,
+            }
+          : {}),
       };
 
       if (edicion === "nuevo") {
@@ -298,7 +313,11 @@ const AdminFormulariosPage = () => {
           valoresIniciales={valoresIniciales()}
           esquema={esquemaFormulario}
           campos={
-            <CamposFormulario paleta={paleta} esEdicion={edicion !== "nuevo"} />
+            <CamposFormulario
+              paleta={paleta}
+              esEdicion={edicion !== "nuevo"}
+              conTransporte={conTransporte}
+            />
           }
           guardando={procesando}
           aviso={avisoModal}

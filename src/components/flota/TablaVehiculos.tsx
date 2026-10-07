@@ -23,6 +23,7 @@
 import type { FC } from "react";
 
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
+import { textoAlertaVencimiento } from "../../utils/flota.util.ts";
 
 type TablaVehiculosProps = {
   vehiculos: Vehiculo[];
@@ -106,13 +107,26 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                 </td>
 
                 <td className="px-3 py-1 align-top">
-                  <span
-                    className={`badge badge-sm ${
-                      vehiculo.activo ? "badge-success" : "badge-ghost"
-                    }`}
-                  >
-                    {vehiculo.activo ? "Activo" : "Dado de baja"}
-                  </span>
+                  <div className="flex flex-col items-start gap-1">
+                    <span
+                      className={`badge badge-sm ${
+                        vehiculo.activo ? "badge-success" : "badge-ghost"
+                      }`}
+                    >
+                      {vehiculo.activo ? "Activo" : "Dado de baja"}
+                    </span>
+                    {/* Vencimientos que avisa el servidor (versión consolidada, 2026-10-06). */}
+                    {(vehiculo.alertasVencimiento ?? []).map((alerta) => (
+                      <span
+                        key={alerta.documento}
+                        className={`badge badge-sm whitespace-nowrap ${
+                          alerta.estado === "VENCIDO" ? "badge-error" : "badge-warning"
+                        }`}
+                      >
+                        {textoAlertaVencimiento(alerta)}
+                      </span>
+                    ))}
+                  </div>
                 </td>
 
                 <td className="px-3 py-1 align-top">

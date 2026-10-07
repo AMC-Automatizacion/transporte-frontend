@@ -44,11 +44,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
+import AntesDeAsignar from "../components/transporte/AntesDeAsignar.tsx";
 import BandejaTransporte from "../components/transporte/BandejaTransporte.tsx";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import IndicadorFlota from "../components/transporte/IndicadorFlota.tsx";
-import AvisoVentana from "../components/common/AvisoVentana.tsx";
+import LineaTiempoTransporte from "../components/transporte/linea/LineaTiempoTransporte.tsx";
+import TablaJornadaConductores from "../components/transporte/TablaJornadaConductores.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAsignacionTransporte from "../components/transporte/PanelAsignacionTransporte.tsx";
 import PanelDestinos, {
@@ -57,6 +60,8 @@ import PanelDestinos, {
 import Paginacion from "../components/common/Paginacion.tsx";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
+import { useFechaDaf } from "../context/FechaDafContext.tsx";
 import { ROLES_DE_TRANSPORTE } from "../config/env.ts";
 import type {
   CapacidadFlota,
@@ -68,10 +73,14 @@ import type {
 } from "../interfaces/Transporte.ts";
 import { TransporteService } from "../services/transporte.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { comoHoraInstitucional } from "../utils/horario.util.ts";
 import { paginar } from "../utils/listadoOperativos.util.ts";
 import { coincideEnBandeja, SIN_PENDIENTES } from "../utils/flota.util.ts";
-import { momentoRespectoDeVentana } from "../utils/ventanaCarga.util.ts";
+import { ANTETITULO_DAF } from "../utils/daf.util.ts";
+import {
+  momentoRespectoDeVentana,
+  textoDeVentana,
+} from "../utils/ventanaCarga.util.ts";
 
 const AsignacionTransportePage = () => {
   /**
@@ -80,8 +89,14 @@ const AsignacionTransportePage = () => {
    * La DAF asigna esta tarde el transporte de los operativos de mañana, sobre el mismo
    * cuadro que los departamentos acaban de cargar. Fijar hoy dejaba la bandeja vacía
    * sin explicar por qué. Ver `jornada.util.ts`.
+   *
+   * Desde el 2026-10-06 es la FECHA DE TRABAJO COMPARTIDA de la DAF (`useFechaDaf`): la de
+   * `?fecha=` si viene, si no la última elegida en cualquier pantalla del grupo.
    */
-  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
+  const { fecha, setFecha } = useFechaDaf();
+  const [params, setParams] = useSearchParams();
+  const verCapacidad = usePermiso("flota:capacidad:ver");
+  const verJornada = usePermiso("transporte:jornada:ver");
 
   const { cuadro, cargando: cargandoCuadro } = useCuadroDiario(fecha);
   // La ventana de la DAF, no la del primer rol de la lista de quien entra. Sin este
@@ -90,6 +105,8 @@ const AsignacionTransportePage = () => {
   const ventana = useVentanaCarga(ROLES_DE_TRANSPORTE);
 
   const [pendientes, setPendientes] = useState<OperativoPendiente[]>([]);
+  // ¿Está DESPLEGADA la lista «Antes de asignar»? Entonces no se repiten banner ni chip de jornada.
+  const [listaVisible, setListaVisible] = useState(false);
   const [conductores, setConductores] = useState<ConductorDisponible[]>([]);
   const [vehiculos, setVehiculos] = useState<VehiculoDeLaFlota[]>([]);
   const [capacidad, setCapacidad] = useState<CapacidadFlota | null>(null);
@@ -114,12 +131,46 @@ const AsignacionTransportePage = () => {
   );
   const [exito, setExito] = useState<string | null>(null);
 
+  /**
+   * DOS VISTAS (Fase 4, 2026-10-06). La LÍNEA DE TIEMPO por conductor es la principal: asigna por
+   * tramos, encadena operativos y cierra el día. La TABLA heredada se conserva como pestaña para no
+   * perder sus funciones (asignación clásica, propios medios, devolver a pendiente P-07 y el destino
+   * del vehículo RN-DAF-03, que en la línea de tiempo pasa a «Fin del día»).
+   */
+  // La vista va en la URL (`?vista=tabla`): así la antigua «Jornada de los conductores» redirige
+  // aquí abierta en su pestaña, y recargar no la pierde.
+  const vista: "linea" | "tabla" = params.get("vista") === "tabla" ? "tabla" : "linea";
+  const setVista = (nueva: "linea" | "tabla") => {
+    const siguiente = new URLSearchParams(params);
+    if (nueva === "tabla") siguiente.set("vista", "tabla");
+    else siguiente.delete("vista");
+    setParams(siguiente, { replace: true });
+  };
+
   const [busqueda, setBusqueda] = useState("");
   const [pagina, setPagina] = useState(0);
   const [tamanio, setTamanio] = useState(10);
 
   const momento = momentoRespectoDeVentana(ventana.ventana);
   const soloLectura = !ventana.puedeEscribir;
+  const horaApertura = ventana.ventana?.horaApertura
+    ? comoHoraInstitucional(ventana.ventana.horaApertura)
+    : null;
+  // UN SOLO HORARIO (2026-10-06): el motivo de la apertura lo calcula el servidor de las horas reales.
+  const motivoApertura = ventana.ventana?.motivoApertura ?? null;
+  const estadoVentana = textoDeVentana(
+    momento,
+    ventana.cuentaAtras,
+    horaApertura,
+    ventana.horaCierre,
+    motivoApertura,
+  );
+  /** El `title` de todo botón deshabilitado por la ventana: nunca un gris sin motivo. */
+  const motivoBloqueo = soloLectura
+    ? momento === "ANTES" && horaApertura
+      ? `Disponible a las ${horaApertura}`
+      : estadoVentana.texto
+    : null;
 
   const cargarBandeja = useCallback(async () => {
     setCargando(true);
@@ -228,7 +279,7 @@ const AsignacionTransportePage = () => {
     setSeleccionado(null);
     setAvisoPanel(null);
     setPagina(0);
-  }, []);
+  }, [setFecha]);
 
   const asignar = useCallback(
     async (conductorId: number, vehiculoId: number) => {
@@ -341,21 +392,26 @@ const AsignacionTransportePage = () => {
 
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-2">
-        <p className="page-heading-kicker font-semibold uppercase">
-          DAF
-        </p>
-        <h1 className="page-heading-title">
-          Asignación de transporte
-        </h1>
-        <CamposCalculados
-          cuadro={cuadro}
-          cargando={cargandoCuadro}
-        />
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-2">
+          <p className="page-heading-kicker font-semibold uppercase">
+            {ANTETITULO_DAF}
+          </p>
+          <h1 className="page-heading-title">
+            Asignación de transporte
+          </h1>
+          {/* Con «Antes de asignar» desplegada, el chip de jornada repetiría su primer punto. */}
+          {!listaVisible && (
+            <CamposCalculados
+              cuadro={cuadro}
+              cargando={cargandoCuadro}
+            />
+          )}
+        </div>
 
         {/* La misma jornada que P-01, y por el mismo motivo: una bandeja vacía puede
             serlo porque no hay pendientes o porque se está mirando el día equivocado. */}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="app-page-header-actions flex">
           <div className="form-control">
             <label
               className="label"
@@ -376,33 +432,53 @@ const AsignacionTransportePage = () => {
         </div>
       </header>
 
-      {/* La regla, dicha además de mostrada. FASE5 §4.2. */}
-      <div className="alert alert-info">
-        <span>
-          Edición restringida. De cada operativo solo puede completar el conductor
-          y la placa; el resto lo cargó el departamento responsable.
-        </span>
-      </div>
+      {/*
+        «ANTES DE ASIGNAR» (2026-10-06): cuadro, turnos, ventana (con su cuenta atrás) y
+        conductores completos, cada uno en texto y con el enlace para resolverlo.
+      */}
+      <AntesDeAsignar
+        fecha={fecha}
+        momento={momento}
+        cuentaAtras={ventana.cuentaAtras}
+        horaApertura={horaApertura}
+        horaCierre={ventana.horaCierre}
+        motivoApertura={motivoApertura}
+        cargandoVentana={ventana.cargando}
+        onListaVisible={setListaVisible}
+      />
 
-      {/* Casos 7 y 8: la misma ventana cerrada, dos situaciones distintas. */}
-      {!ventana.cargando && soloLectura && (
+      {/*
+        UN SOLO AVISO DE ESTADO (2026-10-06). Antes eran tres apilados —«Edición restringida»,
+        «Aún no es el turno de la DAF» / «ya cerró» y la cuenta atrás— que decían cosas
+        distintas del mismo hecho. Casos 7 y 8 se siguen distinguiendo: antes de abrir no se ha
+        perdido nada (info); después de cerrar, sí (error). La regla de RN-40 va en la misma frase.
+      */}
+      {/* Con la lista desplegada, la ventana ya está dicha en ella: no se repite aquí (2026-10-06). */}
+      {!ventana.cargando && !listaVisible && (
         <div
-          className={`alert ${momento === "ANTES" ? "alert-info" : "alert-error"}`}
+          className={`alert ${
+            !soloLectura
+              ? "alert-info"
+              : momento === "ANTES"
+                ? "alert-info"
+                : "alert-error"
+          }`}
+          role="status"
         >
           <span>
-            {momento === "ANTES"
-              ? `Aún no es el turno de la DAF: la bandeja está en solo lectura hasta las ${ventana.ventana?.horaApertura ?? ""}. ${ventana.mensaje}`
-              : `La ventana de asignación ya cerró y la bandeja queda en solo lectura. ${ventana.mensaje}`}
+            {/*
+              UN SOLO HORARIO (2026-10-06). Antes se añadía al final `ventana.mensaje`, que era el
+              texto libre de «Ventanas y parámetros» y decía otras horas («15H00 a 16H30») que la
+              lista. Ahora el mensaje lo compone el servidor de las horas reales y es el único horario.
+            */}
+            {soloLectura
+              ? `${momento === "ANTES" ? "Aún no es el turno de la DAF: solo lectura." : "La ventana de asignación ya cerró: solo lectura."}${ventana.mensaje ? ` ${ventana.mensaje}` : ""}`
+              : `${estadoVentana.texto}.`}{" "}
+            De cada operativo solo se completa el conductor y la placa; el resto lo cargó el
+            departamento responsable.
           </span>
         </div>
       )}
-
-      {/*
-        La DAF tiene la ventana más corta del sistema —15H00 a 16H30, hora y media— y es
-        la última en tocar el cuadro antes de que la Dirección lo cierre. Aquí la cuenta
-        atrás es la que más se agradece.
-      */}
-      {!ventana.cargando && <AvisoVentana cuentaAtras={ventana.cuentaAtras} />}
 
       {/* Caso 9: se avisa, no se bloquea. */}
       {capacidad?.hayAdvertencia && capacidad.advertencia && (
@@ -414,7 +490,53 @@ const AsignacionTransportePage = () => {
         </div>
       )}
 
-      {aviso && (
+      <div
+        role="tablist"
+        aria-label="Vista de la asignación"
+        className="flex flex-wrap items-center gap-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={vista === "linea"}
+          onClick={() => setVista("linea")}
+          className={`btn btn-sm ${vista === "linea" ? "btn-primary" : "btn-ghost"}`}
+        >
+          Línea de tiempo
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={vista === "tabla"}
+          onClick={() => setVista("tabla")}
+          className={`btn btn-sm ${vista === "tabla" ? "btn-primary" : "btn-ghost"}`}
+        >
+          Vista de tabla
+        </button>
+      </div>
+
+      {vista === "linea" && (
+        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">Planificación del día</h2>
+          </div>
+          <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
+            <LineaTiempoTransporte
+              key={fecha}
+              fecha={fecha}
+              soloLectura={soloLectura}
+              ubicaciones={ubicaciones}
+              motivoBloqueo={motivoBloqueo}
+              verCapacidad={verCapacidad}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* La antigua P-14 vive aquí desde el 2026-10-06, con su mismo permiso de lectura. */}
+      {vista === "tabla" && verJornada && <TablaJornadaConductores fecha={fecha} />}
+
+      {vista === "tabla" && aviso && (
         <div
           className={`alert ${aviso.clase}`}
           role="alert"
@@ -423,7 +545,7 @@ const AsignacionTransportePage = () => {
         </div>
       )}
 
-      {seleccionado && (
+      {vista === "tabla" && seleccionado && (
         <PanelAsignacionTransporte
           // Cambiar de fila vuelve a montar el panel: así la selección del operativo
           // anterior no sobrevive un instante sobre el nuevo.
@@ -447,6 +569,7 @@ const AsignacionTransportePage = () => {
         />
       )}
 
+      {vista === "tabla" && (
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
@@ -544,9 +667,11 @@ const AsignacionTransportePage = () => {
           )}
         </div>
       </div>
+      )}
 
       {/* RN-DAF-03. Va DESPUÉS de la bandeja: primero se resuelve quién lleva qué, y
           después dónde queda cada vehículo al terminar. Es el orden de la hoja de la DAF. */}
+      {vista === "tabla" && (
       <PanelDestinos
         vehiculos={vehiculos}
         ubicaciones={ubicaciones}
@@ -558,6 +683,7 @@ const AsignacionTransportePage = () => {
           void declararDestino(vehiculoId, valor)
         }
       />
+      )}
 
       {exito && (
         <ModalExito

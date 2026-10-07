@@ -16,6 +16,8 @@ import {
   type NavigationItem,
 } from "../../config/navigation";
 import { useUser } from "../../hooks/useUser";
+import { tieneRol } from "../../hooks/usePermiso";
+import { useFechaDafContexto } from "../../context/FechaDafContext.tsx";
 
 const resolveNavigationPath = (path: string, parentPath = "") => {
   const resolvedPath = path || parentPath;
@@ -71,6 +73,8 @@ type ContentProps = {
 const Content: FC<ContentProps> = ({ onNavigate }) => {
   const { user } = useUser();
   const { pathname } = useLocation();
+  // La fecha de trabajo compartida de la DAF: sus enlaces la llevan para no perderla (2026-10-06).
+  const fechaDaf = useFechaDafContexto();
 
   /**
    * PER-07 · los ítems ajenos se muestran ATENUADOS, NO OCULTOS.
@@ -83,11 +87,14 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
    * Ver docs/FASE5-diseno-interfaz.md §3.2.
    */
   const puedeEntrar = (item: NavigationItem) =>
-    !item.requiredPermissions ||
-    (user != null &&
-      item.requiredPermissions.some((permiso) =>
-        user.permisos.includes(permiso),
-      ));
+    (!item.requiredPermissions ||
+      (user != null &&
+        item.requiredPermissions.some((permiso) =>
+          user.permisos.includes(permiso),
+        ))) &&
+    // Rol exigido además del permiso (Órdenes de servicio → DIRECTOR, igual que la ruta).
+    (!item.requiredRoles ||
+      (user != null && tieneRol(user.rolCodes, item.requiredRoles)));
 
   /**
    * Un grupo es útil cuando ALGO de dentro es alcanzable.
@@ -104,7 +111,19 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
    */
   const grupoUtil = (item: NavigationItem) =>
     item.children ? item.children.some(puedeEntrar) : puedeEntrar(item);
-  const menuItems = shellNavigationItems;
+  /*
+   * LO QUE EL PERFIL NO ABRE SE OCULTA, NO SE ATENÚA (2026-10-06, decisión del negocio para TODO el
+   * menú). Antes se pintaba apagado con su explicación; ahora un grupo sin ninguna opción alcanzable
+   * desaparece entero, y dentro de un grupo solo quedan las opciones que el perfil puede abrir. La
+   * ruta sigue protegida igual (RutaProtegida): esto solo deja de ofrecer lo que daría 403.
+   */
+  const menuItems = shellNavigationItems.filter(grupoUtil);
+
+  /** Destino del enlace: en los grupos de la DAF lleva la fecha de trabajo compartida. */
+  const destino = (subitem: NavigationItem, grupo: NavigationItem): string => {
+    const base = subitem.path || grupo.path;
+    return grupo.conFechaDaf && fechaDaf ? `${base}?fecha=${fechaDaf}` : base;
+  };
 
   return (
     <ul className="app-sidebar-menu app-sidebar-menu-list menu">
@@ -130,17 +149,7 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                     className={[
                       "app-sidebar-summary",
                       hasActiveChild ? "app-sidebar-summary-current" : "",
-                      // Atenuado, pero SIN `pointer-events-none`: se sigue pudiendo
-                      // desplegar. Ver que hay dentro y por que esta apagado es
-                      // justamente lo que evita la llamada por telefono.
-                      grupoUtil(item) ? "" : "opacity-40",
                     ].join(" ")}
-                    aria-disabled={grupoUtil(item) ? undefined : "true"}
-                    title={
-                      grupoUtil(item)
-                        ? undefined
-                        : "Ninguna opción de este grupo corresponde a su perfil."
-                    }
                   >
                   <span className="app-sidebar-summary-main">
                     <span className="app-sidebar-summary-leading">
@@ -172,15 +181,29 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                     </svg>
                   </span>
                 </summary>
-                {item.children.map((subitem) => (
+                {item.children
+                  .filter(puedeEntrar)
+                  .map((subitem, indice, visibles) => (
                   <ul
                     key={subitem.id}
                     className="app-sidebar-sublist"
                   >
+                    {/*
+                      ENCABEZADO DE SECCIÓN (2026-10-06): texto, no enlace. Se pinta antes del
+                      primer ítem visible de cada sección («Uso diario», «Configuración»).
+                    */}
+                    {subitem.seccion &&
+                      subitem.seccion !== visibles[indice - 1]?.seccion && (
+                        <li
+                          className="px-3 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-base-content/60"
+                          role="presentation"
+                        >
+                          {subitem.seccion}
+                        </li>
+                      )}
                     <li>
-                      {puedeEntrar(subitem) ? (
                         <NavLink
-                          to={subitem.path || item.path}
+                          to={destino(subitem, item)}
                           onClick={onNavigate}
                           className={({ isActive }) =>
                             [
@@ -197,24 +220,11 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                           />
                           {subitem.label}
                         </NavLink>
-                      ) : (
-                        <span
-                          className="app-sidebar-link app-sidebar-subitem-link pointer-events-none opacity-40"
-                          aria-disabled="true"
-                          title="Esta opción no corresponde a su perfil."
-                        >
-                          <Iconos
-                            nombre={subitem.icon}
-                            estilo="text-current"
-                          />
-                          {subitem.label}
-                        </span>
-                      )}
                     </li>
                   </ul>
                 ))}
               </details>
-            ) : puedeEntrar(item) ? (
+            ) : (
               <NavLink
                 to={item.path}
                 onClick={onNavigate}
@@ -231,18 +241,6 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                 />
                 {item.label}
               </NavLink>
-            ) : (
-              <span
-                className="app-sidebar-link app-sidebar-root-link pointer-events-none opacity-40"
-                aria-disabled="true"
-                title="Esta opción no corresponde a su perfil."
-              >
-                <Iconos
-                  nombre={item.icon}
-                  estilo="text-current"
-                />
-                {item.label}
-              </span>
             )}
           </li>
         );

@@ -14,6 +14,7 @@
  */
 
 import type { RolDepartamental } from "../config/env";
+import type { TipoTransporte } from "./Operativo.ts";
 
 /** Qué puede hacer el rol actual sobre el formulario. PER-01. */
 /**
@@ -142,6 +143,11 @@ export interface Formulario {
   orden: number;
   areas: AreaFormulario[];
   acceso: AccesoFormulario;
+  /**
+   * El «Transporte» que el registro propone para este formulario (2026-10-06): el PMO, «Dejar y
+   * retirar». Editable al registrar. Opcional: un servidor anterior no lo envía.
+   */
+  tipoTransportePorDefecto?: TipoTransporte;
 }
 
 export interface Zonal {
@@ -212,6 +218,8 @@ export interface CatalogosFormulario {
    * teclea texto en el operativo): esto CREA el punto y queda para todos. 2026-09-24.
    */
   puntoManual: boolean;
+  /** Igual que en `Formulario`: lo que el adicional propone en «Transporte» (2026-10-06). */
+  tipoTransportePorDefecto?: TipoTransporte;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────
@@ -285,6 +293,8 @@ export interface FormularioAdmin {
   activo: boolean;
   areas: AreaPersonal[];
   prefijo: string;
+  /** Lo que el registro propone en «Transporte» (2026-10-06). Sin él, el servidor no lo tiene. */
+  tipoTransportePorDefecto?: TipoTransporte;
 }
 
 /** Alta de un formulario. Número y código SOLO viajan aquí: son inmutables tras crear. */
@@ -309,6 +319,7 @@ export interface CrearFormulario {
   variosPorPersona: boolean;
   cantidadPorPersona: boolean;
   orden?: number;
+  tipoTransportePorDefecto?: TipoTransporte;
 }
 
 /** Edición: todo opcional, SIN número ni código. `activo: true` reactiva. */
@@ -372,7 +383,16 @@ export interface EstadoVentana {
   horaCierre: string | null;
   diaApertura: number | null;
   diaCierre: number | null;
-  /** Redactado para el funcionario: se muestra tal cual. */
+  /** Redactado para el funcionario: se muestra tal cual. Calculado de las horas reales. */
   mensaje: string;
+  /**
+   * El horario en UNA frase, calculado por el servidor de las horas reales (2026-10-06). Es lo
+   * único que se muestra como horario; opcional para no romper respuestas anteriores.
+   */
+  horarioTexto?: string;
+  /** Solo la DAF: «cuando cierra el registro de operativos» si abre justo entonces (RN-56). */
+  motivoApertura?: string | null;
+  /** El texto libre de «Ventanas y parámetros»: nota secundaria, NUNCA el horario. */
+  notaAdministrador?: string | null;
   evaluadoEn: string;
 }

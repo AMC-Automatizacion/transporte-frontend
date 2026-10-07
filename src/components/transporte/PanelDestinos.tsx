@@ -85,7 +85,7 @@ const PanelDestinos: FC<PanelDestinosProps> = ({
       */}
       {ubicaciones.length === 0 ? (
         <p className="px-3 py-6 text-center text-sm text-base-content/70">
-          Todavía no hay zonales de reposo registradas. El administrador debe
+          Todavía no hay garajes registrados. El administrador debe
           cargarlas desde «Conductores y vehículos» antes de poder declarar dónde
           queda cada vehículo.
         </p>

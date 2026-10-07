@@ -13,7 +13,7 @@
  * justo lo que rompe el refresco rápido de Vite.
  */
 
-import type { Operativo } from "../interfaces/Operativo";
+import type { Operativo, TipoTransporte } from "../interfaces/Operativo";
 
 /**
  * Opción del desplegable que activa la captura libre.
@@ -32,6 +32,21 @@ export const OPCION_ADICIONALES = "ADICIONALES";
  * de la misma transacción del operativo—, de modo que si el operativo no se crea, el punto tampoco.
  */
 export const OPCION_PUNTO_NUEVO = "PUNTO_NUEVO";
+
+/** Las opciones de «Transporte» del formulario, con su nombre legible (2026-10-06). */
+export const OPCIONES_TRANSPORTE: { valor: TipoTransporte; nombre: string }[] = [
+  { valor: "COMPLETO", nombre: "Completo" },
+  { valor: "SOLO_INICIO", nombre: "Solo dejar (inicio)" },
+  { valor: "SOLO_FIN", nombre: "Solo retirar (fin)" },
+  { valor: "INICIO_Y_FIN", nombre: "Dejar y retirar" },
+  { valor: "PROPIOS_MEDIOS", nombre: "Propios medios" },
+];
+
+/** «Solo dejar (inicio)» a partir de «SOLO_INICIO»; lo desconocido, tal cual. */
+export const nombreTipoTransporte = (valor: string | undefined): string =>
+  OPCIONES_TRANSPORTE.find((opcion) => opcion.valor === valor)?.nombre ??
+  valor ??
+  "Completo";
 
 export type ValoresOperativo = {
   formularioCodigo: string;
@@ -60,6 +75,12 @@ export type ValoresOperativo = {
    * edición son solo las que se AGREGAN (las ya escritas se muestran aparte, en lectura).
    */
   observaciones: string[];
+  /**
+   * Cómo se moviliza y si es macrooperativo (2026-10-06). Opcionales en el TIPO porque un borrador
+   * guardado antes de esa fecha no los trae: quien los lee usa `?? "COMPLETO"` / `?? false`.
+   */
+  tipoTransporte?: TipoTransporte;
+  esMacrooperativo?: boolean;
 };
 
 export const VALORES_INICIALES: ValoresOperativo = {
@@ -75,6 +96,8 @@ export const VALORES_INICIALES: ValoresOperativo = {
   tipoLibre: "",
   institucionesIds: [],
   observaciones: [],
+  tipoTransporte: "COMPLETO",
+  esMacrooperativo: false,
 };
 
 /**
@@ -111,4 +134,6 @@ export const comoValoresDeFormulario = (
   // En edición las notas NUEVAS arrancan vacías: las ya escritas no se editan (bitácora),
   // se muestran aparte en lectura. Solo se agregan.
   observaciones: [],
+  tipoTransporte: operativo.tipoTransporte ?? "COMPLETO",
+  esMacrooperativo: operativo.esMacrooperativo ?? false,
 });

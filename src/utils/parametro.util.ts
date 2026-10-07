@@ -45,6 +45,17 @@ const esClaveDeHora = (clave: string): boolean =>
 const PERIODOS_COMPUTO = ["SEMANAL", "QUINCENAL", "MENSUAL"];
 
 /**
+ * Parámetros de la DAF con valor por DÍA DE LA SEMANA (versión consolidada, 2026-10-06): siete
+ * números L,M,X,J,V,S,D, o `SIN_CONFIGURAR` mientras el negocio no los fije.
+ */
+const CLAVES_POR_DIA = ["DAF_MIN_CONDUCTORES_DIA", "DAF_MIN_CONDUCTORES_NOCHE"];
+const AYUDA_POR_DIA = "7 números L,M,X,J,V,S,D o SIN_CONFIGURAR";
+const PATRON_POR_DIA = /^\d+(,\d+){6}$/;
+
+/** Valores de `DAF_PERMITE_NOCHE_A_DIA` (2026-10-06). */
+const VALORES_NOCHE_A_DIA = ["SIN_CONFIGURAR", "SI", "NO"];
+
+/**
  * Motivo por el que el valor no es admisible, o `null` si lo es.
  *
  * Devuelve **el motivo y no un booleano** por la misma razón que en M-24: con un
@@ -82,6 +93,19 @@ export const motivoDeRechazo = (
     case "TEXTO":
       if (esClaveDeHora(parametro.clave) && !PATRON_HORA.test(limpio)) {
         return "La hora se escribe en formato HH:MM, por ejemplo 15:00.";
+      }
+      if (
+        CLAVES_POR_DIA.includes(parametro.clave) &&
+        limpio !== "SIN_CONFIGURAR" &&
+        !PATRON_POR_DIA.test(limpio.replace(/\s+/g, ""))
+      ) {
+        return `${parametro.clave} admite ${AYUDA_POR_DIA}.`;
+      }
+      if (
+        parametro.clave === "DAF_PERMITE_NOCHE_A_DIA" &&
+        !VALORES_NOCHE_A_DIA.includes(limpio)
+      ) {
+        return `${parametro.clave} admite estos valores: ${VALORES_NOCHE_A_DIA.join(", ")}.`;
       }
       if (
         parametro.clave === "PERIODO_COMPUTO_SALIDAS" &&
@@ -131,6 +155,10 @@ export const descripcionDeRango = (parametro: ParametroPolitica): string => {
   }
   if (parametro.clave === "PERIODO_COMPUTO_SALIDAS") {
     return PERIODOS_COMPUTO.join(" · ");
+  }
+  if (CLAVES_POR_DIA.includes(parametro.clave)) return AYUDA_POR_DIA;
+  if (parametro.clave === "DAF_PERMITE_NOCHE_A_DIA") {
+    return VALORES_NOCHE_A_DIA.join(" · ");
   }
   if (parametro.tipo === "BOOLEANO") return "Verdadero o falso";
 

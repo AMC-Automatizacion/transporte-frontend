@@ -16,10 +16,13 @@
 import httpClient from "../api/httpClient";
 import type {
   ActualizarTransporte,
+  CapacidadCalculada,
   CapacidadFlota,
   ConductorDisponible,
   CrearMantenimiento,
   DeclararCapacidad,
+  PreparacionTransporte,
+  SemanaMantenimiento,
   DeclararDestino,
   DestinoVehiculo,
   JornadaDeConductor,
@@ -210,7 +213,44 @@ const consultarCapacidad = async (fecha: string): Promise<CapacidadFlota> => {
   return data;
 };
 
-/** `PUT /transporte/capacidad/:fecha`. Declarar dos veces deja el mismo resultado. */
+/**
+ * `GET /transporte/capacidad/:fecha/calculada` (2026-10-06): conductores hábiles (con turno −
+ * ausentes + libres activados) y vehículos hábiles (flota − taller), más lo ya declarado.
+ */
+const consultarCapacidadCalculada = async (
+  fecha: string,
+): Promise<CapacidadCalculada> => {
+  const { data } = await httpClient.get<CapacidadCalculada>(
+    `/transporte/capacidad/${fecha}/calculada`,
+  );
+  return data;
+};
+
+/** `GET /transporte/preparacion/:fecha` (2026-10-06): la lista «Antes de asignar». */
+const consultarPreparacion = async (
+  fecha: string,
+): Promise<PreparacionTransporte> => {
+  const { data } = await httpClient.get<PreparacionTransporte>(
+    `/transporte/preparacion/${fecha}`,
+  );
+  return data;
+};
+
+/** `GET /transporte/mantenimiento/semana?desde=` (2026-10-06): 7 días de vehículos parados. */
+const consultarSemanaMantenimiento = async (
+  desde: string,
+): Promise<SemanaMantenimiento[]> => {
+  const { data } = await httpClient.get<SemanaMantenimiento[]>(
+    "/transporte/mantenimiento/semana",
+    { params: { desde } },
+  );
+  return data;
+};
+
+/**
+ * `PUT /transporte/capacidad/:fecha`. Declarar dos veces deja el mismo resultado. Desde el
+ * 2026-10-06 el servidor exige `observacion` si los valores difieren de los calculados.
+ */
 const declararCapacidad = async (
   fecha: string,
   capacidad: DeclararCapacidad,
@@ -238,4 +278,7 @@ export const TransporteService = {
   retirarMantenimiento,
   consultarCapacidad,
   declararCapacidad,
+  consultarCapacidadCalculada,
+  consultarPreparacion,
+  consultarSemanaMantenimiento,
 };

@@ -185,7 +185,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
             </label>
             <select
               id="conductor"
-              className="select input-bordered w-full focus:input-primary"
+              className="select select-bordered select-sm w-full"
               value={conductorId}
               disabled={soloLectura || guardando || cargandoConductores}
               onChange={(evento) => elegirConductor(evento.target.value)}
@@ -227,7 +227,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
             </label>
             <select
               id="vehiculo"
-              className="select input-bordered w-full focus:input-primary"
+              className="select select-bordered select-sm w-full"
               value={vehiculoId}
               disabled={soloLectura || guardando}
               onChange={(evento) =>
