@@ -733,7 +733,7 @@ const AdminPersonalPage = () => {
         Adapta el Excel «COBERTURA POR TURNOS» a la pantalla, reutilizando el maestro.
       */}
       {areasQueGestiona.includes("INSTRUCCION" as AreaPersonal) && (
-        <MatrizCobertura />
+        <MatrizCobertura onZonaCambiada={() => void cargar()} />
       )}
 
       {/*
