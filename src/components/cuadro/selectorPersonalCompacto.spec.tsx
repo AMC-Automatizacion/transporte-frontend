@@ -267,6 +267,36 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(screen.getAllByRole("tab").length).toBeGreaterThan(1);
   });
 
+  it("P-01: el botón «Ver reparto de carga» abre el drawer del reparto y lo anuncia (aria-expanded)", async () => {
+    const usuario = userEvent.setup();
+    const conCarga: PersonaElegible[] = CANDIDATOS.map((persona, indice) => ({
+      ...persona,
+      indiceCarga: indice === 0 ? 20 : 5,
+      cuotaJusta: 12,
+      nivelEquidad: indice === 0 ? "ENCIMA" : "DEBAJO",
+    }));
+    pintar({
+      candidatos: conCarga,
+      repartoEnCajon: false,
+      horarioInline: true,
+      guardadoInmediato: false,
+    });
+
+    const boton = screen.getByRole("button", { name: "Ver reparto de carga" });
+    expect(boton).toHaveAttribute("aria-haspopup", "dialog");
+    expect(boton).toHaveAttribute("aria-expanded", "false");
+    // El resumen sale de los mismos datos del reparto: 1 baja (VERDE) y 1 media (AMBAR).
+    expect(boton).toHaveAccessibleDescription(
+      "Carga baja: 1; media: 1; alta: 0.",
+    );
+
+    await usuario.click(boton);
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Cuota justa")).toBeInTheDocument();
+    expect(boton).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("al cerrar el reparto (P-01) el foco vuelve al botón «Ver reparto de carga»", async () => {
     const usuario = userEvent.setup();
     const conCarga: PersonaElegible[] = CANDIDATOS.map((persona, indice) => ({

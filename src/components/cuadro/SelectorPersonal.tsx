@@ -62,6 +62,9 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
+import BotonRepartoCarga, {
+  type ConteoSemaforo,
+} from "./BotonRepartoCarga.tsx";
 import RepartoCarga, { type ModoReparto } from "./RepartoCarga.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
@@ -283,6 +286,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    */
   const hayCarga = useMemo(
     () => candidatos.some((persona) => persona.indiceCarga !== undefined),
+    [candidatos],
+  );
+
+  /**
+   * Resumen del semáforo para el botón del reparto (2026-10-05): los MISMOS datos que pinta el
+   * reparto —el `nivelFatiga` de cada candidato—, contados por nivel.
+   */
+  const conteoSemaforo = useMemo<ConteoSemaforo>(
+    () =>
+      candidatos.reduce<ConteoSemaforo>(
+        (cuenta, persona) => {
+          if (persona.nivelFatiga === "VERDE") cuenta.baja += 1;
+          else if (persona.nivelFatiga === "AMBAR") cuenta.media += 1;
+          else if (persona.nivelFatiga === "ROJO") cuenta.alta += 1;
+          return cuenta;
+        },
+        { baja: 0, media: 0, alta: 0 },
+      ),
     [candidatos],
   );
 
@@ -645,14 +666,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         */}
         <div className="flex items-center gap-2">
           {hayCarga && (
-            <button
+            <BotonRepartoCarga
               ref={botonRepartoRef}
-              type="button"
-              className="btn btn-ghost btn-sm"
               onClick={() => setVerReparto(true)}
-            >
-              Ver reparto de carga
-            </button>
+              expandido={verReparto}
+              conteo={conteoSemaforo}
+            />
           )}
           {/* En la lista compacta el conteo lo lleva su propia cabecera; aquí sobraría. */}
           {agregadas.length > 0 && !listaCompacta && (

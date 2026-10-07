@@ -1218,6 +1218,9 @@ const CuadroRegistroPage = () => {
               ? valores.tipoLibre
               : undefined,
           institucionesIds: valores.institucionesIds,
+            // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
+            tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
+            esMacrooperativo: valores.esMacrooperativo ?? false,
           // TODO O NADA, desde el 2026-08-11. El personal viaja con el operativo y el
           // servidor los guarda en una sola transacción. Antes se creaba el operativo y
           // se asignaba después, una petición por persona, capturando el rechazo de cada
@@ -1298,6 +1301,9 @@ const CuadroRegistroPage = () => {
           values: {
             ...VALORES_INICIALES,
             formularioCodigo: valores.formularioCodigo,
+            // El siguiente operativo vuelve a proponer el transporte del formulario.
+            tipoTransporte:
+              formularioElegido?.tipoTransportePorDefecto ?? "COMPLETO",
           },
         });
         setPersonalAgregado([]);
@@ -1336,6 +1342,7 @@ const CuadroRegistroPage = () => {
       user,
       cargarOperativosDelFormulario,
       refrescarElegibles,
+      formularioElegido,
     ],
   );
 
@@ -1559,6 +1566,9 @@ const CuadroRegistroPage = () => {
             ? valores.tipoLibre
             : undefined,
         institucionesIds: valores.institucionesIds,
+            // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
+            tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
+            esMacrooperativo: valores.esMacrooperativo ?? false,
         observacionesNuevas:
           valores.observaciones.length > 0 ? valores.observaciones : undefined,
       };
@@ -2088,6 +2098,8 @@ const CuadroRegistroPage = () => {
                       editandoPatrulla ? undefined : alCambiarValores
                     }
                     formularioCodigo={formularioElegido.codigo}
+                    // El «Transporte» que propone el formulario (PMO: «Dejar y retirar»), editable.
+                    tipoTransportePorDefecto={formularioElegido.tipoTransportePorDefecto}
                     catalogos={catalogos.catalogos}
                     puntos={catalogos.puntos}
                     cargandoPuntos={catalogos.cargandoPuntos}
@@ -2191,9 +2203,18 @@ const CuadroRegistroPage = () => {
             P-01 a un cuarto rol.
             ═══════════════════════════════════════════════════════════════════════
           */}
+          <div className="flex flex-wrap items-center gap-2">
+          {/*
+            CONTRASTE AA SOBRE LA CABECERA AZUL (2026-10-05). Como `btn-ghost` heredaba un texto oscuro
+            sobre el azul y casi no se veía. `app-modules-panel-action` es el botón de cabecera del
+            sistema (borde y texto blancos, con su variante de tema oscuro), el mismo de Matriz,
+            Catálogos o Personal; queda a la derecha, junto al contador. Ancho automático: el rótulo
+            es más largo que el ancho fijo de esa clase.
+          */}
           <Link
             to="/home/cuadro/jornada"
-            className="btn btn-ghost btn-sm"
+            className="btn btn-sm app-modules-panel-action"
+            style={{ width: "auto" }}
           >
             Ver la Jornada del Día
           </Link>
@@ -2208,6 +2229,7 @@ const CuadroRegistroPage = () => {
               ? "Cargando…"
               : `${operativosDelFormulario.length} en la jornada`}
           </span>
+          </div>
         </div>
 
         <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
