@@ -49,6 +49,7 @@ import type {
 } from "../interfaces/Administracion.ts";
 import { AdministracionService } from "../services/administracion.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { ultimoCierreDeRegistro } from "../utils/ventanaCarga.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
 
@@ -84,6 +85,22 @@ const AdminVentanasPage = () => {
     null,
   );
   const [exito, setExito] = useState<string | null>(null);
+  /** RN-56 (2026-10-06): incoherencias de la configuración de ventanas, para el administrador. */
+  const [erroresConfiguracion, setErroresConfiguracion] = useState<string[]>(
+    [],
+  );
+
+  /** Pide los errores de configuración; si fallan, no bloquea la página (es una ayuda). */
+  const cargarErrores = useCallback(async () => {
+    if (!gestionaVentanas) return;
+    try {
+      setErroresConfiguracion(
+        await AdministracionService.erroresConfiguracionVentanas(),
+      );
+    } catch {
+      setErroresConfiguracion([]);
+    }
+  }, [gestionaVentanas]);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -111,7 +128,8 @@ const AdminVentanasPage = () => {
 
   useEffect(() => {
     void cargar();
-  }, [cargar]);
+    void cargarErrores();
+  }, [cargar, cargarErrores]);
 
   const guardarParametro = useCallback(
     async (clave: string, valor: string) => {
@@ -176,6 +194,7 @@ const AdminVentanasPage = () => {
         );
         setAdvertencias(resultado.advertencias);
         setEnEdicion(null);
+        void cargarErrores();
         setExito(
           `La ventana de ${nombreDe(enEdicion.rol)} quedó guardada. Rige desde la próxima evaluación.`,
         );
@@ -185,7 +204,7 @@ const AdminVentanasPage = () => {
         setGuardandoVentana(false);
       }
     },
-    [enEdicion],
+    [enEdicion, cargarErrores],
   );
 
   return (
@@ -203,6 +222,14 @@ const AdminVentanasPage = () => {
           salir.
         </p>
       </header>
+
+      {erroresConfiguracion.length > 0 && (
+        <div className="alert alert-error" role="alert">
+          <span>
+            Error de configuración: {erroresConfiguracion.join(" ")}
+          </span>
+        </div>
+      )}
 
       {aviso && (
         <div
@@ -293,6 +320,7 @@ const AdminVentanasPage = () => {
           // sobreviven bajo el rótulo del siguiente.
           key={enEdicion.rol}
           ventana={enEdicion}
+          cierreRegistro={ultimoCierreDeRegistro(ventanas)}
           guardando={guardandoVentana}
           aviso={avisoVentana}
           onGuardar={(cambios) => void guardarVentana(cambios)}

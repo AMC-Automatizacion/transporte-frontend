@@ -46,6 +46,11 @@ const TIPOS = Object.keys(NOMBRE_TIPO_VENTANA) as TipoVentana[];
  */
 type ModalVentanaProps = {
   ventana: VentanaCarga | null;
+  /**
+   * Último cierre del registro de operativos (HH:MM), para la ayuda de la ventana de la DAF:
+   * RN-56 exige que la de transporte empiece entonces o después (2026-10-06).
+   */
+  cierreRegistro?: string | null;
   guardando: boolean;
   /** Rechazo del servidor. Se muestra tal cual. */
   aviso: string | null;
@@ -55,6 +60,7 @@ type ModalVentanaProps = {
 
 const ModalVentana: FC<ModalVentanaProps> = ({
   ventana,
+  cierreRegistro = null,
   guardando,
   aviso,
   onGuardar,
@@ -153,6 +159,12 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 disabled={guardando}
                 onChange={(evento) => setHoraApertura(evento.target.value)}
               />
+              {ventana.rol === "DAF" && cierreRegistro && (
+                <span className="mt-1 text-xs text-base-content/70">
+                  Debe empezar cuando cierra el registro de operativos (
+                  {cierreRegistro.replace(":", "H")}) o después.
+                </span>
+              )}
             </div>
 
             <div className="form-control w-full">
