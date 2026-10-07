@@ -145,7 +145,8 @@ const AdminFormulariosPage = () => {
       filtraPersonalPorRol: fila?.filtraPersonalPorRol ?? true,
       variosPorPersona: fila?.variosPorPersona ?? false,
       cantidadPorPersona: fila?.cantidadPorPersona ?? false,
-      tipoTransportePorDefecto: fila?.tipoTransportePorDefecto ?? "COMPLETO",
+      // Un formulario nuevo sugiere Propios medios salvo que el administrador elija otro (2026-10-07).
+      tipoTransportePorDefecto: fila?.tipoTransportePorDefecto ?? "PROPIOS_MEDIOS",
     };
   };
 

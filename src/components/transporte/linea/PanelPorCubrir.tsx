@@ -22,6 +22,11 @@ import type { FC } from "react";
 import Iconos from "../../common/Iconos.tsx";
 import type { ItemPorCubrir } from "../../../utils/lineaTiempo.util.ts";
 import { TIPO_ARRASTRE } from "./FilaConductorLinea.tsx";
+import {
+  DESCRIPCION_MACROOPERATIVO,
+  DISTINTIVO_EXCLUSIVO,
+  TEXTO_PRIORITARIO,
+} from "../../../utils/tipoTransporte.util.ts";
 
 type PanelPorCubrirProps = {
   grupos: Map<string, ItemPorCubrir[]>;
@@ -86,7 +91,26 @@ const PanelPorCubrir: FC<PanelPorCubrirProps> = ({
                             <Iconos nombre="cadena" /> Cadena
                           </span>
                         )}
+                        {item.exclusivo && (
+                          <span
+                            className="badge badge-warning badge-xs"
+                            title={DESCRIPCION_MACROOPERATIVO}
+                          >
+                            {DISTINTIVO_EXCLUSIVO}
+                          </span>
+                        )}
                       </span>
+                      {item.exclusivo && (
+                        <span className="font-medium">{TEXTO_PRIORITARIO}</span>
+                      )}
+                      {item.liberado && (
+                        <span
+                          className="badge badge-warning badge-xs"
+                          title="El registro cambió el tipo de transporte y la asignación se liberó: hay que volver a asignarlo."
+                        >
+                          Transporte liberado
+                        </span>
+                      )}
                       <span>
                         {item.horario} · {item.tipo}
                       </span>

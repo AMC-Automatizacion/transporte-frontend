@@ -23,10 +23,13 @@ import type {
 } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import { TEXTO_PRIORITARIO } from "../../../utils/tipoTransporte.util.ts";
 
 type ModalPropuestaProps = {
   fecha: string;
   propuesta: PropuestaOptimizacion;
+  /** Operativos que piden vehículo exclusivo (2026-10-07): van al final de «Sin recurso», marcados. */
+  exclusivos?: ReadonlySet<number>;
   soloLectura: boolean;
   /** Por qué no se puede confirmar ahora (ventana); va en el `title` del botón (2026-10-06). */
   motivoBloqueo?: string | null;
@@ -34,9 +37,24 @@ type ModalPropuestaProps = {
   onAplicada: () => void;
 };
 
+/**
+ * «Sin recurso» con los macrooperativos AL FINAL (2026-10-07), marcados como prioritarios: el
+ * optimizador ya los cubrió antes que al resto cuando competían, así que el que aún queda aquí es un
+ * aviso aparte. El orden entre los demás no cambia.
+ */
+const ordenarSinRecurso = <T extends { operativoId: number | null }>(
+  lista: readonly T[],
+  exclusivos?: ReadonlySet<number>,
+): T[] => {
+  const esExclusivo = (s: T) =>
+    s.operativoId !== null && (exclusivos?.has(s.operativoId) ?? false);
+  return [...lista.filter((s) => !esExclusivo(s)), ...lista.filter(esExclusivo)];
+};
+
 const ModalPropuesta: FC<ModalPropuestaProps> = ({
   fecha,
   propuesta,
+  exclusivos,
   soloLectura,
   motivoBloqueo = null,
   onCerrar,
@@ -164,13 +182,18 @@ const ModalPropuesta: FC<ModalPropuestaProps> = ({
           <div>
             <h4 className="text-xs font-semibold uppercase">Sin recurso</h4>
             <ul className="flex flex-col gap-1 text-xs">
-              {propuesta.sinRecurso.map((s) => {
+              {ordenarSinRecurso(propuesta.sinRecurso, exclusivos).map((s) => {
                 const clave = `${s.operativoId ?? "t"}-${s.tramoIds.join("-")}`;
+                const exclusivo =
+                  s.operativoId !== null && (exclusivos?.has(s.operativoId) ?? false);
                 return (
                   <li key={clave} className="flex flex-wrap items-center gap-2">
                     <span>
                       ✕ {s.identificador ?? "Tarea"}: {s.motivo}
                     </span>
+                    {exclusivo && (
+                      <span className="badge badge-warning badge-xs">{TEXTO_PRIORITARIO}</span>
+                    )}
                     {s.operativoId !== null &&
                       (priorizados[clave] ? (
                         <span className="text-base-content/70" role="status">

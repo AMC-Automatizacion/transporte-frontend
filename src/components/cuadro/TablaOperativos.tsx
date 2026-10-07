@@ -56,6 +56,10 @@ import {
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+import {
+  DESCRIPCION_MACROOPERATIVO,
+  opcionTransporte,
+} from "../../utils/tipoTransporte.util.ts";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -419,6 +423,25 @@ const Celda: FC<{
           texto || null
         )}
       </CeldaAlerta>
+    );
+  }
+
+  // Transporte requerido (2026-10-07): la etiqueta del tipo, con su nombre dentro (regla 6) y su
+  // explicación en `title`. Propios medios va en neutro.
+  if (columna === "transporte") {
+    const opcion = opcionTransporte(operativo.tipoTransporte);
+    const ayuda = operativo.esMacrooperativo
+      ? `${opcion.descripcion} ${DESCRIPCION_MACROOPERATIVO}`
+      : opcion.descripcion;
+    return (
+      <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+        <span
+          className={`badge badge-sm whitespace-nowrap ${opcion.claseEtiqueta}`}
+          title={ayuda}
+        >
+          {texto}
+        </span>
+      </td>
     );
   }
 

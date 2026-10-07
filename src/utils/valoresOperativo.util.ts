@@ -33,21 +33,6 @@ export const OPCION_ADICIONALES = "ADICIONALES";
  */
 export const OPCION_PUNTO_NUEVO = "PUNTO_NUEVO";
 
-/** Las opciones de «Transporte» del formulario, con su nombre legible (2026-10-06). */
-export const OPCIONES_TRANSPORTE: { valor: TipoTransporte; nombre: string }[] = [
-  { valor: "COMPLETO", nombre: "Completo" },
-  { valor: "SOLO_INICIO", nombre: "Solo dejar (inicio)" },
-  { valor: "SOLO_FIN", nombre: "Solo retirar (fin)" },
-  { valor: "INICIO_Y_FIN", nombre: "Dejar y retirar" },
-  { valor: "PROPIOS_MEDIOS", nombre: "Propios medios" },
-];
-
-/** «Solo dejar (inicio)» a partir de «SOLO_INICIO»; lo desconocido, tal cual. */
-export const nombreTipoTransporte = (valor: string | undefined): string =>
-  OPCIONES_TRANSPORTE.find((opcion) => opcion.valor === valor)?.nombre ??
-  valor ??
-  "Completo";
-
 export type ValoresOperativo = {
   formularioCodigo: string;
   horaInicio: string;
@@ -81,6 +66,11 @@ export type ValoresOperativo = {
    */
   tipoTransporte?: TipoTransporte;
   esMacrooperativo?: boolean;
+  /**
+   * Transporte requerido (2026-10-07). Verdadero en cuanto quien registra elige el tipo A MANO: desde
+   * ahí la sugerencia del formulario ya no lo pisa. Viaja en el borrador; no se envía al servidor.
+   */
+  tipoTransporteManual?: boolean;
 };
 
 export const VALORES_INICIALES: ValoresOperativo = {

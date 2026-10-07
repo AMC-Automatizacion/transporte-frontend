@@ -26,7 +26,7 @@ import type {
   TramoPlanificado,
   ZonalCorta,
 } from "../interfaces/Planificacion.ts";
-import type { TipoTransporte } from "../interfaces/Operativo.ts";
+import { nombreTipoTransporte } from "./tipoTransporte.util.ts";
 
 export const MINUTOS_LINEA = 1440;
 
@@ -147,15 +147,6 @@ export const marcasHorarias = (
   return marcas;
 };
 
-/** El nombre del tipo de transporte en palabras (regla 6). */
-export const NOMBRE_TIPO_TRANSPORTE: Record<TipoTransporte, string> = {
-  COMPLETO: "Completo",
-  SOLO_INICIO: "Solo dejar",
-  SOLO_FIN: "Solo retirar",
-  INICIO_Y_FIN: "Dejar y retirar",
-  PROPIOS_MEDIOS: "Propios medios",
-};
-
 export const NOMBRE_TIPO_TRAMO: Record<TramoPlanificado["tipo"], string> = {
   DEJAR: "Dejar",
   RETIRAR: "Retirar",
@@ -216,6 +207,8 @@ export interface Kpis {
   flota: number;
   enTaller: number;
   avisos: number;
+  /** Cuántos de los que piden transporte piden vehículo EXCLUSIVO (macrooperativo, 2026-10-07). */
+  exclusivos: number;
 }
 
 /** Los cuatro KPIs de la cabecera. `avisos` = conflictos visibles en la línea (traslados, cruces). */
@@ -239,8 +232,17 @@ export const calcularKpis = (
     flota: plan.vehiculos.length,
     enTaller,
     avisos,
+    exclusivos: conTransporte.filter((o) => o.esMacrooperativo).length,
   };
 };
+
+/** «X de Y operativos piden vehículo exclusivo», para detectar abuso de la casilla (2026-10-07). */
+export const textoExclusivos = (kpis: Pick<Kpis, "exclusivos" | "total">): string =>
+  `${kpis.exclusivos} de ${kpis.total} operativos piden vehículo exclusivo`;
+
+/** Los ids de los operativos que piden vehículo exclusivo. */
+export const operativosExclusivos = (plan: Planificacion): Set<number> =>
+  new Set(plan.operativos.filter((o) => o.esMacrooperativo).map((o) => o.id));
 
 /** Un elemento del panel «Por cubrir». */
 export interface ItemPorCubrir {
@@ -256,6 +258,10 @@ export interface ItemPorCubrir {
   enCadena: boolean;
   zonal: string;
   inicio: number;
+  /** Macrooperativo (2026-10-07): pide vehículo exclusivo; es prioritario. */
+  exclusivo: boolean;
+  /** ALV-07 (2026-10-07): el registro cambió el tipo y la asignación se liberó. */
+  liberado: boolean;
 }
 
 const SIN_ZONAL = "Sin zonal";
@@ -304,7 +310,7 @@ export const porCubrir = (plan: Planificacion): Map<string, ItemPorCubrir[]> => 
       tramoIds,
       identificadores: operativos.map((o) => o.identificador),
       horario: `${primero.horaInicio} – ${ultimo.horaFin}`,
-      tipo: NOMBRE_TIPO_TRANSPORTE[primero.tipoTransporte] ?? primero.tipoTransporte,
+      tipo: nombreTipoTransporte(primero.tipoTransporte),
       funcionarios: [
         ...new Set(operativos.flatMap((o) => o.funcionarios.map((f) => f.nombre))),
       ],
@@ -312,6 +318,8 @@ export const porCubrir = (plan: Planificacion): Map<string, ItemPorCubrir[]> => 
       enCadena: operativos.length > 1,
       zonal: primero.zonal?.nombre ?? SIN_ZONAL,
       inicio: Math.min(...franjas.map((f) => f.inicio)),
+      exclusivo: operativos.some((o) => o.esMacrooperativo),
+      liberado: operativos.some((o) => o.transporteLiberado === true),
     });
   }
 
@@ -331,11 +339,17 @@ export const porCubrir = (plan: Planificacion): Map<string, ItemPorCubrir[]> => 
       enCadena: false,
       zonal: tarea.zonalDestino?.nombre ?? "Taller",
       inicio: minutoEnLinea(tarea.horaInicio, plan.inicioJornada),
+      exclusivo: false,
+      liberado: false,
     });
   }
 
   const grupos2 = new Map<string, ItemPorCubrir[]>();
-  for (const item of items.sort((a, b) => a.inicio - b.inicio)) {
+  // Por hora; los que piden vehículo EXCLUSIVO van al final de su zonal, marcados como
+  // prioritarios (2026-10-07): el optimizador los cubre antes que al resto cuando compiten.
+  const orden = (a: ItemPorCubrir, b: ItemPorCubrir) =>
+    Number(a.exclusivo) - Number(b.exclusivo) || a.inicio - b.inicio;
+  for (const item of items.sort(orden)) {
     const lista = grupos2.get(item.zonal) ?? [];
     lista.push(item);
     grupos2.set(item.zonal, lista);

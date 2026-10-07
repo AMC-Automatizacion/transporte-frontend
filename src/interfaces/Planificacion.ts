@@ -40,6 +40,11 @@ export interface OperativoPlanificado {
   horaFin: string;
   tipoTransporte: TipoTransporte;
   esMacrooperativo: boolean;
+  /**
+   * ALV-07 (2026-10-07): el registro cambió el tipo de transporte con la asignación hecha y esta se
+   * liberó. La DAF lo ve como «Transporte liberado» hasta volver a asignarlo.
+   */
+  transporteLiberado?: boolean;
   estadoTransporte: string;
   /**
    * Departamento que lo registró, en palabras («Inspección · Unidad de Operativos»). Desde la

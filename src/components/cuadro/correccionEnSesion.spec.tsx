@@ -104,7 +104,9 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
     onAgregarPersona,
     confirmacionPersonal,
     refFormik,
+    tipoTransportePorDefecto,
   }: {
+    tipoTransportePorDefecto?: string;
     valoresIniciales?: ValoresOperativo;
     observacionesExistentes?: { texto: string }[];
     textoAccion?: string;
@@ -167,6 +169,8 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
           agregar-persona
         </button>
         {confirmacionPersonal && <p>{confirmacionPersonal}</p>}
+        {/* El transporte que la PÁGINA le pasa como sugerencia (de `/formularios/permitidos`). */}
+        <p>{`transporte sugerido: ${tipoTransportePorDefecto ?? "(ninguno)"}`}</p>
       </div>
     );
   },
@@ -265,6 +269,7 @@ const PERMITIDOS = {
       acceso: "ESCRITURA",
       colorFondo: "#EEEEEE",
       colorAcento: "#000000",
+      tipoTransportePorDefecto: "PROPIOS_MEDIOS",
     },
     /*
       UN SEGUNDO FORMULARIO PROPIO, para poder cambiar de pestaña. Sin él no se puede
@@ -278,6 +283,8 @@ const PERMITIDOS = {
       acceso: "ESCRITURA",
       colorFondo: "#DDDDDD",
       colorAcento: "#000000",
+      // Un valor configurado distinto, para ver que al cambiar de formulario se toma el del nuevo.
+      tipoTransportePorDefecto: "INICIO_Y_FIN",
     },
   ],
   cargando: false,
@@ -966,5 +973,45 @@ describe("el tipo de transporte al registrar", () => {
         esMacrooperativo: false,
       }),
     );
+  });
+});
+
+/**
+ * EL DEFECTO SALE DE `/formularios/permitidos` (2026-10-07). El formulario 1 abría en «Completo»
+ * porque esa respuesta no traía `tipoTransportePorDefecto` y las pruebas del formulario se lo
+ * pasaban a mano. Aquí se fija el eslabón que faltaba: lo que dice la lista llega al formulario.
+ */
+describe("el transporte sugerido llega desde la lista de formularios", () => {
+  it("al abrir el formulario 1 se sugiere Propios medios", async () => {
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+
+    expect(
+      await screen.findByText("transporte sugerido: PROPIOS_MEDIOS"),
+    ).toBeInTheDocument();
+  });
+
+  it("al cambiar de formulario se sugiere el valor configurado del nuevo", async () => {
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
+    );
+
+    expect(
+      await screen.findByText("transporte sugerido: INICIO_Y_FIN"),
+    ).toBeInTheDocument();
   });
 });

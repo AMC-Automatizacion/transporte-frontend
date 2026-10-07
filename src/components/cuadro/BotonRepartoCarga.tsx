@@ -11,7 +11,7 @@
  * ANTES PARECÍA TEXTO. Era un `btn-ghost` junto al rótulo «Personal asignado», y nada lo
  * distinguía de una etiqueta: quien no sabía que existía el reparto no lo descubría. Ahora es un
  * botón secundario (`btn-outline btn-primary`), del alto de los «+ Agregar» (`btn-sm`), con la
- * balanza a la izquierda.
+ * icono a la izquierda: unas barras (SVG propio de `Iconos.tsx`, 2026-10-07; antes una balanza).
  *
  * UN SOLO COMPONENTE PARA LOS DOS SITIOS: el alta de P-01 y el cajón de edición de Mis operativos
  * renderizan el mismo `SelectorPersonal`, que lo usa. Así no pueden divergir.
@@ -70,7 +70,7 @@ const BotonRepartoCarga: FC<BotonRepartoCargaProps> = ({
         aria-describedby={hayConteo ? idResumen : undefined}
         title="Ver cómo se distribuye la carga entre el personal"
       >
-        <Iconos nombre="reparto" />
+        <Iconos nombre="barras" />
         Ver reparto de carga
         {hayConteo && (
           <span className="ml-1 inline-flex items-center gap-2 text-xs">

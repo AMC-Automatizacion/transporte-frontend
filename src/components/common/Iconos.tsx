@@ -38,6 +38,12 @@
  * CÓMO SE AGREGA UNO. Se importa de `free-solid` —nunca de `free-brands` ni de
  * `free-regular`—, se le da un nombre del Cuadro de Colores y se comprueba que la figura
  * no esté ya usada para otra cosa. Un icono entra si dice algo.
+ *
+ * EL ÚNICO SVG PROPIO (2026-10-07): `barras`, el gráfico de barras de «Ver reparto de carga».
+ * `free-solid` no tiene unas barras de trazo que digan «reparto» a 16 px, así que se dibuja aquí
+ * (`SVG_PROPIOS`), con trazo `currentColor`, `aria-hidden` y sin color ni tamaño propios. La
+ * regla 13 se mantiene: este archivo sigue siendo el ÚNICO por el que entra un icono, y el nombre
+ * sigue siendo `NombreIcono`.
  */
 
 import {
@@ -49,6 +55,7 @@ import {
   faCalendarDays,
   faCarSide,
   faCheck,
+  faCircleInfo,
   faClipboardCheck,
   faCloudMoon,
   faFlagCheckered,
@@ -74,7 +81,6 @@ import {
   faRotateLeft,
   faRoute,
   faTruck,
-  faScaleBalanced,
   faScrewdriverWrench,
   faSquarePlus,
   faSun,
@@ -207,11 +213,6 @@ const ACCIONES = {
   /** Re-consultar el directorio de Auth en el paso 1 del cajón (botón «Actualizar»). */
   actualizar: faArrowsRotate,
   /**
-   * «Ver reparto de carga» (P-01 y cajón de P-02, 2026-10-05): la balanza dice «equilibrio del
-   * trabajo entre el personal». Acompaña al rótulo del botón, nunca lo sustituye (regla 13).
-   */
-  reparto: faScaleBalanced,
-  /**
    * Celda de AUSENCIA en la cobertura por turnos (2026-10-05): el candado dice «no se edita aquí»
    * —la ausencia viene de «Ausencias»—. Acompaña a la letra (V, RM, C, P), nunca la sustituye.
    */
@@ -229,6 +230,11 @@ const ACCIONES = {
   finDelDia: faFlagCheckered,
   checklist: faClipboardCheck,
   combustible: faGasPump,
+  /**
+   * Ayuda «ⓘ» junto a una etiqueta (Transporte requerido, 2026-10-07): abre la explicación de las
+   * opciones. Va dentro de un botón con nombre accesible propio; nunca sustituye al texto.
+   */
+  informacion: faCircleInfo,
 } as const;
 
 /*
@@ -271,11 +277,44 @@ const iconoMap = {
   ...RESPALDO,
 } satisfies Record<string, IconDefinition>;
 
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * SVG PROPIOS. Uno solo: ver la cabecera. 16×16, trazo `currentColor`, `aria-hidden`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+const SVG_PROPIOS = {
+  /**
+   * «Ver reparto de carga» (P-01 y cajón de P-02; barras desde el 2026-10-07, antes una balanza):
+   * cuatro barras de distinta altura sobre la línea base. Acompaña al rótulo, nunca lo sustituye.
+   */
+  barras: (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+      data-icon="barras"
+    >
+      <path d="M1.5 14.5h13" />
+      <path d="M3.5 12.5v-4" />
+      <path d="M6.5 12.5v-8" />
+      <path d="M9.5 12.5v-6" />
+      <path d="M12.5 12.5v-10" />
+    </svg>
+  ),
+} as const;
+
 /**
- * Los nombres admitidos. Se deriva del mapa, no se escribe aparte: una lista paralela
+ * Los nombres admitidos. Se deriva de los mapas, no se escribe aparte: una lista paralela
  * se desincroniza el día que alguien agrega un icono y se olvida de la otra mitad.
  */
-export type NombreIcono = keyof typeof iconoMap;
+export type NombreIcono = keyof typeof iconoMap | keyof typeof SVG_PROPIOS;
 
 /**
  * Para los nombres que llegan de fuera del código: del servidor o de un archivo de
@@ -308,15 +347,22 @@ export type NombreIcono = keyof typeof iconoMap;
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export const esNombreIcono = (valor: string | undefined): valor is NombreIcono =>
-  valor !== undefined && Object.hasOwn(iconoMap, valor);
+  valor !== undefined && (Object.hasOwn(iconoMap, valor) || Object.hasOwn(SVG_PROPIOS, valor));
 
 type Props = {
   nombre: NombreIcono | undefined;
   estilo?: string;
 };
 
+const esSvgPropio = (nombre: NombreIcono): nombre is keyof typeof SVG_PROPIOS =>
+  Object.hasOwn(SVG_PROPIOS, nombre);
+
 const Iconos: FC<Props> = ({ nombre, estilo }) => {
-  const icono = iconoMap[nombre ?? "sinIcono"];
+  const clave = nombre ?? "sinIcono";
+  if (esSvgPropio(clave)) {
+    return <span className="app-icono">{SVG_PROPIOS[clave]}</span>;
+  }
+  const icono = iconoMap[clave];
 
   return (
     // `app-icono` no pinta: centra. El envoltorio era un <span> suelto, de línea, y

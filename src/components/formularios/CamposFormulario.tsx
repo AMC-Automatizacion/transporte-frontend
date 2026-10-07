@@ -32,7 +32,7 @@ import type {
   PoliticaVehiculo,
 } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
-import { OPCIONES_TRANSPORTE } from "../../utils/valoresOperativo.util.ts";
+import { OPCIONES_TRANSPORTE } from "../../utils/tipoTransporte.util.ts";
 
 /** Los campos de color y áreas que este componente controla por fuera de `<Field>`. */
 interface ValoresConColorYAreas {

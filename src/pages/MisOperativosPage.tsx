@@ -30,6 +30,7 @@ import type { FormikHelpers, FormikProps } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import Iconos from "../components/common/Iconos.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
@@ -508,6 +509,9 @@ const MisOperativosPage = () => {
     );
   }, []);
 
+  const { ejecutar: conLiberacion, modal: modalLiberacion } =
+    useConfirmarLiberacion();
+
   const guardarEdicion = useCallback(
     async (
       valores: ValoresOperativo,
@@ -562,10 +566,15 @@ const MisOperativosPage = () => {
       try {
         // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
         if (editando.grupoRegistro) {
-          await OperativoService.editarPatrulla(
-            editando.grupoRegistro,
-            generales,
+          const grupo = editando.grupoRegistro;
+          // Transporte requerido (2026-10-07): si cambia el tipo con transporte asignado, se pregunta.
+          const hecho = await conLiberacion((confirmarLiberacion) =>
+            OperativoService.editarPatrulla(grupo, {
+              ...generales,
+              ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+            }),
           );
+          if (hecho === null) return;
           setExito("Patrulla actualizada en todos sus códigos.");
           setEditando(null);
           ayudas.resetForm();
@@ -672,10 +681,14 @@ const MisOperativosPage = () => {
           }
         }
 
-        await OperativoService.editar(editando.id, {
-          version: versionVigente,
-          ...generales,
-        });
+        const editado = await conLiberacion((confirmarLiberacion) =>
+          OperativoService.editar(editando.id, {
+            version: versionVigente,
+            ...generales,
+            ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+          }),
+        );
+        if (editado === null) return;
 
         setExito(`Operativo ${editando.identificador} actualizado.`);
         setEditando(null);
@@ -702,6 +715,7 @@ const MisOperativosPage = () => {
       agregandoAPatrulla,
       esEdicionDiferida,
       empalmarEnLaLista,
+      conLiberacion,
     ],
   );
 
@@ -1776,6 +1790,9 @@ const MisOperativosPage = () => {
         La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla
         muestra únicamente los operativos de sus formularios.
       </p>
+
+      {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
+      {modalLiberacion}
 
       {/* Caso 2 del plan: la confirmación nombra el operativo, no pregunta en abstracto. */}
       <ModalConfirmacion

@@ -22,6 +22,7 @@ import type { FC } from "react";
 import type { TipoControl } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
+import CampoOtroTipo from "./CampoOtroTipo.tsx";
 import { PieDeError } from "./PieDeError.tsx";
 
 // Fuera del componente: `SelectorTokens` memoiza su filtro con esta función como dependencia,
@@ -50,6 +51,11 @@ type SelectorTipoControlProps = {
    * estilo flotante del cajón sin su reflujo a una columna. 2026-10-01.
    */
   tiposFlotante?: boolean;
+  /**
+   * El campo separado «Otro tipo (adicional)» lo pinta quien llama, en su propia celda
+   * (`CampoOtroTipo`). P-01 lo pone a la derecha de «Transporte requerido». 2026-10-07.
+   */
+  otroTipoAparte?: boolean;
 };
 
 const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
@@ -67,6 +73,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   errorTipoLibre,
   enCajon = false,
   tiposFlotante = false,
+  otroTipoAparte = false,
 }) => (
   <div className="form-control w-full">
     {tipoMultiple ? (
@@ -111,34 +118,14 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
         )}
         {/* CAMPO SEPARADO «Otro tipo (adicional)»: SOLO fuera del cajón (P-01). En el cajón se
             integró en el combobox de arriba. */}
-        {capturaLibreTipo && !enCajon && (
-          <>
-            <label
-              className="label mt-2"
-              htmlFor="tipoLibre"
-            >
-              <span className="label-text font-medium">
-                Otro tipo (adicional)
-              </span>
-            </label>
-            <input
-              id="tipoLibre"
-              type="text"
-              className="input input-bordered w-full"
-              placeholder="Escriba un tipo de control adicional (opcional)"
-              aria-label="Tipo de control adicional"
-              maxLength={220}
-              value={tipoLibre}
-              disabled={deshabilitado}
-              aria-invalid={Boolean(errorTipoLibre)}
-              aria-describedby={errorTipoLibre ? "tipoLibre-error" : undefined}
-              onChange={(e) => onTipoLibreChange(e.target.value)}
-            />
-            <PieDeError
-              id="tipoLibre-error"
-              mensaje={errorTipoLibre}
-            />
-          </>
+        {capturaLibreTipo && !enCajon && !otroTipoAparte && (
+          <CampoOtroTipo
+            conSeparacion
+            tipoLibre={tipoLibre}
+            onTipoLibreChange={onTipoLibreChange}
+            deshabilitado={deshabilitado}
+            errorTipoLibre={errorTipoLibre}
+          />
         )}
       </>
     ) : (

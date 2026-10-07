@@ -43,6 +43,7 @@ import {
   type EjeLinea,
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
+import { DISTINTIVO_EXCLUSIVO } from "../../../utils/tipoTransporte.util.ts";
 
 /** El tipo MIME con el que viaja un bloque arrastrado. */
 export const TIPO_ARRASTRE = "application/x-bloque-transporte";
@@ -50,6 +51,8 @@ export const TIPO_ARRASTRE = "application/x-bloque-transporte";
 type FilaConductorLineaProps = {
   conductor: ConductorPlanificado;
   tramos: TramoPlanificado[];
+  /** Operativos que piden vehículo exclusivo (macrooperativo, 2026-10-07): su bloque lo dice. */
+  exclusivos?: ReadonlySet<number>;
   inicioJornada: string;
   ventanaTurno: FranjaLinea | null;
   ventanaNombramiento: FranjaLinea | null;
@@ -82,6 +85,7 @@ const SIMBOLO = { OK: "✓", AVISO: "⚠", DURO: "✕" } as const;
 const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
   conductor,
   tramos,
+  exclusivos,
   inicioJornada,
   ventanaTurno,
   ventanaNombramiento,
@@ -267,10 +271,14 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
 
         {tramos.map((tramo) => {
           const franja = franjaEnLinea(tramo.horaInicio, tramo.horaFin, inicioJornada);
+          const exclusivo =
+            tramo.operativoId !== null && (exclusivos?.has(tramo.operativoId) ?? false);
           const texto =
             tramo.tipo === "TAREA"
               ? (tramo.descripcion ?? "Llevar a taller")
-              : `${tramo.identificador ?? ""} · ${NOMBRE_TIPO_TRAMO[tramo.tipo]}`;
+              : `${tramo.identificador ?? ""} · ${NOMBRE_TIPO_TRAMO[tramo.tipo]}${
+                  exclusivo ? ` · ${DISTINTIVO_EXCLUSIVO}` : ""
+                }`;
           return (
             <button
               key={tramo.id}

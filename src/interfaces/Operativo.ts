@@ -314,6 +314,12 @@ export interface ActualizarOperativo
   extends Partial<Omit<CrearOperativo, "observaciones" | "cantidad">> {
   version: number;
   observacionesNuevas?: string[];
+  /**
+   * Transporte requerido (2026-10-07). Confirma que, al cambiar el tipo de transporte de un operativo
+   * que ya tiene transporte asignado, se libera la asignación. Sin ella el servidor responde 409
+   * con `CAMBIO_TIPO_CON_TRANSPORTE` (ver `useConfirmarLiberacion`).
+   */
+  confirmarLiberacion?: boolean;
 }
 
 /** Cuerpo de `POST /operativos/:id/personal`. Sin teléfono: RN-34. */

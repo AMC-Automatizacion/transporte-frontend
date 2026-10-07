@@ -57,8 +57,10 @@ import {
   esLibreDelDia,
   marcasHorarias,
   NOMBRE_TIPO_TRAMO,
+  operativosExclusivos,
   porcentajeEnEje,
   porCubrir,
+  textoExclusivos,
   trasladosDe,
   type ItemPorCubrir,
   type TablaTraslados,
@@ -208,6 +210,11 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
     [plan, activos, tramosDe, tabla],
   );
   const kpis = plan ? calcularKpis(plan, avisosLinea) : null;
+  // Macrooperativo (2026-10-07): los que piden vehículo exclusivo, para marcarlos en la línea.
+  const exclusivos = useMemo(
+    () => (plan ? operativosExclusivos(plan) : new Set<number>()),
+    [plan],
+  );
 
   const seleccionar = useCallback(
     async (item: ItemPorCubrir) => {
@@ -325,6 +332,9 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
         enCadena: false,
         zonal: tramo.zonalOrigen?.nombre ?? "",
         inicio: 0,
+        exclusivo:
+          tramo.operativoId !== null && exclusivos.has(tramo.operativoId),
+        liberado: false,
       };
       await recargar();
       if (destino !== undefined) {
@@ -434,6 +444,8 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
                   ? "todos cubiertos"
                   : `faltan ${kpis.total - kpis.cubiertos}`}
             </div>
+            {/* Macrooperativo (2026-10-07): para detectar abuso de la casilla. */}
+            <div className="stat-desc">{textoExclusivos(kpis)}</div>
           </div>
           <div className="stat">
             <div className="stat-title">Conductores en uso</div>
@@ -646,6 +658,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
                     key={conductor.id}
                     conductor={conductor}
                     tramos={tramosDe(conductor.id)}
+                    exclusivos={exclusivos}
                     inicioJornada={plan.inicioJornada}
                     ventanaTurno={
                       conductor.turno &&
@@ -762,6 +775,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
         <ModalPropuesta
           fecha={fecha}
           propuesta={propuesta}
+          exclusivos={exclusivos}
           soloLectura={soloLectura}
           motivoBloqueo={motivoBloqueo}
           onCerrar={cerrarPropuesta}

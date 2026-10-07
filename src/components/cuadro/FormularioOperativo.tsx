@@ -120,16 +120,40 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
-  OPCIONES_TRANSPORTE,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
+import {
+  DESCRIPCION_MACROOPERATIVO,
+  ROTULO_MACROOPERATIVO,
+  pideVehiculo,
+} from "../../utils/tipoTransporte.util.ts";
 import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
+import CampoOtroTipo from "./CampoOtroTipo.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
+import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
+
+/**
+ * Transporte requerido (2026-10-07). Al elegir el formulario se aplica el transporte que SUGIERE,
+ * salvo que quien registra ya lo haya elegido a mano en ese registro (`tipoTransporteManual`). En la
+ * edición no se pasa sugerencia: manda lo guardado.
+ */
+const AplicarTransporteSugerido: FC<{ sugerido?: TipoTransporte }> = ({ sugerido }) => {
+  const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
+  const { formularioCodigo, tipoTransporte, tipoTransporteManual } = values;
+  useEffect(() => {
+    if (!sugerido || tipoTransporteManual || tipoTransporte === sugerido) return;
+    void setFieldValue("tipoTransporte", sugerido);
+    if (!pideVehiculo(sugerido)) void setFieldValue("esMacrooperativo", false);
+    // Solo al cambiar de formulario o de sugerencia: un cambio de valor a mano ya marcó «manual».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sugerido, formularioCodigo, tipoTransporteManual]);
+  return null;
+};
 
 /**
  * Los errores del formulario, más el del personal.
@@ -960,7 +984,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   El orden del DOM —punto, Instituciones, tipo— hace que en dos columnas
                   quede Instituciones|Tipo. El valor a Formik no cambió: `institucionesIds`.
                 */}
-                <div>
+                <div
+                  className="flex w-full min-w-0 flex-col gap-3"
+                  data-celda="instituciones"
+                >
                   <SelectorTokens
                     id="instituciones"
                     etiqueta="Instituciones"
@@ -1013,46 +1040,91 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   errorTipoLibre={
                     touched.tipoLibre ? errors.tipoLibre : undefined
                   }
+                  otroTipoAparte
                 />
-              </div>
 
-              {/*
-                TRANSPORTE (2026-10-06, rediseño de la DAF). Quien registra dice CÓMO se moviliza: los
-                PMO suelen pedir solo dejar y/o retirar, y entre medio el conductor queda libre para
-                encadenar otro operativo. «Macrooperativo» impide compartir carro.
-              */}
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Transporte</span>
-                  <select
-                    className="select select-bordered select-sm"
-                    name="tipoTransporte"
-                    value={values.tipoTransporte ?? "COMPLETO"}
-                    disabled={bloqueado || soloPersonal}
-                    onChange={(evento) =>
-                      void setFieldValue("tipoTransporte", evento.target.value)
-                    }
-                  >
-                    {OPCIONES_TRANSPORTE.map((opcion) => (
-                      <option key={opcion.valor} value={opcion.valor}>
-                        {opcion.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-2 pb-1 text-xs">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    name="esMacrooperativo"
-                    checked={values.esMacrooperativo ?? false}
-                    disabled={bloqueado || soloPersonal}
-                    onChange={(evento) =>
-                      void setFieldValue("esMacrooperativo", evento.target.checked)
+                {/*
+                  TRANSPORTE REQUERIDO · fila 3 de la pila, a la izquierda (2026-10-07). Es una CELDA
+                  PROPIA de la rejilla, del mismo ancho que Instituciones (`w-full min-w-0`). Antes
+                  vivía dentro de la celda de Instituciones, en una fila flex donde la casilla del
+                  macrooperativo —con su descripción fija— se llevaba todo el ancho y el combo
+                  (`min-w-0 flex-1`) quedaba en ~35 px. Ahora son tres filas: etiqueta, combo +
+                  casilla (con `flex-wrap`, el combo no se encoge) y la línea de ayuda a lo ancho.
+                  Quien registra dice qué pide a la DAF; el formulario lo SUGIERE y aquí se decide.
+                */}
+                <div
+                  className="flex w-full min-w-0 flex-col"
+                  data-celda="transporte"
+                >
+                  <SelectorTipoTransporte
+                    valor={values.tipoTransporte ?? "COMPLETO"}
+                    sugerido={tipoTransportePorDefecto}
+                    deshabilitado={bloqueado || soloPersonal}
+                    onCambiar={(tipo) => {
+                      void setFieldValue("tipoTransporte", tipo);
+                      void setFieldValue("tipoTransporteManual", true);
+                      // Propios medios no pide vehículo: el macrooperativo se limpia.
+                      if (!pideVehiculo(tipo)) {
+                        void setFieldValue("esMacrooperativo", false);
+                      }
+                    }}
+                    junto={
+                      pideVehiculo(values.tipoTransporte) ? (
+                        <label
+                          className="label cursor-pointer gap-2 whitespace-normal"
+                          title={DESCRIPCION_MACROOPERATIVO}
+                        >
+                          <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            name="esMacrooperativo"
+                            checked={values.esMacrooperativo ?? false}
+                            disabled={bloqueado || soloPersonal}
+                            aria-describedby="macrooperativo-ayuda"
+                            onChange={(evento) =>
+                              void setFieldValue(
+                                "esMacrooperativo",
+                                evento.target.checked,
+                              )
+                            }
+                          />
+                          <span className="label-text min-w-0">
+                            {ROTULO_MACROOPERATIVO}
+                          </span>
+                          {/* La explicación va en `title`; aquí solo para el lector de pantalla. */}
+                          <span
+                            id="macrooperativo-ayuda"
+                            className="sr-only"
+                          >
+                            {DESCRIPCION_MACROOPERATIVO}
+                          </span>
+                        </label>
+                      ) : null
                     }
                   />
-                  Macrooperativo (no comparte carro)
-                </label>
+                  <AplicarTransporteSugerido sugerido={tipoTransportePorDefecto} />
+                </div>
+
+                {/*
+                  OTRO TIPO (ADICIONAL) · a la derecha de Transporte, en su propia celda. Solo en P-01
+                  (en el cajón se integra en el combobox) y solo si el formulario lo admite.
+                */}
+                {(catalogos?.tipoControlMultiple ?? false) &&
+                  (catalogos?.capturaLibreTipo ?? false) &&
+                  !enCajon && (
+                    <div className="form-control w-full min-w-0">
+                      <CampoOtroTipo
+                        tipoLibre={values.tipoLibre}
+                        onTipoLibreChange={(texto) =>
+                          void setFieldValue("tipoLibre", texto)
+                        }
+                        deshabilitado={bloqueado || soloPersonal}
+                        errorTipoLibre={
+                          touched.tipoLibre ? errors.tipoLibre : undefined
+                        }
+                      />
+                    </div>
+                  )}
               </div>
 
               {/* SECCIÓN 3 (solo en el cajón): «Observaciones (opcional)». */}

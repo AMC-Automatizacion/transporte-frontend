@@ -26,6 +26,7 @@
 import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
 import { comoHorario } from "./horario.util";
 import { normalizar } from "./texto.util";
+import { DISTINTIVO_EXCLUSIVO, nombreTipoTransporte } from "./tipoTransporte.util.ts";
 
 /** Columnas que la tabla sabe pintar. El orden lo decide quien la usa. */
 export type ColumnaOperativo =
@@ -37,6 +38,7 @@ export type ColumnaOperativo =
   | "zonal"
   | "punto"
   | "tipo"
+  | "transporte"
   | "conductor"
   | "vehiculo"
   | "estado"
@@ -52,6 +54,7 @@ export const TITULO_COLUMNA: Record<ColumnaOperativo, string> = {
   zonal: "Zonal",
   punto: "Punto",
   tipo: "Tipo",
+  transporte: "Transporte",
   conductor: "Conductor",
   vehiculo: "Vehículo",
   estado: "Estado",
@@ -79,6 +82,9 @@ export const COLUMNAS_SESION: ColumnaOperativo[] = [
   "zonal",
   "punto",
   "tipo",
+  // Transporte requerido (2026-10-07): qué se pide a la DAF, para revisar de un vistazo qué
+  // operativos no piden vehículo.
+  "transporte",
   "conductor",
   "vehiculo",
   "observaciones",
@@ -277,6 +283,11 @@ export const valorDeColumna = (
      * medios** y la columna de vehículo **no se activa**.
      * ═══════════════════════════════════════════════════════════════════════════════
      */
+    case "transporte":
+      return `${nombreTipoTransporte(operativo.tipoTransporte)}${
+        operativo.esMacrooperativo ? ` · ${DISTINTIVO_EXCLUSIVO}` : ""
+      }`;
+
     case "conductor":
       return operaPorPropiosMedios(operativo) ? "Propios medios" : "";
 

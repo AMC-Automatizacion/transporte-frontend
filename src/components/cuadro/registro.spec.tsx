@@ -28,8 +28,12 @@ import type {
   CatalogosFormulario,
   Formulario,
 } from "../../interfaces/Formulario.ts";
-import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
+import {
+  VALORES_INICIALES,
+  type ValoresOperativo,
+} from "../../utils/valoresOperativo.util.ts";
 import { turnoDePrimera } from "../../utils/personal.util.ts";
+import { DESCRIPCION_MACROOPERATIVO } from "../../utils/tipoTransporte.util.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
 
@@ -2501,10 +2505,11 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
 });
 
 /**
- * VERSIÓN CONSOLIDADA DE LA DAF (2026-10-06): cada formulario trae `tipoTransportePorDefecto`, y el
- * alta en blanco lo propone en «Transporte». Es una propuesta: se puede cambiar.
+ * TRANSPORTE REQUERIDO (2026-10-07). Cada formulario SUGIERE un tipo (`tipoTransportePorDefecto`); los
+ * formularios 1–4 sugieren «Propios medios». Es solo la sugerencia: quien registra decide, y una elección
+ * a mano no la pisa el cambio de formulario. El macrooperativo solo existe si se pide vehículo.
  */
-describe("«Transporte» propone el del formulario", () => {
+describe("«Transporte requerido» sugiere el del formulario", () => {
   const catalogos: CatalogosFormulario = {
     zonales: [{ id: 1, codigo: "Z1", nombre: "La Delicia" }],
     puntos: [],
@@ -2518,41 +2523,153 @@ describe("«Transporte» propone el del formulario", () => {
     puntoManual: false,
   };
 
-  const montar = (tipoTransportePorDefecto?: "INICIO_Y_FIN") =>
+  type Sugerido = "PROPIOS_MEDIOS" | "INICIO_Y_FIN" | "COMPLETO" | undefined;
+  const props = (formularioCodigo: string, tipoTransportePorDefecto: Sugerido) => ({
+    formularioCodigo,
+    tipoTransportePorDefecto,
+    catalogos,
+    puntos: [],
+    cargandoPuntos: false,
+    onZonalesElegidas: vi.fn(),
+    candidatos: [],
+    cargandoPersonal: false,
+    personalAgregado: [],
+    onAgregarPersona: vi.fn(),
+    onRetirarPersona: vi.fn(),
+    avisoPersonal: null,
+    bloqueado: false,
+    guardando: false,
+    onGuardar: vi.fn(),
+  });
+  const combo = () => screen.getByRole("combobox", { name: /Transporte requerido/ });
+  const elegir = async (nombre: string) => {
+    await userEvent.click(combo());
+    await userEvent.click(screen.getByRole("option", { name: new RegExp(`^${nombre}`) }));
+  };
+
+  it.each(["OCFIJ", "OCPMO", "LIMPIA", "ECU"])(
+    "el formulario %s (1–4) abre en «Propios medios», sugerido y editable",
+    (codigo) => {
+      render(<FormularioOperativo {...props(codigo, "PROPIOS_MEDIOS")} />);
+
+      expect(combo()).toHaveTextContent("Propios medios");
+      expect(combo()).toBeEnabled();
+      expect(screen.getByText("· sugerido para este formulario")).toBeInTheDocument();
+    },
+  );
+
+  it("si se elige otro, la etiqueta dice cuál era el sugerido", async () => {
+    render(<FormularioOperativo {...props("OCFIJ", "PROPIOS_MEDIOS")} />);
+
+    await elegir("Completo");
+
+    expect(combo()).toHaveTextContent("Completo");
+    expect(screen.getByText("· sugerido: Propios medios")).toBeInTheDocument();
+  });
+
+  /*
+   * En P-01 cada formulario guarda SU captura (borrador), y es lo que vuelve al elegirlo otra vez.
+   * Si en ella el transporte se eligió A MANO, la sugerencia del formulario no lo pisa; si no, se
+   * aplica la sugerencia.
+   */
+  it("la sugerencia del formulario no pisa una elección hecha a mano", () => {
     render(
       <FormularioOperativo
-        formularioCodigo="PMO"
-        tipoTransportePorDefecto={tipoTransportePorDefecto}
-        catalogos={catalogos}
-        puntos={[]}
-        cargandoPuntos={false}
-        onZonalesElegidas={vi.fn()}
-        candidatos={[]}
-        cargandoPersonal={false}
-        personalAgregado={[]}
-        onAgregarPersona={vi.fn()}
-        onRetirarPersona={vi.fn()}
-        avisoPersonal={null}
-        bloqueado={false}
-        guardando={false}
-        onGuardar={vi.fn()}
+        {...props("OCFIJ", "PROPIOS_MEDIOS")}
+        valoresIniciales={{
+          ...VALORES_INICIALES,
+          formularioCodigo: "OCFIJ",
+          tipoTransporte: "COMPLETO",
+          tipoTransporteManual: true,
+        }}
       />,
     );
 
-  it("PMO → «Dejar y retirar», y sigue siendo editable", async () => {
-    montar("INICIO_Y_FIN");
-
-    const transporte = screen.getByRole("combobox", { name: "Transporte" });
-    expect(transporte).toHaveDisplayValue("Dejar y retirar");
-    expect(transporte).toBeEnabled();
-
-    await userEvent.selectOptions(transporte, "COMPLETO");
-    expect(transporte).toHaveDisplayValue("Completo");
+    expect(combo()).toHaveTextContent("Completo");
+    expect(screen.getByText("· sugerido: Propios medios")).toBeInTheDocument();
   });
 
-  it("sin propuesta del formulario, «Completo»", () => {
-    montar();
+  it("una captura que no eligió el transporte toma la sugerencia del formulario", async () => {
+    render(
+      <FormularioOperativo
+        {...props("OCFIJ", "PROPIOS_MEDIOS")}
+        valoresIniciales={{
+          ...VALORES_INICIALES,
+          formularioCodigo: "OCFIJ",
+          tipoTransporte: "COMPLETO",
+        }}
+      />,
+    );
 
-    expect(screen.getByRole("combobox", { name: "Transporte" })).toHaveDisplayValue("Completo");
+    expect(await screen.findByText("· sugerido para este formulario")).toBeInTheDocument();
+    expect(combo()).toHaveTextContent("Propios medios");
+  });
+
+  it("«Propios medios» oculta y limpia el macrooperativo", async () => {
+    render(<FormularioOperativo {...props("INSP", "COMPLETO")} />);
+
+    const casilla = screen.getByRole("checkbox", {
+      name: /Requiere vehículo exclusivo \(macrooperativo\)/,
+    });
+    await userEvent.click(casilla);
+    expect(casilla).toBeChecked();
+
+    await elegir("Propios medios");
+    expect(
+      screen.queryByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).not.toBeInTheDocument();
+
+    // Al volver a pedir vehículo, la casilla reaparece LIMPIA.
+    await elegir("Completo");
+    expect(
+      screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).not.toBeChecked();
+  });
+
+  /*
+   * MAQUETACIÓN (2026-10-07, segunda vuelta). En jsdom no hay diseño: se fija la ESTRUCTURA que lo
+   * evita. El bloque vivía dentro de la celda de Instituciones, en una fila flex que lo dejaba en
+   * ~35 px; ahora es una celda hermana, con las mismas clases de ancho.
+   */
+  it("«Transporte requerido» es una celda propia de la rejilla, hermana y del ancho de Instituciones", () => {
+    const { container } = render(
+      <FormularioOperativo {...props("INSP", "COMPLETO")} />,
+    );
+
+    const transporte = container.querySelector('[data-celda="transporte"]');
+    const instituciones = container.querySelector('[data-celda="instituciones"]');
+    expect(transporte).not.toBeNull();
+    expect(instituciones).not.toBeNull();
+    // Hermanas en la misma rejilla de dos columnas…
+    expect(transporte?.parentElement).toBe(instituciones?.parentElement);
+    expect(transporte?.parentElement).toHaveClass("sm:grid-cols-2");
+    // …el transporte ya no está dentro de Instituciones…
+    expect(instituciones?.contains(transporte ?? null)).toBe(false);
+    // …y las dos ocupan su celda entera y pueden encogerse.
+    for (const celda of [transporte, instituciones]) {
+      expect(celda).toHaveClass("w-full");
+      expect(celda).toHaveClass("min-w-0");
+    }
+  });
+
+  it("la casilla del macrooperativo no está en la fila de la etiqueta y explica por «title»", () => {
+    render(<FormularioOperativo {...props("INSP", "COMPLETO")} />);
+
+    const casilla = screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ });
+    const etiqueta = screen.getByText(/^Transporte requerido/).closest(".label");
+    expect(etiqueta?.contains(casilla)).toBe(false);
+    // En la fila del combo.
+    expect(casilla.closest("label")?.parentElement).toBe(combo().parentElement);
+    // La explicación ya no es texto fijo visible: va en `title` y, para el lector, en sr-only.
+    expect(casilla.closest("label")).toHaveAttribute("title", DESCRIPCION_MACROOPERATIVO);
+    expect(casilla).toHaveAccessibleDescription(DESCRIPCION_MACROOPERATIVO);
+    expect(screen.getByText(DESCRIPCION_MACROOPERATIVO)).toHaveClass("sr-only");
+  });
+
+  it("sin sugerencia del formulario, «Completo» y sin rótulo de sugerido", () => {
+    render(<FormularioOperativo {...props("INSP", undefined)} />);
+
+    expect(combo()).toHaveTextContent("Completo");
+    expect(screen.queryByText(/sugerido/)).not.toBeInTheDocument();
   });
 });

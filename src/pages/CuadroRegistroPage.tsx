@@ -48,6 +48,7 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import Iconos from "../components/common/Iconos.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
@@ -1596,6 +1597,9 @@ const CuadroRegistroPage = () => {
    * devolverlo. Quien repone los campos es `cerrarEdicion`, por `enableReinitialize`.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
+  const { ejecutar: conLiberacion, modal: modalLiberacion } =
+    useConfirmarLiberacion();
+
   const guardarEdicion = useCallback(
     async (valores: ValoresOperativo) => {
       if (!enEdicion) return;
@@ -1637,10 +1641,15 @@ const CuadroRegistroPage = () => {
       try {
         // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
         if (enEdicion.grupoRegistro) {
-          const actualizados = await OperativoService.editarPatrulla(
-            enEdicion.grupoRegistro,
-            generales,
+          const grupo = enEdicion.grupoRegistro;
+          // Transporte requerido (2026-10-07): si cambia el tipo con transporte asignado, se pregunta.
+          const actualizados = await conLiberacion((confirmarLiberacion) =>
+            OperativoService.editarPatrulla(grupo, {
+              ...generales,
+              ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+            }),
           );
+          if (actualizados === null) return;
           actualizados.forEach(empalmarEnLaLista);
           setExito(
             `Patrulla actualizada: ${actualizados.length} códigos al día.`,
@@ -1750,10 +1759,14 @@ const CuadroRegistroPage = () => {
 
         // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección no se
         // toca el horario; se editan zonal, punto, tipo, instituciones y notas (`generales`).
-        const actualizado = await OperativoService.editar(enEdicion.id, {
-          version: versionVigente,
-          ...generales,
-        });
+        const actualizado = await conLiberacion((confirmarLiberacion) =>
+          OperativoService.editar(enEdicion.id, {
+            version: versionVigente,
+            ...generales,
+            ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+          }),
+        );
+        if (actualizado === null) return;
 
         empalmarEnLaLista(actualizado);
         setExito(`Operativo ${actualizado.identificador} actualizado.`);
@@ -1774,6 +1787,7 @@ const CuadroRegistroPage = () => {
       empalmarEnLaLista,
       cerrarEdicion,
       catalogos.catalogos?.tipoControlMultiple,
+      conLiberacion,
     ],
   );
 
@@ -2646,6 +2660,9 @@ const CuadroRegistroPage = () => {
           />
         )}
       </DrawerLateral>
+
+      {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
+      {modalLiberacion}
 
       {/*
         Descartar la edición del cajón con cambios pendientes. En el cajón NADA se guarda hasta

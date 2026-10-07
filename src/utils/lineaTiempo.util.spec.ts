@@ -21,6 +21,7 @@ import {
   horaDeMinuto,
   minutosTraslado,
   porCubrir,
+  textoExclusivos,
   trasladosDe,
 } from "./lineaTiempo.util.ts";
 
@@ -180,5 +181,52 @@ describe("trasladosDe", () => {
     );
     expect(segmentos[0].noLlega).toBe(true);
     expect(minutosTraslado(zonal(1, "NORTE"), zonal(2, "NORTE"), null)).toBeNull();
+  });
+});
+
+describe("transporte requerido y macrooperativo (2026-10-07)", () => {
+  it("«Propios medios» no aparece en «Por cubrir»", () => {
+    const p = plan({
+      operativos: [{ ...operativo(1, "08:00", "10:00"), tipoTransporte: "PROPIOS_MEDIOS" }],
+    });
+    expect(porCubrir(p).size).toBe(0);
+  });
+
+  it("los que piden vehículo exclusivo van al final de su zonal, marcados", () => {
+    const p = plan({
+      operativos: [
+        { ...operativo(1, "07:00", "09:00"), esMacrooperativo: true },
+        operativo(2, "08:00", "10:00"),
+        operativo(3, "09:00", "11:00"),
+      ],
+    });
+
+    const items = porCubrir(p).get("Z1") ?? [];
+
+    expect(items.map((item) => item.operativoIds[0])).toEqual([2, 3, 1]);
+    expect(items.map((item) => item.exclusivo)).toEqual([false, false, true]);
+  });
+
+  it("un transporte liberado por el registro llega marcado a «Por cubrir»", () => {
+    const p = plan({
+      operativos: [{ ...operativo(1, "08:00", "10:00"), transporteLiberado: true }],
+    });
+    expect(porCubrir(p).get("Z1")?.[0].liberado).toBe(true);
+  });
+
+  it("«X de Y operativos piden vehículo exclusivo» cuenta solo los que piden transporte", () => {
+    const p = plan({
+      operativos: [
+        { ...operativo(1, "08:00", "10:00"), esMacrooperativo: true },
+        operativo(2, "08:00", "10:00"),
+        operativo(3, "08:00", "10:00"),
+        { ...operativo(4, "08:00", "10:00"), tipoTransporte: "PROPIOS_MEDIOS" },
+      ],
+    });
+
+    const kpis = calcularKpis(p, 0);
+
+    expect(kpis.exclusivos).toBe(1);
+    expect(textoExclusivos(kpis)).toBe("1 de 3 operativos piden vehículo exclusivo");
   });
 });
