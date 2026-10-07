@@ -136,6 +136,31 @@ describe("EditorPlantillaOrden", () => {
     expect(textarea.value).toContain("{{nombre}}");
   });
 
+  it("ofrece los datos del trámite de Inspección como tokens insertables (2026-10-07)", async () => {
+    pintar();
+    await screen.findByText("Insertar dato");
+
+    const textarea = screen.getByDisplayValue(
+      "Texto inicial.",
+    ) as HTMLTextAreaElement;
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Trámite de Inspección" }),
+    );
+
+    expect(textarea.value).toContain("{{tramiteCodigo}}");
+    for (const nombre of [
+      "N.º SITRA del trámite",
+      "Predio del trámite",
+      "Zonal del trámite",
+      "Materia del trámite",
+    ]) {
+      expect(screen.getByRole("button", { name: nombre })).toBeInTheDocument();
+    }
+  });
+
   it("eliminar muestra «Deshacer» (sin modal) y restaura el apartado", async () => {
     pintar();
     await screen.findByText("Insertar dato");

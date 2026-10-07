@@ -119,6 +119,13 @@ const TOKENS: { codigo: string; nombre: string }[] = [
   { codigo: "firmante", nombre: "Firmante" },
   { codigo: "elaboradoPor", nombre: "Elaborado por" },
   { codigo: "siglasUnidad", nombre: "Siglas unidad" },
+  // Trámite de Inspección del inspector (2026-10-07): la copia guardada al registrar el operativo.
+  // Quien no lo tiene ve `[Etiqueta]`, pero su orden no queda en borrador por eso.
+  { codigo: "tramiteCodigo", nombre: "Trámite de Inspección" },
+  { codigo: "tramiteSitra", nombre: "N.º SITRA del trámite" },
+  { codigo: "tramitePredio", nombre: "Predio del trámite" },
+  { codigo: "tramiteZonal", nombre: "Zonal del trámite" },
+  { codigo: "tramiteMateria", nombre: "Materia del trámite" },
 ];
 
 /** Ayuda del textarea según el tipo de apartado. La tabla de operativos no lleva contenido. */

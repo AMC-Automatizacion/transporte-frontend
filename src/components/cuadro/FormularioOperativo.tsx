@@ -515,6 +515,17 @@ type FormularioOperativoProps = {
   permiteCantidadPorPersona?: boolean;
   onCambiarCantidadPersona?: (funcionarioId: number, cantidad: number) => void;
   /**
+   * TRÁMITE DE INSPECCIÓN POR INSPECTOR (2026-10-07). La fecha de la jornada y quién fija el trámite
+   * de una persona. Se pasan tal cual a `SelectorPersonal`; sin ellos no se consulta Inspección.
+   */
+  fechaTramites?: string | null;
+  onCambiarTramitePersona?: (
+    funcionarioId: number,
+    codigoTramite: string | null,
+  ) => void;
+  /** Form 8 por lote: el trámite elegido se aplica a todas las copias de esa persona. */
+  tramitePorLote?: boolean;
+  /**
    * PERSONAL EN SOLO LECTURA (2026-09-14). En el formulario 8, al EDITAR un operativo el
    * personal no se toca: sus identificadores ya están generados y no son modificables, así que
    * solo se pueden cambiar zonal, punto, instituciones y tipo. Deshabilita el bloque de personal
@@ -596,6 +607,9 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onCambiosSinGuardar,
   permiteCantidadPorPersona = false,
   onCambiarCantidadPersona,
+  fechaTramites,
+  onCambiarTramitePersona,
+  tramitePorLote = false,
   personalBloqueado = false,
   personalOculto = false,
   proponerZonalDePersona = false,
@@ -811,6 +825,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   permiteCantidadPorPersona && !soloPersonal
                 }
                 onCambiarCantidad={onCambiarCantidadPersona}
+                fechaTramites={fechaTramites}
+                onCambiarTramite={onCambiarTramitePersona}
+                /* El trámite se corrige aunque el personal del 8 esté bloqueado: no cambia códigos. */
+                tramiteDeshabilitado={bloqueado}
+                tramitePorLote={tramitePorLote}
               />
             </div>
             )}

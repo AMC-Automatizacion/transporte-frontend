@@ -104,6 +104,14 @@ type PanelAdicionalOperativoProps = {
     horaInicio: string,
     horaFin: string,
   ) => void;
+  /**
+   * TRÁMITE DE INSPECCIÓN (2026-10-07). Si llega, cada inspector del adicional ofrece su combo con
+   * los trámites de la fecha de la jornada (la del original). Entra con el adicional al registrar.
+   */
+  onCambiarTramitePersona?: (
+    funcionarioId: number,
+    codigoTramite: string | null,
+  ) => void;
   avisoPersonal: string | null;
 
   /**
@@ -148,6 +156,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
   onAgregarPersona,
   onRetirarPersona,
   onCambiarHorarioPersona,
+  onCambiarTramitePersona,
   avisoPersonal,
   bloqueado,
   ventanaCerrada,
@@ -398,6 +407,8 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         onAgregarPersona={onAgregarPersona}
         onRetirarPersona={onRetirarPersona}
         onCambiarHorarioPersona={onCambiarHorarioPersona}
+        fechaTramites={onCambiarTramitePersona ? origen.cuadroFecha : null}
+        onCambiarTramitePersona={onCambiarTramitePersona}
         avisoPersonal={avisoPersonal}
         /*
           Del padre, menos dos cosas (y el transporte, que propone el formulario):

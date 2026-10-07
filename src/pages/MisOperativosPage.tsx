@@ -100,10 +100,15 @@ const hayCambiosDePersonal = (
     return (
       !antes ||
       antes.horaInicio !== persona.horaInicio ||
-      antes.horaFin !== persona.horaFin
+      antes.horaFin !== persona.horaFin ||
+      codigoDeTramite(antes) !== codigoDeTramite(persona)
     );
   });
 };
+
+/** El código del trámite de Inspección de una persona asignada, o `null` (2026-10-07). */
+const codigoDeTramite = (persona: PersonaAsignada): string | null =>
+  persona.tramiteInspeccion?.codigoTramite ?? null;
 
 const MisOperativosPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
@@ -598,6 +603,15 @@ const MisOperativosPage = () => {
                 antes.horaFin !== persona.horaFin)
             );
           });
+          // Trámites de Inspección (2026-10-07): de quien sigue y lo cambió, y de las altas que lo traen.
+          const tramites = editando.personal.filter((persona) => {
+            const antes = original.find(
+              (otra) => otra.funcionarioId === persona.funcionarioId,
+            );
+            return antes === undefined
+              ? codigoDeTramite(persona) !== null
+              : codigoDeTramite(antes) !== codigoDeTramite(persona);
+          });
 
           let actual = editando;
           const aplicado = (operativoAlDia: Operativo) => {
@@ -638,6 +652,15 @@ const MisOperativosPage = () => {
                   actual.id,
                   turno.funcionarioId,
                   { horaInicio: turno.horaInicio, horaFin: turno.horaFin },
+                ),
+              );
+            }
+            for (const conTramite of tramites) {
+              aplicado(
+                await OperativoService.fijarTramitePersonal(
+                  actual.id,
+                  conTramite.funcionarioId,
+                  codigoDeTramite(conTramite),
                 ),
               );
             }
@@ -840,6 +863,10 @@ const MisOperativosPage = () => {
               funcionarioId: persona.funcionarioId,
               horaInicio: persona.horaInicio || undefined,
               horaFin: persona.horaFin || undefined,
+              // Trámite de Inspección (2026-10-07): solo el código; el servidor copia el resto.
+              tramiteInspeccion: persona.tramiteCodigo
+                ? { codigoTramite: persona.tramiteCodigo }
+                : undefined,
             })),
             observaciones: valores.observaciones || undefined,
           },
@@ -969,6 +996,41 @@ const MisOperativosPage = () => {
       }
     },
     [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
+  );
+
+  /**
+   * Fija el trámite de Inspección de una persona en el borrador del cajón (2026-10-07). Se aplica al
+   * «Guardar cambios», con el resto del personal.
+   */
+  const cambiarTramiteEnEdicion = useCallback(
+    (funcionarioId: number, codigoTramite: string | null) => {
+      setAvisoPersonal(null);
+      setEditando((actual) =>
+        actual
+          ? {
+              ...actual,
+              personal: actual.personal.map((persona) =>
+                persona.funcionarioId === funcionarioId
+                  ? {
+                      ...persona,
+                      tramiteInspeccion: codigoTramite
+                        ? {
+                            codigoTramite,
+                            nroSitra: null,
+                            predio: null,
+                            zonal: null,
+                            materia: null,
+                            tipoTramite: null,
+                          }
+                        : null,
+                    }
+                  : persona,
+              ),
+            }
+          : actual,
+      );
+    },
+    [],
   );
 
   /**
@@ -1331,6 +1393,16 @@ const MisOperativosPage = () => {
               )
             }
             onCambiarHorarioPersona={cambiarHorarioAdicional}
+            // TRÁMITE DE INSPECCIÓN (2026-10-07): entra con el adicional al registrar.
+            onCambiarTramitePersona={(funcionarioId, codigoTramite) =>
+              setPersonalAdicional((actuales) =>
+                actuales.map((persona) =>
+                  persona.funcionarioId === funcionarioId
+                    ? { ...persona, tramiteCodigo: codigoTramite }
+                    : persona,
+                ),
+              )
+            }
             avisoPersonal={avisoPersonal}
             bloqueado={bloqueadoParaAdicional}
             ventanaCerrada={!ventana.puedeEscribir}
@@ -1489,6 +1561,11 @@ const MisOperativosPage = () => {
           // Fase C: cambiar el turno de un asignado se guarda al instante (PATCH), como asignar/retirar.
           onCambiarHorarioPersona={(funcionarioId, horaInicio, horaFin) =>
             void cambiarHorarioPersona(funcionarioId, horaInicio, horaFin)
+          }
+          // TRÁMITE DE INSPECCIÓN (2026-10-07): solo en la edición del operativo PROPIO (diferida),
+          // donde se ajusta en el borrador y se aplica al «Guardar cambios». En el aporte no.
+          onCambiarTramitePersona={
+            edicionDiferida ? cambiarTramiteEnEdicion : undefined
           }
           // En el aporte, solo son retirables las personas que este departamento asignó (las de
           // Instrucción); las del dueño del formulario llegan en lectura. El servidor lo reafirma.

@@ -124,10 +124,15 @@ const hayCambiosDePersonal = (
     return (
       !antes ||
       antes.horaInicio !== persona.horaInicio ||
-      antes.horaFin !== persona.horaFin
+      antes.horaFin !== persona.horaFin ||
+      codigoDeTramite(antes) !== codigoDeTramite(persona)
     );
   });
 };
+
+/** El código del trámite de Inspección de una persona asignada, o `null` (2026-10-07). */
+const codigoDeTramite = (persona: PersonaAsignada): string | null =>
+  persona.tramiteInspeccion?.codigoTramite ?? null;
 
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
@@ -832,6 +837,23 @@ const CuadroRegistroPage = () => {
   );
 
   /**
+   * Fija el trámite de Inspección de un inspector en el ALTA (2026-10-07). Viaja con el registro; el
+   * servidor lo vuelve a comprobar contra Inspección y lo copia en la misma transacción.
+   */
+  const cambiarTramitePersona = useCallback(
+    (funcionarioId: number, codigoTramite: string | null) => {
+      setPersonalAgregado((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? { ...persona, tramiteCodigo: codigoTramite }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
+
+  /**
    * Sustituye una fila de la lista por la respuesta del servidor.
    *
    * LA `version` ES EL MOTIVO, no la estética. `PATCH` y `POST /personal` devuelven el
@@ -1155,6 +1177,41 @@ const CuadroRegistroPage = () => {
   );
 
   /**
+   * Fija el trámite de Inspección de una persona en el CAJÓN de edición propia (2026-10-07). Como el
+   * resto del personal en ese cajón, se ajusta en el BORRADOR y se aplica al «Guardar cambios».
+   */
+  const cambiarTramiteEnEdicion = useCallback(
+    (funcionarioId: number, codigoTramite: string | null) => {
+      setAvisoPersonal(null);
+      setEnEdicion((actual) =>
+        actual
+          ? {
+              ...actual,
+              personal: actual.personal.map((persona) =>
+                persona.funcionarioId === funcionarioId
+                  ? {
+                      ...persona,
+                      tramiteInspeccion: codigoTramite
+                        ? {
+                            codigoTramite,
+                            nroSitra: null,
+                            predio: null,
+                            zonal: null,
+                            materia: null,
+                            tipoTramite: null,
+                          }
+                        : null,
+                    }
+                  : persona,
+              ),
+            }
+          : actual,
+      );
+    },
+    [],
+  );
+
+  /**
    * Cambiar de jornada CONSERVA lo capturado de cada día (2026-09-21). Antes se borraba todo, y
    * quien tocaba «Fecha de la jornada» perdía lo que llevaba escrito. Ahora el borrador se guarda
    * por (formulario, FECHA): el efecto de cambio guarda la captura del día saliente bajo su clave
@@ -1238,6 +1295,10 @@ const CuadroRegistroPage = () => {
             // SUS PROPIOS N operativos independientes, con su horario dividido en N. Solo viaja
             // cuando es >1, para no ensuciar el resto; el servidor lo exige atado al formulario.
             cantidad: (persona.cantidad ?? 1) > 1 ? persona.cantidad : undefined,
+            // TRÁMITE DE INSPECCIÓN (2026-10-07): solo el código; el servidor copia el resto.
+            tramiteInspeccion: persona.tramiteCodigo
+              ? { codigoTramite: persona.tramiteCodigo }
+              : undefined,
           })),
           observaciones: valores.observaciones || undefined,
         });
@@ -1618,6 +1679,15 @@ const CuadroRegistroPage = () => {
                 antes.horaFin !== persona.horaFin)
             );
           });
+          // Trámites de Inspección (2026-10-07): de quien sigue y lo cambió, y de las altas que lo traen.
+          const tramites = enEdicion.personal.filter((persona) => {
+            const antes = original.find(
+              (otra) => otra.funcionarioId === persona.funcionarioId,
+            );
+            return antes === undefined
+              ? codigoDeTramite(persona) !== null
+              : codigoDeTramite(antes) !== codigoDeTramite(persona);
+          });
 
           let actual = enEdicion;
           const aplicado = (operativoAlDia: Operativo) => {
@@ -1658,6 +1728,15 @@ const CuadroRegistroPage = () => {
                   actual.id,
                   turno.funcionarioId,
                   { horaInicio: turno.horaInicio, horaFin: turno.horaFin },
+                ),
+              );
+            }
+            for (const conTramite of tramites) {
+              aplicado(
+                await OperativoService.fijarTramitePersonal(
+                  actual.id,
+                  conTramite.funcionarioId,
+                  codigoDeTramite(conTramite),
                 ),
               );
             }
@@ -2121,6 +2200,11 @@ const CuadroRegistroPage = () => {
                     onAgregarPersona={agregarPersona}
                     onRetirarPersona={retirarPersona}
                     onCambiarHorarioPersona={cambiarHorarioPersona}
+                    // TRÁMITE DE INSPECCIÓN (2026-10-07): solo en el ALTA (la patrulla va por roster).
+                    fechaTramites={editandoPatrulla ? null : fecha}
+                    onCambiarTramitePersona={
+                      editandoPatrulla ? undefined : cambiarTramitePersona
+                    }
                     avisoPersonal={avisoPersonal}
                     confirmacionPersonal={confirmacionPersonal}
                     // En la corrección de patrulla se muestran las notas ya escritas; en alta no hay.
@@ -2536,6 +2620,8 @@ const CuadroRegistroPage = () => {
               void retirarPersonaDelOperativo(funcionarioId)
             }
             onCambiarHorarioPersona={cambiarHorarioPersonaDelOperativo}
+            // TRÁMITE DE INSPECCIÓN (2026-10-07): en el borrador del cajón, como el resto del personal.
+            onCambiarTramitePersona={cambiarTramiteEnEdicion}
             avisoPersonal={avisoPersonal}
             confirmacionPersonal={confirmacionPersonal}
             bloqueado={bloqueado}

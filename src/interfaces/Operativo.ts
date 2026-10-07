@@ -22,6 +22,7 @@
 import type { Alerta } from "./Alerta";
 import type { AreaPersonal, PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
+import type { TramiteInspeccion } from "./TramiteInspeccion.ts";
 
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
 
@@ -109,6 +110,11 @@ export interface PersonaAsignada {
    */
   horaInicio: string;
   horaFin: string;
+  /**
+   * Trámite de Inspección copiado a esta persona en este operativo (2026-10-07). Nulo si no tiene.
+   * Es la copia guardada al elegirlo; la orden de servicio la menciona.
+   */
+  tramiteInspeccion?: TramiteInspeccion | null;
 }
 
 /** Una persona con su turno propio opcional, para el registro. */
@@ -117,6 +123,8 @@ export interface PersonaConHorario {
   /** Turno propio dentro del operativo. Ausente = cumple el horario del operativo. */
   horaInicio?: string;
   horaFin?: string;
+  /** Trámite de Inspección elegido (2026-10-07). Solo el código: el servidor copia el resto. */
+  tramiteInspeccion?: { codigoTramite: string };
 }
 
 /** RN-31 y RN-32. Se informa, no bloquea. Ver PV-29. */

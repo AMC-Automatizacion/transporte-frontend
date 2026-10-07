@@ -66,6 +66,8 @@ import BotonRepartoCarga, {
   type ConteoSemaforo,
 } from "./BotonRepartoCarga.tsx";
 import RepartoCarga, { type ModoReparto } from "./RepartoCarga.tsx";
+import ComboTramiteInspeccion from "./ComboTramiteInspeccion.tsx";
+import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
 import Paginacion from "../common/Paginacion.tsx";
@@ -112,7 +114,15 @@ export type PersonaAgregada = {
    * del formulario llega en lectura, sin «×». 2026-09-18. El servidor lo reafirma con un 403.
    */
   editable?: boolean;
+  /**
+   * Código del trámite de Inspección elegido para esta persona (2026-10-07). `null`/ausente = sin
+   * trámite. Solo para inspectores; el servidor vuelve a comprobarlo contra Inspección al guardar.
+   */
+  tramiteCodigo?: string | null;
 };
+
+/** Áreas de inspector: solo a ellas se les consulta el trámite (el servidor lo reafirma). */
+const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
 
 type SelectorPersonalProps = {
   candidatos: PersonaElegible[];
@@ -222,6 +232,21 @@ type SelectorPersonalProps = {
    * EDICIÓN es false: allí el turno se cambia al vuelo con «Cambiar turno».
    */
   horarioInline?: boolean;
+  /**
+   * TRÁMITE DE INSPECCIÓN POR INSPECTOR (2026-10-07). Con la fecha de la jornada y el manejador, cada
+   * inspector asignado gana un combo «Trámite de Inspección» con sus trámites del día en el sistema
+   * de Inspección. Sin ellos —P-13, aporte— no se consulta nada.
+   */
+  fechaTramites?: string | null;
+  onCambiarTramite?: (funcionarioId: number, codigoTramite: string | null) => void;
+  /**
+   * Si el combo del trámite va apagado. Por defecto, lo mismo que `deshabilitado`. Se separa porque
+   * en la edición del form 8 el PERSONAL queda bloqueado (identificadores ya generados) pero el
+   * trámite sí se puede corregir: no cambia ningún código.
+   */
+  tramiteDeshabilitado?: boolean;
+  /** Form 8 por lote: el combo avisa que el trámite se aplica a todas las copias de la persona. */
+  tramitePorLote?: boolean;
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -245,6 +270,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   repartoEnCajon = false,
   repartoSubtitulo,
   horarioInline = false,
+  fechaTramites = null,
+  onCambiarTramite,
+  tramiteDeshabilitado,
+  tramitePorLote = false,
 }) => {
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
@@ -255,6 +284,52 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const botonRepartoRef = useRef<HTMLButtonElement>(null);
   // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
   const idHoras = useId();
+
+  // TRÁMITES DE INSPECCIÓN (2026-10-07): una consulta para todos los inspectores asignados. Quien
+  // no trae área (edición antigua) se consulta igual: el servidor decide si es inspector.
+  const idsInspectores = useMemo(
+    () =>
+      onCambiarTramite
+        ? agregadas
+            .filter(
+              (persona) =>
+                persona.area === undefined ||
+                AREAS_INSPECTOR.includes(persona.area),
+            )
+            .map((persona) => persona.funcionarioId)
+        : [],
+    [agregadas, onCambiarTramite],
+  );
+  const tramites = useTramitesInspeccion(fechaTramites, idsInspectores);
+
+  /** El combo del trámite de una persona, si es inspector y la pantalla lo ofrece. */
+  const comboTramite = (persona: PersonaAgregada) => {
+    if (!onCambiarTramite || !idsInspectores.includes(persona.funcionarioId)) {
+      return null;
+    }
+    const suyos = tramites.porPersona.get(persona.funcionarioId);
+    // Ya respondió el servidor y NO es inspector: no se ofrece nada.
+    if (suyos && !suyos.esInspector) return null;
+    return (
+      <ComboTramiteInspeccion
+        nombrePersona={persona.nombre}
+        valor={persona.tramiteCodigo ?? null}
+        tramites={suyos?.tramites ?? []}
+        cargando={tramites.cargando}
+        disponible={tramites.disponible}
+        motivo={tramites.motivo}
+        deshabilitado={
+          (tramiteDeshabilitado ?? deshabilitado) || persona.editable === false
+        }
+        avisoLote={tramitePorLote}
+        onCambiar={(codigo) => onCambiarTramite(persona.funcionarioId, codigo)}
+      />
+    );
+  };
+  // Un combo por persona, armado UNA vez por render (antes se armaba dos veces por fila).
+  const combosTramite = new Map(
+    agregadas.map((persona) => [persona.funcionarioId, comboTramite(persona)]),
+  );
 
   /**
    * LISTA COMPACTA (Fase C): qué persona tiene desplegado el editor de turno en línea, y el
@@ -1035,6 +1110,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Trámite de Inspección (2026-10-07): a lo ancho, bajo la persona y su horario. */}
+              {combosTramite.get(persona.funcionarioId) && (
+                <div className="col-span-full">
+                  {combosTramite.get(persona.funcionarioId)}
+                </div>
+              )}
             </div>
             ))}
           </div>
@@ -1220,6 +1302,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         </button>
                       </div>
                     )}
+
+                    {/* Trámite de Inspección (2026-10-07). */}
+                    {combosTramite.get(persona.funcionarioId)}
                   </li>
                 );
               })}

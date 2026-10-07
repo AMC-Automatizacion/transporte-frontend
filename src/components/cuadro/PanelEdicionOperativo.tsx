@@ -36,7 +36,10 @@ import {
 } from "../../utils/valoresOperativo.util.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
-import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
+import type {
+  AreaPersonal,
+  CatalogosFormulario,
+} from "../../interfaces/Formulario.ts";
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
@@ -70,6 +73,14 @@ type PanelEdicionOperativoProps = {
    * dueño del formulario llega en lectura. Por defecto, todo el personal es editable. 2026-09-18.
    */
   puedeEditarPersona?: (persona: PersonaAsignada) => boolean;
+  /**
+   * TRÁMITE DE INSPECCIÓN (2026-10-07): quién fija el trámite de una persona. Con él, cada inspector
+   * del operativo ofrece su combo con los trámites de la fecha de la jornada.
+   */
+  onCambiarTramitePersona?: (
+    funcionarioId: number,
+    codigoTramite: string | null,
+  ) => void;
   avisoPersonal: string | null;
   /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
   confirmacionPersonal?: string | null;
@@ -123,6 +134,10 @@ type PanelEdicionOperativoProps = {
   onCambiosSinGuardar?: (hayCambios: boolean) => void;
 };
 
+/** ¿El área que llega del servidor es una de las conocidas? Lo que no, viaja como `undefined`. */
+const esAreaPersonal = (area: string): area is AreaPersonal =>
+  Object.hasOwn(NOMBRE_AREA, area);
+
 const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   operativo,
   catalogos,
@@ -135,6 +150,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   onRetirarPersona,
   onCambiarHorarioPersona,
   puedeEditarPersona = () => true,
+  onCambiarTramitePersona,
   avisoPersonal,
   confirmacionPersonal = null,
   bloqueado,
@@ -182,6 +198,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
       horaFin: persona.horaFin,
       // Quien aporta al formulario ajeno solo retira SU personal; el resto va en lectura.
       editable: puedeEditarPersona(persona),
+      // El área decide si se le consulta trámite de Inspección; el trámite, lo que ya tiene.
+      area: esAreaPersonal(persona.area) ? persona.area : undefined,
+      tramiteCodigo: persona.tramiteInspeccion?.codigoTramite ?? null,
     }),
   );
 
@@ -264,6 +283,12 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           onAgregarPersona={onAgregarPersona}
           onRetirarPersona={onRetirarPersona}
           onCambiarHorarioPersona={onCambiarHorarioPersona}
+          fechaTramites={
+            onCambiarTramitePersona ? operativo.cuadroFecha : null
+          }
+          onCambiarTramitePersona={onCambiarTramitePersona}
+          // Form 8 por lote: el trámite de una copia se aplica a todas las de esa persona.
+          tramitePorLote={personalBloqueado && operativo.grupoRegistro !== null}
           avisoPersonal={avisoPersonal}
           confirmacionPersonal={confirmacionPersonal}
           // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.

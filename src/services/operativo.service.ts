@@ -177,6 +177,22 @@ const actualizarTurnoPersonal = async (
   return data;
 };
 
+/**
+ * Fija o quita el trámite de Inspección de una persona ya asignada (2026-10-07). `null` lo quita.
+ * El servidor vuelve a preguntar a Inspección antes de guardarlo: aquí solo viaja el código.
+ */
+const fijarTramitePersonal = async (
+  id: number,
+  funcionarioId: number,
+  codigoTramite: string | null,
+): Promise<Operativo> => {
+  const { data } = await httpClient.put<Operativo>(
+    `/operativos/${id}/personal/${funcionarioId}/tramite`,
+    { codigoTramite },
+  );
+  return data;
+};
+
 export const OperativoService = {
   consultar,
   obtener,
@@ -189,4 +205,5 @@ export const OperativoService = {
   reemplazarPersonal,
   retirarPersonal,
   actualizarTurnoPersonal,
+  fijarTramitePersonal,
 };
