@@ -118,9 +118,11 @@ describe("ModalVentana · la DAF y RN-56", () => {
   it("la ayuda de la DAF dice desde qué hora puede empezar", () => {
     pintar(null, "18:25");
 
+    // Va en el MISMO bloque de ayuda que el horario (ajuste del 2026-10-07), así que se busca
+    // como parte de ese texto.
     expect(
       screen.getByText(
-        "Debe empezar cuando cierra el registro de operativos (18H25) o después.",
+        /Debe empezar cuando cierra el registro de operativos \(18H25\) o después\./,
       ),
     ).toBeInTheDocument();
   });

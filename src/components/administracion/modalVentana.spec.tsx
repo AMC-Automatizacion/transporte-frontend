@@ -139,16 +139,16 @@ describe("«Editar ventana de carga» · lo que verá el funcionario", () => {
   it("avisa de una hora fija que no coincide, y «Usar {cierre}» la corrige", async () => {
     pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
 
-    expect(
-      screen.getByText("El mensaje dice 18H25 pero la hora de cierre es 19H25."),
-    ).toBeInTheDocument();
+    // Las horas van en negrita, así que la frase se compara sobre el texto completo del aviso.
+    const aviso = screen.getByRole("button", { name: "Usar {cierre}" }).closest('[role="alert"]');
+    expect(aviso).toHaveTextContent("El mensaje dice 18H25 pero la hora de cierre es 19H25.");
 
     await userEvent.click(screen.getByRole("button", { name: "Usar {cierre}" }));
 
     expect(screen.getByLabelText("Mensaje que verá el funcionario")).toHaveValue(
       "La carga cerró a las {cierre}. Vuelve a abrirse mañana.",
     );
-    expect(screen.queryByText(/El mensaje dice 18H25/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Usar {cierre}" })).toBeNull();
   });
 
   it("la ayuda de las horas dice el horario real, o qué significa la apertura vacía", async () => {
@@ -201,10 +201,51 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
     ).toBeInTheDocument();
   });
 
-  it("no hay casilla «Ventana vigente»: lo dice el tipo", () => {
+  /*
+    «VENTANA VIGENTE» VOLVIÓ EL 2026-10-07, pero es otra forma de decir el tipo: desmarcarla pone
+    «Sin restricción» y marcarla devuelve el tipo que había. Al servidor viaja lo mismo que antes.
+  */
+  it("«Ventana vigente» va debajo de la vista previa, marcada si la ventana rige", () => {
     pintar();
 
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    const casilla = screen.getByRole("checkbox", { name: /Ventana vigente/ });
+    expect(casilla).toBeChecked();
+    expect(casilla).toHaveAccessibleDescription(
+      "Si la desactiva, el rol queda sin restricción horaria y puede cargar a cualquier hora.",
+    );
+    // Debajo de la vista previa: la sigue en el orden del documento.
+    const vistaPrevia = screen.getByText(/Así lo verá el funcionario/);
+    expect(
+      vistaPrevia.compareDocumentPosition(casilla) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("desmarcarla deja al rol sin restricción y guarda «Sin restricción»", async () => {
+    const { onGuardar } = pintar();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Ventana vigente/ }));
+
+    expect(screen.getByLabelText("Tipo de ventana")).toHaveValue("SIN_RESTRICCION");
+    expect(screen.getByLabelText("Hora de cierre")).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(onGuardar).toHaveBeenCalledWith({ tipo: "SIN_RESTRICCION" });
+  });
+
+  it("volver a marcarla devuelve el tipo que había", async () => {
+    pintar({ tipo: "LABORABLE" });
+    const casilla = screen.getByRole("checkbox", { name: /Ventana vigente/ });
+
+    await userEvent.click(casilla);
+    await userEvent.click(casilla);
+
+    expect(screen.getByLabelText("Tipo de ventana")).toHaveValue("LABORABLE");
+    expect(casilla).toBeChecked();
+  });
+
+  it("una ventana sin restricción abre con la casilla desmarcada", () => {
+    pintar({ tipo: "SIN_RESTRICCION", activo: false });
+
+    expect(screen.getByRole("checkbox", { name: /Ventana vigente/ })).not.toBeChecked();
   });
 
   it("guardar envía el tipo, las horas y el mensaje", async () => {
@@ -236,5 +277,81 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
       screen.getByText("La hora de cierre debe ser posterior a la de apertura."),
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+/** Ajustes de presentación del 2026-10-07. Sin layout en jsdom: se fijan las piezas y sus clases. */
+describe("«Editar ventana de carga» · presentación", () => {
+  it("mide 560 px como máximo y el cuerpo se desplaza hasta el 80 % del alto", () => {
+    pintar();
+
+    const titulo = screen.getByRole("heading", { name: "Editar ventana de carga" });
+    expect(titulo.closest(".app-modal-caja")).toHaveClass("w-full", "max-w-[560px]");
+    expect(screen.getByLabelText("Tipo de ventana").closest(".overflow-y-auto")).toHaveClass(
+      "max-h-[80vh]",
+    );
+  });
+
+  it("el subtítulo con el rol y la zona va en una sola línea", () => {
+    pintar();
+
+    expect(screen.getByText(/· Hora local America\/Guayaquil/)).toHaveClass("truncate");
+  });
+
+  it("la vista previa usa el mismo aviso que ve el funcionario, sobre un fondo punteado", () => {
+    pintar();
+
+    const texto = screen.getByText("La carga cerró a las 19H25. Vuelve a abrirse mañana.");
+    const tarjeta = texto.closest(".border-l-4");
+    expect(tarjeta).toHaveClass("border-l-primary", "bg-base-100");
+    expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
+  });
+
+  it("el aviso de hora inconsistente es suave y «Usar {cierre}» no se parte", () => {
+    pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
+
+    const boton = screen.getByRole("button", { name: "Usar {cierre}" });
+    expect(boton).toHaveClass("whitespace-nowrap", "border-warning", "bg-base-100");
+    expect(boton.closest('[role="alert"]')).toHaveClass("bg-warning/15", "border-warning");
+  });
+
+  it("el aviso se lee: texto del color principal, horas en negrita y el ⚠ en ámbar", () => {
+    pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
+
+    const aviso = screen.getByRole("button", { name: "Usar {cierre}" }).closest('[role="alert"]');
+    // En el tema claro `warning-content` es blanco: no debe volver.
+    expect(aviso).toHaveClass("text-base-content");
+    expect(aviso).not.toHaveClass("text-warning-content");
+    expect(screen.getByText("18H25", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText("19H25", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText(/⚠/)).toHaveClass("text-warning");
+  });
+
+  it("las etiquetas van en 14 px, semibold y del color del texto principal", () => {
+    pintar();
+
+    for (const etiqueta of [
+      "Tipo de ventana",
+      "Hora de apertura",
+      "Hora de cierre",
+      "Mensaje que verá el funcionario",
+    ]) {
+      expect(screen.getByText(etiqueta)).toHaveClass(
+        "text-sm",
+        "font-semibold",
+        "text-base-content",
+      );
+    }
+  });
+
+  it("los botones del pie tienen el alto normal (btn, no btn-sm)", () => {
+    pintar();
+
+    for (const nombre of ["Cancelar", "Guardar"]) {
+      const boton = screen.getByRole("button", { name: nombre });
+      expect(boton).toHaveClass("btn");
+      expect(boton).not.toHaveClass("btn-sm");
+    }
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveClass("btn-primary");
   });
 });

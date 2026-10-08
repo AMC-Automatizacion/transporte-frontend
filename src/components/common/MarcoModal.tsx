@@ -77,6 +77,12 @@ const ANCHOS = {
    * PDF; no se usa para capturar (mismo criterio que 4xl/6xl/7xl).
    */
   full: "max-w-full",
+  /**
+   * 560 px, el ancho del modal «Editar ventana de carga» (2026-10-07). Valor pedido de forma
+   * expresa por el usuario y agregado al inventario (FASE5 §2.2): `max-w-lg` (512 px) partía el
+   * subtítulo «<Rol> · Hora local America/Guayaquil» en dos líneas.
+   */
+  ventana: "max-w-[560px]",
 } as const;
 
 type MarcoModalProps = {
@@ -160,6 +166,12 @@ type MarcoModalProps = {
    * `aria-label` (2026-10-07). `etiqueta` sigue siendo obligatoria como respaldo.
    */
   etiquetadoPor?: string;
+  /**
+   * CUERPO ACOTADO A 80vh (2026-10-07). Con `pie` y `cabecera`: el cuerpo se desplaza por su
+   * cuenta hasta el 80 % del alto de la ventana, y con espacio de sobra muestra todo sin recortar.
+   * Apagado por defecto: los demás modales siguen acotados solo por la ventana.
+   */
+  cuerpoAcotado?: boolean;
   children: ReactNode;
 };
 
@@ -176,6 +188,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
   cabecera,
   cerrarConFondo = false,
   etiquetadoPor,
+  cuerpoAcotado = false,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -288,7 +301,11 @@ const MarcoModal: FC<MarcoModalProps> = ({
                 {cabecera}
               </div>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+            <div
+              className={`min-h-0 flex-1 overflow-y-auto p-6${cuerpoAcotado ? " max-h-[80vh]" : ""}`}
+            >
+              {children}
+            </div>
             <div className="shrink-0 border-t border-base-300 p-4">{pie}</div>
           </>
         ) : (

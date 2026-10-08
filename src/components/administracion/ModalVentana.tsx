@@ -19,9 +19,11 @@
  * REDISEÑO DEL 2026-10-07. Es el `MarcoModal` de todos los modales (mismo velo, misma animación),
  * con una cabecera propia fija —reloj, título, rol legible y aspa— y el pie de acción fijo:
  *
- *   · Tipo de ventana: Diario · Solo días laborables · Sin restricción. «Sin restricción»
- *     REEMPLAZA a la casilla «Ventana vigente» (decisión del usuario): el servidor deriva
- *     `activo` del tipo. Con él, las horas y el mensaje quedan deshabilitados.
+ *   · Tipo de ventana: Diario · Solo días laborables · Sin restricción. El servidor deriva
+ *     `activo` del tipo. Con «Sin restricción», las horas y el mensaje quedan deshabilitados.
+ *   · La casilla «Ventana vigente» VOLVIÓ el 2026-10-07 (ajuste del usuario), pero NO es un dato
+ *     aparte: es otra forma de decir el tipo. Desmarcarla pone «Sin restricción»; marcarla
+ *     devuelve el tipo que había (o «Diario»). El contrato con el servidor no cambia.
  *   · Con cambios, cerrar (✕, Cancelar, Esc o clic en el fondo) PREGUNTA dentro del modal.
  *     Esc sobre esa pregunta vuelve a la edición.
  *   · El error del servidor se muestra tal cual (regla 7), arriba del pie, sin cerrar.
@@ -33,6 +35,7 @@
 import { Formik } from "formik";
 import { useCallback, useEffect, useRef, useState, type FC } from "react";
 
+import AvisoVentanaCerrada from "../common/AvisoVentanaCerrada.tsx";
 import Iconos from "../common/Iconos.tsx";
 import MarcoModal from "../common/MarcoModal.tsx";
 
@@ -59,6 +62,11 @@ import {
 const ID_FORMULARIO = "form-ventana-carga";
 /** El id del título: nombra el diálogo (`aria-labelledby`). */
 const ID_TITULO = "titulo-ventana-carga";
+
+/** Etiqueta de campo: 14 px, semibold y del color del texto principal (ajuste del 2026-10-07). */
+const CLASE_ETIQUETA = "label-text text-sm font-semibold text-base-content";
+/** Ayuda de campo: 12 px, gris, interlineado normal, en un solo bloque. */
+const CLASE_AYUDA = "text-xs leading-normal text-base-content/70";
 
 /** La zona en que se evalúan todas las ventanas. La UI no convierte a UTC. */
 const ZONA = "America/Guayaquil";
@@ -124,6 +132,8 @@ const ModalVentana: FC<ModalVentanaProps> = ({
   const { nombreDe } = useCatalogoRoles();
   /** La pregunta «¿Descartar los cambios?», dentro del modal. */
   const [confirmando, setConfirmando] = useState(false);
+  /** El tipo que había antes de desmarcar «Ventana vigente», para devolverlo al marcarla. */
+  const tipoAntesDeSuspender = useRef<TipoVentana>("DIARIO");
 
   /*
     EL CIERRE ES UNA FUNCIÓN ESTABLE, Y NO ES UN DETALLE. `usePanelAccesible` se vuelve a montar
@@ -213,7 +223,10 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               <h3 id={ID_TITULO} className="text-lg font-semibold">
                 Editar ventana de carga
               </h3>
-              <p className="text-sm text-base-content/70">
+              <p
+                className="truncate text-sm text-base-content/70"
+                title={`${nombreDe(ventana.rol)} · Hora local ${ZONA}`}
+              >
                 {nombreDe(ventana.rol)} · Hora local {ZONA}
               </p>
             </div>
@@ -240,7 +253,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             <div className="flex gap-2">
               <button
                 type="button"
-                className="btn btn-sm btn-outline"
+                className="btn btn-outline"
                 onClick={() => setConfirmando(false)}
                 autoFocus
               >
@@ -248,7 +261,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               </button>
               <button
                 type="button"
-                className="btn btn-sm btn-ghost text-error"
+                className="btn btn-ghost text-error"
                 onClick={onCancelar}
               >
                 Descartar
@@ -263,7 +276,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             <div className="flex gap-2">
               <button
                 type="button"
-                className="btn btn-sm btn-outline"
+                className="btn btn-outline"
                 onClick={intentarCerrar}
                 disabled={guardando}
               >
@@ -272,7 +285,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               <button
                 type="submit"
                 form={ID_FORMULARIO}
-                className="btn btn-sm btn-primary"
+                className="btn btn-primary"
                 disabled={guardando || !dirty || !isValid}
               >
                 {guardando ? (
@@ -296,7 +309,8 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             abierto
             etiqueta="Editar ventana de carga"
             etiquetadoPor={ID_TITULO}
-            ancho="lg"
+            ancho="ventana"
+            cuerpoAcotado
             cabecera={cabecera}
             pie={pie}
             cerrarConFondo
@@ -314,7 +328,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               {/* a) TIPO DE VENTANA · etiqueta arriba, ayuda debajo según el tipo. */}
               <div className="form-control w-full">
                 <label className="label" htmlFor="ventana-tipo">
-                  <span className="label-text font-medium">Tipo de ventana</span>
+                  <span className={CLASE_ETIQUETA}>Tipo de ventana</span>
                 </label>
                 <select
                   id="ventana-tipo"
@@ -332,7 +346,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                     </option>
                   ))}
                 </select>
-                <span id="ventana-tipo-ayuda" className="mt-1 text-xs text-base-content/70">
+                <span id="ventana-tipo-ayuda" className={`mt-1 ${CLASE_AYUDA}`}>
                   {AYUDA_TIPO_VENTANA[values.tipo]}
                 </span>
               </div>
@@ -342,7 +356,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="form-control w-full">
                     <label className="label" htmlFor="ventana-apertura">
-                      <span className="label-text font-medium">Hora de apertura</span>
+                      <span className={CLASE_ETIQUETA}>Hora de apertura</span>
                     </label>
                     <input
                       id="ventana-apertura"
@@ -361,7 +375,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                   </div>
                   <div className="form-control w-full">
                     <label className="label" htmlFor="ventana-cierre">
-                      <span className="label-text font-medium">Hora de cierre</span>
+                      <span className={CLASE_ETIQUETA}>Hora de cierre</span>
                     </label>
                     <input
                       id="ventana-cierre"
@@ -388,17 +402,17 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                     {errorDeHora}
                   </span>
                 ) : (
-                  <span id="ventana-horas-ayuda" className="text-xs text-base-content/70">
+                  <span id="ventana-horas-ayuda" className={CLASE_AYUDA}>
                     {sinRestriccion
                       ? "Sin restricción: no se usan horas."
                       : ayudaDeHoras(values.horaApertura, values.horaCierre)}
-                  </span>
-                )}
-                {/* RN-56 · la DAF empieza cuando cierra el registro de operativos, o después. */}
-                {ventana.rol === "DAF" && cierreRegistro && !sinRestriccion && (
-                  <span className="text-xs text-base-content/70">
-                    Debe empezar cuando cierra el registro de operativos (
-                    {comoHoraInstitucional(cierreRegistro)}) o después.
+                    {/* RN-56 · la DAF empieza cuando cierra el registro de operativos, o después. */}
+                    {ventana.rol === "DAF" && cierreRegistro && !sinRestriccion && (
+                      <>
+                        {" "}Debe empezar cuando cierra el registro de operativos (
+                        {comoHoraInstitucional(cierreRegistro)}) o después.
+                      </>
+                    )}
                   </span>
                 )}
               </div>
@@ -406,7 +420,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               {/* c) MENSAJE · a todo el ancho, ayuda debajo. */}
               <div className="form-control w-full">
                 <label className="label" htmlFor="ventana-mensaje">
-                  <span className="label-text font-medium">
+                  <span className={CLASE_ETIQUETA}>
                     Mensaje que verá el funcionario
                   </span>
                 </label>
@@ -433,10 +447,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                     {errorDeMensaje}
                   </span>
                 ) : (
-                  <span
-                    id="ventana-mensaje-ayuda"
-                    className="mt-1 text-xs text-base-content/70"
-                  >
+                  <span id="ventana-mensaje-ayuda" className={`mt-1 ${CLASE_AYUDA}`}>
                     Aparece cuando intenta cargar fuera de horario. Use {"{cierre}"} o{" "}
                     {"{apertura}"} para que la hora se actualice sola.
                   </span>
@@ -444,14 +455,25 @@ const ModalVentana: FC<ModalVentanaProps> = ({
 
                 {/* d) HORA FIJA QUE NO ES LA DE LA VENTANA. */}
                 {inconsistente && values.horaCierre && (
-                  <div className="alert alert-warning mt-2 text-sm" role="alert">
-                    <span>
-                      El mensaje dice {inconsistente.texto} pero la hora de cierre es{" "}
-                      {comoHoraInstitucional(values.horaCierre)}.
+                  <div
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning bg-warning/15 p-3 text-sm text-base-content"
+                    role="alert"
+                  >
+                    <span className="min-w-0 leading-normal">
+                      {/*
+                        CONTRASTE (2026-10-07). En el tema claro `warning-content` es BLANCO: sobre el
+                        fondo ámbar claro no se leía. El texto va en `base-content` (oscuro en el tema
+                        claro, claro en el oscuro: ≥ 4.5:1 en los dos) y el ámbar queda en el icono.
+                      */}
+                      <span className="text-warning" aria-hidden="true">
+                        ⚠{" "}
+                      </span>
+                      El mensaje dice <strong>{inconsistente.texto}</strong> pero la hora de cierre
+                      es <strong>{comoHoraInstitucional(values.horaCierre)}</strong>.
                     </span>
                     <button
                       type="button"
-                      className="btn btn-xs"
+                      className="btn btn-sm whitespace-nowrap border-warning bg-base-100 text-base-content"
                       onClick={() =>
                         void setFieldValue(
                           "mensajeCierre",
@@ -470,17 +492,48 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 <p className="text-xs font-semibold uppercase text-base-content/70">
                   Así lo verá el funcionario
                 </p>
-                {sinRestriccion ? (
-                  <p className="text-sm text-base-content/70">
-                    Sin restricción: no se muestra mensaje.
-                  </p>
-                ) : (
-                  <div className="alert alert-info text-sm" aria-live="polite">
-                    <Iconos nombre="candado" />
-                    <span>{vistaPrevia || "Escriba el mensaje para verlo aquí."}</span>
-                  </div>
-                )}
+                <div
+                  className="rounded-md border border-dashed border-base-300 bg-base-200 p-3"
+                  aria-live="polite"
+                >
+                  {sinRestriccion ? (
+                    <p className="text-sm text-base-content/70">
+                      Sin restricción: no se muestra mensaje.
+                    </p>
+                  ) : (
+                    <AvisoVentanaCerrada>
+                      {vistaPrevia || "Escriba el mensaje para verlo aquí."}
+                    </AvisoVentanaCerrada>
+                  )}
+                </div>
               </div>
+
+              {/* f) VENTANA VIGENTE · otra forma de decir el tipo (ver la cabecera del archivo). */}
+              <label className="flex cursor-pointer items-start gap-3" htmlFor="ventana-vigente">
+                <input
+                  id="ventana-vigente"
+                  type="checkbox"
+                  className="checkbox checkbox-sm mt-0.5"
+                  checked={!sinRestriccion}
+                  disabled={guardando}
+                  aria-describedby="ventana-vigente-ayuda"
+                  onChange={(evento) => {
+                    if (evento.target.checked) {
+                      void setFieldValue("tipo", tipoAntesDeSuspender.current);
+                      return;
+                    }
+                    tipoAntesDeSuspender.current = values.tipo;
+                    void setFieldValue("tipo", "SIN_RESTRICCION");
+                  }}
+                />
+                <span className="flex min-w-0 flex-col whitespace-normal">
+                  <span className="text-sm font-semibold">Ventana vigente</span>
+                  <span id="ventana-vigente-ayuda" className={CLASE_AYUDA}>
+                    Si la desactiva, el rol queda sin restricción horaria y puede cargar a
+                    cualquier hora.
+                  </span>
+                </span>
+              </label>
 
               {/* El rechazo del servidor, tal cual (regla 7), arriba del pie. */}
               {aviso && (

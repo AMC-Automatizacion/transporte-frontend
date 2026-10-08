@@ -149,6 +149,14 @@ esté aquí: son los únicos admitidos.
 | `max-h-32` | Bandeja de elementos ya elegidos —distintivos— en `SelectorTokens` y `SelectorPersonal`. Un distintivo mide 24 px y con `gap-2` la fila ocupa 32: deja ver dos filas |
 | `max-h-48` | Listas cortas de selección |
 | `max-h-80` | **Añadido el 2026-08-26**, y anotado aquí el 27. Lista de candidatos de `SelectorPersonal`: con `max-h-48` cabían tres personas y asignar treinta obligaba a desplazar decenas de veces. Los valores que había antes eran 32, 48 y `full` |
+| `max-w-[560px]` | **Añadido el 2026-10-07, a pedido expreso del usuario.** Ancho `ventana` de `MarcoModal`, solo para «Editar ventana de carga»: con `max-w-lg` (512 px) el subtítulo «<Rol> · Hora local America/Guayaquil» se partía en dos líneas |
+| `max-h-[80vh]` | **Añadido el 2026-10-07, a pedido expreso del usuario.** Cuerpo de `MarcoModal` con `cuerpoAcotado` (hoy solo «Editar ventana de carga»): se desplaza por su cuenta hasta el 80 % del alto y, con espacio, no recorta nada |
+
+**Composición del aviso de ventana cerrada (2026-10-07, a pedido expreso del usuario).**
+`AvisoVentanaCerrada` —el aviso real de P-01/P-02 y su vista previa en «Editar ventana de carga»—
+usa `border-l-4 border-l-primary` (borde izquierdo azul de 4 px); la vista previa lo enmarca con
+`border-dashed bg-base-200`, y las ayudas del modal llevan `leading-normal`. No se usan fuera de
+esas piezas.
 
 > **Un tope de tamaño se decide midiendo, no eligiendo.** Las tres filas con fecha de arriba
 > nacieron de una medición sobre la hoja compilada, no de una preferencia; quien quiera

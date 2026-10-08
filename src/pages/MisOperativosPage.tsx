@@ -32,6 +32,7 @@ import Iconos from "../components/common/Iconos.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
+import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
 import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
@@ -1274,14 +1275,13 @@ const MisOperativosPage = () => {
       </header>
 
       {/* RN-56 y RN-58. Se avisa antes de intentar editar, no al guardar. */}
+      {/* El mismo aviso que muestra la vista previa de «Editar ventana de carga» (2026-10-07). */}
       {!cargandoCuadro && !ventana.cargando && bloqueado && (
-        <div className="alert alert-info">
-          <span>
-            {cuadro && !cuadro.admiteEscritura
-              ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no editarlo ni retirar operativos.`
-              : `${ventana.mensaje} Puede consultar el listado; para editar o retirar, espere a que su ventana vuelva a abrirse.`}
-          </span>
-        </div>
+        <AvisoVentanaCerrada>
+          {cuadro && !cuadro.admiteEscritura
+            ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no editarlo ni retirar operativos.`
+            : `${ventana.mensaje} Puede consultar el listado; para editar o retirar, espere a que su ventana vuelva a abrirse.`}
+        </AvisoVentanaCerrada>
       )}
 
       {/*
@@ -1514,13 +1514,11 @@ const MisOperativosPage = () => {
             */}
             {bloqueado &&
               !(agregandoAPatrulla || accesoDe(editando) !== "PROPIO") && (
-                <div className="alert alert-info">
-                  <span>
-                    {cuadro && !cuadro.admiteEscritura
-                      ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios en sus datos.`
-                      : `${ventana.mensaje} Los cambios de datos del operativo no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-                  </span>
-                </div>
+                <AvisoVentanaCerrada>
+                  {cuadro && !cuadro.admiteEscritura
+                    ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios en sus datos.`
+                    : `${ventana.mensaje} Los cambios de datos del operativo no pueden guardarse hasta que su ventana vuelva a abrirse.`}
+                </AvisoVentanaCerrada>
               )}
 
             {/*

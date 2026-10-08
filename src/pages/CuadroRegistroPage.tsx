@@ -47,6 +47,7 @@ import {
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
+import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
@@ -1941,13 +1942,12 @@ const CuadroRegistroPage = () => {
       )}
 
       {/* Caso 9 del plan: la ventana cerrada se avisa ANTES de capturar, con su hora. */}
+      {/* El mismo aviso que muestra la vista previa de «Editar ventana de carga» (2026-10-07). */}
       {!ventana.cargando && !ventana.puedeEscribir && (
-        <div className="alert alert-info">
-          <span>
-            {ventana.mensaje}
-            {ventana.horaCierre && ` Su ventana cierra a las ${ventana.horaCierre}.`}
-          </span>
-        </div>
+        <AvisoVentanaCerrada>
+          {ventana.mensaje}
+          {ventana.horaCierre && ` Su ventana cierra a las ${ventana.horaCierre}.`}
+        </AvisoVentanaCerrada>
       )}
 
       {/*
