@@ -52,19 +52,19 @@ const PanelPorCubrir: FC<PanelPorCubrirProps> = ({
         Por cubrir ({total})
       </h3>
       {total > 0 && !soloLectura && (
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Elija uno y pulse la fila del conductor.
         </p>
       )}
       {total === 0 ? (
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Todo el transporte de la jornada tiene conductor.
         </p>
       ) : (
         <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
           {[...grupos.entries()].map(([zonal, items]) => (
             <div key={zonal} className="flex flex-col gap-1">
-              <h4 className="text-xs font-semibold text-base-content/70">
+              <h4 className="text-xs font-semibold text-app-muted">
                 {zonal}
               </h4>
               <ul className="flex flex-col gap-1">
@@ -115,11 +115,11 @@ const PanelPorCubrir: FC<PanelPorCubrirProps> = ({
                         {item.horario} · {item.tipo}
                       </span>
                       {item.funcionarios.length > 0 && (
-                        <span className="text-base-content/70">
+                        <span className="text-app-muted">
                           {item.funcionarios.join(", ")}
                         </span>
                       )}
-                      <span className="text-base-content/60">{item.departamento}</span>
+                      <span className="text-app-muted">{item.departamento}</span>
                     </button>
                   </li>
                 ))}

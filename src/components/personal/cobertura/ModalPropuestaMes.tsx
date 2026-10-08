@@ -117,7 +117,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
       pie={pie}
     >
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Llena el mes con el patrón de rotación de cada conductor y los mínimos
           por día. Nada se escribe hasta pulsar «Aplicar», y se puede deshacer.
         </p>
@@ -142,7 +142,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
           </div>
         )}
         {!error && !resumen && (
-          <p className="text-xs text-base-content/70" role="status">
+          <p className="text-xs text-app-muted" role="status">
             Calculando la propuesta…
           </p>
         )}

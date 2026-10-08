@@ -738,7 +738,7 @@ const OrdenesServicioPage = () => {
             className="label"
             htmlFor="fechaOrdenes"
           >
-            <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+            <span className="text-app-label text-xs uppercase tracking-[0.12em]">
               Fecha del cuadro
             </span>
           </label>
@@ -865,7 +865,7 @@ const OrdenesServicioPage = () => {
               Operativos de la jornada
             </h2>
             {operativos.length > 0 && (
-              <span className="text-xs text-base-content/80">
+              <span className="text-xs text-app-muted">
                 {conOrdenes} de {operativos.length} con todas sus órdenes
                 vigentes
               </span>
@@ -918,7 +918,7 @@ const OrdenesServicioPage = () => {
           <div className="overflow-x-auto">
             <table className="table table-sm table-zebra">
               <thead>
-                <tr className="text-xs uppercase tracking-wider text-base-content/70">
+                <tr className="text-xs uppercase tracking-wider text-app-label">
                   <th scope="col">Identificador</th>
                   <th scope="col">Formulario</th>
                   <th scope="col">Horario</th>
@@ -932,7 +932,7 @@ const OrdenesServicioPage = () => {
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-3 py-6 text-center text-sm text-base-content/70"
+                      className="px-3 py-6 text-center text-sm text-app-muted"
                     >
                       {cargando
                         ? "Cargando la jornada…"
@@ -1076,7 +1076,7 @@ const OrdenesServicioPage = () => {
                       Orden no generada
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-base-content/70">
+                  <p className="mt-1 text-xs text-app-muted">
                     {operativo.formulario}
                   </p>
                 </div>
@@ -1160,11 +1160,10 @@ const OrdenesServicioPage = () => {
             ) : emitidas.length > 0 ? (
               <VistaPreviaOrden
                 ordenes={emitidas}
-                onRecargar={() => void cargarEmitidas(seleccionado.id)}
                 onEditarPlantilla={() => setPlantillaAbierta(true)}
               />
             ) : (
-              <p className="text-sm text-base-content/70">
+              <p className="text-sm text-app-muted">
                 Aún no se emiten las órdenes de este operativo. Se emitirá una
                 por cada una de las {seleccionado.personal.length} personas
                 asignadas, y cada hoja contendrá únicamente horario, funcionario,

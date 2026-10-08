@@ -37,7 +37,7 @@ const CampoOtroTipo: FC<CampoOtroTipoProps> = ({
       className={`label ${conSeparacion ? "mt-2" : ""}`}
       htmlFor="tipoLibre"
     >
-      <span className="label-text font-medium">Otro tipo (adicional)</span>
+      <span className="label-text">Otro tipo (adicional)</span>
     </label>
     <input
       id="tipoLibre"

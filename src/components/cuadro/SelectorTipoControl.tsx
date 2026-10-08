@@ -112,7 +112,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
         />
         {/* Ayuda del «otro tipo» integrado (solo en el cajón). */}
         {enCajon && capturaLibreTipo && (
-          <p className="mt-1 text-xs text-base-content/80">
+          <p className="mt-1 text-xs text-app-muted">
             Si no encuentra el tipo, escríbalo y elija «Agregar como otro tipo».
           </p>
         )}
@@ -134,7 +134,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           className="label"
           htmlFor="tipoControl"
         >
-          <span className="label-text font-medium">
+          <span className="label-text">
             Tipo de control<span className="text-error ml-1">*</span>
           </span>
         </label>

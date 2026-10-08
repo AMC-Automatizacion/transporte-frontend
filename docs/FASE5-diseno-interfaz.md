@@ -84,7 +84,7 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 | Tarjeta | `rounded-md border border-base-300 bg-base-100 p-4` — `p-3` cuando va **dentro** de un panel |
 | Tabla | `table table-sm table-zebra w-full text-sm` |
 | Tabla de operativos (matriz P-04, jornada P-13, registro P-01, mis operativos P-02) | `table table-sm` **sin `table-zebra`** — la banda se pinta POR OPERATIVO (o por GRUPO del 8), no por `<tr>` (2026-09-14). Un operativo ocupa varios renglones (uno por persona, o las copias agrupadas del 8); `table-zebra` los rayaba a ellos y el bloque salía a dos tonos. Se alterna `bg-base-200` (impares en blanco, sin clase) según el índice del operativo/grupo. En la matriz y la jornada, además, `border-t border-base-300` en la primera fila hace de separador |
-| Encabezado de tabla | `text-xs uppercase tracking-wider text-base-content/70` |
+| Encabezado de tabla | `text-xs uppercase tracking-wider` — el color (pleno, peso 600) lo fija la corrección única de `ui/tipografia.plugin.js` (2026-10-08). ~~`text-base-content/70`~~ retirada |
 | Fila de filtros | `input input-bordered input-xs w-full font-normal normal-case` |
 | Fila con paso del cursor | `hover:bg-primary/5` |
 | Fila seleccionada | `bg-primary/5` |
@@ -93,7 +93,12 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 | Botón secundario | `btn btn-ghost btn-sm` |
 | Botón de paginación | `btn btn-ghost btn-xs` |
 | Distintivo | `badge badge-primary badge-sm whitespace-nowrap` |
-| Estado vacío | `py-6 text-center text-sm text-base-content/70`, con el `px-` de las celdas de esa tabla |
+| Estado vacío | `py-6 text-center text-sm text-app-muted`, con el `px-` de las celdas de esa tabla (antes `text-base-content/70`, retirada el 2026-10-08) |
+| **Texto fuerte** | `text-app-strong` — títulos, valores, encabezados (2026-10-08, pedido expreso) |
+| **Etiqueta** | `text-app-label` — color pleno y peso 600; la llevan ya `.label`, `.label-text` y `.fieldset-legend` (2026-10-08) |
+| **Texto secundario** | `text-app-muted` — ayudas, pistas, metadatos, estados vacíos, filas inactivas; ≥ 5,6:1 (2026-10-08) |
+| **Deshabilitado** | `text-app-disabled` — SOLO controles deshabilitados; único caso bajo 4,5:1 (2026-10-08) |
+| ~~Grises sueltos~~ | ~~`text-base-content/40·60·70·80`, `opacity-40·55·60` sobre texto, `text-gray-*`, `text-slate-*`~~ **retiradas el 2026-10-08**: el lint las marca como error. Ver `docs/estilos.md` |
 | Código generado por el sistema | `font-mono text-xs font-semibold` — identificador de operativo, código de orden |
 | Rótulo sobre el banner del formulario | `badge badge-sm` con `backgroundColor` del servidor y `color` de `colorDeTextoSobre()`. **Nunca `text-white` fijo** |
 
@@ -719,7 +724,7 @@ Todos con los componentes existentes del proyecto.
 |---|---|
 | Listado vacío | Estado vacío con invitación a registrar el primer funcionario |
 | Funcionario con ausencia vigente | `badge badge-warning` con el motivo en la columna de estado |
-| Funcionario inactivo | Fila con `opacity-60` y `badge badge-ghost` |
+| Funcionario inactivo | Fila con `text-app-muted` y `badge badge-ghost` (la opacidad se retiró el 2026-10-08) |
 | Intento de baja con historial | `ModalConfirmacion` advirtiendo que se realizará baja lógica |
 
 ---
@@ -845,7 +850,13 @@ Se toma como referencia el nivel AA de las pautas de accesibilidad para contenid
 | `secondary` `#20347d` sobre blanco | 10,9 : 1 | Sí |
 | Blanco sobre `primary` `#1b77bb` | 4,6 : 1 | Sí |
 | Blanco sobre `error` `#cb1f03` | 5,9 : 1 | Sí |
-| `text-gray-500` sobre blanco | 4,8 : 1 | Sí |
+| `text-app-muted` (78 %) sobre `base-100` / `base-200` | 6,05 / 5,66 : 1 claro · 10,11 / 9,35 : 1 oscuro | Sí (2026-10-08) |
+| `text-app-disabled` (50 %) sobre `base-100` | 2,80 : 1 claro · 4,83 : 1 oscuro | No: solo controles deshabilitados, que WCAG exime |
+| Etiquetas y encabezados de daisyUI (60 %), **antes** de la corrección | 3,6 : 1 claro | **No** — corregido el 2026-10-08 |
+| `primary` sobre la fila rayada `base-200`, claro / oscuro | 4,29 / 3,40 : 1 | **No** — las acciones de fila usan `--app-text-accion` (6,08 / 6,73), 2026-10-08 |
+| `error` sobre la fila rayada en oscuro | 3,92 : 1 | **No** — las acciones de fila usan `--app-text-peligro` (5,69), 2026-10-08 |
+| Blanco sobre `warning` (`badge-warning`) | 2,45 : 1 | **No** — relleno tenue con texto mezclado: 5,42 claro · 8,87 oscuro (2026-10-08) |
+| Blanco sobre `error` en oscuro (`badge-error`) | 4,14 : 1 | **No** — 7,93 con relleno tenue (2026-10-08). Detalle en `docs/estilos.md` |
 | Texto sobre celda con `bg-warning/25` | Por verificar | `PENDIENTE DE VERIFICACIÓN` |
 | Texto sobre banners de color del cuadro | Por verificar | `PENDIENTE DE VERIFICACIÓN` |
 

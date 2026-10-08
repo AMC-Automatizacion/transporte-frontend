@@ -106,7 +106,7 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
       pie={pie}
     >
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Alcance: {descripcionAlcance}.
         </p>
 

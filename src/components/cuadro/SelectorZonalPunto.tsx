@@ -245,7 +245,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         className="label"
         htmlFor="punto"
       >
-        <span className="label-text font-medium">
+        <span className="label-text">
           Punto de encuentro<span className="text-error ml-1">*</span>
         </span>
       </label>

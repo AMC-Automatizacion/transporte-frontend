@@ -309,7 +309,7 @@ const ResumenDeEnvio: FC<{
     <p
       role="status"
       className={`text-sm ${
-        faltantes.length > 0 ? "text-error" : "text-base-content/70"
+        faltantes.length > 0 ? "text-error" : "text-app-muted"
       }`}
     >
       {faltantes.length > 0
@@ -864,7 +864,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               {enCajon && (
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="app-section-heading">Datos del operativo</p>
-                  <span className="text-xs text-base-content/80">
+                  <span className="text-xs text-app-muted">
                     Se guardan con «Guardar cambios»
                   </span>
                 </div>

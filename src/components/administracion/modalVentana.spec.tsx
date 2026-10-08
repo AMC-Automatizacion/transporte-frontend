@@ -136,19 +136,17 @@ describe("«Editar ventana de carga» · lo que verá el funcionario", () => {
     ).toBeInTheDocument();
   });
 
-  it("avisa de una hora fija que no coincide, y «Usar {cierre}» la corrige", async () => {
+  it("ya no avisa de horas fijas ni ofrece «Usar {cierre}» (2026-10-08)", () => {
     pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
 
-    // Las horas van en negrita, así que la frase se compara sobre el texto completo del aviso.
-    const aviso = screen.getByRole("button", { name: "Usar {cierre}" }).closest('[role="alert"]');
-    expect(aviso).toHaveTextContent("El mensaje dice 18H25 pero la hora de cierre es 19H25.");
-
-    await userEvent.click(screen.getByRole("button", { name: "Usar {cierre}" }));
-
-    expect(screen.getByLabelText("Mensaje que verá el funcionario")).toHaveValue(
-      "La carga cerró a las {cierre}. Vuelve a abrirse mañana.",
-    );
-    expect(screen.queryByRole("button", { name: "Usar {cierre}" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Usar/ })).toBeNull();
+    expect(screen.queryByText(/El mensaje dice/)).toBeNull();
+    // La vista previa sigue mostrando el texto tal como lo leerá el funcionario.
+    expect(
+      screen.getByText("La carga cerró a las 18H25. Vuelve a abrirse mañana.", {
+        selector: "span",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("la ayuda de las horas dice el horario real, o qué significa la apertura vacía", async () => {
@@ -305,26 +303,6 @@ describe("«Editar ventana de carga» · presentación", () => {
     const tarjeta = texto.closest(".border-l-4");
     expect(tarjeta).toHaveClass("border-l-primary", "bg-base-100");
     expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
-  });
-
-  it("el aviso de hora inconsistente es suave y «Usar {cierre}» no se parte", () => {
-    pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
-
-    const boton = screen.getByRole("button", { name: "Usar {cierre}" });
-    expect(boton).toHaveClass("whitespace-nowrap", "border-warning", "bg-base-100");
-    expect(boton.closest('[role="alert"]')).toHaveClass("bg-warning/15", "border-warning");
-  });
-
-  it("el aviso se lee: texto del color principal, horas en negrita y el ⚠ en ámbar", () => {
-    pintar({ mensajeCierre: "La carga cerró a las 18H25. Vuelve a abrirse mañana." });
-
-    const aviso = screen.getByRole("button", { name: "Usar {cierre}" }).closest('[role="alert"]');
-    // En el tema claro `warning-content` es blanco: no debe volver.
-    expect(aviso).toHaveClass("text-base-content");
-    expect(aviso).not.toHaveClass("text-warning-content");
-    expect(screen.getByText("18H25", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText("19H25", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText(/⚠/)).toHaveClass("text-warning");
   });
 
   it("las etiquetas van en 14 px, semibold y del color del texto principal", () => {

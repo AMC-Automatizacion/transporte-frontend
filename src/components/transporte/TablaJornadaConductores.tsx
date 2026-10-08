@@ -84,7 +84,7 @@ const TablaJornadaConductores: FC<TablaJornadaConductoresProps> = ({ fecha }) =>
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-base-content/70">
+      <p className="text-sm text-app-muted">
         Qué lleva encadenado cada conductor ese día: sector, contrato, estado, los operativos que
         lleva y sus horas. Para asignar, use la «Línea de tiempo».
       </p>
@@ -136,7 +136,7 @@ const TablaJornadaConductores: FC<TablaJornadaConductoresProps> = ({ fecha }) =>
                 checked={soloConCarga}
                 onChange={(evento) => setSoloConCarga(evento.target.checked)}
               />
-              <span className="label-text text-xs">
+              <span className="text-app-label text-xs">
                 Solo los que ya llevan algo
               </span>
             </label>
@@ -159,7 +159,7 @@ const TablaJornadaConductores: FC<TablaJornadaConductoresProps> = ({ fecha }) =>
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-3 py-6 text-center text-sm text-base-content/70"
+                      className="px-3 py-6 text-center text-sm text-app-muted"
                     >
                       {cargando
                         ? "Cargando la jornada…"

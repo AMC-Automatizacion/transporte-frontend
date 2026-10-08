@@ -79,8 +79,6 @@ export interface VentanaCarga {
   mensajeCierre: string;
   /** El mensaje con los marcadores ya reemplazados (2026-10-07). */
   mensajeResuelto?: string;
-  /** La hora fija del mensaje que no coincide con la ventana (p. ej. «18H25»), o null. */
-  horaInconsistente?: string | null;
   activo: boolean;
 }
 
@@ -101,9 +99,7 @@ export interface ActualizarVentana {
   activo?: boolean;
 }
 
-/** Respuesta de la modificación: qué quedó guardado y qué conviene revisar. */
+/** Respuesta de la modificación: la ventana tal como quedó guardada. */
 export interface VentanaActualizada {
   ventana: VentanaCarga;
-  /** Redactadas por el servidor. No impiden nada: avisan. */
-  advertencias: string[];
 }

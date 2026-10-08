@@ -61,7 +61,7 @@ const Stepper: FC<StepperProps> = ({ pasos, actual, completados }) => {
                 {hecho ? <Iconos nombre="check" /> : paso.numero}
               </span>
               <span
-                className={`text-sm ${esActual ? "font-semibold" : "text-base-content/70"}`}
+                className={`text-sm ${esActual ? "font-semibold" : "text-app-muted"}`}
               >
                 {paso.titulo}
               </span>

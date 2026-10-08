@@ -376,10 +376,9 @@ const AdminPersonalPage = () => {
       valores: ValoresFichaAlta,
       { crearOtro }: { crearOtro: boolean },
     ): Promise<ResultadoGuardado> => {
-      // ZONAL SOLO PARA EL PERSONAL DMIP: para el resto va `undefined` (no se envía).
+      // ZONAL PARA TODAS LAS ÁREAS, Instrucción incluida (2026-10-08). Vacía va `undefined`: no
+      // se envía y el servidor conserva la que hubiera (p. ej. la que fijó la matriz de cobertura).
       const zonalId =
-        valores.area !== "" &&
-        ["OPERATIVOS", "GENERAL", "TECNICO"].includes(valores.area) &&
         valores.zonalId !== ""
           ? Number(valores.zonalId)
           : undefined;

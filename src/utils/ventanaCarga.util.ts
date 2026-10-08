@@ -295,35 +295,3 @@ export const textoDeVentana = (
       return { ok: false, texto: "La ventana de asignación está cerrada" };
   }
 };
-
-/** Los tres departamentos que registran operativos; su cierre abre la ventana de la DAF (RN-56). */
-const ROLES_DE_REGISTRO = [
-  "DMIP_OPERATIVOS",
-  "DMIP_INSPECCIONES",
-  "DMIT_INSTRUCTOR",
-];
-
-/**
- * La hora del ÚLTIMO cierre del registro de operativos entre las ventanas activas, o null. La usa
- * «Ventanas y parámetros» para decirle al administrador desde cuándo puede abrir la DAF (RN-56).
- */
-export const ultimoCierreDeRegistro = (
-  ventanas: readonly {
-    rol: string;
-    horaCierre: string | null;
-    activo: boolean;
-  }[],
-): string | null => {
-  const cierres = ventanas
-    .filter(
-      (ventana) =>
-        ventana.activo &&
-        ROLES_DE_REGISTRO.includes(ventana.rol) &&
-        ventana.horaCierre !== null,
-    )
-    .map((ventana) => ventana.horaCierre as string);
-  if (cierres.length === 0) return null;
-  return cierres.reduce((mayor, hora) =>
-    aMinutos(hora) > aMinutos(mayor) ? hora : mayor,
-  );
-};

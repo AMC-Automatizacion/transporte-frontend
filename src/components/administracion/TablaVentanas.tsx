@@ -32,10 +32,7 @@ import {
   NOMBRE_TIPO_VENTANA,
   horarioDeVentana,
 } from "../../utils/parametro.util.ts";
-import {
-  detectarHoraInconsistente,
-  resolverMensajeVentana,
-} from "../../utils/mensajeVentana.util.ts";
+import { resolverMensajeVentana } from "../../utils/mensajeVentana.util.ts";
 import type { RolDepartamental } from "../../config/env.ts";
 
 type TablaVentanasProps = {
@@ -55,21 +52,12 @@ type TablaVentanasProps = {
 
 /**
  * El mensaje como lo leerá el funcionario: el resuelto por el servidor, o resuelto aquí si la
- * respuesta no lo trae. Con la misma regla, si dice una hora fija que no es la de la ventana.
+ * respuesta no lo trae. Sin marca de «hora que no coincide» desde el 2026-10-08: la pantalla solo
+ * parametriza.
  */
 const mensajeDe = (ventana: VentanaCarga): string =>
   ventana.mensajeResuelto ??
   resolverMensajeVentana(ventana.mensajeCierre, ventana.horaApertura, ventana.horaCierre);
-
-const tieneHoraInconsistente = (ventana: VentanaCarga): boolean =>
-  ventana.activo &&
-  (ventana.horaInconsistente !== undefined
-    ? ventana.horaInconsistente !== null
-    : detectarHoraInconsistente(
-        ventana.mensajeCierre,
-        ventana.horaApertura,
-        ventana.horaCierre,
-      ) !== null);
 
 const TablaVentanas: FC<TablaVentanasProps> = ({
   ventanas,
@@ -82,7 +70,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Rol</th>
           <th scope="col">Tipo</th>
           <th scope="col">Horario</th>
@@ -97,7 +85,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
           <tr>
             <td
               colSpan={7}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {cargando
                 ? "Cargando las ventanas…"
@@ -124,21 +112,14 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
               </td>
               <td className="px-3 py-2 align-top text-sm">
                 {ventana.activo ? (
-                  <div className="flex flex-col gap-1">
-                    <span>{mensajeDe(ventana)}</span>
-                    {tieneHoraInconsistente(ventana) && (
-                      <span className="text-xs text-warning">
-                        ⚠ El mensaje no coincide con la hora de cierre
-                      </span>
-                    )}
-                  </div>
+                  <span>{mensajeDe(ventana)}</span>
                 ) : (
-                  <span className="text-base-content/70">
+                  <span className="text-app-muted">
                     Sin restricción: no se muestra mensaje.
                   </span>
                 )}
               </td>
-              <td className="px-3 py-2 align-top text-xs text-base-content/70">
+              <td className="px-3 py-2 align-top text-xs text-app-muted">
                 {ventana.zonaHoraria}
               </td>
 

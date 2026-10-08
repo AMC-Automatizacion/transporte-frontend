@@ -1247,7 +1247,7 @@ const MisOperativosPage = () => {
               className="label"
               htmlFor="fechaCuadro"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Fecha del cuadro
               </span>
             </label>
@@ -1464,7 +1464,7 @@ const MisOperativosPage = () => {
                   className={`mr-auto text-xs ${
                     hayCambiosPendientes
                       ? "text-warning"
-                      : "text-base-content/70"
+                      : "text-app-muted"
                   }`}
                 >
                   {hayCambiosPendientes
@@ -1784,7 +1784,7 @@ const MisOperativosPage = () => {
         </div>
       </div>
 
-      <p className="text-xs text-base-content/70">
+      <p className="text-xs text-app-muted">
         La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla
         muestra únicamente los operativos de sus formularios.
       </p>

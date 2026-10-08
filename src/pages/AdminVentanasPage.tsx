@@ -32,8 +32,11 @@
  *
  * Arriba se administra **cuándo puede escribir cada rol**; abajo, **los umbrales que no
  * dependen del rol**: la hora límite del cuadro entero (RN-57), la franja nocturna, el
- * descanso de patrulla y el tope de salidas pesadas. Las `advertencias` que devuelve el
- * servidor al guardar una ventana siguen mostrándose, y siguen sin impedir nada.
+ * descanso de patrulla y el tope de salidas pesadas.
+ *
+ * LA PANTALLA SOLO PARAMETRIZA (2026-10-08). Cada ventana se guarda por su cuenta, sin compararla
+ * con las otras: la coherencia entre ventanas la aplica el sistema en ejecución. Se retiraron la
+ * franja «Error de configuración» (RN-56) y las advertencias RN-56/RN-57 tras guardar.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -50,7 +53,6 @@ import type {
 } from "../interfaces/Administracion.ts";
 import { AdministracionService } from "../services/administracion.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { ultimoCierreDeRegistro } from "../utils/ventanaCarga.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
 
@@ -80,7 +82,6 @@ const AdminVentanasPage = () => {
   const [enEdicion, setEnEdicion] = useState<VentanaCarga | null>(null);
   const [guardandoVentana, setGuardandoVentana] = useState(false);
   const [avisoVentana, setAvisoVentana] = useState<string | null>(null);
-  const [advertencias, setAdvertencias] = useState<string[]>([]);
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
@@ -99,23 +100,6 @@ const AdminVentanasPage = () => {
     const quitar = window.setTimeout(() => setResaltado(null), 4000);
     return () => window.clearTimeout(quitar);
   }, [resaltado]);
-  /** RN-56 (2026-10-06): incoherencias de la configuración de ventanas, para el administrador. */
-  const [erroresConfiguracion, setErroresConfiguracion] = useState<string[]>(
-    [],
-  );
-
-  /** Pide los errores de configuración; si fallan, no bloquea la página (es una ayuda). */
-  const cargarErrores = useCallback(async () => {
-    if (!gestionaVentanas) return;
-    try {
-      setErroresConfiguracion(
-        await AdministracionService.erroresConfiguracionVentanas(),
-      );
-    } catch {
-      setErroresConfiguracion([]);
-    }
-  }, [gestionaVentanas]);
-
   const cargar = useCallback(async () => {
     setCargando(true);
 
@@ -142,8 +126,7 @@ const AdminVentanasPage = () => {
 
   useEffect(() => {
     void cargar();
-    void cargarErrores();
-  }, [cargar, cargarErrores]);
+  }, [cargar]);
 
   const guardarParametro = useCallback(
     async (clave: string, valor: string) => {
@@ -206,9 +189,7 @@ const AdminVentanasPage = () => {
             ventana.rol === enEdicion.rol ? resultado.ventana : ventana,
           ),
         );
-        setAdvertencias(resultado.advertencias);
         setEnEdicion(null);
-        void cargarErrores();
         setResaltado(enEdicion.rol);
         setAvisoGuardado(`Ventana de ${nombreDe(enEdicion.rol)} actualizada`);
       } catch (fallo: unknown) {
@@ -217,7 +198,7 @@ const AdminVentanasPage = () => {
         setGuardandoVentana(false);
       }
     },
-    [enEdicion, cargarErrores, nombreDe],
+    [enEdicion, nombreDe],
   );
 
   return (
@@ -236,34 +217,12 @@ const AdminVentanasPage = () => {
         </p>
       </header>
 
-      {erroresConfiguracion.length > 0 && (
-        <div className="alert alert-error" role="alert">
-          <span>
-            Error de configuración: {erroresConfiguracion.join(" ")}
-          </span>
-        </div>
-      )}
-
       {aviso && (
         <div
           className={`alert ${aviso.clase}`}
           role="alert"
         >
           <span>{aviso.texto}</span>
-        </div>
-      )}
-
-      {/* Las advertencias del servidor: aceptó el cambio y avisa de lo que deja apretado. */}
-      {advertencias.length > 0 && (
-        <div
-          className="alert alert-warning"
-          role="alert"
-        >
-          <div className="flex flex-col gap-1">
-            {advertencias.map((advertencia) => (
-              <span key={advertencia}>{advertencia}</span>
-            ))}
-          </div>
         </div>
       )}
 
@@ -279,7 +238,7 @@ const AdminVentanasPage = () => {
           </div>
 
           <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-            <p className="text-xs text-base-content/70">
+            <p className="text-xs text-app-muted">
               Hay una ventana por rol y no se crean ni se eliminan: eliminar una
               abriría la carga de ese rol las veinticuatro horas. Para quitar la
               restricción se elige «Sin restricción», que dice lo mismo y deja rastro.
@@ -294,7 +253,6 @@ const AdminVentanasPage = () => {
               onEditar={(ventana) => {
                 setEnEdicion(ventana);
                 setAvisoVentana(null);
-                setAdvertencias([]);
               }}
             />
           </div>
@@ -312,7 +270,7 @@ const AdminVentanasPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Cada valor rige desde el momento en que se guarda. Cambiar un umbral
             de descanso altera de inmediato a quién ofrece el sistema al armar el
             cuadro.
@@ -334,7 +292,6 @@ const AdminVentanasPage = () => {
           // sobreviven bajo el rótulo del siguiente.
           key={enEdicion.rol}
           ventana={enEdicion}
-          cierreRegistro={ultimoCierreDeRegistro(ventanas)}
           guardando={guardandoVentana}
           aviso={avisoVentana}
           onGuardar={(cambios) => void guardarVentana(cambios)}

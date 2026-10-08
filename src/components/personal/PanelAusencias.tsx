@@ -86,7 +86,7 @@ const CampoFecha: FC<{ nombre: string; etiqueta: string }> = ({
       className="label"
       htmlFor={nombre}
     >
-      <span className="label-text font-medium">
+      <span className="label-text">
         {etiqueta}
         <span className="text-error ml-1">*</span>
       </span>
@@ -207,7 +207,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
         <div className="overflow-x-auto">
           <table className="table table-sm table-zebra">
             <thead>
-              <tr className="text-xs uppercase tracking-wider text-base-content/70">
+              <tr className="text-xs uppercase tracking-wider text-app-label">
                 <th scope="col">Situación</th>
                 <th scope="col">Desde</th>
                 <th scope="col">Hasta</th>
@@ -220,7 +220,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-3 py-6 text-center text-sm text-base-content/70"
+                    className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     Consultando sus ausencias…
                   </td>
@@ -229,7 +229,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-3 py-6 text-center text-sm text-base-content/70"
+                    className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     No tiene ausencias registradas.
                   </td>

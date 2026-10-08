@@ -205,6 +205,10 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 1. **No se introducen clases CSS nuevas.** El inventario permitido está en
    `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
+
+   > **Texto y contraste (2026-10-08): `docs/estilos.md`.** Cuatro utilidades —`text-app-strong`,
+   > `text-app-label`, `text-app-muted`, `text-app-disabled`— y ningún gris suelto: el lint marca
+   > `text-base-content/NN`, `opacity-NN` sobre texto y `text-gray-*`/`text-slate-*` como error.
 2. **No se alteran los colores del tema** de daisyUI en `src/index.css`.
 3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
    Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
@@ -499,6 +503,7 @@ una a la otra.
 | Necesito | Archivo |
 |---|---|
 | **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de las reglas 2 y 13 |
+| **Texto y contraste: los cuatro tokens, la corrección de daisyUI y el lint** | **`docs/estilos.md`** |
 | Guía de implementación y orden de pantallas | `docs/implementacion/IMPLEMENTATION_GUIDE.md` §12 |
 | Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
 | Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |

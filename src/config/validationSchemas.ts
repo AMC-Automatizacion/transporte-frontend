@@ -180,9 +180,9 @@ export const esquemaFuncionario = Yup.object({
   area: Yup.string().required("Indique el área del funcionario."),
 
   /*
-    ZONAL OPCIONAL EN LA FICHA (2026-09-21). Se ofrece al personal DMIP (OPERATIVOS/GENERAL/TECNICO);
-    para INSTRUCCION el campo ni se pinta (su zonal la fija la matriz de cobertura). Nunca se exige:
-    es un dato optativo. El valor es el id como texto (valor del `<select>`).
+    ZONAL OPCIONAL EN LA FICHA (2026-09-21). Se ofrece a TODAS las áreas desde el 2026-10-08,
+    Instrucción incluida (antes solo la fijaba la matriz de cobertura). Nunca se exige: es un dato
+    optativo. El valor es el id como texto (valor del `<select>`).
   */
   zonalId: Yup.string(),
 

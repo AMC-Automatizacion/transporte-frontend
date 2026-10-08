@@ -63,7 +63,7 @@ const FilaJornadaConductor: FC<{ jornada: JornadaDeConductor }> = ({
     </td>
     <td className="px-2 py-1 align-top">
       {jornada.tramos.length === 0 ? (
-        <span className="text-base-content/70">Sin asignación</span>
+        <span className="text-app-muted">Sin asignación</span>
       ) : (
         <ul className="flex flex-col gap-1">
           {jornada.tramos.map((tramo) => (

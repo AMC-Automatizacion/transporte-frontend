@@ -559,7 +559,7 @@ const AdminFlotaPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Un conductor no es un funcionario del cuadro: vive en su propio
             maestro y no se le asignan operativos, solo el transporte de ellos.
             Dar de baja a uno no borra nada; deja de ofrecerse a la DAF.
@@ -697,7 +697,7 @@ const FiltrosDeFlota = ({
         className="label"
         htmlFor={`buscar-${id}`}
       >
-        <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+        <span className="text-app-label text-xs uppercase tracking-[0.12em]">
           Buscar
         </span>
       </label>
@@ -718,7 +718,7 @@ const FiltrosDeFlota = ({
         className="label"
         htmlFor={`estado-${id}`}
       >
-        <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+        <span className="text-app-label text-xs uppercase tracking-[0.12em]">
           Estado
         </span>
       </label>

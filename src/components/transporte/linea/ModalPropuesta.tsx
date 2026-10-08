@@ -196,7 +196,7 @@ const ModalPropuesta: FC<ModalPropuestaProps> = ({
                     )}
                     {s.operativoId !== null &&
                       (priorizados[clave] ? (
-                        <span className="text-base-content/70" role="status">
+                        <span className="text-app-muted" role="status">
                           {priorizados[clave]}
                         </span>
                       ) : (

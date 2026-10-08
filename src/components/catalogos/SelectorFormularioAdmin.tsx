@@ -48,7 +48,7 @@ const SelectorFormularioAdmin: FC<SelectorFormularioAdminProps> = ({
   // derecha del control—. `flex flex-col gap-1` lo apila sea cual sea la versión.
   <div className="flex w-full flex-col gap-1 sm:max-w-md">
     <label
-      className="label-text font-medium"
+      className="label-text"
       htmlFor="formularioAdministrado"
     >
       Formulario
@@ -72,7 +72,7 @@ const SelectorFormularioAdmin: FC<SelectorFormularioAdminProps> = ({
         </option>
       ))}
     </select>
-    <span className="mt-1 text-xs text-base-content/70">
+    <span className="mt-1 text-xs text-app-muted">
       Los tres catálogos de abajo son los de este formulario. Un mismo punto puede
       pertenecer a varios: al crearlo aquí queda vinculado a este.
     </span>

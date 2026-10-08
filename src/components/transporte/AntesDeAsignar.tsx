@@ -124,7 +124,7 @@ const AntesDeAsignar: FC<AntesDeAsignarProps> = ({
   }
   if (!datos || cargandoVentana) {
     return (
-      <p className="text-sm text-base-content/70" role="status">
+      <p className="text-sm text-app-muted" role="status">
         Comprobando si la jornada está lista para asignar…
       </p>
     );
@@ -199,7 +199,7 @@ const AntesDeAsignar: FC<AntesDeAsignarProps> = ({
                 key={conductor.id}
                 className="flex flex-wrap items-center justify-between gap-2"
               >
-                <span className="text-base-content/80">
+                <span className="text-app-muted">
                   {conductor.nombre} — falta{" "}
                   {conductor.faltan.map((falta) => NOMBRE_FALTA[falta]).join(", ")}
                 </span>

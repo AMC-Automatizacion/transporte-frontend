@@ -154,7 +154,7 @@ const KpiCapacidad: FC<KpiCapacidadProps> = ({
                 : `Corregida: ${declarada.conductoresHabiles} conductores · ${declarada.vehiculosHabiles} vehículos${declarada.observacion ? ` — ${declarada.observacion}` : ""}`}
             </span>
           ) : (
-            <span className="text-xs text-base-content/70">Sin confirmar</span>
+            <span className="text-xs text-app-muted">Sin confirmar</span>
           )}
           {/* Botones VISIBLES (2026-10-06): como `btn-ghost` se leían como texto suelto. */}
           <button

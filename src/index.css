@@ -15,10 +15,12 @@
 @import "./styles/layout/app-shell-theme-light.css";
 @import "./styles/layout/app-shell-theme-dark.css";
 @import "./styles/ui/panels-theme.css";
+@import "./styles/ui/tipografia.css";
 @import "./styles/administration/administration-theme-light.css";
 @import "./styles/administration/administration-theme-dark.css";
 
 @plugin "daisyui";
+@plugin "./styles/ui/tipografia.plugin.js";
 
 @plugin "daisyui/theme" {
   name: "light";

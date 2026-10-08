@@ -166,7 +166,7 @@ const DrawerFinDelDia: FC<DrawerFinDelDiaProps> = ({
       }
     >
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           La orden de movilización oficial y su número se emiten en el sistema de
           órdenes de movilización. La hoja de ruta es su insumo.
         </p>

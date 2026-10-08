@@ -117,7 +117,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
         </p>
 
         <label className="flex flex-col gap-1">
-          <span className="label-text font-medium">
+          <span className="label-text">
             Motivo de la baja<span className="text-error ml-1">*</span>
           </span>
           <select
@@ -151,7 +151,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
         {/* El detalle solo aparece —y solo es obligatorio— con «Otro». */}
         {motivo === "OTRO" && (
           <label className="flex flex-col gap-1">
-            <span className="label-text font-medium">
+            <span className="label-text">
               Detalle<span className="text-error ml-1">*</span>
             </span>
             <textarea

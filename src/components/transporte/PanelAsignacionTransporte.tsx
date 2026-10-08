@@ -178,7 +178,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
               className="label gap-2"
               htmlFor="conductor"
             >
-              <span className="label-text font-medium">
+              <span className="label-text">
                 Conductor<span className="text-error ml-1">*</span>
               </span>
               <span className="badge badge-accent badge-xs">Editable</span>
@@ -220,7 +220,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
               className="label gap-2"
               htmlFor="vehiculo"
             >
-              <span className="label-text font-medium">
+              <span className="label-text">
                 Placa del vehículo<span className="text-error ml-1">*</span>
               </span>
               <span className="badge badge-accent badge-xs">Editable</span>
@@ -256,7 +256,7 @@ const PanelAsignacionTransporte: FC<PanelAsignacionTransporteProps> = ({
               ))}
             </select>
             {vehiculos.length === 0 && (
-              <span className="mt-1 text-xs text-base-content/70">
+              <span className="mt-1 text-xs text-app-muted">
                 No hay vehículos registrados en la flota. El administrador debe
                 darlos de alta desde la administración de flota.
               </span>
@@ -322,7 +322,7 @@ const CampoBloqueado: FC<{ etiqueta: string; valor: string }> = ({
 }) => (
   <div className="form-control w-full">
     <label className="label">
-      <span className="label-text font-medium">{etiqueta}</span>
+      <span className="label-text">{etiqueta}</span>
     </label>
     <input
       type="text"

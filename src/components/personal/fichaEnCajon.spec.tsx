@@ -66,9 +66,55 @@ const irAlPaso2 = async () => {
 
 /** Completa lo obligatorio del paso 2: área y tipo de contrato (no tienen valor por defecto). */
 const completarObligatorios = async () => {
-  await userEvent.selectOptions(screen.getByRole("combobox"), "OPERATIVOS");
+  await userEvent.selectOptions(screen.getByLabelText(/^Área/), "OPERATIVOS");
   await userEvent.click(screen.getByRole("button", { name: "Nombramiento" }));
 };
+
+/*
+  ZONAL EN LA FICHA DE INSTRUCCIÓN (2026-10-08). El administrador del DMIT no podía ingresarla:
+  el campo solo se pintaba para las áreas de la DMIP. Ahora se ofrece a todas, y sigue opcional.
+*/
+describe("La ficha en el cajón · zonal para Instrucción", () => {
+  const ZONALES = [
+    { id: 3, codigo: "NORTE", nombre: "Eugenio Espejo" },
+    { id: 7, codigo: "VALLE", nombre: "Los Chillos" },
+  ] as Zonal[];
+
+  it("el DMIT ve «Zonal (opcional)» al elegir Instrucción y la zonal viaja al guardar", async () => {
+    const onGuardar = vi.fn().mockResolvedValue({ ok: true, nombre: "PEREZ LOPEZ JUAN" });
+    render(
+      <DrawerFlujoAlta
+        abierto
+        proposito={PARA_FICHA}
+        filas={[fila()]}
+        disponible
+        motivo={null}
+        cargando={false}
+        onActualizar={vi.fn()}
+        onCerrar={vi.fn()}
+        areasQueGestiona={["INSTRUCCION"] as AreaPersonal[]}
+        zonales={ZONALES}
+        onGuardar={onGuardar}
+      />,
+    );
+    await irAlPaso2();
+
+    // Visible desde que se abre la ficha, sin haber elegido el área todavía.
+    expect(screen.getByLabelText(/^Área/)).toHaveValue("");
+    expect(screen.getByLabelText(/Zonal \(opcional\)/)).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Área/), "INSTRUCCION");
+    await userEvent.selectOptions(screen.getByLabelText(/Zonal \(opcional\)/), "7");
+    await userEvent.click(screen.getByRole("button", { name: "Nombramiento" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar ficha" }));
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalled());
+    expect(onGuardar).toHaveBeenCalledWith(
+      expect.objectContaining({ area: "INSTRUCCION", zonalId: "7" }),
+      { crearOtro: false },
+    );
+  });
+});
 
 describe("La ficha en el cajón (paso 2)", () => {
   it("el tipo de contrato es segmentado y NO trae valor por defecto", async () => {
@@ -137,13 +183,13 @@ describe("La ficha en el cajón (paso 2)", () => {
   it("«← Atrás» conserva lo escrito: al volver y continuar, el área sigue elegida", async () => {
     montar(vi.fn().mockResolvedValue({ ok: true, nombre: "X" }));
     await irAlPaso2();
-    await userEvent.selectOptions(screen.getByRole("combobox"), "OPERATIVOS");
+    await userEvent.selectOptions(screen.getByLabelText(/^Área/), "OPERATIVOS");
 
     await userEvent.click(screen.getByRole("button", { name: "← Atrás" }));
     // De vuelta en el paso 1: la misma persona sigue elegible; continuar otra vez.
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    // Con área DMIP hay dos `combobox` (área y zonal); el área es el primero y conserva su valor.
+    // Hay dos `combobox` (área y zonal, siempre visible); el área es el primero y conserva su valor.
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("OPERATIVOS");
   });
 

@@ -132,7 +132,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
         </div>
       }
     >
-        <p className="mb-4 text-xs text-base-content/70">
+        <p className="mb-4 text-xs text-app-muted">
           Declara a qué rol del Cuadro de Colores corresponde un rol de Auth
           central. No crea roles nuevos del cuadro: eso exige definir sus
           formularios, su ventana de carga y sus permisos.
@@ -176,7 +176,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
               `label` de daisyUI es `white-space: nowrap` y hacía que esta línea larga se
               saliera de la ventana. Un párrafo envuelve con naturalidad.
             */}
-            <p className="mt-1 text-xs text-base-content/70">
+            <p className="mt-1 text-xs text-app-muted">
               El número que Auth central asigna al rol. Es la llave, y no
               cambia aunque alguien edite el nombre allí.
             </p>

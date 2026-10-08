@@ -111,7 +111,7 @@ const ComboTramiteInspeccion: FC<ComboTramiteInspeccionProps> = ({
       {avisos.length > 0 && (
         <span
           id={idAyuda}
-          className="text-xs text-base-content/70"
+          className="text-xs text-app-muted"
         >
           {avisos.join(" ")}
         </span>

@@ -213,7 +213,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
       }
     >
         {/* RN-13: el identificador no cambia al editar, y conviene que se vea (ayuda corta). */}
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           {soloPersonal
             ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura. Cada persona se guarda en el momento."
             : "El identificador no cambia al editar."}

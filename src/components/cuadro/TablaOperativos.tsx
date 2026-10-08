@@ -231,7 +231,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             <tr>
               <td
                 colSpan={totalColumnas}
-                className="px-2 py-6 text-center text-sm text-base-content/70"
+                className="px-2 py-6 text-center text-sm text-app-muted"
               >
                 {mensajeVacio}
               </td>
@@ -380,7 +380,7 @@ const CeldaDePersona: FC<{
   }
 
   return (
-    <td className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs">
+    <td className="px-2 py-1 align-top whitespace-nowrap font-mono">
       {texto}
     </td>
   );
@@ -701,7 +701,7 @@ const GrupoForm6Operativos: FC<{
                 return (
                   <td
                     key={columna}
-                    className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs"
+                    className="px-2 py-1 align-top whitespace-nowrap font-mono"
                     rowSpan={abarcaPersona}
                   >
                     {persona.telefono}

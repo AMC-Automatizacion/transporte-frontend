@@ -136,7 +136,7 @@ const SemanaMantenimiento: FC<SemanaMantenimientoProps> = ({
                 <tr>
                   <td
                     colSpan={8}
-                    className="px-3 py-6 text-center text-sm text-base-content/70"
+                    className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     {actual ? "Ningún vehículo en taller esta semana." : "Cargando la semana…"}
                   </td>
@@ -144,7 +144,7 @@ const SemanaMantenimiento: FC<SemanaMantenimientoProps> = ({
               ) : (
                 conAlgo.map((fila) => (
                   <tr key={fila.vehiculoId}>
-                    <td className="px-2 py-1 align-top font-mono text-xs font-semibold">
+                    <td className="px-2 py-1 align-top font-mono font-semibold">
                       {fila.placa}
                     </td>
                     {dias.map((dia) => {
@@ -160,7 +160,7 @@ const SemanaMantenimiento: FC<SemanaMantenimientoProps> = ({
                               {NOMBRE_ESTADO[celda.estado]}
                             </span>
                           ) : (
-                            <span className="text-base-content/40">Disponible</span>
+                            <span className="text-app-muted">Disponible</span>
                           )}
                         </td>
                       );

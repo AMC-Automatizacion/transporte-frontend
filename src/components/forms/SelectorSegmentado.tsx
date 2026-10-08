@@ -44,7 +44,7 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="label-text font-medium">
+      <span className="label-text">
         {etiqueta}
         {obligatorio && (
           <span
@@ -80,7 +80,7 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
       </div>
 
       {ayuda && !error && (
-        <span className="text-xs text-base-content/70">{ayuda}</span>
+        <span className="text-xs text-app-muted">{ayuda}</span>
       )}
       {error && (
         <span

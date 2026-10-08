@@ -89,7 +89,7 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Buscador con label visible, lupa dentro y tamaño md (≥44px); «Actualizar» con icono. */}
       <div className="flex flex-col gap-1">
-        <span className="label-text font-medium">
+        <span className="label-text">
           Buscar por cédula, nombre, correo o dependencia
         </span>
         <div className="flex items-center gap-2">
@@ -119,10 +119,10 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
       </div>
 
       {cargando ? (
-        <p className="px-1 py-2 text-sm text-base-content/70">Buscando…</p>
+        <p className="px-1 py-2 text-sm text-app-muted">Buscando…</p>
       ) : !disponible ? (
         <div className="flex flex-col gap-2">
-          <p className="px-1 text-sm text-base-content/70">
+          <p className="px-1 text-sm text-app-muted">
             {motivo ?? "El directorio de Auth no está disponible ahora."}
           </p>
           <button
@@ -135,14 +135,14 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
         </div>
       ) : (
         <>
-          <p className="px-1 text-sm text-base-content/70">
+          <p className="px-1 text-sm text-app-muted">
             {visibles.length} resultados · {yaLoTienen} ya tienen{" "}
             {proposito.nombre}
           </p>
 
           {visibles.length === 0 ? (
             <div className="flex flex-col gap-2">
-              <p className="px-1 text-sm text-base-content/70">
+              <p className="px-1 text-sm text-app-muted">
                 Ninguna persona coincide con la búsqueda.
               </p>
               <button
@@ -190,7 +190,7 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-sm font-medium">{fila.nombre}</span>
-                        <span className="text-xs text-base-content/70">
+                        <span className="text-xs text-app-muted">
                           <span className="font-mono">
                             {fila.cedula || "Sin cédula en Auth"}
                           </span>

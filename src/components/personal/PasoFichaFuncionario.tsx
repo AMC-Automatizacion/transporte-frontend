@@ -64,8 +64,6 @@ export type ResumenAuth = {
   correoInstitucional: string;
 };
 
-/** Áreas de la DMIP que capturan zonal en la ficha; Instrucción no (la fija su matriz). */
-const AREAS_CON_ZONAL: AreaPersonal[] = ["OPERATIVOS", "GENERAL", "TECNICO"];
 const CONTRATOS = Object.keys(NOMBRE_CONTRATO) as TipoContrato[];
 
 /** Iniciales para la tarjeta: primeras letras de las dos primeras palabras del nombre. */
@@ -98,9 +96,13 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
   const { values, errors, touched, submitCount, setFieldValue, setFieldTouched } =
     useFormikContext<ValoresFichaAlta>();
 
-  const mostrarZonal =
-    values.area !== "" && AREAS_CON_ZONAL.includes(values.area);
-
+  /*
+    ZONAL PARA TODAS LAS ÁREAS (2026-10-08). Hasta entonces Instrucción no la capturaba aquí
+    —«la fija la matriz de cobertura»—; el negocio pidió poder ingresarla también desde la ficha
+    del DMIT. Es la MISMA columna que escribe la matriz: cualquiera de las dos la cambia.
+    Y se muestra SIEMPRE, no tras elegir el área: condicionada, el DMIT abría «Nuevo funcionario»,
+    veía el Área en «Seleccionar...» y no encontraba la zonal.
+  */
   // El error del segmentado se muestra tras tocar el campo o intentar enviar (como FormikField).
   const errorContrato =
     (touched.tipoContrato || submitCount > 0) && errors.tipoContrato
@@ -121,7 +123,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
               </span>
               <div className="flex min-w-0 flex-col">
                 <span className="font-medium">{resumen.nombre}</span>
-                <span className="text-xs text-base-content/70">
+                <span className="text-xs text-app-muted">
                   <span className="font-mono">{resumen.cedula}</span>
                   {resumen.correoInstitucional
                     ? ` · ${resumen.correoInstitucional}`
@@ -136,7 +138,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
                 Cambiar
               </button>
             </div>
-            <p className="mt-2 flex items-center gap-1 text-xs text-base-content/70">
+            <p className="mt-2 flex items-center gap-1 text-xs text-app-muted">
               <Iconos nombre="permisos" />
               Correo institucional y datos de Auth central · solo lectura
             </p>
@@ -212,7 +214,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
         />
       </div>
       {modo === "auth" && (
-        <span className="text-xs text-base-content/70">
+        <span className="text-xs text-app-muted">
           Auth trae el nombre completo: revise que la división quedó bien.
         </span>
       )}
@@ -246,17 +248,15 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
             label: NOMBRE_AREA[area],
           }))}
         />
-        {mostrarZonal && (
-          <Field
-            name="zonalId"
-            component={SelectInput}
-            label="Zonal (opcional)"
-            options={zonales.map((zonal) => ({
-              value: String(zonal.id),
-              label: zonal.nombre,
-            }))}
-          />
-        )}
+        <Field
+          name="zonalId"
+          component={SelectInput}
+          label="Zonal (opcional)"
+          options={zonales.map((zonal) => ({
+            value: String(zonal.id),
+            label: zonal.nombre,
+          }))}
+        />
         <Field
           name="cargo"
           component={TextInput}

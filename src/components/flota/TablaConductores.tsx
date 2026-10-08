@@ -56,7 +56,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Cédula</th>
           <th scope="col">Nombre completo</th>
           <th scope="col">Teléfono</th>
@@ -75,7 +75,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
           <tr>
             <td
               colSpan={11}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {mensajeVacio}
             </td>
@@ -86,9 +86,9 @@ const TablaConductores: FC<TablaConductoresProps> = ({
             return (
             <tr
               key={conductor.id}
-              className={conductor.activo ? "hover:bg-primary/5" : "opacity-60"}
+              className={conductor.activo ? "hover:bg-primary/5" : "text-app-muted"}
             >
-              <td className="px-3 py-1 align-top font-mono text-xs">
+              <td className="px-3 py-1 align-top font-mono">
                 {conductor.cedula}
               </td>
               <td className="px-3 py-1 align-top font-medium">
@@ -111,12 +111,12 @@ const TablaConductores: FC<TablaConductoresProps> = ({
               </td>
               <td className="px-3 py-1 align-top">
                 {conductor.telefono ?? (
-                  <span className="text-xs text-base-content/70">Sin teléfono</span>
+                  <span className="text-xs text-app-muted">Sin teléfono</span>
                 )}
               </td>
               <td className="px-3 py-1 align-top">
                 {conductor.licenciaTipo ?? (
-                  <span className="text-xs text-base-content/70">Sin registrar</span>
+                  <span className="text-xs text-app-muted">Sin registrar</span>
                 )}
               </td>
 
@@ -135,19 +135,19 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 {conductor.sector ? (
                   NOMBRE_SECTOR[conductor.sector]
                 ) : (
-                  <span className="text-xs text-base-content/70">Sin sector</span>
+                  <span className="text-xs text-app-muted">Sin sector</span>
                 )}
               </td>
               <td className="px-3 py-1 align-top">
                 {conductor.tipoContrato ? (
                   NOMBRE_CONTRATO[conductor.tipoContrato]
                 ) : (
-                  <span className="text-xs text-base-content/70">Sin contrato</span>
+                  <span className="text-xs text-app-muted">Sin contrato</span>
                 )}
               </td>
               <td className="px-3 py-1 align-top">
                 {!conductor.parqueaderoAutorizado ? (
-                  <span className="text-xs text-base-content/70">No autorizado</span>
+                  <span className="text-xs text-app-muted">No autorizado</span>
                 ) : faltan.includes("parqueadero") ? (
                   <span className="text-xs">Autorizado, sin acta vigente</span>
                 ) : (
@@ -159,7 +159,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 {conductor.patronRotacion ? (
                   <span className="font-mono text-xs">{conductor.patronRotacion}</span>
                 ) : (
-                  <span className="text-xs text-base-content/70">Sin patrón</span>
+                  <span className="text-xs text-app-muted">Sin patrón</span>
                 )}
               </td>
 

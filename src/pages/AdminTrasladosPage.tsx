@@ -277,7 +277,7 @@ const AdminTrasladosPage = () => {
                   Largo (&gt; {LIMITE_MEDIO_MIN} min)
                 </span>
                 <span className="rounded-md bg-primary/10 px-2 font-semibold">Propio</span>
-                <span className="text-base-content/60">Gris = regla general</span>
+                <span className="text-app-muted">Gris = regla general</span>
               </span>
               <button
                 type="button"
@@ -306,7 +306,7 @@ const AdminTrasladosPage = () => {
           )}
 
           {!cargando && zonales.length === 0 ? (
-            <p className="px-2 py-4 text-sm text-base-content/70">
+            <p className="px-2 py-4 text-sm text-app-muted">
               No hay zonales en el catálogo del cuadro.
             </p>
           ) : (
@@ -327,11 +327,11 @@ const AdminTrasladosPage = () => {
                       <th key={destino.id} scope="col" className="text-center">
                         <span className="flex flex-col">
                           <span>{destino.nombre}</span>
-                          <span className="text-xs font-normal text-base-content/70">
+                          <span className="text-xs font-normal text-app-muted">
                             {nombreSector(destino.sector)}
                           </span>
                           {destino.descripcion && (
-                            <span className="text-xs font-normal text-base-content/60">
+                            <span className="text-xs font-normal text-app-muted">
                               {destino.descripcion}
                             </span>
                           )}
@@ -349,11 +349,11 @@ const AdminTrasladosPage = () => {
                       >
                         <span className="flex flex-col">
                           <span className="font-semibold">{origen.nombre}</span>
-                          <span className="text-xs text-base-content/70">
+                          <span className="text-xs text-app-muted">
                             {nombreSector(origen.sector)}
                           </span>
                           {origen.descripcion && (
-                            <span className="text-xs text-base-content/60">
+                            <span className="text-xs text-app-muted">
                               {origen.descripcion}
                             </span>
                           )}

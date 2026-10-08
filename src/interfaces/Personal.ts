@@ -172,8 +172,8 @@ export interface CrearFuncionario {
   area: AreaPersonal;
   tipoContrato: TipoContrato;
   /**
-   * Zonal de trabajo. Se envía para el personal DMIP (OPERATIVOS/GENERAL/TECNICO), donde el
-   * servidor la exige; para Instrucción no viaja (la fija la matriz de cobertura). 2026-09-21.
+   * Zonal de trabajo, opcional, para todas las áreas (2026-09-21; Instrucción incluida desde el
+   * 2026-10-08). Sin valor no viaja y el servidor conserva la que hubiera.
    */
   zonalId?: number | null;
   /*

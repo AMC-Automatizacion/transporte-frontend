@@ -48,7 +48,7 @@ const ModalConfirmacion = ({
           </svg>
         </div>
         <h3 className="text-lg font-semibold text-base-content">{titulo}</h3>
-        <p className="mt-1 text-sm text-base-content/70">{mensaje}</p>
+        <p className="mt-1 text-sm text-app-muted">{mensaje}</p>
         <div className="mt-6 flex gap-3">
           <button type="button" className="btn btn-outline flex-1" onClick={onCancelar} disabled={procesando}>
             {textoNo}

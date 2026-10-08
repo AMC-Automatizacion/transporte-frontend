@@ -118,7 +118,7 @@ const ModalVehiculo: FC<ModalVehiculoProps> = ({
         <h3 className="mb-1 text-lg font-semibold">
           {vehiculo ? `Editar ${vehiculo.placa}` : "Nuevo vehículo"}
         </h3>
-        <p className="mb-4 text-xs text-base-content/70">
+        <p className="mb-4 text-xs text-app-muted">
           La descripción es lo que distingue dos placas parecidas cuando la DAF
           asigna con prisa. Conviene escribirla.
         </p>

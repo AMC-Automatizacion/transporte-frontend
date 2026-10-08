@@ -275,7 +275,7 @@ const MantenimientoFlotaPage = () => {
               className="label"
               htmlFor="fechaFlota"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Estado de la flota el día
               </span>
             </label>
@@ -355,7 +355,7 @@ const MantenimientoFlotaPage = () => {
                   <tr>
                     <td
                       colSpan={4}
-                      className="px-3 py-6 text-center text-sm text-base-content/70"
+                      className="px-3 py-6 text-center text-sm text-app-muted"
                     >
                       {cargando
                         ? "Cargando la flota…"
@@ -372,7 +372,7 @@ const MantenimientoFlotaPage = () => {
                         vehiculo.id === elegido?.id ? "bg-primary/5" : undefined
                       }
                     >
-                      <td className="px-2 py-1 align-top font-mono text-xs font-semibold">
+                      <td className="px-2 py-1 align-top font-mono font-semibold">
                         {vehiculo.placa}
                       </td>
                       <td className="px-2 py-1 align-top">
@@ -461,7 +461,7 @@ const MantenimientoFlotaPage = () => {
                     <tr>
                       <td
                         colSpan={7}
-                        className="px-3 py-6 text-center text-sm text-base-content/70"
+                        className="px-3 py-6 text-center text-sm text-app-muted"
                       >
                         {cargandoParadas
                           ? "Cargando…"

@@ -140,7 +140,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             </span>
           )}
         </div>
-        <span className="text-xs text-base-content/70">
+        <span className="text-xs text-app-muted">
           Turno: {conductor.turno ? NOMBRE_TURNO[conductor.turno] : "sin turno"}
           {conductor.activado ? " · activado (horas extra)" : ""}
           {conductor.tipoContrato === "NOMBRAMIENTO" ? " · nombramiento" : ""}

@@ -67,7 +67,7 @@ const BandejaTransporte: FC<BandejaTransporteProps> = ({
           <tr>
             <td
               colSpan={7}
-              className="px-2 py-6 text-center text-sm text-base-content/70"
+              className="px-2 py-6 text-center text-sm text-app-muted"
             >
               {mensajeVacio}
             </td>
@@ -80,7 +80,7 @@ const BandejaTransporte: FC<BandejaTransporteProps> = ({
                 operativo.id === seleccionadoId ? "bg-primary/5" : undefined
               }
             >
-              <td className="px-2 py-1 align-top font-mono text-xs font-semibold">
+              <td className="px-2 py-1 align-top font-mono font-semibold">
                 {operativo.identificador}
               </td>
               <td className="px-2 py-1 align-top">

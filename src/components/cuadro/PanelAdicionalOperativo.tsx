@@ -262,7 +262,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
           : "app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6"
       }
     >
-      <p className="text-xs text-base-content/70">
+      <p className="text-xs text-app-muted">
         Se registra en la misma jornada y en el mismo formulario que{" "}
         {origen.identificador}, y con su propia numeración: el identificador lo
         pone el servidor. Los valores llegan copiados del operativo original y
@@ -308,7 +308,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
       {origen.personal.length > 0 && !bloqueado && (
         <div className="flex flex-col gap-2 rounded-md border border-base-300 bg-base-200/40 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-base-content/70">
+            <span className="text-xs text-app-muted">
               {origen.identificador} lleva{" "}
               <strong>
                 {origen.personal.length}{" "}
@@ -340,7 +340,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             </button>
           </div>
 
-          <span className="text-xs text-base-content/70">
+          <span className="text-xs text-app-muted">
             Se hereda a quien sigue elegible (área y disponibilidad). A cada persona
             se le fija su horario abajo, y el cruce lo valida el servidor al
             registrar. Puede quitar a quien no vaya y sumar a quien haga falta en el

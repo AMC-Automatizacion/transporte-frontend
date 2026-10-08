@@ -195,7 +195,7 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                     {subitem.seccion &&
                       subitem.seccion !== visibles[indice - 1]?.seccion && (
                         <li
-                          className="px-3 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-base-content/60"
+                          className="px-3 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-app-label"
                           role="presentation"
                         >
                           {subitem.seccion}

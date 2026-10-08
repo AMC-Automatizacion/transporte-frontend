@@ -221,7 +221,7 @@ const AdminRolesAuthPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Retirar una correspondencia no la borra: se conserva porque explica
             por qué una cuenta dada de alta en su día recibió el rol que recibió.
             Varias filas pueden apuntar al mismo rol del cuadro, si Auth divide

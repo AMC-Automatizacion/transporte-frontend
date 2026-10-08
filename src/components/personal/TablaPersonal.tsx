@@ -53,7 +53,7 @@ type TablaPersonalProps = {
   personal: Funcionario[];
   /**
    * Catálogo de zonales, para mostrar el NOMBRE de la zona que gestiona cada persona
-   * (la ficha guarda solo el `zonalId`). Solo el personal DMIP la lleva; el resto va sin ella.
+   * (la ficha guarda solo el `zonalId`). Cualquier área puede llevarla (Instrucción desde el 2026-10-08).
    */
   zonales: Zonal[];
   /** Ausencias ya consultadas, por funcionario. Ausente = todavía no se sabe. */
@@ -145,7 +145,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
         nombre cambia.
       */}
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col" rowSpan={2}>Cédula</th>
           <th scope="col" rowSpan={2}>Apellidos y nombres</th>
           <th scope="colgroup" colSpan={2}>Área / Zonal</th>
@@ -154,7 +154,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <th scope="col" rowSpan={2}>Estado</th>
           <th scope="col" rowSpan={2}>Acciones</th>
         </tr>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Área</th>
           <th scope="col">Zonal</th>
           <th scope="col">Teléfono</th>
@@ -166,7 +166,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
           <tr>
             <td
               colSpan={9}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {mensajeVacio}
             </td>
@@ -187,13 +187,13 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       : "hover:bg-primary/5"
                 }
               >
-                <td className="px-3 py-1 align-top font-mono text-xs">
+                <td className="px-3 py-1 align-top font-mono">
                   {funcionario.cedula}
                 </td>
                 <td className="px-3 py-1 align-top font-medium">
                   {nombreCompleto(funcionario)}
                   {funcionario.cargo && (
-                    <span className="block text-xs font-normal text-base-content/70">
+                    <span className="block text-xs font-normal text-app-muted">
                       {funcionario.cargo}
                     </span>
                   )}
@@ -225,11 +225,11 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                 <td className="px-3 py-1 align-top">
                   <div className="flex flex-col gap-0.5">
                     <span>
-                      <span className="text-xs text-base-content/60">Inst.: </span>
+                      <span className="text-xs text-app-muted">Inst.: </span>
                       {funcionario.correoInstitucional ?? "—"}
                     </span>
                     <span>
-                      <span className="text-xs text-base-content/60">Pers.: </span>
+                      <span className="text-xs text-app-muted">Pers.: </span>
                       {funcionario.correoPersonal ?? "—"}
                     </span>
                   </div>

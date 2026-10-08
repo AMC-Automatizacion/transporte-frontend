@@ -397,7 +397,7 @@ const SelectorTokens = <T extends OpcionToken>({
       }
     >
       {disponibles.length === 0 && !mostrarCrearLibre && (
-        <li className="p-2 text-center text-sm italic text-base-content/70">
+        <li className="p-2 text-center text-sm italic text-app-muted">
           {opciones.length === seleccionadas.length
             ? "No queda ninguna por elegir."
             : "Ninguna coincide con la búsqueda."}
@@ -458,7 +458,7 @@ const SelectorTokens = <T extends OpcionToken>({
         className="label"
         htmlFor={id}
       >
-        <span className="label-text font-medium">
+        <span className="label-text">
           {etiqueta}
           {obligatorio && <span className="text-error ml-1">*</span>}
         </span>

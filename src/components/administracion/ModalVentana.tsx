@@ -12,9 +12,13 @@
  *
  * Por eso el modal muestra, junto a los campos, **lo que el funcionario leerá** cuando su
  * ventana esté cerrada («Así lo verá el funcionario»), con los marcadores `{cierre}` y
- * `{apertura}` ya resueltos. Y avisa si el mensaje dice una hora fija que no es la de la
- * ventana: el defecto de siempre era mover la hora y dejar el texto atrás.
+ * `{apertura}` ya resueltos, para que el administrador vea el texto antes de guardarlo.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * SOLO SE VALIDA ESTA VENTANA (2026-10-08). La pantalla solo parametriza; la coherencia entre
+ * ventanas la aplica el sistema en ejecución. Se retiraron la ayuda RN-56 de la DAF («debe
+ * empezar cuando cierra el registro…») y el aviso «El mensaje dice … pero la hora de cierre es …»
+ * con su botón «Usar {cierre}». Los marcadores y la vista previa se quedan.
  *
  * REDISEÑO DEL 2026-10-07. Es el `MarcoModal` de todos los modales (mismo velo, misma animación),
  * con una cabecera propia fija —reloj, título, rol legible y aspa— y el pie de acción fijo:
@@ -48,9 +52,7 @@ import { esquemaVentana } from "../../config/validationSchemas.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
 import {
   comoHoraInstitucional,
-  detectarHoraInconsistente,
   resolverMensajeVentana,
-  usarMarcadorCierre,
 } from "../../utils/mensajeVentana.util.ts";
 import {
   AYUDA_TIPO_VENTANA,
@@ -66,7 +68,7 @@ const ID_TITULO = "titulo-ventana-carga";
 /** Etiqueta de campo: 14 px, semibold y del color del texto principal (ajuste del 2026-10-07). */
 const CLASE_ETIQUETA = "label-text text-sm font-semibold text-base-content";
 /** Ayuda de campo: 12 px, gris, interlineado normal, en un solo bloque. */
-const CLASE_AYUDA = "text-xs leading-normal text-base-content/70";
+const CLASE_AYUDA = "text-xs leading-normal text-app-muted";
 
 /** La zona en que se evalúan todas las ventanas. La UI no convierte a UTC. */
 const ZONA = "America/Guayaquil";
@@ -84,11 +86,6 @@ type ValoresVentana = {
  */
 type ModalVentanaProps = {
   ventana: VentanaCarga | null;
-  /**
-   * Último cierre del registro de operativos (HH:MM), para la ayuda de la ventana de la DAF:
-   * RN-56 exige que la de transporte empiece entonces o después (2026-10-06).
-   */
-  cierreRegistro?: string | null;
   guardando: boolean;
   /** Rechazo del servidor. Se muestra tal cual. */
   aviso: string | null;
@@ -123,7 +120,6 @@ const comoCambios = (valores: ValoresVentana): ActualizarVentana => {
 
 const ModalVentana: FC<ModalVentanaProps> = ({
   ventana,
-  cierreRegistro = null,
   guardando,
   aviso,
   onGuardar,
@@ -200,14 +196,6 @@ const ModalVentana: FC<ModalVentanaProps> = ({
           values.mensajeCierre !== iniciales.mensajeCierre &&
           errors.mensajeCierre;
 
-        const inconsistente = sinRestriccion
-          ? null
-          : detectarHoraInconsistente(
-              values.mensajeCierre,
-              values.horaApertura || null,
-              values.horaCierre || null,
-            );
-
         const vistaPrevia = resolverMensajeVentana(
           values.mensajeCierre.trim(),
           values.horaApertura || null,
@@ -224,7 +212,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 Editar ventana de carga
               </h3>
               <p
-                className="truncate text-sm text-base-content/70"
+                className="truncate text-sm text-app-muted"
                 title={`${nombreDe(ventana.rol)} · Hora local ${ZONA}`}
               >
                 {nombreDe(ventana.rol)} · Hora local {ZONA}
@@ -270,7 +258,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
           </div>
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-base-content/70" role="status">
+            <span className="text-xs text-app-muted" role="status">
               {dirty ? "Cambios sin guardar" : "Sin cambios"}
             </span>
             <div className="flex gap-2">
@@ -406,13 +394,6 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                     {sinRestriccion
                       ? "Sin restricción: no se usan horas."
                       : ayudaDeHoras(values.horaApertura, values.horaCierre)}
-                    {/* RN-56 · la DAF empieza cuando cierra el registro de operativos, o después. */}
-                    {ventana.rol === "DAF" && cierreRegistro && !sinRestriccion && (
-                      <>
-                        {" "}Debe empezar cuando cierra el registro de operativos (
-                        {comoHoraInstitucional(cierreRegistro)}) o después.
-                      </>
-                    )}
                   </span>
                 )}
               </div>
@@ -452,44 +433,11 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                     {"{apertura}"} para que la hora se actualice sola.
                   </span>
                 )}
-
-                {/* d) HORA FIJA QUE NO ES LA DE LA VENTANA. */}
-                {inconsistente && values.horaCierre && (
-                  <div
-                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning bg-warning/15 p-3 text-sm text-base-content"
-                    role="alert"
-                  >
-                    <span className="min-w-0 leading-normal">
-                      {/*
-                        CONTRASTE (2026-10-07). En el tema claro `warning-content` es BLANCO: sobre el
-                        fondo ámbar claro no se leía. El texto va en `base-content` (oscuro en el tema
-                        claro, claro en el oscuro: ≥ 4.5:1 en los dos) y el ámbar queda en el icono.
-                      */}
-                      <span className="text-warning" aria-hidden="true">
-                        ⚠{" "}
-                      </span>
-                      El mensaje dice <strong>{inconsistente.texto}</strong> pero la hora de cierre
-                      es <strong>{comoHoraInstitucional(values.horaCierre)}</strong>.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm whitespace-nowrap border-warning bg-base-100 text-base-content"
-                      onClick={() =>
-                        void setFieldValue(
-                          "mensajeCierre",
-                          usarMarcadorCierre(values.mensajeCierre, inconsistente.texto),
-                        )
-                      }
-                    >
-                      Usar {"{cierre}"}
-                    </button>
-                  </div>
-                )}
               </div>
 
-              {/* e) ASÍ LO VERÁ EL FUNCIONARIO · el mismo aviso que ve en P-01. */}
+              {/* d) ASÍ LO VERÁ EL FUNCIONARIO · el mismo aviso que ve en P-01. */}
               <div className="flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase text-base-content/70">
+                <p className="text-xs font-semibold uppercase text-app-label">
                   Así lo verá el funcionario
                 </p>
                 <div
@@ -497,7 +445,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                   aria-live="polite"
                 >
                   {sinRestriccion ? (
-                    <p className="text-sm text-base-content/70">
+                    <p className="text-sm text-app-muted">
                       Sin restricción: no se muestra mensaje.
                     </p>
                   ) : (
@@ -508,7 +456,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 </div>
               </div>
 
-              {/* f) VENTANA VIGENTE · otra forma de decir el tipo (ver la cabecera del archivo). */}
+              {/* e) VENTANA VIGENTE · otra forma de decir el tipo (ver la cabecera del archivo). */}
               <label className="flex cursor-pointer items-start gap-3" htmlFor="ventana-vigente">
                 <input
                   id="ventana-vigente"

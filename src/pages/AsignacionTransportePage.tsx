@@ -417,7 +417,7 @@ const AsignacionTransportePage = () => {
               className="label"
               htmlFor="fechaCuadro"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Fecha de la jornada
               </span>
             </label>
@@ -631,7 +631,7 @@ const AsignacionTransportePage = () => {
                   setPagina(0);
                 }}
               />
-              <span className="label-text text-xs">
+              <span className="text-app-label text-xs">
                 Ver también los ya resueltos
               </span>
             </label>

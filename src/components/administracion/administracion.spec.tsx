@@ -373,7 +373,8 @@ describe("las ventanas · «sin restricción» no es «sin datos»", () => {
 
     expect(within(filas[1]).getByText("Vigente")).toHaveClass("badge-success");
     expect(within(filas[2]).getByText("Inactiva")).toHaveClass("badge-ghost");
-    expect(filas[2].className).not.toContain("opacity-60");
+    // Sin opacidad sobre el texto (docs/estilos.md): la fila inactiva usa text-app-muted.
+    expect(filas[2].className).not.toMatch(/(?:^| )opacity-(?!0(?: |$)|100(?: |$))[0-9]/);
   });
 
   it("no hay botón de agregar ni de eliminar: hay una ventana por rol", () => {
@@ -410,7 +411,7 @@ describe("las ventanas · la columna Mensaje", () => {
     expect(screen.queryByText(/no coincide con la hora de cierre/)).toBeNull();
   });
 
-  it("avisa si el mensaje guardado dice una hora que no es la de cierre", () => {
+  it("ya no marca un mensaje con una hora fija distinta del cierre (2026-10-08)", () => {
     render(
       <TablaVentanas
         nombreDe={(rol) => rol}
@@ -421,8 +422,7 @@ describe("las ventanas · la columna Mensaje", () => {
       />,
     );
 
-    expect(
-      screen.getByText("⚠ El mensaje no coincide con la hora de cierre"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Cerró a las 18H25. Vuelve mañana.")).toBeInTheDocument();
+    expect(screen.queryByText(/no coincide con la hora de cierre/)).toBeNull();
   });
 });

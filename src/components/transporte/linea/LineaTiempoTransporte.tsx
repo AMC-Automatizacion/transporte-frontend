@@ -399,7 +399,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
   // SIN OPERATIVOS NO HAY LÍNEA DE TIEMPO (2026-10-06): una grilla vacía de conductores no dice
   // nada. Se muestra el estado vacío con lo que hace falta para que lleguen.
   const estadoVacio = (
-    <p className="py-6 text-center text-sm text-base-content/70" role="status">
+    <p className="py-6 text-center text-sm text-app-muted" role="status">
       Cuando el cuadro del {diaMes(fecha)} esté aprobado, aquí verá los operativos para
       asignar.
     </p>
@@ -496,7 +496,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
             checked={activarLibres}
             onChange={(e) => setActivarLibres(e.target.checked)}
           />
-          <span className="label-text text-xs">Activar libres</span>
+          <span className="text-app-label text-xs">Activar libres</span>
         </label>
         <label className="label cursor-pointer gap-2">
           <input
@@ -505,7 +505,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
             checked={compartirCarro}
             onChange={(e) => setCompartirCarro(e.target.checked)}
           />
-          <span className="label-text text-xs">Compartir carro</span>
+          <span className="text-app-label text-xs">Compartir carro</span>
         </label>
         <button
           type="button"
@@ -556,7 +556,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
               Libres del día ({libres.length})
             </h3>
             {libres.length === 0 ? (
-              <p className="text-xs text-base-content/70">No hay conductores libres.</p>
+              <p className="text-xs text-app-muted">No hay conductores libres.</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {libres.map((c) => (
@@ -628,8 +628,8 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
           <div className="overflow-x-auto">
             <div className="min-w-[40rem]">
               <div className="grid grid-cols-1 md:grid-cols-[16rem_1fr]">
-                <span className="text-xs text-base-content/60">Conductor</span>
-                <div className="relative h-5 text-xs text-base-content/60" aria-hidden="true">
+                <span className="text-xs text-app-muted">Conductor</span>
+                <div className="relative h-5 text-xs text-app-muted" aria-hidden="true">
                   {marcas.map((marca) => (
                     <span
                       key={marca.minuto}
@@ -643,7 +643,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
               </div>
               <ul className="flex flex-col">
                 {activos.length === 0 && (
-                  <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-base-content/70">
+                  <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-app-muted">
                     <span>Ningún conductor tiene turno el {diaMes(fecha)}.</span>
                     <Link
                       to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
@@ -809,7 +809,7 @@ const LineaTiempoTransporte: FC<LineaTiempoTransporteProps> = ({
         />
       )}
 
-      <p className="text-xs text-base-content/60">
+      <p className="text-xs text-app-muted">
         La hoja de ruta es el insumo de la orden de movilización: la orden de movilización
         oficial y su número se emiten en el sistema de órdenes de movilización.
       </p>

@@ -113,7 +113,7 @@ export interface ConfigMatriz {
    *   · `copiarMesAnterior`: con el mes vacío, el estado vacío ofrece «Copiar mes anterior»,
    *     «Aplicar patrón» y «Continuar rotación» (no hay importación de Excel: se carga aquí).
    *   · `avisoSinTurnoCompacto`: el aviso «N sin turno» va en una línea, no como alerta.
-   *   · `cerosAtenuados`: los ceros del pie se pintan en gris (`text-base-content/40`).
+   *   · `cerosAtenuados`: los ceros del pie se pintan en gris (`text-app-muted`).
    *   · `subtotalCompacto`: el subtotal del grupo se lee «D1 · N2» (solo lo distinto de cero) y,
    *     sin nadie, «—» en gris; Instrucción conserva «1/2».
    *   · `exportarPublicado`: «Exportar» es un menú Excel / PDF y solo se habilita con el mes
@@ -203,7 +203,7 @@ export const CONFIG_INSTRUCCION: ConfigMatriz = {
       valor: "PERMISO",
       letra: "P",
       nombre: "Permiso",
-      clase: "bg-base-200 text-base-content/70",
+      clase: "bg-base-200 text-app-muted",
       leyenda: "P Permiso",
     },
   ],

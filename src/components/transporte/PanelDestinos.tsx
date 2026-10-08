@@ -84,7 +84,7 @@ const PanelDestinos: FC<PanelDestinosProps> = ({
         desplegable con una sola opción inútil.
       */}
       {ubicaciones.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-base-content/70">
+        <p className="px-3 py-6 text-center text-sm text-app-muted">
           Todavía no hay garajes registrados. El administrador debe
           cargarlas desde «Conductores y vehículos» antes de poder declarar dónde
           queda cada vehículo.
@@ -104,7 +104,7 @@ const PanelDestinos: FC<PanelDestinosProps> = ({
                 <tr>
                   <td
                     colSpan={3}
-                    className="px-3 py-6 text-center text-sm text-base-content/70"
+                    className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     No hay vehículos registrados en la flota.
                   </td>
@@ -120,7 +120,7 @@ const PanelDestinos: FC<PanelDestinosProps> = ({
 
                   return (
                     <tr key={vehiculo.id}>
-                      <td className="px-2 py-1 align-top font-mono text-xs font-semibold">
+                      <td className="px-2 py-1 align-top font-mono font-semibold">
                         {vehiculo.placa}
                       </td>
                       {/* Regla 6: el estado se lee, no se deduce de un color. */}

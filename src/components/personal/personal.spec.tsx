@@ -142,7 +142,7 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
     const fila = screen.getAllByRole("row")[2];
 
     // Ya no se atenúa la fila (era una señal solo visual); el estado va en el chip.
-    expect(fila.className).not.toContain("opacity-60");
+    expect(fila.className).not.toMatch(/(?:^| )opacity-(?!0(?: |$)|100(?: |$))[0-9]/);
     expect(within(fila).getByText("Inactivo")).toBeInTheDocument();
   });
 

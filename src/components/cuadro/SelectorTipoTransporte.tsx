@@ -207,10 +207,10 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
   return (
     <div className="flex flex-col">
       <div className="label flex-wrap whitespace-normal">
-        <span id={idEtiqueta} className="label-text min-w-0 font-medium">
+        <span id={idEtiqueta} className="label-text min-w-0">
           Transporte requerido<span className="text-error ml-1">*</span>
           {sugerencia && (
-            <span className="ml-1 text-xs font-normal text-base-content/70">{sugerencia}</span>
+            <span className="ml-1 text-xs font-normal text-app-muted">{sugerencia}</span>
           )}
         </span>
         <button
@@ -253,7 +253,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
       {/* (c) La explicación de lo elegido, siempre visible. Propios medios, en neutro. */}
       <p
         id={idLinea}
-        className={`mt-1 text-xs ${esPropiosMedios ? "text-base-content/70" : "text-base-content"}`}
+        className={`mt-1 text-xs ${esPropiosMedios ? "text-app-muted" : "text-base-content"}`}
       >
         {elegida.descripcion}
       </p>
@@ -334,7 +334,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
                   >
                     <span className="font-semibold">{opcion.nombre}</span>
                     {actual && <span className="ml-1 text-xs">· opción actual</span>}
-                    <span className="block text-xs text-base-content/80">{opcion.descripcion}</span>
+                    <span className="block text-xs text-app-muted">{opcion.descripcion}</span>
                   </li>
                 );
               })}

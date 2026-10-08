@@ -2072,7 +2072,7 @@ const CuadroRegistroPage = () => {
 
               {/* Caso 6 del plan: el aviso del condicionante nocturno. */}
               {formularioElegido.condicionanteNocturno && (
-                <p className="text-xs text-base-content/70">
+                <p className="text-xs text-app-muted">
                   Este formulario exige conductor obligatorio si el horario entra
                   en la franja nocturna. La DAF lo asignará antes del cierre.
                 </p>
@@ -2580,7 +2580,7 @@ const CuadroRegistroPage = () => {
               className={`mr-auto text-xs ${
                 hayCambiosPendientesCajon
                   ? "text-warning"
-                  : "text-base-content/70"
+                  : "text-app-muted"
               }`}
             >
               {hayCambiosPendientesCajon

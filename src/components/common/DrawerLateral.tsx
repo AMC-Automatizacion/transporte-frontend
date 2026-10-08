@@ -96,7 +96,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-base-300 px-6 py-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             {antetitulo && (
-              <p className="text-xs font-semibold uppercase text-base-content/70">
+              <p className="text-xs font-semibold uppercase text-app-label">
                 {antetitulo}
               </p>
             )}
@@ -107,7 +107,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
               {titulo}
             </h2>
             {subtitulo && (
-              <p className="text-sm text-base-content/70">{subtitulo}</p>
+              <p className="text-sm text-app-muted">{subtitulo}</p>
             )}
           </div>
 

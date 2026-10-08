@@ -635,7 +635,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const detalleCandidato = (persona: PersonaElegible) => (
     <>
       <span className="text-sm font-medium">{nombreDePersona(persona)}</span>
-      <span className="text-xs text-base-content/70">
+      <span className="text-xs text-app-muted">
         {NOMBRE_AREA[persona.area]}
         {persona.cargo ? ` · ${persona.cargo}` : ""}
       </span>
@@ -698,7 +698,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           className="label"
           htmlFor="busquedaPersonal"
         >
-          <span className="label-text font-medium">
+          <span className="label-text">
             Personal asignado
             {/*
               MISMO ASTERISCO QUE `CampoEnvoltura`, hasta en el `aria-hidden`: es un signo
@@ -773,7 +773,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           onCerrar={cerrarReparto}
           pie={
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-base-content/70">
+              <span className="text-xs text-app-muted">
                 {idsAgregados.length > 0
                   ? `${idsAgregados.length} agregados al formulario · sin registrar`
                   : "Aún no agrega personal"}
@@ -820,12 +820,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           {guardadoInmediato ? (
             <p
               role="status"
-              className="text-xs text-base-content/80"
+              className="text-xs text-app-muted"
             >
               Se guarda al instante: no necesita pulsar «Guardar cambios».
             </p>
           ) : horarioInline ? (
-            <p className="text-xs text-base-content/70">
+            <p className="text-xs text-app-muted">
               Borrador: el personal se registra al pulsar «Registrar operativo».
             </p>
           ) : null}
@@ -938,12 +938,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           <div
             className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2 px-1`}
           >
-            <span className="label-text font-medium">Persona</span>
-            <span className="label-text font-medium">
+            <span className="label-text">Persona</span>
+            <span className="label-text">
               Horario<span className="text-error ml-1">*</span>
             </span>
             {conCantidad && (
-              <span className="label-text font-medium">
+              <span className="label-text">
                 Cantidad de operativos
               </span>
             )}
@@ -1012,7 +1012,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 />
                 <span
                   aria-hidden="true"
-                  className="text-sm text-base-content/70"
+                  className="text-sm text-app-muted"
                 >
                   a
                 </span>
@@ -1184,7 +1184,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           {persona.nombre}
                         </span>
                         {info && (
-                          <span className="text-xs text-base-content/70">
+                          <span className="text-xs text-app-muted">
                             {NOMBRE_AREA[info.area]}
                             {info.cargo ? ` · ${info.cargo}` : ""}
                           </span>
@@ -1208,7 +1208,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           !editandoTurno &&
                           persona.horaInicio &&
                           persona.horaFin && (
-                            <span className="text-xs text-base-content/70">
+                            <span className="text-xs text-app-muted">
                               Turno {persona.horaInicio} a {persona.horaFin}
                             </span>
                           )}
@@ -1259,7 +1259,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         />
                         <span
                           aria-hidden="true"
-                          className="text-sm text-base-content/70"
+                          className="text-sm text-app-muted"
                         >
                           a
                         </span>
@@ -1574,13 +1574,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       */}
       <div className="rounded-box border border-base-300">
         {cargando && (
-          <p className="px-3 py-2 text-sm text-base-content/70">
+          <p className="px-3 py-2 text-sm text-app-muted">
             Consultando personal disponible…
           </p>
         )}
 
         {!cargando && visibles.length === 0 && (
-          <p className="px-3 py-2 text-sm text-base-content/70">
+          <p className="px-3 py-2 text-sm text-app-muted">
             No hay personal que coincida con la búsqueda.
           </p>
         )}
@@ -1615,7 +1615,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       {nombreDePersona(persona)}
                     </p>
                     {(!unaSolaUnidad || persona.cargo) && (
-                      <p className="text-xs text-base-content/70">
+                      <p className="text-xs text-app-muted">
                         {unaSolaUnidad
                           ? persona.cargo
                           : `${NOMBRE_AREA[persona.area]}${
@@ -1711,7 +1711,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         por fila, no con Enter sobre el buscador. P-01 conserva el pie con su «X de Y» y su pista.
       */}
       {!cargando && !listaCompacta && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/70">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-app-muted">
           <span>
             {visibles.length} de {candidatos.length} efectivos
           </span>

@@ -157,7 +157,7 @@ describe("SelectorTipoTransporte · el combo", () => {
     // Propios medios en estilo neutro.
     expect(
       screen.getByText("No se solicita vehículo a la DAF. Si necesita transporte, elija otra opción."),
-    ).toHaveClass("text-base-content/70");
+    ).toHaveClass("text-app-muted");
   });
 });
 

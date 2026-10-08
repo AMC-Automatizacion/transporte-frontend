@@ -128,7 +128,7 @@ const CamposFormulario: FC<{
 
       <div className="app-modules-modal-field form-control w-full">
         <label className="label">
-          <span className="app-modules-modal-label label-text font-medium">
+          <span className="app-modules-modal-label label-text">
             Color
             <span className="text-error ml-1" aria-hidden="true">
               *
@@ -169,7 +169,7 @@ const CamposFormulario: FC<{
           })}
         </div>
         {values.colorNombre && (
-          <span className="mt-1 text-xs text-base-content/70">
+          <span className="mt-1 text-xs text-app-muted">
             Color elegido: {values.colorNombre}
           </span>
         )}
@@ -226,7 +226,7 @@ const CamposFormulario: FC<{
 
       <div className="app-modules-modal-field form-control w-full">
         <label className="label">
-          <span className="app-modules-modal-label label-text font-medium">
+          <span className="app-modules-modal-label label-text">
             Áreas de personal
             <span className="text-error ml-1" aria-hidden="true">
               *
@@ -260,7 +260,7 @@ const CamposFormulario: FC<{
 
       <div className="app-modules-modal-field form-control w-full">
         <label className="label">
-          <span className="app-modules-modal-label label-text font-medium">
+          <span className="app-modules-modal-label label-text">
             Comportamiento
           </span>
         </label>

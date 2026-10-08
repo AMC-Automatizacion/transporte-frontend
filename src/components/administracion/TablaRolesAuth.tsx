@@ -46,7 +46,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Id en Auth</th>
           <th scope="col">Nombre en Auth</th>
           <th scope="col">Rol del cuadro</th>
@@ -59,7 +59,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
           <tr>
             <td
               colSpan={5}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {cargando
                 ? "Cargando la correspondencia…"
@@ -70,7 +70,7 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
           roles.map((rol) => (
             <tr
               key={rol.idAuth}
-              className={rol.activo ? "hover:bg-primary/5" : "opacity-60"}
+              className={rol.activo ? "hover:bg-primary/5" : "text-app-muted"}
             >
               <td className="px-3 py-2 align-top font-mono text-sm">
                 {rol.idAuth}

@@ -166,7 +166,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
         <h3 className="mb-1 text-lg font-semibold">
           {esAlta ? "Nuevo conductor" : `Editar a ${conductor.nombreCompleto}`}
         </h3>
-        <p className="mb-4 text-xs text-base-content/70">
+        <p className="mb-4 text-xs text-app-muted">
           Los conductores no son funcionarios del cuadro: viven en su propio
           maestro y solo la DAF los asigna, en P-03.
         </p>
@@ -269,7 +269,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
                     })),
                   ]}
                 />
-                <span className="text-xs text-base-content/70">
+                <span className="text-xs text-app-muted">
                   De aquí sale la placa que la DAF propone al elegir a este
                   conductor, y es la única vía por la que llega a conocer un
                   vehículo: uno que no sea habitual de nadie no podrá asignarlo.
@@ -340,7 +340,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
                   label="Patrón de rotación"
                   placeholder="DDDDDLL"
                 />
-                <span className="text-xs text-base-content/70">
+                <span className="text-xs text-app-muted">
                   De 2 a 14 letras que se repiten: D día, N noche, E ECU noche, L
                   libre, A administrativo. La propuesta del mes lo sigue.
                 </span>
@@ -353,11 +353,11 @@ const ModalConductor: FC<ModalConductorProps> = ({
                     name="parqueaderoAutorizado"
                     className="checkbox checkbox-sm"
                   />
-                  <span className="label-text font-medium">
+                  <span className="label-text">
                     Tiene parqueadero autorizado
                   </span>
                 </label>
-                <span className="text-xs text-base-content/70">
+                <span className="text-xs text-app-muted">
                   Quien lo tiene puede llevarse el vehículo a casa al terminar la
                   jornada, y al día siguiente le corresponde el mismo. Sin él, el
                   vehículo debe quedar en una zonal.
@@ -408,7 +408,7 @@ const ModalConductor: FC<ModalConductorProps> = ({
             </div>
 
             {/* Regla 6: el efecto de un dato ausente se escribe, no se deduce. */}
-            <p className="text-xs text-base-content/70">
+            <p className="text-xs text-app-muted">
               Sin tipo de contrato registrado, la regla que impide conducir de
               noche a quien es de nombramiento <strong>no se aplica</strong> a
               este conductor.

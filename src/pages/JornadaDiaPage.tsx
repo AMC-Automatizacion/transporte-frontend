@@ -207,7 +207,7 @@ const JornadaDiaPage = () => {
               className="label"
               htmlFor="fechaJornada"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Fecha del cuadro
               </span>
             </label>
@@ -351,7 +351,7 @@ const JornadaDiaPage = () => {
           />
 
           {/* Regla 6: la leyenda traduce a palabras lo que el color señala. */}
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Las celdas en Amarillo de Alerta indican asignación logística
             pendiente; el borde marcado señala un vehículo obligatorio sin
             conductor. Todas llevan el motivo en el texto emergente. Aquí solo

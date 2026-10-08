@@ -800,7 +800,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-base-content/70" role="status">
+            <span className="text-xs text-app-muted" role="status">
               {guardado === "guardando"
                 ? "Guardando…"
                 : guardado === "guardado"
@@ -847,7 +847,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                   ))}
                 </span>
                 {exportarBloqueado && (
-                  <span className="text-xs text-base-content/70">
+                  <span className="text-xs text-app-muted">
                     Publique el mes para exportar el reporte
                   </span>
                 )}
@@ -882,7 +882,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           <span>{config.banner}</span>
         </div>
         {config.nota && (
-          <p className="text-xs text-base-content/70">{config.nota}</p>
+          <p className="text-xs text-app-muted">{config.nota}</p>
         )}
 
         {/*
@@ -930,7 +930,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           resumenVacios &&
           resumenVacios.personas > 0 && (
             <p
-              className="flex flex-wrap items-center gap-2 text-xs text-base-content/70"
+              className="flex flex-wrap items-center gap-2 text-xs text-app-muted"
               role="status"
             >
               <span>
@@ -1141,7 +1141,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         )}
 
         {/* Leyenda: el color apoya; la letra y este rótulo son la información (regla 6). */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-base-content/70">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
           {LEYENDA.map((elemento) => (
             <span key={elemento.estado} className="flex items-center gap-1">
               <span
@@ -1155,11 +1155,11 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         </div>
 
         {cargando ? (
-          <p className="py-6 text-center text-sm text-base-content/70">
+          <p className="py-6 text-center text-sm text-app-muted">
             {config.cargando}
           </p>
         ) : !matriz || personas === 0 ? (
-          <p className="py-6 text-center text-sm text-base-content/70">
+          <p className="py-6 text-center text-sm text-app-muted">
             {config.vacio}
           </p>
         ) : (
@@ -1255,7 +1255,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                               // solo «Sin turno» del pie se resalta. Instrucción conserva su aviso.
                               suma === 0
                                 ? config.cerosAtenuados
-                                  ? "text-base-content/40"
+                                  ? "text-app-muted"
                                   : "bg-warning/20 text-warning"
                                 : ""
                             }`}
@@ -1296,12 +1296,12 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                                     {persona.nombre}
                                   </span>
                                   {denominacion && (
-                                    <span className="text-xs text-base-content/70">
+                                    <span className="text-xs text-app-muted">
                                       {denominacion}
                                     </span>
                                   )}
                                   {cargoDistinto && (
-                                    <span className="text-xs text-base-content/60">
+                                    <span className="text-xs text-app-muted">
                                       {cargoDistinto}
                                     </span>
                                   )}
@@ -1414,7 +1414,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                             (clave === "sinTurno" && total.sinTurno > 0) || bajo
                               ? "text-warning font-semibold"
                               : config.cerosAtenuados && valor(total) === 0
-                                ? "text-base-content/40"
+                                ? "text-app-muted"
                                 : ""
                           }`}
                           data-total={`${clave}-${dias[c]}`}

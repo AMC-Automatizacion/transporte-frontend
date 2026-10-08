@@ -117,7 +117,7 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
       pie={pie}
     >
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Propone el turno de cada celda vacía siguiendo el ciclo de cada fila
           en las semanas anteriores. No toca lo ya planificado ni las
           ausencias.
@@ -128,7 +128,7 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
           </div>
         )}
         {!error && cambios === null && (
-          <p className="text-xs text-base-content/70" role="status">
+          <p className="text-xs text-app-muted" role="status">
             Calculando la rotación…
           </p>
         )}

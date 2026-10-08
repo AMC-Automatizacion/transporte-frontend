@@ -116,7 +116,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
           />
           {termino !== "" && (
             <span
-              className="text-xs text-base-content/70"
+              className="text-xs text-app-muted"
               role="status"
             >
               {visibles.length} de {filas.length}
@@ -133,7 +133,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
         */}
         <table className="app-data-table table table-sm table-zebra">
           <thead>
-            <tr className="text-xs uppercase tracking-wider text-base-content/70">
+            <tr className="text-xs uppercase tracking-wider text-app-label">
               {columnas.map((columna) => (
                 <th
                   key={columna.titulo}
@@ -150,7 +150,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
               <tr>
                 <td
                   colSpan={columnas.length + 1}
-                  className="px-3 py-6 text-center text-sm text-base-content/70"
+                  className="px-3 py-6 text-center text-sm text-app-muted"
                 >
                   {cargando
                     ? "Cargando el catálogo…"
@@ -173,7 +173,7 @@ const TablaCatalogo = <T extends FilaCatalogo>({
                         // La fila desactivada se atenúa —pero NO solo con color: la
                         // primera celda lleva el distintivo «inactivo» en palabras
                         // (regla 6)—.
-                        className={`px-3 align-top${desactivada ? " opacity-55" : ""}`}
+                        className={`px-3 align-top${desactivada ? " text-app-muted" : ""}`}
                       >
                         {columna.valor(fila)}
                         {indice === 0 && desactivada && (

@@ -132,7 +132,7 @@ export const CampoEnvoltura: React.FC<EnvolturaProps> = ({
       className="label"
       htmlFor={id}
     >
-      <span className="app-modules-modal-label label-text font-medium">
+      <span className="app-modules-modal-label label-text">
         {label}
         {required && (
           <span
@@ -420,7 +420,7 @@ export const CheckboxInput: React.FC<CheckboxInputProps> = ({
         checked={Boolean(field.value)}
         className="checkbox checkbox-primary"
       />
-      <span className="label-text font-semibold ml-2">{label}</span>
+      <span className="label-text ml-2">{label}</span>
     </label>
   </div>
 );
@@ -442,7 +442,7 @@ export const RatioInput: React.FC<RatioInputProps> = ({
         checked={field.value === value}
         className="radio radio-primary"
       />
-      <span className="label-text font-semibold ml-2">{label}</span>
+      <span className="label-text ml-2">{label}</span>
     </label>
   </div>
 );

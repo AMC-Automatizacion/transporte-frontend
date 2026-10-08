@@ -3,12 +3,14 @@
  * Módulo: Cuadro de Colores
  * Feature: Ventanas y parámetros
  * Archivo: mensajeVentana.util.ts
- * Responsabilidad: Resolver los marcadores del mensaje de una ventana y detectar horas fijas.
+ * Responsabilidad: Resolver los marcadores del mensaje de una ventana.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-07
  *
- * COPIA DEL SERVIDOR (`common/auth/application/mensaje-ventana.ts`), con las MISMAS pruebas. El
- * modal «Editar ventana de carga» las necesita en vivo, mientras se escribe, sin ir al servidor.
+ * COPIA DEL SERVIDOR (`common/auth/application/mensaje-ventana.ts`) de `resolverMensajeVentana`.
+ * El modal «Editar ventana de carga» la necesita en vivo, mientras se escribe, sin ir al servidor.
+ * La detección de horas fijas que no coinciden (aviso «Usar {cierre}») se retiró de la pantalla el
+ * 2026-10-08; el servidor la sigue usando en ejecución para el mensaje del funcionario.
  * La autoridad sigue siendo el servidor: lo que el funcionario lee lo resuelve él.
  *
  * `{cierre}` y `{apertura}` se reemplazan por la hora configurada en formato institucional
@@ -22,10 +24,6 @@ export const MARCADOR_APERTURA = "{apertura}";
 
 /** Apertura vacía = se puede cargar desde el inicio del día. */
 const INICIO_DEL_DIA = "00:00";
-
-/** Una hora escrita en el texto: «18H25», «18h25» o «18:25» (con o sin cero inicial). */
-const PATRON_HORA_FIJA =
-  /(?<![0-9])((?:[01]?[0-9]|2[0-3]))[Hh:]([0-5][0-9])(?![0-9])/g;
 
 /** `19:25` → `19H25`, el formato de lectura del cuadro. */
 export const comoHoraInstitucional = (hora: string): string =>
@@ -50,35 +48,3 @@ export const resolverMensajeVentana = (
     .split(MARCADOR_APERTURA)
     .join(textoApertura);
 };
-
-/** Una hora fija del mensaje que no coincide con la ventana. */
-export interface HoraInconsistente {
-  /** Tal como está escrita en el mensaje («18H25», «18:25»). */
-  texto: string;
-  /** Normalizada a `HH:MM`. */
-  hora: string;
-}
-
-/**
- * La PRIMERA hora fija del mensaje que no es ni la de apertura ni la de cierre, o `null` si el
- * mensaje no tiene horas fijas o todas coinciden.
- */
-export const detectarHoraInconsistente = (
-  mensaje: string,
-  apertura: string | null,
-  cierre: string | null,
-): HoraInconsistente | null => {
-  for (const coincidencia of mensaje.matchAll(PATRON_HORA_FIJA)) {
-    const hora = `${coincidencia[1].padStart(2, "0")}:${coincidencia[2]}`;
-    if (hora !== apertura && hora !== cierre) {
-      return { texto: coincidencia[0], hora };
-    }
-  }
-  return null;
-};
-
-/** Reemplaza en el mensaje la hora fija indicada por el marcador de cierre («Usar {cierre}»). */
-export const usarMarcadorCierre = (
-  mensaje: string,
-  textoHora: string,
-): string => mensaje.split(textoHora).join(MARCADOR_CIERRE);

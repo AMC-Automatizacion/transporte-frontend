@@ -48,7 +48,7 @@ const TarjetaOrden: FC<TarjetaOrdenProps> = ({
       </span>
     </header>
 
-    <p className="mb-3 text-sm text-base-content/70">
+    <p className="mb-3 text-sm text-app-muted">
       Jornada del {orden.fechaJornada}
     </p>
 
