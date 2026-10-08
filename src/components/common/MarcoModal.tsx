@@ -143,6 +143,23 @@ type MarcoModalProps = {
    * no en una franja. Solo con `pie` (la columna flex); sin pie no aplica.
    */
   altoCompleto?: boolean;
+  /**
+   * CABECERA PROPIA, FIJA SOBRE EL CUERPO (2026-10-07). Solo con `pie` y sin `titulo`: queda
+   * anclada arriba, con un separador, y el cuerpo se desplaza entre ella y el pie. La usa
+   * «Editar ventana de carga» (icono, título, subtítulo y aspa). Sin ella, nada cambia.
+   */
+  cabecera?: ReactNode;
+  /**
+   * CERRAR CON UN CLIC EN EL FONDO (2026-10-07). **Apagado por defecto**, y debe seguir así: el
+   * velo no cierra a propósito (un clic accidental perdería lo escrito). Lo activa una ventana
+   * que, con cambios, PREGUNTA antes de cerrar —`onCerrar` decide—.
+   */
+  cerrarConFondo?: boolean;
+  /**
+   * Id del título visible, para nombrar el diálogo con `aria-labelledby` en lugar de
+   * `aria-label` (2026-10-07). `etiqueta` sigue siendo obligatoria como respaldo.
+   */
+  etiquetadoPor?: string;
   children: ReactNode;
 };
 
@@ -156,6 +173,9 @@ const MarcoModal: FC<MarcoModalProps> = ({
   titulo,
   antetitulo,
   pie,
+  cabecera,
+  cerrarConFondo = false,
+  etiquetadoPor,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -202,7 +222,16 @@ const MarcoModal: FC<MarcoModalProps> = ({
       className="app-modal-fondo fixed inset-0 z-[10002] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={etiqueta}
+      aria-label={etiquetadoPor ? undefined : etiqueta}
+      aria-labelledby={etiquetadoPor}
+      // Solo el clic sobre el VELO mismo, nunca uno que nace dentro de la tarjeta.
+      onMouseDown={
+        cerrarConFondo && onCerrar
+          ? (evento) => {
+              if (evento.target === evento.currentTarget) onCerrar();
+            }
+          : undefined
+      }
     >
       <div
         ref={tarjeta}
@@ -254,6 +283,11 @@ const MarcoModal: FC<MarcoModalProps> = ({
           </>
         ) : conPie ? (
           <>
+            {cabecera && (
+              <div className="shrink-0 border-b border-base-300 px-6 py-4">
+                {cabecera}
+              </div>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
             <div className="shrink-0 border-t border-base-300 p-4">{pie}</div>
           </>

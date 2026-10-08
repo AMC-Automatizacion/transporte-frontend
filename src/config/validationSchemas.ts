@@ -503,3 +503,59 @@ export const esquemaCapacidad = Yup.object({
     "La observación no supera los 300 caracteres.",
   ),
 });
+
+// ─────────────────────────── Ventana de carga (2026-10-07) ───────────────────────────
+
+const PATRON_HORA_VENTANA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const MENSAJE_HORA_VENTANA = "La hora se escribe en formato HH:MM, por ejemplo 16:30.";
+
+/** `HH:MM` → minutos del día. */
+const minutosVentana = (hora: string): number => {
+  const [horas, minutos] = hora.split(":").map(Number);
+  return horas * 60 + minutos;
+};
+
+/**
+ * «Editar ventana de carga». Las horas viajan como texto `HH:MM` (el `input type="time"` entrega
+ * ese formato) y una apertura vacía significa «desde el inicio del día». Con «Sin restricción» no
+ * se exige nada: no se usan horas ni mensaje. Los textos son los mismos que devuelve el servidor,
+ * que sigue siendo la autoridad.
+ */
+export const esquemaVentana = Yup.object().shape({
+  tipo: Yup.string().required(),
+  horaApertura: Yup.string()
+    .default("")
+    .test("formato", MENSAJE_HORA_VENTANA, (valor) => !valor || PATRON_HORA_VENTANA.test(valor)),
+  horaCierre: Yup.string()
+    .default("")
+    .when("tipo", {
+      is: (tipo: string) => tipo !== "SIN_RESTRICCION",
+      then: (campo) =>
+        campo
+          .required("Indique la hora de cierre.")
+          .matches(PATRON_HORA_VENTANA, MENSAJE_HORA_VENTANA)
+          .test(
+            "posterior",
+            "La hora de cierre debe ser posterior a la de apertura.",
+            function posterior(cierre) {
+              const apertura = this.parent.horaApertura as string;
+              if (!cierre || !apertura) return true;
+              if (!PATRON_HORA_VENTANA.test(cierre) || !PATRON_HORA_VENTANA.test(apertura)) {
+                return true;
+              }
+              return minutosVentana(cierre) > minutosVentana(apertura);
+            },
+          ),
+    }),
+  mensajeCierre: Yup.string()
+    .default("")
+    .when("tipo", {
+      is: (tipo: string) => tipo !== "SIN_RESTRICCION",
+      then: (campo) =>
+        campo
+          .trim()
+          .required("Indique el mensaje que verá el funcionario cuando la ventana esté cerrada.")
+          .min(10, "El mensaje de cierre debe explicarle al funcionario cuándo vuelve a abrirse.")
+          .max(400, "El mensaje de cierre no puede superar los 400 caracteres."),
+    }),
+});

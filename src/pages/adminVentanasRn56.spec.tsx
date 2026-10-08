@@ -13,7 +13,8 @@
  * DAF dice desde qué hora puede empezar.
  */
 
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../hooks/useCatalogoRoles.ts", () => ({
@@ -130,5 +131,41 @@ describe("ModalVentana · la DAF y RN-56", () => {
     expect(
       screen.queryByText(/Debe empezar cuando cierra el registro/),
     ).toBeNull();
+  });
+});
+
+/** 2026-10-07: guardar cierra el modal, refresca y resalta la fila, y avisa sin modal de éxito. */
+describe("Ventanas y parámetros · guardar una ventana", () => {
+  it("actualiza la fila, la resalta en verde y muestra «Ventana de <Rol> actualizada»", async () => {
+    vi.mocked(AdministracionService.listarParametros).mockResolvedValue([]);
+    vi.mocked(AdministracionService.erroresConfiguracionVentanas).mockResolvedValue([]);
+    vi.mocked(AdministracionService.listarVentanas).mockResolvedValue([ventanaDaf()]);
+    vi.mocked(AdministracionService.actualizarVentana).mockResolvedValue({
+      ventana: ventanaDaf({ horaCierre: "18:40", mensajeResuelto: "Hasta las 18H40." }),
+      advertencias: [],
+    });
+
+    await act(async () => {
+      render(<AdminVentanasPage />);
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Hora de cierre"), {
+        target: { value: "18:40" },
+      });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(AdministracionService.actualizarVentana).toHaveBeenCalledWith(
+      "DAF",
+      expect.objectContaining({ horaCierre: "18:40" }),
+    );
+    const aviso = await screen.findByText("Ventana de DAF actualizada");
+    expect(aviso.closest("[role=status]")).not.toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const fila = screen.getByText("Hasta las 18H40.").closest("tr");
+    expect(fila).toHaveClass("bg-success/10");
   });
 });

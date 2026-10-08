@@ -39,6 +39,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import ModalVentana from "../components/administracion/ModalVentana.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import TablaParametros from "../components/administracion/TablaParametros.tsx";
 import TablaVentanas from "../components/administracion/TablaVentanas.tsx";
@@ -85,6 +86,19 @@ const AdminVentanasPage = () => {
     null,
   );
   const [exito, setExito] = useState<string | null>(null);
+  /**
+   * La ventana guardada (2026-10-07): un aviso breve que se va solo y la fila resaltada en verde
+   * unos segundos. Los parámetros siguen confirmándose con `ModalExito`.
+   */
+  const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
+  const [resaltado, setResaltado] = useState<VentanaCarga["rol"] | null>(null);
+  const terminarAviso = useCallback(() => setAvisoGuardado(null), []);
+
+  useEffect(() => {
+    if (!resaltado) return undefined;
+    const quitar = window.setTimeout(() => setResaltado(null), 4000);
+    return () => window.clearTimeout(quitar);
+  }, [resaltado]);
   /** RN-56 (2026-10-06): incoherencias de la configuración de ventanas, para el administrador. */
   const [erroresConfiguracion, setErroresConfiguracion] = useState<string[]>(
     [],
@@ -195,16 +209,15 @@ const AdminVentanasPage = () => {
         setAdvertencias(resultado.advertencias);
         setEnEdicion(null);
         void cargarErrores();
-        setExito(
-          `La ventana de ${nombreDe(enEdicion.rol)} quedó guardada. Rige desde la próxima evaluación.`,
-        );
+        setResaltado(enEdicion.rol);
+        setAvisoGuardado(`Ventana de ${nombreDe(enEdicion.rol)} actualizada`);
       } catch (fallo: unknown) {
         setAvisoVentana(presentarError(fallo).mensaje);
       } finally {
         setGuardandoVentana(false);
       }
     },
-    [enEdicion, cargarErrores],
+    [enEdicion, cargarErrores, nombreDe],
   );
 
   return (
@@ -269,7 +282,7 @@ const AdminVentanasPage = () => {
             <p className="text-xs text-base-content/70">
               Hay una ventana por rol y no se crean ni se eliminan: eliminar una
               abriría la carga de ese rol las veinticuatro horas. Para quitar la
-              restricción se desactiva, que dice lo mismo y deja rastro.
+              restricción se elige «Sin restricción», que dice lo mismo y deja rastro.
             </p>
 
             <TablaVentanas
@@ -277,6 +290,7 @@ const AdminVentanasPage = () => {
               ventanas={ventanas}
               cargando={cargando}
               procesando={guardandoVentana}
+              resaltado={resaltado}
               onEditar={(ventana) => {
                 setEnEdicion(ventana);
                 setAvisoVentana(null);
@@ -327,6 +341,12 @@ const AdminVentanasPage = () => {
           onCancelar={() => setEnEdicion(null)}
         />
       )}
+
+      <AvisoEfimero
+        key={avisoGuardado ?? ""}
+        mensaje={avisoGuardado}
+        onTerminar={terminarAviso}
+      />
 
       {exito && (
         <ModalExito

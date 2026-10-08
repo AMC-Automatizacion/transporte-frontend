@@ -168,9 +168,28 @@ export const descripcionDeRango = (parametro: ParametroPolitica): string => {
 // ─────────────────────────── Ventanas ───────────────────────────
 
 export const NOMBRE_TIPO_VENTANA: Record<TipoVentana, string> = {
+  DIARIO: "Diario (todos los días)",
+  LABORABLE: "Solo días laborables",
+  SIN_RESTRICCION: "Sin restricción",
+  // Heredados: el servidor ya no los ofrece, pero una ventana antigua podría traerlos.
   SEMANAL: "Semanal",
-  DIARIO: "Diario",
   INTERVALO: "Intervalo",
+};
+
+/** Los tipos que se pueden ELEGIR (2026-10-07), en el orden del selector. */
+export const TIPOS_VENTANA_ELEGIBLES: TipoVentana[] = [
+  "DIARIO",
+  "LABORABLE",
+  "SIN_RESTRICCION",
+];
+
+/** La ayuda bajo el selector de tipo, que cambia según el tipo elegido. */
+export const AYUDA_TIPO_VENTANA: Partial<Record<TipoVentana, string>> = {
+  DIARIO: "Aplica todos los días, incluidos fines de semana.",
+  // Sin calendario de feriados en el sistema (2026-10-07): solo sábado y domingo quedan sin carga.
+  LABORABLE: "Aplica de lunes a viernes; fines de semana sin carga.",
+  SIN_RESTRICCION:
+    "El rol puede cargar a cualquier hora; no se usan horas ni mensaje.",
 };
 
 const DIAS = [
@@ -206,9 +225,12 @@ export const horarioDeVentana = (ventana: VentanaCarga): string => {
     ? `${ventana.diaCierre ? `${nombreDeDia(ventana.diaCierre)} ` : ""}${ventana.horaCierre}`
     : null;
 
-  if (apertura && cierre) return `De ${apertura} a ${cierre}`;
-  if (cierre) return `Hasta ${cierre}, sin hora de apertura`;
-  if (apertura) return `Desde ${apertura}, sin hora de cierre`;
+  // LABORABLE (2026-10-07): el mismo horario, solo de lunes a viernes.
+  const dias = ventana.tipo === "LABORABLE" ? ", de lunes a viernes" : "";
+
+  if (apertura && cierre) return `De ${apertura} a ${cierre}${dias}`;
+  if (cierre) return `Hasta ${cierre}, sin hora de apertura${dias}`;
+  if (apertura) return `Desde ${apertura}, sin hora de cierre${dias}`;
 
   return "Sin horas declaradas";
 };
