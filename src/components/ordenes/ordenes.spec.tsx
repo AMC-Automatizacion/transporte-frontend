@@ -341,7 +341,7 @@ describe("casos 1 y 3 · una hoja por persona, y ninguna nombra a las otras", ()
 
   it("si falta conductor o placa, «Asignar transporte» ENLAZA a transporte (RN-40), no edita aquí", () => {
     // RN-40: conductor y placa son los dos campos de la DAF. La tarjeta no los escribe; cuando
-    // faltan, ofrece un enlace a «Asignación de transporte», donde la DAF los completa.
+    // faltan, ofrece un enlace a «Planificar el día», donde la DAF los completa.
     render(
       <MemoryRouter>
         <VistaPreviaOrden

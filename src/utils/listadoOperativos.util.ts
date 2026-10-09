@@ -97,6 +97,9 @@ export const COLUMNAS_LISTADO: ColumnaOperativo[] = [
   "horario",
   "personal",
   "telefono",
+  // Zonal (2026-10-08): las que eligió el usuario en «Zonales», con su nombre tal cual y todas.
+  // Mismo sitio que en P-01, la Matriz y la Jornada: entre Teléfono y Punto.
+  "zonal",
   "punto",
   "conductor",
   "estado",
@@ -116,6 +119,7 @@ export const COLUMNAS_FILTRABLES: ColumnaOperativo[] = [
   "horario",
   "personal",
   "telefono",
+  "zonal",
   "punto",
   "estado",
 ];
@@ -371,3 +375,9 @@ export const paginar = <T,>(
     totalPaginas,
   };
 };
+
+/**
+ * Cuánto se resalta la fila de un operativo recién registrado (2026-10-08): el adicional que se
+ * acaba de crear desde el cajón se marca en la tabla para encontrarlo, y luego vuelve a su banda.
+ */
+export const MS_RESALTADO = 3000;

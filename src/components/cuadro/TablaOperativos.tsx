@@ -164,6 +164,12 @@ type TablaOperativosProps = {
   accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
   /** PATRULLA. Acción POR PERSONA (Eliminar), pintada junto al nombre de cada quien. */
   accionPersona?: (operativo: Operativo) => ReactNode;
+  /**
+   * Operativo recién registrado (2026-10-08): su fila se resalta unos segundos para encontrarlo
+   * —el adicional que se acaba de crear desde el cajón—. Solo en filas sueltas: un adicional no
+   * forma grupo con sus hermanos.
+   */
+  resaltadoId?: number | null;
 };
 
 const TablaOperativos: FC<TablaOperativosProps> = ({
@@ -175,6 +181,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   acciones,
   accionesPatrulla,
   accionPersona,
+  resaltadoId = null,
 }) => {
   const conFiltros = Boolean(onFiltroChange);
   // La columna de acciones existe si hay acción por operativo O de patrulla.
@@ -259,6 +266,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                   columnas={columnas}
                   acciones={acciones}
                   bandaGris={indiceGrupo % 2 === 0}
+                  resaltado={grupo[0].id === resaltadoId}
                 />
               ) : (
                 <GrupoForm8Operativos
@@ -291,7 +299,8 @@ const FilasDelOperativo: FC<{
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
   bandaGris: boolean;
-}> = ({ operativo, columnas, acciones, bandaGris }) => {
+  resaltado?: boolean;
+}> = ({ operativo, columnas, acciones, bandaGris, resaltado = false }) => {
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
 
@@ -319,7 +328,9 @@ const FilasDelOperativo: FC<{
       {filas.map((fila, indice) => (
         <tr
           key={indice}
-          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          // El recién registrado se resalta (`bg-primary/10`) en lugar de su banda, unos segundos.
+          data-resaltado={resaltado || undefined}
+          className={`${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
         >
           {columnas.map((columna) =>
             esPorPersona(columna) ? (
@@ -495,7 +506,8 @@ const Celda: FC<{
       className={`px-2 py-1 ${alin}`}
       rowSpan={rowSpan}
     >
-      {texto}
+      {/* Sin zonal se dice con «—», no con una celda en blanco que parezca un fallo de carga. */}
+      {columna === "zonal" && texto === "" ? "—" : texto}
     </td>
   );
 };

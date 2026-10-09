@@ -710,9 +710,9 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     // El texto es la señal (regla 6): «Carga baja/alta» y «Sugerido».
-    expect(screen.getByText("Carga baja")).toBeInTheDocument();
+    expect(screen.getByText("Carga Baja")).toBeInTheDocument();
     expect(screen.getByText("Sugerido")).toBeInTheDocument();
-    expect(screen.getByText("Carga alta")).toBeInTheDocument();
+    expect(screen.getByText("Carga Alta")).toBeInTheDocument();
 
     // El de carga alta es elegible: sigue asignable (no se bloquea por fatiga).
     expect(

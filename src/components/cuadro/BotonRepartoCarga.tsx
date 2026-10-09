@@ -17,7 +17,7 @@
  * renderizan el mismo `SelectorPersonal`, que lo usa. Así no pueden divergir.
  *
  * EL RESUMEN DEL SEMÁFORO sale de los MISMOS datos que el reparto (el `nivelFatiga` de cada
- * candidato) y usa los tonos del TEMA —success/warning/error, los de la barra del reparto—, no
+ * candidato) y usa los tonos del TEMA —`TONO_CARGA`, los mismos del borde de la etiqueta y de la barra del reparto—, no
  * hexadecimales a mano (regla 2). Cada punto lleva su conteo, y el resumen completo en palabras va
  * como DESCRIPCIÓN (`aria-describedby`, texto `sr-only`): el color nunca es la única señal
  * (regla 6). El NOMBRE accesible se queda en «Ver reparto de carga», estable para quien lo busca.
@@ -27,6 +27,7 @@
 import { useId, type FC, type Ref } from "react";
 
 import Iconos from "../common/Iconos.tsx";
+import { NIVEL_FATIGA, TONO_CARGA } from "../../utils/personal.util.ts";
 
 /** Cuántos candidatos hay en cada nivel de carga (fatiga). */
 export type ConteoSemaforo = { baja: number; media: number; alta: number };
@@ -74,16 +75,16 @@ const BotonRepartoCarga: FC<BotonRepartoCargaProps> = ({
         Ver reparto de carga
         {hayConteo && (
           <span className="ml-1 inline-flex items-center gap-2 text-xs">
-            <Punto clase="bg-success" valor={conteo.baja} />
-            <Punto clase="bg-warning" valor={conteo.media} />
-            <Punto clase="bg-error" valor={conteo.alta} />
+            <Punto clase={TONO_CARGA.VERDE} valor={conteo.baja} />
+            <Punto clase={TONO_CARGA.AMBAR} valor={conteo.media} />
+            <Punto clase={TONO_CARGA.ROJO} valor={conteo.alta} />
           </span>
         )}
       </button>
       {/* Fuera del botón: es su DESCRIPCIÓN, no parte de su nombre accesible. */}
       {hayConteo && (
         <span id={idResumen} className="sr-only">
-          {`Carga baja: ${conteo.baja}; media: ${conteo.media}; alta: ${conteo.alta}.`}
+          {`${NIVEL_FATIGA.VERDE}: ${conteo.baja}; ${NIVEL_FATIGA.AMBAR}: ${conteo.media}; ${NIVEL_FATIGA.ROJO}: ${conteo.alta}.`}
         </span>
       )}
     </>

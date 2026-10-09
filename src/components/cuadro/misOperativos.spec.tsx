@@ -58,6 +58,7 @@ import {
   COLUMNAS_LISTADO,
   COLUMNAS_SESION,
   descripcionDelRetiro,
+  filtrarOperativos,
 } from "../../utils/listadoOperativos.util.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 
@@ -342,6 +343,75 @@ describe("la fila de filtros solo aparece cuando la pantalla la maneja", () => {
   });
 });
 
+describe("columna Zonal · lo que el usuario eligió en «Zonales»", () => {
+  const varias = [
+    { id: 1, codigo: "Z1", nombre: "Zonal Eloy Alfaro" },
+    { id: 2, codigo: "Z2", nombre: "Zonal Quitumbe" },
+    { id: 3, codigo: "Z3", nombre: "Zonal Calderón" },
+  ];
+
+  it("va entre Teléfono y Punto", () => {
+    render(
+      <TablaOperativos
+        operativos={[operativo()]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    const encabezados = screen
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.trim());
+    const posicion = encabezados.indexOf("Zonal");
+    expect(posicion).toBeGreaterThan(-1);
+    expect(encabezados[posicion - 1]).toBe("Teléfono");
+    expect(encabezados[posicion + 1]).toBe("Punto");
+  });
+
+  it("muestra TODAS las zonales elegidas, con su nombre tal cual", () => {
+    render(
+      <TablaOperativos
+        operativos={[operativo({ zonales: varias })]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    expect(
+      screen.getByText("Zonal Eloy Alfaro, Zonal Quitumbe, Zonal Calderón"),
+    ).toBeInTheDocument();
+  });
+
+  it("sin zonal dice «—»", () => {
+    render(
+      <TablaOperativos
+        operativos={[operativo({ zonales: [] })]}
+        columnas={["identificador", "zonal"]}
+      />,
+    );
+
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("filtra por cualquiera de sus zonales, sin tildes ni mayúsculas", async () => {
+    const cambiar = vi.fn();
+    render(
+      <TablaOperativos
+        operativos={[operativo()]}
+        columnas={COLUMNAS_LISTADO}
+        filtros={{}}
+        onFiltroChange={cambiar}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Filtrar por zonal"), "q");
+    expect(cambiar).toHaveBeenCalledWith("zonal", "q");
+
+    const conVarias = operativo({ zonales: varias });
+    const otro = operativo({ id: 2, zonales: [] });
+    expect(
+      filtrarOperativos([conVarias, otro], { zonal: "calderon" }),
+    ).toEqual([conVarias]);
+  });
+});
+
 describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () => {
   it("los dos botones quedan deshabilitados y explican por qué", () => {
     render(
@@ -567,7 +637,8 @@ describe("BUG #9 · la fila de la tabla refleja el personal tras asignar", () =>
 
     // Se abre el cajón de edición y se asigna al candidato.
     await userEvent.click(editar);
-    const candidato = await screen.findByRole("button", { name: "+ Asignar" });
+    // Por secciones (2026-10-08) el cajón usa el verbo del borrador: «+ Agregar», con el horario a la vista.
+    const candidato = await screen.findByRole("button", { name: "+ Agregar" });
     await userEvent.click(candidato);
 
     // DIFERIDO (2026-10-01): «+ Asignar» NO llama al servidor ni toca la fila de la tabla todavía.

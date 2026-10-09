@@ -26,12 +26,13 @@
  * mirando.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import TablaOperativos from "./TablaOperativos.tsx";
 import PanelAdicionalOperativo from "./PanelAdicionalOperativo.tsx";
+import DrawerOperativo from "./DrawerOperativo.tsx";
 import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
 import {
   COLUMNAS_LISTADO,
@@ -262,13 +263,31 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([]);
   });
 
-  it("con la ventana cerrada, «Editar» y «Eliminar» se apagan y «Adicional» no", async () => {
+  /*
+    Desde el 2026-10-08 «Editar» NO se apaga con la ventana cerrada: abre el cajón en SOLO LECTURA,
+    para consultar (sin «Guardar cambios»). «Eliminar» sí se apaga; «Adicional» sigue su otra vara.
+  */
+  it("con la ventana cerrada, «Eliminar» se apaga, «Adicional» no, y «Editar» abre en solo lectura", async () => {
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
-    expect(screen.getByRole("button", { name: "Editar" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Eliminar" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Adicional" })).toBeEnabled();
+
+    const editar = screen.getByRole("button", { name: "Editar" });
+    expect(editar).toBeEnabled();
+    await userEvent.click(editar);
+
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Editar operativo",
+    });
+    expect(within(dialogo).getByText("Solo lectura")).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole("button", { name: "Guardar cambios" }),
+    ).toBeNull();
+    expect(
+      within(dialogo).queryByRole("button", { name: "Cancelar" }),
+    ).toBeNull();
   });
 
   /**
@@ -347,19 +366,21 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     expect(screen.getAllByRole("button", { name: "Adicional" })).toHaveLength(1);
   });
 
-  it("abrir el cajón lo titula «Nuevo operativo adicional» y nombra de cuál nace", async () => {
+  it("abrir el cajón lo titula «Operativo adicional» y nombra de cuál nace", async () => {
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
     await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
 
-    // Fase E: el adicional vive ahora en el cajón lateral. El título lo nombra y el subtítulo dice
-    // de qué operativo nace.
+    // El cajón único del adicional (2026-10-08): el título lo nombra y el subtítulo dice de qué
+    // operativo nace, junto al distintivo de su formulario.
+    const dialogo = screen.getByRole("dialog", { name: "Operativo adicional" });
+    // El cajón único (2026-10-08): el mismo componente que «Editar», en modo «adicional».
     expect(
-      screen.getByRole("dialog", { name: /Nuevo operativo adicional/ }),
-    ).toBeInTheDocument();
+      dialogo.querySelector('[data-drawer-operativo="adicional"]'),
+    ).not.toBeNull();
     expect(
-      screen.getByText(/Sobre OCPMO-004-31-JUL-2026/),
+      within(dialogo).getByText("de OCPMO-004-31-JUL-2026"),
     ).toBeInTheDocument();
   });
 
@@ -369,9 +390,7 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
 
     await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
 
-    const dialogo = screen.getByRole("dialog", {
-      name: /Nuevo operativo adicional/,
-    });
+    const dialogo = screen.getByRole("dialog", { name: "Operativo adicional" });
     // Fase E: las acciones viven en el pie fijo del cajón, no dentro del formulario.
     expect(
       within(dialogo).getByRole("button", { name: "Registrar adicional" }),
@@ -379,6 +398,91 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     expect(
       within(dialogo).getByRole("button", { name: "Cancelar" }),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * EL REGISTRO COMPLETO DESDE EL CAJÓN (2026-10-08): con datos válidos el cajón se cierra, el
+ * aviso breve dice el identificador nuevo, la tabla se recarga y la fila nueva queda resaltada.
+ */
+describe("registrar un adicional desde el cajón", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    estado.cuadroAbierto = true;
+    estado.ventanaAbierta = true;
+  });
+
+  it("con datos válidos cierra el cajón, avisa y resalta la fila nueva", async () => {
+    const conEquipo = operativo({
+      instituciones: [{ id: 7, sigla: "AMC", nombre: "AMC" }],
+      personal: [
+        {
+          funcionarioId: 5,
+          nombre: "YUNDA JESSICA",
+          area: "OPERATIVOS",
+          telefono: null,
+          esResponsable: true,
+          asignadoPorRol: "DMIP_OPERATIVOS",
+        },
+      ],
+    } as Partial<Operativo>);
+    vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([
+      {
+        id: 5,
+        apellidos: "YUNDA",
+        nombres: "JESSICA",
+        area: "OPERATIVOS",
+        cargo: null,
+        elegible: true,
+        motivo: null,
+      },
+    ] as Awaited<ReturnType<typeof PersonalService.consultarElegibles>>);
+    vi.mocked(OperativoService.crearAdicional).mockResolvedValue(ADICIONAL);
+    await pintarPantalla([conEquipo]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
+    const cajon = screen.getByRole("dialog", { name: "Operativo adicional" });
+
+    // Se hereda sola; su horario nace en blanco y es lo único que falta.
+    const inicio = await within(cajon).findByLabelText(/Hora de inicio de/);
+    await waitFor(() =>
+      expect(within(cajon).getByText(/faltan: Horario/)).toBeInTheDocument(),
+    );
+    await userEvent.type(inicio, "08:00");
+    await userEvent.type(within(cajon).getByLabelText(/Hora de fin de/), "12:00");
+
+    // Tras registrar, la jornada trae también el adicional.
+    vi.mocked(OperativoService.consultar).mockResolvedValue({
+      datos: [conEquipo, ADICIONAL],
+      meta: { pagina: 1, tamanio: 200, total: 2, totalPaginas: 1 },
+    });
+    await userEvent.click(
+      within(cajon).getByRole("button", { name: "Registrar adicional" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(OperativoService.crearAdicional).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        personal: [
+          expect.objectContaining({
+            funcionarioId: 5,
+            horaInicio: "08:00",
+            horaFin: "12:00",
+          }),
+        ],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /Operativo adicional OCAPMO-001-31-JUL-2026 registrado/,
+      ),
+    ).toBeInTheDocument();
+    const identificador = await screen.findByText("OCAPMO-001-31-JUL-2026");
+    expect(identificador.closest("tr")).toHaveAttribute(
+      "data-resaltado",
+      "true",
+    );
   });
 });
 
@@ -400,6 +504,8 @@ describe("el panel del adicional", () => {
     guardando: false,
     onGuardar: vi.fn(),
     onCancelar: vi.fn(),
+    idForm: "form-adicional-prueba",
+    onEstadoEnvio: vi.fn(),
   };
 
   /**
@@ -432,10 +538,14 @@ describe("el panel del adicional", () => {
   });
 
   it("el botón principal dice lo que hace, no «Guardar»", () => {
+    // El botón vive en el pie del cajón único (2026-10-08), no dentro del panel. El cajón pone
+    // sus propios `idForm`, `onCancelar` y `onEstadoEnvio` encima de los de `propiedades`.
     render(
-      <PanelAdicionalOperativo
+      <DrawerOperativo
+        modo="adicional"
         {...propiedades}
         ventanaCerrada={false}
+        onCerrar={vi.fn()}
       />,
     );
 
@@ -538,6 +648,8 @@ describe("heredar el personal del operativo original", () => {
     guardando: false,
     onGuardar: vi.fn(),
     onCancelar: vi.fn(),
+    idForm: "form-adicional-prueba",
+    onEstadoEnvio: vi.fn(),
   };
 
   it("dice a quién lleva el operativo original, para que se decida con criterio", () => {
@@ -618,7 +730,10 @@ describe("heredar el personal del operativo original", () => {
     expect(
       screen.getAllByText(/figura de baja en el maestro/).length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText("PAREDES ANA")).toBeInTheDocument();
+    // El nombre va en el aviso de herencia (además del distintivo de las heredadas).
+    expect(
+      within(screen.getByRole("alert")).getByText("PAREDES ANA"),
+    ).toBeInTheDocument();
   });
 
   /**

@@ -85,20 +85,32 @@ export const NOMBRE_MOTIVO_BAJA: Record<MotivoBaja, string> = {
  * (regla 6): no se depende del color, y el badge va en `badge-ghost` (neutro, del inventario).
  */
 export const NIVEL_FATIGA: Record<NivelFatiga, string> = {
-  VERDE: "Carga baja",
-  AMBAR: "Carga media",
-  ROJO: "Carga alta",
+  VERDE: "Carga Baja",
+  AMBAR: "Carga Media",
+  ROJO: "Carga Alta",
 };
 
 /**
- * Color del badge por nivel (semáforo). El COLOR ACOMPAÑA al texto de `NIVEL_FATIGA`, no lo
- * sustituye (regla 6): quien no distingue color sigue leyendo «Carga alta». Clases de badge de
- * daisyUI (chips pequeños, no fondos sólidos de botón).
+ * Variante de color del distintivo de carga. El COLOR ACOMPAÑA al texto de `NIVEL_FATIGA`, no lo
+ * sustituye (regla 6): quien no distingue color sigue leyendo «Carga alta». Los tres niveles llevan
+ * el MISMO tratamiento —relleno tenue, borde y texto legible del color (`ui/tipografia.plugin.js`)—
+ * y solo cambia la variante. Se pinta únicamente con `common/EtiquetaCarga.tsx` (2026-10-08).
  */
-export const CLASE_BADGE_FATIGA: Record<NivelFatiga, string> = {
+export const VARIANTE_CARGA: Record<NivelFatiga, string> = {
   VERDE: "badge-success",
   AMBAR: "badge-warning",
   ROJO: "badge-error",
+};
+
+/**
+ * Tono de relleno por nivel para lo que NO es la etiqueta: los puntos del botón «Ver reparto de
+ * carga» y la barra del reparto. Es el color de la variante —el mismo del borde de la etiqueta—,
+ * así los tres sitios dicen el mismo verde, ámbar y rojo.
+ */
+export const TONO_CARGA: Record<NivelFatiga, string> = {
+  VERDE: "bg-success",
+  AMBAR: "bg-warning",
+  ROJO: "bg-error",
 };
 
 /**

@@ -83,11 +83,13 @@ export default function tipografia({ addComponents }) {
       fondo `base-200` y un borde visible. Mismas especificidades que daisyUI (0,2,0 color;
       0,3,0 fondo y borde) y después de él; el color, también por encima de la acción de fila.
     */
-    ".btn:is(:disabled, [disabled], .btn-disabled)": {
+    // `[aria-disabled="true"]` (2026-10-08): «Registrar adicional» se VE apagado mientras falta
+    // algo, pero sigue recibiendo el clic para llevar al primer error. Mismo aspecto, sin bloquear.
+    '.btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"])': {
       "--btn-fg": "var(--app-text-disabled)",
       color: "var(--app-text-disabled)",
     },
-    ".btn:is(:disabled, [disabled], .btn-disabled):not(.btn-link, .btn-ghost)":
+    '.btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"]):not(.btn-link, .btn-ghost)':
       {
         "background-color": "var(--color-base-200)",
         "border-color":
@@ -95,19 +97,21 @@ export default function tipografia({ addComponents }) {
       },
 
     /*
-      DISTINTIVOS DE AVISO Y ERROR. Blanco sobre `warning` da 2,45:1 en claro y blanco sobre
-      `error` 4,14:1 en oscuro: los chips de la cabecera («N alertas», flota) no se leían.
-      Relleno tenue, borde del color y texto mezclado con `base-content` (el manual prohíbe
-      el rojo y los complementarios como fondo completo). Por variables de `.badge`, así que
-      la caja no se mueve. Contrastes en docs/estilos.md.
+      DISTINTIVOS DE ÉXITO, AVISO Y ERROR. Blanco sobre `warning` da 2,45:1 en claro y blanco
+      sobre `error` 4,14:1 en oscuro: los chips de la cabecera («N alertas», flota) no se
+      leían. Relleno tenue, borde del color y texto mezclado con `base-content` (el manual
+      prohíbe el rojo y los complementarios como fondo completo). Por variables de `.badge`,
+      así que la caja no se mueve. Contrastes en docs/estilos.md.
+      `badge-success` se sumó el 2026-10-08: «Carga baja» salía sólida junto a «Carga media» y
+      «Carga alta» tenues. Los tres estados del semáforo llevan ahora el mismo tratamiento.
     */
-    ".badge-warning, .badge-error": {
+    ".badge-success, .badge-warning, .badge-error": {
       "--badge-bg":
         "color-mix(in srgb, var(--badge-color) 18%, var(--color-base-100))",
       "--badge-fg":
         "color-mix(in srgb, var(--badge-color) 40%, var(--color-base-content))",
     },
-    ".badge-outline:is(.badge-warning, .badge-error), .badge-dash:is(.badge-warning, .badge-error)":
+    ".badge-outline:is(.badge-success, .badge-warning, .badge-error), .badge-dash:is(.badge-success, .badge-warning, .badge-error)":
       {
         color: "var(--badge-fg)",
       },

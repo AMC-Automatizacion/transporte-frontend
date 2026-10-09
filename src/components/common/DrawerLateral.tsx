@@ -34,8 +34,11 @@ type DrawerLateralProps = {
   antetitulo?: string;
   /** Título del cajón; es el nombre accesible del diálogo (`aria-labelledby`). */
   titulo: string;
-  /** Subtítulo opcional bajo el título (contexto secundario, p. ej. «formulario · horario»). */
-  subtitulo?: string;
+  /**
+   * Subtítulo opcional bajo el título (contexto secundario, p. ej. «formulario · horario»). Desde
+   * el 2026-10-08 admite un nodo: el adicional pone ahí el distintivo con el color del formulario.
+   */
+  subtitulo?: ReactNode;
   /** Sin `onCerrar` no se pinta el aspa ni cierra con Escape/velo (p. ej. mientras se guarda). */
   onCerrar?: () => void;
   /** Pie de acción persistente, anclado al fondo con separador; el cuerpo se desplaza aparte. */
@@ -43,15 +46,19 @@ type DrawerLateralProps = {
   /**
    * Ancho máximo del panel. Por omisión «2xl» (el de edición de P-01/P-02). «3xl» (~768px) lo usa
    * el VISOR del documento de una orden, que necesita más espacio para el PDF. 2026-10-01.
+   * «amplio» (2026-10-08) es el del operativo ADICIONAL: `min(960px, 92vw)` desde `md` y el
+   * 100 % por debajo, esquinas izquierdas redondeadas, sombra marcada y entrada corta desde la
+   * derecha (`app-cajon-amplio`, que respeta `prefers-reduced-motion`).
    */
-  ancho?: "2xl" | "3xl";
+  ancho?: "2xl" | "3xl" | "amplio";
   children: ReactNode;
 };
 
 /** Clase de ancho máximo del panel por variante (del inventario; «3xl» es la excepción del visor). */
 const MAX_ANCHO: Record<NonNullable<DrawerLateralProps["ancho"]>, string> = {
-  "2xl": "max-w-2xl",
-  "3xl": "max-w-3xl",
+  "2xl": "max-w-2xl shadow-[0_20px_45px_rgba(15,23,42,0.20)]",
+  "3xl": "max-w-3xl shadow-[0_20px_45px_rgba(15,23,42,0.20)]",
+  amplio: "app-cajon-amplio md:max-w-[min(60rem,92vw)] md:rounded-l-3xl",
 };
 
 const DrawerLateral: FC<DrawerLateralProps> = ({
@@ -91,7 +98,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
         aria-labelledby={idTitulo}
         // `-1` la hace enfocable por código sin meterla en el recorrido del tabulador.
         tabIndex={-1}
-        className={`absolute inset-y-0 right-0 flex w-full ${MAX_ANCHO[ancho]} flex-col border-l border-base-300 bg-base-100 shadow-[0_20px_45px_rgba(15,23,42,0.20)] focus:outline-none`}
+        className={`absolute inset-y-0 right-0 flex w-full ${MAX_ANCHO[ancho]} flex-col border-l border-base-300 bg-base-100 focus:outline-none`}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-base-300 px-6 py-4">
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -106,8 +113,10 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
             >
               {titulo}
             </h2>
-            {subtitulo && (
+            {typeof subtitulo === "string" ? (
               <p className="text-sm text-app-muted">{subtitulo}</p>
+            ) : (
+              subtitulo && <div className="text-sm text-app-muted">{subtitulo}</div>
             )}
           </div>
 

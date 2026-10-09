@@ -159,9 +159,9 @@ src/
 |---|---|---|
 | `/cuadro/registro` | Registro de operativo | DMIP Operativos, DMIP Inspecciones, DMIT |
 | `/cuadro/mis-operativos` | Mis operativos | Ídem |
-| `/cuadro/transporte` | Asignación de transporte | DAF. Desde el 2026-08-31 ofrece la **flota completa** (PV-33), permite **devolver a pendiente** (P-07) y declara el **destino** de cada vehículo (RN-DAF-03) |
-| `/cuadro/jornada-conductores` | Jornada de los conductores | DAF, Director |
-| `/cuadro/capacidad` | Capacidad de flota | DAF |
+| `/cuadro/transporte` | **Planificar el día** | DAF. **Flujo guiado en 4 pasos desde el 2026-10-08** (Preparar → Asignar → Fin del día → Emitir). Ver la nota de abajo |
+| `/cuadro/jornada-conductores` | Redirige a Planificar el día (vista «Tabla» del paso 2) | — |
+| `/cuadro/capacidad` | Redirige a Planificar el día (paso 1, vehículos que salen) | — |
 | `/administracion/mantenimiento` | Mantenimiento de vehículos | **Solo Administrador DAF** desde el 2026-09-01. Sale la DAF operativa: sigue **viendo** el vehículo parado —el estado viaja en `GET /transporte/vehiculos`— pero ya no lo para ella |
 | `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. Cada rol ve **solo sus formularios** (los que escribe o aporta) desde el 2026-09-15. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
@@ -174,6 +174,23 @@ src/
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
 | `/administracion/flota` | Conductores y vehículos | **Solo Administrador DAF** desde el 2026-09-01 |
 | `/administracion/permisos` | Permisos por rol | Permiso `permisos:administrar` (hoy el Administrador general). Edita la matriz rol↔permiso sin desplegar (RBAC, 2026-09-16) |
+
+> **«Planificar el día» (P-03), rediseñada el 2026-10-08 como FLUJO GUIADO EN 4 PASOS.** Antes
+> mostraba a la vez lista de chequeo, cinco indicadores, cuatro controles, dos paneles y la línea de
+> tiempo. Ahora un `Stepper` navegable (`common/Stepper.tsx` con `onIr`) y UNA acción por paso,
+> en `components/transporte/planificar/`: **1 Preparar** (requisitos del servidor con su acción;
+> vehículos que salen con «Confirmar/Corregir»; ficha del conductor en modal, `ModalConductor`),
+> **2 Asignar** (barra `progress`, «Asignar automáticamente» = optimizador sobre los pendientes,
+> «Opciones (n)» en `dropdown`, sugerencia de libres por SIMULACIÓN, columna «Sin conductor»,
+> línea de tiempo `linea/LineaConductores.tsx` con los avisos como chips, o tabla; diálogo
+> `ModalCandidatos` con categoría y motivo del servidor), **3 Fin del día** (garaje sugerido y
+> parqueadero con N.º de acta obligatorio) y **4 Emitir** (hojas de ruta con estado
+> Pendiente/Emitida/«cambio posterior»). **El paso no se guarda: se deriva** del resumen
+> `GET /transporte/jornada-daf/:fecha` con `derivarPaso` (`utils/planificarDia.util.ts`, espejo
+> de la política del servidor). Se retiraron la vista de tabla heredada (bandeja, panel clásico de dos
+> campos, destinos, P-14), los KPIs, «Por cubrir» con arrastrar y soltar, «Libres del día»,
+> «Capacidad confirmada», el modal de propuesta y «Antes de asignar». Contrato:
+> `transporte-backend/docs/CONTRATO-planificar-dia.md`.
 
 > **QUIÉN ABRE CADA PANTALLA SE DECIDE POR PERMISO, no por rol (RBAC, 2026-09-16).** La
 > columna «Perfiles» describe los roles que HOY tienen el permiso de cada pantalla, pero el
@@ -258,9 +275,14 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     - `dangerouslySetInnerHTML`, `innerHTML` y `eval` **no aparecen en este proyecto**, y la
       CSP es la red por si un día aparecen. Los mensajes del servidor se muestran tal cual
       (regla 7) y es seguro **porque React escapa**, no por casualidad.
-9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). En P-03
-   todo lo demás llega deshabilitado, y los dos editables llevan `badge badge-accent badge-xs`.
-   La prueba que lo protege **cuenta** los controles habilitados; si agregas uno, caerá, y debe.
+9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). Desde el
+   2026-10-08 P-03 ya no tiene un formulario del operativo: asigna por TRAMOS (`POST
+   /transporte/tramos/asignar`, conductor y vehículo) desde el diálogo de candidatos, y no hay ningún
+   control para el resto de campos. La garantía de los dos campos vive en el servidor
+   (`ActualizarTransporteDto`, regla 3 de su `CLAUDE.md`), y en el frontend la vigila la prueba
+   «RN-40 · la DAF solo escribe conductor y placa» de `planificar/planificarDia.spec.tsx`: el
+   diálogo no tiene ningún control de captura y el envío solo lleva identificación + conductor y
+   vehículo. Si agregas un campo, caerá, y debe.
 10. **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
@@ -287,6 +309,16 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
     > Y no se confunda con `OPCION_ADICIONALES` de `valoresOperativo.util.ts`, que es otra cosa por
     > completo: la captura libre de un punto o un tipo de control (RN-20).
+
+    > **Y se captura en UN SOLO CAJÓN, en las dos pantallas que lo ofrecen (2026-10-08).**
+    > `components/cuadro/DrawerOperativo.tsx` en modo `"adicional"` —`DrawerLateral` con `ancho="amplio"`— lo
+    > usan Órdenes de servicio (que antes lo insertaba encima de la tabla y la empujaba) y Mis
+    > operativos. Cuerpo por secciones (Personal y horario · Lugar · Control · Transporte y
+    > observaciones, `seccionado` de `FormularioOperativo`), pie fijo con «N de M efectivos ·
+    > faltan: …», «Registrar adicional» con `aria-disabled` (se ve apagado, pero al pulsarlo lleva
+    > al primer error) y confirmación «¿Descartar el operativo adicional?» si hay cambios. Al
+    > registrar: aviso breve, recarga y fila resaltada. El botón de la fila es «+ Adicional»; en
+    > Órdenes va en la columna Acción, junto a «Ver órdenes».
 
 12. **Las fechas de calendario viajan como texto `AAAA-MM-DD`.** Las columnas `@db.Date` no tienen
     hora ni huso; convertirlas a `Date` en Quito —UTC−5— las desplaza un día. Compara cadenas: en
@@ -354,8 +386,8 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts` |
     | **El personal asignado SÍ es obligatorio** | Desde el 2026-09-02, y es lo que `FASE5` §7 pedía desde el diseño: «al menos una persona · al enviar · `alert alert-error` sobre el bloque». Esta misma tabla afirmaba lo contrario, y lo construido seguía a la tabla, no al wireframe. **No se valida en Yup**: el personal no es un campo de Formik —vive en la página, y al editar en el propio operativo—, así que lo comprueba `validate` de `<Formik>`, que sí lo alcanza. En modo aporte no aplica: allí no hay botón de guardar |
 
-    > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` y `progress` no
-    > están en el inventario de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite
+    > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` no está en el
+    > inventario (`progress` sí, desde el 2026-10-08, solo para «Planificar el día») de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite
     > excepciones por comodidad: **hasta que se amplíe el inventario, el pie va al final del panel**
     > y el avance se muestra solo con el distintivo. Ampliarlo se decide, no se supone.
 
@@ -363,17 +395,30 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > separadas (regla 11): al mover los botones es tentador dejar una sola condición, y eso
     > cerraría la puerta que el negocio pidió abrir para `OCAPMO`.
 
+
+    > **Y la EDICIÓN usa ese mismo cajón (2026-10-08).** `DrawerOperativo` tiene `modo`:
+    > `"adicional"` (Órdenes, Mis operativos), `"editar"` (Mis operativos y Registro: título «Editar
+    > operativo», «Guardar cambios», personal DIFERIDO) y `"personal"` (aporte y «Agregar Personal»
+    > de la patrulla: cada persona al instante, sin botón de envío). Mismo ancho, secciones, pie con
+    > su estado, confirmación de descarte («¿Descartar los cambios?»), foco y error del servidor
+    > sobre el pie. **Con la ventana o el cuadro cerrados, «Editar» ya no se apaga: abre en SOLO
+    > LECTURA** (sin «Guardar cambios»); «Eliminar» sí se apaga. Si el operativo tiene transporte
+    > asignado y el borrador cambia un turno o las zonales, avisa «Este cambio puede dejar el
+    > transporte pendiente de reasignación por la DAF». Se retiraron `DrawerEdicionOperativo` y los
+    > `DrawerLateral` sueltos de Registro. La Jornada del Día no edita el operativo (solo personal,
+    > `PanelPersonalJornada`) y queda fuera. Las dos varas `bloqueado` / `bloqueadoParaAdicional`
+    > siguen separadas.
 15. **En P-01 «Editar» un operativo propio abre el CAJÓN LATERAL (como P-02), y la tabla trae la
     jornada entera.** Añadida el 2026-09-01 por la tarde; **cambiada el 2026-10-01**: hasta entonces
     «Editar» cargaba el operativo en el formulario de arriba (modo corrección inline). Ahora abre el
-    MISMO cajón lateral de Mis operativos (`DrawerLateral` + `PanelEdicionOperativo`), con el personal
+    MISMO cajón lateral de Mis operativos (`DrawerOperativo` en modo «editar» desde el 2026-10-08), con el personal
     DIFERIDO —se aplica al «Guardar cambios», no al instante—; el formulario de arriba se queda
     siempre en modo ALTA. La tabla era memoria de la sesión y nacía vacía; ahora trae la jornada del
     formulario desde el servidor.
 
     | Regla | Qué significa |
     |---|---|
-    | **«Editar» un operativo propio abre el cajón lateral, no el formulario de arriba** | `DrawerLateral` + `PanelEdicionOperativo` con `personalInmediato={false}`: el personal (alta/baja/turno) se acumula en `enEdicion` y se aplica al «Guardar cambios», en orden bajas→altas→turnos y luego los generales (`editar`). Un fallo por persona (descanso/cruce) detiene el guardado, lo avisa y NO toca los generales; lo ya aplicado queda guardado y el cajón sigue abierto. Es el mismo modelo que Mis operativos (P-02). **El APORTE** (operativo ajeno, DMIT) sigue en su cajón de solo-personal al instante, y la **PATRULLA** propia se corrige **inline** con el roster (su personal al instante): ninguno de los dos es diferido |
+    | **«Editar» un operativo propio abre el cajón lateral, no el formulario de arriba** | `DrawerOperativo` (modo «editar», que monta `PanelEdicionOperativo`) con `personalInmediato={false}`: el personal (alta/baja/turno) se acumula en `enEdicion` y se aplica al «Guardar cambios», en orden bajas→altas→turnos y luego los generales (`editar`). Un fallo por persona (descanso/cruce) detiene el guardado, lo avisa y NO toca los generales; lo ya aplicado queda guardado y el cajón sigue abierto. Es el mismo modelo que Mis operativos (P-02). **El APORTE** (operativo ajeno, DMIT) sigue en su cajón de solo-personal al instante, y la **PATRULLA** propia se corrige **inline** con el roster (su personal al instante): ninguno de los dos es diferido |
     | **El formulario de arriba es siempre el del alta** | Ya no cambia de modo al editar: sus propiedades se derivan de `editandoPatrulla` (la única edición que sigue inline), no de `enEdicion`. El personal del formulario sale siempre de `personalAgregado` (la captura en memoria); la edición propia tiene su propio personal en el cajón |
     | **Entrar a corregir no pierde la captura** | «LO CAPTURADO NUNCA SE PIERDE» de la cabecera del archivo. El borrador del alta se aparta al abrir la corrección —leyendo `refFormik`— y vuelve al cancelar **y** al guardar, por `enableReinitialize`; el formulario de arriba, al quedarse en alta, lo muestra de vuelta |
     | **`resetForm()` a secas está prohibido en esta pantalla** | Repone `initialValues`, que mientras hay borrador **es el borrador**: al registrar, el formulario se habría rellenado solo con lo que se acababa de enviar. Se le dice a qué se vuelve |

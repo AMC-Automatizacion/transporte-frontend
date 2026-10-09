@@ -78,12 +78,11 @@ import {
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
 import {
-  CLASE_BADGE_FATIGA,
   compararPorCarga,
-  NIVEL_FATIGA,
   NOMBRE_AREA,
 } from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
+import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -641,11 +640,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       </span>
       {persona.nivelFatiga && (
         <span className="mt-0.5 flex flex-wrap gap-1">
-          <span
-            className={`badge badge-sm ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
-          >
-            {NIVEL_FATIGA[persona.nivelFatiga]}
-          </span>
+          <EtiquetaCarga nivel={persona.nivelFatiga} />
           {persona.sugerido && (
             <span className="badge badge-primary badge-sm">Sugerido</span>
           )}
@@ -1191,11 +1186,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         )}
                         {info?.nivelFatiga && (
                           <span className="mt-0.5 flex flex-wrap gap-1">
-                            <span
-                              className={`badge badge-sm ${CLASE_BADGE_FATIGA[info.nivelFatiga]}`}
-                            >
-                              {NIVEL_FATIGA[info.nivelFatiga]}
-                            </span>
+                            <EtiquetaCarga nivel={info.nivelFatiga} />
                             {info.sugerido && (
                               <span className="badge badge-primary badge-sm">
                                 Sugerido
@@ -1632,11 +1623,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-1">
                       {persona.nivelFatiga && (
-                        <span
-                          className={`badge badge-sm whitespace-nowrap ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
-                        >
-                          {NIVEL_FATIGA[persona.nivelFatiga]}
-                        </span>
+                        <EtiquetaCarga nivel={persona.nivelFatiga} />
                       )}
                       {persona.sugerido && (
                         <span className="badge badge-primary badge-sm whitespace-nowrap">

@@ -62,7 +62,7 @@ describe("BotonRepartoCarga", () => {
 
     const boton = screen.getByRole("button", { name: "Ver reparto de carga" });
     expect(boton).toHaveAccessibleDescription(
-      "Carga baja: 3; media: 2; alta: 1.",
+      "Carga Baja: 3; Carga Media: 2; Carga Alta: 1.",
     );
   });
 

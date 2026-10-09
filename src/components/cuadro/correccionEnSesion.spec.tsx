@@ -343,6 +343,8 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
       codigo: "OCF",
       numero: 1,
       nombre: "Operativos de Control Fijos",
+      // El chip del cajón pinta el banner del servidor (regla 3).
+      colorFondo: "#1b77bb",
       admiteAdicionales: false,
       politicaVehiculo: "CONDICIONAL",
       /*
@@ -429,7 +431,11 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * no lo descubre al guardar —eso es lo que devuelve a la gente al WhatsApp—: lo dice
    * antes, y dice por qué.
    */
-  it("con la ventana cerrada llegan apagados y explican el motivo", async () => {
+  /*
+    Desde el 2026-10-08 «Editar» no se apaga con la ventana cerrada: abre el cajón en SOLO LECTURA.
+    «Eliminar» sí se apaga, con el motivo.
+  */
+  it("con la ventana cerrada, «Eliminar» se apaga y «Editar» avisa de que abre en lectura", async () => {
     await registrarUno();
     await cerrarExito();
 
@@ -441,8 +447,14 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await waitFor(() => {
       const editar = screen.getAllByRole("button", { name: "Editar" })[0];
-      expect(editar).toBeDisabled();
+      expect(editar).toBeEnabled();
       expect(editar).toHaveAttribute(
+        "title",
+        expect.stringContaining("solo lectura"),
+      );
+      const eliminar = screen.getAllByRole("button", { name: "Eliminar" })[0];
+      expect(eliminar).toBeDisabled();
+      expect(eliminar).toHaveAttribute(
         "title",
         expect.stringContaining("ventana de carga"),
       );
@@ -554,11 +566,15 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     // Se abre el cajón (diálogo) con el operativo; su panel lo nombra.
     const dialogo = screen.getByRole("dialog", {
-      name: /Editar operativo OCF-001-02-SEP-2026/,
+      name: "Editar operativo",
     });
     expect(
       within(dialogo).getByText(/panel de edición para OCF-001-02-SEP-2026/),
     ).toBeInTheDocument();
+    // El cajón único de Mis operativos y del adicional, en su modo «editar» (2026-10-08).
+    expect(
+      dialogo.querySelector('[data-drawer-operativo="editar"]'),
+    ).not.toBeNull();
 
     // El formulario de arriba NO carga el operativo: sus notas («lo ya registrado») no
     // aparecen en él; sigue siendo el de captura (alta).
@@ -611,7 +627,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     // El cajón se abre; el formulario de arriba sigue mostrando la captura, no el operativo.
     const dialogo = screen.getByRole("dialog", {
-      name: /Editar operativo OCF-001-02-SEP-2026/,
+      name: "Editar operativo",
     });
     expect(
       screen.getByText("cargado con: media captura sin enviar"),

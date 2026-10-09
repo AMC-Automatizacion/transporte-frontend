@@ -245,16 +245,18 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
     }
   });
 
+  // También `aria-disabled="true"` (2026-10-08): «Registrar adicional» se ve apagado pero se pulsa.
   it("el botón deshabilitado lleva su token, fondo base-200 y un borde visible", () => {
     expect(plugin).toMatch(
-      /"\.btn:is\(:disabled, \[disabled\], \.btn-disabled\)":\s*\{\s*"--btn-fg": "var\(--app-text-disabled\)",\s*color: "var\(--app-text-disabled\)"/,
+      /'\.btn:is\(:disabled, \[disabled\], \.btn-disabled, \[aria-disabled="true"\]\)':\s*\{\s*"--btn-fg": "var\(--app-text-disabled\)",\s*color: "var\(--app-text-disabled\)"/,
     );
     expect(plugin).toMatch(
-      /:not\(\.btn-link, \.btn-ghost\)":\s*\{\s*"background-color": "var\(--color-base-200\)",\s*"border-color":/,
+      /:not\(\.btn-link, \.btn-ghost\)':\s*\{\s*"background-color": "var\(--color-base-200\)",\s*"border-color":/,
     );
   });
 
-  it("los distintivos de aviso y error llegan a 4,5:1 con su relleno tenue, en los dos temas", () => {
+  it("los distintivos de éxito, aviso y error llegan a 4,5:1 con su relleno tenue, en los dos temas", () => {
+    expect(plugin).toMatch(/".badge-success, .badge-warning, .badge-error":/);
     expect(plugin).toMatch(
       /"--badge-bg":\s*"color-mix\(in srgb, var\(--badge-color\) 18%, var\(--color-base-100\)\)"/,
     );
@@ -263,7 +265,7 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
     );
     for (const tema of ["light", "dark"] as const) {
       const colores = coloresDelTema(tema);
-      for (const color of ["warning", "error"]) {
+      for (const color of ["success", "warning", "error"]) {
         const fondo = resolver(
           `color-mix(in srgb, var(--color-${color}) 18%, var(--color-base-100))`,
           colores,

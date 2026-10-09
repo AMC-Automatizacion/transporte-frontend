@@ -24,8 +24,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MutableRefObject, Ref } from "react";
-import type { FormikProps } from "formik";
 
 import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
@@ -58,26 +56,32 @@ const VALORES: ValoresOperativo = {
   observaciones: [],
 };
 
-vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
+/*
+  El doble informa al cajón como el real: `onEstadoEnvio` al montar (con `dirty` del estado de la
+  prueba) y otra vez al «ensuciar». `DrawerOperativo` decide con eso el pie y la confirmación.
+*/
+vi.mock("../../components/cuadro/FormularioOperativo.tsx", async () => {
+  const { useEffect } = await import("react");
+  type Estado = { faltantes: string[]; hayCambios: boolean; zonalesIds: number[] };
+  const estado = (hayCambios: boolean): Estado => ({
+    faltantes: [],
+    hayCambios,
+    zonalesIds: VALORES.zonalesIds,
+  });
+  return {
   default: ({
     idForm,
     onGuardar,
-    onCambiosSinGuardar,
-    refFormik,
+    onEstadoEnvio,
   }: {
     idForm?: string;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
-    onCambiosSinGuardar?: (hayCambios: boolean) => void;
-    refFormik?: Ref<FormikProps<ValoresOperativo>>;
+    onEstadoEnvio?: (estado: Estado) => void;
   }) => {
-    if (refFormik && typeof refFormik === "object") {
-      (
-        refFormik as MutableRefObject<FormikProps<ValoresOperativo> | null>
-      ).current = {
-        values: VALORES,
-        dirty: estadoForm.dirty,
-      } as FormikProps<ValoresOperativo>;
-    }
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useEffect(() => {
+      onEstadoEnvio?.(estado(estadoForm.dirty));
+    }, [onEstadoEnvio]);
 
     return (
       <form
@@ -90,14 +94,15 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
         <p>formulario simulado</p>
         <button
           type="button"
-          onClick={() => onCambiosSinGuardar?.(true)}
+          onClick={() => onEstadoEnvio?.(estado(true))}
         >
           ensuciar formulario
         </button>
       </form>
     );
   },
-}));
+  };
+});
 
 vi.mock("../../services/operativo.service.ts", () => ({
   OperativoService: {
@@ -231,9 +236,10 @@ const abrirEdicion = async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "Editar" }));
 
-  return screen.getByRole("dialog", {
-    name: /Editar operativo OCPMO-004-31-JUL-2026/,
-  });
+  // El título es «Editar operativo»; el identificador va en el subtítulo, con el chip (2026-10-08).
+  const dialogo = screen.getByRole("dialog", { name: "Editar operativo" });
+  expect(within(dialogo).getByText("OCPMO-004-31-JUL-2026")).toBeInTheDocument();
+  return dialogo;
 };
 
 describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
@@ -320,6 +326,31 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     await waitFor(() =>
       expect(OperativoService.obtener).toHaveBeenCalledWith(1),
     );
+  });
+
+  /*
+    EL CAJÓN ÚNICO (2026-10-08): «Editar» abre `DrawerOperativo` en modo «editar»; al guardar se
+    cierra, avisa abajo a la derecha y resalta la fila, como el adicional.
+  */
+  it("abre el cajón único en modo «editar» y al guardar cierra, avisa y resalta la fila", async () => {
+    vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+
+    const dialogo = await abrirEdicion();
+    expect(
+      dialogo.querySelector('[data-drawer-operativo="editar"]'),
+    ).not.toBeNull();
+
+    await userEvent.click(
+      within(dialogo).getByRole("button", { name: "Guardar cambios" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      await screen.findByText("Operativo OCPMO-004-31-JUL-2026 actualizado"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("OCPMO-004-31-JUL-2026").closest("tr"),
+    ).toHaveAttribute("data-resaltado", "true");
   });
 
   it("al guardar, el payload lleva los tipos del catálogo y el «otro tipo» libre", async () => {

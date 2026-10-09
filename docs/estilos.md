@@ -104,7 +104,7 @@ Ampliación del 2026-10-08. Todo vive en **sitios compartidos**: `ui/tipografia.
 | Acción de fila (`.btn-ghost` dentro de `tbody td`) | 13 px, 600, `--app-text-accion`, 32 px de alto por `--size` | plugin |
 | Desactivar / Retirar (`text-error`) y Activar (`text-success`) en fila | `--app-text-peligro` / `--app-text-exito` | plugin, especificidad 0,3,0 |
 | Botón deshabilitado, **en toda la aplicación** | `--app-text-disabled`, fondo `base-200`, borde de `base-content` al 22 % | plugin |
-| Distintivo `badge-warning` / `badge-error` | Relleno del color al 18 %, borde del color, texto al 40 % con `base-content` | plugin |
+| Distintivo `badge-success` / `badge-warning` / `badge-error` | Relleno del color al 18 %, borde del color, texto al 40 % con `base-content` | plugin |
 | Subtítulo bajo el H1 (`.page-heading-subtitle`) | `--app-text-muted`, 14 px. **Sin reglas por tema** | `page-header.css` |
 | Ayuda bajo el encabezado de un panel y nota al pie de su tabla | `<p class="text-xs text-app-muted">` hijo directo de `.app-data-panel-body` sube a 13 px | plugin |
 
@@ -138,9 +138,19 @@ Con el paso del cursor (`hover:bg-primary/5`) siguen por encima: acción 6,34 / 
 
 | Distintivo | Antes | Ahora claro | Ahora oscuro |
 |---|---|---|---|
+| `badge-success` | 9,6:1 sólido (texto oscuro sobre verde) — se volvió tenue por coherencia, no por contraste | 4,64 | 9,15 |
 | `badge-warning` | 2,45:1 (blanco sobre naranja) | 5,42 | 8,87 |
 | `badge-error` | 4,14:1 en oscuro | 7,69 | 7,93 |
 | `badge-ghost` (código, fecha, semana, «N operativos») | sin cambio | 10,64 | 14,65 |
+
+### Etiqueta de carga (2026-10-08)
+
+«Carga baja / media / alta» se pinta **solo** con `components/common/EtiquetaCarga.tsx`: misma
+estructura (`badge badge-sm whitespace-nowrap`) y solo cambia la variante (`VARIANTE_CARGA`:
+`badge-success` / `badge-warning` / `badge-error`), con el relleno tenue de arriba para las tres. Los
+puntos del botón «Ver reparto de carga» y la barra del reparto usan `TONO_CARGA` (el color de la
+variante, el mismo del borde). «Sugerido» sigue en `badge-primary` sólido, para que no se lea como
+un nivel de carga.
 
 El deshabilitado se queda en 2,7–2,8:1 en claro (exento por WCAG 1.4.3, igual que
 `text-app-disabled`); lo que se garantiza es que **se vea que hay un botón**: fondo y borde.
