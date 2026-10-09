@@ -144,7 +144,7 @@ export const pantallas = [
   },
   {
     path: "cuadro/transporte",
-    titulo: "Asignación de transporte",
+    titulo: "Planificar el día",
     modulo: "M-24",
     // Es la pantalla donde la DAF ASIGNA (mismo público que hoy: solo DAF).
     permisos: ["transporte:asignar"],
@@ -354,8 +354,8 @@ export const routes: RouteObject[] = [
         ),
       })),
       /*
-       * RUTAS ANTIGUAS DE LA DAF (2026-10-06). «Jornada de los conductores» es ahora la pestaña
-       * «Vista de tabla» de Planificar el día, y la capacidad se calcula en sus KPIs: los enlaces
+       * RUTAS ANTIGUAS DE LA DAF (2026-10-06). «Jornada de los conductores» es ahora la vista
+       * «Tabla» del paso 2 de Planificar el día, y la capacidad se confirma en su paso 1: los enlaces
        * viejos redirigen allí conservando la fecha. La protección la pone la ruta de destino.
        */
       {

@@ -7,22 +7,24 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  *
- * Se prueban las DECISIONES: el cruce de medianoche sobre la línea 05H00, qué cuenta como
- * cubierto, que la cadena de un funcionario sea UN bloque en «Por cubrir» y cuándo un traslado
- * «no llega».
+ * Se prueban las DECISIONES: el cruce de medianoche sobre la línea 05H00, quién aparece en la
+ * línea (los de libre solo con la opción activa) y cuándo un traslado «no llega».
  */
 
 import { describe, expect, it } from "vitest";
 
 import type { Planificacion, TramoPlanificado } from "../interfaces/Planificacion.ts";
 import {
-  calcularKpis,
+  anchoDeLinea,
+  COLUMNA_NOMBRE_PX,
+  desplazamientoDeRotulo,
   franjaEnLinea,
+  MIN_PX_POR_HORA,
   horaDeMinuto,
   minutosTraslado,
-  porCubrir,
-  textoExclusivos,
+  operativosExclusivos,
   trasladosDe,
+  visibleEnLinea,
 } from "./lineaTiempo.util.ts";
 
 const zonal = (id: number, sector: string) => ({ id, nombre: `Z${id}`, sector });
@@ -93,63 +95,6 @@ describe("franjaEnLinea", () => {
   });
 });
 
-describe("porCubrir", () => {
-  it("la cadena de un funcionario (ID-33/34/35) es UN solo bloque, marcado como cadena", () => {
-    const p = plan({
-      operativos: [
-        operativo(33, "08:00", "10:00"),
-        operativo(34, "10:00", "12:00"),
-        operativo(35, "12:00", "14:00"),
-        operativo(50, "09:00", "11:00", 2),
-      ],
-      bloques: [{ operativoIds: [33, 34, 35], funcionarioIds: [9], enCadena: true }],
-    });
-
-    const grupos = porCubrir(p);
-
-    expect([...grupos.keys()]).toEqual(["Z1", "Z2"]);
-    const [bloque] = grupos.get("Z1") ?? [];
-    expect(bloque.operativoIds).toEqual([33, 34, 35]);
-    expect(bloque.enCadena).toBe(true);
-    expect(bloque.horario).toBe("08:00 – 14:00");
-  });
-
-  it("lo que ya tiene conductor en todos sus tramos no aparece", () => {
-    const p = plan({
-      operativos: [operativo(1, "08:00", "10:00")],
-      tramos: [tramo({ conductorId: 7 })],
-    });
-    expect(porCubrir(p).size).toBe(0);
-  });
-});
-
-describe("calcularKpis", () => {
-  it("cuenta cubiertos sin propios medios, conductores en uso y vehículos hábiles (flota − taller)", () => {
-    const p = plan({
-      operativos: [
-        operativo(1, "08:00", "10:00"),
-        operativo(2, "11:00", "12:00"),
-        { ...operativo(3, "11:00", "12:00"), tipoTransporte: "PROPIOS_MEDIOS" },
-      ],
-      tramos: [
-        tramo({ id: 1, operativoId: 1, conductorId: 7 }),
-        tramo({ id: 2, operativoId: 2, conductorId: null }),
-      ],
-      vehiculos: [
-        { id: 1, placa: "A", asientos: 4, enTaller: false, amaneceEn: null },
-        { id: 2, placa: "B", asientos: 4, enTaller: true, amaneceEn: null },
-      ],
-    });
-
-    const kpis = calcularKpis(p, 0);
-
-    expect(kpis.cubiertos).toBe(1);
-    expect(kpis.total).toBe(2);
-    expect(kpis.conductoresEnUso).toBe(1);
-    expect(kpis.vehiculosHabiles).toBe(1);
-  });
-});
-
 describe("trasladosDe", () => {
   const tabla = {
     pares: [],
@@ -184,49 +129,83 @@ describe("trasladosDe", () => {
   });
 });
 
-describe("transporte requerido y macrooperativo (2026-10-07)", () => {
-  it("«Propios medios» no aparece en «Por cubrir»", () => {
-    const p = plan({
-      operativos: [{ ...operativo(1, "08:00", "10:00"), tipoTransporte: "PROPIOS_MEDIOS" }],
-    });
-    expect(porCubrir(p).size).toBe(0);
+describe("quién aparece en la línea (2026-10-08)", () => {
+  const conductor = (parcial: Partial<Planificacion["conductores"][number]>) => ({
+    id: 7,
+    nombre: "QUISHPE JORGE",
+    sector: "NORTE",
+    tipoContrato: "OCASIONAL",
+    parqueaderoAutorizado: false,
+    actaVigente: false,
+    turno: "DIA" as const,
+    activado: false,
+    ausente: false,
+    ultimoFinAyer: null,
+    vehiculoHabitualId: null,
+    ...parcial,
   });
 
-  it("los que piden vehículo exclusivo van al final de su zonal, marcados", () => {
-    const p = plan({
-      operativos: [
-        { ...operativo(1, "07:00", "09:00"), esMacrooperativo: true },
-        operativo(2, "08:00", "10:00"),
-        operativo(3, "09:00", "11:00"),
-      ],
-    });
-
-    const items = porCubrir(p).get("Z1") ?? [];
-
-    expect(items.map((item) => item.operativoIds[0])).toEqual([2, 3, 1]);
-    expect(items.map((item) => item.exclusivo)).toEqual([false, false, true]);
+  it("el de libre sin tramos solo aparece con «Usar conductores de libre»", () => {
+    const libre = conductor({ turno: "LIBRE" });
+    expect(visibleEnLinea(libre, [], false)).toBe(false);
+    expect(visibleEnLinea(libre, [], true)).toBe(true);
   });
 
-  it("un transporte liberado por el registro llega marcado a «Por cubrir»", () => {
-    const p = plan({
-      operativos: [{ ...operativo(1, "08:00", "10:00"), transporteLiberado: true }],
-    });
-    expect(porCubrir(p).get("Z1")?.[0].liberado).toBe(true);
+  it("el de libre con un tramo asignado aparece aunque la opción esté apagada", () => {
+    const libre = conductor({ turno: "LIBRE" });
+    expect(visibleEnLinea(libre, [tramo({ conductorId: 7 })], false)).toBe(true);
   });
 
-  it("«X de Y operativos piden vehículo exclusivo» cuenta solo los que piden transporte", () => {
+  it("el ausente no aparece nunca", () => {
+    expect(visibleEnLinea(conductor({ ausente: true }), [], true)).toBe(false);
+  });
+
+  it("marca los macrooperativos", () => {
     const p = plan({
-      operativos: [
-        { ...operativo(1, "08:00", "10:00"), esMacrooperativo: true },
-        operativo(2, "08:00", "10:00"),
-        operativo(3, "08:00", "10:00"),
-        { ...operativo(4, "08:00", "10:00"), tipoTransporte: "PROPIOS_MEDIOS" },
-      ],
+      operativos: [{ ...operativo(1, "07:00", "09:00"), esMacrooperativo: true }, operativo(2, "08:00", "10:00")],
     });
+    expect([...operativosExclusivos(p)]).toEqual([1]);
+  });
+});
 
-    const kpis = calcularKpis(p, 0);
+describe("desplazamientoDeRotulo · ningún rótulo horario sobresale de la pista", () => {
+  it("el primero se apoya a la izquierda, el último a la derecha y el resto se centra", () => {
+    expect(desplazamientoDeRotulo(0, 11)).toBe("none");
+    expect(desplazamientoDeRotulo(5, 11)).toBe("translateX(-50%)");
+    expect(desplazamientoDeRotulo(10, 11)).toBe("translateX(-100%)");
+  });
+});
 
-    expect(kpis.exclusivos).toBe(1);
-    expect(textoExclusivos(kpis)).toBe("1 de 3 operativos piden vehículo exclusivo");
+describe("anchoDeLinea · el ancho por hora sale del contenedor", () => {
+  // 06H00–02H00 con la jornada a las 05H00: del minuto 60 al 1260, 20 h.
+  const eje = { desde: 60, hasta: 1260 };
+
+  /*
+    Ancho real de la línea (2026-10-08), con «Sin conductor» ARRIBA y no en columna: pantalla −
+    barra vertical (~15) − menú lateral (`w-65.5` = 262) − márgenes del contenido (`lg:px-8` = 64) −
+    borde de la tarjeta (2) − márgenes de su cuerpo (`md:px-6` = 48). A 1280 → 889 px; a 1440 → 1049.
+  */
+  it("a 1280 px (889 px de línea) 06H00–02H00 cabe sin scroll, a 36 px por hora", () => {
+    const ancho = anchoDeLinea(889, eje);
+    expect(ancho.conScroll).toBe(false);
+    expect(Math.floor(ancho.pxPorHora)).toBe(36);
+    expect(COLUMNA_NOMBRE_PX + 8 + ancho.anchoPista).toBeLessThanOrEqual(889);
+  });
+
+  it("a 1440 px (1049 px de línea) cabe a 44 px por hora", () => {
+    const ancho = anchoDeLinea(1049, eje);
+    expect(ancho.conScroll).toBe(false);
+    expect(Math.floor(ancho.pxPorHora)).toBe(44);
+  });
+
+  it("en una pantalla angosta fija el mínimo legible y pide scroll", () => {
+    const ancho = anchoDeLinea(360, eje);
+    expect(ancho.pxPorHora).toBe(MIN_PX_POR_HORA);
+    expect(ancho.anchoPista).toBe(20 * MIN_PX_POR_HORA);
+    expect(ancho.conScroll).toBe(true);
+  });
+
+  it("las columnas de la fila son nombre | pista en px", () => {
+    expect(anchoDeLinea(1000, eje).columnas).toBe(`${COLUMNA_NOMBRE_PX}px 832px`);
   });
 });

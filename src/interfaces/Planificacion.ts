@@ -18,7 +18,6 @@ import type { TipoTransporte } from "./Operativo.ts";
 
 export type TipoTramo = "DEJAR" | "RETIRAR" | "COMPLETO" | "TAREA";
 export type TurnoConductor = "DIA" | "NOCHE" | "ECU_NOCHE" | "LIBRE" | "ADMINISTRATIVO";
-export type EstadoEvaluacion = "OK" | "AVISO" | "DURO";
 
 /** Minutos sobre la línea de la jornada (0 = `inicioJornada`). `fin` puede pasar de 1440. */
 export interface FranjaLinea {
@@ -125,30 +124,6 @@ export interface Planificacion {
   vehiculos: VehiculoPlanificado[];
 }
 
-export interface MotivoEvaluacion {
-  codigo: string;
-  mensaje: string;
-  tipo: "DURO" | "AVISO";
-}
-
-export interface EvaluacionConductor {
-  conductorId: number;
-  nombre: string;
-  estado: EstadoEvaluacion;
-  motivos: MotivoEvaluacion[];
-  costo: number;
-  vehiculoId: number | null;
-}
-
-/** Un bloque a asignar: los operativos de una cadena, o tramos sueltos (dejar/retirar/tarea). */
-export interface SeleccionBloque {
-  operativoIds: number[];
-  tramoIds?: number[];
-  /** Si viene de una TAREA de taller: se asigna por su endpoint propio. */
-  tareaId?: number;
-  etiqueta: string;
-}
-
 export interface PropuestaOptimizacion {
   estrategia: string;
   cubiertos: number;
@@ -192,26 +167,14 @@ export interface ResultadoPriorizacion {
 
 export type TipoGuarda = "GARAJE" | "DOMICILIO" | "TALLER";
 
-export interface SugerenciaFinDelDia {
-  vehiculoId: number;
-  placa: string;
-  tipo: "GARAJE" | "DOMICILIO";
-  ubicacionId: number | null;
-  ubicacion: string | null;
-  conductorId: number | null;
-  tarde: boolean;
-  motivo: string;
-  continuidad: string;
-  declarada: { tipo: TipoGuarda; ubicacion: string | null; conductorId: number | null } | null;
-  avisoCombustible: boolean;
-}
-
 export interface GuardaFinal {
   vehiculoId: number;
   tipo: TipoGuarda;
   ubicacionId: number | null;
   conductorId?: number | null;
   observacion?: string | null;
+  /** Obligatorio en DOMICILIO (parqueadero autorizado, Art. 8): se compara con el acta vigente. */
+  actaNumero?: string | null;
 }
 
 export interface ResultadoFinDelDia {

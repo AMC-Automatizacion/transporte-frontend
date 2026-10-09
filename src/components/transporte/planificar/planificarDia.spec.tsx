@@ -1,0 +1,1247 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Transporte
+ * Feature: Planificar el día (flujo guiado en 4 pasos)
+ * Archivo: planificarDia.spec.tsx
+ * Responsabilidad: Verificar las decisiones de los cuatro pasos y del stepper.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-10-08
+ *
+ * Se prueban DECISIONES, no maquetado: qué bloquea «Continuar», qué se envía al servidor y con qué,
+ * qué se ofrece a cada candidato según su categoría, cuándo se exige el acta y cuándo una hoja de
+ * ruta vuelve a quedar pendiente. Los textos del servidor se pintan tal cual (regla 7).
+ */
+
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import ModalCandidatos from "./ModalCandidatos.tsx";
+import PasoAsignar from "./PasoAsignar.tsx";
+import PasoEmitir from "./PasoEmitir.tsx";
+import PasoFinDelDia from "./PasoFinDelDia.tsx";
+import PasoPreparar from "./PasoPreparar.tsx";
+import { RESUMEN_REAL_HOJAS_EMITIDAS } from "./resumenReal.fixture.ts";
+import { FechaDafProvider } from "../../../context/FechaDafContext.tsx";
+import type {
+  ConductorJornada,
+  OperativoJornada,
+  RespuestaCandidatos,
+  ResumenJornadaDaf,
+  SugerenciaGuarda,
+} from "../../../interfaces/JornadaDaf.ts";
+import type { Planificacion } from "../../../interfaces/Planificacion.ts";
+import AsignacionTransportePage from "../../../pages/AsignacionTransportePage.tsx";
+
+const permisos = vi.hoisted(() => ({ concedidos: new Set<string>(["flota:capacidad:declarar"]) }));
+vi.mock("../../../hooks/usePermiso.ts", () => ({
+  usePermiso: (...requeridos: string[]) => requeridos.some((p) => permisos.concedidos.has(p)),
+}));
+
+vi.mock("../../../hooks/useVentanaCarga.ts", () => ({
+  useVentanaCarga: () => ({
+    ventana: null,
+    cargando: false,
+    error: null,
+    puedeEscribir: true,
+    mensaje: "",
+    horaCierre: null,
+    cuentaAtras: null,
+    recargar: vi.fn(),
+  }),
+}));
+
+vi.mock("../../../services/jornadaDaf.service.ts", () => ({
+  JornadaDafService: {
+    resumen: vi.fn(),
+    candidatos: vi.fn(),
+    simular: vi.fn(),
+    vehiculos: vi.fn(),
+    confirmarVehiculos: vi.fn(),
+    emitir: vi.fn(),
+  },
+}));
+
+vi.mock("../../../services/planificacion.service.ts", () => ({
+  PlanificacionService: {
+    consultar: vi.fn(),
+    asignar: vi.fn(),
+    asignarTarea: vi.fn(),
+    quitar: vi.fn(),
+    activar: vi.fn(),
+    desactivar: vi.fn(),
+    optimizar: vi.fn(),
+    confirmar: vi.fn(),
+    pedirPriorizacion: vi.fn(),
+    guardarFinDelDia: vi.fn(),
+    hojaDeRuta: vi.fn(),
+    registrarChecklist: vi.fn(),
+    registrarKilometraje: vi.fn(),
+    registrarVale: vi.fn(),
+    cambiarEstadoMantenimiento: vi.fn(),
+  },
+}));
+
+vi.mock("../../../services/traslados.service.ts", () => ({
+  TrasladosService: { obtener: vi.fn(), guardar: vi.fn() },
+}));
+
+vi.mock("../../../services/transporte.service.ts", () => ({
+  TransporteService: {
+    declararPropiosMedios: vi.fn(),
+  },
+}));
+
+vi.mock("../../../utils/banner.util.ts", () => ({ descargarArchivo: vi.fn() }));
+
+import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
+import { PlanificacionService } from "../../../services/planificacion.service.ts";
+import { TrasladosService } from "../../../services/traslados.service.ts";
+import { TransporteService } from "../../../services/transporte.service.ts";
+
+const FECHA = "2026-10-09";
+
+const operativo = (parcial: Partial<OperativoJornada> = {}): OperativoJornada => ({
+  id: 1,
+  identificador: "OCDMIT-001",
+  formulario: "7. Operativos DMIT/UO",
+  horaInicio: "14:00",
+  horaFin: "18:00",
+  zonal: "Quitumbe",
+  zonalId: 4,
+  tipoTransporte: "COMPLETO",
+  esMacrooperativo: false,
+  transporteLiberado: false,
+  personas: 2,
+  cubierto: false,
+  parcial: false,
+  tramos: [],
+  conductores: [],
+  placas: [],
+  ...parcial,
+});
+
+const conductor = (parcial: Partial<ConductorJornada> = {}): ConductorJornada => ({
+  id: 10,
+  nombre: "ESCALERAS KEVIN",
+  turno: "DIA",
+  activado: false,
+  ausente: false,
+  vehiculoId: 100,
+  placa: "PMA7056",
+  vehiculoIds: [100],
+  tramoIds: [500],
+  avisos: [],
+  hojaRuta: { estado: "PENDIENTE", emitidaEn: null },
+  ...parcial,
+});
+
+const guarda = (parcial: Partial<SugerenciaGuarda> = {}): SugerenciaGuarda => ({
+  vehiculoId: 100,
+  placa: "PMA7056",
+  tipo: "GARAJE",
+  ubicacionId: 3,
+  ubicacion: "Garaje Centro",
+  conductorId: 10,
+  conductor: "ESCALERAS KEVIN",
+  tarde: false,
+  motivo: "Garaje autorizado más cercano a su último operativo.",
+  continuidad: "",
+  avisoCombustible: false,
+  ultimoOperativo: { identificador: "OCFIJ-002", horaFin: "17:00", lugar: "Centro" },
+  parqueadero: { autorizado: true, actaVigente: true },
+  declarada: null,
+  ...parcial,
+});
+
+const resumen = (parcial: Partial<ResumenJornadaDaf> = {}): ResumenJornadaDaf => ({
+  fecha: FECHA,
+  pasos: { pasoInicial: 2, completos: { 1: true, 2: false, 3: false, 4: false } },
+  preparacion: {
+    requisitos: [
+      {
+        clave: "CUADRO",
+        estado: "OK",
+        titulo: "Cuadro del día aprobado",
+        detalle: "8 operativos de 7 formularios necesitan transporte.",
+        accion: null,
+      },
+      {
+        clave: "VEHICULOS",
+        estado: "OK",
+        titulo: "Vehículos confirmados: 2 salen hoy",
+        detalle: "PMA7058 queda en taller.",
+        accion: null,
+      },
+      {
+        clave: "VENTANA",
+        estado: "OK",
+        titulo: "Ventana de asignación abierta",
+        detalle: "Abierta hasta las 16H50.",
+        accion: null,
+      },
+    ],
+    listos: true,
+    pendientes: 0,
+    conductoresIncompletos: [],
+  },
+  ventana: {
+    abierta: true,
+    horaApertura: "15:55",
+    horaCierre: "16:50",
+    mensaje: "",
+    zonaHoraria: "America/Guayaquil",
+  },
+  totales: {
+    operativos: 2,
+    cubiertos: 0,
+    sinConductor: 2,
+    propiosMedios: 0,
+    conductoresEnUso: 0,
+    libresEnUso: 0,
+    vehiculosDisponibles: 2,
+    vehiculosEnUso: 0,
+    enTaller: 1,
+    avisos: 0,
+  },
+  operativos: [operativo(), operativo({ id: 2, identificador: "OCPMO-001" })],
+  conductores: [conductor({ hojaRuta: null, tramoIds: [], vehiculoIds: [] })],
+  vehiculos: {
+    flota: 3,
+    confirmada: true,
+    confirmadaEn: null,
+    lista: [
+      { id: 100, placa: "PMA7056", tipo: "Camioneta", enTaller: false, sale: true },
+      { id: 101, placa: "PMA3375", tipo: "Camioneta", enTaller: false, sale: true },
+      { id: 102, placa: "PMA7058", tipo: "Camioneta", enTaller: true, sale: false },
+    ],
+  },
+  finDelDia: [],
+  garajes: [
+    { id: 3, nombre: "Garaje Centro" },
+    { id: 4, nombre: "Garaje Sur" },
+  ],
+  ...parcial,
+});
+
+const PLAN: Planificacion = {
+  fecha: FECHA,
+  inicioJornada: "05:00",
+  ventanasTurno: {
+    DIA: { inicio: 60, fin: 780 },
+    NOCHE: { inicio: 780, fin: 1500 },
+    ECU_NOCHE: { inicio: 900, fin: 1440 },
+  },
+  operativos: [],
+  bloques: [],
+  tramos: [],
+  conductores: [
+    {
+      id: 10,
+      nombre: "ESCALERAS KEVIN",
+      sector: "CENTRO",
+      tipoContrato: "OCASIONAL",
+      parqueaderoAutorizado: false,
+      actaVigente: false,
+      turno: "DIA",
+      activado: false,
+      ausente: false,
+      ultimoFinAyer: null,
+      vehiculoHabitualId: 100,
+    },
+  ],
+  vehiculos: [],
+};
+
+const enRouter = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  permisos.concedidos = new Set(["flota:capacidad:declarar"]);
+  vi.mocked(PlanificacionService.consultar).mockResolvedValue(PLAN);
+  vi.mocked(TrasladosService.obtener).mockRejectedValue(new Error("sin permiso"));
+  vi.mocked(JornadaDafService.simular).mockRejectedValue(new Error("423"));
+});
+
+// ─────────────────────────── Paso 1 ───────────────────────────
+
+describe("Paso 1 · Preparar", () => {
+  const pendiente = resumen({
+    preparacion: {
+      requisitos: [
+        {
+          clave: "CUADRO",
+          estado: "PENDIENTE",
+          titulo: "Cuadro del día sin aprobar",
+          detalle: "La Dirección aún no aprueba el cuadro.",
+          accion: { tipo: "VER_MATRIZ" },
+        },
+        {
+          clave: "VEHICULOS",
+          estado: "PENDIENTE",
+          titulo: "¿Salen hoy estos 2 vehículos?",
+          detalle: "Flota 3 · 1 en taller (PMA7058)",
+          accion: { tipo: "CONFIRMAR_VEHICULOS" },
+        },
+      ],
+      listos: false,
+      pendientes: 2,
+      conductoresIncompletos: [],
+    },
+  });
+
+  it("bloquea «Continuar» hasta completar los requisitos y cuenta los pendientes", () => {
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={pendiente}
+        onRecargar={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toBeDisabled();
+    expect(screen.getByText("2 pendientes")).toBeInTheDocument();
+  });
+
+  it("con todo listo, «Continuar» lleva al paso 2", async () => {
+    const usuario = userEvent.setup();
+    const onContinuar = vi.fn();
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={resumen()}
+        onRecargar={vi.fn()}
+        onContinuar={onContinuar}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Listo para asignar")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Continuar a asignar →" }));
+    expect(onContinuar).toHaveBeenCalled();
+  });
+
+  it("sin `matriz:ver` no ofrece el enlace a la matriz: dice quién aprueba", () => {
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={pendiente}
+        onRecargar={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("link", { name: "Ver Matriz Consolidada" })).not.toBeInTheDocument();
+    expect(screen.getByText("Pendiente de aprobación por la Dirección")).toBeInTheDocument();
+  });
+
+  it("con los vehículos ya confirmados solo ofrece «Cambiar», que abre la grilla y pide confirmar", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.confirmarVehiculos).mockResolvedValue({
+      fecha: FECHA,
+      confirmada: true,
+      vehiculos: [],
+    });
+    // El servidor manda CORREGIR_VEHICULOS cuando ya están confirmados.
+    const confirmados = resumen({
+      preparacion: {
+        ...resumen().preparacion,
+        requisitos: resumen().preparacion.requisitos.map((r) =>
+          r.clave === "VEHICULOS" ? { ...r, accion: { tipo: "CORREGIR_VEHICULOS" as const } } : r,
+        ),
+      },
+    });
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={confirmados}
+        onRecargar={vi.fn().mockResolvedValue(undefined)}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Confirmar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Corregir" })).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Cambiar" }));
+
+    await usuario.click(screen.getByRole("checkbox", { name: /PMA3375/ }));
+    await usuario.click(screen.getByRole("button", { name: "Confirmar 1 vehículos" }));
+    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100]);
+  });
+
+  it("«Corregir» abre la grilla, desmarcar actualiza el conteo y confirma solo los que salen", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    vi.mocked(JornadaDafService.confirmarVehiculos).mockResolvedValue({
+      fecha: FECHA,
+      confirmada: true,
+      vehiculos: [],
+    });
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={pendiente}
+        onRecargar={vi.fn().mockResolvedValue(undefined)}
+        onContinuar={vi.fn()}
+        onAviso={onAviso}
+      />,
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Corregir" }));
+    expect(screen.getByText(/\(2 de 3\)/)).toBeInTheDocument();
+    // El del taller no se puede marcar.
+    expect(screen.getByRole("checkbox", { name: /PMA7058/ })).toBeDisabled();
+
+    await usuario.click(screen.getByRole("checkbox", { name: /PMA3375/ }));
+    expect(screen.getByText(/\(1 de 3\)/)).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Confirmar 1 vehículos" }));
+    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100]);
+    await waitFor(() =>
+      expect(onAviso).toHaveBeenCalledWith("Vehículos confirmados: 1 sale hoy."),
+    );
+  });
+});
+
+// ─────────────────────────── Paso 2 ───────────────────────────
+
+const pasoAsignar = (
+  datos: ResumenJornadaDaf,
+  props: Partial<React.ComponentProps<typeof PasoAsignar>> = {},
+) =>
+  enRouter(
+    <PasoAsignar
+      fecha={FECHA}
+      resumen={datos}
+      soloLectura={false}
+      motivoBloqueo={null}
+      vista="linea"
+      onVista={vi.fn()}
+      onRecargar={vi.fn().mockResolvedValue(datos)}
+      onVolver={vi.fn()}
+      onContinuar={vi.fn()}
+      onAviso={vi.fn()}
+      {...props}
+    />,
+  );
+
+describe("Paso 2 · Asignar", () => {
+  it("«Asignar automáticamente» propone y confirma, y avisa cuántos cubrió", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    const propuesta = {
+      estrategia: "DIFICULTAD",
+      cubiertos: 2,
+      total: 2,
+      avisos: 0,
+      asignaciones: [
+        {
+          tramoIds: [1],
+          operativoIds: [1],
+          identificadores: ["OCDMIT-001"],
+          conductorId: 10,
+          conductor: "ESCALERAS KEVIN",
+          vehiculoId: 100,
+          placa: "PMA7056",
+          avisos: [],
+        },
+      ],
+      activaciones: [],
+      compartidos: [],
+      sinRecurso: [],
+    };
+    vi.mocked(PlanificacionService.optimizar).mockResolvedValue(propuesta);
+    vi.mocked(PlanificacionService.confirmar).mockResolvedValue({
+      aplicadas: 1,
+      omitidas: [],
+      activados: [],
+      compartidos: 0,
+      compartidosOmitidos: [],
+    });
+    const despues = resumen({ totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 } });
+
+    pasoAsignar(resumen(), { onAviso, onRecargar: vi.fn().mockResolvedValue(despues) });
+    await usuario.click(screen.getByRole("button", { name: /Asignar automáticamente/ }));
+
+    // Solo pendientes: el optimizador ya deja fijo lo asignado a mano. Libres apagado por defecto.
+    expect(PlanificacionService.optimizar).toHaveBeenCalledWith(FECHA, false, true);
+    await waitFor(() =>
+      expect(PlanificacionService.confirmar).toHaveBeenCalledWith(FECHA, propuesta),
+    );
+    await waitFor(() =>
+      expect(onAviso).toHaveBeenCalledWith("2 operativos asignados automáticamente."),
+    );
+  });
+
+  it("la cabecera lleva la descripción fija y el detalle va solo bajo la barra", () => {
+    pasoAsignar(
+      resumen({
+        totales: { ...resumen().totales, cubiertos: 1, sinConductor: 1, conductoresEnUso: 1 },
+      }),
+    );
+
+    expect(
+      screen.getByText("El sistema reparte los operativos y usted ajusta lo que haga falta."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText("1 conductor en uso · 2 vehículos disponibles · sin avisos"),
+    ).toHaveLength(1);
+  });
+
+  it("sin pendientes, «Asignar automáticamente» está deshabilitado", () => {
+    pasoAsignar(
+      resumen({
+        totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 },
+        operativos: [operativo({ cubierto: true })],
+      }),
+    );
+
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByText("✓ Todos los operativos tienen conductor.")).toBeInTheDocument();
+  });
+
+  it("sugiere los libres solo si la simulación cubre más, y al aceptarla reasigna con libres", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.simular).mockResolvedValue({
+      simulacion: true,
+      total: 2,
+      cubiertosSinLibres: 1,
+      cubiertosConLibres: 2,
+      sugerencia: {
+        aplica: true,
+        pendientesSinLibres: 1,
+        operativosExtra: 1,
+        libres: [{ conductorId: 11, nombre: "QUISHPE JORGE" }],
+      },
+    });
+    vi.mocked(PlanificacionService.optimizar).mockResolvedValue({
+      estrategia: "HORA",
+      cubiertos: 0,
+      total: 0,
+      avisos: 0,
+      asignaciones: [],
+      activaciones: [],
+      compartidos: [],
+      sinRecurso: [],
+    });
+
+    pasoAsignar(resumen());
+
+    expect(await screen.findByText(/No alcanzan los conductores de turno para 1 operativo/))
+      .toHaveTextContent("QUISHPE JORGE");
+    await usuario.click(screen.getByRole("button", { name: "Usar conductor de libre" }));
+    expect(PlanificacionService.optimizar).toHaveBeenCalledWith(FECHA, true, true);
+  });
+
+  it("si la simulación no mejora la cobertura, no muestra la sugerencia", async () => {
+    vi.mocked(JornadaDafService.simular).mockResolvedValue({
+      simulacion: true,
+      total: 2,
+      cubiertosSinLibres: 1,
+      cubiertosConLibres: 1,
+      sugerencia: { aplica: false, pendientesSinLibres: 1, operativosExtra: 0, libres: [] },
+    });
+
+    pasoAsignar(resumen());
+
+    await waitFor(() => expect(JornadaDafService.simular).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Usar conductor de libre" })).not.toBeInTheDocument();
+  });
+
+  it("la tarjeta «Sin conductor» marca el macrooperativo y el transporte liberado", () => {
+    pasoAsignar(
+      resumen({
+        operativos: [operativo({ esMacrooperativo: true, transporteLiberado: true })],
+      }),
+    );
+
+    const tarjeta = screen.getByTestId("sin-conductor-1");
+    expect(within(tarjeta).getByText("MACRO")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Prioritario"),
+    );
+    expect(within(tarjeta).getByText("Transporte liberado")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("14H00–18H00 · Quitumbe · Completo")).toBeInTheDocument();
+  });
+
+  it("los avisos del conductor van como chips bajo su nombre en la línea de tiempo", async () => {
+    pasoAsignar(
+      resumen({
+        conductores: [
+          conductor({
+            avisos: [
+              {
+                codigo: "FUERA_DE_TURNO",
+                mensaje: "Fuera de su turno (Día 06H00–18H00)",
+                tipo: "AVISO",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const avisos = await screen.findByRole("list", { name: "Avisos de ESCALERAS KEVIN" });
+    expect(within(avisos).getByText(/Fuera de su turno/)).toBeInTheDocument();
+    expect(screen.getByText("Turno día · PMA7056")).toBeInTheDocument();
+  });
+
+  it("con la ventana cerrada no se asigna: modo lectura", () => {
+    pasoAsignar(resumen(), { soloLectura: true, motivoBloqueo: "Disponible a las 15H55" });
+
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByText(/Modo lectura: Disponible a las 15H55/)).toBeInTheDocument();
+  });
+
+  it("el pie dice cuántos quedan y solo deja continuar con al menos uno cubierto", () => {
+    pasoAsignar(resumen());
+    expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toBeDisabled();
+  });
+});
+
+// ─────────────────────── Diálogo de candidatos ───────────────────────
+
+const CANDIDATOS: RespuestaCandidatos = {
+  operativo: {
+    id: 1,
+    identificador: "OCDMIT-001",
+    formulario: "7. Operativos DMIT/UO",
+    horaInicio: "14:00",
+    horaFin: "18:00",
+    zonal: "Quitumbe",
+    tipoTransporte: "COMPLETO",
+    esMacrooperativo: false,
+  },
+  actual: null,
+  candidatos: [
+    {
+      conductorId: 10,
+      nombre: "ESCALERAS KEVIN",
+      turno: "DIA",
+      vehiculoId: 100,
+      placa: "PMA7056",
+      categoria: "DISPONIBLE",
+      motivo: "Disponible en ese horario",
+      avisos: [],
+      actual: false,
+      asignable: true,
+    },
+    {
+      conductorId: 12,
+      nombre: "TOAPANTA MARCO",
+      turno: "NOCHE",
+      vehiculoId: 103,
+      placa: "PMA9213",
+      categoria: "FUERA_TURNO",
+      motivo: "Fuera de su turno (Noche 18H00–07H00)",
+      avisos: [],
+      actual: false,
+      asignable: true,
+    },
+    {
+      conductorId: 13,
+      nombre: "ANAGUANO DARWIN",
+      turno: "DIA",
+      vehiculoId: 101,
+      placa: "PMA3375",
+      categoria: "OCUPADO",
+      motivo: "Ocupado 08H00–16H30 con OCPMO-001",
+      avisos: [],
+      actual: false,
+      asignable: false,
+    },
+    {
+      conductorId: 11,
+      nombre: "QUISHPE JORGE",
+      turno: "LIBRE",
+      vehiculoId: 104,
+      placa: "PMA4410",
+      categoria: "LIBRE_INACTIVO",
+      motivo: "De libre hoy · active «Usar conductores de libre»",
+      avisos: [],
+      actual: false,
+      asignable: false,
+    },
+  ],
+};
+
+const dialogo = (
+  props: Partial<React.ComponentProps<typeof ModalCandidatos>> = {},
+  op: OperativoJornada = operativo(),
+) =>
+  render(
+    <ModalCandidatos
+      fecha={FECHA}
+      operativo={op}
+      soloLectura={false}
+      motivoBloqueo={null}
+      usarLibres={false}
+      onCerrar={vi.fn()}
+      onHecho={vi.fn()}
+      {...props}
+    />,
+  );
+
+describe("Diálogo «Asignar / Cambiar conductor»", () => {
+  it("muestra el motivo de cada uno y deshabilita a los ocupados y a los libres sin activar", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    dialogo();
+
+    const ocupado = await screen.findByTestId("candidato-13");
+    expect(within(ocupado).getByText("Ocupado 08H00–16H30 con OCPMO-001")).toBeInTheDocument();
+    expect(within(ocupado).getByRole("button", { name: "No disponible" })).toBeDisabled();
+    expect(
+      within(screen.getByTestId("candidato-11")).getByRole("button", { name: "No disponible" }),
+    ).toBeDisabled();
+    expect(JornadaDafService.candidatos).toHaveBeenCalledWith(FECHA, 1);
+  });
+
+  it("«Asignar» envía el operativo, el conductor y el vehículo que propone el servidor", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    await usuario.click(await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+      vehiculoId: 100,
+    });
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 asignado a ESCALERAS KEVIN."),
+    );
+  });
+
+  /*
+    REGLA 9 · RN-40: LA DAF ESCRIBE EXACTAMENTE DOS CAMPOS DEL OPERATIVO, conductor y placa.
+    Hasta el 2026-10-08 lo vigilaba una prueba que CONTABA los controles habilitados del panel
+    clásico de dos campos; ese panel se retiró con el rediseño de «Planificar el día». Ésta es su
+    sucesora en el diálogo que lo reemplaza: no ofrece ningún control de captura del operativo
+    (solo botones de acción), y lo que envía al asignar solo identifica el operativo y lleva
+    conductor y vehículo. Si alguien agrega un campo —al diálogo o al cuerpo—, cae, y debe.
+    El servidor sigue siendo la garantía (`ActualizarTransporteDto`, 2 propiedades).
+  */
+  it("RN-40 · la DAF solo escribe conductor y placa: sin campos del operativo y sin otros datos en el envío", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo();
+
+    const boton = await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" });
+    const dialog = screen.getByRole("dialog");
+    for (const rol of ["textbox", "combobox", "spinbutton", "checkbox", "radio", "listbox"] as const) {
+      expect(within(dialog).queryAllByRole(rol)).toHaveLength(0);
+    }
+
+    await usuario.click(boton);
+
+    const enviado = vi.mocked(PlanificacionService.asignar).mock.calls[0][0];
+    // Lo que identifica el operativo (fecha, operativos, tramos) + los DOS campos de la DAF.
+    const permitidas = ["fecha", "operativoIds", "tramoIds", "conductorId", "vehiculoId"];
+    expect(Object.keys(enviado).every((clave) => permitidas.includes(clave))).toBe(true);
+    expect(enviado).toHaveProperty("conductorId");
+    expect(enviado).toHaveProperty("vehiculoId");
+  });
+
+  it("fuera de turno ofrece «Asignar igual» y asigna igual (el aviso queda en su carril)", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo();
+
+    const fuera = await screen.findByTestId("candidato-12");
+    expect(within(fuera).getByText("Fuera de su turno (Noche 18H00–07H00)")).toBeInTheDocument();
+    await usuario.click(within(fuera).getByRole("button", { name: /Asignar igual/ }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith(
+      expect.objectContaining({ conductorId: 12, vehiculoId: 103 }),
+    );
+  });
+
+  it("con «Usar conductores de libre», el de libre se activa con su motivo y se asigna", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.activar).mockResolvedValue();
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ usarLibres: true });
+
+    const libre = await screen.findByTestId("candidato-11");
+    await usuario.click(within(libre).getByRole("button", { name: "Activar y asignar" }));
+    const confirmar = within(libre).getByRole("button", { name: "Confirmar activación" });
+    expect(confirmar).toBeDisabled();
+    await usuario.type(within(libre).getByRole("textbox"), "Faltan conductores");
+    await usuario.click(confirmar);
+
+    expect(PlanificacionService.activar).toHaveBeenCalledWith(FECHA, 11, "Faltan conductores");
+    await waitFor(() =>
+      expect(PlanificacionService.asignar).toHaveBeenCalledWith(
+        expect.objectContaining({ conductorId: 11 }),
+      ),
+    );
+  });
+
+  it("«Quitar asignación» suelta cada tramo con conductor y lo devuelve a pendientes", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
+    });
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue();
+    dialogo(
+      { onHecho },
+      operativo({
+        cubierto: true,
+        tramos: [
+          { id: 7, tipo: "DEJAR", horaInicio: "13:30", horaFin: "14:00", conductorId: 10, conductor: "ESCALERAS KEVIN", vehiculoId: 100, placa: "PMA7056" },
+          { id: 8, tipo: "RETIRAR", horaInicio: "18:00", horaFin: "18:30", conductorId: 10, conductor: "ESCALERAS KEVIN", vehiculoId: 100, placa: "PMA7056" },
+        ],
+      }),
+    );
+
+    expect(await screen.findByText("Asignado hoy a ESCALERAS KEVIN")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Quitar asignación" }));
+
+    await waitFor(() => expect(PlanificacionService.quitar).toHaveBeenCalledTimes(2));
+    expect(PlanificacionService.quitar).toHaveBeenCalledWith(7);
+    expect(PlanificacionService.quitar).toHaveBeenCalledWith(8);
+    expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor.");
+  });
+
+  it("propios medios se conserva como acción secundaria", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(TransporteService.declararPropiosMedios).mockResolvedValue({
+      id: 1,
+      identificador: "OCDMIT-001",
+      estadoTransporte: "PROPIOS_MEDIOS",
+      conductor: null,
+      vehiculo: null,
+      asignadoEn: null,
+      alertaActiva: false,
+    });
+    dialogo();
+
+    await usuario.click(await screen.findByRole("button", { name: "Propios medios" }));
+    expect(TransporteService.declararPropiosMedios).toHaveBeenCalledWith(1);
+  });
+});
+
+// ─────────────────────────── Paso 3 ───────────────────────────
+
+describe("Paso 3 · Fin del día", () => {
+  const conGuardas = resumen({ finDelDia: [guarda()] });
+
+  it("llega con el garaje sugerido elegido y lo confirma como GARAJE", async () => {
+    const usuario = userEvent.setup();
+    const onContinuar = vi.fn();
+    vi.mocked(PlanificacionService.guardarFinDelDia).mockResolvedValue({
+      guardadas: 1,
+      errores: [],
+    });
+    enRouter(
+      <PasoFinDelDia
+        fecha={FECHA}
+        resumen={conGuardas}
+        soloLectura={false}
+        motivoBloqueo={null}
+        onRecargar={vi.fn().mockResolvedValue(conGuardas)}
+        onVolver={vi.fn()}
+        onContinuar={onContinuar}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    const opciones = within(
+      screen.getByRole("combobox", { name: "Dónde se guarda PMA7056" }),
+    ).getAllByRole("option");
+    // Los garajes del catálogo por su nombre, y el parqueadero: nada de «· sugerido» en el texto.
+    expect(opciones.map((o) => o.textContent)).toEqual([
+      "Elija…",
+      "Garaje Centro",
+      "Garaje Sur",
+      "Parqueadero autorizado (requiere acta)",
+    ]);
+    expect(screen.getByRole("combobox", { name: "Dónde se guarda PMA7056" })).toHaveValue("3");
+    expect(screen.getByText("Sugerido")).toBeInTheDocument();
+    expect(screen.getByText("OCFIJ-002 · termina 17H00 en Centro")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Confirmar y continuar →" }));
+
+    expect(PlanificacionService.guardarFinDelDia).toHaveBeenCalledWith(FECHA, [
+      { vehiculoId: 100, tipo: "GARAJE", ubicacionId: 3, conductorId: 10 },
+    ]);
+    await waitFor(() => expect(onContinuar).toHaveBeenCalled());
+  });
+
+  it("con el catálogo REAL, un garaje que se llama como su zona se lee «Garaje …», y avisa «Garajes confirmados»", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    vi.mocked(PlanificacionService.guardarFinDelDia).mockResolvedValue({
+      guardadas: 1,
+      errores: [],
+    });
+    enRouter(
+      <PasoFinDelDia
+        fecha={FECHA}
+        resumen={RESUMEN_REAL_HOJAS_EMITIDAS}
+        soloLectura={false}
+        motivoBloqueo={null}
+        onRecargar={vi.fn().mockResolvedValue(RESUMEN_REAL_HOJAS_EMITIDAS)}
+        onVolver={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={onAviso}
+      />,
+    );
+
+    const select = screen.getByRole("combobox", { name: "Dónde se guarda PBA-1235" });
+    // Solo los garajes autorizados del catálogo (`resumen.garajes`), nunca «Zonal Calderón».
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Elija…",
+      "Garaje Calderón",
+      "Garaje Eloy Alfaro",
+      "Garaje Los Chillos",
+      "Garaje Matriz",
+      "Garaje PRUEBA",
+      "Garaje Quitumbe",
+      "Parqueadero autorizado (requiere acta) · el conductor no lo tiene",
+    ]);
+    expect(select).toHaveValue("3");
+    expect(screen.getByText("Sugerido")).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Confirmar y continuar →" }));
+    await waitFor(() => expect(onAviso).toHaveBeenCalledWith("Garajes confirmados: 1 vehículo"));
+  });
+
+  it("el distintivo «Sugerido» sigue al garaje más cercano, no a cualquiera elegido", async () => {
+    const usuario = userEvent.setup();
+    enRouter(
+      <PasoFinDelDia
+        fecha={FECHA}
+        resumen={resumen({ finDelDia: [guarda({ ubicacionId: 4, ubicacion: "Garaje Sur" })] })}
+        soloLectura={false}
+        motivoBloqueo={null}
+        onRecargar={vi.fn()}
+        onVolver={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    const select = screen.getByRole("combobox", { name: "Dónde se guarda PMA7056" });
+    expect(select).toHaveValue("4");
+    expect(screen.getByText("Sugerido")).toBeInTheDocument();
+    await usuario.selectOptions(select, "3");
+    expect(screen.queryByText("Sugerido")).not.toBeInTheDocument();
+  });
+
+  it("el parqueadero exige el número de acta antes de confirmar", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(PlanificacionService.guardarFinDelDia).mockResolvedValue({
+      guardadas: 1,
+      errores: [],
+    });
+    enRouter(
+      <PasoFinDelDia
+        fecha={FECHA}
+        resumen={conGuardas}
+        soloLectura={false}
+        motivoBloqueo={null}
+        onRecargar={vi.fn().mockResolvedValue(conGuardas)}
+        onVolver={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    await usuario.selectOptions(
+      screen.getByRole("combobox", { name: "Dónde se guarda PMA7056" }),
+      "PARQUEADERO",
+    );
+    const confirmar = screen.getByRole("button", { name: "Confirmar y continuar →" });
+    expect(confirmar).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Falta el número de acta");
+
+    await usuario.type(screen.getByRole("textbox", { name: "N.º de acta de PMA7056" }), "ACTA-9");
+    expect(confirmar).toBeEnabled();
+    await usuario.click(confirmar);
+
+    expect(PlanificacionService.guardarFinDelDia).toHaveBeenCalledWith(FECHA, [
+      { vehiculoId: 100, tipo: "DOMICILIO", ubicacionId: null, conductorId: 10, actaNumero: "ACTA-9" },
+    ]);
+  });
+
+  it("un acta que no es la vigente vuelve en la fila del vehículo y no avanza", async () => {
+    const usuario = userEvent.setup();
+    const onContinuar = vi.fn();
+    vi.mocked(PlanificacionService.guardarFinDelDia).mockResolvedValue({
+      guardadas: 0,
+      errores: [{ vehiculoId: 100, motivo: "El acta N.º ACTA-1 no es la vigente de ESCALERAS KEVIN: revise el número." }],
+    });
+    enRouter(
+      <PasoFinDelDia
+        fecha={FECHA}
+        resumen={conGuardas}
+        soloLectura={false}
+        motivoBloqueo={null}
+        onRecargar={vi.fn().mockResolvedValue(conGuardas)}
+        onVolver={vi.fn()}
+        onContinuar={onContinuar}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Confirmar y continuar →" }));
+
+    expect(await screen.findByText(/no es la vigente de ESCALERAS KEVIN/)).toBeInTheDocument();
+    expect(onContinuar).not.toHaveBeenCalled();
+  });
+});
+
+// ─────────────────────────── Paso 4 ───────────────────────────
+
+describe("Paso 4 · Emitir", () => {
+  const paraEmitir = (estados: ("PENDIENTE" | "EMITIDA" | "PENDIENTE_CAMBIO")[]) =>
+    resumen({
+      conductores: estados.map((estado, i) =>
+        conductor({
+          id: 10 + i,
+          nombre: `CONDUCTOR ${i + 1}`,
+          hojaRuta: { estado, emitidaEn: null },
+        }),
+      ),
+      finDelDia: [guarda({ declarada: { tipo: "GARAJE", ubicacion: "Garaje Centro", ubicacionId: 3, conductorId: 10, actaNumero: null } })],
+    });
+
+  it("«Emitir todas» emite sin conductor; «Emitir» de una fila, con el suyo", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.emitir).mockResolvedValue({ emitidas: 2, hojas: [] });
+    const datos = paraEmitir(["PENDIENTE", "PENDIENTE"]);
+    render(
+      <PasoEmitir
+        fecha={FECHA}
+        resumen={datos}
+        onRecargar={vi.fn().mockResolvedValue(datos)}
+        onVolver={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Emitir todas las hojas de ruta" }));
+    expect(JornadaDafService.emitir).toHaveBeenCalledWith(FECHA, undefined);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" })).toBeEnabled(),
+    );
+    await usuario.click(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" }));
+    expect(JornadaDafService.emitir).toHaveBeenLastCalledWith(FECHA, 11);
+  });
+
+  it("una hoja cambiada después de emitir vuelve a «Pendiente (cambio posterior)»", () => {
+    render(
+      <PasoEmitir
+        fecha={FECHA}
+        resumen={paraEmitir(["EMITIDA", "PENDIENTE_CAMBIO"])}
+        onRecargar={vi.fn()}
+        onVolver={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    const cambiada = screen.getByTestId("hoja-11");
+    expect(within(cambiada).getByText("Pendiente (cambio posterior)")).toBeInTheDocument();
+    expect(within(cambiada).getByRole("button", { name: /Emitir/ })).toBeEnabled();
+    expect(within(screen.getByTestId("hoja-10")).getByRole("button", { name: /Ver hoja/ }))
+      .toBeInTheDocument();
+    expect(within(cambiada).getByText("PMA7056 · guarda en Garaje Centro")).toBeInTheDocument();
+  });
+
+  it("con el catálogo REAL dice «guarda en Garaje Calderón», no el nombre de la zona a secas", () => {
+    render(
+      <PasoEmitir
+        fecha={FECHA}
+        resumen={RESUMEN_REAL_HOJAS_EMITIDAS}
+        onRecargar={vi.fn()}
+        onVolver={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(
+      within(screen.getByTestId("hoja-52")).getByText("PBA-1235 · guarda en Garaje Calderón"),
+    ).toBeInTheDocument();
+  });
+
+  it("con todas emitidas, el botón principal dice «✓ Hojas emitidas»", () => {
+    render(
+      <PasoEmitir
+        fecha={FECHA}
+        resumen={paraEmitir(["EMITIDA", "EMITIDA"])}
+        onRecargar={vi.fn()}
+        onVolver={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "✓ Hojas emitidas" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "La orden de movilización oficial y su número se emiten en el sistema de órdenes de movilización.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────── Stepper ───────────────────────────
+
+describe("Stepper de «Planificar el día»", () => {
+  const pagina = () =>
+    render(
+      <MemoryRouter initialEntries={[`/home/cuadro/transporte?fecha=${FECHA}`]}>
+        <FechaDafProvider>
+          <AsignacionTransportePage />
+        </FechaDafProvider>
+      </MemoryRouter>,
+    );
+
+  it("abre en el paso que deriva de la jornada y no deja saltar a uno no alcanzado", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(resumen());
+    pagina();
+
+    expect(await screen.findByRole("heading", { name: "Paso 2 · Asignar conductores" }))
+      .toBeInTheDocument();
+    const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Fin del día/ })).toBeDisabled();
+
+    await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
+    expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
+  });
+
+  it("con las hojas emitidas abre en Emitir, y el paso actual completado lleva ✓", async () => {
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(
+      resumen({
+        totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 },
+        conductores: [conductor({ hojaRuta: { estado: "EMITIDA", emitidaEn: null } })],
+        finDelDia: [
+          guarda({
+            declarada: {
+              tipo: "GARAJE",
+              ubicacion: "Garaje Centro",
+              ubicacionId: 3,
+              conductorId: 10,
+              actaNumero: null,
+            },
+          }),
+        ],
+      }),
+    );
+    pagina();
+
+    expect(await screen.findByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" }))
+      .toBeInTheDocument();
+    const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
+    const actual = within(pasos).getByRole("button", { name: /Emitir/ });
+    expect(actual.closest("li")).toHaveAttribute("aria-current", "step");
+    // ✓ y no el número: el halo dice «aquí», el ✓ dice «hecho».
+    expect(within(actual).getByText("completado")).toBeInTheDocument();
+    expect(within(actual).queryByText("4")).not.toBeInTheDocument();
+  });
+
+  it("con todo asignado abre en Fin del día aunque falte confirmar los vehículos", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(
+      resumen({
+        preparacion: { ...resumen().preparacion, listos: false, pendientes: 1 },
+        totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 },
+        finDelDia: [guarda()],
+      }),
+    );
+    pagina();
+
+    expect(await screen.findByRole("heading", { name: "Paso 3 · Dónde se guarda cada vehículo" }))
+      .toBeInTheDocument();
+    const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
+    // Se puede volver al 1 a resolver lo pendiente.
+    await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
+    expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
+  });
+
+  it("sin requisitos listos abre en Preparar", async () => {
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(
+      resumen({ preparacion: { ...resumen().preparacion, listos: false, pendientes: 1 } }),
+    );
+    pagina();
+
+    expect(await screen.findByRole("heading", { name: "Paso 1 · Preparar la jornada" }))
+      .toBeInTheDocument();
+    const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
+    expect(within(pasos).getByRole("button", { name: /Asignar/ })).toBeDisabled();
+  });
+
+  it("con la respuesta REAL del servidor (hojas emitidas) abre en Emitir", async () => {
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(RESUMEN_REAL_HOJAS_EMITIDAS);
+    pagina();
+
+    expect(await screen.findByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" }))
+      .toBeInTheDocument();
+  });
+
+  it("al cambiar la fecha vuelve a derivar el paso de la jornada nueva", async () => {
+    vi.mocked(JornadaDafService.resumen).mockImplementation(async (fecha: string) =>
+      fecha === FECHA
+        ? RESUMEN_REAL_HOJAS_EMITIDAS
+        : resumen({ preparacion: { ...resumen().preparacion, listos: false, pendientes: 1 } }),
+    );
+    pagina();
+    expect(await screen.findByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" }))
+      .toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Fecha de la jornada/), {
+      target: { value: "2026-10-10" },
+    });
+
+    expect(await screen.findByRole("heading", { name: "Paso 1 · Preparar la jornada" }))
+      .toBeInTheDocument();
+  });
+
+  it("una respuesta que llega TARDE (fecha abandonada) no pisa la de la fecha elegida", async () => {
+    // La primera lectura (otra fecha) tarda; la segunda (la elegida, hojas emitidas) llega antes.
+    let soltarLaVieja: (valor: ResumenJornadaDaf) => void = () => undefined;
+    vi.mocked(JornadaDafService.resumen).mockImplementation((fecha: string) =>
+      fecha === FECHA
+        ? Promise.resolve(RESUMEN_REAL_HOJAS_EMITIDAS)
+        : new Promise<ResumenJornadaDaf>((resolver) => {
+            soltarLaVieja = resolver;
+          }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/home/cuadro/transporte?fecha=2026-10-01"]}>
+        <FechaDafProvider>
+          <AsignacionTransportePage />
+        </FechaDafProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(/Fecha de la jornada/), { target: { value: FECHA } });
+    expect(await screen.findByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" }))
+      .toBeInTheDocument();
+
+    // Llega la vieja (sin requisitos): la pantalla sigue en la fecha elegida.
+    await act(async () => {
+      soltarLaVieja(
+        resumen({ preparacion: { ...resumen().preparacion, listos: false, pendientes: 1 } }),
+      );
+    });
+    expect(screen.getByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" })).toBeInTheDocument();
+  });
+});

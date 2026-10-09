@@ -2,9 +2,11 @@
   position: relative;
 }
 
+/* ABAJO A LA DERECHA (2026-10-08). Arriba tapaba el selector «Fecha de la jornada» de las pantallas
+   DAF, que vive justo en esa esquina del encabezado. Abajo no cubre ningún control de cabecera. */
 .app-modules-feedback-region {
   position: fixed;
-  top: 5.35rem;
+  bottom: 1rem;
   right: 1rem;
   z-index: 55;
   width: min(calc(100vw - 2rem), 25rem);
@@ -21,7 +23,7 @@
   border-radius: 1rem;
   padding: 0.95rem 1.15rem;
   box-shadow: 0 14px 28px rgba(20, 58, 52, 0.12);
-  transform-origin: top right;
+  transform-origin: bottom right;
   will-change: transform, opacity;
   animation: app-modules-feedback-enter 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -44,7 +46,7 @@
 @keyframes app-modules-feedback-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, -0.6rem, 0) scale(0.96);
+    transform: translate3d(0, 0.6rem, 0) scale(0.96);
   }
 
   to {
@@ -61,7 +63,7 @@
 
   to {
     opacity: 0;
-    transform: translate3d(0, -0.45rem, 0) scale(0.98);
+    transform: translate3d(0, 0.45rem, 0) scale(0.98);
   }
 }
 
@@ -84,7 +86,7 @@
 
 @media (min-width: 768px) {
   .app-modules-feedback-region {
-    top: 5.75rem;
+    bottom: 1.5rem;
     right: 1.5rem;
   }
 }

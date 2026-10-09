@@ -12,6 +12,9 @@
  * con su animación de entrada y salida y que ningún componente usaba. La primera pantalla que lo
  * usa es «Ventanas y parámetros» (2026-10-07); `ModalExito` sigue siendo el éxito del resto.
  *
+ * ABAJO A LA DERECHA desde el 2026-10-08 (la región la fija la hoja): arriba tapaba el selector
+ * «Fecha de la jornada» de «Planificar el día». La región no captura clics (`pointer-events: none`).
+ *
  * Quien lo monta le pasa `key={mensaje}`: un aviso nuevo vuelve a montarlo y arranca sin la
  * marca de salida del anterior.
  *

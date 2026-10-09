@@ -7,8 +7,8 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  *
- * «Jornada de los conductores» pasó a ser la pestaña «Vista de tabla» de Planificar el día, y la
- * «Capacidad de flota» se calcula ahora en sus KPIs. Un marcador o un enlace viejo no debe
+ * «Jornada de los conductores» pasó a ser la vista «Tabla» del paso 2 de Planificar el día, y la
+ * «Capacidad de flota» se confirma ahora en su paso 1 (vehículos que salen). Un marcador o un enlace viejo no debe
  * terminar en el inicio: llega a la pantalla nueva, en la pestaña que corresponde y con la
  * misma `?fecha=` si la traía.
  */
@@ -19,7 +19,7 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { esFechaDeCalendario } from "../../utils/jornada.util.ts";
 
 type RedireccionDafProps = {
-  /** Pestaña de destino en Planificar el día (`?vista=`); sin ella, la línea de tiempo. */
+  /** Vista de los conductores en el paso 2 (`?vista=`); sin ella, la línea de tiempo. */
   vista?: "tabla";
 };
 

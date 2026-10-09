@@ -25,7 +25,7 @@
  * DOS HUECOS, DOS CAMINOS DISTINTOS (B9, 2026-10-02). Lo que le falta a una orden se completa en
  * dos sitios, y la tarjeta los separa:
  *   · El CONDUCTOR y la PLACA son los dos únicos campos de la DAF (RN-40). Aquí NO se escriben: si
- *     faltan, «Asignar transporte» ENLAZA a «Asignación de transporte», donde la DAF los completa.
+ *     faltan, «Asignar transporte» ENLAZA a «Planificar el día», donde la DAF los completa.
  *   · Los datos del DOCUMENTO (cargo del destinatario, nº de memorando, firmante…) se completan
  *     dentro de «Ver documento», agrupados por quién los llena. La tarjeta solo RESUME cuántos faltan
  *     —de la persona y de configuración— para que se sepa que hay que abrirlo.
@@ -41,7 +41,7 @@ import { DatetimeUtil } from "../../utils/datetime.util.ts";
 
 /**
  * La asignación de transporte está incompleta si falta conductor o placa. Son los dos campos de la
- * DAF (RN-40): cuando faltan, la tarjeta ofrece el enlace a «Asignación de transporte».
+ * DAF (RN-40): cuando faltan, la tarjeta ofrece el enlace a «Planificar el día».
  */
 const asignacionIncompleta = (orden: OrdenServicio): boolean =>
   !orden.datoAislado.conductor || !orden.datoAislado.placa;
@@ -178,14 +178,14 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
               <div className="flex gap-2">
                 {/*
                   RN-40: conductor y placa son los DOS campos de la DAF; aquí no se escriben. Si la
-                  asignación está incompleta, se ENLAZA a «Asignación de transporte», donde la DAF los
+                  asignación está incompleta, se ENLAZA a «Planificar el día», donde la DAF los
                   completa. No es un formulario en esta pantalla, es un camino al sitio que corresponde.
                 */}
                 {orden.esPropia && asignacionIncompleta(orden) && (
                   <Link
                     to="/home/cuadro/transporte"
                     className="btn btn-ghost btn-xs"
-                    title="Asignar conductor y placa en «Asignación de transporte» (DAF)."
+                    title="Asignar conductor y placa en «Planificar el día» (DAF)."
                   >
                     Asignar transporte
                   </Link>

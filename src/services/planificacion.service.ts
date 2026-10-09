@@ -17,32 +17,18 @@
 import httpClient from "../api/httpClient";
 import type {
   ChecklistVehiculo,
-  EvaluacionConductor,
   GuardaFinal,
   Planificacion,
   PropuestaOptimizacion,
   ResultadoConfirmacion,
   ResultadoFinDelDia,
   ResultadoPriorizacion,
-  SugerenciaFinDelDia,
 } from "../interfaces/Planificacion";
 import type { EstadoMantenimiento } from "../interfaces/Transporte";
 
 const consultar = async (fecha: string): Promise<Planificacion> => {
   const { data } = await httpClient.get<Planificacion>(
     `/transporte/planificacion/${fecha}`,
-  );
-  return data;
-};
-
-const evaluar = async (
-  fecha: string,
-  operativoIds: number[],
-  tramoIds?: number[],
-): Promise<EvaluacionConductor[]> => {
-  const { data } = await httpClient.post<EvaluacionConductor[]>(
-    "/transporte/evaluar",
-    { fecha, operativoIds, ...(tramoIds ? { tramoIds } : {}) },
   );
   return data;
 };
@@ -68,14 +54,6 @@ const asignarTarea = async (
 
 const quitar = async (tramoId: number): Promise<void> => {
   await httpClient.delete(`/transporte/tramos/${tramoId}/asignacion`);
-};
-
-const generarTramos = async (fecha: string): Promise<{ generados: number }> => {
-  const { data } = await httpClient.post<{ generados: number }>(
-    "/transporte/tramos/generar",
-    { fecha },
-  );
-  return data;
 };
 
 const activar = async (
@@ -146,13 +124,6 @@ const pedirPriorizacion = async (
   return data;
 };
 
-const finDelDia = async (fecha: string): Promise<SugerenciaFinDelDia[]> => {
-  const { data } = await httpClient.get<SugerenciaFinDelDia[]>(
-    `/transporte/fin-del-dia/${fecha}`,
-  );
-  return data;
-};
-
 const guardarFinDelDia = async (
   fecha: string,
   guardas: GuardaFinal[],
@@ -209,17 +180,14 @@ const cambiarEstadoMantenimiento = async (
 
 export const PlanificacionService = {
   consultar,
-  evaluar,
   asignar,
   asignarTarea,
   quitar,
-  generarTramos,
   activar,
   desactivar,
   optimizar,
   confirmar,
   pedirPriorizacion,
-  finDelDia,
   guardarFinDelDia,
   hojaDeRuta,
   registrarChecklist,

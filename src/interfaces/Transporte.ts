@@ -3,48 +3,19 @@
  * Módulo: Cuadro de Colores
  * Feature: Asignación de transporte
  * Archivo: Transporte.ts
- * Responsabilidad: Declarar la asignación logística de la DAF.
+ * Responsabilidad: Tipos de la flota, el mantenimiento y los propios medios de la DAF.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
- * ═══════════════════════════════════════════════════════════════════════════════
- * `ActualizarTransporte` TIENE EXACTAMENTE DOS PROPIEDADES.
- *
- * Es el reflejo del DTO más sensible del backend, y la regla 3 de su CLAUDE.md: la DAF
- * escribe **dos campos** de los nueve formularios. El servidor rechaza cualquier otro con
- * `400 CAMPOS_NO_PERMITIDOS`, así que ampliarlo aquí solo produciría errores.
- *
- * **No se le agrega ninguna propiedad bajo ninguna circunstancia.**
- * ═══════════════════════════════════════════════════════════════════════════════
+ * La asignación clásica de dos campos (`ActualizarTransporte`, `PATCH /transporte/operativos/:id`) y
+ * la bandeja heredada se retiraron el 2026-10-08 con «Planificar el día»: la DAF asigna por TRAMOS
+ * (`Planificacion.ts`). La regla 3 del servidor —dos campos, ni uno más— sigue en su DTO; aquí ya
+ * no hay pantalla que lo use.
  */
 
 import type { EstadoTransporte } from "./Operativo";
-import type { NivelFatiga } from "./Personal";
 
-/** Cuerpo de `PATCH /transporte/operativos/:id`. Dos propiedades. */
-export interface ActualizarTransporte {
-  conductorId: number;
-  vehiculoId: number;
-}
-
-/** Fila de `GET /transporte/pendientes/:fecha`. */
-export interface OperativoPendiente {
-  id: number;
-  identificador: string;
-  formularioNombre: string;
-  formularioCodigo: string;
-  colorFondo: string;
-  horario: string;
-  esNocturno: boolean;
-  /** RN-43. Si es nocturno y lleva condicionante, el conductor es obligatorio. */
-  requiereConductor: boolean;
-  personasAsignadas: number;
-  puntoEncuentro: string;
-  zonales: string[];
-  estadoTransporte: EstadoTransporte;
-}
-
-/** Respuesta de la asignación. */
+/** Respuesta de `PATCH /transporte/operativos/:id/propios-medios`. */
 export interface ResultadoTransporte {
   id: number;
   identificador: string;
@@ -53,25 +24,6 @@ export interface ResultadoTransporte {
   vehiculo: { id: number; placa: string } | null;
   asignadoEn: string | null;
   alertaActiva: boolean;
-}
-
-/**
- * Conductor ofrecido a la DAF. RN-45: la lista llega **ya filtrada** de ausencias.
- *
- * `vehiculoHabitual` es de donde la pantalla propone la placa al elegir conductor.
- */
-export interface ConductorDisponible {
-  id: number;
-  nombreCompleto: string;
-  licenciaTipo: string | null;
-  vehiculoHabitual: { id: number; placa: string } | null;
-  /**
-   * Semáforo de carga del conductor (FRMS / ISO 39001+45001, 2026-09-24). **Advisory**: da
-   * visibilidad de cuánto lleva ese día/período para repartir de forma pareja; NO lo saca del
-   * desplegable ni bloquea (la fatiga que impide conducir la comprueba el servidor al asignar).
-   * Opcional: solo llega si el servidor lo calculó.
-   */
-  nivelCarga?: NivelFatiga;
 }
 
 /**
@@ -184,73 +136,6 @@ export interface UbicacionFlota {
   zonal?: { id: number; nombre: string } | null;
 }
 
-/**
- * Donde queda un vehiculo al terminar la jornada. RN-DAF-03.
- *
- * ES DEL VEHICULO Y DEL DIA, no del operativo: en la hoja de la DAF la coordinacion se
- * escribe una vez por turno, y un conductor encadena varios operativos dentro de el.
- */
-export interface DestinoVehiculo {
-  vehiculoId: number;
-  placa: string;
-  fecha: string;
-  ubicacion: { id: number; nombre: string } | null;
-  /** Se lo lleva el conductor a casa. Excluyente con `ubicacion`. */
-  domicilio: boolean;
-  observacion: string | null;
-  /**
-   * Tipo de destino (2026-10-06, Art. 8). Opcional: los contratos anteriores no lo traen. DOMICILIO
-   * exige acta de parqueadero del conductor; si falta, el servidor lo rechaza y se muestra tal cual.
-   */
-  tipo?: TipoDestino;
-  conductorId?: number | null;
-}
-
-/** Dónde pernocta el vehículo: garaje autorizado, domicilio del conductor (con acta) o taller. */
-export type TipoDestino = "GARAJE" | "DOMICILIO" | "TALLER";
-
-/** Cuerpo de `PUT /transporte/vehiculos/:id/destino/:fecha`. */
-export interface DeclararDestino {
-  ubicacionId?: number | null;
-  domicilio?: boolean;
-  observacion?: string;
-  /** Opcionales (2026-10-06): el servidor deduce el tipo de los campos anteriores si no llega. */
-  tipo?: TipoDestino;
-  conductorId?: number | null;
-}
-
-/** Un operativo dentro de la jornada de un conductor. P-14. */
-export interface TramoDeJornada {
-  identificador: string;
-  horario: string;
-  horaInicio: string;
-  horaFin: string;
-  esNocturno: boolean;
-  placa: string | null;
-  punto: string;
-}
-
-/**
- * La jornada de un conductor ese dia. P-14.
- *
- * ES EL HALLAZGO CENTRAL DEL LEVANTAMIENTO: el sistema modelaba un operativo con un
- * conductor, y el 38 por ciento de las asignaciones reales encadenan mas de uno.
- *
- * `disponible` en falso NO significa ocultar: el tablero muestra a los ausentes marcados,
- * porque saber que cinco conductores estan de vacaciones es lo que explica por que no
- * alcanza la flota.
- */
-export interface JornadaDeConductor {
-  conductorId: number;
-  nombreCompleto: string;
-  sector: "NORTE" | "SUR" | "CENTRO" | "VALLE" | null;
-  parqueaderoAutorizado: boolean;
-  tipoContrato: "NOMBRAMIENTO" | "CONTRATO" | null;
-  tramos: TramoDeJornada[];
-  horasAcumuladas: number;
-  disponible: boolean;
-}
-
 export interface Vehiculo {
   id: number;
   placa: string;
@@ -279,79 +164,6 @@ export interface AlertaVencimiento {
   estado: "VENCIDO" | "POR_VENCER";
 }
 
-/** Comparación de un recurso contra lo declarado. RN-46. */
-export interface HolguraFlota {
-  declarados: number;
-  requeridos: number;
-  excedente: number;
-  suficiente: boolean;
-}
-
-/** Respuesta de `GET /transporte/capacidad/:fecha`. */
-export interface CapacidadFlota {
-  fecha: string;
-  /** `null` mientras la DAF no declare: no es lo mismo que declarar cero hábiles. */
-  declarada: {
-    vehiculosHabiles: number;
-    conductoresHabiles: number;
-    observacion: string | null;
-    declaradoPor: number;
-    declaradoEn: string;
-  } | null;
-  demanda: { vehiculos: number; conductores: number };
-  vehiculos: HolguraFlota | null;
-  conductores: HolguraFlota | null;
-  hayAdvertencia: boolean;
-  /** VAL-24. Se muestra tal cual y **no impide nada**. */
-  advertencia: string | null;
-}
-
-/**
- * Capacidad CALCULADA de la jornada (2026-10-06): sustituye al formulario manual. La DAF la
- * confirma tal cual o la corrige con observación obligatoria; el `PUT` de capacidad la guarda.
- */
-export interface CapacidadCalculada {
-  fecha: string;
-  calculada: { conductoresHabiles: number; vehiculosHabiles: number };
-  detalle: {
-    conductoresConTurno: number;
-    conductoresAusentes: number;
-    libresActivados: number;
-    flota: number;
-    enTaller: number;
-  };
-  declarada: {
-    conductoresHabiles: number;
-    vehiculosHabiles: number;
-    observacion: string | null;
-    declaradoEn: string;
-  } | null;
-}
-
-/** Lo que falta resolver antes de asignar transporte en una jornada (2026-10-06). */
-export interface PreparacionTransporte {
-  fecha: string;
-  cuadro: {
-    existe: boolean;
-    estado: string | null;
-    operativos: number;
-    listo: boolean;
-  };
-  turnos: {
-    cargados: boolean;
-    conductoresActivos: number;
-    conductoresConTurno: number;
-    /** Estado del mes de turnos (2026-10-06): cargados en BORRADOR aún no valen como plan. */
-    estadoMes?: "BORRADOR" | "PUBLICADO" | "PUBLICADO_CON_CAMBIOS" | null;
-    publicados?: boolean;
-  };
-  conductoresIncompletos: {
-    id: number;
-    nombre: string;
-    faltan: ("sector" | "contrato" | "parqueadero")[];
-  }[];
-}
-
 /** Un vehículo en la vista semanal de mantenimiento (2026-10-06). */
 export interface SemanaMantenimiento {
   vehiculoId: number;
@@ -363,8 +175,3 @@ export interface SemanaMantenimiento {
   }[];
 }
 
-export interface DeclararCapacidad {
-  vehiculosHabiles: number;
-  conductoresHabiles: number;
-  observacion?: string;
-}

@@ -3,7 +3,8 @@
  * Módulo: Cuadro
  * Feature: Transporte requerido
  * Archivo: transporteRequerido.spec.tsx
- * Responsabilidad: Fijar la columna «Transporte», la confirmación al liberar y las marcas de la DAF.
+ * Responsabilidad: Fijar la columna «Transporte» y la confirmación al liberar. Las marcas de la DAF
+ *                  (macrooperativo, transporte liberado) las prueba planificarDia.spec.tsx.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-07
  */
@@ -13,10 +14,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import TablaOperativos from "./TablaOperativos.tsx";
-import PanelPorCubrir from "../transporte/linea/PanelPorCubrir.tsx";
 import { useConfirmarLiberacion } from "../../hooks/useConfirmarLiberacion.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import type { ItemPorCubrir } from "../../utils/lineaTiempo.util.ts";
 
 const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
   ({
@@ -159,52 +158,5 @@ describe("pasar a otro tipo con transporte asignado pide confirmación", () => {
 
     await vi.waitFor(() => expect(alTerminar).toHaveBeenCalledWith(null));
     expect(guardar).toHaveBeenCalledTimes(1);
-  });
-});
-
-const item = (parcial: Partial<ItemPorCubrir>): ItemPorCubrir => ({
-  clave: "b-1",
-  operativoIds: [1],
-  tramoIds: [10],
-  identificadores: ["OCPMO-001"],
-  horario: "08:00 – 10:00",
-  tipo: "Completo",
-  funcionarios: [],
-  departamento: "DMIP · Unidad de Operativos",
-  enCadena: false,
-  zonal: "La Delicia",
-  inicio: 0,
-  exclusivo: false,
-  liberado: false,
-  ...parcial,
-});
-
-describe("«Por cubrir» de la DAF", () => {
-  it("marca el macrooperativo como «Exclusivo» y «Prioritario · vehículo exclusivo»", () => {
-    render(
-      <PanelPorCubrir
-        grupos={new Map([["La Delicia", [item({ exclusivo: true })]]])}
-        seleccionado={null}
-        soloLectura={false}
-        onSeleccionar={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Exclusivo")).toHaveClass("badge");
-    expect(screen.getByText("Prioritario · vehículo exclusivo")).toBeInTheDocument();
-  });
-
-  it("avisa del transporte liberado por el registro", () => {
-    render(
-      <PanelPorCubrir
-        grupos={new Map([["La Delicia", [item({ liberado: true })]]])}
-        seleccionado={null}
-        soloLectura={false}
-        onSeleccionar={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Transporte liberado")).toBeInTheDocument();
-    expect(screen.queryByText("Exclusivo")).not.toBeInTheDocument();
   });
 });

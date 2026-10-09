@@ -58,6 +58,7 @@ import type { ActualizarUbicacion } from "../interfaces/Flota.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { ANTETITULO_DAF } from "../utils/daf.util.ts";
 import {
+  cambiosDeConductor,
   filtrarConductores,
   filtrarVehiculos,
   hayFiltrosDeFlota,
@@ -357,17 +358,7 @@ const AdminFlotaPage = () => {
         } else {
           const actualizado = await FlotaService.actualizarConductor(
             edicionConductor.conductor.id,
-            {
-              nombreCompleto: valores.nombreCompleto.trim(),
-              telefono,
-              licenciaTipo,
-              vehiculoHabitualId,
-              sector,
-              parqueaderoAutorizado: valores.parqueaderoAutorizado,
-              tipoContrato,
-              ...acta,
-              patronRotacion,
-            },
+            cambiosDeConductor(valores),
           );
           setExito(`Los datos de ${actualizado.nombreCompleto} quedaron guardados.`);
         }
