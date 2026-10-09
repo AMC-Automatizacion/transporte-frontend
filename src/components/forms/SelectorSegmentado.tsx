@@ -28,6 +28,11 @@ type SelectorSegmentadoProps = {
   onCambiar: (valor: string) => void;
   ayuda?: string;
   error?: string;
+  /**
+   * Rótulo solo para lectores de pantalla (2026-10-08): el filtro «Activos | Inactivos | Todos» de
+   * P-07 se entiende por sus opciones y no lleva rótulo visible; el grupo conserva su nombre.
+   */
+  etiquetaOculta?: boolean;
 };
 
 const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
@@ -39,12 +44,13 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
   onCambiar,
   ayuda,
   error,
+  etiquetaOculta = false,
 }) => {
   const idError = `${id}-error`;
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="label-text">
+      <span className={etiquetaOculta ? "sr-only" : "label-text"}>
         {etiqueta}
         {obligatorio && (
           <span

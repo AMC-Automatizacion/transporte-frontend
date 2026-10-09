@@ -356,7 +356,7 @@ describe("Personal y disponibilidad · cobertura sin alcance", () => {
     );
     // La página sigue en pie (el alta está) y el panel de cobertura no aparece.
     expect(
-      await screen.findByRole("button", { name: "Nuevo funcionario" }),
+      await screen.findByRole("button", { name: "+ Nuevo funcionario" }),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(

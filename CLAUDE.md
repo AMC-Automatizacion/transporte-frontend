@@ -167,7 +167,7 @@ src/
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
-| `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú |
+| `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú. **Rediseñada el 2026-10-08**: ver la nota de abajo |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
@@ -191,6 +191,20 @@ src/
 > campos, destinos, P-14), los KPIs, «Por cubrir» con arrastrar y soltar, «Libres del día»,
 > «Capacidad confirmada», el modal de propuesta y «Antes de asignar». Contrato:
 > `transporte-backend/docs/CONTRATO-planificar-dia.md`.
+
+> **«Personal y disponibilidad» (P-07), rediseñada el 2026-10-08.** Maestro con cabecera de una
+> fila y fija, 10 por página, filtro segmentado **Activos** (por omisión) | Inactivos | Todos y un
+> solo contador «N funcionarios · X activos de Y en el maestro» (Y = sus direcciones). La columna
+> Estado sale de **una** consulta (`GET /administracion/personal/ausencias`), no de una por fila.
+> «Editar» y «Ausencias» visibles; el «⋮» solo con Dar de baja / Reactivar, ambos con modal de
+> confirmación (la baja conserva su motivo obligatorio). Alta en dos pasos: el paso 1 oculta a quien
+> ya tiene ficha **vigente** (`tieneFichaActiva`, casilla para mostrarlos), muestra las bajas sin poder
+> elegirlas, filtra por dependencia y avanza con doble clic; el paso 2 va por secciones, valida
+> teléfono `09…` y correo personal (espejo del servidor) **solo tras intentar guardar** y envía
+> `origen: "AUTH" | "MANUAL"` —con AUTH el servidor toma el correo institucional de Auth—. Modal de
+> ausencias con mensaje en vivo (`utils/ausencias.util.ts`), aviso de los operativos que la ausencia
+> **no** retira y estado En curso / Próxima / Pasada (las pasadas no se quitan). Contrato:
+> `transporte-backend/docs/CONTRATO-personal-rediseno.md`.
 
 > **QUIÉN ABRE CADA PANTALLA SE DECIDE POR PERMISO, no por rol (RBAC, 2026-09-16).** La
 > columna «Perfiles» describe los roles que HOY tienen el permiso de cada pantalla, pero el

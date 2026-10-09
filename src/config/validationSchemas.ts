@@ -10,6 +10,8 @@
 
 import * as Yup from "yup";
 
+import { esCorreoValido, esTelefonoValido } from "../utils/personal.util.ts";
+
 /**
  * RN-07 · Los horarios se registran únicamente en horas completas y medias horas.
  * Fuente: docs/FASE2-documentacion-funcional.md §8.1
@@ -157,23 +159,32 @@ export const esquemaFuncionario = Yup.object({
     .max(90, "Los nombres no superan los 90 caracteres.")
     .required("Indique los nombres del funcionario."),
 
-  telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
-
   /*
-    SOLO LA LONGITUD, NO EL FORMATO, y es deliberado. Quien decide si un correo es válido
-    es `esCorreoValido` en el servidor, y su mensaje se muestra tal cual (regla 7). Poner
-    aquí una segunda expresión daría dos definiciones de «correo válido» que acabarían
-    discrepando, y la que rechazara primero sería la del navegador — la que nadie recuerda
-    que existe. Es el mismo criterio con el que el teléfono tampoco valida su formato aquí.
+    FORMATO DEL TELÉFONO Y DEL CORREO PERSONAL EN EL NAVEGADOR DESDE EL 2026-10-08, a pedido del
+    rediseño de P-07. Hasta entonces aquí solo se medía la longitud para no tener dos definiciones
+    de «válido»; ahora las dos expresiones son ESPEJO EXACTO de las del servidor
+    (`esTelefonoValido`, `esCorreoValido` de `utils/personal.util.ts` ↔ `reglas-personal.ts`) y el
+    servidor sigue siendo quien decide. Vacíos no se validan: son opcionales.
   */
+  telefono: Yup.string()
+    .max(20, "El teléfono no supera los 20 caracteres.")
+    .test(
+      "celular-09",
+      "El teléfono debe ser un celular de diez dígitos que empiece por 09, por ejemplo 0985144231.",
+      (telefono) => !telefono || esTelefonoValido(telefono),
+    ),
+
   correoInstitucional: Yup.string().max(
     160,
     "El correo institucional no supera los 160 caracteres.",
   ),
-  correoPersonal: Yup.string().max(
-    160,
-    "El correo personal no supera los 160 caracteres.",
-  ),
+  correoPersonal: Yup.string()
+    .max(160, "El correo personal no supera los 160 caracteres.")
+    .test(
+      "correo-valido",
+      "Escriba un correo válido, por ejemplo nombre@correo.com.",
+      (correo) => !correo || esCorreoValido(correo),
+    ),
 
   cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
 

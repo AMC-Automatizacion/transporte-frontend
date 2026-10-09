@@ -38,6 +38,11 @@ interface BaseFieldProps extends FieldProps {
 interface SelectInputProps extends BaseFieldProps {
   options: Array<{ value: number | string; label: string }>;
   onCustomChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  /**
+   * Rótulo de la opción vacía (2026-10-08). Por omisión «Seleccionar...»; un campo OPCIONAL puede
+   * decir qué significa dejarlo vacío —«Sin zonal»— en vez de invitar a elegir.
+   */
+  opcionVacia?: string;
 }
 
 interface CheckboxInputProps extends FieldProps {
@@ -332,6 +337,7 @@ export const SelectInput: React.FC<SelectInputProps> = ({
   options,
   className = "",
   onCustomChange,
+  opcionVacia = "Seleccionar...",
 }) => {
   const error = errorVisible(form, field.name);
 
@@ -354,7 +360,7 @@ export const SelectInput: React.FC<SelectInputProps> = ({
         disabled={disabled}
         className={clasesDeControl("select", Boolean(error), className)}
       >
-        <option value="">Seleccionar...</option>
+        <option value="">{opcionVacia}</option>
         {options.map((option) => (
           <option
             key={option.value}
