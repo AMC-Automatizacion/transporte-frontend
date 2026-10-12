@@ -30,10 +30,11 @@ export type NavigationItem = {
   requiredRoles?: string[];
   defaultOpen?: boolean;
   /**
-   * Encabezado de SECCIÓN no clicable que precede a este ítem dentro de su grupo (2026-10-06,
-   * «Transporte · DAF»: «Uso diario» / «Configuración»). Se pinta antes del primero de cada sección.
+   * Divisor fino ANTES de este ítem dentro de su grupo (2026-10-08). Sustituye a los encabezados
+   * de sección «Uso diario» / «Configuración» de «Transporte · DAF»: ningún otro submenú tiene
+   * títulos de grupo, y el menú sigue un solo patrón. Solo se pinta si hay un ítem visible antes.
    */
-  seccion?: string;
+  divisorAntes?: boolean;
   /** Solo en grupos. Sus enlaces llevan `?fecha=` de la fecha de trabajo compartida de la DAF. */
   conFechaDaf?: boolean;
 };
@@ -107,7 +108,6 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Planificar el día",
         path: "cuadro/transporte",
         icon: "transporte",
-        seccion: "Uso diario",
         requiredPermissions: ["transporte:asignar"],
       },
       {
@@ -115,7 +115,6 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Turnos del mes",
         path: "administracion/turnos-conductores",
         icon: "turnosConductores",
-        seccion: "Uso diario",
         requiredPermissions: ["flota:administrar"],
       },
       {
@@ -123,7 +122,6 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Mantenimiento",
         path: "administracion/mantenimiento",
         icon: "mantenimiento",
-        seccion: "Uso diario",
         requiredPermissions: ["flota:mantenimiento"],
       },
       {
@@ -131,7 +129,7 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Flota: vehículos, conductores y garajes",
         path: "administracion/flota",
         icon: "flota",
-        seccion: "Configuración",
+        divisorAntes: true,
         requiredPermissions: ["flota:administrar"],
       },
       {
@@ -139,7 +137,6 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Traslados entre zonales",
         path: "administracion/traslados",
         icon: "traslados",
-        seccion: "Configuración",
         requiredPermissions: ["flota:administrar"],
       },
     ],

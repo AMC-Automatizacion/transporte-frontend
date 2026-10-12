@@ -24,6 +24,13 @@
  * habilita la emisión de órdenes de servicio, y una orden emitida ya salió del sistema.
  * Por eso pasa por `ModalConfirmacion` y por eso el aviso enumera lo que la Dirección está
  * firmando: cuántos operativos, cuántas alertas y cuántos formularios quedaron sin cargar.
+ *
+ * REABRIR (2026-10-08). El endpoint existía desde el inicio y ninguna pantalla lo llamaba: la
+ * Dirección no tenía cómo deshacer un cierre. Con el cuadro cerrado, quien tiene
+ * `cuadro:cerrar-reabrir` ve «Reabrir cuadro» en lugar del botón apagado. El cuadro vuelve a
+ * APROBADO —la única marcha atrás de INV-03— y la confirmación dice lo que NO hace: no abre la
+ * carga de los departamentos ni de la DAF (siguen sus ventanas) y no recoge las órdenes ya
+ * emitidas. Lo que sí vuelve a admitir son los adicionales, que no dependen de la ventana.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -35,6 +42,7 @@ import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import TablaMatriz from "../components/matriz/TablaMatriz.tsx";
 import { colorEstado } from "../config/env.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type { Matriz } from "../interfaces/Documento.ts";
 import { CuadroDiarioService } from "../services/cuadroDiario.service.ts";
@@ -62,6 +70,9 @@ const MatrizConsolidadaPage = () => {
   const [exportando, setExportando] = useState(false);
   const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [cerrando, setCerrando] = useState(false);
+  const [confirmandoReapertura, setConfirmandoReapertura] = useState(false);
+  const [reabriendo, setReabriendo] = useState(false);
+  const puedeReabrir = usePermiso("cuadro:cerrar-reabrir");
 
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
@@ -140,6 +151,26 @@ const MatrizConsolidadaPage = () => {
     }
   }, [fecha, cargar]);
 
+  const reabrir = useCallback(async () => {
+    setReabriendo(true);
+    setAviso(null);
+
+    try {
+      const cuadro = await CuadroDiarioService.reabrir(fecha);
+      setConfirmandoReapertura(false);
+      setExito(
+        `Cuadro ${cuadro.ordenTrabajo} reabierto. Vuelve a estar aprobado; ciérrelo de nuevo cuando termine los cambios.`,
+      );
+      await cargar();
+    } catch (fallo: unknown) {
+      const error = presentarError(fallo);
+      setConfirmandoReapertura(false);
+      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+    } finally {
+      setReabriendo(false);
+    }
+  }, [fecha, cargar]);
+
   const cabecera = matriz?.cabecera;
   const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
   const cerrado = cabecera?.estado === "CERRADO";
@@ -169,7 +200,7 @@ const MatrizConsolidadaPage = () => {
               className="label"
               htmlFor="fechaMatriz"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Fecha del cuadro
               </span>
             </label>
@@ -285,19 +316,31 @@ const MatrizConsolidadaPage = () => {
               {exportando ? "Exportando…" : "Exportar PDF"}
             </button>
 
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
-              onClick={() => setConfirmandoCierre(true)}
-              disabled={!matriz || cerrado || cerrando}
-              title={
-                cerrado
-                  ? "El cuadro ya fue cerrado."
-                  : "Cerrar habilita la emisión de órdenes de servicio."
-              }
-            >
-              {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
-            </button>
+            {cerrado && puedeReabrir ? (
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={() => setConfirmandoReapertura(true)}
+                disabled={reabriendo}
+                title="Devuelve el cuadro a Aprobado para corregirlo."
+              >
+                {reabriendo ? "Reabriendo…" : "Reabrir cuadro"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm app-modules-panel-action"
+                onClick={() => setConfirmandoCierre(true)}
+                disabled={!matriz || cerrado || cerrando}
+                title={
+                  cerrado
+                    ? "El cuadro ya fue cerrado."
+                    : "Cerrar habilita la emisión de órdenes de servicio."
+                }
+              >
+                {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -314,7 +357,7 @@ const MatrizConsolidadaPage = () => {
           />
 
           {/* Regla 6: la leyenda traduce a palabras lo que el color señala. */}
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Las celdas en Amarillo de Alerta indican asignación logística
             pendiente; el borde marcado señala un vehículo obligatorio sin
             conductor. Todas llevan el motivo en el texto emergente.
@@ -335,6 +378,21 @@ const MatrizConsolidadaPage = () => {
         procesando={cerrando}
         onConfirmar={() => void cerrar()}
         onCancelar={() => setConfirmandoCierre(false)}
+      />
+
+      <ModalConfirmacion
+        abierto={confirmandoReapertura}
+        titulo="¿Reabrir el cuadro del día?"
+        mensaje={
+          cabecera
+            ? `${cabecera.ordenTrabajo} volverá al estado Aprobado. Se podrán registrar operativos adicionales; la carga de los departamentos y la asignación de transporte siguen sujetas a sus ventanas. Las órdenes de servicio ya emitidas no se anulan. Cuando termine, vuelva a cerrarlo desde esta pantalla.`
+            : ""
+        }
+        textoSi="Sí, reabrir"
+        textoNo="Cancelar"
+        procesando={reabriendo}
+        onConfirmar={() => void reabrir()}
+        onCancelar={() => setConfirmandoReapertura(false)}
       />
 
       {exito && (

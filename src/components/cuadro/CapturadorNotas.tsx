@@ -85,7 +85,7 @@ const CapturadorNotas: FC<{
           className="label"
           htmlFor="observacion-nueva"
         >
-          <span className="label-text font-medium">Observaciones</span>
+          <span className="label-text">Observaciones</span>
         </label>
       )}
 
@@ -98,7 +98,7 @@ const CapturadorNotas: FC<{
               className="rounded-md border border-base-300 bg-base-200/40 px-3 py-1"
             >
               <span className="text-sm">{nota.texto}</span>
-              <span className="block text-xs text-base-content/70">
+              <span className="block text-xs text-app-muted">
                 {autorDe(nota.creadoPorRol)} · {fechaDe(nota.creadoEn)}
               </span>
             </li>

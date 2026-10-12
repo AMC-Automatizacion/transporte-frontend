@@ -52,7 +52,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Nombre</th>
           <th scope="col">Correo</th>
           <th scope="col">Roles</th>
@@ -67,7 +67,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
           <tr>
             <td
               colSpan={7}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {cargando
                 ? "Cargando las cuentas…"
@@ -78,12 +78,12 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
           usuarios.map((usuario) => (
             <tr
               key={usuario.id}
-              className={usuario.activo ? "hover:bg-primary/5" : "opacity-60"}
+              className={usuario.activo ? "hover:bg-primary/5" : "text-app-muted"}
             >
               <td className="px-3 py-2 align-top font-medium">
                 {usuario.nombre}
               </td>
-              <td className="px-3 py-2 align-top text-xs text-base-content/70">
+              <td className="px-3 py-2 align-top text-xs text-app-muted">
                 {usuario.correo}
               </td>
               {/* Uno por etiqueta: con varios, una lista separada por comas se lee mal

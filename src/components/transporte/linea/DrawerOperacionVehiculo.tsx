@@ -169,7 +169,7 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
                   setItems((p) => ({ ...p, [r.clave]: e.target.checked }))
                 }
               />
-              <span className="label-text text-xs">{r.nombre}</span>
+              <span className="text-app-label text-xs">{r.nombre}</span>
             </label>
           ))}
           <label className="flex flex-col gap-1 text-xs">

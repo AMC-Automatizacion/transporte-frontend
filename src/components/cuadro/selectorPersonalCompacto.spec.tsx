@@ -91,7 +91,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
     expect(screen.getByText(/Se guarda al instante/)).toBeInTheDocument();
     // El distintivo de carga y «Sugerido» salen de los candidatos por id.
-    expect(screen.getByText("Carga baja")).toBeInTheDocument();
+    expect(screen.getByText("Carga Baja")).toBeInTheDocument();
   });
 
   it("sin guardado inmediato (adicional) NO promete «Se guarda al instante»", () => {
@@ -287,7 +287,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(boton).toHaveAttribute("aria-expanded", "false");
     // El resumen sale de los mismos datos del reparto: 1 baja (VERDE) y 1 media (AMBAR).
     expect(boton).toHaveAccessibleDescription(
-      "Carga baja: 1; media: 1; alta: 0.",
+      "Carga Baja: 1; Carga Media: 1; Carga Alta: 0.",
     );
 
     await usuario.click(boton);

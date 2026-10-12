@@ -33,6 +33,9 @@ import type { RolDepartamental } from "../../config/env.ts";
 import type { User } from "../../interfaces/User.ts";
 import { permisosDeRoles } from "../../pruebas/permisos.ts";
 
+/** Una clase de opacidad sobre texto (no las de transición, 0 y 100). docs/estilos.md. */
+const CLASE_OPACIDAD = /(?:^| )opacity-(?!0(?: |$)|100(?: |$))[0-9]/;
+
 const conRoles = (rolCodes: RolDepartamental[]) => {
   const user: User = {
     userid: 0,
@@ -75,7 +78,11 @@ describe("el menú lateral según el perfil", () => {
     const { container } = conRoles(["ADMINISTRADOR_DMIP"]);
 
     expect(screen.getByText("Administración")).toBeInTheDocument();
-    expect(container.querySelector(".opacity-40")).toBeNull();
+    expect(
+      [...container.querySelectorAll("[class]")].some((nodo) =>
+        CLASE_OPACIDAD.test(nodo.getAttribute("class") ?? ""),
+      ),
+    ).toBe(false);
     expect(container.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 

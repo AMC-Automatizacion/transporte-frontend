@@ -10,6 +10,8 @@
 
 import * as Yup from "yup";
 
+import { esCorreoValido, esTelefonoValido } from "../utils/personal.util.ts";
+
 /**
  * RN-07 · Los horarios se registran únicamente en horas completas y medias horas.
  * Fuente: docs/FASE2-documentacion-funcional.md §8.1
@@ -157,32 +159,41 @@ export const esquemaFuncionario = Yup.object({
     .max(90, "Los nombres no superan los 90 caracteres.")
     .required("Indique los nombres del funcionario."),
 
-  telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
-
   /*
-    SOLO LA LONGITUD, NO EL FORMATO, y es deliberado. Quien decide si un correo es válido
-    es `esCorreoValido` en el servidor, y su mensaje se muestra tal cual (regla 7). Poner
-    aquí una segunda expresión daría dos definiciones de «correo válido» que acabarían
-    discrepando, y la que rechazara primero sería la del navegador — la que nadie recuerda
-    que existe. Es el mismo criterio con el que el teléfono tampoco valida su formato aquí.
+    FORMATO DEL TELÉFONO Y DEL CORREO PERSONAL EN EL NAVEGADOR DESDE EL 2026-10-08, a pedido del
+    rediseño de P-07. Hasta entonces aquí solo se medía la longitud para no tener dos definiciones
+    de «válido»; ahora las dos expresiones son ESPEJO EXACTO de las del servidor
+    (`esTelefonoValido`, `esCorreoValido` de `utils/personal.util.ts` ↔ `reglas-personal.ts`) y el
+    servidor sigue siendo quien decide. Vacíos no se validan: son opcionales.
   */
+  telefono: Yup.string()
+    .max(20, "El teléfono no supera los 20 caracteres.")
+    .test(
+      "celular-09",
+      "El teléfono debe ser un celular de diez dígitos que empiece por 09, por ejemplo 0985144231.",
+      (telefono) => !telefono || esTelefonoValido(telefono),
+    ),
+
   correoInstitucional: Yup.string().max(
     160,
     "El correo institucional no supera los 160 caracteres.",
   ),
-  correoPersonal: Yup.string().max(
-    160,
-    "El correo personal no supera los 160 caracteres.",
-  ),
+  correoPersonal: Yup.string()
+    .max(160, "El correo personal no supera los 160 caracteres.")
+    .test(
+      "correo-valido",
+      "Escriba un correo válido, por ejemplo nombre@correo.com.",
+      (correo) => !correo || esCorreoValido(correo),
+    ),
 
   cargo: Yup.string().max(90, "El cargo no supera los 90 caracteres."),
 
   area: Yup.string().required("Indique el área del funcionario."),
 
   /*
-    ZONAL OPCIONAL EN LA FICHA (2026-09-21). Se ofrece al personal DMIP (OPERATIVOS/GENERAL/TECNICO);
-    para INSTRUCCION el campo ni se pinta (su zonal la fija la matriz de cobertura). Nunca se exige:
-    es un dato optativo. El valor es el id como texto (valor del `<select>`).
+    ZONAL OPCIONAL EN LA FICHA (2026-09-21). Se ofrece a TODAS las áreas desde el 2026-10-08,
+    Instrucción incluida (antes solo la fijaba la matriz de cobertura). Nunca se exige: es un dato
+    optativo. El valor es el id como texto (valor del `<select>`).
   */
   zonalId: Yup.string(),
 
@@ -502,4 +513,60 @@ export const esquemaCapacidad = Yup.object({
     300,
     "La observación no supera los 300 caracteres.",
   ),
+});
+
+// ─────────────────────────── Ventana de carga (2026-10-07) ───────────────────────────
+
+const PATRON_HORA_VENTANA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const MENSAJE_HORA_VENTANA = "La hora se escribe en formato HH:MM, por ejemplo 16:30.";
+
+/** `HH:MM` → minutos del día. */
+const minutosVentana = (hora: string): number => {
+  const [horas, minutos] = hora.split(":").map(Number);
+  return horas * 60 + minutos;
+};
+
+/**
+ * «Editar ventana de carga». Las horas viajan como texto `HH:MM` (el `input type="time"` entrega
+ * ese formato) y una apertura vacía significa «desde el inicio del día». Con «Sin restricción» no
+ * se exige nada: no se usan horas ni mensaje. Los textos son los mismos que devuelve el servidor,
+ * que sigue siendo la autoridad.
+ */
+export const esquemaVentana = Yup.object().shape({
+  tipo: Yup.string().required(),
+  horaApertura: Yup.string()
+    .default("")
+    .test("formato", MENSAJE_HORA_VENTANA, (valor) => !valor || PATRON_HORA_VENTANA.test(valor)),
+  horaCierre: Yup.string()
+    .default("")
+    .when("tipo", {
+      is: (tipo: string) => tipo !== "SIN_RESTRICCION",
+      then: (campo) =>
+        campo
+          .required("Indique la hora de cierre.")
+          .matches(PATRON_HORA_VENTANA, MENSAJE_HORA_VENTANA)
+          .test(
+            "posterior",
+            "La hora de cierre debe ser posterior a la de apertura.",
+            function posterior(cierre) {
+              const apertura = this.parent.horaApertura as string;
+              if (!cierre || !apertura) return true;
+              if (!PATRON_HORA_VENTANA.test(cierre) || !PATRON_HORA_VENTANA.test(apertura)) {
+                return true;
+              }
+              return minutosVentana(cierre) > minutosVentana(apertura);
+            },
+          ),
+    }),
+  mensajeCierre: Yup.string()
+    .default("")
+    .when("tipo", {
+      is: (tipo: string) => tipo !== "SIN_RESTRICCION",
+      then: (campo) =>
+        campo
+          .trim()
+          .required("Indique el mensaje que verá el funcionario cuando la ventana esté cerrada.")
+          .min(10, "El mensaje de cierre debe explicarle al funcionario cuándo vuelve a abrirse.")
+          .max(400, "El mensaje de cierre no puede superar los 400 caracteres."),
+    }),
 });

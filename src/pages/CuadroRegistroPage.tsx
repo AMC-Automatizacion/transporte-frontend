@@ -31,8 +31,8 @@ import type { FormikHelpers, FormikProps } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
-import PanelEdicionOperativo from "../components/cuadro/PanelEdicionOperativo.tsx";
-import DrawerLateral from "../components/common/DrawerLateral.tsx";
+import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import RosterPatrulla, {
   type MiembroPatrulla,
 } from "../components/cuadro/RosterPatrulla.tsx";
@@ -47,7 +47,9 @@ import {
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
+import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
 import Iconos from "../components/common/Iconos.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
@@ -77,7 +79,15 @@ import {
   puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
-import { descripcionDelRetiro } from "../utils/listadoOperativos.util.ts";
+import {
+  descripcionDelRetiro,
+  MS_RESALTADO,
+} from "../utils/listadoOperativos.util.ts";
+import {
+  cambioDeHorario,
+  codigoDeTramite,
+  hayCambiosDePersonal,
+} from "../utils/edicionOperativo.util.ts";
 import { NOMBRE_DIRECCION, turnoDePrimera } from "../utils/personal.util.ts";
 import {
   fechaDeJornadaPorDefecto,
@@ -101,33 +111,6 @@ const RECHAZOS_DE_PERSONAL = [
   "CUPO_COMPARTIDO_SUPERADO",
   "AREA_NO_ADMITIDA",
 ];
-
-/** Id del `<form>` del cajón de edición propia (P-01), para el submit externo del pie. */
-const ID_FORM_CAJON = "form-edicion-registro";
-
-/**
- * ¿El borrador de personal del cajón difiere del original del servidor? (2026-10-01). Al editar un
- * operativo PROPIO en el cajón lateral de P-01 el personal se aplica al «Guardar cambios» —igual
- * que en Mis operativos—: alta/baja/turno se acumulan en `enEdicion` y esto mira si hay algo
- * pendiente, para que el pie diga «Cambios sin guardar» y el cierre pregunte antes de descartar.
- */
-const hayCambiosDePersonal = (
-  actual: PersonaAsignada[],
-  original: PersonaAsignada[],
-): boolean => {
-  if (actual.length !== original.length) return true;
-  const porId = new Map(
-    original.map((persona) => [persona.funcionarioId, persona]),
-  );
-  return actual.some((persona) => {
-    const antes = porId.get(persona.funcionarioId);
-    return (
-      !antes ||
-      antes.horaInicio !== persona.horaInicio ||
-      antes.horaFin !== persona.horaFin
-    );
-  });
-};
 
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
@@ -363,14 +346,26 @@ const CuadroRegistroPage = () => {
   /**
    * CAJÓN DE EDICIÓN PROPIA (2026-10-01). Al pulsar «Editar» sobre un operativo propio YA NO se
    * corrige en el formulario de arriba: se abre el MISMO cajón lateral de Mis operativos, con el
-   * personal DIFERIDO (se aplica al «Guardar cambios»). `refFormikCajon` lee si hay GENERALES sin
-   * guardar (`dirty`) y `personalOriginalRef` guarda el personal del servidor al abrir, para el diff.
+   * personal DIFERIDO (se aplica al «Guardar cambios»). `personalOriginalRef` guarda el personal del
+   * servidor al abrir, para el diff. Desde el 2026-10-08 es `DrawerOperativo` en modo «editar», el
+   * mismo de Mis operativos: él lee los cambios de los generales y pregunta antes de descartar.
    */
-  const refFormikCajon = useRef<FormikProps<ValoresOperativo> | null>(null);
   const personalOriginalRef = useRef<PersonaAsignada[]>([]);
-  const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
-  const [hayCambiosGeneralesCajon, setHayCambiosGeneralesCajon] =
-    useState(false);
+  /** Error del servidor al guardar en el cajón: dentro de él, sobre el pie, sin cerrarlo. */
+  const [errorCajon, setErrorCajon] = useState<{
+    texto: string;
+    clase: string;
+  } | null>(null);
+  /** Aviso breve tras guardar en el cajón (abajo a la derecha, desaparece solo). */
+  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
+  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
+  /** El operativo recién guardado: su fila se resalta unos segundos. */
+  const [resaltadoId, setResaltadoId] = useState<number | null>(null);
+  useEffect(() => {
+    if (resaltadoId === null) return undefined;
+    const apagar = window.setTimeout(() => setResaltadoId(null), MS_RESALTADO);
+    return () => window.clearTimeout(apagar);
+  }, [resaltadoId]);
 
   /**
    * Los últimos valores del formulario, reportados desde dentro de `<Formik>` (el
@@ -832,6 +827,23 @@ const CuadroRegistroPage = () => {
   );
 
   /**
+   * Fija el trámite de Inspección de un inspector en el ALTA (2026-10-07). Viaja con el registro; el
+   * servidor lo vuelve a comprobar contra Inspección y lo copia en la misma transacción.
+   */
+  const cambiarTramitePersona = useCallback(
+    (funcionarioId: number, codigoTramite: string | null) => {
+      setPersonalAgregado((actuales) =>
+        actuales.map((persona) =>
+          persona.funcionarioId === funcionarioId
+            ? { ...persona, tramiteCodigo: codigoTramite }
+            : persona,
+        ),
+      );
+    },
+    [],
+  );
+
+  /**
    * Sustituye una fila de la lista por la respuesta del servidor.
    *
    * LA `version` ES EL MOTIVO, no la estética. `PATCH` y `POST /personal` devuelven el
@@ -1155,6 +1167,41 @@ const CuadroRegistroPage = () => {
   );
 
   /**
+   * Fija el trámite de Inspección de una persona en el CAJÓN de edición propia (2026-10-07). Como el
+   * resto del personal en ese cajón, se ajusta en el BORRADOR y se aplica al «Guardar cambios».
+   */
+  const cambiarTramiteEnEdicion = useCallback(
+    (funcionarioId: number, codigoTramite: string | null) => {
+      setAvisoPersonal(null);
+      setEnEdicion((actual) =>
+        actual
+          ? {
+              ...actual,
+              personal: actual.personal.map((persona) =>
+                persona.funcionarioId === funcionarioId
+                  ? {
+                      ...persona,
+                      tramiteInspeccion: codigoTramite
+                        ? {
+                            codigoTramite,
+                            nroSitra: null,
+                            predio: null,
+                            zonal: null,
+                            materia: null,
+                            tipoTramite: null,
+                          }
+                        : null,
+                    }
+                  : persona,
+              ),
+            }
+          : actual,
+      );
+    },
+    [],
+  );
+
+  /**
    * Cambiar de jornada CONSERVA lo capturado de cada día (2026-09-21). Antes se borraba todo, y
    * quien tocaba «Fecha de la jornada» perdía lo que llevaba escrito. Ahora el borrador se guarda
    * por (formulario, FECHA): el efecto de cambio guarda la captura del día saliente bajo su clave
@@ -1238,6 +1285,10 @@ const CuadroRegistroPage = () => {
             // SUS PROPIOS N operativos independientes, con su horario dividido en N. Solo viaja
             // cuando es >1, para no ensuciar el resto; el servidor lo exige atado al formulario.
             cantidad: (persona.cantidad ?? 1) > 1 ? persona.cantidad : undefined,
+            // TRÁMITE DE INSPECCIÓN (2026-10-07): solo el código; el servidor copia el resto.
+            tramiteInspeccion: persona.tramiteCodigo
+              ? { codigoTramite: persona.tramiteCodigo }
+              : undefined,
           })),
           observaciones: valores.observaciones || undefined,
         });
@@ -1406,36 +1457,13 @@ const CuadroRegistroPage = () => {
     setAgregandoAPatrulla(false);
     setAvisoPersonal(null);
     setConfirmacionPersonal(null);
-    setConfirmandoDescarte(false);
-    setHayCambiosGeneralesCajon(false);
+    setErrorCajon(null);
 
     if (borrador) {
       setPersonalAgregado(borrador.personal);
       return;
     }
   }, [borrador]);
-
-  /**
-   * Cerrar el CAJÓN de edición propia (X/velo/Esc/Cancelar). Si hay cambios pendientes —generales
-   * (`dirty`) o personal del borrador— pregunta antes de descartar: en el cajón NADA se guarda hasta
-   * «Guardar cambios». Sin cambios, cierra directo.
-   */
-  const cerrarCajon = useCallback(() => {
-    const personalPendiente = enEdicion
-      ? hayCambiosDePersonal(enEdicion.personal, personalOriginalRef.current)
-      : false;
-    if (refFormikCajon.current?.dirty || personalPendiente) {
-      setConfirmandoDescarte(true);
-      return;
-    }
-    cerrarEdicion();
-  }, [enEdicion, cerrarEdicion]);
-
-  /** Descarta los cambios del cajón (personal y generales) y cierra. */
-  const descartarCajon = useCallback(() => {
-    setConfirmandoDescarte(false);
-    cerrarEdicion();
-  }, [cerrarEdicion]);
 
   /**
    * «Agregar Personal» a una patrulla: abre el panel de aporte (solo personal) sobre un miembro
@@ -1535,12 +1563,18 @@ const CuadroRegistroPage = () => {
    * devolverlo. Quien repone los campos es `cerrarEdicion`, por `enableReinitialize`.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
+  const { ejecutar: conLiberacion, modal: modalLiberacion } =
+    useConfirmarLiberacion();
+
   const guardarEdicion = useCallback(
     async (valores: ValoresOperativo) => {
       if (!enEdicion) return;
 
       setProcesando(true);
       setAvisoGeneral(null);
+      setErrorCajon(null);
+      // ¿Se guarda desde el cajón? Es la edición propia diferida; la patrulla se corrige en línea.
+      const desdeCajon = esEdicionDiferida(enEdicion);
 
       // Los campos generales, comunes a `editar` (un operativo) y `editarPatrulla` (todo el lote).
       const generales = {
@@ -1576,10 +1610,15 @@ const CuadroRegistroPage = () => {
       try {
         // PATRULLA (2026-09-18): editar los generales los aplica a TODOS los códigos del lote.
         if (enEdicion.grupoRegistro) {
-          const actualizados = await OperativoService.editarPatrulla(
-            enEdicion.grupoRegistro,
-            generales,
+          const grupo = enEdicion.grupoRegistro;
+          // Transporte requerido (2026-10-07): si cambia el tipo con transporte asignado, se pregunta.
+          const actualizados = await conLiberacion((confirmarLiberacion) =>
+            OperativoService.editarPatrulla(grupo, {
+              ...generales,
+              ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+            }),
           );
+          if (actualizados === null) return;
           actualizados.forEach(empalmarEnLaLista);
           setExito(
             `Patrulla actualizada: ${actualizados.length} códigos al día.`,
@@ -1617,6 +1656,15 @@ const CuadroRegistroPage = () => {
               (antes.horaInicio !== persona.horaInicio ||
                 antes.horaFin !== persona.horaFin)
             );
+          });
+          // Trámites de Inspección (2026-10-07): de quien sigue y lo cambió, y de las altas que lo traen.
+          const tramites = enEdicion.personal.filter((persona) => {
+            const antes = original.find(
+              (otra) => otra.funcionarioId === persona.funcionarioId,
+            );
+            return antes === undefined
+              ? codigoDeTramite(persona) !== null
+              : codigoDeTramite(antes) !== codigoDeTramite(persona);
           });
 
           let actual = enEdicion;
@@ -1661,6 +1709,15 @@ const CuadroRegistroPage = () => {
                 ),
               );
             }
+            for (const conTramite of tramites) {
+              aplicado(
+                await OperativoService.fijarTramitePersonal(
+                  actual.id,
+                  conTramite.funcionarioId,
+                  codigoDeTramite(conTramite),
+                ),
+              );
+            }
           } catch (falloPersonal: unknown) {
             // Se detiene y se avisa en el bloque de personal; los generales no se tocan. El `finally`
             // del `try` externo repone `procesando`. El cajón queda abierto con lo ya aplicado.
@@ -1671,20 +1728,33 @@ const CuadroRegistroPage = () => {
 
         // RN-66: el operativo conserva su ventana (derivada de las personas). En corrección no se
         // toca el horario; se editan zonal, punto, tipo, instituciones y notas (`generales`).
-        const actualizado = await OperativoService.editar(enEdicion.id, {
-          version: versionVigente,
-          ...generales,
-        });
+        const actualizado = await conLiberacion((confirmarLiberacion) =>
+          OperativoService.editar(enEdicion.id, {
+            version: versionVigente,
+            ...generales,
+            ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
+          }),
+        );
+        if (actualizado === null) return;
 
         empalmarEnLaLista(actualizado);
-        setExito(`Operativo ${actualizado.identificador} actualizado.`);
+        if (desdeCajon) {
+          // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal.
+          setAvisoBreve(`Operativo ${actualizado.identificador} actualizado`);
+          setResaltadoId(actualizado.id);
+        } else {
+          setExito(`Operativo ${actualizado.identificador} actualizado.`);
+        }
         cerrarEdicion();
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
-        setAvisoGeneral({
+        const aviso = {
           texto: error.mensaje,
           clase: claseDeAviso(error.trato),
-        });
+        };
+        // Desde el cajón, el error queda dentro de él, sobre el pie, y el cajón sigue abierto.
+        if (desdeCajon) setErrorCajon(aviso);
+        else setAvisoGeneral(aviso);
       } finally {
         setProcesando(false);
       }
@@ -1695,6 +1765,7 @@ const CuadroRegistroPage = () => {
       empalmarEnLaLista,
       cerrarEdicion,
       catalogos.catalogos?.tipoControlMultiple,
+      conLiberacion,
     ],
   );
 
@@ -1781,9 +1852,6 @@ const CuadroRegistroPage = () => {
     edicionEnCajon && enEdicion != null
       ? hayCambiosDePersonal(enEdicion.personal, personalOriginalRef.current)
       : false;
-  // El pie y el cierre del cajón miran los generales (`dirty`) Y el personal pendiente.
-  const hayCambiosPendientesCajon =
-    hayCambiosGeneralesCajon || personalSucioCajon;
 
   return (
     <section className="app-page-shell">
@@ -1848,13 +1916,12 @@ const CuadroRegistroPage = () => {
       )}
 
       {/* Caso 9 del plan: la ventana cerrada se avisa ANTES de capturar, con su hora. */}
+      {/* El mismo aviso que muestra la vista previa de «Editar ventana de carga» (2026-10-07). */}
       {!ventana.cargando && !ventana.puedeEscribir && (
-        <div className="alert alert-info">
-          <span>
-            {ventana.mensaje}
-            {ventana.horaCierre && ` Su ventana cierra a las ${ventana.horaCierre}.`}
-          </span>
-        </div>
+        <AvisoVentanaCerrada>
+          {ventana.mensaje}
+          {ventana.horaCierre && ` Su ventana cierra a las ${ventana.horaCierre}.`}
+        </AvisoVentanaCerrada>
       )}
 
       {/*
@@ -1979,7 +2046,7 @@ const CuadroRegistroPage = () => {
 
               {/* Caso 6 del plan: el aviso del condicionante nocturno. */}
               {formularioElegido.condicionanteNocturno && (
-                <p className="text-xs text-base-content/70">
+                <p className="text-xs text-app-muted">
                   Este formulario exige conductor obligatorio si el horario entra
                   en la franja nocturna. La DAF lo asignará antes del cierre.
                 </p>
@@ -2121,6 +2188,11 @@ const CuadroRegistroPage = () => {
                     onAgregarPersona={agregarPersona}
                     onRetirarPersona={retirarPersona}
                     onCambiarHorarioPersona={cambiarHorarioPersona}
+                    // TRÁMITE DE INSPECCIÓN (2026-10-07): solo en el ALTA (la patrulla va por roster).
+                    fechaTramites={editandoPatrulla ? null : fecha}
+                    onCambiarTramitePersona={
+                      editandoPatrulla ? undefined : cambiarTramitePersona
+                    }
                     avisoPersonal={avisoPersonal}
                     confirmacionPersonal={confirmacionPersonal}
                     // En la corrección de patrulla se muestran las notas ya escritas; en alta no hay.
@@ -2263,6 +2335,7 @@ const CuadroRegistroPage = () => {
           ) : (
             <TablaOperativos
               operativos={operativosDelFormulario}
+              resaltadoId={resaltadoId}
               mensajeVacio={
                 cargandoOperativos
                   ? "Cargando los operativos de la jornada…"
@@ -2319,15 +2392,20 @@ const CuadroRegistroPage = () => {
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs"
+                      className="btn btn-outline btn-xs"
                       /*
-                        SUBE AL FORMULARIO, NO ABRE UN PANEL, desde el 2026-09-01 por la
-                        tarde. La corrección ocurre arriba, en el mismo formulario con el
-                        que se registra.
+                        ABRE EL CAJÓN ÚNICO (`DrawerOperativo`, 2026-10-08), como P-02. Con la
+                        ventana o el cuadro cerrados NO se apaga: abre en SOLO LECTURA, para
+                        consultar. Una fila ajena sí se apaga, con su motivo.
                       */
                       onClick={() => abrirEdicion(operativo)}
-                      disabled={impedido}
-                      title={motivo}
+                      disabled={procesando || motivoAjeno !== null}
+                      title={
+                        motivoAjeno ??
+                        (bloqueado
+                          ? "La ventana de carga está cerrada o el cuadro fue cerrado: se abre en solo lectura."
+                          : undefined)
+                      }
                     >
                       Editar
                     </button>
@@ -2381,199 +2459,110 @@ const CuadroRegistroPage = () => {
         backend es idéntico. Cubre tanto el aporte (DMIT a un formulario compartido) como el agregar
         a una patrulla, que es lo que ya compartía esta rama.
       */}
-      <DrawerLateral
-        abierto={(esAporte || agregandoAPatrulla) && enEdicion !== null}
-        antetitulo="Registro de operativo"
-        titulo={
-          enEdicion
-            ? `Personal de ${
-                enEdicion.grupoRegistro && enEdicion.formulario.esPatrulla
-                  ? `patrulla ${enEdicion.grupoRegistro}`
-                  : `operativo ${enEdicion.identificador}`
-              }`
-            : ""
-        }
-        subtitulo={
-          enEdicion
-            ? `${enEdicion.formulario.nombre} · ${enEdicion.horaInicio} a ${enEdicion.horaFin}`
-            : undefined
-        }
-        onCerrar={cerrarEdicion}
-        pie={
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={cerrarEdicion}
-              disabled={guardando || procesando}
-            >
-              Cancelar
-            </button>
-          </div>
-        }
-      >
-        {(esAporte || agregandoAPatrulla) && enEdicion && (
-          <PanelEdicionOperativo
-            operativo={enEdicion}
-            catalogos={catalogos.catalogos}
-            puntos={catalogos.puntos}
-            cargandoPuntos={catalogos.cargandoPuntos}
-            onZonalesElegidas={(zonalesIds) => {
-              void catalogos.cargarPuntosDeZonales(zonalesIds);
-            }}
-            candidatos={candidatos}
-            cargandoPersonal={cargandoPersonal}
-            onAgregarPersona={(persona) =>
-              void agregarPersonaAlOperativo(persona)
-            }
-            onRetirarPersona={(funcionarioId) =>
-              void retirarPersonaDelOperativo(funcionarioId)
-            }
-            avisoPersonal={avisoPersonal}
-            confirmacionPersonal={confirmacionPersonal}
-            bloqueado={bloqueado}
-            /*
-              SOLO PERSONAL: el operativo es de otro departamento y PER-08 dice que aportar
-              personal no es tener el formulario.
-            */
-            soloPersonal
-            /*
-              DENTRO DEL CAJÓN: sin marco ni cabecera propios (los pone el `DrawerLateral`),
-              reflujo a una columna, bandejas sin tope y el pie de acción oculto —el Cancelar
-              vive en el pie fijo del cajón, como en P-02—.
-            */
-            sinMarco
-            enCajon
-            bandejaSinTope
-            ocultarAcciones
-            guardando={guardando || procesando}
-            /*
-              NO HAY NADA QUE ENVIAR AL FINAL. Cada persona se guarda en su clic, y con
-              `soloPersonal` el botón ni se pinta; el manejador está por contrato.
-            */
-            onGuardar={() => undefined}
-            onCancelar={cerrarEdicion}
-          />
-        )}
-      </DrawerLateral>
+      {(esAporte || agregandoAPatrulla) && enEdicion && (
+        <DrawerOperativo
+          modo="personal"
+          key={`${enEdicion.id}-personal`}
+          titulo={`Personal de ${
+            enEdicion.grupoRegistro && enEdicion.formulario.esPatrulla
+              ? `patrulla ${enEdicion.grupoRegistro}`
+              : `operativo ${enEdicion.identificador}`
+          }`}
+          onCerrar={cerrarEdicion}
+          operativo={enEdicion}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
+          }}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          onAgregarPersona={(persona) =>
+            void agregarPersonaAlOperativo(persona)
+          }
+          onRetirarPersona={(funcionarioId) =>
+            void retirarPersonaDelOperativo(funcionarioId)
+          }
+          avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
+          bloqueado={bloqueado}
+          /*
+            SOLO PERSONAL: el operativo es de otro departamento y PER-08 dice que aportar
+            personal no es tener el formulario.
+          */
+          soloPersonal
+          guardando={guardando || procesando}
+          /*
+            NO HAY NADA QUE ENVIAR AL FINAL. Cada persona se guarda en su clic, y en el modo
+            «personal» el cajón no pinta botón de envío; el manejador está por contrato.
+          */
+          onGuardar={() => undefined}
+        />
+      )}
 
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
-        CAJÓN DE EDICIÓN PROPIA (2026-10-01). «Editar» un operativo propio abre AQUÍ, el MISMO cajón
-        lateral de Mis operativos (P-02), y ya NO en el formulario de arriba. El personal es DIFERIDO:
-        agregar/quitar/cambiar turno se acumulan en el borrador y se aplican al «Guardar cambios»,
-        junto con los generales. El formulario de arriba queda siempre en modo alta.
+        CAJÓN DE EDICIÓN PROPIA (2026-10-01; cajón único desde el 2026-10-08). «Editar» un operativo
+        propio abre `DrawerOperativo` en modo «editar», el MISMO de Mis operativos (P-02), y NO el
+        formulario de arriba. El personal es DIFERIDO: agregar/quitar/cambiar turno se acumulan en el
+        borrador y se aplican al «Guardar cambios», junto con los generales. Con la ventana o el
+        cuadro cerrados se abre en SOLO LECTURA. El formulario de arriba queda siempre en modo alta.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      <DrawerLateral
-        abierto={edicionEnCajon}
-        antetitulo="Registro de operativo"
-        titulo={enEdicion ? `Editar operativo ${enEdicion.identificador}` : ""}
-        subtitulo={
-          enEdicion
-            ? `${enEdicion.formulario.nombre} · ${enEdicion.horaInicio} a ${enEdicion.horaFin}`
-            : undefined
-        }
-        onCerrar={cerrarCajon}
-        pie={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span
-              role="status"
-              className={`mr-auto text-xs ${
-                hayCambiosPendientesCajon
-                  ? "text-warning"
-                  : "text-base-content/70"
-              }`}
-            >
-              {hayCambiosPendientesCajon
-                ? "Cambios sin guardar"
-                : "Sin cambios pendientes"}
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={cerrarCajon}
-              disabled={procesando}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              form={ID_FORM_CAJON}
-              className="btn btn-primary btn-sm"
-              disabled={bloqueado || procesando}
-            >
-              {procesando ? (
-                <>
-                  <span
-                    className="loading loading-spinner loading-sm"
-                    aria-hidden="true"
-                  />
-                  Guardando…
-                </>
-              ) : (
-                "Guardar cambios"
-              )}
-            </button>
-          </div>
-        }
-      >
-        {edicionEnCajon && enEdicion && (
-          <PanelEdicionOperativo
-            operativo={enEdicion}
-            catalogos={catalogos.catalogos}
-            puntos={catalogos.puntos}
-            cargandoPuntos={catalogos.cargandoPuntos}
-            onZonalesElegidas={(zonalesIds) => {
-              void catalogos.cargarPuntosDeZonales(zonalesIds);
-            }}
-            candidatos={candidatos}
-            cargandoPersonal={cargandoPersonal}
-            onAgregarPersona={(persona) =>
-              void agregarPersonaAlOperativo(persona)
-            }
-            onRetirarPersona={(funcionarioId) =>
-              void retirarPersonaDelOperativo(funcionarioId)
-            }
-            onCambiarHorarioPersona={cambiarHorarioPersonaDelOperativo}
-            avisoPersonal={avisoPersonal}
-            confirmacionPersonal={confirmacionPersonal}
-            bloqueado={bloqueado}
-            // FORM 8: EL PERSONAL NO SE TOCA en edición (identificadores ya generados); solo generales.
-            personalBloqueado={catalogos.catalogos?.cantidadPorPersona ?? false}
-            /*
-              DENTRO DEL CAJÓN: sin marco ni cabecera propios (los pone `DrawerLateral`), reflujo a una
-              columna, bandejas sin tope, el pie de acción fuera (lo dispara el submit del `idForm`), y
-              el personal DIFERIDO (`personalInmediato={false}`): se aplica al «Guardar cambios».
-            */
-            sinMarco
-            enCajon
-            bandejaSinTope
-            idForm={ID_FORM_CAJON}
-            ocultarAcciones
-            personalInmediato={false}
-            refFormik={refFormikCajon}
-            onCambiosSinGuardar={setHayCambiosGeneralesCajon}
-            guardando={procesando}
-            onGuardar={guardarEdicion}
-            onCancelar={cerrarCajon}
-          />
-        )}
-      </DrawerLateral>
+      {edicionEnCajon && enEdicion && (
+        <DrawerOperativo
+          modo="editar"
+          key={`${enEdicion.id}-editar`}
+          soloLectura={bloqueado}
+          personalPendiente={personalSucioCajon}
+          horarioCambiado={cambioDeHorario(
+            enEdicion.personal,
+            personalOriginalRef.current,
+          )}
+          onCerrar={cerrarEdicion}
+          errorServidor={errorCajon}
+          avisoContexto={
+            bloqueado ? (
+              <AvisoVentanaCerrada>
+                {cuadro && !cuadro.admiteEscritura
+                  ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
+                  : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
+              </AvisoVentanaCerrada>
+            ) : undefined
+          }
+          operativo={enEdicion}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
+          }}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          onAgregarPersona={(persona) =>
+            void agregarPersonaAlOperativo(persona)
+          }
+          onRetirarPersona={(funcionarioId) =>
+            void retirarPersonaDelOperativo(funcionarioId)
+          }
+          onCambiarHorarioPersona={cambiarHorarioPersonaDelOperativo}
+          // TRÁMITE DE INSPECCIÓN (2026-10-07): en el borrador del cajón, como el resto del personal.
+          onCambiarTramitePersona={cambiarTramiteEnEdicion}
+          avisoPersonal={avisoPersonal}
+          confirmacionPersonal={confirmacionPersonal}
+          bloqueado={bloqueado}
+          // FORM 8: EL PERSONAL NO SE TOCA en edición (identificadores ya generados); solo generales.
+          personalBloqueado={catalogos.catalogos?.cantidadPorPersona ?? false}
+          // El personal DIFERIDO: se aplica al «Guardar cambios».
+          personalInmediato={false}
+          guardando={procesando}
+          onGuardar={guardarEdicion}
+        />
+      )}
 
-      {/*
-        Descartar la edición del cajón con cambios pendientes. En el cajón NADA se guarda hasta
-        «Guardar cambios», así que descartar pierde TAMBIÉN el personal del borrador.
-      */}
-      <ModalConfirmacion
-        abierto={confirmandoDescarte}
-        titulo="Descartar cambios"
-        mensaje="¿Descartar los cambios? Se perderán los cambios en el personal asignado y en los datos del operativo (punto de encuentro, zonales, instituciones, tipo de control y observaciones nuevas). Nada se ha guardado todavía."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={descartarCajon}
-        onCancelar={() => setConfirmandoDescarte(false)}
-      />
+      {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
+      {modalLiberacion}
 
       {/* Caso 2 de CU-03: la confirmación nombra el operativo, no pregunta en abstracto. */}
       <ModalConfirmacion
@@ -2594,6 +2583,12 @@ const CuadroRegistroPage = () => {
           onClose={() => setExito(null)}
         />
       )}
+
+      <AvisoEfimero
+        key={avisoBreve ?? ""}
+        mensaje={avisoBreve}
+        onTerminar={terminarAvisoBreve}
+      />
     </section>
   );
 };

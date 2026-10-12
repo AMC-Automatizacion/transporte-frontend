@@ -113,7 +113,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
       onAgregar={() => onGuardar(elegidas)}
     >
       <div className="flex flex-col gap-3 px-3 py-2">
-        <p className="text-sm text-base-content/70">
+        <p className="text-sm text-app-muted">
           Al registrar un operativo de este formulario solo se ofrece personal de
           las áreas marcadas. Quien no pertenece a ninguna de ellas no aparece en
           el selector.

@@ -116,7 +116,7 @@ const PanelUbicaciones: FC<PanelUbicacionesProps> = ({
       </div>
 
       <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           Dónde puede quedar un vehículo al terminar la jornada. Sin al menos un
           garaje registrado, la DAF no puede declarar el destino de la flota en la
           asignación de transporte.
@@ -129,7 +129,7 @@ const PanelUbicaciones: FC<PanelUbicacionesProps> = ({
               className="label"
               htmlFor="nombreZonal"
             >
-              <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Nombre del garaje
               </span>
             </label>
@@ -205,7 +205,7 @@ const PanelUbicaciones: FC<PanelUbicacionesProps> = ({
                 <tr>
                   <td
                     colSpan={todosAutorizados ? 4 : 5}
-                    className="px-3 py-6 text-center text-sm text-base-content/70"
+                    className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     {cargando
                       ? "Cargando…"

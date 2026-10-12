@@ -84,7 +84,7 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 | Tarjeta | `rounded-md border border-base-300 bg-base-100 p-4` — `p-3` cuando va **dentro** de un panel |
 | Tabla | `table table-sm table-zebra w-full text-sm` |
 | Tabla de operativos (matriz P-04, jornada P-13, registro P-01, mis operativos P-02) | `table table-sm` **sin `table-zebra`** — la banda se pinta POR OPERATIVO (o por GRUPO del 8), no por `<tr>` (2026-09-14). Un operativo ocupa varios renglones (uno por persona, o las copias agrupadas del 8); `table-zebra` los rayaba a ellos y el bloque salía a dos tonos. Se alterna `bg-base-200` (impares en blanco, sin clase) según el índice del operativo/grupo. En la matriz y la jornada, además, `border-t border-base-300` en la primera fila hace de separador |
-| Encabezado de tabla | `text-xs uppercase tracking-wider text-base-content/70` |
+| Encabezado de tabla | `text-xs uppercase tracking-wider` — el color (pleno, peso 600) lo fija la corrección única de `ui/tipografia.plugin.js` (2026-10-08). ~~`text-base-content/70`~~ retirada |
 | Fila de filtros | `input input-bordered input-xs w-full font-normal normal-case` |
 | Fila con paso del cursor | `hover:bg-primary/5` |
 | Fila seleccionada | `bg-primary/5` |
@@ -93,7 +93,12 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 | Botón secundario | `btn btn-ghost btn-sm` |
 | Botón de paginación | `btn btn-ghost btn-xs` |
 | Distintivo | `badge badge-primary badge-sm whitespace-nowrap` |
-| Estado vacío | `py-6 text-center text-sm text-base-content/70`, con el `px-` de las celdas de esa tabla |
+| Estado vacío | `py-6 text-center text-sm text-app-muted`, con el `px-` de las celdas de esa tabla (antes `text-base-content/70`, retirada el 2026-10-08) |
+| **Texto fuerte** | `text-app-strong` — títulos, valores, encabezados (2026-10-08, pedido expreso) |
+| **Etiqueta** | `text-app-label` — color pleno y peso 600; la llevan ya `.label`, `.label-text` y `.fieldset-legend` (2026-10-08) |
+| **Texto secundario** | `text-app-muted` — ayudas, pistas, metadatos, estados vacíos, filas inactivas; ≥ 5,6:1 (2026-10-08) |
+| **Deshabilitado** | `text-app-disabled` — SOLO controles deshabilitados; único caso bajo 4,5:1 (2026-10-08) |
+| ~~Grises sueltos~~ | ~~`text-base-content/40·60·70·80`, `opacity-40·55·60` sobre texto, `text-gray-*`, `text-slate-*`~~ **retiradas el 2026-10-08**: el lint las marca como error. Ver `docs/estilos.md` |
 | Código generado por el sistema | `font-mono text-xs font-semibold` — identificador de operativo, código de orden |
 | Rótulo sobre el banner del formulario | `badge badge-sm` con `backgroundColor` del servidor y `color` de `colorDeTextoSobre()`. **Nunca `text-white` fijo** |
 
@@ -114,6 +119,21 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 | Forzar que un rótulo envuelva | `whitespace-normal` — **Añadida el 2026-09-07.** `.label` de daisyUI es `white-space: nowrap`; un rótulo largo de checkbox o un texto de ayuda envuelto en `.label` se salía de la ventana. `whitespace-normal` (con `min-w-0` en el hijo) devuelve el envolvido. En uso en las casillas de rol de `ModalUsuario` |
 | Control con dato de longitud libre que no desborda | **Añadidas el 2026-09-07.** `.btn` y `.badge` de daisyUI son `flex-shrink:0` y de alto/altura fija, así que un dato largo en su rótulo (nombre, correo, placa, institución, nombre de formulario o de zonal) crece a lo ancho y desborda su caja. Dos remedios según el control: **botón** → `h-auto max-w-full` (crece hacia abajo y el rótulo se parte en varias líneas; la fila debe ir `w-full`), en `PanelPuntosEncuentro` y `SelectorFormulario`; **distintivo** → `min-w-0 max-w-full` en el `badge` y `min-w-0 truncate` en el dato (se recorta con puntos suspensivos y el valor íntegro va al `title`, porque el distintivo es de altura fija), en `SelectorPersonal`, `SelectorTokens`, `ModalUsuario`, `ModalDirectorioAuth`, `PanelEdicionOperativo` y `PanelAdicionalOperativo` |
 | Celda que abarca varios renglónes | `rowSpan` en el `<td>`. **No es una clase**, así que la regla 1 no la alcanza; se anota aquí porque es técnica nueva en el proyecto desde el 2026-08-27 |
+| **Barra de progreso** | `progress progress-primary w-full` (`progress-success` al 100 %) — **añadida el 2026-10-08**, por decisión del usuario, para «X de N operativos cubiertos» del paso 2 de «Planificar el día». Va siempre con su número en texto y `aria-label` (regla 6): la barra acompaña, no informa sola. Sin otros usos |
+| **Menú desplegable** | `dropdown dropdown-end` sobre `<details>`/`<summary className="btn …">` y `dropdown-content` — **registrada el 2026-10-08**, por decisión del usuario: ya se usaba sin anotar en `components/tabla/Table.tsx`; ahora también en «Opciones (n)» de «Planificar el día». `<details>` da el teclado y el cierre sin código propio |
+| **Indicador de paso** | `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full` + `bg-primary text-primary-content ring-4 ring-primary/20` (actual) · `bg-success text-success-content` (completado, con ✓) · `border border-base-300 bg-base-200 text-app-muted` (pendiente) — **añadido el 2026-10-08**, a pedido del usuario: círculos de 32 px en `common/Stepper.tsx`, en lugar del `badge` rectangular. El estado va también en texto (✓ + «completado» para lectores de pantalla, regla 6) |
+| **Cajón lateral amplio** | `DrawerLateral` con `ancho="amplio"`: `w-full md:max-w-[min(60rem,92vw)] md:rounded-l-3xl` + el enganche `app-cajon-amplio` (sombra marcada y entrada corta desde la derecha, sin movimiento con `prefers-reduced-motion`; en `ui/componentes-propios.css`) — **añadido el 2026-10-08**, por decisión del usuario, para el **operativo adicional**, y el mismo día para la **edición**: `DrawerOperativo` (modos «adicional», «editar» y «personal»; Órdenes de servicio, Mis operativos y Registro de operativo). Bajo `md` ocupa el 100 % del ancho. Sin otros usos |
+| **Fila recién registrada** | `bg-primary/10 transition-colors` durante 3 s (`MS_RESALTADO`) — **añadida el 2026-10-08**, por decisión del usuario: marca en la tabla el adicional que se acaba de crear desde el cajón. Lleva `data-resaltado`; el texto de la fila no cambia, el resaltado solo ayuda a encontrarla |
+| **Aviso suave** | `alert alert-info alert-soft` — **añadido el 2026-10-08**, por decisión del usuario: el aviso «ya tiene conductor y placa asignados por la DAF» del adicional, que antes era una barra azul sólida |
+| **Enlace de texto** | `link link-primary` — **añadido el 2026-10-08**: el «¿Cómo funciona?» (`<summary>`) que despliega el detalle del adicional |
+| **Botón que se ve apagado pero se pulsa** | `aria-disabled="true"` sobre `btn` — **añadido el 2026-10-08**, por decisión del usuario: «Registrar adicional» mientras falta algo. Toma el aspecto del deshabilitado (`ui/tipografia.plugin.js`) pero recibe el clic, valida y lleva el foco al primer error. No es una clase: es un atributo. También «Registrar ausencia» de P-07 |
+| **Tabla con cabecera fija** | Caja `max-h-[70vh] overflow-auto rounded-md border border-base-300` + `thead` con `sticky top-0 z-10 bg-base-100` — **añadida el 2026-10-08** para el maestro de P-07 (rediseño aprobado por el usuario). Mismo patrón y mismo tope que ya usaba la matriz de cobertura |
+| **Confirmar una acción de peligro / de reingreso** | `btn btn-outline btn-error btn-sm` (dar de baja) · `btn btn-outline btn-success btn-sm` (reactivar) — **añadidos el 2026-10-08** para los modales «¿Dar de baja a…?» y «¿Reactivar a…?» de P-07. Con contorno y no sólidos: el manual prohíbe el rojo como fondo completo (regla 16 de `CLAUDE.md`) |
+| **Chips de filtro** | `btn btn-xs rounded-full` + `btn-primary` (activo) / `btn-outline` (resto), con `aria-pressed` — **añadidos el 2026-10-08**: dependencias de Auth en el paso 1 del alta de P-07 |
+| **Casilla** | `checkbox checkbox-sm` — **registrada el 2026-10-08**: «Mostrar quienes ya tienen ficha» en el paso 1 del alta |
+| **Avatar de iniciales** | `flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-content` — **añadido el 2026-10-08**: tarjeta de la persona de Auth en la ficha de P-07. Decorativo (`aria-hidden`); el nombre va al lado |
+| **Fila recién guardada (P-07)** | `bg-success/10 transition-colors` durante `MS_RESALTADO` con `data-resaltado` — el verde lo pidió el rediseño del maestro (2026-10-08); en las tablas de operativos sigue el azul `bg-primary/10` |
+| **Solo para lectores de pantalla** | `sr-only` — **registrada el 2026-10-08**: ya se usaba (`BotonRepartoCarga`, `Stepper`); ahora también el rótulo del filtro segmentado de estado de P-07 |
 
 > **El botón de baja lleva icono y rótulo, desde el 2026-08-27.** `btn btn-ghost btn-xs
 > text-error` con `<Iconos nombre="eliminar" />` —un tacho de basura— delante de la
@@ -149,6 +169,14 @@ esté aquí: son los únicos admitidos.
 | `max-h-32` | Bandeja de elementos ya elegidos —distintivos— en `SelectorTokens` y `SelectorPersonal`. Un distintivo mide 24 px y con `gap-2` la fila ocupa 32: deja ver dos filas |
 | `max-h-48` | Listas cortas de selección |
 | `max-h-80` | **Añadido el 2026-08-26**, y anotado aquí el 27. Lista de candidatos de `SelectorPersonal`: con `max-h-48` cabían tres personas y asignar treinta obligaba a desplazar decenas de veces. Los valores que había antes eran 32, 48 y `full` |
+| `max-w-[560px]` | **Añadido el 2026-10-07, a pedido expreso del usuario.** Ancho `ventana` de `MarcoModal`, solo para «Editar ventana de carga»: con `max-w-lg` (512 px) el subtítulo «<Rol> · Hora local America/Guayaquil» se partía en dos líneas |
+| `max-h-[80vh]` | **Añadido el 2026-10-07, a pedido expreso del usuario.** Cuerpo de `MarcoModal` con `cuerpoAcotado` (hoy solo «Editar ventana de carga»): se desplaza por su cuenta hasta el 80 % del alto y, con espacio, no recorta nada |
+
+**Composición del aviso de ventana cerrada (2026-10-07, a pedido expreso del usuario).**
+`AvisoVentanaCerrada` —el aviso real de P-01/P-02 y su vista previa en «Editar ventana de carga»—
+usa `border-l-4 border-l-primary` (borde izquierdo azul de 4 px); la vista previa lo enmarca con
+`border-dashed bg-base-200`, y las ayudas del modal llevan `leading-normal`. No se usan fuera de
+esas piezas.
 
 > **Un tope de tamaño se decide midiendo, no eligiendo.** Las tres filas con fecha de arriba
 > nacieron de una medición sobre la hoja compilada, no de una preferencia; quien quiera
@@ -711,7 +739,7 @@ Todos con los componentes existentes del proyecto.
 |---|---|
 | Listado vacío | Estado vacío con invitación a registrar el primer funcionario |
 | Funcionario con ausencia vigente | `badge badge-warning` con el motivo en la columna de estado |
-| Funcionario inactivo | Fila con `opacity-60` y `badge badge-ghost` |
+| Funcionario inactivo | Fila con `text-app-muted` y `badge badge-ghost` (la opacidad se retiró el 2026-10-08) |
 | Intento de baja con historial | `ModalConfirmacion` advirtiendo que se realizará baja lógica |
 
 ---
@@ -837,7 +865,13 @@ Se toma como referencia el nivel AA de las pautas de accesibilidad para contenid
 | `secondary` `#20347d` sobre blanco | 10,9 : 1 | Sí |
 | Blanco sobre `primary` `#1b77bb` | 4,6 : 1 | Sí |
 | Blanco sobre `error` `#cb1f03` | 5,9 : 1 | Sí |
-| `text-gray-500` sobre blanco | 4,8 : 1 | Sí |
+| `text-app-muted` (78 %) sobre `base-100` / `base-200` | 6,05 / 5,66 : 1 claro · 10,11 / 9,35 : 1 oscuro | Sí (2026-10-08) |
+| `text-app-disabled` (50 %) sobre `base-100` | 2,80 : 1 claro · 4,83 : 1 oscuro | No: solo controles deshabilitados, que WCAG exime |
+| Etiquetas y encabezados de daisyUI (60 %), **antes** de la corrección | 3,6 : 1 claro | **No** — corregido el 2026-10-08 |
+| `primary` sobre la fila rayada `base-200`, claro / oscuro | 4,29 / 3,40 : 1 | **No** — las acciones de fila usan `--app-text-accion` (6,08 / 6,73), 2026-10-08 |
+| `error` sobre la fila rayada en oscuro | 3,92 : 1 | **No** — las acciones de fila usan `--app-text-peligro` (5,69), 2026-10-08 |
+| Blanco sobre `warning` (`badge-warning`) | 2,45 : 1 | **No** — relleno tenue con texto mezclado: 5,42 claro · 8,87 oscuro (2026-10-08) |
+| Blanco sobre `error` en oscuro (`badge-error`) | 4,14 : 1 | **No** — 7,93 con relleno tenue (2026-10-08). Detalle en `docs/estilos.md` |
 | Texto sobre celda con `bg-warning/25` | Por verificar | `PENDIENTE DE VERIFICACIÓN` |
 | Texto sobre banners de color del cuadro | Por verificar | `PENDIENTE DE VERIFICACIÓN` |
 

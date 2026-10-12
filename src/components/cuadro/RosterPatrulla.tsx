@@ -73,7 +73,7 @@ const RosterPatrulla: FC<RosterPatrullaProps> = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="app-modules-modal-label label-text font-medium">
+      <span className="app-modules-modal-label label-text">
         Personal de la patrulla
       </span>
 
@@ -137,7 +137,7 @@ const RosterPatrulla: FC<RosterPatrullaProps> = ({
                 </button>
               </>
             ) : (
-              <span className="text-xs text-base-content/70">
+              <span className="text-xs text-app-muted">
                 La gestiona su departamento
               </span>
             )}
@@ -147,7 +147,7 @@ const RosterPatrulla: FC<RosterPatrullaProps> = ({
 
       {/* AGREGAR una persona nueva: nace como un código más de su área en esta patrulla. */}
       <label className="flex flex-wrap items-center gap-2">
-        <span className="label-text font-medium">Agregar persona</span>
+        <span className="label-text">Agregar persona</span>
         <select
           aria-label="Agregar persona a la patrulla"
           className="select select-bordered select-sm"

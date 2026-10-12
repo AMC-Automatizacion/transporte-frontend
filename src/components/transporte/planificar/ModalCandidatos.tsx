@@ -1,0 +1,352 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Transporte
+ * Feature: Planificar el día (flujo guiado en 4 pasos)
+ * Archivo: ModalCandidatos.tsx
+ * Responsabilidad: Asignar, cambiar o quitar el conductor de UN operativo, eligiendo entre los
+ *                  conductores sugeridos con su motivo en palabras.
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-10-08
+ *
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA LISTA Y SU ORDEN SON DEL SERVIDOR (`GET /transporte/candidatos/:operativoId`): disponibles,
+ * fuera de turno, no disponibles y, al final, el asignado actual. Cada fila dice POR QUÉ con la
+ * frase del servidor tal cual (regla 7) y su botón lo dice otra vez (regla 6):
+ *
+ *   · Disponible        → «Asignar» (primario).
+ *   · Fuera de turno    → «Asignar igual» (ámbar): se puede, y el aviso queda en su carril.
+ *   · Ocupado / de libre sin activar → «No disponible», deshabilitado. Con «Usar conductores de
+ *     libre» activa, el de libre ofrece «Activar y asignar» (exige el motivo de las horas extra).
+ *
+ * Asignar va por `POST /transporte/tramos/asignar` (el mismo que reasigna un operativo ya cubierto);
+ * quitar, por un `DELETE` por cada tramo con conductor. Propios medios y pedir priorización se
+ * conservan como acciones secundarias. Es `MarcoModal`: foco atrapado, Escape y foco de vuelta.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+import { useEffect, useState, type FC } from "react";
+
+import MarcoModal from "../../common/MarcoModal.tsx";
+import type {
+  Candidato,
+  OperativoJornada,
+  RespuestaCandidatos,
+} from "../../../interfaces/JornadaDaf.ts";
+import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
+import { PlanificacionService } from "../../../services/planificacion.service.ts";
+import { TransporteService } from "../../../services/transporte.service.ts";
+import {
+  motivosDelServidor,
+  presentarError,
+} from "../../../utils/errorApi.util.ts";
+import { franja, textoConductor } from "../../../utils/planificarDia.util.ts";
+import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
+
+type ModalCandidatosProps = {
+  fecha: string;
+  operativo: OperativoJornada;
+  soloLectura: boolean;
+  motivoBloqueo: string | null;
+  /** Con «Usar conductores de libre» activa, un libre se puede activar (con motivo) y asignar. */
+  usarLibres: boolean;
+  onCerrar: () => void;
+  /** Tras asignar, quitar o declarar: la pantalla vuelve a leer la jornada. */
+  onHecho: (mensaje: string) => void;
+};
+
+/**
+ * La categoría en un distintivo con su nombre (regla 6). El color va en el distintivo, que tiene
+ * contraste verificado (docs/estilos.md); el motivo, en texto pleno o secundario.
+ */
+const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: string; motivo: string }> = {
+  DISPONIBLE: { texto: "Disponible", distintivo: "badge-success", motivo: "text-app-strong" },
+  FUERA_TURNO: { texto: "Fuera de turno", distintivo: "badge-warning", motivo: "text-app-strong" },
+  OCUPADO: { texto: "No disponible", distintivo: "badge-ghost", motivo: "text-app-muted" },
+  LIBRE_INACTIVO: { texto: "De libre", distintivo: "badge-ghost", motivo: "text-app-muted" },
+};
+
+const ModalCandidatos: FC<ModalCandidatosProps> = ({
+  fecha,
+  operativo,
+  soloLectura,
+  motivoBloqueo,
+  usarLibres,
+  onCerrar,
+  onHecho,
+}) => {
+  const [datos, setDatos] = useState<RespuestaCandidatos | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<{ texto: string; motivos: string[] } | null>(null);
+  /** El libre que se está por activar, y el motivo que exige la activación (horas extra). */
+  const [activando, setActivando] = useState<number | null>(null);
+  const [motivoActivacion, setMotivoActivacion] = useState("");
+
+  useEffect(() => {
+    let vigente = true;
+    JornadaDafService.candidatos(fecha, operativo.id)
+      .then((respuesta) => {
+        if (vigente) setDatos(respuesta);
+      })
+      .catch((fallo: unknown) => {
+        if (vigente) setError({ texto: presentarError(fallo).mensaje, motivos: [] });
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, operativo.id]);
+
+  const ejecutar = async (accion: () => Promise<string>) => {
+    setTrabajando(true);
+    setError(null);
+    try {
+      onHecho(await accion());
+    } catch (fallo: unknown) {
+      setError({ texto: presentarError(fallo).mensaje, motivos: motivosDelServidor(fallo) });
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  const asignar = (candidato: Candidato) =>
+    void ejecutar(async () => {
+      await PlanificacionService.asignar({
+        fecha,
+        operativoIds: [operativo.id],
+        conductorId: candidato.conductorId,
+        vehiculoId: candidato.vehiculoId,
+      });
+      return `${operativo.identificador} asignado a ${candidato.nombre}.`;
+    });
+
+  /** Activar a un libre (horas extra, con su motivo) y asignarle el operativo. */
+  const activarYAsignar = (candidato: Candidato) =>
+    void ejecutar(async () => {
+      await PlanificacionService.activar(fecha, candidato.conductorId, motivoActivacion.trim());
+      await PlanificacionService.asignar({
+        fecha,
+        operativoIds: [operativo.id],
+        conductorId: candidato.conductorId,
+        vehiculoId: candidato.vehiculoId,
+      });
+      return `${candidato.nombre} queda activado (horas extra) y asignado a ${operativo.identificador}.`;
+    });
+
+  const quitar = () =>
+    void ejecutar(async () => {
+      for (const tramo of operativo.tramos.filter((t) => t.conductorId !== null)) {
+        await PlanificacionService.quitar(tramo.id);
+      }
+      return `${operativo.identificador} vuelve a quedar sin conductor.`;
+    });
+
+  const propiosMedios = () =>
+    void ejecutar(async () => {
+      const resultado = await TransporteService.declararPropiosMedios(operativo.id);
+      return `${resultado.identificador} se cubrirá por propios medios.`;
+    });
+
+  const priorizar = () =>
+    void ejecutar(async () => {
+      const solicitud = await PlanificacionService.pedirPriorizacion(operativo.id);
+      return `Solicitud de priorización enviada a ${solicitud.rolRequerido}${
+        solicitud.creada ? "" : " (ya estaba abierta)"
+      }.`;
+    });
+
+  const bloqueo = soloLectura
+    ? (motivoBloqueo ?? "La ventana de asignación no está abierta")
+    : undefined;
+  const actual = datos?.actual ?? null;
+  const subtitulo = [
+    operativo.formulario,
+    franja(operativo.horaInicio, operativo.horaFin),
+    operativo.zonal,
+    nombreTipoTransporte(operativo.tipoTransporte),
+    operativo.esMacrooperativo ? "Macrooperativo (vehículo exclusivo)" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const boton = (candidato: Candidato) => {
+    if (candidato.actual) {
+      return <span className="badge badge-ghost badge-sm">Asignado hoy</span>;
+    }
+    if (candidato.categoria === "LIBRE_INACTIVO" && usarLibres && !soloLectura) {
+      return (
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          disabled={trabajando}
+          onClick={() => {
+            setActivando(candidato.conductorId);
+            setMotivoActivacion("");
+          }}
+        >
+          Activar y asignar
+        </button>
+      );
+    }
+    if (!candidato.asignable) {
+      return (
+        <button type="button" className="btn btn-sm" disabled>
+          No disponible
+        </button>
+      );
+    }
+    const fuera = candidato.categoria === "FUERA_TURNO";
+    return (
+      <button
+        type="button"
+        className={`btn btn-sm ${fuera ? "btn-outline btn-warning" : "btn-primary"}`}
+        disabled={trabajando || soloLectura}
+        title={bloqueo}
+        onClick={() => asignar(candidato)}
+        aria-label={`${fuera ? "Asignar igual" : "Asignar"} a ${candidato.nombre}`}
+      >
+        {fuera ? "Asignar igual" : "Asignar"}
+      </button>
+    );
+  };
+
+  return (
+    <MarcoModal
+      abierto
+      etiqueta={`${actual ? "Cambiar" : "Asignar"} conductor`}
+      titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${operativo.identificador}`}
+      antetitulo={subtitulo}
+      ancho="2xl"
+      onCerrar={trabajando ? undefined : onCerrar}
+      pie={
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {actual ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-app-label">Asignado hoy a {actual.nombre}</span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm text-error"
+                disabled={trabajando || soloLectura}
+                title={bloqueo}
+                onClick={quitar}
+              >
+                Quitar asignación
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={trabajando || soloLectura}
+                title={bloqueo}
+                onClick={propiosMedios}
+              >
+                Propios medios
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={trabajando || soloLectura}
+                title={bloqueo}
+                onClick={priorizar}
+              >
+                Pedir priorización
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onCerrar}
+            disabled={trabajando}
+          >
+            Cerrar
+          </button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold text-app-label">
+          Conductores sugeridos (los más convenientes primero)
+        </h3>
+        {cargando && (
+          <p className="text-sm text-app-muted" role="status">
+            Buscando conductores…
+          </p>
+        )}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            <div className="flex flex-col gap-1">
+              <span>{error.texto}</span>
+              {error.motivos.map((motivo) => (
+                <span key={motivo} className="text-xs">
+                  ✕ {motivo}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {datos && datos.candidatos.length === 0 && (
+          <p className="text-sm text-app-muted">No hay conductores activos para esta jornada.</p>
+        )}
+        {datos && datos.candidatos.length > 0 && (
+          <ul className="flex flex-col divide-y divide-base-300" aria-label="Conductores sugeridos">
+            {datos.candidatos.map((candidato) => (
+              <li
+                key={candidato.conductorId}
+                className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+                data-testid={`candidato-${candidato.conductorId}`}
+              >
+                <div className="flex min-w-0 flex-col">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-app-strong">{candidato.nombre}</span>
+                    <span className={`badge badge-sm ${CATEGORIA[candidato.categoria].distintivo}`}>
+                      {CATEGORIA[candidato.categoria].texto}
+                    </span>
+                  </span>
+                  <span className="text-xs text-app-muted">{textoConductor(candidato)}</span>
+                  <span className={`text-sm ${CATEGORIA[candidato.categoria].motivo}`}>
+                    {candidato.motivo}
+                  </span>
+                  {candidato.avisos.map((aviso) => (
+                    <span key={aviso} className="text-xs text-app-muted">
+                      ⚠ {aviso}
+                    </span>
+                  ))}
+                </div>
+                {boton(candidato)}
+                {activando === candidato.conductorId && (
+                  <div className="flex w-full flex-col gap-2 sm:w-72">
+                    <label className="flex flex-col gap-1">
+                      <span className="label-text">Motivo de la activación (obligatorio)</span>
+                      <input
+                        type="text"
+                        className="input input-bordered input-sm"
+                        value={motivoActivacion}
+                        maxLength={200}
+                        onChange={(e) => setMotivoActivacion(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={trabajando || motivoActivacion.trim() === ""}
+                      onClick={() => activarYAsignar(candidato)}
+                    >
+                      Confirmar activación
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </MarcoModal>
+  );
+};
+
+export default ModalCandidatos;

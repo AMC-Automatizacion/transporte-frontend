@@ -22,7 +22,12 @@ vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: { consultarMatriz: vi.fn(), exportarMatriz: vi.fn() },
 }));
 vi.mock("../../services/cuadroDiario.service.ts", () => ({
-  CuadroDiarioService: { cerrar: vi.fn() },
+  CuadroDiarioService: { cerrar: vi.fn(), reabrir: vi.fn() },
+}));
+// Por defecto, la Dirección: tiene `cuadro:cerrar-reabrir`. Cada prueba puede quitárselo.
+const permiso = vi.hoisted(() => ({ reabrir: true }));
+vi.mock("../../hooks/usePermiso.ts", () => ({
+  usePermiso: () => permiso.reabrir,
 }));
 import userEvent from "@testing-library/user-event";
 import {
@@ -34,6 +39,7 @@ import {
   vi,
 } from "vitest";
 
+import { CuadroDiarioService } from "../../services/cuadroDiario.service.ts";
 import FiltroFormulario from "./FiltroFormulario.tsx";
 import TablaMatriz from "./TablaMatriz.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
@@ -727,6 +733,127 @@ describe("P-04 abre en la jornada que se está armando", () => {
       expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
         "2026-08-13",
       ),
+    );
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   REABRIR EL CUADRO · 2026-10-08
+
+   El endpoint existía y ninguna pantalla lo llamaba. Con el cuadro cerrado, quien tiene
+   `cuadro:cerrar-reabrir` ve «Reabrir cuadro»; quien no, sigue viendo el botón apagado.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+describe("P-04 reabre un cuadro cerrado", () => {
+  const matrizEn = (estado: "APROBADO" | "CERRADO") => ({
+    cabecera: {
+      ordenTrabajo: "AMC-2026-10-09",
+      fecha: "2026-10-09",
+      fechaNatural: "jueves 9 de octubre de 2026",
+      nroSemana: 41,
+      anioSemana: 2026,
+      estado,
+      totalOperativos: 3,
+      totalAlertas: 0,
+      formulariosSinCarga: 0,
+      flota: null,
+    },
+    secciones: [],
+  });
+
+  beforeEach(() => {
+    permiso.reabrir = true;
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("con el cuadro cerrado ofrece «Reabrir cuadro», confirma y lo reabre", async () => {
+    vi.mocked(DocumentoService.consultarMatriz)
+      .mockResolvedValueOnce(matrizEn("CERRADO"))
+      .mockResolvedValueOnce(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.reabrir).mockResolvedValue({
+      ordenTrabajo: "AMC-2026-10-09",
+    } as Awaited<ReturnType<typeof CuadroDiarioService.reabrir>>);
+
+    render(<MatrizConsolidadaPage />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Reabrir cuadro" }),
+    );
+    // La confirmación dice lo que la reapertura NO hace.
+    expect(
+      screen.getByText(/órdenes de servicio ya emitidas no se anulan/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sí, reabrir" }));
+
+    expect(CuadroDiarioService.reabrir).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    );
+    expect(
+      await screen.findByText(/Cuadro AMC-2026-10-09 reabierto/),
+    ).toBeInTheDocument();
+    // Vuelto a aprobado, el botón vuelve a ser el de cerrar.
+    expect(
+      await screen.findByRole("button", { name: "Cerrar cuadro" }),
+    ).toBeEnabled();
+  });
+
+  it("sin el permiso, el cuadro cerrado solo muestra el botón apagado", async () => {
+    permiso.reabrir = false;
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizEn("CERRADO"),
+    );
+
+    render(<MatrizConsolidadaPage />);
+
+    expect(
+      await screen.findByRole("button", { name: "Cuadro cerrado" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
+  });
+
+  it("con el cuadro sin cerrar no ofrece reabrir", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizEn("APROBADO"),
+    );
+
+    render(<MatrizConsolidadaPage />);
+
+    expect(
+      await screen.findByRole("button", { name: "Cerrar cuadro" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
+  });
+
+  it("si el servidor lo rechaza, muestra su mensaje tal cual", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizEn("CERRADO"),
+    );
+    // Forma en que `httpClient` normaliza el error del servidor.
+    vi.mocked(CuadroDiarioService.reabrir).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: {
+          data: {
+            statusCode: 409,
+            codigo: "CUADRO_CERRADO",
+            mensaje: "El cuadro del 2026-10-09 no está cerrado.",
+          },
+        },
+      },
+    });
+
+    render(<MatrizConsolidadaPage />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Reabrir cuadro" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sí, reabrir" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no está cerrado/,
     );
   });
 });

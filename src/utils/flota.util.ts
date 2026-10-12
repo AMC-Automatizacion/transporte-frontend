@@ -3,7 +3,7 @@
  * Módulo: Cuadro de Colores
  * Feature: Asignación de transporte
  * Archivo: flota.util.ts
- * Responsabilidad: Componer lo que la DAF puede ofrecer de la flota, y buscar en la bandeja.
+ * Responsabilidad: Filtrar la flota, avisar vencimientos y componer la edición de un conductor.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
@@ -25,58 +25,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FiltrosFlota } from "../interfaces/Flota";
+import type { ValoresConductor } from "../components/flota/ModalConductor";
+import type { ActualizarConductor, FiltrosFlota } from "../interfaces/Flota";
 import type {
   AlertaVencimiento,
   Conductor,
-  OperativoPendiente,
   Vehiculo,
 } from "../interfaces/Transporte";
 import { normalizar } from "./texto.util";
-
-/**
- * LA BANDEJA VACÍA NO SIGNIFICA QUE NO HAYA OPERATIVOS.
- *
- * `GET /transporte/pendientes/:fecha` descarta los operativos cuyo formulario tiene
- * `politicaVehiculo = NO_APLICA` —hoy los formularios 1, 3 y 9—: operan por propios
- * medios por definición (RN-41, RN-42), y pedirle a la DAF que los resuelva sería pedirle
- * que resuelva algo que no existe.
- *
- * Una jornada con operativos registrados puede, por tanto, dejar la bandeja vacía y estar
- * correcta. Decir solo «no hay pendientes» hacía indistinguibles dos situaciones muy
- * distintas: que nadie haya registrado nada todavía, y que lo registrado no necesite
- * vehículo. La segunda frase es la que las separa.
- */
-export const SIN_PENDIENTES =
-  "No hay asignaciones de transporte pendientes para hoy. La bandeja solo recoge los " +
-  "operativos cuyo formulario habilita vehículo; los demás operan por propios medios y " +
-  "no aparecen aquí aunque estén registrados.";
-
-/**
- * Busca en lo que la fila muestra.
- *
- * Mismo criterio que en P-02: se busca sobre el texto visible, no sobre campos internos.
- * Aquí la bandeja tiene una sola caja de búsqueda —así lo dibuja FASE5 §4.2— en lugar de
- * un filtro por columna, porque las columnas son pocas y la lista es corta por definición.
- */
-export const coincideEnBandeja = (
-  operativo: OperativoPendiente,
-  buscado: string,
-): boolean => {
-  const texto = buscado.trim().toLowerCase();
-  if (!texto) return true;
-
-  return [
-    operativo.identificador,
-    operativo.formularioNombre,
-    operativo.puntoEncuentro,
-    operativo.horario,
-    ...operativo.zonales,
-  ]
-    .join(" ")
-    .toLowerCase()
-    .includes(texto);
-};
 
 // ─────────────────── Administración de la flota (P-12) ───────────────────
 
@@ -188,4 +144,32 @@ export const faltantesDeConductor = (
     conductor.actaParqueaderoHasta >= fecha;
   if (conductor.parqueaderoAutorizado && !actaVigente) faltan.push("parqueadero");
   return faltan;
+};
+
+/**
+ * Lo que viaja en `PATCH /administracion/conductores/:id` a partir del formulario
+ * (2026-10-08). Vive aquí porque lo comparten la administración de la flota (P-12) y el
+ * «Completar» de «Planificar el día»: dos copias del mismo mapeo divergirían a la primera.
+ *
+ * Vacío significa «no consta» y viaja como ausente, NO como cadena vacía: el servidor
+ * distingue un dato sin registrar de un valor. El acta solo viaja con parqueadero
+ * autorizado; al quitarlo se envía `null`, que la borra (Art. 8).
+ */
+export const cambiosDeConductor = (valores: ValoresConductor): ActualizarConductor => {
+  const conActa = valores.parqueaderoAutorizado;
+  return {
+    nombreCompleto: valores.nombreCompleto.trim(),
+    telefono: valores.telefono.trim() || undefined,
+    licenciaTipo: valores.licenciaTipo.trim() || undefined,
+    vehiculoHabitualId: valores.vehiculoHabitualId
+      ? Number(valores.vehiculoHabitualId)
+      : undefined,
+    sector: valores.sector || undefined,
+    parqueaderoAutorizado: valores.parqueaderoAutorizado,
+    tipoContrato: valores.tipoContrato || undefined,
+    actaParqueaderoNumero: conActa ? valores.actaParqueaderoNumero.trim() : null,
+    actaParqueaderoDesde: conActa ? valores.actaParqueaderoDesde : null,
+    actaParqueaderoHasta: conActa ? valores.actaParqueaderoHasta : null,
+    patronRotacion: valores.patronRotacion.trim().toUpperCase() || null,
+  };
 };

@@ -190,3 +190,20 @@ describe("paginar", () => {
     expect(vacia.filas).toEqual([]);
   });
 });
+
+describe("columna «Transporte» (2026-10-07)", () => {
+  it("dice el tipo con el mismo nombre que en todo el sistema, y «· Exclusivo» si aplica", () => {
+    expect(valorDeColumna(operativo({ tipoTransporte: "SOLO_INICIO" }), "transporte")).toBe(
+      "Solo dejar",
+    );
+    expect(
+      valorDeColumna(
+        operativo({ tipoTransporte: "INICIO_Y_FIN", esMacrooperativo: true }),
+        "transporte",
+      ),
+    ).toBe("Dejar y retirar · Exclusivo");
+    expect(valorDeColumna(operativo({ tipoTransporte: "PROPIOS_MEDIOS" }), "transporte")).toBe(
+      "Propios medios",
+    );
+  });
+});

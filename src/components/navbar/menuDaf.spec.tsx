@@ -59,22 +59,26 @@ beforeEach(() => {
 });
 
 describe("menú · grupo «Transporte · DAF»", () => {
-  it("la DAF ve las cinco opciones bajo «Uso diario» y «Configuración»", () => {
+  it("la DAF ve las cinco opciones, sin títulos de grupo (mismo patrón que el resto del menú)", () => {
     conRoles(["DAF"]);
 
     expect(screen.getByText("Transporte · DAF")).toBeInTheDocument();
-    expect(screen.getByText("Uso diario")).toBeInTheDocument();
-    expect(screen.getByText("Configuración")).toBeInTheDocument();
+    expect(screen.queryByText("Uso diario")).toBeNull();
+    expect(screen.queryByText("Configuración")).toBeNull();
     expect(screen.getByRole("link", { name: /Planificar el día/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Turnos del mes/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Traslados entre zonales/ })).toBeInTheDocument();
   });
 
-  it("los encabezados de sección no son enlaces", () => {
+  it("un solo divisor fino, justo antes de «Flota…»", () => {
     conRoles(["DAF"]);
 
-    expect(screen.queryByRole("link", { name: "Uso diario" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Configuración" })).toBeNull();
+    const divisores = screen.getAllByRole("separator", { hidden: true });
+    expect(divisores).toHaveLength(1);
+    // El divisor y el enlace de Flota comparten la misma sublista.
+    const lista = divisores[0].closest("ul");
+    expect(lista).not.toBeNull();
+    expect(lista?.textContent).toContain("Flota");
   });
 
   it("dentro del grupo, lo no permitido se OCULTA (no se atenúa)", () => {

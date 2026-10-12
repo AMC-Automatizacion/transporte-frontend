@@ -28,7 +28,10 @@ import type { FormikHelpers } from "formik";
 
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
-import PanelAdicionalOperativo from "../components/cuadro/PanelAdicionalOperativo.tsx";
+import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import Iconos from "../components/common/Iconos.tsx";
+import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import VistaPreviaOrden from "../components/ordenes/VistaPreviaOrden.tsx";
 import EditorPlantillaOrden from "../components/ordenes/EditorPlantillaOrden.tsx";
@@ -150,6 +153,21 @@ const OrdenesServicioPage = () => {
     null,
   );
   const [abriendoAdicional, setAbriendoAdicional] = useState(false);
+  /** Error del servidor al registrar el adicional: se muestra dentro de su cajón. */
+  const [errorAdicional, setErrorAdicional] = useState<{
+    texto: string;
+    clase: string;
+  } | null>(null);
+  /** Aviso breve tras registrar un adicional (abajo a la derecha, desaparece solo). */
+  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
+  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
+  /** El adicional recién registrado: su fila se resalta unos segundos. */
+  const [resaltadoId, setResaltadoId] = useState<number | null>(null);
+  useEffect(() => {
+    if (resaltadoId === null) return undefined;
+    const apagar = window.setTimeout(() => setResaltadoId(null), MS_RESALTADO);
+    return () => window.clearTimeout(apagar);
+  }, [resaltadoId]);
   const [personalAdicional, setPersonalAdicional] = useState<PersonaAgregada[]>(
     [],
   );
@@ -388,10 +406,15 @@ const OrdenesServicioPage = () => {
    * zonal, punto, tipo e instituciones, que solo vienen en `GET /operativos/:id`. La
    * Dirección ya está autorizada ahí: figura entre los roles que ven la jornada entera.
    */
+  // Frena el doble clic mientras se pide el operativo: el botón no se deshabilita (ver la fila).
+  const abriendoAdicionalRef = useRef(false);
   const abrirAdicional = useCallback(async (operativoId: number) => {
+    if (abriendoAdicionalRef.current) return;
+    abriendoAdicionalRef.current = true;
     setAbriendoAdicional(true);
     setAvisoPersonal(null);
     setPersonalAdicional([]);
+    setErrorAdicional(null);
 
     try {
       setCreandoAdicional(await OperativoService.obtener(operativoId));
@@ -400,6 +423,7 @@ const OrdenesServicioPage = () => {
       const error = presentarError(fallo);
       setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
     } finally {
+      abriendoAdicionalRef.current = false;
       setAbriendoAdicional(false);
     }
   }, []);
@@ -407,6 +431,7 @@ const OrdenesServicioPage = () => {
   const cerrarAdicional = useCallback(() => {
     setCreandoAdicional(null);
     setPersonalAdicional([]);
+    setErrorAdicional(null);
   }, []);
 
   const guardarAdicional = useCallback(
@@ -417,7 +442,7 @@ const OrdenesServicioPage = () => {
       if (!creandoAdicional) return;
 
       setEmitiendo(true);
-      setAviso(null);
+      setErrorAdicional(null);
 
       try {
         // La jornada y el formulario los hereda del padre y no viajan: el servidor
@@ -459,10 +484,14 @@ const OrdenesServicioPage = () => {
           },
         );
 
-        setExito(
-          `Operativo adicional ${adicional.identificador} registrado sobre ${creandoAdicional.identificador}.` +
+        /*
+          AVISO BREVE Y FILA RESALTADA (2026-10-08), en lugar del `ModalExito`: el cajón se cierra,
+          la tabla se recarga y la fila nueva se marca unos segundos, lista para emitir su orden.
+        */
+        setAvisoBreve(
+          `Operativo adicional ${adicional.identificador} registrado.` +
             (cuadroCerrado
-              ? " El cuadro estaba cerrado: queda constancia en la auditoría de que lo dispuso la Dirección. Vuelva a descargar la matriz para que la incluya."
+              ? " Vuelva a descargar la matriz para que la incluya."
               : "") +
             // A esta hora la ventana de la DAF también cerró, así que si no heredó
             // transporte no hay quien se lo asigne hoy. Hay que decirlo.
@@ -475,11 +504,16 @@ const OrdenesServicioPage = () => {
         cerrarAdicional();
         ayudas.resetForm();
         await cargar();
+        setResaltadoId(adicional.id);
       } catch (fallo: unknown) {
-        // El panel sigue abierto con lo capturado: un rechazo se corrige y se reintenta
-        // sin volver a escribirlo todo, que es lo que importa cuando hay prisa.
+        // El cajón sigue abierto con lo capturado: un rechazo se corrige y se reintenta
+        // sin volver a escribirlo todo, que es lo que importa cuando hay prisa. El error se
+        // muestra DENTRO del cajón, sobre su pie (2026-10-08).
         const error = presentarError(fallo);
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        setErrorAdicional({
+          texto: error.mensaje,
+          clase: claseDeAviso(error.trato),
+        });
       } finally {
         setEmitiendo(false);
       }
@@ -738,7 +772,7 @@ const OrdenesServicioPage = () => {
             className="label"
             htmlFor="fechaOrdenes"
           >
-            <span className="label-text text-xs font-semibold uppercase tracking-[0.12em]">
+            <span className="text-app-label text-xs uppercase tracking-[0.12em]">
               Fecha del cuadro
             </span>
           </label>
@@ -783,80 +817,90 @@ const OrdenesServicioPage = () => {
         </div>
       )}
 
+      {/*
+        EL ADICIONAL, EN EL CAJÓN ÚNICO (2026-10-08). Hasta entonces se insertaba aquí, encima de la
+        tabla, y la empujaba hacia abajo. Ahora es `DrawerOperativo` en modo «adicional», el mismo que Mis
+        operativos: la tabla no se mueve y el cajón se cierra con ✕, Cancelar, Escape o el velo.
+
+        SE DICE QUE ESTO ES UNA EXCEPCIÓN, y se dice antes de capturar: escribir sobre un cuadro
+        que ya se cerró y se distribuyó no puede parecer rutinario. RN-58 lo admite porque quien lo
+        hace es la Dirección; el aviso va al principio del cuerpo del cajón.
+      */}
       {creandoAdicional && (
-        <>
-          {/*
-            SE DICE QUE ESTO ES UNA EXCEPCIÓN, y se dice antes de capturar.
-
-            Escribir sobre un cuadro que ya se cerró y se distribuyó no puede parecer una
-            operación rutinaria. RN-58 lo admite porque quien lo hace es la Dirección; que
-            la pantalla lo calle enseñaría que el cierre no significa nada.
-          */}
-          {cuadroCerrado && (
-            <div
-              className="alert alert-warning"
-              role="status"
-            >
-              <span className="text-sm">
-                El cuadro del {fecha} está <strong>cerrado</strong> y su matriz ya
-                se consolidó. Un adicional dispuesto ahora se suma a la jornada
-                bajo su autorización (RN-58), queda registrado en la auditoría, y
-                la matriz que ya se distribuyó dejará de coincidir: vuelva a
-                descargarla al terminar.
-              </span>
-            </div>
-          )}
-
-          <PanelAdicionalOperativo
-            origen={creandoAdicional}
-            catalogos={catalogos.catalogos}
-            puntos={catalogos.puntos}
-            cargandoPuntos={catalogos.cargandoPuntos}
-            onZonalesElegidas={(zonalesIds) => {
-              void catalogos.cargarPuntosDeZonales(zonalesIds);
-            }}
-            candidatos={candidatos}
-            cargandoPersonal={cargandoPersonal}
-            personalAgregado={personalAdicional}
-            // Sin llamada al servidor: el adicional todavía no existe. Entran con él.
-            onAgregarPersona={(persona) =>
-              setPersonalAdicional((actuales) =>
-                actuales.some(
-                  (agregada) => agregada.funcionarioId === persona.id,
-                )
-                  ? actuales
-                  : [
-                      ...actuales,
-                      {
-                        funcionarioId: persona.id,
-                        nombre: nombreDePersona(persona),
-                        // RN-34: el teléfono lo resuelve el servidor al asignar.
-                        telefono: null,
-                        // DEFAULT-FROM-FIRST (RN-66): el horario arranca copiando el de la
-                        // primera persona; la primera queda vacía y hay que llenarla.
-                        ...turnoDePrimera(actuales),
-                      },
-                    ],
+        <DrawerOperativo
+          modo="adicional"
+          key={creandoAdicional.id}
+          errorServidor={errorAdicional}
+          onCerrar={cerrarAdicional}
+          avisoContexto={
+            cuadroCerrado ? (
+              <div
+                className="alert alert-warning"
+                role="status"
+              >
+                <span className="text-sm">
+                  El cuadro del {fecha} está <strong>cerrado</strong> y su matriz ya
+                  se consolidó. Un adicional dispuesto ahora se suma a la jornada
+                  bajo su autorización (RN-58), queda registrado en la auditoría, y
+                  la matriz que ya se distribuyó dejará de coincidir: vuelva a
+                  descargarla al terminar.
+                </span>
+              </div>
+            ) : null
+          }
+          origen={creandoAdicional}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
+          }}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          personalAgregado={personalAdicional}
+          // Sin llamada al servidor: el adicional todavía no existe. Entran con él.
+          onAgregarPersona={(persona) =>
+            setPersonalAdicional((actuales) =>
+              actuales.some(
+                (agregada) => agregada.funcionarioId === persona.id,
               )
-            }
-            onRetirarPersona={(funcionarioId) =>
-              setPersonalAdicional((actuales) =>
-                actuales.filter(
-                  (agregada) => agregada.funcionarioId !== funcionarioId,
-                ),
-              )
-            }
-            onCambiarHorarioPersona={cambiarHorarioAdicional}
-            avisoPersonal={avisoPersonal}
-            // La Dirección no la bloquea el cuadro cerrado: es su autorización.
-            bloqueado={false}
-            ventanaCerrada={false}
-            guardando={emitiendo}
-            onGuardar={guardarAdicional}
-            onCancelar={cerrarAdicional}
-          />
-        </>
+                ? actuales
+                : [
+                    ...actuales,
+                    {
+                      funcionarioId: persona.id,
+                      nombre: nombreDePersona(persona),
+                      // RN-34: el teléfono lo resuelve el servidor al asignar.
+                      telefono: null,
+                      // DEFAULT-FROM-FIRST (RN-66): el horario arranca copiando el de la
+                      // primera persona; la primera queda vacía y hay que llenarla.
+                      ...turnoDePrimera(actuales),
+                    },
+                  ],
+            )
+          }
+          onRetirarPersona={(funcionarioId) =>
+            setPersonalAdicional((actuales) =>
+              actuales.filter(
+                (agregada) => agregada.funcionarioId !== funcionarioId,
+              ),
+            )
+          }
+          onCambiarHorarioPersona={cambiarHorarioAdicional}
+          avisoPersonal={avisoPersonal}
+          // La Dirección no la bloquea el cuadro cerrado: es su autorización.
+          bloqueado={false}
+          ventanaCerrada={false}
+          guardando={emitiendo}
+          onGuardar={guardarAdicional}
+        />
       )}
+
+      <AvisoEfimero
+        key={avisoBreve ?? ""}
+        mensaje={avisoBreve}
+        onTerminar={terminarAvisoBreve}
+      />
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -865,7 +909,7 @@ const OrdenesServicioPage = () => {
               Operativos de la jornada
             </h2>
             {operativos.length > 0 && (
-              <span className="text-xs text-base-content/80">
+              <span className="text-xs text-app-muted">
                 {conOrdenes} de {operativos.length} con todas sus órdenes
                 vigentes
               </span>
@@ -918,7 +962,7 @@ const OrdenesServicioPage = () => {
           <div className="overflow-x-auto">
             <table className="table table-sm table-zebra">
               <thead>
-                <tr className="text-xs uppercase tracking-wider text-base-content/70">
+                <tr className="text-xs uppercase tracking-wider text-app-label">
                   <th scope="col">Identificador</th>
                   <th scope="col">Formulario</th>
                   <th scope="col">Horario</th>
@@ -932,7 +976,7 @@ const OrdenesServicioPage = () => {
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-3 py-6 text-center text-sm text-base-content/70"
+                      className="px-3 py-6 text-center text-sm text-app-muted"
                     >
                       {cargando
                         ? "Cargando la jornada…"
@@ -953,10 +997,16 @@ const OrdenesServicioPage = () => {
                       <tr
                         key={operativo.id}
                         // La fila abierta se resalta: fondo azul claro + borde izquierdo (regla 6).
+                        // El adicional recién registrado se resalta unos segundos (`bg-primary/10`).
+                        data-resaltado={
+                          operativo.id === resaltadoId || undefined
+                        }
                         className={
                           abierta
                             ? "border-l-4 border-primary bg-primary/5"
-                            : "hover:bg-primary/5"
+                            : operativo.id === resaltadoId
+                              ? "bg-primary/10 transition-colors"
+                              : "transition-colors hover:bg-primary/5"
                         }
                       >
                         <td className="px-3 py-1 align-top">
@@ -971,25 +1021,6 @@ const OrdenesServicioPage = () => {
                               </span>
                             )}
                           </div>
-                          {/*
-                            LA URGENCIA · 2026-08-20. Disponer un adicional sobre este operativo:
-                            va junto al identificador (no en la columna Acción, que es solo para
-                            revisar/emitir/ver). Se ofrece aunque el cuadro esté cerrado (RN-58, es
-                            la Dirección); NO sobre un adicional ni en formularios que no los admiten
-                            (RN-61, dato del servidor).
-                          */}
-                          {!operativo.esAdicional &&
-                            operativo.admiteAdicionales && (
-                              <button
-                                type="button"
-                                className="badge badge-outline badge-xs mt-1 whitespace-nowrap"
-                                onClick={() => void abrirAdicional(operativo.id)}
-                                disabled={emitiendo || abriendoAdicional}
-                                title="Disponer un operativo adicional por urgencia sobre éste."
-                              >
-                                Adicional
-                              </button>
-                            )}
                         </td>
                         <td className="px-3 py-1 align-top">
                           {operativo.formulario}
@@ -1015,6 +1046,7 @@ const OrdenesServicioPage = () => {
                             órdenes» (ya emitida) o «Revisar y emitir» (pendiente, deshabilitado con
                             su motivo en el `title`, regla 6).
                           */}
+                          <div className="flex flex-wrap items-center gap-1">
                           <button
                             type="button"
                             className="btn btn-outline btn-sm whitespace-nowrap"
@@ -1037,6 +1069,30 @@ const OrdenesServicioPage = () => {
                                 ? "Ver órdenes"
                                 : "Revisar y emitir"}
                           </button>
+                          {/*
+                            «+ ADICIONAL» · LA URGENCIA (2026-08-20; a la columna Acción el 2026-10-08,
+                            junto a «Ver órdenes», como en Mis operativos). Abre el cajón del
+                            adicional. Se ofrece aunque el cuadro esté cerrado (RN-58, es la
+                            Dirección); NO sobre un adicional ni en formularios que no los admiten
+                            (RN-61, dato del servidor). NO se deshabilita mientras carga el
+                            operativo: un botón deshabilitado pierde el foco, y al cerrar el cajón
+                            el foco tiene que volver aquí; el doble clic lo frena `abrirAdicional`.
+                          */}
+                          {!operativo.esAdicional &&
+                            operativo.admiteAdicionales && (
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-primary btn-xs whitespace-nowrap"
+                                onClick={() => void abrirAdicional(operativo.id)}
+                                disabled={emitiendo}
+                                aria-busy={abriendoAdicional || undefined}
+                                title={`Registrar un operativo adicional a partir de ${operativo.identificador}`}
+                              >
+                                <Iconos nombre="agregar" />
+                                Adicional
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1076,7 +1132,7 @@ const OrdenesServicioPage = () => {
                       Orden no generada
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-base-content/70">
+                  <p className="mt-1 text-xs text-app-muted">
                     {operativo.formulario}
                   </p>
                 </div>
@@ -1160,11 +1216,10 @@ const OrdenesServicioPage = () => {
             ) : emitidas.length > 0 ? (
               <VistaPreviaOrden
                 ordenes={emitidas}
-                onRecargar={() => void cargarEmitidas(seleccionado.id)}
                 onEditarPlantilla={() => setPlantillaAbierta(true)}
               />
             ) : (
-              <p className="text-sm text-base-content/70">
+              <p className="text-sm text-app-muted">
                 Aún no se emiten las órdenes de este operativo. Se emitirá una
                 por cada una de las {seleccionado.personal.length} personas
                 asignadas, y cada hoja contendrá únicamente horario, funcionario,

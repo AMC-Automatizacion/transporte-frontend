@@ -144,7 +144,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
     */}
     <table className="table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           {COLUMNAS.map((titulo) => (
             <th
               key={titulo}
@@ -161,7 +161,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
           <tr>
             <td
               colSpan={COLUMNAS.length}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {mensajeVacio}
             </td>
@@ -294,7 +294,7 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
           >
             {indice === 0 && (
               <td
-                className={`px-3 py-1 align-top font-mono text-xs font-semibold${borde}`}
+                className={`px-3 py-1 align-top font-mono font-semibold${borde}`}
                 rowSpan={abarca}
               >
                 {fila.identificador}
@@ -344,7 +344,7 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
 
             {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
             <td
-              className={`px-3 py-1 align-top whitespace-nowrap font-mono text-xs${borde}`}
+              className={`px-3 py-1 align-top whitespace-nowrap font-mono${borde}`}
             >
               {persona.nombre ? (persona.telefono ?? "Sin teléfono") : ""}
             </td>
@@ -496,7 +496,7 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
         >
           {/* El identificador NO se fusiona: una fila por operativo. Borde solo en la primera. */}
           <td
-            className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            className={`px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
           </td>
@@ -525,7 +525,7 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
               </CeldaAlerta>
 
               <td
-                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs ${BORDE_OPERATIVO}`}
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono ${BORDE_OPERATIVO}`}
                 rowSpan={total}
               >
                 {persona.telefono ?? "Sin teléfono"}
@@ -606,7 +606,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           >
             {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
             <td
-              className={`px-3 py-1 align-top font-mono text-xs font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+              className={`px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
             </td>
@@ -660,7 +660,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
 
             {esPrimeraDeLaPersona && (
               <td
-                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono text-xs${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                 rowSpan={abarcaPersona}
               >
                 {persona?.telefono ?? "Sin teléfono"}

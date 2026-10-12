@@ -7,10 +7,12 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-09-15
  *
- * ES SOLO PARA LOS HUECOS DE ESTA ORDEN (número de memorando, NUT, firmante…). La
+ * ES SOLO PARA LOS HUECOS DE ESTA ORDEN (número de memorando, firmante…). La
  * estructura y los textos del documento —los apartados— viven en la PLANTILLA compartida,
  * que se edita aparte (`ModalPlantillaOrden`). El nombre y los operativos los fija el
- * servidor (RN-51).
+ * servidor (RN-51). La tabla de control —«elaborado por» y siglas— tampoco va aquí desde el
+ * 2026-10-08: se fija en la plantilla del Director, y el NUT dejó de imprimirse. Ni el cargo del
+ * destinatario: sale de su ficha de Personal y, si no lo tiene, va en blanco.
  *
  * EDITAR → PREVISUALIZAR → GENERAR (2026-09-22). Se completa a la izquierda y se ve el PDF
  * REAL a la derecha: «Previsualizar» genera el memorando con lo escrito y lo pinta en línea
@@ -38,15 +40,11 @@ type ModalEditarOrdenProps = {
 const VACIO: EditablesMemorando = {
   numeroMemorando: "",
   numeroOrden: "",
-  nut: "",
-  paraCargo: "",
   paraDependencia: "",
   direccionResponsable: "",
   firmanteNombre: "",
   firmanteCargo: "",
   firmanteDependencia: "",
-  elaboradoPor: "",
-  siglasUnidad: "",
 };
 
 const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
@@ -73,15 +71,11 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
         setForm({
           numeroMemorando: base.numeroMemorando,
           numeroOrden: base.numeroOrden,
-          nut: base.nut,
-          paraCargo: base.para.cargo,
           paraDependencia: base.para.dependencia,
           direccionResponsable: base.direccionResponsable,
           firmanteNombre: base.firmante.nombre,
           firmanteCargo: base.firmante.cargo,
           firmanteDependencia: base.firmante.dependencia,
-          elaboradoPor: base.elaboradoPor,
-          siglasUnidad: base.siglasUnidad,
         });
       } catch (fallo: unknown) {
         if (vigente) setError(presentarError(fallo).mensaje);
@@ -197,7 +191,7 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
       )}
 
       {cargando ? (
-        <p className="py-6 text-center text-sm text-base-content/70">
+        <p className="py-6 text-center text-sm text-app-muted">
           Cargando los datos de la orden…
         </p>
       ) : (
@@ -205,7 +199,7 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Izquierda: los datos que se completan. */}
             <div className="flex flex-col gap-4">
-              <div className="rounded-md bg-base-200/40 p-3 text-xs text-base-content/70">
+              <div className="rounded-md bg-base-200/40 p-3 text-xs text-app-muted">
                 <p>
                   <span className="font-semibold text-base-content">
                     {datos.para.nombre}
@@ -227,15 +221,11 @@ const ModalEditarOrden: FC<ModalEditarOrdenProps> = ({ codigo, onCerrar }) => {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {campo("Nº de memorando", form.numeroMemorando, cambiar("numeroMemorando"))}
                 {campo("Nº de orden", form.numeroOrden, cambiar("numeroOrden"))}
-                {campo("NUT", form.nut, cambiar("nut"))}
                 {campo("Dirección responsable", form.direccionResponsable, cambiar("direccionResponsable"))}
-                {campo("Cargo del destinatario", form.paraCargo, cambiar("paraCargo"))}
                 {campo("Dependencia del destinatario", form.paraDependencia, cambiar("paraDependencia"))}
                 {campo("Firmante", form.firmanteNombre, cambiar("firmanteNombre"))}
                 {campo("Cargo del firmante", form.firmanteCargo, cambiar("firmanteCargo"))}
                 {campo("Dependencia del firmante", form.firmanteDependencia, cambiar("firmanteDependencia"))}
-                {campo("Elaborado por", form.elaboradoPor, cambiar("elaboradoPor"))}
-                {campo("Siglas de la unidad", form.siglasUnidad, cambiar("siglasUnidad"))}
               </div>
             </div>
 

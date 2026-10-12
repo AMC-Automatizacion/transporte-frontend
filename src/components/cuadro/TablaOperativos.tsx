@@ -56,6 +56,10 @@ import {
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+import {
+  DESCRIPCION_MACROOPERATIVO,
+  opcionTransporte,
+} from "../../utils/tipoTransporte.util.ts";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -160,6 +164,12 @@ type TablaOperativosProps = {
   accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
   /** PATRULLA. Acción POR PERSONA (Eliminar), pintada junto al nombre de cada quien. */
   accionPersona?: (operativo: Operativo) => ReactNode;
+  /**
+   * Operativo recién registrado (2026-10-08): su fila se resalta unos segundos para encontrarlo
+   * —el adicional que se acaba de crear desde el cajón—. Solo en filas sueltas: un adicional no
+   * forma grupo con sus hermanos.
+   */
+  resaltadoId?: number | null;
 };
 
 const TablaOperativos: FC<TablaOperativosProps> = ({
@@ -171,6 +181,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   acciones,
   accionesPatrulla,
   accionPersona,
+  resaltadoId = null,
 }) => {
   const conFiltros = Boolean(onFiltroChange);
   // La columna de acciones existe si hay acción por operativo O de patrulla.
@@ -227,7 +238,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             <tr>
               <td
                 colSpan={totalColumnas}
-                className="px-2 py-6 text-center text-sm text-base-content/70"
+                className="px-2 py-6 text-center text-sm text-app-muted"
               >
                 {mensajeVacio}
               </td>
@@ -255,6 +266,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                   columnas={columnas}
                   acciones={acciones}
                   bandaGris={indiceGrupo % 2 === 0}
+                  resaltado={grupo[0].id === resaltadoId}
                 />
               ) : (
                 <GrupoForm8Operativos
@@ -287,7 +299,8 @@ const FilasDelOperativo: FC<{
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
   bandaGris: boolean;
-}> = ({ operativo, columnas, acciones, bandaGris }) => {
+  resaltado?: boolean;
+}> = ({ operativo, columnas, acciones, bandaGris, resaltado = false }) => {
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
 
@@ -315,7 +328,9 @@ const FilasDelOperativo: FC<{
       {filas.map((fila, indice) => (
         <tr
           key={indice}
-          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          // El recién registrado se resalta (`bg-primary/10`) en lugar de su banda, unos segundos.
+          data-resaltado={resaltado || undefined}
+          className={`${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
         >
           {columnas.map((columna) =>
             esPorPersona(columna) ? (
@@ -376,7 +391,7 @@ const CeldaDePersona: FC<{
   }
 
   return (
-    <td className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs">
+    <td className="px-2 py-1 align-top whitespace-nowrap font-mono">
       {texto}
     </td>
   );
@@ -419,6 +434,25 @@ const Celda: FC<{
           texto || null
         )}
       </CeldaAlerta>
+    );
+  }
+
+  // Transporte requerido (2026-10-07): la etiqueta del tipo, con su nombre dentro (regla 6) y su
+  // explicación en `title`. Propios medios va en neutro.
+  if (columna === "transporte") {
+    const opcion = opcionTransporte(operativo.tipoTransporte);
+    const ayuda = operativo.esMacrooperativo
+      ? `${opcion.descripcion} ${DESCRIPCION_MACROOPERATIVO}`
+      : opcion.descripcion;
+    return (
+      <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+        <span
+          className={`badge badge-sm whitespace-nowrap ${opcion.claseEtiqueta}`}
+          title={ayuda}
+        >
+          {texto}
+        </span>
+      </td>
     );
   }
 
@@ -472,7 +506,8 @@ const Celda: FC<{
       className={`px-2 py-1 ${alin}`}
       rowSpan={rowSpan}
     >
-      {texto}
+      {/* Sin zonal se dice con «—», no con una celda en blanco que parezca un fallo de carga. */}
+      {columna === "zonal" && texto === "" ? "—" : texto}
     </td>
   );
 };
@@ -678,7 +713,7 @@ const GrupoForm6Operativos: FC<{
                 return (
                   <td
                     key={columna}
-                    className="px-2 py-1 align-top whitespace-nowrap font-mono text-xs"
+                    className="px-2 py-1 align-top whitespace-nowrap font-mono"
                     rowSpan={abarcaPersona}
                   >
                     {persona.telefono}

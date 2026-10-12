@@ -21,28 +21,33 @@
  * registrar no existía todavía el operativo al que colgarlas, así que allí se difieren;
  * aquí existe, y diferirlas solo serviría para perderlas si alguien cierra la pantalla.
  *
- * EL PANEL VA ARRIBA, NO EN UN MODAL. El formulario ocupa cuatro columnas a 1440 px
- * (FASE5 §4.1); dentro de un modal habría que estrecharlo a una, que es justo la
- * disposición que el Product Owner descartó por lenta.
+ * VIVE SIEMPRE DENTRO DEL CAJÓN `DrawerOperativo` (2026-10-08). Ya no hay uso en línea: la marca
+ * y la cabecera propias se retiraron, y el formulario va siempre por SECCIONES —Personal y
+ * horario · Lugar · Control · Transporte y observaciones—, igual que el adicional. El pie de acción
+ * es el del cajón (`idForm`), y el estado del envío le llega por `onEstadoEnvio`.
  */
 
-import type { FC, Ref } from "react";
-import type { FormikHelpers, FormikProps } from "formik";
+import type { FC } from "react";
+import type { FormikHelpers } from "formik";
 
-import FormularioOperativo from "./FormularioOperativo.tsx";
+import FormularioOperativo, {
+  type EstadoEnvio,
+} from "./FormularioOperativo.tsx";
 import {
   comoValoresDeFormulario,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
-import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
-import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
+import type {
+  AreaPersonal,
+  CatalogosFormulario,
+} from "../../interfaces/Formulario.ts";
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 import RosterPatrulla, { type MiembroPatrulla } from "./RosterPatrulla.tsx";
 
-type PanelEdicionOperativoProps = {
+export type PanelEdicionOperativoProps = {
   operativo: Operativo;
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
@@ -70,6 +75,14 @@ type PanelEdicionOperativoProps = {
    * dueño del formulario llega en lectura. Por defecto, todo el personal es editable. 2026-09-18.
    */
   puedeEditarPersona?: (persona: PersonaAsignada) => boolean;
+  /**
+   * TRÁMITE DE INSPECCIÓN (2026-10-07): quién fija el trámite de una persona. Con él, cada inspector
+   * del operativo ofrece su combo con los trámites de la fecha de la jornada.
+   */
+  onCambiarTramitePersona?: (
+    funcionarioId: number,
+    codigoTramite: string | null,
+  ) => void;
   avisoPersonal: string | null;
   /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
   confirmacionPersonal?: string | null;
@@ -102,26 +115,20 @@ type PanelEdicionOperativoProps = {
   ) => void | Promise<void>;
   onCancelar: () => void;
   /**
-   * DENTRO DEL CAJÓN (2026-09-30). `sinMarco` quita la tarjeta y la cabecera propias —las pone el
-   * `DrawerLateral`—; `idForm`/`ocultarAcciones` mueven el pie de acción al pie fijo del cajón; y
-   * `bandejaSinTope` aplana las bandejas de personal. Por omisión (uso en línea de P-01) nada cambia.
-   */
-  sinMarco?: boolean;
-  /**
    * ¿El personal se guarda al instante? (2026-10-01). Por omisión true (conducta de P-02 hasta hoy y
    * del aporte). En la edición DIFERIDA del operativo propio la página lo pasa false: el personal se
    * acumula y se aplica al «Guardar cambios», así que se apaga el rótulo «Se guarda al instante».
    */
   personalInmediato?: boolean;
-  /** Reflujo a 1 columna dentro del cajón (`max-w-2xl`). Se pasa al formulario. */
-  enCajon?: boolean;
-  idForm?: string;
-  ocultarAcciones?: boolean;
-  bandejaSinTope?: boolean;
-  refFormik?: Ref<FormikProps<ValoresOperativo>>;
-  /** Avisa si hay GENERALES sin guardar (`dirty`), para el indicador del pie del cajón (Fase D). */
-  onCambiosSinGuardar?: (hayCambios: boolean) => void;
+  /** `id` del `<form>`: el botón del pie del cajón lo envía con `form=`. */
+  idForm: string;
+  /** Qué falta, si hay cambios y las zonales elegidas, para el pie y el aviso del cajón. */
+  onEstadoEnvio?: (estado: EstadoEnvio) => void;
 };
+
+/** ¿El área que llega del servidor es una de las conocidas? Lo que no, viaja como `undefined`. */
+const esAreaPersonal = (area: string): area is AreaPersonal =>
+  Object.hasOwn(NOMBRE_AREA, area);
 
 const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   operativo,
@@ -135,6 +142,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   onRetirarPersona,
   onCambiarHorarioPersona,
   puedeEditarPersona = () => true,
+  onCambiarTramitePersona,
   avisoPersonal,
   confirmacionPersonal = null,
   bloqueado,
@@ -147,14 +155,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   guardando,
   onGuardar,
   onCancelar,
-  sinMarco = false,
   personalInmediato = true,
-  enCajon = false,
   idForm,
-  ocultarAcciones = false,
-  bandejaSinTope = false,
-  refFormik,
-  onCambiosSinGuardar,
+  onEstadoEnvio,
 }) => {
   /**
    * ROSTER DE LA PATRULLA: se pinta cuando la página lo entrega y hay miembros. Sustituye al
@@ -182,19 +185,16 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
       horaFin: persona.horaFin,
       // Quien aporta al formulario ajeno solo retira SU personal; el resto va en lectura.
       editable: puedeEditarPersona(persona),
+      // El área decide si se le consulta trámite de Inspección; el trámite, lo que ya tiene.
+      area: esAreaPersonal(persona.area) ? persona.area : undefined,
+      tramiteCodigo: persona.tramiteInspeccion?.codigoTramite ?? null,
     }),
   );
 
-  const cuerpo = (
-    <div
-      className={
-        sinMarco
-          ? "flex flex-col gap-4"
-          : "app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6"
-      }
-    >
+  return (
+    <div className="flex flex-col gap-4">
         {/* RN-13: el identificador no cambia al editar, y conviene que se vea (ayuda corta). */}
-        <p className="text-xs text-base-content/70">
+        <p className="text-xs text-app-muted">
           {soloPersonal
             ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura. Cada persona se guarda en el momento."
             : "El identificador no cambia al editar."}
@@ -264,6 +264,12 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           onAgregarPersona={onAgregarPersona}
           onRetirarPersona={onRetirarPersona}
           onCambiarHorarioPersona={onCambiarHorarioPersona}
+          fechaTramites={
+            onCambiarTramitePersona ? operativo.cuadroFecha : null
+          }
+          onCambiarTramitePersona={onCambiarTramitePersona}
+          // Form 8 por lote: el trámite de una copia se aplica a todas las de esa persona.
+          tramitePorLote={personalBloqueado && operativo.grupoRegistro !== null}
           avisoPersonal={avisoPersonal}
           confirmacionPersonal={confirmacionPersonal}
           // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.
@@ -278,42 +284,17 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           personalOculto={conRoster}
           guardando={guardando}
           onGuardar={onGuardar}
-          enCajon={enCajon}
+          // Siempre en el cajón y por secciones, como el adicional (2026-10-08).
+          enCajon
+          seccionado
           // Gobierna el rótulo «Se guarda al instante» de la lista compacta. En el aporte el
           // personal es inmediato; en la edición diferida del operativo propio, false.
           personalInmediato={personalInmediato}
           idForm={idForm}
-          ocultarAcciones={ocultarAcciones}
-          bandejaSinTope={bandejaSinTope}
-          refFormik={refFormik}
-          onCambiosSinGuardar={onCambiosSinGuardar}
+          ocultarAcciones
+          bandejaSinTope
+          onEstadoEnvio={onEstadoEnvio}
         />
-    </div>
-  );
-
-  // Dentro del cajón: sin tarjeta ni cabecera propias (las pone `DrawerLateral`).
-  if (sinMarco) return cuerpo;
-
-  return (
-    <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
-      <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
-          {soloPersonal ? "Personal de" : "Editando"} {operativo.identificador}
-        </h2>
-        <span
-          className="badge badge-sm min-w-0 max-w-full"
-          title={`${operativo.formulario.numero}. ${operativo.formulario.nombre}`}
-          style={{
-            backgroundColor: operativo.formulario.colorFondo,
-            color: colorDeTextoSobre(operativo.formulario.colorFondo),
-          }}
-        >
-          <span className="min-w-0 truncate">
-            {operativo.formulario.numero}. {operativo.formulario.nombre}
-          </span>
-        </span>
-      </div>
-      {cuerpo}
     </div>
   );
 };

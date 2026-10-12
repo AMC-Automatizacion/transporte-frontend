@@ -106,7 +106,7 @@ const ModalMantenimiento: FC<ModalMantenimientoProps> = ({
       <h3 className="mb-1 text-lg font-semibold">
         {vehiculo ? `Mantenimiento de ${vehiculo.placa}` : "Programar mantenimiento"}
       </h3>
-      <p className="mb-4 text-xs text-base-content/70">
+      <p className="mb-4 text-xs text-app-muted">
         Mientras dure la parada, {vehiculo ? "esta placa" : "la placa"} se ofrecerá inhabilitada en la
         asignación de transporte y no se podrá asignar.
       </p>
@@ -210,7 +210,7 @@ const ModalMantenimiento: FC<ModalMantenimientoProps> = ({
                 </option>
               ))}
             </Field>
-            <span className="text-xs text-base-content/60">
+            <span className="text-xs text-app-muted">
               Con hora de la cita, se crea la tarea «Llevar a taller» para asignarla a un
               conductor.
             </span>

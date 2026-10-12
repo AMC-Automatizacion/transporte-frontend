@@ -4,7 +4,7 @@
  * Feature: Asignación de transporte (línea de tiempo por conductor)
  * Archivo: lineaTiempo.util.ts
  * Responsabilidad: Cálculos PUROS de la línea de tiempo: posición de cada tramo en la línea
- *                  05H00→05H00, KPIs, «Por cubrir» por zonal y traslados entre tramos.
+ *                  05H00→05H00, quién aparece en ella y traslados entre tramos.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  *
@@ -21,12 +21,10 @@
 import type {
   ConductorPlanificado,
   FranjaLinea,
-  OperativoPlanificado,
   Planificacion,
   TramoPlanificado,
   ZonalCorta,
 } from "../interfaces/Planificacion.ts";
-import type { TipoTransporte } from "../interfaces/Operativo.ts";
 
 export const MINUTOS_LINEA = 1440;
 
@@ -147,15 +145,6 @@ export const marcasHorarias = (
   return marcas;
 };
 
-/** El nombre del tipo de transporte en palabras (regla 6). */
-export const NOMBRE_TIPO_TRANSPORTE: Record<TipoTransporte, string> = {
-  COMPLETO: "Completo",
-  SOLO_INICIO: "Solo dejar",
-  SOLO_FIN: "Solo retirar",
-  INICIO_Y_FIN: "Dejar y retirar",
-  PROPIOS_MEDIOS: "Propios medios",
-};
-
 export const NOMBRE_TIPO_TRAMO: Record<TramoPlanificado["tipo"], string> = {
   DEJAR: "Dejar",
   RETIRAR: "Retirar",
@@ -171,21 +160,6 @@ export const NOMBRE_TURNO: Record<NonNullable<ConductorPlanificado["turno"]>, st
   ADMINISTRATIVO: "Administrativo",
 };
 
-/** ¿Necesita transporte de la DAF? Propios medios no entra en la cuenta. */
-const requiereTransporte = (operativo: OperativoPlanificado): boolean =>
-  operativo.tipoTransporte !== "PROPIOS_MEDIOS" &&
-  operativo.estadoTransporte !== "PROPIOS_MEDIOS";
-
-/** Un operativo está cubierto si todos sus tramos tienen conductor (o, sin tramos, ya está asignado). */
-export const estaCubierto = (
-  operativo: OperativoPlanificado,
-  tramos: readonly TramoPlanificado[],
-): boolean => {
-  const suyos = tramos.filter((t) => t.operativoId === operativo.id);
-  if (suyos.length === 0) return operativo.estadoTransporte === "ASIGNADO";
-  return suyos.every((t) => t.conductorId !== null);
-};
-
 /** ¿Este conductor trabaja hoy? Turno de trabajo, activado, o ya tiene tramos. Nunca si está ausente. */
 export const esConductorActivo = (
   conductor: ConductorPlanificado,
@@ -197,153 +171,22 @@ export const esConductorActivo = (
   return conductor.turno !== "LIBRE";
 };
 
-/** Libres del día: turno LIBRE, sin activar y sin ausencia (se pueden activar con horas extra). */
-export const esLibreDelDia = (
+/**
+ * ¿Va en la línea de «Planificar el día»? Los que trabajan hoy y, con «Usar conductores de libre»
+ * activa, también los de libre (2026-10-08). Nunca los ausentes.
+ */
+export const visibleEnLinea = (
   conductor: ConductorPlanificado,
   tramos: readonly TramoPlanificado[],
-): boolean =>
-  !conductor.ausente &&
-  !conductor.activado &&
-  conductor.turno === "LIBRE" &&
-  !tramos.some((t) => t.conductorId === conductor.id);
-
-export interface Kpis {
-  cubiertos: number;
-  total: number;
-  conductoresEnUso: number;
-  libresActivados: number;
-  vehiculosHabiles: number;
-  flota: number;
-  enTaller: number;
-  avisos: number;
-}
-
-/** Los cuatro KPIs de la cabecera. `avisos` = conflictos visibles en la línea (traslados, cruces). */
-export const calcularKpis = (
-  plan: Planificacion,
-  avisos: number,
-): Kpis => {
-  const conTransporte = plan.operativos.filter(requiereTransporte);
-  const enUso = new Set(
-    plan.tramos
-      .filter((t) => t.conductorId !== null)
-      .map((t) => t.conductorId as number),
-  );
-  const enTaller = plan.vehiculos.filter((v) => v.enTaller).length;
-  return {
-    cubiertos: conTransporte.filter((o) => estaCubierto(o, plan.tramos)).length,
-    total: conTransporte.length,
-    conductoresEnUso: enUso.size,
-    libresActivados: plan.conductores.filter((c) => c.activado).length,
-    vehiculosHabiles: plan.vehiculos.length - enTaller,
-    flota: plan.vehiculos.length,
-    enTaller,
-    avisos,
-  };
+  incluirLibres: boolean,
+): boolean => {
+  if (conductor.ausente) return false;
+  return esConductorActivo(conductor, tramos) || (incluirLibres && conductor.turno === "LIBRE");
 };
 
-/** Un elemento del panel «Por cubrir». */
-export interface ItemPorCubrir {
-  clave: string;
-  operativoIds: number[];
-  tramoIds: number[];
-  tareaId?: number;
-  identificadores: string[];
-  horario: string;
-  tipo: string;
-  funcionarios: string[];
-  departamento: string;
-  enCadena: boolean;
-  zonal: string;
-  inicio: number;
-}
-
-const SIN_ZONAL = "Sin zonal";
-
-/**
- * Lo que falta cubrir, por zonal: cada BLOQUE (cadena de un funcionario o un operativo suelto)
- * con algún tramo sin conductor, y cada TAREA de taller sin conductor. Ordenado por hora.
- */
-export const porCubrir = (plan: Planificacion): Map<string, ItemPorCubrir[]> => {
-  const porId = new Map(plan.operativos.map((o) => [o.id, o]));
-  const vistos = new Set<number>();
-  const grupos: number[][] = [];
-  for (const bloque of plan.bloques) {
-    grupos.push(bloque.operativoIds);
-    bloque.operativoIds.forEach((id) => vistos.add(id));
-  }
-  for (const operativo of plan.operativos) {
-    if (!vistos.has(operativo.id)) grupos.push([operativo.id]);
-  }
-
-  const items: ItemPorCubrir[] = [];
-  for (const ids of grupos) {
-    const operativos = ids
-      .map((id) => porId.get(id))
-      .filter((o): o is OperativoPlanificado => o !== undefined)
-      .filter(requiereTransporte);
-    if (operativos.length === 0) continue;
-    const pendientes = operativos.filter((o) => !estaCubierto(o, plan.tramos));
-    if (pendientes.length === 0) continue;
-    const tramoIds = plan.tramos
-      .filter(
-        (t) =>
-          t.operativoId !== null &&
-          ids.includes(t.operativoId) &&
-          t.conductorId === null,
-      )
-      .map((t) => t.id);
-    const franjas = operativos.map((o) =>
-      franjaEnLinea(o.horaInicio, o.horaFin, plan.inicioJornada),
-    );
-    const primero = operativos[0];
-    const ultimo = operativos[operativos.length - 1];
-    items.push({
-      clave: `b-${ids.join("-")}`,
-      operativoIds: operativos.map((o) => o.id),
-      tramoIds,
-      identificadores: operativos.map((o) => o.identificador),
-      horario: `${primero.horaInicio} – ${ultimo.horaFin}`,
-      tipo: NOMBRE_TIPO_TRANSPORTE[primero.tipoTransporte] ?? primero.tipoTransporte,
-      funcionarios: [
-        ...new Set(operativos.flatMap((o) => o.funcionarios.map((f) => f.nombre))),
-      ],
-      departamento: primero.departamento,
-      enCadena: operativos.length > 1,
-      zonal: primero.zonal?.nombre ?? SIN_ZONAL,
-      inicio: Math.min(...franjas.map((f) => f.inicio)),
-    });
-  }
-
-  for (const tarea of plan.tramos.filter(
-    (t) => t.tipo === "TAREA" && t.conductorId === null,
-  )) {
-    items.push({
-      clave: `t-${tarea.id}`,
-      operativoIds: [],
-      tramoIds: [tarea.id],
-      tareaId: tarea.id,
-      identificadores: [tarea.descripcion ?? "Llevar a taller"],
-      horario: `${tarea.horaInicio} – ${tarea.horaFin}`,
-      tipo: "Tarea de taller",
-      funcionarios: [],
-      departamento: "DAF",
-      enCadena: false,
-      zonal: tarea.zonalDestino?.nombre ?? "Taller",
-      inicio: minutoEnLinea(tarea.horaInicio, plan.inicioJornada),
-    });
-  }
-
-  const grupos2 = new Map<string, ItemPorCubrir[]>();
-  for (const item of items.sort((a, b) => a.inicio - b.inicio)) {
-    const lista = grupos2.get(item.zonal) ?? [];
-    lista.push(item);
-    grupos2.set(item.zonal, lista);
-  }
-  return new Map(
-    [...grupos2.entries()].sort(([a], [b]) => a.localeCompare(b)),
-  );
-};
+/** Los ids de los operativos que piden vehículo exclusivo. */
+export const operativosExclusivos = (plan: Planificacion): Set<number> =>
+  new Set(plan.operativos.filter((o) => o.esMacrooperativo).map((o) => o.id));
 
 /** La tabla de traslados tal como la entrega `/administracion/traslados`. */
 export interface TablaTraslados {
@@ -407,4 +250,51 @@ export const trasladosDe = (
     });
   }
   return segmentos;
+};
+
+/** Ancho de la columna del nombre del conductor, en px (2026-10-08). */
+export const COLUMNA_NOMBRE_PX = 160;
+/** Separación entre el nombre y la pista (`gap-2`). */
+const SEPARACION_PX = 8;
+/**
+ * Mínimo legible por hora. Con un eje de más de 12 h las marcas van cada 2 h, así que cada rótulo
+ * («06H00», `text-xs`) dispone de 40 px: por debajo se amontonan y se prefiere el scroll.
+ */
+export const MIN_PX_POR_HORA = 20;
+
+/**
+ * Desplazamiento del rótulo horario número `indice` de `total` (2026-10-08): el primero se apoya a
+ * la izquierda de su hora, el último a la derecha y el resto se centra. Así ningún rótulo sobresale
+ * de la pista, que es lo que hacía aparecer el scroll horizontal con la jornada entera a la vista.
+ */
+export const desplazamientoDeRotulo = (indice: number, total: number): string =>
+  indice === 0 ? "none" : indice === total - 1 ? "translateX(-100%)" : "translateX(-50%)";
+
+export interface AnchoDeLinea {
+  pxPorHora: number;
+  /** Ancho de la pista horaria, en px. */
+  anchoPista: number;
+  /** `grid-template-columns` de cada fila: nombre | pista. */
+  columnas: string;
+  /** ¿Hace falta desplazar a lo ancho? Solo cuando el contenedor no da el mínimo legible. */
+  conScroll: boolean;
+}
+
+/**
+ * El ancho por hora SALE DEL CONTENEDOR (2026-10-08): la jornada entera —06H00 a 02H00— cabe sin
+ * desplazamiento horizontal en pantallas de 1280 px o más, y solo en las angostas, donde cada hora
+ * quedaría por debajo de `MIN_PX_POR_HORA`, la pista se fija al mínimo y aparece el scroll.
+ * Con ancho 0 (aún sin medir, o en pruebas sin `ResizeObserver`) usa el mínimo.
+ */
+export const anchoDeLinea = (anchoContenedor: number, eje: EjeLinea): AnchoDeLinea => {
+  const horas = Math.max(1, (eje.hasta - eje.desde) / 60);
+  const disponible = Math.max(0, anchoContenedor - COLUMNA_NOMBRE_PX - SEPARACION_PX);
+  const pxPorHora = Math.max(MIN_PX_POR_HORA, disponible / horas);
+  const anchoPista = Math.floor(pxPorHora * horas);
+  return {
+    pxPorHora,
+    anchoPista,
+    columnas: `${COLUMNA_NOMBRE_PX}px ${anchoPista}px`,
+    conScroll: COLUMNA_NOMBRE_PX + SEPARACION_PX + anchoPista > anchoContenedor,
+  };
 };

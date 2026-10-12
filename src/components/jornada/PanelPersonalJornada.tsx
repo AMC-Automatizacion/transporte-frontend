@@ -206,7 +206,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       onCerrar={onCerrar}
     >
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-base-content/70">
+        <p className="text-sm text-app-muted">
           {fila.horario}
           {seccion.acceso === "APORTA"
             ? " · Este formulario no es de su departamento: aporta personal dentro de su cupo."
@@ -233,7 +233,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         )}
 
         {cargando ? (
-          <p className="text-sm text-base-content/70">Cargando el operativo…</p>
+          <p className="text-sm text-app-muted">Cargando el operativo…</p>
         ) : (
           <SelectorPersonal
             candidatos={candidatos}

@@ -223,7 +223,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                   />
                   {termino !== "" && (
                     <span
-                      className="text-xs text-base-content/70"
+                      className="text-xs text-app-muted"
                       role="status"
                     >
                       {mostrados} de {contarPuntos(puntos.length)}
@@ -233,7 +233,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
               )}
 
               {filas.length === 0 ? (
-                <p className="py-6 text-center text-sm text-base-content/70">
+                <p className="py-6 text-center text-sm text-app-muted">
                   {cargando
                     ? "Cargando el catálogo…"
                     : termino !== ""
@@ -268,7 +268,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
                           <span
                             className={`flex min-w-0 items-center gap-2 text-sm font-medium${
-                              desactivada ? " opacity-55" : ""
+                              desactivada ? " text-app-muted" : ""
                             }`}
                           >
                             <span className="truncate">{grupo.nombre}</span>
@@ -357,7 +357,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                         {desplegada && (
                           <div className="flex flex-col gap-2 border-t border-base-300 p-2">
                             {desactivada && (
-                              <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-base-content/80">
+                              <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-app-muted">
                                 Zonal desactivada. Reactívela (arriba, en su fila) para
                                 poder activar sus puntos.
                               </p>
@@ -378,7 +378,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                             )}
 
                             {grupo.puntos.length === 0 ? (
-                              <p className="px-1 text-xs text-base-content/70">
+                              <p className="px-1 text-xs text-app-muted">
                                 Sin puntos en esta zonal. Al registrar un operativo aquí,
                                 la lista de puntos saldrá vacía.
                               </p>
@@ -399,7 +399,7 @@ const PanelPuntosEncuentro: FC<PanelPuntosEncuentroProps> = ({
                                         <tr key={punto.id}>
                                           <td
                                             className={
-                                              desactivado ? "opacity-55" : ""
+                                              desactivado ? "text-app-muted" : ""
                                             }
                                           >
                                             {punto.nombre}

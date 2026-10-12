@@ -266,7 +266,7 @@ const AdminUsuariosPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Desactivar una cuenta no la borra: las trazas de auditoría guardan
             quién hizo cada cambio, y borrarla las dejaría apuntando a nadie. Una
             cuenta desactivada se puede volver a activar desde Editar.

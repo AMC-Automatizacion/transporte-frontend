@@ -122,7 +122,7 @@ const AdminPermisosPage = () => {
         procesando={guardando}
       >
         <div className="flex flex-col gap-3 px-1 pt-1">
-          <p className="text-xs text-base-content/70">
+          <p className="text-xs text-app-muted">
             Elija un rol y marque lo que puede hacer. El servidor reescribe su matriz al
             guardar; el acceso deja de estar en el código.
           </p>
@@ -156,7 +156,7 @@ const AdminPermisosPage = () => {
           </div>
 
           {rol === "" ? (
-            <p className="py-6 text-center text-sm text-base-content/70">
+            <p className="py-6 text-center text-sm text-app-muted">
               Elija un rol para ver y editar sus permisos.
             </p>
           ) : (
@@ -171,7 +171,7 @@ const AdminPermisosPage = () => {
               <div className="flex flex-col gap-3 p-3">
                 {porModulo.map(([modulo, permisos]) => (
                   <fieldset key={modulo} className="flex flex-col gap-1">
-                    <legend className="text-xs font-semibold uppercase tracking-wider text-base-content/70">
+                    <legend className="text-xs font-semibold uppercase tracking-wider text-app-label">
                       {modulo}
                     </legend>
                     <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -189,7 +189,7 @@ const AdminPermisosPage = () => {
                           />
                           <span className="flex flex-col">
                             <span className="text-sm">{permiso.descripcion}</span>
-                            <span className="text-xs text-base-content/60">
+                            <span className="text-xs text-app-muted">
                               {permiso.codigo}
                             </span>
                           </span>

@@ -22,6 +22,7 @@
 import type { Alerta } from "./Alerta";
 import type { AreaPersonal, PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
+import type { TramiteInspeccion } from "./TramiteInspeccion.ts";
 
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
 
@@ -109,6 +110,11 @@ export interface PersonaAsignada {
    */
   horaInicio: string;
   horaFin: string;
+  /**
+   * Trámite de Inspección copiado a esta persona en este operativo (2026-10-07). Nulo si no tiene.
+   * Es la copia guardada al elegirlo; la orden de servicio la menciona.
+   */
+  tramiteInspeccion?: TramiteInspeccion | null;
 }
 
 /** Una persona con su turno propio opcional, para el registro. */
@@ -117,6 +123,8 @@ export interface PersonaConHorario {
   /** Turno propio dentro del operativo. Ausente = cumple el horario del operativo. */
   horaInicio?: string;
   horaFin?: string;
+  /** Trámite de Inspección elegido (2026-10-07). Solo el código: el servidor copia el resto. */
+  tramiteInspeccion?: { codigoTramite: string };
 }
 
 /** RN-31 y RN-32. Se informa, no bloquea. Ver PV-29. */
@@ -306,6 +314,12 @@ export interface ActualizarOperativo
   extends Partial<Omit<CrearOperativo, "observaciones" | "cantidad">> {
   version: number;
   observacionesNuevas?: string[];
+  /**
+   * Transporte requerido (2026-10-07). Confirma que, al cambiar el tipo de transporte de un operativo
+   * que ya tiene transporte asignado, se libera la asignación. Sin ella el servidor responde 409
+   * con `CAMBIO_TIPO_CON_TRANSPORTE` (ver `useConfirmarLiberacion`).
+   */
+  confirmarLiberacion?: boolean;
 }
 
 /** Cuerpo de `POST /operativos/:id/personal`. Sin teléfono: RN-34. */

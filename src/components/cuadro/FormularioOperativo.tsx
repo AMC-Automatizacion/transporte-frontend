@@ -120,16 +120,40 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
-  OPCIONES_TRANSPORTE,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
+import {
+  DESCRIPCION_MACROOPERATIVO,
+  ROTULO_MACROOPERATIVO,
+  pideVehiculo,
+} from "../../utils/tipoTransporte.util.ts";
 import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
+import CampoOtroTipo from "./CampoOtroTipo.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
+import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
+
+/**
+ * Transporte requerido (2026-10-07). Al elegir el formulario se aplica el transporte que SUGIERE,
+ * salvo que quien registra ya lo haya elegido a mano en ese registro (`tipoTransporteManual`). En la
+ * edición no se pasa sugerencia: manda lo guardado.
+ */
+const AplicarTransporteSugerido: FC<{ sugerido?: TipoTransporte }> = ({ sugerido }) => {
+  const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
+  const { formularioCodigo, tipoTransporte, tipoTransporteManual } = values;
+  useEffect(() => {
+    if (!sugerido || tipoTransporteManual || tipoTransporte === sugerido) return;
+    void setFieldValue("tipoTransporte", sugerido);
+    if (!pideVehiculo(sugerido)) void setFieldValue("esMacrooperativo", false);
+    // Solo al cambiar de formulario o de sugerencia: un cambio de valor a mano ya marcó «manual».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sugerido, formularioCodigo, tipoTransporteManual]);
+  return null;
+};
 
 /**
  * Los errores del formulario, más el del personal.
@@ -250,32 +274,10 @@ const ResumenDeEnvio: FC<{
 }> = ({ faltaPersonal, faltaHorarioPersonal }) => {
   const { values, submitCount } = useFormikContext<ValoresOperativo>();
 
-  const faltantes = useMemo(() => {
-    const fallidos = camposConFallo(values);
-    const nombres: string[] = [];
-
-    for (const { campo, nombre } of CAMPOS_DEL_FORMULARIO) {
-      if (fallidos.has(campo) && !nombres.includes(nombre)) {
-        nombres.push(nombre);
-      }
-    }
-
-    /*
-      EL PERSONAL ENTRA APARTE, Y ES LA ÚNICA EXCEPCIÓN A «EL RESUMEN LE PREGUNTA AL MISMO
-      ESQUEMA». No puede salir de `camposConFallo` porque **no es un campo de Formik**: las
-      personas asignadas viven en un estado de la página —y en modo edición, en el propio
-      operativo—, no en `values`. Meterlas en Formik para poder validarlas ahí obligaría a
-      reescribir el camino de asignación inmediata de P-02 y del modo aporte.
-
-      VA AL FINAL DE LA FRASE a propósito: los campos de arriba se corrigen tecleando y
-      éstos exigen elegir gente y su horario, que es el paso más largo. Son dos faltas
-      distintas: no hay nadie asignado, o hay gente sin su horario (RN-66, 2026-09-08).
-    */
-    if (faltaPersonal) nombres.push("personal asignado");
-    else if (faltaHorarioPersonal) nombres.push("horario del personal");
-
-    return nombres;
-  }, [values, faltaPersonal, faltaHorarioPersonal]);
+  const faltantes = useMemo(
+    () => nombresQueFaltan(values, faltaPersonal, faltaHorarioPersonal),
+    [values, faltaPersonal, faltaHorarioPersonal],
+  );
 
   // Antes del primer intento de envío no se dice nada: no se molesta al operador con lo
   // que aún no ha intentado registrar. Los hooks de arriba se llaman siempre (orden fijo).
@@ -285,7 +287,7 @@ const ResumenDeEnvio: FC<{
     <p
       role="status"
       className={`text-sm ${
-        faltantes.length > 0 ? "text-error" : "text-base-content/70"
+        faltantes.length > 0 ? "text-error" : "text-app-muted"
       }`}
     >
       {faltantes.length > 0
@@ -293,6 +295,84 @@ const ResumenDeEnvio: FC<{
         : "Listo para enviar: no falta ningún campo"}
     </p>
   );
+};
+
+/**
+ * LOS NOMBRES DE LO QUE FALTA, en el orden del formulario. Es la ÚNICA copia: la usan el resumen
+ * junto al botón (`ResumenDeEnvio`) y el estado del pie del cajón del adicional
+ * (`ReporteroDeEstado`, 2026-10-08), para que los dos digan siempre lo mismo.
+ */
+function nombresQueFaltan(
+  values: ValoresOperativo,
+  faltaPersonal: boolean,
+  faltaHorarioPersonal: boolean,
+): string[] {
+  const fallidos = camposConFallo(values);
+  const nombres: string[] = [];
+
+  for (const { campo, nombre } of CAMPOS_DEL_FORMULARIO) {
+    if (fallidos.has(campo) && !nombres.includes(nombre)) {
+      nombres.push(nombre);
+    }
+  }
+
+  /*
+    EL PERSONAL ENTRA APARTE, Y ES LA ÚNICA EXCEPCIÓN A «EL RESUMEN LE PREGUNTA AL MISMO
+    ESQUEMA». No puede salir de `camposConFallo` porque **no es un campo de Formik**: las
+    personas asignadas viven en un estado de la página —y en modo edición, en el propio
+    operativo—, no en `values`. Meterlas en Formik para poder validarlas ahí obligaría a
+    reescribir el camino de asignación inmediata de P-02 y del modo aporte.
+
+    VA AL FINAL DE LA FRASE a propósito: los campos de arriba se corrigen tecleando y
+    éstos exigen elegir gente y su horario, que es el paso más largo. Son dos faltas
+    distintas: no hay nadie asignado, o hay gente sin su horario (RN-66, 2026-09-08).
+  */
+  if (faltaPersonal) nombres.push("personal asignado");
+  else if (faltaHorarioPersonal) nombres.push("horario del personal");
+
+  return nombres;
+}
+
+/** Lo que el pie del cajón del adicional necesita saber del formulario (2026-10-08). */
+export type EstadoEnvio = {
+  /** Los nombres de lo que falta, en el orden del formulario («zonal», «horario del personal»…). */
+  faltantes: string[];
+  /** Si hay generales sin guardar (`dirty` de Formik). El personal lo juzga quien lo lleva. */
+  hayCambios: boolean;
+  /** Las zonales elegidas ahora: el modo «editar» del cajón avisa si dejan atrás al transporte. */
+  zonalesIds: number[];
+};
+
+/**
+ * Avisa del estado del envío en cada cambio, ANTES del primer intento: el pie del cajón del
+ * adicional dice desde el principio qué falta y apaga a la vista «Registrar adicional». A
+ * diferencia de `ResumenDeEnvio`, no espera a `submitCount`: aquí el estado vive en el pie, no
+ * colgado sobre el formulario. No pinta nada. Solo se monta con `onEstadoEnvio`.
+ */
+const ReporteroDeEstado: FC<{
+  exigeHorario: boolean;
+  personalAgregado: PersonaAgregada[];
+  onEstadoEnvio: (estado: EstadoEnvio) => void;
+}> = ({ exigeHorario, personalAgregado, onEstadoEnvio }) => {
+  const { values, dirty } = useFormikContext<ValoresOperativo>();
+  const faltaPersonal = personalAgregado.length === 0;
+  const faltaHorarioPersonal =
+    !faltaPersonal &&
+    exigeHorario &&
+    personalAgregado.some((persona) => !persona.horaInicio || !persona.horaFin);
+  const clave = nombresQueFaltan(values, faltaPersonal, faltaHorarioPersonal).join("|");
+  // Como texto, para que el efecto no se dispare con cada arreglo nuevo de las mismas zonales.
+  const zonales = values.zonalesIds.join(",");
+
+  useEffect(() => {
+    onEstadoEnvio({
+      faltantes: clave === "" ? [] : clave.split("|"),
+      hayCambios: dirty,
+      zonalesIds: zonales === "" ? [] : zonales.split(",").map(Number),
+    });
+  }, [clave, dirty, zonales, onEstadoEnvio]);
+
+  return null;
 };
 
 /**
@@ -332,26 +412,13 @@ const ReporteroDeValores: FC<{
   return null;
 };
 
-/**
- * Avisa a la página de si el formulario tiene GENERALES sin guardar (`dirty` de Formik), para el
- * indicador «Cambios sin guardar / Sin cambios» del pie del cajón de edición (P-02, Fase D). El
- * personal se guarda al instante y NO entra en `dirty`, así que el indicador habla solo de los
- * campos del operativo. No pinta nada, como `ReporteroDeValores`: vive dentro de `<Formik>` por su
- * contexto. Solo se monta cuando la página pasa `onCambiosSinGuardar` (el cajón de P-02).
- */
-const ReporteroDeCambios: FC<{
-  onCambiosSinGuardar: (hayCambios: boolean) => void;
-}> = ({ onCambiosSinGuardar }) => {
-  const { dirty } = useFormikContext<ValoresOperativo>();
+/** `id` del bloque de personal: destino del foco cuando lo que falta es el personal o su horario. */
+const ID_BLOQUE_PERSONAL = "bloque-personal";
 
-  useEffect(() => {
-    onCambiosSinGuardar(dirty);
-  }, [dirty, onCambiosSinGuardar]);
-
-  return null;
-};
-
-const FocoAlPrimerError: FC = () => {
+const FocoAlPrimerError: FC<{
+  /** En el cajón por SECCIONES el personal va primero, así que también es el primer error. */
+  personalPrimero: boolean;
+}> = ({ personalPrimero }) => {
   const { submitCount, isValidating, errors } =
     useFormikContext<ValoresOperativo>();
   const intentoAtendido = useRef(0);
@@ -361,10 +428,23 @@ const FocoAlPrimerError: FC = () => {
     intentoAtendido.current = submitCount;
 
     const primero = CAMPOS_DEL_FORMULARIO.find(({ campo }) => errors[campo]);
-    if (!primero?.id) return;
+    const errorPersonal = Boolean((errors as ErroresDelOperativo).personal);
+    const destino =
+      errorPersonal && (personalPrimero || !primero?.id)
+        ? ID_BLOQUE_PERSONAL
+        : primero?.id;
+    if (!destino) return;
 
-    document.getElementById(primero.id)?.focus();
-  }, [submitCount, isValidating, errors]);
+    /*
+      SE LLEVA EL DESPLAZAMIENTO Y LUEGO EL FOCO (2026-10-08). En el cajón el cuerpo se desplaza
+      por su cuenta y el primer campo con error puede estar fuera de la vista: `scrollIntoView` lo
+      centra y `preventScroll` evita un segundo salto al enfocar. jsdom no implementa
+      `scrollIntoView`, de ahí la llamada opcional.
+    */
+    const elemento = document.getElementById(destino);
+    elemento?.scrollIntoView?.({ block: "center" });
+    elemento?.focus({ preventScroll: true });
+  }, [submitCount, isValidating, errors, personalPrimero]);
 
   return null;
 };
@@ -496,11 +576,6 @@ type FormularioOperativoProps = {
    */
   onValoresCambian?: (valores: ValoresOperativo) => void;
   /**
-   * AVISA SI HAY GENERALES SIN GUARDAR (`dirty`), para el indicador del pie del cajón de P-02
-   * (Fase D). Opcional y solo en ese uso; el personal se guarda al instante y no entra en `dirty`.
-   */
-  onCambiosSinGuardar?: (hayCambios: boolean) => void;
-  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * «CANTIDAD DE OPERATIVOS» POR PERSONA · SOLO EN EL FORMULARIO QUE LO ADMITE (form 8). 2026-09-10.
    *
@@ -514,6 +589,17 @@ type FormularioOperativoProps = {
    */
   permiteCantidadPorPersona?: boolean;
   onCambiarCantidadPersona?: (funcionarioId: number, cantidad: number) => void;
+  /**
+   * TRÁMITE DE INSPECCIÓN POR INSPECTOR (2026-10-07). La fecha de la jornada y quién fija el trámite
+   * de una persona. Se pasan tal cual a `SelectorPersonal`; sin ellos no se consulta Inspección.
+   */
+  fechaTramites?: string | null;
+  onCambiarTramitePersona?: (
+    funcionarioId: number,
+    codigoTramite: string | null,
+  ) => void;
+  /** Form 8 por lote: el trámite elegido se aplica a todas las copias de esa persona. */
+  tramitePorLote?: boolean;
   /**
    * PERSONAL EN SOLO LECTURA (2026-09-14). En el formulario 8, al EDITAR un operativo el
    * personal no se toca: sus identificadores ya están generados y no son modificables, así que
@@ -565,6 +651,15 @@ type FormularioOperativoProps = {
   personalInmediato?: boolean;
   /** Subtítulo del drawer de «Reparto de carga» en el alta (p. ej. «<formulario> · semana N»). */
   repartoSubtitulo?: string;
+  /**
+   * POR SECCIONES (2026-10-08, cajón del operativo ADICIONAL). Implica `enCajon` y ordena el cuerpo
+   * en cuatro bloques rotulados —Personal y horario · Lugar · Control · Transporte y
+   * observaciones—, con Lugar y Control a dos columnas desde `sm`. Sin la ayuda «Se guardan con
+   * Guardar cambios», que es de la edición. Por omisión el cajón de edición no cambia.
+   */
+  seccionado?: boolean;
+  /** Estado del envío en cada cambio (qué falta, si hay cambios), para un pie fuera del formulario. */
+  onEstadoEnvio?: (estado: EstadoEnvio) => void;
 };
 
 const FormularioOperativo: FC<FormularioOperativoProps> = ({
@@ -593,9 +688,11 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   onGuardar,
   refFormik,
   onValoresCambian,
-  onCambiosSinGuardar,
   permiteCantidadPorPersona = false,
   onCambiarCantidadPersona,
+  fechaTramites,
+  onCambiarTramitePersona,
+  tramitePorLote = false,
   personalBloqueado = false,
   personalOculto = false,
   proponerZonalDePersona = false,
@@ -606,6 +703,8 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
   selectoresFlotantes = false,
   personalInmediato = false,
   repartoSubtitulo,
+  seccionado = false,
+  onEstadoEnvio,
 }) => (
   <Formik<ValoresOperativo>
     innerRef={refFormik}
@@ -710,127 +809,13 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
         onZonalesElegidas(zonales);
       };
 
-      return (
-        <Form
-          id={idForm}
-          className="flex flex-col gap-4"
-        >
-          {/*
-            ═══════════════════════════════════════════════════════════════════════════
-            DOS COLUMNAS: PERSONAL A LA IZQUIERDA, EL RESTO APILADO A LA DERECHA. 2026-09-09.
-
-            Lo pidió el negocio con este esquema:
-
-              Personal asignado │ Zonal · Punto de encuentro
-                                │ Instituciones · Tipo de control
-                                │ Observaciones
-
-            Izquierda: Personal (alto completo), con el contador «Cantidad» junto a «Horario*»
-            en su cabecera. Derecha: una pila —(Zonal, Punto), (Instituciones, Tipo), y
-            Observaciones a lo ancho—. A `lg` las dos columnas van lado a lado; por debajo se
-            apilan. El «Tipo de control» se sacó de `SelectorZonalPunto` (`renderTipo={false}`)
-            para poder ponerlo junto a Instituciones: es `SelectorTipoControl`.
-            ═══════════════════════════════════════════════════════════════════════════
-          */}
-          <div
-            className={`grid grid-cols-1 gap-3 ${
-              personalOculto || enCajon ? "" : "lg:grid-cols-2"
-            }`}
-          >
-            {/*
-              IZQUIERDA · el bloque de Personal asignado. En el formulario 8 cada persona
-              lleva su columna «Cantidad de operativos»; en el resto, solo Persona y Horario.
-              En la PATRULLA al editar se OCULTA: su personal se gestiona con el roster del panel.
-            */}
-            {!personalOculto && (
-            <div
-              className={`flex flex-col gap-3 ${
-                enCajon ? "rounded-box border border-base-300 p-3" : ""
-              }`}
-            >
-              {/* SECCIÓN 1 (solo en el cajón): la cabecera reemplaza al rótulo interno del selector. */}
-              {enCajon && (
-                <p className="app-section-heading">Personal asignado</p>
-              )}
-              <SelectorPersonal
-                candidatos={candidatos}
-                cargando={cargandoPersonal}
-                agregadas={personalAgregado}
-                onAgregar={agregarConZonal}
-                onRetirar={onRetirarPersona}
-                /* Form 8 en edición: el personal queda en solo lectura (ids ya generados). */
-                deshabilitado={bloqueado || personalBloqueado}
-                /*
-                  LA MISMA CONDICIÓN QUE `validate`, y por eso se escribe igual: el
-                  asterisco y el rechazo del envío tienen que decir lo mismo. Con dos
-                  expresiones distintas, el día que una cambie el formulario marcaría como
-                  obligatorio algo que deja pasar, o al revés.
-                */
-                obligatorio={!soloPersonal}
-                /*
-                  DOS ORÍGENES, UNA SOLA RANURA, Y MANDA EL DEL SERVIDOR. El rechazo de una
-                  persona concreta —cupo, descanso, área— lo redacta el servidor y describe
-                  algo que acaba de pasar; «asigne al menos una» es local y describe algo
-                  que falta. Si coincidieran, el del servidor es el que hay que atender:
-                  llegó después y explica por qué la lista no creció.
-
-                  `FASE5` §7 pide para este caso «`alert alert-error` sobre el bloque», que
-                  es exactamente lo que `avisoRechazo` pinta desde que existe.
-                */
-                avisoRechazo={
-                  avisoPersonal ??
-                  (hayErrorPersonal ? (errorPersonal ?? null) : null)
-                }
-                confirmacion={confirmacionPersonal}
-                bandejaSinTope={bandejaSinTope}
-                /*
-                  LISTA DE UNA COLUMNA EN TODAS PARTES (2026-10-01): candidatos con «+ Agregar/Asignar»,
-                  filtros en pestañas y contador único, tanto en el cajón de edición como en el ALTA.
-                  La diferencia la marca `horarioInline`: en el alta el horario se captura por persona
-                  con los dos campos de hora SIEMPRE visibles (regla 14/RN-66); en el cajón, con
-                  «Cambiar turno» al vuelo. (P-13 usa `SelectorPersonal` directo, sin estas props.)
-                */
-                listaCompacta
-                horarioInline={!enCajon}
-                /*
-                  El rótulo «Se guarda al instante» de la lista compacta solo es cierto en la EDICIÓN
-                  (asignar/retirar/turno son al vuelo). En el adicional el personal entra con él al
-                  registrar, así que la página pasa `personalInmediato={false}` y el rótulo se calla.
-                */
-                guardadoInmediato={personalInmediato}
-                ocultarEtiqueta={enCajon}
-                /*
-                  REPARTO DE CARGA (2026-10-01): dentro del cajón se abre como vista del mismo cajón;
-                  en el alta (fuera del cajón), como un drawer lateral aparte con su subtítulo.
-                */
-                repartoEnCajon={enCajon}
-                repartoSubtitulo={repartoSubtitulo}
-                onCambiarHorario={onCambiarHorarioPersona}
-                horasHorario={horasSeleccionables()}
-                permiteCantidadPorPersona={
-                  permiteCantidadPorPersona && !soloPersonal
-                }
-                onCambiarCantidad={onCambiarCantidadPersona}
-              />
-            </div>
-            )}
-
-            {/* DERECHA · la pila de campos del operativo. */}
-            <div className="flex flex-col gap-3">
-              {/* SECCIÓN 2 (solo en el cajón): «Datos del operativo», con su ayuda de guardado. */}
-              {enCajon && (
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="app-section-heading">Datos del operativo</p>
-                  <span className="text-xs text-base-content/80">
-                    Se guardan con «Guardar cambios»
-                  </span>
-                </div>
-              )}
-              <div
-                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
-                  enCajon ? "rounded-box border border-base-300 p-3" : ""
-                }`}
-              >
+      /*
+        LAS CELDAS DE LA PILA DERECHA, DECLARADAS UNA VEZ (2026-10-08). Se colocan de dos maneras:
+        la rejilla de siempre (alta, edición) o, en el cajón del ADICIONAL (`seccionado`), repartidas
+        en tres secciones rotuladas. Declararlas aquí evita copiar cada control en las dos ramas.
+      */
+      const celdaLugar = (
+        <>
                 {/*
                   Zonal y Punto de encuentro (fila 1 de la pila). El «Tipo de control» NO se
                   pinta aquí (`renderTipo={false}`): baja a la fila de Instituciones.
@@ -935,13 +920,19 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     tipoLibre: touched.tipoLibre ? errors.tipoLibre : undefined,
                   }}
                 />
-
+        </>
+      );
+      const celdaInstituciones = (
+        <>
                 {/*
                   INSTITUCIONES · fila 2 de la pila, a la izquierda de «Tipo de control».
                   El orden del DOM —punto, Instituciones, tipo— hace que en dos columnas
                   quede Instituciones|Tipo. El valor a Formik no cambió: `institucionesIds`.
                 */}
-                <div>
+                <div
+                  className="flex w-full min-w-0 flex-col gap-3"
+                  data-celda="instituciones"
+                >
                   <SelectorTokens
                     id="instituciones"
                     etiqueta="Instituciones"
@@ -964,7 +955,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                     }
                   />
                 </div>
-
+        </>
+      );
+      const celdaTipo = (
+        <>
                 {/* TIPO DE CONTROL · a la derecha de Instituciones. */}
                 <SelectorTipoControl
                   enCajon={enCajon}
@@ -994,46 +988,279 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   errorTipoLibre={
                     touched.tipoLibre ? errors.tipoLibre : undefined
                   }
+                  otroTipoAparte
                 />
-              </div>
-
-              {/*
-                TRANSPORTE (2026-10-06, rediseño de la DAF). Quien registra dice CÓMO se moviliza: los
-                PMO suelen pedir solo dejar y/o retirar, y entre medio el conductor queda libre para
-                encadenar otro operativo. «Macrooperativo» impide compartir carro.
-              */}
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Transporte</span>
-                  <select
-                    className="select select-bordered select-sm"
-                    name="tipoTransporte"
-                    value={values.tipoTransporte ?? "COMPLETO"}
-                    disabled={bloqueado || soloPersonal}
-                    onChange={(evento) =>
-                      void setFieldValue("tipoTransporte", evento.target.value)
-                    }
-                  >
-                    {OPCIONES_TRANSPORTE.map((opcion) => (
-                      <option key={opcion.valor} value={opcion.valor}>
-                        {opcion.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-2 pb-1 text-xs">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    name="esMacrooperativo"
-                    checked={values.esMacrooperativo ?? false}
-                    disabled={bloqueado || soloPersonal}
-                    onChange={(evento) =>
-                      void setFieldValue("esMacrooperativo", evento.target.checked)
+        </>
+      );
+      const celdaTransporte = (
+        <>
+                {/*
+                  TRANSPORTE REQUERIDO · fila 3 de la pila, a la izquierda (2026-10-07). Es una CELDA
+                  PROPIA de la rejilla, del mismo ancho que Instituciones (`w-full min-w-0`). Antes
+                  vivía dentro de la celda de Instituciones, en una fila flex donde la casilla del
+                  macrooperativo —con su descripción fija— se llevaba todo el ancho y el combo
+                  (`min-w-0 flex-1`) quedaba en ~35 px. Ahora son tres filas: etiqueta, combo +
+                  casilla (con `flex-wrap`, el combo no se encoge) y la línea de ayuda a lo ancho.
+                  Quien registra dice qué pide a la DAF; el formulario lo SUGIERE y aquí se decide.
+                */}
+                <div
+                  className="flex w-full min-w-0 flex-col"
+                  data-celda="transporte"
+                >
+                  <SelectorTipoTransporte
+                    valor={values.tipoTransporte ?? "COMPLETO"}
+                    sugerido={tipoTransportePorDefecto}
+                    deshabilitado={bloqueado || soloPersonal}
+                    onCambiar={(tipo) => {
+                      void setFieldValue("tipoTransporte", tipo);
+                      void setFieldValue("tipoTransporteManual", true);
+                      // Propios medios no pide vehículo: el macrooperativo se limpia.
+                      if (!pideVehiculo(tipo)) {
+                        void setFieldValue("esMacrooperativo", false);
+                      }
+                    }}
+                    junto={
+                      pideVehiculo(values.tipoTransporte) ? (
+                        <label
+                          className="label cursor-pointer gap-2 whitespace-normal"
+                          title={DESCRIPCION_MACROOPERATIVO}
+                        >
+                          <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            name="esMacrooperativo"
+                            checked={values.esMacrooperativo ?? false}
+                            disabled={bloqueado || soloPersonal}
+                            aria-describedby="macrooperativo-ayuda"
+                            onChange={(evento) =>
+                              void setFieldValue(
+                                "esMacrooperativo",
+                                evento.target.checked,
+                              )
+                            }
+                          />
+                          <span className="label-text min-w-0">
+                            {ROTULO_MACROOPERATIVO}
+                          </span>
+                          {/* La explicación va en `title`; aquí solo para el lector de pantalla. */}
+                          <span
+                            id="macrooperativo-ayuda"
+                            className="sr-only"
+                          >
+                            {DESCRIPCION_MACROOPERATIVO}
+                          </span>
+                        </label>
+                      ) : null
                     }
                   />
-                  Macrooperativo (no comparte carro)
-                </label>
+                  <AplicarTransporteSugerido sugerido={tipoTransportePorDefecto} />
+                </div>
+        </>
+      );
+      const celdaOtroTipo = (
+        <>
+                {/*
+                  OTRO TIPO (ADICIONAL) · a la derecha de Transporte, en su propia celda. Solo en P-01
+                  (en el cajón se integra en el combobox) y solo si el formulario lo admite.
+                */}
+                {(catalogos?.tipoControlMultiple ?? false) &&
+                  (catalogos?.capturaLibreTipo ?? false) &&
+                  !enCajon && (
+                    <div className="form-control w-full min-w-0">
+                      <CampoOtroTipo
+                        tipoLibre={values.tipoLibre}
+                        onTipoLibreChange={(texto) =>
+                          void setFieldValue("tipoLibre", texto)
+                        }
+                        deshabilitado={bloqueado || soloPersonal}
+                        errorTipoLibre={
+                          touched.tipoLibre ? errors.tipoLibre : undefined
+                        }
+                      />
+                    </div>
+                  )}
+        </>
+      );
+      const celdaNotas = (
+                <CapturadorNotas
+                  notasNuevas={values.observaciones}
+                  onCambio={(notas) =>
+                    void setFieldValue("observaciones", notas)
+                  }
+                  notasExistentes={observacionesExistentes}
+                  deshabilitado={bloqueado || soloPersonal}
+                  distinguirNuevas={enCajon}
+                  ocultarEtiqueta={enCajon && !seccionado}
+                />
+      );
+
+      return (
+        <Form
+          id={idForm}
+          className="flex flex-col gap-4"
+        >
+          {/*
+            ═══════════════════════════════════════════════════════════════════════════
+            DOS COLUMNAS: PERSONAL A LA IZQUIERDA, EL RESTO APILADO A LA DERECHA. 2026-09-09.
+
+            Lo pidió el negocio con este esquema:
+
+              Personal asignado │ Zonal · Punto de encuentro
+                                │ Instituciones · Tipo de control
+                                │ Observaciones
+
+            Izquierda: Personal (alto completo), con el contador «Cantidad» junto a «Horario*»
+            en su cabecera. Derecha: una pila —(Zonal, Punto), (Instituciones, Tipo), y
+            Observaciones a lo ancho—. A `lg` las dos columnas van lado a lado; por debajo se
+            apilan. El «Tipo de control» se sacó de `SelectorZonalPunto` (`renderTipo={false}`)
+            para poder ponerlo junto a Instituciones: es `SelectorTipoControl`.
+            ═══════════════════════════════════════════════════════════════════════════
+          */}
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              personalOculto || enCajon ? "" : "lg:grid-cols-2"
+            }`}
+          >
+            {/*
+              IZQUIERDA · el bloque de Personal asignado. En el formulario 8 cada persona
+              lleva su columna «Cantidad de operativos»; en el resto, solo Persona y Horario.
+              En la PATRULLA al editar se OCULTA: su personal se gestiona con el roster del panel.
+            */}
+            {!personalOculto && (
+            <div
+              // Destino del foco cuando lo que falta es el personal o su horario (`FocoAlPrimerError`).
+              id={ID_BLOQUE_PERSONAL}
+              tabIndex={-1}
+              className={`flex flex-col gap-3 focus:outline-none ${
+                enCajon ? "rounded-box border border-base-300 p-3" : ""
+              }`}
+            >
+              {/* SECCIÓN 1 (solo en el cajón): la cabecera reemplaza al rótulo interno del selector. */}
+              {enCajon && (
+                <p className="app-section-heading">
+                  {seccionado ? "Personal y horario" : "Personal asignado"}
+                </p>
+              )}
+              <SelectorPersonal
+                candidatos={candidatos}
+                cargando={cargandoPersonal}
+                agregadas={personalAgregado}
+                onAgregar={agregarConZonal}
+                onRetirar={onRetirarPersona}
+                /* Form 8 en edición: el personal queda en solo lectura (ids ya generados). */
+                deshabilitado={bloqueado || personalBloqueado}
+                /*
+                  LA MISMA CONDICIÓN QUE `validate`, y por eso se escribe igual: el
+                  asterisco y el rechazo del envío tienen que decir lo mismo. Con dos
+                  expresiones distintas, el día que una cambie el formulario marcaría como
+                  obligatorio algo que deja pasar, o al revés.
+                */
+                obligatorio={!soloPersonal}
+                /*
+                  DOS ORÍGENES, UNA SOLA RANURA, Y MANDA EL DEL SERVIDOR. El rechazo de una
+                  persona concreta —cupo, descanso, área— lo redacta el servidor y describe
+                  algo que acaba de pasar; «asigne al menos una» es local y describe algo
+                  que falta. Si coincidieran, el del servidor es el que hay que atender:
+                  llegó después y explica por qué la lista no creció.
+
+                  `FASE5` §7 pide para este caso «`alert alert-error` sobre el bloque», que
+                  es exactamente lo que `avisoRechazo` pinta desde que existe.
+                */
+                avisoRechazo={
+                  avisoPersonal ??
+                  (hayErrorPersonal ? (errorPersonal ?? null) : null)
+                }
+                confirmacion={confirmacionPersonal}
+                bandejaSinTope={bandejaSinTope}
+                /*
+                  LISTA DE UNA COLUMNA EN TODAS PARTES (2026-10-01): candidatos con «+ Agregar/Asignar»,
+                  filtros en pestañas y contador único, tanto en el cajón de edición como en el ALTA.
+                  La diferencia la marca `horarioInline`: en el alta el horario se captura por persona
+                  con los dos campos de hora SIEMPRE visibles (regla 14/RN-66); en el cajón, con
+                  «Cambiar turno» al vuelo. (P-13 usa `SelectorPersonal` directo, sin estas props.)
+                */
+                listaCompacta
+                /*
+                  En el cajón del ADICIONAL (`seccionado`) el horario es OBLIGATORIO por persona y
+                  nace en blanco: van los dos campos de hora a la vista, como en el alta (RN-66).
+                */
+                horarioInline={!enCajon || seccionado}
+                /*
+                  El rótulo «Se guarda al instante» de la lista compacta solo es cierto en la EDICIÓN
+                  (asignar/retirar/turno son al vuelo). En el adicional el personal entra con él al
+                  registrar, así que la página pasa `personalInmediato={false}` y el rótulo se calla.
+                */
+                guardadoInmediato={personalInmediato}
+                ocultarEtiqueta={enCajon}
+                /*
+                  REPARTO DE CARGA (2026-10-01): dentro del cajón se abre como vista del mismo cajón;
+                  en el alta (fuera del cajón), como un drawer lateral aparte con su subtítulo.
+                */
+                repartoEnCajon={enCajon}
+                repartoSubtitulo={repartoSubtitulo}
+                onCambiarHorario={onCambiarHorarioPersona}
+                horasHorario={horasSeleccionables()}
+                permiteCantidadPorPersona={
+                  permiteCantidadPorPersona && !soloPersonal
+                }
+                onCambiarCantidad={onCambiarCantidadPersona}
+                fechaTramites={fechaTramites}
+                onCambiarTramite={onCambiarTramitePersona}
+                /* El trámite se corrige aunque el personal del 8 esté bloqueado: no cambia códigos. */
+                tramiteDeshabilitado={bloqueado}
+                tramitePorLote={tramitePorLote}
+              />
+            </div>
+            )}
+
+            {/* DERECHA · la pila de campos del operativo. */}
+            {seccionado ? (
+              /*
+                CAJÓN DEL ADICIONAL POR SECCIONES (2026-10-08): Lugar y Control a dos columnas desde
+                `sm`; Transporte y observaciones a lo ancho. Cada sección es una caja rotulada.
+              */
+              <div className="flex flex-col gap-3">
+                <p className="app-section-heading">Lugar</p>
+                <div className="grid grid-cols-1 gap-3 rounded-box border border-base-300 p-3 sm:grid-cols-2">
+                  {celdaLugar}
+                </div>
+                <p className="app-section-heading">Control</p>
+                <div className="grid grid-cols-1 gap-3 rounded-box border border-base-300 p-3 sm:grid-cols-2">
+                  {celdaInstituciones}
+                  {celdaTipo}
+                  {celdaOtroTipo}
+                </div>
+                <p className="app-section-heading">Transporte y observaciones</p>
+                <div className="flex flex-col gap-3 rounded-box border border-base-300 p-3">
+                  {celdaTransporte}
+                  {celdaNotas}
+                </div>
+              </div>
+            ) : (
+            <div className="flex flex-col gap-3">
+              {/* SECCIÓN 2 (solo en el cajón): «Datos del operativo», con su ayuda de guardado. */}
+              {enCajon && (
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="app-section-heading">Datos del operativo</p>
+                  <span className="text-xs text-app-muted">
+                    Se guardan con «Guardar cambios»
+                  </span>
+                </div>
+              )}
+              <div
+                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+                  enCajon ? "rounded-box border border-base-300 p-3" : ""
+                }`}
+              >
+                {celdaLugar}
+
+                {celdaInstituciones}
+
+                {celdaTipo}
+
+                {celdaTransporte}
+
+                {celdaOtroTipo}
               </div>
 
               {/* SECCIÓN 3 (solo en el cajón): «Observaciones (opcional)». */}
@@ -1050,18 +1277,10 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   enCajon ? "rounded-box border border-base-300 p-3" : ""
                 }
               >
-                <CapturadorNotas
-                  notasNuevas={values.observaciones}
-                  onCambio={(notas) =>
-                    void setFieldValue("observaciones", notas)
-                  }
-                  notasExistentes={observacionesExistentes}
-                  deshabilitado={bloqueado || soloPersonal}
-                  distinguirNuevas={enCajon}
-                  ocultarEtiqueta={enCajon}
-                />
+                {celdaNotas}
               </div>
             </div>
+            )}
           </div>
 
           {/*
@@ -1124,12 +1343,16 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             )}
           </div>
 
-          <FocoAlPrimerError />
+          <FocoAlPrimerError personalPrimero={seccionado} />
+          {onEstadoEnvio && (
+            <ReporteroDeEstado
+              exigeHorario={Boolean(onCambiarHorarioPersona)}
+              personalAgregado={personalAgregado}
+              onEstadoEnvio={onEstadoEnvio}
+            />
+          )}
           {onValoresCambian && (
             <ReporteroDeValores onValoresCambian={onValoresCambian} />
-          )}
-          {onCambiosSinGuardar && (
-            <ReporteroDeCambios onCambiosSinGuardar={onCambiosSinGuardar} />
           )}
         </Form>
       );

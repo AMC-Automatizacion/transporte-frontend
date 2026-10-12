@@ -353,7 +353,9 @@ describe("las ventanas · «sin restricción» no es «sin datos»", () => {
     ).toBe("De lunes 08:00 a viernes 17:00");
   });
 
-  it("el estado lleva color y palabra, y la inactiva se atenúa además", () => {
+  // 2026-10-07: «Vigente» / «Inactiva» como distintivo, y la inactiva YA NO se atenúa (el
+  // distintivo lo dice; la opacidad le restaba contraste al texto).
+  it("el estado lleva color y palabra, y la inactiva no se atenúa", () => {
     render(
       <TablaVentanas
         nombreDe={(rol) => rol}
@@ -369,9 +371,10 @@ describe("las ventanas · «sin restricción» no es «sin datos»", () => {
 
     const filas = screen.getAllByRole("row");
 
-    expect(within(filas[1]).getByText("Vigente")).toBeInTheDocument();
-    expect(within(filas[2]).getByText("Sin restricción")).toBeInTheDocument();
-    expect(filas[2].className).toContain("opacity-60");
+    expect(within(filas[1]).getByText("Vigente")).toHaveClass("badge-success");
+    expect(within(filas[2]).getByText("Inactiva")).toHaveClass("badge-ghost");
+    // Sin opacidad sobre el texto (docs/estilos.md): la fila inactiva usa text-app-muted.
+    expect(filas[2].className).not.toMatch(/(?:^| )opacity-(?!0(?: |$)|100(?: |$))[0-9]/);
   });
 
   it("no hay botón de agregar ni de eliminar: hay una ventana por rol", () => {
@@ -388,5 +391,38 @@ describe("las ventanas · «sin restricción» no es «sin datos»", () => {
     expect(screen.queryByRole("button", { name: /Agregar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Eliminar/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+  });
+});
+
+/** 2026-10-07: la columna Mensaje muestra el texto resuelto y avisa de una hora fija. */
+describe("las ventanas · la columna Mensaje", () => {
+  it("muestra el mensaje con {cierre} ya reemplazado", () => {
+    render(
+      <TablaVentanas
+        nombreDe={(rol) => rol}
+        ventanas={[ventana({ mensajeCierre: "Cerró a las {cierre}. Vuelve mañana." })]}
+        cargando={false}
+        procesando={false}
+        onEditar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Cerró a las 15H00. Vuelve mañana.")).toBeInTheDocument();
+    expect(screen.queryByText(/no coincide con la hora de cierre/)).toBeNull();
+  });
+
+  it("ya no marca un mensaje con una hora fija distinta del cierre (2026-10-08)", () => {
+    render(
+      <TablaVentanas
+        nombreDe={(rol) => rol}
+        ventanas={[ventana({ mensajeCierre: "Cerró a las 18H25. Vuelve mañana." })]}
+        cargando={false}
+        procesando={false}
+        onEditar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Cerró a las 18H25. Vuelve mañana.")).toBeInTheDocument();
+    expect(screen.queryByText(/no coincide con la hora de cierre/)).toBeNull();
   });
 });

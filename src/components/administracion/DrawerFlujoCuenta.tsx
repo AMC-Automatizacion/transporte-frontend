@@ -276,7 +276,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
           />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-            <p className="text-xs text-base-content/70">
+            <p className="text-xs text-app-muted">
               Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la
               identidad; esta cuenta decide el perfil dentro del módulo.
             </p>
@@ -336,7 +336,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
                 disabled={guardando}
                 placeholder="Apellidos Nombres"
               />
-              <p className="mt-1 text-xs text-base-content/70">
+              <p className="mt-1 text-xs text-app-muted">
                 Es el nombre que se muestra en la barra superior. Auth no lo envía,
                 así que se escribe aquí.
               </p>
@@ -368,7 +368,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
                 ))}
               </div>
 
-              <p className="mt-1 text-xs text-base-content/70">
+              <p className="mt-1 text-xs text-app-muted">
                 Puede elegir varios: esta persona verá la unión de los formularios
                 de todos ellos.
               </p>
@@ -417,7 +417,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
                 disabled={guardando}
                 placeholder="ffnavarrete"
               />
-              <p className="mt-1 text-xs text-base-content/70">
+              <p className="mt-1 text-xs text-app-muted">
                 Es la llave del ingreso: el canje busca esta cuenta por ese usuario.
                 Si queda vacío, esta persona no podrá entrar.
               </p>
@@ -440,7 +440,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
                 disabled={guardando}
                 placeholder="0000000000"
               />
-              <p className="mt-1 text-xs text-base-content/70">
+              <p className="mt-1 text-xs text-app-muted">
                 Enlaza con el maestro de personal para que reciba sus órdenes de
                 servicio. Déjelo vacío si esta persona no sale a operativos:
                 Dirección y administración no reciben ninguna.

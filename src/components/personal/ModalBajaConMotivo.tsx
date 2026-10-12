@@ -15,6 +15,11 @@
  * El texto recuerda que la baja es LÓGICA —la ficha no se borra, su histórico sobrevive—, que es
  * lo que el `ModalConfirmacion` anterior advertía. Los errores van por campo y en palabras (regla
  * 6); nada depende solo del color.
+ *
+ * 2026-10-08 · TÍTULO CON EL NOMBRE Y BOTÓN DE PELIGRO. «¿Dar de baja a NOMBRE?», cabecera blanca
+ * como los demás modales y el texto pedido. El motivo SE CONSERVA obligatorio (trazabilidad del
+ * servidor). El botón es de peligro con contorno —`btn-outline btn-error`—: el manual prohíbe el
+ * rojo como fondo completo (regla 16 de CLAUDE.md).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -80,7 +85,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
       </button>
       <button
         type="button"
-        className="btn btn-primary btn-sm"
+        className="btn btn-outline btn-error btn-sm"
         onClick={confirmar}
         disabled={procesando}
       >
@@ -102,22 +107,37 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
   return (
     <MarcoModal
       abierto={abierto}
-      etiqueta="Dar de baja al funcionario"
-      antetitulo="Personal y disponibilidad"
-      titulo="Dar de baja"
+      etiqueta={`¿Dar de baja a ${nombreCompleto(funcionario)}?`}
       onCerrar={procesando ? undefined : onCancelar}
+      cabecera={
+        <div className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="text-lg font-semibold">
+              ¿Dar de baja a {nombreCompleto(funcionario)}?
+            </h3>
+          </div>
+          {!procesando && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              aria-label="Cerrar"
+              onClick={onCancelar}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      }
       pie={pie}
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm">
-          <strong>{nombreCompleto(funcionario)}</strong> dejará de ofrecerse en
-          los desplegables de personal. La ficha <strong>NO se borra</strong>: el
-          histórico de los operativos en que participó depende de ella, y si
-          reingresa se reactiva con su historial intacto.
+          Dejará de aparecer para asignar a operativos. Su historial se conserva
+          y puede reactivarse después.
         </p>
 
         <label className="flex flex-col gap-1">
-          <span className="label-text font-medium">
+          <span className="label-text">
             Motivo de la baja<span className="text-error ml-1">*</span>
           </span>
           <select
@@ -151,7 +171,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
         {/* El detalle solo aparece —y solo es obligatorio— con «Otro». */}
         {motivo === "OTRO" && (
           <label className="flex flex-col gap-1">
-            <span className="label-text font-medium">
+            <span className="label-text">
               Detalle<span className="text-error ml-1">*</span>
             </span>
             <textarea

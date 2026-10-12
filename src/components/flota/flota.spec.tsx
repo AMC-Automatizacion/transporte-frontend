@@ -146,8 +146,9 @@ describe("la tabla de conductores", () => {
     );
 
     expect(screen.getByText("Dado de baja")).toBeInTheDocument();
+    // La fila dada de baja se lee en texto secundario, no con opacidad (docs/estilos.md).
     expect(container.querySelector("tbody tr")?.className).toContain(
-      "opacity-60",
+      "text-app-muted",
     );
     expect(screen.getByRole("button", { name: "Dar de baja" })).toBeDisabled();
   });

@@ -142,8 +142,8 @@
 }
 
 [data-theme="dark"] .app-modules-step-label {
-  color: rgba(224, 233, 255, 0.56);
-  opacity: 0.92;
+  /* Rótulo de paso: texto secundario con su token (2026-10-08), sin opacidad. */
+  color: var(--app-text-muted);
 }
 
 [data-theme="dark"] .app-modules-step-line {
@@ -181,12 +181,11 @@
 }
 
 [data-theme="dark"] .app-modules-step.is-complete .app-modules-step-label {
-  color: rgba(224, 233, 255, 0.72);
-  opacity: 0.82;
+  color: var(--app-text-muted);
 }
 
 [data-theme="dark"] .app-modules-step.is-pending .app-modules-step-label {
-  color: rgba(224, 233, 255, 0.5);
+  color: var(--app-text-muted);
 }
 
 [data-theme="dark"] .app-modules-modal-close {

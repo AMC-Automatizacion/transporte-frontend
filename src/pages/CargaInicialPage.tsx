@@ -181,7 +181,7 @@ const CargaInicialPage: FC = () => {
             {procesando === "previa" ? "Leyendo el archivo…" : "Previsualizar"}
           </button>
         </div>
-        <p className="px-1 text-xs text-base-content/70">
+        <p className="px-1 text-xs text-app-muted">
           Previsualizar no escribe nada: el servidor revisa cada fila y dice cuáles son
           válidas. Solo se aplican esas.
         </p>
@@ -242,7 +242,7 @@ const CargaInicialPage: FC = () => {
           <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">
           <div className="flex flex-col gap-1 px-1 pt-1 text-sm">
             <span className="font-semibold">Formato esperado</span>
-            <span className="text-xs text-base-content/70">
+            <span className="text-xs text-app-muted">
               {Array.isArray(previa.formatoEsperado)
                 ? `Columnas: ${previa.formatoEsperado.join(", ")}`
                 : previa.formatoEsperado}
@@ -252,7 +252,7 @@ const CargaInicialPage: FC = () => {
           <div className="overflow-x-auto">
             <table className="table table-sm table-zebra">
               <thead>
-                <tr className="text-xs uppercase tracking-wider text-base-content/70">
+                <tr className="text-xs uppercase tracking-wider text-app-label">
                   <th scope="col">Fila</th>
                   <th scope="col">Estado</th>
                   {columnas.map((columna) => (
@@ -278,11 +278,11 @@ const CargaInicialPage: FC = () => {
                       </span>
                     </td>
                     {columnas.map((columna) => (
-                      <td key={columna} className="px-3 py-1 align-top text-xs">
+                      <td key={columna} className="px-3 py-1 align-top">
                         {texto(fila.datos[columna])}
                       </td>
                     ))}
-                    <td className="px-3 py-1 align-top text-xs">
+                    <td className="px-3 py-1 align-top">
                       {fila.errores.length === 0 ? (
                         "—"
                       ) : (

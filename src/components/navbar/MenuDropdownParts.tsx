@@ -183,24 +183,18 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
                 </summary>
                 {item.children
                   .filter(puedeEntrar)
-                  .map((subitem, indice, visibles) => (
+                  .map((subitem, indice) => (
                   <ul
                     key={subitem.id}
                     className="app-sidebar-sublist"
                   >
                     {/*
-                      ENCABEZADO DE SECCIÓN (2026-10-06): texto, no enlace. Se pinta antes del
-                      primer ítem visible de cada sección («Uso diario», «Configuración»).
+                      DIVISOR (2026-10-08): una línea fina, sin texto, antes del ítem que lo pide
+                      («Flota…» en «Transporte · DAF»). Sustituye a los encabezados «Uso diario» /
+                      «Configuración»: ningún otro submenú tiene títulos de grupo. No se pinta si no
+                      hay nada visible antes. Su trazo lo fija `app-sidebar.css`.
                     */}
-                    {subitem.seccion &&
-                      subitem.seccion !== visibles[indice - 1]?.seccion && (
-                        <li
-                          className="px-3 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-base-content/60"
-                          role="presentation"
-                        >
-                          {subitem.seccion}
-                        </li>
-                      )}
+                    {subitem.divisorAntes && indice > 0 && <li role="separator" />}
                     <li>
                         <NavLink
                           to={destino(subitem, item)}

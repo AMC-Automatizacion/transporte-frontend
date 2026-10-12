@@ -66,6 +66,8 @@ import BotonRepartoCarga, {
   type ConteoSemaforo,
 } from "./BotonRepartoCarga.tsx";
 import RepartoCarga, { type ModoReparto } from "./RepartoCarga.tsx";
+import ComboTramiteInspeccion from "./ComboTramiteInspeccion.tsx";
+import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
 import Paginacion from "../common/Paginacion.tsx";
@@ -76,12 +78,11 @@ import {
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { comoHoraConMeridiano } from "../../utils/horario.util.ts";
 import {
-  CLASE_BADGE_FATIGA,
   compararPorCarga,
-  NIVEL_FATIGA,
   NOMBRE_AREA,
 } from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
+import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -112,7 +113,15 @@ export type PersonaAgregada = {
    * del formulario llega en lectura, sin «×». 2026-09-18. El servidor lo reafirma con un 403.
    */
   editable?: boolean;
+  /**
+   * Código del trámite de Inspección elegido para esta persona (2026-10-07). `null`/ausente = sin
+   * trámite. Solo para inspectores; el servidor vuelve a comprobarlo contra Inspección al guardar.
+   */
+  tramiteCodigo?: string | null;
 };
+
+/** Áreas de inspector: solo a ellas se les consulta el trámite (el servidor lo reafirma). */
+const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
 
 type SelectorPersonalProps = {
   candidatos: PersonaElegible[];
@@ -222,6 +231,21 @@ type SelectorPersonalProps = {
    * EDICIÓN es false: allí el turno se cambia al vuelo con «Cambiar turno».
    */
   horarioInline?: boolean;
+  /**
+   * TRÁMITE DE INSPECCIÓN POR INSPECTOR (2026-10-07). Con la fecha de la jornada y el manejador, cada
+   * inspector asignado gana un combo «Trámite de Inspección» con sus trámites del día en el sistema
+   * de Inspección. Sin ellos —P-13, aporte— no se consulta nada.
+   */
+  fechaTramites?: string | null;
+  onCambiarTramite?: (funcionarioId: number, codigoTramite: string | null) => void;
+  /**
+   * Si el combo del trámite va apagado. Por defecto, lo mismo que `deshabilitado`. Se separa porque
+   * en la edición del form 8 el PERSONAL queda bloqueado (identificadores ya generados) pero el
+   * trámite sí se puede corregir: no cambia ningún código.
+   */
+  tramiteDeshabilitado?: boolean;
+  /** Form 8 por lote: el combo avisa que el trámite se aplica a todas las copias de la persona. */
+  tramitePorLote?: boolean;
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -245,6 +269,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   repartoEnCajon = false,
   repartoSubtitulo,
   horarioInline = false,
+  fechaTramites = null,
+  onCambiarTramite,
+  tramiteDeshabilitado,
+  tramitePorLote = false,
 }) => {
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
@@ -255,6 +283,52 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const botonRepartoRef = useRef<HTMLButtonElement>(null);
   // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
   const idHoras = useId();
+
+  // TRÁMITES DE INSPECCIÓN (2026-10-07): una consulta para todos los inspectores asignados. Quien
+  // no trae área (edición antigua) se consulta igual: el servidor decide si es inspector.
+  const idsInspectores = useMemo(
+    () =>
+      onCambiarTramite
+        ? agregadas
+            .filter(
+              (persona) =>
+                persona.area === undefined ||
+                AREAS_INSPECTOR.includes(persona.area),
+            )
+            .map((persona) => persona.funcionarioId)
+        : [],
+    [agregadas, onCambiarTramite],
+  );
+  const tramites = useTramitesInspeccion(fechaTramites, idsInspectores);
+
+  /** El combo del trámite de una persona, si es inspector y la pantalla lo ofrece. */
+  const comboTramite = (persona: PersonaAgregada) => {
+    if (!onCambiarTramite || !idsInspectores.includes(persona.funcionarioId)) {
+      return null;
+    }
+    const suyos = tramites.porPersona.get(persona.funcionarioId);
+    // Ya respondió el servidor y NO es inspector: no se ofrece nada.
+    if (suyos && !suyos.esInspector) return null;
+    return (
+      <ComboTramiteInspeccion
+        nombrePersona={persona.nombre}
+        valor={persona.tramiteCodigo ?? null}
+        tramites={suyos?.tramites ?? []}
+        cargando={tramites.cargando}
+        disponible={tramites.disponible}
+        motivo={tramites.motivo}
+        deshabilitado={
+          (tramiteDeshabilitado ?? deshabilitado) || persona.editable === false
+        }
+        avisoLote={tramitePorLote}
+        onCambiar={(codigo) => onCambiarTramite(persona.funcionarioId, codigo)}
+      />
+    );
+  };
+  // Un combo por persona, armado UNA vez por render (antes se armaba dos veces por fila).
+  const combosTramite = new Map(
+    agregadas.map((persona) => [persona.funcionarioId, comboTramite(persona)]),
+  );
 
   /**
    * LISTA COMPACTA (Fase C): qué persona tiene desplegado el editor de turno en línea, y el
@@ -560,17 +634,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const detalleCandidato = (persona: PersonaElegible) => (
     <>
       <span className="text-sm font-medium">{nombreDePersona(persona)}</span>
-      <span className="text-xs text-base-content/70">
+      <span className="text-xs text-app-muted">
         {NOMBRE_AREA[persona.area]}
         {persona.cargo ? ` · ${persona.cargo}` : ""}
       </span>
       {persona.nivelFatiga && (
         <span className="mt-0.5 flex flex-wrap gap-1">
-          <span
-            className={`badge badge-sm ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
-          >
-            {NIVEL_FATIGA[persona.nivelFatiga]}
-          </span>
+          <EtiquetaCarga nivel={persona.nivelFatiga} />
           {persona.sugerido && (
             <span className="badge badge-primary badge-sm">Sugerido</span>
           )}
@@ -623,7 +693,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           className="label"
           htmlFor="busquedaPersonal"
         >
-          <span className="label-text font-medium">
+          <span className="label-text">
             Personal asignado
             {/*
               MISMO ASTERISCO QUE `CampoEnvoltura`, hasta en el `aria-hidden`: es un signo
@@ -698,7 +768,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           onCerrar={cerrarReparto}
           pie={
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-base-content/70">
+              <span className="text-xs text-app-muted">
                 {idsAgregados.length > 0
                   ? `${idsAgregados.length} agregados al formulario · sin registrar`
                   : "Aún no agrega personal"}
@@ -745,12 +815,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           {guardadoInmediato ? (
             <p
               role="status"
-              className="text-xs text-base-content/80"
+              className="text-xs text-app-muted"
             >
               Se guarda al instante: no necesita pulsar «Guardar cambios».
             </p>
           ) : horarioInline ? (
-            <p className="text-xs text-base-content/70">
+            <p className="text-xs text-app-muted">
               Borrador: el personal se registra al pulsar «Registrar operativo».
             </p>
           ) : null}
@@ -863,12 +933,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           <div
             className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2 px-1`}
           >
-            <span className="label-text font-medium">Persona</span>
-            <span className="label-text font-medium">
+            <span className="label-text">Persona</span>
+            <span className="label-text">
               Horario<span className="text-error ml-1">*</span>
             </span>
             {conCantidad && (
-              <span className="label-text font-medium">
+              <span className="label-text">
                 Cantidad de operativos
               </span>
             )}
@@ -937,7 +1007,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 />
                 <span
                   aria-hidden="true"
-                  className="text-sm text-base-content/70"
+                  className="text-sm text-app-muted"
                 >
                   a
                 </span>
@@ -1035,6 +1105,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Trámite de Inspección (2026-10-07): a lo ancho, bajo la persona y su horario. */}
+              {combosTramite.get(persona.funcionarioId) && (
+                <div className="col-span-full">
+                  {combosTramite.get(persona.funcionarioId)}
+                </div>
+              )}
             </div>
             ))}
           </div>
@@ -1102,18 +1179,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           {persona.nombre}
                         </span>
                         {info && (
-                          <span className="text-xs text-base-content/70">
+                          <span className="text-xs text-app-muted">
                             {NOMBRE_AREA[info.area]}
                             {info.cargo ? ` · ${info.cargo}` : ""}
                           </span>
                         )}
                         {info?.nivelFatiga && (
                           <span className="mt-0.5 flex flex-wrap gap-1">
-                            <span
-                              className={`badge badge-sm ${CLASE_BADGE_FATIGA[info.nivelFatiga]}`}
-                            >
-                              {NIVEL_FATIGA[info.nivelFatiga]}
-                            </span>
+                            <EtiquetaCarga nivel={info.nivelFatiga} />
                             {info.sugerido && (
                               <span className="badge badge-primary badge-sm">
                                 Sugerido
@@ -1126,7 +1199,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           !editandoTurno &&
                           persona.horaInicio &&
                           persona.horaFin && (
-                            <span className="text-xs text-base-content/70">
+                            <span className="text-xs text-app-muted">
                               Turno {persona.horaInicio} a {persona.horaFin}
                             </span>
                           )}
@@ -1177,7 +1250,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         />
                         <span
                           aria-hidden="true"
-                          className="text-sm text-base-content/70"
+                          className="text-sm text-app-muted"
                         >
                           a
                         </span>
@@ -1220,6 +1293,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         </button>
                       </div>
                     )}
+
+                    {/* Trámite de Inspección (2026-10-07). */}
+                    {combosTramite.get(persona.funcionarioId)}
                   </li>
                 );
               })}
@@ -1489,13 +1565,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       */}
       <div className="rounded-box border border-base-300">
         {cargando && (
-          <p className="px-3 py-2 text-sm text-base-content/70">
+          <p className="px-3 py-2 text-sm text-app-muted">
             Consultando personal disponible…
           </p>
         )}
 
         {!cargando && visibles.length === 0 && (
-          <p className="px-3 py-2 text-sm text-base-content/70">
+          <p className="px-3 py-2 text-sm text-app-muted">
             No hay personal que coincida con la búsqueda.
           </p>
         )}
@@ -1530,7 +1606,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       {nombreDePersona(persona)}
                     </p>
                     {(!unaSolaUnidad || persona.cargo) && (
-                      <p className="text-xs text-base-content/70">
+                      <p className="text-xs text-app-muted">
                         {unaSolaUnidad
                           ? persona.cargo
                           : `${NOMBRE_AREA[persona.area]}${
@@ -1547,11 +1623,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-1">
                       {persona.nivelFatiga && (
-                        <span
-                          className={`badge badge-sm whitespace-nowrap ${CLASE_BADGE_FATIGA[persona.nivelFatiga]}`}
-                        >
-                          {NIVEL_FATIGA[persona.nivelFatiga]}
-                        </span>
+                        <EtiquetaCarga nivel={persona.nivelFatiga} />
                       )}
                       {persona.sugerido && (
                         <span className="badge badge-primary badge-sm whitespace-nowrap">
@@ -1626,7 +1698,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         por fila, no con Enter sobre el buscador. P-01 conserva el pie con su «X de Y» y su pista.
       */}
       {!cargando && !listaCompacta && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/70">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-app-muted">
           <span>
             {visibles.length} de {candidatos.length} efectivos
           </span>

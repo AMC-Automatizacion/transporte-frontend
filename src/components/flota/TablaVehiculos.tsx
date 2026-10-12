@@ -46,7 +46,7 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
   <div className="overflow-x-auto">
     <table className="table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-base-content/70">
+        <tr className="text-xs uppercase tracking-wider text-app-label">
           <th scope="col">Placa</th>
           <th scope="col">Descripción</th>
           <th scope="col">Conductores habituales</th>
@@ -59,7 +59,7 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
           <tr>
             <td
               colSpan={5}
-              className="px-3 py-6 text-center text-sm text-base-content/70"
+              className="px-3 py-6 text-center text-sm text-app-muted"
             >
               {mensajeVacio}
             </td>
@@ -78,7 +78,7 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
               <tr
                 key={vehiculo.id}
                 className={
-                  vehiculo.activo ? "hover:bg-primary/5" : "opacity-60"
+                  vehiculo.activo ? "hover:bg-primary/5" : "text-app-muted"
                 }
               >
                 <td className="px-3 py-1 align-top font-mono font-medium">
@@ -86,7 +86,7 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                 </td>
                 <td className="px-3 py-1 align-top">
                   {vehiculo.descripcion ?? (
-                    <span className="text-xs text-base-content/70">Sin descripción</span>
+                    <span className="text-xs text-app-muted">Sin descripción</span>
                   )}
                 </td>
 

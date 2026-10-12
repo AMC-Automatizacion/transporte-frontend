@@ -329,7 +329,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
 
   if (cargando || !pdf) {
     return (
-      <p className="py-8 text-center text-sm text-base-content/70">
+      <p className="py-8 text-center text-sm text-app-muted">
         {cargando ? "Cargando el documento…" : (vacio ?? "Sin documento.")}
       </p>
     );
@@ -387,7 +387,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
                 className="input input-bordered input-xs w-12 text-center"
                 aria-label={`Página ${pagina} de ${paginas}`}
               />
-              <span className="text-xs text-base-content/70">/ {paginas}</span>
+              <span className="text-xs text-app-muted">/ {paginas}</span>
             </div>
 
             <button
@@ -415,7 +415,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
 
         {/* Indicador DISCRETO mientras se prepara la versión nueva: la anterior sigue a la vista. */}
         {actualizando && (
-          <span className="text-xs text-base-content/60" role="status">
+          <span className="text-xs text-app-muted" role="status">
             Actualizando…
           </span>
         )}
@@ -521,7 +521,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
                   />
-                  <span className="mt-1 block text-center text-xs text-base-content/70">
+                  <span className="mt-1 block text-center text-xs text-app-muted">
                     {indice + 1}
                   </span>
                 </button>
@@ -556,7 +556,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
                     onLoadError={(fallo) => setErrorRender(fallo.message)}
                     loading={
                       visible ? (
-                        <p className="py-8 text-center text-sm text-base-content/70">
+                        <p className="py-8 text-center text-sm text-app-muted">
                           Cargando el documento…
                         </p>
                       ) : null

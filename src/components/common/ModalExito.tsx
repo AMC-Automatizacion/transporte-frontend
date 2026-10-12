@@ -36,7 +36,7 @@ const ModalExito = ({ abierto, mensaje, titulo = "¡Listo!", textoBoton = "Acept
           </svg>
         </div>
         <h3 className="text-lg font-semibold text-base-content">{titulo}</h3>
-        <p className="mt-1 text-sm text-base-content/70">{mensaje}</p>
+        <p className="mt-1 text-sm text-app-muted">{mensaje}</p>
         {/*
           SIN `text-white`, retirado el 2026-08-26. `--color-success` es `#6ed0bd` —un
           menta claro, e idéntico en los dos temas— y daisyUI ya resuelve el texto
