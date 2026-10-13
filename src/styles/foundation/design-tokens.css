@@ -233,3 +233,32 @@
   --app-text-peligro: color-mix(in srgb, var(--color-error) 70%, white);
   --app-text-exito: var(--color-success);
 }
+
+/*
+  INTERRUPTOR E INSIGNIA SUAVE. Añadidos el 2026-10-13 (ajustes de «Formularios del cuadro»).
+
+  El `toggle` de daisyUI apagado es un contorno casi invisible: no se sabía si había un control.
+  El interruptor apagado va RELLENO de gris (#C9D0DE en claro, el valor que fijó el negocio) con
+  la perilla blanca; encendido, el azul primario. En oscuro el gris claro deslumbraría sobre el
+  fondo, así que baja a #4A5778, que sigue distinguiéndose del panel (#0d1630 / #121f40).
+
+  La insignia suave (etiquetas de comportamiento) es azul claro con texto azul oscuro; en oscuro
+  se invierte: fondo azul profundo y texto azul claro. Mezclas del primario del tema (regla 2).
+
+    token                 claro                              oscuro
+    interruptor-apagado   #C9D0DE                            #4A5778
+    insignia-suave-bg     primary 12 % + base-100            primary 28 % + base-100
+    insignia-suave-fg     primary 35 % + base-content (7,4:1) primary 35 % + blanco (8,1:1)
+*/
+:root,
+[data-theme="light"] {
+  --app-interruptor-apagado: #c9d0de;
+  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, var(--color-base-content));
+}
+
+[data-theme="dark"] {
+  --app-interruptor-apagado: #4a5778;
+  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 28%, var(--color-base-100));
+  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, white);
+}

@@ -15,8 +15,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AvisoEfimero from "./AvisoEfimero.tsx";
 
@@ -48,5 +48,50 @@ describe("AvisoEfimero", () => {
     expect(base).toMatch(/right:\s*1rem/);
     expect(base).not.toMatch(/\btop:/);
     expect(hoja).not.toMatch(/\.app-modules-feedback-region\s*\{[^}]*\btop:/);
+  });
+
+  describe("con acción (2026-10-13)", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("lleva el enlace pulsable y dura más que uno sin acción", () => {
+      vi.useFakeTimers();
+      const terminar = vi.fn();
+      const ir = vi.fn();
+      render(
+        <AvisoEfimero
+          mensaje="4. OPERATIVO NUEVO creado"
+          onTerminar={terminar}
+          accion={{ texto: "Ir a Catálogos", onClick: ir }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Ir a Catálogos" }));
+      expect(ir).toHaveBeenCalledTimes(1);
+
+      act(() => vi.advanceTimersByTime(4500));
+      expect(terminar).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(4000));
+      expect(terminar).toHaveBeenCalledTimes(1);
+    });
+
+    it("se pausa mientras el ratón está encima", () => {
+      vi.useFakeTimers();
+      const terminar = vi.fn();
+      render(
+        <AvisoEfimero
+          mensaje="Creado"
+          onTerminar={terminar}
+          accion={{ texto: "Ir a Catálogos", onClick: vi.fn() }}
+        />,
+      );
+
+      fireEvent.mouseEnter(screen.getByText("Creado").parentElement as HTMLElement);
+      act(() => vi.advanceTimersByTime(20000));
+      expect(terminar).not.toHaveBeenCalled();
+
+      fireEvent.mouseLeave(screen.getByText("Creado").parentElement as HTMLElement);
+      act(() => vi.advanceTimersByTime(8300));
+      expect(terminar).toHaveBeenCalledTimes(1);
+    });
   });
 });
