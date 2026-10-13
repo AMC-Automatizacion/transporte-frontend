@@ -19,6 +19,11 @@ type BotonProps = {
   label?: string;
   onClick?: () => void;
   texto: string;
+  /**
+   * Disparador de un menú (2026-10-13): anuncia que abre una lista y si está abierta. Sin él, el
+   * botón queda como antes.
+   */
+  expandido?: boolean;
 };
 
 const Boton: FC<BotonProps> = ({
@@ -29,6 +34,7 @@ const Boton: FC<BotonProps> = ({
   label,
   onClick,
   texto,
+  expandido,
 }) => {
 
 
@@ -39,6 +45,10 @@ const Boton: FC<BotonProps> = ({
         className={estilos}
         disabled={deshabilitado}
         title={label}
+        // Sin texto visible, el rótulo es su nombre accesible (el icono va `aria-hidden`).
+        aria-label={texto ? undefined : label}
+        aria-haspopup={expandido === undefined ? undefined : "menu"}
+        aria-expanded={expandido}
       >
         <Iconos nombre={icono} />
         {texto && <span>{texto}</span>}

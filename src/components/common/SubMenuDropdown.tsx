@@ -10,12 +10,26 @@
  *                  scroll interno si el menú es más largo que el espacio disponible.
  * Desarrollador: Johan Freire
  * Fecha: 2026-03-19
+ *
+ * TECLADO (2026-10-13): al abrir, el foco pasa a la primera opción; las flechas, Inicio y Fin
+ * recorren las opciones; Escape y Tab cierran y devuelven el foco al disparador, igual que elegir
+ * una opción. Así el menú de «Más acciones» de Mis operativos se usa sin ratón.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import Boton from "./Boton.tsx";
 import type { NombreIcono } from "./Iconos.tsx";
 import UserProfileButton from "./UserProfileButton";
+
+/** Lo que se recorre con las flechas: los botones y enlaces de cada opción. */
+const SELECTOR_OPCION = "li > button, li > a";
 
 type MenuDesplegableProps<T> = {
   /**
@@ -51,6 +65,37 @@ const SubMenuDropdown = <T,>({
   const menuRef = useRef<HTMLUListElement>(null);
 
   const alternar = () => setAbierto((v) => !v);
+
+  /** El botón que abrió el menú: a él vuelve el foco al cerrar. */
+  const disparador = (): HTMLElement | null =>
+    triggerRef.current?.querySelector<HTMLElement>("button") ?? null;
+  const cerrarYVolver = () => {
+    setAbierto(false);
+    disparador()?.focus();
+  };
+  const opciones = (): HTMLElement[] =>
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>(SELECTOR_OPCION) ?? []);
+
+  // Al abrir, el foco va a la primera opción: con teclado se sigue sin buscarla.
+  useEffect(() => {
+    if (abierto) menuRef.current?.querySelector<HTMLElement>(SELECTOR_OPCION)?.focus();
+  }, [abierto]);
+
+  const alTeclear = (evento: KeyboardEvent<HTMLUListElement>) => {
+    const lista = opciones();
+    const actual = lista.indexOf(document.activeElement as HTMLElement);
+    const ir = (indice: number) => {
+      evento.preventDefault();
+      lista[(indice + lista.length) % lista.length]?.focus();
+    };
+    if (evento.key === "Escape" || evento.key === "Tab") {
+      evento.preventDefault();
+      cerrarYVolver();
+    } else if (evento.key === "ArrowDown") ir(actual + 1);
+    else if (evento.key === "ArrowUp") ir(actual < 0 ? lista.length - 1 : actual - 1);
+    else if (evento.key === "Home") ir(0);
+    else if (evento.key === "End") ir(lista.length - 1);
+  };
 
   // Al abrir, se mide el menú y se decide dirección: si NO cabe hacia abajo (fila cercana al fondo)
   // pero sí hay más espacio arriba, se abre hacia arriba. En cualquier caso el alto se limita al
@@ -111,7 +156,8 @@ const SubMenuDropdown = <T,>({
         maxHeight: pos.maxHeight ? pos.maxHeight : undefined,
         overflowY: "auto",
       }}
-      onClick={() => setAbierto(false)}
+      onClick={cerrarYVolver}
+      onKeyDown={alTeclear}
       className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
     >
       {renderItem(items)}
@@ -120,9 +166,16 @@ const SubMenuDropdown = <T,>({
 
   return (
     <div className="inline-flex">
-      <div ref={triggerRef} role="button">
+      <div
+        ref={triggerRef}
+        role="button"
+        // Escape sobre el disparador también cierra un menú abierto.
+        onKeyDown={(evento) => {
+          if (abierto && evento.key === "Escape") cerrarYVolver();
+        }}
+      >
         {botonProps ? (
-          <Boton onClick={alternar} {...botonProps} texto={""} />
+          <Boton onClick={alternar} {...botonProps} texto={""} expandido={abierto} />
         ) : (
           <UserProfileButton onClick={alternar} />
         )}

@@ -20,6 +20,7 @@
  */
 
 import type { Alerta } from "./Alerta";
+import type { EstadoCuadro } from "./CuadroDiario";
 import type { AreaPersonal, PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
 import type { TramiteInspeccion } from "./TramiteInspeccion.ts";
@@ -226,6 +227,19 @@ export interface Operativo {
   /** Bloqueo optimista: se devuelve al editar, y sin ella el servidor responde 400. */
   version: number;
   creadoEn: string;
+  /** Estado del cuadro de la fila (2026-10-13): con un rango, cada fila puede ser de otro cuadro. */
+  cuadroEstado?: EstadoCuadro;
+  /**
+   * Solo en el listado de P-02 (2026-10-13): el servidor dice si el cuadro de la fila admite
+   * edición —no cerrado, vigente y con la ventana abierta—. La propiedad la sigue decidiendo
+   * el cliente con `creadoPorRol`.
+   */
+  admiteEdicion?: boolean;
+  /**
+   * Solo en el listado de P-02 (2026-10-13): conductor y placa que asignó la DAF, para la celda
+   * «Conductor». Vacío si aún no hay; varios si los tramos van con conductores distintos.
+   */
+  transporteAsignado?: { conductor: string; placa: string | null }[];
 }
 
 /** Cuerpo de `POST /operativos`. */
@@ -331,8 +345,18 @@ export interface AsignarPersonal {
   horaFin?: string;
 }
 
+/** `GET /operativos/rango` (2026-10-13): lo que la pantalla necesita para validar un rango. */
+export interface RangoConsulta {
+  /** Cuadro vigente, AAAA-MM-DD: mañana en America/Guayaquil. */
+  fechaVigente: string;
+  rangoMaxDias: number;
+}
+
 export interface FiltroOperativos {
   fecha?: string;
+  /** Rango Desde–Hasta (2026-10-13), inclusive. No se mezcla con `fecha`. */
+  desde?: string;
+  hasta?: string;
   formulario?: string;
   pagina?: number;
   tamanio?: number;

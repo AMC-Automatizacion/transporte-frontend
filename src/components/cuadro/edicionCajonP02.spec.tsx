@@ -60,6 +60,9 @@ const VALORES: ValoresOperativo = {
   El doble informa al cajón como el real: `onEstadoEnvio` al montar (con `dirty` del estado de la
   prueba) y otra vez al «ensuciar». `DrawerOperativo` decide con eso el pie y la confirmación.
 */
+// El rango de P-02 viaja en la URL (2026-10-13): cada prueba arranca sin él.
+beforeEach(() => window.history.replaceState(null, "", "/"));
+
 vi.mock("../../components/cuadro/FormularioOperativo.tsx", async () => {
   const { useEffect } = await import("react");
   type Estado = { faltantes: string[]; hayCambios: boolean; zonalesIds: number[] };
@@ -106,6 +109,8 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", async () => {
 
 vi.mock("../../services/operativo.service.ts", () => ({
   OperativoService: {
+    // Rango de P-02 (2026-10-13): sin respuesta, rige el vigente calculado en la pantalla.
+    rango: vi.fn(() => new Promise(() => {})),
     consultar: vi.fn(),
     crearAdicional: vi.fn(),
     editar: vi.fn(),

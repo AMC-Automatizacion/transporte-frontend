@@ -18,6 +18,8 @@ interface ModalConfirmacionProps {
   textoSi?: string;
   textoNo?: string;
   procesando?: boolean;
+  /** Acción destructiva (2026-10-13): el botón de confirmar va en rojo. */
+  peligro?: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
@@ -29,6 +31,7 @@ const ModalConfirmacion = ({
   textoSi = "Sí, enviar",
   textoNo = "No",
   procesando = false,
+  peligro = false,
   onConfirmar,
   onCancelar,
 }: ModalConfirmacionProps) => {
@@ -53,7 +56,7 @@ const ModalConfirmacion = ({
           <button type="button" className="btn btn-outline flex-1" onClick={onCancelar} disabled={procesando}>
             {textoNo}
           </button>
-          <button type="button" className="btn btn-primary flex-1" onClick={onConfirmar} disabled={procesando} autoFocus>
+          <button type="button" className={`btn flex-1 ${peligro ? "btn-error" : "btn-primary"}`} onClick={onConfirmar} disabled={procesando} autoFocus>
             {procesando ? (
               <>
                 <span

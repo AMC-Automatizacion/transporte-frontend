@@ -20,6 +20,7 @@ import type {
   CrearOperativo,
   FiltroOperativos,
   Operativo,
+  RangoConsulta,
   RespuestaPaginada,
   ResultadoBaja,
 } from "../interfaces/Operativo";
@@ -32,6 +33,15 @@ const consultar = async (
     "/operativos",
     { params: filtro },
   );
+  return data;
+};
+
+/**
+ * `GET /operativos/rango` (2026-10-13). Fecha del cuadro vigente y rango máximo de P-02, para
+ * validar el rango Desde–Hasta antes de consultar.
+ */
+const rango = async (): Promise<RangoConsulta> => {
+  const { data } = await httpClient.get<RangoConsulta>("/operativos/rango");
   return data;
 };
 
@@ -195,6 +205,7 @@ const fijarTramitePersonal = async (
 
 export const OperativoService = {
   consultar,
+  rango,
   obtener,
   registrar,
   crearAdicional,

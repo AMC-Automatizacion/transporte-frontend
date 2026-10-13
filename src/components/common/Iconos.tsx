@@ -55,6 +55,8 @@ import {
   faCalendarDays,
   faCarSide,
   faCheck,
+  faChevronDown,
+  faChevronRight,
   faCircleInfo,
   faClipboardCheck,
   faCloudMoon,
@@ -66,6 +68,7 @@ import {
   faCircleQuestion,
   faClock,
   faEllipsisVertical,
+  faEye,
   faFileImport,
   faFileLines,
   faFileSignature,
@@ -189,6 +192,8 @@ const ACCIONES = {
    * icono se lee como un descuido, no como una jerarquía.
    */
   editar: faPenToSquare,
+  // «Ver» de Mis operativos (2026-10-13): un cuadro cerrado o pasado solo se consulta.
+  ver: faEye,
   ausencias: faCalendarDays,
   /*
    * DESACTIVAR y ACTIVAR son las dos caras de la misma acción reversible de P-08 (PV-36):
@@ -212,6 +217,16 @@ const ACCIONES = {
   atras: faArrowLeft,
   /** Re-consultar el directorio de Auth en el paso 1 del cajón (botón «Actualizar»). */
   actualizar: faArrowsRotate,
+  /**
+   * Despliegue de un acordeón (zonales de P-08, 2026-10-12). Acompaña al nombre de la zonal en un
+   * botón con `aria-expanded`: la figura gira al abrir, el estado lo dice el atributo (regla 6).
+   */
+  desplegar: faChevronDown,
+  /**
+   * Cabecera de una zonal en el acordeón de P-08 (ajustes del 2026-10-13): ▸ cerrada y, girada 90°,
+   * ▾ abierta. Va con `aria-expanded` en el botón; la figura no es la única señal (regla 6).
+   */
+  acordeon: faChevronRight,
   /**
    * Celda de AUSENCIA en la cobertura por turnos (2026-10-05): el candado dice «no se edita aquí»
    * —la ausencia viene de «Ausencias»—. Acompaña a la letra (V, RM, C, P), nunca la sustituye.

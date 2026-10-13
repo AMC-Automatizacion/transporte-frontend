@@ -116,6 +116,139 @@ export default function tipografia({ addComponents }) {
         color: "var(--badge-fg)",
       },
 
+    /*
+      INSIGNIA SUAVE (2026-10-13). Etiquetas de comportamiento de «Formularios del cuadro»: azul
+      claro, texto azul oscuro, 11 px. Por variables de `.badge`, así la caja no se mueve.
+    */
+    ".app-insignia-suave": {
+      "--badge-bg": "var(--app-insignia-suave-bg)",
+      "--badge-fg": "var(--app-insignia-suave-fg)",
+      "border-color": "transparent",
+      "font-size": "0.6875rem",
+      "font-weight": "600",
+    },
+
+    /*
+      ETIQUETA DE TRANSPORTE (tabla única de operativos, 2026-10-13). UNA sola forma, con borde:
+      los cuatro tipos que piden vehículo en azul claro (fondo y texto de la insignia suave, borde
+      primario tenue) y «Propios medios» en gris, sin relleno. Antes eran tres rellenos sólidos
+      distintos y uno con borde. La palabra va dentro (regla 6). Por variables de `.badge`.
+    */
+    ".app-etiqueta-transporte": {
+      "--badge-bg": "var(--app-insignia-suave-bg)",
+      "--badge-fg": "var(--app-insignia-suave-fg)",
+      "border-color": "color-mix(in srgb, var(--color-primary) 40%, transparent)",
+      "font-weight": "600",
+    },
+    ".app-etiqueta-transporte-neutra": {
+      "--badge-bg": "transparent",
+      "--badge-fg": "var(--app-text-muted)",
+      "border-color": "color-mix(in srgb, var(--color-base-content) 28%, transparent)",
+      "font-weight": "600",
+    },
+
+    /*
+      INTERRUPTOR (2026-10-13). Sustituye al `toggle` de daisyUI en filas de configuración: 36×20,
+      apagado relleno de gris con perilla blanca, encendido en primario. La FILA es un `<label>`
+      que envuelve texto y control, así que todo el renglón alterna; el foco visible va en la fila
+      (`:has(:focus-visible)`) para que se vea el renglón entero que se va a cambiar.
+    */
+    ".app-interruptor": {
+      appearance: "none",
+      position: "relative",
+      "flex-shrink": "0",
+      width: "2.25rem",
+      height: "1.25rem",
+      "border-radius": "9999px",
+      "background-color": "var(--app-interruptor-apagado)",
+      cursor: "pointer",
+      transition: "background-color 150ms ease",
+    },
+    ".app-interruptor::before": {
+      content: '""',
+      position: "absolute",
+      top: "0.125rem",
+      left: "0.125rem",
+      width: "1rem",
+      height: "1rem",
+      "border-radius": "9999px",
+      "background-color": "#ffffff",
+      "box-shadow": "0 1px 2px rgba(0, 0, 0, 0.25)",
+      transition: "transform 150ms ease",
+    },
+    ".app-interruptor:checked": {
+      "background-color": "var(--color-primary)",
+    },
+    ".app-interruptor:checked::before": {
+      transform: "translateX(1rem)",
+    },
+    ".app-interruptor:focus-visible": {
+      outline: "none",
+    },
+    ".app-interruptor:disabled": {
+      cursor: "not-allowed",
+      opacity: "0.5",
+    },
+    // Sin animación si la persona la redujo. Anidada en el selector: `addComponents` no admite
+    // un `@media` suelto en la raíz.
+    ".app-interruptor, .app-interruptor::before": {
+      "@media (prefers-reduced-motion: reduce)": {
+        transition: "none",
+      },
+    },
+    ".app-interruptor-fila": {
+      cursor: "pointer",
+    },
+    ".app-interruptor-fila:has(.app-interruptor:disabled)": {
+      cursor: "not-allowed",
+    },
+    ".app-interruptor-fila:has(.app-interruptor:focus-visible)": {
+      outline: "2px solid var(--color-primary)",
+      "outline-offset": "2px",
+    },
+
+    /*
+      ACCIONES DE LA FILA de Mis operativos (2026-10-13). Un grupo de ancho fijo, alineado a la
+      derecha, con tres casilleros siempre en el mismo sitio —principal, «+ Adicional» y «⋮»—: las
+      columnas no cambian de ancho de una fila a otra. Botones de 32 px, 13 px y seminegrita.
+      `--btn-color` y no `--btn-bg`: así el hover de daisyUI sigue oscureciendo el fondo.
+    */
+    ".app-acciones-operativo": {
+      display: "inline-flex",
+      "justify-content": "flex-end",
+      "align-items": "flex-start",
+      gap: "0.25rem",
+      width: "13.25rem",
+    },
+    ".app-acciones-operativo > .app-acciones-casillero": {
+      display: "inline-flex",
+      "justify-content": "flex-end",
+      "flex-shrink": "0",
+    },
+    ".app-accion-fila": {
+      "--size": "2rem",
+      "--btn-p": "0.625rem",
+      "--fontsize": "0.8125rem",
+      "font-weight": "600",
+      gap: "0.25rem",
+    },
+    ".app-accion-secundaria": {
+      "--btn-color": "var(--color-base-100)",
+      "--btn-fg": "var(--app-text-strong)",
+      "--btn-border": "color-mix(in srgb, var(--color-base-content) 28%, transparent)",
+      "--btn-shadow": "none",
+    },
+    ".app-accion-adicional": {
+      "--btn-color": "var(--app-insignia-suave-bg)",
+      "--btn-fg": "var(--app-insignia-suave-fg)",
+      "--btn-border": "var(--app-insignia-suave-bg)",
+      "--btn-shadow": "none",
+    },
+    ".app-accion-icono": {
+      width: "2rem",
+      "--btn-p": "0",
+    },
+
     // Ayuda bajo el encabezado de un panel y nota al pie de su tabla: secundario a 13 px.
     // Especificidad 0,2,1 A PROPÓSITO: el marcado los escribe con `text-xs` (12 px).
     ".app-data-panel-body > p.text-app-muted": {

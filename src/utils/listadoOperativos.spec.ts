@@ -19,6 +19,7 @@ import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_LISTADO,
   COLUMNAS_SESION,
+  cabeceraDeFecha,
   coincideConFiltros,
   filtrarOperativos,
   hayFiltrosActivos,
@@ -205,5 +206,30 @@ describe("columna «Transporte» (2026-10-07)", () => {
     expect(valorDeColumna(operativo({ tipoTransporte: "PROPIOS_MEDIOS" }), "transporte")).toBe(
       "Propios medios",
     );
+  });
+});
+
+describe("cabecera de un día en P-02 con varios días (2026-10-13)", () => {
+  it("dice el día de la semana, la fecha y cuántos operativos tiene", () => {
+    expect(cabeceraDeFecha("2026-10-14", 3)).toBe("Miércoles 14/10/2026 · 3 operativos");
+    expect(cabeceraDeFecha("2026-10-13", 1)).toBe("Martes 13/10/2026 · 1 operativo");
+    // El 1 de enero de 2027 es viernes: el día no depende de la zona del navegador.
+    expect(cabeceraDeFecha("2027-01-01", 2)).toBe("Viernes 01/01/2027 · 2 operativos");
+  });
+});
+
+describe("columnas de P-01 (2026-10-13)", () => {
+  it("Transporte y Observaciones se filtran, y el conductor no", () => {
+    expect(COLUMNAS_FILTRABLES).toContain("transporte");
+    expect(COLUMNAS_FILTRABLES).toContain("observaciones");
+    expect(COLUMNAS_FILTRABLES).not.toContain("conductor");
+    for (const columna of COLUMNAS_SESION) {
+      expect([...COLUMNAS_LISTADO, "transporte", "observaciones"]).toContain(columna);
+    }
+  });
+
+  it("Observaciones es la última columna de P-01 y no está en P-02", () => {
+    expect(COLUMNAS_SESION.at(-1)).toBe("observaciones");
+    expect(COLUMNAS_LISTADO).not.toContain("observaciones");
   });
 });

@@ -283,6 +283,38 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
   });
 });
 
+describe("Tipografía · acciones de la fila de Mis operativos (2026-10-13)", () => {
+  it("el grupo mide lo mismo en todas las filas y sus botones son de 32 px y 13 px", () => {
+    expect(plugin).toMatch(/"\.app-acciones-operativo":\s*\{[^}]*width: "13\.25rem"/);
+    expect(plugin).toMatch(/"\.app-accion-fila":\s*\{[^}]*"--size": "2rem"[^}]*"--fontsize": "0\.8125rem"/);
+    // «+ Adicional» con los tokens de la insignia suave, y por `--btn-color` para conservar el hover.
+    expect(plugin).toMatch(/"\.app-accion-adicional":\s*\{\s*"--btn-color": "var\(--app-insignia-suave-bg\)"/);
+    expect(plugin).toMatch(/"\.app-accion-secundaria":\s*\{\s*"--btn-color": "var\(--color-base-100\)"/);
+  });
+});
+
+describe("Tipografía · interruptor e insignia suave (2026-10-13)", () => {
+  it("el interruptor mide 36×20, apagado relleno con su token y encendido en primario", () => {
+    expect(plugin).toMatch(/"\.app-interruptor":\s*\{[^}]*width: "2\.25rem",\s*height: "1\.25rem"/);
+    expect(plugin).toMatch(/"background-color": "var\(--app-interruptor-apagado\)"/);
+    expect(plugin).toMatch(/"\.app-interruptor:checked":\s*\{\s*"background-color": "var\(--color-primary\)"/);
+    expect(plugin).toMatch(/"\.app-interruptor::before":\s*\{[^}]*"background-color": "#ffffff"/);
+    expect(plugin).toMatch(/"\.app-interruptor-fila:has\(\.app-interruptor:focus-visible\)":\s*\{\s*outline:/);
+    expect(tokenDelTema("light", "--app-interruptor-apagado")).toBe("#c9d0de");
+    expect(tokenDelTema("dark", "--app-interruptor-apagado")).not.toBe("");
+  });
+
+  it("la insignia suave es 11 px y su texto llega a 7:1 sobre su fondo, en los dos temas", () => {
+    expect(plugin).toMatch(/"\.app-insignia-suave":\s*\{[^}]*"font-size": "0\.6875rem"/);
+    for (const tema of ["light", "dark"] as const) {
+      const colores = coloresDelTema(tema);
+      const fondo = resolver(tokenDelTema(tema, "--app-insignia-suave-bg"), colores);
+      const texto = resolver(tokenDelTema(tema, "--app-insignia-suave-fg"), colores);
+      expect(contraste(texto, fondo), tema).toBeGreaterThanOrEqual(7);
+    }
+  });
+});
+
 describe("Tipografía · descripciones", () => {
   it("el subtítulo de página no tiene colores por tema: manda el token secundario", () => {
     expect(cabecera).toMatch(
