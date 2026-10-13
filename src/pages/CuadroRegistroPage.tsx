@@ -45,13 +45,16 @@ import {
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
-import TablaOperativos from "../components/cuadro/TablaOperativos.tsx";
+import PanelOperativos from "../components/cuadro/PanelOperativos.tsx";
+import AccionesOperativo, {
+  type AccionPrincipal,
+} from "../components/cuadro/AccionesOperativo.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import ModalExito from "../components/common/ModalExito.tsx";
-import Iconos from "../components/common/Iconos.tsx";
+import { useAdicionalOperativo } from "../hooks/useAdicionalOperativo.ts";
+import { useTablaOperativos } from "../hooks/useTablaOperativos.ts";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
@@ -80,19 +83,20 @@ import {
 } from "../utils/accesoOperativo.util.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import {
-  descripcionDelRetiro,
-  MS_RESALTADO,
-} from "../utils/listadoOperativos.util.ts";
-import {
   cambioDeHorario,
   codigoDeTramite,
   hayCambiosDePersonal,
 } from "../utils/edicionOperativo.util.ts";
 import { NOMBRE_DIRECCION, turnoDePrimera } from "../utils/personal.util.ts";
 import {
+  fechaDeHoy,
   fechaDeJornadaPorDefecto,
   laJornadaSeAbriraSola,
 } from "../utils/jornada.util.ts";
+import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
+
+/** Por qué una fila no se edita aquí: la ventana o el cuadro. */
+const MOTIVO_BLOQUEO = "La ventana de carga está cerrada o el cuadro fue cerrado.";
 
 /**
  * Códigos con los que el servidor rechaza a UNA PERSONA, no al operativo.
@@ -289,6 +293,12 @@ const CuadroRegistroPage = () => {
   >([]);
   const [cargandoOperativos, setCargandoOperativos] = useState(false);
   /**
+   * La tabla de abajo, la MISMA de Mis operativos (2026-10-13): filtros por columna, páginas y la
+   * fila recién registrada resaltada unos segundos en la página donde quedó.
+   */
+  const tabla = useTablaOperativos(operativosDelFormulario);
+  const { resaltar } = tabla;
+  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * UN SOLO ESTADO PARA LOS DOS MODOS DE ABRIR EL PANEL, Y NO DOS PARECIDOS.
    *
@@ -305,6 +315,12 @@ const CuadroRegistroPage = () => {
   // PATRULLA (2026-09-18): «Agregar Personal» abre el MISMO panel de aporte que el modo
   // compartido, aunque el que mira sea el registrante (que si no vería el formulario de edición).
   const [agregandoAPatrulla, setAgregandoAPatrulla] = useState(false);
+  /**
+   * «Ver detalle» y «Ver» (2026-10-13): el operativo abierto se CONSULTA, en el cajón y en solo
+   * lectura, sea propio o no. No entra al roster de la patrulla ni al cajón de aporte.
+   */
+  const [consultaId, setConsultaId] = useState<number | null>(null);
+  const enConsulta = enEdicion !== null && consultaId === enEdicion.id;
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -359,13 +375,6 @@ const CuadroRegistroPage = () => {
   /** Aviso breve tras guardar en el cajón (abajo a la derecha, desaparece solo). */
   const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
   const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
-  /** El operativo recién guardado: su fila se resalta unos segundos. */
-  const [resaltadoId, setResaltadoId] = useState<number | null>(null);
-  useEffect(() => {
-    if (resaltadoId === null) return undefined;
-    const apagar = window.setTimeout(() => setResaltadoId(null), MS_RESALTADO);
-    return () => window.clearTimeout(apagar);
-  }, [resaltadoId]);
 
   /**
    * Los últimos valores del formulario, reportados desde dentro de `<Formik>` (el
@@ -758,6 +767,20 @@ const CuadroRegistroPage = () => {
     !ventana.puedeEscribir ||
     (!puedeEscribir && !jornadaPorAbrir);
 
+  /**
+   * «+ ADICIONAL» DESDE ESTA TABLA (2026-10-13), con el mismo cajón y el mismo hook que Mis
+   * operativos. Se salta la ventana de carga (regla 11, RN-61): solo lo impide el cuadro cerrado.
+   * Al registrarlo se relee la jornada del formulario y su fila se resalta.
+   */
+  const adicional = useAdicionalOperativo({
+    ventanaAbierta: ventana.puedeEscribir,
+    alRegistrar: async (creado, aviso) => {
+      setAvisoBreve(aviso);
+      await cargarOperativosDelFormulario();
+      resaltar(creado.id);
+    },
+  });
+
   const agregarPersona = useCallback((persona: PersonaElegible) => {
     setAvisoPersonal(null);
     setPersonalAgregado((actuales) => [
@@ -1079,7 +1102,9 @@ const CuadroRegistroPage = () => {
     // no es patrulla: se edita con los generales normales, sin roster.
     enEdicion.formulario.esPatrulla &&
     !agregandoAPatrulla &&
-    accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO";
+    accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO" &&
+    // Una CONSULTA de la patrulla (2026-10-13) se abre en el cajón, en solo lectura, no en el roster.
+    !enConsulta;
 
   /** Los códigos de la patrulla en edición, cada uno con su persona y si lo puedo tocar. */
   const miembrosPatrulla = useMemo<MiembroPatrulla[]>(() => {
@@ -1314,6 +1339,9 @@ const CuadroRegistroPage = () => {
         } else {
           setOperativosDelFormulario((actuales) => [ultimo, ...actuales]);
         }
+        // La fila nueva se resalta unos segundos y la tabla va a su página —arriba, la primera—.
+        // Los filtros no se borran: si la ocultan, el aviso de registro lo dice igual.
+        resaltar(ultimo.id);
 
         // El texto del éxito dice cuántos se generaron. Con varios, nombra el PRIMER
         // identificador —los demás son consecutivos— para que se sepa de dónde arranca el lote.
@@ -1394,6 +1422,7 @@ const CuadroRegistroPage = () => {
       cargarOperativosDelFormulario,
       refrescarElegibles,
       formularioElegido,
+      resaltar,
     ],
   );
 
@@ -1412,6 +1441,7 @@ const CuadroRegistroPage = () => {
    */
   const abrirEdicion = useCallback(
     (operativo: Operativo) => {
+      setConsultaId(null);
       setAvisoPersonal(null);
       setConfirmacionPersonal(null);
       setAvisoGeneral(null);
@@ -1454,6 +1484,7 @@ const CuadroRegistroPage = () => {
    */
   const cerrarEdicion = useCallback(() => {
     setEnEdicion(null);
+    setConsultaId(null);
     setAgregandoAPatrulla(false);
     setAvisoPersonal(null);
     setConfirmacionPersonal(null);
@@ -1478,69 +1509,148 @@ const CuadroRegistroPage = () => {
     [abrirEdicion],
   );
 
-  // Acciones FUSIONADAS de la patrulla (Form 5/6). 2026-09-18. Un solo «Editar» (los generales, y
-  // SOLO el registrante) + un solo «Agregar Personal»; el «Eliminar» va por persona (más abajo).
-  const accionesDePatrulla = (grupo: Operativo[]) => {
+  /** «Ver» y «Ver detalle»: el cajón, en solo lectura, sea cual sea la fila. */
+  const abrirConsulta = useCallback(
+    (operativo: Operativo) => {
+      abrirEdicion(operativo);
+      setConsultaId(operativo.id);
+    },
+    [abrirEdicion],
+  );
+
+  const accesoDe = (operativo: Operativo) =>
+    accesoAlOperativo(operativo, user?.rolCodes ?? []);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * EL GRUPO DE ACCIONES DE UNA FILA (2026-10-13), el mismo de Mis operativos: `AccionesOperativo`.
+   *
+   * LA PROPIEDAD NO ESTÁ GARANTIZADA: la tabla trae la jornada del formulario tal como la devuelve
+   * el servidor, y el formulario 4 tiene dos departamentos que registran. Lo decide
+   * `accesoAlOperativo`, que no nombra ningún rol. Quien no puede, ve la acción apagada con su
+   * motivo (regla 6); ocultarla produciría la sorpresa de no encontrar en una fila lo que en la de
+   * al lado sí está.
+   *
+   * Con la ventana o el cuadro cerrados la fila solo se CONSULTA —«Ver» y «Eliminar» apagado—. La
+   * excepción es «+ Adicional», que se salta la ventana (regla 11) mientras el cuadro no esté
+   * cerrado.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const motivoSinAdicional = (operativo: Operativo): string | null => {
+    if (!operativo.formulario.admiteAdicionales)
+      return "Este formulario no admite operativos adicionales.";
+    if (operativo.esAdicional)
+      return "Es un operativo adicional: los adicionales no se encadenan.";
+    if (accesoDe(operativo) !== "PROPIO")
+      return "Solo el departamento que registró el operativo puede crear un adicional.";
+    if (operativo.cuadroFecha < fechaDeHoy()) return "El cuadro de esa fecha ya pasó.";
+    if (!puedeEscribir) return "El cuadro fue cerrado por la Dirección.";
+    return null;
+  };
+
+  /** El casillero «+ Adicional»: vacío en una fila de consulta, salvo que el adicional siga disponible. */
+  const casilleroAdicional = (operativo: Operativo) => {
+    const disponible = operativo.cuadroFecha >= fechaDeHoy() && puedeEscribir;
+    if (bloqueado && !disponible) return null;
+    return {
+      onClick: () => {
+        cerrarEdicion();
+        setAvisoPersonal(null);
+        adicional.abrir(operativo);
+      },
+      motivo: motivoSinAdicional(operativo),
+    };
+  };
+
+  /** «Eliminar» del menú: apagado con la ventana cerrada o en una fila de otro departamento. */
+  const eliminarDe = (operativo: Operativo) => ({
+    onClick: () => setPorRetirar(operativo),
+    motivo: bloqueado
+      ? MOTIVO_BLOQUEO
+      : motivoDeSoloLectura(accesoDe(operativo), operativo.creadoPorRol),
+  });
+
+  /** Una fila suelta (o una copia del 8). */
+  const accionesDeFila = (operativo: Operativo) => {
+    const acceso = accesoDe(operativo);
+    const principal: AccionPrincipal = bloqueado
+      ? {
+          tipo: "ver",
+          onClick: () => abrirConsulta(operativo),
+          motivo: `${MOTIVO_BLOQUEO.slice(0, -1)}: se abre en solo lectura.`,
+        }
+      : acceso === "PROPIO"
+        ? { tipo: "editar", onClick: () => abrirEdicion(operativo) }
+        : esAporte
+          ? // Quien APORTA no edita los generales: abre el cajón en «solo personal» (PER-06).
+            { tipo: "personal", onClick: () => abrirEdicion(operativo) }
+          : {
+              // De otro departamento que también registra aquí: se consulta.
+              tipo: "ver",
+              onClick: () => abrirConsulta(operativo),
+              motivo: motivoDeSoloLectura(acceso, operativo.creadoPorRol) ?? undefined,
+            };
+    return (
+      <AccionesOperativo
+        identificador={operativo.identificador}
+        principal={principal}
+        adicional={casilleroAdicional(operativo)}
+        onVerDetalle={() => abrirConsulta(operativo)}
+        eliminar={eliminarDe(operativo)}
+        procesando={procesando}
+      />
+    );
+  };
+
+  /**
+   * Una fila de PATRULLA (Form 5/6). La patrulla es UN operativo: su acción principal va una sola
+   * vez, en la cabeza —«Editar» (los generales, en el roster) para quien la registró, «Agregar
+   * Personal» para quien aporta—, y en cada fila el menú con el «Eliminar» de esa persona.
+   * 2026-09-18, con el grupo único desde el 2026-10-13.
+   */
+  const accionesDeFilaPatrulla = (
+    operativo: Operativo,
+    grupo: Operativo[],
+    esCabeza: boolean,
+  ) => {
     const cabeza = grupo[0];
-    const esRegistrante =
-      accesoAlOperativo(cabeza, user?.rolCodes ?? []) === "PROPIO";
+    const esRegistrante = accesoDe(cabeza) === "PROPIO";
     // «Agregar Personal» es el APORTE de Instrucción: solo se ofrece a quien aporta a este
     // formulario —en el Form 6, el DMIT de Instrucción—, no al dueño (DMIP), que registra a los
     // suyos al crear la patrulla. Espejo de `reglaCupoCompartido` del servidor. 2026-09-18.
     const puedeAgregarPersonal = puedeAportarA(cabeza, user?.rolCodes ?? []);
-    const motivoBloqueo = bloqueado
-      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-      : undefined;
-    return (
-      <div className="flex flex-col items-center gap-1">
-        {esRegistrante && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs"
-            onClick={() => abrirEdicion(cabeza)}
-            disabled={bloqueado || procesando}
-            title={motivoBloqueo}
-          >
-            Editar
-          </button>
-        )}
-        {puedeAgregarPersonal && (
-          <button
-            type="button"
-            className="btn btn-primary btn-xs"
-            onClick={() => abrirAgregarPatrulla(cabeza)}
-            disabled={bloqueado}
-            title={motivoBloqueo}
-          >
-            Agregar Personal
-          </button>
-        )}
-      </div>
-    );
-  };
 
-  // El «Eliminar» de cada persona de la patrulla: habilitado solo en el código propio de quien
-  // mira (PER-08); en los ajenos, apagado con su motivo (regla 6). Va junto a cada nombre.
-  const accionDePersonaPatrulla = (operativo: Operativo) => {
-    const acceso = accesoAlOperativo(operativo, user?.rolCodes ?? []);
-    const motivoAjeno = motivoDeSoloLectura(acceso, operativo.creadoPorRol);
-    const impedido = bloqueado || procesando || motivoAjeno !== null;
+    let principal: AccionPrincipal | null = null;
+    if (esCabeza) {
+      principal =
+        bloqueado || (!esRegistrante && !puedeAgregarPersonal)
+          ? {
+              tipo: "ver",
+              onClick: () => abrirConsulta(cabeza),
+              motivo: bloqueado
+                ? `${MOTIVO_BLOQUEO.slice(0, -1)}: se abre en solo lectura.`
+                : undefined,
+            }
+          : esRegistrante
+            ? { tipo: "editar", onClick: () => abrirEdicion(cabeza) }
+            : { tipo: "personal", onClick: () => abrirAgregarPatrulla(cabeza) };
+    }
+
     return (
-      <button
-        type="button"
-        className="btn btn-ghost btn-xs text-error"
-        onClick={() => setPorRetirar(operativo)}
-        disabled={impedido}
-        title={
-          motivoAjeno ??
-          (bloqueado
-            ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-            : undefined)
+      <AccionesOperativo
+        identificador={operativo.identificador}
+        principal={principal}
+        adicional={esCabeza ? casilleroAdicional(cabeza) : null}
+        onVerDetalle={() => abrirConsulta(operativo)}
+        // Quien registró la patrulla y además aporta a ella: «Agregar personal» va al menú.
+        masAcciones={
+          esCabeza && !bloqueado && esRegistrante && puedeAgregarPersonal
+            ? [{ etiqueta: "Agregar personal", onClick: () => abrirAgregarPatrulla(cabeza) }]
+            : []
         }
-      >
-        <Iconos nombre="eliminar" />
-        Eliminar
-      </button>
+        eliminar={eliminarDe(operativo)}
+        procesando={procesando}
+      />
     );
   };
 
@@ -1741,7 +1851,7 @@ const CuadroRegistroPage = () => {
         if (desdeCajon) {
           // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal.
           setAvisoBreve(`Operativo ${actualizado.identificador} actualizado`);
-          setResaltadoId(actualizado.id);
+          resaltar(actualizado.id);
         } else {
           setExito(`Operativo ${actualizado.identificador} actualizado.`);
         }
@@ -1766,6 +1876,7 @@ const CuadroRegistroPage = () => {
       cerrarEdicion,
       catalogos.catalogos?.tipoControlMultiple,
       conLiberacion,
+      resaltar,
     ],
   );
 
@@ -1843,10 +1954,12 @@ const CuadroRegistroPage = () => {
    */
   const edicionEnCajon =
     enEdicion != null &&
-    !esAporte &&
     !agregandoAPatrulla &&
-    !editandoPatrulla &&
-    accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO";
+    // La CONSULTA (2026-10-13) va siempre al cajón, en solo lectura, sea la fila propia o no.
+    (enConsulta ||
+      (!esAporte &&
+        !editandoPatrulla &&
+        accesoAlOperativo(enEdicion, user?.rolCodes ?? []) === "PROPIO"));
   // ¿Hay personal pendiente de aplicar en el cajón (alta/baja/turno en el borrador)?
   const personalSucioCajon =
     edicionEnCajon && enEdicion != null
@@ -2235,202 +2348,70 @@ const CuadroRegistroPage = () => {
         </div>
       </div>
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
-        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          {/*
-            ═══════════════════════════════════════════════════════════════════════
-            EL TÍTULO YA NO CAMBIA CON EL MODO, PORQUE LA TABLA YA NO CAMBIA.
+      {/*
+        ═══════════════════════════════════════════════════════════════════════
+        «OPERATIVOS DE ESTE FORMULARIO», CON LA TABLA DE MIS OPERATIVOS (2026-10-13).
 
-            Decía «Registrados en esta sesión» en registro y «Operativos de este
-            formulario» en aporte, y las dos frases eran literales: eran dos listas
-            distintas. Desde el 2026-09-01 por la tarde es una sola, traída del servidor
-            en los dos modos, así que la segunda frase describe también al primero.
+        El título no cambia con el modo porque la tabla tampoco: es una sola, traída del servidor
+        en registro y en aporte, con la jornada entera del formulario —incluida la de ayer por la
+        tarde y la del compañero del otro turno—. Desde hoy es el mismo `PanelOperativos` de P-02:
+        mismas columnas (sin «Formulario», con «Transporte»), filtros, páginas y acciones.
 
-            Y LA PRIMERA HABRÍA PASADO A SER FALSA. La tabla ya no recuerda lo de esta
-            sesión: trae la jornada entera del formulario, incluida la de ayer por la
-            tarde y la del compañero del otro turno. Dejar el rótulo viejo sería decirle
-            a quien mira que puede borrar sin mirar porque «todo esto lo puse yo».
-            ═══════════════════════════════════════════════════════════════════════
-          */}
-          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
-            Operativos de este formulario
-          </h2>
+        «VER LA JORNADA DEL DÍA» VA COMO ENLACE porque navega, y no se comprueba el rol: los tres
+        que llegan a P-01 son los tres que P-13 admite. Con el estilo de botón de cabecera
+        (`app-modules-panel-action`, contraste AA sobre el azul, 2026-10-05).
 
-          {/*
-            ═══════════════════════════════════════════════════════════════════════
-            LA VISIÓN GENERAL DEL DÍA, A UN CLIC. 2026-09-01.
-
-            Esta tabla trae un formulario; para ver dónde encaja lo que se está
-            registrando hace falta la rejilla completa de los nueve. P-13 se abrió ese día
-            a los tres roles departamentales justamente para esto.
-
-            VA COMO ENLACE Y NO COMO BOTÓN porque navega. Y **no se comprueba el rol**:
-            los tres que llegan a P-01 son exactamente los tres que P-13 admite desde ese
-            día, así que nadie puede ver este enlace y rebotar al pulsarlo. Repetir la
-            lista aquí sería una segunda fuente de verdad sobre permisos, que es el
-            defecto que el modo aporte ya evita leyendo `acceso` en lugar del rol.
-
-            Si algún día las dos listas se separaran, `rolesDeAdministracion.spec.ts` no
-            lo vería: lo vería el usuario, rebotando. Conviene recordarlo antes de abrir
-            P-01 a un cuarto rol.
-            ═══════════════════════════════════════════════════════════════════════
-          */}
-          <div className="flex flex-wrap items-center gap-2">
-          {/*
-            CONTRASTE AA SOBRE LA CABECERA AZUL (2026-10-05). Como `btn-ghost` heredaba un texto oscuro
-            sobre el azul y casi no se veía. `app-modules-panel-action` es el botón de cabecera del
-            sistema (borde y texto blancos, con su variante de tema oscuro), el mismo de Matriz,
-            Catálogos o Personal; queda a la derecha, junto al contador. Ancho automático: el rótulo
-            es más largo que el ancho fijo de esa clase.
-          */}
-          <Link
-            to="/home/cuadro/jornada"
-            className="btn btn-sm app-modules-panel-action"
-            style={{ width: "auto" }}
-          >
-            Ver la Jornada del Día
-          </Link>
-          {/*
-            EL CONTADOR ES DE LOS DOS MODOS desde que la lista lo es. Es además la única
-            señal de que la tabla se está releyendo: el listado no se vacía mientras llega
-            la respuesta —eso haría parpadear la tabla en cada asignación de personal—,
-            así que sin esto una recarga en curso no se distinguiría de una terminada.
-          */}
-          <span className="badge badge-ghost badge-sm">
-            {cargandoOperativos
-              ? "Cargando…"
-              : `${operativosDelFormulario.length} en la jornada`}
-          </span>
-          </div>
-        </div>
-
-        <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4">
-          {esAporte ? (
-            <TablaOperativos
-              operativos={operativosDelFormulario}
-              mensajeVacio={
-                cargandoOperativos
-                  ? "Cargando los operativos de la jornada…"
-                  : "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
-              }
-              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
-              accionesPatrulla={accionesDePatrulla}
-              accionPersona={accionDePersonaPatrulla}
-              acciones={(operativo) => (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-xs"
-                  onClick={() => abrirEdicion(operativo)}
-                  disabled={bloqueado}
-                  title={
-                    bloqueado
-                      ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                      : undefined
-                  }
-                >
-                  Agregar Personal
-                </button>
-              )}
-            />
+        EL CONTADOR ES DE LOS DOS MODOS, y es la única señal de que la tabla se está releyendo: el
+        listado no se vacía mientras llega la respuesta, para no parpadear en cada asignación.
+        ═══════════════════════════════════════════════════════════════════════
+      */}
+      <PanelOperativos
+        titulo="Operativos de este formulario"
+        cabecera={
+          <>
+            <Link
+              to="/home/cuadro/jornada"
+              className="btn btn-sm app-modules-panel-action"
+              style={{ width: "auto" }}
+            >
+              Ver la Jornada del Día
+            </Link>
+            <span className="badge badge-ghost badge-sm">
+              {cargandoOperativos
+                ? "Cargando…"
+                : `${operativosDelFormulario.length} en la jornada`}
+            </span>
+          </>
+        }
+        tabla={tabla}
+        columnas={COLUMNAS_SESION}
+        mensajeVacio={
+          cargandoOperativos ? (
+            "Cargando los operativos de la jornada…"
+          ) : tabla.filtrando ? (
+            <span className="flex flex-col items-center gap-2">
+              Ningún operativo coincide con el filtro.
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={tabla.limpiarFiltros}
+              >
+                Limpiar filtros
+              </button>
+            </span>
+          ) : esAporte ? (
+            "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
           ) : (
-            <TablaOperativos
-              operativos={operativosDelFormulario}
-              resaltadoId={resaltadoId}
-              mensajeVacio={
-                cargandoOperativos
-                  ? "Cargando los operativos de la jornada…"
-                  : "Todavía no hay operativos de este formulario en esta jornada. El primero que registre la abre."
-              }
-              // La patrulla (Form 5/6) usa acciones fusionadas; el resto, la de abajo por fila.
-              accionesPatrulla={accionesDePatrulla}
-              accionPersona={accionDePersonaPatrulla}
-              acciones={(operativo) => {
-                /*
-                  ═══════════════════════════════════════════════════════════════════
-                  CORREGIR AQUÍ MISMO, SIN IR A P-02. 2026-09-01.
-
-                  LA PROPIEDAD YA NO ESTÁ GARANTIZADA, Y ÉSE ES EL CAMBIO DE LA TARDE.
-
-                  Cuando esta tabla solo tenía lo que quien miraba acababa de registrar,
-                  todas sus filas eran suyas por construcción. Ahora trae la jornada del
-                  formulario tal como la devuelve el servidor, y el formulario 4 tiene
-                  **dos departamentos que registran** desde el 2026-08-25: el DMIP verá
-                  ahí filas del DMIT, y viceversa.
-
-                  `exigirPropiedad` compara `oper_creado_por_rol` con el rol de quien
-                  pide, así que pulsar «Editar» en una fila ajena daría un 403 que antes
-                  no existía. Se decide con `accesoAlOperativo`, que es la misma utilidad
-                  que usa P-02 y **no nombra ningún rol**: cruza `creadoPorRol` con
-                  `user.rolCodes`, que es plural desde el 19-AGO.
-
-                  LOS MISMOS BOTONES QUE P-02, A PROPÓSITO: «Editar» sin icono y
-                  «Eliminar» con tacho. Las dos tablas hacen lo mismo y deben leerse
-                  igual; inventar aquí otra disposición obligaría a aprenderla dos veces.
-                  Las dos clases están en el inventario de FASE5 §2.2 (regla 1).
-                  ═══════════════════════════════════════════════════════════════════
-                */
-                const acceso = accesoAlOperativo(operativo, user?.rolCodes ?? []);
-                const motivoAjeno = motivoDeSoloLectura(
-                  acceso,
-                  operativo.creadoPorRol,
-                );
-
-                /*
-                  QUIEN NO PUEDE, LO VE Y SABE POR QUÉ (regla 6). No se le quitan los
-                  botones: se apagan con el motivo en `title`, que es lo que ya hacen los
-                  otros dos bloqueos de esta misma pantalla. Ocultarlos produciría la
-                  sorpresa de no encontrar una acción que en la fila de al lado sí está.
-                */
-                const impedido = bloqueado || procesando || motivoAjeno !== null;
-                const motivo =
-                  motivoAjeno ??
-                  (bloqueado
-                    ? "La ventana de carga está cerrada o el cuadro fue cerrado."
-                    : undefined);
-
-                return (
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-xs"
-                      /*
-                        ABRE EL CAJÓN ÚNICO (`DrawerOperativo`, 2026-10-08), como P-02. Con la
-                        ventana o el cuadro cerrados NO se apaga: abre en SOLO LECTURA, para
-                        consultar. Una fila ajena sí se apaga, con su motivo.
-                      */
-                      onClick={() => abrirEdicion(operativo)}
-                      disabled={procesando || motivoAjeno !== null}
-                      title={
-                        motivoAjeno ??
-                        (bloqueado
-                          ? "La ventana de carga está cerrada o el cuadro fue cerrado: se abre en solo lectura."
-                          : undefined)
-                      }
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs text-error"
-                      onClick={() => setPorRetirar(operativo)}
-                      disabled={impedido}
-                      title={motivo}
-                    >
-                      {/*
-                        El icono acompaña, no sustituye (regla 13). Sin `aria-label` y sin
-                        color propio: FontAwesome ya pone `aria-hidden`, y el rojo lo pone
-                        `text-error` del botón, que el icono hereda por `currentColor`.
-                      */}
-                      <Iconos nombre="eliminar" />
-                      Eliminar
-                    </button>
-                  </div>
-                );
-              }}
-            />
-          )}
-        </div>
-      </div>
+            "Todavía no hay operativos de este formulario en esta jornada. El primero que registre la abre."
+          )
+        }
+        acciones={accionesDeFila}
+        accionesFilaPatrulla={accionesDeFilaPatrulla}
+        porRetirar={porRetirar}
+        procesando={procesando}
+        onConfirmarRetiro={() => void confirmarRetiro()}
+        onCancelarRetiro={() => setPorRetirar(null)}
+      />
 
       {/*
         PER-06. El mismo panel de P-02, en modo solo-personal: todo llega en lectura menos
@@ -2459,7 +2440,7 @@ const CuadroRegistroPage = () => {
         backend es idéntico. Cubre tanto el aporte (DMIT a un formulario compartido) como el agregar
         a una patrulla, que es lo que ya compartía esta rama.
       */}
-      {(esAporte || agregandoAPatrulla) && enEdicion && (
+      {(esAporte || agregandoAPatrulla) && enEdicion && !enConsulta && (
         <DrawerOperativo
           modo="personal"
           key={`${enEdicion.id}-personal`}
@@ -2514,7 +2495,7 @@ const CuadroRegistroPage = () => {
         <DrawerOperativo
           modo="editar"
           key={`${enEdicion.id}-editar`}
-          soloLectura={bloqueado}
+          soloLectura={bloqueado || enConsulta}
           personalPendiente={personalSucioCajon}
           horarioCambiado={cambioDeHorario(
             enEdicion.personal,
@@ -2551,7 +2532,7 @@ const CuadroRegistroPage = () => {
           onCambiarTramitePersona={cambiarTramiteEnEdicion}
           avisoPersonal={avisoPersonal}
           confirmacionPersonal={confirmacionPersonal}
-          bloqueado={bloqueado}
+          bloqueado={bloqueado || enConsulta}
           // FORM 8: EL PERSONAL NO SE TOCA en edición (identificadores ya generados); solo generales.
           personalBloqueado={catalogos.catalogos?.cantidadPorPersona ?? false}
           // El personal DIFERIDO: se aplica al «Guardar cambios».
@@ -2561,20 +2542,34 @@ const CuadroRegistroPage = () => {
         />
       )}
 
+      {/*
+        EL ADICIONAL, EN SU CAJÓN ÚNICO (2026-10-13), el mismo de Mis operativos. Se monta solo
+        mientras hay adicional, así cada apertura nace limpia; los errores del servidor quedan
+        dentro del cajón, sin cerrarlo. Hereda el formulario de la fila: sus catálogos son los del
+        formulario elegido arriba.
+      */}
+      {adicional.origen && (
+        <DrawerOperativo
+          modo="adicional"
+          key={adicional.origen.id}
+          {...adicional.cajon}
+          origen={adicional.origen}
+          catalogos={catalogos.catalogos}
+          puntos={catalogos.puntos}
+          cargandoPuntos={catalogos.cargandoPuntos}
+          onZonalesElegidas={(zonalesIds) => {
+            void catalogos.cargarPuntosDeZonales(zonalesIds);
+          }}
+          candidatos={candidatos}
+          cargandoPersonal={cargandoPersonal}
+          avisoPersonal={avisoPersonal}
+          bloqueado={!puedeEscribir}
+          ventanaCerrada={!ventana.puedeEscribir}
+        />
+      )}
+
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}
-
-      {/* Caso 2 de CU-03: la confirmación nombra el operativo, no pregunta en abstracto. */}
-      <ModalConfirmacion
-        abierto={porRetirar !== null}
-        titulo="¿Eliminar este operativo?"
-        mensaje={porRetirar ? descripcionDelRetiro(porRetirar) : ""}
-        textoSi="Sí, eliminar"
-        textoNo="Cancelar"
-        procesando={procesando}
-        onConfirmar={() => void confirmarRetiro()}
-        onCancelar={() => setPorRetirar(null)}
-      />
 
       {exito && (
         <ModalExito

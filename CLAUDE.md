@@ -168,7 +168,7 @@ src/
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
 | `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú. **Rediseñada el 2026-10-08**: ver la nota de abajo |
-| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador |
+| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13**: ver la nota de abajo |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
@@ -205,6 +205,32 @@ src/
 > ausencias con mensaje en vivo (`utils/ausencias.util.ts`), aviso de los operativos que la ausencia
 > **no** retira y estado En curso / Próxima / Pasada (las pasadas no se quitan). Contrato:
 > `transporte-backend/docs/CONTRATO-personal-rediseno.md`.
+
+> **«Catálogos del cuadro» (P-08), rediseñada el 2026-10-12.** Cabecera con el selector del
+> formulario que se configura (`SelectorFormularioCabecera`, con su color; pregunta si hay áreas sin
+> guardar), áreas en barra plegable, tres pestañas (`tabs tabs-border`) con el número de activos y
+> una barra común (buscar, Todos | Activos | Inactivos, contador, alta). Zonales en acordeón
+> (`AcordeonZonales`; las abiertas las guarda la página, abierta la primera, la búsqueda abre las
+> que coinciden). Crear y editar en un cajón (`DrawerValorCatalogo`, `ancho="xl"`) con aviso de
+> duplicado en vivo (`utils/catalogos.util.ts`, espejo del 409 del servidor). «Eliminar» llega
+> apagado con el motivo del servidor (`puedeEliminar`). Se retiraron `SelectorFormularioAdmin` y
+> `PanelPuntosEncuentro`; `TablaCatalogo` y `ModalCatalogo` se retiraron el 2026-10-13.
+> **Desde el 2026-10-13 cada formulario tiene su configuración PROPIA**: zonales, puntos, tipos e
+> instituciones son del formulario elegido, todo viaja por `/administracion/catalogos/:codigo/…`
+> y no hay copias ni «Disponible en los formularios». La zonal nueva elige su **zona de la ciudad**
+> (`zonasDisponibles`); al cambiar de formulario se recarga todo, se limpia la búsqueda y se
+> cierran los acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
+> cobertura. Contrato: `transporte-backend/docs/CONTRATO-zonal-por-formulario.md`.
+> Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
+> de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
+
+> **«Formularios del cuadro» (rediseño del 2026-10-13).** Tabla propia (`TablaFormularios`) con
+> buscador, Vigentes | Inactivos | Todos (arranca en Vigentes) y distintivos de `Insignia`; alta y
+> edición en `DrawerFormulario` (`ancho="formulario"`, cinco secciones). Número y código fijos al
+> editar; repetidos de número, código y prefijo en vivo; color repetido solo avisa; áreas en solo
+> lectura con enlace a Catálogos; política de vehículo en tres opciones (REQUERIDO y OBLIGATORIO se
+> leen «Siempre requiere vehículo» y no se reescriben si no se tocan). Reglas puras en
+> `utils/formularioAdmin.util.ts`. Contrato: `transporte-backend/docs/CONTRATO-formularios-rediseno.md`.
 
 > **QUIÉN ABRE CADA PANTALLA SE DECIDE POR PERMISO, no por rol (RBAC, 2026-09-16).** La
 > columna «Perfiles» describe los roles que HOY tienen el permiso de cada pantalla, pero el
@@ -577,7 +603,10 @@ una a la otra.
 1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
 2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
    `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
-   componente. `TablaOperativos` sirve a P-01 y P-02 mediante propiedades opcionales.
+   componente. `TablaOperativos` sirve a P-01 y P-02, y desde el 2026-10-13 las dos la montan
+   dentro de `PanelOperativos` (con `useTablaOperativos`: filtros, páginas y resaltado) y con
+   `AccionesOperativo` en cada fila; solo cambian las columnas (`COLUMNAS_SESION` / `COLUMNAS_LISTADO`).
+   El «+ Adicional» de las dos tablas es `useAdicionalOperativo` con `DrawerOperativo` en modo «adicional».
    `Table` filtra y pagina **contra el servidor**: úsalo solo donde el endpoint acepte de verdad
    esos filtros, y entonces **memoiza `findRecordsFn` con `useCallback`**.
    Para elegir **varios** valores de un catálogo usa `SelectorTokens`, no un `<select multiple>`:

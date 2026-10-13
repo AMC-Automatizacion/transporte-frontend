@@ -54,6 +54,7 @@ import CuadroRegistroPage from "../../pages/CuadroRegistroPage.tsx";
 import { OperativoService } from "../../services/operativo.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
+import { fechaDeJornadaPorDefecto } from "../../utils/jornada.util.ts";
 
 /** Lo que el formulario de captura entregaría tras rellenarlo. */
 const VALORES: ValoresOperativo = {
@@ -229,6 +230,7 @@ vi.mock("../../services/operativo.service.ts", () => ({
     asignarPersonal: vi.fn(),
     retirarPersonal: vi.fn(),
     actualizarTurnoPersonal: vi.fn(),
+    crearAdicional: vi.fn(),
   },
 }));
 vi.mock("../../services/personal.service.ts", () => ({
@@ -412,18 +414,29 @@ afterEach(() => {
 });
 
 describe("P-01 · corregir lo que se acaba de registrar", () => {
-  it("cada fila de la sesión ofrece editar y eliminar", async () => {
+  /*
+    El grupo de acciones único de Mis operativos (2026-10-13): «Editar», «+ Adicional» y «⋮», con
+    «Eliminar» dentro del menú. El formulario del fixture no admite adicionales: se apaga con motivo.
+  */
+  it("cada fila de la sesión ofrece Editar, + Adicional y el menú con Eliminar", async () => {
     await registrarUno();
     await cerrarExito();
 
-    const fila = screen.getByText("OCF-001-02-SEP-2026").closest("tr");
+    const fila = screen.getByText("OCF-001-02-SEP-2026").closest("tr") as HTMLElement;
 
-    expect(
-      within(fila as HTMLElement).getByRole("button", { name: "Editar" }),
-    ).toBeEnabled();
-    expect(
-      within(fila as HTMLElement).getByRole("button", { name: "Eliminar" }),
-    ).toBeEnabled();
+    expect(within(fila).getByRole("button", { name: "Editar" })).toBeEnabled();
+    const adicional = within(fila).getByRole("button", { name: "Adicional" });
+    expect(adicional).toHaveAttribute("aria-disabled", "true");
+    expect(adicional).toHaveAttribute(
+      "title",
+      "Este formulario no admite operativos adicionales.",
+    );
+    // «Eliminar» no está en la fila: sale del «⋮».
+    expect(within(fila).queryByRole("button", { name: "Eliminar" })).toBeNull();
+    await userEvent.click(within(fila).getByRole("button", { name: "Más acciones" }));
+    expect(screen.getByRole("button", { name: "Eliminar" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
   });
 
   /**
@@ -432,10 +445,10 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * antes, y dice por qué.
    */
   /*
-    Desde el 2026-10-08 «Editar» no se apaga con la ventana cerrada: abre el cajón en SOLO LECTURA.
-    «Eliminar» sí se apaga, con el motivo.
+    Con la ventana cerrada la fila solo se CONSULTA (2026-10-13, como Mis operativos): «Ver» abre el
+    cajón en solo lectura y «Eliminar» se apaga en el menú, con el motivo.
   */
-  it("con la ventana cerrada, «Eliminar» se apaga y «Editar» avisa de que abre en lectura", async () => {
+  it("con la ventana cerrada, la fila solo se consulta: «Ver» y «Eliminar» apagado", async () => {
     await registrarUno();
     await cerrarExito();
 
@@ -445,38 +458,41 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       screen.getByRole("button", { name: "Registrar operativo" }),
     );
 
-    await waitFor(() => {
-      const editar = screen.getAllByRole("button", { name: "Editar" })[0];
-      expect(editar).toBeEnabled();
-      expect(editar).toHaveAttribute(
-        "title",
-        expect.stringContaining("solo lectura"),
-      );
-      const eliminar = screen.getAllByRole("button", { name: "Eliminar" })[0];
-      expect(eliminar).toBeDisabled();
-      expect(eliminar).toHaveAttribute(
-        "title",
-        expect.stringContaining("ventana de carga"),
-      );
-    });
+    // Se acota a la fila: el formulario de captura tiene sus propios botones «Ver». El segundo
+    // «Registrar» devuelve el mismo operativo, así que hay dos filas iguales: basta la primera.
+    const fila = () =>
+      screen.getAllByText("OCF-001-02-SEP-2026")[0].closest("tr") as HTMLElement;
+    const ver = await waitFor(() => within(fila()).getByRole("button", { name: "Ver" }));
+    expect(ver).toBeEnabled();
+    expect(ver).toHaveAttribute("title", expect.stringContaining("solo lectura"));
+    expect(within(fila()).queryByRole("button", { name: "Editar" })).toBeNull();
+
+    await userEvent.click(within(fila()).getByRole("button", { name: "Más acciones" }));
+    const eliminar = screen.getByRole("button", { name: "Eliminar" });
+    expect(eliminar).toHaveAttribute("aria-disabled", "true");
+    expect(eliminar).toHaveAttribute("title", expect.stringContaining("ventana de carga"));
   });
 
   /**
-   * CU-03, paso 2: «el sistema solicita confirmación indicando identificador, punto,
-   * horario y formulario». No pregunta en abstracto.
+   * CU-03, paso 2: la confirmación nombra el operativo, no pregunta en abstracto. Desde el
+   * 2026-10-13 es la misma de Mis operativos: «¿Eliminar <ID>?», qué pasa, y el botón en rojo.
    */
-  it("la confirmación de la baja nombra el operativo", async () => {
+  it("la confirmación de la baja nombra el operativo y es la de Mis operativos", async () => {
     await registrarUno();
     await cerrarExito();
 
+    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
 
     // Se acota al diálogo: el identificador también está en la fila de la tabla, y
     // encontrarlo ahí no probaría que la confirmación lo nombre.
-    const dialogo = within(screen.getByRole("dialog"));
+    const dialogo = screen.getByRole("dialog", { name: "¿Eliminar OCF-001-02-SEP-2026?" });
 
-    expect(dialogo.getByText(/OCF-001-02-SEP-2026/)).toBeInTheDocument();
-    expect(dialogo.getByText(/AMC Matriz/)).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText("Se quitará del cuadro y se liberará al personal asignado."),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveClass("btn-error");
+    expect(OperativoService.retirar).not.toHaveBeenCalled();
   });
 
   it("al confirmar, retira con su versión y la fila desaparece de la sesión", async () => {
@@ -491,8 +507,11 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await registrarUno();
     await cerrarExito();
 
+    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }),
+    );
 
     await waitFor(() =>
       expect(OperativoService.retirar).toHaveBeenCalledWith(7, 1),
@@ -841,7 +860,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * otra que sí las tiene se lee como un fallo de la pantalla.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  it("la fila del otro departamento llega apagada y nombra a quién pedírselo", async () => {
+  it("la fila del otro departamento solo se consulta y nombra a quién pedírselo", async () => {
     vi.mocked(OperativoService.consultar).mockResolvedValue(
       pagina([
         operativo({ id: 9, identificador: "OCF-002-02-SEP-2026" }),
@@ -867,16 +886,18 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       expect(screen.getByText("OCF-003-02-SEP-2026")).toBeInTheDocument(),
     );
 
-    const ajena = screen.getByText("OCF-003-02-SEP-2026").closest("tr");
-    const editarAjeno = within(ajena as HTMLElement).getByRole("button", {
-      name: "Editar",
-    });
-
-    expect(editarAjeno).toBeDisabled();
-    expect(editarAjeno).toHaveAttribute(
+    const ajena = screen.getByText("OCF-003-02-SEP-2026").closest("tr") as HTMLElement;
+    // No se edita: se consulta, y el `title` dice a quién pedírselo.
+    expect(within(ajena).queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(within(ajena).getByRole("button", { name: "Ver" })).toHaveAttribute(
       "title",
       expect.stringContaining("DMIT_INSTRUCTOR"),
     );
+    await userEvent.click(within(ajena).getByRole("button", { name: "Más acciones" }));
+    const eliminarAjeno = screen.getByRole("button", { name: "Eliminar" });
+    expect(eliminarAjeno).toHaveAttribute("aria-disabled", "true");
+    expect(eliminarAjeno).toHaveAttribute("title", expect.stringContaining("DMIT_INSTRUCTOR"));
+    await userEvent.keyboard("{Escape}");
 
     // Y la propia sigue viva: lo que se apaga es la fila ajena, no la columna.
     const propia = screen.getByText("OCF-002-02-SEP-2026").closest("tr");
@@ -979,6 +1000,140 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
  * TRANSPORTE (2026-10-06, rediseño de la DAF): sin elegir nada, el registro viaja como COMPLETO y
  * no macrooperativo. Un borrador anterior a esa fecha no trae los campos y aun así se envían.
  */
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * «OPERATIVOS DE ESTE FORMULARIO» ES LA TABLA DE MIS OPERATIVOS. 2026-10-13.
+ *
+ * El mismo `PanelOperativos`: mismas columnas (sin «Formulario», con «Transporte»), filtros por
+ * columna, páginas, el grupo de acciones único y la fila recién registrada resaltada.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+describe("P-01 · la tabla única de operativos", () => {
+  /** Monta la página con la jornada que devuelve el servidor y elige el formulario 1. */
+  const abrirCon = async (datos: Operativo[]) => {
+    vi.mocked(OperativoService.consultar).mockResolvedValue(pagina(datos));
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
+    );
+    await screen.findByText(datos[0].identificador);
+  };
+
+  it("las columnas, la fila de filtros y la paginación son las de Mis operativos", async () => {
+    await abrirCon([operativo()]);
+
+    // La primera fila de la cabecera: la segunda es la de los filtros.
+    const cabecera = screen.getAllByRole("row")[0];
+    expect(
+      within(cabecera).getAllByRole("columnheader").map((th) => th.textContent?.trim()),
+    ).toEqual([
+      "Identificador",
+      "Horario",
+      "Personal",
+      "Teléfono",
+      "Zonal",
+      "Punto",
+      "Tipo de control",
+      "Transporte",
+      "Conductor",
+      "Estado",
+      "Observaciones",
+      "Acciones",
+    ]);
+    expect(screen.getByLabelText("Filtrar por punto")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filtrar por observaciones")).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–1 de 1 operativos");
+    // El grupo de acciones, con su ancho fijo.
+    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass(
+      "app-acciones-operativo",
+    );
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("w-[13.75rem]");
+  });
+
+  it("el filtro de una columna recorta la tabla, sin distinguir tildes ni mayúsculas", async () => {
+    await abrirCon([
+      operativo(),
+      operativo({
+        id: 8,
+        identificador: "OCF-002-02-SEP-2026",
+        puntoEncuentro: { id: 2, nombre: "Parque El Ejido" },
+      } as Partial<Operativo>),
+    ]);
+
+    await userEvent.type(screen.getByLabelText("Filtrar por punto"), "ejido");
+
+    expect(screen.queryByText("OCF-001-02-SEP-2026")).toBeNull();
+    expect(screen.getByText("OCF-002-02-SEP-2026")).toBeInTheDocument();
+  });
+
+  it("al registrar, la fila nueva aparece arriba, resaltada y en la primera página", async () => {
+    // Doce operativos ya en la jornada: la tabla tiene dos páginas de diez.
+    const previos = Array.from({ length: 12 }, (_, indice) =>
+      operativo({
+        id: 100 + indice,
+        identificador: `OCF-${String(110 - indice).padStart(3, "0")}-02-SEP-2026`,
+      }),
+    );
+    await abrirCon(previos);
+    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 11–12 de 12 operativos");
+
+    vi.mocked(OperativoService.registrar).mockResolvedValue(
+      operativo({ id: 7, identificador: "OCF-111-02-SEP-2026" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await cerrarExito();
+
+    const fila = (await screen.findByText("OCF-111-02-SEP-2026")).closest("tr");
+    expect(fila).toHaveAttribute("data-resaltado", "true");
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–10 de 13 operativos");
+    // Es la primera fila de datos.
+    expect(screen.getAllByRole("row")[2]).toBe(fila);
+  });
+
+  it("«+ Adicional» abre el cajón del adicional, el mismo de Mis operativos", async () => {
+    await abrirCon([
+      operativo({
+        cuadroFecha: fechaDeJornadaPorDefecto(),
+        formulario: {
+          codigo: "OCF",
+          numero: 1,
+          nombre: "Operativos de Control Fijos",
+          colorFondo: "#1b77bb",
+          admiteAdicionales: true,
+          politicaVehiculo: "CONDICIONAL",
+          roles: [{ rol: "DMIP_OPERATIVOS", acceso: "ESCRITURA" }],
+        } as Operativo["formulario"],
+      } as Partial<Operativo>),
+    ]);
+
+    const adicional = screen.getByRole("button", { name: "Adicional" });
+    expect(adicional).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(adicional);
+
+    const cajon = await screen.findByRole("dialog");
+    expect(within(cajon).getByText("Operativo adicional")).toBeInTheDocument();
+    expect(
+      within(cajon).getAllByRole("button", { name: "Registrar adicional" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("«Ver detalle» abre el cajón en solo lectura aunque la fila admita edición", async () => {
+    await abrirCon([operativo()]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
+
+    const cajon = await screen.findByRole("dialog");
+    expect(within(cajon).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(cajon).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+  });
+});
+
 describe("el tipo de transporte al registrar", () => {
   it("por defecto viaja COMPLETO y sin macrooperativo", async () => {
     await registrarUno();

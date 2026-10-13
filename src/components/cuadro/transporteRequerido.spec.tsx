@@ -61,6 +61,30 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
   }) as Operativo;
 
 describe("«Operativos de este formulario» · columna Transporte", () => {
+  /*
+    UNA SOLA ETIQUETA CON BORDE (2026-10-13): los cuatro tipos que piden vehículo van iguales —azul
+    claro con borde— y se distinguen por la palabra; Propios medios, gris con borde. Antes eran tres
+    rellenos sólidos distintos y uno con borde.
+  */
+  it("las etiquetas de transporte son uniformes: una forma, la palabra dentro", () => {
+    render(
+      <TablaOperativos
+        operativos={[
+          operativo({ id: 1, identificador: "A-1", tipoTransporte: "COMPLETO" }),
+          operativo({ id: 2, identificador: "A-2", tipoTransporte: "SOLO_INICIO" }),
+          operativo({ id: 3, identificador: "A-3", tipoTransporte: "SOLO_FIN" }),
+          operativo({ id: 4, identificador: "A-4", tipoTransporte: "INICIO_Y_FIN" }),
+        ]}
+      />,
+    );
+
+    for (const nombre of ["Completo", "Solo dejar", "Solo retirar", "Dejar y retirar"]) {
+      const etiqueta = screen.getByText(nombre);
+      expect(etiqueta).toHaveClass("badge", "app-etiqueta-transporte");
+      expect(etiqueta.className).not.toMatch(/badge-(primary|info|accent|ghost|outline)/);
+    }
+  });
+
   it("pinta la etiqueta del tipo, con «· Exclusivo» y su explicación en el tooltip", () => {
     render(
       <TablaOperativos
@@ -77,10 +101,12 @@ describe("«Operativos de este formulario» · columna Transporte", () => {
     );
   });
 
-  it("Propios medios va en estilo neutro", () => {
+  it("Propios medios va en estilo neutro, gris con borde", () => {
     render(<TablaOperativos operativos={[operativo({ tipoTransporte: "PROPIOS_MEDIOS" })]} />);
 
-    const etiqueta = screen.getByText("Propios medios", { selector: ".badge-ghost" });
+    const etiqueta = screen.getByText("Propios medios", {
+      selector: ".app-etiqueta-transporte-neutra",
+    });
     expect(etiqueta).toHaveAttribute(
       "title",
       "No se solicita vehículo a la DAF. Si necesita transporte, elija otra opción.",

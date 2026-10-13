@@ -16,7 +16,12 @@
  * GENÉRICOS a propósito —sin horas ni lugares—: describen qué se pide a la DAF, no un caso.
  *
  * La etiqueta de color siempre lleva el nombre dentro (regla 6): el color acompaña, no informa solo.
- * Propios medios va en estilo NEUTRO (`badge-ghost`): no pide vehículo, y de un vistazo se distingue.
+ *
+ * UNA SOLA ETIQUETA, CON BORDE (2026-10-13). Antes eran tres rellenos distintos (`badge-primary`,
+ * `-info`, `-accent`) y uno con borde, mezclados con texto plano. Ahora las cuatro que piden
+ * vehículo van iguales —azul claro con borde (`app-etiqueta-transporte`)— y se distinguen por la
+ * palabra; Propios medios va en gris con borde (`app-etiqueta-transporte-neutra`): no pide
+ * vehículo, y de un vistazo se distingue.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -30,39 +35,42 @@ export interface OpcionTransporte {
   claseEtiqueta: string;
 }
 
+/** La etiqueta de los tipos que piden vehículo a la DAF. */
+const CLASE_PIDE_VEHICULO = "app-etiqueta-transporte";
+
 /** Las cinco opciones, en el orden en que se ofrecen. */
 export const OPCIONES_TRANSPORTE: readonly OpcionTransporte[] = [
   {
     valor: "COMPLETO",
     nombre: "Completo",
     descripcion: "El vehículo se queda con el equipo durante todo el operativo.",
-    claseEtiqueta: "badge-primary",
+    claseEtiqueta: CLASE_PIDE_VEHICULO,
   },
   {
     valor: "SOLO_INICIO",
     nombre: "Solo dejar",
     descripcion:
       "Se deja al equipo en el punto de encuentro al inicio del operativo; regresa por su cuenta.",
-    claseEtiqueta: "badge-info",
+    claseEtiqueta: CLASE_PIDE_VEHICULO,
   },
   {
     valor: "SOLO_FIN",
     nombre: "Solo retirar",
     descripcion: "Se recoge al equipo al terminar el operativo; llega por su cuenta.",
-    claseEtiqueta: "badge-accent",
+    claseEtiqueta: CLASE_PIDE_VEHICULO,
   },
   {
     valor: "INICIO_Y_FIN",
     nombre: "Dejar y retirar",
     descripcion:
       "Se deja al equipo al inicio y se recoge al terminar; entre medio el conductor queda libre.",
-    claseEtiqueta: "badge-primary badge-outline",
+    claseEtiqueta: CLASE_PIDE_VEHICULO,
   },
   {
     valor: "PROPIOS_MEDIOS",
     nombre: "Propios medios",
     descripcion: "No se solicita vehículo a la DAF. Si necesita transporte, elija otra opción.",
-    claseEtiqueta: "badge-ghost",
+    claseEtiqueta: "app-etiqueta-transporte-neutra",
   },
 ];
 
