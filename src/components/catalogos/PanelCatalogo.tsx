@@ -11,8 +11,8 @@
  * SE EXTRAJO AL DEJAR DE SER TRES TABLAS IGUALES.
  *
  * Los puntos de encuentro dejaron de listarse como los otros dos catálogos —tienen una
- * segunda coordenada, la zonal, y se leen agrupados por ella—, así que `TablaCatalogo` ya
- * no puede servirlos. Lo que **sí** siguen compartiendo los tres es el marco: el panel, el
+ * segunda coordenada, la zonal, y se leen agrupados por ella—, así que la tabla común (la antigua
+ * `TablaCatalogo`, retirada el 2026-10-13) ya no podía servirlos. Lo que **sí** siguen compartiendo los tres es el marco: el panel, el
  * título, el recuento de vigentes y el botón de alta.
  *
  * Eso es lo que vive aquí, para que la división de arriba no traiga de vuelta el hallazgo
