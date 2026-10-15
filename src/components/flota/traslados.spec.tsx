@@ -55,7 +55,8 @@ describe("Traslados entre zonales", () => {
     await screen.findByText(/misma zonal 10 min/);
 
     const guardar = screen.getByRole("button", { name: "Guardar cambios" });
-    expect(guardar).toBeDisabled();
+    // Apagado con aria-disabled (estándar de botones): el motivo se puede leer.
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
 
     await usuario.clear(celda("Calderón", "Quitumbe"));
     await usuario.type(celda("Quitumbe", "Calderón"), "50");
@@ -88,7 +89,7 @@ describe("Traslados entre zonales", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Guardar cambios" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(TrasladosService.guardar).not.toHaveBeenCalled();
   });
 
@@ -122,7 +123,7 @@ describe("Traslados entre zonales", () => {
     await usuario.type(celda("Quitumbe", "Calderón"), "5");
     await usuario.click(screen.getByRole("button", { name: "Restablecer todo a la regla general" }));
     expect(celda("Quitumbe", "Calderón")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Restablecer todo a la regla general" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restablecer todo a la regla general" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("DMQ (todo el distrito) no entra en la matriz ni en el aviso de zonales sin sector", async () => {

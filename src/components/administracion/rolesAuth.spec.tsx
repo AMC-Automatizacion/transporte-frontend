@@ -153,7 +153,7 @@ describe("Roles de Auth central", () => {
         />,
       );
 
-      expect(screen.queryByRole("button", { name: "Retirar" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Retirar/ })).toBeNull();
     });
   });
 
@@ -184,7 +184,7 @@ describe("Roles de Auth central", () => {
         />,
       );
 
-      expect(screen.getByLabelText("Identificador en Auth")).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Identificador en Auth/)).toBeInTheDocument();
     });
 
     it("muestra el rechazo del servidor tal cual", () => {
@@ -253,7 +253,7 @@ describe("Roles de Auth central", () => {
 
       render(<AdminRolesAuthPage />);
 
-      await userEvent.click(await screen.findByRole("button", { name: "Retirar" }));
+      await userEvent.click(await screen.findByRole("button", { name: /^Retirar/ }));
       await userEvent.click(await screen.findByRole("button", { name: /Sí|Confirmar|Aceptar/ }));
 
       await waitFor(() =>

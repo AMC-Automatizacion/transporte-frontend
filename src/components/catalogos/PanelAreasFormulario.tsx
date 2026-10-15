@@ -28,6 +28,7 @@
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
@@ -124,10 +125,10 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
             Cambios sin guardar
           </span>
         )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm text-primary"
-          aria-expanded={desplegado}
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          expandido={desplegado}
           aria-controls={idCuerpo}
           onClick={() => setDesplegado((antes) => !antes)}
         >
@@ -137,7 +138,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
           >
             <Iconos nombre="desplegar" />
           </span>
-        </button>
+        </Boton>
       </div>
 
       {desplegado && (
@@ -160,6 +161,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
                   aria-pressed={marcada}
                   disabled={ocupado}
                   onClick={() => alternar(area)}
+                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                   className={`btn btn-sm rounded-full ${
                     marcada ? "btn-outline btn-primary" : "btn-ghost border-dashed border-base-300"
                   }`}
@@ -175,14 +177,23 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
               );
             })}
 
-            <button
-              type="button"
-              className="btn btn-primary btn-sm ml-auto"
-              disabled={ocupado || !hayCambios || elegidas.length === 0}
+            <Boton
+              variante="primario"
+              tamano="sm"
+              className="ml-auto"
+              cargando={procesando}
+              deshabilitado={ocupado}
+              motivoDeshabilitado={
+                elegidas.length === 0
+                  ? "Elija al menos un área."
+                  : !hayCambios
+                    ? "Sin cambios."
+                    : null
+              }
               onClick={() => onGuardar(elegidas)}
             >
               {procesando ? "Guardando…" : "Guardar áreas"}
-            </button>
+            </Boton>
           </div>
 
           {/* El estado se lee sin color: un botón apagado sin explicación es lo que se evita. */}

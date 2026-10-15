@@ -10,8 +10,8 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * CONTROLADO Y SIN FORMIK. Quien lo monta guarda los valores y decide qué error se ve (solo tras
- * intentar guardar, salvo la cédula repetida, que se dice en vivo). Así el cajón y el modal de
- * «Planificar el día» muestran exactamente los mismos campos con las mismas reglas.
+ * intentar guardar, salvo la cédula repetida, que se dice en vivo). Así «Flota y garajes» y
+ * «Planificar el día» (el mismo `DrawerConductor`) muestran exactamente los mismos campos con las mismas reglas.
  *
  * LA CÉDULA NO SE EDITA: es la llave natural del conductor. Al editar se lee y se copia, pero no
  * se cambia (🔒), como el número y el código en «Formularios del cuadro».
@@ -28,8 +28,9 @@
 import type { FC, ReactNode } from "react";
 
 import ConstructorPatron from "./ConstructorPatron.tsx";
-import { CampoCajon, SeccionCajon } from "./PiezasCajonFlota.tsx";
+import { CampoCajon } from "./PiezasCajonFlota.tsx";
 import Iconos from "../common/Iconos.tsx";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type { Vehiculo } from "../../interfaces/Transporte.ts";
 import { descripcionVisible, normalizarPlaca } from "../../utils/flota.util.ts";
 import {
@@ -100,11 +101,8 @@ const CamposConductor: FC<CamposConductorProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <SeccionCajon
-        titulo="Datos personales"
-        primera
-      >
+    <div className="flex flex-col gap-4">
+      <SeccionDrawer titulo="Datos personales" rejilla={false}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CampoCajon
             id={id("cedula")}
@@ -163,9 +161,9 @@ const CamposConductor: FC<CamposConductorProps> = ({
             onChange={(evento) => cambiar("nombreCompleto", evento.target.value.toUpperCase())}
           />
         </CampoCajon>
-      </SeccionCajon>
+      </SeccionDrawer>
 
-      <SeccionCajon titulo="Vehículo y licencia">
+      <SeccionDrawer titulo="Vehículo y licencia" rejilla={false}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CampoCajon
             id={id("vehiculoHabitualId")}
@@ -220,9 +218,9 @@ const CamposConductor: FC<CamposConductorProps> = ({
             </select>
           </CampoCajon>
         </div>
-      </SeccionCajon>
+      </SeccionDrawer>
 
-      <SeccionCajon titulo="Asignación">
+      <SeccionDrawer titulo="Asignación" rejilla={false}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CampoCajon
             id={id("sector")}
@@ -281,18 +279,18 @@ const CamposConductor: FC<CamposConductorProps> = ({
             <span>⚠ {AVISO_SIN_CONTRATO}</span>
           </div>
         )}
-      </SeccionCajon>
+      </SeccionDrawer>
 
-      <SeccionCajon titulo="Patrón de rotación">
+      <SeccionDrawer titulo="Patrón de rotación" rejilla={false}>
         <ConstructorPatron
           id={id("patronRotacion")}
           patron={valores.patronRotacion}
           onCambiar={(patron) => cambiar("patronRotacion", patron)}
           error={errorDe("patronRotacion")}
         />
-      </SeccionCajon>
+      </SeccionDrawer>
 
-      <SeccionCajon titulo="Parqueadero">
+      <SeccionDrawer titulo="Parqueadero" rejilla={false}>
         <label
           htmlFor={id("parqueaderoAutorizado")}
           className="app-interruptor-fila flex items-start justify-between gap-4 rounded-lg border border-base-300 px-3 py-2"
@@ -369,7 +367,7 @@ const CamposConductor: FC<CamposConductorProps> = ({
             </CampoCajon>
           </div>
         )}
-      </SeccionCajon>
+      </SeccionDrawer>
     </div>
   );
 };

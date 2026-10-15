@@ -26,18 +26,26 @@
  *
  * LA FECHA DE LA CABECERA ES SOLO PARA MIRAR. Decide qué placas se muestran como paradas
  * *ese* día; no acota lo que se puede registrar, que son fechas futuras casi siempre.
+ *
+ * CAJONES ESTÁNDAR (2026-10-15). «Ver paradas» y la captura de una parada eran modales; ahora son
+ * `DrawerLateral` `lg`, y UNO A LA VEZ (D7): «Registrar parada» REEMPLAZA al cajón de paradas y,
+ * al cerrarse —guarde o no—, vuelve a él. Tras guardar: aviso breve y la fila del vehículo
+ * resaltada (antes, `ModalExito`).
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import MarcoModal from "../components/common/MarcoModal.tsx";
+import Boton from "../components/common/Boton.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import DrawerLateral from "../components/common/DrawerLateral.tsx";
+import Paginacion from "../components/common/Paginacion.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
-import ModalMantenimiento, {
+import DrawerMantenimiento, {
   type ValoresMantenimiento,
-} from "../components/flota/ModalMantenimiento.tsx";
+} from "../components/flota/DrawerMantenimiento.tsx";
 import SemanaMantenimiento from "../components/flota/SemanaMantenimiento.tsx";
 import { useFechaDaf } from "../context/FechaDafContext.tsx";
+import { usePaginaLocal } from "../hooks/usePaginaLocal.ts";
 import type {
   EstadoMantenimiento,
   MantenimientoVehiculo,
@@ -49,6 +57,9 @@ import { TransporteService } from "../services/transporte.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { normalizar } from "../utils/texto.util.ts";
 import { ANTETITULO_DAF } from "../utils/daf.util.ts";
+
+/** Cuánto dura resaltada la fila del vehículo tras guardar. */
+const MS_RESALTADO = 4000;
 
 /** El estado de la cita en palabras (regla 6). */
 const NOMBRE_ESTADO: Record<EstadoMantenimiento, string> = {
@@ -114,7 +125,17 @@ const MantenimientoFlotaPage = () => {
   const [porRetirar, setPorRetirar] = useState<MantenimientoVehiculo | null>(
     null,
   );
-  const [exito, setExito] = useState<string | null>(null);
+  /** El aviso breve tras guardar o eliminar, y la fila del vehículo resaltada. */
+  const [hecho, setHecho] = useState<string | null>(null);
+  const [resaltado, setResaltado] = useState<number | null>(null);
+  const terminarAviso = useCallback(() => setHecho(null), []);
+
+  // El resaltado se apaga solo.
+  useEffect(() => {
+    if (resaltado === null) return undefined;
+    const espera = window.setTimeout(() => setResaltado(null), MS_RESALTADO);
+    return () => window.clearTimeout(espera);
+  }, [resaltado]);
 
   const cargarFlota = useCallback(async () => {
     setCargando(true);
@@ -169,6 +190,9 @@ const MantenimientoFlotaPage = () => {
     );
   }, [vehiculos, busqueda]);
 
+  // 10 por página (D5); el vehículo elegido no cambia de página.
+  const paginaFlota = usePaginaLocal(coincidentes, resaltado, (vehiculo) => vehiculo.id);
+
   const registrar = useCallback(
     async (valores: ValoresMantenimiento) => {
       const vehiculo =
@@ -195,9 +219,10 @@ const MantenimientoFlotaPage = () => {
 
         setRegistrando(false);
         setProgramando(false);
-        setExito(
+        setHecho(
           `${vehiculo.placa} queda parada del ${valores.desde} al ${valores.hasta}. No se podrá asignar en esas fechas.`,
         );
+        setResaltado(vehiculo.id);
         if (elegido?.id === vehiculo.id) await cargarParadas(vehiculo.id);
         await cargarFlota();
         setVersion((v) => v + 1);
@@ -241,7 +266,7 @@ const MantenimientoFlotaPage = () => {
     try {
       await TransporteService.retirarMantenimiento(elegido.id, porRetirar.id);
       setPorRetirar(null);
-      setExito(`La parada de ${elegido.placa} se retiró.`);
+      setHecho(`La parada de ${elegido.placa} se eliminó.`);
       await cargarParadas(elegido.id);
       await cargarFlota();
       setVersion((v) => v + 1);
@@ -291,11 +316,11 @@ const MantenimientoFlotaPage = () => {
             />
           </div>
           {/* La acción principal (2026-10-06): antes había que buscar la placa y «Ver paradas». */}
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={vehiculos.length === 0}
-            title={vehiculos.length === 0 ? "No hay vehículos en la flota" : undefined}
+          <Boton
+            variante="primario"
+            tamano="md"
+            icono="mantenimiento"
+            motivoDeshabilitado={vehiculos.length === 0 ? "No hay vehículos en la flota" : null}
             onClick={() => {
               setAvisoModal(null);
               setVehiculoAProgramar(undefined);
@@ -303,7 +328,7 @@ const MantenimientoFlotaPage = () => {
             }}
           >
             Programar mantenimiento
-          </button>
+          </Boton>
         </div>
       </header>
 
@@ -347,7 +372,9 @@ const MantenimientoFlotaPage = () => {
                   <th scope="col">Placa</th>
                   <th scope="col">Descripción</th>
                   <th scope="col">Estado ese día</th>
-                  <th scope="col">Acción</th>
+                  <th scope="col" className="text-right">
+                    Acciones
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -365,11 +392,15 @@ const MantenimientoFlotaPage = () => {
                     </td>
                   </tr>
                 ) : (
-                  coincidentes.map((vehiculo) => (
+                  paginaFlota.filas.map((vehiculo) => (
                     <tr
                       key={vehiculo.id}
                       className={
-                        vehiculo.id === elegido?.id ? "bg-primary/5" : undefined
+                        vehiculo.id === resaltado
+                          ? "bg-success/10"
+                          : vehiculo.id === elegido?.id
+                            ? "bg-primary/5"
+                            : undefined
                       }
                     >
                       <td className="px-2 py-1 align-top font-mono font-semibold">
@@ -389,10 +420,11 @@ const MantenimientoFlotaPage = () => {
                         )}
                       </td>
                       <td className="px-2 py-1 align-top">
-                        <div className="flex flex-wrap gap-1">
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-xs"
+                        <div className="flex flex-nowrap justify-end gap-1.5">
+                          <Boton
+                            variante="acento"
+                            tamano="sm"
+                            icono="mantenimiento"
                             aria-label={`Programar mantenimiento de ${vehiculo.placa}`}
                             onClick={() => {
                               setAvisoModal(null);
@@ -401,14 +433,10 @@ const MantenimientoFlotaPage = () => {
                             }}
                           >
                             Programar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
-                            onClick={() => elegir(vehiculo)}
-                          >
+                          </Boton>
+                          <Boton tamano="sm" onClick={() => elegir(vehiculo)}>
                             Ver paradas
-                          </button>
+                          </Boton>
                         </div>
                       </td>
                     </tr>
@@ -417,30 +445,39 @@ const MantenimientoFlotaPage = () => {
               </tbody>
             </table>
           </div>
+          <Paginacion
+            page={paginaFlota.pagina}
+            pageSize={paginaFlota.tamano}
+            total={paginaFlota.total}
+            onPage={paginaFlota.irA}
+            etiqueta="vehículos"
+          />
         </div>
       </div>
 
       {elegido && (
-        <MarcoModal
-          abierto
-          etiqueta={`Paradas de ${elegido.placa}`}
-          ancho="2xl"
+        <DrawerLateral
+          abierto={!registrando}
+          ancho="lg"
+          modo="lectura"
           titulo={`Paradas de ${elegido.placa}`}
-          antetitulo="Mantenimiento"
-          onCerrar={guardando ? undefined : () => setElegido(null)}
+          subtitulo={elegido.descripcion || "Paradas de taller registradas"}
+          guardando={guardando}
+          onCerrar={() => setElegido(null)}
         >
           <div className="flex flex-col gap-3">
             <div className="flex justify-end">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
+              <Boton
+                variante="acento"
+                tamano="md"
+                icono="agregar"
                 onClick={() => {
                   setAvisoModal(null);
                   setRegistrando(true);
                 }}
               >
                 Registrar parada
-              </button>
+              </Boton>
             </div>
 
             <div className="overflow-x-auto">
@@ -453,7 +490,9 @@ const MantenimientoFlotaPage = () => {
                     <th scope="col">Hora</th>
                     <th scope="col">Motivo</th>
                     <th scope="col">Estado</th>
-                    <th scope="col">Acción</th>
+                    <th scope="col" className="text-right">
+                      Acciones
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -488,26 +527,28 @@ const MantenimientoFlotaPage = () => {
                           </span>
                         </td>
                         <td className="px-2 py-1 align-top">
-                          <div className="flex flex-wrap gap-1">
-                          {TRANSICIONES[parada.estado ?? "PROGRAMADO"].map((t) => (
-                            <button
-                              key={t.a}
-                              type="button"
-                              className="btn btn-ghost btn-xs"
-                              onClick={() => void cambiarEstado(parada, t.a)}
-                              disabled={guardando}
+                          <div className="flex flex-nowrap justify-end gap-1.5">
+                            {TRANSICIONES[parada.estado ?? "PROGRAMADO"].map((t) => (
+                              <Boton
+                                key={t.a}
+                                tamano="sm"
+                                onClick={() => void cambiarEstado(parada, t.a)}
+                                deshabilitado={guardando}
+                              >
+                                {t.texto}
+                              </Boton>
+                            ))}
+                            {/* Borra la fila (`t_disponibilidad` no tiene baja lógica): Eliminar. */}
+                            <Boton
+                              variante="peligroTexto"
+                              tamano="sm"
+                              icono="eliminar"
+                              onClick={() => setPorRetirar(parada)}
+                              deshabilitado={guardando}
+                              aria-label={`Eliminar la parada del ${parada.desde} al ${parada.hasta}`}
                             >
-                              {t.texto}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
-                            onClick={() => setPorRetirar(parada)}
-                            disabled={guardando}
-                          >
-                            Retirar
-                          </button>
+                              Eliminar
+                            </Boton>
                           </div>
                         </td>
                       </tr>
@@ -517,10 +558,10 @@ const MantenimientoFlotaPage = () => {
               </table>
             </div>
           </div>
-        </MarcoModal>
+        </DrawerLateral>
       )}
 
-      <ModalMantenimiento
+      <DrawerMantenimiento
         abierto={registrando || programando}
         vehiculo={programando ? null : elegido}
         vehiculos={programando ? vehiculos : undefined}
@@ -538,26 +579,22 @@ const MantenimientoFlotaPage = () => {
       />
 
       <ModalConfirmacion
+        peligro
+        irreversible
         abierto={porRetirar !== null}
-        titulo="¿Retirar la parada?"
+        titulo="¿Eliminar la parada?"
         mensaje={
           porRetirar
             ? `La parada del ${porRetirar.desde} al ${porRetirar.hasta} se eliminará y el vehículo volverá a ofrecerse en esas fechas.`
             : ""
         }
-        textoSi="Sí, retirar"
+        textoSi="Sí, eliminar"
         procesando={guardando}
         onConfirmar={() => void retirar()}
         onCancelar={() => setPorRetirar(null)}
       />
 
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
+      <AvisoEfimero key={hecho ?? ""} mensaje={hecho} onTerminar={terminarAviso} />
     </section>
   );
 };

@@ -8,21 +8,6 @@
   color: var(--app-shell-chrome-fg) !important;
 }
 
-[data-theme="dark"] .app-modules-panel-action {
-  border-color: rgba(143, 161, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-  color: var(--app-shell-chrome-fg) !important;
-  box-shadow: none !important;
-}
-
-[data-theme="dark"] .app-modules-panel-action:hover,
-[data-theme="dark"] .app-modules-panel-action:focus,
-[data-theme="dark"] .app-modules-panel-action:focus-visible {
-  border-color: rgba(114, 185, 231, 0.2) !important;
-  background: rgba(114, 185, 231, 0.08) !important;
-  color: var(--app-shell-chrome-fg) !important;
-}
-
 [data-theme="dark"] .app-modules-row-action {
   color: #72b9e7 !important;
 }

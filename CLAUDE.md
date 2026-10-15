@@ -68,10 +68,9 @@ prueba que solo repita el marcado no aporta nada.
 src/
 ├── api/           httpClient · correlationId
 ├── components/
-│   ├── common/    Table, Alert, Loading, ModalConfirmacion, ModalExito, Paginacion…
+│   ├── common/    Boton, AccionesFila, DrawerLateral, SeccionDrawer, CampoDrawer, Alert, Loading, ModalConfirmacion, AvisoEfimero, Paginacion…
 │   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
 │   │               SelectorTokens: elegir varios de un catálogo, con teclado
-│   ├── tabla/     Table, FilterByColumn, RowActions
 │   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
 │   └── cuadro/    Componentes del módulo
 ├── config/        routes · navigation · env · usuariosPrueba · validationSchemas
@@ -181,7 +180,7 @@ src/
 > mostraba a la vez lista de chequeo, cinco indicadores, cuatro controles, dos paneles y la línea de
 > tiempo. Ahora un `Stepper` navegable (`common/Stepper.tsx` con `onIr`) y UNA acción por paso,
 > en `components/transporte/planificar/`: **1 Preparar** (requisitos del servidor con su acción;
-> vehículos que salen con «Confirmar/Corregir»; ficha del conductor en modal, `ModalConductor`),
+> vehículos que salen con «Confirmar/Corregir»; ficha del conductor en el mismo cajón de Flota, `CompletarConductor` → `DrawerConductor`),
 > **2 Asignar** (barra `progress`, «Asignar automáticamente» = optimizador sobre los pendientes,
 > «Opciones (n)» en `dropdown`, sugerencia de libres por SIMULACIÓN, columna «Sin conductor»,
 > línea de tiempo `linea/LineaConductores.tsx` con los avisos como chips, o tabla; diálogo
@@ -221,7 +220,7 @@ src/
 > guardar), áreas en barra plegable, tres pestañas (`tabs tabs-border`) con el número de activos y
 > una barra común (buscar, Todos | Activos | Inactivos, contador, alta). Zonales en acordeón
 > (`AcordeonZonales`; las abiertas las guarda la página, abierta la primera, la búsqueda abre las
-> que coinciden). Crear y editar en un cajón (`DrawerValorCatalogo`, `ancho="xl"`) con aviso de
+> que coinciden). Crear y editar en un cajón (`DrawerValorCatalogo`, `ancho="md"` desde el cajón estándar) con aviso de
 > duplicado en vivo (`utils/catalogos.util.ts`, espejo del 409 del servidor). «Eliminar» llega
 > apagado con el motivo del servidor (`puedeEliminar`). Se retiraron `SelectorFormularioAdmin` y
 > `PanelPuntosEncuentro`; `TablaCatalogo` y `ModalCatalogo` se retiraron el 2026-10-13.
@@ -245,13 +244,13 @@ src/
 > conductor habitual», «⚠ Sin vehículo», «⚠ Sin contrato», «⚠ Sin zonal: no se sugerirá»; patrón en
 > fichas de la paleta de «Turnos del mes» (`utils/paletaTurnos.util.ts`). Acciones con `AccionesFila`
 > (Editar + ⋮ con Dar de baja / Reactivar). Alta y edición en `DrawerVehiculo`, `DrawerConductor` y
-> `DrawerGaraje` (`ancho="formulario"`, pie con estado, errores tras intentar guardar, repetidos de
-> placa —sin guion—, cédula y nombre en vivo, `useDescartarCambios`); el patrón se arma con
+> `DrawerGaraje` (`ancho="md"` (conductor `lg`) desde el cajón estándar, pie con estado, errores tras intentar guardar, repetidos de
+> placa —sin guion—, cédula y nombre en vivo, descarte del cajón estándar); el patrón se arma con
 > `ConstructorPatron`. La placa AAA-999/AAA-9999 se exige solo al crear o cambiarla (D4). La baja
 > pregunta antes `impacto-baja`: con transporte asignado desde hoy no se ofrece (el servidor daría 409
 > `RECURSO_CON_ASIGNACION`), y la de un vehículo nombra a quienes quedan sin él (D3). Garajes: sin
 > combo de zonal ni alta en línea, y una sola baja (D2: «vigente» = activo y autorizado). La ficha que
-> abre «Planificar el día» sigue en `ModalConductor`, con los mismos campos (`CamposConductor`, D6).
+> abre «Planificar el día» es el mismo `DrawerConductor` con `senalarFaltantes` desde el 2026-10-15 (D6).
 > Se retiraron `ModalVehiculo`, `PanelUbicaciones`, `esquemaConductor` y `esquemaVehiculo`. Contrato:
 > `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
 > **Ajustes del 2026-10-15:** placa NORMALIZADA (`normalizarPlaca`, espejo del servidor: `PMA3370`,
@@ -268,7 +267,7 @@ src/
 
 > **«Formularios del cuadro» (rediseño del 2026-10-13).** Tabla propia (`TablaFormularios`) con
 > buscador, Vigentes | Inactivos | Todos (arranca en Vigentes) y distintivos de `Insignia`; alta y
-> edición en `DrawerFormulario` (`ancho="formulario"`, cinco secciones). Número y código fijos al
+> edición en `DrawerFormulario` (`ancho="lg"`, cinco secciones sin número). Número y código fijos al
 > editar; repetidos de número, código y prefijo en vivo; color repetido solo avisa; áreas en solo
 > lectura con enlace a Catálogos; política de vehículo en tres opciones (REQUERIDO y OBLIGATORIO se
 > leen «Siempre requiere vehículo» y no se reescriben si no se tocan). Reglas puras en
@@ -393,12 +392,12 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > completo: la captura libre de un punto o un tipo de control (RN-20).
 
     > **Y se captura en UN SOLO CAJÓN, en las dos pantallas que lo ofrecen (2026-10-08).**
-    > `components/cuadro/DrawerOperativo.tsx` en modo `"adicional"` —`DrawerLateral` con `ancho="amplio"`— lo
+    > `components/cuadro/DrawerOperativo.tsx` en modo `"adicional"` —`DrawerLateral` con `ancho="lg"`— lo
     > usan Órdenes de servicio (que antes lo insertaba encima de la tabla y la empujaba) y Mis
     > operativos. Cuerpo por secciones (Personal y horario · Lugar · Control · Transporte y
     > observaciones, `seccionado` de `FormularioOperativo`), pie fijo con «N de M efectivos ·
     > faltan: …», «Registrar adicional» con `aria-disabled` (se ve apagado, pero al pulsarlo lleva
-    > al primer error) y confirmación «¿Descartar el operativo adicional?» si hay cambios. Al
+    > al primer error) y confirmación «¿Descartar cambios?» del cajón estándar si hay cambios. Al
     > registrar: aviso breve, recarga y fila resaltada. El botón de la fila es «+ Adicional»; en
     > Órdenes va en la columna Acción, junto a «Ver órdenes».
 
@@ -436,14 +435,10 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > compilador**. Lo que el tipo no puede decir —que dos entradas repitan figura— lo fija
     > `iconos.spec.tsx`, que recorre la navegación de verdad.
     >
-    > **Un nombre que llega del servidor se comprueba, no se fuerza**: `esNombreIcono` es un
-    > guardián de tipo, y lo que no está en el mapa cae en el respaldo a propósito.
-    >
-    > `Iconos.tsx` exporta esa función además del componente, lo que le cuesta la recarga en
-    > caliente (`react-refresh/only-export-components`, silenciada en esa línea). Se prefiere
-    > eso a partir el archivo: el mapa no existe sin importar de `@fortawesome/*`, y separarlo
-    > abriría **una segunda puerta** a la librería, que es lo que la primera fila de esta tabla
-    > previene. Si algún día se prefiere lo contrario, esa fila hay que reescribirla primero.
+    > **Un nombre que llega del servidor se comprobaba con `esNombreIcono`**, retirado el
+    > 2026-10-15 junto con la tabla genérica (`components/tabla/`), su único usuario: hoy ningún
+    > icono llega del servidor. Si vuelve a hacer falta, se comprueba con un guardián de tipo, no
+    > con `as`, y lo que no está en el mapa cae en el respaldo.
 
 14. **El registro de operativo se percibe corto, o no se usa.** Añadida el 2026-08-26, del
     rediseño de P-01. La meta declarada es registrar un operativo en dos o tres minutos, y quien lo
@@ -482,7 +477,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > `"adicional"` (Órdenes, Mis operativos), `"editar"` (Mis operativos y Registro: título «Editar
     > operativo», «Guardar cambios», personal DIFERIDO) y `"personal"` (aporte y «Agregar Personal»
     > de la patrulla: cada persona al instante, sin botón de envío). Mismo ancho, secciones, pie con
-    > su estado, confirmación de descarte («¿Descartar los cambios?»), foco y error del servidor
+    > su estado, confirmación de descarte («¿Descartar cambios?», regla 18), foco y error del servidor
     > sobre el pie. **Con la ventana o el cuadro cerrados, «Editar» ya no se apaga: abre en SOLO
     > LECTURA** (sin «Guardar cambios»); «Eliminar» sí se apaga. Si el operativo tiene transporte
     > asignado y el borrador cambia un turno o las zonales, avisa «Este cambio puede dejar el
@@ -520,16 +515,110 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     |---|---|
     | **Tablas: scroll, no tarjetas** | En móvil las tablas del cuadro conservan `overflow-x-auto` con la columna de identificador visible (§9.4). El **card-view fue rechazado por el PO** y no se introduce. La única pantalla concebida con tarjetas es P-06 |
     | **El armazón ya colapsa** | La barra lateral pasa a **cajón deslizante (drawer)** por debajo de `lg` y la topbar queda `sticky` (§9.2, `MainLayout` + `MenuDropdown`). No se reinventa el patrón |
-    | **Área táctil por `btn-sm`, no a mano** | El mínimo lo dan `btn-sm`/`input-sm`/`select-sm` (§10.6); se evita `btn-xs` en móvil. **Nada de `min-h-[44px]`** ni otros valores arbitrarios fuera del inventario |
+    | **Área táctil por `<Boton>`, no a mano** | Ningún botón mide menos de 32 px: el mínimo lo dan `<Boton tamano="sm">` (regla 17) e `input-sm`/`select-sm` (§10.6); `btn-xs` no se usa. **Nada de `min-h-[44px]`** ni otros valores arbitrarios fuera del inventario |
     | **Nada de `w-screen`** | `100vw` incluye la barra de scroll y desborda en <375px: se usa `w-full` (con `relative` en el contenedor cuando hay que anclar un absoluto) |
     | **El teclado táctil lo fija el `type`** | En `FormikField`: correo → `EmailInput` (`type=email`), teléfono → `PhoneInput` (`type=tel`), fecha de calendario → **`DateTextInput`** (`type=date` que **conserva la cadena `AAAA-MM-DD`**, regla 12; distinto de `DateInput`, que convierte a `Date`). Pasar `tipo=`/`type=` a `TextInput` **no** surte efecto: se usa el componente dedicado |
     | **El error de Yup envuelve** | `.label` de daisyUI es `nowrap`; el pie de error de `FormikField` lleva `whitespace-normal` + `min-w-0` (§2.2) para que un mensaje largo no desborde un modal angosto |
     | **Los envíos muestran carga uniforme** | Un submit en proceso va `disabled` + `loading loading-spinner loading-sm` (con `aria-hidden`) **junto** al rótulo («Guardando…»/«Registrando…»), patrón de `FormularioOperativo`. El texto se conserva (regla 6) y el `<span>` vacío no cambia el nombre accesible, así que las pruebas por nombre siguen pasando |
 
     > **Lo que NO se hace sin decisión del PO (ampliar el inventario, regla 1):** card-view de
-    > tablas, bottom-sheets, `min-h-[44px]`, nuevos breakpoints, `btn-md` global y los botones
-    > sólidos `btn-error`/`btn-success` (el manual prohíbe rojo/complementarios como fondo
-    > completo, regla 2; el patrón vigente para eliminar es `btn-ghost … text-error`).
+    > tablas, bottom-sheets, `min-h-[44px]`, nuevos breakpoints y los botones sólidos
+    > `btn-error`/`btn-success` (el manual prohíbe rojo/complementarios como fondo completo,
+    > regla 2). **Una sola excepción, decidida el 2026-10-15 (D1 del estándar de botones):** el
+    > botón que confirma una acción IRREVERSIBLE en `ModalConfirmacion` (`peligro irreversible`:
+    > Eliminar) va relleno en rojo. Lo reversible (Desactivar, Dar de baja, Retirar) confirma con
+    > borde rojo. El borrado en una fila o un menú es `peligroTexto` (texto rojo y papelera).
+
+17. **Un solo botón: `<Boton>` (`components/common/Boton.tsx`).** Añadida el 2026-10-15, del
+    estándar único de botones. Las pantallas eligen VARIANTE y TAMAÑO; las clases de daisyUI se
+    escriben solo dentro de `Boton`. No se estiliza un `<button>` a mano en las pantallas.
+    **Un enlace que navega** («Ver la Jornada del Día», «Ir a Mis operativos») sigue siendo un
+    `<Link>`, con el mismo aspecto, por `BotonEnlace` (`components/common/BotonEnlace.tsx`).
+
+    | Variante | Aspecto | Para qué |
+    |---|---|---|
+    | `primario` | relleno azul de marca | la acción principal; **una por zona** (página, cajón o modal) |
+    | `secundario` | blanco, borde neutro | Editar, Cancelar, Exportar, Corregir |
+    | `acento` | borde y texto azul | crear o agregar DENTRO de una fila, tarjeta o sección (+ Adicional, + Punto) |
+    | `peligro` | borde y texto rojo | sacar de uso, reversible (Desactivar, Dar de baja, Retirar) |
+    | `exito` | borde y texto verde | volver a poner en uso (Activar, Reactivar) |
+    | `peligroTexto` | sin borde, texto rojo, papelera | el borrado definitivo (mejor dentro del ⋮, siempre confirmado) |
+    | `enlace` | texto azul | navegación o acciones menores (Limpiar filtros, Cambiar, Descartar) |
+    | `peligroRelleno` | relleno rojo | solo la confirmación de lo irreversible (excepción D1, regla 16) |
+
+    | Tamaño | Alto · texto | Dónde |
+    |---|---|---|
+    | `sm` | 32 px · 13 px | acciones de fila, paginador, dentro de tarjetas |
+    | `md` | 36 px · 14 px | barras de herramientas, cabeceras, acciones de página |
+    | `lg` | 40 px · 14 px | pie de cajones y modales |
+
+    - **En cabeceras azules** (`enBarraOscura`): `secundario` (blanco) o `primario` con borde claro.
+    - **Apagado = `aria-disabled`, nunca `disabled`**, con `motivoDeshabilitado` en el `title`: daisyUI
+      le quita el puntero a un `:disabled` y el motivo no se veía. Se ve en su variante al 50 %.
+    - **Acciones de fila: `AccionesFila`** — [✎ Editar] → [acción propia] → [estado] → [⋮], como mucho
+      tres visibles, columna «Acciones» a la derecha. Verbos: Desactivar/Activar (catálogos,
+      formularios, personal, cuentas), Dar de baja/Reactivar (flota), Retirar (solo Roles de Auth).
+    - **Pie de cajones: el de `DrawerLateral`** (cajón estándar, 2026-10-15; `PieDrawer` se retiró) — [Cancelar] secundario lg + acción primario lg, estado
+      gris → rojo tras intentar → verde «Listo para guardar».
+    - **Tablas que se paginan en el navegador: `usePaginaLocal`** (`hooks/usePaginaLocal.ts`) + `Paginacion`,
+      de a 10: vuelve a la primera si cambian las filas y salta a la de la fila resaltada.
+    - **«+ Nuevo X»** va a la derecha de la barra de su tabla (md); si la tabla no tiene barra —Roles de
+      Auth, Cuentas—, en la cabecera azul como `primario enBarraOscura` sm.
+    - **Administración migrada (2026-10-15)**: Personal (Editar · 📅 Ausencias · Desactivar/Activar, sin
+      ⋮), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Nueva zonal», «+ Nuevo
+      punto de encuentro», «+ Nuevo tipo de control», «+ Nueva institución»), Formularios (sin ⋮),
+      Ventanas, Parámetros («Guardar» secundario apagado «Sin cambios» → primario con cambios,
+      «Descartar» solo con cambios, fila resaltada y `useAvisoAlSalir` antes de salir), Roles («+ Nuevo
+      rol», Retirar con confirmación de peligro reversible: el rol se reactiva), Cuentas («+ Nueva cuenta», ↺ Activar en la fila con
+      `PUT {activo:true}`), Permisos («Sin cambios») y Carga inicial. `BotonEliminarCatalogo` se retiró.
+    - **Aviso al salir: `useAvisoAlSalir`**: `beforeunload` y, como la app usa `<BrowserRouter>` (sin
+      `useBlocker`), el clic en enlaces internos en fase de captura con `window.confirm`. «Atrás» del
+      navegador no queda cubierto.
+    - **Paginador único: `Paginacion`** (numerado, 10/25/50). **Filtro de estado único:**
+      `SelectorSegmentado` en el orden Activos | Inactivos (De baja, Vigentes) | Todos, arrancando en
+      Activos.
+    - **Transporte · DAF migrado (2026-10-15)**: Planificar el día (pie de cada paso «← Volver»
+      secundario lg + «Continuar…» primario lg con su motivo; «Asignar automáticamente» primario md,
+      único primario de su tarjeta; en el paso 1 «Confirmar» pasa a secundario; «Asignar conductor» y
+      «Asignar» de los candidatos son `acento`; el candidato que no puede tomarlo ya no muestra «No
+      disponible»: su «Asignar» queda apagado con el motivo; «Quitar activación» peligro; «Emitir todas»
+      primario md con motivo), Turnos del mes (‹ › secundario sm, Exportar/Generar propuesta md con
+      motivo, «Publicar mes» primario md, «Copiar mes anterior» secundario, barra de selección sm,
+      «Quitar selección» y «Cambiar zona» enlace, modales lg), Mantenimiento (🔧 «Programar» acento +
+      «Ver paradas» secundario, semana ‹ › `enBarraOscura`, paginado de a 10, la parada se **Elimina**
+      —borra la fila de `t_disponibilidad`— con confirmación irreversible), Flota (ficha del filtro
+      enlace, «+ Nuevo X» md, ⌫/Limpiar del patrón) y Traslados («Guardar cambios» con «Sin cambios» /
+      «Hay celdas inválidas», ↺ y «Restablecer todo» enlace). El `Stepper` apaga con `aria-disabled`
+      y su motivo. **`app-modules-panel-action` se retiró** (27,6 px, translúcido).
+    - **Un `<summary>` o un `<a href>` externo con aspecto de botón** usan `clasesBoton(variante,
+      tamano)` de `Boton.tsx`: el aspecto sigue escribiéndose en un solo sitio.
+    - **El lint lo exige (D6).** `eslint.config.js` rechaza la clase `btn` entera en un `className`
+      fuera de `components/common/`, y `common/estandarBotones.spec.ts` recorre el código por si el lint
+      no corrió. Los controles de SELECCIÓN —segmentados, pestañas, pastillas de filtro y de fecha,
+      letras de turno, fichas de patrón, el contador «[−] n [+]», el selector de formulario— no son
+      acciones y se marcan uno por uno con
+      `// eslint-disable-next-line no-restricted-syntax -- control de selección, no acción`. La lista
+      vive en `docs/FASE5-diseno-interfaz.md` §2.2.
+
+18. **Un solo cajón: `<DrawerLateral>` (`components/common/DrawerLateral.tsx`).** Añadida el 2026-10-15,
+    del cajón estándar (plan «drawer-estandar»). **Todo formulario se captura en un cajón**; `MarcoModal`
+    queda solo para confirmaciones y decisiones cortas (D2): `ModalConfirmacion`, `ModalBajaConMotivo`,
+    `ModalReactivarFicha`, `ModalCandidatos` y la tarea de taller de `PasoAsignar`. Un caso nuevo se
+    decide y se suma a la lista de `common/cajonEstandar.spec.ts`, que falla si no.
+
+    | Pieza | Qué fija |
+    |---|---|
+    | **Ancho** | `lg` (por omisión) = `clamp(720px, 50vw, 860px)` para formularios con varias secciones; `md` = 600 px para los cortos; 100 % por debajo de `md` (768 px). No hay otros |
+    | **Cabecera** | `titulo` (20 px) + `subtitulo` (13 px; admite un nodo: identificador en mono, cuadro de color) + aspa de 36 px. **Sin versalita**: el contexto va en el subtítulo. `ayuda` opcional bajo la cabecera |
+    | **Cuerpo** | Secciones con `SeccionDrawer` (tarjeta, título de 14 px legible, **sin número**) y campos con `CampoDrawer` (etiqueta, `*` roja, ayuda, error con `aria-describedby`) |
+    | **Pie** | Lo arma el cajón, nunca a mano: [`extraPie` · estado] ··· [`accionesPie`] [Cancelar `secundario lg`] [`textoGuardar` `primario lg`], con `onGuardar` o `formId`. Estado (`estadoPie`): «Sin cambios pendientes» / «N campos por completar» en gris → «Falta: …» en rojo tras intentar → «Listo para guardar» en verde → «Guardando…»; siempre con texto, y el rojo y el verde con icono (regla 6). `motivoGuardar` apaga de verdad («Sin cambios»); `guardarPendiente` se ve apagado pero valida al pulsar |
+    | **Lectura** | `modo="lectura"`: [Cerrar] y, con `onAccionLectura`, [Listo]. Para consultas y para lo que se guarda al instante (ausencias, personal de la Jornada) |
+    | **Descarte** | Con `sucio`, el aspa, Escape, el velo y Cancelar preguntan «¿Descartar cambios?» [Seguir editando] / [Descartar] (rojo relleno). Mientras `guardando`, nada cierra y el cuerpo va `inert` |
+    | **Al guardar** | El cajón se cierra, aviso breve (`AvisoEfimero`) y la fila resaltada. `ModalExito` se retiró |
+    | **Un cajón a la vez** | Las capas son una pila (`usePanelAccesible`): Escape, el tabulador y el velo solo actúan sobre la de arriba. Un flujo que necesita otro cajón lo REEMPLAZA y vuelve al cerrar («Ver paradas» ↔ «Registrar parada»), o lo pinta como vista dentro del mismo («Reparto de carga» en la Jornada). Abrir un segundo cajón avisa en desarrollo (`console.warn`); una confirmación encima sí se apila |
+
+    > `antetitulo`, `marca`, `pie` y los anchos `xl`/`formulario`/`2xl`/`3xl`/`amplio` se retiraron al
+    > terminar la migración. Las clases viven en `docs/FASE5-diseno-interfaz.md` §2.2 («Cajón estándar»).
 
 ---
 
@@ -643,14 +732,14 @@ una a la otra.
 ## 9. Reglas para Claude en este repositorio
 
 1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
-2. Reutiliza los componentes existentes: no reescribas `Table`, `FormikField` ni los modales.
+2. Reutiliza los componentes existentes: no reescribas `Boton`, `FormikField` ni los modales.
    `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
    componente. `TablaOperativos` sirve a P-01 y P-02, y desde el 2026-10-13 las dos la montan
    dentro de `PanelOperativos` (con `useTablaOperativos`: filtros, páginas y resaltado) y con
    `AccionesOperativo` en cada fila; solo cambian las columnas (`COLUMNAS_SESION` / `COLUMNAS_LISTADO`).
    El «+ Adicional» de las dos tablas es `useAdicionalOperativo` con `DrawerOperativo` en modo «adicional».
-   `Table` filtra y pagina **contra el servidor**: úsalo solo donde el endpoint acepte de verdad
-   esos filtros, y entonces **memoiza `findRecordsFn` con `useCallback`**.
+   La tabla genérica `components/tabla/Table` (filtraba y paginaba contra el servidor) se retiró el
+   2026-10-15: ninguna pantalla la usaba.
    Para elegir **varios** valores de un catálogo usa `SelectorTokens`, no un `<select multiple>`:
    ahí donde lo había, los nombres largos se partían y hacía falta Ctrl+clic. Sus `etiquetaCorta`
    y `etiquetaLarga` van **fuera del componente**: son dependencias de su filtro memoizado.

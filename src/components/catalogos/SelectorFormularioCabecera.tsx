@@ -152,6 +152,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
       <button
         ref={boton}
         type="button"
+        // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
         className="btn h-12 w-full justify-between gap-3 border-2 border-primary bg-base-100 text-left font-semibold"
         aria-haspopup="listbox"
         aria-expanded={abierto}

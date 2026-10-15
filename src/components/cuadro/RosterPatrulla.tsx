@@ -22,7 +22,7 @@
 
 import type { FC } from "react";
 
-import Iconos from "../common/Iconos.tsx";
+import Boton from "../common/Boton.tsx";
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import {
   nombreDePersona,
@@ -126,15 +126,16 @@ const RosterPatrulla: FC<RosterPatrullaProps> = ({
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
+                <Boton
+                  variante="peligro"
+                  tamano="sm"
+                  icono="desactivar"
                   aria-label={`Quitar a ${persona.nombre}`}
-                  className="btn btn-ghost btn-sm text-error"
-                  disabled={bloqueado}
+                  deshabilitado={bloqueado}
                   onClick={() => onQuitar(operativo)}
                 >
-                  <Iconos nombre="eliminar" />
-                </button>
+                  Quitar
+                </Boton>
               </>
             ) : (
               <span className="text-xs text-app-muted">

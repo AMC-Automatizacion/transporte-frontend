@@ -254,11 +254,11 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([]);
   });
 
-  it("el pie indica «Sin cambios» y pasa a «Cambios sin guardar» al editar", async () => {
+  it("el pie indica «Sin cambios pendientes» y pasa a «Listo para guardar» al editar", async () => {
     const dialogo = await abrirEdicion();
 
     expect(
-      within(dialogo).getByText("Sin cambios pendientes"),
+      within(dialogo).getByText(/Sin cambios pendientes/),
     ).toBeInTheDocument();
 
     await userEvent.click(
@@ -266,7 +266,7 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     );
 
     expect(
-      within(dialogo).getByText("Cambios sin guardar"),
+      within(dialogo).getByText(/Listo para guardar/),
     ).toBeInTheDocument();
   });
 

@@ -27,10 +27,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
-import Iconos from "../components/common/Iconos.tsx";
+import Boton from "../components/common/Boton.tsx";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import VistaPreviaOrden from "../components/ordenes/VistaPreviaOrden.tsx";
@@ -133,7 +132,6 @@ const OrdenesServicioPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
-  const [exito, setExito] = useState<string | null>(null);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -158,7 +156,10 @@ const OrdenesServicioPage = () => {
     texto: string;
     clase: string;
   } | null>(null);
-  /** Aviso breve tras registrar un adicional (abajo a la derecha, desaparece solo). */
+  /**
+   * Aviso breve tras registrar un adicional o emitir órdenes (abajo a la derecha, desaparece
+   * solo). La emisión también va por aquí desde el 2026-10-15: `ModalExito` se retiró.
+   */
   const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
   const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
   /** El adicional recién registrado: su fila se resalta unos segundos. */
@@ -562,11 +563,12 @@ const OrdenesServicioPage = () => {
         [seleccionado.id]: nuevas,
       }));
       setConfirmando(false);
+      setResaltadoId(seleccionado.id);
       // B4: cuántas hojas quedaron en BORRADOR por datos faltantes (no consumen número).
       const borradores = nuevas.filter(
         (orden) => orden.faltantes.length > 0,
       ).length;
-      setExito(
+      setAvisoBreve(
         `Se emitieron ${nuevas.length} ${
           nuevas.length === 1 ? "orden" : "órdenes"
         } para ${seleccionado.identificador}, una por funcionario.${
@@ -632,7 +634,7 @@ const OrdenesServicioPage = () => {
     }
 
     if (noGeneradas.length === 0) {
-      setExito(
+      setAvisoBreve(
         `Se emitieron ${ordenesTotales} ${
           ordenesTotales === 1 ? "orden" : "órdenes"
         } de ${operativosOk} ${
@@ -671,7 +673,8 @@ const OrdenesServicioPage = () => {
         }));
         // Si es el que está abierto en la vista previa, se refleja lo recién emitido.
         if (seleccionado?.id === operativo.id) setEmitidas(nuevas);
-        setExito(
+        setResaltadoId(operativo.id);
+        setAvisoBreve(
           `Se emitió la orden de ${operativo.identificador}, una por funcionario.`,
         );
       } catch (fallo: unknown) {
@@ -724,14 +727,15 @@ const OrdenesServicioPage = () => {
             «Editar plantilla» abre la plantilla DEL DIRECTOR EN SESIÓN (2026-10-05): cada Director
             tiene la suya y sus órdenes se generan con ella. Vive en el encabezado de la página.
           */}
-          <button
+          <Boton
             ref={editarPlantillaRef}
-            type="button"
-            className="btn btn-outline btn-sm"
+            variante="secundario"
+            tamano="md"
+            icono="editar"
             onClick={() => setPlantillaAbierta(true)}
           >
             Editar plantilla
-          </button>
+          </Boton>
         </div>
 
         {/* Punto 5: la plantilla propia tiene datos generales vacíos → no se puede emitir en firme. */}
@@ -743,13 +747,9 @@ const OrdenesServicioPage = () => {
             <span className="text-sm">
               Completa los datos de tu plantilla para emitir órdenes.
             </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setPlantillaAbierta(true)}
-            >
+            <Boton variante="secundario" tamano="sm" onClick={() => setPlantillaAbierta(true)}>
               Editar plantilla
-            </button>
+            </Boton>
           </div>
         )}
 
@@ -936,25 +936,16 @@ const OrdenesServicioPage = () => {
             cuando no queda ninguno (N=0). Emite de uno en uno (no hay endpoint masivo).
           */}
           {pendientes.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={emitiendo}
+            <Boton
+              variante="primario"
+              tamano="md"
+              enBarraOscura
+              cargando={emitiendo}
               title={`Emitir las órdenes de los ${pendientes.length} operativos pendientes.`}
               onClick={() => setConfirmandoTodas(true)}
             >
-              {emitiendo ? (
-                <>
-                  <span
-                    className="loading loading-spinner loading-sm"
-                    aria-hidden="true"
-                  />
-                  Emitiendo…
-                </>
-              ) : (
-                `Emitir pendientes (${pendientes.length})`
-              )}
-            </button>
+              {emitiendo ? "Emitiendo…" : `Emitir pendientes (${pendientes.length})`}
+            </Boton>
           )}
         </div>
 
@@ -1010,7 +1001,7 @@ const OrdenesServicioPage = () => {
                         }
                       >
                         <td className="px-3 py-1 align-top">
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                             <span className="font-medium">
                               {operativo.identificador}
                             </span>
@@ -1046,29 +1037,22 @@ const OrdenesServicioPage = () => {
                             órdenes» (ya emitida) o «Revisar y emitir» (pendiente, deshabilitado con
                             su motivo en el `title`, regla 6).
                           */}
-                          <div className="flex flex-wrap items-center gap-1">
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm whitespace-nowrap"
+                          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          <Boton
+                            variante={abierta || emitido ? "secundario" : "primario"}
+                            tamano="sm"
                             onClick={() =>
                               abierta ? setSeleccionado(null) : elegir(operativo)
                             }
-                            disabled={
-                              emitiendo ||
-                              (!abierta && !emitido && motivo !== null)
-                            }
-                            title={
-                              !abierta && !emitido
-                                ? (motivo ?? undefined)
-                                : undefined
-                            }
+                            deshabilitado={emitiendo}
+                            motivoDeshabilitado={!abierta && !emitido ? motivo : null}
                           >
                             {abierta
                               ? "Mostrando"
                               : emitido
                                 ? "Ver órdenes"
                                 : "Revisar y emitir"}
-                          </button>
+                          </Boton>
                           {/*
                             «+ ADICIONAL» · LA URGENCIA (2026-08-20; a la columna Acción el 2026-10-08,
                             junto a «Ver órdenes», como en Mis operativos). Abre el cajón del
@@ -1080,17 +1064,17 @@ const OrdenesServicioPage = () => {
                           */}
                           {!operativo.esAdicional &&
                             operativo.admiteAdicionales && (
-                              <button
-                                type="button"
-                                className="btn btn-outline btn-primary btn-xs whitespace-nowrap"
+                              <Boton
+                                variante="acento"
+                                tamano="sm"
+                                icono="agregar"
                                 onClick={() => void abrirAdicional(operativo.id)}
-                                disabled={emitiendo}
+                                deshabilitado={emitiendo}
                                 aria-busy={abriendoAdicional || undefined}
                                 title={`Registrar un operativo adicional a partir de ${operativo.identificador}`}
                               >
-                                <Iconos nombre="agregar" />
                                 Adicional
-                              </button>
+                              </Boton>
                             )}
                           </div>
                         </td>
@@ -1137,24 +1121,16 @@ const OrdenesServicioPage = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={reintentandoId !== null || emitiendo}
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  icono="actualizar"
+                  cargando={reintentandoId === operativo.id}
+                  deshabilitado={reintentandoId !== null || emitiendo}
                   onClick={() => void reintentar(operativo)}
                 >
-                  {reintentandoId === operativo.id ? (
-                    <>
-                      <span
-                        className="loading loading-spinner loading-sm"
-                        aria-hidden="true"
-                      />
-                      Reenviando…
-                    </>
-                  ) : (
-                    "Reintentar"
-                  )}
-                </button>
+                  {reintentandoId === operativo.id ? "Reenviando…" : "Reintentar"}
+                </Boton>
               </div>
             ))}
           </div>
@@ -1189,18 +1165,22 @@ const OrdenesServicioPage = () => {
               })()}
             </div>
             {/* El panel se cierra con la fila «Mostrando» o al abrir otra: ya no hay botón «Cerrar». */}
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
+            {/* Regla 6: apagado CON su motivo. Solo el Director que generó las órdenes las reemite. */}
+            <Boton
+              variante="primario"
+              tamano="md"
+              enBarraOscura
               onClick={() => setConfirmando(true)}
-              disabled={emitiendo || !cuadroCerrado || reemisionAjena !== null}
-              // Regla 6: apagado CON su motivo. Solo el Director que generó las órdenes las reemite.
-              title={reemisionAjena ?? undefined}
+              cargando={emitiendo}
+              motivoDeshabilitado={
+                reemisionAjena ??
+                (cuadroCerrado ? null : "Disponible cuando el cuadro esté cerrado.")
+              }
             >
               {emitidas.length > 0
                 ? "Reemitir órdenes"
                 : `Emitir órdenes (${seleccionado.personal.length})`}
-            </button>
+            </Boton>
           </div>
 
           <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
@@ -1263,14 +1243,6 @@ const OrdenesServicioPage = () => {
         onConfirmar={() => void emitirPendientes()}
         onCancelar={() => setConfirmandoTodas(false)}
       />
-
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
     </section>
   );
 };

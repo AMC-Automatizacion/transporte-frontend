@@ -134,6 +134,7 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
         pide, en un modal centrado, y el botón que borra va en rojo (2026-10-13).
       */}
       <ModalConfirmacion
+        irreversible
         abierto={porRetirar !== null}
         titulo={porRetirar ? tituloDelRetiro(porRetirar) : ""}
         mensaje={MENSAJE_DEL_RETIRO}

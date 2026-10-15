@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { clasesBoton } from "../components/common/Boton.tsx";
 import Loading from "../components/common/Loading";
 import { canjearCodigo } from "../services/sesion.service";
 import { useUser } from "../hooks/useUser";
@@ -37,7 +38,7 @@ const NoSePudo = ({ motivo }: { motivo: string }) => (
         No se pudo iniciar sesión
       </h1>
       <p className="page-heading-subtitle mt-2 text-sm">{motivo}</p>
-      <a className="btn btn-primary btn-sm mt-4" href={urlDelPortal()}>
+      <a className={`${clasesBoton("primario", "sm")} mt-4`} href={urlDelPortal()}>
         Volver al portal institucional
       </a>
     </div>

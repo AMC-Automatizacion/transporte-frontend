@@ -82,6 +82,7 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? idError : undefined}
               onClick={() => onCambiar(opcion.valor)}
+              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
               className={`join-item btn btn-sm border-0 shadow-none ${
                 activa ? "btn-primary" : "btn-ghost hover:bg-base-200"
               }`}

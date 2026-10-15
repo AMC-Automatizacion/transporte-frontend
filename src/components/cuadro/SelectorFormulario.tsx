@@ -166,6 +166,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                 // `w-full` llena la celda de la rejilla, así los nueve botones tienen el
                 // mismo ancho y quedan alineados. `h-auto` + `py-1` dejan que un nombre
                 // largo se parta en varias líneas (`min-w-0` en el rótulo) sin desbordar.
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 "btn btn-sm h-auto w-full justify-start gap-2 py-1 normal-case",
                 activo ? "btn-primary" : "btn-outline",
               ].join(" ")}

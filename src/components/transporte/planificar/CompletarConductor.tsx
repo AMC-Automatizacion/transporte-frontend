@@ -2,20 +2,22 @@
  * App: Cuadro de Colores
  * Módulo: Transporte
  * Feature: Planificar el día (flujo guiado en 4 pasos)
- * Archivo: ModalCompletarConductor.tsx
+ * Archivo: CompletarConductor.tsx
  * Responsabilidad: Abrir la ficha de un conductor incompleto sin salir de «Planificar el día».
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
- * NO ES UN FORMULARIO NUEVO (regla 2 de §9): monta `ModalConductor`, que pinta los mismos campos
- * que el cajón de «Flota y garajes» (`CamposConductor`, D6), con el mismo mapeo al servidor
- * (`cambiosDeConductor`). Antes «Completar» llevaba a otra pantalla y
- * se perdía el paso; ahora se corrige en un modal centrado, se guarda y el paso 1 se vuelve a leer.
+ * NO ES UN FORMULARIO NUEVO (regla 2 de §9): monta `DrawerConductor`, el mismo cajón de «Flota y
+ * garajes», con lo que falta señalado (`senalarFaltantes`) y el mismo mapeo al servidor
+ * (`cambiosDeConductor`). Se corrige en el cajón, se guarda y el paso 1 se vuelve a leer. Hasta el
+ * cajón estándar (2026-10-15) era un modal centrado (`ModalCompletarConductor` + `ModalConductor`).
+ * Mientras llega la ficha, o si no se encuentra, el cajón se abre en modo lectura con el aviso.
  */
 
 import { useEffect, useState, type FC } from "react";
 
-import ModalConductor from "../../flota/ModalConductor.tsx";
+import DrawerConductor from "../../flota/DrawerConductor.tsx";
+import DrawerLateral from "../../common/DrawerLateral.tsx";
 import type { Conductor, Vehiculo } from "../../../interfaces/Transporte.ts";
 import { FlotaService } from "../../../services/flota.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
@@ -24,20 +26,21 @@ import {
   type ValoresConductor,
 } from "../../../utils/formularioFlota.util.ts";
 
-type ModalCompletarConductorProps = {
+type CompletarConductorProps = {
   conductorId: number;
   onCerrar: () => void;
   /** Tras guardar: la pantalla vuelve a pedir el resumen. */
   onGuardado: (mensaje: string) => void;
 };
 
-const ModalCompletarConductor: FC<ModalCompletarConductorProps> = ({
+const CompletarConductor: FC<CompletarConductorProps> = ({
   conductorId,
   onCerrar,
   onGuardado,
 }) => {
-  const [conductor, setConductor] = useState<Conductor | null>(null);
+  const [conductores, setConductores] = useState<Conductor[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
+  const [cargado, setCargado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -45,12 +48,14 @@ const ModalCompletarConductor: FC<ModalCompletarConductorProps> = ({
   useEffect(() => {
     let vigente = true;
     Promise.all([FlotaService.listarConductores(true), FlotaService.listarVehiculos(true)])
-      .then(([conductores, flota]) => {
+      .then(([maestro, flota]) => {
         if (!vigente) return;
-        const elegido = conductores.find((c) => c.id === conductorId) ?? null;
-        setConductor(elegido);
+        setConductores(maestro);
         setVehiculos(flota);
-        if (!elegido) setError("No se encontró la ficha de este conductor.");
+        setCargado(true);
+        if (!maestro.some((c) => c.id === conductorId)) {
+          setError("No se encontró la ficha de este conductor.");
+        }
       })
       .catch((fallo: unknown) => {
         if (vigente) setError(presentarError(fallo).mensaje);
@@ -76,35 +81,48 @@ const ModalCompletarConductor: FC<ModalCompletarConductorProps> = ({
     }
   };
 
-  if (error) {
-    return (
-      <div className="alert alert-error" role="alert">
-        <span>{error}</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCerrar}>
-          Cerrar
-        </button>
-      </div>
-    );
-  }
+  const conductor = conductores.find((c) => c.id === conductorId) ?? null;
 
-  if (!conductor) {
+  if (error || !cargado || !conductor) {
     return (
-      <p className="text-sm text-app-muted" role="status">
-        Abriendo la ficha del conductor…
-      </p>
+      <DrawerLateral
+        abierto
+        ancho="lg"
+        modo="lectura"
+        titulo="Editar conductor"
+        onCerrar={onCerrar}
+      >
+        {error ? (
+          <div
+            className="alert alert-error"
+            role="alert"
+          >
+            <span>{error}</span>
+          </div>
+        ) : (
+          <p
+            className="text-sm text-app-muted"
+            role="status"
+          >
+            Abriendo la ficha del conductor…
+          </p>
+        )}
+      </DrawerLateral>
     );
   }
 
   return (
-    <ModalConductor
+    <DrawerConductor
       conductor={conductor}
+      conductores={conductores}
       vehiculos={vehiculos}
       guardando={guardando}
-      aviso={aviso}
+      errorServidor={aviso}
       onGuardar={(valores) => void guardar(valores)}
-      onCancelar={onCerrar}
+      onCerrar={onCerrar}
+      senalarFaltantes
     />
   );
 };
 
-export default ModalCompletarConductor;
+export default CompletarConductor;

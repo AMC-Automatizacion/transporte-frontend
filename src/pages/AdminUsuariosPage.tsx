@@ -27,8 +27,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import Boton from "../components/common/Boton.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
 import DrawerFlujoCuenta, {
   type DatosCuenta,
 } from "../components/administracion/DrawerFlujoCuenta.tsx";
@@ -40,6 +41,7 @@ import { PersonalService } from "../services/personal.service.ts";
 import { RolesAuthService } from "../services/rolesAuth.service.ts";
 import { UsuariosCuadroService } from "../services/usuariosCuadro.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 
 /** Estado del cajón: cerrado, alta, o edición de una cuenta concreta. */
@@ -61,6 +63,16 @@ const AdminUsuariosPage = () => {
   const [avisoModal, setAvisoModal] = useState<string | null>(null);
 
   const [porDesactivar, setPorDesactivar] = useState<UsuarioCuadro | null>(null);
+  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
+  const [resaltadoId, setResaltadoId] = useState<number | null>(null);
+  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
+
+  // El resaltado de la cuenta recién activada se apaga solo.
+  useEffect(() => {
+    if (resaltadoId === null) return;
+    const espera = window.setTimeout(() => setResaltadoId(null), MS_RESALTADO);
+    return () => window.clearTimeout(espera);
+  }, [resaltadoId]);
 
   /**
    * EL ALTA EMPIEZA EN EL DIRECTORIO DE AUTH, que NO se consulta al entrar sino al pulsar
@@ -103,7 +115,6 @@ const AdminUsuariosPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
-  const [exito, setExito] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -148,7 +159,9 @@ const AdminUsuariosPage = () => {
             identificadorAd: datos.identificadorAd,
             funcionarioCedula: datos.funcionarioCedula,
           });
-          setExito(
+          // D3 (cajón estándar, 2026-10-15): aviso breve y fila resaltada, no un modal de éxito.
+          setResaltadoId(creada.id);
+          setAvisoBreve(
             `La cuenta de ${creada.nombre} quedó creada.` +
               (creada.identificadorAd
                 ? " Podrá entrar desde el portal institucional."
@@ -165,7 +178,8 @@ const AdminUsuariosPage = () => {
               activo: datos.activo,
             },
           );
-          setExito(
+          setResaltadoId(actualizada.id);
+          setAvisoBreve(
             `La cuenta de ${actualizada.nombre} quedó guardada. ` +
               "Los cambios rigen desde su próximo ingreso: el perfil viaja en la cookie de sesión.",
           );
@@ -192,7 +206,8 @@ const AdminUsuariosPage = () => {
         porDesactivar.id,
       );
       setPorDesactivar(null);
-      setExito(
+      setResaltadoId(desactivada.id);
+      setAvisoBreve(
         `La cuenta de ${desactivada.nombre} quedó desactivada. ` +
           "No podrá entrar, y su sesión abierta caerá en el próximo intento.",
       );
@@ -205,6 +220,29 @@ const AdminUsuariosPage = () => {
       setGuardando(false);
     }
   }, [cargar, porDesactivar]);
+
+  /**
+   * ↺ Activar en la fila (estándar de botones). No pide confirmación: devolver el acceso es
+   * reversible y la fila lo dice. El servidor acepta el cuerpo parcial `{ activo: true }`.
+   */
+  const activar = useCallback(
+    async (usuario: UsuarioCuadro) => {
+      setGuardando(true);
+      setAviso(null);
+      try {
+        const activada = await UsuariosCuadroService.actualizar(usuario.id, { activo: true });
+        setAvisoBreve(`La cuenta de ${activada.nombre} vuelve a estar activa.`);
+        setResaltadoId(activada.id);
+        await cargar();
+      } catch (fallo: unknown) {
+        const error = presentarError(fallo);
+        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      } finally {
+        setGuardando(false);
+      }
+    },
+    [cargar],
+  );
 
   const sinIngreso = usuarios.filter(
     (usuario) => usuario.activo && !usuario.identificadorAd,
@@ -254,14 +292,15 @@ const AdminUsuariosPage = () => {
             <span className="badge badge-ghost badge-sm">
               {cargando ? "Cargando…" : `${usuarios.length} registradas`}
             </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-xs"
+            <Boton
+              variante="primario"
+              tamano="sm"
+              enBarraOscura
               onClick={abrirAlta}
-              disabled={cargando || guardando}
+              deshabilitado={cargando || guardando}
             >
-              Nueva cuenta
-            </button>
+              + Nueva cuenta
+            </Boton>
           </div>
         </div>
 
@@ -269,7 +308,7 @@ const AdminUsuariosPage = () => {
           <p className="text-xs text-app-muted">
             Desactivar una cuenta no la borra: las trazas de auditoría guardan
             quién hizo cada cambio, y borrarla las dejaría apuntando a nadie. Una
-            cuenta desactivada se puede volver a activar desde Editar.
+            cuenta desactivada se vuelve a activar con «Activar», en su fila.
           </p>
 
           <TablaUsuarios
@@ -282,6 +321,8 @@ const AdminUsuariosPage = () => {
               setAvisoModal(null);
             }}
             onDesactivar={setPorDesactivar}
+            onActivar={(usuario) => void activar(usuario)}
+            resaltadoId={resaltadoId}
           />
         </div>
       </div>
@@ -321,6 +362,9 @@ const AdminUsuariosPage = () => {
 
       {porDesactivar && (
         <ModalConfirmacion
+          peligro
+          textoSi="Sí, desactivar"
+          textoNo="Cancelar"
           abierto
           titulo="Desactivar la cuenta"
           mensaje={
@@ -333,13 +377,11 @@ const AdminUsuariosPage = () => {
         />
       )}
 
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
+      <AvisoEfimero
+        key={avisoBreve ?? "sin-aviso"}
+        mensaje={avisoBreve}
+        onTerminar={terminarAvisoBreve}
+      />
     </section>
   );
 };

@@ -23,6 +23,13 @@
  * Aquí vive una sola vez, y las nueve la componen.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
+ * SOLO PARA CONFIRMACIONES Y DECISIONES CORTAS (2026-10-15, D2 del cajón estándar). Todo
+ * formulario se captura en `DrawerLateral`. Quedan aquí `ModalConfirmacion`,
+ * `ModalBajaConMotivo`, `ModalReactivarFicha`, `ModalCandidatos` y la tarea de taller de
+ * `PasoAsignar`; `cajonEstandar.spec.ts` falla si aparece otro. Con la migración se retiraron
+ * los anchos de lienzo (4xl, 6xl, 7xl, full) y el de «Editar ventana» (560 px), y las propiedades
+ * `altoCompleto`, `cerrarConFondo`, `etiquetadoPor` y `cuerpoAcotado`, que ya no usaba nadie.
+ *
  * EL VELO Y LA SOMBRA LOS PONE LA HOJA, NO LA UTILIDAD. Desde el 2026-09-02 el color
  * del velo y la elevación de la tarjeta salen de `app-modal-fondo` y `app-modal-caja`,
  * en `styles/ui/refinamiento.css`. Aquí llevaban `bg-black/50` y `shadow-2xl`, y hubo
@@ -49,40 +56,6 @@ const ANCHOS = {
   sm: "max-w-sm",
   lg: "max-w-lg",
   "2xl": "max-w-2xl",
-  /**
-   * Para una ventana que contiene una LISTA, no un formulario. Añadido el 2026-08-27.
-   *
-   * `max-w-4xl` no estaba en el proyecto y se consultó antes de escribirla, como pide la
-   * regla 1. El caso que la trajo es el personal de P-13: en 672 px las dos columnas de
-   * candidatos dejan celdas de 328 px y el motivo que redacta el servidor se parte en
-   * tres renglones. Medido a 1600 px, con 1552 px la celda sube a 768 px, el motivo cabe
-   * en **un renglón** y se ven ocho personas en lugar de cuatro.
-   *
-   * NO SE USE PARA CAPTURAR. Un formulario a 1552 px devuelve las líneas de 200 caracteres
-   * que el reparto de P-01 existe para evitar: aquí sirve porque lo que hay dentro es una
-   * lista de nombres con su motivo, y esa sí quiere ancho.
-   */
-  "4xl": "max-w-4xl",
-  /**
-   * Para ver/editar un DOCUMENTO con su PDF al lado (2026-09-22). `max-w-6xl` y `max-w-7xl` no
-   * estaban en el proyecto y se añaden a pedido: el visor de PDF y el editor de plantilla/orden
-   * muestran el memorando a tamaño legible, y con `4xl` el documento salía demasiado pequeño.
-   * Como el 4xl, NO se usan para capturar un formulario: son para lienzos anchos (el PDF).
-   */
-  "6xl": "max-w-6xl",
-  "7xl": "max-w-7xl",
-  /**
-   * Casi a pantalla completa (2026-09-22), para VER el PDF lo más grande posible. `max-w-full`
-   * deja la tarjeta al ancho de la ventana (menos el margen del velo). Es solo para el visor del
-   * PDF; no se usa para capturar (mismo criterio que 4xl/6xl/7xl).
-   */
-  full: "max-w-full",
-  /**
-   * 560 px, el ancho del modal «Editar ventana de carga» (2026-10-07). Valor pedido de forma
-   * expresa por el usuario y agregado al inventario (FASE5 §2.2): `max-w-lg` (512 px) partía el
-   * subtítulo «<Rol> · Hora local America/Guayaquil» en dos líneas.
-   */
-  ventana: "max-w-[560px]",
 } as const;
 
 type MarcoModalProps = {
@@ -144,34 +117,11 @@ type MarcoModalProps = {
    */
   pie?: ReactNode;
   /**
-   * La tarjeta ocupa TODO el alto de la ventana (2026-09-22), no solo el que pide su contenido.
-   * Para VER un documento (PDF) a pantalla completa: el cuerpo se estira y el PDF se ve a lo largo,
-   * no en una franja. Solo con `pie` (la columna flex); sin pie no aplica.
-   */
-  altoCompleto?: boolean;
-  /**
    * CABECERA PROPIA, FIJA SOBRE EL CUERPO (2026-10-07). Solo con `pie` y sin `titulo`: queda
-   * anclada arriba, con un separador, y el cuerpo se desplaza entre ella y el pie. La usa
-   * «Editar ventana de carga» (icono, título, subtítulo y aspa). Sin ella, nada cambia.
+   * anclada arriba, con un separador, y el cuerpo se desplaza entre ella y el pie. La usan
+   * las confirmaciones con motivo (icono, título y texto). Sin ella, nada cambia.
    */
   cabecera?: ReactNode;
-  /**
-   * CERRAR CON UN CLIC EN EL FONDO (2026-10-07). **Apagado por defecto**, y debe seguir así: el
-   * velo no cierra a propósito (un clic accidental perdería lo escrito). Lo activa una ventana
-   * que, con cambios, PREGUNTA antes de cerrar —`onCerrar` decide—.
-   */
-  cerrarConFondo?: boolean;
-  /**
-   * Id del título visible, para nombrar el diálogo con `aria-labelledby` en lugar de
-   * `aria-label` (2026-10-07). `etiqueta` sigue siendo obligatoria como respaldo.
-   */
-  etiquetadoPor?: string;
-  /**
-   * CUERPO ACOTADO A 80vh (2026-10-07). Con `pie` y `cabecera`: el cuerpo se desplaza por su
-   * cuenta hasta el 80 % del alto de la ventana, y con espacio de sobra muestra todo sin recortar.
-   * Apagado por defecto: los demás modales siguen acotados solo por la ventana.
-   */
-  cuerpoAcotado?: boolean;
   children: ReactNode;
 };
 
@@ -180,15 +130,11 @@ const MarcoModal: FC<MarcoModalProps> = ({
   etiqueta,
   onCerrar,
   ancho = "lg",
-  altoCompleto = false,
   deAviso = false,
   titulo,
   antetitulo,
   pie,
   cabecera,
-  cerrarConFondo = false,
-  etiquetadoPor,
-  cuerpoAcotado = false,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -205,18 +151,14 @@ const MarcoModal: FC<MarcoModalProps> = ({
   /** Con pie persistente, la tarjeta es una columna flex y el desplazamiento vive dentro. */
   const conPie = Boolean(pie) && !deAviso;
 
-  // Con `altoCompleto` la tarjeta ocupa todo el alto (solo tiene sentido con pie, que estira el
-  // cuerpo). `h-full` fija la altura y `max-h-full` la acota al velo: juntas, pantalla completa.
-  const alto = altoCompleto && conPie ? "h-full " : "";
-
   const tarjetaClases = deAviso
     ? `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6 text-center`
     : conCabecera
       ? conPie
-        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
+        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md bg-secondary p-2`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md bg-secondary p-2`
       : conPie
-        ? `flex ${alto}max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
+        ? `flex max-h-full w-full ${ANCHOS[ancho]} flex-col rounded-md border border-base-300 bg-base-100`
         : `max-h-full w-full ${ANCHOS[ancho]} overflow-y-auto rounded-md border border-base-300 bg-base-100 p-6`;
 
   /*
@@ -235,16 +177,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
       className="app-modal-fondo fixed inset-0 z-[10002] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={etiquetadoPor ? undefined : etiqueta}
-      aria-labelledby={etiquetadoPor}
-      // Solo el clic sobre el VELO mismo, nunca uno que nace dentro de la tarjeta.
-      onMouseDown={
-        cerrarConFondo && onCerrar
-          ? (evento) => {
-              if (evento.target === evento.currentTarget) onCerrar();
-            }
-          : undefined
-      }
+      aria-label={etiqueta}
     >
       <div
         ref={tarjeta}
@@ -301,11 +234,7 @@ const MarcoModal: FC<MarcoModalProps> = ({
                 {cabecera}
               </div>
             )}
-            <div
-              className={`min-h-0 flex-1 overflow-y-auto p-6${cuerpoAcotado ? " max-h-[80vh]" : ""}`}
-            >
-              {children}
-            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
             <div className="shrink-0 border-t border-base-300 p-4">{pie}</div>
           </>
         ) : (

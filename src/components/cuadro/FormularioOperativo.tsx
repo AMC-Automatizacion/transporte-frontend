@@ -103,7 +103,7 @@ import {
   type FormikHelpers,
   type FormikProps,
 } from "formik";
-import { useEffect, useMemo, useRef, type FC, type Ref } from "react";
+import { useEffect, useMemo, useRef, type FC, type ReactNode, type Ref } from "react";
 import { ValidationError } from "yup";
 
 import { esquemaOperativo } from "../../config/validationSchemas.ts";
@@ -113,6 +113,8 @@ import type {
   TipoTransporte,
 } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
+import Boton from "../common/Boton.tsx";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import CapturadorNotas from "./CapturadorNotas.tsx";
 import { horasSeleccionables } from "../../utils/horario.util.ts";
@@ -341,6 +343,8 @@ export type EstadoEnvio = {
   hayCambios: boolean;
   /** Las zonales elegidas ahora: el modo «editar» del cajón avisa si dejan atrás al transporte. */
   zonalesIds: number[];
+  /** Ya se intentó enviar (`submitCount > 0`): el pie pasa de gris a rojo («Falta: …»). */
+  intentado: boolean;
 };
 
 /**
@@ -354,7 +358,8 @@ const ReporteroDeEstado: FC<{
   personalAgregado: PersonaAgregada[];
   onEstadoEnvio: (estado: EstadoEnvio) => void;
 }> = ({ exigeHorario, personalAgregado, onEstadoEnvio }) => {
-  const { values, dirty } = useFormikContext<ValoresOperativo>();
+  const { values, dirty, submitCount } = useFormikContext<ValoresOperativo>();
+  const intentado = submitCount > 0;
   const faltaPersonal = personalAgregado.length === 0;
   const faltaHorarioPersonal =
     !faltaPersonal &&
@@ -369,8 +374,9 @@ const ReporteroDeEstado: FC<{
       faltantes: clave === "" ? [] : clave.split("|"),
       hayCambios: dirty,
       zonalesIds: zonales === "" ? [] : zonales.split(",").map(Number),
+      intentado,
     });
-  }, [clave, dirty, zonales, onEstadoEnvio]);
+  }, [clave, dirty, zonales, intentado, onEstadoEnvio]);
 
   return null;
 };
@@ -414,6 +420,28 @@ const ReporteroDeValores: FC<{
 
 /** `id` del bloque de personal: destino del foco cuando lo que falta es el personal o su horario. */
 const ID_BLOQUE_PERSONAL = "bloque-personal";
+
+/**
+ * En el cajón, cada bloque es una `SeccionDrawer` (cajón estándar, 2026-10-15): título legible
+ * sobre el panel blanco. Fuera del cajón (el alta de P-01) el contenido va tal cual.
+ */
+const EnSeccion: FC<{
+  activa: boolean;
+  titulo: string;
+  descripcion?: ReactNode;
+  children: ReactNode;
+}> = ({ activa, titulo, descripcion, children }) =>
+  activa ? (
+    <SeccionDrawer
+      titulo={titulo}
+      descripcion={descripcion}
+      rejilla={false}
+    >
+      {children}
+    </SeccionDrawer>
+  ) : (
+    <>{children}</>
+  );
 
 const FocoAlPrimerError: FC<{
   /** En el cajón por SECCIONES el personal va primero, así que también es el primer error. */
@@ -1131,16 +1159,13 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
               // Destino del foco cuando lo que falta es el personal o su horario (`FocoAlPrimerError`).
               id={ID_BLOQUE_PERSONAL}
               tabIndex={-1}
-              className={`flex flex-col gap-3 focus:outline-none ${
-                enCajon ? "rounded-box border border-base-300 p-3" : ""
-              }`}
+              className="flex flex-col gap-3 focus:outline-none"
             >
-              {/* SECCIÓN 1 (solo en el cajón): la cabecera reemplaza al rótulo interno del selector. */}
-              {enCajon && (
-                <p className="app-section-heading">
-                  {seccionado ? "Personal y horario" : "Personal asignado"}
-                </p>
-              )}
+              {/* SECCIÓN 1 (solo en el cajón): su título reemplaza al rótulo interno del selector. */}
+              <EnSeccion
+                activa={enCajon}
+                titulo={seccionado ? "Personal y horario" : "Personal asignado"}
+              >
               <SelectorPersonal
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
@@ -1210,6 +1235,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 tramiteDeshabilitado={bloqueado}
                 tramitePorLote={tramitePorLote}
               />
+              </EnSeccion>
             </div>
             )}
 
@@ -1219,39 +1245,30 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                 CAJÓN DEL ADICIONAL POR SECCIONES (2026-10-08): Lugar y Control a dos columnas desde
                 `sm`; Transporte y observaciones a lo ancho. Cada sección es una caja rotulada.
               */
-              <div className="flex flex-col gap-3">
-                <p className="app-section-heading">Lugar</p>
-                <div className="grid grid-cols-1 gap-3 rounded-box border border-base-300 p-3 sm:grid-cols-2">
-                  {celdaLugar}
-                </div>
-                <p className="app-section-heading">Control</p>
-                <div className="grid grid-cols-1 gap-3 rounded-box border border-base-300 p-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-4">
+                <SeccionDrawer titulo="Lugar">{celdaLugar}</SeccionDrawer>
+                <SeccionDrawer titulo="Control">
                   {celdaInstituciones}
                   {celdaTipo}
                   {celdaOtroTipo}
-                </div>
-                <p className="app-section-heading">Transporte y observaciones</p>
-                <div className="flex flex-col gap-3 rounded-box border border-base-300 p-3">
+                </SeccionDrawer>
+                <SeccionDrawer
+                  titulo="Transporte y observaciones"
+                  rejilla={false}
+                >
                   {celdaTransporte}
                   {celdaNotas}
-                </div>
+                </SeccionDrawer>
               </div>
             ) : (
-            <div className="flex flex-col gap-3">
+            <div className={`flex flex-col ${enCajon ? "gap-4" : "gap-3"}`}>
               {/* SECCIÓN 2 (solo en el cajón): «Datos del operativo», con su ayuda de guardado. */}
-              {enCajon && (
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="app-section-heading">Datos del operativo</p>
-                  <span className="text-xs text-app-muted">
-                    Se guardan con «Guardar cambios»
-                  </span>
-                </div>
-              )}
-              <div
-                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
-                  enCajon ? "rounded-box border border-base-300 p-3" : ""
-                }`}
+              <EnSeccion
+                activa={enCajon}
+                titulo="Datos del operativo"
+                descripcion="Se guardan con «Guardar cambios»"
               >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {celdaLugar}
 
                 {celdaInstituciones}
@@ -1262,23 +1279,20 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
 
                 {celdaOtroTipo}
               </div>
+              </EnSeccion>
 
               {/* SECCIÓN 3 (solo en el cajón): «Observaciones (opcional)». */}
-              {enCajon && (
-                <p className="app-section-heading">Observaciones (opcional)</p>
-              )}
               {/*
                 LAS OBSERVACIONES SON NOTAS INDEPENDIENTES desde el 2026-09-09 (bitácora): se
                 teclea una y se agrega; en corrección se muestran las ya escritas en solo
                 lectura. Van a lo ancho, al pie de la pila derecha.
               */}
-              <div
-                className={
-                  enCajon ? "rounded-box border border-base-300 p-3" : ""
-                }
+              <EnSeccion
+                activa={enCajon}
+                titulo="Observaciones (opcional)"
               >
                 {celdaNotas}
-              </div>
+              </EnSeccion>
             </div>
             )}
           </div>
@@ -1311,33 +1325,25 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
             {!ocultarAcciones && (
               <div className="ml-auto flex gap-2">
                 {onCancelar && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
+                  <Boton
+                    variante="secundario"
+                    tamano="lg"
                     onClick={onCancelar}
-                    disabled={guardando}
+                    deshabilitado={guardando}
                   >
                     Cancelar
-                  </button>
+                  </Boton>
                 )}
                 {!soloPersonal && (
-                  <button
+                  <Boton
                     type="submit"
-                    className="btn btn-primary"
-                    disabled={bloqueado || guardando}
+                    variante="primario"
+                    tamano="lg"
+                    cargando={guardando}
+                    deshabilitado={bloqueado}
                   >
-                    {guardando ? (
-                      <>
-                        <span
-                          className="loading loading-spinner loading-sm"
-                          aria-hidden="true"
-                        />
-                        Guardando…
-                      </>
-                    ) : (
-                      textoAccion
-                    )}
-                  </button>
+                    {guardando ? "Guardando…" : textoAccion}
+                  </Boton>
                 )}
               </div>
             )}

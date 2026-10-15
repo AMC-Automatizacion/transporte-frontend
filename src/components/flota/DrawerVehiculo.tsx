@@ -22,12 +22,11 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type FC } from "react";
+import { useId, useMemo, useState, type FC } from "react";
 
-import { CampoCajon, PieCajon, SeccionCajon } from "./PiezasCajonFlota.tsx";
+import { CampoCajon } from "./PiezasCajonFlota.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
-import { useDescartarCambios } from "../../hooks/useDescartarCambios.ts";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type { Vehiculo } from "../../interfaces/Transporte.ts";
 import { fechaLarga } from "../../utils/ausencias.util.ts";
 import {
@@ -86,20 +85,6 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(iniciales);
   const repetida = placaRepetida(valores.placa, vehiculos, vehiculo?.id ?? null);
 
-  const { intentarCerrar, confirmando, descartar, seguirEditando } = useDescartarCambios({
-    hayCambios,
-    ocupado: guardando,
-    onCerrar,
-  });
-
-  const cuerpo = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const espera = window.setTimeout(() => {
-      cuerpo.current?.querySelector<HTMLElement>("input, select")?.focus();
-    }, 0);
-    return () => window.clearTimeout(espera);
-  }, []);
-
   const cambiar = (campo: keyof ValoresVehiculo, valor: string) =>
     setValores((antes) => ({ ...antes, [campo]: valor }));
 
@@ -130,190 +115,168 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
         );
   const enAlerta = documentos?.estado === "VENCIDO" || documentos?.estado === "POR_VENCER";
 
+  const sinCambios = !esAlta && !hayCambios;
+
   return (
-    <>
-      <DrawerLateral
-        abierto
-        ancho="formulario"
-        titulo={esAlta ? "Nuevo vehículo" : "Editar vehículo"}
-        subtitulo={
-          esAlta
-            ? "Solo se podrá asignar cuando algún conductor lo tenga como habitual."
-            : [normalizarPlaca(vehiculo.placa), descripcionVisible(vehiculo)].filter(Boolean).join(" · ")
-        }
-        onCerrar={intentarCerrar}
-        pie={
-          <PieCajon
-            estado={estadoDelPie(intentado, pendientes, obligatoriosVaciosVehiculo(valores))}
-            errorServidor={errorServidor}
-            guardando={guardando}
-            sinCambios={!esAlta && !hayCambios}
-            conPendientes={pendientes.length > 0}
-            onCancelar={intentarCerrar}
-            onGuardar={guardar}
-          />
-        }
-      >
-        <div
-          ref={cuerpo}
-          className="flex flex-col gap-5"
-        >
-          <SeccionCajon
-            titulo="Identificación"
-            primera
+    <DrawerLateral
+      abierto
+      ancho="md"
+      titulo={esAlta ? "Nuevo vehículo" : "Editar vehículo"}
+      subtitulo={
+        esAlta
+          ? "Un vehículo sin conductor habitual no se propone automáticamente al planificar el día."
+          : [normalizarPlaca(vehiculo.placa), descripcionVisible(vehiculo)].filter(Boolean).join(" · ")
+      }
+      onCerrar={onCerrar}
+      sucio={hayCambios}
+      guardando={guardando}
+      onGuardar={guardar}
+      estadoPie={estadoDelPie(intentado, pendientes, obligatoriosVaciosVehiculo(valores), sinCambios)}
+      motivoGuardar={sinCambios ? "Sin cambios" : null}
+      guardarPendiente={pendientes.length > 0}
+      errorServidor={errorServidor}
+    >
+      <SeccionDrawer titulo="Identificación" rejilla={false}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CampoCajon
+            id={id("placa")}
+            etiqueta="Placa"
+            obligatorio
+            error={errorDe("placa")}
+            ayuda="AAA-999 o AAA-9999. El guion se agrega solo."
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoCajon
-                id={id("placa")}
-                etiqueta="Placa"
-                obligatorio
-                error={errorDe("placa")}
-                ayuda="AAA-999 o AAA-9999. El guion se agrega solo."
-              >
-                <input
-                  id={id("placa")}
-                  className="input input-bordered w-full font-mono"
-                  placeholder="PBA-1234"
-                  maxLength={10}
-                  value={valores.placa}
-                  aria-invalid={Boolean(errorDe("placa"))}
-                  onChange={(evento) => cambiar("placa", evento.target.value.toUpperCase())}
-                />
-              </CampoCajon>
-              <CampoCajon
-                id={id("tipo")}
-                etiqueta="Tipo"
-              >
-                <select
-                  id={id("tipo")}
-                  className="select select-bordered w-full"
-                  value={valores.tipo}
-                  onChange={(evento) => cambiar("tipo", evento.target.value)}
-                >
-                  <option value="">Sin registrar</option>
-                  {tipos.map((tipo) => (
-                    <option
-                      key={tipo}
-                      value={tipo}
-                    >
-                      {tipo}
-                    </option>
-                  ))}
-                </select>
-              </CampoCajon>
-            </div>
-            <CampoCajon
-              id={id("descripcion")}
-              etiqueta="Descripción"
-              error={errorDe("descripcion")}
-              ayuda="Distingue placas parecidas cuando la DAF asigna con prisa."
+            <input
+              id={id("placa")}
+              className="input input-bordered w-full font-mono"
+              placeholder="PBA-1234"
+              maxLength={10}
+              value={valores.placa}
+              aria-invalid={Boolean(errorDe("placa"))}
+              onChange={(evento) => cambiar("placa", evento.target.value.toUpperCase())}
+            />
+          </CampoCajon>
+          <CampoCajon
+            id={id("tipo")}
+            etiqueta="Tipo"
+          >
+            <select
+              id={id("tipo")}
+              className="select select-bordered w-full"
+              value={valores.tipo}
+              onChange={(evento) => cambiar("tipo", evento.target.value)}
             >
-              <input
-                id={id("descripcion")}
-                className="input input-bordered w-full"
-                placeholder="Camioneta doble cabina blanca"
-                value={valores.descripcion}
-                aria-invalid={Boolean(errorDe("descripcion"))}
-                onChange={(evento) => cambiar("descripcion", evento.target.value)}
-              />
-            </CampoCajon>
-          </SeccionCajon>
-
-          <SeccionCajon titulo="Capacidad y uso">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoCajon
-                id={id("asientos")}
-                etiqueta="Asientos"
-                error={errorDe("asientos")}
-                ayuda="Plazas de pasajeros: decide si cabe el personal de un operativo."
-              >
-                <input
-                  id={id("asientos")}
-                  className="input input-bordered w-full"
-                  inputMode="numeric"
-                  placeholder="4"
-                  value={valores.asientos}
-                  aria-invalid={Boolean(errorDe("asientos"))}
-                  onChange={(evento) => cambiar("asientos", evento.target.value.replace(/\D/g, ""))}
-                />
-              </CampoCajon>
-              <CampoCajon
-                id={id("kilometraje")}
-                etiqueta="Kilometraje"
-                error={errorDe("kilometraje")}
-                ayuda="En kilómetros, sin puntos."
-              >
-                <input
-                  id={id("kilometraje")}
-                  className="input input-bordered w-full"
-                  inputMode="numeric"
-                  placeholder="85000"
-                  value={valores.kilometraje}
-                  aria-invalid={Boolean(errorDe("kilometraje"))}
-                  onChange={(evento) =>
-                    cambiar("kilometraje", evento.target.value.replace(/\D/g, ""))
-                  }
-                />
-              </CampoCajon>
-            </div>
-          </SeccionCajon>
-
-          <SeccionCajon titulo="Documentos">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoCajon
-                id={id("matriculaVencimiento")}
-                etiqueta="Matrícula vence"
-              >
-                <input
-                  id={id("matriculaVencimiento")}
-                  type="date"
-                  className="input input-bordered w-full"
-                  value={valores.matriculaVencimiento}
-                  onChange={(evento) => cambiar("matriculaVencimiento", evento.target.value)}
-                />
-              </CampoCajon>
-              <CampoCajon
-                id={id("soatVencimiento")}
-                etiqueta="SOAT vence"
-              >
-                <input
-                  id={id("soatVencimiento")}
-                  type="date"
-                  className="input input-bordered w-full"
-                  value={valores.soatVencimiento}
-                  onChange={(evento) => cambiar("soatVencimiento", evento.target.value)}
-                />
-              </CampoCajon>
-            </div>
-            {documentos && enAlerta && documentos.vence && (
-              <div
-                className={`alert alert-soft py-2 text-sm ${
-                  documentos.estado === "VENCIDO" ? "alert-error" : "alert-warning"
-                }`}
-                role="status"
-              >
-                <span>
-                  ⚠ {textoDocumentos(documentos)} ({fechaLarga(documentos.vence)}).
-                  {documentos.estado === "VENCIDO"
-                    ? " Renuévelo antes de que salga a un operativo."
-                    : ` Se avisa con ${diasAviso} días de anticipación.`}
-                </span>
-              </div>
-            )}
-          </SeccionCajon>
+              <option value="">Sin registrar</option>
+              {tipos.map((tipo) => (
+                <option
+                  key={tipo}
+                  value={tipo}
+                >
+                  {tipo}
+                </option>
+              ))}
+            </select>
+          </CampoCajon>
         </div>
-      </DrawerLateral>
+        <CampoCajon
+          id={id("descripcion")}
+          etiqueta="Descripción"
+          error={errorDe("descripcion")}
+          ayuda="Distingue placas parecidas cuando la DAF asigna con prisa."
+        >
+          <input
+            id={id("descripcion")}
+            className="input input-bordered w-full"
+            placeholder="Camioneta doble cabina blanca"
+            value={valores.descripcion}
+            aria-invalid={Boolean(errorDe("descripcion"))}
+            onChange={(evento) => cambiar("descripcion", evento.target.value)}
+          />
+        </CampoCajon>
+      </SeccionDrawer>
 
-      <ModalConfirmacion
-        abierto={confirmando}
-        titulo="¿Descartar los cambios?"
-        mensaje="Lo escrito en este cajón no se ha guardado y se perderá."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={descartar}
-        onCancelar={seguirEditando}
-      />
-    </>
+      <SeccionDrawer titulo="Capacidad y uso" rejilla={false}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CampoCajon
+            id={id("asientos")}
+            etiqueta="Asientos"
+            error={errorDe("asientos")}
+            ayuda="Plazas de pasajeros: decide si cabe el personal de un operativo."
+          >
+            <input
+              id={id("asientos")}
+              className="input input-bordered w-full"
+              inputMode="numeric"
+              placeholder="4"
+              value={valores.asientos}
+              aria-invalid={Boolean(errorDe("asientos"))}
+              onChange={(evento) => cambiar("asientos", evento.target.value.replace(/\D/g, ""))}
+            />
+          </CampoCajon>
+          <CampoCajon
+            id={id("kilometraje")}
+            etiqueta="Kilometraje"
+            error={errorDe("kilometraje")}
+            ayuda="En kilómetros, sin puntos."
+          >
+            <input
+              id={id("kilometraje")}
+              className="input input-bordered w-full"
+              inputMode="numeric"
+              placeholder="85000"
+              value={valores.kilometraje}
+              aria-invalid={Boolean(errorDe("kilometraje"))}
+              onChange={(evento) =>
+                cambiar("kilometraje", evento.target.value.replace(/\D/g, ""))
+              }
+            />
+          </CampoCajon>
+        </div>
+      </SeccionDrawer>
+
+      <SeccionDrawer titulo="Documentos" rejilla={false}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CampoCajon
+            id={id("matriculaVencimiento")}
+            etiqueta="Matrícula vence"
+          >
+            <input
+              id={id("matriculaVencimiento")}
+              type="date"
+              className="input input-bordered w-full"
+              value={valores.matriculaVencimiento}
+              onChange={(evento) => cambiar("matriculaVencimiento", evento.target.value)}
+            />
+          </CampoCajon>
+          <CampoCajon
+            id={id("soatVencimiento")}
+            etiqueta="SOAT vence"
+          >
+            <input
+              id={id("soatVencimiento")}
+              type="date"
+              className="input input-bordered w-full"
+              value={valores.soatVencimiento}
+              onChange={(evento) => cambiar("soatVencimiento", evento.target.value)}
+            />
+          </CampoCajon>
+        </div>
+        {documentos && enAlerta && documentos.vence && (
+          <div
+            className={`alert alert-soft py-2 text-sm ${
+              documentos.estado === "VENCIDO" ? "alert-error" : "alert-warning"
+            }`}
+            role="status"
+          >
+            <span>
+              ⚠ {textoDocumentos(documentos)} ({fechaLarga(documentos.vence)}).
+              {documentos.estado === "VENCIDO"
+                ? " Renuévelo antes de que salga a un operativo."
+                : ` Se avisa con ${diasAviso} días de anticipación.`}
+            </span>
+          </div>
+        )}
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

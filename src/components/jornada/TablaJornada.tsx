@@ -32,6 +32,7 @@
 
 import type { FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import FilaSinCarga from "./FilaSinCarga.tsx";
@@ -583,15 +584,15 @@ const RestoDeLaFila: FC<{
     >
       {seccion.puedeEditarPersonal && (
         <>
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs"
+          <Boton
+            variante="acento"
+            tamano="sm"
             onClick={() => onEditarPersonal(fila, seccion)}
-            disabled={bloqueado}
-            title={bloqueado ? (motivoBloqueo ?? undefined) : undefined}
+            deshabilitado={bloqueado}
+            motivoDeshabilitado={bloqueado ? motivoBloqueo : null}
           >
             Agregar personal
-          </button>
+          </Boton>
 
           {/*
             QUÉ FALTA DE LO QUE A ESTE DEPARTAMENTO LE TOCA PONER.

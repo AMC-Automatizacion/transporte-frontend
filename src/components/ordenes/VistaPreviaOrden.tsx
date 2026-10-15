@@ -32,8 +32,9 @@
  */
 
 import { useState, type FC } from "react";
-import { Link } from "react-router-dom";
 
+import Boton from "../common/Boton.tsx";
+import BotonEnlace from "../common/BotonEnlace.tsx";
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
 import VisorPdfMemorando from "./VisorPdfMemorando.tsx";
 import type { Faltante, OrdenServicio } from "../../interfaces/Documento.ts";
@@ -182,21 +183,18 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
                   completa. No es un formulario en esta pantalla, es un camino al sitio que corresponde.
                 */}
                 {orden.esPropia && asignacionIncompleta(orden) && (
-                  <Link
+                  <BotonEnlace
                     to="/home/cuadro/transporte"
-                    className="btn btn-ghost btn-xs"
+                    variante="enlace"
+                    tamano="sm"
                     title="Asignar conductor y placa en «Planificar el día» (DAF)."
                   >
                     Asignar transporte
-                  </Link>
+                  </BotonEnlace>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-outline btn-xs"
-                  onClick={() => setViendo(orden.codigo)}
-                >
+                <Boton variante="secundario" tamano="sm" onClick={() => setViendo(orden.codigo)}>
                   Ver documento
-                </button>
+                </Boton>
               </div>
             </footer>
           </article>

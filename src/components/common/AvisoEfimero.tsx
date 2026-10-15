@@ -10,7 +10,8 @@
  * NO ES UNA CLASE NUEVA (regla 1). Usa `app-modules-feedback-region` y `app-modules-page-feedback`
  * (con su salida `is-leaving`), que ya vivían en `styles/administration/administration-feedback.css`
  * con su animación de entrada y salida y que ningún componente usaba. La primera pantalla que lo
- * usa es «Ventanas y parámetros» (2026-10-07); `ModalExito` sigue siendo el éxito del resto.
+ * usa es «Ventanas y parámetros» (2026-10-07). Desde el 2026-10-15 es el ÚNICO éxito de la
+ * aplicación: `ModalExito` se retiró con el cajón estándar.
  *
  * ABAJO A LA DERECHA desde el 2026-10-08 (la región la fija la hoja): arriba tapaba el selector
  * «Fecha de la jornada» de «Planificar el día». La región no captura clics (`pointer-events: none`).

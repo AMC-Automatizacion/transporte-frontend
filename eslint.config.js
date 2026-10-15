@@ -27,6 +27,26 @@ const reglasDeTexto = PATRONES_PROHIBIDOS.flatMap((patron) => [
   { selector: `TemplateElement[value.raw=/${patron}/]`, message: MENSAJE_TEXTO },
 ])
 
+/*
+  ESTÁNDAR ÚNICO DE BOTONES (2026-10-15, decisión D6). El aspecto de un botón se escribe en un
+  solo sitio: `components/common/Boton.tsx` (`<Boton>`, `<BotonEnlace>` y `clasesBoton`). Fuera
+  de `components/common/`, la clase `btn` suelta en un `className` es un botón estilizado a mano
+  y el lint lo rechaza. Los CONTROLES DE SELECCIÓN —segmentados, pestañas, pastillas de filtro,
+  letras de turno, fichas, el selector de cantidad— no son acciones y se marcan, uno por uno, con
+  `// eslint-disable-next-line no-restricted-syntax -- control de selección, no acción`.
+  Se busca la clase `btn` entera: `btn-primary` sola (en una expresión condicional) no cuenta.
+*/
+const MENSAJE_BOTON =
+  'Use <Boton> o <BotonEnlace> de components/common: el aspecto de los botones se escribe en un solo sitio (CLAUDE.md, regla 17). Si es un control de selección, márquelo con eslint-disable-next-line y el motivo.'
+const PATRON_BOTON = '(^|\\s)btn(\\s|$)'
+const reglasDeBoton = [
+  { selector: `JSXAttribute[name.name='className'] Literal[value=/${PATRON_BOTON}/]`, message: MENSAJE_BOTON },
+  {
+    selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=/${PATRON_BOTON}/]`,
+    message: MENSAJE_BOTON,
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -44,6 +64,13 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...reglasDeTexto, ...reglasDeBoton],
+    },
+  },
+  {
+    // Donde vive el aspecto de los botones, y las pruebas que lo comprueban: solo el texto.
+    files: ['src/components/common/**/*.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...reglasDeTexto],
     },

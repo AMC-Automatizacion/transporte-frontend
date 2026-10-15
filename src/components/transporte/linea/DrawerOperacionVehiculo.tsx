@@ -11,12 +11,20 @@
  * Tres registros independientes, cada uno con su botón: que falle uno no borra lo escrito en los
  * otros. Los montos del vale son los dos que existen ($10 y $20); el servidor también los limita.
  * Los mensajes del servidor se muestran tal cual (regla 7): p. ej. un kilometraje menor al último.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15): `ancho="md"` en modo LECTURA —el pie solo tiene [Cerrar]: cada
+ * registro guarda con su propio botón—, una `SeccionDrawer` por registro y la placa en el
+ * subtítulo. Cerrar con algo escrito y sin registrar pregunta «¿Descartar cambios?» (antes se perdía
+ * sin aviso).
  */
 
 import { useState, type FC, type FormEvent } from "react";
 
+import Boton from "../../common/Boton.tsx";
+import CampoDrawer from "../../common/CampoDrawer.tsx";
 import DrawerLateral from "../../common/DrawerLateral.tsx";
 import Iconos from "../../common/Iconos.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 
@@ -41,6 +49,9 @@ const RUBROS_CHECKLIST: { clave: string; nombre: string }[] = [
 
 type Estado = { texto: string; error: boolean } | null;
 
+/** Los tres registros del cajón. */
+type Registro = "checklist" | "km" | "vale";
+
 const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
   fecha,
   vehiculoId,
@@ -58,15 +69,26 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
   const [km, setKm] = useState("");
   const [monto, setMonto] = useState<10 | 20>(10);
   const [numeroVale, setNumeroVale] = useState("");
-  const [estados, setEstados] = useState<Record<string, Estado>>({});
-  const [enviando, setEnviando] = useState<string | null>(null);
+  const [estados, setEstados] = useState<Partial<Record<Registro, Estado>>>({});
+  const [enviando, setEnviando] = useState<Registro | null>(null);
+  // Los registros con algo escrito que todavía no se registró: cerrar entonces pregunta.
+  const [sinRegistrar, setSinRegistrar] = useState<Set<Registro>>(() => new Set());
 
-  const ejecutar = async (clave: string, accion: () => Promise<void>, ok: string) => {
+  const marcar = (clave: Registro, escrito: boolean) =>
+    setSinRegistrar((antes) => {
+      const nuevo = new Set(antes);
+      if (escrito) nuevo.add(clave);
+      else nuevo.delete(clave);
+      return nuevo;
+    });
+
+  const ejecutar = async (clave: Registro, accion: () => Promise<void>, ok: string) => {
     setEnviando(clave);
     setEstados((p) => ({ ...p, [clave]: null }));
     try {
       await accion();
       setEstados((p) => ({ ...p, [clave]: { texto: ok, error: false } }));
+      marcar(clave, false);
     } catch (fallo: unknown) {
       setEstados((p) => ({
         ...p,
@@ -126,12 +148,12 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
     );
   };
 
-  const mensaje = (clave: string) => {
+  const mensaje = (clave: Registro) => {
     const estado = estados[clave];
     if (!estado) return null;
     return (
       <p
-        className={`text-xs ${estado.error ? "text-error" : "text-success"}`}
+        className={`text-xs ${estado.error ? "text-error" : "text-[var(--app-text-exito)]"}`}
         role={estado.error ? "alert" : "status"}
       >
         {estado.texto}
@@ -142,93 +164,143 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
   return (
     <DrawerLateral
       abierto
-      antetitulo={placa}
+      ancho="md"
+      modo="lectura"
       titulo="Operación del vehículo"
-      subtitulo={`${conductor} · ${fecha}`}
+      subtitulo={
+        <>
+          <span className="font-mono">{placa}</span> · {conductor} · {fecha}
+        </>
+      }
       onCerrar={onCerrar}
+      sucio={sinRegistrar.size > 0}
     >
-      <div className="flex flex-col gap-4 text-sm">
-        {avisoCombustible && (
-          <div className="alert alert-warning" role="status">
-            <span className="flex items-center gap-1">
-              <Iconos nombre="combustible" /> Dejar con combustible para el siguiente
-              turno.
-            </span>
-          </div>
-        )}
+      {avisoCombustible && (
+        <div
+          className="alert alert-warning alert-soft py-2 text-sm"
+          role="status"
+        >
+          <span className="flex items-center gap-1">
+            <Iconos nombre="combustible" /> Dejar con combustible para el siguiente turno.
+          </span>
+        </div>
+      )}
 
-        <form className="flex flex-col gap-2" onSubmit={enviarChecklist}>
-          <h3 className="text-xs font-semibold uppercase">Checklist diario</h3>
-          {RUBROS_CHECKLIST.map((r) => (
-            <label key={r.clave} className="label cursor-pointer justify-start gap-2">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm"
-                checked={items[r.clave]}
-                onChange={(e) =>
-                  setItems((p) => ({ ...p, [r.clave]: e.target.checked }))
-                }
-              />
-              <span className="text-app-label text-xs">{r.nombre}</span>
-            </label>
-          ))}
-          <label className="flex flex-col gap-1 text-xs">
-            Kilometraje de salida
+      <SeccionDrawer
+        titulo="Checklist diario"
+        descripcion="Art. 9 del Reglamento de Control de Vehículos."
+        rejilla={false}
+      >
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={enviarChecklist}
+        >
+          <div className="flex flex-col">
+            {RUBROS_CHECKLIST.map((r) => (
+              <label
+                key={r.clave}
+                className="label cursor-pointer justify-start gap-2"
+              >
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={items[r.clave]}
+                  onChange={(e) => {
+                    setItems((p) => ({ ...p, [r.clave]: e.target.checked }));
+                    marcar("checklist", true);
+                  }}
+                />
+                <span className="text-sm text-app-label">{r.nombre}</span>
+              </label>
+            ))}
+          </div>
+          <CampoDrawer etiqueta="Kilometraje de salida">
             <input
               type="number"
               min={0}
-              className="input input-bordered input-sm"
+              className="input input-bordered w-full"
               value={kmSalida}
-              onChange={(e) => setKmSalida(e.target.value)}
+              onChange={(e) => {
+                setKmSalida(e.target.value);
+                marcar("checklist", true);
+              }}
             />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Observación
+          </CampoDrawer>
+          <CampoDrawer etiqueta="Observación">
             <textarea
-              className="textarea textarea-bordered textarea-sm"
+              className="textarea textarea-bordered w-full"
               value={observacion}
-              onChange={(e) => setObservacion(e.target.value)}
+              onChange={(e) => {
+                setObservacion(e.target.value);
+                marcar("checklist", true);
+              }}
             />
-          </label>
-          <button
+          </CampoDrawer>
+          <Boton
             type="submit"
-            className="btn btn-primary btn-sm self-start"
-            disabled={enviando !== null}
+            variante="acento"
+            className="self-start"
+            cargando={enviando === "checklist"}
+            deshabilitado={enviando !== null}
           >
             Registrar checklist
-          </button>
+          </Boton>
           {mensaje("checklist")}
         </form>
+      </SeccionDrawer>
 
-        <form className="flex flex-col gap-2" onSubmit={enviarKm}>
-          <h3 className="text-xs font-semibold uppercase">Kilometraje</h3>
-          <label className="flex flex-col gap-1 text-xs">
-            Lectura del odómetro
+      <SeccionDrawer
+        titulo="Kilometraje"
+        rejilla={false}
+      >
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={enviarKm}
+        >
+          <CampoDrawer etiqueta="Lectura del odómetro">
             <input
               type="number"
               min={0}
-              className="input input-bordered input-sm"
+              className="input input-bordered w-full"
               value={km}
-              onChange={(e) => setKm(e.target.value)}
+              onChange={(e) => {
+                setKm(e.target.value);
+                marcar("km", e.target.value !== "");
+              }}
             />
-          </label>
-          <button
+          </CampoDrawer>
+          <Boton
             type="submit"
-            className="btn btn-sm self-start"
-            disabled={enviando !== null || km === ""}
+            variante="acento"
+            className="self-start"
+            cargando={enviando === "km"}
+            deshabilitado={enviando !== null}
+            motivoDeshabilitado={km === "" ? "Escriba la lectura del odómetro." : null}
           >
             Registrar kilometraje
-          </button>
+          </Boton>
           {mensaje("km")}
         </form>
+      </SeccionDrawer>
 
-        <form className="flex flex-col gap-2" onSubmit={enviarVale}>
-          <h3 className="text-xs font-semibold uppercase">Vale de combustible</h3>
-          <div className="join" role="group" aria-label="Monto del vale">
+      <SeccionDrawer
+        titulo="Vale de combustible"
+        rejilla={false}
+      >
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={enviarVale}
+        >
+          <div
+            className="join"
+            role="group"
+            aria-label="Monto del vale"
+          >
             {([10, 20] as const).map((valor) => (
               <button
                 key={valor}
                 type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`btn btn-sm join-item ${monto === valor ? "btn-primary" : ""}`}
                 aria-pressed={monto === valor}
                 onClick={() => setMonto(valor)}
@@ -237,25 +309,29 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
               </button>
             ))}
           </div>
-          <label className="flex flex-col gap-1 text-xs">
-            Número del vale (opcional)
+          <CampoDrawer etiqueta="Número del vale (opcional)">
             <input
               type="text"
-              className="input input-bordered input-sm"
+              className="input input-bordered w-full"
               value={numeroVale}
-              onChange={(e) => setNumeroVale(e.target.value)}
+              onChange={(e) => {
+                setNumeroVale(e.target.value);
+                marcar("vale", e.target.value.trim() !== "");
+              }}
             />
-          </label>
-          <button
+          </CampoDrawer>
+          <Boton
             type="submit"
-            className="btn btn-sm self-start"
-            disabled={enviando !== null}
+            variante="acento"
+            className="self-start"
+            cargando={enviando === "vale"}
+            deshabilitado={enviando !== null}
           >
             Registrar vale
-          </button>
+          </Boton>
           {mensaje("vale")}
         </form>
-      </div>
+      </SeccionDrawer>
     </DrawerLateral>
   );
 };

@@ -3,8 +3,8 @@
  * Módulo: Compartido
  * Feature: Acciones de fila
  * Archivo: accionesFila.spec.tsx
- * Responsabilidad: Verificar los dos modos de las acciones de fila: el «⋮» de siempre y los botones
- *                  visibles, con la baja solo para lo activo y la reactivación solo para lo de baja.
+ * Responsabilidad: Verificar el grupo de acciones de fila del estándar: orden fijo, variantes del
+ *                  estado, apagado con motivo y el «⋮» con el borrado en rojo.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-15
  */
@@ -15,47 +15,93 @@ import { describe, expect, it, vi } from "vitest";
 
 import AccionesFila from "./AccionesFila.tsx";
 
-const props = (activo: boolean) => ({
-  nombre: "PBA-1235",
-  activo,
-  procesando: false,
-  onEditar: vi.fn(),
-  onDarDeBaja: vi.fn(),
-  onReactivar: vi.fn(),
-});
-
 describe("AccionesFila", () => {
-  it("por omisión, Editar visible y la baja dentro del «⋮»", async () => {
-    const usuario = userEvent.setup();
-    const acciones = props(true);
-    render(<AccionesFila {...acciones} />);
-    expect(screen.queryByRole("button", { name: "Dar de baja PBA-1235" })).toBeNull();
-    await usuario.click(screen.getByTitle("Más acciones de PBA-1235"));
-    await usuario.click(screen.getByRole("button", { name: "Dar de baja" }));
-    expect(acciones.onDarDeBaja).toHaveBeenCalledTimes(1);
+  it("orden fijo: Editar → acción propia → estado → ⋮, todos de 32 px", () => {
+    render(
+      <AccionesFila
+        nombre="ZAMORA ANA"
+        editar={{ onClick: vi.fn() }}
+        propia={{ texto: "Ausencias", icono: "ausencias", onClick: vi.fn() }}
+        estado={{ tipo: "desactivar", onClick: vi.fn() }}
+        menu={[{ texto: "Ver detalle", icono: "ver", onClick: vi.fn() }]}
+      />,
+    );
+    const nombres = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(nombres).toEqual([
+      "Editar ZAMORA ANA",
+      "Ausencias ZAMORA ANA",
+      "Desactivar ZAMORA ANA",
+      "Más acciones de ZAMORA ANA",
+    ]);
+    for (const boton of screen.getAllByRole("button")) expect(boton).toHaveClass("btn-sm");
+    expect(screen.getByRole("button", { name: "Ausencias ZAMORA ANA" })).toHaveClass(
+      "btn-outline",
+      "btn-primary",
+    );
   });
 
-  it("modo botones: activo ofrece Editar y Dar de baja, en rojo y sin partir el rótulo", async () => {
+  it("sacar de uso va en peligro; volver a ponerlo, en éxito", async () => {
     const usuario = userEvent.setup();
-    const acciones = props(true);
-    render(<AccionesFila {...acciones} modo="botones" />);
-    const baja = screen.getByRole("button", { name: "Dar de baja PBA-1235" });
-    expect(baja).toHaveClass("btn-sm", "btn-outline", "btn-error", "whitespace-nowrap", "text-[0.8125rem]");
-    expect(screen.getByRole("button", { name: "Editar PBA-1235" })).toHaveClass("btn-outline");
-    expect(screen.queryByRole("button", { name: "Reactivar PBA-1235" })).toBeNull();
-    expect(screen.queryByTitle("Más acciones de PBA-1235")).toBeNull();
-    await usuario.click(baja);
-    expect(acciones.onDarDeBaja).toHaveBeenCalledTimes(1);
+    const baja = vi.fn();
+    const { rerender } = render(
+      <AccionesFila nombre="PBA-1235" estado={{ tipo: "baja", onClick: baja }} />,
+    );
+    const boton = screen.getByRole("button", { name: "Dar de baja PBA-1235" });
+    expect(boton).toHaveClass("btn-outline", "btn-error", "whitespace-nowrap");
+    await usuario.click(boton);
+    expect(baja).toHaveBeenCalledTimes(1);
+
+    rerender(<AccionesFila nombre="PBA-1235" estado={{ tipo: "reactivar", onClick: vi.fn() }} />);
+    expect(screen.getByRole("button", { name: "Reactivar PBA-1235" })).toHaveClass(
+      "btn-success",
+      "text-[var(--app-text-exito)]",
+    );
+    expect(screen.queryByRole("button", { name: "Dar de baja PBA-1235" })).toBeNull();
   });
 
-  it("modo botones: de baja ofrece Reactivar en verde, no la baja", async () => {
+  it("una acción apagada muestra su motivo y no se ejecuta", async () => {
     const usuario = userEvent.setup();
-    const acciones = props(false);
-    render(<AccionesFila {...acciones} modo="botones" />);
-    const reactivar = screen.getByRole("button", { name: "Reactivar PBA-1235" });
-    expect(reactivar).toHaveClass("btn-success", "text-[var(--app-text-exito)]");
-    expect(screen.queryByRole("button", { name: "Dar de baja PBA-1235" })).toBeNull();
-    await usuario.click(reactivar);
-    expect(acciones.onReactivar).toHaveBeenCalledTimes(1);
+    const ausencias = vi.fn();
+    render(
+      <AccionesFila
+        nombre="ZAMORA ANA"
+        propia={{
+          texto: "Ausencias",
+          icono: "ausencias",
+          onClick: ausencias,
+          motivo: "Una ficha desactivada no registra ausencias.",
+        }}
+      />,
+    );
+    const boton = screen.getByRole("button", { name: "Ausencias ZAMORA ANA" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(boton).toHaveAttribute("title", "Una ficha desactivada no registra ausencias.");
+    await usuario.click(boton);
+    expect(ausencias).not.toHaveBeenCalled();
+  });
+
+  it("el «⋮» guarda el borrado en rojo con su papelera, y apagado conserva el motivo", async () => {
+    const usuario = userEvent.setup();
+    const eliminar = vi.fn();
+    render(
+      <AccionesFila
+        nombre="Tipo A"
+        menu={[
+          {
+            texto: "Eliminar",
+            peligro: true,
+            onClick: eliminar,
+            motivo: "Ya se usó en un cuadro: solo puede desactivarse",
+          },
+        ]}
+      />,
+    );
+    await usuario.click(screen.getByRole("button", { name: "Más acciones de Tipo A" }));
+    const opcion = screen.getByRole("button", { name: "Eliminar" });
+    expect(opcion).toHaveAttribute("title", "Ya se usó en un cuadro: solo puede desactivarse");
+    await usuario.click(opcion);
+    expect(eliminar).not.toHaveBeenCalled();
+    // Sigue abierto: el motivo se lee.
+    expect(screen.getByRole("button", { name: "Eliminar" })).toBeInTheDocument();
   });
 });

@@ -12,13 +12,14 @@
  * («Ver paradas»). Siete días desde la fecha de trabajo, con ‹ › para moverse de semana en
  * semana. Cada celda dice el estado EN PALABRAS (regla 6); el motivo va en el `title`.
  *
- * Las flechas llevan texto y el estilo de acción de la cabecera azul (`app-modules-panel-action`,
- * 2026-10-06): como `btn-ghost` sobre el azul no se veían.
+ * Las flechas llevan texto y son el secundario blanco de la cabecera azul (`<Boton enBarraOscura>`,
+ * estándar de botones 2026-10-15): como `btn-ghost` sobre el azul no se veían.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useState, type FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import type { SemanaMantenimiento as Semana } from "../../interfaces/Transporte.ts";
 import { TransporteService } from "../../services/transporte.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
@@ -94,22 +95,22 @@ const SemanaMantenimiento: FC<SemanaMantenimientoProps> = ({
           Semana del {rotulo(dias[0])} al {rotulo(dias[6])}
         </h2>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-sm app-modules-panel-action"
+          <Boton
+            tamano="md"
+            enBarraOscura
             aria-label="Semana anterior"
             onClick={() => setDesde(sumarDias(desde, -7))}
           >
             <span aria-hidden="true">‹</span> Anterior
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm app-modules-panel-action"
+          </Boton>
+          <Boton
+            tamano="md"
+            enBarraOscura
             aria-label="Semana siguiente"
             onClick={() => setDesde(sumarDias(desde, 7))}
           >
             Siguiente <span aria-hidden="true">›</span>
-          </button>
+          </Boton>
         </div>
       </div>
 

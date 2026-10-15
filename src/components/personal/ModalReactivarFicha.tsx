@@ -18,6 +18,7 @@
 
 import type { FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import MarcoModal from "../common/MarcoModal.tsx";
 import type { Funcionario } from "../../interfaces/Personal.ts";
 import { nombreCompleto } from "../../utils/personal.util.ts";
@@ -41,53 +42,42 @@ const ModalReactivarFicha: FC<ModalReactivarFichaProps> = ({
   return (
     <MarcoModal
       abierto
-      etiqueta={`¿Reactivar a ${nombre}?`}
+      etiqueta={`¿Activar a ${nombre}?`}
       onCerrar={procesando ? undefined : onCancelar}
       cabecera={
         <div className="flex items-start gap-3">
           <h3 className="min-w-0 flex-1 text-lg font-semibold">
-            ¿Reactivar a {nombre}?
+            ¿Activar a {nombre}?
           </h3>
           {!procesando && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
+            <Boton
+              variante="enlace"
+              tamano="sm"
+              icono="cerrar"
               aria-label="Cerrar"
               onClick={onCancelar}
-            >
-              ✕
-            </button>
+            />
           )}
         </div>
       }
       pie={
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
+          <Boton
+            tamano="lg"
             onClick={onCancelar}
-            disabled={procesando}
+            deshabilitado={procesando}
           >
             Cancelar
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline btn-success btn-sm"
+          </Boton>
+          <Boton
+            variante="exito"
+            tamano="lg"
+            icono="activar"
             onClick={onConfirmar}
-            disabled={procesando}
+            cargando={procesando}
           >
-            {procesando ? (
-              <>
-                <span
-                  className="loading loading-spinner loading-sm"
-                  aria-hidden="true"
-                />
-                Reactivando…
-              </>
-            ) : (
-              "Reactivar"
-            )}
-          </button>
+            {procesando ? "Activando…" : "Activar"}
+          </Boton>
         </div>
       }
     >

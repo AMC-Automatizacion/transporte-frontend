@@ -38,8 +38,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import FiltroFormulario, {
   TODOS_LOS_FORMULARIOS,
 } from "../components/matriz/FiltroFormulario.tsx";
+import Boton from "../components/common/Boton.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import TablaMatriz from "../components/matriz/TablaMatriz.tsx";
 import { colorEstado } from "../config/env.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
@@ -77,7 +78,9 @@ const MatrizConsolidadaPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
+  /** Cerrar o reabrir se confirma con un aviso breve (antes, `ModalExito`): la cabecera ya dice el estado. */
   const [exito, setExito] = useState<string | null>(null);
+  const terminarAviso = useCallback(() => setExito(null), []);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -302,44 +305,44 @@ const MatrizConsolidadaPage = () => {
               />
             )}
 
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
+            <Boton
+              variante="secundario"
+              tamano="md"
+              enBarraOscura
               onClick={() => void exportar()}
-              disabled={!matriz || sinOperativos || exportando}
-              title={
-                sinOperativos
-                  ? "No hay operativos que exportar en esta jornada."
-                  : undefined
+              cargando={exportando}
+              deshabilitado={!matriz}
+              motivoDeshabilitado={
+                sinOperativos ? "No hay operativos que exportar en esta jornada." : null
               }
             >
               {exportando ? "Exportando…" : "Exportar PDF"}
-            </button>
+            </Boton>
 
             {cerrado && puedeReabrir ? (
-              <button
-                type="button"
-                className="btn btn-sm app-modules-panel-action"
+              <Boton
+                variante="secundario"
+                tamano="md"
+                enBarraOscura
                 onClick={() => setConfirmandoReapertura(true)}
-                disabled={reabriendo}
+                cargando={reabriendo}
                 title="Devuelve el cuadro a Aprobado para corregirlo."
               >
                 {reabriendo ? "Reabriendo…" : "Reabrir cuadro"}
-              </button>
+              </Boton>
             ) : (
-              <button
-                type="button"
-                className="btn btn-sm app-modules-panel-action"
+              <Boton
+                variante="primario"
+                tamano="md"
+                enBarraOscura
                 onClick={() => setConfirmandoCierre(true)}
-                disabled={!matriz || cerrado || cerrando}
-                title={
-                  cerrado
-                    ? "El cuadro ya fue cerrado."
-                    : "Cerrar habilita la emisión de órdenes de servicio."
-                }
+                cargando={cerrando}
+                deshabilitado={!matriz}
+                motivoDeshabilitado={cerrado ? "El cuadro ya fue cerrado." : null}
+                title="Cerrar habilita la emisión de órdenes de servicio."
               >
                 {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
-              </button>
+              </Boton>
             )}
           </div>
         </div>
@@ -395,13 +398,7 @@ const MatrizConsolidadaPage = () => {
         onCancelar={() => setConfirmandoReapertura(false)}
       />
 
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
+      <AvisoEfimero key={exito ?? ""} mensaje={exito} onTerminar={terminarAviso} />
     </section>
   );
 };

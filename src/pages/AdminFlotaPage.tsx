@@ -55,6 +55,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import Boton from "../components/common/Boton.tsx";
 import Insignia from "../components/common/Insignia.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
@@ -827,15 +828,15 @@ const AdminFlotaPage = () => {
               }}
             />
             {indicador && (
-              <button
-                type="button"
-                className="btn btn-outline btn-xs"
+              <Boton
+                variante="enlace"
+                tamano="sm"
                 onClick={quitarIndicador}
                 aria-label={`Quitar el filtro «${NOMBRE_INDICADOR[indicador]}»`}
               >
                 <Insignia variante="aviso">{NOMBRE_INDICADOR[indicador]}</Insignia>
                 <span aria-hidden="true">✕</span>
-              </button>
+              </Boton>
             )}
             <SelectorSegmentado
               id={`estado-${pestana}`}
@@ -854,10 +855,11 @@ const AdminFlotaPage = () => {
             >
               {cargando ? "Cargando…" : `${visibles[pestana]} de ${totales[pestana]}`}
             </span>
-            <button
-              type="button"
-              className="btn btn-primary sm:ml-auto"
-              disabled={cargando || procesando}
+            <Boton
+              variante="primario"
+              tamano="md"
+              className="sm:ml-auto"
+              deshabilitado={cargando || procesando}
               onClick={() =>
                 abrir(
                   pestana === "vehiculos"
@@ -869,7 +871,7 @@ const AdminFlotaPage = () => {
               }
             >
               {configuracion.nuevo}
-            </button>
+            </Boton>
           </div>
 
           <p className="text-xs text-app-muted">{configuracion.ayuda}</p>
@@ -921,8 +923,6 @@ const AdminFlotaPage = () => {
 
           {!cargando && (
             <Paginacion
-              numerada
-              ocultarSiUnaPagina
               page={pagina.pagina}
               pageSize={tamanoActual}
               total={pagina.total}
@@ -974,6 +974,7 @@ const AdminFlotaPage = () => {
       )}
 
       <ModalConfirmacion
+        peligro
         abierto={baja !== null}
         titulo={baja ? `¿Dar de baja ${nombreDe(baja)}?` : ""}
         mensaje={baja ? mensajeBaja(baja) : ""}

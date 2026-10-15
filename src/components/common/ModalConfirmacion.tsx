@@ -7,8 +7,15 @@
  *                  sin hacer nada). Uso estándar del proyecto para pedir confirmación antes de un flujo.
  * Desarrollador: Doris Villavicencio
  * Fecha: 2026-07-20
+ *
+ * ESTÁNDAR DE BOTONES (2026-10-15). Pie: «No/Cancelar» en `secundario` y la acción en `primario`,
+ * los dos de 40 px (`lg`). Una acción destructiva lo dice con dos grados:
+ *   · `peligro`: sacar de uso, REVERSIBLE (Desactivar, Dar de baja) → borde y texto rojos.
+ *   · `peligro` + `irreversible`: no se puede deshacer (Eliminar, Retirar) → relleno rojo. Es la
+ *     única excepción al manual de marca, decidida por el negocio (D1 del estándar).
  */
 
+import Boton from "./Boton.tsx";
 import MarcoModal from "./MarcoModal.tsx";
 
 interface ModalConfirmacionProps {
@@ -20,6 +27,8 @@ interface ModalConfirmacionProps {
   procesando?: boolean;
   /** Acción destructiva (2026-10-13): el botón de confirmar va en rojo. */
   peligro?: boolean;
+  /** Con `peligro`: no se puede deshacer, y el botón va relleno en rojo. */
+  irreversible?: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
@@ -32,6 +41,7 @@ const ModalConfirmacion = ({
   textoNo = "No",
   procesando = false,
   peligro = false,
+  irreversible = false,
   onConfirmar,
   onCancelar,
 }: ModalConfirmacionProps) => {
@@ -53,22 +63,19 @@ const ModalConfirmacion = ({
         <h3 className="text-lg font-semibold text-base-content">{titulo}</h3>
         <p className="mt-1 text-sm text-app-muted">{mensaje}</p>
         <div className="mt-6 flex gap-3">
-          <button type="button" className="btn btn-outline flex-1" onClick={onCancelar} disabled={procesando}>
+          <Boton tamano="lg" className="flex-1" onClick={onCancelar} deshabilitado={procesando}>
             {textoNo}
-          </button>
-          <button type="button" className={`btn flex-1 ${peligro ? "btn-error" : "btn-primary"}`} onClick={onConfirmar} disabled={procesando} autoFocus>
-            {procesando ? (
-              <>
-                <span
-                  className="loading loading-spinner loading-sm"
-                  aria-hidden="true"
-                />
-                Procesando…
-              </>
-            ) : (
-              textoSi
-            )}
-          </button>
+          </Boton>
+          <Boton
+            tamano="lg"
+            variante={peligro ? (irreversible ? "peligroRelleno" : "peligro") : "primario"}
+            className="flex-1"
+            onClick={onConfirmar}
+            cargando={procesando}
+            autoFocus
+          >
+            {procesando ? "Procesando…" : textoSi}
+          </Boton>
         </div>
     </MarcoModal>
   );

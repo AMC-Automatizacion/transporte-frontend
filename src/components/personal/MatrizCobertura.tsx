@@ -48,6 +48,7 @@ import {
 } from "react";
 
 import PanelCatalogo from "../catalogos/PanelCatalogo.tsx";
+import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
 import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
 import ModalAplicarPatron from "./cobertura/ModalAplicarPatron.tsx";
@@ -778,26 +779,24 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       <div className="flex flex-col gap-3 px-1 pt-1">
         {/* D16 · Mes, guardado, exportar y publicar. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="join">
-            <button
-              type="button"
-              className="btn btn-sm join-item"
+          <div className="flex items-center gap-1.5">
+            <Boton
+              tamano="sm"
               onClick={() => setMes((m) => desplazarMes(m, -1))}
               aria-label="Mes anterior"
             >
               ‹
-            </button>
-            <span className="btn btn-sm join-item pointer-events-none capitalize">
+            </Boton>
+            <span className="min-w-32 text-center text-sm font-semibold capitalize text-app-strong">
               {nombreMes(mes)}
             </span>
-            <button
-              type="button"
-              className="btn btn-sm join-item"
+            <Boton
+              tamano="sm"
               onClick={() => setMes((m) => desplazarMes(m, 1))}
               aria-label="Mes siguiente"
             >
               ›
-            </button>
+            </Boton>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-app-muted" role="status">
@@ -808,19 +807,18 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                   : ""}
             </span>
             {proponerMes && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
+              <Boton
+                tamano="md"
                 onClick={() => setPropuestaAbierta(true)}
-                disabled={!matriz}
+                motivoDeshabilitado={!matriz ? "Espere a que cargue la matriz del mes." : null}
               >
                 Generar propuesta del mes
-              </button>
+              </Boton>
             )}
             {config.exportarPublicado ? (
               <span className="flex flex-wrap items-center gap-2">
-                <span className="join" role="group" aria-label="Exportar">
-                  <span className="btn btn-outline btn-sm join-item pointer-events-none">
+                <span className="flex items-center gap-1.5" role="group" aria-label="Exportar">
+                  <span className="text-sm text-app-label">
                     {exportando ? "Exportando…" : "Exportar"}
                   </span>
                   {(
@@ -829,21 +827,18 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                       { formato: "pdf", texto: "PDF" },
                     ] as const
                   ).map(({ formato, texto }) => (
-                    <button
+                    <Boton
                       key={formato}
-                      type="button"
-                      className="btn btn-outline btn-sm join-item"
+                      tamano="md"
                       onClick={() => void exportar(formato)}
-                      disabled={!matriz || exportando !== null || exportarBloqueado}
-                      title={
-                        exportarBloqueado
-                          ? "Publique el mes para exportar el reporte"
-                          : undefined
+                      deshabilitado={!matriz || exportando !== null}
+                      motivoDeshabilitado={
+                        exportarBloqueado ? "Publique el mes para exportar el reporte" : null
                       }
                       aria-label={`Exportar ${texto}`}
                     >
                       {texto}
-                    </button>
+                    </Boton>
                   ))}
                 </span>
                 {exportarBloqueado && (
@@ -853,27 +848,28 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                 )}
               </span>
             ) : (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
+              <Boton
+                tamano="md"
                 onClick={() => void exportar("xlsx")}
-                disabled={!matriz || exportando !== null}
+                cargando={exportando !== null}
+                deshabilitado={!matriz}
               >
                 {exportando ? "Exportando…" : "Exportar Excel"}
-              </button>
+              </Boton>
             )}
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
+            <Boton
+              variante="primario"
+              tamano="md"
               onClick={() =>
                 celdasVacias > 0
                   ? setConfirmandoPublicar(true)
                   : void publicar()
               }
-              disabled={!matriz || publicando}
+              cargando={publicando}
+              deshabilitado={!matriz}
             >
               Publicar mes
-            </button>
+            </Boton>
           </div>
         </div>
 
@@ -898,28 +894,15 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               Aún no hay turnos cargados para {nombreMes(mes)}. Empiece desde lo que ya conoce:
             </span>
             <span className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={preparandoCopia}
-                onClick={() => void prepararCopia()}
-              >
+              <Boton tamano="sm" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
                 {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => setPatronAbierto(true)}
-              >
+              </Boton>
+              <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
                 Aplicar patrón
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => setRotacionAbierta(true)}
-              >
+              </Boton>
+              <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
                 Continuar rotación
-              </button>
+              </Boton>
             </span>
           </div>
         )}
@@ -944,20 +927,12 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                 {resumenVacios.desde?.slice(8, 10)}–{resumenVacios.hasta?.slice(8, 10)})
               </span>
               <span className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setRotacionAbierta(true)}
-                >
+                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
                   Continuar rotación
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setPatronAbierto(true)}
-                >
+                </Boton>
+                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
                   Aplicar patrón
-                </button>
+                </Boton>
               </span>
             </p>
           )}
@@ -974,20 +949,12 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               {resumenVacios.hasta?.slice(8, 10)})
             </span>
             <span className="flex gap-2">
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setRotacionAbierta(true)}
-              >
+              <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
                 Continuar rotación
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPatronAbierto(true)}
-              >
+              </Boton>
+              <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
                 Aplicar patrón
-              </button>
+              </Boton>
             </span>
           </div>
         )}
@@ -1050,6 +1017,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             <div className="join" role="group" aria-label="Al pulsar una celda">
               <button
                 type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`btn btn-sm join-item ${modo === "rotar" ? "btn-primary" : ""}`}
                 aria-pressed={modo === "rotar"}
                 onClick={() => setModo("rotar")}
@@ -1058,6 +1026,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               </button>
               <button
                 type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`btn btn-sm join-item ${modo === "seleccionar" ? "btn-primary" : ""}`}
                 aria-pressed={modo === "seleccionar"}
                 onClick={() => setModo("seleccionar")}
@@ -1066,14 +1035,13 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               </button>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
+          <Boton
+            tamano="sm"
             onClick={deshacerUltimo}
-            disabled={deshacer.length === 0}
+            motivoDeshabilitado={deshacer.length === 0 ? "No hay cambios que deshacer." : null}
           >
             Deshacer ({deshacer.length})
-          </button>
+          </Boton>
           {matriz?.avisosConfigurados && (
             <span className="badge badge-warning badge-sm whitespace-nowrap">
               Avisos de descanso: {totalAvisos}
@@ -1090,37 +1058,25 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           >
             <span className="font-semibold">{tamanoSeleccion} celdas:</span>
             {config.estados.map((estado) => (
-              <button
+              <Boton
                 key={estado.valor}
-                type="button"
-                className="btn btn-xs"
+                tamano="sm"
+                className="min-w-8"
                 onClick={() => fijarEn(posicionesSeleccion(), estado.valor)}
                 aria-label={estado.etiquetaBoton}
               >
                 {estado.letra}
-              </button>
+              </Boton>
             ))}
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => fijarEn(posicionesSeleccion(), null)}
-            >
+            <Boton tamano="sm" onClick={() => fijarEn(posicionesSeleccion(), null)}>
               Limpiar
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => setPatronAbierto(true)}
-            >
+            </Boton>
+            <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
               Aplicar patrón…
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={() => setSeleccion(null)}
-            >
+            </Boton>
+            <Boton variante="enlace" tamano="sm" onClick={() => setSeleccion(null)}>
               Quitar selección
-            </button>
+            </Boton>
           </div>
         )}
 
@@ -1208,9 +1164,9 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                         scope="rowgroup"
                         className="sticky left-0 z-10 bg-base-200 text-left"
                       >
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
+                        <Boton
+                          variante="enlace"
+                          tamano="sm"
                           aria-expanded={!colapsada}
                           onClick={() =>
                             setColapsadas((actual) => {
@@ -1224,7 +1180,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                         >
                           {colapsada ? "▸" : "▾"} {grupo.zona} (
                           {grupo.personas.length})
-                        </button>
+                        </Boton>
                       </th>
                       {dias.map((fecha, c) => {
                         // Subtotal de los estados «en servicio» del grupo (D/N en Instrucción).
@@ -1314,14 +1270,14 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                                     </span>
                                   )}
                                   {config.conCambiarGrupo && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost btn-xs whitespace-nowrap"
+                                    <Boton
+                                      variante="enlace"
+                                      tamano="sm"
                                       onClick={() => setZonaDe(persona)}
                                       aria-label={`Cambiar zona de ${persona.nombre}`}
                                     >
-                                      ⋯ Cambiar zona
-                                    </button>
+                                      Cambiar zona
+                                    </Boton>
                                   )}
                                 </div>
                               </div>
@@ -1443,7 +1399,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           estados={config.estados}
           patronesRapidos={config.patronesRapidos}
           ayudaPatron={config.ayudaPatron}
-          antetitulo={config.antetitulo}
+          contexto={config.contexto}
           onAplicar={(cambios) => {
             setPatronAbierto(false);
             void escribirLote(cambios);
@@ -1459,7 +1415,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           personas={personasFiltradas}
           servicio={servicio}
           sujetoPlural={config.sujeto.plural}
-          antetitulo={config.antetitulo}
+          contexto={config.contexto}
           onAplicar={(cambios) => {
             setRotacionAbierta(false);
             void escribirLote(cambios);
@@ -1473,7 +1429,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           mes={mes}
           personas={matriz.personas}
           proponer={proponerMes}
-          antetitulo={config.antetitulo}
+          contexto={config.contexto}
           rutaParametros={config.rutaParametros}
           onAplicar={(cambios) => {
             setPropuestaAbierta(false);

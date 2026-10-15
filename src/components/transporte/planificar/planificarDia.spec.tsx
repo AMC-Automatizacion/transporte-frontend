@@ -305,7 +305,7 @@ describe("Paso 1 · Preparar", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("2 pendientes")).toBeInTheDocument();
   });
 
@@ -505,7 +505,7 @@ describe("Paso 2 · Asignar", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("✓ Todos los operativos tienen conductor.")).toBeInTheDocument();
   });
 
@@ -598,13 +598,13 @@ describe("Paso 2 · Asignar", () => {
   it("con la ventana cerrada no se asigna: modo lectura", () => {
     pasoAsignar(resumen(), { soloLectura: true, motivoBloqueo: "Disponible a las 15H55" });
 
-    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/Modo lectura: Disponible a las 15H55/)).toBeInTheDocument();
   });
 
   it("el pie dice cuántos quedan y solo deja continuar con al menos uno cubierto", () => {
     pasoAsignar(resumen());
-    expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("la línea pinta las horas libres del servidor, y las de horas extra lo dicen en palabras", async () => {
@@ -760,10 +760,15 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
 
     const ocupado = await screen.findByTestId("candidato-13");
     expect(within(ocupado).getByText("Ocupado 08H00–16H30 con OCPMO-001")).toBeInTheDocument();
-    expect(within(ocupado).getByRole("button", { name: "No disponible" })).toBeDisabled();
+    // Apagado CON su motivo en el `title` (estándar de botones): ya no es un rótulo «No disponible».
+    const asignarOcupado = within(ocupado).getByRole("button", { name: "Asignar a ANAGUANO DARWIN" });
+    expect(asignarOcupado).toHaveAttribute("aria-disabled", "true");
+    expect(asignarOcupado).toHaveAttribute("title", "Ocupado 08H00–16H30 con OCPMO-001");
     expect(
-      within(screen.getByTestId("candidato-11")).getByRole("button", { name: "No disponible" }),
-    ).toBeDisabled();
+      within(screen.getByTestId("candidato-11")).getByRole("button", {
+        name: "Asignar a QUISHPE JORGE",
+      }),
+    ).toHaveAttribute("aria-disabled", "true");
     expect(JornadaDafService.candidatos).toHaveBeenCalledWith(FECHA, 1);
   });
 
@@ -843,7 +848,7 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
     const libre = await screen.findByTestId("candidato-11");
     await usuario.click(within(libre).getByRole("button", { name: "Activar y asignar" }));
     const confirmar = within(libre).getByRole("button", { name: "Confirmar activación" });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
     await usuario.type(within(libre).getByRole("textbox"), "Faltan conductores");
     await usuario.click(confirmar);
 
@@ -1223,11 +1228,11 @@ describe("Paso 3 · Fin del día", () => {
       "PARQUEADERO",
     );
     const confirmar = screen.getByRole("button", { name: "Confirmar y continuar →" });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("alert")).toHaveTextContent("Falta el número de acta");
 
     await usuario.type(screen.getByRole("textbox", { name: "N.º de acta de PMA7056" }), "ACTA-9");
-    expect(confirmar).toBeEnabled();
+    expect(confirmar).not.toHaveAttribute("aria-disabled");
     await usuario.click(confirmar);
 
     expect(PlanificacionService.guardarFinDelDia).toHaveBeenCalledWith(FECHA, [
@@ -1295,7 +1300,7 @@ describe("Paso 4 · Emitir", () => {
     expect(JornadaDafService.emitir).toHaveBeenCalledWith(FECHA, undefined);
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" })).not.toHaveAttribute("aria-disabled"),
     );
     await usuario.click(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" }));
     expect(JornadaDafService.emitir).toHaveBeenLastCalledWith(FECHA, 11);
@@ -1314,7 +1319,7 @@ describe("Paso 4 · Emitir", () => {
 
     const cambiada = screen.getByTestId("hoja-11");
     expect(within(cambiada).getByText("Pendiente (cambio posterior)")).toBeInTheDocument();
-    expect(within(cambiada).getByRole("button", { name: /Emitir/ })).toBeEnabled();
+    expect(within(cambiada).getByRole("button", { name: /Emitir/ })).not.toHaveAttribute("aria-disabled");
     expect(within(screen.getByTestId("hoja-10")).getByRole("button", { name: /Ver hoja/ }))
       .toBeInTheDocument();
     expect(within(cambiada).getByText("PMA7056 · guarda en Garaje Centro")).toBeInTheDocument();
@@ -1347,7 +1352,7 @@ describe("Paso 4 · Emitir", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "✓ Hojas emitidas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "✓ Hojas emitidas" })).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByText(
         "La orden de movilización oficial y su número se emiten en el sistema de órdenes de movilización.",
@@ -1376,8 +1381,8 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 2 · Asignar conductores" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
-    expect(within(pasos).getByRole("button", { name: /Fin del día/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(pasos).getByRole("button", { name: /Fin del día/ })).toHaveAttribute("aria-disabled", "true");
 
     await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
     expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
@@ -1427,7 +1432,7 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 3 · Dónde se guarda cada vehículo" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toHaveAttribute("aria-disabled", "true");
     // Se puede volver al 1 a resolver lo pendiente.
     await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
     expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
@@ -1442,7 +1447,7 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 1 · Preparar la jornada" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Asignar/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Asignar/ })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("con la respuesta REAL del servidor (hojas emitidas) abre en Emitir", async () => {

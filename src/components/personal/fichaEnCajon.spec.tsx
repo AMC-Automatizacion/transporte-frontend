@@ -154,7 +154,7 @@ describe("La ficha en el cajón (paso 2)", () => {
     );
   });
 
-  it("«Guardar y crear otro» envía con crearOtro:true y vuelve al paso 1 sin selección", async () => {
+  it("«Agregar otro después» envía con crearOtro:true y vuelve al paso 1 sin selección (D4)", async () => {
     const onGuardar = vi
       .fn()
       .mockResolvedValue({ ok: true, nombre: "PEREZ LOPEZ JUAN" });
@@ -162,9 +162,8 @@ describe("La ficha en el cajón (paso 2)", () => {
     await irAlPaso2();
     await completarObligatorios();
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Guardar y crear otro" }),
-    );
+    await userEvent.click(screen.getByLabelText("Agregar otro después"));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar ficha" }));
 
     await waitFor(() =>
       expect(onGuardar).toHaveBeenCalledWith(
@@ -175,7 +174,7 @@ describe("La ficha en el cajón (paso 2)", () => {
     // El aviso lo da la página (abajo a la derecha); el cajón vuelve al paso 1 SIN selección.
     expect(
       await screen.findByRole("button", { name: "Continuar →" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("«← Atrás» conserva lo escrito: al volver y continuar, el área sigue elegida", async () => {
@@ -269,7 +268,7 @@ describe("La ficha en el cajón · EDICIÓN (req. F)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continuar →" })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Guardar y crear otro" }),
+      screen.queryByLabelText("Agregar otro después"),
     ).toBeNull();
   });
 
@@ -279,6 +278,8 @@ describe("La ficha en el cajón · EDICIÓN (req. F)", () => {
       .mockResolvedValue({ ok: true, nombre: "PEREZ JUAN" });
     montarEdicion(onGuardar);
 
+    // Sin cambios «Guardar cambios» queda apagado («Sin cambios»): se cambia algo primero.
+    await userEvent.type(screen.getByLabelText(/Correo personal/), "juan.perez@gmail.com");
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
     );
@@ -327,7 +328,7 @@ describe("La ficha en el cajón · errores y resumen del pie (2026-10-08)", () =
 
     // Antes de intentar: sin mensajes de error, y el pie cuenta los obligatorios que faltan.
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("2 campos obligatorios")).toBeInTheDocument();
+    expect(screen.getByText("2 campos por completar")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Guardar ficha" }));
 
@@ -385,7 +386,7 @@ describe("La ficha en el cajón · errores y resumen del pie (2026-10-08)", () =
     await irAlPaso2();
     await userEvent.keyboard("{Escape}");
 
-    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(await screen.findByText("¿Descartar cambios?")).toBeInTheDocument();
     expect(onCerrar).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
     expect(onCerrar).toHaveBeenCalled();

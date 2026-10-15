@@ -11,11 +11,16 @@
  * según los filtros. Este modal solo despliega el patrón (`planificarPatron`) y enseña, ANTES de
  * escribir, cuántas celdas tocará: «Se escribirán N celdas (M ya tenían turno) · K omitidas por
  * ausencias». Las ausencias no se tocan nunca; con «Solo celdas vacías», tampoco lo planificado.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con la versalita del instrumento («Cobertura por
+ * turnos» / «Turnos de conductores»); ahora es `DrawerLateral` `ancho="md"`, y ese contexto va en el
+ * subtítulo. El pie es el del estándar: [Cancelar] [acción], con su estado a la izquierda.
  */
 
 import { useMemo, useState, type FC } from "react";
 
-import MarcoModal from "../../common/MarcoModal.tsx";
+import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import type {
   CambioCelda,
   PersonaCobertura,
@@ -40,7 +45,8 @@ type ModalAplicarPatronProps = {
   estados?: EstadoConEstilo[];
   patronesRapidos?: { nombre: string; patron: string }[];
   ayudaPatron?: string;
-  antetitulo?: string;
+  /** Contexto del subtítulo; por omisión, el de Instrucción. */
+  contexto?: string;
   onAplicar: (cambios: CambioCelda[]) => void;
   onCerrar: () => void;
 };
@@ -54,11 +60,12 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
   estados = CONFIG_INSTRUCCION.estados,
   patronesRapidos = PATRONES_RAPIDOS,
   ayudaPatron = CONFIG_INSTRUCCION.ayudaPatron,
-  antetitulo = CONFIG_INSTRUCCION.antetitulo,
+  contexto = CONFIG_INSTRUCCION.contexto,
   onAplicar,
   onCerrar,
 }) => {
-  const [texto, setTexto] = useState(patronesRapidos[0]?.patron ?? "");
+  const textoInicial = patronesRapidos[0]?.patron ?? "";
+  const [texto, setTexto] = useState(textoInicial);
   const [desde, setDesde] = useState<number>(indicesDias[0] ?? 0);
   const [soloVacias, setSoloVacias] = useState(true);
 
@@ -80,43 +87,38 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
     [patron, personas, indicesDias, desde, soloVacias],
   );
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onCerrar}>
-        Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={!plan || plan.cambios.length === 0}
-        onClick={() => plan && onAplicar(plan.cambios)}
-      >
-        Aplicar patrón
-      </button>
-    </div>
-  );
+  const sucio =
+    texto !== textoInicial || desde !== (indicesDias[0] ?? 0) || !soloVacias;
+  const sinCambios = !plan || plan.cambios.length === 0;
+  const estadoPie: EstadoPie =
+    patron === null
+      ? { tono: "error", texto: "Revise el patrón" }
+      : sinCambios
+        ? { tono: "pendiente", texto: "El patrón no cambia ninguna celda" }
+        : { tono: "listo", texto: `Se escribirán ${plan.cambios.length} celdas` };
 
   return (
-    <MarcoModal
+    <DrawerLateral
       abierto={abierto}
-      etiqueta="Aplicar patrón de turnos"
-      antetitulo={antetitulo}
+      ancho="md"
       titulo="Aplicar patrón"
+      subtitulo={`${contexto} · Alcance: ${descripcionAlcance}`}
       onCerrar={onCerrar}
-      pie={pie}
+      sucio={sucio}
+      textoGuardar="Aplicar patrón"
+      onGuardar={() => plan && onAplicar(plan.cambios)}
+      estadoPie={estadoPie}
+      motivoGuardar={sinCambios ? "El patrón no cambia ninguna celda." : null}
     >
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-app-muted">
-          Alcance: {descripcionAlcance}.
-        </p>
-
+      <SeccionDrawer titulo="Patrón" rejilla={false}>
         <fieldset className="flex flex-col gap-1">
-          <legend className="text-xs font-medium">Patrones rápidos</legend>
+          <legend className="mb-1 text-sm font-semibold text-app-label">Patrones rápidos</legend>
           <div className="flex flex-wrap gap-2">
             {patronesRapidos.map((rapido) => (
               <button
                 key={rapido.patron}
                 type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`btn btn-sm ${
                   texto === rapido.patron ? "btn-primary" : "btn-outline"
                 }`}
@@ -129,8 +131,8 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
           </div>
         </fieldset>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium">{ayudaPatron}</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-app-label">{ayudaPatron}</span>
           <input
             type="text"
             className="input input-bordered input-sm font-mono"
@@ -147,8 +149,11 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
           )}
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium">Desde el día</span>
+      </SeccionDrawer>
+
+      <SeccionDrawer titulo="Dónde se escribe" rejilla={false}>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-app-label">Desde el día</span>
           <select
             className="select select-bordered select-sm"
             value={desde}
@@ -162,7 +167,7 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
           </select>
         </label>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 text-sm">
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -191,8 +196,8 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
             tenían turno) · {plan.omitidasAusencia} omitidas por ausencias
           </p>
         )}
-      </div>
-    </MarcoModal>
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

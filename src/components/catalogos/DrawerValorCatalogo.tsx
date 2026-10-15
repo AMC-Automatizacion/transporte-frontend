@@ -27,26 +27,19 @@
  * ofrecen las que el formulario aún no tiene (`zonasDisponibles`), y al elegir una se propone su
  * nombre si el campo está vacío o conserva la propuesta anterior. Al editar, la zona no cambia.
  *
- * CERRAR CON CAMBIOS PREGUNTA (aspa, Escape, velo o Cancelar). `intentarCerrar` es estable —lee
- * por referencias— para que `usePanelAccesible` no se vuelva a montar en cada tecla y mueva el
- * foco (el defecto que tuvo el cajón de P-07).
+ * CAJÓN ESTÁNDAR (2026-10-15): `DrawerLateral` `ancho="md"` pone el pie, el foco inicial y la
+ * confirmación «¿Descartar cambios?» al cerrar con cambios (aspa, Escape, velo o Cancelar). Los
+ * campos son `CampoDrawer` dentro de una `SeccionDrawer`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FC,
-  type ReactNode,
-} from "react";
+import { useId, useRef, useState, type FC } from "react";
 
 import { ValidationError } from "yup";
 
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import CampoDrawer from "../common/CampoDrawer.tsx";
+import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type {
   Formulario,
   Institucion,
@@ -179,43 +172,36 @@ const erroresDeEsquema = (
   }
 };
 
-/** Un campo con su etiqueta en negrita, ayuda debajo y error solo tras intentar guardar. */
-const Campo: FC<{
-  id: string;
-  etiqueta: string;
-  obligatorio?: boolean;
-  ayuda?: string;
-  error?: string | null;
-  children: ReactNode;
-}> = ({ id, etiqueta, obligatorio, ayuda, error, children }) => (
-  <div className="flex flex-col gap-1">
-    <label
-      htmlFor={id}
-      className="label-text"
-    >
-      {etiqueta}
-      {obligatorio && (
-        <span
-          className="text-error ml-1"
-          aria-hidden="true"
-        >
-          *
-        </span>
-      )}
-    </label>
-    {children}
-    {error ? (
-      <span
-        id={`${id}-error`}
-        className="text-sm text-error"
-      >
-        {error}
-      </span>
-    ) : (
-      ayuda && <span className="text-app-muted text-xs">{ayuda}</span>
-    )}
-  </div>
-);
+/** Cómo se nombra cada campo en el pie («Falta: nombre, zonal»). */
+const NOMBRE_CAMPO: Record<"zonaId" | "sigla" | "nombre" | "zonalId", string> = {
+  zonaId: "zona de la ciudad",
+  sigla: "sigla",
+  nombre: "nombre",
+  zonalId: "zonal",
+};
+
+/** El estado del pie: sin cambios, el duplicado, qué falta (con nombre tras intentar), o listo. */
+const estadoDelCajon = (
+  intentado: boolean,
+  errores: ReturnType<typeof erroresDe>,
+  duplicado: string | null,
+  sinCambios: boolean,
+): EstadoPie => {
+  if (sinCambios) return { tono: "sinCambios", texto: "Sin cambios pendientes" };
+  if (duplicado) return { tono: "error", texto: "Valor repetido: corríjalo para guardar" };
+  const faltan = (Object.keys(NOMBRE_CAMPO) as (keyof typeof NOMBRE_CAMPO)[]).filter(
+    (campo) => Boolean(errores[campo]),
+  );
+  if (faltan.length > 0) {
+    return intentado
+      ? { tono: "error", texto: `Falta: ${faltan.map((campo) => NOMBRE_CAMPO[campo]).join(", ")}` }
+      : {
+          tono: "pendiente",
+          texto: faltan.length === 1 ? "1 campo por completar" : `${faltan.length} campos por completar`,
+        };
+  }
+  return { tono: "listo", texto: "Listo para guardar" };
+};
 
 const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   edicion,
@@ -241,7 +227,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   );
   const [intentado, setIntentado] = useState(false);
   const [agregarOtro, setAgregarOtro] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
 
   // Al abrir otro valor se vuelve a sembrar. Ajuste durante el render (patrón de React).
   const firma = edicion ? `${edicion.tipo}:${edicion.fila?.id ?? "nuevo"}:${zonalInicial}` : "";
@@ -257,33 +242,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
 
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(base);
 
-  // Referencias para un cierre ESTABLE (ver la cabecera).
-  const refHayCambios = useRef(hayCambios);
-  const refGuardando = useRef(guardando);
-  const refConfirmando = useRef(confirmando);
-  const refOnCerrar = useRef(onCerrar);
-  useEffect(() => {
-    refHayCambios.current = hayCambios;
-    refGuardando.current = guardando;
-    refConfirmando.current = confirmando;
-    refOnCerrar.current = onCerrar;
-  }, [hayCambios, guardando, confirmando, onCerrar]);
-
-  const intentarCerrar = useCallback(() => {
-    if (refGuardando.current || refConfirmando.current) return;
-    if (refHayCambios.current) setConfirmando(true);
-    else refOnCerrar.current();
-  }, []);
-
-  // El foco, al primer campo al abrir (el panel ya guardó el botón que lo abrió).
   const cuerpo = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!edicion) return;
-    const espera = window.setTimeout(() => {
-      cuerpo.current?.querySelector<HTMLElement>("input:not([disabled]), select")?.focus();
-    }, 0);
-    return () => window.clearTimeout(espera);
-  }, [edicion, vista]);
 
   if (!edicion) return null;
 
@@ -303,7 +262,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
           : { tipo, sigla: valores.sigla, nombre: valores.nombre };
   const duplicado = buscarDuplicado(propuesta, existentes, fila?.id ?? null);
 
-  const bloqueado = guardando || duplicado !== null;
 
   const guardar = async () => {
     setIntentado(true);
@@ -355,18 +313,24 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
     ? `${SUJETOS[tipo]} de ${formulario.numero}. ${formulario.nombre}`
     : undefined;
 
-  const pie = (
-    <div className="flex flex-col gap-2">
-      {(errorServidor || (intentado && duplicado)) && (
-        <div
-          className="alert alert-error alert-soft py-2 text-sm"
-          role="alert"
-        >
-          <span>{errorServidor ?? duplicado}</span>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        {esAlta && (
+  const errorNombre = intentado ? (errores.nombre ?? null) : null;
+
+  return (
+    <DrawerLateral
+      abierto
+      ancho="md"
+      titulo={esAlta ? TITULOS[tipo].nuevo : TITULOS[tipo].editar}
+      subtitulo={subtitulo}
+      onCerrar={onCerrar}
+      sucio={hayCambios}
+      guardando={guardando}
+      onGuardar={() => void guardar()}
+      estadoPie={estadoDelCajon(intentado, errores, duplicado, !esAlta && !hayCambios)}
+      motivoGuardar={duplicado ?? (!esAlta && !hayCambios ? "Sin cambios" : null)}
+      guardarPendiente={hayErrores}
+      errorServidor={errorServidor ?? (intentado && duplicado ? duplicado : null)}
+      extraPie={
+        esAlta && (
           <label className="label cursor-pointer gap-2">
             <input
               type="checkbox"
@@ -376,62 +340,19 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
             />
             <span className="label-text">Agregar otro después</span>
           </label>
-        )}
-        <div className="ml-auto flex gap-2">
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={intentarCerrar}
-            disabled={guardando}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            aria-disabled={bloqueado}
-            onClick={() => {
-              if (!bloqueado) void guardar();
-            }}
-          >
-            {guardando ? (
-              <>
-                <span
-                  className="loading loading-spinner loading-sm"
-                  aria-hidden="true"
-                />
-                Guardando…
-              </>
-            ) : (
-              "Guardar"
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-
-  const errorNombre = intentado ? (errores.nombre ?? null) : null;
-
-  return (
-    <>
-      <DrawerLateral
-        abierto
-        ancho="xl"
-        titulo={esAlta ? TITULOS[tipo].nuevo : TITULOS[tipo].editar}
-        subtitulo={subtitulo}
-        onCerrar={intentarCerrar}
-        pie={pie}
-      >
+        )
+      }
+    >
+      <SeccionDrawer titulo={SUJETOS[tipo]} rejilla={false}>
         <div
           ref={cuerpo}
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
         >
           {tipo === "zonal" && esAlta && (
-            <Campo
+            <CampoDrawer
               id={`${id}-zona`}
               etiqueta="Zona de la ciudad"
-              obligatorio
+              requerido
               ayuda={
                 zonasDisponibles.length === 0
                   ? "Este formulario ya tiene todas las zonas de la ciudad."
@@ -456,14 +377,14 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                   </option>
                 ))}
               </select>
-            </Campo>
+            </CampoDrawer>
           )}
 
           {tipo === "institucion" && (
-            <Campo
+            <CampoDrawer
               id={`${id}-sigla`}
               etiqueta="Sigla"
-              obligatorio
+              requerido
               ayuda="Es lo que se imprime en la orden de servicio."
               error={intentado ? (errores.sigla ?? null) : null}
             >
@@ -477,10 +398,10 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                   setValores((antes) => ({ ...antes, sigla: evento.target.value }))
                 }
               />
-            </Campo>
+            </CampoDrawer>
           )}
 
-          <Campo
+          <CampoDrawer
             id={`${id}-nombre`}
             etiqueta={
               tipo === "zonal"
@@ -491,7 +412,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                     ? "Nombre del tipo de control"
                     : "Denominación"
             }
-            obligatorio
+            requerido
             ayuda={
               tipo === "zonal"
                 ? "Después podrá agregarle puntos de encuentro."
@@ -521,13 +442,13 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                 setValores((antes) => ({ ...antes, nombre: evento.target.value }))
               }
             />
-          </Campo>
+          </CampoDrawer>
 
           {tipo === "punto" && (
-            <Campo
+            <CampoDrawer
               id={`${id}-zonal`}
               etiqueta="Zonal"
-              obligatorio
+              requerido
               error={intentado ? (errores.zonalId ?? null) : null}
             >
               <select
@@ -552,7 +473,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                   </option>
                 ))}
               </select>
-            </Campo>
+            </CampoDrawer>
           )}
 
           {/* El duplicado se avisa en vivo, en ámbar, sin esperar a guardar. */}
@@ -566,21 +487,8 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
           )}
 
         </div>
-      </DrawerLateral>
-
-      <ModalConfirmacion
-        abierto={confirmando}
-        titulo="¿Descartar los cambios?"
-        mensaje="Lo escrito en este cajón no se ha guardado y se perderá."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={() => {
-          setConfirmando(false);
-          onCerrar();
-        }}
-        onCancelar={() => setConfirmando(false)}
-      />
-    </>
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

@@ -16,7 +16,7 @@
  * lo que el `ModalConfirmacion` anterior advertía. Los errores van por campo y en palabras (regla
  * 6); nada depende solo del color.
  *
- * 2026-10-08 · TÍTULO CON EL NOMBRE Y BOTÓN DE PELIGRO. «¿Dar de baja a NOMBRE?», cabecera blanca
+ * 2026-10-08 · TÍTULO CON EL NOMBRE Y BOTÓN DE PELIGRO. «¿Desactivar a NOMBRE?», cabecera blanca
  * como los demás modales y el texto pedido. El motivo SE CONSERVA obligatorio (trazabilidad del
  * servidor). El botón es de peligro con contorno —`btn-outline btn-error`—: el manual prohíbe el
  * rojo como fondo completo (regla 16 de CLAUDE.md).
@@ -25,6 +25,7 @@
 
 import { useState, type FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import MarcoModal from "../common/MarcoModal.tsx";
 import type {
   BajaFuncionario,
@@ -75,56 +76,45 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
 
   const pie = (
     <div className="flex justify-end gap-2">
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
+      <Boton
+        tamano="lg"
         onClick={onCancelar}
-        disabled={procesando}
+        deshabilitado={procesando}
       >
         Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-outline btn-error btn-sm"
+      </Boton>
+      <Boton
+        variante="peligro"
+        tamano="lg"
+        icono="desactivar"
         onClick={confirmar}
-        disabled={procesando}
+        cargando={procesando}
       >
-        {procesando ? (
-          <>
-            <span
-              className="loading loading-spinner loading-sm"
-              aria-hidden="true"
-            />
-            Dando de baja…
-          </>
-        ) : (
-          "Dar de baja"
-        )}
-      </button>
+        {procesando ? "Desactivando…" : "Desactivar"}
+      </Boton>
     </div>
   );
 
   return (
     <MarcoModal
       abierto={abierto}
-      etiqueta={`¿Dar de baja a ${nombreCompleto(funcionario)}?`}
+      etiqueta={`¿Desactivar a ${nombreCompleto(funcionario)}?`}
       onCerrar={procesando ? undefined : onCancelar}
       cabecera={
         <div className="flex items-start gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h3 className="text-lg font-semibold">
-              ¿Dar de baja a {nombreCompleto(funcionario)}?
+              ¿Desactivar a {nombreCompleto(funcionario)}?
             </h3>
           </div>
           {!procesando && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
+            <Boton
+              variante="enlace"
+              tamano="sm"
+              icono="cerrar"
               aria-label="Cerrar"
               onClick={onCancelar}
-            >
-              ✕
-            </button>
+            />
           )}
         </div>
       }
@@ -133,7 +123,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
       <div className="flex flex-col gap-3">
         <p className="text-sm">
           Dejará de aparecer para asignar a operativos. Su historial se conserva
-          y puede reactivarse después.
+          y puede activarse después.
         </p>
 
         <label className="flex flex-col gap-1">

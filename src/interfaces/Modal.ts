@@ -12,8 +12,8 @@ import type { ComponentType } from "react";
 
 /**
  * Tipos de modal del módulo. Se agrega uno por cada modal que se registre.
- * M-01 (confirmación de retiro) y M-03 (éxito) no pasan por el registro:
- * usan ModalConfirmacion y ModalExito directamente.
+ * M-01 (confirmación de retiro) no pasa por el registro: usa ModalConfirmacion
+ * directamente. M-03 (éxito) es un aviso breve (`AvisoEfimero`) desde el 2026-10-15.
  * Ver docs/FASE5-diseno-interfaz.md §3.1.
  */
 export type ModalType = "detalleOperativo";
@@ -46,7 +46,7 @@ export interface ModalContextProps {
   triggerError: (error?: unknown) => void;
 }
 
-/** Propiedades que ModalContainer entrega a cada modal registrado. */
+/** Propiedades que recibe cada modal registrado. */
 export interface ModalComponentProps {
   caseData?: unknown;
   onClose: () => void;
@@ -54,8 +54,9 @@ export interface ModalComponentProps {
 }
 
 /**
- * Registro de componentes de modales. Es parcial a propósito: ModalContainer ya
- * contempla que un tipo no esté registrado. Los modales del módulo se incorporan
+ * Registro de componentes de modales. Es parcial a propósito: hoy no hay ninguno
+ * registrado (`ModalContainer` se retiró el 2026-10-15: con el registro vacío
+ * nunca pintó nada). Los modales del módulo se incorporan
  * en la etapa E10 de docs/implementacion/IMPLEMENTATION_GUIDE.md §12.
  */
 export const modalRegistry: Partial<

@@ -115,3 +115,44 @@ describe("Fase 5 · estado de la cita de taller", () => {
     expect(within(modal).queryByRole("button", { name: "Marcar en taller" })).toBeNull();
   });
 });
+
+/**
+ * UN CAJÓN A LA VEZ (D7, 2026-10-15). Antes «Registrar parada» se abría ENCIMA de «Ver paradas» y
+ * un solo Escape cerraba las dos capas. Ahora lo reemplaza, y al cerrarse vuelve a las paradas.
+ */
+describe("Cajón estándar · Paradas → Registrar parada", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(TransporteService.consultarVehiculos).mockResolvedValue([VEHICULO] as never);
+    vi.mocked(CatalogoCuadroService.listarZonales).mockResolvedValue([] as never);
+    vi.mocked(TransporteService.listarMantenimientos).mockResolvedValue([]);
+  });
+
+  it("«Registrar parada» reemplaza al cajón de paradas: queda un solo diálogo", async () => {
+    const { usuario, modal } = await abrirParadas();
+
+    await usuario.click(within(modal).getByRole("button", { name: "Registrar parada" }));
+
+    expect(await screen.findByRole("dialog", { name: "Registrar parada" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Paradas de PMA7056" })).toBeNull();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("Escape cierra solo el registro y vuelve a las paradas", async () => {
+    const { usuario, modal } = await abrirParadas();
+    await usuario.click(within(modal).getByRole("button", { name: "Registrar parada" }));
+    await screen.findByRole("dialog", { name: "Registrar parada" });
+
+    await usuario.keyboard("{Escape}");
+
+    expect(await screen.findByRole("dialog", { name: "Paradas de PMA7056" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Registrar parada" })).toBeNull();
+  });
+
+  it("el cajón de paradas es de consulta: [Cerrar] y ningún «Guardar»", async () => {
+    const { modal } = await abrirParadas();
+
+    expect(within(modal).queryByRole("button", { name: "Guardar" })).toBeNull();
+    expect(within(modal).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+  });
+});

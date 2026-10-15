@@ -199,6 +199,23 @@ describe("Mis operativos · grupo de acciones único", () => {
     );
   });
 
+  it("fila tipo (estándar de botones): [Editar secundario] [+ Adicional acento] [⋮], todos de 32 px", async () => {
+    await pintar([operativo()]);
+
+    const enFila = within(filaDe("OCPMO-001"));
+    const editar = enFila.getByRole("button", { name: "Editar" });
+    const adicional = enFila.getByRole("button", { name: "Adicional" });
+    const mas = enFila.getByRole("button", { name: "Más acciones" });
+
+    expect(editar).toHaveClass("btn", "app-accion-secundaria", "btn-sm");
+    expect(adicional).toHaveClass("btn", "btn-outline", "btn-primary", "btn-sm");
+    expect(mas).toHaveClass("btn", "btn-sm");
+    // Orden fijo: Editar → acción propia → ⋮. Sin «Duplicar» (D2: no existe).
+    expect(editar.compareDocumentPosition(adicional) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(adicional.compareDocumentPosition(mas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(enFila.queryByRole("button", { name: /Duplicar/ })).toBeNull();
+  });
+
   it("«+ Adicional» se apaga con su motivo cuando no aplica", async () => {
     await pintar([
       operativo(),
@@ -297,7 +314,7 @@ describe("Mis operativos · grupo de acciones único", () => {
     await usuario.click(screen.getByRole("button", { name: "Ver detalle" }));
 
     const cajon = await screen.findByRole("dialog");
-    expect(within(cajon).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
     expect(within(cajon).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
   });
 

@@ -63,6 +63,7 @@ import PanelAreasFormulario from "../components/catalogos/PanelAreasFormulario.t
 import SelectorFormularioCabecera from "../components/catalogos/SelectorFormularioCabecera.tsx";
 import TablaValoresCatalogo from "../components/catalogos/TablaValoresCatalogo.tsx";
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import Boton from "../components/common/Boton.tsx";
 import Iconos from "../components/common/Iconos.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
@@ -141,9 +142,9 @@ const AdminCatalogosCuadroPage = () => {
     instituciones: "",
   });
   const [filtros, setFiltros] = useState<Record<Pestana, FiltroEstado>>({
-    puntos: "todos",
-    tipos: "todos",
-    instituciones: "todos",
+    puntos: "activos",
+    tipos: "activos",
+    instituciones: "activos",
   });
   /**
    * «Solo zonales con puntos en este formulario», encendido por omisión: la mayoría de las zonales
@@ -638,9 +639,7 @@ const AdminCatalogosCuadroPage = () => {
           >
             {pestana === "puntos" && (
               <>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
+                <Boton
                   onClick={() =>
                     setAbiertas(
                       todasAbiertas
@@ -650,53 +649,45 @@ const AdminCatalogosCuadroPage = () => {
                   }
                 >
                   {todasAbiertas ? "Contraer todo" : "Expandir todo"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-primary btn-sm"
-                  disabled={procesando || !formulario}
+                </Boton>
+                <Boton
+                  variante="acento"
+                  deshabilitado={procesando || !formulario}
                   onClick={() => abrir({ tipo: "punto", fila: null })}
                 >
-                  <Iconos nombre="agregar" />
-                  Punto de encuentro
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={procesando || !formulario || zonasLibres.length === 0}
-                  title={
+                  + Nuevo punto de encuentro
+                </Boton>
+                <Boton
+                  variante="primario"
+                  deshabilitado={procesando || !formulario}
+                  motivoDeshabilitado={
                     zonasLibres.length === 0
                       ? "Este formulario ya tiene una zonal por cada zona de la ciudad."
-                      : undefined
+                      : null
                   }
                   onClick={() => abrir({ tipo: "zonal", fila: null })}
                 >
-                  <Iconos nombre="agregar" />
-                  Zonal
-                </button>
+                  + Nueva zonal
+                </Boton>
               </>
             )}
             {pestana === "tipos" && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={procesando || !formulario}
+              <Boton
+                variante="primario"
+                deshabilitado={procesando || !formulario}
                 onClick={() => abrir({ tipo: "tipoControl", fila: null })}
               >
-                <Iconos nombre="agregar" />
-                Tipo de control
-              </button>
+                + Nuevo tipo de control
+              </Boton>
             )}
             {pestana === "instituciones" && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={procesando || !formulario}
+              <Boton
+                variante="primario"
+                deshabilitado={procesando || !formulario}
                 onClick={() => abrir({ tipo: "institucion", fila: null })}
               >
-                <Iconos nombre="agregar" />
-                Institución
-              </button>
+                + Nueva institución
+              </Boton>
             )}
           </BarraCatalogo>
 
@@ -722,13 +713,13 @@ const AdminCatalogosCuadroPage = () => {
                   <span>
                     {textoSinPuntos(cuantasSinPuntos, soloConPuntos)}
                     {" · "}
-                    <button
-                      type="button"
-                      className="link link-primary"
+                    <Boton
+                      variante="enlace"
+                      tamano="sm"
                       onClick={() => setSoloConPuntos(!soloConPuntos)}
                     >
                       {soloConPuntos ? "Ver todas" : "Ocultarlas"}
-                    </button>
+                    </Boton>
                   </span>
                 </div>
               )}
@@ -841,6 +832,7 @@ const AdminCatalogosCuadroPage = () => {
       />
 
       <ModalConfirmacion
+        peligro
         abierto={codigoPendiente !== null}
         titulo="¿Cambiar de formulario?"
         mensaje="Las áreas de personal tienen cambios sin guardar y se perderán."
@@ -856,6 +848,7 @@ const AdminCatalogosCuadroPage = () => {
 
       {/* La confirmación dice qué pasa de verdad, no «¿está seguro?». */}
       <ModalConfirmacion
+        peligro
         abierto={baja !== null}
         titulo={baja?.tipo === "zonal" ? `¿Desactivar ${baja.nombre}?` : "¿Desactivar este valor?"}
         mensaje={
@@ -873,6 +866,8 @@ const AdminCatalogosCuadroPage = () => {
       />
 
       <ModalConfirmacion
+        peligro
+        irreversible
         abierto={eliminacion !== null}
         titulo={eliminacion ? `¿Eliminar «${eliminacion.nombre}»?` : "¿Eliminar?"}
         mensaje="Nunca se usó en un cuadro, así que se borra definitivamente."

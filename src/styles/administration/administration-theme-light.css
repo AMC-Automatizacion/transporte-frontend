@@ -9,21 +9,6 @@
   color: #f8fbff !important;
 }
 
-[data-theme="light"] .app-modules-panel-action {
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
-}
-
-[data-theme="light"] .app-modules-panel-action:hover,
-[data-theme="light"] .app-modules-panel-action:focus,
-[data-theme="light"] .app-modules-panel-action:focus-visible {
-  border-color: rgba(255, 255, 255, 0.24) !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-}
-
 [data-theme="light"] .app-modules-row-action {
   color: #1b77bb !important;
 }

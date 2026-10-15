@@ -182,7 +182,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     await usuario.click(screen.getByRole("button", { name: "Cambiar turno" }));
     await usuario.clear(screen.getByLabelText("Hora de fin de YUNDA JESSICA"));
 
-    expect(screen.getByRole("button", { name: "Guardar turno" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardar turno" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("«Quitar» retira a la persona", async () => {
@@ -229,7 +229,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Cuota justa")).toBeInTheDocument();
     const volver = screen.getByRole("button", {
-      name: "← Volver al operativo",
+      name: "Volver al operativo",
     });
 
     // «← Volver» regresa al selector (reaparece su buscador).

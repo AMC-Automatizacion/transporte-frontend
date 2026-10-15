@@ -66,7 +66,7 @@ const editar = async (filas: VentanaCarga[], indice: number) => {
   await act(async () => {
     render(<AdminVentanasPage />);
   });
-  const botones = await screen.findAllByRole("button", { name: "Editar" });
+  const botones = await screen.findAllByRole("button", { name: /^Editar/ });
   await userEvent.click(botones[indice]);
 };
 

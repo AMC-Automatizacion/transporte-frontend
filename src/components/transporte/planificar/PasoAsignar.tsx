@@ -32,7 +32,7 @@ import ModalCandidatos from "./ModalCandidatos.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import DrawerOperacionVehiculo from "../linea/DrawerOperacionVehiculo.tsx";
 import LineaConductores from "../linea/LineaConductores.tsx";
-import Iconos from "../../common/Iconos.tsx";
+import Boton, { clasesBoton } from "../../common/Boton.tsx";
 import MarcoModal from "../../common/MarcoModal.tsx";
 import type {
   OperativoJornada,
@@ -296,7 +296,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       extremo={
         <>
           <details className="dropdown dropdown-end">
-            <summary className="btn btn-outline">Opciones ({opcionesActivas})</summary>
+            <summary className={clasesBoton("secundario", "md")}>Opciones ({opcionesActivas})</summary>
             <div className="dropdown-content z-10 mt-2 flex w-80 flex-col gap-3 rounded-md border border-base-300 bg-base-100 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
@@ -331,26 +331,26 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               </label>
             </div>
           </details>
-          <button
-            type="button"
-            className="btn btn-primary gap-2"
-            disabled={soloLectura || asignando || totales.sinConductor === 0}
-            title={
+          <Boton
+            variante="primario"
+            tamano="md"
+            icono="optimizar"
+            cargando={asignando}
+            motivoDeshabilitado={
               bloqueo ??
-              (totales.sinConductor === 0 ? "No quedan operativos sin conductor." : undefined)
+              (totales.sinConductor === 0 ? "No quedan operativos sin conductor." : null)
             }
             onClick={() => void asignarAutomaticamente(usarLibres)}
           >
-            <Iconos nombre="optimizar" />
             {asignando ? "Asignando…" : "Asignar automáticamente"}
-          </button>
+          </Boton>
         </>
       }
       pie={
         <>
-          <button type="button" className="btn btn-outline" onClick={onVolver}>
+          <Boton tamano="lg" onClick={onVolver}>
             ← Volver
-          </button>
+          </Boton>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {totales.sinConductor > 0 && (
               <span className="text-sm text-app-strong" role="status">
@@ -358,17 +358,18 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 {totales.sinConductor === 1 ? "operativo" : "operativos"} sin conductor.
               </span>
             )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={totales.cubiertos === 0}
-              title={totales.cubiertos === 0 ? "Cubra al menos un operativo para continuar." : undefined}
+            <Boton
+              variante="primario"
+              tamano="lg"
+              motivoDeshabilitado={
+                totales.cubiertos === 0 ? "Cubra al menos un operativo para continuar." : null
+              }
               onClick={onContinuar}
             >
               {totales.sinConductor > 0
                 ? `Continuar con ${totales.sinConductor} sin cubrir →`
                 : "Continuar →"}
-            </button>
+            </Boton>
           </div>
         </>
       }
@@ -414,14 +415,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               {simulacion.sugerencia.libres.length === 1 ? "conductor" : "conductores"} de libre (
               {simulacion.sugerencia.libres.map((l) => l.nombre).join(", ")}) que podrían cubrirlos.
             </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={asignando}
-              onClick={usarLibresSugeridos}
-            >
+            <Boton tamano="sm" cargando={asignando} onClick={usarLibresSugeridos}>
               Usar conductor de libre
-            </button>
+            </Boton>
           </div>
         </div>
       )}
@@ -476,13 +472,14 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 {operativo.parcial && (
                   <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm mt-1"
+                <Boton
+                  variante="acento"
+                  tamano="sm"
+                  className="mt-1"
                   onClick={() => setEligiendo(operativo)}
                 >
                   Asignar conductor
-                </button>
+                </Boton>
               </li>
             ))}
             {tareasPendientes.map((pendiente) => (
@@ -496,13 +493,14 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 <span className="text-xs text-app-muted">
                   Tarea de taller · {franja(pendiente.horaInicio, pendiente.horaFin)}
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm mt-1"
+                <Boton
+                  variante="acento"
+                  tamano="sm"
+                  className="mt-1"
                   onClick={() => alTramo(pendiente)}
                 >
                   Asignar conductor
-                </button>
+                </Boton>
               </li>
             ))}
           </ul>
@@ -518,6 +516,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={vista === "linea"}
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`join-item btn btn-sm ${vista === "linea" ? "btn-primary" : ""}`}
                 onClick={() => onVista("linea")}
               >
@@ -527,6 +526,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={vista === "tabla"}
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`join-item btn btn-sm ${vista === "tabla" ? "btn-primary" : ""}`}
                 onClick={() => onVista("tabla")}
               >
@@ -590,13 +590,13 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       </td>
                       <td className="font-mono">{operativo.placas.join(", ") || "—"}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
+                        <Boton
+                          variante={operativo.cubierto ? "enlace" : "acento"}
+                          tamano="sm"
                           onClick={() => setEligiendo(operativo)}
                         >
                           {operativo.cubierto ? "Cambiar" : "Asignar"}
-                        </button>
+                        </Boton>
                       </td>
                     </tr>
                   ))}
@@ -633,29 +633,29 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           onCerrar={cerrarTarea}
           pie={
             <div className="flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={cerrarTarea}>
+              <Boton tamano="lg" onClick={cerrarTarea}>
                 Cerrar
-              </button>
+              </Boton>
               {tarea.conductorId !== null ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm text-error"
-                  disabled={soloLectura}
-                  title={bloqueo}
+                <Boton
+                  variante="peligro"
+                  tamano="lg"
+                  motivoDeshabilitado={bloqueo}
                   onClick={() => void guardarTarea(true)}
                 >
                   Quitar asignación
-                </button>
+                </Boton>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={soloLectura || conductorTarea === ""}
-                  title={bloqueo}
+                <Boton
+                  variante="primario"
+                  tamano="lg"
+                  motivoDeshabilitado={
+                    bloqueo ?? (conductorTarea === "" ? "Elija un conductor." : null)
+                  }
                   onClick={() => void guardarTarea(false)}
                 >
                   Asignar
-                </button>
+                </Boton>
               )}
             </div>
           }

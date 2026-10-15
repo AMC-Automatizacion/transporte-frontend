@@ -294,7 +294,7 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     const dialogo = await screen.findByRole("dialog", {
       name: "Editar operativo",
     });
-    expect(within(dialogo).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Solo lectura/)).toBeInTheDocument();
     expect(
       within(dialogo).queryByRole("button", { name: "Guardar cambios" }),
     ).toBeNull();
@@ -465,7 +465,7 @@ describe("registrar un adicional desde el cajón", () => {
     // Se hereda sola; su horario nace en blanco y es lo único que falta.
     const inicio = await within(cajon).findByLabelText(/Hora de inicio de/);
     await waitFor(() =>
-      expect(within(cajon).getByText(/faltan: Horario/)).toBeInTheDocument(),
+      expect(within(cajon).getByText(/1 campo por completar/)).toBeInTheDocument(),
     );
     await userEvent.type(inicio, "08:00");
     await userEvent.type(within(cajon).getByLabelText(/Hora de fin de/), "12:00");

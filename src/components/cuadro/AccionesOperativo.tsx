@@ -22,15 +22,20 @@
  *  - «⋮ MÁS ACCIONES»: Ver detalle · separador · Eliminar en rojo. Eliminar sale de la fila: un
  *    borrado real no se pulsa por error junto a «Editar». Apagado, sigue en el menú con su motivo.
  *
+ * ESTÁNDAR DE BOTONES (2026-10-15): los tres casilleros se pintan con `<Boton tamano="sm">` —el
+ * principal en `secundario`, «+ Adicional» en `acento` (borde azul)— y el «⋮» es el `MenuFila`
+ * de `AccionesFila`, el mismo de todas las tablas. Apagados con `aria-disabled`: el motivo se lee.
+ *
  * «Duplicar» no está: hoy no existe esa función en el registro, y un menú no promete lo que la
  * aplicación no hace.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC, MouseEvent } from "react";
+import type { FC } from "react";
 
-import Iconos, { type NombreIcono } from "../common/Iconos.tsx";
-import SubMenuDropdown from "../common/SubMenuDropdown.tsx";
+import { MenuFila, type OpcionMenu } from "../common/AccionesFila.tsx";
+import Boton from "../common/Boton.tsx";
+import type { NombreIcono } from "../common/Iconos.tsx";
 
 /** El botón principal de la fila. */
 export type AccionPrincipal = {
@@ -73,8 +78,6 @@ const PRINCIPAL: Record<
   personal: { texto: "Personal", icono: "personal", nombre: "Agregar Personal" },
 };
 
-const CLASE_BOTON = "btn app-accion-fila";
-
 const AccionesOperativo: FC<AccionesOperativoProps> = ({
   identificador,
   principal,
@@ -85,96 +88,58 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
   procesando = false,
 }) => {
   const rotulo = principal ? PRINCIPAL[principal.tipo] : null;
-  const eliminarApagado = eliminar.motivo !== null || procesando;
+  const opciones: OpcionMenu[] = [
+    { texto: "Ver detalle", icono: "ver", onClick: onVerDetalle },
+    ...masAcciones.map((accion) => ({
+      texto: accion.etiqueta,
+      onClick: accion.onClick,
+      motivo: procesando ? "Espere a que termine la operación en curso." : null,
+    })),
+    {
+      texto: "Eliminar",
+      peligro: true,
+      separadorAntes: true,
+      onClick: eliminar.onClick,
+      motivo: eliminar.motivo ?? (procesando ? "Espere a que termine la operación en curso." : null),
+    },
+  ];
 
   return (
     <div className="app-acciones-operativo" data-acciones-operativo>
       <span className="app-acciones-casillero w-[4.75rem]">
         {principal && rotulo && (
-          <button
-            type="button"
-            className={`${CLASE_BOTON} app-accion-secundaria w-full`}
+          <Boton
+            tamano="sm"
+            icono={rotulo.icono}
+            className="w-full"
             onClick={principal.onClick}
-            disabled={principal.deshabilitado || procesando}
+            deshabilitado={principal.deshabilitado || procesando}
             title={principal.motivo}
             aria-label={rotulo.nombre}
           >
-            <Iconos nombre={rotulo.icono} />
             {rotulo.texto}
-          </button>
+          </Boton>
         )}
       </span>
 
       <span className="app-acciones-casillero w-[6.25rem]">
         {adicional && (
-          <button
-            type="button"
-            className={`${CLASE_BOTON} app-accion-adicional w-full`}
-            // Apagado con `aria-disabled`: el `title` con el motivo sigue leyéndose (un botón
-            // `disabled` no recibe el puntero).
-            aria-disabled={adicional.motivo !== null || procesando || undefined}
-            title={
-              adicional.motivo ??
-              `Registrar un operativo adicional a partir de ${identificador}`
-            }
-            onClick={() => {
-              if (adicional.motivo === null && !procesando) adicional.onClick();
-            }}
+          <Boton
+            variante="acento"
+            tamano="sm"
+            icono="agregar"
+            className="w-full"
+            deshabilitado={procesando}
+            motivoDeshabilitado={adicional.motivo}
+            title={`Registrar un operativo adicional a partir de ${identificador}`}
+            onClick={adicional.onClick}
           >
-            <Iconos nombre="agregar" />
             Adicional
-          </button>
+          </Boton>
         )}
       </span>
 
-      <SubMenuDropdown<"menu">
-        botonProps={{
-          estilos: `${CLASE_BOTON} app-accion-secundaria app-accion-icono`,
-          icono: "subMenu",
-          deshabilitado: false,
-          label: "Más acciones",
-        }}
-        items={["menu"]}
-        renderItem={() => (
-          <>
-            <li>
-              <button type="button" onClick={onVerDetalle}>
-                <Iconos nombre="ver" />
-                Ver detalle
-              </button>
-            </li>
-            {masAcciones.map((accion) => (
-              <li key={accion.etiqueta}>
-                <button type="button" onClick={accion.onClick} disabled={procesando}>
-                  {accion.etiqueta}
-                </button>
-              </li>
-            ))}
-            <li role="separator" className="my-1 h-px bg-base-300 p-0" />
-            <li>
-              <button
-                type="button"
-                className={
-                  eliminarApagado ? "cursor-not-allowed text-app-disabled" : "text-error"
-                }
-                aria-disabled={eliminarApagado || undefined}
-                title={eliminar.motivo ?? undefined}
-                onClick={(evento: MouseEvent<HTMLButtonElement>) => {
-                  if (eliminarApagado) {
-                    // Apagado: el menú sigue abierto para que el motivo se lea.
-                    evento.stopPropagation();
-                    return;
-                  }
-                  eliminar.onClick();
-                }}
-              >
-                <Iconos nombre="eliminar" />
-                Eliminar
-              </button>
-            </li>
-          </>
-        )}
-      />
+      <MenuFila nombre={identificador} etiqueta="Más acciones" opciones={opciones} />
     </div>
   );
 };

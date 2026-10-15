@@ -208,8 +208,11 @@ describe("desactivar y reactivar", () => {
     servicio.darDeBaja.mockResolvedValue({ usosHistoricos: 0, mensaje: "ok" });
     await abrirPantalla();
 
-    await userEvent.click(screen.getByTitle("Más acciones de 3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS"));
-    await userEvent.click(screen.getByRole("button", { name: "Desactivar" }));
+    // Estándar de botones: «Desactivar» va a la vista en la fila, sin «⋮».
+    expect(screen.queryByTitle(/Más acciones de/)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Desactivar 3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS" }),
+    );
 
     const dialogo = await screen.findByRole("dialog");
     expect(dialogo).toHaveTextContent("¿Desactivar 3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS?");
@@ -228,8 +231,7 @@ describe("desactivar y reactivar", () => {
     await abrirPantalla();
     await userEvent.click(screen.getByRole("button", { name: "Inactivos" }));
 
-    await userEvent.click(screen.getByTitle("Más acciones de 2. FORMULARIO RETIRADO"));
-    await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Activar 2. FORMULARIO RETIRADO" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(servicio.actualizar).toHaveBeenCalledWith("VIEJO", { activo: true });
@@ -257,16 +259,17 @@ describe("cajón de edición", () => {
     expect(codigo).toHaveValue("FIJOS");
     await userEvent.type(codigo, "X");
     expect(codigo).toHaveValue("FIJOS");
-    expect(within(cajon).getByText("Sin cambios")).toBeInTheDocument();
+    expect(within(cajon).getByText("Sin cambios pendientes")).toBeInTheDocument();
     const guardar = within(cajon).getByRole("button", { name: "Guardar cambios" });
-    expect(guardar).toBeDisabled();
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    expect(guardar).toHaveAttribute("title", "Sin cambios");
 
     const nombre = within(cajon).getByLabelText(/^Nombre del formulario/);
     await userEvent.clear(nombre);
     await userEvent.type(nombre, "operativos fijos");
     expect(nombre).toHaveValue("OPERATIVOS FIJOS");
-    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
-    expect(guardar).toBeEnabled();
+    expect(within(cajon).getByText("Listo para guardar")).toBeInTheDocument();
+    expect(guardar).not.toHaveAttribute("aria-disabled");
 
     await userEvent.click(guardar);
     expect(servicio.actualizar).toHaveBeenCalledWith("FIJOS", { nombre: "OPERATIVOS FIJOS" });
@@ -327,7 +330,7 @@ describe("cajón de edición", () => {
 
     await userEvent.click(within(fila as HTMLElement).getByText(/Aplica el descanso tras patrullar/));
     expect(patrulla).toBeChecked();
-    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(within(cajon).getByText("Listo para guardar")).toBeInTheDocument();
   });
 
   it("con cambios, cerrar pregunta «¿Descartar los cambios?»; sin cambios, el foco vuelve a «Editar»", async () => {
@@ -344,7 +347,7 @@ describe("cajón de edición", () => {
     cajon = await screen.findByRole("dialog", { name: "Editar formulario" });
     await userEvent.click(within(cajon).getByRole("switch", { name: /Es patrulla/ }));
     await userEvent.keyboard("{Escape}");
-    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(await screen.findByText("¿Descartar cambios?")).toBeInTheDocument();
   });
 });
 

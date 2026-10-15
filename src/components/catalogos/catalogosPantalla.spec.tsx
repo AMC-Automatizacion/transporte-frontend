@@ -457,12 +457,12 @@ describe("acordeón de zonales", () => {
     await screen.findByText("DMQ");
 
     const fila = cabeceraDe("DMQ").closest("li") as HTMLElement;
-    expect(within(fila).getByRole("button", { name: /Punto/ })).toBeInTheDocument();
-    expect(within(fila).getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(within(fila).getByRole("button", { name: /Agregar un punto a/ })).toBeInTheDocument();
+    expect(within(fila).getByRole("button", { name: /^Editar/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByTitle("Más acciones de DMQ"));
     expect(await screen.findByRole("button", { name: "Desactivar zonal" })).toBeInTheDocument();
-    const eliminar = screen.getByRole("button", { name: /^Eliminar\s*Tiene puntos/ });
+    const eliminar = screen.getByRole("button", { name: "Eliminar" });
     expect(eliminar).toHaveAttribute("aria-disabled", "true");
     expect(eliminar).toHaveAttribute("title", "Tiene puntos: elimínelos o desactive la zonal.");
 
@@ -481,7 +481,7 @@ describe("acordeón de zonales", () => {
     await screen.findByText("DMQ");
 
     const fila = cabeceraDe("DMQ").closest("li") as HTMLElement;
-    await userEvent.click(within(fila).getByRole("button", { name: "Editar" }));
+    await userEvent.click(within(fila).getByRole("button", { name: /^Editar/ }));
     const cajon = await screen.findByRole("dialog", { name: "Editar zonal" });
     const campo = within(cajon).getByLabelText(/Nombre de la zonal/);
     expect(campo).toHaveValue("DMQ");
@@ -610,10 +610,11 @@ describe("barra de áreas", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Cambiar/ }));
     const guardar = screen.getByRole("button", { name: "Guardar áreas" });
-    expect(guardar).toBeDisabled();
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    expect(guardar).toHaveAttribute("title", "Sin cambios.");
 
     await userEvent.click(screen.getByRole("button", { name: /Inspector General - DMIP/ }));
-    expect(guardar).toBeEnabled();
+    expect(guardar).not.toHaveAttribute("aria-disabled");
   });
 });
 
@@ -628,7 +629,10 @@ describe("llegada desde Formularios del cuadro · ?formulario=…&areas=abierto"
       expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("PMO"),
     );
     expect(screen.getByRole("button", { name: /Ocultar/ })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Guardar áreas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardar áreas" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("sin parámetros arranca en el primero y con la barra plegada", async () => {
@@ -636,6 +640,22 @@ describe("llegada desde Formularios del cuadro · ?formulario=…&areas=abierto"
     await screen.findByText("Zonal Calderón");
     expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("FIJOS");
     expect(screen.getByRole("button", { name: /Cambiar/ })).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("fila tipo · estándar de botones", () => {
+  it("[✎ Editar] [⊘ Desactivar] [⋮], de 32 px; Desactivar es peligro (rojo), no ámbar", async () => {
+    abrirPantalla();
+    await screen.findByText("Zonal Calderón");
+    await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
+
+    const fila = screen.getByText("CONTROL LIBADORES").closest("tr") as HTMLElement;
+    const botones = within(fila).getAllByRole("button");
+    expect(botones.map((boton) => boton.textContent)).toEqual(["Editar", "Desactivar", ""]);
+    expect(botones[1].className).toContain("btn-error");
+    expect(botones[1].className).not.toContain("btn-warning");
+    botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");
   });
 });
 
@@ -649,15 +669,21 @@ describe("eliminar · apagado con el motivo cuando el valor ya se usó", () => {
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
 
-    const usado = screen.getByRole("button", {
-      name: "Eliminar CONTROL ESPACIO PÚBLICO: Ya se usó en cuadros: solo puede desactivarse.",
-    });
+    // «Eliminar» vive en el «⋮» (estándar de botones), apagado con el motivo del servidor.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Más acciones de CONTROL ESPACIO PÚBLICO" }),
+    );
+    const usado = screen.getByRole("button", { name: "Eliminar" });
     expect(usado).toHaveAttribute("aria-disabled", "true");
     expect(usado).toHaveAttribute("title", "Ya se usó en cuadros: solo puede desactivarse.");
     await userEvent.click(usado);
     expect(screen.queryByText(/se borra definitivamente/)).toBeNull();
+    await userEvent.keyboard("{Escape}");
 
-    await userEvent.click(screen.getByRole("button", { name: "Eliminar CONTROL LIBADORES" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Más acciones de CONTROL LIBADORES" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
     expect(
       await screen.findByText("Nunca se usó en un cuadro, así que se borra definitivamente."),
     ).toBeInTheDocument();
@@ -673,7 +699,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Tipo de control" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nuevo tipo de control" }));
 
     const cajon = await screen.findByRole("dialog", { name: "Nuevo tipo de control" });
     expect(
@@ -695,7 +721,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "Zonal" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
     const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
     expect(
       within(cajon).getByText("Zonal de 1. Operativos de control fijos"),
@@ -738,7 +764,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "Zonal" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
     const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
     expect(within(cajon).queryByText("Indique el nombre de la zonal.")).toBeNull();
     expect(within(cajon).queryByText("Elija la zona de la ciudad.")).toBeNull();
@@ -758,8 +784,8 @@ describe("cajón de alta y edición", () => {
     abrirPantalla({ zonasLibres: [] });
     await screen.findByText("Zonal Calderón");
 
-    const boton = screen.getByRole("button", { name: "Zonal" });
-    await waitFor(() => expect(boton).toBeDisabled());
+    const boton = screen.getByRole("button", { name: "+ Nueva zonal" });
+    await waitFor(() => expect(boton).toHaveAttribute("aria-disabled", "true"));
     expect(boton).toHaveAttribute(
       "title",
       "Este formulario ya tiene una zonal por cada zona de la ciudad.",
@@ -770,7 +796,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "Zonal" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
     const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
     await userEvent.type(within(cajon).getByLabelText(/Nombre de la zonal/), "zonal calderon");
 
@@ -792,7 +818,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Tipo de control" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nuevo tipo de control" }));
 
     // «CONTROL PMO» existe en el formulario 2, no en el 1.
     const cajon = await screen.findByRole("dialog", { name: "Nuevo tipo de control" });
@@ -814,7 +840,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Instituciones participantes/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Institución" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nueva institución" }));
 
     const cajon = await screen.findByRole("dialog", { name: "Nueva institución participante" });
     expect(
@@ -847,7 +873,7 @@ describe("cajón de alta y edición", () => {
     await screen.findByText("Zonal Quitumbe");
 
     const filaQuitumbe = cabeceraDe("Zonal Quitumbe").closest("li") as HTMLElement;
-    await userEvent.click(within(filaQuitumbe).getByRole("button", { name: /Punto/ }));
+    await userEvent.click(within(filaQuitumbe).getByRole("button", { name: /Agregar un punto a/ }));
 
     const cajon = await screen.findByRole("dialog", { name: "Nuevo punto de encuentro" });
     expect(
@@ -870,7 +896,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "Punto de encuentro" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nuevo punto de encuentro" }));
     const cajon = await screen.findByRole("dialog", { name: "Nuevo punto de encuentro" });
     const combo = within(cajon).getByLabelText(/^Zonal/);
     expect(combo).toHaveValue("");
@@ -895,7 +921,7 @@ describe("cajón de alta y edición", () => {
     await elegirFormulario(/2\. Control de Punto/);
     await screen.findByText("Zonal La Mariscal");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Tipo de control" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nuevo tipo de control" }));
 
     const cajon = await screen.findByRole("dialog", { name: "Nuevo tipo de control" });
     expect(
@@ -924,7 +950,7 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Tipo de control" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nuevo tipo de control" }));
 
     const cajon = await screen.findByRole("dialog", { name: "Nuevo tipo de control" });
     await userEvent.type(within(cajon).getByLabelText(/Nombre del tipo de control/), "control de obras");
@@ -948,7 +974,7 @@ describe("cajón de alta y edición", () => {
     await userEvent.click(cabeceraDe("Zonal Quitumbe"));
 
     const fila = screen.getByText("Estación Quitumbe").closest("tr") as HTMLElement;
-    await userEvent.click(within(fila).getByRole("button", { name: "Editar" }));
+    await userEvent.click(within(fila).getByRole("button", { name: /^Editar/ }));
 
     const cajon = await screen.findByRole("dialog", { name: "Editar punto de encuentro" });
     expect(within(cajon).queryByText("Disponible en los formularios")).toBeNull();
@@ -969,7 +995,7 @@ describe("cajón de alta y edición", () => {
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
 
     const fila = screen.getByText("CONTROL LIBADORES").closest("tr") as HTMLElement;
-    await userEvent.click(within(fila).getByRole("button", { name: "Editar" }));
+    await userEvent.click(within(fila).getByRole("button", { name: /^Editar/ }));
     const cajon = await screen.findByRole("dialog", { name: "Editar tipo de control" });
     const campo = within(cajon).getByLabelText(/Nombre del tipo de control/);
     await userEvent.type(campo, " NOCTURNO");
@@ -991,12 +1017,12 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "Zonal" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
     const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
     await userEvent.type(within(cajon).getByLabelText(/Nombre de la zonal/), "Algo");
     await userEvent.click(within(cajon).getByRole("button", { name: "Cancelar" }));
 
-    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(await screen.findByText("¿Descartar cambios?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva zonal" })).toBeNull());
   });

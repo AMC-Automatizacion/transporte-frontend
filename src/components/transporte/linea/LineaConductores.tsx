@@ -26,9 +26,9 @@
  */
 
 import { useEffect, useRef, useState, type FC } from "react";
-import { Link } from "react-router-dom";
 
 import FilaConductorLinea from "./FilaConductorLinea.tsx";
+import BotonEnlace from "../../common/BotonEnlace.tsx";
 import type { ConductorJornada, RespuestaHuecos } from "../../../interfaces/JornadaDaf.ts";
 import type { Planificacion, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import {
@@ -140,12 +140,9 @@ const LineaConductores: FC<LineaConductoresProps> = ({
             {visibles.length === 0 && (
               <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-app-muted">
                 <span>Ningún conductor tiene turno en esta jornada.</span>
-                <Link
-                  to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
-                  className="btn btn-outline btn-sm"
-                >
+                <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
                   Ir a Turnos del mes
-                </Link>
+                </BotonEnlace>
               </li>
             )}
             {visibles.map((conductor) => {

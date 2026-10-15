@@ -20,12 +20,11 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type FC } from "react";
+import { useId, useMemo, useState, type FC } from "react";
 
-import { CampoCajon, PieCajon, SeccionCajon } from "./PiezasCajonFlota.tsx";
+import { CampoCajon } from "./PiezasCajonFlota.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
-import { useDescartarCambios } from "../../hooks/useDescartarCambios.ts";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
 import {
   erroresGaraje,
@@ -68,20 +67,6 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(iniciales);
   const repetido = nombreGarajeRepetido(valores.nombre, garajes, garaje?.id ?? null);
 
-  const { intentarCerrar, confirmando, descartar, seguirEditando } = useDescartarCambios({
-    hayCambios,
-    ocupado: guardando,
-    onCerrar,
-  });
-
-  const cuerpo = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const espera = window.setTimeout(() => {
-      cuerpo.current?.querySelector<HTMLElement>("input")?.focus();
-    }, 0);
-    return () => window.clearTimeout(espera);
-  }, []);
-
   const errorNombre = repetido ? (errores.nombre ?? null) : intentado ? (errores.nombre ?? null) : null;
 
   const guardar = () => {
@@ -97,88 +82,67 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
       ? [...zonales, garaje.zonal]
       : zonales;
 
-  return (
-    <>
-      <DrawerLateral
-        abierto
-        ancho="formulario"
-        titulo={esAlta ? "Nuevo garaje autorizado" : "Editar garaje"}
-        subtitulo="Dónde puede quedar un vehículo al terminar la jornada (Art. 8)."
-        onCerrar={intentarCerrar}
-        pie={
-          <PieCajon
-            estado={estadoDelPie(intentado, pendientes, obligatoriosVaciosGaraje(valores))}
-            errorServidor={errorServidor}
-            guardando={guardando}
-            sinCambios={!esAlta && !hayCambios}
-            conPendientes={pendientes.length > 0}
-            onCancelar={intentarCerrar}
-            onGuardar={guardar}
-          />
-        }
-      >
-        <div ref={cuerpo}>
-          <SeccionCajon
-            titulo="Garaje"
-            primera
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoCajon
-                id={`${idBase}-nombre`}
-                etiqueta="Nombre del garaje"
-                obligatorio
-                error={errorNombre}
-              >
-                <input
-                  id={`${idBase}-nombre`}
-                  className="input input-bordered w-full"
-                  placeholder="Eloy Alfaro"
-                  value={valores.nombre}
-                  aria-invalid={Boolean(errorNombre)}
-                  onChange={(evento) =>
-                    setValores((antes) => ({ ...antes, nombre: evento.target.value }))
-                  }
-                />
-              </CampoCajon>
-              <CampoCajon
-                id={`${idBase}-zonal`}
-                etiqueta="Zonal del cuadro"
-                ayuda="Con zonal, se sugiere automáticamente al planificar el día."
-              >
-                <select
-                  id={`${idBase}-zonal`}
-                  className="select select-bordered w-full"
-                  value={valores.zonalId}
-                  onChange={(evento) =>
-                    setValores((antes) => ({ ...antes, zonalId: evento.target.value }))
-                  }
-                >
-                  <option value="">Sin zonal</option>
-                  {opciones.map((zonal) => (
-                    <option
-                      key={zonal.id}
-                      value={String(zonal.id)}
-                    >
-                      {zonal.nombre}
-                    </option>
-                  ))}
-                </select>
-              </CampoCajon>
-            </div>
-          </SeccionCajon>
-        </div>
-      </DrawerLateral>
+  const sinCambios = !esAlta && !hayCambios;
 
-      <ModalConfirmacion
-        abierto={confirmando}
-        titulo="¿Descartar los cambios?"
-        mensaje="Lo escrito en este cajón no se ha guardado y se perderá."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={descartar}
-        onCancelar={seguirEditando}
-      />
-    </>
+  return (
+    <DrawerLateral
+      abierto
+      ancho="md"
+      titulo={esAlta ? "Nuevo garaje autorizado" : "Editar garaje"}
+      subtitulo="Dónde puede quedar un vehículo al terminar la jornada (Art. 8)."
+      onCerrar={onCerrar}
+      sucio={hayCambios}
+      guardando={guardando}
+      onGuardar={guardar}
+      estadoPie={estadoDelPie(intentado, pendientes, obligatoriosVaciosGaraje(valores), sinCambios)}
+      motivoGuardar={sinCambios ? "Sin cambios" : null}
+      guardarPendiente={pendientes.length > 0}
+      errorServidor={errorServidor}
+    >
+      <SeccionDrawer titulo="Garaje">
+        <CampoCajon
+          id={`${idBase}-nombre`}
+          etiqueta="Nombre del garaje"
+          obligatorio
+          error={errorNombre}
+        >
+          <input
+            id={`${idBase}-nombre`}
+            className="input input-bordered w-full"
+            placeholder="Eloy Alfaro"
+            value={valores.nombre}
+            aria-invalid={Boolean(errorNombre)}
+            onChange={(evento) =>
+              setValores((antes) => ({ ...antes, nombre: evento.target.value }))
+            }
+          />
+        </CampoCajon>
+        <CampoCajon
+          id={`${idBase}-zonal`}
+          etiqueta="Zonal del cuadro"
+          ayuda="Con zonal, se sugiere automáticamente al planificar el día."
+        >
+          <select
+            id={`${idBase}-zonal`}
+            className="select select-bordered w-full"
+            value={valores.zonalId}
+            onChange={(evento) =>
+              setValores((antes) => ({ ...antes, zonalId: evento.target.value }))
+            }
+          >
+            <option value="">Sin zonal</option>
+            {opciones.map((zonal) => (
+              <option
+                key={zonal.id}
+                value={String(zonal.id)}
+              >
+                {zonal.nombre}
+              </option>
+            ))}
+          </select>
+        </CampoCajon>
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

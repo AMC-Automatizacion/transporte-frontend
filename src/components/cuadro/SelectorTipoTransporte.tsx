@@ -53,7 +53,7 @@ import {
   opcionTransporte,
   textoSugerencia,
 } from "../../utils/tipoTransporte.util.ts";
-import Iconos from "../common/Iconos.tsx";
+import Boton from "../common/Boton.tsx";
 
 type SelectorTipoTransporteProps = {
   valor: TipoTransporte;
@@ -213,18 +213,17 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
             <span className="ml-1 text-xs font-normal text-app-muted">{sugerencia}</span>
           )}
         </span>
-        <button
+        <Boton
           ref={botonAyudaRef}
-          type="button"
-          className="btn btn-ghost btn-xs"
+          variante="enlace"
+          tamano="sm"
+          icono="informacion"
           aria-label="Qué significa cada opción de transporte"
           aria-haspopup="dialog"
           aria-expanded={ayudaAbierta}
           aria-controls={ayudaAbierta ? idAyuda : undefined}
           onClick={() => setAyudaAbierta((v) => !v)}
-        >
-          <Iconos nombre="informacion" />
-        </button>
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

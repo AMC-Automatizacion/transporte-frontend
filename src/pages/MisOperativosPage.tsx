@@ -28,11 +28,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
-import Iconos from "../components/common/Iconos.tsx";
+import Boton from "../components/common/Boton.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import AccionesOperativo, {
   type AccionPrincipal,
@@ -278,8 +277,10 @@ const MisOperativosPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
-  const [exito, setExito] = useState<string | null>(null);
-  /** Aviso breve tras guardar (abajo a la derecha, desaparece solo). */
+  /**
+   * Aviso breve tras guardar o retirar (abajo a la derecha, desaparece solo). El retiro también
+   * va por aquí desde el 2026-10-15: `ModalExito` se retiró.
+   */
   const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
   const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
 
@@ -1309,7 +1310,7 @@ const MisOperativosPage = () => {
       );
       // PV-10: las dos bajas no son la misma noticia. Si la fila se conservó, quien la
       // retiró tiene que saberlo, y por qué.
-      setExito(
+      setAvisoBreve(
         baja.eliminado
           ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
           : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
@@ -1417,6 +1418,7 @@ const MisOperativosPage = () => {
                 <button
                   key={clave}
                   type="button"
+                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                   className={`btn btn-sm rounded-full ${activo ? "btn-primary" : "btn-outline"}`}
                   aria-pressed={activo}
                   onClick={() => cambiarRango(rangoDeAtajo(clave, vigente))}
@@ -1427,14 +1429,14 @@ const MisOperativosPage = () => {
             })}
           </div>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm text-primary"
+          <Boton
+            variante="enlace"
+            tamano="sm"
             onClick={limpiarFiltros}
-            disabled={!tabla.filtrando && rango.desde === vigente && rango.hasta === vigente}
+            deshabilitado={!tabla.filtrando && rango.desde === vigente && rango.hasta === vigente}
           >
             Limpiar filtros
-          </button>
+          </Boton>
         </div>
 
         {errorRango && (
@@ -1586,15 +1588,15 @@ const MisOperativosPage = () => {
                   role="alert"
                 >
                   <span>{conflictoEdicion}</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={procesando}
+                  <Boton
+                    variante="secundario"
+                    tamano="sm"
+                    icono="actualizar"
+                    deshabilitado={procesando}
                     onClick={() => void recargarEdicion()}
                   >
-                    <Iconos nombre="actualizar" />
                     Recargar datos
-                  </button>
+                  </Boton>
                 </div>
               )}
             </>
@@ -1681,13 +1683,9 @@ const MisOperativosPage = () => {
             // Caso 4 del plan: el filtro no encontró nada, y se ofrece la salida.
             <span className="flex flex-col items-center gap-2">
               Ningún operativo coincide con el filtro.
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={limpiarFiltros}
-              >
+              <Boton variante="enlace" tamano="sm" onClick={limpiarFiltros}>
                 Limpiar filtros
-              </button>
+              </Boton>
             </span>
           ) : (
             // Caso 5: no hay nada que filtrar, hay que registrar. Con varios días, el rango.
@@ -1718,14 +1716,6 @@ const MisOperativosPage = () => {
 
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}
-
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
 
       <AvisoEfimero
         key={avisoBreve ?? ""}

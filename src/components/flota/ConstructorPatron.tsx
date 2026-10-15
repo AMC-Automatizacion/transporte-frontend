@@ -21,6 +21,7 @@
 import type { FC } from "react";
 
 import FichasPatron from "./FichasPatron.tsx";
+import Boton from "../common/Boton.tsx";
 import { TURNOS_PATRON } from "../../utils/paletaTurnos.util.ts";
 import { secuenciaPatron } from "../../utils/flota.util.ts";
 
@@ -49,6 +50,7 @@ const ConstructorPatron: FC<ConstructorPatronProps> = ({ id, patron, onCambiar, 
           <button
             key={turno.letra}
             type="button"
+            // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
             className={`btn btn-sm ${turno.clase}`}
             disabled={lleno}
             aria-label={`Agregar ${turno.nombre}`}
@@ -58,23 +60,22 @@ const ConstructorPatron: FC<ConstructorPatronProps> = ({ id, patron, onCambiar, 
             <span className="text-xs">{turno.nombre}</span>
           </button>
         ))}
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
-          disabled={!actual}
+        <Boton
+          tamano="sm"
+          motivoDeshabilitado={!actual ? "El patrón está vacío." : null}
           aria-label="Borrar la última letra"
           onClick={() => onCambiar(actual.slice(0, -1))}
         >
           ⌫
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={!actual}
+        </Boton>
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          motivoDeshabilitado={!actual ? "El patrón está vacío." : null}
           onClick={() => onCambiar("")}
         >
           Limpiar
-        </button>
+        </Boton>
       </div>
 
       <div

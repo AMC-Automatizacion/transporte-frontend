@@ -193,7 +193,10 @@ describe("DrawerFlujoAlta · el pie gobierna el avance al paso 2", () => {
   it("«Continuar» está deshabilitado sin selección; al elegir y continuar, entra al paso 2", async () => {
     render(<DrawerFlujoAlta {...propsDrawer} />);
 
-    expect(screen.getByRole("button", { name: "Continuar →" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continuar →" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await userEvent.click(
       screen.getByRole("button", { name: /PEREZ LOPEZ JUAN/ }),

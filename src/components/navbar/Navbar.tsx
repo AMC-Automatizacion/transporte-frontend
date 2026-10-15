@@ -54,12 +54,13 @@ export default function Navbar({
   const isDarkTheme = theme === "dark";
 
   const alertProps = {
-    botonProps: {
+    botonBarra: {
+      label: "Alertas",
+      // excepción D6: botón redondo del armazón (barra superior), con su estilo propio.
       estilos:
         "app-topbar-icon-button btn btn-ghost btn-circle text-primary hover:bg-primary/10 hover:text-primary focus:bg-primary/10 focus:text-primary focus-visible:outline-none active:bg-primary/10 active:text-primary",
       // `as const` para que no se ensanche a `string` al pasar por la variable.
       icono: "notificaciones" as const,
-      deshabilitado: false,
       indicativo: { activo: true, cantidad: totalAlerts },
     },
     menuClassName:

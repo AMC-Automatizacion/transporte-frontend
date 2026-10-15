@@ -29,8 +29,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import Boton from "../components/common/Boton.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import ModalRolAuth from "../components/administracion/ModalRolAuth.tsx";
 import TablaRolesAuth from "../components/administracion/TablaRolesAuth.tsx";
 import type { RolDepartamental } from "../config/env.ts";
@@ -61,7 +62,16 @@ const AdminRolesAuthPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
+  /** Lo guardado se confirma con un aviso breve y la fila resaltada (antes, `ModalExito`). */
   const [exito, setExito] = useState<string | null>(null);
+  const [resaltadoId, setResaltadoId] = useState<number | null>(null);
+  const terminarAviso = useCallback(() => setExito(null), []);
+
+  useEffect(() => {
+    if (resaltadoId === null) return undefined;
+    const quitar = window.setTimeout(() => setResaltadoId(null), 4000);
+    return () => window.clearTimeout(quitar);
+  }, [resaltadoId]);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -120,6 +130,9 @@ const AdminRolesAuthPage = () => {
           );
         }
 
+        setResaltadoId(
+          edicion.modo === "alta" ? datos.idAuth : edicion.rolAuth.idAuth,
+        );
         setEdicion(null);
         // Se recarga entera y no se parchea la fila: el panorama incluye los huecos, y
         // un alta puede cerrar uno.
@@ -130,7 +143,7 @@ const AdminRolesAuthPage = () => {
         setGuardando(false);
       }
     },
-    [cargar, edicion],
+    [cargar, edicion, nombreDe],
   );
 
   const retirar = useCallback(async () => {
@@ -143,6 +156,7 @@ const AdminRolesAuthPage = () => {
       setPorRetirar(null);
       // El servidor redacta el aviso, y distingue si era la última vía de ese rol.
       setExito(resultado.mensaje);
+      setResaltadoId(porRetirar.idAuth);
       await cargar();
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
@@ -206,17 +220,18 @@ const AdminRolesAuthPage = () => {
             <span className="badge badge-ghost badge-sm">
               {cargando ? "Cargando…" : `${roles.length} registradas`}
             </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-xs"
+            <Boton
+              variante="primario"
+              tamano="sm"
+              enBarraOscura
               onClick={() => {
                 setEdicion({ modo: "alta" });
                 setAvisoModal(null);
               }}
-              disabled={cargando || guardando}
+              deshabilitado={cargando || guardando}
             >
-              Registrar rol
-            </button>
+              + Nuevo rol
+            </Boton>
           </div>
         </div>
 
@@ -238,6 +253,7 @@ const AdminRolesAuthPage = () => {
               setAvisoModal(null);
             }}
             onDesactivar={setPorRetirar}
+            resaltadoId={resaltadoId}
           />
         </div>
       </div>
@@ -257,6 +273,9 @@ const AdminRolesAuthPage = () => {
 
       {porRetirar && (
         <ModalConfirmacion
+          peligro
+          textoSi="Sí, retirar"
+          textoNo="Cancelar"
           abierto
           titulo="Retirar la correspondencia"
           mensaje={
@@ -269,13 +288,7 @@ const AdminRolesAuthPage = () => {
         />
       )}
 
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
+      <AvisoEfimero key={exito ?? ""} mensaje={exito} onTerminar={terminarAviso} />
     </section>
   );
 };

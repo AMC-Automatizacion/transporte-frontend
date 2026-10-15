@@ -810,7 +810,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
 
     expect(
       await screen.findByRole("button", { name: "Cuadro cerrado" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
   });
 

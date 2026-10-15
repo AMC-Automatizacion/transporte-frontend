@@ -49,7 +49,7 @@ describe("ModalBajaConMotivo", () => {
   it("no confirma sin motivo: exige elegirlo", async () => {
     const onConfirmar = montar();
 
-    await userEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desactivar" }));
 
     expect(screen.getByText("Indique el motivo de la baja.")).toBeInTheDocument();
     expect(onConfirmar).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("ModalBajaConMotivo", () => {
       screen.getByLabelText("Motivo de la baja"),
       "OTRO",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desactivar" }));
 
     expect(
       screen.getByText("Con motivo «Otro», escriba el detalle."),
@@ -81,7 +81,7 @@ describe("ModalBajaConMotivo", () => {
       screen.getByLabelText("Detalle del motivo de la baja"),
       "Cambio de ciudad",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desactivar" }));
 
     expect(onConfirmar).toHaveBeenCalledWith({
       motivo: "OTRO",
@@ -96,7 +96,7 @@ describe("ModalBajaConMotivo", () => {
       screen.getByLabelText("Motivo de la baja"),
       "RENUNCIA",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desactivar" }));
 
     expect(onConfirmar).toHaveBeenCalledWith({
       motivo: "RENUNCIA",

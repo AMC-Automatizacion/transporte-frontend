@@ -34,6 +34,7 @@
 
 import { useEffect, useState, type FC } from "react";
 
+import Boton from "../../common/Boton.tsx";
 import MarcoModal from "../../common/MarcoModal.tsx";
 import type {
   Candidato,
@@ -223,15 +224,16 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
     const estado = placas[candidato.conductorId];
     if (estado === undefined) {
       return (
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs self-start"
-          disabled={trabajando}
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          className="self-start"
+          deshabilitado={trabajando}
           onClick={() => cambiarVehiculo(candidato)}
           aria-label={`Cambiar vehículo de ${candidato.nombre}`}
         >
           Cambiar vehículo
-        </button>
+        </Boton>
       );
     }
     if (estado === "cargando") {
@@ -302,38 +304,45 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
     }
     if (candidato.categoria === "LIBRE_INACTIVO" && usarLibres && !soloLectura) {
       return (
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
-          disabled={trabajando}
+        <Boton
+          variante="acento"
+          tamano="sm"
+          deshabilitado={trabajando}
           onClick={() => {
             setActivando(candidato.conductorId);
             setMotivoActivacion("");
           }}
         >
           Activar y asignar
-        </button>
+        </Boton>
       );
     }
+    // Quien no puede tomarlo se MUESTRA apagado y con su motivo (regla 14), no con un rótulo
+    // «No disponible» que repetía en gris lo que ya dice la línea del motivo.
     if (!candidato.asignable) {
       return (
-        <button type="button" className="btn btn-sm" disabled>
-          No disponible
-        </button>
+        <Boton
+          variante="acento"
+          tamano="sm"
+          motivoDeshabilitado={candidato.motivo || "No disponible para este operativo."}
+          aria-label={`Asignar a ${candidato.nombre}`}
+        >
+          Asignar
+        </Boton>
       );
     }
     const fuera = candidato.categoria === "FUERA_TURNO";
     return (
-      <button
-        type="button"
-        className={`btn btn-sm ${fuera ? "btn-outline btn-warning" : "btn-primary"}`}
-        disabled={trabajando || soloLectura}
-        title={bloqueo}
+      <Boton
+        variante="acento"
+        tamano="sm"
+        deshabilitado={trabajando}
+        motivoDeshabilitado={bloqueo}
         onClick={() => asignar(candidato)}
         aria-label={`${fuera ? "Asignar igual" : "Asignar"} a ${candidato.nombre}`}
       >
         {fuera ? "Asignar igual" : "Asignar"}
-      </button>
+      </Boton>
     );
   };
 
@@ -350,46 +359,39 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
           {actual ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-app-label">Asignado hoy a {actual.nombre}</span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm text-error"
-                disabled={trabajando || soloLectura}
-                title={bloqueo}
+              <Boton
+                variante="peligro"
+                tamano="lg"
+                deshabilitado={trabajando}
+                motivoDeshabilitado={bloqueo}
                 onClick={quitar}
               >
                 Quitar asignación
-              </button>
+              </Boton>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={trabajando || soloLectura}
-                title={bloqueo}
+              <Boton
+                tamano="lg"
+                deshabilitado={trabajando}
+                motivoDeshabilitado={bloqueo}
                 onClick={propiosMedios}
               >
                 Propios medios
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={trabajando || soloLectura}
-                title={bloqueo}
+              </Boton>
+              <Boton
+                tamano="lg"
+                deshabilitado={trabajando}
+                motivoDeshabilitado={bloqueo}
                 onClick={priorizar}
               >
                 Pedir priorización
-              </button>
+              </Boton>
             </div>
           )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onCerrar}
-            disabled={trabajando}
-          >
+          <Boton tamano="lg" onClick={onCerrar} deshabilitado={trabajando}>
             Cerrar
-          </button>
+          </Boton>
         </div>
       }
     >
@@ -456,14 +458,17 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
                         onChange={(e) => setMotivoActivacion(e.target.value)}
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={trabajando || motivoActivacion.trim() === ""}
+                    <Boton
+                      variante="primario"
+                      tamano="sm"
+                      deshabilitado={trabajando}
+                      motivoDeshabilitado={
+                        motivoActivacion.trim() === "" ? "Escriba el motivo de la activación." : null
+                      }
                       onClick={() => activarYAsignar(candidato)}
                     >
                       Confirmar activación
-                    </button>
+                    </Boton>
                   </div>
                 )}
               </li>

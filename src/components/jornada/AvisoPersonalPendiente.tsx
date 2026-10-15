@@ -45,7 +45,9 @@
  */
 
 import { useEffect, useState, type FC } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+
+import BotonEnlace from "../common/BotonEnlace.tsx";
 
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
@@ -176,12 +178,9 @@ const AvisoPersonalPendiente: FC = () => {
         {pendiente.operativos === 1 ? "operativo espera" : "operativos esperan"}{" "}
         personal que a su departamento le toca asignar:{" "}
         {pendiente.areas.map((area) => NOMBRE_AREA[area]).join(", ")}.{" "}
-        <Link
-          to={RUTA_DESTINO}
-          className="btn btn-ghost btn-xs"
-        >
+        <BotonEnlace to={RUTA_DESTINO} variante="enlace" tamano="sm">
           Ir a Mis operativos
-        </Link>
+        </BotonEnlace>
       </span>
     </div>
   );

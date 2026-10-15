@@ -111,7 +111,7 @@ describe("el panel no deja llegar al servidor lo que este va a rechazar", () => 
   it("sin cambios, no hay nada que guardar", async () => {
     await montar();
 
-    expect(guardar()).toBeDisabled();
+    expect(guardar()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("sin ninguna marcada el botón se apaga, y dice por qué", async () => {
@@ -122,7 +122,7 @@ describe("el panel no deja llegar al servidor lo que este va a rechazar", () => 
     await userEvent.click(casilla(/Inspector General - DMIP/));
     await userEvent.click(casilla(/Inspector Técnico - DMIP/));
 
-    expect(guardar()).toBeDisabled();
+    expect(guardar()).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByText(/el selector de personal de este formulario queda vacío/),
     ).toBeInTheDocument();
@@ -184,6 +184,6 @@ describe("barra plegable (rediseño 2026-10-12)", () => {
 
     expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
     expect(onCambiosPendientes).toHaveBeenLastCalledWith(true);
-    expect(guardar()).toBeEnabled();
+    expect(guardar()).not.toHaveAttribute("aria-disabled");
   });
 });

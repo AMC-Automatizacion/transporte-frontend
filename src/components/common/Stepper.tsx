@@ -54,11 +54,12 @@ const Stepper: FC<StepperProps> = ({
 }) => {
   const refLista = useRef<HTMLOListElement>(null);
 
-  /** ← → entre los pasos habilitados (los deshabilitados no reciben foco). */
+  /** ← → entre los pasos habilitados (los bloqueados se saltan). */
   const alTeclear = (evento: KeyboardEvent<HTMLOListElement>) => {
     if (evento.key !== "ArrowRight" && evento.key !== "ArrowLeft") return;
     const botones = Array.from(
-      refLista.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
+      refLista.current?.querySelectorAll<HTMLButtonElement>("button:not([aria-disabled='true'])") ??
+        [],
     );
     const indice = botones.findIndex((b) => b === document.activeElement);
     if (indice < 0) return;
@@ -142,12 +143,16 @@ const Stepper: FC<StepperProps> = ({
               aria-current={esActual ? "step" : undefined}
             >
               {onIr ? (
+                // `aria-disabled` y no `disabled` (estándar de botones, 2026-10-15): un botón
+                // nativamente apagado no recibe el ratón y su `title` nunca se veía.
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-md p-1"
-                  disabled={bloqueado}
+                  className={`flex items-center gap-2 rounded-md p-1 ${bloqueado ? "cursor-not-allowed" : ""}`}
+                  aria-disabled={bloqueado || undefined}
                   title={bloqueado ? "Complete los pasos anteriores para llegar aquí." : undefined}
-                  onClick={() => onIr(paso.numero)}
+                  onClick={() => {
+                    if (!bloqueado) onIr(paso.numero);
+                  }}
                 >
                   {contenido}
                 </button>

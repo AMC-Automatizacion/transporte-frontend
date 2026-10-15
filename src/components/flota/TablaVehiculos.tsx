@@ -196,13 +196,14 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                 </td>
                 <td className="text-right">
                   <AccionesFila
-                    modo="botones"
                     nombre={normalizarPlaca(vehiculo.placa)}
-                    activo={vehiculo.activo}
                     procesando={procesando}
-                    onEditar={() => onEditar(vehiculo)}
-                    onDarDeBaja={() => onDarDeBaja(vehiculo)}
-                    onReactivar={() => onReactivar(vehiculo)}
+                    editar={{ onClick: () => onEditar(vehiculo) }}
+                    estado={
+                      vehiculo.activo
+                        ? { tipo: "baja", onClick: () => onDarDeBaja(vehiculo) }
+                        : { tipo: "reactivar", onClick: () => onReactivar(vehiculo) }
+                    }
                   />
                 </td>
               </tr>

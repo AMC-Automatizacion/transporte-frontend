@@ -126,13 +126,14 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
                 </td>
                 <td className="text-right">
                   <AccionesFila
-                    modo="botones"
                     nombre={garaje.nombre}
-                    activo={vigente}
                     procesando={procesando}
-                    onEditar={() => onEditar(garaje)}
-                    onDarDeBaja={() => onDarDeBaja(garaje)}
-                    onReactivar={() => onReactivar(garaje)}
+                    editar={{ onClick: () => onEditar(garaje) }}
+                    estado={
+                      vigente
+                        ? { tipo: "baja", onClick: () => onDarDeBaja(garaje) }
+                        : { tipo: "reactivar", onClick: () => onReactivar(garaje) }
+                    }
                   />
                 </td>
               </tr>

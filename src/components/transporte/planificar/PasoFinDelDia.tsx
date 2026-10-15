@@ -25,6 +25,7 @@
 import { useMemo, useState, type FC } from "react";
 
 import TarjetaPaso from "./TarjetaPaso.tsx";
+import Boton from "../../common/Boton.tsx";
 import type { ResumenJornadaDaf, SugerenciaGuarda } from "../../../interfaces/JornadaDaf.ts";
 import type { GuardaFinal } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
@@ -144,27 +145,31 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
       descripcion="Se sugiere el garaje más cercano al último operativo. Cambie solo las excepciones. Un parqueadero fuera de garaje requiere acta (Art. 8)."
       pie={
         <>
-          <button type="button" className="btn btn-outline" onClick={onVolver}>
+          <Boton tamano="lg" onClick={onVolver}>
             ← Volver
-          </button>
+          </Boton>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {faltanActas && (
               <span className="text-sm text-error" role="alert">
                 Falta el número de acta de un parqueadero.
               </span>
             )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!completas || guardando || soloLectura || filas.length === 0}
-              title={
+            <Boton
+              variante="primario"
+              tamano="lg"
+              cargando={guardando}
+              motivoDeshabilitado={
                 bloqueo ??
-                (!completas ? "Elija dónde se guarda cada vehículo y escriba las actas." : undefined)
+                (filas.length === 0
+                  ? "No hay vehículos que guardar."
+                  : !completas
+                    ? "Elija dónde se guarda cada vehículo y escriba las actas."
+                    : null)
               }
               onClick={() => void confirmar()}
             >
               {guardando ? "Guardando…" : "Confirmar y continuar →"}
-            </button>
+            </Boton>
           </div>
         </>
       }

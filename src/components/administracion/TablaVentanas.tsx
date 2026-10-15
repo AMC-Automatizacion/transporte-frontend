@@ -27,6 +27,8 @@
 
 import type { FC } from "react";
 
+import AccionesFila from "../common/AccionesFila.tsx";
+
 import type { VentanaCarga } from "../../interfaces/Administracion.ts";
 import {
   NOMBRE_TIPO_VENTANA,
@@ -77,7 +79,12 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
           <th scope="col">Mensaje</th>
           <th scope="col">Zona horaria</th>
           <th scope="col">Estado</th>
-          <th scope="col">Acciones</th>
+          <th
+            scope="col"
+            className="text-right"
+          >
+            Acciones
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -135,14 +142,11 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
               </td>
 
               <td className="px-3 py-2 align-top">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => onEditar(ventana)}
-                  disabled={procesando}
-                >
-                  Editar
-                </button>
+                <AccionesFila
+                  nombre={`la ventana de ${nombreDe(ventana.rol)}`}
+                  procesando={procesando}
+                  editar={{ onClick: () => onEditar(ventana) }}
+                />
               </td>
             </tr>
           ))

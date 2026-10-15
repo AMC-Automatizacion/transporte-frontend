@@ -44,10 +44,14 @@ export const estaActivo = (valor: { activo?: boolean }): boolean =>
 
 export type FiltroEstado = "todos" | "activos" | "inactivos";
 
+/**
+ * El orden de TODA la aplicación (estándar, 2026-10-15): lo vigente primero, lo retirado después y
+ * «Todos» al final; la pantalla arranca en «Activos». Igual que Personal, Formularios y Flota.
+ */
 export const OPCIONES_ESTADO: { valor: FiltroEstado; nombre: string }[] = [
-  { valor: "todos", nombre: "Todos" },
   { valor: "activos", nombre: "Activos" },
   { valor: "inactivos", nombre: "Inactivos" },
+  { valor: "todos", nombre: "Todos" },
 ];
 
 export const pasaEstado = (activo: boolean, filtro: FiltroEstado): boolean =>
@@ -235,3 +239,6 @@ export const formularioPedido = (
   );
   return encontrado?.codigo ?? null;
 };
+
+/** Motivo por omisión cuando el servidor no dice por qué un valor no se puede eliminar. */
+export const MOTIVO_NO_ELIMINAR = "Ya se usó en un cuadro: solo puede desactivarse.";

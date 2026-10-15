@@ -186,13 +186,14 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 </td>
                 <td className="text-right">
                   <AccionesFila
-                    modo="botones"
                     nombre={conductor.nombreCompleto}
-                    activo={conductor.activo}
                     procesando={procesando}
-                    onEditar={() => onEditar(conductor)}
-                    onDarDeBaja={() => onDarDeBaja(conductor)}
-                    onReactivar={() => onReactivar(conductor)}
+                    editar={{ onClick: () => onEditar(conductor) }}
+                    estado={
+                      conductor.activo
+                        ? { tipo: "baja", onClick: () => onDarDeBaja(conductor) }
+                        : { tipo: "reactivar", onClick: () => onReactivar(conductor) }
+                    }
                   />
                 </td>
               </tr>

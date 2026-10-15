@@ -72,6 +72,7 @@
 import { useCallback, useEffect, useRef, type FC } from "react";
 import type { FormikHelpers } from "formik";
 
+import Boton from "../common/Boton.tsx";
 import FormularioOperativo, {
   type EstadoEnvio,
 } from "./FormularioOperativo.tsx";
@@ -347,21 +348,17 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
                 </span>
               ) : null}
             </span>
-            <button
-              type="button"
-              className="btn btn-outline btn-xs"
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
               onClick={heredarPersonal}
-              disabled={
-                guardando || cargandoPersonal || porHeredar.length === 0
-              }
-              title={
-                porHeredar.length === 0
-                  ? "Ya están todas agregadas."
-                  : "Vuelve a heredar a quien falte."
-              }
+              deshabilitado={guardando || cargandoPersonal}
+              motivoDeshabilitado={porHeredar.length === 0 ? "Ya están todas agregadas." : null}
+              title="Vuelve a heredar a quien falte."
             >
               Volver a heredar
-            </button>
+            </Boton>
           </div>
 
           <ul

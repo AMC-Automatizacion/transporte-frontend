@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
+import Boton from "../components/common/Boton.tsx";
 import Insignia from "../components/common/Insignia.tsx";
 import {
   TrasladosService,
@@ -235,8 +236,13 @@ const AdminTrasladosPage = () => {
         procesando={cargando || guardando}
         onAgregar={() => void guardar()}
         textoAccion={guardando ? "Guardando…" : "Guardar cambios"}
-        accionDeshabilitada={
-          guardando || cambiados.length === 0 || invalidos > 0
+        accionDeshabilitada={guardando}
+        motivoAccion={
+          invalidos > 0
+            ? "Hay celdas inválidas: corríjalas antes de guardar."
+            : cambiados.length === 0
+              ? "Sin cambios."
+              : null
         }
       >
         <div className="flex flex-col gap-3 px-1 pt-1">
@@ -296,19 +302,19 @@ const AdminTrasladosPage = () => {
                 <span className="rounded-md bg-primary/10 px-2 font-semibold">Propio</span>
                 <span className="text-app-muted">Gris = regla general</span>
               </span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                disabled={guardando || personalizadas.length === 0}
-                title={
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                deshabilitado={guardando}
+                motivoDeshabilitado={
                   personalizadas.length === 0
                     ? "Todas las celdas usan ya la regla general"
-                    : undefined
+                    : null
                 }
                 onClick={restablecerTodo}
               >
                 Restablecer todo a la regla general
-              </button>
+              </Boton>
             </div>
           )}
 
@@ -411,16 +417,15 @@ const AdminTrasladosPage = () => {
                                 }
                               />
                               {propio && (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-xs"
-                                  disabled={guardando}
+                                <Boton
+                                  variante="enlace"
+                                  tamano="sm"
+                                  icono="activar"
+                                  deshabilitado={guardando}
                                   aria-label={`Restablecer ${origen.nombre} a ${destino.nombre} a la regla general`}
                                   title="Restablecer a la regla general"
                                   onClick={() => escribir(origen.id, destino.id, "")}
-                                >
-                                  ↺
-                                </button>
+                                />
                               )}
                             </span>
                           </td>

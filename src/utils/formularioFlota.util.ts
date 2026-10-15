@@ -19,7 +19,7 @@
  * servidor revalida todo, y su mensaje se muestra tal cual en el pie (regla 7).
  *
  * `ValoresConductor` y `cambiosDeConductor` los comparte la ficha que «Planificar el día» abre
- * en su modal (D6): dos copias del mismo mapeo divergirían a la primera.
+ * en el mismo cajón (D6): dos copias del mismo mapeo divergirían a la primera.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -31,6 +31,7 @@ import type {
   CrearUbicacion,
   CrearVehiculo,
 } from "../interfaces/Flota.ts";
+import type { EstadoPie } from "../components/common/DrawerLateral.tsx";
 import type { Conductor, UbicacionFlota, Vehiculo } from "../interfaces/Transporte.ts";
 import {
   clavePlaca,
@@ -48,25 +49,18 @@ export type ErroresDe<T> = Partial<Record<keyof T, string>>;
 // ─────────────────────────── Pie del cajón ───────────────────────────
 
 /**
- * Los cuatro tonos del pie (2026-10-15): `pendiente` (gris: cuántos obligatorios quedan, antes de
- * intentar guardar), `aviso` (ámbar: algo por revisar antes de intentarlo), `error` (rojo: lo que
- * falta, tras intentarlo) y `listo` (verde). El texto es la señal; el color acompaña (regla 6).
- */
-export type EstadoPie =
-  | { tono: "pendiente"; texto: string }
-  | { tono: "error"; texto: string }
-  | { tono: "aviso"; texto: string }
-  | { tono: "listo"; texto: string };
-
-/**
- * Lo que dice el pie: antes de intentar guardar, cuántos obligatorios quedan vacíos; después, qué
- * falta con nombre; y si no falta nada, «Listo para guardar».
+ * Lo que dice el pie del cajón estándar (2026-10-15): al editar sin cambios, «Sin cambios
+ * pendientes»; tras intentar guardar con algo pendiente, qué falta con nombre (rojo); antes, cuántos
+ * obligatorios quedan («N campos por completar») o qué hay por revisar (gris); y si no falta nada,
+ * «Listo para guardar» (verde). El texto es la señal; el color acompaña (regla 6).
  */
 export const estadoDelPie = (
   intentado: boolean,
   pendientes: string[],
   obligatoriosVacios: number,
+  sinCambios = false,
 ): EstadoPie => {
+  if (sinCambios) return { tono: "sinCambios", texto: "Sin cambios pendientes" };
   if (intentado && pendientes.length > 0) {
     return { tono: "error", texto: `Falta: ${pendientes.join(", ")}` };
   }
@@ -75,12 +69,12 @@ export const estadoDelPie = (
       tono: "pendiente",
       texto:
         obligatoriosVacios === 1
-          ? "1 campo obligatorio"
-          : `${obligatoriosVacios} campos obligatorios`,
+          ? "1 campo por completar"
+          : `${obligatoriosVacios} campos por completar`,
     };
   }
   if (pendientes.length > 0) {
-    return { tono: "aviso", texto: `Por revisar: ${pendientes.join(", ")}` };
+    return { tono: "pendiente", texto: `Por revisar: ${pendientes.join(", ")}` };
   }
   return { tono: "listo", texto: "Listo para guardar" };
 };

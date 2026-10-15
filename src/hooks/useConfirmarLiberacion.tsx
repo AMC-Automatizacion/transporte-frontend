@@ -82,6 +82,7 @@ export const useConfirmarLiberacion = (): ConfirmarLiberacion => {
     ejecutar,
     modal: (
       <ModalConfirmacion
+        peligro
         abierto={mensaje !== null}
         titulo="¿Liberar el transporte asignado?"
         mensaje={mensaje ?? ""}

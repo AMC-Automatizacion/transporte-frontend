@@ -408,7 +408,7 @@ describe("cajones", () => {
 
     await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
-    expect(within(cajon).getByText("1 campo obligatorio")).toBeInTheDocument();
+    expect(within(cajon).getByText("1 campo por completar")).toBeInTheDocument();
     expect(within(cajon).queryByText("Indique el nombre del garaje.")).toBeNull();
 
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
@@ -427,7 +427,7 @@ describe("cajones", () => {
     await usuario.type(within(cajon).getByLabelText(/Nombre del garaje/), "Quitumbe");
     await usuario.click(within(cajon).getByRole("button", { name: "Cancelar" }));
 
-    expect(screen.getByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Descartar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nuevo garaje autorizado" })).toBeNull());
   });
@@ -665,8 +665,8 @@ describe("cajones (ajustes del 2026-10-15)", () => {
 
     await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
-    expect(within(cajon).getByText("1 campo obligatorio")).toHaveClass("text-app-muted");
-    expect(within(cajon).getByText("1 campo obligatorio")).not.toHaveClass("text-warning");
+    expect(within(cajon).getByText("1 campo por completar")).toHaveClass("text-app-muted");
+    expect(within(cajon).getByText("1 campo por completar")).not.toHaveClass("text-warning");
 
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
     expect(within(cajon).getByText("Falta: nombre")).toHaveClass("text-error");
@@ -716,7 +716,7 @@ describe("paginado (A8)", () => {
     expect(screen.getByText("19 de 19")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Página 2" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "‹ Anterior" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "‹ Anterior" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("pasar de página la escribe en la URL y muestra el resto", async () => {
@@ -942,22 +942,22 @@ describe("ajustes finales (2026-10-15)", () => {
 
   it("paginador numerado: 32 px y 13 px, y apagados en la primera y la última página", () => {
     const { rerender } = render(
-      <Paginacion numerada ocultarSiUnaPagina page={0} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
+      <Paginacion page={0} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
     );
     const anterior = screen.getByRole("button", { name: "‹ Anterior" });
-    expect(anterior).toHaveClass("btn-sm", "text-[0.8125rem]", "disabled:text-app-disabled");
-    expect(anterior).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).toBeEnabled();
+    expect(anterior).toHaveClass("btn-sm", "[--fontsize:0.8125rem]");
+    expect(anterior).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Siguiente ›" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveClass("btn-primary", "min-w-8");
     expect(screen.getByRole("button", { name: "Página 2" })).not.toHaveClass("btn-primary");
     expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-[0.8125rem]");
     expect(screen.getByText(/Mostrando/)).toHaveClass("text-[0.8125rem]");
 
     rerender(
-      <Paginacion numerada ocultarSiUnaPagina page={1} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
+      <Paginacion page={1} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: "‹ Anterior" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "‹ Anterior" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: "Siguiente ›" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("documentos: sin fechas o con una que falta en ámbar suave; vencido en rojo; por vencer en ámbar", () => {

@@ -14,8 +14,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import Boton from "../components/common/Boton.tsx";
 import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
+import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import { PermisosService, type Permiso } from "../services/permisos.service.ts";
 import type { RolDepartamental } from "../config/env.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
@@ -27,12 +28,16 @@ const AdminPermisosPage = () => {
   const [catalogo, setCatalogo] = useState<Permiso[]>([]);
   const [rol, setRol] = useState<string>("");
   const [otorgados, setOtorgados] = useState<Set<string>>(new Set());
+  /** Lo que el servidor tiene guardado para el rol: contra esto se decide «Sin cambios». */
+  const [guardados, setGuardados] = useState<Set<string>>(new Set());
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
+  /** El guardado se confirma con un aviso breve (antes, `ModalExito`): la matriz no tiene filas. */
   const [exito, setExito] = useState<string | null>(null);
+  const terminarAviso = useCallback(() => setExito(null), []);
 
   useEffect(() => {
     void (async () => {
@@ -52,11 +57,13 @@ const AdminPermisosPage = () => {
     setAviso(null);
     if (!codigo) {
       setOtorgados(new Set());
+      setGuardados(new Set());
       return;
     }
     try {
       const suyos = await PermisosService.permisosDeRol(codigo);
       setOtorgados(new Set(suyos));
+      setGuardados(new Set(suyos));
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
       setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
@@ -82,6 +89,7 @@ const AdminPermisosPage = () => {
         [...otorgados],
       );
       setOtorgados(new Set(resultado));
+      setGuardados(new Set(resultado));
       setExito(
         `Permisos de ${nombreDe(rol as RolDepartamental)} actualizados. El cambio rige desde la próxima petición.`,
       );
@@ -92,6 +100,9 @@ const AdminPermisosPage = () => {
       setGuardando(false);
     }
   };
+
+  const hayCambios =
+    otorgados.size !== guardados.size || [...otorgados].some((codigo) => !guardados.has(codigo));
 
   // Agrupado por módulo, que es como se lee la matriz.
   const porModulo = useMemo(() => {
@@ -145,14 +156,15 @@ const AdminPermisosPage = () => {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm sm:ml-auto"
+            <Boton
+              variante="primario"
+              className="sm:ml-auto"
               onClick={() => void guardar()}
-              disabled={!rol || guardando}
+              cargando={guardando}
+              motivoDeshabilitado={!rol ? "Elija un rol." : !hayCambios ? "Sin cambios." : null}
             >
               {guardando ? "Guardando…" : "Guardar permisos"}
-            </button>
+            </Boton>
           </div>
 
           {rol === "" ? (
@@ -204,11 +216,7 @@ const AdminPermisosPage = () => {
         </div>
       </PanelCatalogo>
 
-      <ModalExito
-        abierto={exito !== null}
-        mensaje={exito ?? ""}
-        onClose={() => setExito(null)}
-      />
+      <AvisoEfimero key={exito ?? ""} mensaje={exito} onTerminar={terminarAviso} />
     </div>
   );
 };

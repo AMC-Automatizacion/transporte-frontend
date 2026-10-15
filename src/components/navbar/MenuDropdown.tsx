@@ -32,6 +32,7 @@ const MenuDropdown = ({ open, onToggle, plegado = false }: MenuDropdownProps) =>
       aria-label={open ? "Cerrar menú lateral" : "Abrir menú lateral"}
       aria-expanded={open}
       aria-controls={plegado ? ID_MENU_FLOTANTE : undefined}
+      // eslint-disable-next-line no-restricted-syntax -- botón del armazón (barra superior), con su estilo propio
       className={`app-topbar-icon-button app-topbar-menu-button btn ${
         plegado ? "gap-2 rounded-full px-3" : "btn-circle"
       } ${open ? "app-topbar-menu-button-open" : ""}`}

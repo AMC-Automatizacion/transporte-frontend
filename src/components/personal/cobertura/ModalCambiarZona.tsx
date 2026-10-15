@@ -13,12 +13,19 @@
  *
  * La denominación (Líder zonal, Instructor…) se edita en la misma ventana: antes la fila tenía sus
  * dos desplegables en línea, y sacarlos de la grilla sin un sitio nuevo habría sido perderla.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con el nombre en versalita; ahora es
+ * `DrawerLateral` `ancho="md"` con el nombre en el subtítulo. La confirmación sigue siendo un
+ * `ModalConfirmacion` (decisión corta, D2) y se abre ENCIMA del cajón: la pila de capas hace que
+ * Escape cierre solo ella.
  */
 
 import { useState, type FC } from "react";
 
-import MarcoModal from "../../common/MarcoModal.tsx";
+import CampoDrawer from "../../common/CampoDrawer.tsx";
+import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
 import ModalConfirmacion from "../../common/ModalConfirmacion.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import { CoberturaService } from "../../../services/cobertura.service.ts";
 import type { PersonaCobertura } from "../../../interfaces/Cobertura.ts";
 import type { Zonal } from "../../../interfaces/Formulario.ts";
@@ -76,42 +83,31 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
     }
   };
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        onClick={onCerrar}
-        disabled={guardando}
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        onClick={() => setConfirmando(true)}
-        disabled={guardando}
-      >
-        Cambiar zona
-      </button>
-    </div>
-  );
+  const sucio =
+    zonalId !== persona.zonalId || denominacion !== (persona.denominacion ?? null);
+  const estadoPie: EstadoPie = sucio
+    ? { tono: "listo", texto: "Listo para guardar" }
+    : { tono: "sinCambios", texto: "Sin cambios pendientes" };
 
   return (
     <>
-      <MarcoModal
-        abierto={!confirmando}
-        etiqueta="Cambiar zona"
-        antetitulo={persona.nombre}
+      <DrawerLateral
+        abierto
+        ancho="md"
         titulo="Cambiar zona"
-        onCerrar={guardando ? undefined : onCerrar}
-        pie={pie}
+        subtitulo={persona.nombre}
+        onCerrar={onCerrar}
+        sucio={sucio}
+        guardando={guardando}
+        textoGuardar="Cambiar zona"
+        onGuardar={() => setConfirmando(true)}
+        estadoPie={estadoPie}
+        errorServidor={error}
       >
-        <div className="flex flex-col gap-3 text-sm">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Zona</span>
+        <SeccionDrawer titulo="Zona y denominación" rejilla={false}>
+          <CampoDrawer etiqueta="Zona">
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm w-full"
               value={zonalId ?? ""}
               onChange={(evento) =>
                 setZonalId(
@@ -126,11 +122,10 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Denominación</span>
+          </CampoDrawer>
+          <CampoDrawer etiqueta="Denominación">
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm w-full"
               value={denominacion ?? ""}
               onChange={(evento) =>
                 setDenominacion(
@@ -146,18 +141,13 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                 </option>
               ))}
             </select>
-          </label>
+          </CampoDrawer>
           <p className="alert alert-warning text-xs">
             También cambia en el Maestro de personal y en los operativos que se
             registren desde ahora.
           </p>
-          {error && (
-            <div className="alert alert-error" role="alert">
-              <span className="text-xs">{error}</span>
-            </div>
-          )}
-        </div>
-      </MarcoModal>
+        </SeccionDrawer>
+      </DrawerLateral>
 
       <ModalConfirmacion
         abierto={confirmando}

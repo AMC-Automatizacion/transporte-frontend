@@ -20,6 +20,7 @@
 import { useState, type FC } from "react";
 
 import TarjetaPaso from "./TarjetaPaso.tsx";
+import Boton from "../../common/Boton.tsx";
 import type {
   ConductorJornada,
   EstadoHojaRuta,
@@ -158,10 +159,18 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       titulo="Emitir hojas de ruta"
       descripcion="Revise el resumen y emita una hoja por conductor. Es el insumo de la orden de movilización."
       extremo={
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={todasEmitidas || conHoja.length === 0 || emitiendo !== null}
+        <Boton
+          variante="primario"
+          tamano="md"
+          cargando={emitiendo === "todas"}
+          deshabilitado={emitiendo !== null}
+          motivoDeshabilitado={
+            todasEmitidas
+              ? "Todas las hojas de ruta ya están emitidas."
+              : conHoja.length === 0
+                ? "Ningún conductor tiene tramos asignados."
+                : null
+          }
           onClick={() => void emitir()}
         >
           {todasEmitidas
@@ -169,13 +178,13 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
             : emitiendo === "todas"
               ? "Emitiendo…"
               : "Emitir todas las hojas de ruta"}
-        </button>
+        </Boton>
       }
       pie={
         <>
-          <button type="button" className="btn btn-outline" onClick={onVolver}>
+          <Boton tamano="lg" onClick={onVolver}>
             ← Volver
-          </button>
+          </Boton>
           <p className="text-sm text-app-muted">{NOTA_MOVILIZACION}</p>
         </>
       }
@@ -232,27 +241,27 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
                         resumen.vehiculos.lista.find((v) => v.id === vehiculoId)?.placa ??
                         String(vehiculoId);
                       return (
-                        <button
+                        <Boton
                           key={vehiculoId}
-                          type="button"
-                          className="btn btn-outline btn-sm"
+                          tamano="sm"
                           onClick={() => void verHoja(vehiculoId, placa)}
                           aria-label={`Ver hoja de ${conductor.nombre} · ${placa}`}
                         >
                           Ver hoja
-                        </button>
+                        </Boton>
                       );
                     })
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={emitiendo !== null}
+                    <Boton
+                      variante="acento"
+                      tamano="sm"
+                      cargando={emitiendo === conductor.id}
+                      deshabilitado={emitiendo !== null}
                       onClick={() => void emitir(conductor.id)}
                       aria-label={`Emitir la hoja de ${conductor.nombre}`}
                     >
                       {emitiendo === conductor.id ? "Emitiendo…" : "Emitir"}
-                    </button>
+                    </Boton>
                   )}
                 </div>
               </li>

@@ -947,7 +947,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
     expect(screen.queryByText("PERSONA 07")).toBeNull();
     // Y aparece el paginador —su botón «siguiente»—, que con seis o menos no estaría.
-    expect(screen.getByRole("button", { name: "›" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Siguiente ›" })).toBeInTheDocument();
   });
 
   it("al pasar de página aparece el séptimo candidato", async () => {
@@ -963,7 +963,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
 
     expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
     expect(screen.queryByText("PERSONA 01")).toBeNull();
@@ -983,7 +983,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "›" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Siguiente ›" })).toBeNull();
   });
 
   it("al buscar, la caja vuelve a la primera página", async () => {
@@ -1000,7 +1000,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     // Se pasa a la página 2 (donde está el séptimo)…
-    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
     expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
 
     // …y al filtrar a un solo resultado, se vuelve a la primera y se ve.
@@ -1307,7 +1307,7 @@ describe("el selector de personal, para treinta asignaciones", () => {
 
     expect(
       screen.getByRole("button", { name: "Asignar visibles (0)" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   /**
@@ -1392,6 +1392,8 @@ describe("el selector de personal, para treinta asignaciones", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Quitar todos (2)" }),
     );
+    // Desde el estándar de botones (2026-10-15) también en P-01 pide confirmación.
+    await userEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
 
     expect(onRetirar.mock.calls.map(([id]) => id)).toEqual([1, 2]);
   });
@@ -2234,7 +2236,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
 
     expect(
       screen.getByRole("button", { name: "Retirar a REDROVÁN LUIS" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("subir la cantidad de una persona avisa con su id y el nuevo valor", () => {

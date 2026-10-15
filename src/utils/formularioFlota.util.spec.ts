@@ -164,8 +164,10 @@ describe("cajón de garaje", () => {
 
 describe("el pie del cajón", () => {
   it("antes de intentar: cuántos obligatorios; después: qué falta; si nada, listo", () => {
-    expect(estadoDelPie(false, ["nombre"], 1)).toEqual({ tono: "pendiente", texto: "1 campo obligatorio" });
-    expect(estadoDelPie(false, ["nombre", "placa"], 2)).toEqual({ tono: "pendiente", texto: "2 campos obligatorios" });
+    expect(estadoDelPie(false, ["nombre"], 1)).toEqual({ tono: "pendiente", texto: "1 campo por completar" });
+    expect(estadoDelPie(false, ["nombre", "placa"], 2)).toEqual({ tono: "pendiente", texto: "2 campos por completar" });
+    expect(estadoDelPie(false, ["teléfono"], 0)).toEqual({ tono: "pendiente", texto: "Por revisar: teléfono" });
+    expect(estadoDelPie(true, ["placa"], 1, true)).toEqual({ tono: "sinCambios", texto: "Sin cambios pendientes" });
     expect(estadoDelPie(true, ["placa", "asientos"], 0)).toEqual({ tono: "error", texto: "Falta: placa, asientos" });
     expect(estadoDelPie(false, [], 0)).toEqual({ tono: "listo", texto: "Listo para guardar" });
   });

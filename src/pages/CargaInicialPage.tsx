@@ -23,6 +23,8 @@
 
 import { useState, type FC } from "react";
 
+import Boton from "../components/common/Boton.tsx";
+
 import type {
   PreviaCargaInicial,
   ResultadoCargaInicial,
@@ -171,15 +173,22 @@ const CargaInicialPage: FC = () => {
               }}
             />
           </label>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={!archivo || procesando !== null || (conMes && !mes)}
-            title={!archivo ? "Elija primero el archivo .xlsx." : undefined}
+          {/* Con una vista previa a la vista, la acción principal pasa a «Aplicar». */}
+          <Boton
+            variante={previa ? "secundario" : "primario"}
+            cargando={procesando === "previa"}
+            deshabilitado={procesando !== null}
+            motivoDeshabilitado={
+              !archivo
+                ? "Elija primero el archivo .xlsx."
+                : conMes && !mes
+                  ? "Elija el mes."
+                  : null
+            }
             onClick={() => void previsualizar()}
           >
             {procesando === "previa" ? "Leyendo el archivo…" : "Previsualizar"}
-          </button>
+          </Boton>
         </div>
         <p className="px-1 text-xs text-app-muted">
           Previsualizar no escribe nada: el servidor revisa cada fila y dice cuáles son
@@ -226,17 +235,18 @@ const CargaInicialPage: FC = () => {
               {previa.resumen.invalidas === 1 ? "fila con errores" : "filas con errores"}
             </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
-              disabled={validas.length === 0 || procesando !== null}
-              title={validas.length === 0 ? "No hay filas válidas que aplicar." : undefined}
+            <Boton
+              variante="primario"
+              enBarraOscura
+              cargando={procesando === "aplicar"}
+              deshabilitado={procesando !== null}
+              motivoDeshabilitado={validas.length === 0 ? "No hay filas válidas que aplicar." : null}
               onClick={() => void aplicar()}
             >
               {procesando === "aplicar"
                 ? "Aplicando…"
                 : `Aplicar ${validas.length} ${validas.length === 1 ? "fila válida" : "filas válidas"}`}
-            </button>
+            </Boton>
           </div>
 
           <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">

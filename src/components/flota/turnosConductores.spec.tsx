@@ -372,14 +372,14 @@ describe("Turnos de conductores", () => {
       { funcionarioId: 11, fecha: "2026-11-01", estado: "DIA" },
       { funcionarioId: 11, fecha: "2026-11-02", estado: "NOCHE" },
     ]);
-    expect(await screen.findByRole("button", { name: "Deshacer (1)" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Deshacer (1)" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("«Exportar» Excel / PDF se apaga con el mes sin publicar y dice por qué", async () => {
     await pintar();
 
-    expect(screen.getByRole("button", { name: "Exportar Excel" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Exportar Excel" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Exportar PDF" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Publique el mes para exportar el reporte")).toBeInTheDocument();
   });
 

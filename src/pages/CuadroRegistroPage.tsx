@@ -26,13 +26,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import type { FormikHelpers, FormikProps } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import Boton from "../components/common/Boton.tsx";
+import BotonEnlace from "../components/common/BotonEnlace.tsx";
 import RosterPatrulla, {
   type MiembroPatrulla,
 } from "../components/cuadro/RosterPatrulla.tsx";
@@ -52,7 +53,6 @@ import AccionesOperativo, {
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
 import { useAdicionalOperativo } from "../hooks/useAdicionalOperativo.ts";
 import { useTablaOperativos } from "../hooks/useTablaOperativos.ts";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
@@ -414,7 +414,6 @@ const CuadroRegistroPage = () => {
     texto: string;
     clase: string;
   } | null>(null);
-  const [exito, setExito] = useState<string | null>(null);
 
   const formularioElegido = useMemo(
     () => formularios.find((formulario) => formulario.codigo === codigoElegido),
@@ -1367,10 +1366,10 @@ const CuadroRegistroPage = () => {
         // formato que no es nuestro. `jornadaPorAbrir` se evaluó antes de guardar, así
         // que sigue describiendo cómo estaba la jornada al empezar.
         if (jornadaPorAbrir) {
-          setExito(`${registrado} Se abrió la jornada del ${fecha}.`);
+          setAvisoBreve(`${registrado} Se abrió la jornada del ${fecha}.`);
           recargarCuadro();
         } else {
-          setExito(registrado);
+          setAvisoBreve(registrado);
         }
 
         // Se limpia todo **salvo el formulario elegido**: quien registra suele encadenar
@@ -1739,9 +1738,10 @@ const CuadroRegistroPage = () => {
           );
           if (actualizados === null) return;
           actualizados.forEach(empalmarEnLaLista);
-          setExito(
+          setAvisoBreve(
             `Patrulla actualizada: ${actualizados.length} códigos al día.`,
           );
+          if (actualizados[0]) resaltar(actualizados[0].id);
           cerrarEdicion();
           return;
         }
@@ -1871,13 +1871,10 @@ const CuadroRegistroPage = () => {
         if (actualizado === null) return;
 
         empalmarEnLaLista(actualizado);
-        if (desdeCajon) {
-          // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal.
-          setAvisoBreve(`Operativo ${actualizado.identificador} actualizado`);
-          resaltar(actualizado.id);
-        } else {
-          setExito(`Operativo ${actualizado.identificador} actualizado.`);
-        }
+        // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal. Desde el
+        // 2026-10-15 también fuera del cajón: `ModalExito` se retiró.
+        setAvisoBreve(`Operativo ${actualizado.identificador} actualizado`);
+        resaltar(actualizado.id);
         cerrarEdicion();
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
@@ -1932,7 +1929,7 @@ const CuadroRegistroPage = () => {
       // operativo que ya no existe.
       if (enEdicion?.id === porRetirar.id) cerrarEdicion();
 
-      setExito(
+      setAvisoBreve(
         baja.eliminado
           ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
           : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
@@ -2382,7 +2379,7 @@ const CuadroRegistroPage = () => {
 
         «VER LA JORNADA DEL DÍA» VA COMO ENLACE porque navega, y no se comprueba el rol: los tres
         que llegan a P-01 son los tres que P-13 admite. Con el estilo de botón de cabecera
-        (`app-modules-panel-action`, contraste AA sobre el azul, 2026-10-05).
+        (`BotonEnlace` secundario en barra oscura: fondo blanco sobre el azul, 2026-10-15).
 
         EL CONTADOR ES DE LOS DOS MODOS, y es la única señal de que la tabla se está releyendo: el
         listado no se vacía mientras llega la respuesta, para no parpadear en cada asignación.
@@ -2392,13 +2389,9 @@ const CuadroRegistroPage = () => {
         titulo="Operativos de este formulario"
         cabecera={
           <>
-            <Link
-              to="/home/cuadro/jornada"
-              className="btn btn-sm app-modules-panel-action"
-              style={{ width: "auto" }}
-            >
+            <BotonEnlace to="/home/cuadro/jornada" variante="secundario" tamano="md" enBarraOscura>
               Ver la Jornada del Día
-            </Link>
+            </BotonEnlace>
             <span className="badge badge-ghost badge-sm">
               {cargandoOperativos
                 ? "Cargando…"
@@ -2414,13 +2407,9 @@ const CuadroRegistroPage = () => {
           ) : tabla.filtrando ? (
             <span className="flex flex-col items-center gap-2">
               Ningún operativo coincide con el filtro.
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={tabla.limpiarFiltros}
-              >
+              <Boton variante="enlace" tamano="sm" onClick={tabla.limpiarFiltros}>
                 Limpiar filtros
-              </button>
+              </Boton>
             </span>
           ) : esAporte ? (
             "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
@@ -2593,14 +2582,6 @@ const CuadroRegistroPage = () => {
 
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}
-
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
 
       <AvisoEfimero
         key={avisoBreve ?? ""}

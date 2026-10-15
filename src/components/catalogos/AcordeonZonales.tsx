@@ -28,8 +28,9 @@
  * apaga con `aria-disabled` y no con `disabled`, para que el `title` con el motivo se vea al pasar
  * el cursor y el lector de pantalla lo anuncie (regla 6).
  *
- * TODAS LAS ZONALES SE ADMINISTRAN IGUAL, DMQ INCLUIDO (2026-10-13): «+ Punto», «Editar» y ⋮
- * (Desactivar/Activar, Eliminar). La regla «tiene puntos o ya se usó» solo APAGA «Eliminar», con el
+ * TODAS LAS ZONALES SE ADMINISTRAN IGUAL, DMQ INCLUIDO (2026-10-13): «Editar», «+ Punto» y ⋮
+ * (Desactivar/Activar, Eliminar), con `AccionesFila` (estándar de botones, 2026-10-15). Los
+ * puntos: [✎ Editar] [⊘ Desactivar | ↺ Activar] [⋮ 🗑 Eliminar]. La regla «tiene puntos o ya se usó» solo APAGA «Eliminar», con el
  * motivo del servidor; no oculta nada. Sin candados ni marcas de «zonal del sistema».
  *
  * LAS ZONALES Y LOS PUNTOS SON DEL FORMULARIO (2026-10-13): nada se comparte entre formularios, así
@@ -39,13 +40,16 @@
 
 import { useMemo, type FC } from "react";
 
+import AccionesFila from "../common/AccionesFila.tsx";
 import Iconos from "../common/Iconos.tsx";
-import SubMenuDropdown from "../common/SubMenuDropdown.tsx";
-import BotonEliminarCatalogo from "./BotonEliminarCatalogo.tsx";
-import type { PuntoEncuentro, ZonalAdmin } from "../../interfaces/Formulario.ts";
+import type {
+  PuntoEncuentro,
+  ZonalAdmin,
+} from "../../interfaces/Formulario.ts";
 import {
   clave,
   estaActivo,
+  MOTIVO_NO_ELIMINAR,
   pasaEstado,
   resumenZonal,
   type FiltroEstado,
@@ -55,8 +59,6 @@ import {
 const SIN_ZONAL = -1;
 
 export type Resaltado = { tipo: "zonal" | "punto"; id: number } | null;
-
-type AccionZonal = "desactivar" | "activar" | "eliminar";
 
 type AcordeonZonalesProps = {
   zonales: ZonalAdmin[];
@@ -114,7 +116,11 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
     const ordenados = [...puntos].sort((uno, otro) =>
       uno.nombre.localeCompare(otro.nombre, "es"),
     );
-    const armar = (id: number, nombre: string, zonal: ZonalAdmin | null): Grupo => {
+    const armar = (
+      id: number,
+      nombre: string,
+      zonal: ZonalAdmin | null,
+    ): Grupo => {
       const todos = ordenados.filter((punto) =>
         id === SIN_ZONAL
           ? !zonales.some((z) => z.id === punto.zonalId)
@@ -124,7 +130,9 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
       const visibles = todos.filter(
         (punto) =>
           pasaEstado(estaActivo(punto), filtro) &&
-          (termino === "" || nombreCoincide || clave(punto.nombre).includes(termino)),
+          (termino === "" ||
+            nombreCoincide ||
+            clave(punto.nombre).includes(termino)),
       );
       return { id, nombre, zonal, todos, visibles };
     };
@@ -163,9 +171,8 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
         );
         const abierta = abiertas.has(grupo.id);
         const idRegion = `zonal-${grupo.id}-puntos`;
-        const zonalResaltada = resaltado?.tipo === "zonal" && resaltado.id === grupo.id;
-
-        const accionesMenu: AccionZonal[] = [desactivada ? "activar" : "desactivar", "eliminar"];
+        const zonalResaltada =
+          resaltado?.tipo === "zonal" && resaltado.id === grupo.id;
 
         return (
           <li
@@ -178,6 +185,7 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
             <div className="flex flex-wrap items-center gap-2 px-3 py-2">
               <button
                 type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className="btn btn-ghost btn-sm min-w-0 flex-1 justify-start gap-2 text-left"
                 aria-expanded={abierta}
                 aria-controls={idRegion}
@@ -200,9 +208,13 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                   ? "0 puntos"
                   : `${resumen.activos} de ${resumen.total} puntos activos`}
               </span>
-              {desactivada && <span className="badge badge-outline badge-sm">Inactiva</span>}
+              {desactivada && (
+                <span className="badge badge-outline badge-sm">Inactiva</span>
+              )}
               {resumen.sinPuntos && zonal !== null && (
-                <span className="text-app-muted text-xs">Sin puntos en este formulario</span>
+                <span className="text-app-muted text-xs">
+                  Sin puntos en este formulario
+                </span>
               )}
               {resumen.todosInactivos && zonal !== null && (
                 <span className="badge badge-warning badge-sm">
@@ -211,68 +223,42 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
               )}
 
               {zonal !== null && (
-                <div className="ml-auto flex items-center gap-1">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-primary btn-xs"
-                    disabled={procesando || desactivada}
-                    title={desactivada ? "Reactive la zonal para agregarle puntos." : undefined}
-                    onClick={() => onAgregarPunto(grupo.id)}
-                  >
-                    <Iconos nombre="agregar" />
-                    Punto
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-xs"
-                    disabled={procesando}
-                    onClick={() => onEditarZonal(zonal)}
-                  >
-                    Editar
-                  </button>
-                  <SubMenuDropdown<AccionZonal>
-                    botonProps={{
-                      estilos: "btn btn-ghost btn-xs",
-                      icono: "subMenu",
-                      deshabilitado: procesando,
-                      label: `Más acciones de ${zonal.nombre}`,
+                <div className="ml-auto">
+                  <AccionesFila
+                    nombre={zonal.nombre}
+                    procesando={procesando}
+                    editar={{ onClick: () => onEditarZonal(zonal) }}
+                    propia={{
+                      texto: "+ Punto",
+                      icono: "agregar",
+                      etiqueta: "Agregar un punto a",
+                      onClick: () => onAgregarPunto(grupo.id),
+                      motivo: desactivada
+                        ? "Active la zonal para agregarle puntos."
+                        : null,
                     }}
-                    items={accionesMenu}
-                    renderItem={(items) =>
-                      items.map((accion) => (
-                        <li key={accion}>
-                          {accion === "eliminar" ? (
-                            <button
-                              type="button"
-                              className="text-error"
-                              aria-disabled={!zonal.puedeEliminar}
-                              title={zonal.motivoNoEliminar ?? undefined}
-                              onClick={() => {
-                                if (zonal.puedeEliminar) onEliminarZonal(zonal);
-                              }}
-                            >
-                              Eliminar
-                              {!zonal.puedeEliminar && zonal.motivoNoEliminar && (
-                                <span className="text-app-muted block text-xs">
-                                  {zonal.motivoNoEliminar}
-                                </span>
-                              )}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                accion === "desactivar"
-                                  ? onDesactivarZonal(zonal)
-                                  : onActivarZonal(zonal)
-                              }
-                            >
-                              {accion === "desactivar" ? "Desactivar zonal" : "Activar zonal"}
-                            </button>
-                          )}
-                        </li>
-                      ))
-                    }
+                    menu={[
+                      desactivada
+                        ? {
+                            texto: "Activar zonal",
+                            icono: "activar",
+                            onClick: () => onActivarZonal(zonal),
+                          }
+                        : {
+                            texto: "Desactivar zonal",
+                            icono: "desactivar",
+                            onClick: () => onDesactivarZonal(zonal),
+                          },
+                      {
+                        texto: "Eliminar",
+                        peligro: true,
+                        separadorAntes: true,
+                        onClick: () => onEliminarZonal(zonal),
+                        motivo: zonal.puedeEliminar
+                          ? null
+                          : (zonal.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR),
+                      },
+                    ]}
                   />
                 </div>
               )}
@@ -287,12 +273,13 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
               >
                 {grupo.todos.length === 0 ? (
                   <p className="text-app-muted py-3 text-sm">
-                    Esta zonal todavía no tiene puntos de encuentro. Use «+ Punto» para
-                    agregar el primero.
+                    Esta zonal todavía no tiene puntos de encuentro. Use «+
+                    Punto» para agregar el primero.
                   </p>
                 ) : grupo.visibles.length === 0 ? (
                   <p className="text-app-muted py-3 text-sm">
-                    Ningún punto de esta zonal coincide con la búsqueda o el filtro.
+                    Ningún punto de esta zonal coincide con la búsqueda o el
+                    filtro.
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
@@ -301,8 +288,8 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                         <tr>
                           <th scope="col">Punto de encuentro</th>
                           <th scope="col">Estado</th>
-                          <th scope="col">
-                            <span className="sr-only">Acciones</span>
+                          <th scope="col" className="text-right">
+                            Acciones
                           </th>
                         </tr>
                       </thead>
@@ -310,14 +297,19 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                         {grupo.visibles.map((punto) => {
                           const activo = estaActivo(punto);
                           const filaResaltada =
-                            resaltado?.tipo === "punto" && resaltado.id === punto.id;
+                            resaltado?.tipo === "punto" &&
+                            resaltado.id === punto.id;
                           return (
                             <tr
                               key={punto.id}
                               data-resaltado={filaResaltada || undefined}
                               className={`transition-colors ${filaResaltada ? "bg-success/10" : ""}`}
                             >
-                              <td className={activo && !desactivada ? "" : "text-app-muted"}>
+                              <td
+                                className={
+                                  activo && !desactivada ? "" : "text-app-muted"
+                                }
+                              >
                                 {punto.nombre}
                               </td>
                               <td>
@@ -328,47 +320,40 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                                 </span>
                               </td>
                               <td>
-                                <div className="flex flex-wrap justify-end gap-1">
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline btn-xs"
-                                    disabled={procesando}
-                                    onClick={() => onEditarPunto(punto)}
-                                  >
-                                    Editar
-                                  </button>
-                                  {activo ? (
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline btn-warning btn-xs"
-                                      disabled={procesando}
-                                      onClick={() => onDesactivarPunto(punto)}
-                                    >
-                                      Desactivar
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline btn-success btn-xs"
-                                      disabled={procesando || desactivada}
-                                      title={
-                                        desactivada
-                                          ? "Reactive primero la zonal."
-                                          : undefined
-                                      }
-                                      onClick={() => onActivarPunto(punto)}
-                                    >
-                                      Activar
-                                    </button>
-                                  )}
-                                  <BotonEliminarCatalogo
-                                    puede={punto.puedeEliminar !== false}
-                                    motivo={punto.motivoNoEliminar}
-                                    procesando={procesando}
-                                    nombre={punto.nombre}
-                                    onEliminar={() => onEliminarPunto(punto)}
-                                  />
-                                </div>
+                                <AccionesFila
+                                  nombre={punto.nombre}
+                                  procesando={procesando}
+                                  editar={{
+                                    onClick: () => onEditarPunto(punto),
+                                  }}
+                                  estado={
+                                    activo
+                                      ? {
+                                          tipo: "desactivar",
+                                          onClick: () =>
+                                            onDesactivarPunto(punto),
+                                        }
+                                      : {
+                                          tipo: "activar",
+                                          onClick: () => onActivarPunto(punto),
+                                          motivo: desactivada
+                                            ? "Active primero la zonal."
+                                            : null,
+                                        }
+                                  }
+                                  menu={[
+                                    {
+                                      texto: "Eliminar",
+                                      peligro: true,
+                                      onClick: () => onEliminarPunto(punto),
+                                      motivo:
+                                        punto.puedeEliminar === false
+                                          ? (punto.motivoNoEliminar ??
+                                            MOTIVO_NO_ELIMINAR)
+                                          : null,
+                                    },
+                                  ]}
+                                />
                               </td>
                             </tr>
                           );

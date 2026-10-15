@@ -38,6 +38,7 @@ import ModalReactivarFicha from "../components/personal/ModalReactivarFicha.tsx"
 import PanelAusencias, {
   type ValoresAusencia,
 } from "../components/personal/PanelAusencias.tsx";
+import Boton from "../components/common/Boton.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
 import DrawerFlujoAlta, {
@@ -500,15 +501,6 @@ const AdminPersonalPage = () => {
             cédulas y teléfonos.
           </p>
         </div>
-        {puedeAdministrar && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={abrirDirectorio}
-          >
-            + Nuevo funcionario
-          </button>
-        )}
       </header>
 
       {aviso && (
@@ -522,7 +514,7 @@ const AdminPersonalPage = () => {
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-4 md:px-4">
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
               className="input input-bordered input-sm w-full sm:max-w-xs"
@@ -583,16 +575,16 @@ const AdminPersonalPage = () => {
 
             {/* «Limpiar filtros» solo con filtros distintos de los iniciales. */}
             {filtrando && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
+              <Boton
+                variante="enlace"
+                tamano="sm"
                 onClick={() => {
                   setFiltros(FILTROS_INICIALES);
                   setPagina(0);
                 }}
               >
                 Limpiar filtros
-              </button>
+              </Boton>
             )}
 
             <span
@@ -604,6 +596,15 @@ const AdminPersonalPage = () => {
                 ? "Cargando…"
                 : `${coincidentes.length} funcionarios · ${activos} activos de ${personal.length} en el maestro`}
             </span>
+            {/* Estándar de botones (D4): «+ Nuevo» a la derecha de la barra de su tabla. */}
+            {puedeAdministrar && (
+              <Boton
+                variante="primario"
+                onClick={abrirDirectorio}
+              >
+                + Nuevo funcionario
+              </Boton>
+            )}
           </div>
 
           <TablaPersonal

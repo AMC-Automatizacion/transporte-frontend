@@ -43,7 +43,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import ModalVentana from "../components/administracion/ModalVentana.tsx";
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
-import ModalExito from "../components/common/ModalExito.tsx";
 import TablaParametros from "../components/administracion/TablaParametros.tsx";
 import TablaVentanas from "../components/administracion/TablaVentanas.tsx";
 import type {
@@ -55,6 +54,7 @@ import { AdministracionService } from "../services/administracion.service.ts";
 import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
+import { useAvisoAlSalir } from "../hooks/useAvisoAlSalir.ts";
 
 const AdminVentanasPage = () => {
   /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
@@ -86,13 +86,14 @@ const AdminVentanasPage = () => {
   const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
     null,
   );
-  const [exito, setExito] = useState<string | null>(null);
   /**
-   * La ventana guardada (2026-10-07): un aviso breve que se va solo y la fila resaltada en verde
-   * unos segundos. Los parámetros siguen confirmándose con `ModalExito`.
+   * La ventana o el parámetro guardado: un aviso breve que se va solo y la fila resaltada en
+   * verde unos segundos (ventanas desde el 2026-10-07; parámetros desde el 2026-10-15, en lugar
+   * del `ModalExito`, que se retiró).
    */
   const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<VentanaCarga["rol"] | null>(null);
+  const [parametroResaltado, setParametroResaltado] = useState<string | null>(null);
   const terminarAviso = useCallback(() => setAvisoGuardado(null), []);
 
   useEffect(() => {
@@ -100,6 +101,12 @@ const AdminVentanasPage = () => {
     const quitar = window.setTimeout(() => setResaltado(null), 4000);
     return () => window.clearTimeout(quitar);
   }, [resaltado]);
+
+  useEffect(() => {
+    if (!parametroResaltado) return undefined;
+    const quitar = window.setTimeout(() => setParametroResaltado(null), 4000);
+    return () => window.clearTimeout(quitar);
+  }, [parametroResaltado]);
   const cargar = useCallback(async () => {
     setCargando(true);
 
@@ -128,6 +135,19 @@ const AdminVentanasPage = () => {
     void cargar();
   }, [cargar]);
 
+  // Parámetros con un valor escrito sin guardar: avisan antes de salir de la pantalla.
+  const [sinGuardar, setSinGuardar] = useState<ReadonlySet<string>>(new Set());
+  const alCambiarParametro = useCallback((clave: string, cambiado: boolean) => {
+    setSinGuardar((antes) => {
+      if (antes.has(clave) === cambiado) return antes;
+      const siguiente = new Set(antes);
+      if (cambiado) siguiente.add(clave);
+      else siguiente.delete(clave);
+      return siguiente;
+    });
+  }, []);
+  useAvisoAlSalir(sinGuardar.size > 0);
+
   const guardarParametro = useCallback(
     async (clave: string, valor: string) => {
       setGuardandoClave(clave);
@@ -152,7 +172,8 @@ const AdminVentanasPage = () => {
             parametro.clave === clave ? actualizado : parametro,
           ),
         );
-        setExito(
+        setParametroResaltado(clave);
+        setAvisoGuardado(
           `${clave} quedó en ${actualizado.valor}${
             actualizado.unidad ? ` ${actualizado.unidad}` : ""
           }. El cambio rige desde ahora, sin desplegar código.`,
@@ -282,6 +303,8 @@ const AdminVentanasPage = () => {
             guardando={guardandoClave}
             avisos={avisosParametro}
             onGuardar={(clave, valor) => void guardarParametro(clave, valor)}
+            onCambios={alCambiarParametro}
+            resaltada={parametroResaltado}
           />
         </div>
       </div>
@@ -304,14 +327,6 @@ const AdminVentanasPage = () => {
         mensaje={avisoGuardado}
         onTerminar={terminarAviso}
       />
-
-      {exito && (
-        <ModalExito
-          abierto
-          mensaje={exito}
-          onClose={() => setExito(null)}
-        />
-      )}
     </section>
   );
 };

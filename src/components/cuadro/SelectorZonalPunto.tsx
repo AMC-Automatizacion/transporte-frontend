@@ -66,6 +66,7 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
 } from "../../utils/valoresOperativo.util.ts";
+import Boton from "../common/Boton.tsx";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
@@ -343,14 +344,14 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       {permiteAgregarPunto && !sinZonal && (
         <div className="mt-2">
           {!agregando ? (
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              disabled={deshabilitado}
+            <Boton
+              variante="acento"
+              tamano="sm"
+              deshabilitado={deshabilitado}
               onClick={abrirAgregar}
             >
               + Agregar punto de encuentro
-            </button>
+            </Boton>
           ) : (
             <div className="flex flex-col gap-2 rounded-md border border-base-300 p-2">
               <input
@@ -385,10 +386,10 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
                 </select>
               )}
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={
+                <Boton
+                  variante="primario"
+                  tamano="sm"
+                  deshabilitado={
                     deshabilitado ||
                     nombrePunto.trim().length < 3 ||
                     zonalDestino === null
@@ -396,14 +397,10 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
                   onClick={guardarPunto}
                 >
                   Agregar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setAgregando(false)}
-                >
+                </Boton>
+                <Boton variante="secundario" tamano="sm" onClick={() => setAgregando(false)}>
                   Cancelar
-                </button>
+                </Boton>
               </div>
             </div>
           )}

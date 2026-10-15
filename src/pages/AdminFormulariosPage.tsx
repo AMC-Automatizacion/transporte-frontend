@@ -32,6 +32,8 @@ import { useNavigate } from "react-router-dom";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
+import Boton from "../components/common/Boton.tsx";
+import Paginacion from "../components/common/Paginacion.tsx";
 import DrawerFormulario from "../components/formularios/DrawerFormulario.tsx";
 import TablaFormularios from "../components/formularios/TablaFormularios.tsx";
 import type { ColorPaleta, FormularioAdmin } from "../interfaces/Formulario.ts";
@@ -45,10 +47,12 @@ import {
   type ValoresFormularioAdmin,
 } from "../utils/formularioAdmin.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
+import { usePaginaLocal } from "../hooks/usePaginaLocal.ts";
 import { normalizar } from "../utils/texto.util.ts";
 
 
 type FiltroVigencia = "vigentes" | "inactivos" | "todos";
+
 
 const OPCIONES_VIGENCIA: { valor: FiltroVigencia; nombre: string }[] = [
   { valor: "vigentes", nombre: "Vigentes" },
@@ -194,6 +198,9 @@ const AdminFormulariosPage = () => {
 
   const irACatalogos = (codigo: string) => navegar(rutaCatalogosConAreas(codigo));
 
+  // Paginado en el navegador (estándar de tablas): la fila recién guardada abre su página.
+  const pagina0 = usePaginaLocal(filas, resaltado, (fila) => fila.codigo);
+
   const contador = `${filas.length} ${filas.length === 1 ? "formulario" : "formularios"} · ${vigentes} vigentes de ${formularios.length}`;
 
   return (
@@ -207,14 +214,6 @@ const AdminFormulariosPage = () => {
             registrar.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={cargando || procesando}
-          onClick={() => abrir("nuevo")}
-        >
-          + Nuevo formulario
-        </button>
       </header>
 
       {avisoPagina && (
@@ -237,7 +236,9 @@ const AdminFormulariosPage = () => {
             placeholder="Buscar por número, código o nombre…"
             aria-label="Buscar por número, código o nombre"
             value={busqueda}
-            onChange={(evento) => setBusqueda(evento.target.value)}
+            onChange={(evento) => {
+              setBusqueda(evento.target.value);
+            }}
           />
           <SelectorSegmentado
             id="filtro-vigencia-formularios"
@@ -245,7 +246,9 @@ const AdminFormulariosPage = () => {
             etiquetaOculta
             opciones={OPCIONES_VIGENCIA}
             valor={vigencia}
-            onCambiar={(valor) => setVigencia(valor as FiltroVigencia)}
+            onCambiar={(valor) => {
+              setVigencia(valor as FiltroVigencia);
+            }}
           />
           <span
             className="text-sm text-app-strong"
@@ -253,6 +256,15 @@ const AdminFormulariosPage = () => {
           >
             {contador}
           </span>
+          {/* Estándar de botones (D4): «+ Nuevo» a la derecha de la barra de su tabla. */}
+          <Boton
+            variante="primario"
+            className="sm:ml-auto"
+            deshabilitado={cargando || procesando}
+            onClick={() => abrir("nuevo")}
+          >
+            + Nuevo formulario
+          </Boton>
         </div>
 
         {cargando ? (
@@ -263,8 +275,9 @@ const AdminFormulariosPage = () => {
             />
           </div>
         ) : (
+          <>
           <TablaFormularios
-            filas={filas}
+            filas={pagina0.filas}
             procesando={procesando}
             resaltado={resaltado}
             mensajeVacio={
@@ -278,6 +291,14 @@ const AdminFormulariosPage = () => {
             onDesactivar={(fila) => setBaja(fila)}
             onReactivar={(fila) => void cambiarActivo(fila, true)}
           />
+          <Paginacion
+            page={pagina0.pagina}
+            pageSize={pagina0.tamano}
+            total={pagina0.total}
+            onPage={pagina0.irA}
+            etiqueta="formularios"
+          />
+          </>
         )}
 
         <p className="text-xs text-app-muted">
@@ -303,6 +324,7 @@ const AdminFormulariosPage = () => {
       )}
 
       <ModalConfirmacion
+        peligro
         abierto={baja !== null}
         titulo={baja ? `¿Desactivar ${baja.numero}. ${baja.nombre}?` : ""}
         mensaje="Dejará de aparecer en el registro de operativos. Los cuadros anteriores se siguen leyendo y puede reactivarlo después."

@@ -15,8 +15,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import ModalConductor from "./ModalConductor.tsx";
-import ModalMantenimiento, { AVISO_TAREA_TALLER } from "./ModalMantenimiento.tsx";
+import DrawerConductor from "./DrawerConductor.tsx";
+import DrawerMantenimiento, { AVISO_TAREA_TALLER } from "./DrawerMantenimiento.tsx";
 import type { Conductor, VehiculoDeLaFlota } from "../../interfaces/Transporte.ts";
 import { faltantesDeConductor } from "../../utils/flota.util.ts";
 
@@ -76,7 +76,7 @@ describe("Mantenimiento · programar", () => {
   it("con hora de la cita avisa que se creará la tarea «Llevar a taller»", async () => {
     const usuario = userEvent.setup();
     render(
-      <ModalMantenimiento abierto vehiculo={VEHICULO} guardando={false} aviso={null} onGuardar={vi.fn()} onCancelar={vi.fn()} />,
+      <DrawerMantenimiento abierto vehiculo={VEHICULO} guardando={false} aviso={null} onGuardar={vi.fn()} onCancelar={vi.fn()} />,
     );
 
     expect(screen.queryByText(AVISO_TAREA_TALLER)).toBeNull();
@@ -115,7 +115,7 @@ describe("Mantenimiento · programar", () => {
     expect(await within(modal).findByText("Elija el vehículo que va al taller.")).toBeInTheDocument();
     expect(TransporteService.registrarMantenimiento).not.toHaveBeenCalled();
 
-    await usuario.selectOptions(within(modal).getByLabelText("Vehículo"), "80");
+    await usuario.selectOptions(within(modal).getByRole("combobox", { name: /^Vehículo/ }), "80");
     await usuario.click(within(modal).getByRole("button", { name: /Registrar parada/ }));
     expect(TransporteService.registrarMantenimiento).toHaveBeenCalledWith(
       80,
@@ -128,13 +128,15 @@ describe("Flota · «Incompleto» abre la edición con lo que falta señalado (2
   it("borde de error y «Falta este dato» en cada faltante, foco en el primero; se apaga al completarlo", async () => {
     const usuario = userEvent.setup();
     render(
-      <ModalConductor
+      <DrawerConductor
         conductor={{ ...completo, sector: null, tipoContrato: null }}
+        conductores={[]}
         vehiculos={[]}
         guardando={false}
-        aviso={null}
+        errorServidor={null}
         onGuardar={vi.fn()}
-        onCancelar={vi.fn()}
+        onCerrar={vi.fn()}
+        senalarFaltantes
       />,
     );
 
@@ -152,7 +154,7 @@ describe("Flota · «Incompleto» abre la edición con lo que falta señalado (2
 
   it("un conductor completo no señala nada", () => {
     render(
-      <ModalConductor conductor={completo} vehiculos={[]} guardando={false} aviso={null} onGuardar={vi.fn()} onCancelar={vi.fn()} />,
+      <DrawerConductor conductor={completo} conductores={[]} vehiculos={[]} guardando={false} errorServidor={null} onGuardar={vi.fn()} onCerrar={vi.fn()} senalarFaltantes />,
     );
     expect(screen.queryByText("Falta este dato")).toBeNull();
   });
@@ -174,7 +176,7 @@ describe("Mantenimiento · «Programar» desde la fila (2026-10-06)", () => {
       await screen.findByRole("button", { name: "Programar mantenimiento de PMA7057" }),
     );
     const modal = await screen.findByRole("dialog", { name: "Programar mantenimiento" });
-    expect(within(modal).getByLabelText("Vehículo")).toHaveValue("81");
+    expect(within(modal).getByRole("combobox", { name: /^Vehículo/ })).toHaveValue("81");
   });
 
   it("las flechas de semana se leen: «Anterior» y «Siguiente»", async () => {
@@ -188,7 +190,69 @@ describe("Mantenimiento · «Programar» desde la fila (2026-10-06)", () => {
 
     const anterior = await screen.findByRole("button", { name: "Semana anterior" });
     expect(anterior).toHaveTextContent("Anterior");
-    expect(anterior).toHaveClass("btn-sm", "app-modules-panel-action");
+    expect(anterior).toHaveClass("btn", "app-accion-secundaria");
     expect(screen.getByRole("button", { name: "Semana siguiente" })).toHaveTextContent("Siguiente");
+  });
+});
+
+describe("Mantenimiento · estándar de botones (2026-10-15)", () => {
+  it("la fila lleva «Programar» acento y «Ver paradas» secundario, ambos de 32 px", async () => {
+    vi.mocked(TransporteService.consultarVehiculos).mockResolvedValue([VEHICULO]);
+    vi.mocked(TransporteService.consultarSemanaMantenimiento).mockResolvedValue([]);
+    render(
+      <MemoryRouter initialEntries={["/?fecha=2026-10-07"]}>
+        <MantenimientoFlotaPage />
+      </MemoryRouter>,
+    );
+
+    const programar = await screen.findByRole("button", {
+      name: "Programar mantenimiento de PMA7056",
+    });
+    expect(programar).toHaveClass("btn-outline", "btn-primary", "btn-sm");
+    expect(screen.getByRole("button", { name: "Ver paradas" })).toHaveClass(
+      "app-accion-secundaria",
+      "btn-sm",
+    );
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");
+  });
+
+  it("la flota se pagina de a 10 y la parada se ELIMINA (borra la fila) con confirmación", async () => {
+    const usuario = userEvent.setup();
+    const flota = Array.from({ length: 12 }, (_, i) => ({
+      ...VEHICULO,
+      id: 100 + i,
+      placa: `PMA-${7000 + i}`,
+    }));
+    vi.mocked(TransporteService.consultarVehiculos).mockResolvedValue(flota);
+    vi.mocked(TransporteService.consultarSemanaMantenimiento).mockResolvedValue([]);
+    vi.mocked(TransporteService.listarMantenimientos).mockResolvedValue([
+      {
+        id: 5,
+        vehiculoId: 100,
+        desde: "2026-10-07",
+        hasta: "2026-10-08",
+        taller: null,
+        hora: null,
+        motivo: null,
+        estado: "PROGRAMADO",
+      },
+    ]);
+    render(
+      <MemoryRouter initialEntries={["/?fecha=2026-10-07"]}>
+        <MantenimientoFlotaPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent("Mostrando 1–10 de 12");
+    expect(screen.getAllByRole("button", { name: "Ver paradas" })).toHaveLength(10);
+
+    await usuario.click(screen.getAllByRole("button", { name: "Ver paradas" })[0]);
+    const eliminar = await screen.findByRole("button", {
+      name: "Eliminar la parada del 2026-10-07 al 2026-10-08",
+    });
+    expect(eliminar).toHaveTextContent("Eliminar");
+    await usuario.click(eliminar);
+    expect(await screen.findByText("¿Eliminar la parada?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sí, eliminar" })).toHaveClass("btn-error");
   });
 });

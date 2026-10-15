@@ -172,7 +172,7 @@ describe("el cajón del adicional se cierra sin perder lo capturado", () => {
     await userEvent.click(velo);
     expect(onCerrar).toHaveBeenCalledTimes(3);
     expect(
-      screen.queryByText("¿Descartar el operativo adicional?"),
+      screen.queryByText("¿Descartar cambios?"),
     ).toBeNull();
   });
 
@@ -183,12 +183,12 @@ describe("el cajón del adicional se cierra sin perder lo capturado", () => {
     await userEvent.keyboard("{Escape}");
     expect(onCerrar).not.toHaveBeenCalled();
     expect(
-      screen.getByText("¿Descartar el operativo adicional?"),
+      screen.getByText("¿Descartar cambios?"),
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
     expect(
-      screen.queryByText("¿Descartar el operativo adicional?"),
+      screen.queryByText("¿Descartar cambios?"),
     ).toBeNull();
     expect(dialogo()).toBeInTheDocument();
 
@@ -205,8 +205,8 @@ describe("el pie dice qué falta y lleva al primer error", () => {
     const { onGuardar } = pintar();
 
     expect(
-      within(dialogo()).getByText("0 efectivos · faltan: Personal"),
-    ).toHaveAttribute("role", "status");
+      within(dialogo()).getByText("0 efectivos · 1 campo por completar").closest("[role=status]"),
+    ).not.toBeNull();
 
     const registrar = within(dialogo()).getByRole("button", {
       name: "Registrar adicional",
@@ -250,7 +250,7 @@ describe("el pie dice qué falta y lleva al primer error", () => {
 
     await waitFor(() =>
       expect(
-        within(dialogo()).getByText(/1 de 2 efectivos · listo para registrar/),
+        within(dialogo()).getByText(/1 de 2 efectivos · Listo para registrar/),
       ).toBeInTheDocument(),
     );
     const registrar = within(dialogo()).getByRole("button", {
@@ -475,7 +475,7 @@ describe("el modo «editar» del cajón único", () => {
     expect(
       within(cajon).queryByRole("button", { name: "Guardar cambios" }),
     ).toBeNull();
-    expect(within(cajon).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
   });
 
   it("con personal sin aplicar, cerrar pregunta «¿Descartar los cambios?»", async () => {
@@ -483,7 +483,7 @@ describe("el modo «editar» del cajón único", () => {
 
     await userEvent.keyboard("{Escape}");
     expect(onCerrar).not.toHaveBeenCalled();
-    expect(screen.getByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
     expect(onCerrar).toHaveBeenCalledTimes(1);

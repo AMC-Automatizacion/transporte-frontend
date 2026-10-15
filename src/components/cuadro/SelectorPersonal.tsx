@@ -68,6 +68,7 @@ import BotonRepartoCarga, {
 import RepartoCarga, { type ModoReparto } from "./RepartoCarga.tsx";
 import ComboTramiteInspeccion from "./ComboTramiteInspeccion.tsx";
 import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
+import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
 import Paginacion from "../common/Paginacion.tsx";
@@ -656,13 +657,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   if (verReparto && repartoEnCajon) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm self-start"
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          icono="atras"
+          className="self-start"
           onClick={volverDelReparto}
         >
-          ← Volver al operativo
-        </button>
+          Volver al operativo
+        </Boton>
         <RepartoCarga
           personas={candidatos}
           cuota={cuotaReparto}
@@ -762,26 +765,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       {!repartoEnCajon && (
         <DrawerLateral
           abierto={verReparto}
-          antetitulo="PERSONAL DEL FORMULARIO"
+          ancho="lg"
+          modo="lectura"
           titulo="Reparto de carga"
-          subtitulo={repartoSubtitulo}
+          subtitulo={repartoSubtitulo ?? "Personal del formulario"}
           onCerrar={cerrarReparto}
-          pie={
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-app-muted">
-                {idsAgregados.length > 0
-                  ? `${idsAgregados.length} agregados al formulario · sin registrar`
-                  : "Aún no agrega personal"}
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={cerrarReparto}
-              >
-                Listo
-              </button>
-            </div>
-          }
+          estadoPie={{
+            tono: "pendiente",
+            texto:
+              idsAgregados.length > 0
+                ? `${idsAgregados.length} agregados al formulario · sin registrar`
+                : "Aún no agrega personal",
+          }}
+          onAccionLectura={cerrarReparto}
         >
           <RepartoCarga
             personas={candidatos}
@@ -877,20 +873,18 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 solo retira el suyo. 2026-09-18. El servidor lo reafirma con un 403.
               */}
               {persona.editable !== false && (
-                <button
-                  type="button"
+                /*
+                  32 px (sm) y no 24 (D-9, 2026-08-26): la skill `pantallas-cuadro` pide evitar
+                  objetivos pequeños en móvil, y aquí son treinta.
+                */
+                <Boton
+                  variante="peligroTexto"
+                  tamano="sm"
+                  icono="cerrar"
                   aria-label={`Retirar a ${persona.nombre}`}
-                  disabled={deshabilitado}
+                  deshabilitado={deshabilitado}
                   {...propsRetirar(persona.funcionarioId)}
-                  /*
-                    `btn-sm` y no `btn-xs` desde el 2026-08-26 (D-9). La skill
-                    `pantallas-cuadro` pide evitar `btn-xs` en vistas móviles por el área
-                    táctil, y aquí son treinta objetivos de unos 16 px.
-                  */
-                  className="btn btn-ghost btn-sm"
-                >
-                  ×
-                </button>
+                />
               )}
             </span>
           ))}
@@ -1028,15 +1022,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   }
                 />
                 {!conCantidad && persona.editable !== false && (
-                  <button
-                    type="button"
+                  <Boton
+                    variante="peligroTexto"
+                    tamano="sm"
+                    icono="cerrar"
                     aria-label={`Retirar a ${persona.nombre}`}
-                    disabled={deshabilitado}
+                    deshabilitado={deshabilitado}
                     {...propsRetirar(persona.funcionarioId)}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    ×
-                  </button>
+                  />
                 )}
               </div>
 
@@ -1060,6 +1053,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     <button
                       type="button"
                       aria-label={`Un operativo menos para ${persona.nombre}`}
+                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                       className="join-item btn btn-sm"
                       disabled={deshabilitado || (persona.cantidad ?? 1) <= 1}
                       onClick={() =>
@@ -1073,6 +1067,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     </button>
                     <span
                       aria-label={`Cantidad de operativos de ${persona.nombre}`}
+                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                       className="join-item btn btn-sm pointer-events-none w-16 text-center"
                     >
                       {persona.cantidad ?? 1}
@@ -1080,6 +1075,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     <button
                       type="button"
                       aria-label={`Un operativo más para ${persona.nombre}`}
+                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                       className="join-item btn btn-sm"
                       disabled={deshabilitado || (persona.cantidad ?? 1) >= 50}
                       onClick={() =>
@@ -1093,15 +1089,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     </button>
                   </div>
                   {persona.editable !== false && (
-                    <button
-                      type="button"
+                    <Boton
+                      variante="peligroTexto"
+                      tamano="sm"
+                      icono="cerrar"
                       aria-label={`Retirar a ${persona.nombre}`}
-                      disabled={deshabilitado}
+                      deshabilitado={deshabilitado}
                       {...propsRetirar(persona.funcionarioId)}
-                      className="btn btn-ghost btn-sm"
-                    >
-                      ×
-                    </button>
+                    />
                   )}
                 </div>
               )}
@@ -1207,25 +1202,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
                       <div className="flex shrink-0 items-center gap-1">
                         {onCambiarHorario && !editandoTurno && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={deshabilitado}
+                          <Boton
+                            variante="enlace"
+                            tamano="sm"
+                            deshabilitado={deshabilitado}
                             onClick={() => abrirTurno(persona)}
                           >
                             Cambiar turno
-                          </button>
+                          </Boton>
                         )}
                         {persona.editable !== false && (
-                          <button
-                            type="button"
+                          <Boton
+                            variante="peligro"
+                            tamano="sm"
                             aria-label={`Quitar a ${persona.nombre}`}
-                            disabled={deshabilitado}
+                            deshabilitado={deshabilitado}
                             {...propsRetirar(persona.funcionarioId)}
-                            className="btn btn-ghost btn-sm text-error"
                           >
                             Quitar
-                          </button>
+                          </Boton>
                         )}
                       </div>
                     </div>
@@ -1264,10 +1259,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           disabled={deshabilitado}
                           onChange={(evento) => setBorradorFin(evento.target.value)}
                         />
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={
+                        <Boton
+                          variante="primario"
+                          tamano="sm"
+                          deshabilitado={
                             deshabilitado ||
                             borradorIni.trim() === "" ||
                             borradorFin.trim() === ""
@@ -1282,15 +1277,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           }}
                         >
                           Guardar turno
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={deshabilitado}
+                        </Boton>
+                        <Boton
+                          variante="secundario"
+                          tamano="sm"
+                          deshabilitado={deshabilitado}
                           onClick={() => setTurnoAbierto(null)}
                         >
                           Cancelar
-                        </button>
+                        </Boton>
                       </div>
                     )}
 
@@ -1388,6 +1383,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               aria-pressed={area === null}
               disabled={deshabilitado}
               onClick={() => filtrarPorArea(null)}
+              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
               className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
             >
               Todas ({disponibles.length})
@@ -1401,6 +1397,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               aria-pressed={area === codigo}
               disabled={deshabilitado}
               onClick={() => filtrarPorArea(area === codigo ? null : codigo)}
+              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
               className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
             >
               {NOMBRE_AREA[codigo]} ({cuantos})
@@ -1408,16 +1405,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           ))}
 
           {areas.length > 0 && (
-            <button
-              type="button"
-              disabled={deshabilitado || asignables.length === 0}
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              deshabilitado={deshabilitado || asignables.length === 0}
               onClick={asignarVisibles}
-              className="btn btn-sm btn-outline"
             >
               {listaCompacta
                 ? `Asignar ${asignables.length} sugeridos`
                 : `Asignar visibles (${asignables.length})`}
-            </button>
+            </Boton>
           )}
 
           {/*
@@ -1432,14 +1429,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             (30)» dice de un vistazo qué pasa si se pulsa cada uno.
           */}
           {retirables.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={deshabilitado}
-              onClick={quitarTodos}
+            <Boton
+              variante="peligro"
+              tamano="sm"
+              deshabilitado={deshabilitado}
+              onClick={() => setConfirmandoQuitarTodos(true)}
             >
               Quitar todos ({retirables.length})
-            </button>
+            </Boton>
           )}
         </div>
       )}
@@ -1467,6 +1464,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 aria-selected={area === null}
                 disabled={deshabilitado}
                 onClick={() => filtrarPorArea(null)}
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                 className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
               >
                 Todas ({disponibles.length})
@@ -1479,6 +1477,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   aria-selected={area === codigo}
                   disabled={deshabilitado}
                   onClick={() => filtrarPorArea(area === codigo ? null : codigo)}
+                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                   className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
                 >
                   {NOMBRE_AREA[codigo]} ({cuantos})
@@ -1495,12 +1494,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           {(asignables.length > 0 || retirables.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
               {asignables.length > 0 && (
-                <button
-                  type="button"
-                  disabled={deshabilitado}
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  deshabilitado={deshabilitado}
                   onClick={asignarVisibles}
                   title="Agrega a los disponibles elegibles, primero los sugeridos y luego los de menor carga."
-                  className="btn btn-sm btn-outline"
                 >
                   {/*
                     El botón agrega TODOS los elegibles visibles (sugeridos primero y luego menor
@@ -1508,17 +1507,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     menor carga» y no «N sugeridos», que prometería menos de lo que hace.
                   */}
                   Completar con {asignables.length} de menor carga
-                </button>
+                </Boton>
               )}
               {retirables.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm text-error"
-                  disabled={deshabilitado}
+                <Boton
+                  variante="peligro"
+                  tamano="sm"
+                  deshabilitado={deshabilitado}
                   onClick={() => setConfirmandoQuitarTodos(true)}
                 >
                   Quitar todos ({retirables.length})
-                </button>
+                </Boton>
               )}
             </div>
           )}
@@ -1526,9 +1525,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       )}
 
       <ModalConfirmacion
+        peligro
         abierto={confirmandoQuitarTodos}
         titulo="Quitar a todo el personal"
-        mensaje={`¿Quitar a los ${retirables.length} asignados? Se retiran todos del operativo. Este cambio se guarda al instante.`}
+        mensaje={
+          listaCompacta
+            ? `¿Quitar a los ${retirables.length} asignados? Se retiran todos del operativo. Este cambio se guarda al instante.`
+            : `¿Quitar a los ${retirables.length} asignados? Se retiran todos del operativo que está registrando.`
+        }
         textoSi="Quitar todos"
         textoNo="Cancelar"
         onConfirmar={() => {
@@ -1631,16 +1635,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         </span>
                       )}
                     </span>
-                    <button
-                      type="button"
-                      disabled={deshabilitado || !persona.elegible}
-                      aria-disabled={!persona.elegible || undefined}
-                      title={persona.motivo ?? undefined}
+                    <Boton
+                      variante="acento"
+                      tamano="sm"
+                      className="shrink-0"
+                      deshabilitado={deshabilitado}
+                      motivoDeshabilitado={persona.elegible ? null : (persona.motivo ?? "No disponible")}
                       onClick={() => onAgregar(persona)}
-                      className="btn btn-outline btn-sm shrink-0 whitespace-nowrap"
                     >
                       + {verboAsignar}
-                    </button>
+                    </Boton>
                   </div>
                 </div>
               ) : (

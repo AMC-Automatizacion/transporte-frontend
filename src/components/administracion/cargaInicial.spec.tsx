@@ -57,7 +57,7 @@ describe("Carga inicial", () => {
     expect(
       screen.getByText("Se usa una sola vez para cargar los datos iniciales de la DAF."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previsualizar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previsualizar" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("previsualiza: formato esperado, filas válidas e inválidas con su error tal cual", async () => {

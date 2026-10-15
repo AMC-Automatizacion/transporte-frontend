@@ -13,13 +13,14 @@
  * se agrega—, y en corrección se MUESTRAN las ya escritas en solo lectura: no se editan ni
  * se borran, quedan como constancia.
  *
- * Solo clases del inventario (regla 1): `input input-bordered`, `btn`, `border-base-300`,
+ * Solo clases del inventario (regla 1): `input input-bordered`, `<Boton>`, `border-base-300`,
  * `bg-base-200/40`, las mismas de `PanelAdicionalOperativo`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { ObservacionOperativo } from "../../interfaces/Operativo.ts";
 import { NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
@@ -120,15 +121,14 @@ const CapturadorNotas: FC<{
                   nueva, sin guardar
                 </span>
               )}
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                icono="cerrar"
                 aria-label={`Quitar la nota: ${texto}`}
-                disabled={deshabilitado}
+                deshabilitado={deshabilitado}
                 onClick={() => quitar(indice)}
-              >
-                ×
-              </button>
+              />
             </li>
           ))}
         </ul>
@@ -151,14 +151,14 @@ const CapturadorNotas: FC<{
             }
           }}
         />
-        <button
-          type="button"
-          className="btn btn-neutral btn-sm"
-          disabled={deshabilitado || borrador.trim() === ""}
+        <Boton
+          variante="acento"
+          tamano="sm"
+          deshabilitado={deshabilitado || borrador.trim() === ""}
           onClick={agregar}
         >
           Agregar
-        </button>
+        </Boton>
       </div>
     </div>
   );

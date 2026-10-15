@@ -391,12 +391,6 @@ const registrarUno = async (devuelve: Operativo = operativo()) => {
   );
 };
 
-/** El modal de éxito tapa la tabla tras cada operación; se cierra para seguir. */
-const cerrarExito = async () => {
-  const cerrar = screen.queryByRole("button", { name: /Aceptar|Cerrar|Entendido/ });
-  if (cerrar) await userEvent.click(cerrar);
-};
-
 beforeEach(() => {
   VENTANA.puedeEscribir = true;
   Object.assign(TECLEADO, VALORES);
@@ -420,7 +414,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   */
   it("cada fila de la sesión ofrece Editar, + Adicional y el menú con Eliminar", async () => {
     await registrarUno();
-    await cerrarExito();
 
     const fila = screen.getByText("OCF-001-02-SEP-2026").closest("tr") as HTMLElement;
 
@@ -450,7 +443,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   */
   it("con la ventana cerrada, la fila solo se consulta: «Ver» y «Eliminar» apagado", async () => {
     await registrarUno();
-    await cerrarExito();
 
     VENTANA.puedeEscribir = false;
     // Se vuelve a pintar con la ventana cerrada: el estado de la sesión no se pierde.
@@ -479,7 +471,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    */
   it("la confirmación de la baja nombra el operativo y es la de Mis operativos", async () => {
     await registrarUno();
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
@@ -505,7 +496,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     } as Awaited<ReturnType<typeof OperativoService.retirar>>);
 
     await registrarUno();
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
@@ -538,7 +528,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     );
 
     await registrarUno();
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
@@ -552,7 +541,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       ),
     );
 
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
@@ -579,7 +567,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    */
   it("editar abre el cajón lateral con el operativo, y deja el formulario de arriba en captura", async () => {
     await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
 
@@ -613,7 +600,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    */
   it("editar pide los puntos de la zonal del operativo", async () => {
     await registrarUno(operativo({ observaciones: [nota("con su zonal")] }));
-    await cerrarExito();
 
     expect(CATALOGOS.cargarPuntosDeZonales).not.toHaveBeenCalled();
 
@@ -639,7 +625,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    */
   it("al cancelar la corrección en el cajón, el formulario de arriba conserva lo capturado", async () => {
     await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
-    await cerrarExito();
 
     TECLEADO.observaciones = ["media captura sin enviar"];
 
@@ -669,7 +654,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     );
 
     await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
-    await cerrarExito();
 
     TECLEADO.observaciones = ["media captura sin enviar"];
 
@@ -927,7 +911,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     );
 
     await registrarUno();
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
 
@@ -967,7 +950,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     });
 
     await registrarUno();
-    await cerrarExito();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(
@@ -987,7 +969,6 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
   it("ofrece la visión general del día, con el prefijo de las rutas privadas", async () => {
     await registrarUno();
-    await cerrarExito();
 
     expect(
       screen.getByRole("link", { name: "Ver la Jornada del Día" }),
@@ -1079,14 +1060,13 @@ describe("P-01 · la tabla única de operativos", () => {
       }),
     );
     await abrirCon(previos);
-    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 11–12 de 12 operativos");
 
     vi.mocked(OperativoService.registrar).mockResolvedValue(
       operativo({ id: 7, identificador: "OCF-111-02-SEP-2026" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
-    await cerrarExito();
 
     const fila = (await screen.findByText("OCF-111-02-SEP-2026")).closest("tr");
     expect(fila).toHaveAttribute("data-resaltado", "true");
@@ -1129,7 +1109,7 @@ describe("P-01 · la tabla única de operativos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
 
     const cajon = await screen.findByRole("dialog");
-    expect(within(cajon).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
     expect(within(cajon).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
   });
 });

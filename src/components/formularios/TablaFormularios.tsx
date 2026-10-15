@@ -16,8 +16,8 @@
  * una sola por su nombre, varias como «N áreas» con la lista en el `title`, y ninguna como
  * «⚠ Sin áreas» en ámbar, porque el registro no ofrecerá personal hasta configurarlas.
  *
- * «Desactivar / Reactivar» va en el menú ⋮, no a la vista: es la acción rara, y la frecuente
- * —«Editar»— queda como botón con palabra (regla 13).
+ * ESTÁNDAR DE BOTONES (2026-10-15): [✎ Editar] [⊘ Desactivar | ↺ Activar] a la vista, con
+ * `AccionesFila`. El «⋮» se retiró: solo tenía esa acción. Pagina de a 10 en la página.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -25,13 +25,11 @@ import type { FC } from "react";
 
 import CuadroFormulario from "./CuadroFormulario.tsx";
 import Insignia from "../common/Insignia.tsx";
-import SubMenuDropdown from "../common/SubMenuDropdown.tsx";
+import AccionesFila from "../common/AccionesFila.tsx";
 import type { FormularioAdmin } from "../../interfaces/Formulario.ts";
 import { etiquetasComportamiento } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
 import { nombreTipoTransporte } from "../../utils/tipoTransporte.util.ts";
-
-type AccionFormulario = "desactivar" | "reactivar";
 
 type TablaFormulariosProps = {
   filas: FormularioAdmin[];
@@ -84,8 +82,11 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
             <th scope="col">Comportamiento</th>
             <th scope="col">Transporte por defecto</th>
             <th scope="col">Estado</th>
-            <th scope="col">
-              <span className="sr-only">Acciones</span>
+            <th
+              scope="col"
+              className="text-right"
+            >
+              Acciones
             </th>
           </tr>
         </thead>
@@ -93,7 +94,6 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
           {filas.map((fila) => {
             const resaltada = fila.codigo === resaltado;
             const etiquetas = etiquetasComportamiento(fila);
-            const accion: AccionFormulario = fila.activo ? "desactivar" : "reactivar";
             return (
               <tr
                 key={fila.codigo}
@@ -142,40 +142,16 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
                   </Insignia>
                 </td>
                 <td>
-                  <div className="flex items-center justify-end gap-1">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-xs"
-                      disabled={procesando}
-                      onClick={() => onEditar(fila)}
-                      aria-label={`Editar ${fila.numero}. ${fila.nombre}`}
-                    >
-                      Editar
-                    </button>
-                    <SubMenuDropdown<AccionFormulario>
-                      botonProps={{
-                        estilos: "btn btn-ghost btn-xs",
-                        icono: "subMenu",
-                        deshabilitado: procesando,
-                        label: `Más acciones de ${fila.numero}. ${fila.nombre}`,
-                      }}
-                      items={[accion]}
-                      renderItem={(items) =>
-                        items.map((una) => (
-                          <li key={una}>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                una === "desactivar" ? onDesactivar(fila) : onReactivar(fila)
-                              }
-                            >
-                              {una === "desactivar" ? "Desactivar" : "Reactivar"}
-                            </button>
-                          </li>
-                        ))
-                      }
-                    />
-                  </div>
+                  <AccionesFila
+                    nombre={`${fila.numero}. ${fila.nombre}`}
+                    procesando={procesando}
+                    editar={{ onClick: () => onEditar(fila) }}
+                    estado={
+                      fila.activo
+                        ? { tipo: "desactivar", onClick: () => onDesactivar(fila) }
+                        : { tipo: "activar", onClick: () => onReactivar(fila) }
+                    }
+                  />
                 </td>
               </tr>
             );

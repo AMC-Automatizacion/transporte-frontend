@@ -83,17 +83,34 @@ export default function tipografia({ addComponents }) {
       fondo `base-200` y un borde visible. Mismas especificidades que daisyUI (0,2,0 color;
       0,3,0 fondo y borde) y después de él; el color, también por encima de la acción de fila.
     */
-    // `[aria-disabled="true"]` (2026-10-08): «Registrar adicional» se VE apagado mientras falta
-    // algo, pero sigue recibiendo el clic para llevar al primer error. Mismo aspecto, sin bloquear.
-    '.btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"])': {
+    // Solo el `disabled` NATIVO de los botones que aún no pasan por `<Boton>`.
+    ".btn:is(:disabled, [disabled], .btn-disabled)": {
       "--btn-fg": "var(--app-text-disabled)",
       color: "var(--app-text-disabled)",
     },
-    '.btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"]):not(.btn-link, .btn-ghost)':
+    ".btn:is(:disabled, [disabled], .btn-disabled):not(.btn-link, .btn-ghost)": {
+      "background-color": "var(--color-base-200)",
+      "border-color": "color-mix(in srgb, var(--color-base-content) 22%, transparent)",
+    },
+
+    /*
+      APAGADO CON MOTIVO (estándar de botones, 2026-10-15). `<Boton>` apaga con `aria-disabled`,
+      nunca con `disabled`: daisyUI le quita el puntero a un `:disabled` y su `title` —el motivo—
+      no se mostraba. Conserva su VARIANTE al 50 %, con el cursor «no permitido», y al pasar el
+      mouse no cambia de color (no promete una acción que no hará). Especificidad 0,2,0 y después
+      de daisyUI: le gana a su `:hover`.
+    */
+    '.btn[aria-disabled="true"]': {
+      opacity: "0.5",
+      cursor: "not-allowed",
+    },
+    '.btn[aria-disabled="true"]:hover': {
+      "--btn-bg": "var(--btn-color, var(--color-base-200))",
+    },
+    '.btn-outline[aria-disabled="true"]:hover, .btn-ghost[aria-disabled="true"]:hover, .btn-link[aria-disabled="true"]:hover':
       {
-        "background-color": "var(--color-base-200)",
-        "border-color":
-          "color-mix(in srgb, var(--color-base-content) 22%, transparent)",
+        "--btn-bg": "#0000",
+        "--btn-fg": "var(--btn-color, currentColor)",
       },
 
     /*
@@ -230,28 +247,11 @@ export default function tipografia({ addComponents }) {
       "justify-content": "flex-end",
       "flex-shrink": "0",
     },
-    ".app-accion-fila": {
-      "--size": "2rem",
-      "--btn-p": "0.625rem",
-      "--fontsize": "0.8125rem",
-      "font-weight": "600",
-      gap: "0.25rem",
-    },
     ".app-accion-secundaria": {
       "--btn-color": "var(--color-base-100)",
       "--btn-fg": "var(--app-text-strong)",
       "--btn-border": "color-mix(in srgb, var(--color-base-content) 28%, transparent)",
       "--btn-shadow": "none",
-    },
-    ".app-accion-adicional": {
-      "--btn-color": "var(--app-insignia-suave-bg)",
-      "--btn-fg": "var(--app-insignia-suave-fg)",
-      "--btn-border": "var(--app-insignia-suave-bg)",
-      "--btn-shadow": "none",
-    },
-    ".app-accion-icono": {
-      width: "2rem",
-      "--btn-p": "0",
     },
 
     // Ayuda bajo el encabezado de un panel y nota al pie de su tabla: secundario a 13 px.

@@ -9,7 +9,7 @@
  * Fecha: 2026-10-12
  *
  * UNA SOLA BARRA PARA LAS TRES PESTAÑAS (rediseño del 2026-10-12): el mismo sitio para buscar, el
- * mismo segmentado Todos | Activos | Inactivos y el contador a la derecha, para que pasar de
+ * mismo segmentado Activos | Inactivos | Todos (arranca en Activos desde el 2026-10-15) y el contador a la derecha, para que pasar de
  * «Puntos» a «Tipos» no obligue a reaprender la pantalla. Las acciones (alta y, en puntos,
  * «Expandir todo») las pone cada pestaña como `children`; lo que va junto al filtro (el interruptor
  * de zonales, 2026-10-13), como `complemento`. El contador va en `text-app-strong`: es una cifra

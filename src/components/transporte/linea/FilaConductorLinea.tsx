@@ -35,6 +35,7 @@
 
 import type { FC } from "react";
 
+import Boton from "../../common/Boton.tsx";
 import Iconos from "../../common/Iconos.tsx";
 import Insignia from "../../common/Insignia.tsx";
 import type { AvisoCarril, HuecoLibre } from "../../../interfaces/JornadaDaf.ts";
@@ -186,33 +187,30 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
           </ul>
         )}
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {vehiculoId !== null && (
             <>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={() => onHojaRuta(vehiculoId)}
-              >
+              <Boton tamano="sm" onClick={() => onHojaRuta(vehiculoId)}>
                 Hoja de ruta
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs gap-1"
+              </Boton>
+              <Boton
+                tamano="sm"
+                icono="checklist"
                 onClick={() => onOperacion(vehiculoId, conductor.id)}
               >
-                <Iconos nombre="checklist" /> Operación del vehículo
-              </button>
+                Operación del vehículo
+              </Boton>
             </>
           )}
           {conductor.activado && tramos.length === 0 && !soloLectura && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
+            <Boton
+              variante="peligro"
+              tamano="sm"
+              icono="desactivar"
               onClick={() => onQuitarActivacion(conductor.id)}
             >
               Quitar activación
-            </button>
+            </Boton>
           )}
         </div>
       </div>

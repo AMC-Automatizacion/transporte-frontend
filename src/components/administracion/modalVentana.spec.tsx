@@ -8,8 +8,8 @@
  * Fecha: 2026-10-07
  *
  * Se prueban DECISIONES: qué pide confirmación, qué se deshabilita, qué se muestra al funcionario
- * y qué viaja al servidor. El centrado y el ancho se comprueban mirando (`MarcoModal` ya tiene los
- * suyos en `marcoModal.spec.tsx`); aquí se fija que es ese marco: diálogo modal y nombrado.
+ * y qué viaja al servidor. Desde el 2026-10-15 es el cajón estándar (`DrawerLateral` md): su
+ * cabecera, pie y descarte se prueban en `drawerEstandar.spec.tsx`; aquí, que los usa.
  */
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -80,22 +80,18 @@ describe("«Editar ventana de carga» · apertura y cierre", () => {
     await userEvent.keyboard("{Escape}");
     expect(onCancelar).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[1]);
     expect(onCancelar).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("button", { name: "Cerrar" })).toHaveAttribute(
-      "title",
-      "Cerrar (Esc)",
-    );
   });
 
-  it("con cambios, ✕ pregunta «¿Descartar los cambios?» y «Descartar» cierra", async () => {
+  it("con cambios, ✕ pregunta «¿Descartar cambios?» y «Descartar» cierra", async () => {
     const { onCancelar } = pintar();
     await escribir("Hora de cierre", "18:00");
 
-    expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.getByText("Listo para guardar")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[1]);
 
-    expect(screen.getByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
     expect(onCancelar).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
@@ -107,10 +103,10 @@ describe("«Editar ventana de carga» · apertura y cierre", () => {
     await escribir("Hora de cierre", "18:00");
 
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByText("¿Descartar los cambios?")).toBeNull();
+    expect(screen.queryByText("¿Descartar cambios?")).toBeNull();
     expect(screen.getByRole("button", { name: "Guardar" })).toBeInTheDocument();
     expect(onCancelar).not.toHaveBeenCalled();
   });
@@ -119,9 +115,9 @@ describe("«Editar ventana de carga» · apertura y cierre", () => {
     const { onCancelar } = pintar();
     await escribir("Hora de cierre", "18:00");
 
-    fireEvent.mouseDown(screen.getByRole("dialog"));
+    await userEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[0]);
 
-    expect(screen.getByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
     expect(onCancelar).not.toHaveBeenCalled();
   });
 });
@@ -169,7 +165,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
       await screen.findByText("La hora de cierre debe ser posterior a la de apertura."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Hora de cierre")).toHaveClass("input-error");
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("sin cierre pide «Indique la hora de cierre.»", async () => {
@@ -177,14 +173,14 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
     await escribir("Hora de cierre", "");
 
     expect(await screen.findByText("Indique la hora de cierre.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("sin cambios, «Guardar» está deshabilitado y el pie dice «Sin cambios»", () => {
+  it("sin cambios, «Guardar» está deshabilitado y el pie dice «Sin cambios pendientes»", () => {
     pintar();
 
-    expect(screen.getByText("Sin cambios")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    expect(screen.getByText("Sin cambios pendientes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("«Sin restricción» deshabilita horas y mensaje, y no muestra mensaje", async () => {
@@ -278,16 +274,14 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
   });
 });
 
-/** Ajustes de presentación del 2026-10-07. Sin layout en jsdom: se fijan las piezas y sus clases. */
+/** Presentación. Sin layout en jsdom: se fijan las piezas y sus clases. */
 describe("«Editar ventana de carga» · presentación", () => {
-  it("mide 560 px como máximo y el cuerpo se desplaza hasta el 80 % del alto", () => {
+  it("es el cajón estándar de ancho md (600 px) con secciones sin número", () => {
     pintar();
 
-    const titulo = screen.getByRole("heading", { name: "Editar ventana de carga" });
-    expect(titulo.closest(".app-modal-caja")).toHaveClass("w-full", "max-w-[560px]");
-    expect(screen.getByLabelText("Tipo de ventana").closest(".overflow-y-auto")).toHaveClass(
-      "max-h-[80vh]",
-    );
+    expect(screen.getByRole("dialog")).toHaveClass("md:max-w-[37.5rem]");
+    expect(screen.getByRole("heading", { name: "Horario" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mensaje y vigencia" })).toBeInTheDocument();
   });
 
   it("el subtítulo con el rol y la zona va en una sola línea", () => {
@@ -305,7 +299,7 @@ describe("«Editar ventana de carga» · presentación", () => {
     expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
   });
 
-  it("las etiquetas van en 14 px, semibold y del color del texto principal", () => {
+  it("las etiquetas van en 14 px, semibold y del color de etiqueta", () => {
     pintar();
 
     for (const etiqueta of [
@@ -317,7 +311,7 @@ describe("«Editar ventana de carga» · presentación", () => {
       expect(screen.getByText(etiqueta)).toHaveClass(
         "text-sm",
         "font-semibold",
-        "text-base-content",
+        "text-app-label",
       );
     }
   });

@@ -250,7 +250,7 @@ describe("EditorPlantillaOrden", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Guardar plantilla" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     // Sin plantilla cargada no se previsualiza nada.
     expect(DocumentoService.previsualizarPlantilla).not.toHaveBeenCalled();
 

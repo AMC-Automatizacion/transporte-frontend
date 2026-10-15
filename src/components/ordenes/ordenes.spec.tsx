@@ -513,7 +513,7 @@ describe("caso 4 · el botón deshabilitado siempre dice por qué", () => {
 
   it("con el cuadro sin cerrar, el motivo es otro", () => {
     expect(motivoParaNoEmitir(emisible(["YUNDA JESSICA"]), false)).toContain(
-      "todavía no está cerrado",
+      "Disponible cuando el cuadro esté cerrado",
     );
   });
 
@@ -616,7 +616,7 @@ describe("caso 6 · P-06 entrega la orden en el teléfono", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Descargando…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Descargando…" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 
@@ -938,6 +938,30 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     ).toBeInTheDocument();
   });
 
+  it("fila tipo (estándar de botones): «Revisar y emitir» primario sm con su motivo y «+ Adicional» acento", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada(
+        [fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])],
+        "BORRADOR",
+      ),
+    );
+
+    render(<OrdenesServicioPage />);
+
+    const revisar = await screen.findByRole("button", { name: "Revisar y emitir" });
+    expect(revisar).toHaveClass("btn", "btn-primary", "btn-sm");
+    // Apagado con aria-disabled, para que el motivo se vea al pasar el mouse.
+    expect(revisar).toHaveAttribute("aria-disabled", "true");
+    expect(revisar.getAttribute("title")).toContain("Disponible cuando el cuadro esté cerrado");
+
+    const adicional = screen.getByRole("button", { name: "Adicional" });
+    expect(adicional).toHaveClass("btn", "btn-outline", "btn-primary", "btn-sm");
+    // El orden: la acción propia de la pantalla y después el «+ Adicional».
+    expect(
+      revisar.compareDocumentPosition(adicional) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("no se ofrece «Emitir pendientes» mientras el cuadro no esté cerrado", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
       matrizDeLaJornada(
@@ -1233,7 +1257,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     const reemitir = await screen.findByRole("button", {
       name: "Reemitir órdenes",
     });
-    expect(reemitir).toBeDisabled();
+    expect(reemitir).toHaveAttribute("aria-disabled", "true");
     expect(reemitir).toHaveAttribute(
       "title",
       "Estas órdenes las generó Lider De La Guerra Portugal: solo él puede reemitirlas.",

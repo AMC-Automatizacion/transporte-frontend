@@ -3,136 +3,196 @@
  * Módulo: Compartido
  * Feature: Acciones de fila
  * Archivo: AccionesFila.tsx
- * Responsabilidad: «Editar» visible y, en un «⋮» o como botones a la vista, «Dar de baja» o
- *                  «Reactivar», para las tablas de maestros.
+ * Responsabilidad: El grupo de acciones de una fila, el mismo en todas las tablas: Editar, la
+ *                  acción propia de la pantalla, el cambio de estado y un «⋮» con el resto.
  * Desarrollador: Jose Sosa
- * Fecha: 2026-10-14
+ * Fecha: 2026-10-15
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * EL PATRÓN YA EXISTÍA, ESCRITO EN CADA TABLA (Formularios, Personal): la acción frecuente
- * —«Editar»— como botón con palabra, y la rara —la baja— dentro del menú, para que no se pulse
- * por accidente (regla 13). «Flota y garajes» lo necesita tres veces y aquí queda una sola copia.
+ * ESTÁNDAR DE BOTONES (2026-10-15). Antes había seis maneras de pintar las acciones de una fila
+ * (24 px, 32 px, con y sin borde, la baja dentro o fuera del menú). Ahora:
  *
- * «Dar de baja» va en rojo (`text-error`, legible por el plugin de tipografía); «Reactivar», en
- * el color normal. El menú es `SubMenuDropdown`: portal, teclado y foco de vuelta al disparador.
- * Cada control lleva el nombre del registro en su nombre accesible.
+ *   ORDEN FIJO: [✎ Editar] → [acción propia] → [estado] → [⋮ resto]. Como mucho tres visibles.
+ *   TODOS `<Boton tamano="sm">` (32 px, 13 px), 6 px entre ellos, sin partir el rótulo, alineados
+ *   a la derecha (la celda lleva `text-right`).
+ *   ESTADO, un solo par de verbos por pantalla:
+ *     · Desactivar / Activar: catálogos, formularios, personal, cuentas.
+ *     · Dar de baja / Reactivar: flota.
+ *     · Retirar: solo Roles de Auth central.
+ *   Sacar de uso va en `peligro` (borde rojo) y volver a ponerlo, en `exito` (borde verde); la
+ *   confirmación, si la hay, es de quien llama.
+ *   EL «⋮» (`MenuFila`) guarda lo raro: «Ver detalle», y el borrado definitivo, en rojo con la
+ *   papelera. Una opción apagada sigue en el menú, con su motivo en el `title`.
  *
- * MODO «BOTONES» (2026-10-15, «Flota y garajes»): sin «⋮», las dos acciones de la fila a la vista.
- * «✎ Editar» con borde neutro; «⊘ Dar de baja» con borde y texto rojos, solo si está activo;
- * «↺ Reactivar» con borde verde y el texto de éxito del tema (`--app-text-exito`: `text-success`
- * da 1,84:1 en claro; al pasar el mouse, el del relleno), solo si está de baja. `btn-sm` (32 px), texto de 13 px, 6 px entre ellos y
- * sin partir el rótulo. La confirmación de la baja sigue siendo de quien llama. El modo «menu» es
- * el de siempre y queda por omisión.
+ * Cada control lleva el nombre del registro en su nombre accesible («Editar PBA-1235»).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import type { FC, MouseEvent } from "react";
 
-import Iconos from "./Iconos.tsx";
+import Boton, { type VarianteBoton } from "./Boton.tsx";
+import Iconos, { type NombreIcono } from "./Iconos.tsx";
 import SubMenuDropdown from "./SubMenuDropdown.tsx";
 
-type AccionDelMenu = "baja" | "reactivar";
+/** El cambio de estado de la fila: sacar de uso o volver a ponerlo. */
+export type EstadoFila = "desactivar" | "activar" | "baja" | "reactivar" | "retirar";
 
-/** «menu»: Editar + «⋮» (por omisión). «botones»: Editar y la baja o la reactivación visibles. */
-export type ModoAccionesFila = "menu" | "botones";
-
-type AccionesFilaProps = {
-  modo?: ModoAccionesFila;
-  /** El nombre del registro para los lectores de pantalla: «PBA-1235», «Garaje Calderón». */
-  nombre: string;
-  /** Activo ofrece «Dar de baja»; dado de baja, «Reactivar». */
-  activo: boolean;
-  procesando: boolean;
-  onEditar: () => void;
-  onDarDeBaja: () => void;
-  onReactivar: () => void;
+const ESTADO: Record<EstadoFila, { texto: string; icono: NombreIcono; variante: VarianteBoton }> = {
+  desactivar: { texto: "Desactivar", icono: "desactivar", variante: "peligro" },
+  activar: { texto: "Activar", icono: "activar", variante: "exito" },
+  baja: { texto: "Dar de baja", icono: "desactivar", variante: "peligro" },
+  reactivar: { texto: "Reactivar", icono: "activar", variante: "exito" },
+  retirar: { texto: "Retirar", icono: "desactivar", variante: "peligro" },
 };
 
-const BOTON_VISIBLE = "btn btn-sm btn-outline whitespace-nowrap text-[0.8125rem]";
+/** Una acción que puede no aplicar en esta fila: con `motivo`, se ve apagada y lo explica. */
+type Condicionada = {
+  onClick: () => void;
+  motivo?: string | null;
+};
+
+export type AccionEditar = Condicionada & {
+  /** «Editar» por omisión; «Ver» cuando la fila es de consulta. */
+  texto?: string;
+  icono?: NombreIcono;
+};
+
+export type AccionPropia = Condicionada & {
+  texto: string;
+  icono: NombreIcono;
+  /** `acento` (crear o agregar en la fila) por omisión. */
+  variante?: "acento" | "primario" | "secundario";
+  /** Nombre accesible, si el texto visible no basta («Agregar Personal»). */
+  etiqueta?: string;
+};
+
+export type AccionEstado = Condicionada & { tipo: EstadoFila };
+
+export type OpcionMenu = Condicionada & {
+  texto: string;
+  icono?: NombreIcono;
+  /** El borrado definitivo: rojo y con la papelera. */
+  peligro?: boolean;
+  /** Línea divisoria antes de esta opción. */
+  separadorAntes?: boolean;
+};
+
+/** El «⋮» de una fila. Se exporta para quien compone sus propios casilleros (Mis operativos). */
+export const MenuFila: FC<{
+  nombre: string;
+  opciones: OpcionMenu[];
+  procesando?: boolean;
+  /** Nombre accesible del «⋮»; por omisión, «Más acciones de <nombre>». */
+  etiqueta?: string;
+}> = ({ nombre, opciones, procesando = false, etiqueta }) => (
+  <SubMenuDropdown<OpcionMenu>
+    disparador={{ etiqueta: etiqueta ?? `Más acciones de ${nombre}` }}
+    items={opciones}
+    renderItem={(lista) =>
+      lista.flatMap((opcion) => {
+        const apagado = Boolean(opcion.motivo) || procesando;
+        const item = (
+          <li key={opcion.texto}>
+            <button
+              type="button"
+              className={
+                apagado
+                  ? "cursor-not-allowed text-app-disabled"
+                  : opcion.peligro
+                    ? "text-error"
+                    : undefined
+              }
+              aria-disabled={apagado || undefined}
+              title={opcion.motivo ?? undefined}
+              onClick={(evento: MouseEvent<HTMLButtonElement>) => {
+                if (apagado) {
+                  // Apagada: el menú sigue abierto para que el motivo se lea.
+                  evento.stopPropagation();
+                  return;
+                }
+                opcion.onClick();
+              }}
+            >
+              <Iconos nombre={opcion.icono ?? (opcion.peligro ? "eliminar" : undefined)} />
+              {opcion.texto}
+            </button>
+          </li>
+        );
+        return opcion.separadorAntes
+          ? [
+              <li
+                key={`separador-${opcion.texto}`}
+                role="separator"
+                className="my-1 h-px bg-base-300 p-0"
+              />,
+              item,
+            ]
+          : [item];
+      })
+    }
+  />
+);
+
+type AccionesFilaProps = {
+  /** El nombre del registro para los lectores de pantalla: «PBA-1235», «Garaje Calderón». */
+  nombre: string;
+  procesando?: boolean;
+  editar?: AccionEditar | null;
+  propia?: AccionPropia | null;
+  estado?: AccionEstado | null;
+  menu?: OpcionMenu[];
+};
 
 const AccionesFila: FC<AccionesFilaProps> = ({
-  modo = "menu",
   nombre,
-  activo,
-  procesando,
-  onEditar,
-  onDarDeBaja,
-  onReactivar,
+  procesando = false,
+  editar,
+  propia,
+  estado,
+  menu = [],
 }) => {
-  const accion: AccionDelMenu = activo ? "baja" : "reactivar";
-  if (modo === "botones") {
-    return (
-      <div className="flex items-center justify-end gap-1.5">
-        <button
-          type="button"
-          className={BOTON_VISIBLE}
-          disabled={procesando}
-          onClick={onEditar}
-          aria-label={`Editar ${nombre}`}
-        >
-          <Iconos nombre="editar" />
-          Editar
-        </button>
-        {activo ? (
-          <button
-            type="button"
-            className={`${BOTON_VISIBLE} btn-error`}
-            disabled={procesando}
-            onClick={onDarDeBaja}
-            aria-label={`Dar de baja ${nombre}`}
-          >
-            <Iconos nombre="desactivar" />
-            Dar de baja
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`${BOTON_VISIBLE} btn-success text-[var(--app-text-exito)] hover:text-success-content`}
-            disabled={procesando}
-            onClick={onReactivar}
-            aria-label={`Reactivar ${nombre}`}
-          >
-            <Iconos nombre="activar" />
-            Reactivar
-          </button>
-        )}
-      </div>
-    );
-  }
+  const rotuloEstado = estado ? ESTADO[estado.tipo] : null;
   return (
-    <div className="flex items-center justify-end gap-1">
-      <button
-        type="button"
-        className="btn btn-outline btn-xs"
-        disabled={procesando}
-        onClick={onEditar}
-        aria-label={`Editar ${nombre}`}
-      >
-        <Iconos nombre="editar" />
-        Editar
-      </button>
-      <SubMenuDropdown<AccionDelMenu>
-        botonProps={{
-          estilos: "btn btn-ghost btn-xs",
-          icono: "subMenu",
-          deshabilitado: procesando,
-          label: `Más acciones de ${nombre}`,
-        }}
-        items={[accion]}
-        renderItem={(items) =>
-          items.map((una) => (
-            <li key={una}>
-              <button
-                type="button"
-                className={una === "baja" ? "text-error" : undefined}
-                onClick={una === "baja" ? onDarDeBaja : onReactivar}
-              >
-                {una === "baja" ? "Dar de baja" : "Reactivar"}
-              </button>
-            </li>
-          ))
-        }
-      />
+    <div className="flex items-center justify-end gap-1.5">
+      {editar && (
+        <Boton
+          tamano="sm"
+          icono={editar.icono ?? "editar"}
+          deshabilitado={procesando}
+          motivoDeshabilitado={editar.motivo}
+          onClick={editar.onClick}
+          aria-label={`${editar.texto ?? "Editar"} ${nombre}`}
+        >
+          {editar.texto ?? "Editar"}
+        </Boton>
+      )}
+      {propia && (
+        <Boton
+          variante={propia.variante ?? "acento"}
+          tamano="sm"
+          icono={propia.icono}
+          deshabilitado={procesando}
+          motivoDeshabilitado={propia.motivo}
+          onClick={propia.onClick}
+          aria-label={`${propia.etiqueta ?? propia.texto} ${nombre}`}
+        >
+          {propia.texto}
+        </Boton>
+      )}
+      {estado && rotuloEstado && (
+        <Boton
+          variante={rotuloEstado.variante}
+          tamano="sm"
+          icono={rotuloEstado.icono}
+          deshabilitado={procesando}
+          motivoDeshabilitado={estado.motivo}
+          onClick={estado.onClick}
+          aria-label={`${rotuloEstado.texto} ${nombre}`}
+        >
+          {rotuloEstado.texto}
+        </Boton>
+      )}
+      {menu.length > 0 && <MenuFila nombre={nombre} opciones={menu} procesando={procesando} />}
     </div>
   );
 };

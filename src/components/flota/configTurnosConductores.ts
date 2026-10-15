@@ -24,7 +24,7 @@ const claseDe = (letra: LetraTurno): string => turnoDeLetra(letra)?.clase ?? "";
 
 export const CONFIG_CONDUCTORES: ConfigMatriz = {
   titulo: "Turnos de conductores",
-  antetitulo: "Turnos de conductores",
+  contexto: "Turnos de conductores",
   sujeto: {
     singular: "conductor",
     plural: "conductores",
