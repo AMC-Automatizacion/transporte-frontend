@@ -331,7 +331,8 @@ export interface ActualizarOperativo
   /**
    * Transporte requerido (2026-10-07). Confirma que, al cambiar el tipo de transporte de un operativo
    * que ya tiene transporte asignado, se libera la asignación. Sin ella el servidor responde 409
-   * con `CAMBIO_TIPO_CON_TRANSPORTE` (ver `useConfirmarLiberacion`).
+   * con `CAMBIO_TIPO_CON_TRANSPORTE`, o con `CAMBIO_CON_TRANSPORTE` si cambian el horario o la
+   * zonal (2026-10-14). Ver `useConfirmarLiberacion`.
    */
   confirmarLiberacion?: boolean;
 }

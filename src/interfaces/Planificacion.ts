@@ -155,6 +155,8 @@ export interface ResultadoConfirmacion {
   activados: number[];
   compartidos: number;
   compartidosOmitidos: { tramoId: number; motivo: string }[];
+  /** Correlación de la traza de esta confirmación en el historial (2026-10-14). */
+  correlacionId: string;
 }
 
 export interface ResultadoPriorizacion {

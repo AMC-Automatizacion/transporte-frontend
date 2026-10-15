@@ -186,3 +186,59 @@ describe("pasar a otro tipo con transporte asignado pide confirmación", () => {
     expect(guardar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("cambiar horario o zonal con transporte asignado pide confirmación (2026-10-14)", () => {
+  const rechazoDe = (codigo: string, mensaje: string) => ({
+    status: 409,
+    originalError: { response: { data: { statusCode: 409, codigo, mensaje } } },
+  });
+
+  it("`CAMBIO_CON_TRANSPORTE` se trata igual: pregunta y reenvía confirmando", async () => {
+    const guardar = vi
+      .fn<(confirmar: boolean) => Promise<string>>()
+      .mockRejectedValueOnce(
+        rechazoDe(
+          "CAMBIO_CON_TRANSPORTE",
+          "Este operativo ya tiene transporte asignado. Si cambia su horario o su zonal, los tramos de transporte dejan de corresponder: la asignación se libera y la DAF tendrá que volver a resolverlo. Confirme el cambio para continuar.",
+        ),
+      )
+      .mockResolvedValueOnce("guardado");
+    const alTerminar = vi.fn();
+    render(<Guardador guardar={guardar} alTerminar={alTerminar} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("Si cambia su horario o su zonal");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cambiar y liberar" }));
+
+    await vi.waitFor(() => expect(alTerminar).toHaveBeenCalledWith("guardado"));
+    expect(guardar).toHaveBeenNthCalledWith(2, true);
+  });
+
+  it("otro 409 no pregunta: el error sigue su curso", async () => {
+    const fallo = rechazoDe("ASIGNACION_NO_VIABLE", "No se puede.");
+    const guardar = vi
+      .fn<(confirmar: boolean) => Promise<string>>()
+      .mockRejectedValueOnce(fallo);
+    const alFallar = vi.fn();
+    const Probador = () => {
+      const { ejecutar, modal } = useConfirmarLiberacion();
+      return (
+        <>
+          <button type="button" onClick={() => void ejecutar(guardar).catch(alFallar)}>
+            Guardar
+          </button>
+          {modal}
+        </>
+      );
+    };
+    render(<Probador />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await vi.waitFor(() => expect(alFallar).toHaveBeenCalledWith(fallo));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(guardar).toHaveBeenCalledTimes(1);
+  });
+});

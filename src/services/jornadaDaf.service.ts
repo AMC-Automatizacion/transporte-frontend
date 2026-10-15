@@ -4,7 +4,8 @@
  * Feature: Planificar el día (flujo guiado en 4 pasos)
  * Archivo: jornadaDaf.service.ts
  * Responsabilidad: Consumir el resumen de la jornada DAF, los candidatos por operativo, la
- *                  simulación de libres, los vehículos que salen y la emisión de hojas de ruta.
+ *                  simulación de libres, los vehículos que salen, la emisión de hojas de ruta y
+ *                  las horas libres del día.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
@@ -14,8 +15,10 @@
 
 import httpClient from "../api/httpClient";
 import type {
+  FiltrosHuecos,
   RespuestaCandidatos,
   RespuestaEmision,
+  RespuestaHuecos,
   ResumenJornadaDaf,
   Simulacion,
   VehiculosJornada,
@@ -79,6 +82,17 @@ const emitir = async (fecha: string, conductorId?: number): Promise<RespuestaEmi
   return data;
 };
 
+/**
+ * `GET /transporte/huecos/:fecha` (2026-10-14): las horas libres de los conductores y vehículos del
+ * día. Es de lectura: no pasa por la ventana de carga. Solo viajan los filtros que se pasan.
+ */
+const huecos = async (fecha: string, filtros: FiltrosHuecos = {}): Promise<RespuestaHuecos> => {
+  const { data } = await httpClient.get<RespuestaHuecos>(`/transporte/huecos/${fecha}`, {
+    params: filtros,
+  });
+  return data;
+};
+
 export const JornadaDafService = {
   resumen,
   candidatos,
@@ -86,4 +100,5 @@ export const JornadaDafService = {
   vehiculos,
   confirmarVehiculos,
   emitir,
+  huecos,
 };

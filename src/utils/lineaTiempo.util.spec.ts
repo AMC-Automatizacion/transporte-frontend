@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { HuecoLibre } from "../interfaces/JornadaDaf.ts";
 import type { Planificacion, TramoPlanificado } from "../interfaces/Planificacion.ts";
 import {
   anchoDeLinea,
@@ -23,6 +24,8 @@ import {
   horaDeMinuto,
   minutosTraslado,
   operativosExclusivos,
+  textoDuracion,
+  textoHueco,
   trasladosDe,
   visibleEnLinea,
 } from "./lineaTiempo.util.ts";
@@ -207,5 +210,35 @@ describe("anchoDeLinea · el ancho por hora sale del contenedor", () => {
 
   it("las columnas de la fila son nombre | pista en px", () => {
     expect(anchoDeLinea(1000, eje).columnas).toBe(`${COLUMNA_NOMBRE_PX}px 832px`);
+  });
+});
+
+describe("textoHueco · las horas libres del servidor en palabras (2026-10-14)", () => {
+  const hueco = (parcial: Partial<HuecoLibre> = {}): HuecoLibre => ({
+    horaInicio: "08:30",
+    horaFin: "14:30",
+    franja: { inicio: 210, fin: 570 },
+    brutoMin: 360,
+    utilMinimoMin: 300,
+    aprovechableMin: null,
+    desde: null,
+    hacia: null,
+    horasExtra: false,
+    ...parcial,
+  });
+
+  it("dice la franja en notación institucional y lo útil", () => {
+    expect(textoHueco(hueco())).toBe("Libre 08H30 a 14H30 (útil 5 h)");
+  });
+
+  it("las horas extra lo dicen en el texto, no solo con el borde", () => {
+    expect(textoHueco(hueco({ horasExtra: true, utilMinimoMin: 330 }))).toBe(
+      "Libre 08H30 a 14H30 (útil 5 h 30 min) · horas extra",
+    );
+  });
+
+  it("menos de una hora se dice en minutos", () => {
+    expect(textoDuracion(45)).toBe("45 min");
+    expect(textoDuracion(120)).toBe("2 h");
   });
 });

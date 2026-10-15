@@ -119,10 +119,13 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
    */
   const menuItems = shellNavigationItems.filter(grupoUtil);
 
-  /** Destino del enlace: en los grupos de la DAF lleva la fecha de trabajo compartida. */
+  /**
+   * Destino del enlace: en los grupos de la DAF lleva la fecha de trabajo compartida, salvo el hijo
+   * que no depende de ninguna jornada (`sinFechaDaf`, «Flota y garajes»).
+   */
   const destino = (subitem: NavigationItem, grupo: NavigationItem): string => {
     const base = subitem.path || grupo.path;
-    return grupo.conFechaDaf && fechaDaf ? `${base}?fecha=${fechaDaf}` : base;
+    return grupo.conFechaDaf && !subitem.sinFechaDaf && fechaDaf ? `${base}?fecha=${fechaDaf}` : base;
   };
 
   return (

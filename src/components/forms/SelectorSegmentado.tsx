@@ -62,8 +62,13 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
         )}
       </span>
 
+      {/*
+        UN GRUPO DE VERDAD (2026-10-15): contenedor con borde, opciones del mismo alto (`btn-sm`,
+        sin borde propio), la activa rellena y las demás con paso del cursor. Antes cada opción era
+        un `btn-ghost` suelto y el grupo no se leía como uno. Lo usan Flota, Formularios y Personal.
+      */}
       <div
-        className="join"
+        className="join w-fit rounded-field border border-base-300 bg-base-100"
         role="group"
         aria-label={etiqueta}
       >
@@ -77,7 +82,9 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? idError : undefined}
               onClick={() => onCambiar(opcion.valor)}
-              className={`join-item btn btn-sm ${activa ? "btn-primary" : "btn-ghost"}`}
+              className={`join-item btn btn-sm border-0 shadow-none ${
+                activa ? "btn-primary" : "btn-ghost hover:bg-base-200"
+              }`}
             >
               {opcion.nombre}
             </button>

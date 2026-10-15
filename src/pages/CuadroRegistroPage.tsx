@@ -1124,6 +1124,13 @@ const CuadroRegistroPage = () => {
   }, [operativosDelFormulario, enEdicion, user]);
 
   /**
+   * Pregunta antes de liberar el transporte (2026-10-07; horario y zonal desde el 2026-10-14). Va
+   * antes de los guardados porque también lo usa el cambio de turno de una persona.
+   */
+  const { ejecutar: conLiberacion, modal: modalLiberacion } =
+    useConfirmarLiberacion();
+
+  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * EDITAR EL HORARIO DE UNA PERSONA YA ASIGNADA. 2026-09-09, RN-66.
    *
@@ -1163,11 +1170,15 @@ const CuadroRegistroPage = () => {
       }
 
       try {
-        const actualizado = await OperativoService.actualizarTurnoPersonal(
-          enEdicion.id,
-          funcionarioId,
-          { horaInicio, horaFin },
+        const actualizado = await conLiberacion((confirmarLiberacion) =>
+          OperativoService.actualizarTurnoPersonal(
+            enEdicion.id,
+            funcionarioId,
+            { horaInicio, horaFin },
+            confirmarLiberacion,
+          ),
         );
+        if (actualizado === null) return;
         setEnEdicion(actualizado);
         empalmarEnLaLista(actualizado);
         const persona = actualizado.personal.find(
@@ -1188,6 +1199,7 @@ const CuadroRegistroPage = () => {
       esEdicionDiferida,
       empalmarEnLaLista,
       cargarOperativosDelFormulario,
+      conLiberacion,
     ],
   );
 
@@ -1673,9 +1685,6 @@ const CuadroRegistroPage = () => {
    * devolverlo. Quien repone los campos es `cerrarEdicion`, por `enableReinitialize`.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  const { ejecutar: conLiberacion, modal: modalLiberacion } =
-    useConfirmarLiberacion();
-
   const guardarEdicion = useCallback(
     async (valores: ValoresOperativo) => {
       if (!enEdicion) return;
@@ -1786,6 +1795,24 @@ const CuadroRegistroPage = () => {
             personalOriginalRef.current = operativoAlDia.personal;
             empalmarEnLaLista(operativoAlDia);
           };
+          // Un turno que mueve la ventana de un operativo con transporte pide confirmar (2026-10-14).
+          // Con «No», se detiene aquí: lo ya aplicado queda y el cajón sigue abierto.
+          const turnoAplicado = async (
+            funcionarioId: number,
+            turno: { horaInicio: string; horaFin: string },
+          ): Promise<boolean> => {
+            const hecho = await conLiberacion((confirmarLiberacion) =>
+              OperativoService.actualizarTurnoPersonal(
+                actual.id,
+                funcionarioId,
+                turno,
+                confirmarLiberacion,
+              ),
+            );
+            if (hecho === null) return false;
+            aplicado(hecho);
+            return true;
+          };
 
           try {
             for (const baja of bajas) {
@@ -1802,22 +1829,18 @@ const CuadroRegistroPage = () => {
                   funcionarioId: alta.funcionarioId,
                 }),
               );
-              aplicado(
-                await OperativoService.actualizarTurnoPersonal(
-                  actual.id,
-                  alta.funcionarioId,
-                  { horaInicio: alta.horaInicio, horaFin: alta.horaFin },
-                ),
-              );
+              const conTurno = await turnoAplicado(alta.funcionarioId, {
+                horaInicio: alta.horaInicio,
+                horaFin: alta.horaFin,
+              });
+              if (!conTurno) return;
             }
             for (const turno of turnos) {
-              aplicado(
-                await OperativoService.actualizarTurnoPersonal(
-                  actual.id,
-                  turno.funcionarioId,
-                  { horaInicio: turno.horaInicio, horaFin: turno.horaFin },
-                ),
-              );
+              const conTurno = await turnoAplicado(turno.funcionarioId, {
+                horaInicio: turno.horaInicio,
+                horaFin: turno.horaFin,
+              });
+              if (!conTurno) return;
             }
             for (const conTramite of tramites) {
               aplicado(

@@ -24,6 +24,7 @@ import {
   filtrarOperativos,
   hayFiltrosActivos,
   paginar,
+  rangoPaginas,
   valorDeColumna,
 } from "./listadoOperativos.util";
 import type { Operativo } from "../interfaces/Operativo";
@@ -231,5 +232,26 @@ describe("columnas de P-01 (2026-10-13)", () => {
   it("Observaciones es la última columna de P-01 y no está en P-02", () => {
     expect(COLUMNAS_SESION.at(-1)).toBe("observaciones");
     expect(COLUMNAS_LISTADO).not.toContain("observaciones");
+  });
+});
+
+describe("rangoPaginas (paginador numerado, 2026-10-15)", () => {
+  it("hasta siete páginas, todas; sin registros, una", () => {
+    expect(rangoPaginas(1, 2)).toEqual([1, 2]);
+    expect(rangoPaginas(3, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(rangoPaginas(1, 0)).toEqual([1]);
+  });
+
+  it("con muchas, siempre siete casillas: primera, última, la actual con sus vecinas y la elipsis", () => {
+    expect(rangoPaginas(5, 12)).toEqual([1, "…", 4, 5, 6, "…", 12]);
+    expect(rangoPaginas(1, 12)).toEqual([1, 2, 3, 4, 5, "…", 12]);
+    expect(rangoPaginas(4, 12)).toEqual([1, 2, 3, 4, 5, "…", 12]);
+    expect(rangoPaginas(12, 12)).toEqual([1, "…", 8, 9, 10, 11, 12]);
+    expect(rangoPaginas(9, 12)).toEqual([1, "…", 8, 9, 10, 11, 12]);
+  });
+
+  it("una página fuera de rango se acota", () => {
+    expect(rangoPaginas(40, 12)).toEqual(rangoPaginas(12, 12));
+    expect(rangoPaginas(0, 12)).toEqual(rangoPaginas(1, 12));
   });
 });

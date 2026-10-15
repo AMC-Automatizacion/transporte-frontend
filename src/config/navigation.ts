@@ -37,6 +37,11 @@ export type NavigationItem = {
   divisorAntes?: boolean;
   /** Solo en grupos. Sus enlaces llevan `?fecha=` de la fecha de trabajo compartida de la DAF. */
   conFechaDaf?: boolean;
+  /**
+   * Solo en hijos de un grupo `conFechaDaf` (2026-10-15): su enlace NO lleva `?fecha=`. Es el
+   * maestro de «Flota y garajes», que no depende de ninguna jornada.
+   */
+  sinFechaDaf?: boolean;
 };
 
 /**
@@ -126,10 +131,11 @@ export const shellNavigationItems: NavigationItem[] = [
       },
       {
         id: "administracion-flota",
-        label: "Flota: vehículos, conductores y garajes",
+        label: "Flota y garajes",
         path: "administracion/flota",
         icon: "flota",
         divisorAntes: true,
+        sinFechaDaf: true,
         requiredPermissions: ["flota:administrar"],
       },
       {

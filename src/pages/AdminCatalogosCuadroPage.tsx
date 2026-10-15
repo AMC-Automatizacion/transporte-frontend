@@ -48,7 +48,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react";
 
 import AcordeonZonales, {
@@ -66,6 +65,7 @@ import TablaValoresCatalogo from "../components/catalogos/TablaValoresCatalogo.t
 import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import Iconos from "../components/common/Iconos.tsx";
 import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import Pestanas from "../components/common/Pestanas.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import type {
@@ -505,26 +505,6 @@ const AdminCatalogosCuadroPage = () => {
     [formulario, recargarFormularios],
   );
 
-  // ─── Pestañas ───
-  const refPestanas = useRef<Record<Pestana, HTMLButtonElement | null>>({
-    puntos: null,
-    tipos: null,
-    instituciones: null,
-  });
-  const alTeclearPestana = (evento: KeyboardEvent<HTMLButtonElement>) => {
-    const indice = PESTANAS.findIndex((p) => p.id === pestana);
-    let destino = -1;
-    if (evento.key === "ArrowRight") destino = (indice + 1) % PESTANAS.length;
-    else if (evento.key === "ArrowLeft") destino = (indice - 1 + PESTANAS.length) % PESTANAS.length;
-    else if (evento.key === "Home") destino = 0;
-    else if (evento.key === "End") destino = PESTANAS.length - 1;
-    if (destino < 0) return;
-    evento.preventDefault();
-    const id = PESTANAS[destino].id;
-    setPestana(id);
-    refPestanas.current[id]?.focus();
-  };
-
   const activos: Record<Pestana, number> = {
     puntos: puntos.filter(estaActivo).length,
     tipos: tiposControl.filter(estaActivo).length,
@@ -614,40 +594,17 @@ const AdminCatalogosCuadroPage = () => {
         aria-label="Catálogos del formulario"
         className="app-shell-surface flex flex-col gap-4 rounded-3xl border border-base-300 bg-base-100 px-4 pt-2 pb-4 shadow-[0_12px_32px_rgba(15,23,42,0.12)] md:px-6"
       >
-        <div
-          role="tablist"
-          aria-label="Catálogo"
-          className="tabs tabs-border"
-        >
-          {PESTANAS.map((p) => {
-            const elegida = p.id === pestana;
-            return (
-              <button
-                key={p.id}
-                ref={(nodo) => {
-                  refPestanas.current[p.id] = nodo;
-                }}
-                id={`pestana-${p.id}`}
-                type="button"
-                role="tab"
-                aria-selected={elegida}
-                aria-controls={`panel-${p.id}`}
-                tabIndex={elegida ? 0 : -1}
-                className={`tab gap-2 font-semibold ${elegida ? "tab-active" : ""}`}
-                onClick={() => setPestana(p.id)}
-                onKeyDown={alTeclearPestana}
-              >
-                {p.titulo}
-                <span
-                  className={`badge badge-sm ${elegida ? "badge-primary" : "badge-ghost"}`}
-                  aria-label={`${activos[p.id]} activos`}
-                >
-                  {activos[p.id]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <Pestanas
+          etiqueta="Catálogo"
+          pestanas={PESTANAS.map((p) => ({
+            id: p.id,
+            titulo: p.titulo,
+            cuenta: activos[p.id],
+            etiquetaCuenta: "activos",
+          }))}
+          activa={pestana}
+          onElegir={setPestana}
+        />
 
         <div
           id={`panel-${pestana}`}

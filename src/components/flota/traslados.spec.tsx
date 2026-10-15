@@ -154,6 +154,37 @@ describe("Traslados entre zonales", () => {
     );
   });
 
+  it("cobertura: cuántos pares usan todavía la regla general, en palabras y con distintivo", async () => {
+    vi.mocked(TrasladosService.obtener).mockResolvedValue({
+      zonales: [
+        { id: 1, nombre: "Calderón", sector: "NORTE" },
+        { id: 2, nombre: "Quitumbe", sector: "SUR" },
+      ],
+      pares: [{ zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 }],
+      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
+      cobertura: { posibles: 2, sinTiempo: 1 },
+    });
+    render(<AdminTrasladosPage />);
+
+    expect(await screen.findByTestId("cobertura-traslados")).toHaveTextContent(
+      "1 de 2 pares sin tiempo registrado: usan el tiempo por defecto (15/30/60 min).",
+    );
+    expect(screen.getByText("Pares sin tiempo: 1")).toHaveClass("badge-soft", "badge-warning");
+  });
+
+  it("con la matriz completa no hay aviso de cobertura", async () => {
+    vi.mocked(TrasladosService.obtener).mockResolvedValue({
+      zonales: [{ id: 1, nombre: "Calderón", sector: "NORTE" }],
+      pares: [],
+      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
+      cobertura: { posibles: 0, sinTiempo: 0 },
+    });
+    render(<AdminTrasladosPage />);
+
+    await screen.findByText(/misma zonal 15 min/);
+    expect(screen.queryByTestId("cobertura-traslados")).not.toBeInTheDocument();
+  });
+
   it("escala de color fija: ≤ 30 corto (verde), 31–60 medio (sin color), > 60 largo (rojo), con leyenda", async () => {
     const usuario = userEvent.setup();
     render(<AdminTrasladosPage />);

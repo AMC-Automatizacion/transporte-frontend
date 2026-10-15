@@ -21,6 +21,14 @@
  * Asignar va por `POST /transporte/tramos/asignar` (el mismo que reasigna un operativo ya cubierto);
  * quitar, por un `DELETE` por cada tramo con conductor. Propios medios y pedir priorización se
  * conservan como acciones secundarias. Es `MarcoModal`: foco atrapado, Escape y foco de vuelta.
+ *
+ * LA PLACA SE PUEDE CAMBIAR (sustitución de flota, 2026-10-15). Cada candidato asignable trae la
+ * placa que propone el servidor; «Cambiar vehículo» pide, SOLO para ese candidato,
+ * `POST /transporte/evaluar/vehiculos` y abre un desplegable con la flota del día evaluada para
+ * él: las placas que darían 409 van deshabilitadas con su motivo en la opción («— en taller»,
+ * «— ocupada por …»), las de aviso se eligen y el aviso se lee debajo. Se envía la elegida; «Sin
+ * vehículo» manda `null` y el mensaje lo dice («falta la placa»). La DAF sigue escribiendo solo
+ * conductor y placa (RN-40).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -29,6 +37,7 @@ import { useEffect, useState, type FC } from "react";
 import MarcoModal from "../../common/MarcoModal.tsx";
 import type {
   Candidato,
+  EvaluacionDeVehiculos,
   OperativoJornada,
   RespuestaCandidatos,
 } from "../../../interfaces/JornadaDaf.ts";
@@ -39,7 +48,12 @@ import {
   motivosDelServidor,
   presentarError,
 } from "../../../utils/errorApi.util.ts";
-import { franja, textoConductor } from "../../../utils/planificarDia.util.ts";
+import {
+  franja,
+  motivoPlacaNoElegible,
+  textoConductor,
+  textoOpcionVehiculo,
+} from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 
 type ModalCandidatosProps = {
@@ -81,6 +95,12 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
   /** El libre que se está por activar, y el motivo que exige la activación (horas extra). */
   const [activando, setActivando] = useState<number | null>(null);
   const [motivoActivacion, setMotivoActivacion] = useState("");
+  /** Las placas evaluadas por candidato: se piden solo al pulsar «Cambiar vehículo». */
+  const [placas, setPlacas] = useState<
+    Record<number, EvaluacionDeVehiculos | "cargando" | { error: string }>
+  >({});
+  /** La placa elegida por candidato, si cambió la propuesta (`null` = sin vehículo). */
+  const [elegidas, setElegidas] = useState<Record<number, number | null>>({});
 
   useEffect(() => {
     let vigente = true;
@@ -111,15 +131,37 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
     }
   };
 
+  /** La placa con la que se asigna: la elegida o, si no se cambió, la propuesta. */
+  const vehiculoDe = (candidato: Candidato): number | null =>
+    candidato.conductorId in elegidas ? elegidas[candidato.conductorId] : candidato.vehiculoId;
+
+  const cambiarVehiculo = (candidato: Candidato) => {
+    const id = candidato.conductorId;
+    setPlacas((antes) => ({ ...antes, [id]: "cargando" }));
+    PlanificacionService.evaluarVehiculos({
+      fecha,
+      operativoIds: [operativo.id],
+      conductorId: id,
+    })
+      .then((evaluacion) => setPlacas((antes) => ({ ...antes, [id]: evaluacion })))
+      .catch((fallo: unknown) =>
+        setPlacas((antes) => ({ ...antes, [id]: { error: presentarError(fallo).mensaje } })),
+      );
+  };
+
+  /** Sin placa, el mensaje dice que falta: el operativo sigue pendiente hasta tenerla. */
+  const sinPlaca = (candidato: Candidato): string =>
+    vehiculoDe(candidato) === null ? " sin vehículo: falta la placa" : "";
+
   const asignar = (candidato: Candidato) =>
     void ejecutar(async () => {
       await PlanificacionService.asignar({
         fecha,
         operativoIds: [operativo.id],
         conductorId: candidato.conductorId,
-        vehiculoId: candidato.vehiculoId,
+        vehiculoId: vehiculoDe(candidato),
       });
-      return `${operativo.identificador} asignado a ${candidato.nombre}.`;
+      return `${operativo.identificador} asignado a ${candidato.nombre}${sinPlaca(candidato)}.`;
     });
 
   /** Activar a un libre (horas extra, con su motivo) y asignarle el operativo. */
@@ -130,9 +172,9 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
         fecha,
         operativoIds: [operativo.id],
         conductorId: candidato.conductorId,
-        vehiculoId: candidato.vehiculoId,
+        vehiculoId: vehiculoDe(candidato),
       });
-      return `${candidato.nombre} queda activado (horas extra) y asignado a ${operativo.identificador}.`;
+      return `${candidato.nombre} queda activado (horas extra) y asignado a ${operativo.identificador}${sinPlaca(candidato)}.`;
     });
 
   const quitar = () =>
@@ -170,6 +212,89 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
   ]
     .filter(Boolean)
     .join(" · ");
+
+  /** «Cambiar vehículo» y, una vez pedidas, las placas del día evaluadas para ese candidato. */
+  const selectorVehiculo = (candidato: Candidato) => {
+    const puedeCambiar =
+      !candidato.actual &&
+      !soloLectura &&
+      (candidato.asignable || (candidato.categoria === "LIBRE_INACTIVO" && usarLibres));
+    if (!puedeCambiar) return null;
+    const estado = placas[candidato.conductorId];
+    if (estado === undefined) {
+      return (
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs self-start"
+          disabled={trabajando}
+          onClick={() => cambiarVehiculo(candidato)}
+          aria-label={`Cambiar vehículo de ${candidato.nombre}`}
+        >
+          Cambiar vehículo
+        </button>
+      );
+    }
+    if (estado === "cargando") {
+      return (
+        <span className="text-xs text-app-muted" role="status">
+          Buscando vehículos…
+        </span>
+      );
+    }
+    if ("error" in estado) {
+      return (
+        <span className="text-xs text-error" role="alert">
+          {estado.error}
+        </span>
+      );
+    }
+    const elegidoId = vehiculoDe(candidato);
+    const elegido = estado.vehiculos.find((v) => v.vehiculoId === elegidoId) ?? null;
+    const avisos = (elegido?.motivos ?? []).filter((m) => m.tipo === "AVISO");
+    const idSelect = `vehiculo-candidato-${candidato.conductorId}`;
+    return (
+      <div className="flex flex-col gap-1">
+        <label htmlFor={idSelect} className="text-xs text-app-label">
+          Vehículo de {candidato.nombre}
+        </label>
+        <select
+          id={idSelect}
+          className="select select-bordered select-sm w-full sm:w-80"
+          value={elegidoId === null ? "" : String(elegidoId)}
+          disabled={trabajando}
+          onChange={(evento) =>
+            setElegidas((antes) => ({
+              ...antes,
+              [candidato.conductorId]:
+                evento.target.value === "" ? null : Number(evento.target.value),
+            }))
+          }
+        >
+          <option value="">Sin vehículo (falta la placa)</option>
+          {estado.vehiculos.map((vehiculo) => (
+            <option
+              key={vehiculo.vehiculoId}
+              value={vehiculo.vehiculoId}
+              disabled={motivoPlacaNoElegible(vehiculo) !== null}
+            >
+              {textoOpcionVehiculo(vehiculo)}
+              {vehiculo.propuesto ? " · propuesta" : ""}
+            </option>
+          ))}
+        </select>
+        {elegidoId === null && (
+          <span className="text-xs text-app-muted">
+            ⚠ Sin vehículo: el operativo sigue pendiente hasta tener placa.
+          </span>
+        )}
+        {avisos.map((aviso) => (
+          <span key={aviso.codigo} className="text-xs text-app-muted">
+            ⚠ {aviso.mensaje}
+          </span>
+        ))}
+      </div>
+    );
+  };
 
   const boton = (candidato: Candidato) => {
     if (candidato.actual) {
@@ -316,6 +441,7 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
                       ⚠ {aviso}
                     </span>
                   ))}
+                  {selectorVehiculo(candidato)}
                 </div>
                 {boton(candidato)}
                 {activando === candidato.conductorId && (

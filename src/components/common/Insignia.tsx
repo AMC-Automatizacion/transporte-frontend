@@ -15,6 +15,14 @@
  * (2026-10-13: las etiquetas de comportamiento salían en azul sólido con `badge-info`) es azul
  * claro con texto azul oscuro a 11 px, con sus tokens claro/oscuro, también en el plugin.
  *
+ * La variante `error` (2026-10-14, «Flota y garajes»: «Matrícula vencida») es `badge-error`, con el
+ * mismo tratamiento tenue del plugin que las de éxito y aviso. Sin clases nuevas.
+ *
+ * La variante `avisoSuave` (2026-10-15, «Sin fechas», «Falta SOAT», «Falta matrícula») es
+ * `badge-soft badge-warning border-warning/40`: fondo ámbar muy tenue, borde ámbar suave y el texto
+ * ámbar oscuro del plugin (5,92:1 en claro, 10,56:1 en oscuro). Un dato que falta, no un estado
+ * neutro ni una alerta.
+ *
  * El texto es la señal (regla 6): el color acompaña. `title` es opcional, para ampliar lo que el
  * distintivo resume (p. ej. «N áreas» con la lista).
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -22,12 +30,14 @@
 
 import type { FC, ReactNode } from "react";
 
-export type VarianteInsignia = "exito" | "neutro" | "aviso" | "suave";
+export type VarianteInsignia = "exito" | "neutro" | "aviso" | "avisoSuave" | "error" | "suave";
 
 const CLASE_VARIANTE: Record<VarianteInsignia, string> = {
   exito: "badge-success badge-outline",
   neutro: "badge-ghost",
   aviso: "badge-warning",
+  avisoSuave: "badge-soft badge-warning border-warning/40",
+  error: "badge-error",
   suave: "app-insignia-suave",
 };
 

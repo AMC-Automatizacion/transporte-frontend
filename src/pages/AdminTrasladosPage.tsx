@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
+import Insignia from "../components/common/Insignia.tsx";
 import {
   TrasladosService,
   type MatrizTraslados,
@@ -40,6 +41,7 @@ import {
   LIMITE_CORTO_MIN,
   LIMITE_MEDIO_MIN,
   rangoTraslado,
+  textoCobertura,
 } from "../utils/traslados.util.ts";
 
 const SECTOR: Record<string, string> = {
@@ -211,6 +213,15 @@ const AdminTrasladosPage = () => {
                 ? "Cargando…"
                 : `${zonales.length} ${zonales.length === 1 ? "zonal" : "zonales"}`}
             </span>
+            {matriz?.cobertura && matriz.cobertura.sinTiempo > 0 && (
+              <Insignia
+                variante="avisoSuave"
+                className="whitespace-nowrap"
+                title={textoCobertura(matriz.cobertura, matriz.reglaGeneral)}
+              >
+                Pares sin tiempo: {matriz.cobertura.sinTiempo}
+              </Insignia>
+            )}
             {cambiados.length > 0 && (
               <span
                 className="badge badge-warning badge-sm whitespace-nowrap"
@@ -238,6 +249,12 @@ const AdminTrasladosPage = () => {
                 {matriz.reglaGeneral.otroSector} min.
               </span>
             </div>
+          )}
+
+          {matriz?.cobertura && matriz.cobertura.sinTiempo > 0 && (
+            <p className="text-xs text-app-muted" data-testid="cobertura-traslados">
+              {textoCobertura(matriz.cobertura, matriz.reglaGeneral)}
+            </p>
           )}
 
           {/* Una zonal sin sector cae siempre en «otro sector»: se dice, y dónde corregirlo. */}

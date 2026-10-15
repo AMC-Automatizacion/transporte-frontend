@@ -88,7 +88,9 @@ src/
                    listadoOperativos.util — texto de cada columna, filtrado y paginación
                    valoresOperativo.util — valores del formulario de operativo
                    ventanaCarga.util — «todavía no» frente a «ya no», solo para el aviso
-                   flota.util — lo que la DAF puede ofrecer de la flota (ver PV-33)
+                   flota.util — reglas puras de «Flota y garajes»: filtros, estado de
+                     documentos (espejo), placa, patrón, hoy en Quito (ver PV-33)
+                   formularioFlota.util — valores, validación y envío de sus tres cajones
                    banner.util — texto legible sobre el color del banner, y descarga
                    ordenes.util — sobre qué operativos se puede emitir, y por qué no
                    personal.util — nombres en español de los enumerados, y ausencias
@@ -172,7 +174,7 @@ src/
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
-| `/administracion/flota` | Conductores y vehículos | **Solo Administrador DAF** desde el 2026-09-01 |
+| `/administracion/flota` | **Flota y garajes** | **Solo Administrador DAF** desde el 2026-09-01. **Rediseñada el 2026-10-14**: ver la nota de abajo |
 | `/administracion/permisos` | Permisos por rol | Permiso `permisos:administrar` (hoy el Administrador general). Edita la matriz rol↔permiso sin desplegar (RBAC, 2026-09-16) |
 
 > **«Planificar el día» (P-03), rediseñada el 2026-10-08 como FLUJO GUIADO EN 4 PASOS.** Antes
@@ -191,6 +193,14 @@ src/
 > campos, destinos, P-14), los KPIs, «Por cubrir» con arrastrar y soltar, «Libres del día»,
 > «Capacidad confirmada», el modal de propuesta y «Antes de asignar». Contrato:
 > `transporte-backend/docs/CONTRATO-planificar-dia.md`.
+> **Sustitución de flota (2026-10-15).** En el diálogo de candidatos, «Cambiar vehículo» pide
+> `POST /transporte/evaluar/vehiculos` SOLO para ese candidato y abre un desplegable con la flota del
+> día: arranca en la placa propuesta, las que darían 409 van deshabilitadas con su motivo («— en
+> taller», «— ocupada por …»), las de aviso se eligen con el aviso debajo, y «Sin vehículo» envía
+> `null`. Asignar sin placa lo dice en el mensaje («sin vehículo: falta la placa») y en la línea de
+> tiempo (distintivo «Sin vehículo»; el operativo sigue PENDIENTE hasta tener placa). RN-40 intacta:
+> la placa es uno de los dos campos de la DAF. «Traslados entre zonales» dice cuántos pares usan aún la
+> regla general (`cobertura`). Contrato: `transporte-backend/docs/CONTRATO-sustitucion-flota.md`.
 
 > **«Personal y disponibilidad» (P-07), rediseñada el 2026-10-08.** Maestro con cabecera de una
 > fila y fija, 10 por página, filtro segmentado **Activos** (por omisión) | Inactivos | Todos y un
@@ -223,6 +233,38 @@ src/
 > cobertura. Contrato: `transporte-backend/docs/CONTRATO-zonal-por-formulario.md`.
 > Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
 > de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
+
+> **«Flota y garajes» (P-12), rediseñada el 2026-10-14.** Cuatro indicadores clicables
+> (`TarjetaIndicador`, de `GET /administracion/flota/resumen`: vehículos activos, documentos por
+> vencer con `DAF_DIAS_AVISO_VENCIMIENTO`, vehículos sin conductor habitual, conductores con datos
+> incompletos) que abren su pestaña con su filtro, visible como ficha que se quita. Tres pestañas
+> (`tabs tabs-border`) en lugar de tres tablas apiladas, con la pestaña y el filtro en la URL
+> (`?tab=vehiculos|conductores|garajes&filtro=documentos|sin-conductor|incompletos`); `?conductor=<id>`
+> sigue abriendo esa ficha. Barra común con Activos | De baja | Todos (Vigentes en garajes) **que
+> arranca en Activos**. Distintivos de `Insignia` (nueva variante `error`): documentos, «⚠ Sin
+> conductor habitual», «⚠ Sin vehículo», «⚠ Sin contrato», «⚠ Sin zonal: no se sugerirá»; patrón en
+> fichas de la paleta de «Turnos del mes» (`utils/paletaTurnos.util.ts`). Acciones con `AccionesFila`
+> (Editar + ⋮ con Dar de baja / Reactivar). Alta y edición en `DrawerVehiculo`, `DrawerConductor` y
+> `DrawerGaraje` (`ancho="formulario"`, pie con estado, errores tras intentar guardar, repetidos de
+> placa —sin guion—, cédula y nombre en vivo, `useDescartarCambios`); el patrón se arma con
+> `ConstructorPatron`. La placa AAA-999/AAA-9999 se exige solo al crear o cambiarla (D4). La baja
+> pregunta antes `impacto-baja`: con transporte asignado desde hoy no se ofrece (el servidor daría 409
+> `RECURSO_CON_ASIGNACION`), y la de un vehículo nombra a quienes quedan sin él (D3). Garajes: sin
+> combo de zonal ni alta en línea, y una sola baja (D2: «vigente» = activo y autorizado). La ficha que
+> abre «Planificar el día» sigue en `ModalConductor`, con los mismos campos (`CamposConductor`, D6).
+> Se retiraron `ModalVehiculo`, `PanelUbicaciones`, `esquemaConductor` y `esquemaVehiculo`. Contrato:
+> `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
+> **Ajustes del 2026-10-15:** placa NORMALIZADA (`normalizarPlaca`, espejo del servidor: `PMA3370`,
+> `pma-3370` y `PMA 3370` son `PMA-3370`) al guardar, buscar, comparar y mostrar; tope de kilometraje
+> `DAF_KM_MAXIMO` (`resumen.kmMaximo`) solo al crear o al cambiarlo; «Documentos por vencer» dice
+> «N sin fechas registradas» (`resumen.vehiculos.sinFechas`, borde ámbar suave si es lo único) y abre
+> `?filtro=alertas-documentos` (vencidos + por vencer + sin fechas; distintivo `avisoSuave`); bajo la
+> placa solo la descripción real (`descripcionVisible`: nada si repite el tipo); nombre de garaje tal
+> cual se escribe; pie gris / rojo / verde; segmentado como grupo con borde. **Paginado en el
+> navegador** con `Paginacion numerada ocultarSiUnaPagina` (10/25/50, `?page=&size=`, cada pestaña
+> recuerda su página, vuelve a la 1 al filtrar, va a la página de la fila guardada y retrocede si una
+> baja vacía la página). El menú ya no le pone `?fecha=` (`sinFechaDaf`) y la página la quita si llega.
+> **Ajustes finales del 2026-10-15:** acciones como botones visibles (`AccionesFila modo="botones"`: Editar · Dar de baja en rojo · Reactivar en verde) bajo el encabezado «Acciones»; Conductores con columna «Identificación» (cédula) y «Teléfono», y solo «Licencia X» bajo el nombre; paginador numerado a 32 px / 13 px; documentos `INCOMPLETO` («Falta SOAT», «Falta matrícula») y «Sin fechas» en ámbar suave (`avisoSuave` = `badge-soft badge-warning`), rojo solo lo vencido, y la tarjeta dice «N con fechas faltantes»; kilometraje inusual (`kmSospechoso`: sobre el tope o desde 500.000) con «Revisar».
 
 > **«Formularios del cuadro» (rediseño del 2026-10-13).** Tabla propia (`TablaFormularios`) con
 > buscador, Vigentes | Inactivos | Todos (arranca en Vigentes) y distintivos de `Insignia`; alta y

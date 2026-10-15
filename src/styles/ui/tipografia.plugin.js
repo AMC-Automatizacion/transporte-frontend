@@ -111,7 +111,12 @@ export default function tipografia({ addComponents }) {
       "--badge-fg":
         "color-mix(in srgb, var(--badge-color) 40%, var(--color-base-content))",
     },
-    ".badge-outline:is(.badge-success, .badge-warning, .badge-error), .badge-dash:is(.badge-success, .badge-warning, .badge-error)":
+    /*
+      `badge-soft` se sumó el 2026-10-15 («Sin fechas», «Falta SOAT» de la flota): daisyUI pinta el
+      texto con el color puro, y `warning` sobre su relleno tenue da 2,29:1 en claro. Con
+      `--badge-fg` queda en 5,92:1 en claro y 10,56:1 en oscuro.
+    */
+    ".badge-outline:is(.badge-success, .badge-warning, .badge-error), .badge-dash:is(.badge-success, .badge-warning, .badge-error), .badge-soft:is(.badge-success, .badge-warning, .badge-error)":
       {
         color: "var(--badge-fg)",
       },

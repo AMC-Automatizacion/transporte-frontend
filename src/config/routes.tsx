@@ -212,7 +212,7 @@ export const pantallas = [
   },
   {
     path: "administracion/flota",
-    titulo: "Conductores y vehículos",
+    titulo: "Flota y garajes",
     modulo: "M-33",
     permisos: ["flota:administrar"],
   },

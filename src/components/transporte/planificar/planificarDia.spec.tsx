@@ -60,6 +60,7 @@ vi.mock("../../../services/jornadaDaf.service.ts", () => ({
     vehiculos: vi.fn(),
     confirmarVehiculos: vi.fn(),
     emitir: vi.fn(),
+    huecos: vi.fn(),
   },
 }));
 
@@ -67,6 +68,7 @@ vi.mock("../../../services/planificacion.service.ts", () => ({
   PlanificacionService: {
     consultar: vi.fn(),
     asignar: vi.fn(),
+    evaluarVehiculos: vi.fn(),
     asignarTarea: vi.fn(),
     quitar: vi.fn(),
     activar: vi.fn(),
@@ -262,6 +264,7 @@ beforeEach(() => {
   vi.mocked(PlanificacionService.consultar).mockResolvedValue(PLAN);
   vi.mocked(TrasladosService.obtener).mockRejectedValue(new Error("sin permiso"));
   vi.mocked(JornadaDafService.simular).mockRejectedValue(new Error("423"));
+  vi.mocked(JornadaDafService.huecos).mockRejectedValue(new Error("sin huecos"));
 });
 
 // ─────────────────────────── Paso 1 ───────────────────────────
@@ -462,6 +465,7 @@ describe("Paso 2 · Asignar", () => {
       activados: [],
       compartidos: 0,
       compartidosOmitidos: [],
+      correlacionId: "c0ffee00-0000-4000-8000-000000000001",
     });
     const despues = resumen({ totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 } });
 
@@ -601,6 +605,68 @@ describe("Paso 2 · Asignar", () => {
   it("el pie dice cuántos quedan y solo deja continuar con al menos uno cubierto", () => {
     pasoAsignar(resumen());
     expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toBeDisabled();
+  });
+
+  it("la línea pinta las horas libres del servidor, y las de horas extra lo dicen en palabras", async () => {
+    vi.mocked(JornadaDafService.huecos).mockResolvedValue({
+      fecha: FECHA,
+      inicioJornada: "05:00",
+      minimoMin: 60,
+      zonalDestino: null,
+      conductores: [
+        {
+          conductorId: 10,
+          nombre: "ESCALERAS KEVIN",
+          turno: "DIA",
+          ventana: { inicio: 0, fin: 1440 },
+          ventanaTurno: { inicio: 60, fin: 780 },
+          huecos: [
+            {
+              horaInicio: "08:30",
+              horaFin: "14:30",
+              franja: { inicio: 210, fin: 570 },
+              brutoMin: 360,
+              utilMinimoMin: 300,
+              aprovechableMin: null,
+              desde: null,
+              hacia: null,
+              horasExtra: false,
+            },
+            {
+              horaInicio: "18:00",
+              horaFin: "20:00",
+              franja: { inicio: 780, fin: 900 },
+              brutoMin: 120,
+              utilMinimoMin: 105,
+              aprovechableMin: null,
+              desde: null,
+              hacia: null,
+              horasExtra: true,
+            },
+          ],
+        },
+      ],
+      vehiculos: [],
+    });
+
+    pasoAsignar(resumen());
+
+    const libres = await screen.findByRole("list", { name: "Horas libres de ESCALERAS KEVIN" });
+    expect(within(libres).getByText("Libre 08H30 a 14H30 (útil 5 h)")).toBeInTheDocument();
+    expect(
+      within(libres).getByText("Libre 18H00 a 20H00 (útil 1 h 45 min) · horas extra"),
+    ).toBeInTheDocument();
+    expect(JornadaDafService.huecos).toHaveBeenCalledWith(FECHA);
+    expect(screen.getAllByTestId("banda-hueco")).toHaveLength(2);
+    expect(screen.getByText(/Hora libre \(desde 60 min útiles/)).toBeInTheDocument();
+  });
+
+  it("si las horas libres no se pueden leer, la línea se dibuja igual, sin ellas", async () => {
+    pasoAsignar(resumen());
+
+    expect(await screen.findByTestId("fila-conductor-10")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /Horas libres de/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hora libre \(desde/)).not.toBeInTheDocument();
   });
 });
 
@@ -815,6 +881,196 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(7);
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(8);
     expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor.");
+  });
+
+  // ── Sustitución de flota (2026-10-15) ──
+  const PLACAS = {
+    conductorId: 10,
+    propuestoId: 100,
+    vehiculos: [
+      {
+        vehiculoId: 100,
+        placa: "PMA-7056",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: true,
+        estado: "OK" as const,
+        motivos: [],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 105,
+        placa: "PMA-7895",
+        descripcion: "Camioneta doble cabina",
+        tipo: "Camioneta",
+        asientos: 5,
+        propuesto: false,
+        estado: "AVISO" as const,
+        motivos: [
+          { codigo: "ARRANQUE_LEJOS", mensaje: "El vehículo amanece en otro sector.", tipo: "AVISO" as const },
+        ],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 106,
+        placa: "PMA-7058",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: false,
+        estado: "DURO" as const,
+        motivos: [
+          { codigo: "VEHICULO_EN_TALLER", mensaje: "El vehículo está en el taller ese día.", tipo: "DURO" as const },
+        ],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 107,
+        placa: "PMA-9212",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: false,
+        estado: "DURO" as const,
+        motivos: [
+          { codigo: "PLACA_OCUPADA", mensaje: "La placa PMA-9212 ya está con ZAMORA ANA de 09:00 a 11:00.", tipo: "DURO" as const },
+        ],
+        ocupadaPor: { conductorId: 8, nombre: "ZAMORA ANA", horaInicio: "09:00", horaFin: "11:00" },
+      },
+    ],
+  };
+
+  it("«Cambiar vehículo» pide las placas SOLO de ese candidato y el desplegable arranca en la propuesta", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    // Al abrir no se pide ninguna placa: una llamada por candidato solo si se pulsa.
+    expect(PlanificacionService.evaluarVehiculos).not.toHaveBeenCalled();
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.evaluarVehiculos).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+    });
+    const select = await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" });
+    expect(select).toHaveValue("100");
+  });
+
+  it("la placa en taller u ocupada va deshabilitada con su motivo; la de aviso se elige y su aviso se lee", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" });
+
+    expect(within(kevin).getByRole("option", { name: "PMA-7058 (4 asientos) — en taller" })).toBeDisabled();
+    expect(
+      within(kevin).getByRole("option", { name: "PMA-9212 (4 asientos) — ocupada por ZAMORA ANA 09H00–11H00" }),
+    ).toBeDisabled();
+    const conAviso = within(kevin).getByRole("option", { name: "PMA-7895 · Camioneta doble cabina (5 asientos)" });
+    expect(conAviso).toBeEnabled();
+
+    await usuario.selectOptions(within(kevin).getByRole("combobox"), "105");
+    expect(within(kevin).getByText("⚠ El vehículo amanece en otro sector.")).toBeInTheDocument();
+  });
+
+  it("asignar envía la placa elegida (RN-40: solo conductor y placa)", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await usuario.selectOptions(
+      await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" }),
+      "105",
+    );
+    // El único control de captura del diálogo es la placa (uno de los dos campos de la DAF).
+    expect(within(screen.getByRole("dialog")).getAllByRole("combobox")).toHaveLength(1);
+    await usuario.click(within(kevin).getByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+      vehiculoId: 105,
+    });
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 asignado a ESCALERAS KEVIN."),
+    );
+  });
+
+  it("«Sin vehículo» envía null y el mensaje dice que falta la placa", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await usuario.selectOptions(
+      await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" }),
+      "",
+    );
+    expect(
+      within(kevin).getByText("⚠ Sin vehículo: el operativo sigue pendiente hasta tener placa."),
+    ).toBeInTheDocument();
+    await usuario.click(within(kevin).getByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith(
+      expect.objectContaining({ conductorId: 10, vehiculoId: null }),
+    );
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 asignado a ESCALERAS KEVIN sin vehículo: falta la placa.",
+      ),
+    );
+  });
+
+  it("un candidato sin placa propuesta asigna sin vehículo y el mensaje lo dice", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      candidatos: [{ ...CANDIDATOS.candidatos[0], vehiculoId: null, placa: null }],
+    });
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    await usuario.click(await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 asignado a ESCALERAS KEVIN sin vehículo: falta la placa.",
+      ),
+    );
+  });
+
+  it("si la evaluación de placas falla, el mensaje del servidor se muestra tal cual", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 423, data: { codigo: "VENTANA_CARGA_CERRADA", mensaje: "La ventana de la DAF está cerrada." } },
+    });
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    expect(await within(kevin).findByRole("alert")).toBeInTheDocument();
   });
 
   it("propios medios se conserva como acción secundaria", async () => {

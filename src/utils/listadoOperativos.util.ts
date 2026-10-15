@@ -397,6 +397,25 @@ export const tituloDelRetiro = (operativo: Operativo): string =>
 export const MENSAJE_DEL_RETIRO =
   "Se quitará del cuadro y se liberará al personal asignado.";
 
+/** Una casilla del paginador numerado: una página (contada desde 1) o la elipsis. */
+export type CasillaPagina = number | "…";
+
+/**
+ * Las páginas que muestra el paginador numerado (2026-10-15, «Flota y garajes»), contadas desde 1.
+ * Hasta siete páginas, todas; con más, siempre siete casillas —la primera, la última, la actual
+ * con sus vecinas y la elipsis donde hay hueco—: `1 … 4 5 6 … 12`. Así los botones no saltan de
+ * sitio al avanzar.
+ */
+export const rangoPaginas = (actual: number, total: number): CasillaPagina[] => {
+  if (total <= 7) return Array.from({ length: Math.max(1, total) }, (_, i) => i + 1);
+  const pagina = Math.min(Math.max(1, actual), total);
+  if (pagina <= 4) return [1, 2, 3, 4, 5, "…", total];
+  if (pagina >= total - 3) {
+    return [1, "…", total - 4, total - 3, total - 2, total - 1, total];
+  }
+  return [1, "…", pagina - 1, pagina, pagina + 1, "…", total];
+};
+
 /**
  * Recorta la página pedida.
  *

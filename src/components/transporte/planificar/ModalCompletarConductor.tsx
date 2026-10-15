@@ -7,18 +7,22 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
- * NO ES UN FORMULARIO NUEVO (regla 2 de §9): monta el mismo `ModalConductor` de la flota (P-12),
- * con el mismo mapeo al servidor (`cambiosDeConductor`). Antes «Completar» llevaba a otra pantalla y
+ * NO ES UN FORMULARIO NUEVO (regla 2 de §9): monta `ModalConductor`, que pinta los mismos campos
+ * que el cajón de «Flota y garajes» (`CamposConductor`, D6), con el mismo mapeo al servidor
+ * (`cambiosDeConductor`). Antes «Completar» llevaba a otra pantalla y
  * se perdía el paso; ahora se corrige en un modal centrado, se guarda y el paso 1 se vuelve a leer.
  */
 
 import { useEffect, useState, type FC } from "react";
 
-import ModalConductor, { type ValoresConductor } from "../../flota/ModalConductor.tsx";
+import ModalConductor from "../../flota/ModalConductor.tsx";
 import type { Conductor, Vehiculo } from "../../../interfaces/Transporte.ts";
 import { FlotaService } from "../../../services/flota.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
-import { cambiosDeConductor } from "../../../utils/flota.util.ts";
+import {
+  cambiosDeConductor,
+  type ValoresConductor,
+} from "../../../utils/formularioFlota.util.ts";
 
 type ModalCompletarConductorProps = {
   conductorId: number;
@@ -93,7 +97,6 @@ const ModalCompletarConductor: FC<ModalCompletarConductorProps> = ({
 
   return (
     <ModalConductor
-      abierto
       conductor={conductor}
       vehiculos={vehiculos}
       guardando={guardando}

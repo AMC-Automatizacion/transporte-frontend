@@ -174,15 +174,20 @@ const retirarPersonal = async (
  * `PATCH /operativos/:id/personal/:funcionarioId`. Cambia el turno de una persona ya
  * asignada (RN-66). El servidor re-deriva la ventana del operativo y devuelve el operativo
  * con sus alertas al día. Las dos horas son obligatorias.
+ *
+ * Si el nuevo turno mueve la ventana de un operativo con transporte asignado, el servidor responde
+ * 409 `CAMBIO_CON_TRANSPORTE` (2026-10-14): se reenvía con `confirmarLiberacion` tras preguntar
+ * (`useConfirmarLiberacion`).
  */
 const actualizarTurnoPersonal = async (
   id: number,
   funcionarioId: number,
   turno: { horaInicio: string; horaFin: string },
+  confirmarLiberacion = false,
 ): Promise<Operativo> => {
   const { data } = await httpClient.patch<Operativo>(
     `/operativos/${id}/personal/${funcionarioId}`,
-    turno,
+    confirmarLiberacion ? { ...turno, confirmarLiberacion: true } : turno,
   );
   return data;
 };

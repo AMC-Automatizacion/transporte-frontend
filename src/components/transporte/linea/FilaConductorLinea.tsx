@@ -20,13 +20,24 @@
  * Posiciones con `left/width` en % (estilo en línea, como `VisorPdf`): es geometría calculada, no
  * estilo; los colores salen de las clases del tema. Banda azul clara = turno; azul = tramo asignado;
  * acento = macrooperativo; un conductor de libre lleva la banda con borde discontinuo.
+ *
+ * LAS HORAS LIBRES LAS DICE EL SERVIDOR (2026-10-14, `GET /transporte/huecos/:fecha`). Se dibujan
+ * como banda verde clara en la pista y, en palabras, bajo el nombre: «Libre 08H30 a 14H30 (útil
+ * 5 h)». Las de horas extra llevan además borde discontinuo y lo dicen en el texto (regla 6).
+ *
+ * SIN VEHÍCULO (2026-10-15). Un tramo asignado sin placa ocupa al conductor pero no completa el
+ * operativo (sigue PENDIENTE hasta tener placa). Se dice con el distintivo «Sin vehículo» junto al
+ * nombre —con los tramos en el `title`— y en el `title` de cada barra; el aviso del servidor
+ * (`SIN_VEHICULO`) va además como chip, igual que los demás. Las tareas de taller no cuentan: su
+ * vehículo es el de la tarea.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import type { FC } from "react";
 
 import Iconos from "../../common/Iconos.tsx";
-import type { AvisoCarril } from "../../../interfaces/JornadaDaf.ts";
+import Insignia from "../../common/Insignia.tsx";
+import type { AvisoCarril, HuecoLibre } from "../../../interfaces/JornadaDaf.ts";
 import type {
   ConductorPlanificado,
   FranjaLinea,
@@ -39,6 +50,7 @@ import {
   EJE_COMPLETO,
   porcentajeEnEje,
   posicion,
+  textoHueco,
   trasladosDe,
   type EjeLinea,
   type TablaTraslados,
@@ -53,6 +65,8 @@ type FilaConductorLineaProps = {
   placa: string | null;
   /** Avisos del carril (resumen de la jornada): van como chips bajo el nombre. */
   avisos: AvisoCarril[];
+  /** Horas libres del conductor, calculadas por el servidor. Sin ellas, no se dibujan. */
+  huecos?: HuecoLibre[];
   /** Operativos que piden vehículo exclusivo (macrooperativo): su barra lo dice. */
   exclusivos?: ReadonlySet<number>;
   inicioJornada: string;
@@ -80,6 +94,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
   tramos,
   placa,
   avisos,
+  huecos = [],
   exclusivos,
   inicioJornada,
   ventanaTurno,
@@ -99,6 +114,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
   const vinoDeNoche = (conductor.ultimoFinAyer ?? 0) > 0;
   const conParqueadero = conductor.parqueaderoAutorizado && conductor.actaVigente;
   const deLibre = conductor.turno === "LIBRE";
+  const sinVehiculo = tramos.filter((t) => t.tipo !== "TAREA" && t.vehiculoId === null);
 
   return (
     <li
@@ -116,6 +132,17 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             >
               <Iconos nombre="vinoDeNoche" /> Vino de noche
             </span>
+          )}
+          {sinVehiculo.length > 0 && (
+            <Insignia
+              variante="aviso"
+              className="whitespace-nowrap"
+              title={`Asignado sin vehículo: falta la placa (${sinVehiculo
+                .map((t) => `${t.identificador ?? "tramo"} ${t.horaInicio}–${t.horaFin}`)
+                .join(", ")}).`}
+            >
+              Sin vehículo
+            </Insignia>
           )}
           {conParqueadero && (
             <span
@@ -140,6 +167,20 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
                 title={aviso.mensaje}
               >
                 <span className="min-w-0 truncate">⚠ {aviso.mensaje}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {huecos.length > 0 && (
+          <ul className="flex flex-wrap gap-1" aria-label={`Horas libres de ${conductor.nombre}`}>
+            {huecos.map((hueco) => (
+              <li
+                key={`${hueco.franja.inicio}-${hueco.franja.fin}`}
+                className="badge badge-ghost badge-sm min-w-0 max-w-full"
+                title={textoHueco(hueco)}
+              >
+                <span className="min-w-0 truncate">{textoHueco(hueco)}</span>
               </li>
             ))}
           </ul>
@@ -198,6 +239,18 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             title={`Horario de turno · ${horaDeMinuto(ventanaTurno.inicio, inicioJornada)}–${horaDeMinuto(ventanaTurno.fin, inicioJornada)}`}
           />
         )}
+        {/* Banda verde clara: hora libre aprovechable; con borde discontinuo, en horas extra. */}
+        {huecos.map((hueco) => (
+          <div
+            key={`h-${hueco.franja.inicio}-${hueco.franja.fin}`}
+            className={`absolute inset-y-0 rounded-md bg-success/10 ${
+              hueco.horasExtra ? "border border-dashed border-base-300" : ""
+            }`}
+            style={posicion(hueco.franja, eje)}
+            title={textoHueco(hueco)}
+            data-testid="banda-hueco"
+          />
+        ))}
         {/* Límite del nombramiento: después de esta línea no se le asigna. */}
         {conductor.tipoContrato === "NOMBRAMIENTO" && ventanaNombramiento && (
           <div
@@ -247,7 +300,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               onClick={() => onTramo(tramo)}
               className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 text-left text-xs font-semibold ${clase}`}
               style={posicion(franja, eje)}
-              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : ""}${tramo.compartidoConTramoId ? " · carro compartido" : ""}`}
+              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId ? " · carro compartido" : ""}`}
             >
               {texto}
             </button>

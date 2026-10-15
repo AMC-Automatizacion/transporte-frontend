@@ -24,6 +24,7 @@ import type {
   ResultadoFinDelDia,
   ResultadoPriorizacion,
 } from "../interfaces/Planificacion";
+import type { EvaluacionDeVehiculos } from "../interfaces/JornadaDaf";
 import type { EstadoMantenimiento } from "../interfaces/Transporte";
 
 const consultar = async (fecha: string): Promise<Planificacion> => {
@@ -41,6 +42,23 @@ const asignar = async (datos: {
   vehiculoId: number | null;
 }): Promise<void> => {
   await httpClient.post("/transporte/tramos/asignar", datos);
+};
+
+/**
+ * Las placas del día evaluadas para un conductor y un bloque (sustitución de flota, 2026-10-15).
+ * No escribe: luego se asigna con `asignar` y la placa elegida.
+ */
+const evaluarVehiculos = async (datos: {
+  fecha: string;
+  operativoIds: number[];
+  tramoIds?: number[];
+  conductorId: number;
+}): Promise<EvaluacionDeVehiculos> => {
+  const { data } = await httpClient.post<EvaluacionDeVehiculos>(
+    "/transporte/evaluar/vehiculos",
+    datos,
+  );
+  return data;
 };
 
 const asignarTarea = async (
@@ -104,6 +122,8 @@ const confirmar = async (
         motivo: a.motivo,
       })),
       compartidos: propuesta.compartidos,
+      // Solo va a la traza de la confirmación (2026-10-14): qué estrategia la produjo.
+      estrategia: propuesta.estrategia,
     },
   );
   return data;
@@ -181,6 +201,7 @@ const cambiarEstadoMantenimiento = async (
 export const PlanificacionService = {
   consultar,
   asignar,
+  evaluarVehiculos,
   asignarTarea,
   quitar,
   activar,

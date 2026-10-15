@@ -4,7 +4,8 @@
  * Feature: Planificar el día (flujo guiado en 4 pasos)
  * Archivo: JornadaDaf.ts
  * Responsabilidad: Tipos del resumen de la jornada DAF, los candidatos por operativo, la simulación
- *                  de libres, los vehículos que salen y la emisión de hojas de ruta.
+ *                  de libres, los vehículos que salen, la emisión de hojas de ruta y las horas
+ *                  libres del día.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
@@ -182,6 +183,42 @@ export interface Candidato {
   asignable: boolean;
 }
 
+/**
+ * Sustitución de flota (2026-10-15). Espejo de `POST /transporte/evaluar/vehiculos`
+ * (`transporte-backend/docs/CONTRATO-sustitucion-flota.md`): cada placa activa del día evaluada
+ * para UN conductor y UN bloque. `DURO` = asignarla daría 409; se muestra deshabilitada con su
+ * motivo. El servidor la ordena: la propuesta primero, luego OK → AVISO → DURO.
+ */
+export interface MotivoVehiculo {
+  codigo: string;
+  mensaje: string;
+  tipo: "DURO" | "AVISO";
+}
+
+export interface VehiculoParaElBloque {
+  vehiculoId: number;
+  placa: string;
+  descripcion: string | null;
+  tipo: string | null;
+  asientos: number | null;
+  propuesto: boolean;
+  estado: "OK" | "AVISO" | "DURO";
+  motivos: MotivoVehiculo[];
+  ocupadaPor: {
+    conductorId: number | null;
+    nombre: string | null;
+    horaInicio: string;
+    horaFin: string;
+  } | null;
+}
+
+export interface EvaluacionDeVehiculos {
+  conductorId: number;
+  /** La placa que el diálogo ya proponía; `null` = ninguna. */
+  propuestoId: number | null;
+  vehiculos: VehiculoParaElBloque[];
+}
+
 export interface RespuestaCandidatos {
   operativo: {
     id: number;
@@ -219,4 +256,62 @@ export interface VehiculosJornada {
 export interface RespuestaEmision {
   emitidas: number;
   hojas: { conductorId: number; estado: "EMITIDA"; emitidaEn: string }[];
+}
+
+/**
+ * Horas libres (2026-10-14). Espejo de `transporte-backend/docs/CONTRATO-huecos-libres.md`: la
+ * ventana en la que un recurso puede trabajar, menos sus tramos ocupados. El servidor las calcula
+ * en cada consulta; aquí solo se dibujan.
+ */
+export interface LugarHueco {
+  zonalId: number | null;
+  sector: string | null;
+  sinSector?: boolean;
+}
+
+export interface HuecoLibre {
+  /** «HH:MM» del reloj; `horaFin` puede ser menor que `horaInicio` (cruza la medianoche). */
+  horaInicio: string;
+  horaFin: string;
+  /** Minutos desde `inicioJornada`: la misma escala de la línea de tiempo. */
+  franja: { inicio: number; fin: number };
+  brutoMin: number;
+  /** El mejor caso: descuenta el traslado mínimo por cada lado con tramo vecino. */
+  utilMinimoMin: number;
+  /** Solo si se pidió una zonal de destino. */
+  aprovechableMin: number | null;
+  desde: LugarHueco | null;
+  hacia: LugarHueco | null;
+  /** Fuera de la ventana de su turno. */
+  horasExtra: boolean;
+}
+
+export interface HuecosConductor {
+  conductorId: number;
+  nombre: string;
+  turno: TurnoConductor | null;
+  ventana: { inicio: number; fin: number } | null;
+  ventanaTurno: { inicio: number; fin: number } | null;
+  huecos: HuecoLibre[];
+}
+
+export interface RespuestaHuecos {
+  fecha: string;
+  inicioJornada: string;
+  /** `DAF_HUECO_MINIMO_MIN`: por debajo, el hueco no se muestra. */
+  minimoMin: number;
+  zonalDestino: { id: number; nombre: string; sector: string | null } | null;
+  conductores: HuecosConductor[];
+  vehiculos: {
+    vehiculoId: number;
+    placa: string;
+    enTaller: boolean;
+    huecos: HuecoLibre[];
+  }[];
+}
+
+export interface FiltrosHuecos {
+  conductorId?: number;
+  vehiculoId?: number;
+  zonalId?: number;
 }

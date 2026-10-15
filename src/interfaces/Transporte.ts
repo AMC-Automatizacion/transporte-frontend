@@ -93,8 +93,22 @@ export interface Conductor {
   nombreCompleto: string;
   telefono: string | null;
   licenciaTipo: string | null;
-  vehiculoHabitual: { id: number; placa: string } | null;
+  /**
+   * `descripcion` y `activo` llegan desde el 2026-10-14 (Flota y garajes): la tabla pone la
+   * descripción bajo la placa, y un habitual dado de baja cuenta como «Sin vehículo».
+   */
+  vehiculoHabitual: {
+    id: number;
+    placa: string;
+    descripcion?: string | null;
+    activo?: boolean;
+  } | null;
   activo: boolean;
+  /**
+   * Lo que le falta a la ficha (2026-10-14), calculado por el servidor y en este orden. Vacío =
+   * completo. Alimenta el indicador «Conductores con datos incompletos» y sus distintivos.
+   */
+  faltantes?: FaltanteConductor[];
   /**
    * Los tres del 2026-08-31. `null` significa **no consta**, y cada regla lo respeta: sin
    * contrato registrado, la que impide conducir de noche NO se aplica a ese conductor.
@@ -134,6 +148,36 @@ export interface UbicacionFlota {
    * se asocia a ninguno por decisión del negocio, y sus traslados usan la regla «otro sector».
    */
   zonal?: { id: number; nombre: string } | null;
+  /** `activo && garajeAutorizado` (2026-10-14): lo único que la pantalla llama «Vigente». */
+  vigente?: boolean;
+  /** Última vez que cada vehículo quedó aquí, de la más reciente a la más antigua. */
+  usos?: UsoDeGaraje[];
+}
+
+/** Lo que el servidor señala como faltante en la ficha de un conductor (2026-10-14). */
+export type FaltanteConductor =
+  | "VEHICULO_HABITUAL"
+  | "TIPO_CONTRATO"
+  | "PATRON_ROTACION";
+
+/** Un vehículo que quedó en un garaje, con la última fecha (AAAA-MM-DD). */
+export interface UsoDeGaraje {
+  vehiculoId: number;
+  placa: string;
+  ultimaFecha: string;
+}
+
+/**
+ * El estado de los documentos de un vehículo (2026-10-14): el MÁS CRÍTICO de matrícula y SOAT.
+ * Lo calcula el servidor con `DAF_DIAS_AVISO_VENCIMIENTO`; `dias` es negativo si venció.
+ * INCOMPLETO (2026-10-15): falta exactamente una fecha y `documento` dice cuál; si la otra está en
+ * alerta, gana la alerta (VENCIDO > POR_VENCER > INCOMPLETO > AL_DIA).
+ */
+export interface EstadoDocumentos {
+  estado: "VENCIDO" | "POR_VENCER" | "INCOMPLETO" | "AL_DIA" | "SIN_FECHAS";
+  documento: "MATRICULA" | "SOAT" | null;
+  vence: string | null;
+  dias: number | null;
 }
 
 export interface Vehiculo {
@@ -154,6 +198,8 @@ export interface Vehiculo {
    * `DAF_DIAS_AVISO_VENCIMIENTO`. El navegador ya no cuenta días contra un 30 fijo (regla 2).
    */
   alertasVencimiento?: AlertaVencimiento[];
+  /** El más crítico de los dos documentos (2026-10-14). Lo pinta la columna «Documentos». */
+  documentos?: EstadoDocumentos;
 }
 
 /** Un documento del vehículo vencido o por vencer. `vence` es AAAA-MM-DD (regla 12). */

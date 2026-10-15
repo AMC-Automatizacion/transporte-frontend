@@ -3,86 +3,40 @@
  * Módulo: Cuadro de Colores
  * Feature: Administración de flota
  * Archivo: ModalConductor.tsx
- * Responsabilidad: Dar de alta o editar un conductor del maestro.
+ * Responsabilidad: La ficha de un conductor en un modal, para completarla sin salir de
+ *                  «Planificar el día».
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-20
  *
- * LA CÉDULA NO SE EDITA. Es la llave natural del conductor —lleva índice único— y
- * cambiarla no sería corregir este registro, sería crear otro. Al editar se muestra como
- * `badge badge-ghost badge-sm`, no como campo deshabilitado: regla 5 de CLAUDE.md, los
- * campos calculados no son campos. Mismo criterio que el correo en P-11.
- *
  * ═══════════════════════════════════════════════════════════════════════════════
- * EL VEHÍCULO HABITUAL IMPORTA MÁS DE LO QUE PARECE, y por eso lleva su explicación al
- * lado en vez de en un manual que nadie abre.
+ * DESDE EL 2026-10-14 SOLO LO USA «PLANIFICAR EL DÍA» (D6). «Flota y garajes» edita en un cajón
+ * (`DrawerConductor`); los dos montan los MISMOS campos (`CamposConductor`) con las mismas reglas
+ * (`formularioFlota.util.ts`), así que no hay dos fichas que se separen.
  *
- * De él sale la placa que P-03 propone al elegir al conductor (RF-032). Pero además es
- * **la única vía por la que la DAF llega a conocer un vehículo**: su desplegable se compone
- * con los habituales de los conductores disponibles, así que un vehículo que no sea
- * habitual de nadie no se puede asignar (PV-33). Dejarlo vacío no da ningún error hoy y
- * aparece el día del operativo.
- *
- * SE PUEDE CAMBIAR PERO NO QUITAR: el contrato del servidor declara `vehiculoHabitualId`
- * como entero y rechaza nulo. Es una limitación heredada, no una decisión de esta
- * pantalla, y se dice donde se nota.
+ * LO QUE FALTA SE SEÑALA (2026-10-06). Abierto para un conductor activo al que le falta sector,
+ * contrato o acta de parqueadero vigente (`faltantesDeConductor`, espejo del paso 1), esos campos
+ * llevan borde de error, el texto «Falta este dato» (regla 6) y el foco va al primero. Es una
+ * SEÑAL, no una validación: se puede guardar sin completarlos. Se apaga en cuanto el campo cambia
+ * de su valor original.
  * ═══════════════════════════════════════════════════════════════════════════════
- *
- * LO QUE FALTA SE SEÑALA (2026-10-06). Un conductor activo «⚠ Incompleto» (sector, contrato o acta
- * de parqueadero vigente, `faltantesDeConductor`) abre su edición con esos campos en borde de error,
- * el texto «Falta este dato» (regla 6) y el foco en el primero. Es una SEÑAL, no una validación: los
- * datos siguen siendo opcionales y se puede guardar sin completarlos. Se apaga en cuanto el campo
- * cambia de su valor original.
  */
 
-import { Field, Form, Formik } from "formik";
-import { useEffect, type FC } from "react";
+import { useEffect, useId, useMemo, useState, type FC } from "react";
 
+import CamposConductor from "./CamposConductor.tsx";
 import MarcoModal from "../common/MarcoModal.tsx";
-
-import {
-  DateTextInput,
-  PhoneInput,
-  SelectInput,
-  TextInput,
-} from "../forms/FormikField.tsx";
-import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
-import { esquemaConductor } from "../../config/validationSchemas.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
 import { faltantesDeConductor } from "../../utils/flota.util.ts";
+import {
+  erroresConductor,
+  pendientesConductor,
+  valoresConductor,
+  type ValoresConductor,
+} from "../../utils/formularioFlota.util.ts";
 
-/**
- * Lo que el formulario maneja. `vehiculoHabitualId` viaja como **texto** porque un
- * `<select>` de HTML solo tiene cadenas; la pantalla lo convierte antes de enviarlo.
- */
-export type ValoresConductor = {
-  cedula: string;
-  nombreCompleto: string;
-  telefono: string;
-  licenciaTipo: string;
-  vehiculoHabitualId: string;
-  /**
-   * Los tres del 2026-08-31. La cadena vacía significa «no consta».
-   *
-   * Se tipan con la unión y no con `string` para que `valores.sector || undefined`
-   * estreche solo, sin un `as`: el compilador es quien garantiza que al servidor no le
-   * llegue un valor que su enumerado no admite.
-   */
-  sector: "" | "NORTE" | "SUR" | "CENTRO" | "VALLE";
-  parqueaderoAutorizado: boolean;
-  tipoContrato: "" | "NOMBRAMIENTO" | "OCASIONAL";
-  /** Acta de parqueadero (Art. 8, 2026-10-06): obligatoria si hay parqueadero autorizado. */
-  actaParqueaderoNumero: string;
-  actaParqueaderoDesde: string;
-  actaParqueaderoHasta: string;
-  /** Patrón de rotación (2026-10-06): «DDDDDLL». Vacío, sin patrón. No cuenta para «Incompleto». */
-  patronRotacion: string;
-};
-
-/** Los campos del formulario que señala cada dato faltante, en el orden en que se enfocan. */
-const camposFaltantes = (
-  conductor: Conductor | null,
-): (keyof ValoresConductor)[] => {
-  if (!conductor?.activo) return [];
+/** Los campos que señala cada dato faltante, en el orden en que se enfocan. */
+const camposFaltantes = (conductor: Conductor): (keyof ValoresConductor)[] => {
+  if (!conductor.activo) return [];
   const faltan = faltantesDeConductor(conductor);
   const campos: (keyof ValoresConductor)[] = [];
   if (faltan.includes("sector")) campos.push("sector");
@@ -93,24 +47,8 @@ const camposFaltantes = (
   return campos;
 };
 
-/** Lleva el foco al primer campo faltante al abrir. Tras el foco del marco, que corre después. */
-const EnfocarFaltante: FC<{ campo: string | undefined }> = ({ campo }) => {
-  useEffect(() => {
-    if (!campo) return;
-    const temporizador = window.setTimeout(() => {
-      document.getElementById(campo)?.focus();
-    }, 0);
-    return () => window.clearTimeout(temporizador);
-  }, [campo]);
-  return null;
-};
-
-const AVISO_FALTA = "Falta este dato";
-
 type ModalConductorProps = {
-  abierto: boolean;
-  /** Con conductor se edita; sin él se da de alta. */
-  conductor: Conductor | null;
+  conductor: Conductor;
   /** Vehículos del maestro. Solo se ofrecen los activos. */
   vehiculos: Vehiculo[];
   guardando: boolean;
@@ -121,7 +59,6 @@ type ModalConductorProps = {
 };
 
 const ModalConductor: FC<ModalConductorProps> = ({
-  abierto,
   conductor,
   vehiculos,
   guardando,
@@ -129,322 +66,105 @@ const ModalConductor: FC<ModalConductorProps> = ({
   onGuardar,
   onCancelar,
 }) => {
-  if (!abierto) return null;
+  const idBase = useId();
+  const iniciales = useMemo(() => valoresConductor(conductor), [conductor]);
+  const [valores, setValores] = useState<ValoresConductor>(iniciales);
+  const [intentado, setIntentado] = useState(false);
+  const faltantes = useMemo(() => camposFaltantes(conductor), [conductor]);
 
-  const esAlta = conductor === null;
+  const errores = erroresConductor(valores, conductor, []);
+  const pendientes = pendientesConductor(errores);
 
-  // Un vehículo dado de baja no se ofrece: asignarlo dejaría al conductor con una placa
-  // que la DAF nunca verá, porque su desplegable solo mira los vehículos vigentes.
-  const disponibles = vehiculos.filter((vehiculo) => vehiculo.activo);
+  // El foco al primer faltante, después del foco inicial del marco.
+  const primero = faltantes[0];
+  useEffect(() => {
+    if (!primero) return;
+    const espera = window.setTimeout(() => {
+      document.getElementById(`${idBase}-${primero}`)?.focus();
+    }, 0);
+    return () => window.clearTimeout(espera);
+  }, [idBase, primero]);
 
-  const iniciales: ValoresConductor = {
-    cedula: conductor?.cedula ?? "",
-    nombreCompleto: conductor?.nombreCompleto ?? "",
-    telefono: conductor?.telefono ?? "",
-    licenciaTipo: conductor?.licenciaTipo ?? "",
-    vehiculoHabitualId: conductor?.vehiculoHabitual
-      ? String(conductor.vehiculoHabitual.id)
-      : "",
-    sector: conductor?.sector ?? "",
-    parqueaderoAutorizado: conductor?.parqueaderoAutorizado ?? false,
-    tipoContrato: conductor?.tipoContrato ?? "",
-    actaParqueaderoNumero: conductor?.actaParqueaderoNumero ?? "",
-    actaParqueaderoDesde: conductor?.actaParqueaderoDesde ?? "",
-    actaParqueaderoHasta: conductor?.actaParqueaderoHasta ?? "",
-    patronRotacion: conductor?.patronRotacion ?? "",
+  const cambiar = <K extends keyof ValoresConductor>(campo: K, valor: ValoresConductor[K]) =>
+    setValores((antes) => ({ ...antes, [campo]: valor }));
+
+  const guardar = () => {
+    setIntentado(true);
+    if (pendientes.length > 0 || guardando) return;
+    onGuardar(valores);
   };
 
-  const faltantes = camposFaltantes(conductor);
+  const titulo = `Editar a ${conductor.nombreCompleto}`;
 
   return (
     <MarcoModal
-      abierto={abierto}
-      etiqueta={esAlta ? "Nuevo conductor" : `Editar a ${conductor.nombreCompleto}`}
+      abierto
+      etiqueta={titulo}
       ancho="2xl"
       onCerrar={guardando ? undefined : onCancelar}
     >
-        <h3 className="mb-1 text-lg font-semibold">
-          {esAlta ? "Nuevo conductor" : `Editar a ${conductor.nombreCompleto}`}
-        </h3>
-        <p className="mb-4 text-xs text-app-muted">
-          Los conductores no son funcionarios del cuadro: viven en su propio
-          maestro y solo la DAF los asigna, en P-03.
-        </p>
+      <h3 className="mb-1 text-lg font-semibold">{titulo}</h3>
+      <p className="mb-4 text-xs text-app-muted">
+        La misma ficha de «Flota y garajes». Lo que se guarde aquí vale para toda la flota.
+      </p>
 
-        {aviso && (
-          <div
-            className="alert alert-error mb-4"
-            role="alert"
-          >
-            <span>{aviso}</span>
-          </div>
-        )}
-
-        {/* Sin vehículos activos no hay nada que elegir, y conviene decir por qué antes
-            de que alguien busque el desplegable vacío. */}
-        {disponibles.length === 0 && (
-          <div
-            className="alert alert-warning mb-4"
-            role="alert"
-          >
-            <span className="text-xs">
-              No hay ningún vehículo activo en el maestro. Puede dar de alta al
-              conductor igualmente, pero la DAF no podrá proponerle placa hasta
-              que registre un vehículo y se lo asigne aquí.
-            </span>
-          </div>
-        )}
-
-        <Formik<ValoresConductor>
-          initialValues={iniciales}
-          enableReinitialize
-          validationSchema={esquemaConductor}
-          onSubmit={onGuardar}
+      {aviso && (
+        <div
+          className="alert alert-error mb-4"
+          role="alert"
         >
-          {({ values }) => {
-          // Señalado mientras siga con su valor original (no se ha corregido).
-          const falta = (campo: keyof ValoresConductor): boolean =>
-            faltantes.includes(campo) && values[campo] === iniciales[campo];
-          const pista = (campo: keyof ValoresConductor) =>
-            falta(campo) ? (
-              <span className="text-xs font-medium text-error">{AVISO_FALTA}</span>
-            ) : null;
-          return (
-          <Form className="flex flex-col gap-3">
-            <EnfocarPrimerError />
-            <EnfocarFaltante campo={faltantes[0]} />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {esAlta ? (
-                <Field
-                  name="cedula"
-                  component={TextInput}
-                  label="Cédula"
-                  required
-                  placeholder="1712345678"
-                />
-              ) : (
-                <div className="form-control w-full">
-                  <label className="label">
-                    <span className="label-text">Cédula</span>
-                  </label>
-                  {/* Llave natural del conductor: no se edita. */}
-                  <span className="badge badge-ghost badge-sm w-fit font-mono">
-                    {conductor.cedula}
-                  </span>
-                </div>
-              )}
+          <span>{aviso}</span>
+        </div>
+      )}
 
-              <Field
-                name="telefono"
-                component={PhoneInput}
-                label="Teléfono"
-                placeholder="0999999999"
+      <CamposConductor
+        idBase={idBase}
+        valores={valores}
+        cambiar={cambiar}
+        errorDe={(campo) => (intentado ? (errores[campo] ?? null) : null)}
+        esAlta={false}
+        teniaVehiculo={Boolean(conductor.vehiculoHabitual)}
+        vehiculos={vehiculos}
+        senalado={(campo) => faltantes.includes(campo) && valores[campo] === iniciales[campo]}
+      />
+
+      {intentado && pendientes.length > 0 && (
+        <p
+          className="mt-3 text-sm text-error"
+          role="status"
+        >
+          Falta: {pendientes.join(", ")}
+        </p>
+      )}
+
+      <div className="mt-4 flex justify-end gap-2">
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onCancelar}
+          disabled={guardando}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={guardar}
+          disabled={guardando}
+        >
+          {guardando ? (
+            <>
+              <span
+                className="loading loading-spinner loading-sm"
+                aria-hidden="true"
               />
-              <Field
-                name="nombreCompleto"
-                component={TextInput}
-                label="Nombre completo"
-                required
-                placeholder="Apellidos Nombres"
-              />
-              <Field
-                name="licenciaTipo"
-                component={TextInput}
-                label="Tipo de licencia"
-                placeholder="C"
-              />
-
-              <div className="flex flex-col sm:col-span-2">
-                <Field
-                  name="vehiculoHabitualId"
-                  component={SelectInput}
-                  label="Vehículo habitual"
-                  options={[
-                    { value: "", label: "Sin asignar" },
-                    ...disponibles.map((vehiculo) => ({
-                      value: String(vehiculo.id),
-                      label: vehiculo.descripcion
-                        ? `${vehiculo.placa} · ${vehiculo.descripcion}`
-                        : vehiculo.placa,
-                    })),
-                  ]}
-                />
-                <span className="text-xs text-app-muted">
-                  De aquí sale la placa que la DAF propone al elegir a este
-                  conductor, y es la única vía por la que llega a conocer un
-                  vehículo: uno que no sea habitual de nadie no podrá asignarlo.
-                  {!esAlta && conductor.vehiculoHabitual && (
-                    <>
-                      {" "}
-                      <strong>
-                        Puede cambiarlo por otro, pero no dejarlo sin asignar.
-                      </strong>
-                    </>
-                  )}
-                </span>
-              </div>
-
-              {/*
-                ═══════════════════════════════════════════════════════════════
-                LOS TRES DEL 2026-08-31, del levantamiento con la DAF.
-
-                Son los datos que hoy deciden la asignación y viven en la memoria de una
-                sola persona. Es el riesgo de continuidad que el análisis señaló: quien
-                consolidaba el cuadro renunció durante el levantamiento, sin traspaso.
-
-                LOS TRES SON OPCIONALES. La flota se carga a mano y exigirlos de golpe
-                impediría dar de alta a un conductor del que solo se sabe cédula y nombre.
-                Cada regla comprueba primero si el dato consta.
-                ═══════════════════════════════════════════════════════════════
-              */}
-              <div className="flex flex-col">
-                <Field
-                  name="sector"
-                  component={SelectInput}
-                  label="Sector donde vive"
-                  className={falta("sector") ? "select-error" : ""}
-                  options={[
-                    { value: "", label: "Sin registrar" },
-                    { value: "NORTE", label: "Norte" },
-                    { value: "SUR", label: "Sur" },
-                    { value: "CENTRO", label: "Centro" },
-                    { value: "VALLE", label: "Valle" },
-                  ]}
-                />
-                {pista("sector")}
-              </div>
-
-              <div className="flex flex-col">
-                <Field
-                  name="tipoContrato"
-                  component={SelectInput}
-                  label="Tipo de contrato"
-                  className={falta("tipoContrato") ? "select-error" : ""}
-                  options={[
-                    { value: "", label: "Sin registrar" },
-                    { value: "NOMBRAMIENTO", label: "Nombramiento" },
-                    { value: "OCASIONAL", label: "Ocasional (contrato)" },
-                  ]}
-                />
-                {pista("tipoContrato")}
-              </div>
-
-              {/*
-                PATRÓN DE ROTACIÓN (versión consolidada, 2026-10-06). Lo sigue «Generar propuesta del
-                mes». Opcional y NO cuenta para «Incompleto».
-              */}
-              <div className="flex flex-col sm:col-span-2">
-                <Field
-                  name="patronRotacion"
-                  component={TextInput}
-                  label="Patrón de rotación"
-                  placeholder="DDDDDLL"
-                />
-                <span className="text-xs text-app-muted">
-                  De 2 a 14 letras que se repiten: D día, N noche, E ECU noche, L
-                  libre, A administrativo. La propuesta del mes lo sigue.
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:col-span-2">
-                <label className="label cursor-pointer justify-start gap-3">
-                  <Field
-                    type="checkbox"
-                    name="parqueaderoAutorizado"
-                    className="checkbox checkbox-sm"
-                  />
-                  <span className="label-text">
-                    Tiene parqueadero autorizado
-                  </span>
-                </label>
-                <span className="text-xs text-app-muted">
-                  Quien lo tiene puede llevarse el vehículo a casa al terminar la
-                  jornada, y al día siguiente le corresponde el mismo. Sin él, el
-                  vehículo debe quedar en una zonal.
-                </span>
-              </div>
-
-              {/*
-                ACTA DE PARQUEADERO (Art. 8, 2026-10-06). Solo con parqueadero autorizado, y
-                entonces OBLIGATORIA: sin acta vigente ese día, la guarda en DOMICILIO se rechaza.
-              */}
-              {values.parqueaderoAutorizado && (
-                <>
-                  <div className="flex flex-col">
-                    <Field
-                      name="actaParqueaderoNumero"
-                      component={TextInput}
-                      label="Número de acta de parqueadero"
-                      required
-                      placeholder="ACTA-2026-001"
-                      className={falta("actaParqueaderoNumero") ? "input-error" : ""}
-                    />
-                    {pista("actaParqueaderoNumero")}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col">
-                      <Field
-                        name="actaParqueaderoDesde"
-                        component={DateTextInput}
-                        label="Acta vigente desde"
-                        required
-                        className={falta("actaParqueaderoDesde") ? "input-error" : ""}
-                      />
-                      {pista("actaParqueaderoDesde")}
-                    </div>
-                    <div className="flex flex-col">
-                      <Field
-                        name="actaParqueaderoHasta"
-                        component={DateTextInput}
-                        label="Acta vigente hasta"
-                        required
-                        className={falta("actaParqueaderoHasta") ? "input-error" : ""}
-                      />
-                      {pista("actaParqueaderoHasta")}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Regla 6: el efecto de un dato ausente se escribe, no se deduce. */}
-            <p className="text-xs text-app-muted">
-              Sin tipo de contrato registrado, la regla que impide conducir de
-              noche a quien es de nombramiento <strong>no se aplica</strong> a
-              este conductor.
-            </p>
-
-            <div className="mt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={onCancelar}
-                disabled={guardando}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={guardando}
-              >
-                {guardando ? (
-                  <>
-                    <span
-                      className="loading loading-spinner loading-sm"
-                      aria-hidden="true"
-                    />
-                    Guardando…
-                  </>
-                ) : (
-                  "Guardar"
-                )}
-              </button>
-            </div>
-          </Form>
-          );
-          }}
-        </Formik>
+              Guardando…
+            </>
+          ) : (
+            "Guardar"
+          )}
+        </button>
+      </div>
     </MarcoModal>
   );
 };

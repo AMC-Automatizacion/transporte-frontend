@@ -23,7 +23,9 @@ import type {
   Paso,
   ResumenJornadaDaf,
   SugerenciaGuarda,
+  VehiculoParaElBloque,
 } from "../interfaces/JornadaDaf.ts";
+import { descripcionVisible } from "./flota.util.ts";
 import { comoHoraInstitucional } from "./horario.util.ts";
 import { NOMBRE_TURNO } from "./lineaTiempo.util.ts";
 import { normalizar } from "./texto.util.ts";
@@ -192,3 +194,34 @@ export const faltaActa = (guarda: GuardaEnBorrador): boolean =>
 /** Lo que el paso 3 deja guardar: todo vehículo con destino y, si es parqueadero, con acta. */
 export const guardasCompletas = (guardas: readonly GuardaEnBorrador[]): boolean =>
   guardas.every((g) => g.destino !== "" && !faltaActa(g));
+
+// ─────────────────────────── Sustitución de flota (2026-10-15) ───────────────────────────
+
+/**
+ * Por qué una placa NO se puede elegir, en pocas palabras para la opción del desplegable: «en
+ * taller», «ocupada por ZAMORA ANA 09H00–11H00». Si el motivo no es de la placa, la frase del
+ * servidor tal cual (regla 7). `null` si se puede elegir.
+ */
+export const motivoPlacaNoElegible = (vehiculo: VehiculoParaElBloque): string | null => {
+  if (vehiculo.estado !== "DURO") return null;
+  if (vehiculo.ocupadaPor) {
+    const quien = vehiculo.ocupadaPor.nombre ?? "otro conductor";
+    return `ocupada por ${quien} ${franja(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
+  }
+  const duros = vehiculo.motivos.filter((m) => m.tipo === "DURO");
+  if (duros.some((m) => m.codigo === "VEHICULO_EN_TALLER")) return "en taller";
+  return duros[0]?.mensaje ?? "no disponible";
+};
+
+/** «PMA-3370 · Camioneta doble cabina (4 asientos)», y « — en taller» si no se puede elegir. */
+export const textoOpcionVehiculo = (vehiculo: VehiculoParaElBloque): string => {
+  const descripcion = descripcionVisible(vehiculo);
+  const asientos =
+    vehiculo.asientos === null
+      ? ""
+      : ` (${vehiculo.asientos} ${vehiculo.asientos === 1 ? "asiento" : "asientos"})`;
+  const motivo = motivoPlacaNoElegible(vehiculo);
+  return `${vehiculo.placa}${descripcion ? ` · ${descripcion}` : ""}${asientos}${
+    motivo ? ` — ${motivo}` : ""
+  }`;
+};

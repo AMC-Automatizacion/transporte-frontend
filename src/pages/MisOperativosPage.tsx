@@ -732,6 +732,24 @@ const MisOperativosPage = () => {
             personalOriginalRef.current = operativoAlDia.personal;
             empalmarEnLaLista(operativoAlDia);
           };
+          // Un turno que mueve la ventana de un operativo con transporte pide confirmar (2026-10-14).
+          // Con «No», se detiene aquí: lo ya aplicado queda y el cajón sigue abierto.
+          const turnoAplicado = async (
+            funcionarioId: number,
+            turno: { horaInicio: string; horaFin: string },
+          ): Promise<boolean> => {
+            const hecho = await conLiberacion((confirmarLiberacion) =>
+              OperativoService.actualizarTurnoPersonal(
+                actual.id,
+                funcionarioId,
+                turno,
+                confirmarLiberacion,
+              ),
+            );
+            if (hecho === null) return false;
+            aplicado(hecho);
+            return true;
+          };
 
           try {
             for (const baja of bajas) {
@@ -748,22 +766,18 @@ const MisOperativosPage = () => {
                   funcionarioId: alta.funcionarioId,
                 }),
               );
-              aplicado(
-                await OperativoService.actualizarTurnoPersonal(
-                  actual.id,
-                  alta.funcionarioId,
-                  { horaInicio: alta.horaInicio, horaFin: alta.horaFin },
-                ),
-              );
+              const conTurno = await turnoAplicado(alta.funcionarioId, {
+                horaInicio: alta.horaInicio,
+                horaFin: alta.horaFin,
+              });
+              if (!conTurno) return;
             }
             for (const turno of turnos) {
-              aplicado(
-                await OperativoService.actualizarTurnoPersonal(
-                  actual.id,
-                  turno.funcionarioId,
-                  { horaInicio: turno.horaInicio, horaFin: turno.horaFin },
-                ),
-              );
+              const conTurno = await turnoAplicado(turno.funcionarioId, {
+                horaInicio: turno.horaInicio,
+                horaFin: turno.horaFin,
+              });
+              if (!conTurno) return;
             }
             for (const conTramite of tramites) {
               aplicado(
@@ -1149,18 +1163,28 @@ const MisOperativosPage = () => {
       }
 
       try {
-        const actualizado = await OperativoService.actualizarTurnoPersonal(
-          editando.id,
-          funcionarioId,
-          { horaInicio, horaFin },
+        const actualizado = await conLiberacion((confirmarLiberacion) =>
+          OperativoService.actualizarTurnoPersonal(
+            editando.id,
+            funcionarioId,
+            { horaInicio, horaFin },
+            confirmarLiberacion,
+          ),
         );
+        if (actualizado === null) return;
         setEditando(actualizado);
         empalmarEnLaLista(actualizado);
       } catch (fallo: unknown) {
         setAvisoPersonal(presentarError(fallo).mensaje);
       }
     },
-    [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
+    [
+      editando,
+      agregandoAPatrulla,
+      esEdicionDiferida,
+      empalmarEnLaLista,
+      conLiberacion,
+    ],
   );
 
   /**

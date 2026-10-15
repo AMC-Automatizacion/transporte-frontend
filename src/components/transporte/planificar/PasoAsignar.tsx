@@ -36,6 +36,7 @@ import Iconos from "../../common/Iconos.tsx";
 import MarcoModal from "../../common/MarcoModal.tsx";
 import type {
   OperativoJornada,
+  RespuestaHuecos,
   ResumenJornadaDaf,
   Simulacion,
 } from "../../../interfaces/JornadaDaf.ts";
@@ -91,6 +92,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
 }) => {
   const { totales } = resumen;
   const [plan, setPlan] = useState<Planificacion | null>(null);
+  const [huecos, setHuecos] = useState<RespuestaHuecos | null>(null);
   const [tabla, setTabla] = useState<TablaTraslados | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -123,6 +125,22 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         const presentado = presentarError(fallo);
         setPlan(null);
         if (presentado.estado !== 404) setError(presentado.mensaje);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, resumen]);
+
+  // Horas libres (2026-10-14): las calcula el servidor y se releen con cada resumen, como la planificación.
+  // Si fallan, la línea se dibuja sin ellas: son una ayuda, no condición para asignar.
+  useEffect(() => {
+    let vigente = true;
+    JornadaDafService.huecos(fecha)
+      .then((datos) => {
+        if (vigente) setHuecos(datos);
+      })
+      .catch(() => {
+        if (vigente) setHuecos(null);
       });
     return () => {
       vigente = false;
@@ -528,6 +546,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               fecha={fecha}
               plan={plan}
               conductores={resumen.conductores}
+              huecos={huecos}
               tabla={tabla}
               incluirLibres={usarLibres}
               exclusivos={exclusivos}
