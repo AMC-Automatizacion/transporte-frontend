@@ -34,6 +34,8 @@ import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
+import type { ExtrasDelEnvio } from "../components/cuadro/FormOperativo.tsx";
+import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import AccionesOperativo, {
   type AccionPrincipal,
 } from "../components/cuadro/AccionesOperativo.tsx";
@@ -67,7 +69,12 @@ import {
   motivoDeSoloLectura,
   puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
-import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
+import {
+  funcionarioDelRechazo,
+  presentarError,
+  varianteDeAviso,
+  type AvisoTexto,
+} from "../utils/errorApi.util.ts";
 import { fechaDeHoy, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import {
   ATAJOS_RANGO,
@@ -271,6 +278,20 @@ const MisOperativosPage = () => {
   const [candidatos, setCandidatos] = useState<PersonaElegible[]>([]);
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
+  /*
+    A QUIÉN SE REFIERE EL RECHAZO (R2, 2026-10-16), igual que en P-01: el servidor nombra a la
+    persona en `detalles.funcionarioId` y el motivo se pinta bajo SU horario dentro del cajón. Solo
+    vale mientras `avisoPersonal` siga siendo ese texto: ningún otro aviso hereda el dueño.
+  */
+  const [rechazoDe, setRechazoDe] = useState<{ mensaje: string; id: number } | null>(null);
+  const idPersonaRechazada =
+    rechazoDe !== null && rechazoDe.mensaje === avisoPersonal ? rechazoDe.id : null;
+  const avisarRechazoPersonal = (fallo: unknown) => {
+    const texto = presentarError(fallo).mensaje;
+    const id = funcionarioDelRechazo(fallo);
+    setAvisoPersonal(texto);
+    setRechazoDe(id === null ? null : { mensaje: texto, id });
+  };
 
   /** El error de CARGA del listado; los de las acciones son mensajes estándar o van en su cajón. */
   const [aviso, setAviso] = useState<AvisoTexto | null>(null);
@@ -610,6 +631,7 @@ const MisOperativosPage = () => {
     async (
       valores: ValoresOperativo,
       ayudas: FormikHelpers<ValoresOperativo>,
+      extras?: ExtrasDelEnvio,
     ) => {
       if (!editando) return;
 
@@ -787,7 +809,7 @@ const MisOperativosPage = () => {
           } catch (falloPersonal: unknown) {
             // Se detiene y se avisa en el bloque de personal; los generales no se tocan (el `finally`
             // del `try` externo repone `procesando`). El cajón queda abierto con lo ya aplicado.
-            setAvisoPersonal(presentarError(falloPersonal).mensaje);
+            avisarRechazoPersonal(falloPersonal);
             return;
           }
         }
@@ -801,7 +823,10 @@ const MisOperativosPage = () => {
         );
         if (editado === null) return;
 
-        toast.exito(`Operativo ${editando.identificador} actualizado`);
+        // La nota escrita sin «Agregar» se sumó sola (2026-10-16): el aviso lo dice.
+        toast.exito(`Operativo ${editando.identificador} actualizado`, {
+          texto: extras?.notaPendienteAgregada ? AVISO_NOTA_PENDIENTE : undefined,
+        });
         resaltar(editando.id);
         setEditando(null);
         ayudas.resetForm();
@@ -1043,7 +1068,7 @@ const MisOperativosPage = () => {
           `Se guarda al instante · ${nombreDePersona(persona)} asignado · guardado.`,
         );
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
@@ -1088,7 +1113,7 @@ const MisOperativosPage = () => {
           `Se guarda al instante · ${nombreRetirado} retirado · guardado.`,
         );
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [editando, agregandoAPatrulla, esEdicionDiferida, empalmarEnLaLista],
@@ -1171,7 +1196,7 @@ const MisOperativosPage = () => {
         setEditando(actualizado);
         empalmarEnLaLista(actualizado);
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [
@@ -1228,7 +1253,7 @@ const MisOperativosPage = () => {
         await OperativoService.reemplazarPersonal(operativoId, funcionarioId);
         await cargar();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [cargar],
@@ -1245,7 +1270,7 @@ const MisOperativosPage = () => {
         await OperativoService.asignarPersonal(editando.id, { funcionarioId });
         await cargar();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [editando, cargar],
@@ -1509,6 +1534,7 @@ const MisOperativosPage = () => {
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           bloqueado={adicionalBloqueadoFila(adicional.origen)}
           ventanaCerrada={!ventana.puedeEscribir}
         />
@@ -1626,6 +1652,7 @@ const MisOperativosPage = () => {
             (user?.rolCodes ?? []).includes(persona.asignadoPorRol)
           }
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           confirmacionPersonal={confirmacionPersonal}
           bloqueado={bloqueadoFila(editando) || consultaId === editando.id}
           // DIFERIDO (2026-10-01): en la edición propia el personal se aplica al «Guardar cambios»,

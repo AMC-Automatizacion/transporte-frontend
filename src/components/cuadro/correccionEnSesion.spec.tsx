@@ -20,7 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * SE SUSTITUYEN DOS HIJOS POR DOBLES, Y CONVIENE DECIR POR QUÉ NO ES HACER TRAMPA.
- * `FormularioOperativo` y `PanelEdicionOperativo` tienen su propia cobertura y conducirlos
+ * `FormOperativo` y `PanelEdicionOperativo` tienen su propia cobertura y conducirlos
  * de verdad —seis campos, selectores dependientes de catálogo y Yup— haría que estas
  * pruebas fallaran por motivos ajenos a lo que fijan. Lo que se prueba aquí es **la
  * pantalla**: qué acciones ofrece la tabla de la sesión, cuándo las apaga y qué hace con
@@ -43,7 +43,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -95,7 +95,7 @@ const PERSONA = {
 
 const AYUDAS = { resetForm: vi.fn() };
 
-vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
+vi.mock("../../components/cuadro/FormOperativo.tsx", () => ({
   default: ({
     valoresIniciales,
     observacionesExistentes = [],
@@ -106,13 +106,21 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
     confirmacionPersonal,
     refFormik,
     tipoTransportePorDefecto,
+    avisoPersonal,
+    idPersonaRechazada = null,
+    onValoresCambian,
+    onLimpiar,
   }: {
+    onValoresCambian?: (valores: ValoresOperativo) => void;
+    onLimpiar?: () => void;
+    avisoPersonal?: string | null;
+    idPersonaRechazada?: number | null;
     tipoTransportePorDefecto?: string;
     valoresIniciales?: ValoresOperativo;
     observacionesExistentes?: { texto: string }[];
     textoAccion?: string;
     onCancelar?: () => void;
-    onGuardar: (valores: unknown, ayudas: unknown) => void;
+    onGuardar: (valores: unknown, ayudas: unknown, extras?: unknown) => void;
     onAgregarPersona: (persona: { id: number }) => void;
     confirmacionPersonal?: string | null;
     refFormik?: Ref<FormikProps<ValoresOperativo>>;
@@ -122,7 +130,9 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
         refFormik as MutableRefObject<FormikProps<ValoresOperativo> | null>
       ).current = {
         values: TECLEADO,
-      } as FormikProps<ValoresOperativo>;
+        // «Limpiar» repone los valores por aquí.
+        resetForm: AYUDAS.resetForm,
+      } as unknown as FormikProps<ValoresOperativo>;
     }
 
     return (
@@ -150,6 +160,17 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
         >
           {textoAccion}
         </button>
+        {/* El envío real suma la nota escrita sin «Agregar» y lo avisa por `extras` (2026-10-16). */}
+        <button
+          type="button"
+          onClick={() =>
+            onGuardar({ ...VALORES, horaFin: "13:00" }, AYUDAS, {
+              notaPendienteAgregada: true,
+            })
+          }
+        >
+          {`${textoAccion} con la nota escrita`}
+        </button>
         {onCancelar && (
           <button
             type="button"
@@ -169,6 +190,30 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
         >
           agregar-persona
         </button>
+        {/*
+          Lo que el formulario real informa en cada cambio (`ReporteroDeValores`): con esto la
+          página aparta la captura al cambiar de formulario. Teclea una nota con el texto dado.
+        */}
+        {["nota del OCF", "nota del PMO"].map((nota) => (
+          <button
+            key={nota}
+            type="button"
+            onClick={() => {
+              Object.assign(TECLEADO, { observaciones: [nota] });
+              onValoresCambian?.({ ...TECLEADO });
+            }}
+          >
+            {`teclear ${nota}`}
+          </button>
+        ))}
+        {onLimpiar && (
+          <button type="button" onClick={onLimpiar}>
+            Limpiar
+          </button>
+        )}
+        {avisoPersonal && <p>{`aviso de personal: ${avisoPersonal}`}</p>}
+        {/* R2: a quién se refiere el rechazo, para pintarlo bajo su horario. */}
+        <p>{`persona rechazada: ${idPersonaRechazada ?? "(ninguna)"}`}</p>
         {confirmacionPersonal && <p>{confirmacionPersonal}</p>}
         {/* El transporte que la PÁGINA le pasa como sugerencia (de `/formularios/permitidos`). */}
         <p>{`transporte sugerido: ${tipoTransportePorDefecto ?? "(ninguno)"}`}</p>
@@ -178,7 +223,7 @@ vi.mock("../../components/cuadro/FormularioOperativo.tsx", () => ({
 }));
 
 /*
-  EL DOBLE DEL PANEL DEL CAJÓN hace de FormularioOperativo embebido: publica un `<form>` con el
+  EL DOBLE DEL PANEL DEL CAJÓN hace de FormOperativo embebido: publica un `<form>` con el
   `idForm` que el pie del cajón envía con «Guardar cambios», un botón que dispara la asignación
   (diferida) y muestra el aviso/confirmación de personal. Así estas pruebas conducen el cableado de
   la PÁGINA (abrir el cajón, diferir el personal, aplicar al guardar) sin el formulario real.
@@ -192,7 +237,9 @@ vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
     onEstadoEnvio,
     avisoPersonal,
     confirmacionPersonal,
+    idPersonaRechazada = null,
   }: {
+    idPersonaRechazada?: number | null;
     operativo: { identificador: string };
     idForm?: string;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
@@ -232,6 +279,7 @@ vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
         </button>
       </form>
       {avisoPersonal && <p>{avisoPersonal}</p>}
+      <p>{`rechazo en el cajón: ${idPersonaRechazada ?? "(ninguna)"}`}</p>
       {confirmacionPersonal && <p>{confirmacionPersonal}</p>}
     </div>
   ),
@@ -247,6 +295,7 @@ vi.mock("../../services/operativo.service.ts", () => ({
     retirarPersonal: vi.fn(),
     actualizarTurnoPersonal: vi.fn(),
     crearAdicional: vi.fn(),
+    conteo: vi.fn(),
   },
 }));
 vi.mock("../../services/personal.service.ts", () => ({
@@ -281,9 +330,11 @@ const CATALOGOS = {
 const PERMITIDOS = {
   formularios: [
     {
+      id: 1,
       codigo: "OCF",
       numero: 1,
       nombre: "Operativos de Control Fijos",
+      rolDueno: "DMIP_OPERATIVOS",
       acceso: "ESCRITURA",
       colorFondo: "#EEEEEE",
       colorAcento: "#000000",
@@ -295,6 +346,8 @@ const PERMITIDOS = {
       pantalla existe para dar.
     */
     {
+      id: 2,
+      rolDueno: "DMIP_OPERATIVOS",
       codigo: "OCPMO",
       numero: 2,
       nombre: "Puestos de Mando Operativo",
@@ -385,6 +438,15 @@ const pagina = (datos: Operativo[]) =>
     meta: { pagina: 1, tamanio: 100, total: datos.length, totalPaginas: 1 },
   }) as Awaited<ReturnType<typeof OperativoService.consultar>>;
 
+/**
+ * Elige un formulario en el selector de la barra «FORMULARIO» (2026-10-16): abre la caja y pulsa la
+ * opción. Cambia directo: la captura del formulario que se deja se aparta bajo él (2026-09-10).
+ */
+const elegirFormulario = async (nombre: RegExp) => {
+  await userEvent.click(screen.getByRole("button", { name: /^Formulario/ }));
+  await userEvent.click(screen.getByRole("option", { name: nombre }));
+};
+
 /** Elige el formulario y dispara una captura: es lo que llena la tabla de la sesión. */
 const registrarUno = async (devuelve: Operativo = operativo()) => {
   vi.mocked(OperativoService.registrar).mockResolvedValue(devuelve);
@@ -395,9 +457,7 @@ const registrarUno = async (devuelve: Operativo = operativo()) => {
     </MemoryRouter>,
   );
 
-  await userEvent.click(
-    screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-  );
+  await elegirFormulario(/Operativos de Control Fijos/);
   await userEvent.click(
     screen.getByRole("button", { name: "Registrar operativo" }),
   );
@@ -726,9 +786,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
 
     await waitFor(() =>
       expect(screen.getByText("OCF-002-02-SEP-2026")).toBeInTheDocument(),
@@ -776,16 +834,12 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
     await waitFor(() =>
       expect(screen.getByText("OCF-001-02-SEP-2026")).toBeInTheDocument(),
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
-    );
+    await elegirFormulario(/Puestos de Mando Operativo/);
 
     // La segunda consulta sigue en vuelo: aquí es donde se vería el rótulo del formulario
     // nuevo sobre las filas del anterior.
@@ -825,28 +879,127 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
     // Una persona en el primer formulario.
     await userEvent.click(
       screen.getByRole("button", { name: "agregar-persona" }),
     );
 
     // Se cambia de pestaña y se registra en la segunda.
-    await userEvent.click(
-      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
-    );
+    await elegirFormulario(/Puestos de Mando Operativo/);
     await userEvent.click(
       screen.getByRole("button", { name: "Registrar operativo" }),
     );
 
-    // Lo que viaja al servidor no lleva a nadie: el personal se quedó en el otro formulario.
+    // Lo que viaja al servidor no lleva a nadie: el personal se quedó apartado en el primero.
     await waitFor(() =>
       expect(OperativoService.registrar).toHaveBeenCalledWith(
         expect.objectContaining({ personal: [] }),
       ),
     );
+  });
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * Y AL VOLVER, LA CAPTURA APARTADA REGRESA TAL CUAL. 2026-09-10 (restaurado el 2026-10-16).
+   *
+   * Cambiar de formulario no pregunta ni descarta: aparta. El doble teclea una nota (lo que el
+   * formulario real informa con `ReporteroDeValores`) y la página la guarda, con el personal,
+   * bajo el formulario que se deja. El otro empieza en blanco; volver la devuelve.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const montarYCapturarEnOcf = async () => {
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await elegirFormulario(/Operativos de Control Fijos/);
+    await userEvent.click(screen.getByRole("button", { name: "teclear nota del OCF" }));
+    await userEvent.click(screen.getByRole("button", { name: "agregar-persona" }));
+  };
+
+  it("cambiar de formulario no pregunta, y al volver la captura regresa con su personal", async () => {
+    vi.mocked(OperativoService.registrar).mockResolvedValue(operativo());
+    await montarYCapturarEnOcf();
+
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByText("cargado con: (formulario en blanco)")).toBeInTheDocument();
+
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(await screen.findByText("cargado con: nota del OCF")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await waitFor(() =>
+      expect(OperativoService.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personal: [expect.objectContaining({ funcionarioId: PERSONA.id })],
+        }),
+      ),
+    );
+  });
+
+  it("cada formulario conserva la suya: el segundo vuelve con su propia captura", async () => {
+    await montarYCapturarEnOcf();
+
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    await userEvent.click(screen.getByRole("button", { name: "teclear nota del PMO" }));
+
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(await screen.findByText("cargado con: nota del OCF")).toBeInTheDocument();
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    expect(await screen.findByText("cargado con: nota del PMO")).toBeInTheDocument();
+  });
+
+  it("«Limpiar» vacía solo el formulario actual; el apartado sigue", async () => {
+    await montarYCapturarEnOcf();
+
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    await userEvent.click(screen.getByRole("button", { name: "teclear nota del PMO" }));
+    await userEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(await screen.findByText("cargado con: nota del OCF")).toBeInTheDocument();
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    expect(screen.getByText("cargado con: (formulario en blanco)")).toBeInTheDocument();
+  });
+
+  it("registrar retira solo la captura del formulario registrado", async () => {
+    vi.mocked(OperativoService.registrar).mockResolvedValue(operativo());
+    await montarYCapturarEnOcf();
+
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    await userEvent.click(screen.getByRole("button", { name: "teclear nota del PMO" }));
+
+    // Se registra en el primero (el doble envía siempre los valores del OCF).
+    await elegirFormulario(/Operativos de Control Fijos/);
+    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await waitFor(() => expect(OperativoService.registrar).toHaveBeenCalled());
+
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    expect(await screen.findByText("cargado con: nota del PMO")).toBeInTheDocument();
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(screen.getByText("cargado con: (formulario en blanco)")).toBeInTheDocument();
+  });
+
+  it("la captura apartada sobrevive a recargar la pantalla (sessionStorage)", async () => {
+    await montarYCapturarEnOcf();
+    await elegirFormulario(/Puestos de Mando Operativo/);
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent(
+        /Puestos de Mando Operativo/,
+      ),
+    );
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(await screen.findByText("cargado con: nota del OCF")).toBeInTheDocument();
   });
 
   /**
@@ -880,9 +1033,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
 
     await waitFor(() =>
       expect(screen.getByText("OCF-003-02-SEP-2026")).toBeInTheDocument(),
@@ -979,7 +1130,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText(/Su departamento ya asignó/),
+        screen.getByText(/^Su departamento ya asignó/),
       ).toBeInTheDocument(),
     );
     expect(OperativoService.editar).not.toHaveBeenCalled();
@@ -1016,9 +1167,7 @@ describe("P-01 · la tabla única de operativos", () => {
         <CuadroRegistroPage />
       </MemoryRouter>,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
     await screen.findByText(datos[0].identificador);
   };
 
@@ -1093,6 +1242,54 @@ describe("P-01 · la tabla única de operativos", () => {
     expect(screen.getAllByRole("row")[2]).toBe(fila);
   });
 
+  /**
+   * R11 (2026-10-16): el aviso dice qué se registró y dónde quedó; el «N hoy» del selector y el «N
+   * en la jornada» de la tabla se vuelven a pedir; el formulario se limpia y sigue el mismo.
+   */
+  it("al registrar avisa, refresca los contadores y deja el formulario limpio en el mismo", async () => {
+    vi.mocked(OperativoService.conteo).mockResolvedValue([
+      { formularioId: 1, total: 4 },
+      { formularioId: 2, total: 0 },
+    ]);
+    await abrirCon([operativo({ id: 9, identificador: "OCF-001-02-SEP-2026" })]);
+    expect(await screen.findByText("4 en la jornada")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("4 hoy");
+
+    vi.mocked(OperativoService.conteo).mockResolvedValue([
+      { formularioId: 1, total: 5 },
+      { formularioId: 2, total: 0 },
+    ]);
+    vi.mocked(OperativoService.registrar).mockResolvedValue(
+      operativo({ id: 7, identificador: "OCF-002-02-SEP-2026" }),
+    );
+    AYUDAS.resetForm.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+
+    const avisos = await screen.findByRole("region", { name: "Avisos" });
+    expect(avisos).toHaveTextContent("OCF-002-02-SEP-2026 registrado");
+    expect(avisos).toHaveTextContent("Quedó en la tabla de abajo, resaltado.");
+    expect(await screen.findByText("5 en la jornada")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("5 hoy");
+    expect(AYUDAS.resetForm).toHaveBeenCalledWith({
+      values: expect.objectContaining({ formularioCodigo: "OCF", zonalesIds: [] }),
+    });
+  });
+
+  it("si al registrar se sumó la nota escrita sin «Agregar», el aviso lo menciona", async () => {
+    await abrirCon([operativo({ id: 9, identificador: "OCF-001-02-SEP-2026" })]);
+    vi.mocked(OperativoService.registrar).mockResolvedValue(
+      operativo({ id: 7, identificador: "OCF-002-02-SEP-2026" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrar operativo con la nota escrita" }),
+    );
+
+    const avisos = await screen.findByRole("region", { name: "Avisos" });
+    expect(avisos).toHaveTextContent("OCF-002-02-SEP-2026 registrado");
+    expect(avisos).toHaveTextContent("Se agregó también la nota que estaba escrita.");
+  });
+
   it("«+ Adicional» abre el cajón del adicional, el mismo de Mis operativos", async () => {
     await abrirCon([
       operativo({
@@ -1157,9 +1354,7 @@ describe("el transporte sugerido llega desde la lista de formularios", () => {
         <CuadroRegistroPage />
       </MemoryRouter>,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
 
     expect(
       await screen.findByText("transporte sugerido: PROPIOS_MEDIOS"),
@@ -1172,15 +1367,59 @@ describe("el transporte sugerido llega desde la lista de formularios", () => {
         <CuadroRegistroPage />
       </MemoryRouter>,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: /Operativos de Control Fijos/ }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: /Puestos de Mando Operativo/ }),
-    );
+    await elegirFormulario(/Operativos de Control Fijos/);
+    await elegirFormulario(/Puestos de Mando Operativo/);
 
     expect(
       await screen.findByText("transporte sugerido: INICIO_Y_FIN"),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * R2 (2026-10-16): cuando el servidor rechaza a UNA persona y la nombra en
+ * `detalles.funcionarioId`, la página le dice al formulario a quién: el motivo se pinta bajo el
+ * horario de esa persona y no sobre el bloque. Vale en el alta y en el cajón de edición.
+ */
+describe("P-01 · el rechazo de una persona va a esa persona (R2)", () => {
+  const rechazo = (funcionarioId: number) => ({
+    status: 409,
+    originalError: {
+      response: {
+        data: {
+          codigo: "SOLAPAMIENTO_HORARIO",
+          mensaje: "YUNDA JESSICA ya tiene otro operativo a esa hora.",
+          detalles: { funcionarioId },
+        },
+      },
+    },
+  });
+
+  it("al registrar, el formulario recibe a la persona rechazada junto al motivo", async () => {
+    vi.mocked(OperativoService.registrar).mockRejectedValue(rechazo(41));
+
+    render(
+      <MemoryRouter>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+    await elegirFormulario(/Operativos de Control Fijos/);
+    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+
+    expect(
+      await screen.findByText(/aviso de personal: YUNDA JESSICA ya tiene otro operativo/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("persona rechazada: 41")).toBeInTheDocument();
+  });
+
+  it("en el cajón de edición, el rechazo al guardar también nombra a la persona", async () => {
+    vi.mocked(OperativoService.asignarPersonal).mockRejectedValue(rechazo(41));
+
+    await registrarUno();
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: "asignar-en-cajón" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByText("rechazo en el cajón: 41")).toBeInTheDocument();
   });
 });

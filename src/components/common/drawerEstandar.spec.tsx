@@ -4,7 +4,8 @@
  * Feature: Cajón lateral estándar
  * Archivo: drawerEstandar.spec.tsx
  * Responsabilidad: Verificar las decisiones del cajón estándar —ancho, pie, descarte, foco, modo
- *                  lectura, guardado— y la pila de capas; y las piezas `SeccionDrawer` y `CampoDrawer`.
+ *                  lectura, guardado— y la pila de capas; y las piezas `SeccionDrawer`, `CampoDrawer`
+ *                  y los dos tonos de `BarraPie`.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-15
  */
@@ -14,6 +15,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import BarraPie from "./BarraPie.tsx";
+import Boton from "./Boton.tsx";
 import CampoDrawer from "./CampoDrawer.tsx";
 import DrawerLateral from "./DrawerLateral.tsx";
 import Insignia from "./Insignia.tsx";
@@ -613,6 +616,61 @@ describe("SeccionDrawer", () => {
       </SeccionDrawer>,
     );
     expect(screen.getByText("x").parentElement).not.toHaveClass("grid");
+  });
+});
+
+describe("SeccionDrawer abierta (columna derecha del registro)", () => {
+  it("sin recuadro ni título: un grupo con nombre, su rejilla y, si va separada, el filete", () => {
+    render(
+      <SeccionDrawer titulo="Control" abierta separada conFalta>
+        <p>x</p>
+      </SeccionDrawer>,
+    );
+    const grupo = screen.getByRole("group", { name: "Control" });
+    expect(screen.queryByRole("heading", { name: "Control" })).toBeNull();
+    expect(grupo).not.toHaveClass("rounded-xl");
+    expect(grupo).not.toHaveClass("border");
+    expect(grupo).toHaveClass("border-t", "border-base-200", "pt-3.5");
+    expect(grupo).toHaveAttribute("data-con-falta", "true");
+    expect(screen.getByText("x").parentElement).toHaveClass("md:grid-cols-2");
+  });
+});
+
+describe("BarraPie · tono azul (cajón) y claro (página de registro)", () => {
+  const conTono = (tono: "azul" | "claro" | undefined, estado: "pendiente" | "error" | "listo") =>
+    render(
+      <BarraPie tono={tono} estadoPie={{ tono: estado, texto: "Estado" }}>
+        <Boton variante="primario" tamano="lg">
+          Registrar operativo
+        </Boton>
+      </BarraPie>,
+    );
+  const barra = () => screen.getByRole("status").closest("[data-tono]") as HTMLElement;
+
+  it("por omisión es la barra azul y sus botones van sobre azul", () => {
+    conTono(undefined, "pendiente");
+    expect(barra()).toHaveClass("app-cajon-barra");
+    expect(screen.getByRole("button", { name: "Registrar operativo" })).toHaveClass(
+      "app-boton-barra-primario",
+    );
+  });
+
+  it("claro: blanco con filete arriba, botones normales y los colores de los mensajes", () => {
+    const { unmount } = conTono("claro", "pendiente");
+    expect(barra()).not.toHaveClass("app-cajon-barra");
+    expect(barra()).toHaveClass("border-t", "border-base-200", "bg-base-100");
+    expect(screen.getByRole("button", { name: "Registrar operativo" })).not.toHaveClass(
+      "app-boton-barra-primario",
+    );
+    expect(screen.getByText("Estado")).toHaveClass("text-app-muted");
+    unmount();
+
+    const error = conTono("claro", "error");
+    expect(screen.getByText("Estado")).toHaveClass("text-[var(--app-msg-error-fg)]");
+    error.unmount();
+
+    conTono("claro", "listo");
+    expect(screen.getByText("Estado")).toHaveClass("text-[var(--app-msg-exito-fg)]");
   });
 });
 

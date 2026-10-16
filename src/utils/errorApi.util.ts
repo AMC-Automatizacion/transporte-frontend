@@ -222,6 +222,20 @@ export const esCancelacion = (error: unknown): boolean => {
 };
 
 /**
+ * A QUIÉN SE REFIERE UN RECHAZO DE PERSONAL (2026-10-16, R2): el servidor adjunta
+ * `detalles.funcionarioId` cuando rechaza a una persona concreta (descanso, cruce de horario…). El
+ * registro lo usa para pintar el motivo bajo el horario de esa persona. Sin el dato, `null`.
+ */
+export const funcionarioDelRechazo = (error: unknown): number | null => {
+  const cuerpo = cuerpoDeError(error as HttpClientError);
+  if (!cuerpo || typeof cuerpo.detalles !== "object" || cuerpo.detalles === null) {
+    return null;
+  }
+  const id = (cuerpo.detalles as { funcionarioId?: unknown }).funcionarioId;
+  return typeof id === "number" ? id : null;
+};
+
+/**
  * Los MOTIVOS que el servidor adjunta a un rechazo de asignación (2026-10-06): un 409
  * `ASIGNACION_NO_VIABLE` trae en `detalles.motivos` la lista `{ codigo, mensaje }` de la política.
  * Se devuelven los mensajes tal cual (regla 7); sin motivos, lista vacía.

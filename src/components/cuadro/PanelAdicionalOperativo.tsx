@@ -73,9 +73,10 @@ import { useCallback, useEffect, useRef, type FC } from "react";
 import type { FormikHelpers } from "formik";
 
 import Boton from "../common/Boton.tsx";
-import FormularioOperativo, {
+import FormOperativo, {
   type EstadoEnvio,
-} from "./FormularioOperativo.tsx";
+  type ExtrasDelEnvio,
+} from "./FormOperativo.tsx";
 import {
   comoValoresDeFormulario,
   type ValoresOperativo,
@@ -118,6 +119,8 @@ export type PanelAdicionalOperativoProps = {
     codigoTramite: string | null,
   ) => void;
   avisoPersonal: string | null;
+  /** A quién se refiere `avisoPersonal`, si el servidor lo nombró (R2): el motivo va bajo su horario. */
+  idPersonaRechazada?: number | null;
 
   /**
    * RN-58, **no** RN-56. Aquí solo bloquea el cuadro cerrado: la ventana de carga no
@@ -130,8 +133,8 @@ export type PanelAdicionalOperativoProps = {
   onGuardar: (
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
+    extras?: ExtrasDelEnvio,
   ) => void | Promise<void>;
-  onCancelar: () => void;
   /** `id` del `<form>`: el botón «Registrar adicional» del pie del cajón lo envía con `form=`. */
   idForm: string;
   /** Qué falta y si hay cambios, para el estado del pie del cajón. */
@@ -155,11 +158,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
   onCambiarHorarioPersona,
   onCambiarTramitePersona,
   avisoPersonal,
+  idPersonaRechazada = null,
   bloqueado,
   ventanaCerrada,
   guardando,
   onGuardar,
-  onCancelar,
   idForm,
   onEstadoEnvio,
 }) => {
@@ -400,7 +403,8 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         </div>
       )}
 
-      <FormularioOperativo
+      <FormOperativo
+        modo="adicional"
         formularioCodigo={origen.formulario.codigo}
         catalogos={catalogos}
         puntos={puntos}
@@ -415,6 +419,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         fechaTramites={onCambiarTramitePersona ? origen.cuadroFecha : null}
         onCambiarTramitePersona={onCambiarTramitePersona}
         avisoPersonal={avisoPersonal}
+        idPersonaRechazada={idPersonaRechazada}
         /*
           Del padre, menos dos cosas (y el transporte, que propone el formulario):
 
@@ -433,17 +438,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             origen.tipoTransporte ??
             "COMPLETO",
         }}
-        textoAccion="Registrar adicional"
-        onCancelar={onCancelar}
         bloqueado={bloqueado}
         guardando={guardando}
         onGuardar={onGuardar}
-        // Cajón por secciones: el pie de acción vive en el pie fijo del cajón (`idForm`).
-        enCajon
-        seccionado
+        // El pie de acción vive en el pie fijo del cajón (`idForm`).
         idForm={idForm}
-        ocultarAcciones
-        bandejaSinTope
         onEstadoEnvio={onEstadoEnvio}
         // El personal del adicional NO se guarda al instante: entra con él al registrar. Así la
         // lista compacta del cajón no promete «Se guarda al instante» (a diferencia de la edición).

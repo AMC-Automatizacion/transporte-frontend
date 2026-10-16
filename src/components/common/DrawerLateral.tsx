@@ -61,9 +61,9 @@ import {
 import { createPortal } from "react-dom";
 
 import AvisoEnLinea from "./AvisoEnLinea.tsx";
+import BarraPie, { type EstadoPie } from "./BarraPie.tsx";
 import { BarraOscuraContexto } from "./barraOscura.ts";
 import Boton from "./Boton.tsx";
-import Iconos from "./Iconos.tsx";
 import MensajeModal from "./MensajeModal.tsx";
 import { usePanelAccesible } from "../../hooks/usePanelAccesible.ts";
 import { enfocarPrimerError } from "../../utils/enfocarPrimerError.util.ts";
@@ -72,13 +72,8 @@ import type { VarianteAviso } from "../../utils/errorApi.util.ts";
 /** Los dos anchos del estándar: `lg` para formularios con varias secciones, `md` para los cortos. */
 export type AnchoDrawer = "lg" | "md";
 
-export type TonoEstadoPie = "sinCambios" | "pendiente" | "cambios" | "error" | "listo";
-
-/**
- * Lo que dice el pie a la izquierda: «Sin cambios pendientes», «N campos por completar»,
- * «Cambios sin guardar», «Falta: …», «Listo para guardar».
- */
-export type EstadoPie = { tono: TonoEstadoPie; texto: string };
+/** La barra del pie vive en `BarraPie` (2026-10-16); los tipos se siguen ofreciendo desde aquí. */
+export type { EstadoPie, TonoEstadoPie } from "./BarraPie.tsx";
 
 type DrawerLateralProps = {
   abierto: boolean;
@@ -129,15 +124,6 @@ type DrawerLateralProps = {
 const ANCHO: Record<AnchoDrawer, string> = {
   lg: "md:max-w-[clamp(45rem,50vw,53.75rem)]",
   md: "md:max-w-[37.5rem]",
-};
-
-/** Sobre el azul del pie (`text-app-muted` ahí es el claro suave de `app-cajon-barra`). */
-const CLASE_TONO: Record<TonoEstadoPie, string> = {
-  sinCambios: "text-app-muted",
-  pendiente: "text-app-muted",
-  cambios: "text-[var(--app-cajon-estado-cambios)]",
-  error: "text-[var(--app-cajon-estado-error)]",
-  listo: "font-semibold text-[var(--app-cajon-estado-listo)]",
 };
 
 /** El primer campo que se puede escribir: ni botones, ni casillas, ni apagados, ni de solo lectura. */
@@ -254,71 +240,47 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
 
   const conPie = modo === "lectura" || Boolean(onGuardar) || Boolean(formId);
 
-  const estado = guardando ? (
-    <span className="inline-flex items-center gap-1.5 text-sm text-app-muted">
-      <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-      Guardando…
-    </span>
-  ) : (
-    estadoPie && (
-      <span
-        className={`inline-flex items-center gap-1.5 text-sm ${CLASE_TONO[estadoPie.tono]}`}
-      >
-        {estadoPie.tono === "error" && <Iconos nombre="alerta" />}
-        {estadoPie.tono === "listo" && <Iconos nombre="check" />}
-        {estadoPie.texto}
-      </span>
-    )
-  );
-
-  const pie = conPie && (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        {extraPie}
-        <div role="status" aria-live="polite">
-          {estado}
-        </div>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {accionesPie}
-          {modo === "lectura" ? (
-            <>
-              <Boton tamano="lg" onClick={intentarCerrar}>
-                Cerrar
-              </Boton>
-              {onAccionLectura && (
-                <Boton
-                  variante="primario"
-                  tamano="lg"
-                  motivoDeshabilitado={motivoGuardar}
-                  onClick={onAccionLectura}
-                >
-                  {textoAccionLectura}
-                </Boton>
-              )}
-            </>
-          ) : (
-            <>
-              <Boton tamano="lg" onClick={intentarCerrar} deshabilitado={guardando}>
-                Cancelar
-              </Boton>
-              <Boton
-                variante="primario"
-                tamano="lg"
-                type={formId ? "submit" : "button"}
-                form={formId}
-                cargando={guardando}
-                deshabilitado={guardarPendiente}
-                motivoDeshabilitado={motivo}
-                onClick={formId ? undefined : pulsarGuardar}
-                onClickApagado={guardarPendiente && !motivo ? accionGuardar : undefined}
-              >
-                {guardando ? "Guardando…" : textoGuardar}
-              </Boton>
-            </>
+  /** Las acciones del pie; la barra (estado, `extraPie`, azul) la pinta `BarraPie`. */
+  const acciones = conPie && (
+    <>
+      {accionesPie}
+      {modo === "lectura" ? (
+        <>
+          <Boton tamano="lg" onClick={intentarCerrar}>
+            Cerrar
+          </Boton>
+          {onAccionLectura && (
+            <Boton
+              variante="primario"
+              tamano="lg"
+              motivoDeshabilitado={motivoGuardar}
+              onClick={onAccionLectura}
+            >
+              {textoAccionLectura}
+            </Boton>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      ) : (
+        <>
+          <Boton tamano="lg" onClick={intentarCerrar} deshabilitado={guardando}>
+            Cancelar
+          </Boton>
+          <Boton
+            variante="primario"
+            tamano="lg"
+            type={formId ? "submit" : "button"}
+            form={formId}
+            cargando={guardando}
+            deshabilitado={guardarPendiente}
+            motivoDeshabilitado={motivo}
+            onClick={formId ? undefined : pulsarGuardar}
+            onClickApagado={guardarPendiente && !motivo ? accionGuardar : undefined}
+          >
+            {guardando ? "Guardando…" : textoGuardar}
+          </Boton>
+        </>
+      )}
+    </>
   );
 
   return createPortal(
@@ -396,10 +358,15 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
           </div>
         )}
 
-        {pie && (
-          <BarraOscuraContexto.Provider value>
-            <div className="app-cajon-barra shrink-0 px-6 py-3.5">{pie}</div>
-          </BarraOscuraContexto.Provider>
+        {acciones && (
+          <BarraPie
+            estadoPie={estadoPie}
+            guardando={guardando}
+            extraPie={extraPie}
+            className="shrink-0 px-6 py-3.5"
+          >
+            {acciones}
+          </BarraPie>
         )}
       </div>
 

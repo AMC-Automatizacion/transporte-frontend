@@ -14,7 +14,7 @@
  *   · un 409 al guardar conserva lo capturado y ofrece «Recargar datos» (vuelve a pedir el
  *     operativo), en vez de perder el trabajo.
  *
- * SE MOCKEA `FormularioOperativo`: es la hoja con Formik y sus campos, y tiene su propia
+ * SE MOCKEA `FormOperativo`: es la hoja con Formik y sus campos, y tiene su propia
  * cobertura. Aquí interesa la lógica de la PÁGINA alrededor del cajón, así que el doble solo
  * publica `refFormik` (con `dirty`), un `<form>` que al enviarse llama a `onGuardar`, y un botón
  * que dispara `onCambiosSinGuardar`, que es lo que la página necesita para decidir.
@@ -63,7 +63,7 @@ const VALORES: ValoresOperativo = {
 // El rango de P-02 viaja en la URL (2026-10-13): cada prueba arranca sin él.
 beforeEach(() => window.history.replaceState(null, "", "/"));
 
-vi.mock("../../components/cuadro/FormularioOperativo.tsx", async () => {
+vi.mock("../../components/cuadro/FormOperativo.tsx", async () => {
   const { useEffect } = await import("react");
   type Estado = { faltantes: string[]; hayCambios: boolean; zonalesIds: number[] };
   const estado = (hayCambios: boolean): Estado => ({

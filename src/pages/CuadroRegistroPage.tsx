@@ -29,7 +29,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers, FormikProps } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
-import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
+import FormOperativo, {
+  type ExtrasDelEnvio,
+} from "../components/cuadro/FormOperativo.tsx";
+import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import Boton from "../components/common/Boton.tsx";
 import BotonEnlace from "../components/common/BotonEnlace.tsx";
@@ -81,7 +84,12 @@ import {
   motivoDeSoloLectura,
   puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
-import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
+import {
+  funcionarioDelRechazo,
+  presentarError,
+  varianteDeAviso,
+  type AvisoTexto,
+} from "../utils/errorApi.util.ts";
 import {
   cambioDeHorario,
   codigoDeTramite,
@@ -94,7 +102,16 @@ import {
   laJornadaSeAbriraSola,
 } from "../utils/jornada.util.ts";
 import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
-import { toast } from "../utils/mensaje.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
+import {
+  anotarReciente,
+  avisoDeOfrecidos,
+  formulariosOfrecidos,
+  leerRecientes,
+  lineaDeAyuda,
+  mapaDeConteos,
+  recientesVisibles,
+} from "../utils/selectorFormulario.util.ts";
 
 /** Por qué una fila no se edita aquí: la ventana o el cuadro. */
 const MOTIVO_BLOQUEO = "La ventana de carga está cerrada o el cuadro fue cerrado.";
@@ -237,6 +254,21 @@ const CuadroRegistroPage = () => {
     () => borradorGuardado?.personal ?? [],
   );
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
+  /*
+    A QUIÉN SE REFIERE EL RECHAZO (R2, 2026-10-16): el servidor nombra a la persona en
+    `detalles.funcionarioId` y el motivo se pinta bajo SU horario. Se guarda junto al texto y solo
+    vale mientras `avisoPersonal` siga siendo ese mismo texto: así ningún otro aviso hereda el dueño.
+  */
+  const [rechazoDe, setRechazoDe] = useState<{ mensaje: string; id: number } | null>(null);
+  const idPersonaRechazada =
+    rechazoDe !== null && rechazoDe.mensaje === avisoPersonal ? rechazoDe.id : null;
+  /** El rechazo de una acción de personal (cajón, aporte, patrulla), con su dueño si el servidor lo nombra. */
+  const avisarRechazoPersonal = (fallo: unknown) => {
+    const texto = presentarError(fallo).mensaje;
+    const id = funcionarioDelRechazo(fallo);
+    setAvisoPersonal(texto);
+    setRechazoDe(id === null ? null : { mensaje: texto, id });
+  };
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -293,6 +325,12 @@ const CuadroRegistroPage = () => {
     Operativo[]
   >([]);
   const [cargandoOperativos, setCargandoOperativos] = useState(false);
+  /**
+   * Cuántos operativos tiene el formulario en la jornada, según el SERVIDOR (H9, 2026-10-16). El
+   * listado se pide de a 100, así que `datos.length` se quedaba corto en un día grande. Lo da
+   * `meta.total` y, mejor aún, el conteo por formulario (`conteos`), que es el mismo número.
+   */
+  const [totalListado, setTotalListado] = useState(0);
   /**
    * La tabla de abajo, la MISMA de Mis operativos (2026-10-13): filtros por columna, páginas y la
    * fila recién registrada resaltada unos segundos en la página donde quedó.
@@ -440,6 +478,7 @@ const CuadroRegistroPage = () => {
   const cargarOperativosDelFormulario = useCallback(async () => {
     if (!formularioElegido) {
       setOperativosDelFormulario([]);
+      setTotalListado(0);
       consultaDeOperativos.current = null;
       return;
     }
@@ -478,10 +517,12 @@ const CuadroRegistroPage = () => {
         tamanio: 100,
       });
       setOperativosDelFormulario(respuesta.datos);
+      setTotalListado(respuesta.meta?.total ?? respuesta.datos.length);
     } catch {
       // Una jornada que nadie abrió no es una avería: es un día sin cuadro. Lo dice el
       // mensaje de la tabla vacía, no un banner rojo sobre la pantalla de captura.
       setOperativosDelFormulario([]);
+      setTotalListado(0);
     } finally {
       setCargandoOperativos(false);
     }
@@ -490,6 +531,48 @@ const CuadroRegistroPage = () => {
   useEffect(() => {
     void cargarOperativosDelFormulario();
   }, [cargarOperativosDelFormulario]);
+
+  /**
+   * «N HOY» DE CADA FORMULARIO (2026-10-16, R3/R10). `GET /operativos/conteo?fecha=` trae todos los
+   * permitidos, con 0 donde no hay. Se vuelve a pedir al cambiar la fecha y cada vez que algo cambia
+   * cuántos hay (registrar, eliminar, un adicional): `refrescarConteos`. Si falla, el selector
+   * simplemente no muestra el número; no es un error que deba interrumpir la captura.
+   */
+  const [conteos, setConteos] = useState<Map<number, number> | null>(null);
+  const [versionConteos, setVersionConteos] = useState(0);
+  const refrescarConteos = useCallback(() => setVersionConteos((valor) => valor + 1), []);
+  useEffect(() => {
+    let vigente = true;
+    const pedir = async () => {
+      try {
+        const filas = await OperativoService.conteo(fecha);
+        if (vigente) setConteos(mapaDeConteos(filas));
+      } catch {
+        if (vigente) setConteos(null);
+      }
+    };
+    void pedir();
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, versionConteos]);
+
+  /**
+   * RECIENTES (R5): los formularios usados por última vez, en `localStorage` por usuario y SOLO
+   * con sus identificadores. Se anota cada vez que se abre uno.
+   */
+  const [idsRecientes, setIdsRecientes] = useState<number[]>([]);
+  // Por identificador, no por objeto: `user` y `formularioElegido` cambian de identidad sin que
+  // cambie lo que importa, y releer en cada render entraría en bucle.
+  const usuarioId = user?.userid ?? null;
+  const idElegido = formularioElegido?.id ?? null;
+  useEffect(() => {
+    if (usuarioId === null || idElegido === null) return;
+    const guardados = leerRecientes(usuarioId);
+    setIdsRecientes(
+      guardados[0] === idElegido ? guardados : anotarReciente(usuarioId, guardados, idElegido),
+    );
+  }, [usuarioId, idElegido]);
 
   /**
    * Cambiar de formulario cierra la corrección y descarta el borrador.
@@ -770,6 +853,7 @@ const CuadroRegistroPage = () => {
       toast.exito(aviso);
       await cargarOperativosDelFormulario();
       resaltar(creado.id);
+      refrescarConteos();
     },
   });
 
@@ -969,7 +1053,7 @@ const CuadroRegistroPage = () => {
         );
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [
@@ -1025,7 +1109,7 @@ const CuadroRegistroPage = () => {
         );
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [
@@ -1059,7 +1143,7 @@ const CuadroRegistroPage = () => {
         if (enEdicion?.id === operativoId) setEnEdicion(actualizado);
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
@@ -1080,7 +1164,7 @@ const CuadroRegistroPage = () => {
         empalmarEnLaLista(creado);
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [enEdicion, empalmarEnLaLista, cargarOperativosDelFormulario],
@@ -1183,7 +1267,7 @@ const CuadroRegistroPage = () => {
         );
         await cargarOperativosDelFormulario();
       } catch (fallo: unknown) {
-        setAvisoPersonal(presentarError(fallo).mensaje);
+        avisarRechazoPersonal(fallo);
       }
     },
     [
@@ -1252,6 +1336,7 @@ const CuadroRegistroPage = () => {
     async (
       valores: ValoresOperativo,
       ayudas: FormikHelpers<ValoresOperativo>,
+      extras?: ExtrasDelEnvio,
     ) => {
       setGuardando(true);
       setAvisoGeneral(null);
@@ -1342,27 +1427,42 @@ const CuadroRegistroPage = () => {
           await cargarOperativosDelFormulario();
         } else {
           setOperativosDelFormulario((actuales) => [ultimo, ...actuales]);
+          setTotalListado((total) => total + 1);
         }
+        // El «N hoy» del selector y el «N en la jornada» de la tabla cambian con este registro.
+        refrescarConteos();
         // La fila nueva se resalta unos segundos y la tabla va a su página —arriba, la primera—.
         // Los filtros no se borran: si la ocultan, el aviso de registro lo dice igual.
         resaltar(ultimo.id);
 
         // El texto del éxito dice cuántos se generaron. Con varios, nombra el PRIMER
         // identificador —los demás son consecutivos— para que se sepa de dónde arranca el lote.
+        // R11 (2026-10-16): título corto + dónde quedó. Los N del form 8 llevan TODOS la misma hora
+        // general (2026-09-14): el texto anterior hablaba de «tramos», que ya no existen.
         const registrado =
           generados > 1
-            ? `${generados} operativos registrados a partir de ${ultimo.identificador}: cada persona atiende los suyos con su horario repartido en tramos. Puede ajustarlos con «Editar».`
-            : `Operativo ${ultimo.identificador} registrado.`;
+            ? {
+                titulo: `${generados} operativos registrados`,
+                texto: `Desde ${ultimo.identificador}. Quedaron en la tabla de abajo, resaltados.`,
+              }
+            : {
+                titulo: `${ultimo.identificador} registrado`,
+                texto: "Quedó en la tabla de abajo, resaltado.",
+              };
 
         // Si este registro abrió la jornada, se dice y se relee la cabecera: el estado y
         // la orden de trabajo los compone el servidor, y componerlos aquí duplicaría un
         // formato que no es nuestro. `jornadaPorAbrir` se evaluó antes de guardar, así
         // que sigue describiendo cómo estaba la jornada al empezar.
+        // La nota escrita sin «Agregar» se sumó sola (2026-10-16): el aviso lo dice.
+        const textoNota = extras?.notaPendienteAgregada ? ` ${AVISO_NOTA_PENDIENTE}` : "";
         if (jornadaPorAbrir) {
-          toast.exito(`${registrado} Se abrió la jornada del ${fecha}.`);
+          toast.exito(registrado.titulo, {
+            texto: `${registrado.texto} Se abrió la jornada del ${fecha}.${textoNota}`,
+          });
           recargarCuadro();
         } else {
-          toast.exito(registrado);
+          toast.exito(registrado.titulo, { texto: `${registrado.texto}${textoNota}` });
         }
 
         // Se limpia todo **salvo el formulario elegido**: quien registra suele encadenar
@@ -1380,6 +1480,8 @@ const CuadroRegistroPage = () => {
         // operativo ya enviado.
         if (user)
           limpiarBorrador(user.userid, valores.formularioCodigo, fecha);
+        // Y nada queda por apartar: cambiar de formulario enseguida no debe volver a guardarlo.
+        valoresActualesRef.current = null;
         ayudas.resetForm({
           values: {
             ...VALORES_INICIALES,
@@ -1403,11 +1505,19 @@ const CuadroRegistroPage = () => {
         // buscar a qué campo se refiere. Los demás fallos siguen arriba.
         if (RECHAZOS_DE_PERSONAL.includes(error.codigo)) {
           setAvisoPersonal(error.mensaje);
-        } else {
+          const id = funcionarioDelRechazo(fallo);
+          setRechazoDe(id === null ? null : { mensaje: error.mensaje, id });
+        } else if (error.trato === "campo") {
+          // Un dato del formulario que el servidor rechaza (400/422): se queda EN LÍNEA, junto al
+          // formulario que hay que corregir (spec §7, regla 19).
           setAvisoGeneral({
             texto: error.mensaje,
             variante: varianteDeAviso(error.trato),
           });
+        } else {
+          // R11: lo que no es de un campo ni de una persona —ventana, cuadro cerrado, permiso, un
+          // 500— es un MensajeModal de error con el texto del servidor y «Ver detalle».
+          void mensaje.errorDe(fallo, { titulo: "No se pudo registrar el operativo" });
         }
         // `conservaCaptura` es cierto en todos los casos: no se limpia nada, ni el
         // personal agregado. Quien captura retira a la persona rechazada, elige otra y
@@ -1427,7 +1537,53 @@ const CuadroRegistroPage = () => {
       refrescarElegibles,
       formularioElegido,
       resaltar,
+      refrescarConteos,
     ],
+  );
+
+  /**
+   * «LIMPIAR» DEL PIE DEL ALTA (2026-10-16, R7). Vacía la captura —valores, personal, puntos y el
+   * borrador guardado— y CONSERVA el formulario elegido, como tras registrar. `FormOperativo` ya
+   * preguntó antes si había algo capturado. Se dice a qué se vuelve (nunca `resetForm()` a secas,
+   * regla 15): con borrador, `initialValues` es el borrador.
+   */
+  const limpiarCaptura = useCallback(() => {
+    if (!formularioElegido) return;
+    setBorrador(null);
+    // Nada que apartar al cambiar de formulario: el efecto de cambio retira su borrador.
+    valoresActualesRef.current = null;
+    if (user) limpiarBorrador(user.userid, formularioElegido.codigo, fecha);
+    formularioRef.current?.resetForm({
+      values: {
+        ...VALORES_INICIALES,
+        formularioCodigo: formularioElegido.codigo,
+        tipoTransporte: formularioElegido.tipoTransportePorDefecto ?? "COMPLETO",
+      },
+    });
+    setPersonalAgregado([]);
+    setAvisoPersonal(null);
+    catalogos.limpiarPuntos();
+  }, [formularioElegido, user, fecha, catalogos]);
+
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * CAMBIAR DE FORMULARIO NO PREGUNTA NI DESCARTA: APARTA LA CAPTURA. 2026-09-10.
+   *
+   * Vale la decisión del 2026-09-10, «cada formulario guarda SU captura»: el efecto de cambio de
+   * formulario guarda lo capturado bajo el formulario que se abandona y carga la del que entra, así
+   * que volver a él la devuelve tal cual —personal con sus horarios, lugar, control, transporte y
+   * observaciones—. Vale igual para la lista del selector y para los recientes.
+   *
+   * El rediseño del 2026-10-16 (R10) llegó a preguntar «¿Cambiar de formulario?» y descartar; se
+   * revirtió el mismo día a pedido del usuario. Solo «Limpiar» pierde la captura, y pregunta.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  const pedirFormulario = useCallback(
+    (codigo: string) => {
+      if (codigo === codigoElegido) return;
+      setCodigoElegido(codigo);
+    },
+    [codigoElegido],
   );
 
   /**
@@ -1678,7 +1834,11 @@ const CuadroRegistroPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const guardarEdicion = useCallback(
-    async (valores: ValoresOperativo) => {
+    async (
+      valores: ValoresOperativo,
+      _ayudas?: FormikHelpers<ValoresOperativo>,
+      extras?: ExtrasDelEnvio,
+    ) => {
       if (!enEdicion) return;
 
       setProcesando(true);
@@ -1847,7 +2007,7 @@ const CuadroRegistroPage = () => {
           } catch (falloPersonal: unknown) {
             // Se detiene y se avisa en el bloque de personal; los generales no se tocan. El `finally`
             // del `try` externo repone `procesando`. El cajón queda abierto con lo ya aplicado.
-            setAvisoPersonal(presentarError(falloPersonal).mensaje);
+            avisarRechazoPersonal(falloPersonal);
             return;
           }
         }
@@ -1866,7 +2026,9 @@ const CuadroRegistroPage = () => {
         empalmarEnLaLista(actualizado);
         // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal. Desde el
         // 2026-10-15 también fuera del cajón: `ModalExito` se retiró.
-        toast.exito(`Operativo ${actualizado.identificador} actualizado`);
+        toast.exito(`Operativo ${actualizado.identificador} actualizado`, {
+          texto: extras?.notaPendienteAgregada ? AVISO_NOTA_PENDIENTE : undefined,
+        });
         resaltar(actualizado.id);
         cerrarEdicion();
       } catch (fallo: unknown) {
@@ -1912,6 +2074,8 @@ const CuadroRegistroPage = () => {
     setOperativosDelFormulario((actuales) =>
       actuales.filter((fila) => fila.id !== porRetirar.id),
     );
+    setTotalListado((total) => Math.max(0, total - 1));
+    refrescarConteos();
     // Si el operativo que se acaba de eliminar era el que estaba abierto, se cierra la
     // corrección **por el camino normal**: el borrador de la captura vuelve a los
     // campos. Vaciar `enEdicion` a secas dejaría el formulario con los datos de un
@@ -1925,7 +2089,7 @@ const CuadroRegistroPage = () => {
       toast.info(`Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`);
     }
     setPorRetirar(null);
-  }, [porRetirar, enEdicion, cerrarEdicion]);
+  }, [porRetirar, enEdicion, cerrarEdicion, refrescarConteos]);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1946,6 +2110,10 @@ const CuadroRegistroPage = () => {
     (`personalOculto`) y se gestiona con el roster.
   */
   const personalDelFormulario = personalAgregado;
+
+  /** «N en la jornada» (H9): el conteo del servidor; mientras no llegue, el total del listado. */
+  const conteoDelElegido = formularioElegido ? conteos?.get(formularioElegido.id) : undefined;
+  const totalEnJornada = conteoDelElegido ?? totalListado;
 
   /**
    * ¿La edición PROPIA se muestra en el CAJÓN lateral? (2026-10-01). Es el operativo propio
@@ -2046,21 +2214,48 @@ const CuadroRegistroPage = () => {
       )}
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
-        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
-            Formulario
-          </h2>
+        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+          {/*
+            EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el
+            formulario elegido, su «N hoy» y ▾, y al lado los recientes. Sustituye a la rejilla de
+            botones del cuerpo, que crecía con cada formulario nuevo.
+          */}
+          <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+              Formulario
+            </h2>
+            {cargandoFormularios ? (
+              <span className="badge badge-ghost badge-sm">Cargando formularios…</span>
+            ) : (
+              <SelectorFormulario
+                formularios={formularios}
+                seleccionado={codigoElegido}
+                onSeleccionar={pedirFormulario}
+                /*
+                  UN FORMULARIO COMPARTIDO NO SE REGISTRA AQUÍ, PERO SÍ SE RESUELVE AQUÍ (PER-06): se
+                  abre en lectura con los operativos del día debajo para poner a su gente. Hasta el
+                  2026-08-31 navegaba a P-02 filtrando por el texto visible, y la patrulla 6 salía vacía.
+                */
+                onAportar={pedirFormulario}
+                conteos={conteos}
+                recientes={recientesVisibles(
+                  idsRecientes,
+                  formulariosOfrecidos(formularios),
+                  formularioElegido?.id ?? null,
+                )}
+                deshabilitado={bloqueado}
+              />
+            )}
+          </div>
 
           {/*
-            LA FECHA DE LA JORNADA VIVE EN LA BARRA DEL FORMULARIO (2026-09-25). El operador la
-            necesita muy a la vista —de qué jornada está armando el cuadro— y esta franja azul
-            tenía el espacio libre. La etiqueta va en blanco (`text-primary-content`) para leerse
-            sobre el degradado; el `input` blanco resalta. Al cambiarla, `cambiarJornada` conserva
-            la captura de cada día (borrador por fecha).
+            LA FECHA DE LA JORNADA VIVE EN LA BARRA DEL FORMULARIO (2026-09-25), a la derecha. La
+            etiqueta va en blanco (`text-primary-content`) para leerse sobre el degradado; el
+            `input` blanco resalta. Al cambiarla, `cambiarJornada` conserva la captura de cada día.
           */}
           <label
             htmlFor="fechaCuadro"
-            className="flex items-center gap-2 self-start sm:self-auto"
+            className="flex items-center gap-2 self-start lg:self-auto"
           >
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-content">
               Fecha de la jornada
@@ -2076,38 +2271,8 @@ const CuadroRegistroPage = () => {
         </div>
 
         <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
-          {cargandoFormularios ? (
-            <span className="badge badge-ghost badge-sm">
-              Cargando formularios…
-            </span>
-          ) : (
-            <SelectorFormulario
-              formularios={formularios}
-              seleccionado={codigoElegido}
-              onSeleccionar={setCodigoElegido}
-              /*
-                ═══════════════════════════════════════════════════════════════════
-                UN FORMULARIO COMPARTIDO NO SE REGISTRA AQUÍ, PERO SÍ SE RESUELVE AQUÍ.
-
-                El departamento que aporta personal —el DMIT en los formularios 4 y 6— no
-                puede crear operativos: el servidor responde 403. Lo que sí le toca es
-                poner a su gente, y eso ocurre sobre un operativo que ya existe.
-
-                HASTA EL 2026-08-31 ESTO NAVEGABA A P-02, con el formulario ya filtrado.
-                Se retiró por una razón concreta: el enlace mandaba el **código** —`ECU`—
-                y P-02 filtraba comparando contra el **texto visible** de la columna,
-                `4. PATRULLA ECU DIURNA`. Con la ECU casaba de milagro, porque el código
-                es subcadena del nombre; con la patrulla 6 —código `REACN`, nombre
-                «PATRULLA REACCIÓN NOCTURNA»— **no casaba**, y la pantalla salía vacía.
-
-                Ahora se queda en esta pantalla: el formulario se abre en lectura y los
-                operativos del día se traen del servidor **por código**, que es una llave
-                estable y no depende de cómo se llame el formulario.
-                ═══════════════════════════════════════════════════════════════════
-              */
-              onAportar={setCodigoElegido}
-              deshabilitado={bloqueado}
-            />
+          {!cargandoFormularios && avisoDeOfrecidos(formularios) && (
+            <AvisoEnLinea variante="info">{avisoDeOfrecidos(formularios)}</AvisoEnLinea>
           )}
 
           {formularioElegido && (
@@ -2135,11 +2300,14 @@ const CuadroRegistroPage = () => {
                 style={{ backgroundColor: formularioElegido.colorFondo }}
               />
 
-              {/* Caso 6 del plan: el aviso del condicionante nocturno. */}
-              {formularioElegido.condicionanteNocturno && (
+              {/*
+                LÍNEA DE AYUDA DEL FORMULARIO (2026-10-16, R10). Absorbe el aviso del condicionante
+                nocturno (caso 6 del plan) y suma lo que el formulario declara: vehículo siempre
+                requerido y transporte sugerido. Solo datos del servidor (`lineaDeAyuda`).
+              */}
+              {lineaDeAyuda(formularioElegido).length > 0 && (
                 <p className="text-xs text-app-muted">
-                  Este formulario exige conductor obligatorio si el horario entra
-                  en la franja nocturna. La DAF lo asignará antes del cierre.
+                  {lineaDeAyuda(formularioElegido).join(" ")}
                 </p>
               )}
 
@@ -2223,15 +2391,9 @@ const CuadroRegistroPage = () => {
                     />
                   )}
 
-                  <FormularioOperativo
+                  <FormOperativo
+                    modo="alta"
                     refFormik={formularioRef}
-                    /*
-                      ESTILO FLOTANTE DE LOS SELECTORES (2026-10-01). La ventana principal de
-                      registro hereda el desplegable flotante + chips de Zonales, Instituciones y
-                      Tipo de control del cajón lateral, SIN su reflujo a una columna ni las
-                      etiquetas «Otro…»: solo el aspecto flotante.
-                    */
-                    selectoresFlotantes
                     /*
                       Subtítulo del drawer «Reparto de carga» del alta: formulario + semana del cuadro.
                     */
@@ -2262,7 +2424,7 @@ const CuadroRegistroPage = () => {
                     /*
                       AGREGAR UN PUNTO AL CATÁLOGO desde el registro (Unidad de Operativos, 2026-09-24).
                       Solo en el ALTA, y solo si el formulario lo permite (`puntoManual`, hoy el 1-4);
-                      `FormularioOperativo` combina esto con esa bandera. Al teclearlo queda pendiente y
+                      `FormOperativo` combina esto con esa bandera. Al teclearlo queda pendiente y
                       el servidor lo crea al registrar, en la misma transacción del operativo.
                     */
                     permiteAgregarPunto={!editandoPatrulla}
@@ -2280,6 +2442,7 @@ const CuadroRegistroPage = () => {
                       editandoPatrulla ? undefined : cambiarTramitePersona
                     }
                     avisoPersonal={avisoPersonal}
+                    idPersonaRechazada={idPersonaRechazada}
                     confirmacionPersonal={confirmacionPersonal}
                     // En la corrección de patrulla se muestran las notas ya escritas; en alta no hay.
                     observacionesExistentes={
@@ -2292,6 +2455,8 @@ const CuadroRegistroPage = () => {
                     }
                     textoAccion={editandoPatrulla ? "Guardar cambios" : undefined}
                     onCancelar={editandoPatrulla ? cerrarEdicion : undefined}
+                    // «Limpiar» del pie: solo en el alta (la patrulla lleva «Cancelar»).
+                    onLimpiar={editandoPatrulla ? undefined : limpiarCaptura}
                     // Solo en el ALTA se propone la zonal de la persona al asignarla; en la patrulla el
                     // operativo ya tiene la suya.
                     proponerZonalDePersona={!editandoPatrulla}
@@ -2348,7 +2513,7 @@ const CuadroRegistroPage = () => {
             <span className="badge badge-ghost badge-sm">
               {cargandoOperativos
                 ? "Cargando…"
-                : `${operativosDelFormulario.length} en la jornada`}
+                : `${totalEnJornada} en la jornada`}
             </span>
           </>
         }
@@ -2380,7 +2545,7 @@ const CuadroRegistroPage = () => {
       {/*
         PER-06. El mismo panel de P-02, en modo solo-personal: todo llega en lectura menos
         la asignación de gente, y el botón de guardar **no se pinta** —lo decide el propio
-        `FormularioOperativo`—, porque el personal se guarda en cada clic y no hay nada
+        `FormOperativo`—, porque el personal se guarda en cada clic y no hay nada
         que enviar al final.
 
         ═══════════════════════════════════════════════════════════════════════════════
@@ -2430,6 +2595,7 @@ const CuadroRegistroPage = () => {
             void retirarPersonaDelOperativo(funcionarioId)
           }
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           confirmacionPersonal={confirmacionPersonal}
           bloqueado={bloqueado}
           /*
@@ -2495,6 +2661,7 @@ const CuadroRegistroPage = () => {
           // TRÁMITE DE INSPECCIÓN (2026-10-07): en el borrador del cajón, como el resto del personal.
           onCambiarTramitePersona={cambiarTramiteEnEdicion}
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           confirmacionPersonal={confirmacionPersonal}
           bloqueado={bloqueado || enConsulta}
           // FORM 8: EL PERSONAL NO SE TOCA en edición (identificadores ya generados); solo generales.
@@ -2527,6 +2694,7 @@ const CuadroRegistroPage = () => {
           candidatos={candidatos}
           cargandoPersonal={cargandoPersonal}
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           bloqueado={!puedeEscribir}
           ventanaCerrada={!ventana.puedeEscribir}
         />

@@ -5,7 +5,8 @@
  * Archivo: cajonEstandar.spec.ts
  * Responsabilidad: Fallar si el cajón estándar se vuelve a fragmentar: anchos fuera de lg|md,
  *                  versalita o pie propio en un cajón, el regreso de `MarcoModal` (retirado el
- *                  2026-10-16), `ModalExito` o `PieDrawer`.
+ *                  2026-10-16), `ModalExito`, `PieDrawer` o las piezas retiradas del formulario del
+ *                  operativo (`FormularioOperativo`, `CampoOtroTipo`, `ResumenDeEnvio`, `CapturadorNotas`).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-15
  *
@@ -138,6 +139,24 @@ describe("Cajón lateral estándar", () => {
     const importacion = new RegExp(`from\\s+["'][^"']*/(${RETIRADOS})(\\.tsx)?["']`);
     const fuera = FUENTES.filter(
       ({ ruta, texto }) => archivo.test(ruta) || importacion.test(texto),
+    ).map(({ ruta }) => ruta);
+    expect(fuera).toEqual([]);
+  });
+
+  /**
+   * El formulario del operativo es UNO (plan «registro-operativo-rediseno», 2026-10-16):
+   * `FormOperativo` con `modo`. No vuelven el nombre anterior, el campo aparte del «otro tipo» ni
+   * el resumen de envío del alta (lo dice la `BarraPie`). Ni `CapturadorNotas`: las notas son
+   * `ObservacionesOperativo` en el alta y en el cajón (2026-10-16).
+   */
+  it("FormularioOperativo, CampoOtroTipo, ResumenDeEnvio y CapturadorNotas no vuelven", () => {
+    const RETIRADOS = "FormularioOperativo|CampoOtroTipo|ResumenDeEnvio|CapturadorNotas";
+    const archivo = new RegExp(`(^|/)(${RETIRADOS})\\.tsx$`);
+    const importacion = new RegExp(`from\\s+["'][^"']*/(${RETIRADOS})(\\.tsx)?["']`);
+    const pintado = new RegExp(`<(${RETIRADOS})\\b`);
+    const fuera = FUENTES.filter(
+      ({ ruta, texto }) =>
+        archivo.test(ruta) || importacion.test(texto) || pintado.test(texto),
     ).map(({ ruta }) => ruta);
     expect(fuera).toEqual([]);
   });

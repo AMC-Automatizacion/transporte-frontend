@@ -16,6 +16,7 @@ import httpClient from "../api/httpClient";
 import type {
   ActualizarOperativo,
   AsignarPersonal,
+  ConteoFormulario,
   CrearAdicional,
   CrearOperativo,
   FiltroOperativos,
@@ -42,6 +43,17 @@ const consultar = async (
  */
 const rango = async (): Promise<RangoConsulta> => {
   const { data } = await httpClient.get<RangoConsulta>("/operativos/rango");
+  return data;
+};
+
+/**
+ * `GET /operativos/conteo?fecha=` (2026-10-16). El «N hoy» de cada formulario permitido, con la
+ * misma visibilidad que el listado (PER-02). Una fecha sin cuadro llega con todo en 0.
+ */
+const conteo = async (fecha: string): Promise<ConteoFormulario[]> => {
+  const { data } = await httpClient.get<ConteoFormulario[]>("/operativos/conteo", {
+    params: { fecha },
+  });
   return data;
 };
 
@@ -211,6 +223,7 @@ const fijarTramitePersonal = async (
 export const OperativoService = {
   consultar,
   rango,
+  conteo,
   obtener,
   registrar,
   crearAdicional,

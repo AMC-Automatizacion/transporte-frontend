@@ -353,6 +353,15 @@ export interface RangoConsulta {
   rangoMaxDias: number;
 }
 
+/**
+ * `GET /operativos/conteo?fecha=` (2026-10-16): cuántos operativos lleva cada formulario permitido
+ * en esa jornada, el «N hoy» del selector de P-01. Trae TODOS los permitidos, con 0 si no hay.
+ */
+export interface ConteoFormulario {
+  formularioId: number;
+  total: number;
+}
+
 export interface FiltroOperativos {
   fecha?: string;
   /** Rango Desde–Hasta (2026-10-13), inclusive. No se mezcla con `fecha`. */

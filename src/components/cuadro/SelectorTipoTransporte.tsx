@@ -244,7 +244,13 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
         onClick={() => (abierto ? setAbierto(false) : abrir())}
         onKeyDown={alTeclear}
       >
-        <span className="whitespace-nowrap">{elegida.nombre}</span>
+        <span className="whitespace-nowrap">
+          {elegida.nombre}
+          {/* La opción que propone el formulario se marca en el combo y en la lista (2026-10-16). */}
+          {elegida.valor === sugerido && (
+            <span className="ml-1 text-xs text-app-muted">(sugerido)</span>
+          )}
+        </span>
       </button>
       {junto}
       </div>
@@ -285,6 +291,9 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
                 >
                   <span className={`whitespace-nowrap ${esElegida ? "font-semibold" : ""}`}>
                     {opcion.nombre}
+                    {opcion.valor === sugerido && (
+                      <span className="ml-1 text-xs font-normal text-app-muted">(sugerido)</span>
+                    )}
                   </span>
                   {/* Para el lector de pantalla; la que se VE va al lado de la lista. */}
                   <span id={idDescripcion(indice)} className="sr-only">

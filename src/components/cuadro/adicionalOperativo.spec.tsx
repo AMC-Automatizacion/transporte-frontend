@@ -522,7 +522,6 @@ describe("el panel del adicional", () => {
     bloqueado: false,
     guardando: false,
     onGuardar: vi.fn(),
-    onCancelar: vi.fn(),
     idForm: "form-adicional-prueba",
     onEstadoEnvio: vi.fn(),
   };
@@ -558,7 +557,7 @@ describe("el panel del adicional", () => {
 
   it("el botón principal dice lo que hace, no «Guardar»", () => {
     // El botón vive en el pie del cajón único (2026-10-08), no dentro del panel. El cajón pone
-    // sus propios `idForm`, `onCancelar` y `onEstadoEnvio` encima de los de `propiedades`.
+    // sus propios `idForm` y `onEstadoEnvio` encima de los de `propiedades`.
     render(
       <DrawerOperativo
         modo="adicional"
@@ -666,7 +665,6 @@ describe("heredar el personal del operativo original", () => {
     ventanaCerrada: false,
     guardando: false,
     onGuardar: vi.fn(),
-    onCancelar: vi.fn(),
     idForm: "form-adicional-prueba",
     onEstadoEnvio: vi.fn(),
   };

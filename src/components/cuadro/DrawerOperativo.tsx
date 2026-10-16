@@ -43,7 +43,7 @@
  * pie, el foco inicial y la confirmación «¿Descartar cambios?»; aquí solo se dice qué hay (`sucio`,
  * `estadoPie`, `formId`). El pie pasa de gris («N campos por completar») a rojo («Falta: …») tras
  * el primer intento, y a verde («Listo para guardar») completo. «personal» y la consulta en lectura
- * abren en modo LECTURA: solo [Cerrar]. Las secciones son `SeccionDrawer` (`FormularioOperativo`):
+ * abren en modo LECTURA: solo [Cerrar]. Las secciones son `SeccionDrawer` (`FormOperativo`):
  * sus títulos usaban `app-section-heading`, que sobre el panel blanco salía casi blanca.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
@@ -58,7 +58,7 @@ import PanelAdicionalOperativo, {
 import PanelEdicionOperativo, {
   type PanelEdicionOperativoProps,
 } from "./PanelEdicionOperativo.tsx";
-import type { EstadoEnvio } from "./FormularioOperativo.tsx";
+import type { EstadoEnvio } from "./FormOperativo.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import type { AvisoTexto } from "../../utils/errorApi.util.ts";
@@ -70,7 +70,6 @@ const ID_FORM = "form-drawer-operativo";
 
 /** Lo que falta, con el rótulo corto del pie («Horario», no «horario del personal»). */
 const ROTULO_CORTO: Record<string, string> = {
-  "personal asignado": "Personal",
   "horario del personal": "Horario",
 };
 
@@ -96,11 +95,11 @@ type PropsComunes = {
 
 type PropsAdicional = PropsComunes & {
   modo: "adicional";
-} & Omit<PanelAdicionalOperativoProps, "onCancelar" | "idForm" | "onEstadoEnvio">;
+} & Omit<PanelAdicionalOperativoProps, "idForm" | "onEstadoEnvio">;
 
 type PropsPanelEdicion = Omit<
   PanelEdicionOperativoProps,
-  "onCancelar" | "idForm" | "onEstadoEnvio"
+  "idForm" | "onEstadoEnvio"
 >;
 
 type PropsEditar = PropsComunes & {
@@ -309,14 +308,12 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
           <PanelAdicionalOperativo
             {...panelDe(props)}
             idForm={ID_FORM}
-            onCancelar={onCerrar}
             onEstadoEnvio={setEstado}
           />
         ) : (
           <PanelEdicionOperativo
             {...panelDe(props)}
             idForm={ID_FORM}
-            onCancelar={onCerrar}
             onEstadoEnvio={setEstado}
           />
         )}
@@ -328,7 +325,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
 /** Las propiedades del panel, sin las del cajón: cada panel recibe solo lo suyo. */
 function panelDe(
   props: PropsAdicional,
-): Omit<PanelAdicionalOperativoProps, "onCancelar" | "idForm" | "onEstadoEnvio">;
+): Omit<PanelAdicionalOperativoProps, "idForm" | "onEstadoEnvio">;
 function panelDe(props: PropsEditar | PropsPersonal): PropsPanelEdicion;
 function panelDe(props: DrawerOperativoProps) {
   if (props.modo === "adicional") {

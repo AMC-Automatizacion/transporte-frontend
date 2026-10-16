@@ -66,8 +66,10 @@
 }
 
 /* Campo inválido dentro del cajón (`CampoDrawer` marca `aria-invalid` tras el primer intento):
-   borde rojo, para que el error no dependa solo del texto de debajo. */
-.app-cajon-amplio :is(.input, .select, .textarea)[aria-invalid="true"] {
+   borde rojo, para que el error no dependa solo del texto de debajo. Desde el 2026-10-16 también
+   en el alta del registro de operativo (`app-form-operativo`, el `<form>` de `FormOperativo`). */
+.app-cajon-amplio :is(.input, .select, .textarea)[aria-invalid="true"],
+.app-form-operativo :is(.input, .select, .textarea)[aria-invalid="true"] {
   border-color: var(--color-error);
 }
 

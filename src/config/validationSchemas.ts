@@ -62,7 +62,7 @@ export const esquemaOperativo = Yup.object().shape({
 
   // VAL-02 y VAL-03. El HORARIO DEL OPERATIVO SALIÓ DEL ESQUEMA el 2026-09-08 (RN-66): en el
   // registro el operativo ya no tiene horario propio —lo lleva cada persona— y en el modo
-  // clásico (adicional) el horario único lo valida `FormularioOperativo.validate`, que sabe
+  // clásico (adicional) el horario único lo valida `FormOperativo.validate`, que sabe
   // en qué modo está. Dejarlo obligatorio aquí bloquearía el registro, donde el campo no existe.
   horaInicio: Yup.string(),
   horaFin: Yup.string(),

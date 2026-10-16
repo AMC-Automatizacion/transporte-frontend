@@ -14,6 +14,7 @@
  *   · Edición sin cambios          «Sin cambios pendientes»   sinCambios  Guardar apagado: «Sin cambios»
  *   · Tras intentar, con errores   «Falta: a, b»              error       (el cajón lleva al primero)
  *   · Obligatorios vacíos          «N campos por completar»   pendiente   (gris, nunca naranja)
+ *       (con `nombrarFaltantes`, «Falta: a, b» en gris desde el principio: el alta de P-01)
  *   · Algo por revisar             «Por revisar: a»           pendiente
  *   · Edición con cambios          «Cambios sin guardar»      cambios
  *   · Alta completa                «Listo para guardar»       listo
@@ -42,6 +43,12 @@ export type EntradaEstadoPie = {
   textoListo?: string;
   /** Prefijo propio del cajón: «1 efectivo». */
   contexto?: string;
+  /**
+   * Antes del intento, NOMBRAR lo que falta en gris («Falta: personal, zonal») en vez de contarlo.
+   * Lo pide el alta del registro de operativo (2026-10-16): su pie está a la vista desde que se
+   * abre y la lista de lo pendiente es la guía del registro. Los cajones siguen contando.
+   */
+  nombrarFaltantes?: boolean;
 };
 
 /** «1 campo por completar» / «3 campos por completar». */
@@ -57,12 +64,16 @@ export const estadoPieDrawer = ({
   porRevisar = [],
   textoListo = "Listo para guardar",
   contexto,
+  nombrarFaltantes = false,
 }: EntradaEstadoPie): EstadoPie => {
   const con = (texto: string) => (contexto ? `${contexto} · ${texto}` : texto);
 
   if (esEdicion && !hayCambios) return { tono: "sinCambios", texto: con("Sin cambios pendientes") };
   if (intentado && faltan.length > 0) {
     return { tono: "error", texto: con(`Falta: ${faltan.join(", ")}`) };
+  }
+  if (nombrarFaltantes && faltan.length > 0) {
+    return { tono: "pendiente", texto: con(`Falta: ${faltan.join(", ")}`) };
   }
   if (porCompletar > 0) return { tono: "pendiente", texto: con(textoPorCompletar(porCompletar)) };
   if (porRevisar.length > 0) {
