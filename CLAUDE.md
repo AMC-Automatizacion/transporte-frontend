@@ -52,6 +52,12 @@ npm run lint       # debe salir con código 0
 npm run build      # debe salir con código 0
 ```
 
+**`VITE_AUTH_PORTAL_URL` es obligatoria (2026-10-16).** El código ya no trae una dirección del
+portal de Auth por omisión: en el repositorio **no se escriben IP de servidores** (ni en código,
+ni en comentarios, ni en documentación; se usan marcadores como `<IP_SERVIDOR_AUTH>`). `npm run
+build` se detiene sin ella (`vite.config.ts`) y `npm run dev` muestra «Falta configurar la
+dirección del portal de Auth». Para desarrollar, póngala en `.env.development.local` (ignorado).
+
 Las pruebas viven junto al código que verifican, como `*.spec.ts` o `*.spec.tsx`. La configuración
 compartida está en `src/pruebas/configuracion.ts`.
 
