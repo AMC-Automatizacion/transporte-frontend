@@ -224,7 +224,7 @@ describe("la edición en línea", () => {
 
     const boton = screen.getByRole("button", { name: "Guardar" });
 
-    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute("aria-disabled", "true");
     expect(boton).toHaveAttribute(
       "title",
       "JORNADA_MAXIMA_HORAS no puede ser mayor que 16 horas.",
@@ -253,7 +253,7 @@ describe("la edición en línea", () => {
     expect(guardar).toHaveBeenCalledWith("JORNADA_MAXIMA_HORAS", "8");
   });
 
-  it("sin cambios no hay nada que guardar ni que descartar", () => {
+  it("sin cambios: «Guardar» secundario apagado («Sin cambios») y sin «Descartar»; con cambios, primario, «Descartar» y la fila resaltada", async () => {
     render(
       <TablaParametros
         parametros={[jornada()]}
@@ -264,8 +264,23 @@ describe("la edición en línea", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Descartar" })).toBeDisabled();
+    const guardar = screen.getByRole("button", { name: "Guardar" });
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    expect(guardar).toHaveAttribute("title", "Sin cambios");
+    expect(guardar.className).toContain("app-accion-secundaria");
+    expect(screen.queryByRole("button", { name: "Descartar" })).toBeNull();
+
+    const campo = screen.getByLabelText("Valor de JORNADA_MAXIMA_HORAS");
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "8");
+    expect(guardar).not.toHaveAttribute("aria-disabled");
+    expect(guardar.className).toContain("btn-primary");
+    expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(campo.closest("tr")).toHaveAttribute("data-cambiado", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(campo).toHaveValue(jornada().valor);
+    expect(screen.queryByRole("button", { name: "Descartar" })).toBeNull();
   });
 
   it("el rechazo del servidor se muestra junto al campo, sin perder lo escrito", async () => {
@@ -390,7 +405,7 @@ describe("las ventanas · «sin restricción» no es «sin datos»", () => {
 
     expect(screen.queryByRole("button", { name: /Agregar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Eliminar/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Editar/ }).length).toBeGreaterThan(0);
   });
 });
 

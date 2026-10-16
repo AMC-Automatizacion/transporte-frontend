@@ -31,7 +31,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import { toast } from "../utils/mensaje.ts";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
+import Boton from "../components/common/Boton.tsx";
 import Stepper from "../components/common/Stepper.tsx";
 import PasoAsignar, {
   type VistaConductores,
@@ -69,8 +71,10 @@ const AsignacionTransportePage = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [paso, setPaso] = useState<Paso>(1);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const limpiarAviso = useCallback(() => setAviso(null), []);
+  // Los avisos de los pasos son éxitos rutinarios: aviso breve global.
+  const avisar = useCallback((texto: string) => {
+    toast.exito(texto);
+  }, []);
 
   // La vista de los conductores va en la URL (`?vista=tabla`): la antigua «Jornada de los
   // conductores» redirige aquí abierta en la tabla, y recargar no la pierde.
@@ -213,9 +217,17 @@ const AsignacionTransportePage = () => {
       )}
 
       {!cargando && error && (
-        <div className="alert alert-warning" role="alert">
-          <span>{error}</span>
-        </div>
+        <AvisoEnLinea
+          variante="error"
+          titulo="No se pudo cargar la jornada"
+          accion={
+            <Boton tamano="sm" onClick={() => void recargar()}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {error}
+        </AvisoEnLinea>
       )}
 
       {!cargando && resumen && paso === 1 && (
@@ -226,7 +238,7 @@ const AsignacionTransportePage = () => {
             await recargar();
           }}
           onContinuar={() => ir(2)}
-          onAviso={setAviso}
+          onAviso={avisar}
         />
       )}
       {!cargando && resumen && paso === 2 && (
@@ -240,7 +252,7 @@ const AsignacionTransportePage = () => {
           onRecargar={recargar}
           onVolver={() => ir(1)}
           onContinuar={() => ir(3)}
-          onAviso={setAviso}
+          onAviso={avisar}
         />
       )}
       {!cargando && resumen && paso === 3 && (
@@ -253,7 +265,7 @@ const AsignacionTransportePage = () => {
           onRecargar={recargar}
           onVolver={() => ir(2)}
           onContinuar={() => setPaso(4)}
-          onAviso={setAviso}
+          onAviso={avisar}
         />
       )}
       {!cargando && resumen && paso === 4 && (
@@ -262,11 +274,10 @@ const AsignacionTransportePage = () => {
           resumen={resumen}
           onRecargar={recargar}
           onVolver={() => ir(3)}
-          onAviso={setAviso}
+          onAviso={avisar}
         />
       )}
 
-      <AvisoEfimero key={aviso ?? ""} mensaje={aviso} onTerminar={limpiarAviso} />
     </section>
   );
 };

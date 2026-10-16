@@ -14,6 +14,7 @@
  */
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import MatrizConsolidadaPage from "../../pages/MatrizConsolidadaPage.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
@@ -28,6 +29,7 @@ vi.mock("../../services/cuadroDiario.service.ts", () => ({
 const permiso = vi.hoisted(() => ({ reabrir: true }));
 vi.mock("../../hooks/usePermiso.ts", () => ({
   usePermiso: () => permiso.reabrir,
+  useTieneRol: () => true,
 }));
 import userEvent from "@testing-library/user-event";
 import {
@@ -102,6 +104,12 @@ const seccion = (parcial: Partial<SeccionMatriz> = {}): SeccionMatriz => ({
   evidencia: null,
   ...parcial,
 });
+
+/** Dónde dejó la navegación: ruta y consulta. */
+const DestinoOrdenes = () => {
+  const { pathname, search } = useLocation();
+  return <p data-testid="destino">{pathname + search}</p>;
+};
 
 describe("caso 2 · el banner no es solo color", () => {
   it("lleva número y nombre en el texto", () => {
@@ -696,7 +704,7 @@ describe("P-04 abre en la jornada que se está armando", () => {
   it("pide la matriz de mañana, no la de hoy", async () => {
     vi.setSystemTime(new Date(2026, 7, 21, 9, 0));
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await vi.waitFor(() =>
       expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
@@ -709,7 +717,7 @@ describe("P-04 abre en la jornada que se está armando", () => {
   it("la víspera de fin de mes pide el día uno del mes siguiente", async () => {
     vi.setSystemTime(new Date(2026, 7, 31, 22, 30));
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await vi.waitFor(() =>
       expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
@@ -721,7 +729,7 @@ describe("P-04 abre en la jornada que se está armando", () => {
   it("es una propuesta: el selector sigue admitiendo otra fecha", async () => {
     vi.setSystemTime(new Date(2026, 7, 21, 9, 0));
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
     await vi.waitFor(() =>
       expect(DocumentoService.consultarMatriz).toHaveBeenCalled(),
     );
@@ -777,7 +785,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
       ordenTrabajo: "AMC-2026-10-09",
     } as Awaited<ReturnType<typeof CuadroDiarioService.reabrir>>);
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Reabrir cuadro" }),
@@ -806,11 +814,11 @@ describe("P-04 reabre un cuadro cerrado", () => {
       matrizEn("CERRADO"),
     );
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByRole("button", { name: "Cuadro cerrado" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
   });
 
@@ -819,12 +827,44 @@ describe("P-04 reabre un cuadro cerrado", () => {
       matrizEn("APROBADO"),
     );
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByRole("button", { name: "Cerrar cuadro" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
+  });
+
+  it("cerrar el cuadro es un hito: modal de éxito con «Ver órdenes», que lleva a Órdenes de esa fecha", async () => {
+    vi.mocked(DocumentoService.consultarMatriz)
+      .mockResolvedValueOnce(matrizEn("APROBADO"))
+      .mockResolvedValueOnce(matrizEn("CERRADO"));
+    vi.mocked(CuadroDiarioService.cerrar).mockResolvedValue({
+      ordenTrabajo: "AMC-2026-10-09",
+    } as Awaited<ReturnType<typeof CuadroDiarioService.cerrar>>);
+
+    render(
+      <MemoryRouter initialEntries={["/home/cuadro/matriz"]}>
+        <Routes>
+          <Route path="/home/cuadro/matriz" element={<MatrizConsolidadaPage />} />
+          <Route path="/home/cuadro/ordenes" element={<DestinoOrdenes />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Cerrar cuadro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sí, cerrar" }));
+
+    const exito = await screen.findByRole("alertdialog", {
+      name: "Cuadro AMC-2026-10-09 cerrado",
+    });
+    expect(exito).toHaveTextContent("Ya se pueden emitir las órdenes de servicio.");
+    expect(within(exito).getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
+    await userEvent.click(within(exito).getByRole("button", { name: "Ver órdenes" }));
+
+    expect(await screen.findByTestId("destino")).toHaveTextContent(
+      /^\/home\/cuadro\/ordenes\?fecha=\d{4}-\d{2}-\d{2}$/,
+    );
   });
 
   it("si el servidor lo rechaza, muestra su mensaje tal cual", async () => {
@@ -845,15 +885,15 @@ describe("P-04 reabre un cuadro cerrado", () => {
       },
     });
 
-    render(<MatrizConsolidadaPage />);
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Reabrir cuadro" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Sí, reabrir" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /no está cerrado/,
-    );
+    // Mensajes estándar (2026-10-16): el error queda en el MISMO modal, con el texto del servidor.
+    const error = await screen.findByRole("alertdialog", { name: "No se pudo reabrir el cuadro" });
+    expect(error).toHaveTextContent(/no está cerrado/);
   });
 });

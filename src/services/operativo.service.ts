@@ -16,10 +16,12 @@ import httpClient from "../api/httpClient";
 import type {
   ActualizarOperativo,
   AsignarPersonal,
+  ConteoFormulario,
   CrearAdicional,
   CrearOperativo,
   FiltroOperativos,
   Operativo,
+  RangoConsulta,
   RespuestaPaginada,
   ResultadoBaja,
 } from "../interfaces/Operativo";
@@ -32,6 +34,26 @@ const consultar = async (
     "/operativos",
     { params: filtro },
   );
+  return data;
+};
+
+/**
+ * `GET /operativos/rango` (2026-10-13). Fecha del cuadro vigente y rango máximo de P-02, para
+ * validar el rango Desde–Hasta antes de consultar.
+ */
+const rango = async (): Promise<RangoConsulta> => {
+  const { data } = await httpClient.get<RangoConsulta>("/operativos/rango");
+  return data;
+};
+
+/**
+ * `GET /operativos/conteo?fecha=` (2026-10-16). El «N hoy» de cada formulario permitido, con la
+ * misma visibilidad que el listado (PER-02). Una fecha sin cuadro llega con todo en 0.
+ */
+const conteo = async (fecha: string): Promise<ConteoFormulario[]> => {
+  const { data } = await httpClient.get<ConteoFormulario[]>("/operativos/conteo", {
+    params: { fecha },
+  });
   return data;
 };
 
@@ -164,15 +186,20 @@ const retirarPersonal = async (
  * `PATCH /operativos/:id/personal/:funcionarioId`. Cambia el turno de una persona ya
  * asignada (RN-66). El servidor re-deriva la ventana del operativo y devuelve el operativo
  * con sus alertas al día. Las dos horas son obligatorias.
+ *
+ * Si el nuevo turno mueve la ventana de un operativo con transporte asignado, el servidor responde
+ * 409 `CAMBIO_CON_TRANSPORTE` (2026-10-14): se reenvía con `confirmarLiberacion` tras preguntar
+ * (`useConfirmarLiberacion`).
  */
 const actualizarTurnoPersonal = async (
   id: number,
   funcionarioId: number,
   turno: { horaInicio: string; horaFin: string },
+  confirmarLiberacion = false,
 ): Promise<Operativo> => {
   const { data } = await httpClient.patch<Operativo>(
     `/operativos/${id}/personal/${funcionarioId}`,
-    turno,
+    confirmarLiberacion ? { ...turno, confirmarLiberacion: true } : turno,
   );
   return data;
 };
@@ -195,6 +222,8 @@ const fijarTramitePersonal = async (
 
 export const OperativoService = {
   consultar,
+  rango,
+  conteo,
   obtener,
   registrar,
   crearAdicional,

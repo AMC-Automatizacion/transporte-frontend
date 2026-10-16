@@ -180,7 +180,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     tabla([seccion({ acceso: "ESCRITURA" })], true);
 
     const boton = screen.getByRole("button", { name: "Agregar personal" });
-    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute("aria-disabled", "true");
     expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
   });
 });

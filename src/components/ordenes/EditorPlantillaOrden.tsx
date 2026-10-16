@@ -45,7 +45,9 @@ import {
   type FC,
 } from "react";
 
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Boton from "../common/Boton.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import type {
   Apartado,
@@ -503,14 +505,16 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
       {/* BARRA SUPERIOR. */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 pb-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm self-start"
+          <Boton
+            variante="enlace"
+            tamano="sm"
+            icono="atras"
+            className="self-start"
             onClick={intentarSalir}
-            disabled={guardando}
+            deshabilitado={guardando}
           >
-            ← Órdenes de servicio
-          </button>
+            Órdenes de servicio
+          </Boton>
           <h2
             ref={tituloRef}
             tabIndex={-1}
@@ -543,33 +547,24 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
           >
             {hayCambios ? "Cambios sin guardar" : "Sin cambios"}
           </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
+          <Boton
+            variante="secundario"
+            tamano="md"
             onClick={intentarSalir}
-            disabled={guardando}
+            deshabilitado={guardando}
           >
             Cancelar
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          </Boton>
+          {/* Sin plantilla cargada no se guarda: pisaría la real con campos vacíos. */}
+          <Boton
+            variante="primario"
+            tamano="md"
             onClick={() => void guardar()}
-            // Sin plantilla cargada no se guarda: pisaría la real con campos vacíos.
-            disabled={cargando || guardando || errorCarga !== null}
+            cargando={guardando}
+            deshabilitado={cargando || errorCarga !== null}
           >
-            {guardando ? (
-              <>
-                <span
-                  className="loading loading-spinner loading-sm"
-                  aria-hidden="true"
-                />
-                Guardando…
-              </>
-            ) : (
-              "Guardar plantilla"
-            )}
-          </button>
+            {guardando ? "Guardando…" : "Guardar plantilla"}
+          </Boton>
         </div>
       </div>
 
@@ -579,73 +574,73 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         propio aviso en su panel.
       */}
       {errorCarga && (
-        <div className="alert alert-error" role="alert">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">
-              No se pudo cargar la plantilla
-            </span>
-            <span className="text-xs">{errorCarga.mensaje}</span>
-            <span className="text-xs">
+        <AvisoEnLinea
+          variante="error"
+          titulo="No se pudo cargar la plantilla"
+          accion={
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
+              onClick={() => setIntentoCarga((valor) => valor + 1)}
+            >
+              Reintentar
+            </Boton>
+          }
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>{errorCarga.mensaje}</span>
+            <span className="text-xs text-app-muted">
               Código de seguimiento: {errorCarga.seguimiento}
             </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setIntentoCarga((valor) => valor + 1)}
-          >
-            Reintentar
-          </button>
-        </div>
+          </span>
+        </AvisoEnLinea>
       )}
       {errorGuardar && (
-        <div className="alert alert-error" role="alert">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">
-              No se pudo guardar la plantilla
-            </span>
-            <span className="text-xs">{errorGuardar.mensaje}</span>
-            <span className="text-xs">
+        <AvisoEnLinea
+          variante="error"
+          titulo="No se pudo guardar la plantilla"
+          accion={
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
+              onClick={() => void guardar()}
+              deshabilitado={guardando}
+            >
+              Reintentar
+            </Boton>
+          }
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>{errorGuardar.mensaje}</span>
+            <span className="text-xs text-app-muted">
               Código de seguimiento: {errorGuardar.seguimiento}
             </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => void guardar()}
-            disabled={guardando}
-          >
-            Reintentar
-          </button>
-        </div>
+          </span>
+        </AvisoEnLinea>
       )}
 
       {deshacer && (
-        <div
-          className="alert alert-warning"
-          role="status"
+        <AvisoEnLinea
+          variante="advertencia"
+          accion={
+            <span className="flex gap-2">
+              <Boton variante="secundario" tamano="sm" icono="activar" onClick={restaurarEliminado}>
+                Deshacer
+              </Boton>
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                icono="cerrar"
+                onClick={() => setDeshacer(null)}
+                aria-label="Descartar el aviso"
+              />
+            </span>
+          }
         >
-          <span className="text-xs">
-            Se eliminó «{deshacer.apartado.titulo}».
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={restaurarEliminado}
-            >
-              Deshacer
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={() => setDeshacer(null)}
-              aria-label="Descartar el aviso"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
+          Se eliminó «{deshacer.apartado.titulo}».
+        </AvisoEnLinea>
       )}
 
       {cargando ? (
@@ -867,6 +862,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                 <button
                   key={token.codigo}
                   type="button"
+                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
                   className="btn btn-outline btn-xs"
                   title={`{{${token.codigo}}}`}
                   onClick={() => insertarToken(token.codigo)}
@@ -993,36 +989,43 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                         )}
 
                         <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
+                          <Boton
+                            variante="secundario"
+                            tamano="sm"
+                            icono="subir"
                             onClick={() => mover(indice, -1)}
-                            disabled={indice === 0}
+                            motivoDeshabilitado={indice === 0 ? "Ya es el primero." : null}
                           >
                             Subir
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
+                          </Boton>
+                          <Boton
+                            variante="secundario"
+                            tamano="sm"
+                            icono="bajar"
                             onClick={() => mover(indice, 1)}
-                            disabled={indice === apartados.length - 1}
+                            motivoDeshabilitado={
+                              indice === apartados.length - 1 ? "Ya es el último." : null
+                            }
                           >
                             Bajar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
+                          </Boton>
+                          <Boton
+                            variante="secundario"
+                            tamano="sm"
+                            icono="duplicar"
                             onClick={() => duplicar(indice)}
                           >
                             Duplicar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs text-error"
+                          </Boton>
+                          {/* Se deshace con «Deshacer»: por eso no pide confirmación. */}
+                          <Boton
+                            variante="peligroTexto"
+                            tamano="sm"
+                            icono="eliminar"
                             onClick={() => eliminar(indice)}
                           >
                             Eliminar
-                          </button>
+                          </Boton>
                         </div>
                       </div>
                     )}
@@ -1030,13 +1033,9 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                 );
               })}
 
-              <button
-                type="button"
-                className="btn btn-outline btn-sm self-start"
-                onClick={anadir}
-              >
+              <Boton variante="acento" tamano="sm" className="self-start" onClick={anadir}>
                 + Añadir apartado
-              </button>
+              </Boton>
             </div>
 
             {/*
@@ -1080,13 +1079,14 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                     <span className="text-xs text-app-muted">
                       Código de seguimiento: {errorPreview.seguimiento}
                     </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      icono="actualizar"
                       onClick={() => setIntentoPreview((valor) => valor + 1)}
                     >
                       Reintentar
-                    </button>
+                    </Boton>
                   </div>
                 ) : (
                   <VisorPdf
@@ -1105,17 +1105,18 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         </>
       )}
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmandoSalir}
-        titulo="Descartar cambios"
-        mensaje="¿Descartar los cambios de la plantilla? Se perderá lo editado; las órdenes ya emitidas no se verían afectadas."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={() => {
+        variante="peligro"
+        titulo="¿Descartar cambios?"
+        mensaje="Se perderá lo editado en la plantilla. Las órdenes ya emitidas no se ven afectadas."
+        textoPrincipal="Descartar"
+        textoSecundario="Seguir editando"
+        onPrincipal={() => {
           setConfirmandoSalir(false);
           onVolver();
         }}
-        onCancelar={() => setConfirmandoSalir(false)}
+        onSecundario={() => setConfirmandoSalir(false)}
       />
     </section>
   );

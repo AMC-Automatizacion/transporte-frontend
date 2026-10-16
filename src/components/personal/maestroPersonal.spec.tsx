@@ -89,7 +89,7 @@ describe("P-07 · filtro inicial, contador y paginación", () => {
     await abrir();
     // Cabecera + 10 filas.
     expect(screen.getAllByRole("row")).toHaveLength(11);
-    await userEvent.click(screen.getByRole("button", { name: "›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
     expect(screen.getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText("APELLIDO13 NOMBRE")).toBeInTheDocument();
   });
@@ -125,7 +125,7 @@ describe("P-07 · ausencias del maestro en UNA consulta", () => {
 });
 
 describe("P-07 · baja y reactivación con confirmación", () => {
-  it("«Dar de baja» abre «¿Dar de baja a NOMBRE?», exige el motivo y avisa al terminar", async () => {
+  it("«Desactivar» (visible en la fila) abre «¿Desactivar a NOMBRE?», exige el motivo y avisa al terminar", async () => {
     vi.mocked(PersonalService.desactivar).mockResolvedValue({
       mensaje: "APELLIDO01 NOMBRE dejó el maestro; conserva 3 operativos.",
       operativosHistoricos: 3,
@@ -133,17 +133,16 @@ describe("P-07 · baja y reactivación con confirmación", () => {
     await abrir();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Más acciones de APELLIDO01 NOMBRE" }),
+      screen.getByRole("button", { name: "Desactivar APELLIDO01 NOMBRE" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
 
-    const dialogo = screen.getByRole("dialog", {
-      name: "¿Dar de baja a APELLIDO01 NOMBRE?",
+    const dialogo = screen.getByRole("alertdialog", {
+      name: "¿Desactivar a APELLIDO01 NOMBRE?",
     });
     expect(
-      within(dialogo).getByText(/Su historial se conserva y puede reactivarse después/),
+      within(dialogo).getByText(/Su historial se conserva y puede activarse después/),
     ).toBeInTheDocument();
-    const confirmar = within(dialogo).getByRole("button", { name: "Dar de baja" });
+    const confirmar = within(dialogo).getByRole("button", { name: "Desactivar" });
     expect(confirmar.className).toContain("btn-error");
 
     await userEvent.selectOptions(
@@ -157,26 +156,25 @@ describe("P-07 · baja y reactivación con confirmación", () => {
       detalle: undefined,
     });
     expect(
-      await screen.findByText("APELLIDO01 NOMBRE dejó el maestro; conserva 3 operativos."),
+      await screen.findByText("APELLIDO01 NOMBRE dejó el maestro; conserva 3 operativos"),
     ).toBeInTheDocument();
   });
 
-  it("«Reactivar» pide confirmación antes de llamar al servidor", async () => {
+  it("«Activar» pide confirmación antes de llamar al servidor", async () => {
     vi.mocked(PersonalService.reactivar).mockResolvedValue(ficha(14));
     await abrir();
     await userEvent.click(screen.getByRole("button", { name: "Inactivos" }));
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Más acciones de APELLIDO14 NOMBRE" }),
+      screen.getByRole("button", { name: "Activar APELLIDO14 NOMBRE" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
     expect(PersonalService.reactivar).not.toHaveBeenCalled();
 
-    const dialogo = screen.getByRole("dialog", { name: "¿Reactivar a APELLIDO14 NOMBRE?" });
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Reactivar" }));
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Activar a APELLIDO14 NOMBRE?" });
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(PersonalService.reactivar).toHaveBeenCalledWith(14));
     expect(
-      await screen.findByText("APELLIDO14 NOMBRE vuelve al maestro."),
+      await screen.findByText("APELLIDO14 NOMBRE vuelve al maestro"),
     ).toBeInTheDocument();
   });
 });
@@ -189,15 +187,16 @@ describe("P-07 · tras guardar la ficha", () => {
     await abrir();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Editar a APELLIDO03 NOMBRE" }),
+      screen.getByRole("button", { name: "Editar APELLIDO03 NOMBRE" }),
     );
     expect(
       screen.getByRole("heading", { name: "Editar funcionario" }),
     ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Correo personal/), "agente03@gmail.com");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     expect(
-      await screen.findByText("Ficha de APELLIDO03 NOMBRE actualizada."),
+      await screen.findByText("Ficha de APELLIDO03 NOMBRE actualizada"),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Editar funcionario" })).toBeNull(),

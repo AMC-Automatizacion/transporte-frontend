@@ -105,6 +105,16 @@ describe("menú · grupo «Transporte · DAF»", () => {
       "/administracion/turnos-conductores?fecha=2026-10-09",
     );
   });
+
+  it("«Flota y garajes» no la lleva: es un maestro, no depende de ninguna jornada (2026-10-15)", () => {
+    window.sessionStorage.setItem("sigoc.transporte.fechaDaf", "2026-10-09");
+    conRoles(["DAF"]);
+
+    expect(screen.getByRole("link", { name: /Flota y garajes/ })).toHaveAttribute(
+      "href",
+      "/administracion/flota",
+    );
+  });
 });
 
 /** Muestra dónde terminó la navegación. */

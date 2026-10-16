@@ -20,11 +20,16 @@
  *   · Título «Nuevo funcionario» con un subtítulo por paso; «Editar funcionario» en la edición.
  *   · Doble clic en una persona del paso 1 avanza al paso 2. La búsqueda se conserva al volver.
  *   · Los errores aparecen SOLO tras intentar guardar (`validateOnChange/Blur` se encienden con el
- *     primer intento). El pie resume: «N campos obligatorios» (ámbar) → «Falta: …» (rojo, tras
+ *     primer intento). El pie resume: «N campos obligatorios» (gris) → «Falta: …» (rojo, tras
  *     intentar) → «Listo para guardar» (verde). Regla 6: el resumen es texto, el color acompaña.
  *   · El alta lleva `origen` («AUTH» | «MANUAL»): con AUTH el servidor toma el correo institucional
  *     de Auth central por la cédula.
- *   · Cerrar con cambios (✕, Cancelar, Escape o el velo) pide «¿Descartar los cambios?».
+ *   · Cerrar con cambios (✕, Cancelar, Escape o el velo) pide «¿Descartar cambios?».
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15): `ancho="lg"` y el pie de `DrawerLateral` (D5): paso 1 «Continuar →»
+ * con «¿No aparece? Registro manual»; paso 2 «← Atrás» antes de Cancelar y la casilla «Agregar otro
+ * después» (D4, como Catálogos) en lugar de «Guardar y crear otro». La confirmación de descarte la
+ * pone el cajón; aquí solo se dice si hay algo capturado (`sucio`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -37,8 +42,9 @@ import {
   type FormikProps,
 } from "formik";
 
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
 import Stepper from "../common/Stepper.tsx";
 import PasoBuscarPersona from "./PasoBuscarPersona.tsx";
 import PasoFichaFuncionario, {
@@ -49,6 +55,7 @@ import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import { partirNombre, type FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
+import { estadoPieDrawer } from "../../utils/estadoPieDrawer.util.ts";
 import type { PropositoDirectorio } from "./propositoDirectorio.ts";
 
 /**
@@ -194,10 +201,8 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     null,
   );
   const [estado, setEstado] = useState<EstadoFicha>(ESTADO_INICIAL);
-  const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
-
-  // Distingue «Guardar ficha» de «Guardar y crear otro»: los dos disparan el mismo submit.
-  const crearOtroRef = useRef(false);
+  // «Agregar otro después» (D4): al guardar, vuelve al paso 1 vacío en lugar de cerrar.
+  const [agregarOtro, setAgregarOtro] = useState(false);
   // Lee los valores vivos de Formik al «← Atrás» sin que el pie —fuera del formulario— dependa de él.
   const formikRef = useRef<FormikProps<ValoresFichaAlta>>(null);
 
@@ -225,7 +230,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     setValoresFicha(FICHA_VACIA);
     setAviso(null);
     setEstado(ESTADO_INICIAL);
-    setConfirmandoDescarte(false);
+    setAgregarOtro(false);
   };
 
   const cerrarSinPreguntar = () => {
@@ -233,30 +238,8 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     onCerrar();
   };
 
-  /**
-   * Cerrar por ✕, Cancelar, Escape o el velo. Con algo capturado —ficha con cambios, o una
-   * persona ya elegida en el paso 1— pregunta antes; si no, cierra.
-   */
-  const intentarCerrar = () => {
-    if (guardando) return;
-    // Edición: lo que diga Formik. Alta: ya hay una persona elegida o se está en la ficha.
-    const hayCambios = edicion
-      ? estado.sucio
-      : paso === 2 || elegidaId != null;
-    if (hayCambios) setConfirmandoDescarte(true);
-    else cerrarSinPreguntar();
-  };
-
-  /*
-    CIERRE ESTABLE. `usePanelAccesible` vuelve a montar el atrapado de foco cada vez que cambia su
-    `onCerrar`, y este cajón se re-renderiza en cada tecla (el resumen del pie): con una función
-    nueva por render, el foco saltaba al primer control y lo tecleado caía en otro campo.
-  */
-  const intentarCerrarRef = useRef(intentarCerrar);
-  useEffect(() => {
-    intentarCerrarRef.current = intentarCerrar;
-  });
-  const cerrarEstable = useCallback(() => intentarCerrarRef.current(), []);
+  // Hay algo capturado: en edición, lo que diga Formik; en el alta, una persona elegida o la ficha.
+  const sucio = edicion ? estado.sucio : paso === 2 || elegidaId != null;
 
   const avanzarCon = (fila: FilaDirectorio) => {
     setModo("auth");
@@ -297,7 +280,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     valores: ValoresFichaAlta,
     helpers: FormikHelpers<ValoresFichaAlta>,
   ) => {
-    const crearOtro = crearOtroRef.current;
+    const crearOtro = !edicion && agregarOtro;
     setGuardando(true);
     setAviso(null);
 
@@ -310,7 +293,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
 
     if (resultado.ok) {
       if (crearOtro) {
-        // «Guardar y crear otro»: la página muestra el aviso; aquí se vuelve al paso 1 sin selección.
+        // «Agregar otro después»: la página muestra el aviso; aquí se vuelve al paso 1 sin selección.
         helpers.resetForm({ values: FICHA_VACIA });
         setValoresFicha(FICHA_VACIA);
         setElegidaId(null);
@@ -342,130 +325,24 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
 
   const alEstado = useCallback((nuevo: EstadoFicha) => setEstado(nuevo), []);
 
-  /** El resumen del pie, en palabras (regla 6). */
-  const resumenPie = !estado.intentado ? (
-    estado.obligatoriosVacios > 0 ? (
-      <span className="text-sm text-warning">
-        {estado.obligatoriosVacios === 1
-          ? "1 campo obligatorio"
-          : `${estado.obligatoriosVacios} campos obligatorios`}
-      </span>
-    ) : (
-      <span className="text-sm text-success">Listo para guardar</span>
-    )
-  ) : estado.conError.length > 0 ? (
-    <span
-      className="text-sm text-error"
-      role="status"
-    >
-      Falta: {estado.conError.join(", ")}
-    </span>
-  ) : (
-    <span
-      className="text-sm text-success"
-      role="status"
-    >
-      Listo para guardar
-    </span>
-  );
+  /**
+   * El resumen del pie, en palabras (regla 6), con los estados comunes del cajón estándar: antes de
+   * intentar guardar, gris («N campos por completar»); tras intentarlo con errores, rojo («Falta:
+   * …»); el alta completa, verde; la edición con cambios, «Cambios sin guardar», y sin ellos, «Sin
+   * cambios pendientes».
+   */
+  const estadoPie =
+    !edicion && paso === 1
+      ? null
+      : estadoPieDrawer({
+          esEdicion: Boolean(edicion),
+          hayCambios: estado.sucio,
+          intentado: estado.intentado,
+          faltan: estado.conError,
+          porCompletar: estado.intentado ? 0 : estado.obligatoriosVacios,
+        });
 
-  const textoGuardando = (
-    <>
-      <span
-        className="loading loading-spinner loading-sm"
-        aria-hidden="true"
-      />
-      Guardando…
-    </>
-  );
-
-  const pie = edicion ? (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <span className="mr-auto">{resumenPie}</span>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={intentarCerrar}
-        disabled={guardando}
-      >
-        Cancelar
-      </button>
-      <button
-        type="submit"
-        form={ID_FORM}
-        className="btn btn-primary"
-        onClick={() => {
-          crearOtroRef.current = false;
-        }}
-        disabled={guardando}
-      >
-        {guardando ? textoGuardando : "Guardar cambios"}
-      </button>
-    </div>
-  ) : paso === 1 ? (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <button
-        type="button"
-        className="link link-primary self-center text-sm"
-        onClick={registroManual}
-      >
-        ¿No aparece? Registro manual
-      </button>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={intentarCerrar}
-        >
-          Cancelar
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={elegidaId == null}
-          onClick={continuar}
-        >
-          Continuar →
-        </button>
-      </div>
-    </div>
-  ) : (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={volverAlPaso1}
-        disabled={guardando}
-      >
-        ← Atrás
-      </button>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {resumenPie}
-        <button
-          type="submit"
-          form={ID_FORM}
-          className="btn btn-outline btn-primary"
-          onClick={() => {
-            crearOtroRef.current = true;
-          }}
-          disabled={guardando}
-        >
-          Guardar y crear otro
-        </button>
-        <button
-          type="submit"
-          form={ID_FORM}
-          className="btn btn-primary"
-          onClick={() => {
-            crearOtroRef.current = false;
-          }}
-          disabled={guardando}
-        >
-          {guardando ? textoGuardando : "Guardar ficha"}
-        </button>
-      </div>
-    </div>
-  );
+  const enPaso1 = !edicion && paso === 1;
 
   // El formulario de la ficha (paso 2) sirve al ALTA y a la EDICIÓN.
   const formularioFicha = (
@@ -481,7 +358,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
     >
       <Form
         id={ID_FORM}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
+        className="flex flex-col gap-4"
         noValidate
       >
         <EnfocarPrimerError />
@@ -490,23 +367,18 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
           onEstado={alEstado}
         />
         {aviso && (
-          <div
-            className="alert alert-error"
-            role="alert"
-          >
-            <div className="flex flex-col gap-1">
-              <span>{aviso.texto}</span>
-              {aviso.manual && (
-                <button
-                  type="button"
-                  className="link link-primary self-start text-sm"
-                  onClick={registroManual}
-                >
+          <AvisoEnLinea
+            variante="error"
+            accion={
+              aviso.manual && (
+                <Boton variante="enlace" tamano="sm" onClick={registroManual}>
                   Registro manual
-                </button>
-              )}
-            </div>
-          </div>
+                </Boton>
+              )
+            }
+          >
+            {aviso.texto}
+          </AvisoEnLinea>
         )}
         <PasoFichaFuncionario
           modo={edicion ? "edicion" : modo}
@@ -526,56 +398,94 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
       : "Complete los datos del cuadro";
 
   return (
-    <>
-      <DrawerLateral
-        abierto={abierto}
-        titulo={edicion ? "Editar funcionario" : proposito.antetitulo}
-        subtitulo={subtitulo}
-        onCerrar={guardando ? undefined : cerrarEstable}
-        pie={pie}
-      >
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
-          {!edicion && (
-            <Stepper
-              pasos={PASOS}
-              actual={paso}
-              completados={paso === 2 ? [1] : []}
-            />
-          )}
+    <DrawerLateral
+      abierto={abierto}
+      ancho="lg"
+      titulo={edicion ? "Editar funcionario" : proposito.antetitulo}
+      subtitulo={subtitulo}
+      onCerrar={cerrarSinPreguntar}
+      sucio={sucio}
+      guardando={guardando}
+      onGuardar={enPaso1 ? continuar : undefined}
+      formId={enPaso1 ? undefined : ID_FORM}
+      textoGuardar={enPaso1 ? "Continuar →" : edicion ? "Guardar cambios" : "Guardar ficha"}
+      estadoPie={estadoPie}
+      motivoGuardar={
+        enPaso1
+          ? elegidaId == null
+            ? "Elija a una persona del directorio."
+            : null
+          : edicion && !estado.sucio
+            ? "Sin cambios"
+            : null
+      }
+      extraPie={
+        enPaso1 ? (
+          <Boton
+            variante="enlace"
+            tamano="sm"
+            onClick={registroManual}
+          >
+            ¿No aparece? Registro manual
+          </Boton>
+        ) : (
+          !edicion && (
+            <label className="label cursor-pointer gap-2">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={agregarOtro}
+                onChange={(evento) => setAgregarOtro(evento.target.checked)}
+              />
+              <span className="label-text">Agregar otro después</span>
+            </label>
+          )
+        )
+      }
+      accionesPie={
+        !edicion &&
+        paso === 2 && (
+          <Boton
+            tamano="lg"
+            onClick={volverAlPaso1}
+            deshabilitado={guardando}
+          >
+            ← Atrás
+          </Boton>
+        )
+      }
+    >
+      {!edicion && (
+        <Stepper
+          pasos={PASOS}
+          actual={paso}
+          completados={paso === 2 ? [1] : []}
+        />
+      )}
 
-          {edicion ? (
-            formularioFicha
-          ) : paso === 1 ? (
-            <PasoBuscarPersona
-              proposito={proposito}
-              filas={filas}
-              disponible={disponible}
-              motivo={motivo}
-              cargando={cargando}
-              onActualizar={onActualizar}
-              elegidaId={elegidaId}
-              onSeleccionar={(fila) => setElegidaId(fila.authId)}
-              onAvanzar={avanzarCon}
-              onRegistroManual={registroManual}
-              busqueda={busqueda}
-              onBuscar={setBusqueda}
-            />
-          ) : (
-            formularioFicha
-          )}
+      {edicion ? (
+        formularioFicha
+      ) : paso === 1 ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PasoBuscarPersona
+            proposito={proposito}
+            filas={filas}
+            disponible={disponible}
+            motivo={motivo}
+            cargando={cargando}
+            onActualizar={onActualizar}
+            elegidaId={elegidaId}
+            onSeleccionar={(fila) => setElegidaId(fila.authId)}
+            onAvanzar={avanzarCon}
+            onRegistroManual={registroManual}
+            busqueda={busqueda}
+            onBuscar={setBusqueda}
+          />
         </div>
-      </DrawerLateral>
-
-      <ModalConfirmacion
-        abierto={confirmandoDescarte}
-        titulo="¿Descartar los cambios?"
-        mensaje="Lo que capturó en la ficha se perderá."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={cerrarSinPreguntar}
-        onCancelar={() => setConfirmandoDescarte(false)}
-      />
-    </>
+      ) : (
+        formularioFicha
+      )}
+    </DrawerLateral>
   );
 };
 

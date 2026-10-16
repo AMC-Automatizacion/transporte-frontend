@@ -37,41 +37,39 @@
  * se abre para consultar.
  *
  * CERRAR CON CAMBIOS PIDE CONFIRMACIÓN, por los cuatro caminos (✕, Cancelar, Escape y clic en el
- * velo), porque los cuatro llegan a `intentarCerrar`. La función es ESTABLE —lee el estado por
- * referencias—: si cambiara, `usePanelAccesible` volvería a montarse y movería el foco. En «personal»
- * nunca pregunta: cada persona ya se guardó en su clic.
+ * velo). En «personal» nunca pregunta: cada persona ya se guardó en su clic.
+ *
+ * ES EL MODELO DEL CAJÓN ESTÁNDAR (2026-10-15). `DrawerLateral` `ancho="lg"` pone la cabecera, el
+ * pie, el foco inicial y la confirmación «¿Descartar cambios?»; aquí solo se dice qué hay (`sucio`,
+ * `estadoPie`, `formId`). El pie pasa de gris («N campos por completar») a rojo («Falta: …») tras
+ * el primer intento, y a verde («Listo para guardar») completo. «personal» y la consulta en lectura
+ * abren en modo LECTURA: solo [Cerrar]. Las secciones son `SeccionDrawer` (`FormOperativo`):
+ * sus títulos usaban `app-section-heading`, que sobre el panel blanco salía casi blanca.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-  type ReactNode,
-} from "react";
+import { useMemo, useState, type FC, type ReactNode } from "react";
 
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
 import PanelAdicionalOperativo, {
   type PanelAdicionalOperativoProps,
 } from "./PanelAdicionalOperativo.tsx";
 import PanelEdicionOperativo, {
   type PanelEdicionOperativoProps,
 } from "./PanelEdicionOperativo.tsx";
-import type { EstadoEnvio } from "./FormularioOperativo.tsx";
+import type { EstadoEnvio } from "./FormOperativo.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
+import type { AvisoTexto } from "../../utils/errorApi.util.ts";
 import { cambiaronZonales } from "../../utils/edicionOperativo.util.ts";
+import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 
 /** `id` del `<form>` del cajón: el botón del pie lo envía con `form=`. Uno abierto a la vez. */
 const ID_FORM = "form-drawer-operativo";
 
 /** Lo que falta, con el rótulo corto del pie («Horario», no «horario del personal»). */
 const ROTULO_CORTO: Record<string, string> = {
-  "personal asignado": "Personal",
   "horario del personal": "Horario",
 };
 
@@ -80,7 +78,7 @@ const rotuloDelPie = (nombre: string): string => {
   return corto.charAt(0).toUpperCase() + corto.slice(1);
 };
 
-type AvisoServidor = { texto: string; clase: string };
+type AvisoServidor = AvisoTexto;
 
 type PropsComunes = {
   /** Cierra y DESCARTA lo capturado. Se llama ya confirmado: el cajón pregunta antes si hace falta. */
@@ -97,11 +95,11 @@ type PropsComunes = {
 
 type PropsAdicional = PropsComunes & {
   modo: "adicional";
-} & Omit<PanelAdicionalOperativoProps, "onCancelar" | "idForm" | "onEstadoEnvio">;
+} & Omit<PanelAdicionalOperativoProps, "idForm" | "onEstadoEnvio">;
 
 type PropsPanelEdicion = Omit<
   PanelEdicionOperativoProps,
-  "onCancelar" | "idForm" | "onEstadoEnvio"
+  "idForm" | "onEstadoEnvio"
 >;
 
 type PropsEditar = PropsComunes & {
@@ -145,7 +143,6 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
 
   // `null` hasta que el formulario informa: así el primer pintado no cree que todo cambió.
   const [estado, setEstado] = useState<EstadoEnvio | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
 
   /*
     ADICIONAL · ¿CAMBIÓ EL PERSONAL RESPECTO DE LO HEREDADO? Al abrir, el cajón hereda solo a quien
@@ -206,43 +203,6 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       (estado !== null &&
         cambiaronZonales(estado.zonalesIds, zonalesOriginales)));
 
-  // Referencias para que `intentarCerrar` sea estable (ver la cabecera).
-  const refHayCambios = useRef(hayCambios);
-  const refGuardando = useRef(guardando);
-  const refConfirmando = useRef(confirmando);
-  const refOnCerrar = useRef(onCerrar);
-  useEffect(() => {
-    refHayCambios.current = hayCambios;
-    refGuardando.current = guardando;
-    refConfirmando.current = confirmando;
-    refOnCerrar.current = onCerrar;
-  }, [hayCambios, guardando, confirmando, onCerrar]);
-
-  const intentarCerrar = useCallback(() => {
-    // Mientras se guarda no se cierra; con la confirmación abierta, la decide ella.
-    if (refGuardando.current || refConfirmando.current) return;
-    if (refHayCambios.current) setConfirmando(true);
-    else refOnCerrar.current();
-  }, []);
-
-  /*
-    EL FOCO, AL PRIMER CAMPO EDITABLE AL ABRIR. `usePanelAccesible` lo deja en el panel (y guarda
-    el botón de la fila para devolvérselo); aquí se baja al primer control de captura, una vez,
-    tras el primer pintado. Se saltan los combobox de los selectores flotantes: enfocarlos abre su
-    lista, y el cajón no debe nacer con un desplegable abierto.
-  */
-  const cuerpo = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const espera = window.setTimeout(() => {
-      cuerpo.current
-        ?.querySelector<HTMLElement>(
-          'input:not([disabled]):not([type="hidden"]):not([role="combobox"]), select:not([disabled]), textarea:not([disabled])',
-        )
-        ?.focus();
-    }, 0);
-    return () => window.clearTimeout(espera);
-  }, []);
-
   const faltantes = estado?.faltantes ?? [];
   const incompleto = faltantes.length > 0;
 
@@ -267,170 +227,105 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
     (props.modo === "editar" && !props.soloLectura);
   const textoAccion =
     props.modo === "adicional" ? "Registrar adicional" : "Guardar cambios";
-  const textoGuardando =
-    props.modo === "adicional" ? "Registrando…" : "Guardando…";
   const textoListo =
-    props.modo === "adicional" ? "listo para registrar" : "Sin cambios pendientes";
+    props.modo === "adicional" ? "Listo para registrar" : "Listo para guardar";
+  const enLectura = props.modo === "personal" || (props.modo === "editar" && props.soloLectura);
+
+  /*
+    El pie: «N efectivos · …» con los estados comunes del cajón estándar. Al editar sin cambios dice
+    «Sin cambios pendientes» y «Guardar cambios» queda apagado («Sin cambios»): el personal que se
+    guardó al instante ya no es un cambio pendiente. Con cambios, «Cambios sin guardar». En lectura,
+    solo informa. (El rojo de «Falta: …» va tras intentar; el adicional completo, «Listo para
+    registrar».)
+  */
+  const estadoPie: EstadoPie =
+    props.modo === "personal"
+      ? { tono: "pendiente", texto: "Cada persona se guarda en el momento." }
+      : enLectura
+        ? { tono: "pendiente", texto: `${textoEfectivos} · Solo lectura` }
+        : estadoPieDrawer({
+            esEdicion: props.modo === "editar",
+            hayCambios,
+            intentado: estado?.intentado ?? false,
+            faltan: faltantes.map(rotuloDelPie),
+            textoListo,
+            contexto: textoEfectivos,
+          });
 
   return (
-    <>
-      <DrawerLateral
-        abierto
-        ancho="amplio"
-        titulo={titulo}
-        subtitulo={
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span>
-              {props.modo === "adicional"
-                ? `de ${operativo.identificador}`
-                : operativo.identificador}
-            </span>
-            <ChipFormulario operativo={operativo} />
+    <DrawerLateral
+      abierto
+      ancho="lg"
+      modo={conAccion ? "form" : "lectura"}
+      titulo={titulo}
+      subtitulo={
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span>
+            {props.modo === "adicional"
+              ? `de ${operativo.identificador}`
+              : operativo.identificador}
           </span>
-        }
-        onCerrar={intentarCerrar}
-        pie={
-          <div className="flex flex-col gap-3">
-            {/* Error del servidor: dentro del cajón, sobre el pie, y el cajón sigue abierto. */}
-            {errorServidor && (
-              <div
-                className={`alert ${errorServidor.clase}`}
-                role="alert"
-              >
-                <span className="text-sm">{errorServidor.texto}</span>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {props.modo === "personal" ? (
-                <p className="text-sm text-app-muted">
-                  Cada persona se guarda en el momento.
-                </p>
-              ) : (
-                <p
-                  role="status"
-                  className={`text-sm ${conAccion && (incompleto || hayCambios) ? "text-app-label" : "text-app-muted"}`}
-                >
-                  {textoEfectivos}
-                  {" · "}
-                  {/* En lectura no hay nada que completar: se dice eso, no lo que faltaría. */}
-                  {props.modo === "editar" && props.soloLectura ? (
-                    <span>Solo lectura</span>
-                  ) : incompleto ? (
-                    `faltan: ${faltantes.map(rotuloDelPie).join(", ")}`
-                  ) : props.modo === "editar" ? (
-                    <span>
-                      {hayCambios ? "Cambios sin guardar" : textoListo}
-                    </span>
-                  ) : (
-                    textoListo
-                  )}
-                </p>
-              )}
-              <div className="ml-auto flex gap-2">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={intentarCerrar}
-                  disabled={guardando}
-                >
-                  {conAccion ? "Cancelar" : "Cerrar"}
-                </button>
-                {conAccion && (
-                  <button
-                    type="submit"
-                    form={ID_FORM}
-                    className="btn btn-primary"
-                    disabled={props.bloqueado || guardando}
-                    aria-disabled={incompleto || undefined}
-                    title={
-                      incompleto
-                        ? `Falta completar: ${faltantes.join(", ")}.`
-                        : undefined
-                    }
-                  >
-                    {guardando ? (
-                      <>
-                        <span
-                          className="loading loading-spinner loading-sm"
-                          aria-hidden="true"
-                        />
-                        {textoGuardando}
-                      </>
-                    ) : (
-                      textoAccion
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        }
+          <ChipFormulario operativo={operativo} />
+        </span>
+      }
+      onCerrar={onCerrar}
+      sucio={hayCambios}
+      guardando={guardando}
+      formId={conAccion ? ID_FORM : undefined}
+      textoGuardar={textoAccion}
+      estadoPie={estadoPie}
+      /*
+        Con campos pendientes se VE apagado, pero al pulsarlo envía el formulario igual, para que la
+        validación lleve al primer error. Apagado de verdad solo si el cuadro lo bloquea.
+      */
+      guardarPendiente={incompleto}
+      motivoGuardar={
+        props.bloqueado
+          ? "No se puede guardar: el cuadro o la ventana de carga están cerrados."
+          : motivoSinCambios(props.modo === "editar", hayCambios)
+      }
+      errorServidor={errorServidor?.texto}
+      varianteErrorServidor={errorServidor?.variante}
+      mensajeDescarte={
+        props.mensajeDescarte ??
+        (props.modo === "adicional"
+          ? "Se perderá lo capturado del operativo adicional: el personal, su horario y los demás datos."
+          : "Se perderán los cambios en el personal asignado y en los datos del operativo (punto de encuentro, zonales, instituciones, tipo de control y observaciones nuevas). Nada se ha guardado todavía.")
+      }
+    >
+      <div
+        className="flex flex-col gap-4"
+        // Un solo componente para los tres modos: las pruebas de cada pantalla lo comprueban.
+        data-drawer-operativo={props.modo}
       >
-        <div
-          ref={cuerpo}
-          className="flex flex-col gap-4"
-          // Un solo componente para los tres modos: las pruebas de cada pantalla lo comprueban.
-          data-drawer-operativo={props.modo}
-        >
-          {avisoContexto}
-          {avisoTransporte && (
-            <div
-              className="alert alert-info alert-soft"
-              role="note"
-            >
-              <span className="text-sm">
-                Este cambio puede dejar el transporte pendiente de reasignación por
-                la DAF.
-              </span>
-            </div>
-          )}
-          {props.modo === "adicional" ? (
-            <PanelAdicionalOperativo
-              {...panelDe(props)}
-              idForm={ID_FORM}
-              onCancelar={intentarCerrar}
-              onEstadoEnvio={setEstado}
-            />
-          ) : (
-            <PanelEdicionOperativo
-              {...panelDe(props)}
-              idForm={ID_FORM}
-              onCancelar={intentarCerrar}
-              onEstadoEnvio={setEstado}
-            />
-          )}
-        </div>
-      </DrawerLateral>
-
-      <ModalConfirmacion
-        abierto={confirmando}
-        titulo={
-          props.modo === "adicional"
-            ? "¿Descartar el operativo adicional?"
-            : "¿Descartar los cambios?"
-        }
-        mensaje={
-          props.mensajeDescarte ??
-          (props.modo === "adicional"
-            ? "Se perderá lo capturado: el personal, su horario y los demás datos."
-            : "Se perderán los cambios en el personal asignado y en los datos del operativo (punto de encuentro, zonales, instituciones, tipo de control y observaciones nuevas). Nada se ha guardado todavía.")
-        }
-        textoNo="Seguir editando"
-        textoSi="Descartar"
-        onCancelar={() => setConfirmando(false)}
-        onConfirmar={() => {
-          setConfirmando(false);
-          onCerrar();
-        }}
-      />
-    </>
+        {avisoContexto}
+        {avisoTransporte && (
+          <AvisoEnLinea variante="info">
+            Este cambio puede dejar el transporte pendiente de reasignación por la DAF.
+          </AvisoEnLinea>
+        )}
+        {props.modo === "adicional" ? (
+          <PanelAdicionalOperativo
+            {...panelDe(props)}
+            idForm={ID_FORM}
+            onEstadoEnvio={setEstado}
+          />
+        ) : (
+          <PanelEdicionOperativo
+            {...panelDe(props)}
+            idForm={ID_FORM}
+            onEstadoEnvio={setEstado}
+          />
+        )}
+      </div>
+    </DrawerLateral>
   );
 };
 
 /** Las propiedades del panel, sin las del cajón: cada panel recibe solo lo suyo. */
 function panelDe(
   props: PropsAdicional,
-): Omit<PanelAdicionalOperativoProps, "onCancelar" | "idForm" | "onEstadoEnvio">;
+): Omit<PanelAdicionalOperativoProps, "idForm" | "onEstadoEnvio">;
 function panelDe(props: PropsEditar | PropsPersonal): PropsPanelEdicion;
 function panelDe(props: DrawerOperativoProps) {
   if (props.modo === "adicional") {

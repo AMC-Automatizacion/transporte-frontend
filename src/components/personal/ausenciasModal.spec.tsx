@@ -190,7 +190,7 @@ describe("Ausencias · registradas", () => {
       registrada({ id: 3, momento: "PASADA", desde: "2026-09-01", hasta: "2026-09-05" }),
     ]);
     expect(screen.getByText("Pasada")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quitar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Quitar" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 

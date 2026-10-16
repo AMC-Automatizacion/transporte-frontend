@@ -25,12 +25,18 @@
  *
  * FECHAS COMO TEXTO `AAAA-MM-DD` (regla 12); en pantalla, dd/mm/aaaa.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). El modal centrado pasa a `DrawerLateral` `lg` en modo LECTURA:
+ * cada ausencia se registra o se quita al instante, así que el pie es solo [Cerrar]. «Registrar
+ * ausencia» y «Registradas (N)» son dos `SeccionDrawer`. Con algo escrito en el formulario sin
+ * registrar, cerrar pregunta «¿Descartar cambios?».
  */
 
-import { useEffect, useId, useMemo, useState, type FC } from "react";
+import { useEffect, useMemo, useState, type FC } from "react";
 
-import Iconos from "../common/Iconos.tsx";
-import MarcoModal from "../common/MarcoModal.tsx";
+import Boton from "../common/Boton.tsx";
+import DrawerLateral from "../common/DrawerLateral.tsx";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type {
   Disponibilidad,
   EstadoDisponibilidad,
@@ -50,6 +56,7 @@ import {
   estadoDeAusencia,
   fechaLarga,
 } from "../../utils/ausencias.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type ValoresAusencia = {
   estado: EstadoDisponibilidad;
@@ -98,7 +105,6 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
   onRetirar,
   onCerrar,
 }) => {
-  const idTitulo = useId();
   const [valores, setValores] = useState<ValoresAusencia>(VACIO);
   const [intento, setIntento] = useState(false);
   const [porQuitar, setPorQuitar] = useState<number | null>(null);
@@ -177,82 +183,41 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
     }
   })();
 
-  const cabecera = (
-    <div className="flex items-start gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-        <Iconos nombre="ausencias" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3
-          id={idTitulo}
-          className="text-lg font-semibold"
-        >
-          Ausencias
-        </h3>
-        <p className="truncate text-sm text-app-muted">
-          {nombreCompleto(funcionario)} ·{" "}
-          <span className="font-mono">{funcionario.cedula}</span>
-        </p>
-      </div>
-      {!guardando && (
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          aria-label="Cerrar"
-          title="Cerrar (Esc)"
-          onClick={onCerrar}
-        >
-          ✕
-        </button>
-      )}
-    </div>
-  );
-
-  const pie = (
-    <div className="flex justify-end">
-      <button
-        type="button"
-        className="btn btn-outline btn-sm"
-        onClick={onCerrar}
-        disabled={guardando}
-      >
-        Cerrar
-      </button>
-    </div>
-  );
+  /** Hay algo escrito sin registrar: cerrar pregunta antes. */
+  const sucio =
+    valores.desde !== "" ||
+    valores.hasta !== "" ||
+    valores.motivo.trim() !== "" ||
+    valores.estado !== VACIO.estado;
 
   return (
-    <MarcoModal
+    <DrawerLateral
       abierto
-      etiqueta={`Ausencias de ${nombreCompleto(funcionario)}`}
-      etiquetadoPor={idTitulo}
-      ancho="2xl"
-      cabecera={cabecera}
-      pie={pie}
-      /* Mientras se guarda, Escape y el aspa desaparecen: no se interrumpe la escritura. */
-      onCerrar={guardando ? undefined : onCerrar}
+      ancho="lg"
+      modo="lectura"
+      titulo="Ausencias"
+      subtitulo={
+        <span className="block truncate">
+          {nombreCompleto(funcionario)} ·{" "}
+          <span className="font-mono">{funcionario.cedula}</span>
+        </span>
+      }
+      /* Mientras se guarda no cierra nada: no se interrumpe la escritura. */
+      guardando={guardando}
+      sucio={sucio}
+      mensajeDescarte="La ausencia que escribió y no registró se perderá."
+      onCerrar={onCerrar}
+      errorServidor={aviso}
     >
-      <div className="flex flex-col gap-4">
-        {aviso && (
-          <div
-            className="alert alert-error"
-            role="alert"
-          >
-            <span>{aviso}</span>
-          </div>
-        )}
-
+      <SeccionDrawer titulo="Registrar ausencia" rejilla={false}>
         <form
-          className="flex flex-col gap-3 rounded-md border border-base-300 bg-base-200 p-4"
+          className="flex flex-col gap-3"
           noValidate
           onSubmit={(evento) => {
             evento.preventDefault();
             void registrar();
           }}
         >
-          <h4 className="text-sm font-semibold text-app-strong">
-            Registrar ausencia
-          </h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="form-control w-full">
               <span className="label-text mb-1">
@@ -335,152 +300,135 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
             >
               {mensajeEnVivo}
             </p>
-            <button
+            <Boton
+              variante="acento"
+              tamano="md"
               type="submit"
-              className="btn btn-primary btn-sm"
-              aria-disabled={!valido || guardando ? true : undefined}
+              cargando={guardando}
+              deshabilitado={!valido}
+              onClickApagado={() => void registrar()}
             >
-              {guardando ? (
-                <>
-                  <span
-                    className="loading loading-spinner loading-sm"
-                    aria-hidden="true"
-                  />
-                  Registrando…
-                </>
-              ) : (
-                "Registrar ausencia"
-              )}
-            </button>
+              {guardando ? "Registrando…" : "Registrar ausencia"}
+            </Boton>
           </div>
 
           {valido && operativos.length > 0 && (
-            <div
-              className="alert alert-warning"
-              role="status"
-            >
-              <span className="text-sm">{textoOperativos(operativos)}</span>
-            </div>
+            <AvisoEnLinea variante="advertencia">{textoOperativos(operativos)}</AvisoEnLinea>
           )}
         </form>
+      </SeccionDrawer>
 
-        <section className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold text-app-strong">
-            Registradas ({ausencias.length})
-          </h4>
-          {cargando ? (
-            <p className="py-4 text-center text-sm text-app-muted">
-              Consultando sus ausencias…
-            </p>
-          ) : ausencias.length === 0 ? (
-            <p className="rounded-md border border-dashed border-base-300 py-4 text-center text-sm text-app-muted">
-              No tiene ausencias registradas.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="table table-sm table-zebra">
-                <thead>
-                  <tr className="text-xs uppercase tracking-wider">
-                    <th scope="col">Situación</th>
-                    <th scope="col">Desde</th>
-                    <th scope="col">Hasta</th>
-                    <th scope="col">Motivo</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">
-                      <span className="sr-only">Acción</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ausencias.map((periodo) => {
-                    const momento =
-                      periodo.momento ?? estadoDeAusencia(periodo, hoy);
-                    const pasada = momento === "PASADA";
-                    return (
-                      <tr key={periodo.id}>
-                        <td className="px-3 py-1 align-top">
-                          {NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ??
-                            periodo.estado}
-                        </td>
-                        <td className="px-3 py-1 align-top whitespace-nowrap">
-                          {fechaLarga(periodo.desde)}
-                        </td>
-                        <td className="px-3 py-1 align-top whitespace-nowrap">
-                          {fechaLarga(periodo.hasta)}
-                        </td>
-                        {/* El motivo puede describir una condición de salud: no sale de aquí. */}
-                        <td className="px-3 py-1 align-top">
-                          {periodo.motivo ?? "—"}
-                        </td>
-                        <td className="px-3 py-1 align-top">
-                          <span
-                            className={`badge badge-sm whitespace-nowrap ${VARIANTE_MOMENTO[momento]}`}
+      <SeccionDrawer
+        titulo={`Registradas (${ausencias.length})`}
+        descripcion="Mientras esté ausente no aparecerá como disponible al asignar personal a operativos ni en la cobertura por turnos."
+        rejilla={false}
+      >
+        {cargando ? (
+          <p className="py-4 text-center text-sm text-app-muted">
+            Consultando sus ausencias…
+          </p>
+        ) : ausencias.length === 0 ? (
+          <p className="rounded-md border border-dashed border-base-300 py-4 text-center text-sm text-app-muted">
+            No tiene ausencias registradas.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table table-sm table-zebra">
+              <thead>
+                <tr className="text-xs uppercase tracking-wider">
+                  <th scope="col">Situación</th>
+                  <th scope="col">Desde</th>
+                  <th scope="col">Hasta</th>
+                  <th scope="col">Motivo</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">
+                    <span className="sr-only">Acción</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ausencias.map((periodo) => {
+                  const momento =
+                    periodo.momento ?? estadoDeAusencia(periodo, hoy);
+                  const pasada = momento === "PASADA";
+                  return (
+                    <tr key={periodo.id}>
+                      <td className="px-3 py-1 align-top">
+                        {NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ??
+                          periodo.estado}
+                      </td>
+                      <td className="px-3 py-1 align-top whitespace-nowrap">
+                        {fechaLarga(periodo.desde)}
+                      </td>
+                      <td className="px-3 py-1 align-top whitespace-nowrap">
+                        {fechaLarga(periodo.hasta)}
+                      </td>
+                      {/* El motivo puede describir una condición de salud: no sale de aquí. */}
+                      <td className="px-3 py-1 align-top">
+                        {periodo.motivo ?? "—"}
+                      </td>
+                      <td className="px-3 py-1 align-top">
+                        <span
+                          className={`badge badge-sm whitespace-nowrap ${VARIANTE_MOMENTO[momento]}`}
+                        >
+                          {NOMBRE_MOMENTO[momento]}
+                        </span>
+                      </td>
+                      <td className="px-3 py-1 align-top">
+                        {porQuitar === periodo.id ? (
+                          <div
+                            className="flex flex-wrap items-center gap-1"
+                            role="group"
+                            aria-label="Confirmar quitar la ausencia"
                           >
-                            {NOMBRE_MOMENTO[momento]}
-                          </span>
-                        </td>
-                        <td className="px-3 py-1 align-top">
-                          {porQuitar === periodo.id ? (
-                            <div
-                              className="flex flex-wrap items-center gap-1"
-                              role="group"
-                              aria-label="Confirmar quitar la ausencia"
+                            <span className="text-xs font-semibold">
+                              ¿Quitar?
+                            </span>
+                            <Boton
+                              variante="peligro"
+                              tamano="sm"
+                              onClick={() => {
+                                setPorQuitar(null);
+                                onRetirar(periodo.id);
+                              }}
+                              deshabilitado={guardando}
+                              autoFocus
                             >
-                              <span className="text-xs font-semibold">
-                                ¿Quitar?
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-xs text-error"
-                                onClick={() => {
-                                  setPorQuitar(null);
-                                  onRetirar(periodo.id);
-                                }}
-                                disabled={guardando}
-                                autoFocus
-                              >
-                                Sí, quitar
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-xs"
-                                onClick={() => setPorQuitar(null)}
-                              >
-                                No
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-xs text-error"
-                              onClick={() => setPorQuitar(periodo.id)}
-                              disabled={guardando || pasada}
-                              title={
-                                pasada
-                                  ? "Una ausencia que ya terminó es historial: no se quita."
-                                  : undefined
-                              }
+                              Sí, quitar
+                            </Boton>
+                            <Boton
+                              tamano="sm"
+                              onClick={() => setPorQuitar(null)}
                             >
-                              <Iconos nombre="eliminar" />
-                              Quitar
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <p className="text-xs text-app-muted">
-          Mientras esté ausente no aparecerá como disponible al asignar personal a
-          operativos ni en la cobertura por turnos.
-        </p>
-      </div>
-    </MarcoModal>
+                              No
+                            </Boton>
+                          </div>
+                        ) : (
+                          <Boton
+                            variante="peligroTexto"
+                            tamano="sm"
+                            icono="eliminar"
+                            onClick={() => setPorQuitar(periodo.id)}
+                            deshabilitado={guardando}
+                            motivoDeshabilitado={
+                              pasada
+                                ? "Una ausencia que ya terminó es historial: no se quita."
+                                : null
+                            }
+                          >
+                            Quitar
+                          </Boton>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

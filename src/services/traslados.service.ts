@@ -44,6 +44,11 @@ export interface MatrizTraslados {
   reglaGeneral: ReglaGeneralTraslado;
   /** Zonales sin sector (2026-10-06): sus traslados caen siempre en «otro sector». */
   zonalesSinSector?: { id: number; nombre: string }[];
+  /**
+   * Cobertura de la matriz (2026-10-15): pares dirigidos entre zonales activas (sin el DMQ) y
+   * cuántos usan todavía la regla general. Es un dato pendiente de la DAF, no un error.
+   */
+  cobertura?: { posibles: number; sinTiempo: number };
 }
 
 /** `GET /administracion/traslados`. */

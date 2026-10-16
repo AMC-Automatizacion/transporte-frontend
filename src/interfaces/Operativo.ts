@@ -20,6 +20,7 @@
  */
 
 import type { Alerta } from "./Alerta";
+import type { EstadoCuadro } from "./CuadroDiario";
 import type { AreaPersonal, PoliticaVehiculo } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
 import type { TramiteInspeccion } from "./TramiteInspeccion.ts";
@@ -226,6 +227,19 @@ export interface Operativo {
   /** Bloqueo optimista: se devuelve al editar, y sin ella el servidor responde 400. */
   version: number;
   creadoEn: string;
+  /** Estado del cuadro de la fila (2026-10-13): con un rango, cada fila puede ser de otro cuadro. */
+  cuadroEstado?: EstadoCuadro;
+  /**
+   * Solo en el listado de P-02 (2026-10-13): el servidor dice si el cuadro de la fila admite
+   * edición —no cerrado, vigente y con la ventana abierta—. La propiedad la sigue decidiendo
+   * el cliente con `creadoPorRol`.
+   */
+  admiteEdicion?: boolean;
+  /**
+   * Solo en el listado de P-02 (2026-10-13): conductor y placa que asignó la DAF, para la celda
+   * «Conductor». Vacío si aún no hay; varios si los tramos van con conductores distintos.
+   */
+  transporteAsignado?: { conductor: string; placa: string | null }[];
 }
 
 /** Cuerpo de `POST /operativos`. */
@@ -317,7 +331,8 @@ export interface ActualizarOperativo
   /**
    * Transporte requerido (2026-10-07). Confirma que, al cambiar el tipo de transporte de un operativo
    * que ya tiene transporte asignado, se libera la asignación. Sin ella el servidor responde 409
-   * con `CAMBIO_TIPO_CON_TRANSPORTE` (ver `useConfirmarLiberacion`).
+   * con `CAMBIO_TIPO_CON_TRANSPORTE`, o con `CAMBIO_CON_TRANSPORTE` si cambian el horario o la
+   * zonal (2026-10-14). Ver `useConfirmarLiberacion`.
    */
   confirmarLiberacion?: boolean;
 }
@@ -331,8 +346,27 @@ export interface AsignarPersonal {
   horaFin?: string;
 }
 
+/** `GET /operativos/rango` (2026-10-13): lo que la pantalla necesita para validar un rango. */
+export interface RangoConsulta {
+  /** Cuadro vigente, AAAA-MM-DD: mañana en America/Guayaquil. */
+  fechaVigente: string;
+  rangoMaxDias: number;
+}
+
+/**
+ * `GET /operativos/conteo?fecha=` (2026-10-16): cuántos operativos lleva cada formulario permitido
+ * en esa jornada, el «N hoy» del selector de P-01. Trae TODOS los permitidos, con 0 si no hay.
+ */
+export interface ConteoFormulario {
+  formularioId: number;
+  total: number;
+}
+
 export interface FiltroOperativos {
   fecha?: string;
+  /** Rango Desde–Hasta (2026-10-13), inclusive. No se mezcla con `fecha`. */
+  desde?: string;
+  hasta?: string;
   formulario?: string;
   pagina?: number;
   tamanio?: number;

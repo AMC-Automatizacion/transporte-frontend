@@ -23,13 +23,15 @@
 
 import { useState, type FC } from "react";
 
+import Boton from "../components/common/Boton.tsx";
+
 import type {
   PreviaCargaInicial,
   ResultadoCargaInicial,
   TipoCargaInicial,
 } from "../interfaces/CargaInicial.ts";
 import { CargaInicialService } from "../services/cargaInicial.service.ts";
-import { presentarError } from "../utils/errorApi.util.ts";
+import { mensaje } from "../utils/mensaje.ts";
 
 const TIPOS: { valor: TipoCargaInicial; nombre: string }[] = [
   { valor: "conductores", nombre: "Conductores" },
@@ -45,6 +47,12 @@ const mesSiguiente = (): string => {
   return `${siguiente.getFullYear()}-${String(siguiente.getMonth() + 1).padStart(2, "0")}`;
 };
 
+/** Una fila omitida al aplicar, en palabras: «Fila 4: cédula repetida». */
+const textoOmitido = (omitido: ResultadoCargaInicial["omitidos"][number]): string =>
+  typeof omitido === "string"
+    ? omitido
+    : `${omitido.fila !== undefined ? `Fila ${omitido.fila}: ` : ""}${omitido.motivo}`;
+
 /** Un valor de la fila en texto: lo vacío se dice «—». */
 const texto = (valor: unknown): string =>
   valor === null || valor === undefined || valor === ""
@@ -58,9 +66,7 @@ const CargaInicialPage: FC = () => {
   const [mes, setMes] = useState<string>(mesSiguiente);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaCargaInicial | null>(null);
-  const [resultado, setResultado] = useState<ResultadoCargaInicial | null>(null);
   const [procesando, setProcesando] = useState<"previa" | "aplicar" | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const conMes = tipo === "turnos";
   const validas = previa?.filas.filter((fila) => fila.valido) ?? [];
@@ -68,8 +74,6 @@ const CargaInicialPage: FC = () => {
   /** Cambiar qué se carga, el mes o el archivo deja de valer la vista previa anterior. */
   const reiniciar = () => {
     setPrevia(null);
-    setResultado(null);
-    setError(null);
   };
 
   const previsualizar = async () => {
@@ -81,7 +85,7 @@ const CargaInicialPage: FC = () => {
         await CargaInicialService.previsualizar(tipo, archivo, conMes ? mes : undefined),
       );
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo leer el archivo" });
     } finally {
       setProcesando(null);
     }
@@ -90,14 +94,25 @@ const CargaInicialPage: FC = () => {
   const aplicar = async () => {
     if (validas.length === 0) return;
     setProcesando("aplicar");
-    setError(null);
     try {
-      setResultado(
-        await CargaInicialService.aplicar(tipo, validas, conMes ? mes : undefined),
+      const resultado = await CargaInicialService.aplicar(
+        tipo,
+        validas,
+        conMes ? mes : undefined,
       );
       setPrevia(null);
+      // Un HITO (M7): modal de éxito; las filas omitidas, con su motivo, en «Ver detalle».
+      void mensaje.exito({
+        titulo: "Carga inicial terminada",
+        mensaje: `${resultado.creados} creados · ${resultado.actualizados} actualizados · ${resultado.omitidos.length} omitidos.`,
+        detalle:
+          resultado.omitidos.length > 0
+            ? resultado.omitidos.map(textoOmitido).join("\n")
+            : undefined,
+        textoPrincipal: "Aceptar",
+      });
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo aplicar la carga" });
     } finally {
       setProcesando(null);
     }
@@ -171,15 +186,22 @@ const CargaInicialPage: FC = () => {
               }}
             />
           </label>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={!archivo || procesando !== null || (conMes && !mes)}
-            title={!archivo ? "Elija primero el archivo .xlsx." : undefined}
+          {/* Con una vista previa a la vista, la acción principal pasa a «Aplicar». */}
+          <Boton
+            variante={previa ? "secundario" : "primario"}
+            cargando={procesando === "previa"}
+            deshabilitado={procesando !== null}
+            motivoDeshabilitado={
+              !archivo
+                ? "Elija primero el archivo .xlsx."
+                : conMes && !mes
+                  ? "Elija el mes."
+                  : null
+            }
             onClick={() => void previsualizar()}
           >
             {procesando === "previa" ? "Leyendo el archivo…" : "Previsualizar"}
-          </button>
+          </Boton>
         </div>
         <p className="px-1 text-xs text-app-muted">
           Previsualizar no escribe nada: el servidor revisa cada fila y dice cuáles son
@@ -187,32 +209,6 @@ const CargaInicialPage: FC = () => {
         </p>
         </div>
       </div>
-
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
-
-      {resultado && (
-        <div className="alert alert-success flex flex-col items-start gap-1" role="status">
-          <span>
-            Carga aplicada: {resultado.creados} creados · {resultado.actualizados}{" "}
-            actualizados · {resultado.omitidos.length} omitidos.
-          </span>
-          {resultado.omitidos.length > 0 && (
-            <ul className="text-xs">
-              {resultado.omitidos.map((omitido, indice) => (
-                <li key={indice}>
-                  {typeof omitido === "string"
-                    ? omitido
-                    : `${omitido.fila !== undefined ? `Fila ${omitido.fila}: ` : ""}${omitido.motivo}`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
 
       {previa && (
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
@@ -226,17 +222,18 @@ const CargaInicialPage: FC = () => {
               {previa.resumen.invalidas === 1 ? "fila con errores" : "filas con errores"}
             </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm app-modules-panel-action"
-              disabled={validas.length === 0 || procesando !== null}
-              title={validas.length === 0 ? "No hay filas válidas que aplicar." : undefined}
+            <Boton
+              variante="primario"
+              enBarraOscura
+              cargando={procesando === "aplicar"}
+              deshabilitado={procesando !== null}
+              motivoDeshabilitado={validas.length === 0 ? "No hay filas válidas que aplicar." : null}
               onClick={() => void aplicar()}
             >
               {procesando === "aplicar"
                 ? "Aplicando…"
                 : `Aplicar ${validas.length} ${validas.length === 1 ? "fila válida" : "filas válidas"}`}
-            </button>
+            </Boton>
           </div>
 
           <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">

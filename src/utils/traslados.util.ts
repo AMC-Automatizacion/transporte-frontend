@@ -3,7 +3,8 @@
  * Módulo: Transporte (DAF)
  * Feature: Traslados entre zonales
  * Archivo: traslados.util.ts
- * Responsabilidad: Escala de color de la matriz de traslados (corto / medio / largo).
+ * Responsabilidad: Escala de color de la matriz de traslados (corto / medio / largo) y el texto
+ *                  de su cobertura.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  *
@@ -34,3 +35,15 @@ export const CLASE_RANGO_TRASLADO: Record<RangoTraslado, string> = {
   medio: "",
   largo: "border-error",
 };
+
+/**
+ * Cobertura de la matriz (2026-10-15), con los minutos de la regla general que usan los pares sin
+ * tiempo: «72 de 90 pares sin tiempo registrado: usan el tiempo por defecto (15/30/60 min).».
+ */
+export const textoCobertura = (
+  cobertura: { posibles: number; sinTiempo: number },
+  regla: { mismaZona: number; mismoSector: number; otroSector: number },
+): string =>
+  `${cobertura.sinTiempo} de ${cobertura.posibles} ${
+    cobertura.posibles === 1 ? "par" : "pares"
+  } sin tiempo registrado: usan el tiempo por defecto (${regla.mismaZona}/${regla.mismoSector}/${regla.otroSector} min).`;

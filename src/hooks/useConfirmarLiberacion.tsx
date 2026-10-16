@@ -3,7 +3,8 @@
  * Módulo: Cuadro
  * Feature: Transporte requerido
  * Archivo: useConfirmarLiberacion.tsx
- * Responsabilidad: Pedir confirmación antes de liberar el transporte de un operativo al cambiar su tipo.
+ * Responsabilidad: Pedir confirmación antes de liberar el transporte de un operativo al cambiar su
+ *                  tipo, su horario o su zonal.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-07
  *
@@ -15,20 +16,32 @@
  * responde 409 con `CAMBIO_TIPO_CON_TRANSPORTE`, se muestra SU mensaje (regla 7) en una confirmación;
  * con «Sí» se reenvía lo mismo con `confirmarLiberacion: true` y el servidor libera la asignación y
  * deja el aviso «Transporte liberado» a la DAF. Con «No», no se guarda nada y la captura sigue.
+ *
+ * DESDE EL 2026-10-14 TAMBIÉN EL HORARIO Y LA ZONAL. La ocupación del conductor sale de los tramos, y
+ * los tramos se cortan con el horario y la zonal del operativo: si cambian, dejan de corresponder.
+ * El servidor responde entonces `CAMBIO_CON_TRANSPORTE` (también al editar el turno de una persona,
+ * si eso mueve la ventana del operativo). Los dos códigos se tratan igual.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import { presentarError } from "../utils/errorApi.util.ts";
 
 export const CODIGO_CAMBIO_TIPO_CON_TRANSPORTE = "CAMBIO_TIPO_CON_TRANSPORTE";
+export const CODIGO_CAMBIO_CON_TRANSPORTE = "CAMBIO_CON_TRANSPORTE";
+
+/** Los 409 que piden confirmar la liberación del transporte antes de guardar. */
+const CODIGOS_LIBERACION: readonly string[] = [
+  CODIGO_CAMBIO_TIPO_CON_TRANSPORTE,
+  CODIGO_CAMBIO_CON_TRANSPORTE,
+];
 
 export interface ConfirmarLiberacion {
   /**
    * Ejecuta el guardado; si el servidor pide confirmar la liberación, pregunta y lo reintenta.
-   * Devuelve `null` si quien edita decidió NO cambiar el tipo (no se guardó nada).
+   * Devuelve `null` si quien edita decidió NO hacer el cambio (no se guardó nada).
    */
   ejecutar: <T>(guardar: (confirmarLiberacion: boolean) => Promise<T>) => Promise<T | null>;
   modal: ReactNode;
@@ -56,7 +69,7 @@ export const useConfirmarLiberacion = (): ConfirmarLiberacion => {
         return await guardar(false);
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
-        if (error.codigo !== CODIGO_CAMBIO_TIPO_CON_TRANSPORTE) throw fallo;
+        if (!CODIGOS_LIBERACION.includes(error.codigo)) throw fallo;
         const si = await preguntar(error.mensaje);
         if (!si) return null;
         return guardar(true);
@@ -68,14 +81,15 @@ export const useConfirmarLiberacion = (): ConfirmarLiberacion => {
   return {
     ejecutar,
     modal: (
-      <ModalConfirmacion
+      <MensajeModal
         abierto={mensaje !== null}
+        variante="peligro"
         titulo="¿Liberar el transporte asignado?"
         mensaje={mensaje ?? ""}
-        textoSi="Sí, cambiar y liberar"
-        textoNo="No cambiar"
-        onConfirmar={() => responder(true)}
-        onCancelar={() => responder(false)}
+        textoPrincipal="Sí, cambiar y liberar"
+        textoSecundario="No cambiar"
+        onPrincipal={() => responder(true)}
+        onSecundario={() => responder(false)}
       />
     ),
   };

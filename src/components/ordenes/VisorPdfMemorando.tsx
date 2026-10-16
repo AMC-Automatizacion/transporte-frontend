@@ -9,8 +9,9 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * «VER DOCUMENTO» EN CAJÓN LATERAL (2026-10-01). Antes era un `MarcoModal` centrado; ahora abre el
- * mismo `DrawerLateral` del resto de la app —en su variante ANCHA («3xl», ~768px)— para dar más
- * sitio al PDF. Renderiza con `VisorPdf` (react-pdf), el MISMO visor de la vista previa del editor
+ * mismo `DrawerLateral` del resto de la app. Desde el cajón estándar (2026-10-15, D6) es `lg` en modo
+ * LECTURA —[Imprimir] · [Cerrar] · [Descargar PDF]— y el documento se dibuja AL ANCHO DEL CAJÓN
+ * (se mide con `ResizeObserver`), no a 700 px fijos. Renderiza con `VisorPdf` (react-pdf), el MISMO visor de la vista previa del editor
  * de plantilla: mismo zoom, páginas y controles. Aquí solo se añaden el pedido del PDF, el aviso
  * de borrador AGRUPADO por quién completa cada dato (E21) y las acciones Imprimir / Descargar.
  *
@@ -35,8 +36,10 @@
 
 import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 
+import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import Insignia from "../common/Insignia.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
 import type {
@@ -110,6 +113,20 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({
   const [error, setError] = useState<string | null>(null);
   const iframeImpresion = useRef<HTMLIFrameElement | null>(null);
 
+  // D6: el ancho del cuerpo del cajón, para dibujar el documento a ese ancho. 0 mientras no se mide
+  // (o sin `ResizeObserver`, como en las pruebas): entonces, el ancho de siempre.
+  const contenedor = useRef<HTMLDivElement>(null);
+  const [anchoDisponible, setAnchoDisponible] = useState(0);
+  useEffect(() => {
+    const nodo = contenedor.current;
+    if (!nodo || typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(([entrada]) =>
+      setAnchoDisponible(Math.floor(entrada.contentRect.width)),
+    );
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, []);
+
   // Ya no hay formularios en línea (2026-10-08): el firmante, los datos generales y la tabla de
   // control se completan en el editor de la plantilla; el cargo del destinatario sale de su ficha.
   // Confirmación de imprimir/descargar un borrador (E22): no es un documento válido todavía.
@@ -163,13 +180,9 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({
    */
   const accionPlantilla: ReactNode = esPropia ? (
     onEditarPlantilla ? (
-      <button
-        type="button"
-        className="btn btn-sm whitespace-nowrap"
-        onClick={onEditarPlantilla}
-      >
+      <Boton variante="secundario" tamano="sm" icono="editar" onClick={onEditarPlantilla}>
         Completar en la plantilla
-      </button>
+      </Boton>
     ) : null
   ) : (
     <span className="text-xs text-app-muted">
@@ -239,55 +252,57 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({
   return (
     <DrawerLateral
       abierto
-      ancho="3xl"
-      antetitulo={numeroOrden ?? "Borrador · sin número"}
+      ancho="lg"
+      modo="lectura"
       titulo={`Orden de servicio · ${funcionario}`}
-      onCerrar={onCerrar}
-      pie={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={!pdf}
-            onClick={pedirImprimir}
-          >
-            Imprimir
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={!pdf}
-            onClick={pedirDescargar}
-          >
-            Descargar PDF
-          </button>
-        </div>
-      }
-    >
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <span
-            className={`badge badge-sm whitespace-nowrap ${
+      subtitulo={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="font-mono">{numeroOrden ?? "Borrador · sin número"}</span>
+          <Insignia
+            className="whitespace-nowrap"
+            variante={
               estadoEfectivo === "REEMPLAZADA"
-                ? "badge-ghost"
+                ? "neutro"
                 : estadoEfectivo === "BORRADOR"
-                  ? "badge-warning"
-                  : "badge-success"
-            }`}
+                  ? "aviso"
+                  : "exito"
+            }
           >
             {estadoEfectivo === "REEMPLAZADA"
               ? "Reemplazada"
               : estadoEfectivo === "BORRADOR"
                 ? "Borrador"
                 : "Vigente"}
-          </span>
-          {/* Al completar los datos, la orden pasa a Vigente y toma su número oficial AMC-OS. */}
-          {estadoEfectivo === "VIGENTE" && numeroOrden && (
-            <span className="text-sm text-success" role="status">
-              Orden vigente con el número {numeroOrden}
-            </span>
-          )}
-        </div>
+          </Insignia>
+        </span>
+      }
+      onCerrar={onCerrar}
+      textoAccionLectura="Descargar PDF"
+      onAccionLectura={pedirDescargar}
+      motivoGuardar={pdf ? null : "El documento todavía se está cargando."}
+      accionesPie={
+        <Boton
+          tamano="lg"
+          motivoDeshabilitado={pdf ? null : "El documento todavía se está cargando."}
+          onClick={pedirImprimir}
+        >
+          Imprimir
+        </Boton>
+      }
+    >
+      <div
+        ref={contenedor}
+        className="flex min-h-0 flex-1 flex-col gap-3"
+      >
+        {/* Al completar los datos, la orden pasa a Vigente y toma su número oficial AMC-OS. */}
+        {estadoEfectivo === "VIGENTE" && numeroOrden && (
+          <p
+            className="text-sm text-[var(--app-text-exito)]"
+            role="status"
+          >
+            Orden vigente con el número {numeroOrden}
+          </p>
+        )}
 
         {/* E21 · aviso de borrador AGRUPADO: un renglón por origen, cada uno con su acción. */}
         {esBorrador && datosFaltantes.length > 0 && (
@@ -340,23 +355,23 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({
           pdf={pdf}
           cargando={!pdf && !error}
           error={error}
-          ancho={700}
+          ancho={anchoDisponible > 0 ? anchoDisponible - 24 : 700}
           maxAlto={Math.round(
             (typeof window !== "undefined" ? window.innerHeight : 900) * 0.72,
           )}
         />
       </div>
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmando !== null}
-        titulo="Este documento es un borrador"
-        mensaje={
-          "La orden aún tiene datos sin completar y el documento sale con la marca «BORRADOR · NO VÁLIDO». ¿Continuar de todos modos?"
+        variante="advertencia"
+        titulo={
+          confirmando === "imprimir" ? "¿Imprimir el borrador?" : "¿Descargar el borrador?"
         }
-        textoSi={confirmando === "imprimir" ? "Sí, imprimir" : "Sí, descargar"}
-        textoNo="Cancelar"
-        onConfirmar={confirmarAccion}
-        onCancelar={() => setConfirmando(null)}
+        mensaje="La orden aún tiene datos sin completar y el documento sale con la marca «BORRADOR · NO VÁLIDO»."
+        textoPrincipal={confirmando === "imprimir" ? "Sí, imprimir" : "Sí, descargar"}
+        onPrincipal={confirmarAccion}
+        onSecundario={() => setConfirmando(null)}
       />
     </DrawerLateral>
   );

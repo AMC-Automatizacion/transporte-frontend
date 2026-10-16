@@ -47,7 +47,9 @@
  */
 
 import {
+  faArrowDown,
   faArrowLeft,
+  faArrowUp,
   faArrowsRotate,
   faBell,
   faCalendarWeek,
@@ -55,6 +57,8 @@ import {
   faCalendarDays,
   faCarSide,
   faCheck,
+  faChevronDown,
+  faChevronRight,
   faCircleInfo,
   faClipboardCheck,
   faCloudMoon,
@@ -65,7 +69,9 @@ import {
   faWandMagicSparkles,
   faCircleQuestion,
   faClock,
+  faCopy,
   faEllipsisVertical,
+  faEye,
   faFileImport,
   faFileLines,
   faFileSignature,
@@ -88,6 +94,7 @@ import {
   faTableColumns,
   faTableList,
   faTrashCan,
+  faTriangleExclamation,
   faKey,
   faUserClock,
   faUserGear,
@@ -189,6 +196,8 @@ const ACCIONES = {
    * icono se lee como un descuido, no como una jerarquía.
    */
   editar: faPenToSquare,
+  // «Ver» de Mis operativos (2026-10-13): un cuadro cerrado o pasado solo se consulta.
+  ver: faEye,
   ausencias: faCalendarDays,
   /*
    * DESACTIVAR y ACTIVAR son las dos caras de la misma acción reversible de P-08 (PV-36):
@@ -213,6 +222,23 @@ const ACCIONES = {
   /** Re-consultar el directorio de Auth en el paso 1 del cajón (botón «Actualizar»). */
   actualizar: faArrowsRotate,
   /**
+   * Ordenar y copiar un apartado de la plantilla de órdenes (estándar de botones, 2026-10-15).
+   * Acompañan a «Subir», «Bajar» y «Duplicar», nunca los sustituyen (regla 13).
+   */
+  subir: faArrowUp,
+  bajar: faArrowDown,
+  duplicar: faCopy,
+  /**
+   * Despliegue de un acordeón (zonales de P-08, 2026-10-12). Acompaña al nombre de la zonal en un
+   * botón con `aria-expanded`: la figura gira al abrir, el estado lo dice el atributo (regla 6).
+   */
+  desplegar: faChevronDown,
+  /**
+   * Cabecera de una zonal en el acordeón de P-08 (ajustes del 2026-10-13): ▸ cerrada y, girada 90°,
+   * ▾ abierta. Va con `aria-expanded` en el botón; la figura no es la única señal (regla 6).
+   */
+  acordeon: faChevronRight,
+  /**
    * Celda de AUSENCIA en la cobertura por turnos (2026-10-05): el candado dice «no se edita aquí»
    * —la ausencia viene de «Ausencias»—. Acompaña a la letra (V, RM, C, P), nunca la sustituye.
    */
@@ -235,6 +261,8 @@ const ACCIONES = {
    * opciones. Va dentro de un botón con nombre accesible propio; nunca sustituye al texto.
    */
   informacion: faCircleInfo,
+  /** El «Falta: …» del pie del cajón estándar (2026-10-15): acompaña al texto rojo (regla 6). */
+  alerta: faTriangleExclamation,
 } as const;
 
 /*
@@ -315,39 +343,6 @@ const SVG_PROPIOS = {
  * se desincroniza el día que alguien agrega un icono y se olvida de la otra mitad.
  */
 export type NombreIcono = keyof typeof iconoMap | keyof typeof SVG_PROPIOS;
-
-/**
- * Para los nombres que llegan de fuera del código: del servidor o de un archivo de
- * configuración. `actiIconName` viaja como texto libre en el contrato de acciones, de
- * modo que **no se puede prometer** que sea uno de los nuestros.
- *
- * Se comprueba en vez de forzarlo con `as`: una aserción no verifica nada y devolvería
- * el respaldo igual, pero habiendo apagado antes al compilador. Aquí, lo que no es de la
- * casa se resuelve como `undefined` y cae en el respaldo a propósito, que es lo correcto
- * para un dato que no controlamos.
- *
- * ─────────────────────────────────────────────────────────────────────────────
- * POR QUÉ VIVE AQUÍ Y NO EN SU PROPIO ARCHIVO, QUE ES LO QUE PIDE EL LINT.
- *
- * `react-refresh/only-export-components` avisa de que un archivo de componente que
- * además exporta una función pierde la recarga en caliente: al editarlo, Vite recarga
- * la página entera en vez de sustituir el componente. Es un coste de comodidad al
- * desarrollar, y su remedio sería mover el mapa a `iconos.catalogo.ts`.
- *
- * No se hace porque chocaría con algo más caro: la **regla 13** dice que este archivo es
- * el ÚNICO que importa de `@fortawesome/*`, y el mapa no puede existir sin esa
- * importación. Separarlos dejaría dos archivos tocando la librería —el catálogo y el
- * componente, que necesita `FontAwesomeIcon`—, que es exactamente lo que la regla
- * previene.
- *
- * Entre perder recarga en caliente en un archivo que se toca una vez cada varias
- * semanas, y abrir una segunda puerta a la librería de iconos, se elige lo primero. Si
- * algún día se prefiere lo contrario, la regla 13 hay que reescribirla primero.
- * ─────────────────────────────────────────────────────────────────────────────
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export const esNombreIcono = (valor: string | undefined): valor is NombreIcono =>
-  valor !== undefined && (Object.hasOwn(iconoMap, valor) || Object.hasOwn(SVG_PROPIOS, valor));
 
 type Props = {
   nombre: NombreIcono | undefined;

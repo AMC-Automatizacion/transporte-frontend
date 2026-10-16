@@ -33,8 +33,18 @@ const oPorDefecto = (valor: string | undefined, respaldo: string): string =>
   valor && valor.trim() !== "" ? valor : respaldo;
 
 export const env = {
-  /** Base de la API. El prefijo /api/v1 lo agrega httpClient. */
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? API_BASE_URL_POR_DEFECTO,
+  /**
+   * Base de la API. El prefijo /api/v1 lo agrega httpClient.
+   *
+   * SIN DECLARAR, `localhost:3003` SOLO EN `npm run dev` (2026-10-16). Los servidores nuevos
+   * compilan con `npm run build` fuera del `Dockerfile` (guía «builds-frontends» del Gateway),
+   * donde la variable puede faltar: antes, un paquete así llamaba a `localhost:3003` desde el
+   * navegador de cada usuario. Ahora un build sin la variable pide al propio origen, igual que
+   * con la cadena vacía. Y NUNCA `/api`: httpClient ya agrega `/api/v1`.
+   */
+  apiBaseUrl:
+    import.meta.env.VITE_API_BASE_URL ??
+    (import.meta.env.DEV ? API_BASE_URL_POR_DEFECTO : ""),
   /** Portal visual de Auth central, sin parámetros. Use `urlDelPortal()` para navegar. */
   portalAuthUrl: oPorDefecto(
     import.meta.env.VITE_AUTH_PORTAL_URL,

@@ -27,14 +27,14 @@
  */
 
 import { useEffect, useState, type FC, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-
-import ModalCompletarConductor from "./ModalCompletarConductor.tsx";
+import Boton from "../../common/Boton.tsx";
+import BotonEnlace from "../../common/BotonEnlace.tsx";
+import CompletarConductor from "./CompletarConductor.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import type { Requisito, ResumenJornadaDaf } from "../../../interfaces/JornadaDaf.ts";
 import { usePermiso } from "../../../hooks/usePermiso.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje } from "../../../utils/mensaje.ts";
 import { faltaParaAbrir } from "../../../utils/planificarDia.util.ts";
 
 type PasoPrepararProps = {
@@ -67,7 +67,6 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [salen, setSalen] = useState<Set<number>>(new Set());
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // La cuenta regresiva hasta que abre la ventana se rehace cada minuto.
   const [ahora, setAhora] = useState(() => new Date());
@@ -87,12 +86,10 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
   const abrirCorreccion = () => {
     setSalen(salenPorDefecto());
     setCorrigiendo(true);
-    setError(null);
   };
 
   const confirmar = async (ids: number[]) => {
     setGuardando(true);
-    setError(null);
     try {
       await JornadaDafService.confirmarVehiculos(fecha, ids);
       setCorrigiendo(false);
@@ -101,7 +98,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
       );
       await onRecargar();
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron confirmar los vehículos" });
     } finally {
       setGuardando(false);
     }
@@ -122,56 +119,49 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
     if (requisito.clave === "VEHICULOS" && requisito.estado === "OK") {
       if (!puedeDeclarar || corrigiendo) return null;
       return (
-        <button type="button" className="btn btn-outline btn-sm" onClick={abrirCorreccion}>
+        <Boton variante="enlace" tamano="sm" onClick={abrirCorreccion}>
           Cambiar
-        </button>
+        </Boton>
       );
     }
     if (!accion) return null;
     switch (accion.tipo) {
       case "VER_MATRIZ":
         return verMatriz ? (
-          <Link to={`/home/cuadro/matriz?fecha=${fecha}`} className="btn btn-outline btn-sm">
+          <BotonEnlace to={`/home/cuadro/matriz?fecha=${fecha}`} tamano="sm">
             Ver Matriz Consolidada
-          </Link>
+          </BotonEnlace>
         ) : (
           <span className="text-xs text-app-muted">Pendiente de aprobación por la Dirección</span>
         );
       case "IR_TURNOS":
         return (
-          <Link
-            to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
-            className="btn btn-outline btn-sm"
-          >
+          <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
             Ir a Turnos del mes
-          </Link>
+          </BotonEnlace>
         );
       case "COMPLETAR_CONDUCTOR":
         return (
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => setCompletando(accion.conductorId)}
-          >
+          <Boton tamano="sm" onClick={() => setCompletando(accion.conductorId)}>
             Completar
-          </button>
+          </Boton>
         );
       case "CONFIRMAR_VEHICULOS":
       case "CORREGIR_VEHICULOS":
         if (!puedeDeclarar) return null;
+        // Secundario: el único primario de la tarjeta es «Continuar a asignar».
         return (
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={guardando}
+            <Boton
+              tamano="sm"
+              cargando={guardando}
               onClick={() => void confirmar([...salenPorDefecto()])}
             >
               Confirmar
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={abrirCorreccion}>
+            </Boton>
+            <Boton tamano="sm" onClick={abrirCorreccion}>
               Corregir
-            </button>
+            </Boton>
           </div>
         );
       default:
@@ -212,15 +202,14 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
                 ? "Todo listo. La asignación todavía no abre: puede revisar en modo lectura."
                 : "Todo listo. Puede continuar."}
           </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!listos}
-            title={!listos ? "Resuelva los puntos pendientes para continuar." : undefined}
+          <Boton
+            variante="primario"
+            tamano="lg"
+            motivoDeshabilitado={!listos ? "Resuelva los puntos pendientes para continuar." : null}
             onClick={onContinuar}
           >
             Continuar a asignar →
-          </button>
+          </Boton>
         </>
       }
     >
@@ -276,21 +265,17 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
                     ))}
                   </div>
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setCorrigiendo(false)}
-                    >
+                    <Boton tamano="sm" onClick={() => setCorrigiendo(false)}>
                       Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={guardando}
+                    </Boton>
+                    <Boton
+                      variante="primario"
+                      tamano="sm"
+                      cargando={guardando}
                       onClick={() => void confirmar([...salen])}
                     >
                       {guardando ? "Guardando…" : `Confirmar ${salen.size} vehículos`}
-                    </button>
+                    </Boton>
                   </div>
                 </div>
               )}
@@ -299,14 +284,8 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
         })}
       </ul>
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
-
       {completando !== null && (
-        <ModalCompletarConductor
+        <CompletarConductor
           conductorId={completando}
           onCerrar={() => setCompletando(null)}
           onGuardado={(mensaje) => {

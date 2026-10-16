@@ -13,18 +13,25 @@
  *
  * La denominación (Líder zonal, Instructor…) se edita en la misma ventana: antes la fila tenía sus
  * dos desplegables en línea, y sacarlos de la grilla sin un sitio nuevo habría sido perderla.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con el nombre en versalita; ahora es
+ * `DrawerLateral` `ancho="md"` con el nombre en el subtítulo. La confirmación es un `MensajeModal`
+ * (mensajes estándar, 2026-10-16) y se abre ENCIMA del cajón: la pila de capas hace que Escape
+ * cierre solo ella, y si el servidor rechaza el cambio el error queda en ese mismo modal.
  */
 
 import { useState, type FC } from "react";
 
-import MarcoModal from "../../common/MarcoModal.tsx";
-import ModalConfirmacion from "../../common/ModalConfirmacion.tsx";
+import CampoDrawer from "../../common/CampoDrawer.tsx";
+import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
+import MensajeModal from "../../common/MensajeModal.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import { CoberturaService } from "../../../services/cobertura.service.ts";
 import type { PersonaCobertura } from "../../../interfaces/Cobertura.ts";
 import type { Zonal } from "../../../interfaces/Formulario.ts";
 import type { DenominacionInstruccion } from "../../../interfaces/Personal.ts";
 import { DENOMINACIONES } from "../../../utils/cobertura.util.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalCambiarZonaProps = {
   /** La persona a la que se cambia la zona. El padre lo monta con `key` por persona. */
@@ -52,66 +59,43 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
       persona.denominacion as DenominacionInstruccion | null,
     );
   const [confirmando, setConfirmando] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const nombreZona =
     zonales.find((z) => z.id === zonalId)?.nombre ?? "sin zona";
 
+  /** Si el servidor lo rechaza, lanza: el error se muestra en el modal de la confirmación. */
   const guardar = async (): Promise<void> => {
-    setGuardando(true);
-    setError(null);
-    try {
-      await CoberturaService.fijarDatosInstruccion(persona.funcionarioId, {
-        zonalId,
-        denominacion,
-      });
-      setConfirmando(false);
-      onGuardado(persona.funcionarioId, zonalId, denominacion);
-    } catch (fallo: unknown) {
-      setConfirmando(false);
-      setError(presentarError(fallo).mensaje);
-    } finally {
-      setGuardando(false);
-    }
+    await CoberturaService.fijarDatosInstruccion(persona.funcionarioId, {
+      zonalId,
+      denominacion,
+    });
+    setConfirmando(false);
+    onGuardado(persona.funcionarioId, zonalId, denominacion);
   };
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        onClick={onCerrar}
-        disabled={guardando}
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        onClick={() => setConfirmando(true)}
-        disabled={guardando}
-      >
-        Cambiar zona
-      </button>
-    </div>
-  );
+  const sucio =
+    zonalId !== persona.zonalId || denominacion !== (persona.denominacion ?? null);
+  const estadoPie: EstadoPie = sucio
+    ? { tono: "cambios", texto: "Cambios sin guardar" }
+    : { tono: "sinCambios", texto: "Sin cambios pendientes" };
 
   return (
     <>
-      <MarcoModal
-        abierto={!confirmando}
-        etiqueta="Cambiar zona"
-        antetitulo={persona.nombre}
+      <DrawerLateral
+        abierto
+        ancho="md"
         titulo="Cambiar zona"
-        onCerrar={guardando ? undefined : onCerrar}
-        pie={pie}
+        subtitulo={persona.nombre}
+        onCerrar={onCerrar}
+        sucio={sucio}
+        textoGuardar="Cambiar zona"
+        onGuardar={() => setConfirmando(true)}
+        estadoPie={estadoPie}
       >
-        <div className="flex flex-col gap-3 text-sm">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Zona</span>
+        <SeccionDrawer titulo="Zona y denominación" rejilla={false}>
+          <CampoDrawer etiqueta="Zona">
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm w-full"
               value={zonalId ?? ""}
               onChange={(evento) =>
                 setZonalId(
@@ -126,11 +110,10 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Denominación</span>
+          </CampoDrawer>
+          <CampoDrawer etiqueta="Denominación">
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm w-full"
               value={denominacion ?? ""}
               onChange={(evento) =>
                 setDenominacion(
@@ -146,28 +129,24 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                 </option>
               ))}
             </select>
-          </label>
-          <p className="alert alert-warning text-xs">
+          </CampoDrawer>
+          <AvisoEnLinea variante="advertencia">
             También cambia en el Maestro de personal y en los operativos que se
             registren desde ahora.
-          </p>
-          {error && (
-            <div className="alert alert-error" role="alert">
-              <span className="text-xs">{error}</span>
-            </div>
-          )}
-        </div>
-      </MarcoModal>
+          </AvisoEnLinea>
+        </SeccionDrawer>
+      </DrawerLateral>
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmando}
+        variante="advertencia"
         titulo="¿Cambiar la zona?"
         mensaje={`${persona.nombre} pasará a «${nombreZona}». También cambia en el Maestro de personal y en los operativos que se registren desde ahora.`}
-        textoSi="Sí, cambiar"
-        textoNo="Volver"
-        procesando={guardando}
-        onConfirmar={() => void guardar()}
-        onCancelar={() => setConfirmando(false)}
+        textoPrincipal="Sí, cambiar"
+        textoSecundario="Volver"
+        tituloError="No se pudo cambiar la zona"
+        onPrincipal={guardar}
+        onSecundario={() => setConfirmando(false)}
       />
     </>
   );

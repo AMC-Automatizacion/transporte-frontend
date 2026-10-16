@@ -16,11 +16,15 @@
  */
 
 import { CONFIG_INSTRUCCION, type ConfigMatriz } from "../personal/cobertura/configMatriz.ts";
+import { turnoDeLetra, type LetraTurno } from "../../utils/paletaTurnos.util.ts";
 import { TurnosConductoresService } from "../../services/turnosConductores.service.ts";
+
+/** El color de cada letra sale de la paleta compartida con «Flota y garajes». */
+const claseDe = (letra: LetraTurno): string => turnoDeLetra(letra)?.clase ?? "";
 
 export const CONFIG_CONDUCTORES: ConfigMatriz = {
   titulo: "Turnos de conductores",
-  antetitulo: "Turnos de conductores",
+  contexto: "Turnos de conductores",
   sujeto: {
     singular: "conductor",
     plural: "conductores",
@@ -38,7 +42,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
   nota: "La carga el jefe de la DAF antes de fin de mes.",
   consecuenciaVacias: "esos días el conductor queda sin turno cargado",
   vacio:
-    "No hay conductores activos. Regístrelos en «Conductores y vehículos».",
+    "No hay conductores activos. Regístrelos en «Flota y garajes».",
   cargando: "Cargando los turnos…",
   nombreGrilla: "Turnos de conductores",
   estados: [
@@ -47,7 +51,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
       letra: "D",
       nombre: "Día",
       teclas: ["D"],
-      clase: "bg-success text-success-content",
+      clase: claseDe("D"),
       leyenda: "D Día",
     },
     {
@@ -55,7 +59,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
       letra: "N",
       nombre: "Noche",
       teclas: ["N"],
-      clase: "bg-info text-info-content",
+      clase: claseDe("N"),
       leyenda: "N Noche",
     },
     {
@@ -63,7 +67,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
       letra: "E",
       nombre: "ECU noche",
       teclas: ["E"],
-      clase: "bg-primary text-primary-content",
+      clase: claseDe("E"),
       leyenda: "E ECU noche",
     },
     {
@@ -71,7 +75,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
       letra: "L",
       nombre: "Libre",
       teclas: ["L"],
-      clase: "bg-base-300",
+      clase: claseDe("L"),
       leyenda: "L Libre",
     },
     {
@@ -79,7 +83,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
       letra: "A",
       nombre: "Administrativo",
       teclas: ["A"],
-      clase: "bg-base-200",
+      clase: claseDe("A"),
       leyenda: "A Administrativo",
     },
   ],

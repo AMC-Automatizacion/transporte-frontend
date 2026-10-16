@@ -62,7 +62,7 @@ export const esquemaOperativo = Yup.object().shape({
 
   // VAL-02 y VAL-03. El HORARIO DEL OPERATIVO SALIÓ DEL ESQUEMA el 2026-09-08 (RN-66): en el
   // registro el operativo ya no tiene horario propio —lo lleva cada persona— y en el modo
-  // clásico (adicional) el horario único lo valida `FormularioOperativo.validate`, que sabe
+  // clásico (adicional) el horario único lo valida `FormOperativo.validate`, que sabe
   // en qué modo está. Dejarlo obligatorio aquí bloquearía el registro, donde el campo no existe.
   horaInicio: Yup.string(),
   horaFin: Yup.string(),
@@ -249,13 +249,12 @@ export const esquemaAusencia = Yup.object({
  * Alta de un punto de encuentro. Pantalla P-08 (M-28).
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * EL NOMBRE ÚNICO DENTRO DE LA ZONAL **NO** SE COMPRUEBA AQUÍ.
+ * EL NOMBRE ÚNICO DENTRO DE LA ZONAL **NO** SE COMPRUEBA EN ESTE ESQUEMA.
  *
- * `uq_punto_nombre_zonal` es un índice compuesto y el servidor lo verifica antes de
- * escribir. Comprobarlo en el navegador exigiría tener todos los puntos de esa zonal
- * —incluidos los de otros formularios, que esta pantalla no recibe— y aun así dos
- * administradores trabajando a la vez lo esquivarían. Llega como rechazo del servidor con
- * el nombre del punto que ya existe, y se muestra tal cual. Es el caso 3 del plan.
+ * Lo garantiza el servidor (409 `CATALOGO_DUPLICADO`, sin tildes ni mayúsculas), porque dos
+ * administradores a la vez esquivarían cualquier control del navegador. Desde el 2026-10-12 el
+ * cajón de P-08 AVISA en vivo contra lo que ya tiene cargado (`buscarDuplicado`, en
+ * `utils/catalogos.util.ts`), pero eso es comodidad, no la garantía. Es el caso 3 del plan.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 export const esquemaPunto = Yup.object({
@@ -300,158 +299,6 @@ export const esquemaInstitucion = Yup.object({
     .min(3, "La denominación es demasiado corta.")
     .max(200, "La denominación no puede superar los 200 caracteres.")
     .required("Indique la denominación completa de la institución."),
-});
-
-/**
- * Alta y edición de un formulario. Pantalla de administración de formularios (2026-09-29).
- *
- * Valida en el borde lo que la pantalla puede: número (1..99), código, nombre, que se haya
- * elegido un color de la paleta (`colorFondo`), el rol dueño, el prefijo y al menos un área.
- * El resto (paleta exacta, unicidad) lo revalida el servidor y su mensaje se muestra tal cual.
- */
-export const esquemaFormulario = Yup.object({
-  numero: Yup.number()
-    .typeError("El número del formulario es un entero.")
-    .integer("El número del formulario es un entero.")
-    .min(1, "El número del formulario va del 1 al 99.")
-    .max(99, "El número del formulario va del 1 al 99.")
-    .required("Indique el número del formulario."),
-
-  codigo: Yup.string()
-    .trim()
-    .max(40, "El código no puede superar los 40 caracteres.")
-    .required("Indique el código del formulario."),
-
-  nombre: Yup.string()
-    .trim()
-    .max(160, "El nombre no puede superar los 160 caracteres.")
-    .required("Indique el nombre del formulario."),
-
-  colorFondo: Yup.string().required("Elija un color de la paleta."),
-
-  rolDueno: Yup.string().required("Elija el departamento dueño del formulario."),
-
-  prefijo: Yup.string()
-    .trim()
-    .max(12, "El prefijo no puede superar los 12 caracteres.")
-    .required("Indique el prefijo del identificador."),
-
-  areas: Yup.array()
-    .of(Yup.string())
-    .min(1, "El formulario debe admitir al menos un área."),
-});
-
-/**
- * Alta y edición de un conductor. Pantalla P-12 (2026-08-20).
- *
- * ESPEJO DEL CONTRATO DEL SERVIDOR, no una invención de la pantalla: `CrearConductorDto`
- * exige cédula y nombre, y acota teléfono a 20, licencia a 10 y nombre a 160. Validar aquí
- * evita el viaje, no sustituye la comprobación: el servidor sigue rechazando lo que no
- * cumple, y su mensaje se muestra tal cual (regla 7).
- *
- * LA CÉDULA SON DIEZ DÍGITOS, igual que en `esquemaFuncionario`. La columna admite trece
- * caracteres —`@db.VarChar(13)`, para pasaportes— pero ninguna fuente define ese caso y
- * aceptar cualquier cosa haría que la unicidad de cédula dejara de significar algo.
- */
-export const esquemaConductor = Yup.object({
-  cedula: Yup.string()
-    .matches(
-      PATRON_CEDULA,
-      `La cédula son ${LONGITUD_CEDULA} dígitos, sin guiones ni espacios.`,
-    )
-    .required("Indique la cédula del conductor."),
-
-  nombreCompleto: Yup.string()
-    .max(160, "El nombre no supera los 160 caracteres.")
-    .required("Indique el nombre completo del conductor."),
-
-  telefono: Yup.string().max(20, "El teléfono no supera los 20 caracteres."),
-
-  licenciaTipo: Yup.string().max(
-    10,
-    "El tipo de licencia no supera los 10 caracteres.",
-  ),
-
-  // Vacío es válido: un conductor puede no tener vehículo habitual asignado todavía.
-  // Lo que no puede es QUITÁRSELO después, porque el contrato del servidor no admite
-  // nulo en este campo. La pantalla lo advierte donde toca.
-  vehiculoHabitualId: Yup.string(),
-
-  /*
-    ACTA DE PARQUEADERO (Art. 8, 2026-10-06): obligatoria SOLO si hay parqueadero autorizado. El
-    servidor es la autoridad y su mensaje se muestra tal cual (regla 7); esto solo adelanta lo obvio.
-    Las fechas se comparan como cadenas AAAA-MM-DD (regla 12).
-  */
-  actaParqueaderoNumero: Yup.string()
-    .max(40, "El número de acta no supera los 40 caracteres.")
-    .when("parqueaderoAutorizado", {
-      is: true,
-      then: (campo) =>
-        campo.required("Con parqueadero autorizado, indique el número de acta."),
-    }),
-  actaParqueaderoDesde: Yup.string().when("parqueaderoAutorizado", {
-    is: true,
-    then: (campo) =>
-      campo.required("Indique desde cuándo rige el acta de parqueadero."),
-  }),
-  actaParqueaderoHasta: Yup.string()
-    .when("parqueaderoAutorizado", {
-      is: true,
-      then: (campo) =>
-        campo.required("Indique hasta cuándo rige el acta de parqueadero."),
-    })
-    .test(
-      "acta-orden",
-      "La vigencia del acta termina antes de empezar.",
-      function (hasta) {
-        const desde = this.parent.actaParqueaderoDesde as string | undefined;
-        return !desde || !hasta || desde <= hasta;
-      },
-    ),
-
-  /*
-    PATRÓN DE ROTACIÓN (versión consolidada, 2026-10-06): opcional; si se escribe, de 2 a 14 letras
-    D, N, E, L o A (el mismo ^[DNELA]{2,14}$ del servidor). Se compara en mayúsculas: la pantalla
-    lo envía así.
-  */
-  patronRotacion: Yup.string().test(
-    "patron-rotacion",
-    "El patrón son de 2 a 14 letras: D día, N noche, E ECU noche, L libre, A administrativo.",
-    (patron) => !patron?.trim() || /^[DNELA]{2,14}$/.test(patron.trim().toUpperCase()),
-  ),
-});
-
-/**
- * Alta y edición de un vehículo. Pantalla P-12 (2026-08-20).
- *
- * LA PLACA NO SE VALIDA CONTRA UN PATRÓN, y es deliberado: `vehi_placa` es `VarChar(10)`
- * y **ninguna fuente define su formato**. La flota de la AMC incluye motocicletas y
- * vehículos con placa institucional, y ninguna transcripción dice cómo se escriben.
- * Inventar aquí un patrón `AAA-0000` rechazaría placas legítimas el primer día. Se acota
- * el largo, que es lo único que la base afirma.
- */
-export const esquemaVehiculo = Yup.object({
-  placa: Yup.string()
-    .max(10, "La placa no supera los 10 caracteres.")
-    .required("Indique la placa del vehículo."),
-
-  descripcion: Yup.string().max(
-    160,
-    "La descripción no supera los 160 caracteres.",
-  ),
-
-  // Ficha del vehículo (2026-10-06). Todo opcional; el servidor revalida.
-  tipo: Yup.string().max(40, "El tipo no supera los 40 caracteres."),
-  asientos: Yup.string().matches(
-    /^$|^([1-9]|[1-5][0-9]|60)$/,
-    "Los asientos son un número entero de 1 a 60.",
-  ),
-  kilometraje: Yup.string().matches(
-    /^$|^\d{1,7}$/,
-    "El kilometraje es un número entero, sin puntos ni comas.",
-  ),
-  matriculaVencimiento: Yup.string(),
-  soatVencimiento: Yup.string(),
 });
 
 /**

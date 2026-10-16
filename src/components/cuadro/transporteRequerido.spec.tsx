@@ -61,6 +61,30 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
   }) as Operativo;
 
 describe("«Operativos de este formulario» · columna Transporte", () => {
+  /*
+    UNA SOLA ETIQUETA CON BORDE (2026-10-13): los cuatro tipos que piden vehículo van iguales —azul
+    claro con borde— y se distinguen por la palabra; Propios medios, gris con borde. Antes eran tres
+    rellenos sólidos distintos y uno con borde.
+  */
+  it("las etiquetas de transporte son uniformes: una forma, la palabra dentro", () => {
+    render(
+      <TablaOperativos
+        operativos={[
+          operativo({ id: 1, identificador: "A-1", tipoTransporte: "COMPLETO" }),
+          operativo({ id: 2, identificador: "A-2", tipoTransporte: "SOLO_INICIO" }),
+          operativo({ id: 3, identificador: "A-3", tipoTransporte: "SOLO_FIN" }),
+          operativo({ id: 4, identificador: "A-4", tipoTransporte: "INICIO_Y_FIN" }),
+        ]}
+      />,
+    );
+
+    for (const nombre of ["Completo", "Solo dejar", "Solo retirar", "Dejar y retirar"]) {
+      const etiqueta = screen.getByText(nombre);
+      expect(etiqueta).toHaveClass("badge", "app-etiqueta-transporte");
+      expect(etiqueta.className).not.toMatch(/badge-(primary|info|accent|ghost|outline)/);
+    }
+  });
+
   it("pinta la etiqueta del tipo, con «· Exclusivo» y su explicación en el tooltip", () => {
     render(
       <TablaOperativos
@@ -77,10 +101,12 @@ describe("«Operativos de este formulario» · columna Transporte", () => {
     );
   });
 
-  it("Propios medios va en estilo neutro", () => {
+  it("Propios medios va en estilo neutro, gris con borde", () => {
     render(<TablaOperativos operativos={[operativo({ tipoTransporte: "PROPIOS_MEDIOS" })]} />);
 
-    const etiqueta = screen.getByText("Propios medios", { selector: ".badge-ghost" });
+    const etiqueta = screen.getByText("Propios medios", {
+      selector: ".app-etiqueta-transporte-neutra",
+    });
     expect(etiqueta).toHaveAttribute(
       "title",
       "No se solicita vehículo a la DAF. Si necesita transporte, elija otra opción.",
@@ -137,7 +163,7 @@ describe("pasar a otro tipo con transporte asignado pide confirmación", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo).toHaveTextContent("la asignación se libera");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cambiar y liberar" }));
 
@@ -157,6 +183,62 @@ describe("pasar a otro tipo con transporte asignado pide confirmación", () => {
     await userEvent.click(await screen.findByRole("button", { name: "No cambiar" }));
 
     await vi.waitFor(() => expect(alTerminar).toHaveBeenCalledWith(null));
+    expect(guardar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cambiar horario o zonal con transporte asignado pide confirmación (2026-10-14)", () => {
+  const rechazoDe = (codigo: string, mensaje: string) => ({
+    status: 409,
+    originalError: { response: { data: { statusCode: 409, codigo, mensaje } } },
+  });
+
+  it("`CAMBIO_CON_TRANSPORTE` se trata igual: pregunta y reenvía confirmando", async () => {
+    const guardar = vi
+      .fn<(confirmar: boolean) => Promise<string>>()
+      .mockRejectedValueOnce(
+        rechazoDe(
+          "CAMBIO_CON_TRANSPORTE",
+          "Este operativo ya tiene transporte asignado. Si cambia su horario o su zonal, los tramos de transporte dejan de corresponder: la asignación se libera y la DAF tendrá que volver a resolverlo. Confirme el cambio para continuar.",
+        ),
+      )
+      .mockResolvedValueOnce("guardado");
+    const alTerminar = vi.fn();
+    render(<Guardador guardar={guardar} alTerminar={alTerminar} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(dialogo).toHaveTextContent("Si cambia su horario o su zonal");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cambiar y liberar" }));
+
+    await vi.waitFor(() => expect(alTerminar).toHaveBeenCalledWith("guardado"));
+    expect(guardar).toHaveBeenNthCalledWith(2, true);
+  });
+
+  it("otro 409 no pregunta: el error sigue su curso", async () => {
+    const fallo = rechazoDe("ASIGNACION_NO_VIABLE", "No se puede.");
+    const guardar = vi
+      .fn<(confirmar: boolean) => Promise<string>>()
+      .mockRejectedValueOnce(fallo);
+    const alFallar = vi.fn();
+    const Probador = () => {
+      const { ejecutar, modal } = useConfirmarLiberacion();
+      return (
+        <>
+          <button type="button" onClick={() => void ejecutar(guardar).catch(alFallar)}>
+            Guardar
+          </button>
+          {modal}
+        </>
+      );
+    };
+    render(<Probador />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await vi.waitFor(() => expect(alFallar).toHaveBeenCalledWith(fallo));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(guardar).toHaveBeenCalledTimes(1);
   });
 });

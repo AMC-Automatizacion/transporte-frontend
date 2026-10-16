@@ -28,6 +28,7 @@
 
 import { useMemo, useState, type FC } from "react";
 
+import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
 import type { FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
 import type { PropositoDirectorio } from "./propositoDirectorio.ts";
@@ -153,16 +154,15 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
             onChange={(evento) => buscar(evento.target.value)}
           />
         </label>
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
+        <Boton
+          tamano="sm"
+          icono="actualizar"
           aria-label="Actualizar el directorio"
           title="Vuelve a consultar Auth central"
           onClick={onActualizar}
         >
-          <Iconos nombre="actualizar" />
           Actualizar
-        </button>
+        </Boton>
       </div>
 
       {proposito.porDependencia && dependencias.length > 0 && (
@@ -180,7 +180,8 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
                 aria-pressed={activa}
                 title={valor || undefined}
                 onClick={() => setDependencia(valor)}
-                className={`btn btn-xs rounded-full ${activa ? "btn-primary" : "btn-outline"}`}
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
+                className={`btn btn-sm rounded-full ${activa ? "btn-primary" : "btn-outline"}`}
               >
                 {valor ? rotuloDeDependencia(valor) : "Todas"}
               </button>
@@ -196,13 +197,14 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
           <p className="px-1 text-sm text-app-muted">
             {motivo ?? "El directorio de Auth no está disponible ahora."}
           </p>
-          <button
-            type="button"
-            className="link link-primary self-start text-sm"
+          <Boton
+            variante="enlace"
+            tamano="sm"
+            className="self-start"
             onClick={onRegistroManual}
           >
             ¿No aparece? Registro manual
-          </button>
+          </Boton>
         </div>
       ) : (
         <>
@@ -230,13 +232,14 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
               <p className="px-1 text-sm text-app-muted">
                 Ninguna persona coincide con la búsqueda.
               </p>
-              <button
-                type="button"
-                className="link link-primary self-start text-sm"
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                className="self-start"
                 onClick={onRegistroManual}
               >
                 ¿No aparece? Registro manual
-              </button>
+              </Boton>
             </div>
           ) : (
             <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">

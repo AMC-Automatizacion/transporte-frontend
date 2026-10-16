@@ -4,7 +4,7 @@
  * Feature: Planificar el día (línea de tiempo por conductor)
  * Archivo: LineaConductores.tsx
  * Responsabilidad: La línea de tiempo de los conductores del día: regla horaria, una fila por
- *                  conductor y la leyenda.
+ *                  conductor (con sus horas libres) y la leyenda.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
@@ -20,13 +20,16 @@
  * sin librerías) y `anchoDeLinea` reparte la jornada en el ancho disponible: 06H00–02H00 cabe sin
  * scroll horizontal desde 1280 px; solo en pantallas angostas la pista se fija al mínimo legible y
  * se desplaza. Las columnas y anchos van en línea porque son geometría calculada, no estilo.
+ *
+ * LAS HORAS LIBRES LLEGAN HECHAS (2026-10-14): `GET /transporte/huecos/:fecha`. Si esa consulta no
+ * responde, la línea se dibuja igual, sin ellas.
  */
 
 import { useEffect, useRef, useState, type FC } from "react";
-import { Link } from "react-router-dom";
 
 import FilaConductorLinea from "./FilaConductorLinea.tsx";
-import type { ConductorJornada } from "../../../interfaces/JornadaDaf.ts";
+import BotonEnlace from "../../common/BotonEnlace.tsx";
+import type { ConductorJornada, RespuestaHuecos } from "../../../interfaces/JornadaDaf.ts";
 import type { Planificacion, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import {
   anchoDeLinea,
@@ -44,6 +47,8 @@ type LineaConductoresProps = {
   plan: Planificacion;
   /** Del resumen: placa y avisos de cada conductor. */
   conductores: ConductorJornada[];
+  /** Horas libres del día (servidor). `null` mientras cargan o si no se pudieron leer. */
+  huecos?: RespuestaHuecos | null;
   tabla: TablaTraslados | null;
   /** Con «Usar conductores de libre», también se ven los de libre sin tramos. */
   incluirLibres: boolean;
@@ -59,6 +64,7 @@ const LineaConductores: FC<LineaConductoresProps> = ({
   fecha,
   plan,
   conductores,
+  huecos = null,
   tabla,
   incluirLibres,
   exclusivos,
@@ -69,6 +75,9 @@ const LineaConductores: FC<LineaConductoresProps> = ({
   onQuitarActivacion,
 }) => {
   const delResumen = new Map(conductores.map((c) => [c.id, c]));
+  const huecosDe = new Map(
+    (huecos?.conductores ?? []).map((c) => [c.conductorId, c.huecos]),
+  );
   const visibles = plan.conductores.filter((c) =>
     visibleEnLinea(c, plan.tramos, incluirLibres),
   );
@@ -131,12 +140,9 @@ const LineaConductores: FC<LineaConductoresProps> = ({
             {visibles.length === 0 && (
               <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-app-muted">
                 <span>Ningún conductor tiene turno en esta jornada.</span>
-                <Link
-                  to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
-                  className="btn btn-outline btn-sm"
-                >
+                <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
                   Ir a Turnos del mes
-                </Link>
+                </BotonEnlace>
               </li>
             )}
             {visibles.map((conductor) => {
@@ -148,6 +154,7 @@ const LineaConductores: FC<LineaConductoresProps> = ({
                   tramos={plan.tramos.filter((t) => t.conductorId === conductor.id)}
                   placa={resumen?.placa ?? null}
                   avisos={resumen?.avisos ?? []}
+                  huecos={huecosDe.get(conductor.id) ?? []}
                   exclusivos={exclusivos}
                   inicioJornada={plan.inicioJornada}
                   ventanaTurno={
@@ -185,6 +192,12 @@ const LineaConductores: FC<LineaConductoresProps> = ({
         <li className="flex items-center gap-2">
           <span className="h-3 w-5 rounded bg-accent" aria-hidden="true" /> Macrooperativo
         </li>
+        {huecos && (
+          <li className="flex items-center gap-2">
+            <span className="h-3 w-5 rounded bg-success/10" aria-hidden="true" /> Hora libre (desde{" "}
+            {huecos.minimoMin} min útiles; borde discontinuo: horas extra)
+          </li>
+        )}
       </ul>
     </div>
   );

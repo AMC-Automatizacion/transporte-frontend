@@ -14,25 +14,32 @@
  *
  * «Rehacer todo» vuelve a pedir la propuesta pisando también lo ya cargado; las AUSENCIAS nunca se
  * tocan, y el cliente las descarta además como red (igual que «Continuar rotación»).
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con la versalita del instrumento («Cobertura por
+ * turnos» / «Turnos de conductores»); ahora es `DrawerLateral` `ancho="md"`, y ese contexto va en el
+ * subtítulo. El pie es el del estándar: [Cancelar] [acción], con su estado a la izquierda.
  */
 
 import { useEffect, useMemo, useState, type FC } from "react";
 import { Link } from "react-router-dom";
 
-import MarcoModal from "../../common/MarcoModal.tsx";
+import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import type {
   CambioCelda,
   PersonaCobertura,
   PropuestaMes,
 } from "../../../interfaces/Cobertura.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalPropuestaMesProps = {
   mes: string;
   /** Todas las filas del mes (para nombrar los avisos y descartar ausencias). */
   personas: PersonaCobertura[];
   proponer: (mes: string, rehacerTodo: boolean) => Promise<PropuestaMes>;
-  antetitulo: string;
+  /** Contexto del subtítulo («Turnos de conductores»). */
+  contexto: string;
   /** A dónde lleva «Parámetros sin configurar» («Ventanas y parámetros»). */
   rutaParametros?: string;
   onAplicar: (cambios: CambioCelda[]) => void;
@@ -45,7 +52,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
   mes,
   personas,
   proponer,
-  antetitulo,
+  contexto,
   rutaParametros,
   onAplicar,
   onCerrar,
@@ -91,37 +98,29 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
 
   const resumen = propuesta?.resumen;
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onCerrar}>
-        Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={cambios.length === 0}
-        onClick={() => onAplicar(cambios)}
-      >
-        Aplicar
-      </button>
-    </div>
-  );
+  const estadoPie: EstadoPie | null = error
+    ? { tono: "error", texto: "No se pudo calcular la propuesta" }
+    : !resumen
+      ? null
+      : cambios.length === 0
+        ? { tono: "pendiente", texto: "La propuesta no cambia ninguna celda" }
+        : { tono: "listo", texto: `Listo para aplicar ${cambios.length} celdas` };
 
   return (
-    <MarcoModal
+    <DrawerLateral
       abierto
-      etiqueta="Generar propuesta del mes"
-      antetitulo={antetitulo}
+      ancho="md"
       titulo="Generar propuesta del mes"
+      subtitulo={contexto}
+      ayuda="Llena el mes con el patrón de rotación de cada conductor y los mínimos por día. Nada se escribe hasta pulsar «Aplicar», y se puede deshacer."
       onCerrar={onCerrar}
-      pie={pie}
+      textoGuardar="Aplicar"
+      onGuardar={() => onAplicar(cambios)}
+      estadoPie={estadoPie}
+      motivoGuardar={cambios.length === 0 ? "La propuesta no cambia ninguna celda." : null}
     >
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-app-muted">
-          Llena el mes con el patrón de rotación de cada conductor y los mínimos
-          por día. Nada se escribe hasta pulsar «Aplicar», y se puede deshacer.
-        </p>
-        <label className="flex items-center gap-2 text-xs">
+      <SeccionDrawer titulo="Propuesta" rejilla={false}>
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             className="checkbox checkbox-sm"
@@ -137,9 +136,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
         </label>
 
         {error && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
         )}
         {!error && !resumen && (
           <p className="text-xs text-app-muted" role="status">
@@ -149,9 +146,9 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
 
         {resumen && (
           <div className="flex flex-col gap-2" role="status">
-            <p className="alert alert-info text-xs">
+            <AvisoEnLinea variante="info">
               Celdas a llenar: {resumen.celdasALlenar}
-            </p>
+            </AvisoEnLinea>
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="font-semibold">
@@ -186,8 +183,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
             </div>
 
             {resumen.parametrosSinConfigurar.length > 0 && (
-              <div className="alert alert-warning text-xs">
-                <span>
+              <AvisoEnLinea variante="advertencia">
                   Parámetros sin configurar:{" "}
                   {resumen.parametrosSinConfigurar.join(", ")}.{" "}
                   {rutaParametros && (
@@ -195,13 +191,12 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
                       Ir a Ventanas y parámetros
                     </Link>
                   )}
-                </span>
-              </div>
+                </AvisoEnLinea>
             )}
           </div>
         )}
-      </div>
-    </MarcoModal>
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

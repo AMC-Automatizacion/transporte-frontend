@@ -8,16 +8,12 @@
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * LA COMPARTEN P-01 Y P-02, QUE MIRAN LO MISMO CON DISTINTO PROPÓSITO.
+ * LA COMPARTEN P-01 Y P-02, Y DESDE EL 2026-10-13 SE LEEN IGUAL.
  *
- *   · **P-01** la usa como «resultado inmediato» (FASE5 §4.1): quien registra ve la fila
- *     aparecer sin cambiar de pantalla. Sin filtros, sin paginar, sin acciones.
- *   · **P-02** la usa como listado de la jornada: con fila de filtros, paginación y las
- *     acciones de editar y retirar.
- *
- * Las diferencias viajan **como propiedades opcionales cuyo valor por defecto es lo que
- * P-01 ya hacía**. Duplicar el componente habría sido más cómodo hoy y peor mañana: la
- * celda con alerta es la pieza que traduce el color a texto (regla 6), y dos copias
+ * Las dos la montan dentro de `PanelOperativos`, con fila de filtros, paginación y el grupo de
+ * acciones único (`AccionesOperativo`). Lo que cambia es la lista de columnas: P-02 lleva
+ * «Formulario» y P-01 «Transporte». Duplicar el componente habría sido más cómodo hoy y peor
+ * mañana: la celda con alerta es la pieza que traduce el color a texto (regla 6), y dos copias
  * empiezan a diferir en cuanto se corrige una.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
@@ -28,7 +24,7 @@
  *      `GET /operativos` solo admite `fecha` y `formulario`: los demás filtros llegarían y
  *      se ignorarían. Una fila de filtros que no filtra es peor que ninguna.
  *   2. Sus acciones por fila abren modales del registro `ModalType`, y el diseño dice
- *      justo lo contrario para el retiro: `ModalConfirmacion` se usa directamente
+ *      justo lo contrario para el retiro: la confirmación (`MensajeModal`) se usa directamente
  *      (FASE5 §4.6, y el comentario de `interfaces/Modal.ts`).
  *   3. Trae dos botones fijos de exportación a CSV y PDF **que no hacen nada**. Sacar el
  *      cuadro a un archivo no es una función que nadie haya pedido en esta pantalla, y en
@@ -39,23 +35,35 @@
  * `findRecordsFn` con `useCallback`, como advierte el plan.
  */
 
-import type { FC, ReactNode } from "react";
+import {
+  Fragment,
+  createContext,
+  useContext,
+  type FC,
+  type ReactNode,
+} from "react";
 
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { colorEstado } from "../../config/env.ts";
 import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_SESION,
+  SIN_TELEFONO,
   TITULO_COLUMNA,
+  cabeceraDeFecha,
   filasDePersonal,
   horarioBajaPorPersona,
   nombreEstadoTransporte,
+  operaPorPropiosMedios,
+  partesDeHorario,
+  tiposDelOperativo,
   valorDeColumna,
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+import Insignia from "../common/Insignia.tsx";
 import {
   DESCRIPCION_MACROOPERATIVO,
   opcionTransporte,
@@ -87,9 +95,9 @@ const COLUMNAS_DE_FUSION: readonly ColumnaOperativo[] = [
   "telefono",
   "zonal",
   "punto",
-  "tipo",
+  "tipoControl",
+  "transporte",
   "conductor",
-  "vehiculo",
   "estado",
   "observaciones",
 ];
@@ -116,6 +124,8 @@ const claveDeFusion = (operativo: Operativo): string | null => {
   if (operativo.grupoRegistro) {
     return JSON.stringify([
       "F6",
+      // Con un rango de varios días (2026-10-13) nunca se funden filas de cuadros distintos.
+      operativo.cuadroFecha,
       operativo.grupoRegistro,
       operativo.esAdicional,
       ...COLUMNAS_DE_FUSION.filter(
@@ -130,21 +140,89 @@ const claveDeFusion = (operativo: Operativo): string | null => {
   if (operativo.personal.length !== 1) return null;
   return JSON.stringify([
     "F8",
+    operativo.cuadroFecha,
     operativo.personal[0].funcionarioId,
     operativo.esAdicional,
     ...COLUMNAS_DE_FUSION.map((columna) => valorDeColumna(operativo, columna)),
   ]);
 };
 
-/** Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. */
+/**
+ * Anchos (2026-10-13). Formulario, Personal y Tipo de control se parten en varias líneas
+ * (Formulario, con un tope de ancho); el Horario va en dos líneas («08H00 a» / «15H00»);
+ * Teléfono, Conductor, Estado y Acciones van con ancho fijo. El identificador va en UNA línea
+ * (`min-w-[170px]` + `whitespace-nowrap`) y Conductor tiene un mínimo de 130 px para que
+ * «Sin conductor» no se parta ni desborde.
+ *
+ * Con varios días, P-02 ya no lleva columna «Fecha» (2026-10-13): una fila de cabecera por día.
+ * Cifras medidas en Chrome en FASE5 §2.2.
+ */
+const ANCHO_COLUMNA: Partial<Record<ColumnaOperativo, string>> = {
+  identificador: "min-w-[170px]",
+  formulario: "w-28 min-w-24",
+  personal: "min-w-32",
+  telefono: "w-24",
+  tipoControl: "min-w-28",
+  conductor: "min-w-[130px]",
+  estado: "w-24",
+  // Las notas se parten en varias líneas, con un mínimo para que no queden en columna de una
+  // palabra.
+  observaciones: "min-w-40",
+};
+
+/** La celda de teléfono (2026-10-13): 12 px, una línea. */
+const CLASE_TELEFONO = "px-2 py-1 align-top whitespace-nowrap text-xs";
+
+/** El número en monoespaciada; sin número, «Sin teléfono» en gris (no es un dato, es su falta). */
+const TextoTelefono: FC<{ telefono: string | null }> = ({ telefono }) => {
+  if (!telefono) return null;
+  if (telefono === SIN_TELEFONO) {
+    return <span className="text-app-muted">{SIN_TELEFONO}</span>;
+  }
+  return <span className="font-mono">{telefono}</span>;
+};
+
+/**
+ * El horario en dos líneas (2026-10-13): «08H00 a» arriba y «15H00» abajo, cada una sin partirse.
+ * Lo que no es un rango simple (varios horarios unidos por coma) se pinta tal cual.
+ */
+const TextoHorario: FC<{ horario: string }> = ({ horario }) => {
+  const partes = horario ? partesDeHorario(horario) : null;
+  if (!partes) return <>{horario}</>;
+  return (
+    <span data-horario={horario}>
+      <span className="block whitespace-nowrap">{partes.inicio}</span>
+      <span className="block whitespace-nowrap">{partes.fin}</span>
+    </span>
+  );
+};
+
+/** La columna de acciones de siempre; P-02 pasa la suya (2026-10-13). */
+const COLUMNA_ACCIONES = { th: "w-56", td: "" };
+
+/** Cuántos tipos de control se ven en la celda antes del «+N». */
+const TIPOS_VISIBLES = 2;
+
+/**
+ * Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. Desde el
+ * 2026-10-13 el tipo de control va sin fondo ni negrita (el libre se marca «(libre)») y el conductor
+ * con su distintivo compacto: quedan personal, punto y observaciones, las alertas del cuadro de
+ * colores.
+ */
 const CAMPO_ALERTADO = {
   personal: "personal",
   punto: "puntoEncuentro",
-  tipo: "tipoControl",
-  conductor: "conductor",
-  vehiculo: "placa",
   observaciones: "observaciones",
 } as const;
+
+/**
+ * ¿La tabla tiene la columna «Transporte»? (2026-10-13). Si la tiene (P-01), el conductor de un
+ * operativo por propios medios dice «—»: ya lo dice Transporte. Si no (P-02), «Propios medios».
+ */
+const ConColumnaTransporte = createContext(false);
+
+/** El `title` de Transporte en los formularios que no habilitan vehículo (RN-41, RN-42). */
+const AYUDA_SIN_VEHICULO = "Este formulario no pide vehículo a la DAF.";
 
 type TablaOperativosProps = {
   operativos: Operativo[];
@@ -158,18 +236,36 @@ type TablaOperativosProps = {
   /** Contenido de la columna de acciones, POR OPERATIVO (no-patrulla). Sin ella, la columna no existe. */
   acciones?: (operativo: Operativo) => ReactNode;
   /**
-   * PATRULLA (Form 5/6). Acciones de PATRULLA, fusionadas una sola vez para todo el grupo
-   * (Editar los generales + Agregar Personal). 2026-09-18. Si falta, la patrulla cae a `acciones`.
+   * PATRULLA (Form 5/6), con el grupo de acciones único (2026-10-13): UN grupo por fila, que sabe
+   * si su fila es la cabeza de la patrulla —la acción principal va una vez, en la cabeza—. Si
+   * falta, la patrulla cae a `acciones`.
    */
-  accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
-  /** PATRULLA. Acción POR PERSONA (Eliminar), pintada junto al nombre de cada quien. */
-  accionPersona?: (operativo: Operativo) => ReactNode;
+  accionesFilaPatrulla?: (
+    operativo: Operativo,
+    grupo: Operativo[],
+    esCabeza: boolean,
+  ) => ReactNode;
+  /**
+   * Clases de la columna de acciones (2026-10-13). P-02 la fija al ancho de su grupo y la alinea
+   * a la derecha; sin ella, la de siempre.
+   */
+  columnaAcciones?: { th: string; td: string };
   /**
    * Operativo recién registrado (2026-10-08): su fila se resalta unos segundos para encontrarlo
    * —el adicional que se acaba de crear desde el cajón—. Solo en filas sueltas: un adicional no
    * forma grupo con sus hermanos.
    */
   resaltadoId?: number | null;
+  /**
+   * P-02 con varios días (2026-10-13): una fila de cabecera por fecha —«Martes 14/10/2026 · 3
+   * operativos»— en lugar de la columna «Fecha». Las filas llegan ordenadas por fecha.
+   */
+  agruparPorFecha?: boolean;
+  /**
+   * Cuántos operativos tiene cada fecha en TODO lo filtrado, no solo en la página: la cabecera
+   * dice el total del día aunque la paginación lo parta. Sin él, cuenta los de la página.
+   */
+  conteoPorFecha?: Record<string, number>;
 };
 
 const TablaOperativos: FC<TablaOperativosProps> = ({
@@ -179,16 +275,24 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   filtros,
   onFiltroChange,
   acciones,
-  accionesPatrulla,
-  accionPersona,
+  accionesFilaPatrulla,
+  columnaAcciones = COLUMNA_ACCIONES,
   resaltadoId = null,
+  agruparPorFecha = false,
+  conteoPorFecha,
 }) => {
   const conFiltros = Boolean(onFiltroChange);
   // La columna de acciones existe si hay acción por operativo O de patrulla.
-  const hayAcciones = Boolean(acciones ?? accionesPatrulla);
+  const hayAcciones = Boolean(acciones ?? accionesFilaPatrulla);
   const totalColumnas = columnas.length + (hayAcciones ? 1 : 0);
 
+  const grupos = agruparPorClave(operativos, claveDeFusion);
+  const cuantosEl = (fecha: string): number =>
+    conteoPorFecha?.[fecha] ??
+    operativos.filter((operativo) => operativo.cuadroFecha === fecha).length;
+
   return (
+    <ConColumnaTransporte.Provider value={columnas.includes("transporte")}>
     <div className="overflow-x-auto">
       {/*
         SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
@@ -203,11 +307,16 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
               <th
                 key={columna}
                 scope="col"
+                className={ANCHO_COLUMNA[columna]}
               >
                 {TITULO_COLUMNA[columna]}
               </th>
             ))}
-            {hayAcciones && <th scope="col">Acciones</th>}
+            {hayAcciones && (
+              <th scope="col" className={columnaAcciones.th}>
+                Acciones
+              </th>
+            )}
           </tr>
 
           {conFiltros && (
@@ -246,42 +355,60 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
           ) : (
             // Las copias del formulario 8 (varios operativos idénticos de una persona) se juntan
             // en un grupo; los demás quedan en grupos de uno. Ver `agrupacionForm8.util.ts`.
-            agruparPorClave(operativos, claveDeFusion).map((grupo, indiceGrupo) =>
-              // La PATRULLA (Form 5/6, con `grupoRegistro`) va SIEMPRE por su componente, aunque
-              // lleve un solo código: así sus acciones fusionadas se ofrecen desde el primero.
-              grupo[0].grupoRegistro ? (
+            // La clave de fusión incluye la fecha, así que un grupo nunca cruza dos días.
+            grupos.map((grupo, indiceGrupo) => (
+              <Fragment key={grupo[0].id}>
+                {agruparPorFecha &&
+                  (indiceGrupo === 0 ||
+                    grupos[indiceGrupo - 1][0].cuadroFecha !== grupo[0].cuadroFecha) && (
+                    <tr data-cabecera-fecha={grupo[0].cuadroFecha}>
+                      <th
+                        scope="colgroup"
+                        colSpan={totalColumnas}
+                        className="bg-base-300/60 px-2 py-1.5 text-left text-xs font-semibold text-app-strong"
+                      >
+                        {cabeceraDeFecha(grupo[0].cuadroFecha, cuantosEl(grupo[0].cuadroFecha))}
+                      </th>
+                    </tr>
+                  )}
+                {/*
+                  La PATRULLA (Form 5/6, con `grupoRegistro`) va SIEMPRE por su componente, aunque
+                  lleve un solo código: así sus acciones fusionadas se ofrecen desde el primero.
+                */}
+                {grupo[0].grupoRegistro ? (
                 <GrupoForm6Operativos
-                  key={grupo[0].id}
                   operativos={grupo}
                   columnas={columnas}
                   acciones={acciones}
-                  accionesPatrulla={accionesPatrulla}
-                  accionPersona={accionPersona}
+                  accionesFilaPatrulla={accionesFilaPatrulla}
+                  claseAcciones={columnaAcciones.td}
                   bandaGris={indiceGrupo % 2 === 0}
                 />
               ) : grupo.length === 1 ? (
                 <FilasDelOperativo
-                  key={grupo[0].id}
                   operativo={grupo[0]}
                   columnas={columnas}
                   acciones={acciones}
+                  claseAcciones={columnaAcciones.td}
                   bandaGris={indiceGrupo % 2 === 0}
                   resaltado={grupo[0].id === resaltadoId}
                 />
               ) : (
                 <GrupoForm8Operativos
-                  key={grupo[0].id}
                   operativos={grupo}
                   columnas={columnas}
                   acciones={acciones}
+                  claseAcciones={columnaAcciones.td}
                   bandaGris={indiceGrupo % 2 === 0}
                 />
-              ),
-            )
+                )}
+              </Fragment>
+            ))
           )}
         </tbody>
       </table>
     </div>
+    </ConColumnaTransporte.Provider>
   );
 };
 
@@ -298,9 +425,10 @@ const FilasDelOperativo: FC<{
   operativo: Operativo;
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
+  claseAcciones?: string;
   bandaGris: boolean;
   resaltado?: boolean;
-}> = ({ operativo, columnas, acciones, bandaGris, resaltado = false }) => {
+}> = ({ operativo, columnas, acciones, claseAcciones = "", bandaGris, resaltado = false }) => {
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
 
@@ -355,7 +483,7 @@ const FilasDelOperativo: FC<{
 
           {acciones && indice === 0 && (
             <td
-              className="px-2 py-1 align-top"
+              className={`px-2 py-1 align-top ${claseAcciones}`}
               rowSpan={abarca}
             >
               {acciones(operativo)}
@@ -368,7 +496,7 @@ const FilasDelOperativo: FC<{
 };
 
 /**
- * La celda de una persona: su nombre o su teléfono, en su propio renglón.
+ * La celda de una persona: su nombre, su horario o su teléfono, en su propio renglón.
  *
  * La de personal conserva su `CeldaAlerta` **sin `rowSpan`**: ALV-01 solo se emite cuando
  * el operativo no tiene a nadie, y entonces hay un único renglón. Con gente asignada no
@@ -390,9 +518,95 @@ const CeldaDePersona: FC<{
     );
   }
 
+  // RN-66: el horario propio de la persona, en dos líneas como el del operativo.
+  if (columna === "horario") {
+    return (
+      <td className="px-2 py-1 align-top">
+        <TextoHorario horario={texto} />
+      </td>
+    );
+  }
+
   return (
-    <td className="px-2 py-1 align-top whitespace-nowrap font-mono">
-      {texto}
+    <td className={CLASE_TELEFONO}>
+      <TextoTelefono telefono={texto} />
+    </td>
+  );
+};
+
+/** El tooltip de «Sin conductor» (2026-10-13). */
+const AYUDA_SIN_CONDUCTOR =
+  "La DAF todavía no ha asignado conductor a este operativo.";
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA CELDA «CONDUCTOR», COMPACTA (2026-10-13).
+ *
+ * Antes la alerta del servidor se escribía entera dentro de la celda, sobre fondo amarillo, y
+ * estiraba la fila. Ahora:
+ *  - formulario sin vehículo (RN-41/42) o «Propios medios» elegido al registrar: texto gris;
+ *  - con conductor asignado por la DAF: nombre y placa en dos líneas cortas (y «+N» si los
+ *    tramos van con otros conductores, todos en el `title`);
+ *  - con la alerta de conductor: el distintivo ámbar «Sin conductor» (sin icono), con la explicación en
+ *    el `title`. La palabra va dentro: no depende del color (regla 6);
+ *  - sin nada de lo anterior: «—».
+ * Sin fondo de celda: el color está en el distintivo, no en la casilla.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+const CeldaConductor: FC<{
+  operativo: Operativo;
+  rowSpan?: number;
+  alin: string;
+}> = ({ operativo, rowSpan, alin }) => {
+  const conTransporte = useContext(ConColumnaTransporte);
+  const asignados = operativo.transporteAsignado ?? [];
+  const propios =
+    valorDeColumna(operativo, "conductor") !== "" ||
+    operativo.tipoTransporte === "PROPIOS_MEDIOS";
+  const sinConductor = operativo.alertas.some((alerta) => alerta.campo === "conductor");
+
+  const contenido = (() => {
+    if (asignados.length > 0) {
+      const [primero, ...resto] = asignados;
+      const todos = asignados
+        .map((par) => (par.placa ? `${par.conductor} · ${par.placa}` : par.conductor))
+        .join(", ");
+      return (
+        <span className="block" title={resto.length > 0 ? todos : undefined}>
+          <span className="block text-app-strong">{primero.conductor}</span>
+          <span className="block font-mono text-xs text-app-muted">
+            {primero.placa ?? "Sin placa"}
+            {resto.length > 0 && (
+              <span className="badge badge-ghost badge-xs ml-1 font-sans text-app-strong">
+                +{resto.length}
+              </span>
+            )}
+          </span>
+        </span>
+      );
+    }
+    // Con la columna «Transporte» (P-01) ya se lee ahí: aquí basta el guion.
+    if (propios)
+      return (
+        <span className="text-app-muted">{conTransporte ? "—" : "Propios medios"}</span>
+      );
+    if (sinConductor) {
+      return (
+        <Insignia
+          variante="aviso"
+          title={AYUDA_SIN_CONDUCTOR}
+          className="h-auto whitespace-nowrap px-2 py-0.5"
+        >
+          Sin conductor
+        </Insignia>
+      );
+    }
+    return <span className="text-app-muted">—</span>;
+  })();
+
+  return (
+    <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+      {contenido}
     </td>
   );
 };
@@ -411,16 +625,11 @@ const Celda: FC<{
   const texto = valorDeColumna(operativo, columna);
   const alin = centrado ? "align-middle text-center" : "align-top";
 
-  if (columna in CAMPO_ALERTADO) {
-    /*
-      En conductor y vehículo el único texto propio posible es una condición que deriva
-      del formulario —«Propios medios», «No se activa»—, nunca un nombre ni una placa:
-      `Operativo` no los trae. Se pinta como distintivo para que no se lea como un dato
-      capturado, igual que los campos calculados de la regla 5.
-    */
-    const derivado =
-      texto !== "" && (columna === "conductor" || columna === "vehiculo");
+  if (columna === "conductor") {
+    return <CeldaConductor operativo={operativo} rowSpan={rowSpan} alin={alin} />;
+  }
 
+  if (columna in CAMPO_ALERTADO) {
     return (
       <CeldaAlerta
         alertas={operativo.alertas}
@@ -428,22 +637,25 @@ const Celda: FC<{
         rowSpan={rowSpan}
         centrado={centrado}
       >
-        {derivado ? (
-          <span className="badge badge-ghost badge-sm">{texto}</span>
-        ) : (
-          texto || null
-        )}
+        {texto || null}
       </CeldaAlerta>
     );
   }
 
-  // Transporte requerido (2026-10-07): la etiqueta del tipo, con su nombre dentro (regla 6) y su
-  // explicación en `title`. Propios medios va en neutro.
+  /*
+    Transporte requerido (2026-10-07): la etiqueta del tipo, con su nombre dentro (regla 6) y su
+    explicación en `title`. Una sola forma con borde (2026-10-13): azul claro si pide vehículo,
+    gris si es por propios medios. En los formularios que no habilitan vehículo —la antigua
+    columna «Vehículo · No se activa»— el `title` lo dice.
+  */
   if (columna === "transporte") {
     const opcion = opcionTransporte(operativo.tipoTransporte);
-    const ayuda = operativo.esMacrooperativo
-      ? `${opcion.descripcion} ${DESCRIPCION_MACROOPERATIVO}`
+    const descripcion = operaPorPropiosMedios(operativo)
+      ? AYUDA_SIN_VEHICULO
       : opcion.descripcion;
+    const ayuda = operativo.esMacrooperativo
+      ? `${descripcion} ${DESCRIPCION_MACROOPERATIVO}`
+      : descripcion;
     return (
       <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
         <span
@@ -489,7 +701,8 @@ const Celda: FC<{
         className="px-2 py-1 align-top"
         rowSpan={rowSpan}
       >
-        <span className="font-mono text-xs font-semibold">
+        {/* Una sola línea (2026-10-13): el código no se parte por sus guiones. */}
+        <span className="font-mono text-xs font-semibold whitespace-nowrap">
           {operativo.identificador}
         </span>
         {operativo.origen && (
@@ -501,13 +714,61 @@ const Celda: FC<{
     );
   }
 
+  /*
+    Tipo de control (2026-10-13): hasta dos tipos separados por coma y, si hay más, «+N» con
+    todos en el `title`. El «Otro tipo (adicional)» va en una segunda línea gris, marcado como
+    libre. Sin ninguno, «—». El filtro busca en todos y en el libre (`valorDeColumna`).
+  */
+  if (columna === "tipoControl") {
+    const tipos = tiposDelOperativo(operativo);
+    const visibles = tipos.slice(0, TIPOS_VISIBLES);
+    const resto = tipos.length - visibles.length;
+    const libre = operativo.tipoLibre;
+
+    return (
+      <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+        {tipos.length === 0 && !libre ? (
+          "—"
+        ) : (
+          <>
+            {visibles.length > 0 && (
+              <span>
+                {visibles.join(", ")}
+                {resto > 0 && (
+                  <span
+                    className="badge badge-ghost badge-xs ml-1 text-app-strong"
+                    title={tipos.join(", ")}
+                    aria-label={`${resto} tipos más: ${tipos.slice(TIPOS_VISIBLES).join(", ")}`}
+                  >
+                    +{resto}
+                  </span>
+                )}
+              </span>
+            )}
+            {libre && (
+              <span className="mt-0.5 block text-xs text-app-muted">
+                {libre} <em>(libre)</em>
+              </span>
+            )}
+          </>
+        )}
+      </td>
+    );
+  }
+
   return (
     <td
       className={`px-2 py-1 ${alin}`}
       rowSpan={rowSpan}
     >
       {/* Sin zonal se dice con «—», no con una celda en blanco que parezca un fallo de carga. */}
-      {columna === "zonal" && texto === "" ? "—" : texto}
+      {columna === "zonal" && texto === "" ? (
+        "—"
+      ) : columna === "horario" ? (
+        <TextoHorario horario={texto} />
+      ) : (
+        texto
+      )}
     </td>
   );
 };
@@ -532,8 +793,9 @@ const GrupoForm8Operativos: FC<{
   operativos: Operativo[];
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
+  claseAcciones?: string;
   bandaGris: boolean;
-}> = ({ operativos, columnas, acciones, bandaGris }) => {
+}> = ({ operativos, columnas, acciones, claseAcciones = "", bandaGris }) => {
   const cabeza = operativos[0];
   const total = operativos.length;
   const nombreConConteo = `${valorDeColumna(cabeza, "personal")} (${total})`;
@@ -582,7 +844,7 @@ const GrupoForm8Operativos: FC<{
 
           {/* La acción va por operativo: se conserva editar/retirar de cada código. */}
           {acciones && (
-            <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+            <td className={`px-2 py-1 align-top ${claseAcciones}`}>{acciones(operativo)}</td>
           )}
         </tr>
       ))}
@@ -605,25 +867,29 @@ const GrupoForm8Operativos: FC<{
  * cualquier otro operativo—, para que la patrulla recién registrada salga alineada con el resto y
  * no como un bloque centrado aparte.
  *
- * ACCIONES (2026-09-18): la patrulla es UN operativo. Todas las acciones viven en la columna
- * «Acciones»: en la PRIMERA fila los generales del grupo (Editar, solo el registrante + Agregar
- * Personal), y en CADA fila el «Eliminar» de esa persona (`accionPersona`). Sin `accionesPatrulla`,
- * cae a la acción por operativo.
+ * ACCIONES (2026-09-18; grupo único desde el 2026-10-13): la patrulla es UN operativo. Cada fila
+ * lleva su grupo en la columna «Acciones» (`accionesFilaPatrulla`): la acción principal solo en la
+ * PRIMERA —«Editar» para el registrante, «Agregar Personal» para quien aporta— y en CADA una el
+ * menú con el «Eliminar» de esa persona. Sin él, cae a la acción por operativo.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const GrupoForm6Operativos: FC<{
   operativos: Operativo[];
   columnas: ColumnaOperativo[];
   acciones?: (operativo: Operativo) => ReactNode;
-  accionesPatrulla?: (operativos: Operativo[]) => ReactNode;
-  accionPersona?: (operativo: Operativo) => ReactNode;
+  accionesFilaPatrulla?: (
+    operativo: Operativo,
+    grupo: Operativo[],
+    esCabeza: boolean,
+  ) => ReactNode;
+  claseAcciones?: string;
   bandaGris: boolean;
 }> = ({
   operativos,
   columnas,
   acciones,
-  accionesPatrulla,
-  accionPersona,
+  accionesFilaPatrulla,
+  claseAcciones = "",
   bandaGris,
 }) => {
   // ORDEN DETERMINISTA DE LA PATRULLA (2026-09-18). Los códigos del grupo pueden llegar en distinto
@@ -713,10 +979,10 @@ const GrupoForm6Operativos: FC<{
                 return (
                   <td
                     key={columna}
-                    className="px-2 py-1 align-top whitespace-nowrap font-mono"
+                    className={CLASE_TELEFONO}
                     rowSpan={abarcaPersona}
                   >
-                    {persona.telefono}
+                    <TextoTelefono telefono={persona.telefono} />
                   </td>
                 );
               }
@@ -747,21 +1013,18 @@ const GrupoForm6Operativos: FC<{
             })}
 
             {/*
-              Acciones en su columna: los generales del grupo (Editar + Agregar Personal) UNA vez en
-              la primera fila, y el «Eliminar» de cada persona en SU fila. La celda NO se fusiona:
-              así el «Eliminar» sale en Acciones, por persona. Sin `accionesPatrulla`, cae a la
-              acción por operativo (compatibilidad).
+              Acciones en su columna, un grupo por fila: la acción principal del grupo UNA vez, en la
+              primera, y el «Eliminar» de cada persona en SU fila. La celda NO se fusiona: así el
+              «Eliminar» sale en Acciones, por persona. Sin `accionesFilaPatrulla`, cae a la acción
+              por operativo.
             */}
-            {accionesPatrulla ? (
-              <td className="px-2 py-1 align-top">
-                <div className="flex flex-col items-start gap-1">
-                  {indice === 0 && accionesPatrulla(ordenados)}
-                  {accionPersona?.(operativo)}
-                </div>
+            {accionesFilaPatrulla ? (
+              <td className={`px-2 py-1 align-top ${claseAcciones}`}>
+                {accionesFilaPatrulla(operativo, ordenados, indice === 0)}
               </td>
             ) : (
               acciones && (
-                <td className="px-2 py-1 align-top">{acciones(operativo)}</td>
+                <td className={`px-2 py-1 align-top ${claseAcciones}`}>{acciones(operativo)}</td>
               )
             )}
           </tr>

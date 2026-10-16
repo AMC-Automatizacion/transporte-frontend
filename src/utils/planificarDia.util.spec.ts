@@ -26,7 +26,9 @@ import {
   nombreDeGaraje,
   PARQUEADERO,
   pasoAlcanzable,
+  motivoPlacaNoElegible,
   textoConductor,
+  textoOpcionVehiculo,
   type DatosDelPaso,
 } from "./planificarDia.util.ts";
 
@@ -215,5 +217,53 @@ describe("textos de las filas", () => {
     expect(lineaDeDetalle({ ...totales, avisos: 2 })).toBe(
       "5 conductores en uso · 5 vehículos disponibles · 2 avisos en los conductores",
     );
+  });
+});
+
+describe("sustitución de flota · opción del desplegable de placas", () => {
+  const placa = {
+    vehiculoId: 1,
+    placa: "PMA-3370",
+    descripcion: "Camioneta",
+    tipo: "Camioneta",
+    asientos: 4,
+    propuesto: false,
+    estado: "OK" as const,
+    motivos: [],
+    ocupadaPor: null,
+  };
+
+  it("placa, descripción real (no repite el tipo) y asientos", () => {
+    expect(textoOpcionVehiculo(placa)).toBe("PMA-3370 (4 asientos)");
+    expect(textoOpcionVehiculo({ ...placa, descripcion: "Doble cabina", asientos: 1 })).toBe(
+      "PMA-3370 · Doble cabina (1 asiento)",
+    );
+    expect(textoOpcionVehiculo({ ...placa, asientos: null })).toBe("PMA-3370");
+  });
+
+  it("solo una DURA no se elige, y dice por qué: en taller, ocupada o la frase del servidor", () => {
+    expect(motivoPlacaNoElegible({ ...placa, estado: "AVISO" })).toBeNull();
+    expect(
+      motivoPlacaNoElegible({
+        ...placa,
+        estado: "DURO",
+        motivos: [{ codigo: "VEHICULO_EN_TALLER", mensaje: "El vehículo está en el taller ese día.", tipo: "DURO" }],
+      }),
+    ).toBe("en taller");
+    expect(
+      textoOpcionVehiculo({
+        ...placa,
+        estado: "DURO",
+        motivos: [{ codigo: "PLACA_OCUPADA", mensaje: "…", tipo: "DURO" }],
+        ocupadaPor: { conductorId: 8, nombre: "ZAMORA ANA", horaInicio: "09:00", horaFin: "11:00" },
+      }),
+    ).toBe("PMA-3370 (4 asientos) — ocupada por ZAMORA ANA 09H00–11H00");
+    expect(
+      motivoPlacaNoElegible({
+        ...placa,
+        estado: "DURO",
+        motivos: [{ codigo: "ASIENTOS", mensaje: "Son 6 personas y el vehículo tiene 4 asientos.", tipo: "DURO" }],
+      }),
+    ).toBe("Son 6 personas y el vehículo tiene 4 asientos.");
   });
 });

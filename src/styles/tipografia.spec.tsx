@@ -22,8 +22,7 @@ import { Field, Formik } from "formik";
 import { describe, expect, it } from "vitest";
 
 import { SelectInput, TextInput } from "../components/forms/FormikField.tsx";
-import Table from "../components/tabla/Table.tsx";
-import { ModalProvider } from "../providers/ModalProvider.tsx";
+import Boton, { type VarianteBoton } from "../components/common/Boton.tsx";
 
 // Las hojas se leen del disco: con `css: false` (vitest.config.ts) un import `?raw` llega vacío.
 const leer = (ruta: string): string =>
@@ -67,23 +66,20 @@ describe("Tipografía · el marcado común no usa grises sueltos", () => {
     }
   });
 
-  it("la tabla común: encabezados sin clases de gris", async () => {
-    const filas = [{ id: 1, nombre: "Uno" }];
+  it("el botón único: ninguna variante lleva grises sueltos, ni apagada", () => {
+    const variantes: VarianteBoton[] = [
+      "primario", "secundario", "acento", "peligro", "exito", "peligroTexto", "enlace", "peligroRelleno",
+    ];
     const { container } = render(
-      <ModalProvider>
-        <Table
-          styles={{ containerStyle: "", tableStyle: "table" }}
-          dataT={filas}
-          columns={[{ accessorKey: "nombre", header: "Nombre" }]}
-          resolveActionsPerRow={() => []}
-          tableOptions={[]}
-          findRecordsFn={async () => ({ data: filas, total: 1 })}
-        />
-      </ModalProvider>,
+      <div>
+        {variantes.map((variante) => (
+          <Boton key={variante} variante={variante} motivoDeshabilitado="Sin cambios">
+            {variante}
+          </Boton>
+        ))}
+      </div>,
     );
-
-    expect(await screen.findByText("Uno")).toBeInTheDocument();
-    expect(container.querySelectorAll("thead th").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll("button")).toHaveLength(variantes.length);
     expect(clasesCon(container)).toEqual([]);
   });
 });
@@ -245,14 +241,22 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
     }
   });
 
-  // También `aria-disabled="true"` (2026-10-08): «Registrar adicional» se ve apagado pero se pulsa.
-  it("el botón deshabilitado lleva su token, fondo base-200 y un borde visible", () => {
+  // El `disabled` nativo (botones que aún no pasan por `<Boton>`): token, base-200 y borde.
+  it("el botón deshabilitado nativo lleva su token, fondo base-200 y un borde visible", () => {
     expect(plugin).toMatch(
-      /'\.btn:is\(:disabled, \[disabled\], \.btn-disabled, \[aria-disabled="true"\]\)':\s*\{\s*"--btn-fg": "var\(--app-text-disabled\)",\s*color: "var\(--app-text-disabled\)"/,
+      /"\.btn:is\(:disabled, \[disabled\], \.btn-disabled\)":\s*\{\s*"--btn-fg": "var\(--app-text-disabled\)",\s*color: "var\(--app-text-disabled\)"/,
     );
     expect(plugin).toMatch(
-      /:not\(\.btn-link, \.btn-ghost\)':\s*\{\s*"background-color": "var\(--color-base-200\)",\s*"border-color":/,
+      /:not\(\.btn-link, \.btn-ghost\)":\s*\{\s*"background-color": "var\(--color-base-200\)",\s*"border-color":/,
     );
+  });
+
+  // Estándar de botones (2026-10-15): apagado con motivo = su variante al 50 %, sin cambiar al pasar.
+  it("el botón apagado con aria-disabled conserva su variante al 50 % y el cursor no permitido", () => {
+    expect(plugin).toMatch(
+      /'\.btn\[aria-disabled="true"\]':\s*\{\s*opacity: "0\.5",\s*cursor: "not-allowed"/,
+    );
+    expect(plugin).toMatch(/'\.btn\[aria-disabled="true"\]:hover'/);
   });
 
   it("los distintivos de éxito, aviso y error llegan a 4,5:1 con su relleno tenue, en los dos temas", () => {
@@ -279,6 +283,38 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
           `${color} (${tema})`,
         ).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+});
+
+describe("Tipografía · acciones de la fila de Mis operativos (2026-10-13)", () => {
+  // Desde el estándar de botones (2026-10-15) el tamaño lo da `<Boton tamano="sm">`; aquí quedan el
+  // grupo de ancho fijo y la base del secundario.
+  it("el grupo mide lo mismo en todas las filas y el secundario es blanco con borde neutro", () => {
+    expect(plugin).toMatch(/"\.app-acciones-operativo":\s*\{[^}]*width: "13\.25rem"/);
+    expect(plugin).not.toMatch(/"\.app-accion-fila"/);
+    expect(plugin).toMatch(/"\.app-accion-secundaria":\s*\{\s*"--btn-color": "var\(--color-base-100\)"/);
+  });
+});
+
+describe("Tipografía · interruptor e insignia suave (2026-10-13)", () => {
+  it("el interruptor mide 36×20, apagado relleno con su token y encendido en primario", () => {
+    expect(plugin).toMatch(/"\.app-interruptor":\s*\{[^}]*width: "2\.25rem",\s*height: "1\.25rem"/);
+    expect(plugin).toMatch(/"background-color": "var\(--app-interruptor-apagado\)"/);
+    expect(plugin).toMatch(/"\.app-interruptor:checked":\s*\{\s*"background-color": "var\(--color-primary\)"/);
+    expect(plugin).toMatch(/"\.app-interruptor::before":\s*\{[^}]*"background-color": "#ffffff"/);
+    expect(plugin).toMatch(/"\.app-interruptor-fila:has\(\.app-interruptor:focus-visible\)":\s*\{\s*outline:/);
+    expect(tokenDelTema("light", "--app-interruptor-apagado")).toBe("#c9d0de");
+    expect(tokenDelTema("dark", "--app-interruptor-apagado")).not.toBe("");
+  });
+
+  it("la insignia suave es 11 px y su texto llega a 7:1 sobre su fondo, en los dos temas", () => {
+    expect(plugin).toMatch(/"\.app-insignia-suave":\s*\{[^}]*"font-size": "0\.6875rem"/);
+    for (const tema of ["light", "dark"] as const) {
+      const colores = coloresDelTema(tema);
+      const fondo = resolver(tokenDelTema(tema, "--app-insignia-suave-bg"), colores);
+      const texto = resolver(tokenDelTema(tema, "--app-insignia-suave-fg"), colores);
+      expect(contraste(texto, fondo), tema).toBeGreaterThanOrEqual(7);
     }
   });
 });

@@ -72,9 +72,11 @@
 import { useCallback, useEffect, useRef, type FC } from "react";
 import type { FormikHelpers } from "formik";
 
-import FormularioOperativo, {
+import Boton from "../common/Boton.tsx";
+import FormOperativo, {
   type EstadoEnvio,
-} from "./FormularioOperativo.tsx";
+  type ExtrasDelEnvio,
+} from "./FormOperativo.tsx";
 import {
   comoValoresDeFormulario,
   type ValoresOperativo,
@@ -83,6 +85,7 @@ import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type PanelAdicionalOperativoProps = {
   /** El operativo del que nace. Aporta la jornada, el formulario y los valores de partida. */
@@ -116,6 +119,8 @@ export type PanelAdicionalOperativoProps = {
     codigoTramite: string | null,
   ) => void;
   avisoPersonal: string | null;
+  /** A quién se refiere `avisoPersonal`, si el servidor lo nombró (R2): el motivo va bajo su horario. */
+  idPersonaRechazada?: number | null;
 
   /**
    * RN-58, **no** RN-56. Aquí solo bloquea el cuadro cerrado: la ventana de carga no
@@ -128,8 +133,8 @@ export type PanelAdicionalOperativoProps = {
   onGuardar: (
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
+    extras?: ExtrasDelEnvio,
   ) => void | Promise<void>;
-  onCancelar: () => void;
   /** `id` del `<form>`: el botón «Registrar adicional» del pie del cajón lo envía con `form=`. */
   idForm: string;
   /** Qué falta y si hay cambios, para el estado del pie del cajón. */
@@ -153,11 +158,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
   onCambiarHorarioPersona,
   onCambiarTramitePersona,
   avisoPersonal,
+  idPersonaRechazada = null,
   bloqueado,
   ventanaCerrada,
   guardando,
   onGuardar,
-  onCancelar,
   idForm,
   onEstadoEnvio,
 }) => {
@@ -281,19 +286,14 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
 
         Se anuncia antes de capturar porque cambia lo que hay que hacer después: con
         transporte heredado el adicional está listo; sin él, hay que esperar a la DAF. Desde el
-        2026-10-08 va como aviso SUAVE (`alert-soft`), no como barra azul sólida.
+        2026-10-08 va como aviso SUAVE (hoy `AvisoEnLinea` info), no como barra azul sólida.
       */}
       {origen.estadoTransporte === "ASIGNADO" && (
-        <div
-          className="alert alert-info alert-soft"
-          role="note"
-        >
-          <span className="text-sm">
+        <AvisoEnLinea variante="info">
             {origen.identificador} ya tiene conductor y placa asignados por la
             DAF. <strong>Se heredarán</strong> si ese conductor puede cubrir el
             horario del adicional; si no, quedará pendiente de la DAF.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*
@@ -305,16 +305,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         de la jornada.
       */}
       {ventanaCerrada && !bloqueado && (
-        <div
-          className="alert alert-warning"
-          role="alert"
-        >
-          <span className="text-sm">
+        <AvisoEnLinea variante="advertencia" rol="alert">
             Su ventana de carga está cerrada. Un adicional puede registrarse de
             todos modos, porque se dispone el día de la ejecución, y queda
             constancia en la auditoría de que se creó fuera de ventana.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*
@@ -347,21 +342,17 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
                 </span>
               ) : null}
             </span>
-            <button
-              type="button"
-              className="btn btn-outline btn-xs"
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
               onClick={heredarPersonal}
-              disabled={
-                guardando || cargandoPersonal || porHeredar.length === 0
-              }
-              title={
-                porHeredar.length === 0
-                  ? "Ya están todas agregadas."
-                  : "Vuelve a heredar a quien falte."
-              }
+              deshabilitado={guardando || cargandoPersonal}
+              motivoDeshabilitado={porHeredar.length === 0 ? "Ya están todas agregadas." : null}
+              title="Vuelve a heredar a quien falte."
             >
               Volver a heredar
-            </button>
+            </Boton>
           </div>
 
           <ul
@@ -391,28 +382,29 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             la que se creía haber puesto, y nadie lo notaría hasta el operativo.
           */}
           {noHeredados.length > 0 && (
-            <div
-              className="alert alert-warning"
-              role="alert"
+            <AvisoEnLinea
+              variante="advertencia"
+              rol="alert"
+              titulo={
+                noHeredados.length === 1
+                  ? "Una persona del operativo original no se pudo heredar:"
+                  : `${noHeredados.length} personas del operativo original no se pudieron heredar:`
+              }
             >
-              <div className="flex flex-col gap-1 text-xs">
-                <span>
-                  {noHeredados.length === 1
-                    ? "Una persona del operativo original no se pudo heredar:"
-                    : `${noHeredados.length} personas del operativo original no se pudieron heredar:`}
-                </span>
+              <span className="flex flex-col gap-1" data-testid="no-heredados">
                 {noHeredados.map((persona) => (
                   <span key={persona.nombre}>
                     <strong>{persona.nombre}</strong> · {persona.motivo}
                   </span>
                 ))}
-              </div>
-            </div>
+              </span>
+            </AvisoEnLinea>
           )}
         </div>
       )}
 
-      <FormularioOperativo
+      <FormOperativo
+        modo="adicional"
         formularioCodigo={origen.formulario.codigo}
         catalogos={catalogos}
         puntos={puntos}
@@ -427,6 +419,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         fechaTramites={onCambiarTramitePersona ? origen.cuadroFecha : null}
         onCambiarTramitePersona={onCambiarTramitePersona}
         avisoPersonal={avisoPersonal}
+        idPersonaRechazada={idPersonaRechazada}
         /*
           Del padre, menos dos cosas (y el transporte, que propone el formulario):
 
@@ -445,17 +438,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             origen.tipoTransporte ??
             "COMPLETO",
         }}
-        textoAccion="Registrar adicional"
-        onCancelar={onCancelar}
         bloqueado={bloqueado}
         guardando={guardando}
         onGuardar={onGuardar}
-        // Cajón por secciones: el pie de acción vive en el pie fijo del cajón (`idForm`).
-        enCajon
-        seccionado
+        // El pie de acción vive en el pie fijo del cajón (`idForm`).
         idForm={idForm}
-        ocultarAcciones
-        bandejaSinTope
         onEstadoEnvio={onEstadoEnvio}
         // El personal del adicional NO se guarda al instante: entra con él al registrar. Así la
         // lista compacta del cajón no promete «Se guarda al instante» (a diferencia de la edición).

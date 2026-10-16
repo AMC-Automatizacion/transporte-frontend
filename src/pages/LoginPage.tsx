@@ -24,6 +24,7 @@
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 
+import { clasesBoton } from "../components/common/Boton.tsx";
 import Loading from "../components/common/Loading";
 import { useUser } from "../hooks/useUser";
 import { urlDelPortal } from "../services/sesion.service";
@@ -58,7 +59,7 @@ const LoginPage = () => {
       <p className="text-sm text-primary-content/80">
         Le estamos llevando allí. Si no ocurre en unos segundos, use el enlace.
       </p>
-      <a className="btn btn-accent btn-sm" href={urlDelPortal()}>
+      <a className={clasesBoton("secundario", "sm")} href={urlDelPortal()}>
         Ir al portal institucional
       </a>
     </div>

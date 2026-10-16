@@ -18,7 +18,8 @@
  *   · Estado: el mismo distintivo para «Activo» e «Inactivo» (solo cambia la variante) y, debajo,
  *     «Ausente dd/mm–dd/mm» en ámbar para la ausencia en curso o la próxima. Sale de UNA consulta
  *     de todo el maestro, no de una por fila.
- *   · Acciones: «Editar» y «Ausencias» visibles; el «⋮» solo con «Dar de baja» / «Reactivar».
+ *   · Acciones (estándar de botones, 2026-10-15): «Editar» · «Ausencias» (acento) · «Desactivar» /
+ *     «Activar», todas visibles con `AccionesFila`; sin «⋮».
  *
  * NI LA AUSENCIA NI LA BAJA DEPENDEN DEL COLOR (regla 6): cada distintivo lleva su texto.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -30,8 +31,7 @@
 
 import type { FC } from "react";
 
-import Iconos from "../common/Iconos.tsx";
-import SubMenuDropdown from "../common/SubMenuDropdown.tsx";
+import AccionesFila from "../common/AccionesFila.tsx";
 
 import type {
   AusenciaDelMaestro,
@@ -45,13 +45,6 @@ import {
   nombreCompleto,
 } from "../../utils/personal.util.ts";
 import { fechaCorta } from "../../utils/ausencias.util.ts";
-
-type AccionMenu = {
-  clave: string;
-  texto: string;
-  onClick: () => void;
-  tono: string;
-};
 
 type TablaPersonalProps = {
   personal: Funcionario[];
@@ -104,21 +97,6 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
 }) => {
   const nombreZonal = new Map(zonales.map((zonal) => [zonal.id, zonal.nombre]));
 
-  /** El «⋮» lleva UNA sola acción: dar de baja (activa) o reactivar (inactiva). */
-  const accionDeMenu = (funcionario: Funcionario): AccionMenu =>
-    funcionario.activo
-      ? {
-          clave: "baja",
-          texto: "Dar de baja",
-          onClick: () => onDarDeBaja(funcionario),
-          tono: "text-error",
-        }
-      : {
-          clave: "reactivar",
-          texto: "Reactivar",
-          onClick: () => onReactivar(funcionario),
-          tono: "text-success",
-        };
 
   return (
     <div className="max-h-[70vh] overflow-auto rounded-md border border-base-300">
@@ -129,6 +107,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
               <th
                 key={columna}
                 scope="col"
+                className={columna === "Acciones" ? "text-right" : undefined}
               >
                 {columna}
               </th>
@@ -224,63 +203,30 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                     )}
                   </td>
                   <td className="px-3 py-1 align-top">
-                    <div className="flex flex-wrap items-center gap-1">
-                      {puedeAdministrar && (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-xs"
-                          onClick={() => onEditar(funcionario)}
-                          aria-label={`Editar a ${nombre}`}
-                        >
-                          Editar
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-primary btn-xs"
-                        onClick={() => onAusencias(funcionario)}
-                        disabled={!funcionario.activo}
-                        title={
-                          funcionario.activo
-                            ? undefined
-                            : "Una ficha dada de baja no registra ausencias: reactívela primero."
-                        }
-                        aria-label={`Ausencias de ${nombre}`}
-                      >
-                        Ausencias
-                      </button>
-                      {puedeAdministrar && (
-                        <SubMenuDropdown<AccionMenu>
-                          botonProps={{
-                            estilos: "btn btn-ghost btn-xs",
-                            icono: "subMenu",
-                            deshabilitado: false,
-                            label: `Más acciones de ${nombre}`,
-                          }}
-                          items={[accionDeMenu(funcionario)]}
-                          renderItem={(acciones) =>
-                            acciones.map((accion) => (
-                              <li key={accion.clave}>
-                                <button
-                                  type="button"
-                                  className={accion.tono}
-                                  onClick={accion.onClick}
-                                >
-                                  <Iconos
-                                    nombre={
-                                      accion.clave === "baja"
-                                        ? "eliminar"
-                                        : "activar"
-                                    }
-                                  />
-                                  {accion.texto}
-                                </button>
-                              </li>
-                            ))
-                          }
-                        />
-                      )}
-                    </div>
+                    <AccionesFila
+                      nombre={nombre}
+                      editar={
+                        puedeAdministrar
+                          ? { onClick: () => onEditar(funcionario) }
+                          : null
+                      }
+                      propia={{
+                        texto: "Ausencias",
+                        icono: "ausencias",
+                        etiqueta: "Ausencias de",
+                        onClick: () => onAusencias(funcionario),
+                        motivo: funcionario.activo
+                          ? null
+                          : "Una ficha inactiva no registra ausencias: actívela primero.",
+                      }}
+                      estado={
+                        puedeAdministrar
+                          ? funcionario.activo
+                            ? { tipo: "desactivar", onClick: () => onDarDeBaja(funcionario) }
+                            : { tipo: "activar", onClick: () => onReactivar(funcionario) }
+                          : null
+                      }
+                    />
                   </td>
                 </tr>
               );

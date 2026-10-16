@@ -224,7 +224,7 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
     expect(screen.getAllByRole("row")[2].className).not.toMatch(/opacity-/);
   });
 
-  it("la ficha inactiva ofrece «Reactivar» en el «⋮», no «Dar de baja», y «Ausencias» se deshabilita", async () => {
+  it("la ficha inactiva ofrece «Activar» visible, no «Desactivar», y «Ausencias» se apaga con su motivo", async () => {
     const reactivar = vi.fn();
     render(
       <TablaPersonal
@@ -234,12 +234,12 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: /Ausencias de/ }),
-    ).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: /Más acciones de/ }));
-    expect(screen.queryByRole("button", { name: "Dar de baja" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
+    const ausencias = screen.getByRole("button", { name: /Ausencias de/ });
+    expect(ausencias).toHaveAttribute("aria-disabled", "true");
+    expect(ausencias).toHaveAttribute("title", expect.stringMatching(/actívela primero/));
+    expect(screen.queryByRole("button", { name: /^Desactivar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Más acciones de/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Activar/ }));
     expect(reactivar).toHaveBeenCalledWith(
       expect.objectContaining({ id: 1, activo: false }),
     );
@@ -251,7 +251,7 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
  * pinta apagado. Es presentación: quien decide es el servidor.
  */
 describe("la tabla del maestro distingue quién administra", () => {
-  it("quien administra ve «Editar» y «Ausencias» visibles, y el «⋮» solo con «Dar de baja»", async () => {
+  it("quien administra ve [✎ Editar] [📅 Ausencias] [⊘ Desactivar], en ese orden y sin «⋮»", async () => {
     const editar = vi.fn();
     const ausencias = vi.fn();
     render(
@@ -263,18 +263,22 @@ describe("la tabla del maestro distingue quién administra", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Editar a/ }));
-    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
-    await userEvent.click(screen.getByRole("button", { name: /Ausencias de/ }));
-    expect(ausencias).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+    const celda = screen.getAllByRole("cell").at(-1) as HTMLElement;
+    const botones = within(celda).getAllByRole("button");
+    expect(botones.map((b) => b.textContent)).toEqual(["Editar", "Ausencias", "Desactivar"]);
+    expect(botones[0].className).toContain("app-accion-secundaria");
+    expect(botones[1].className).toContain("btn-outline btn-primary");
+    expect(botones[2].className).toContain("btn-error");
+    botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Más acciones de/ }));
-    const menu = screen.getAllByRole("listitem");
-    expect(menu).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Dar de baja" })).toBeInTheDocument();
+    await userEvent.click(botones[0]);
+    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+    await userEvent.click(botones[1]);
+    expect(ausencias).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+    expect(screen.queryByRole("button", { name: /Más acciones de/ })).toBeNull();
   });
 
-  it("quien solo consulta no ve «Editar» ni el «⋮», pero sí «Ausencias»", () => {
+  it("quien solo consulta no ve «Editar» ni «Desactivar», pero sí «Ausencias»", () => {
     render(
       <TablaPersonal
         {...propiedades}
@@ -282,9 +286,11 @@ describe("la tabla del maestro distingue quién administra", () => {
         puedeAdministrar={false}
       />,
     );
-    expect(screen.queryByRole("button", { name: /Editar a/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Más acciones de/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Ausencias de/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Desactivar/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Ausencias de/ })).not.toHaveAttribute(
+      "aria-disabled",
+    );
   });
 });
 

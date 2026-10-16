@@ -22,7 +22,6 @@ import type { FC } from "react";
 import type { TipoControl } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
-import CampoOtroTipo from "./CampoOtroTipo.tsx";
 import { PieDeError } from "./PieDeError.tsx";
 
 // Fuera del componente: `SelectorTokens` memoiza su filtro con esta función como dependencia,
@@ -51,11 +50,6 @@ type SelectorTipoControlProps = {
    * estilo flotante del cajón sin su reflujo a una columna. 2026-10-01.
    */
   tiposFlotante?: boolean;
-  /**
-   * El campo separado «Otro tipo (adicional)» lo pinta quien llama, en su propia celda
-   * (`CampoOtroTipo`). P-01 lo pone a la derecha de «Transporte requerido». 2026-10-07.
-   */
-  otroTipoAparte?: boolean;
 };
 
 const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
@@ -73,7 +67,6 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   errorTipoLibre,
   enCajon = false,
   tiposFlotante = false,
-  otroTipoAparte = false,
 }) => (
   <div className="form-control w-full">
     {tipoMultiple ? (
@@ -82,8 +75,8 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           MULTIPLE: varios tipos a la vez con `SelectorTokens`, como instituciones. Lo activa
           el flag `tipoControlMultiple` del formulario —verdadero en los nueve desde el
           2026-09-14—. El adicional (RN-20) convive con ellos donde el formulario admite
-          captura libre (`capturaLibreTipo`, hoy 2 y 8): es un campo opcional aparte, no una
-          opción del desplegable.
+          captura libre (`capturaLibreTipo`, hoy 2 y 8): es opcional y se agrega desde el mismo
+          desplegable, como ficha «OTRO ·».
         */}
         <SelectorTokens
           id="tiposControl"
@@ -98,34 +91,22 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           flotante={tiposFlotante || enCajon}
           cajaUnica={enCajon}
           /*
-            EN EL CAJÓN, EL «OTRO» LIBRE SE INTEGRA EN EL COMBOBOX (2026-10-01): si lo tecleado no
-            coincide con un tipo del catálogo, el desplegable ofrece «+ Agregar … como otro tipo»
-            (o «Reemplazar…»), y el libre se pinta como chip «OTRO ·». Así desaparece el campo
-            separado «Otro tipo (adicional)», que queda SOLO en P-01 (fuera del cajón).
+            EL «OTRO» LIBRE SE INTEGRA EN EL COMBOBOX, en el cajón (2026-10-01) y desde el 2026-10-16
+            también en el alta de P-01: si lo tecleado no coincide con un tipo del catálogo, el
+            desplegable ofrece «+ Agregar … como otro tipo», y el libre se pinta como ficha naranja
+            «OTRO ·». Es UNO solo —el servidor guarda un texto (`oper_tipo_libre`)—: con uno ya
+            puesto, la opción dice «Reemplazar otro tipo por …». El campo aparte se retiró.
           */
-          valorLibre={enCajon && capturaLibreTipo ? tipoLibre : undefined}
-          onValorLibre={
-            enCajon && capturaLibreTipo ? onTipoLibreChange : undefined
-          }
+          valorLibre={capturaLibreTipo ? tipoLibre : undefined}
+          onValorLibre={capturaLibreTipo ? onTipoLibreChange : undefined}
           deshabilitado={deshabilitado}
           error={errorTipoControl ?? null}
         />
-        {/* Ayuda del «otro tipo» integrado (solo en el cajón). */}
-        {enCajon && capturaLibreTipo && (
+        {/* Ayuda del «otro tipo» integrado. */}
+        {capturaLibreTipo && (
           <p className="mt-1 text-xs text-app-muted">
             Si no encuentra el tipo, escríbalo y elija «Agregar como otro tipo».
           </p>
-        )}
-        {/* CAMPO SEPARADO «Otro tipo (adicional)»: SOLO fuera del cajón (P-01). En el cajón se
-            integró en el combobox de arriba. */}
-        {capturaLibreTipo && !enCajon && !otroTipoAparte && (
-          <CampoOtroTipo
-            conSeparacion
-            tipoLibre={tipoLibre}
-            onTipoLibreChange={onTipoLibreChange}
-            deshabilitado={deshabilitado}
-            errorTipoLibre={errorTipoLibre}
-          />
         )}
       </>
     ) : (

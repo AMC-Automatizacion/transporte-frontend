@@ -91,7 +91,7 @@ describe("VisorPdfMemorando · borrador frente a documento válido", () => {
     await userEvent.click(descargar);
 
     // No hay confirmación: una orden válida se descarga directo, con el número oficial.
-    expect(screen.queryByText(/Este documento es un borrador/)).toBeNull();
+    expect(screen.queryByText(/el borrador?/)).toBeNull();
     expect(descargarArchivo).toHaveBeenCalledWith(
       PDF,
       "orden-AMC-OS-00005572-2026.pdf",
@@ -113,7 +113,7 @@ describe("VisorPdfMemorando · borrador frente a documento válido", () => {
 
     // E22: avisa antes de descargar un borrador.
     expect(
-      screen.getByText(/Este documento es un borrador/),
+      screen.getByText(/¿Descargar el borrador?/),
     ).toBeInTheDocument();
     expect(descargarArchivo).not.toHaveBeenCalled();
 

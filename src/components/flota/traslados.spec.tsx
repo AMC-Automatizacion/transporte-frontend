@@ -55,7 +55,8 @@ describe("Traslados entre zonales", () => {
     await screen.findByText(/misma zonal 10 min/);
 
     const guardar = screen.getByRole("button", { name: "Guardar cambios" });
-    expect(guardar).toBeDisabled();
+    // Apagado con aria-disabled (estándar de botones): el motivo se puede leer.
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
 
     await usuario.clear(celda("Calderón", "Quitumbe"));
     await usuario.type(celda("Quitumbe", "Calderón"), "50");
@@ -88,7 +89,7 @@ describe("Traslados entre zonales", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Guardar cambios" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(TrasladosService.guardar).not.toHaveBeenCalled();
   });
 
@@ -122,7 +123,7 @@ describe("Traslados entre zonales", () => {
     await usuario.type(celda("Quitumbe", "Calderón"), "5");
     await usuario.click(screen.getByRole("button", { name: "Restablecer todo a la regla general" }));
     expect(celda("Quitumbe", "Calderón")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Restablecer todo a la regla general" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restablecer todo a la regla general" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("DMQ (todo el distrito) no entra en la matriz ni en el aviso de zonales sin sector", async () => {
@@ -152,6 +153,37 @@ describe("Traslados entre zonales", () => {
       "href",
       "/home/administracion/catalogos-cuadro",
     );
+  });
+
+  it("cobertura: cuántos pares usan todavía la regla general, en palabras y con distintivo", async () => {
+    vi.mocked(TrasladosService.obtener).mockResolvedValue({
+      zonales: [
+        { id: 1, nombre: "Calderón", sector: "NORTE" },
+        { id: 2, nombre: "Quitumbe", sector: "SUR" },
+      ],
+      pares: [{ zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 }],
+      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
+      cobertura: { posibles: 2, sinTiempo: 1 },
+    });
+    render(<AdminTrasladosPage />);
+
+    expect(await screen.findByTestId("cobertura-traslados")).toHaveTextContent(
+      "1 de 2 pares sin tiempo registrado: usan el tiempo por defecto (15/30/60 min).",
+    );
+    expect(screen.getByText("Pares sin tiempo: 1")).toHaveClass("badge-soft", "badge-warning");
+  });
+
+  it("con la matriz completa no hay aviso de cobertura", async () => {
+    vi.mocked(TrasladosService.obtener).mockResolvedValue({
+      zonales: [{ id: 1, nombre: "Calderón", sector: "NORTE" }],
+      pares: [],
+      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
+      cobertura: { posibles: 0, sinTiempo: 0 },
+    });
+    render(<AdminTrasladosPage />);
+
+    await screen.findByText(/misma zonal 15 min/);
+    expect(screen.queryByTestId("cobertura-traslados")).not.toBeInTheDocument();
   });
 
   it("escala de color fija: ≤ 30 corto (verde), 31–60 medio (sin color), > 60 largo (rojo), con leyenda", async () => {

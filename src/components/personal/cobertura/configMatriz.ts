@@ -66,8 +66,8 @@ export interface EstadoAusencia {
 
 export interface ConfigMatriz {
   titulo: string;
-  /** Antetítulo de los modales («Cobertura por turnos» / «Turnos de conductores»). */
-  antetitulo: string;
+  /** Contexto en el subtítulo de sus cajones («Cobertura por turnos» / «Turnos de conductores»). */
+  contexto: string;
   sujeto: {
     singular: string;
     plural: string;
@@ -131,7 +131,7 @@ export interface ConfigMatriz {
 /** La configuración de la cobertura de Instrucción: el comportamiento histórico de la matriz. */
 export const CONFIG_INSTRUCCION: ConfigMatriz = {
   titulo: "Cobertura por turnos · Personal de Instrucción",
-  antetitulo: "Cobertura por turnos",
+  contexto: "Cobertura por turnos",
   sujeto: {
     singular: "persona",
     plural: "personas",

@@ -25,8 +25,10 @@
  */
 
 import { Field, useFormikContext } from "formik";
-import type { FC, ReactNode } from "react";
+import type { FC } from "react";
 
+import Boton from "../common/Boton.tsx";
+import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import Iconos from "../common/Iconos.tsx";
 import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
 import {
@@ -38,6 +40,7 @@ import {
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import type { TipoContrato } from "../../interfaces/Personal.ts";
 import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /**
  * Valores de la ficha en el cajón. `area` y `tipoContrato` admiten "" = SIN elegir (no hay valor
@@ -79,17 +82,6 @@ const inicialesDe = (nombre: string): string =>
     .map((palabra) => palabra[0] ?? "")
     .join("")
     .toUpperCase();
-
-/** Una sección de la ficha: subtítulo legible y separador. */
-const Seccion: FC<{ titulo: string; children: ReactNode }> = ({
-  titulo,
-  children,
-}) => (
-  <section className="flex flex-col gap-2 border-t border-base-300 pt-3">
-    <h4 className="text-sm font-semibold text-app-strong">{titulo}</h4>
-    {children}
-  </section>
-);
 
 type PasoFichaFuncionarioProps = {
   /** «auth»/«manual» son ALTA; «edicion» corrige una ficha existente (cédula en solo lectura). */
@@ -142,27 +134,25 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
                 datos de Auth central, solo lectura
               </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
+            <Boton
+              variante="enlace"
+              tamano="sm"
               onClick={onCambiar}
             >
               Cambiar
-            </button>
+            </Boton>
           </div>
         </div>
       )}
 
       {modo === "manual" && (
-        <div
-          className="alert alert-warning"
-          role="status"
-        >
-          <span className="text-xs">Registro sin Auth central.</span>
-        </div>
+        <AvisoEnLinea variante="advertencia">Registro sin Auth central.</AvisoEnLinea>
       )}
 
-      <Seccion titulo="Nombre en el cuadro">
+      <SeccionDrawer
+        titulo="Nombre en el cuadro"
+        rejilla={false}
+      >
         {modo === "manual" && (
           <Field
             name="cedula"
@@ -199,9 +189,12 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
             nombres. Revise que quedó bien.
           </span>
         )}
-      </Seccion>
+      </SeccionDrawer>
 
-      <Seccion titulo="Vinculación">
+      <SeccionDrawer
+        titulo="Vinculación"
+        rejilla={false}
+      >
         {/* Tipo de contrato PRIMERO, segmentado, sin valor por defecto (RN-26). */}
         <SelectorSegmentado
           id="tipoContrato"
@@ -252,9 +245,12 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
           label="Cargo (opcional)"
           placeholder="Ej. Agente AMC, Inspector Notificador"
         />
-      </Seccion>
+      </SeccionDrawer>
 
-      <Seccion titulo="Contacto">
+      <SeccionDrawer
+        titulo="Contacto"
+        rejilla={false}
+      >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {modo === "auth" ? (
             <div className="form-control w-full">
@@ -299,7 +295,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
           label="Teléfono (opcional)"
           placeholder="09XXXXXXXX"
         />
-      </Seccion>
+      </SeccionDrawer>
     </div>
   );
 };

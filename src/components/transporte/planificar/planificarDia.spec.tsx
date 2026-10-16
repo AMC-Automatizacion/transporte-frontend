@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import ModalCandidatos from "./ModalCandidatos.tsx";
+import DrawerCandidatos from "./DrawerCandidatos.tsx";
 import PasoAsignar from "./PasoAsignar.tsx";
 import PasoEmitir from "./PasoEmitir.tsx";
 import PasoFinDelDia from "./PasoFinDelDia.tsx";
@@ -60,6 +60,7 @@ vi.mock("../../../services/jornadaDaf.service.ts", () => ({
     vehiculos: vi.fn(),
     confirmarVehiculos: vi.fn(),
     emitir: vi.fn(),
+    huecos: vi.fn(),
   },
 }));
 
@@ -67,6 +68,7 @@ vi.mock("../../../services/planificacion.service.ts", () => ({
   PlanificacionService: {
     consultar: vi.fn(),
     asignar: vi.fn(),
+    evaluarVehiculos: vi.fn(),
     asignarTarea: vi.fn(),
     quitar: vi.fn(),
     activar: vi.fn(),
@@ -262,6 +264,7 @@ beforeEach(() => {
   vi.mocked(PlanificacionService.consultar).mockResolvedValue(PLAN);
   vi.mocked(TrasladosService.obtener).mockRejectedValue(new Error("sin permiso"));
   vi.mocked(JornadaDafService.simular).mockRejectedValue(new Error("423"));
+  vi.mocked(JornadaDafService.huecos).mockRejectedValue(new Error("sin huecos"));
 });
 
 // ─────────────────────────── Paso 1 ───────────────────────────
@@ -302,7 +305,7 @@ describe("Paso 1 · Preparar", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("2 pendientes")).toBeInTheDocument();
   });
 
@@ -462,6 +465,7 @@ describe("Paso 2 · Asignar", () => {
       activados: [],
       compartidos: 0,
       compartidosOmitidos: [],
+      correlacionId: "c0ffee00-0000-4000-8000-000000000001",
     });
     const despues = resumen({ totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 } });
 
@@ -501,7 +505,7 @@ describe("Paso 2 · Asignar", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("✓ Todos los operativos tienen conductor.")).toBeInTheDocument();
   });
 
@@ -594,13 +598,152 @@ describe("Paso 2 · Asignar", () => {
   it("con la ventana cerrada no se asigna: modo lectura", () => {
     pasoAsignar(resumen(), { soloLectura: true, motivoBloqueo: "Disponible a las 15H55" });
 
-    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Asignar automáticamente/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/Modo lectura: Disponible a las 15H55/)).toBeInTheDocument();
+  });
+
+  // ── Tarea de taller en su cajón (2026-10-16): era un MarcoModal con el error DETRÁS ──
+  const TAREA = {
+    id: 50,
+    operativoId: null,
+    identificador: null,
+    tipo: "TAREA" as const,
+    horaInicio: "09:00",
+    horaFin: "10:00",
+    cruzaMedianoche: false,
+    conductorId: null,
+    conductor: null,
+    vehiculoId: 100,
+    placa: "PMA7056",
+    zonalOrigen: null,
+    zonalDestino: null,
+    compartidoConTramoId: null,
+    descripcion: "Llevar PMA7056 a taller",
+  };
+
+  it("la tarea de taller abre su cajón, exige el conductor y el error del servidor queda en el cajón", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(PlanificacionService.consultar).mockResolvedValue({ ...PLAN, tramos: [TAREA] });
+    vi.mocked(PlanificacionService.asignarTarea).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: {
+          data: { codigo: "SOLAPAMIENTO_HORARIO", mensaje: "ESCALERAS KEVIN ya tiene un tramo a esa hora." },
+        },
+      },
+    });
+    pasoAsignar(resumen());
+
+    const tarjeta = (await screen.findByText("Llevar PMA7056 a taller")).closest("li")!;
+    await usuario.click(within(tarjeta as HTMLElement).getByRole("button", { name: "Asignar conductor" }));
+
+    const cajon = screen.getByRole("dialog", { name: "Llevar PMA7056 a taller" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    // Sin conductor, «Asignar» valida: no envía nada y dice qué falta.
+    await usuario.click(within(cajon).getByRole("button", { name: "Asignar" }));
+    expect(PlanificacionService.asignarTarea).not.toHaveBeenCalled();
+    expect(within(cajon).getByText("Falta: conductor")).toBeInTheDocument();
+
+    await usuario.selectOptions(within(cajon).getByRole("combobox", { name: /Conductor/ }), "10");
+    await usuario.click(within(cajon).getByRole("button", { name: "Asignar" }));
+
+    expect(PlanificacionService.asignarTarea).toHaveBeenCalledWith(50, 10);
+    expect(await within(cajon).findByText("ESCALERAS KEVIN ya tiene un tramo a esa hora.")).toBeInTheDocument();
+  });
+
+  it("quitar el conductor de una tarea confirma antes y avisa al terminar", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    vi.mocked(PlanificacionService.consultar).mockResolvedValue({
+      ...PLAN,
+      tramos: [{ ...TAREA, conductorId: 10, conductor: "ESCALERAS KEVIN" }],
+    });
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue();
+    pasoAsignar(resumen(), { onAviso });
+
+    // Asignada, la tarea se abre desde su tramo en la línea de tiempo.
+    await usuario.click(await screen.findByRole("button", { name: /Llevar PMA7056 a taller/ }));
+    const cajon = screen.getByRole("dialog", { name: "Llevar PMA7056 a taller" });
+    expect(within(cajon).getByText("Asignada a ESCALERAS KEVIN.")).toBeInTheDocument();
+
+    await usuario.click(within(cajon).getByRole("button", { name: "Quitar asignación" }));
+    expect(PlanificacionService.quitar).not.toHaveBeenCalled();
+    await usuario.click(
+      within(screen.getByRole("alertdialog", { name: "¿Quitar el conductor de la tarea?" })).getByRole(
+        "button",
+        { name: "Sí, quitar" },
+      ),
+    );
+
+    await waitFor(() => expect(PlanificacionService.quitar).toHaveBeenCalledWith(50));
+    await waitFor(() => expect(onAviso).toHaveBeenCalledWith("Se quitó el conductor de la tarea."));
   });
 
   it("el pie dice cuántos quedan y solo deja continuar con al menos uno cubierto", () => {
     pasoAsignar(resumen());
-    expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("la línea pinta las horas libres del servidor, y las de horas extra lo dicen en palabras", async () => {
+    vi.mocked(JornadaDafService.huecos).mockResolvedValue({
+      fecha: FECHA,
+      inicioJornada: "05:00",
+      minimoMin: 60,
+      zonalDestino: null,
+      conductores: [
+        {
+          conductorId: 10,
+          nombre: "ESCALERAS KEVIN",
+          turno: "DIA",
+          ventana: { inicio: 0, fin: 1440 },
+          ventanaTurno: { inicio: 60, fin: 780 },
+          huecos: [
+            {
+              horaInicio: "08:30",
+              horaFin: "14:30",
+              franja: { inicio: 210, fin: 570 },
+              brutoMin: 360,
+              utilMinimoMin: 300,
+              aprovechableMin: null,
+              desde: null,
+              hacia: null,
+              horasExtra: false,
+            },
+            {
+              horaInicio: "18:00",
+              horaFin: "20:00",
+              franja: { inicio: 780, fin: 900 },
+              brutoMin: 120,
+              utilMinimoMin: 105,
+              aprovechableMin: null,
+              desde: null,
+              hacia: null,
+              horasExtra: true,
+            },
+          ],
+        },
+      ],
+      vehiculos: [],
+    });
+
+    pasoAsignar(resumen());
+
+    const libres = await screen.findByRole("list", { name: "Horas libres de ESCALERAS KEVIN" });
+    expect(within(libres).getByText("Libre 08H30 a 14H30 (útil 5 h)")).toBeInTheDocument();
+    expect(
+      within(libres).getByText("Libre 18H00 a 20H00 (útil 1 h 45 min) · horas extra"),
+    ).toBeInTheDocument();
+    expect(JornadaDafService.huecos).toHaveBeenCalledWith(FECHA);
+    expect(screen.getAllByTestId("banda-hueco")).toHaveLength(2);
+    expect(screen.getByText(/Hora libre \(desde 60 min útiles/)).toBeInTheDocument();
+  });
+
+  it("si las horas libres no se pueden leer, la línea se dibuja igual, sin ellas", async () => {
+    pasoAsignar(resumen());
+
+    expect(await screen.findByTestId("fila-conductor-10")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /Horas libres de/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hora libre \(desde/)).not.toBeInTheDocument();
   });
 });
 
@@ -671,11 +814,11 @@ const CANDIDATOS: RespuestaCandidatos = {
 };
 
 const dialogo = (
-  props: Partial<React.ComponentProps<typeof ModalCandidatos>> = {},
+  props: Partial<React.ComponentProps<typeof DrawerCandidatos>> = {},
   op: OperativoJornada = operativo(),
 ) =>
   render(
-    <ModalCandidatos
+    <DrawerCandidatos
       fecha={FECHA}
       operativo={op}
       soloLectura={false}
@@ -687,17 +830,22 @@ const dialogo = (
     />,
   );
 
-describe("Diálogo «Asignar / Cambiar conductor»", () => {
+describe("Cajón «Asignar / Cambiar conductor»", () => {
   it("muestra el motivo de cada uno y deshabilita a los ocupados y a los libres sin activar", async () => {
     vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
     dialogo();
 
     const ocupado = await screen.findByTestId("candidato-13");
     expect(within(ocupado).getByText("Ocupado 08H00–16H30 con OCPMO-001")).toBeInTheDocument();
-    expect(within(ocupado).getByRole("button", { name: "No disponible" })).toBeDisabled();
+    // Apagado CON su motivo en el `title` (estándar de botones): ya no es un rótulo «No disponible».
+    const asignarOcupado = within(ocupado).getByRole("button", { name: "Asignar a ANAGUANO DARWIN" });
+    expect(asignarOcupado).toHaveAttribute("aria-disabled", "true");
+    expect(asignarOcupado).toHaveAttribute("title", "Ocupado 08H00–16H30 con OCPMO-001");
     expect(
-      within(screen.getByTestId("candidato-11")).getByRole("button", { name: "No disponible" }),
-    ).toBeDisabled();
+      within(screen.getByTestId("candidato-11")).getByRole("button", {
+        name: "Asignar a QUISHPE JORGE",
+      }),
+    ).toHaveAttribute("aria-disabled", "true");
     expect(JornadaDafService.candidatos).toHaveBeenCalledWith(FECHA, 1);
   });
 
@@ -777,7 +925,7 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
     const libre = await screen.findByTestId("candidato-11");
     await usuario.click(within(libre).getByRole("button", { name: "Activar y asignar" }));
     const confirmar = within(libre).getByRole("button", { name: "Confirmar activación" });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
     await usuario.type(within(libre).getByRole("textbox"), "Faltan conductores");
     await usuario.click(confirmar);
 
@@ -811,10 +959,255 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
     expect(await screen.findByText("Asignado hoy a ESCALERAS KEVIN")).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Quitar asignación" }));
 
+    // Confirma antes (peligro): nada se suelta hasta «Sí, quitar».
+    const confirmacion = screen.getByRole("alertdialog", {
+      name: "¿Quitar la asignación de OCDMIT-001?",
+    });
+    expect(PlanificacionService.quitar).not.toHaveBeenCalled();
+    await usuario.click(within(confirmacion).getByRole("button", { name: "Sí, quitar" }));
+
     await waitFor(() => expect(PlanificacionService.quitar).toHaveBeenCalledTimes(2));
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(7);
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(8);
-    expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor.");
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor."),
+    );
+  });
+
+  it("si el servidor rechaza «Quitar asignación», el error queda en la misma confirmación", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
+    });
+    vi.mocked(PlanificacionService.quitar).mockRejectedValue({
+      status: 423,
+      originalError: {
+        response: {
+          data: { codigo: "VENTANA_CARGA_CERRADA", mensaje: "La ventana de asignación está cerrada." },
+        },
+      },
+    });
+    dialogo(
+      { onHecho },
+      operativo({
+        cubierto: true,
+        tramos: [
+          { id: 7, tipo: "DEJAR", horaInicio: "13:30", horaFin: "14:00", conductorId: 10, conductor: "ESCALERAS KEVIN", vehiculoId: 100, placa: "PMA7056" },
+        ],
+      }),
+    );
+
+    await usuario.click(await screen.findByRole("button", { name: "Quitar asignación" }));
+    await usuario.click(screen.getByRole("button", { name: "Sí, quitar" }));
+
+    const error = await screen.findByRole("alertdialog", { name: "No se pudo quitar la asignación" });
+    expect(error).toBeInTheDocument();
+    expect(onHecho).not.toHaveBeenCalled();
+    // El cajón sigue abierto detrás: no se cerró para avisar en otra parte.
+    expect(screen.getByRole("dialog", { name: /Cambiar conductor · OCDMIT-001/ })).toBeInTheDocument();
+  });
+
+  it("es un cajón: un solo diálogo, en consulta, con «Cerrar» en el pie", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    dialogo();
+
+    await screen.findByTestId("candidato-10");
+    const cajon = screen.getByRole("dialog", { name: "Asignar conductor · OCDMIT-001" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(cajon).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+    expect(within(cajon).queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
+  });
+
+  // ── Sustitución de flota (2026-10-15) ──
+  const PLACAS = {
+    conductorId: 10,
+    propuestoId: 100,
+    vehiculos: [
+      {
+        vehiculoId: 100,
+        placa: "PMA-7056",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: true,
+        estado: "OK" as const,
+        motivos: [],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 105,
+        placa: "PMA-7895",
+        descripcion: "Camioneta doble cabina",
+        tipo: "Camioneta",
+        asientos: 5,
+        propuesto: false,
+        estado: "AVISO" as const,
+        motivos: [
+          { codigo: "ARRANQUE_LEJOS", mensaje: "El vehículo amanece en otro sector.", tipo: "AVISO" as const },
+        ],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 106,
+        placa: "PMA-7058",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: false,
+        estado: "DURO" as const,
+        motivos: [
+          { codigo: "VEHICULO_EN_TALLER", mensaje: "El vehículo está en el taller ese día.", tipo: "DURO" as const },
+        ],
+        ocupadaPor: null,
+      },
+      {
+        vehiculoId: 107,
+        placa: "PMA-9212",
+        descripcion: null,
+        tipo: "Camioneta",
+        asientos: 4,
+        propuesto: false,
+        estado: "DURO" as const,
+        motivos: [
+          { codigo: "PLACA_OCUPADA", mensaje: "La placa PMA-9212 ya está con ZAMORA ANA de 09:00 a 11:00.", tipo: "DURO" as const },
+        ],
+        ocupadaPor: { conductorId: 8, nombre: "ZAMORA ANA", horaInicio: "09:00", horaFin: "11:00" },
+      },
+    ],
+  };
+
+  it("«Cambiar vehículo» pide las placas SOLO de ese candidato y el desplegable arranca en la propuesta", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    // Al abrir no se pide ninguna placa: una llamada por candidato solo si se pulsa.
+    expect(PlanificacionService.evaluarVehiculos).not.toHaveBeenCalled();
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.evaluarVehiculos).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+    });
+    const select = await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" });
+    expect(select).toHaveValue("100");
+  });
+
+  it("la placa en taller u ocupada va deshabilitada con su motivo; la de aviso se elige y su aviso se lee", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" });
+
+    expect(within(kevin).getByRole("option", { name: "PMA-7058 (4 asientos) — en taller" })).toBeDisabled();
+    expect(
+      within(kevin).getByRole("option", { name: "PMA-9212 (4 asientos) — ocupada por ZAMORA ANA 09H00–11H00" }),
+    ).toBeDisabled();
+    const conAviso = within(kevin).getByRole("option", { name: "PMA-7895 · Camioneta doble cabina (5 asientos)" });
+    expect(conAviso).toBeEnabled();
+
+    await usuario.selectOptions(within(kevin).getByRole("combobox"), "105");
+    expect(within(kevin).getByText("⚠ El vehículo amanece en otro sector.")).toBeInTheDocument();
+  });
+
+  it("asignar envía la placa elegida (RN-40: solo conductor y placa)", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await usuario.selectOptions(
+      await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" }),
+      "105",
+    );
+    // El único control de captura del diálogo es la placa (uno de los dos campos de la DAF).
+    expect(within(screen.getByRole("dialog")).getAllByRole("combobox")).toHaveLength(1);
+    await usuario.click(within(kevin).getByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+      vehiculoId: 105,
+    });
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 asignado a ESCALERAS KEVIN."),
+    );
+  });
+
+  it("«Sin vehículo» envía null y el mensaje dice que falta la placa", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockResolvedValue(PLACAS);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    await usuario.selectOptions(
+      await within(kevin).findByRole("combobox", { name: "Vehículo de ESCALERAS KEVIN" }),
+      "",
+    );
+    expect(
+      within(kevin).getByText("⚠ Sin vehículo: el operativo sigue pendiente hasta tener placa."),
+    ).toBeInTheDocument();
+    await usuario.click(within(kevin).getByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith(
+      expect.objectContaining({ conductorId: 10, vehiculoId: null }),
+    );
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 asignado a ESCALERAS KEVIN sin vehículo: falta la placa.",
+      ),
+    );
+  });
+
+  it("un candidato sin placa propuesta asigna sin vehículo y el mensaje lo dice", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      candidatos: [{ ...CANDIDATOS.candidatos[0], vehiculoId: null, placa: null }],
+    });
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    await usuario.click(await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 asignado a ESCALERAS KEVIN sin vehículo: falta la placa.",
+      ),
+    );
+  });
+
+  it("si la evaluación de placas falla, el mensaje del servidor se muestra tal cual", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.evaluarVehiculos).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 423, data: { codigo: "VENTANA_CARGA_CERRADA", mensaje: "La ventana de la DAF está cerrada." } },
+    });
+    dialogo();
+
+    const kevin = await screen.findByTestId("candidato-10");
+    await usuario.click(within(kevin).getByRole("button", { name: "Cambiar vehículo de ESCALERAS KEVIN" }));
+    expect(await within(kevin).findByRole("alert")).toBeInTheDocument();
   });
 
   it("propios medios se conserva como acción secundaria", async () => {
@@ -967,11 +1360,11 @@ describe("Paso 3 · Fin del día", () => {
       "PARQUEADERO",
     );
     const confirmar = screen.getByRole("button", { name: "Confirmar y continuar →" });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("alert")).toHaveTextContent("Falta el número de acta");
 
     await usuario.type(screen.getByRole("textbox", { name: "N.º de acta de PMA7056" }), "ACTA-9");
-    expect(confirmar).toBeEnabled();
+    expect(confirmar).not.toHaveAttribute("aria-disabled");
     await usuario.click(confirmar);
 
     expect(PlanificacionService.guardarFinDelDia).toHaveBeenCalledWith(FECHA, [
@@ -1039,7 +1432,7 @@ describe("Paso 4 · Emitir", () => {
     expect(JornadaDafService.emitir).toHaveBeenCalledWith(FECHA, undefined);
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" })).not.toHaveAttribute("aria-disabled"),
     );
     await usuario.click(screen.getByRole("button", { name: "Emitir la hoja de CONDUCTOR 2" }));
     expect(JornadaDafService.emitir).toHaveBeenLastCalledWith(FECHA, 11);
@@ -1058,7 +1451,7 @@ describe("Paso 4 · Emitir", () => {
 
     const cambiada = screen.getByTestId("hoja-11");
     expect(within(cambiada).getByText("Pendiente (cambio posterior)")).toBeInTheDocument();
-    expect(within(cambiada).getByRole("button", { name: /Emitir/ })).toBeEnabled();
+    expect(within(cambiada).getByRole("button", { name: /Emitir/ })).not.toHaveAttribute("aria-disabled");
     expect(within(screen.getByTestId("hoja-10")).getByRole("button", { name: /Ver hoja/ }))
       .toBeInTheDocument();
     expect(within(cambiada).getByText("PMA7056 · guarda en Garaje Centro")).toBeInTheDocument();
@@ -1091,7 +1484,7 @@ describe("Paso 4 · Emitir", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "✓ Hojas emitidas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "✓ Hojas emitidas" })).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByText(
         "La orden de movilización oficial y su número se emiten en el sistema de órdenes de movilización.",
@@ -1120,8 +1513,8 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 2 · Asignar conductores" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
-    expect(within(pasos).getByRole("button", { name: /Fin del día/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(pasos).getByRole("button", { name: /Fin del día/ })).toHaveAttribute("aria-disabled", "true");
 
     await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
     expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
@@ -1171,7 +1564,7 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 3 · Dónde se guarda cada vehículo" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Emitir/ })).toHaveAttribute("aria-disabled", "true");
     // Se puede volver al 1 a resolver lo pendiente.
     await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
     expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
@@ -1186,7 +1579,7 @@ describe("Stepper de «Planificar el día»", () => {
     expect(await screen.findByRole("heading", { name: "Paso 1 · Preparar la jornada" }))
       .toBeInTheDocument();
     const pasos = screen.getByRole("list", { name: "Pasos de la planificación" });
-    expect(within(pasos).getByRole("button", { name: /Asignar/ })).toBeDisabled();
+    expect(within(pasos).getByRole("button", { name: /Asignar/ })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("con la respuesta REAL del servidor (hojas emitidas) abre en Emitir", async () => {

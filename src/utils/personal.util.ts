@@ -208,6 +208,44 @@ export const compararPorCarga = (
   return (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0);
 };
 
+/**
+ * SI EL SERVIDOR CALCULÓ LA CARGA (llega en los candidatos) y cuántos hay en cada nivel del
+ * semáforo. Es lo que resume el botón «Ver reparto de carga». Vive aquí y no en el selector porque
+ * desde el 2026-10-16 el botón lo pinta la cabecera de la tarjeta «Personal y horario».
+ */
+export const hayCargaCalculada = (candidatos: readonly PersonaElegible[]): boolean =>
+  candidatos.some((persona) => persona.indiceCarga !== undefined);
+
+export const conteoSemaforo = (
+  candidatos: readonly PersonaElegible[],
+): { baja: number; media: number; alta: number } =>
+  candidatos.reduce(
+    (cuenta, persona) => {
+      if (persona.nivelFatiga === "VERDE") cuenta.baja += 1;
+      else if (persona.nivelFatiga === "AMBAR") cuenta.media += 1;
+      else if (persona.nivelFatiga === "ROJO") cuenta.alta += 1;
+      return cuenta;
+    },
+    { baja: 0, media: 0, alta: 0 },
+  );
+
+/** Tope de «Completar con N de menor carga»: completa de a pocos, no vacía la lista (R4). */
+export const MAXIMO_COMPLETAR = 4;
+
+/**
+ * CUÁNTOS AGREGA «COMPLETAR CON N DE MENOR CARGA» (R4, 2026-10-16): los elegibles disponibles, hasta
+ * cuatro, y nunca más que los cupos libres SI hay un cupo real. Sin cupo (el operativo no declara un
+ * número exigido de efectivos) solo acotan los elegibles y el tope. No se inventa un cupo.
+ */
+export const cuantosCompletar = (
+  elegiblesLibres: number,
+  asignados: number,
+  cupo: number | null,
+): number => {
+  const libres = cupo === null ? Number.POSITIVE_INFINITY : Math.max(0, cupo - asignados);
+  return Math.max(0, Math.min(MAXIMO_COMPLETAR, elegiblesLibres, libres));
+};
+
 export const NOMBRE_ESTADO_DISPONIBILIDAD: Record<EstadoDisponibilidad, string> =
   {
     DISPONIBLE: "Disponible",

@@ -20,6 +20,7 @@
 import { useState, type FC } from "react";
 
 import TarjetaPaso from "./TarjetaPaso.tsx";
+import Boton from "../../common/Boton.tsx";
 import type {
   ConductorJornada,
   EstadoHojaRuta,
@@ -28,7 +29,7 @@ import type {
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje } from "../../../utils/mensaje.ts";
 import { franja, nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 
@@ -52,7 +53,6 @@ const NOTA_MOVILIZACION =
 const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver, onAviso }) => {
   const { totales } = resumen;
   const [emitiendo, setEmitiendo] = useState<number | "todas" | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const conHoja = resumen.conductores.filter(
     (c): c is ConductorJornada & { hojaRuta: NonNullable<ConductorJornada["hojaRuta"]> } =>
@@ -63,7 +63,6 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
 
   const emitir = async (conductorId?: number) => {
     setEmitiendo(conductorId ?? "todas");
-    setError(null);
     try {
       const respuesta = await JornadaDafService.emitir(fecha, conductorId);
       onAviso(
@@ -71,7 +70,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       );
       await onRecargar();
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron emitir las hojas de ruta" });
     } finally {
       setEmitiendo(null);
     }
@@ -82,7 +81,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       const pdf = await PlanificacionService.hojaDeRuta(fecha, vehiculoId);
       descargarArchivo(pdf, `hoja-ruta-${placa}-${fecha}.pdf`);
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo descargar la hoja de ruta" });
     }
   };
 
@@ -158,10 +157,18 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       titulo="Emitir hojas de ruta"
       descripcion="Revise el resumen y emita una hoja por conductor. Es el insumo de la orden de movilización."
       extremo={
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={todasEmitidas || conHoja.length === 0 || emitiendo !== null}
+        <Boton
+          variante="primario"
+          tamano="md"
+          cargando={emitiendo === "todas"}
+          deshabilitado={emitiendo !== null}
+          motivoDeshabilitado={
+            todasEmitidas
+              ? "Todas las hojas de ruta ya están emitidas."
+              : conHoja.length === 0
+                ? "Ningún conductor tiene tramos asignados."
+                : null
+          }
           onClick={() => void emitir()}
         >
           {todasEmitidas
@@ -169,13 +176,13 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
             : emitiendo === "todas"
               ? "Emitiendo…"
               : "Emitir todas las hojas de ruta"}
-        </button>
+        </Boton>
       }
       pie={
         <>
-          <button type="button" className="btn btn-outline" onClick={onVolver}>
+          <Boton tamano="lg" onClick={onVolver}>
             ← Volver
-          </button>
+          </Boton>
           <p className="text-sm text-app-muted">{NOTA_MOVILIZACION}</p>
         </>
       }
@@ -189,12 +196,6 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
           </div>
         ))}
       </div>
-
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
 
       {conHoja.length === 0 ? (
         <p className="py-6 text-center text-sm text-app-muted">
@@ -232,27 +233,27 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
                         resumen.vehiculos.lista.find((v) => v.id === vehiculoId)?.placa ??
                         String(vehiculoId);
                       return (
-                        <button
+                        <Boton
                           key={vehiculoId}
-                          type="button"
-                          className="btn btn-outline btn-sm"
+                          tamano="sm"
                           onClick={() => void verHoja(vehiculoId, placa)}
                           aria-label={`Ver hoja de ${conductor.nombre} · ${placa}`}
                         >
                           Ver hoja
-                        </button>
+                        </Boton>
                       );
                     })
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={emitiendo !== null}
+                    <Boton
+                      variante="acento"
+                      tamano="sm"
+                      cargando={emitiendo === conductor.id}
+                      deshabilitado={emitiendo !== null}
                       onClick={() => void emitir(conductor.id)}
                       aria-label={`Emitir la hoja de ${conductor.nombre}`}
                     >
                       {emitiendo === conductor.id ? "Emitiendo…" : "Emitir"}
-                    </button>
+                    </Boton>
                   )}
                 </div>
               </li>

@@ -7,7 +7,7 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
- * VIVE FUERA DE `FormularioOperativo.tsx` PORQUE LO USAN DOS PANTALLAS. P-01 parte de
+ * VIVE FUERA DE `FormOperativo.tsx` PORQUE LO USAN DOS PANTALLAS. P-01 parte de
  * los valores vacíos y P-02 parte de un operativo existente; dejar la conversión dentro
  * del componente obligaba a exportar una función desde un archivo de componentes, que es
  * justo lo que rompe el refresco rápido de Vite.
@@ -60,6 +60,17 @@ export type ValoresOperativo = {
    * edición son solo las que se AGREGAN (las ya escritas se muestran aparte, en lectura).
    */
   observaciones: string[];
+  /**
+   * Hora en que se agregó cada nota nueva (ISO), alineada por posición con `observaciones`
+   * (2026-10-16). Viaja en el borrador; no se envía al servidor. Opcional: un borrador anterior no
+   * la trae y entonces la nota se muestra sin hora.
+   */
+  observacionesHoras?: (string | null)[];
+  /**
+   * Lo escrito en «Escriba una nota…» y aún no agregado (2026-10-16). Al registrar o guardar se
+   * agrega solo (`conNotaPendiente`). Viaja en el borrador; no se envía al servidor.
+   */
+  notaPendiente?: string;
   /**
    * Cómo se moviliza y si es macrooperativo (2026-10-06). Opcionales en el TIPO porque un borrador
    * guardado antes de esa fecha no los trae: quien los lee usa `?? "COMPLETO"` / `?? false`.

@@ -10,17 +10,23 @@
  * EL CICLO LO CALCULA EL SERVIDOR (`propuesta-rotacion`, que no escribe nada) y aquí solo se
  * enseña y se confirma. Como red adicional, el cliente descarta cualquier propuesta que caiga
  * sobre una celda ya planificada o de ausencia: «Continuar rotación» nunca toca lo planificado.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con la versalita del instrumento («Cobertura por
+ * turnos» / «Turnos de conductores»); ahora es `DrawerLateral` `ancho="md"`, y ese contexto va en el
+ * subtítulo. El pie es el del estándar: [Cancelar] [acción], con su estado a la izquierda.
  */
 
 import { useEffect, useMemo, useState, type FC } from "react";
 
-import MarcoModal from "../../common/MarcoModal.tsx";
+import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import type {
   CambioCelda,
   PersonaCobertura,
 } from "../../../interfaces/Cobertura.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 import { CONFIG_INSTRUCCION, type ServicioMatriz } from "./configMatriz.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalContinuarRotacionProps = {
   abierto: boolean;
@@ -30,7 +36,8 @@ type ModalContinuarRotacionProps = {
   /** De dónde sale la propuesta (2026-10-06); por omisión, la cobertura de Instrucción. */
   servicio?: ServicioMatriz;
   sujetoPlural?: string;
-  antetitulo?: string;
+  /** Contexto del subtítulo; por omisión, el de Instrucción. */
+  contexto?: string;
   onAplicar: (cambios: CambioCelda[]) => void;
   onCerrar: () => void;
 };
@@ -41,7 +48,7 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
   personas,
   servicio = CONFIG_INSTRUCCION.servicio,
   sujetoPlural = CONFIG_INSTRUCCION.sujeto.plural,
-  antetitulo = CONFIG_INSTRUCCION.antetitulo,
+  contexto = CONFIG_INSTRUCCION.contexto,
   onAplicar,
   onCerrar,
 }) => {
@@ -91,41 +98,31 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
     [cambios],
   );
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onCerrar}>
-        Cancelar
-      </button>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={!cambios || cambios.length === 0}
-        onClick={() => cambios && onAplicar(cambios)}
-      >
-        Completar {cambios?.length ?? 0} celdas
-      </button>
-    </div>
-  );
+  const sinCeldas = !cambios || cambios.length === 0;
+  const estadoPie: EstadoPie | null = error
+    ? { tono: "error", texto: "No se pudo calcular la rotación" }
+    : cambios === null
+      ? null
+      : sinCeldas
+        ? { tono: "pendiente", texto: "No hay celdas que completar" }
+        : { tono: "listo", texto: `Listo para completar ${cambios.length} celdas` };
 
   return (
-    <MarcoModal
+    <DrawerLateral
       abierto={abierto}
-      etiqueta="Continuar rotación"
-      antetitulo={antetitulo}
+      ancho="md"
       titulo="Continuar rotación"
+      subtitulo={contexto}
+      ayuda="Propone el turno de cada celda vacía siguiendo el ciclo de cada fila en las semanas anteriores. No toca lo ya planificado ni las ausencias."
       onCerrar={onCerrar}
-      pie={pie}
+      textoGuardar={`Completar ${cambios?.length ?? 0} celdas`}
+      onGuardar={() => cambios && onAplicar(cambios)}
+      estadoPie={estadoPie}
+      motivoGuardar={sinCeldas ? "No hay celdas que completar." : null}
     >
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-app-muted">
-          Propone el turno de cada celda vacía siguiendo el ciclo de cada fila
-          en las semanas anteriores. No toca lo ya planificado ni las
-          ausencias.
-        </p>
+      <SeccionDrawer titulo="Propuesta" rejilla={false}>
         {error && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
         )}
         {!error && cambios === null && (
           <p className="text-xs text-app-muted" role="status">
@@ -133,14 +130,14 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
           </p>
         )}
         {cambios && (
-          <p className="alert alert-info text-xs" role="status">
+          <AvisoEnLinea variante="info">
             Se llenarán {cambios.length} celdas · {cantidadPersonas}{" "}
             {sujetoPlural} ·{" "}
             {omitidas} omitidas (ausencias)
-          </p>
+          </AvisoEnLinea>
         )}
-      </div>
-    </MarcoModal>
+      </SeccionDrawer>
+    </DrawerLateral>
   );
 };
 

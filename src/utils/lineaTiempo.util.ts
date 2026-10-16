@@ -4,7 +4,8 @@
  * Feature: Asignación de transporte (línea de tiempo por conductor)
  * Archivo: lineaTiempo.util.ts
  * Responsabilidad: Cálculos PUROS de la línea de tiempo: posición de cada tramo en la línea
- *                  05H00→05H00, quién aparece en ella y traslados entre tramos.
+ *                  05H00→05H00, quién aparece en ella, traslados entre tramos y el texto de las
+ *                  horas libres que calcula el servidor.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  *
@@ -15,9 +16,14 @@
  * conductor el hueco alcanza para el traslado, con la MISMA tabla que administra la DAF
  * (`/administracion/traslados`). Si esa tabla no está disponible para quien mira, el traslado se
  * dibuja sin juzgarlo, salvo el solapamiento, que no necesita tabla.
+ *
+ * LAS HORAS LIBRES NO SE CALCULAN AQUÍ (2026-10-14). Dependen del turno, del contrato, de la jornada
+ * máxima y del traslado mínimo: las calcula el servidor (`GET /transporte/huecos/:fecha`) y aquí solo
+ * se dicen en palabras (`textoHueco`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import type { HuecoLibre } from "../interfaces/JornadaDaf.ts";
 import type {
   ConductorPlanificado,
   FranjaLinea,
@@ -251,6 +257,26 @@ export const trasladosDe = (
   }
   return segmentos;
 };
+
+/** «HH:MM» → «HHHMM», la notación institucional de los textos del cuadro. */
+const institucional = (hora: string): string => hora.replace(":", "H");
+
+/** Minutos en palabras: «45 min», «5 h», «5 h 30 min». */
+export const textoDuracion = (minutos: number): string => {
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (horas === 0) return `${resto} min`;
+  return resto === 0 ? `${horas} h` : `${horas} h ${resto} min`;
+};
+
+/**
+ * El texto de una hora libre que calcula el servidor (2026-10-14): «Libre 08H30 a 14H30 (útil 5 h)».
+ * Las horas extra lo dicen en palabras (regla 6): el borde discontinuo de la línea solo acompaña.
+ */
+export const textoHueco = (hueco: HuecoLibre): string =>
+  `Libre ${institucional(hueco.horaInicio)} a ${institucional(hueco.horaFin)} (útil ${textoDuracion(
+    hueco.utilMinimoMin,
+  )})${hueco.horasExtra ? " · horas extra" : ""}`;
 
 /** Ancho de la columna del nombre del conductor, en px (2026-10-08). */
 export const COLUMNA_NOMBRE_PX = 160;

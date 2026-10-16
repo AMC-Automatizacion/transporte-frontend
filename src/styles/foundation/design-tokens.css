@@ -233,3 +233,114 @@
   --app-text-peligro: color-mix(in srgb, var(--color-error) 70%, white);
   --app-text-exito: var(--color-success);
 }
+
+/*
+  INTERRUPTOR E INSIGNIA SUAVE. Añadidos el 2026-10-13 (ajustes de «Formularios del cuadro»).
+
+  El `toggle` de daisyUI apagado es un contorno casi invisible: no se sabía si había un control.
+  El interruptor apagado va RELLENO de gris (#C9D0DE en claro, el valor que fijó el negocio) con
+  la perilla blanca; encendido, el azul primario. En oscuro el gris claro deslumbraría sobre el
+  fondo, así que baja a #4A5778, que sigue distinguiéndose del panel (#0d1630 / #121f40).
+
+  La insignia suave (etiquetas de comportamiento) es azul claro con texto azul oscuro; en oscuro
+  se invierte: fondo azul profundo y texto azul claro. Mezclas del primario del tema (regla 2).
+
+    token                 claro                              oscuro
+    interruptor-apagado   #C9D0DE                            #4A5778
+    insignia-suave-bg     primary 12 % + base-100            primary 28 % + base-100
+    insignia-suave-fg     primary 35 % + base-content (7,4:1) primary 35 % + blanco (8,1:1)
+*/
+:root,
+[data-theme="light"] {
+  --app-interruptor-apagado: #c9d0de;
+  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, var(--color-base-content));
+}
+
+[data-theme="dark"] {
+  --app-interruptor-apagado: #4a5778;
+  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 28%, var(--color-base-100));
+  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, white);
+}
+
+/*
+  BARRAS DEL CAJÓN ESTÁNDAR. Añadidos el 2026-10-15 (plan «drawer-estandar», revisión 2).
+
+  La cabecera y el pie de `DrawerLateral` son AZUL CORPORATIVO, iguales en claro y en oscuro (E4):
+  el cuerpo sigue al tema, las barras no. El azul es el `secondary` del tema (#20347d, E1). Los
+  textos son claros con contraste AA sobre ese azul (WCAG 2.x, fórmula de luminancia relativa):
+
+    token                      valor     sobre #20347d   uso
+    cajon-texto                #ffffff   11,4 : 1        título, botones, check
+    cajon-texto-suave          #c9d2ec    7,5 : 1        subtítulo, «Sin cambios», «N campos…»
+    cajon-estado-cambios       #fcd34d    7,9 : 1        «Cambios sin guardar»
+    cajon-estado-error         #fca5a5    6,0 : 1        «Falta: …»
+    cajon-estado-listo         #86efac    8,1 : 1        «Listo para guardar»
+    cajon-deshabilitado-*      #3a4a94 / #5b6bb5 / #a9b4da   «Guardar» apagado SIN opacidad
+                                                             (fondo / borde / texto; exento, 1.4.3)
+*/
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --app-cajon-barra: var(--color-secondary);
+  --app-cajon-texto: #ffffff;
+  --app-cajon-texto-suave: #c9d2ec;
+  --app-cajon-estado-cambios: #fcd34d;
+  --app-cajon-estado-error: #fca5a5;
+  --app-cajon-estado-listo: #86efac;
+  --app-cajon-deshabilitado-bg: #3a4a94;
+  --app-cajon-deshabilitado-borde: #5b6bb5;
+  --app-cajon-deshabilitado-texto: #a9b4da;
+}
+
+/*
+  MENSAJES ESTÁNDAR. Añadidos el 2026-10-16 (plan «mensajes-estandar», M1).
+
+  Las cuatro familias de `MensajeModal`, los avisos breves (toasts) y `AvisoEnLinea`: un FONDO
+  suave (el círculo del icono, la caja en línea) y un COLOR de la variante (icono, borde
+  izquierdo del aviso breve). En claro son los valores que fijó el negocio; en oscuro el fondo es
+  el color al 22 % sobre `base-100` y el color se aclara para seguir leyéndose sobre él.
+  El TEXTO de los mensajes nunca va en estos colores: va en `text-app-strong` / `text-app-muted`.
+
+    token                     claro      oscuro                               uso
+    msg-advertencia-bg / -fg  #fff1e6 / #e8702a   #e8702a 22 % + base-100 / #fdba8c   advertencia y peligro
+    msg-error-bg / -fg        #fdecec / #b42318   #b42318 30 % + base-100 / #fca5a5   error
+    msg-exito-bg / -fg        #ecf8f1 / #0f7b4a   #0f7b4a 30 % + base-100 / #86efac   éxito
+    msg-info-bg / -fg         #eef3ff / #2458d6   #2458d6 30 % + base-100 / #a5b8ff   información
+
+  CONTRASTE (WCAG 2.x). El color es de iconos y bordes (1.4.11 pide 3:1): sobre su fondo, en
+  claro, error 6,0, éxito 5,0, info 5,6 y advertencia 2,9 (el naranja del negocio queda justo por
+  debajo; el icono nunca va solo: lleva título y texto, regla 6). En oscuro, todos por encima de 7:1.
+
+  BOTÓN DE PELIGRO RELLENO (M2): #c2200f, y #9b1a0c al pasar. Texto blanco: 5,9 : 1 y 8,4 : 1.
+  Igual en claro y en oscuro.
+*/
+:root,
+[data-theme="light"] {
+  --app-msg-advertencia-bg: #fff1e6;
+  --app-msg-advertencia-fg: #e8702a;
+  --app-msg-error-bg: #fdecec;
+  --app-msg-error-fg: #b42318;
+  --app-msg-exito-bg: #ecf8f1;
+  --app-msg-exito-fg: #0f7b4a;
+  --app-msg-info-bg: #eef3ff;
+  --app-msg-info-fg: #2458d6;
+}
+
+[data-theme="dark"] {
+  --app-msg-advertencia-bg: color-mix(in srgb, #e8702a 22%, var(--color-base-100));
+  --app-msg-advertencia-fg: #fdba8c;
+  --app-msg-error-bg: color-mix(in srgb, #b42318 30%, var(--color-base-100));
+  --app-msg-error-fg: #fca5a5;
+  --app-msg-exito-bg: color-mix(in srgb, #0f7b4a 30%, var(--color-base-100));
+  --app-msg-exito-fg: #86efac;
+  --app-msg-info-bg: color-mix(in srgb, #2458d6 30%, var(--color-base-100));
+  --app-msg-info-fg: #a5b8ff;
+}
+
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --app-peligro-relleno: #c2200f;
+  --app-peligro-relleno-hover: #9b1a0c;
+}

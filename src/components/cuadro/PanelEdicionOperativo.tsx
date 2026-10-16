@@ -30,9 +30,10 @@
 import type { FC } from "react";
 import type { FormikHelpers } from "formik";
 
-import FormularioOperativo, {
+import FormOperativo, {
   type EstadoEnvio,
-} from "./FormularioOperativo.tsx";
+  type ExtrasDelEnvio,
+} from "./FormOperativo.tsx";
 import {
   comoValoresDeFormulario,
   type ValoresOperativo,
@@ -46,6 +47,7 @@ import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 import RosterPatrulla, { type MiembroPatrulla } from "./RosterPatrulla.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type PanelEdicionOperativoProps = {
   operativo: Operativo;
@@ -84,13 +86,15 @@ export type PanelEdicionOperativoProps = {
     codigoTramite: string | null,
   ) => void;
   avisoPersonal: string | null;
+  /** A quién se refiere `avisoPersonal`, si el servidor lo nombró (R2): el motivo va bajo su horario. */
+  idPersonaRechazada?: number | null;
   /** Que la asignación se guardó. Ver `SelectorPersonal.confirmacion`. */
   confirmacionPersonal?: string | null;
 
   bloqueado: boolean;
   /**
    * PER-06. El departamento que **aporta** al formulario compartido ve todo en lectura
-   * menos el personal. Ver la nota de `FormularioOperativo`.
+   * menos el personal. Ver la nota de `FormOperativo`.
    */
   soloPersonal?: boolean;
   /**
@@ -112,8 +116,8 @@ export type PanelEdicionOperativoProps = {
   onGuardar: (
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
+    extras?: ExtrasDelEnvio,
   ) => void | Promise<void>;
-  onCancelar: () => void;
   /**
    * ¿El personal se guarda al instante? (2026-10-01). Por omisión true (conducta de P-02 hasta hoy y
    * del aporte). En la edición DIFERIDA del operativo propio la página lo pasa false: el personal se
@@ -144,6 +148,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   puedeEditarPersona = () => true,
   onCambiarTramitePersona,
   avisoPersonal,
+  idPersonaRechazada = null,
   confirmacionPersonal = null,
   bloqueado,
   soloPersonal = false,
@@ -154,7 +159,6 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   onAgregarMiembroPatrulla,
   guardando,
   onGuardar,
-  onCancelar,
   personalInmediato = true,
   idForm,
   onEstadoEnvio,
@@ -208,7 +212,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           el dato viajaba en cada respuesta y se tiraba. Quien armaba la patrulla no tenía
           forma de saber que le faltaba un área hasta que la Dirección no podía cerrar.
 
-          NO ES UN ERROR, ES UN AVISO, y por eso `alert-warning` y no `alert-error`: la
+          NO ES UN ERROR, ES UN AVISO, y por eso `advertencia` y no `error`: la
           composición incompleta es lo normal mientras se está componiendo. Lo que sí
           impide cerrar la jornada es que el departamento que aporta no haya puesto a
           nadie, y de eso avisa el cierre con su propio mensaje.
@@ -216,11 +220,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
         */}
         {operativo.composicion.esPatrulla &&
           !operativo.composicion.completa && (
-            <div
-              className="alert alert-warning"
-              role="status"
-            >
-              <span>
+            <AvisoEnLinea variante="advertencia">
                 Falta personal de{" "}
                 {operativo.composicion.areasPendientes.length === 1
                   ? "el área"
@@ -232,8 +232,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
                 </strong>
                 . La patrulla se compone con una persona de cada área que admite el
                 formulario.
-              </span>
-            </div>
+              </AvisoEnLinea>
           )}
 
         {/*
@@ -252,7 +251,8 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           />
         )}
 
-        <FormularioOperativo
+        <FormOperativo
+          modo="edicion"
           formularioCodigo={operativo.formulario.codigo}
           catalogos={catalogos}
           puntos={puntos}
@@ -271,12 +271,11 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           // Form 8 por lote: el trámite de una copia se aplica a todas las de esa persona.
           tramitePorLote={personalBloqueado && operativo.grupoRegistro !== null}
           avisoPersonal={avisoPersonal}
+          idPersonaRechazada={idPersonaRechazada}
           confirmacionPersonal={confirmacionPersonal}
           // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.
           observacionesExistentes={operativo.observaciones}
           valoresIniciales={comoValoresDeFormulario(operativo)}
-          textoAccion="Guardar cambios"
-          onCancelar={onCancelar}
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
           personalBloqueado={personalBloqueado}
@@ -284,15 +283,10 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           personalOculto={conRoster}
           guardando={guardando}
           onGuardar={onGuardar}
-          // Siempre en el cajón y por secciones, como el adicional (2026-10-08).
-          enCajon
-          seccionado
           // Gobierna el rótulo «Se guarda al instante» de la lista compacta. En el aporte el
           // personal es inmediato; en la edición diferida del operativo propio, false.
           personalInmediato={personalInmediato}
           idForm={idForm}
-          ocultarAcciones
-          bandejaSinTope
           onEstadoEnvio={onEstadoEnvio}
         />
     </div>

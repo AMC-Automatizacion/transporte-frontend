@@ -42,6 +42,7 @@ import {
   type ClaseReparto,
 } from "../../utils/personal.util.ts";
 import type { NivelFatiga } from "../../interfaces/Personal.ts";
+import Boton from "../common/Boton.tsx";
 import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
 
 /**
@@ -276,22 +277,14 @@ const RepartoCarga: FC<RepartoCargaProps> = ({
         {/* DERECHA: agregar/quitar (outline); los no disponibles no tienen botón. */}
         <div className="flex w-full justify-end sm:w-24 sm:shrink-0">
           {variante === "disponible" && (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm whitespace-nowrap"
-              onClick={() => onAgregar(persona.id)}
-            >
+            <Boton variante="acento" tamano="sm" onClick={() => onAgregar(persona.id)}>
               {rotuloAgregar}
-            </button>
+            </Boton>
           )}
           {variante === "agregado" && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm whitespace-nowrap text-error"
-              onClick={() => onQuitar(persona.id)}
-            >
+            <Boton variante="peligro" tamano="sm" onClick={() => onQuitar(persona.id)}>
               Quitar
-            </button>
+            </Boton>
           )}
         </div>
       </li>
