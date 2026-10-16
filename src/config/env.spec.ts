@@ -139,4 +139,15 @@ describe("apiBaseUrl no se coalesce, y es deliberado", () => {
 
     expect(env.apiBaseUrl).toBe("http://localhost:3003");
   });
+
+  /**
+   * El build del Gateway (`npm run build` en el servidor) puede no declararla: un paquete de
+   * producción nunca debe mandar las peticiones al equipo del usuario.
+   */
+  it("en un build de producción sin declarar, pide al propio origen", async () => {
+    vi.stubEnv("DEV", false);
+    const env = await cargarEnv({});
+
+    expect(env.apiBaseUrl).toBe("");
+  });
 });
