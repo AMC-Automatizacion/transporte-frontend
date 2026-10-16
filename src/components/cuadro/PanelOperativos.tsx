@@ -25,7 +25,7 @@
 
 import type { FC, ReactNode } from "react";
 
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import Paginacion from "../common/Paginacion.tsx";
 import TablaOperativos from "./TablaOperativos.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
@@ -60,8 +60,8 @@ type PanelOperativosProps = {
   pie?: ReactNode;
   /** El operativo cuya baja espera confirmación, o `null`. */
   porRetirar: Operativo | null;
-  procesando: boolean;
-  onConfirmarRetiro: () => void;
+  /** Elimina el operativo. Si falla, lanza: el error se muestra en el mismo modal. */
+  onConfirmarRetiro: () => Promise<void>;
   onCancelarRetiro: () => void;
 };
 
@@ -76,7 +76,6 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
   agruparPorFecha = false,
   pie,
   porRetirar,
-  procesando,
   onConfirmarRetiro,
   onCancelarRetiro,
 }) => {
@@ -131,19 +130,19 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
 
       {/*
         Caso 2 del plan: la confirmación nombra el operativo, no pregunta en abstracto. Siempre se
-        pide, en un modal centrado, y el botón que borra va en rojo (2026-10-13).
+        pide, en un modal centrado, y el botón que borra va en rojo (2026-10-13). Si el servidor lo
+        rechaza, el MISMO modal pasa a error (mensajes estándar, 2026-10-16).
       */}
-      <ModalConfirmacion
-        irreversible
+      <MensajeModal
         abierto={porRetirar !== null}
+        variante="peligro"
         titulo={porRetirar ? tituloDelRetiro(porRetirar) : ""}
         mensaje={MENSAJE_DEL_RETIRO}
-        textoSi="Eliminar"
-        textoNo="Cancelar"
-        peligro
-        procesando={procesando}
-        onConfirmar={onConfirmarRetiro}
-        onCancelar={onCancelarRetiro}
+        textoPrincipal="Eliminar"
+        tituloError="No se pudo eliminar"
+        onPrincipal={onConfirmarRetiro}
+        onExito={onCancelarRetiro}
+        onSecundario={onCancelarRetiro}
       />
     </>
   );

@@ -29,7 +29,7 @@ import type {
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje } from "../../../utils/mensaje.ts";
 import { franja, nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 
@@ -53,7 +53,6 @@ const NOTA_MOVILIZACION =
 const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver, onAviso }) => {
   const { totales } = resumen;
   const [emitiendo, setEmitiendo] = useState<number | "todas" | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const conHoja = resumen.conductores.filter(
     (c): c is ConductorJornada & { hojaRuta: NonNullable<ConductorJornada["hojaRuta"]> } =>
@@ -64,7 +63,6 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
 
   const emitir = async (conductorId?: number) => {
     setEmitiendo(conductorId ?? "todas");
-    setError(null);
     try {
       const respuesta = await JornadaDafService.emitir(fecha, conductorId);
       onAviso(
@@ -72,7 +70,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       );
       await onRecargar();
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron emitir las hojas de ruta" });
     } finally {
       setEmitiendo(null);
     }
@@ -83,7 +81,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       const pdf = await PlanificacionService.hojaDeRuta(fecha, vehiculoId);
       descargarArchivo(pdf, `hoja-ruta-${placa}-${fecha}.pdf`);
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo descargar la hoja de ruta" });
     }
   };
 
@@ -198,12 +196,6 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
           </div>
         ))}
       </div>
-
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
 
       {conHoja.length === 0 ? (
         <p className="py-6 text-center text-sm text-app-muted">

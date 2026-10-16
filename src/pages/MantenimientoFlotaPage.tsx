@@ -35,11 +35,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import DrawerLateral from "../components/common/DrawerLateral.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import DrawerMantenimiento, {
   type ValoresMantenimiento,
 } from "../components/flota/DrawerMantenimiento.tsx";
@@ -54,9 +54,10 @@ import type {
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { PlanificacionService } from "../services/planificacion.service.ts";
 import { TransporteService } from "../services/transporte.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { normalizar } from "../utils/texto.util.ts";
 import { ANTETITULO_DAF } from "../utils/daf.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 
 /** Cuánto dura resaltada la fila del vehículo tras guardar. */
 const MS_RESALTADO = 4000;
@@ -96,9 +97,7 @@ const MantenimientoFlotaPage = () => {
 
   const [vehiculos, setVehiculos] = useState<VehiculoDeLaFlota[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
 
   const [busqueda, setBusqueda] = useState("");
   const [zonales, setZonales] = useState<{ id: number; nombre: string }[]>([]);
@@ -126,9 +125,7 @@ const MantenimientoFlotaPage = () => {
     null,
   );
   /** El aviso breve tras guardar o eliminar, y la fila del vehículo resaltada. */
-  const [hecho, setHecho] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<number | null>(null);
-  const terminarAviso = useCallback(() => setHecho(null), []);
 
   // El resaltado se apaga solo.
   useEffect(() => {
@@ -145,9 +142,8 @@ const MantenimientoFlotaPage = () => {
       setVehiculos(filas);
       setAviso(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
       setVehiculos([]);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     } finally {
       setCargando(false);
     }
@@ -219,7 +215,7 @@ const MantenimientoFlotaPage = () => {
 
         setRegistrando(false);
         setProgramando(false);
-        setHecho(
+        toast.exito(
           `${vehiculo.placa} queda parada del ${valores.desde} al ${valores.hasta}. No se podrá asignar en esas fechas.`,
         );
         setResaltado(vehiculo.id);
@@ -250,7 +246,7 @@ const MantenimientoFlotaPage = () => {
         await cargarFlota();
         setVersion((v) => v + 1);
       } catch (fallo: unknown) {
-        setAviso({ texto: presentarError(fallo).mensaje, clase: "alert-error" });
+        void mensaje.errorDe(fallo, { titulo: "No se pudo cambiar el estado de la parada" });
       } finally {
         setGuardando(false);
       }
@@ -261,21 +257,13 @@ const MantenimientoFlotaPage = () => {
   const retirar = useCallback(async () => {
     if (!elegido || !porRetirar) return;
 
-    setGuardando(true);
-
-    try {
-      await TransporteService.retirarMantenimiento(elegido.id, porRetirar.id);
-      setPorRetirar(null);
-      setHecho(`La parada de ${elegido.placa} se eliminó.`);
-      await cargarParadas(elegido.id);
-      await cargarFlota();
-      setVersion((v) => v + 1);
-    } catch (fallo: unknown) {
-      setPorRetirar(null);
-      setAviso({ texto: presentarError(fallo).mensaje, clase: "alert-error" });
-    } finally {
-      setGuardando(false);
-    }
+    // Si el servidor lo rechaza, lanza: el error queda en el modal de la confirmación.
+    await TransporteService.retirarMantenimiento(elegido.id, porRetirar.id);
+    setPorRetirar(null);
+    toast.exito(`La parada de ${elegido.placa} se eliminó.`);
+    await cargarParadas(elegido.id);
+    await cargarFlota();
+    setVersion((v) => v + 1);
   }, [elegido, porRetirar, cargarParadas, cargarFlota]);
 
   return (
@@ -335,12 +323,17 @@ const MantenimientoFlotaPage = () => {
       <SemanaMantenimiento key={fecha} desdeInicial={fecha} version={version} />
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudo cargar la flota"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargarFlota()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
@@ -578,23 +571,20 @@ const MantenimientoFlotaPage = () => {
         }}
       />
 
-      <ModalConfirmacion
-        peligro
-        irreversible
+      <MensajeModal
         abierto={porRetirar !== null}
+        variante="peligro"
         titulo="¿Eliminar la parada?"
         mensaje={
           porRetirar
             ? `La parada del ${porRetirar.desde} al ${porRetirar.hasta} se eliminará y el vehículo volverá a ofrecerse en esas fechas.`
             : ""
         }
-        textoSi="Sí, eliminar"
-        procesando={guardando}
-        onConfirmar={() => void retirar()}
-        onCancelar={() => setPorRetirar(null)}
+        textoPrincipal="Sí, eliminar"
+        tituloError="No se pudo eliminar la parada"
+        onPrincipal={retirar}
+        onSecundario={() => setPorRetirar(null)}
       />
-
-      <AvisoEfimero key={hecho ?? ""} mensaje={hecho} onTerminar={terminarAviso} />
     </section>
   );
 };

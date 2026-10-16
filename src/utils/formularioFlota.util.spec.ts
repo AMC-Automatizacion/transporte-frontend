@@ -167,7 +167,8 @@ describe("el pie del cajón", () => {
     expect(estadoDelPie(false, ["nombre"], 1)).toEqual({ tono: "pendiente", texto: "1 campo por completar" });
     expect(estadoDelPie(false, ["nombre", "placa"], 2)).toEqual({ tono: "pendiente", texto: "2 campos por completar" });
     expect(estadoDelPie(false, ["teléfono"], 0)).toEqual({ tono: "pendiente", texto: "Por revisar: teléfono" });
-    expect(estadoDelPie(true, ["placa"], 1, true)).toEqual({ tono: "sinCambios", texto: "Sin cambios pendientes" });
+    expect(estadoDelPie(true, ["placa"], 1, true, false)).toEqual({ tono: "sinCambios", texto: "Sin cambios pendientes" });
+    expect(estadoDelPie(false, [], 0, true, true)).toEqual({ tono: "cambios", texto: "Cambios sin guardar" });
     expect(estadoDelPie(true, ["placa", "asientos"], 0)).toEqual({ tono: "error", texto: "Falta: placa, asientos" });
     expect(estadoDelPie(false, [], 0)).toEqual({ tono: "listo", texto: "Listo para guardar" });
   });

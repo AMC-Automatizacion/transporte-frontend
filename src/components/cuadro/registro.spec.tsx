@@ -532,9 +532,9 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       expect(aviso).toHaveTextContent(
         "El administrador puede cargarlos en Catálogos del cuadro.",
       );
-      // Va como aviso, con la misma composición que el rechazo del personal, y no como
+      // Va como aviso en línea (`AvisoEnLinea`, el mismo del rechazo del personal), y no como
       // pie de campo: junto a un desplegable deshabilitado pasaba desapercibido.
-      expect(aviso).toHaveClass("alert");
+      expect(aviso).toHaveAttribute("data-variante", "advertencia");
     });
   });
 

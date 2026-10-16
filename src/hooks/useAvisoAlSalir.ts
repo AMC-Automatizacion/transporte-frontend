@@ -12,8 +12,8 @@
  * muestra su propio aviso). Navegar dentro de la aplicación —el menú lateral, un enlace— no pasa
  * por él: la app monta `<BrowserRouter>`, no un router de datos, así que `useBlocker` no existe.
  * Por eso se escucha el clic en FASE DE CAPTURA sobre los enlaces internos (`<a href="/…">`) y,
- * si hay cambios, se pregunta con `window.confirm`; si la persona acepta, se repite el clic en el
- * mismo enlace dejándolo pasar, para que lo navegue su propio `<Link>` (sin depender del router:
+ * si hay cambios, se pregunta con `mensaje.confirmar` (el modal estándar, nunca `window.confirm`,
+ * 2026-10-16); si la persona acepta, se repite el clic en el mismo enlace dejándolo pasar, para que lo navegue su propio `<Link>` (sin depender del router:
  * el hook sirve también en pruebas que montan la página sola). Lo que no es un enlace —«atrás» del
  * navegador— queda fuera, y está dicho aquí para que nadie lo dé por cubierto.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -21,7 +21,9 @@
 
 import { useEffect } from "react";
 
-export const MENSAJE_SALIR = "Hay cambios sin guardar. Si sale, se perderán. ¿Salir de todos modos?";
+import { mensaje as mensajes } from "../utils/mensaje.ts";
+
+export const MENSAJE_SALIR = "Hay cambios sin guardar. Si sale de esta pantalla, se perderán.";
 
 export function useAvisoAlSalir(hayCambios: boolean, mensaje: string = MENSAJE_SALIR): void {
   useEffect(() => {
@@ -51,10 +53,19 @@ export function useAvisoAlSalir(hayCambios: boolean, mensaje: string = MENSAJE_S
 
       evento.preventDefault();
       evento.stopPropagation();
-      if (window.confirm(mensaje)) {
-        confirmado = enlace;
-        enlace.click();
-      }
+      void mensajes
+        .confirmar({
+          variante: "peligro",
+          titulo: "¿Salir sin guardar?",
+          mensaje,
+          textoPrincipal: "Salir sin guardar",
+          textoSecundario: "Seguir editando",
+        })
+        .then((salir) => {
+          if (!salir) return;
+          confirmado = enlace;
+          enlace.click();
+        });
     };
 
     window.addEventListener("beforeunload", antesDeDescargar);

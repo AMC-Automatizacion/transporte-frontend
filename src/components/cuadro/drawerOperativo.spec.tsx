@@ -28,6 +28,7 @@ import DrawerOperativo, {
   type DrawerOperativoProps,
 } from "./DrawerOperativo.tsx";
 import OrdenesServicioPage from "../../pages/OrdenesServicioPage.tsx";
+import { MemoryRouter } from "react-router-dom";
 import { DocumentoService } from "../../services/documento.service.ts";
 import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
@@ -35,6 +36,7 @@ import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Matriz } from "../../interfaces/Documento.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
+import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {
@@ -266,7 +268,7 @@ describe("el pie dice qué falta y lleva al primer error", () => {
     pintar({
       errorServidor: {
         texto: "YUNDA JESSICA ya tiene un operativo a esa hora.",
-        clase: "alert-error",
+        variante: "error",
       },
     });
 
@@ -288,6 +290,8 @@ describe("el cuerpo va por secciones y sin listas abiertas", () => {
     ]) {
       expect(within(dialogo()).getByText(seccion)).toBeInTheDocument();
     }
+    // La estructura del cajón estándar (R10): ancho, cabecera, secciones y pie.
+    expect(resumenCajon(dialogo())).toMatchSnapshot();
   });
 
   it("zonales, instituciones y tipos no nacen como listas fijas abiertas", async () => {
@@ -356,7 +360,7 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
   });
 
   it("«+ Adicional» abre el cajón sin mover la tabla, y al cerrar el foco vuelve al botón", async () => {
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     const boton = await screen.findByRole("button", { name: "Adicional" });
     expect(boton).toHaveAttribute(
@@ -466,6 +470,7 @@ describe("el modo «editar» del cajón único", () => {
     for (const seccion of ["Personal y horario", "Lugar", "Control"]) {
       expect(within(cajon).getByText(seccion)).toBeInTheDocument();
     }
+    expect(resumenCajon(cajon)).toMatchSnapshot();
   });
 
   it("con la ventana cerrada se abre en solo lectura: sin «Guardar cambios» y con «Cerrar»", () => {
@@ -506,7 +511,7 @@ describe("el modo «editar» del cajón único", () => {
 
   it("el error del servidor queda dentro del cajón, sobre el pie", () => {
     pintarEdicion({
-      errorServidor: { texto: "El servidor dijo que no.", clase: "alert-error" },
+      errorServidor: { texto: "El servidor dijo que no.", variante: "error" },
     });
     expect(
       within(cajonEdicion()).getByRole("alert"),

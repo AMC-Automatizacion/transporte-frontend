@@ -24,6 +24,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 
 import SelectorPersonal, { type PersonaAgregada } from "./SelectorPersonal.tsx";
+import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 
 /** Dos de Instrucción: la primera ya asignada, la segunda disponible y sugerida. */
@@ -295,6 +296,8 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Cuota justa")).toBeInTheDocument();
     expect(boton).toHaveAttribute("aria-expanded", "true");
+    // La estructura del cajón estándar (R10): ancho, cabecera, secciones y pie.
+    expect(resumenCajon(screen.getByRole("dialog"))).toMatchSnapshot();
   });
 
   it("al cerrar el reparto (P-01) el foco vuelve al botón «Ver reparto de carga»", async () => {

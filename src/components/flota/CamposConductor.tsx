@@ -37,6 +37,7 @@ import {
   TIPOS_LICENCIA,
   type ValoresConductor,
 } from "../../utils/formularioFlota.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Campo fijo: se lee y se copia, no se cambia. */
 const CAMPO_FIJO = "bg-base-200 text-app-strong cursor-default";
@@ -272,12 +273,7 @@ const CamposConductor: FC<CamposConductorProps> = ({
           </CampoCajon>
         </div>
         {!valores.tipoContrato && (
-          <div
-            className="alert alert-warning alert-soft py-2 text-sm"
-            role="note"
-          >
-            <span>⚠ {AVISO_SIN_CONTRATO}</span>
-          </div>
+          <AvisoEnLinea variante="advertencia">⚠ {AVISO_SIN_CONTRATO}</AvisoEnLinea>
         )}
       </SeccionDrawer>
 

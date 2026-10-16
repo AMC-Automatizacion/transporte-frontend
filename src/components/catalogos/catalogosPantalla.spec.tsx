@@ -520,7 +520,7 @@ describe("acordeón de zonales", () => {
     await waitFor(() =>
       expect(CatalogoCuadroService.desactivarZonal).toHaveBeenCalledWith("FIJOS", 2),
     );
-    expect(await screen.findByText("«Zonal Quitumbe» se desactivó.")).toBeInTheDocument();
+    expect(await screen.findByText("«Zonal Quitumbe» se desactivó")).toBeInTheDocument();
   });
 
   it("desactivar en el formulario 2 viaja por la ruta del 2", async () => {
@@ -756,7 +756,7 @@ describe("cajón de alta y edición", () => {
         nombre: "Zonal La Delicia",
       }),
     );
-    expect(await screen.findByText("Zonal «Zonal La Delicia» creada.")).toBeInTheDocument();
+    expect(await screen.findByText("Zonal «Zonal La Delicia» creada")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Nueva zonal" })).toBeNull();
   });
 
@@ -941,7 +941,7 @@ describe("cajón de alta y edición", () => {
     );
   });
 
-  it("«Agregar otro después» guarda, vacía el nombre y deja el cajón abierto", async () => {
+  it("«Agregar otro después» guarda, vacía el nombre, deja el cajón abierto y avisa", async () => {
     vi.mocked(CatalogoCuadroService.crearTipoControl).mockResolvedValue({
       id: 50,
       formularioId: 1,
@@ -965,6 +965,11 @@ describe("cajón de alta y edición", () => {
     );
     expect(screen.getByRole("dialog", { name: "Nuevo tipo de control" })).toBeInTheDocument();
     expect(within(cajon).getByLabelText(/Nombre del tipo de control/)).toHaveValue("");
+    // El aviso breve sale igual, con el cajón abierto; el pie vuelve a contar lo que falta.
+    expect(
+      await screen.findByText("Tipo de control «CONTROL DE OBRAS» agregado"),
+    ).toBeInTheDocument();
+    expect(within(cajon).getByText("1 campo por completar")).toBeInTheDocument();
   });
 
   it("editar un punto envía solo sus cambios por la ruta del formulario", async () => {
@@ -1006,7 +1011,7 @@ describe("cajón de alta y edición", () => {
         nombre: "CONTROL LIBADORES NOCTURNO",
       }),
     );
-    expect(await screen.findByText("Tipo de control actualizado.")).toBeInTheDocument();
+    expect(await screen.findByText("Tipo de control actualizado")).toBeInTheDocument();
     expect(screen.getByText("CONTROL LIBADORES").closest("tr")).toHaveAttribute(
       "data-resaltado",
       "true",

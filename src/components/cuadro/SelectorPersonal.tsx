@@ -70,7 +70,7 @@ import ComboTramiteInspeccion from "./ComboTramiteInspeccion.tsx";
 import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
 import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import Paginacion from "../common/Paginacion.tsx";
 import {
   nombreDePersona,
@@ -84,6 +84,7 @@ import {
 } from "../../utils/personal.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -1302,12 +1303,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       {/* Caso 7 del plan: el motivo del servidor se muestra tal cual, y lo capturado en
           el resto del formulario **no se pierde**. */}
       {avisoRechazo && (
-        <div
-          className="alert alert-error"
-          role="alert"
-        >
-          <span>{avisoRechazo}</span>
-        </div>
+        <AvisoEnLinea variante="error">{avisoRechazo}</AvisoEnLinea>
       )}
 
       {/*
@@ -1320,12 +1316,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         llamado «cuadro de colores» eso exige atención deliberada.
       */}
       {confirmacion && (
-        <div
-          className="alert alert-success"
-          role="status"
-        >
-          <span>{confirmacion}</span>
-        </div>
+        <AvisoEnLinea variante="exito">{confirmacion}</AvisoEnLinea>
       )}
 
       <input
@@ -1524,22 +1515,21 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         </div>
       )}
 
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={confirmandoQuitarTodos}
-        titulo="Quitar a todo el personal"
+        variante="peligro"
+        titulo={`¿Quitar a los ${retirables.length} asignados?`}
         mensaje={
           listaCompacta
-            ? `¿Quitar a los ${retirables.length} asignados? Se retiran todos del operativo. Este cambio se guarda al instante.`
-            : `¿Quitar a los ${retirables.length} asignados? Se retiran todos del operativo que está registrando.`
+            ? "Se retiran todos del operativo. Este cambio se guarda al instante."
+            : "Se retiran todos del operativo que está registrando. Puede volver a agregarlos antes de registrar."
         }
-        textoSi="Quitar todos"
-        textoNo="Cancelar"
-        onConfirmar={() => {
+        textoPrincipal="Quitar todos"
+        onPrincipal={() => {
           quitarTodos();
           setConfirmandoQuitarTodos(false);
         }}
-        onCancelar={() => setConfirmandoQuitarTodos(false)}
+        onSecundario={() => setConfirmandoQuitarTodos(false)}
       />
 
       {/*

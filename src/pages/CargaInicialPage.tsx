@@ -31,7 +31,7 @@ import type {
   TipoCargaInicial,
 } from "../interfaces/CargaInicial.ts";
 import { CargaInicialService } from "../services/cargaInicial.service.ts";
-import { presentarError } from "../utils/errorApi.util.ts";
+import { mensaje } from "../utils/mensaje.ts";
 
 const TIPOS: { valor: TipoCargaInicial; nombre: string }[] = [
   { valor: "conductores", nombre: "Conductores" },
@@ -47,6 +47,12 @@ const mesSiguiente = (): string => {
   return `${siguiente.getFullYear()}-${String(siguiente.getMonth() + 1).padStart(2, "0")}`;
 };
 
+/** Una fila omitida al aplicar, en palabras: «Fila 4: cédula repetida». */
+const textoOmitido = (omitido: ResultadoCargaInicial["omitidos"][number]): string =>
+  typeof omitido === "string"
+    ? omitido
+    : `${omitido.fila !== undefined ? `Fila ${omitido.fila}: ` : ""}${omitido.motivo}`;
+
 /** Un valor de la fila en texto: lo vacío se dice «—». */
 const texto = (valor: unknown): string =>
   valor === null || valor === undefined || valor === ""
@@ -60,9 +66,7 @@ const CargaInicialPage: FC = () => {
   const [mes, setMes] = useState<string>(mesSiguiente);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaCargaInicial | null>(null);
-  const [resultado, setResultado] = useState<ResultadoCargaInicial | null>(null);
   const [procesando, setProcesando] = useState<"previa" | "aplicar" | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const conMes = tipo === "turnos";
   const validas = previa?.filas.filter((fila) => fila.valido) ?? [];
@@ -70,8 +74,6 @@ const CargaInicialPage: FC = () => {
   /** Cambiar qué se carga, el mes o el archivo deja de valer la vista previa anterior. */
   const reiniciar = () => {
     setPrevia(null);
-    setResultado(null);
-    setError(null);
   };
 
   const previsualizar = async () => {
@@ -83,7 +85,7 @@ const CargaInicialPage: FC = () => {
         await CargaInicialService.previsualizar(tipo, archivo, conMes ? mes : undefined),
       );
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo leer el archivo" });
     } finally {
       setProcesando(null);
     }
@@ -92,14 +94,25 @@ const CargaInicialPage: FC = () => {
   const aplicar = async () => {
     if (validas.length === 0) return;
     setProcesando("aplicar");
-    setError(null);
     try {
-      setResultado(
-        await CargaInicialService.aplicar(tipo, validas, conMes ? mes : undefined),
+      const resultado = await CargaInicialService.aplicar(
+        tipo,
+        validas,
+        conMes ? mes : undefined,
       );
       setPrevia(null);
+      // Un HITO (M7): modal de éxito; las filas omitidas, con su motivo, en «Ver detalle».
+      void mensaje.exito({
+        titulo: "Carga inicial terminada",
+        mensaje: `${resultado.creados} creados · ${resultado.actualizados} actualizados · ${resultado.omitidos.length} omitidos.`,
+        detalle:
+          resultado.omitidos.length > 0
+            ? resultado.omitidos.map(textoOmitido).join("\n")
+            : undefined,
+        textoPrincipal: "Aceptar",
+      });
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo aplicar la carga" });
     } finally {
       setProcesando(null);
     }
@@ -196,32 +209,6 @@ const CargaInicialPage: FC = () => {
         </p>
         </div>
       </div>
-
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
-
-      {resultado && (
-        <div className="alert alert-success flex flex-col items-start gap-1" role="status">
-          <span>
-            Carga aplicada: {resultado.creados} creados · {resultado.actualizados}{" "}
-            actualizados · {resultado.omitidos.length} omitidos.
-          </span>
-          {resultado.omitidos.length > 0 && (
-            <ul className="text-xs">
-              {resultado.omitidos.map((omitido, indice) => (
-                <li key={indice}>
-                  {typeof omitido === "string"
-                    ? omitido
-                    : `${omitido.fila !== undefined ? `Fila ${omitido.fila}: ` : ""}${omitido.motivo}`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
 
       {previa && (
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">

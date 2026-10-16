@@ -4,8 +4,8 @@
  * Feature: Cajón lateral estándar
  * Archivo: cajonEstandar.spec.ts
  * Responsabilidad: Fallar si el cajón estándar se vuelve a fragmentar: anchos fuera de lg|md,
- *                  versalita o pie propio en un cajón, `MarcoModal` para un formulario, o el regreso
- *                  de `ModalExito` / `PieDrawer`.
+ *                  versalita o pie propio en un cajón, el regreso de `MarcoModal` (retirado el
+ *                  2026-10-16), `ModalExito` o `PieDrawer`.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-15
  *
@@ -15,11 +15,14 @@
  *
  *   · que nadie vuelva a declarar un ancho propio (p. ej. con un `as`), ni pase `antetitulo`,
  *     `marca` o `pie`, ni ponga `uppercase` en el título o el subtítulo del cajón;
- *   · que `MarcoModal` quede para las confirmaciones y decisiones cortas de D2;
- *   · que `ModalExito` y `PieDrawer` no reaparezcan: el éxito es un aviso breve (`AvisoEfimero`)
- *     y el pie lo arma `DrawerLateral`.
+ *   · que `MarcoModal` no vuelva: desde el 2026-10-16 un formulario es un cajón y una confirmación
+ *     es `MensajeModal` (mensajes estándar, M4);
+ *   · que `ModalExito` y `PieDrawer` no reaparezcan: el éxito es un aviso breve (`toast.exito`)
+ *     y el pie lo arma `DrawerLateral`;
+ *   · (revisión 2) que ningún archivo que pinta un cajón use márgenes negativos, anchos sobre el
+ *     100 % ni `w-screen`: es lo que dibujaba el rectángulo sobre la curva del pie.
  *
- * Un caso nuevo de `MarcoModal` se decide (¿es de verdad una confirmación?) y se suma a la lista.
+ * Una ventana nueva se decide: ¿es un formulario (cajón) o un mensaje (`MensajeModal`)?
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -77,15 +80,6 @@ const etiquetas = (texto: string, componente: string): string[] => {
   return encontradas;
 };
 
-/** Los únicos que siguen siendo `MarcoModal` (D2): confirmaciones y decisiones cortas. */
-const MARCO_MODAL_PERMITIDO = [
-  "components/common/ModalConfirmacion.tsx",
-  "components/personal/ModalBajaConMotivo.tsx",
-  "components/personal/ModalReactivarFicha.tsx",
-  "components/transporte/planificar/ModalCandidatos.tsx",
-  "components/transporte/planificar/PasoAsignar.tsx",
-];
-
 describe("Cajón lateral estándar", () => {
   const cajones = FUENTES.flatMap(({ ruta, texto }) =>
     etiquetas(texto, "DrawerLateral").map((etiqueta) => ({ ruta, etiqueta })),
@@ -115,19 +109,35 @@ describe("Cajón lateral estándar", () => {
     expect(fuente?.texto).not.toMatch(/className="[^"]*\buppercase\b/);
   });
 
-  it("MarcoModal solo para confirmaciones y decisiones cortas (D2)", () => {
-    const fuera = FUENTES.filter(
-      ({ ruta, texto }) =>
-        etiquetas(texto, "MarcoModal").length > 0 && !MARCO_MODAL_PERMITIDO.includes(ruta),
-    ).map(({ ruta }) => ruta);
+  it("nadie pinta un MarcoModal: formularios en cajón, mensajes en MensajeModal (M4)", () => {
+    const fuera = FUENTES.filter(({ texto }) => etiquetas(texto, "MarcoModal").length > 0).map(
+      ({ ruta }) => ruta,
+    );
     expect(fuera).toEqual([]);
   });
 
-  it("ModalExito y PieDrawer no vuelven", () => {
+  it("ningún cajón rompe la curva: sin márgenes negativos ni anchos sobre el 100 %", () => {
+    const RIESGO = /(?:^|[\s"'`{])(-m[xylrtb]?-[\w[\]./]+|w-\[1\d{2}%\]|w-screen)(?![\w-])/;
     const fuera = FUENTES.filter(
       ({ ruta, texto }) =>
-        /(^|\/)(ModalExito|PieDrawer)\.tsx$/.test(ruta) ||
-        /from\s+["'][^"']*\/(ModalExito|PieDrawer)(\.tsx)?["']/.test(texto),
+        ruta !== "components/common/DrawerLateral.tsx" && etiquetas(texto, "DrawerLateral").length > 0,
+    ).flatMap(({ ruta, texto }) =>
+      texto
+        .split("\n")
+        .map((linea, indice) => ({ linea, indice }))
+        .filter(({ linea }) => /className|clase/i.test(linea) && RIESGO.test(linea))
+        .map(({ linea, indice }) => `${ruta}:${indice + 1}: ${RIESGO.exec(linea)?.[1]}`),
+    );
+    expect(fuera).toEqual([]);
+  });
+
+  it("MarcoModal, ModalExito, PieDrawer, ModalConfirmacion, ModalReactivarFicha y ModalCandidatos no vuelven", () => {
+    const RETIRADOS =
+      "MarcoModal|ModalExito|PieDrawer|ModalConfirmacion|ModalReactivarFicha|ModalCandidatos";
+    const archivo = new RegExp(`(^|/)(${RETIRADOS})\\.tsx$`);
+    const importacion = new RegExp(`from\\s+["'][^"']*/(${RETIRADOS})(\\.tsx)?["']`);
+    const fuera = FUENTES.filter(
+      ({ ruta, texto }) => archivo.test(ruta) || importacion.test(texto),
     ).map(({ ruta }) => ruta);
     expect(fuera).toEqual([]);
   });

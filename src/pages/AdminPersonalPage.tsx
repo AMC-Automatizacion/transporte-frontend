@@ -21,7 +21,7 @@
  *     aunque 38 fueran bajas. Y es de SUS direcciones; el directorio de Auth mira toda la AMC.
  *   · 10 por página, como Mis operativos. La columna «Estado» sale de UNA consulta de ausencias de
  *     todo el maestro (antes, una por fila).
- *   · Avisos breves abajo a la derecha (`AvisoEfimero`) en lugar de `ModalExito`, y la fila
+ *   · Avisos breves abajo a la derecha (`toast`, `utils/mensaje.ts`) en lugar de `ModalExito`, y la fila
  *     recién creada o editada se resalta en verde `MS_RESALTADO` ms en su página.
  *   · Baja con su modal centrado (motivo obligatorio) y REACTIVAR también con confirmación.
  *
@@ -32,12 +32,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import ModalBajaConMotivo from "../components/personal/ModalBajaConMotivo.tsx";
-import ModalReactivarFicha from "../components/personal/ModalReactivarFicha.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import PanelAusencias, {
   type ValoresAusencia,
 } from "../components/personal/PanelAusencias.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
@@ -60,7 +60,7 @@ import type {
 } from "../interfaces/Personal.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { DatetimeUtil } from "../utils/datetime.util.ts";
 import { MS_RESALTADO, paginar } from "../utils/listadoOperativos.util.ts";
 import { ausenciaAMostrar, fechaLarga } from "../utils/ausencias.util.ts";
@@ -73,6 +73,7 @@ import {
   nombreCompleto,
   type FiltrosPersonal,
 } from "../utils/personal.util.ts";
+import { toast } from "../utils/mensaje.ts";
 
 /** Opciones del selector de estado. «Todos» es el valor vacío del filtro. */
 const OPCIONES_ESTADO = [
@@ -131,12 +132,8 @@ const AdminPersonalPage = () => {
   const [resaltadoId, setResaltadoId] = useState<number | null>(null);
 
   const [avisoAusencia, setAvisoAusencia] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   /** Aviso breve, abajo a la derecha. */
-  const [hecho, setHecho] = useState<string | null>(null);
-  const terminarAviso = useCallback(() => setHecho(null), []);
 
   /** Ausencias del maestro. Un fallo no tumba la lista: solo se pierde el distintivo. */
   const cargarAusenciasMaestro = useCallback(async () => {
@@ -164,9 +161,8 @@ const AdminPersonalPage = () => {
       setZonales(zonalesDelCatalogo);
       setAviso(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
       setPersonal([]);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     } finally {
       setCargando(false);
     }
@@ -331,7 +327,7 @@ const AdminPersonalPage = () => {
             : Promise.resolve(),
         ]);
 
-        setHecho(
+        toast.exito(
           editando
             ? `Ficha de ${nombre} actualizada.`
             : `Ficha de ${nombre} creada.`,
@@ -402,7 +398,7 @@ const AdminPersonalPage = () => {
           motivo: valores.motivo.trim() || undefined,
         });
         await refrescarAusenciasDe(enAusencias.id);
-        setHecho(
+        toast.exito(
           `Ausencia registrada: ${nombreCompleto(enAusencias)}, del ${fechaLarga(valores.desde)} al ${fechaLarga(valores.hasta)}.`,
         );
         return true;
@@ -427,7 +423,7 @@ const AdminPersonalPage = () => {
       try {
         await PersonalService.retirarAusencia(enAusencias.id, periodoId);
         await refrescarAusenciasDe(enAusencias.id);
-        setHecho("Ausencia quitada.");
+        toast.exito("Ausencia quitada.");
       } catch (fallo: unknown) {
         // 409 AUSENCIA_PASADA: una ausencia que ya terminó es historial.
         setAvisoAusencia(presentarError(fallo).mensaje);
@@ -442,22 +438,12 @@ const AdminPersonalPage = () => {
     async (datosBaja: BajaFuncionario) => {
       if (!porDarDeBaja) return;
 
-      setProcesando(true);
-      setAviso(null);
-
-      try {
-        const baja = await PersonalService.desactivar(porDarDeBaja.id, datosBaja);
-        setPorDarDeBaja(null);
-        // El servidor redacta cuántos operativos conserva la ficha. Se muestra tal cual.
-        setHecho(baja.mensaje);
-        await cargar();
-      } catch (fallo: unknown) {
-        const error = presentarError(fallo);
-        setPorDarDeBaja(null);
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
-      } finally {
-        setProcesando(false);
-      }
+      // Si el servidor la rechaza, lanza: el error queda en el modal de la baja.
+      const baja = await PersonalService.desactivar(porDarDeBaja.id, datosBaja);
+      setPorDarDeBaja(null);
+      // El servidor redacta cuántos operativos conserva la ficha. Se muestra tal cual.
+      toast.exito(baja.mensaje);
+      await cargar();
     },
     [porDarDeBaja, cargar],
   );
@@ -465,20 +451,11 @@ const AdminPersonalPage = () => {
   const reactivar = useCallback(async () => {
     if (!porReactivar) return;
     const funcionario = porReactivar;
-    setProcesando(true);
-    setAviso(null);
-    try {
-      await PersonalService.reactivar(funcionario.id);
-      setPorReactivar(null);
-      setHecho(`${nombreCompleto(funcionario)} vuelve al maestro.`);
-      await cargar();
-    } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setPorReactivar(null);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
-    } finally {
-      setProcesando(false);
-    }
+    // Si el servidor lo rechaza, lanza: el error queda en el modal de la confirmación.
+    await PersonalService.reactivar(funcionario.id);
+    setPorReactivar(null);
+    toast.exito(`${nombreCompleto(funcionario)} vuelve al maestro.`);
+    await cargar();
   }, [porReactivar, cargar]);
 
   const filtrando = hayFiltrosDePersonal(filtros);
@@ -504,12 +481,17 @@ const AdminPersonalPage = () => {
       </header>
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudo cargar el maestro"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
@@ -684,22 +666,23 @@ const AdminPersonalPage = () => {
         key={porDarDeBaja?.id ?? "baja"}
         abierto={porDarDeBaja !== null}
         funcionario={porDarDeBaja}
-        procesando={procesando}
-        onConfirmar={(baja) => void darDeBaja(baja)}
+        onConfirmar={darDeBaja}
         onCancelar={() => setPorDarDeBaja(null)}
       />
 
-      <ModalReactivarFicha
-        funcionario={porReactivar}
-        procesando={procesando}
-        onConfirmar={() => void reactivar()}
-        onCancelar={() => setPorReactivar(null)}
-      />
-
-      <AvisoEfimero
-        key={hecho ?? "sin-aviso"}
-        mensaje={hecho}
-        onTerminar={terminarAviso}
+      {/*
+        Reactivar vuelve a ofrecer a la persona en los desplegables de TODOS los formularios: un
+        clic suelto en la fila no debería bastar para eso (2026-10-08). Advertencia, no peligro.
+      */}
+      <MensajeModal
+        abierto={porReactivar !== null}
+        variante="advertencia"
+        titulo={porReactivar ? `¿Activar a ${nombreCompleto(porReactivar)}?` : ""}
+        mensaje="Volverá a aparecer para asignar a operativos, con su historial intacto."
+        textoPrincipal="Activar"
+        tituloError="No se pudo activar"
+        onPrincipal={reactivar}
+        onSecundario={() => setPorReactivar(null)}
       />
     </section>
   );

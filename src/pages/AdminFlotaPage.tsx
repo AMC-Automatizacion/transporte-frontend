@@ -25,7 +25,7 @@
  *   · Barra común: buscador, Activos | De baja | Todos (Vigentes en garajes), **arranca en
  *     Activos** —antes arrancaba en «Todos» con los dados de baja mezclados—, contador y alta.
  *   · Alta y edición en un cajón por registro (`DrawerVehiculo`, `DrawerConductor`,
- *     `DrawerGaraje`); `ModalConfirmacion` solo para confirmar la baja y el descarte.
+ *     `DrawerGaraje`); `MensajeModal` solo para confirmar la baja y el descarte.
  *   · La baja SE DESHACE («Reactivar»), y antes de confirmarla se pregunta al servidor qué
  *     pasaría (`impacto-baja`): con transporte asignado desde hoy no se ofrece —el servidor la
  *     rechazaría con 409—, y la de un vehículo nombra a los conductores que quedarán sin él (D3).
@@ -54,10 +54,10 @@ import {
 } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Insignia from "../components/common/Insignia.tsx";
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import TarjetaIndicador from "../components/common/TarjetaIndicador.tsx";
@@ -74,7 +74,7 @@ import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FlotaService } from "../services/flota.service.ts";
 import { fechaLarga } from "../utils/ausencias.util.ts";
 import { ANTETITULO_DAF } from "../utils/daf.util.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import {
   esGarajeVigente,
   filtrarConductores,
@@ -96,6 +96,7 @@ import {
   type ValoresVehiculo,
 } from "../utils/formularioFlota.util.ts";
 import { MS_RESALTADO, paginar } from "../utils/listadoOperativos.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 
 type Pestana = "vehiculos" | "conductores" | "garajes";
 
@@ -260,8 +261,7 @@ const AdminFlotaPage = () => {
   const [apertura, setApertura] = useState(0);
   const [errorCajon, setErrorCajon] = useState<string | null>(null);
   const [baja, setBaja] = useState<PorDarDeBaja | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<Resaltado>(null);
 
   /** `?conductor=<id>` se lee UNA vez: abre su ficha y la URL se limpia. */
@@ -308,8 +308,7 @@ const AdminFlotaPage = () => {
         );
       }
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     } finally {
       setCargando(false);
     }
@@ -370,8 +369,6 @@ const AdminFlotaPage = () => {
     const espera = window.setTimeout(() => setResaltado(null), MS_RESALTADO);
     return () => window.clearTimeout(espera);
   }, [resaltado]);
-
-  const terminarAviso = useCallback(() => setHecho(null), []);
   const cerrarCajon = useCallback(() => {
     setEdicion(null);
     setErrorCajon(null);
@@ -542,7 +539,7 @@ const AdminFlotaPage = () => {
     try {
       const hecha = await accion();
       if (hecha.alta) verActivos(hecha.tipo);
-      setHecho(hecha.texto);
+      toast.exito(hecha.texto);
       mostrarFila({ tipo: hecha.tipo, id: hecha.id });
       setEdicion(null);
       await cargar();
@@ -611,9 +608,9 @@ const AdminFlotaPage = () => {
 
   // ─────────────────────────── Baja y reactivación ───────────────────────────
 
-  const mostrarFallo = (fallo: unknown) => {
-    const error = presentarError(fallo);
-    setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+  /** El error de una acción (no de la carga): el mensaje estándar, con el texto del servidor. */
+  const mostrarFallo = (fallo: unknown, titulo: string) => {
+    void mensaje.errorDe(fallo, { titulo });
   };
 
   /** Antes de confirmar, qué pasaría: con transporte asignado no se ofrece la baja. */
@@ -621,7 +618,6 @@ const AdminFlotaPage = () => {
     objetivo: { tipo: "vehiculo"; registro: Vehiculo } | { tipo: "conductor"; registro: Conductor },
   ) => {
     setProcesando(true);
-    setAviso(null);
     try {
       const impacto = await FlotaService.impactoBaja(
         objetivo.tipo === "vehiculo" ? "vehiculos" : "conductores",
@@ -632,7 +628,7 @@ const AdminFlotaPage = () => {
           objetivo.tipo === "vehiculo"
             ? `El vehículo de placa ${normalizarPlaca(objetivo.registro.placa)}`
             : objetivo.registro.nombreCompleto;
-        setAviso({ texto: textoBajaBloqueada(sujeto, impacto), clase: "alert-warning" });
+        void mensaje.error({ titulo: "No se puede dar de baja", mensaje: textoBajaBloqueada(sujeto, impacto) });
         return;
       }
       setBaja(
@@ -641,54 +637,48 @@ const AdminFlotaPage = () => {
           : { tipo: "conductor", registro: objetivo.registro, impacto },
       );
     } catch (fallo: unknown) {
-      mostrarFallo(fallo);
+      mostrarFallo(fallo, "No se pudo revisar la baja");
     } finally {
       setProcesando(false);
     }
   };
 
+  /**
+   * Si el servidor la rechaza —un 409 `RECURSO_CON_ASIGNACION`: alguien asignó transporte entre el
+   * aviso y la confirmación—, lanza, y el MISMO modal pasa a error con el mensaje tal cual.
+   */
   const confirmarBaja = async () => {
     if (!baja) return;
-    setProcesando(true);
-    try {
-      if (baja.tipo === "vehiculo") {
-        const hecha = await FlotaService.desactivarVehiculo(baja.registro.id);
-        setHecho(hecha.mensaje);
-        setResaltado({ tipo: "vehiculos", id: baja.registro.id });
-      } else if (baja.tipo === "conductor") {
-        const hecha = await FlotaService.desactivarConductor(baja.registro.id);
-        setHecho(hecha.mensaje);
-        setResaltado({ tipo: "conductores", id: baja.registro.id });
-      } else {
-        const hecha = await FlotaService.darDeBajaUbicacion(baja.registro.id);
-        setHecho(`${hecha.nombre} se dio de baja: ya no se ofrece como destino de la flota.`);
-        setResaltado({ tipo: "garajes", id: baja.registro.id });
-      }
-      setBaja(null);
-      await cargar();
-    } catch (fallo: unknown) {
-      // Un 409 (alguien asignó transporte entre el aviso y la confirmación) se muestra tal cual.
-      setBaja(null);
-      mostrarFallo(fallo);
-    } finally {
-      setProcesando(false);
+    if (baja.tipo === "vehiculo") {
+      const hecha = await FlotaService.desactivarVehiculo(baja.registro.id);
+      toast.exito(hecha.mensaje);
+      setResaltado({ tipo: "vehiculos", id: baja.registro.id });
+    } else if (baja.tipo === "conductor") {
+      const hecha = await FlotaService.desactivarConductor(baja.registro.id);
+      toast.exito(hecha.mensaje);
+      setResaltado({ tipo: "conductores", id: baja.registro.id });
+    } else {
+      const hecha = await FlotaService.darDeBajaUbicacion(baja.registro.id);
+      toast.exito(`${hecha.nombre} se dio de baja: ya no se ofrece como destino de la flota.`);
+      setResaltado({ tipo: "garajes", id: baja.registro.id });
     }
+    setBaja(null);
+    await cargar();
   };
 
   const reactivar = async (tipo: Pestana, id: number, nombre: string) => {
     setProcesando(true);
-    setAviso(null);
     try {
       if (tipo === "vehiculos") await FlotaService.reactivarVehiculo(id);
       else if (tipo === "conductores") await FlotaService.reactivarConductor(id);
       else await FlotaService.reactivarUbicacion(id);
-      setHecho(
+      toast.exito(
         tipo === "garajes" ? `${nombre} vuelve a estar vigente.` : `${nombre} quedó reactivado.`,
       );
       mostrarFila({ tipo, id });
       await cargar();
     } catch (fallo: unknown) {
-      mostrarFallo(fallo);
+      mostrarFallo(fallo, "No se pudo reactivar");
     } finally {
       setProcesando(false);
     }
@@ -785,12 +775,17 @@ const AdminFlotaPage = () => {
       </div>
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudo cargar la flota"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <section
@@ -973,22 +968,15 @@ const AdminFlotaPage = () => {
         />
       )}
 
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={baja !== null}
+        variante="peligro"
         titulo={baja ? `¿Dar de baja ${nombreDe(baja)}?` : ""}
         mensaje={baja ? mensajeBaja(baja) : ""}
-        textoSi="Sí, dar de baja"
-        textoNo="Cancelar"
-        procesando={procesando}
-        onConfirmar={() => void confirmarBaja()}
-        onCancelar={() => setBaja(null)}
-      />
-
-      <AvisoEfimero
-        key={hecho ?? "sin-aviso"}
-        mensaje={hecho}
-        onTerminar={terminarAviso}
+        textoPrincipal="Sí, dar de baja"
+        tituloError="No se pudo dar de baja"
+        onPrincipal={confirmarBaja}
+        onSecundario={() => setBaja(null)}
       />
     </section>
   );

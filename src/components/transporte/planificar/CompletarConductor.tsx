@@ -25,6 +25,7 @@ import {
   cambiosDeConductor,
   type ValoresConductor,
 } from "../../../utils/formularioFlota.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type CompletarConductorProps = {
   conductorId: number;
@@ -93,12 +94,7 @@ const CompletarConductor: FC<CompletarConductorProps> = ({
         onCerrar={onCerrar}
       >
         {error ? (
-          <div
-            className="alert alert-error"
-            role="alert"
-          >
-            <span>{error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
         ) : (
           <p
             className="text-sm text-app-muted"

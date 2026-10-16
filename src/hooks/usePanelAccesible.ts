@@ -10,12 +10,12 @@
  * Fecha: 2026-09-30
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * SE EXTRAJO DE `MarcoModal` PARA QUE EL DRAWER NO LA DUPLIQUE.
+ * SE EXTRAJO DEL MODAL CENTRADO PARA QUE EL DRAWER NO LA DUPLIQUE.
  *
- * `MarcoModal` (modal centrado) y `DrawerLateral` (cajón derecho) comparten exactamente el mismo
- * comportamiento accesible; lo que cambia es la POSICIÓN de la tarjeta, no cómo atrapa el foco ni
- * cómo bloquea el fondo. Tener dos copias las separaría al primer arreglo. Este hook es esa única
- * copia; `MarcoModal` conserva su conducta al byte (lo fija `marcoModal.spec.tsx`).
+ * `MensajeModal` (mensaje centrado; antes `MarcoModal`, retirado el 2026-10-16) y `DrawerLateral`
+ * (cajón derecho) comparten exactamente el mismo comportamiento accesible; lo que cambia es la
+ * POSICIÓN de la tarjeta, no cómo atrapa el foco ni cómo bloquea el fondo. Tener dos copias las
+ * separaría al primer arreglo. Este hook es esa única copia.
  *
  * PILA DE CAPAS (2026-10-15, D7 del cajón estándar). Cada ventana escuchaba Escape en `document`
  * y `stopPropagation` no detiene a otro escucha del MISMO nodo: un Escape cerraba todas las capas

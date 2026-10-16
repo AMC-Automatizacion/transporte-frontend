@@ -34,7 +34,7 @@ import TarjetaPaso from "./TarjetaPaso.tsx";
 import type { Requisito, ResumenJornadaDaf } from "../../../interfaces/JornadaDaf.ts";
 import { usePermiso } from "../../../hooks/usePermiso.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje } from "../../../utils/mensaje.ts";
 import { faltaParaAbrir } from "../../../utils/planificarDia.util.ts";
 
 type PasoPrepararProps = {
@@ -67,7 +67,6 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [salen, setSalen] = useState<Set<number>>(new Set());
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // La cuenta regresiva hasta que abre la ventana se rehace cada minuto.
   const [ahora, setAhora] = useState(() => new Date());
@@ -87,12 +86,10 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
   const abrirCorreccion = () => {
     setSalen(salenPorDefecto());
     setCorrigiendo(true);
-    setError(null);
   };
 
   const confirmar = async (ids: number[]) => {
     setGuardando(true);
-    setError(null);
     try {
       await JornadaDafService.confirmarVehiculos(fecha, ids);
       setCorrigiendo(false);
@@ -101,7 +98,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
       );
       await onRecargar();
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron confirmar los vehículos" });
     } finally {
       setGuardando(false);
     }
@@ -286,12 +283,6 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
           );
         })}
       </ul>
-
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
 
       {completando !== null && (
         <CompletarConductor

@@ -485,7 +485,7 @@ describe("E21 · el aviso de borrador agrupa los faltantes por quién los comple
     );
 
     expect(
-      screen.getByText(/Este documento es un borrador/),
+      screen.getByText(/¿Descargar el borrador?/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Sí, descargar" }),
@@ -778,7 +778,7 @@ describe("P-05 abre en la jornada que se está armando", () => {
   it("pide la matriz de mañana, que es la que se acaba de consolidar", async () => {
     vi.setSystemTime(new Date(2026, 7, 21, 16, 45));
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     await vi.waitFor(() =>
       expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
@@ -795,7 +795,7 @@ describe("P-05 abre en la jornada que se está armando", () => {
     // Quito —UTC−5—, y se sumaría dos. Es la hora a la que se emiten las órdenes.
     vi.setSystemTime(new Date(2026, 7, 21, 23, 40));
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     await vi.waitFor(() =>
       expect(DocumentoService.consultarMatriz).toHaveBeenCalledWith(
@@ -891,7 +891,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     );
     vi.mocked(DocumentoService.emitirOrdenes).mockResolvedValue([]);
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     // Dos pendientes (los que tienen personal); el sin personal no es emisible.
     const boton = await screen.findByRole("button", {
@@ -923,7 +923,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
       }),
     ]);
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
     await userEvent.click(
       await screen.findByRole("button", { name: /Emitir pendientes \(1\)/ }),
     );
@@ -931,11 +931,10 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
       await screen.findByRole("button", { name: "Sí, emitir pendientes" }),
     );
 
-    expect(
-      await screen.findByText(
-        /1 hoja quedó en borrador por datos faltantes/,
-      ),
-    ).toBeInTheDocument();
+    // Emitir es un HITO (M7): modal de éxito, que dice también lo que quedó en borrador.
+    const exito = await screen.findByRole("alertdialog", { name: "Órdenes emitidas" });
+    expect(exito).toHaveTextContent(/1 hoja quedó en borrador por datos faltantes/);
+    expect(within(exito).getByRole("button", { name: "Aceptar" })).toBeInTheDocument();
   });
 
   it("fila tipo (estándar de botones): «Revisar y emitir» primario sm con su motivo y «+ Adicional» acento", async () => {
@@ -946,7 +945,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
       ),
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     const revisar = await screen.findByRole("button", { name: "Revisar y emitir" });
     expect(revisar).toHaveClass("btn", "btn-primary", "btn-sm");
@@ -970,7 +969,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
       ),
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     // La fila ya está, pero sin cierre no hay nada emisible: el botón se oculta (N=0).
     await screen.findByText("OCPMO-001-22-AGO-2026");
@@ -992,7 +991,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
         id === 2 ? Promise.reject(new Error("boom")) : Promise.resolve([]),
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(
       await screen.findByRole("button", { name: /Emitir pendientes/ }),
@@ -1000,6 +999,11 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Sí, emitir pendientes" }),
     );
+
+    // La emisión PARCIAL es una advertencia, no un error: lo emitido quedó emitido.
+    const parcial = await screen.findByRole("alertdialog", { name: "Emisión parcial" });
+    expect(parcial).toHaveTextContent("Se emitieron 1 de 2 operativos");
+    await userEvent.click(within(parcial).getByRole("button", { name: "Entendido" }));
 
     // Aparece el panel con la orden no generada del operativo que falló.
     await screen.findByText("Órdenes no generadas (1)");
@@ -1099,7 +1103,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
         Promise.resolve(id === 1 ? [orden("YUNDA JESSICA")] : []),
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("Vigentes 1/1")).toBeInTheDocument();
     expect(screen.getByText("Pendiente · 1 hoja")).toBeInTheDocument();
@@ -1117,7 +1121,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       [],
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Revisar y emitir" }),
@@ -1136,7 +1140,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       orden("YUNDA JESSICA"),
     ]);
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     // Ya emitida → el botón de la fila dice «Ver órdenes».
     await userEvent.click(
@@ -1164,7 +1168,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       orden("YUNDA JESSICA"),
     ]);
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
     await screen.findByText("Vigentes 1/1");
     const antes = vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mock
       .calls.length;
@@ -1192,7 +1196,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       (id: number) => Promise.resolve(id === 1 ? [orden("YUNDA JESSICA")] : []),
     );
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     // Se espera al estado FINAL: antes de llegar las órdenes, ambos operativos cuentan como pendientes.
     await screen.findByText("Vigentes 1/1");
@@ -1229,7 +1233,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       directorId: 14,
     });
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByText(
@@ -1249,7 +1253,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       }),
     ]);
 
-    render(<OrdenesServicioPage />);
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
     await userEvent.click(
       await screen.findByRole("button", { name: "Ver órdenes" }),
     );

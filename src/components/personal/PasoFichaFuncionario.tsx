@@ -40,6 +40,7 @@ import {
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import type { TipoContrato } from "../../interfaces/Personal.ts";
 import { NOMBRE_AREA, NOMBRE_CONTRATO } from "../../utils/personal.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /**
  * Valores de la ficha en el cajón. `area` y `tipoContrato` admiten "" = SIN elegir (no hay valor
@@ -145,12 +146,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
       )}
 
       {modo === "manual" && (
-        <div
-          className="alert alert-warning"
-          role="status"
-        >
-          <span className="text-xs">Registro sin Auth central.</span>
-        </div>
+        <AvisoEnLinea variante="advertencia">Registro sin Auth central.</AvisoEnLinea>
       )}
 
       <SeccionDrawer

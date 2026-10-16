@@ -44,6 +44,7 @@ import {
   valoresConductor,
   type ValoresConductor,
 } from "../../utils/formularioFlota.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Los campos que señala cada dato faltante, en el orden en que se enfocan. */
 const camposFaltantes = (conductor: Conductor | null): (keyof ValoresConductor)[] => {
@@ -146,19 +147,15 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
         intentado,
         pendientes,
         obligatoriosVaciosConductor(valores, esAlta),
-        sinCambios,
+        !esAlta,
+        hayCambios,
       )}
       motivoGuardar={sinCambios ? "Sin cambios" : null}
       guardarPendiente={pendientes.length > 0}
       errorServidor={errorServidor}
     >
       {conductor?.activo && textoFaltantes(conductor.faltantes) && (
-        <div
-          className="alert alert-warning alert-soft py-2 text-sm"
-          role="note"
-        >
-          <span>⚠ {textoFaltantes(conductor.faltantes)}.</span>
-        </div>
+        <AvisoEnLinea variante="advertencia">⚠ {textoFaltantes(conductor.faltantes)}.</AvisoEnLinea>
       )}
       <CamposConductor
         idBase={idBase}

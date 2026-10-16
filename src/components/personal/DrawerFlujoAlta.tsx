@@ -42,8 +42,9 @@ import {
   type FormikProps,
 } from "formik";
 
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import Boton from "../common/Boton.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import DrawerLateral from "../common/DrawerLateral.tsx";
 import Stepper from "../common/Stepper.tsx";
 import PasoBuscarPersona from "./PasoBuscarPersona.tsx";
 import PasoFichaFuncionario, {
@@ -54,6 +55,7 @@ import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaFuncionario } from "../../config/validationSchemas.ts";
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import { partirNombre, type FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
+import { estadoPieDrawer } from "../../utils/estadoPieDrawer.util.ts";
 import type { PropositoDirectorio } from "./propositoDirectorio.ts";
 
 /**
@@ -324,26 +326,21 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
   const alEstado = useCallback((nuevo: EstadoFicha) => setEstado(nuevo), []);
 
   /**
-   * El resumen del pie, en palabras (regla 6): antes de intentar guardar, gris («N campos por
-   * completar»); tras intentarlo con errores, rojo («Falta: …»); completo, verde. En la edición sin
-   * cambios, «Sin cambios pendientes».
+   * El resumen del pie, en palabras (regla 6), con los estados comunes del cajón estándar: antes de
+   * intentar guardar, gris («N campos por completar»); tras intentarlo con errores, rojo («Falta:
+   * …»); el alta completa, verde; la edición con cambios, «Cambios sin guardar», y sin ellos, «Sin
+   * cambios pendientes».
    */
-  const estadoPie: EstadoPie | null =
+  const estadoPie =
     !edicion && paso === 1
       ? null
-      : edicion && !estado.sucio
-        ? { tono: "sinCambios", texto: "Sin cambios pendientes" }
-        : estado.intentado && estado.conError.length > 0
-          ? { tono: "error", texto: `Falta: ${estado.conError.join(", ")}` }
-          : !estado.intentado && estado.obligatoriosVacios > 0
-            ? {
-                tono: "pendiente",
-                texto:
-                  estado.obligatoriosVacios === 1
-                    ? "1 campo por completar"
-                    : `${estado.obligatoriosVacios} campos por completar`,
-              }
-            : { tono: "listo", texto: "Listo para guardar" };
+      : estadoPieDrawer({
+          esEdicion: Boolean(edicion),
+          hayCambios: estado.sucio,
+          intentado: estado.intentado,
+          faltan: estado.conError,
+          porCompletar: estado.intentado ? 0 : estado.obligatoriosVacios,
+        });
 
   const enPaso1 = !edicion && paso === 1;
 
@@ -370,24 +367,18 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
           onEstado={alEstado}
         />
         {aviso && (
-          <div
-            className="alert alert-error"
-            role="alert"
-          >
-            <div className="flex flex-col gap-1">
-              <span>{aviso.texto}</span>
-              {aviso.manual && (
-                <Boton
-                  variante="enlace"
-                  tamano="sm"
-                  className="self-start"
-                  onClick={registroManual}
-                >
+          <AvisoEnLinea
+            variante="error"
+            accion={
+              aviso.manual && (
+                <Boton variante="enlace" tamano="sm" onClick={registroManual}>
                   Registro manual
                 </Boton>
-              )}
-            </div>
-          </div>
+              )
+            }
+          >
+            {aviso.texto}
+          </AvisoEnLinea>
         )}
         <PasoFichaFuncionario
           modo={edicion ? "edicion" : modo}

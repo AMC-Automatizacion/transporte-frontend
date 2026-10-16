@@ -29,7 +29,7 @@ import Boton from "../../common/Boton.tsx";
 import type { ResumenJornadaDaf, SugerenciaGuarda } from "../../../interfaces/JornadaDaf.ts";
 import type { GuardaFinal } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
-import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje } from "../../../utils/mensaje.ts";
 import {
   faltaActa,
   guardasCompletas,
@@ -38,6 +38,7 @@ import {
   textoUltimoOperativo,
   type GuardaEnBorrador,
 } from "../../../utils/planificarDia.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type PasoFinDelDiaProps = {
   fecha: string;
@@ -92,7 +93,6 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
     Object.fromEntries(filas.map((s) => [s.vehiculoId, borradorInicial(s)])),
   );
   const [errores, setErrores] = useState<Record<number, string>>({});
-  const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   const borradores = useMemo(
@@ -113,7 +113,6 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
 
   const confirmar = async () => {
     setGuardando(true);
-    setError(null);
     setErrores({});
     try {
       const resultado = await PlanificacionService.guardarFinDelDia(
@@ -132,7 +131,7 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
         onContinuar();
       }
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo confirmar el fin del día" });
     } finally {
       setGuardando(false);
     }
@@ -175,16 +174,9 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
       }
     >
       {soloLectura && (
-        <div className="alert alert-info" role="status">
-          <span>
+        <AvisoEnLinea variante="info">
             Modo lectura: {motivoBloqueo ?? "la ventana de asignación no está abierta"}.
-          </span>
-        </div>
-      )}
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
+          </AvisoEnLinea>
       )}
       {filas.length === 0 ? (
         <p className="py-6 text-center text-sm text-app-muted">

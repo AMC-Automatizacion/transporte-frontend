@@ -39,7 +39,7 @@ import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import Insignia from "../common/Insignia.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
 import type {
@@ -362,16 +362,16 @@ const VisorPdfMemorando: FC<VisorPdfMemorandoProps> = ({
         />
       </div>
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmando !== null}
-        titulo="Este documento es un borrador"
-        mensaje={
-          "La orden aún tiene datos sin completar y el documento sale con la marca «BORRADOR · NO VÁLIDO». ¿Continuar de todos modos?"
+        variante="advertencia"
+        titulo={
+          confirmando === "imprimir" ? "¿Imprimir el borrador?" : "¿Descargar el borrador?"
         }
-        textoSi={confirmando === "imprimir" ? "Sí, imprimir" : "Sí, descargar"}
-        textoNo="Cancelar"
-        onConfirmar={confirmarAccion}
-        onCancelar={() => setConfirmando(null)}
+        mensaje="La orden aún tiene datos sin completar y el documento sale con la marca «BORRADOR · NO VÁLIDO»."
+        textoPrincipal={confirmando === "imprimir" ? "Sí, imprimir" : "Sí, descargar"}
+        onPrincipal={confirmarAccion}
+        onSecundario={() => setConfirmando(null)}
       />
     </DrawerLateral>
   );

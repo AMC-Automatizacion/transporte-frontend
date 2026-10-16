@@ -18,6 +18,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import MantenimientoFlotaPage from "../../pages/MantenimientoFlotaPage.tsx";
+import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 
 vi.mock("../../services/transporte.service.ts", () => ({
   TransporteService: {
@@ -154,5 +155,7 @@ describe("Cajón estándar · Paradas → Registrar parada", () => {
 
     expect(within(modal).queryByRole("button", { name: "Guardar" })).toBeNull();
     expect(within(modal).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+    // La estructura del cajón estándar (R10): ancho, cabecera, secciones y pie.
+    expect(resumenCajon(modal)).toMatchSnapshot();
   });
 });

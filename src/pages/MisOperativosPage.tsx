@@ -30,6 +30,7 @@ import type { FormikHelpers } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import Boton from "../components/common/Boton.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
@@ -41,7 +42,6 @@ import {
   codigoDeTramite,
   hayCambiosDePersonal,
 } from "../utils/edicionOperativo.util.ts";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import type { MiembroPatrulla } from "../components/cuadro/RosterPatrulla.tsx";
 import PanelOperativos from "../components/cuadro/PanelOperativos.tsx";
 import {
@@ -67,7 +67,7 @@ import {
   motivoDeSoloLectura,
   puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { fechaDeHoy, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import {
   ATAJOS_RANGO,
@@ -84,6 +84,7 @@ import {
 } from "../utils/rangoFechas.util.ts";
 import Insignia from "../components/common/Insignia.tsx";
 import { COLUMNAS_LISTADO, fechaCorta } from "../utils/listadoOperativos.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 
 /**
  * Se pide la jornada entera de una vez, y se filtra y pagina en memoria.
@@ -253,10 +254,7 @@ const MisOperativosPage = () => {
   // «Recargar datos», y conserva lo capturado (RN de bloqueo optimista). Nulo si no hay conflicto.
   const [conflictoEdicion, setConflictoEdicion] = useState<string | null>(null);
   /** Otro error del servidor al guardar la edición: dentro del cajón, sobre el pie, sin cerrarlo. */
-  const [errorEdicion, setErrorEdicion] = useState<{
-    texto: string;
-    clase: string;
-  } | null>(null);
+  const [errorEdicion, setErrorEdicion] = useState<AvisoTexto | null>(null);
   /**
    * Horario en edición, mientras se cambia en el formulario. Nulo mientras no se toque:
    * entonces manda el del operativo. Ver el efecto de candidatos.
@@ -274,15 +272,12 @@ const MisOperativosPage = () => {
   const [cargandoPersonal, setCargandoPersonal] = useState(false);
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
 
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  /** El error de CARGA del listado; los de las acciones son mensajes estándar o van en su cajón. */
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   /**
    * Aviso breve tras guardar o retirar (abajo a la derecha, desaparece solo). El retiro también
    * va por aquí desde el 2026-10-15: `ModalExito` se retiró.
    */
-  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
-  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
 
   // La ventana del rol de carga bajo el que se opera, no la del primero de la lista de
   // quien entra. Ver `useVentanaCarga`: con varios roles, el servidor respondía por el
@@ -297,7 +292,7 @@ const MisOperativosPage = () => {
   const adicional = useAdicionalOperativo({
     ventanaAbierta: ventana.puedeEscribir,
     alRegistrar: async (creado, aviso) => {
-      setAvisoBreve(aviso);
+      toast.exito(aviso);
       await cargar();
       resaltar(creado.id);
     },
@@ -471,7 +466,7 @@ const MisOperativosPage = () => {
       setTotalServidor(0);
       // Una fecha sin jornada abierta no es un fallo: es un día sin cuadro.
       if (error.estado !== 404) {
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        setAviso({ texto: error.mensaje, variante: varianteDeAviso(error.trato) });
       }
     } finally {
       if (consulta === consultaVigenteRef.current) setCargando(false);
@@ -676,7 +671,7 @@ const MisOperativosPage = () => {
           );
           if (hecho === null) return;
           // Aviso breve abajo a la derecha y la fila resaltada, como el adicional (2026-10-08).
-          setAvisoBreve("Patrulla actualizada en todos sus códigos.");
+          toast.exito("Patrulla actualizada en todos sus códigos.");
           resaltar(editando.id);
           setEditando(null);
           ayudas.resetForm();
@@ -806,7 +801,7 @@ const MisOperativosPage = () => {
         );
         if (editado === null) return;
 
-        setAvisoBreve(`Operativo ${editando.identificador} actualizado`);
+        toast.exito(`Operativo ${editando.identificador} actualizado`);
         resaltar(editando.id);
         setEditando(null);
         ayudas.resetForm();
@@ -820,7 +815,7 @@ const MisOperativosPage = () => {
           setConflictoEdicion(error.mensaje);
         } else {
           // Dentro del cajón, sobre el pie (2026-10-08): quien pulsó «Guardar» está mirando ahí.
-          setErrorEdicion({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+          setErrorEdicion({ texto: error.mensaje, variante: varianteDeAviso(error.trato) });
         }
       } finally {
         setProcesando(false);
@@ -1206,8 +1201,10 @@ const MisOperativosPage = () => {
       personalOriginalRef.current = fresco.personal;
       setConflictoEdicion(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      void mensaje.errorDe(fallo, {
+        titulo: "No se pudo recargar el operativo",
+        reintentar: () => void recargarEdicion(),
+      });
     } finally {
       setProcesando(false);
     }
@@ -1300,31 +1297,22 @@ const MisOperativosPage = () => {
   const confirmarRetiro = useCallback(async () => {
     if (!porRetirar) return;
 
-    setProcesando(true);
     setAviso(null);
 
-    try {
-      const baja = await OperativoService.retirar(
-        porRetirar.id,
-        porRetirar.version,
-      );
-      // PV-10: las dos bajas no son la misma noticia. Si la fila se conservó, quien la
-      // retiró tiene que saberlo, y por qué.
-      setAvisoBreve(
-        baja.eliminado
-          ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
-          : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
-      );
-      if (editando?.id === porRetirar.id) setEditando(null);
-      setPorRetirar(null);
-      await cargar();
-    } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
-      setPorRetirar(null);
-    } finally {
-      setProcesando(false);
+    // Si el servidor lo rechaza, la promesa falla y el MISMO modal de la confirmación lo muestra.
+    const baja = await OperativoService.retirar(porRetirar.id, porRetirar.version);
+    // PV-10: las dos bajas no son la misma noticia. Si la fila se conservó, quien la
+    // retiró tiene que saberlo, y por qué.
+    // Eliminado: éxito. Retirado sin eliminar: INFORMACIÓN (no se hizo lo que se pidió, y por qué).
+    if (baja.eliminado) {
+      toast.exito(`Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`);
+    } else {
+      toast.info(`Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`);
     }
+    if (editando?.id === porRetirar.id) setEditando(null);
+    setPorRetirar(null);
+    // La recarga va aparte: el modal ya se cerró y un fallo al releer lo dice la propia página.
+    void cargar();
   }, [porRetirar, editando, cargar]);
 
 
@@ -1479,22 +1467,25 @@ const MisOperativosPage = () => {
       )}
 
       {totalServidor > operativos.length && (
-        <div className="alert alert-warning">
-          <span>
-            {unDia ? "La jornada" : "El rango"} tiene {totalServidor} operativos y esta pantalla muestra
-            los primeros {operativos.length}. Informe al administrador: el
-            listado necesita paginarse contra el servidor.
-          </span>
-        </div>
+        <AvisoEnLinea variante="advertencia">
+          {unDia ? "La jornada" : "El rango"} tiene {totalServidor} operativos y esta pantalla muestra
+          los primeros {operativos.length}. Informe al administrador: el
+          listado necesita paginarse contra el servidor.
+        </AvisoEnLinea>
       )}
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudieron cargar los operativos"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       {/*
@@ -1583,21 +1574,22 @@ const MisOperativosPage = () => {
                 versión al día SIN cerrar el cajón.
               */}
               {conflictoEdicion && (
-                <div
-                  className="alert alert-error"
-                  role="alert"
+                <AvisoEnLinea
+                  variante="error"
+                  accion={
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      icono="actualizar"
+                      deshabilitado={procesando}
+                      onClick={() => void recargarEdicion()}
+                    >
+                      Recargar datos
+                    </Boton>
+                  }
                 >
-                  <span>{conflictoEdicion}</span>
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    icono="actualizar"
-                    deshabilitado={procesando}
-                    onClick={() => void recargarEdicion()}
-                  >
-                    Recargar datos
-                  </Boton>
-                </div>
+                  {conflictoEdicion}
+                </AvisoEnLinea>
               )}
             </>
           }
@@ -1704,8 +1696,7 @@ const MisOperativosPage = () => {
           )
         }
         porRetirar={porRetirar}
-        procesando={procesando}
-        onConfirmarRetiro={() => void confirmarRetiro()}
+        onConfirmarRetiro={confirmarRetiro}
         onCancelarRetiro={() => setPorRetirar(null)}
       />
 
@@ -1716,12 +1707,6 @@ const MisOperativosPage = () => {
 
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}
-
-      <AvisoEfimero
-        key={avisoBreve ?? ""}
-        mensaje={avisoBreve}
-        onTerminar={terminarAvisoBreve}
-      />
     </section>
   );
 };

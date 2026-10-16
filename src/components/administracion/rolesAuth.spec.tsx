@@ -256,9 +256,16 @@ describe("Roles de Auth central", () => {
       await userEvent.click(await screen.findByRole("button", { name: /^Retirar/ }));
       await userEvent.click(await screen.findByRole("button", { name: /Sí|Confirmar|Aceptar/ }));
 
+      // El aviso breve parte la frase: la primera oración es el título y el resto va debajo. El
+      // texto sigue siendo el del servidor, entero (regla 7).
       await waitFor(() =>
-        expect(screen.getByText(delServidor)).toBeInTheDocument(),
+        expect(screen.getByText("La correspondencia quedó desactivada")).toBeInTheDocument(),
       );
+      expect(
+        screen.getByText(
+          "Era la única de DIRECTOR: a partir de ahora nadie podrá entrar con ese rol desde Auth central.",
+        ),
+      ).toBeInTheDocument();
     });
   });
 });

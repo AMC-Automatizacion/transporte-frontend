@@ -57,6 +57,7 @@
 import type { FC } from "react";
 
 import type { Formulario } from "../../interfaces/Formulario.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 type SelectorFormularioProps = {
   formularios: Formulario[];
@@ -90,11 +91,9 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
 
   if (visibles.length === 0) {
     return (
-      <div className="alert alert-info">
-        <span>
+      <AvisoEnLinea variante="info">
           Su perfil no registra operativos en ningún formulario del cuadro.
-        </span>
-      </div>
+        </AvisoEnLinea>
     );
   }
 
@@ -107,12 +106,10 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
   return (
     <div className="flex flex-col gap-2">
       {sinRegistrables && (
-        <div className="alert alert-info">
-          <span>
+        <AvisoEnLinea variante="info">
             Su perfil no registra operativos, pero aporta personal a los
             formularios marcados. Púlselos para asignar a su gente.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*

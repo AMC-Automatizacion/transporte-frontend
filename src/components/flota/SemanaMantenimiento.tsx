@@ -24,6 +24,7 @@ import type { SemanaMantenimiento as Semana } from "../../interfaces/Transporte.
 import { TransporteService } from "../../services/transporte.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { sumarDias } from "../../utils/jornada.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 const NOMBRE_ESTADO = {
   PROGRAMADO: "Programado",
@@ -116,9 +117,7 @@ const SemanaMantenimiento: FC<SemanaMantenimientoProps> = ({
 
       <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-2 md:px-4">
         {actual?.error && (
-          <div className="alert alert-error" role="alert">
-            <span>{actual.error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{actual.error}</AvisoEnLinea>
         )}
         <div className="overflow-x-auto">
           <table className="table table-sm table-zebra">

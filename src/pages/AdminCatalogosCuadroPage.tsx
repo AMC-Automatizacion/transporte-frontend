@@ -24,10 +24,10 @@
  *   · ZONALES EN ACORDEÓN (`AcordeonZonales`). Las abiertas las guarda ESTA página: «Expandir /
  *     Contraer todo», la búsqueda que abre las que coinciden y que se recuerden al cambiar de
  *     pestaña o de formulario. Por omisión, abierta solo la primera.
- *   · CREAR Y EDITAR EN UN CAJÓN (`DrawerValorCatalogo`); `ModalConfirmacion` solo confirma.
+ *   · CREAR Y EDITAR EN UN CAJÓN (`DrawerValorCatalogo`); `MensajeModal` solo confirma.
  *   · «ELIMINAR» llega apagado con su motivo desde el servidor (`puedeEliminar`), y el banner que
  *     decía «los valores no se eliminan» —falso desde el 2026-09-24— pasa a una nota al pie.
- *   · Avisos breves (`AvisoEfimero`) y resaltado de lo recién guardado durante `MS_RESALTADO`.
+ *   · Avisos breves (`toast`, `utils/mensaje.ts`) y resaltado de lo recién guardado durante `MS_RESALTADO`.
  *
  * AJUSTES DEL 2026-10-13: el interruptor «Solo zonales con puntos en este formulario» (encendido
  * por omisión) con un único resumen «N zonales sin puntos en este formulario · Ver / Ocultarlas»;
@@ -62,10 +62,10 @@ import DrawerValorCatalogo, {
 import PanelAreasFormulario from "../components/catalogos/PanelAreasFormulario.tsx";
 import SelectorFormularioCabecera from "../components/catalogos/SelectorFormularioCabecera.tsx";
 import TablaValoresCatalogo from "../components/catalogos/TablaValoresCatalogo.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Iconos from "../components/common/Iconos.tsx";
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
@@ -90,8 +90,9 @@ import {
   zonalesQueCoinciden,
   type FiltroEstado,
 } from "../utils/catalogos.util.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 
 type Pestana = "puntos" | "tipos" | "instituciones";
 
@@ -164,8 +165,7 @@ const AdminCatalogosCuadroPage = () => {
   const [baja, setBaja] = useState<Pendiente | null>(null);
   const [eliminacion, setEliminacion] = useState<Pendiente | null>(null);
   const [procesando, setProcesando] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<{ tipo: TipoCatalogo; id: number } | null>(
     null,
   );
@@ -210,8 +210,7 @@ const AdminCatalogosCuadroPage = () => {
       setAbiertas((antes) => antes ?? new Set(lista.length > 0 ? [lista[0].id] : []));
     } catch (fallo: unknown) {
       if (codigoVigente.current !== codigo) return;
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     }
   }, [codigo]);
 
@@ -240,8 +239,6 @@ const AdminCatalogosCuadroPage = () => {
     () => ({ zonales, puntos, tiposControl, instituciones }),
     [zonales, puntos, tiposControl, instituciones],
   );
-
-  const terminarAviso = useCallback(() => setHecho(null), []);
 
   // ─── Formulario: cambiar, con confirmación si hay áreas sin guardar ───
   /**
@@ -386,7 +383,7 @@ const AdminCatalogosCuadroPage = () => {
           recargar();
         }
 
-        setHecho(mensaje);
+        toast.exito(mensaje);
         if (!agregarOtro) setEdicion(null);
         return true;
       } catch (fallo: unknown) {
@@ -403,56 +400,37 @@ const AdminCatalogosCuadroPage = () => {
   // ─── Desactivar, activar, eliminar ───
   const desactivar = useCallback(async () => {
     if (!baja || !codigo) return;
-    setProcesando(true);
-    setAviso(null);
-    try {
-      const resultado =
-        baja.tipo === "punto"
-          ? await CatalogoCuadroService.desactivarPunto(codigo, baja.id)
-          : baja.tipo === "tipoControl"
-            ? await CatalogoCuadroService.desactivarTipoControl(codigo, baja.id)
-            : baja.tipo === "institucion"
-              ? await CatalogoCuadroService.desactivarInstitucion(codigo, baja.id)
-              : await CatalogoCuadroService.desactivarZonal(codigo, baja.id);
-      setBaja(null);
-      // El servidor redacta cuántos operativos anteriores lo usan: se dice tal cual (regla 7).
-      setHecho(resultado.mensaje);
-      if (baja.tipo === "zonal" || baja.tipo === "punto") await cargarZonales();
-      recargar();
-    } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setBaja(null);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
-    } finally {
-      setProcesando(false);
-    }
+    // Si el servidor lo rechaza, lanza: el error queda en el modal de la confirmación.
+    const resultado =
+      baja.tipo === "punto"
+        ? await CatalogoCuadroService.desactivarPunto(codigo, baja.id)
+        : baja.tipo === "tipoControl"
+          ? await CatalogoCuadroService.desactivarTipoControl(codigo, baja.id)
+          : baja.tipo === "institucion"
+            ? await CatalogoCuadroService.desactivarInstitucion(codigo, baja.id)
+            : await CatalogoCuadroService.desactivarZonal(codigo, baja.id);
+    setBaja(null);
+    // El servidor redacta cuántos operativos anteriores lo usan: se dice tal cual (regla 7).
+    toast.exito(resultado.mensaje);
+    if (baja.tipo === "zonal" || baja.tipo === "punto") await cargarZonales();
+    recargar();
   }, [baja, codigo, recargar, cargarZonales]);
 
   const eliminar = useCallback(async () => {
     if (!eliminacion || !codigo) return;
-    setProcesando(true);
-    setAviso(null);
-    try {
-      const resultado =
-        eliminacion.tipo === "punto"
-          ? await CatalogoCuadroService.eliminarPunto(codigo, eliminacion.id)
-          : eliminacion.tipo === "tipoControl"
-            ? await CatalogoCuadroService.eliminarTipoControl(codigo, eliminacion.id)
-            : eliminacion.tipo === "institucion"
-              ? await CatalogoCuadroService.eliminarInstitucion(codigo, eliminacion.id)
-              : await CatalogoCuadroService.eliminarZonal(codigo, eliminacion.id);
-      setEliminacion(null);
-      setHecho(resultado.mensaje);
-      if (eliminacion.tipo === "zonal" || eliminacion.tipo === "punto") await cargarZonales();
-      recargar();
-    } catch (fallo: unknown) {
-      // 409 CATALOGO_EN_USO: el motivo del servidor, tal cual.
-      const error = presentarError(fallo);
-      setEliminacion(null);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
-    } finally {
-      setProcesando(false);
-    }
+    // Si falla (409 CATALOGO_EN_USO), lanza: el motivo del servidor, tal cual, en el mismo modal.
+    const resultado =
+      eliminacion.tipo === "punto"
+        ? await CatalogoCuadroService.eliminarPunto(codigo, eliminacion.id)
+        : eliminacion.tipo === "tipoControl"
+          ? await CatalogoCuadroService.eliminarTipoControl(codigo, eliminacion.id)
+          : eliminacion.tipo === "institucion"
+            ? await CatalogoCuadroService.eliminarInstitucion(codigo, eliminacion.id)
+            : await CatalogoCuadroService.eliminarZonal(codigo, eliminacion.id);
+    setEliminacion(null);
+    toast.exito(resultado.mensaje);
+    if (eliminacion.tipo === "zonal" || eliminacion.tipo === "punto") await cargarZonales();
+    recargar();
   }, [eliminacion, codigo, recargar, cargarZonales]);
 
   /** Reactivar: reversible y sin destruir nada, así que no pide confirmación (PV-36). */
@@ -460,7 +438,6 @@ const AdminCatalogosCuadroPage = () => {
     async (tipo: TipoCatalogo, id: number, nombre: string) => {
       if (!codigo) return;
       setProcesando(true);
-      setAviso(null);
       try {
         if (tipo === "punto")
           await CatalogoCuadroService.actualizarPunto(codigo, id, { activo: true });
@@ -469,13 +446,12 @@ const AdminCatalogosCuadroPage = () => {
         else if (tipo === "institucion")
           await CatalogoCuadroService.actualizarInstitucion(codigo, id, { activo: true });
         else await CatalogoCuadroService.actualizarZonal(codigo, id, { activo: true });
-        setHecho(`«${nombre}» vuelve a ofrecerse al registrar operativos.`);
+        toast.exito(`«${nombre}» vuelve a ofrecerse al registrar operativos.`);
         setResaltado({ tipo, id });
         if (tipo === "zonal" || tipo === "punto") await cargarZonales();
         recargar();
       } catch (fallo: unknown) {
-        const error = presentarError(fallo);
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        void mensaje.errorDe(fallo, { titulo: `No se pudo activar «${nombre}»` });
       } finally {
         setProcesando(false);
       }
@@ -491,14 +467,12 @@ const AdminCatalogosCuadroPage = () => {
     async (areas: AreaPersonal[]) => {
       if (!formulario) return;
       setProcesando(true);
-      setAviso(null);
       try {
         await CatalogoCuadroService.reemplazarAreas(formulario.codigo, areas);
-        setHecho(`Áreas de ${formulario.numero}. ${formulario.nombre} guardadas.`);
+        toast.exito(`Áreas de ${formulario.numero}. ${formulario.nombre} guardadas.`);
         recargarFormularios();
       } catch (fallo: unknown) {
-        const error = presentarError(fallo);
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        void mensaje.errorDe(fallo, { titulo: "No se pudieron guardar las áreas" });
       } finally {
         setProcesando(false);
       }
@@ -565,21 +539,31 @@ const AdminCatalogosCuadroPage = () => {
       </header>
 
       {catalogos.error && (
-        <div
-          className={`alert ${claseDeAviso(catalogos.error.trato)}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={varianteDeAviso(catalogos.error.trato)}
+          titulo="No se pudieron cargar los catálogos"
+          accion={
+            <Boton tamano="sm" onClick={recargar}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{catalogos.error.mensaje}</span>
-        </div>
+          {catalogos.error.mensaje}
+        </AvisoEnLinea>
       )}
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudieron cargar las zonales"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargarZonales()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <PanelAreasFormulario
@@ -705,11 +689,7 @@ const AdminCatalogosCuadroPage = () => {
           ) : pestana === "puntos" ? (
             <div className="flex flex-col gap-2">
               {cuantasSinPuntos > 0 && (
-                <div
-                  className="alert alert-info alert-soft py-2 text-sm"
-                  role="status"
-                >
-                  <Iconos nombre="informacion" />
+                <AvisoEnLinea variante="info">
                   <span>
                     {textoSinPuntos(cuantasSinPuntos, soloConPuntos)}
                     {" · "}
@@ -721,7 +701,7 @@ const AdminCatalogosCuadroPage = () => {
                       {soloConPuntos ? "Ver todas" : "Ocultarlas"}
                     </Boton>
                   </span>
-                </div>
+                </AvisoEnLinea>
               )}
               <AcordeonZonales
                 zonales={zonalesListadas}
@@ -831,25 +811,25 @@ const AdminCatalogosCuadroPage = () => {
         onCerrar={cerrarDrawer}
       />
 
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={codigoPendiente !== null}
+        variante="peligro"
         titulo="¿Cambiar de formulario?"
         mensaje="Las áreas de personal tienen cambios sin guardar y se perderán."
-        textoSi="Cambiar y descartar"
-        textoNo="Seguir aquí"
-        onConfirmar={() => {
+        textoPrincipal="Cambiar y descartar"
+        textoSecundario="Seguir aquí"
+        onPrincipal={() => {
           if (codigoPendiente) cambiarFormulario(codigoPendiente);
           setCodigoPendiente(null);
           setAreasSucias(false);
         }}
-        onCancelar={() => setCodigoPendiente(null)}
+        onSecundario={() => setCodigoPendiente(null)}
       />
 
       {/* La confirmación dice qué pasa de verdad, no «¿está seguro?». */}
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={baja !== null}
+        variante="peligro"
         titulo={baja?.tipo === "zonal" ? `¿Desactivar ${baja.nombre}?` : "¿Desactivar este valor?"}
         mensaje={
           baja?.tipo === "zonal"
@@ -858,30 +838,21 @@ const AdminCatalogosCuadroPage = () => {
               ? `«${baja.nombre}» dejará de ofrecerse al registrar operativos. Los cuadros anteriores que lo usaron se siguen leyendo, y puede reactivarlo después.`
               : ""
         }
-        textoSi="Sí, desactivar"
-        textoNo="Cancelar"
-        procesando={procesando}
-        onConfirmar={() => void desactivar()}
-        onCancelar={() => setBaja(null)}
+        textoPrincipal="Sí, desactivar"
+        tituloError="No se pudo desactivar"
+        onPrincipal={desactivar}
+        onSecundario={() => setBaja(null)}
       />
 
-      <ModalConfirmacion
-        peligro
-        irreversible
+      <MensajeModal
         abierto={eliminacion !== null}
+        variante="peligro"
         titulo={eliminacion ? `¿Eliminar «${eliminacion.nombre}»?` : "¿Eliminar?"}
         mensaje="Nunca se usó en un cuadro, así que se borra definitivamente."
-        textoSi="Sí, eliminar"
-        textoNo="Cancelar"
-        procesando={procesando}
-        onConfirmar={() => void eliminar()}
-        onCancelar={() => setEliminacion(null)}
-      />
-
-      <AvisoEfimero
-        key={hecho ?? "sin-aviso"}
-        mensaje={hecho}
-        onTerminar={terminarAviso}
+        textoPrincipal="Sí, eliminar"
+        tituloError="No se pudo eliminar"
+        onPrincipal={eliminar}
+        onSecundario={() => setEliminacion(null)}
       />
     </section>
   );

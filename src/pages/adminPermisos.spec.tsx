@@ -9,7 +9,7 @@
  * Fecha: 2026-10-15
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,5 +52,20 @@ describe("Permisos por rol · «Guardar permisos»", () => {
 
     await userEvent.click(screen.getByRole("checkbox"));
     expect(guardar).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("guardar los permisos es un hito: modal de éxito con [Aceptar]", async () => {
+    vi.mocked(PermisosService.guardarPermisosDeRol).mockResolvedValue(["flota:administrar"]);
+    render(<AdminPermisosPage />);
+
+    await userEvent.selectOptions(screen.getByLabelText(/Rol/), "DAF");
+    await screen.findByText("Administrar la flota");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar permisos" }));
+
+    const exito = await screen.findByRole("alertdialog", { name: /^Permisos de .+ guardados$/ });
+    expect(exito).toHaveTextContent("El cambio rige desde la próxima petición.");
+    await userEvent.click(within(exito).getByRole("button", { name: "Aceptar" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

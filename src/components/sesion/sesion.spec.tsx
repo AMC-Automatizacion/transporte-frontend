@@ -213,19 +213,34 @@ describe("Ingreso con Auth central", () => {
       expect(screen.getByText(/No se pudo iniciar sesión/)).toBeInTheDocument();
     });
 
-    /** El mensaje del servidor se muestra tal cual: distingue casos que el funcionario resuelve distinto. */
-    it("muestra el motivo que devuelve el servidor, sin reescribirlo", async () => {
-      vi.mocked(canjearCodigo).mockRejectedValue(
-        new Error(
-          "Su usuario no está dado de alta en el Cuadro de Colores. Solicite el alta al administrador del módulo.",
-        ),
-      );
+    /**
+     * El mensaje del servidor se muestra tal cual: distingue casos que el funcionario resuelve
+     * distinto. El fallo llega como lo normaliza `httpClient`: su `message` es el de axios, en
+     * inglés, y NO debe verse (2026-10-16, mensajes estándar).
+     */
+    it("muestra el motivo que devuelve el servidor, sin reescribirlo, y no el texto de axios", async () => {
+      const fallo = Object.assign(new Error("Request failed with status code 403"), {
+        isHttpClientError: true,
+        status: 403,
+        originalError: {
+          response: {
+            data: {
+              statusCode: 403,
+              codigo: "USUARIO_NO_REGISTRADO",
+              mensaje:
+                "Su usuario no está dado de alta en el Cuadro de Colores. Solicite el alta al administrador del módulo.",
+            },
+          },
+        },
+      });
+      vi.mocked(canjearCodigo).mockRejectedValue(fallo);
 
       montar("?code=abc123");
 
       expect(
         await screen.findByText(/no está dado de alta en el Cuadro de Colores/),
       ).toBeInTheDocument();
+      expect(screen.queryByText(/Request failed/)).toBeNull();
     });
   });
   /**

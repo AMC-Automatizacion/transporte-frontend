@@ -44,6 +44,7 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 // La capa de texto hace el PDF SELECCIONABLE, como el visor de resolución. Su hoja usa estilos
 // en línea, que la CSP admite (`style-src 'unsafe-inline'`).
 import "react-pdf/dist/Page/TextLayer.css";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 // El worker vive en el propio origen (Vite lo emite como asset); sin CDN, la CSP lo admite.
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -92,7 +93,9 @@ const VisorPdf: FC<VisorPdfProps> = ({
   // Borrador del campo «ir a página»: lo que se teclea NO salta al instante; se aplica al pulsar
   // Enter o al salir del campo (blur). `null` = el campo refleja la página actual (E23).
   const [paginaEnEdicion, setPaginaEnEdicion] = useState<string | null>(null);
+  /** El fallo de pdf.js al dibujar: su texto es técnico y en inglés, así que va al detalle. */
   const [errorRender, setErrorRender] = useState<string | null>(null);
+  const [verDetalle, setVerDetalle] = useState(false);
   const [escala, setEscala] = useState(1);
   const [miniaturas, setMiniaturas] = useState(false);
   const [enPantallaCompleta, setEnPantallaCompleta] = useState(false);
@@ -318,13 +321,26 @@ const VisorPdf: FC<VisorPdfProps> = ({
     // La capa visible cambia sus nodos al intercambiar: se vuelve a observar la nueva.
   }, [paginas, capaVisible]);
 
-  const problema = error ?? errorRender;
+  if (error) {
+    return <AvisoEnLinea variante="error">{error}</AvisoEnLinea>;
+  }
 
-  if (problema) {
+  if (errorRender) {
     return (
-      <div className="alert alert-error" role="alert">
-        <span className="text-xs">{problema}</span>
-      </div>
+      <AvisoEnLinea
+        variante="error"
+        titulo="No se pudo mostrar el PDF"
+        accion={
+          <Boton variante="enlace" tamano="sm" onClick={() => setVerDetalle((antes) => !antes)}>
+            {verDetalle ? "Ocultar detalle" : "Ver detalle"}
+          </Boton>
+        }
+      >
+        <span className="flex flex-col gap-1">
+          <span>Intente descargarlo; si persiste, avise al administrador.</span>
+          {verDetalle && <span className="font-mono text-xs">{errorRender}</span>}
+        </span>
+      </AvisoEnLinea>
     );
   }
 
@@ -564,9 +580,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
                     }
                     error={
                       visible ? (
-                        <div className="alert alert-error" role="alert">
-                          <span className="text-xs">No se pudo mostrar el PDF.</span>
-                        </div>
+                        <AvisoEnLinea variante="error">No se pudo mostrar el PDF.</AvisoEnLinea>
                       ) : null
                     }
                   >

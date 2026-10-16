@@ -101,7 +101,9 @@ export const presentarError = (error: unknown): ErrorPresentado => {
     campos: camposImplicados(cuerpo),
   };
 
-  if (estado === 400) {
+  // 422 (2026-10-16, mensajes estándar): datos que el servidor no puede procesar. Es un error de
+  // la captura, no del servidor: su texto se conserva, como el del 400.
+  if (estado === 400 || estado === 422) {
     return { ...base, trato: "campo", bloquea: false, conservaCaptura: true };
   }
 
@@ -135,21 +137,39 @@ export const presentarError = (error: unknown): ErrorPresentado => {
   };
 };
 
-/** Clase de aviso según el trato. Todas están inventariadas en FASE5 §2.2. */
-export const claseDeAviso = (trato: TratoDeError): string => {
-  const clases: Record<TratoDeError, string> = {
-    campo: "alert-warning",
-    permiso: "alert-warning",
-    conflicto: "alert-error",
-    ventana: "alert-info",
-    generico: "alert-error",
+/** Las cuatro familias de un aviso en línea (`AvisoEnLinea`): las de los mensajes estándar. */
+export type VarianteAviso = "advertencia" | "error" | "exito" | "info";
+
+/** Un aviso de página o de cajón: su texto y su familia. */
+export type AvisoTexto = { texto: string; variante: VarianteAviso };
+
+/**
+ * Familia del aviso en línea según el trato (mensajes estándar, 2026-10-16). Reemplaza a la vieja
+ * `claseDeAviso`, que devolvía una clase de daisyUI.
+ *
+ * El 403 (`permiso`) es un ERROR: «no se permite» no es una advertencia de campo, y en ámbar se
+ * leía como algo que el usuario podía corregir.
+ */
+export const varianteDeAviso = (trato: TratoDeError): VarianteAviso => {
+  const variantes: Record<TratoDeError, VarianteAviso> = {
+    campo: "advertencia",
+    permiso: "error",
+    conflicto: "error",
+    ventana: "info",
+    generico: "error",
   };
 
-  return clases[trato];
+  return variantes[trato];
+};
+
+/** El fallo como aviso en línea: el texto del servidor (regla 7) y su familia. */
+export const avisoDeFallo = (fallo: unknown): AvisoTexto => {
+  const error = presentarError(fallo);
+  return { texto: error.mensaje, variante: varianteDeAviso(error.trato) };
 };
 
 /** Extrae el cuerpo del error de Axios sin recurrir a `any`. */
-const cuerpoDeError = (error: HttpClientError | undefined): ErrorApi | null => {
+export const cuerpoDeError = (error: HttpClientError | undefined): ErrorApi | null => {
   const original = error?.originalError as
     | { response?: { data?: unknown } }
     | undefined;

@@ -46,6 +46,7 @@ import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 import RosterPatrulla, { type MiembroPatrulla } from "./RosterPatrulla.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type PanelEdicionOperativoProps = {
   operativo: Operativo;
@@ -208,7 +209,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           el dato viajaba en cada respuesta y se tiraba. Quien armaba la patrulla no tenía
           forma de saber que le faltaba un área hasta que la Dirección no podía cerrar.
 
-          NO ES UN ERROR, ES UN AVISO, y por eso `alert-warning` y no `alert-error`: la
+          NO ES UN ERROR, ES UN AVISO, y por eso `advertencia` y no `error`: la
           composición incompleta es lo normal mientras se está componiendo. Lo que sí
           impide cerrar la jornada es que el departamento que aporta no haya puesto a
           nadie, y de eso avisa el cierre con su propio mensaje.
@@ -216,11 +217,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
         */}
         {operativo.composicion.esPatrulla &&
           !operativo.composicion.completa && (
-            <div
-              className="alert alert-warning"
-              role="status"
-            >
-              <span>
+            <AvisoEnLinea variante="advertencia">
                 Falta personal de{" "}
                 {operativo.composicion.areasPendientes.length === 1
                   ? "el área"
@@ -232,8 +229,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
                 </strong>
                 . La patrulla se compone con una persona de cada área que admite el
                 formulario.
-              </span>
-            </div>
+              </AvisoEnLinea>
           )}
 
         {/*

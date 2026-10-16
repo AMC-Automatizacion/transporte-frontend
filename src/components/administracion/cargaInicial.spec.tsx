@@ -90,8 +90,9 @@ describe("Carga inicial", () => {
     expect(filas.map((fila) => fila.fila)).toEqual([2]);
     expect(mes).toBeUndefined();
 
-    const estado = await screen.findByText(/Carga aplicada/);
-    expect(estado).toHaveTextContent("1 creados · 0 actualizados · 0 omitidos");
+    // Un hito: modal de éxito con los conteos.
+    const exito = await screen.findByRole("alertdialog", { name: "Carga inicial terminada" });
+    expect(exito).toHaveTextContent("1 creados · 0 actualizados · 0 omitidos");
   });
 
   it("los turnos del mes piden el mes y lo envían", async () => {

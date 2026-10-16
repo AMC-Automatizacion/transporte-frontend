@@ -1189,7 +1189,7 @@ const FormularioOperativo: FC<FormularioOperativoProps> = ({
                   llegó después y explica por qué la lista no creció.
 
                   `FASE5` §7 pide para este caso «`alert alert-error` sobre el bloque», que
-                  es exactamente lo que `avisoRechazo` pinta desde que existe.
+                  es lo que `avisoRechazo` pinta (hoy con `AvisoEnLinea` error).
                 */
                 avisoRechazo={
                   avisoPersonal ??

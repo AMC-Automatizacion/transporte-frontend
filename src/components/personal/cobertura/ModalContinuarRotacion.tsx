@@ -26,6 +26,7 @@ import type {
 } from "../../../interfaces/Cobertura.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 import { CONFIG_INSTRUCCION, type ServicioMatriz } from "./configMatriz.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalContinuarRotacionProps = {
   abierto: boolean;
@@ -121,9 +122,7 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
     >
       <SeccionDrawer titulo="Propuesta" rejilla={false}>
         {error && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
         )}
         {!error && cambios === null && (
           <p className="text-xs text-app-muted" role="status">
@@ -131,11 +130,11 @@ const ModalContinuarRotacion: FC<ModalContinuarRotacionProps> = ({
           </p>
         )}
         {cambios && (
-          <p className="alert alert-info text-xs" role="status">
+          <AvisoEnLinea variante="info">
             Se llenarán {cambios.length} celdas · {cantidadPersonas}{" "}
             {sujetoPlural} ·{" "}
             {omitidas} omitidas (ausencias)
-          </p>
+          </AvisoEnLinea>
         )}
       </SeccionDrawer>
     </DrawerLateral>

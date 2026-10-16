@@ -35,7 +35,7 @@ import { useState, type FC } from "react";
 
 import Boton from "../common/Boton.tsx";
 import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import DrawerLateral from "../common/DrawerLateral.tsx";
 import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import Stepper from "../common/Stepper.tsx";
 import PasoBuscarPersona from "../personal/PasoBuscarPersona.tsx";
@@ -45,6 +45,8 @@ import type { RolDepartamental } from "../../config/env.ts";
 import type { FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
+import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Lo que el pie envía al guardar; misma forma que consumía el modal anterior. */
 export type DatosCuenta = {
@@ -124,6 +126,8 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
     usuarioEdicion?.funcionario?.cedula ?? "",
   );
   const [activo, setActivo] = useState(usuarioEdicion ? usuarioEdicion.activo : true);
+  /** Ya se pulsó «Guardar»: desde aquí los faltantes se nombran y se marcan en rojo. */
+  const [intentado, setIntentado] = useState(false);
 
   const alternarRol = (rol: RolDepartamental) =>
     setRoles((actuales) =>
@@ -157,7 +161,19 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
   // explica el porqué antes de intentarlo (`faltan`, más abajo). En alta, además, el correo.
   const elegidosSinAcceso = roles.filter((rol) => rolesSinAcceso.includes(rol));
 
-  const guardar = () =>
+  // Lo que falta para guardar, con nombre. Antes del primer intento el pie solo lo cuenta.
+  const faltaCorreo = esAlta && correo.trim().length === 0;
+  const faltaNombre = nombre.trim().length === 0;
+  const faltaRol = roles.length === 0;
+  const faltan = [
+    faltaCorreo ? "correo" : null,
+    faltaNombre ? "nombre" : null,
+    faltaRol ? "al menos un rol" : null,
+  ].filter((uno): uno is string => uno !== null);
+
+  const guardar = () => {
+    setIntentado(true);
+    if (faltan.length > 0) return;
     onGuardar({
       correo: correo.trim(),
       nombre: nombre.trim(),
@@ -166,13 +182,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
       funcionarioCedula: cedula.trim() || null,
       activo,
     });
-
-  // Lo que falta para guardar, con nombre; el botón queda apagado con el mismo motivo.
-  const faltan = [
-    esAlta && correo.trim().length === 0 ? "correo" : null,
-    nombre.trim().length === 0 ? "nombre" : null,
-    roles.length === 0 ? "al menos un rol" : null,
-  ].filter((uno): uno is string => uno !== null);
+  };
 
   // Hay cambios: en alta, en cuanto se pasa al paso 2; en edición, si algo difiere de la cuenta.
   const hayCambios = esAlta
@@ -183,26 +193,17 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
         identificadorAd !== (usuarioEdicion.identificadorAd ?? "") ||
         cedula !== (usuarioEdicion.funcionario?.cedula ?? "") ||
         [...roles].sort().join() !== [...usuarioEdicion.roles].sort().join());
-  const sinCambios = !esAlta && !hayCambios;
   const enPaso1 = paso === 1 && esAlta;
 
-  const estadoPie: EstadoPie | null = enPaso1
+  const estadoPie = enPaso1
     ? null
-    : sinCambios
-      ? { tono: "sinCambios", texto: "Sin cambios pendientes" }
-      : faltan.length > 0
-        ? { tono: "pendiente", texto: `Falta: ${faltan.join(", ")}` }
-        : { tono: "listo", texto: "Listo para guardar" };
+    : estadoPieDrawer({ esEdicion: !esAlta, hayCambios, intentado, faltan });
 
   const motivoGuardar = enPaso1
     ? elegidaId == null
       ? "Elija a una persona del directorio."
       : null
-    : sinCambios
-      ? "Sin cambios"
-      : faltan.length > 0
-        ? `Falta: ${faltan.join(", ")}.`
-        : null;
+    : motivoSinCambios(!esAlta, hayCambios);
 
   return (
     <DrawerLateral
@@ -223,6 +224,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
       textoGuardar={enPaso1 ? "Continuar →" : esAlta ? "Crear cuenta" : "Guardar cambios"}
       estadoPie={estadoPie}
       motivoGuardar={motivoGuardar}
+      guardarPendiente={!enPaso1 && faltan.length > 0}
       errorServidor={enPaso1 ? null : aviso}
       extraPie={
         enPaso1 && (
@@ -284,6 +286,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
                 etiqueta="Correo institucional"
                 requerido
                 ancha
+                error={intentado && faltaCorreo ? "Escriba el correo institucional." : null}
               >
                 <input
                   type="email"
@@ -312,6 +315,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
               etiqueta="Nombre completo"
               requerido
               ancha
+              error={intentado && faltaNombre ? "Escriba el nombre completo." : null}
               ayuda="Es el nombre que se muestra en la barra superior. Auth no lo envía, así que se escribe aquí."
             >
               <input
@@ -349,28 +353,18 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
               ))}
             </fieldset>
 
-            {roles.length === 0 && (
-              <div
-                className="alert alert-error alert-soft py-2"
-                role="alert"
-              >
-                <span className="text-xs">
+            {intentado && faltaRol && (
+              <AvisoEnLinea variante="error">
                   Elija al menos uno. Sin ningún rol, esta persona entraría y no podría hacer nada.
-                </span>
-              </div>
+                </AvisoEnLinea>
             )}
 
             {elegidosSinAcceso.length > 0 && (
-              <div
-                className="alert alert-warning alert-soft py-2"
-                role="alert"
-              >
-                <span className="text-xs">
+              <AvisoEnLinea variante="advertencia" rol="alert">
                   {elegidosSinAcceso.map((rol) => nombreDe(rol)).join(", ")} no tiene ningún rol de
                   Transporte en Auth central. Si es el único que le asigna, esta persona no podrá
                   entrar hasta que se cree allí y se registre en Roles de Auth central.
-                </span>
-              </div>
+                </AvisoEnLinea>
             )}
           </SeccionDrawer>
 
@@ -406,16 +400,11 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
             </CampoDrawer>
 
             {desdeAuth && cedula === "" && (
-              <div
-                className="alert alert-info alert-soft py-2 md:col-span-2"
-                role="status"
-              >
-                <span className="text-xs">
+              <AvisoEnLinea variante="info" className="md:col-span-2">
                   Esta persona <strong>no tiene ficha de personal</strong> en el sistema, así que no
                   hay ninguna a la que enlazar. Puede crear la cuenta igualmente. Si debiera salir a
                   operativos, regístrela primero en «Personal y disponibilidad».
-                </span>
-              </div>
+                </AvisoEnLinea>
             )}
           </SeccionDrawer>
 

@@ -29,6 +29,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import PanelPersonalJornada from "./PanelPersonalJornada.tsx";
+import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
@@ -129,7 +130,7 @@ describe("P-13 · asignar personal lo dice", () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          "Se agregó a YUNDA JESSICA al operativo OCECU-001-02-SEP-2026.",
+          "Se agregó a YUNDA JESSICA al operativo OCECU-001-02-SEP-2026",
         ),
       ).toBeInTheDocument(),
     );
@@ -180,6 +181,8 @@ describe("P-13 · cajón estándar y reparto de carga (H7)", () => {
     expect(
       screen.getByText("Este formulario no es de su departamento: aporta personal dentro de su cupo."),
     ).toBeInTheDocument();
+    // La estructura del cajón estándar (R10): ancho, cabecera, secciones y pie.
+    expect(resumenCajon(cajon)).toMatchSnapshot();
   });
 
   it("«Ver reparto de carga» se abre dentro del mismo cajón, delante", async () => {

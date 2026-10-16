@@ -42,7 +42,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import ModalVentana from "../components/administracion/ModalVentana.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
+import Boton from "../components/common/Boton.tsx";
 import TablaParametros from "../components/administracion/TablaParametros.tsx";
 import TablaVentanas from "../components/administracion/TablaVentanas.tsx";
 import type {
@@ -51,10 +52,11 @@ import type {
   VentanaCarga,
 } from "../interfaces/Administracion.ts";
 import { AdministracionService } from "../services/administracion.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
 import { useAvisoAlSalir } from "../hooks/useAvisoAlSalir.ts";
+import { toast } from "../utils/mensaje.ts";
 
 const AdminVentanasPage = () => {
   /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
@@ -83,18 +85,14 @@ const AdminVentanasPage = () => {
   const [guardandoVentana, setGuardandoVentana] = useState(false);
   const [avisoVentana, setAvisoVentana] = useState<string | null>(null);
 
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   /**
    * La ventana o el parámetro guardado: un aviso breve que se va solo y la fila resaltada en
    * verde unos segundos (ventanas desde el 2026-10-07; parámetros desde el 2026-10-15, en lugar
    * del `ModalExito`, que se retiró).
    */
-  const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<VentanaCarga["rol"] | null>(null);
   const [parametroResaltado, setParametroResaltado] = useState<string | null>(null);
-  const terminarAviso = useCallback(() => setAvisoGuardado(null), []);
 
   useEffect(() => {
     if (!resaltado) return undefined;
@@ -122,10 +120,9 @@ const AdminVentanasPage = () => {
       setVentanas(listaVentanas);
       setAviso(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
       setParametros([]);
       setVentanas([]);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     } finally {
       setCargando(false);
     }
@@ -173,7 +170,7 @@ const AdminVentanasPage = () => {
           ),
         );
         setParametroResaltado(clave);
-        setAvisoGuardado(
+        toast.exito(
           `${clave} quedó en ${actualizado.valor}${
             actualizado.unidad ? ` ${actualizado.unidad}` : ""
           }. El cambio rige desde ahora, sin desplegar código.`,
@@ -212,7 +209,7 @@ const AdminVentanasPage = () => {
         );
         setEnEdicion(null);
         setResaltado(enEdicion.rol);
-        setAvisoGuardado(`Ventana de ${nombreDe(enEdicion.rol)} actualizada`);
+        toast.exito(`Ventana de ${nombreDe(enEdicion.rol)} actualizada`);
       } catch (fallo: unknown) {
         setAvisoVentana(presentarError(fallo).mensaje);
       } finally {
@@ -239,12 +236,17 @@ const AdminVentanasPage = () => {
       </header>
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudieron cargar las ventanas y los parámetros"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       {gestionaVentanas && (
@@ -321,12 +323,6 @@ const AdminVentanasPage = () => {
           onCancelar={() => setEnEdicion(null)}
         />
       )}
-
-      <AvisoEfimero
-        key={avisoGuardado ?? ""}
-        mensaje={avisoGuardado}
-        onTerminar={terminarAviso}
-      />
     </section>
   );
 };

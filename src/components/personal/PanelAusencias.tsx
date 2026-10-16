@@ -56,6 +56,7 @@ import {
   estadoDeAusencia,
   fechaLarga,
 } from "../../utils/ausencias.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type ValoresAusencia = {
   estado: EstadoDisponibilidad;
@@ -312,12 +313,7 @@ const PanelAusencias: FC<PanelAusenciasProps> = ({
           </div>
 
           {valido && operativos.length > 0 && (
-            <div
-              className="alert alert-warning"
-              role="status"
-            >
-              <span className="text-sm">{textoOperativos(operativos)}</span>
-            </div>
+            <AvisoEnLinea variante="advertencia">{textoOperativos(operativos)}</AvisoEnLinea>
           )}
         </form>
       </SeccionDrawer>

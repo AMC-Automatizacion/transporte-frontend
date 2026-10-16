@@ -2,7 +2,7 @@
  * App: Cuadro de Colores
  * Módulo: Transporte
  * Feature: Planificar el día (flujo guiado en 4 pasos)
- * Archivo: ModalCandidatos.tsx
+ * Archivo: DrawerCandidatos.tsx
  * Responsabilidad: Asignar, cambiar o quitar el conductor de UN operativo, eligiendo entre los
  *                  conductores sugeridos con su motivo en palabras.
  * Desarrollador: Jose Sosa
@@ -20,7 +20,13 @@
  *
  * Asignar va por `POST /transporte/tramos/asignar` (el mismo que reasigna un operativo ya cubierto);
  * quitar, por un `DELETE` por cada tramo con conductor. Propios medios y pedir priorización se
- * conservan como acciones secundarias. Es `MarcoModal`: foco atrapado, Escape y foco de vuelta.
+ * conservan como acciones secundarias, en el pie.
+ *
+ * CAJÓN ESTÁNDAR (2026-10-16, mensajes estándar). Era un `MarcoModal`; es un `DrawerLateral` `lg` en
+ * modo lectura —cada fila actúa por sí sola, no hay un «Guardar»—: «Asignación actual» y
+ * «Conductores sugeridos» en secciones, el error del servidor con sus motivos sobre el pie y
+ * «Quitar asignación» confirmado con `MensajeModal` peligro (si el servidor rechaza, el error queda
+ * en ese mismo modal). Mientras una acción corre, el cajón no se cierra.
  *
  * LA PLACA SE PUEDE CAMBIAR (sustitución de flota, 2026-10-15). Cada candidato asignable trae la
  * placa que propone el servidor; «Cambiar vehículo» pide, SOLO para ese candidato,
@@ -35,7 +41,9 @@
 import { useEffect, useState, type FC } from "react";
 
 import Boton from "../../common/Boton.tsx";
-import MarcoModal from "../../common/MarcoModal.tsx";
+import DrawerLateral from "../../common/DrawerLateral.tsx";
+import MensajeModal from "../../common/MensajeModal.tsx";
+import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import type {
   Candidato,
   EvaluacionDeVehiculos,
@@ -57,7 +65,7 @@ import {
 } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 
-type ModalCandidatosProps = {
+type DrawerCandidatosProps = {
   fecha: string;
   operativo: OperativoJornada;
   soloLectura: boolean;
@@ -80,7 +88,7 @@ const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: str
   LIBRE_INACTIVO: { texto: "De libre", distintivo: "badge-ghost", motivo: "text-app-muted" },
 };
 
-const ModalCandidatos: FC<ModalCandidatosProps> = ({
+const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   fecha,
   operativo,
   soloLectura,
@@ -102,6 +110,8 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
   >({});
   /** La placa elegida por candidato, si cambió la propuesta (`null` = sin vehículo). */
   const [elegidas, setElegidas] = useState<Record<number, number | null>>({});
+  /** «Quitar asignación» pidió confirmar. */
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -178,13 +188,15 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
       return `${candidato.nombre} queda activado (horas extra) y asignado a ${operativo.identificador}${sinPlaca(candidato)}.`;
     });
 
-  const quitar = () =>
-    void ejecutar(async () => {
-      for (const tramo of operativo.tramos.filter((t) => t.conductorId !== null)) {
-        await PlanificacionService.quitar(tramo.id);
-      }
-      return `${operativo.identificador} vuelve a quedar sin conductor.`;
-    });
+  /**
+   * Lo corre la confirmación: si el servidor rechaza, lanza y el error queda en el mismo modal. Al
+   * terminar, `onHecho` cierra el cajón con su aviso.
+   */
+  const quitar = async () => {
+    for (const tramo of operativo.tramos.filter((t) => t.conductorId !== null)) {
+      await PlanificacionService.quitar(tramo.id);
+    }
+  };
 
   const propiosMedios = () =>
     void ejecutar(async () => {
@@ -347,74 +359,78 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
   };
 
   return (
-    <MarcoModal
+    <DrawerLateral
       abierto
-      etiqueta={`${actual ? "Cambiar" : "Asignar"} conductor`}
       titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${operativo.identificador}`}
-      antetitulo={subtitulo}
-      ancho="2xl"
-      onCerrar={trabajando ? undefined : onCerrar}
-      pie={
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {actual ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-app-label">Asignado hoy a {actual.nombre}</span>
-              <Boton
-                variante="peligro"
-                tamano="lg"
-                deshabilitado={trabajando}
-                motivoDeshabilitado={bloqueo}
-                onClick={quitar}
-              >
-                Quitar asignación
-              </Boton>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <Boton
-                tamano="lg"
-                deshabilitado={trabajando}
-                motivoDeshabilitado={bloqueo}
-                onClick={propiosMedios}
-              >
-                Propios medios
-              </Boton>
-              <Boton
-                tamano="lg"
-                deshabilitado={trabajando}
-                motivoDeshabilitado={bloqueo}
-                onClick={priorizar}
-              >
-                Pedir priorización
-              </Boton>
-            </div>
-          )}
-          <Boton tamano="lg" onClick={onCerrar} deshabilitado={trabajando}>
-            Cerrar
-          </Boton>
-        </div>
+      subtitulo={subtitulo}
+      ancho="lg"
+      modo="lectura"
+      guardando={trabajando}
+      onCerrar={onCerrar}
+      errorServidor={
+        error && (
+          <div className="flex flex-col gap-1">
+            <span>{error.texto}</span>
+            {error.motivos.map((motivo) => (
+              <span key={motivo} className="text-xs">
+                ✕ {motivo}
+              </span>
+            ))}
+          </div>
+        )
+      }
+      accionesPie={
+        !actual && (
+          <>
+            <Boton
+              tamano="lg"
+              deshabilitado={trabajando}
+              motivoDeshabilitado={bloqueo}
+              onClick={propiosMedios}
+            >
+              Propios medios
+            </Boton>
+            <Boton
+              tamano="lg"
+              deshabilitado={trabajando}
+              motivoDeshabilitado={bloqueo}
+              onClick={priorizar}
+            >
+              Pedir priorización
+            </Boton>
+          </>
+        )
       }
     >
-      <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold text-app-label">
-          Conductores sugeridos (los más convenientes primero)
-        </h3>
+      {actual && (
+        <SeccionDrawer
+          titulo="Asignación actual"
+          rejilla={false}
+          accion={
+            <Boton
+              variante="peligro"
+              tamano="sm"
+              deshabilitado={trabajando}
+              motivoDeshabilitado={bloqueo}
+              onClick={() => setConfirmandoQuitar(true)}
+            >
+              Quitar asignación
+            </Boton>
+          }
+        >
+          <p className="text-sm text-app-strong">Asignado hoy a {actual.nombre}</p>
+        </SeccionDrawer>
+      )}
+
+      <SeccionDrawer
+        titulo="Conductores sugeridos"
+        descripcion="Los más convenientes primero."
+        rejilla={false}
+      >
         {cargando && (
           <p className="text-sm text-app-muted" role="status">
             Buscando conductores…
           </p>
-        )}
-        {error && (
-          <div className="alert alert-error" role="alert">
-            <div className="flex flex-col gap-1">
-              <span>{error.texto}</span>
-              {error.motivos.map((motivo) => (
-                <span key={motivo} className="text-xs">
-                  ✕ {motivo}
-                </span>
-              ))}
-            </div>
-          </div>
         )}
         {datos && datos.candidatos.length === 0 && (
           <p className="text-sm text-app-muted">No hay conductores activos para esta jornada.</p>
@@ -475,9 +491,27 @@ const ModalCandidatos: FC<ModalCandidatosProps> = ({
             ))}
           </ul>
         )}
-      </div>
-    </MarcoModal>
+      </SeccionDrawer>
+
+      {actual && (
+        <MensajeModal
+          abierto={confirmandoQuitar}
+          variante="peligro"
+          titulo={`¿Quitar la asignación de ${operativo.identificador}?`}
+          mensaje={`${actual.nombre} deja de cubrirlo y el operativo vuelve a quedar sin conductor.`}
+          textoSecundario="No quitar"
+          textoPrincipal="Sí, quitar"
+          tituloError="No se pudo quitar la asignación"
+          onPrincipal={quitar}
+          onSecundario={() => setConfirmandoQuitar(false)}
+          onExito={() => {
+            setConfirmandoQuitar(false);
+            onHecho(`${operativo.identificador} vuelve a quedar sin conductor.`);
+          }}
+        />
+      )}
+    </DrawerLateral>
   );
 };
 
-export default ModalCandidatos;
+export default DrawerCandidatos;

@@ -68,18 +68,18 @@ prueba que solo repita el marcado no aporta nada.
 src/
 ├── api/           httpClient · correlationId
 ├── components/
-│   ├── common/    Boton, AccionesFila, DrawerLateral, SeccionDrawer, CampoDrawer, Alert, Loading, ModalConfirmacion, AvisoEfimero, Paginacion…
+│   ├── common/    Boton, AccionesFila, DrawerLateral, SeccionDrawer, CampoDrawer, MensajeModal, MensajeHost, AvisoEnLinea, Loading, Paginacion…
 │   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
 │   │               SelectorTokens: elegir varios de un catálogo, con teclado
 │   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
 │   └── cuadro/    Componentes del módulo
 ├── config/        routes · navigation · env · usuariosPrueba · validationSchemas
-├── context/       UserContext · ModalContext · ThemeContext
+├── context/       UserContext · ThemeContext · FechaDafContext
 ├── hooks/         useCuadroDiario · useFormulariosPermitidos · useVentanaCarga
 ├── interfaces/    Operativo · Formulario · CuadroDiario · Personal · Transporte · Alerta
 ├── layouts/       MainLayout · LoginLayout
 ├── pages/         Las nueve pantallas
-├── providers/     AppProviders · ModalProvider · ThemeProvider
+├── providers/     AppProviders (monta el único MensajeHost) · ThemeProvider · UserProvider
 ├── pruebas/       configuracion.ts — preparación común de Vitest
 ├── services/      Un servicio por dominio
 ├── styles/        Tokens y hojas del sistema visual
@@ -95,6 +95,9 @@ src/
                    personal.util — nombres en español de los enumerados, y ausencias
                    parametro.util — rango admisible de un parámetro, y horario de ventana
                    errorApi.util — traduce el error del servidor a decisión de interfaz
+                     (`presentarError`, `varianteDeAviso`, `avisoDeFallo`)
+                   traductorErrores — el fallo a título + mensaje + detalle técnico (regla 19)
+                   mensaje — el servicio de mensajes: `mensaje.*` y `toast.*` (regla 19)
                    texto.util — comparar sin tildes ni mayúsculas. **Única copia**: estaba
                      repetida en listadoOperativos.util y personal.util
 ```
@@ -183,8 +186,9 @@ src/
 > vehículos que salen con «Confirmar/Corregir»; ficha del conductor en el mismo cajón de Flota, `CompletarConductor` → `DrawerConductor`),
 > **2 Asignar** (barra `progress`, «Asignar automáticamente» = optimizador sobre los pendientes,
 > «Opciones (n)» en `dropdown`, sugerencia de libres por SIMULACIÓN, columna «Sin conductor»,
-> línea de tiempo `linea/LineaConductores.tsx` con los avisos como chips, o tabla; diálogo
-> `ModalCandidatos` con categoría y motivo del servidor), **3 Fin del día** (garaje sugerido y
+> línea de tiempo `linea/LineaConductores.tsx` con los avisos como chips, o tabla; cajón
+> `DrawerCandidatos` con categoría y motivo del servidor —desde el 2026-10-16; era `ModalCandidatos`—, y la
+> tarea de taller en `DrawerTareaTaller`), **3 Fin del día** (garaje sugerido y
 > parqueadero con N.º de acta obligatorio) y **4 Emitir** (hojas de ruta con estado
 > Pendiente/Emitida/«cambio posterior»). **El paso no se guarda: se deriva** del resumen
 > `GET /transporte/jornada-daf/:fecha` con `derivarPaso` (`utils/planificarDia.util.ts`, espejo
@@ -192,7 +196,7 @@ src/
 > campos, destinos, P-14), los KPIs, «Por cubrir» con arrastrar y soltar, «Libres del día»,
 > «Capacidad confirmada», el modal de propuesta y «Antes de asignar». Contrato:
 > `transporte-backend/docs/CONTRATO-planificar-dia.md`.
-> **Sustitución de flota (2026-10-15).** En el diálogo de candidatos, «Cambiar vehículo» pide
+> **Sustitución de flota (2026-10-15).** En el cajón de candidatos, «Cambiar vehículo» pide
 > `POST /transporte/evaluar/vehiculos` SOLO para ese candidato y abre un desplegable con la flota del
 > día: arranca en la placa propuesta, las que darían 409 van deshabilitadas con su motivo («— en
 > taller», «— ocupada por …»), las de aviso se eligen con el aviso debajo, y «Sin vehículo» envía
@@ -298,7 +302,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 > `hover:bg-primary/5`, y botones de color **planos** (sin sombra propia). Lo que este módulo
 > **conserva por encima de instruccion**, porque es marca oficial o calidad, no se pierde:
 > **Montserrat** local (skill `diseno-sigoc`, *Nueva Imagen 2025*), la capa de acabado
-> `refinamiento.css`/`avisos-y-distintivos.css`, y los modales `MarcoModal` (theme-aware). El
+> `refinamiento.css`/`avisos-y-distintivos.css`, y los mensajes `MensajeModal` (theme-aware; `MarcoModal` se retiró el 2026-10-16). El
 > detalle vive en `docs/FASE5-diseno-interfaz.md` §2.2, que sigue siendo la fuente de verdad.
 
 1. **No se introducen clases CSS nuevas.** El inventario permitido está en
@@ -340,7 +344,11 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 6. **Ninguna información depende solo del color.** En un sistema llamado *cuadro de colores*
    esto exige atención deliberada: toda señal cromática lleva equivalente textual.
 7. **Los mensajes de error del servidor se muestran tal cual.** Están redactados para el
-   funcionario; no los reescribas ni los reemplaces por textos genéricos.
+   funcionario; no los reescribas ni los reemplaces por textos genéricos. **Desde el 2026-10-16
+   pasan por `traductorErrores`** (regla 19), que CONSERVA ese texto como mensaje y solo le pone
+   un título; los textos técnicos (estado HTTP, código, seguimiento, el `message` de axios o de
+   pdf.js) van al detalle colapsable, nunca como mensaje principal. Lo único que se sustituye es lo
+   que el servidor no redactó para nadie: un 500 sin código de negocio, un tiempo agotado, sin red.
 8. **Peticiones solo por `httpClient`.**
 
     Y una consecuencia nueva desde el 2026-08-19: **el nginx de la imagen sirve una
@@ -358,11 +366,11 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
       (regla 7) y es seguro **porque React escapa**, no por casualidad.
 9. **La DAF escribe exactamente dos campos** de un operativo: conductor y placa (RN-40). Desde el
    2026-10-08 P-03 ya no tiene un formulario del operativo: asigna por TRAMOS (`POST
-   /transporte/tramos/asignar`, conductor y vehículo) desde el diálogo de candidatos, y no hay ningún
+   /transporte/tramos/asignar`, conductor y vehículo) desde el cajón de candidatos, y no hay ningún
    control para el resto de campos. La garantía de los dos campos vive en el servidor
    (`ActualizarTransporteDto`, regla 3 de su `CLAUDE.md`), y en el frontend la vigila la prueba
    «RN-40 · la DAF solo escribe conductor y placa» de `planificar/planificarDia.spec.tsx`: el
-   diálogo no tiene ningún control de captura y el envío solo lleva identificación + conductor y
+   cajón no tiene ningún control de captura y el envío solo lleva identificación + conductor y
    vehículo. Si agregas un campo, caerá, y debe.
 10. **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
@@ -525,9 +533,10 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > tablas, bottom-sheets, `min-h-[44px]`, nuevos breakpoints y los botones sólidos
     > `btn-error`/`btn-success` (el manual prohíbe rojo/complementarios como fondo completo,
     > regla 2). **Una sola excepción, decidida el 2026-10-15 (D1 del estándar de botones):** el
-    > botón que confirma una acción IRREVERSIBLE en `ModalConfirmacion` (`peligro irreversible`:
-    > Eliminar) va relleno en rojo. Lo reversible (Desactivar, Dar de baja, Retirar) confirma con
-    > borde rojo. El borrado en una fila o un menú es `peligroTexto` (texto rojo y papelera).
+    > botón que confirma una acción IRREVERSIBLE va relleno en rojo. **Ampliada el 2026-10-16 (M2 de
+    > los mensajes estándar):** TODA confirmación destructiva (`MensajeModal` variante `peligro`:
+    > Eliminar, Desactivar, Dar de baja, Retirar, Quitar todos, Descartar) confirma en rojo relleno.
+    > El borrado en una fila o un menú es `peligroTexto` (texto rojo y papelera).
 
 17. **Un solo botón: `<Boton>` (`components/common/Boton.tsx`).** Añadida el 2026-10-15, del
     estándar único de botones. Las pantallas eligen VARIANTE y TAMAÑO; las clases de daisyUI se
@@ -544,7 +553,8 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | `exito` | borde y texto verde | volver a poner en uso (Activar, Reactivar) |
     | `peligroTexto` | sin borde, texto rojo, papelera | el borrado definitivo (mejor dentro del ⋮, siempre confirmado) |
     | `enlace` | texto azul | navegación o acciones menores (Limpiar filtros, Cambiar, Descartar) |
-    | `peligroRelleno` | relleno rojo | solo la confirmación de lo irreversible (excepción D1, regla 16) |
+    | `peligroRelleno` | relleno rojo | la acción de toda confirmación destructiva en `MensajeModal` (M2, regla 16) |
+    | `fantasma` | sin borde ni fondo | el aspa ✕ de la cabecera del cajón (blanca sobre el azul) |
 
     | Tamaño | Alto · texto | Dónde |
     |---|---|---|
@@ -552,14 +562,15 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | `md` | 36 px · 14 px | barras de herramientas, cabeceras, acciones de página |
     | `lg` | 40 px · 14 px | pie de cajones y modales |
 
-    - **En cabeceras azules** (`enBarraOscura`): `secundario` (blanco) o `primario` con borde claro.
+    - **En cabeceras azules** (`enBarraOscura`): `secundario` (blanco) o `primario` con borde claro. Dentro de
+      la cabecera y el pie del cajón no hace falta pedirlo: `BarraOscuraContexto` lo aplica solo.
     - **Apagado = `aria-disabled`, nunca `disabled`**, con `motivoDeshabilitado` en el `title`: daisyUI
       le quita el puntero a un `:disabled` y el motivo no se veía. Se ve en su variante al 50 %.
     - **Acciones de fila: `AccionesFila`** — [✎ Editar] → [acción propia] → [estado] → [⋮], como mucho
       tres visibles, columna «Acciones» a la derecha. Verbos: Desactivar/Activar (catálogos,
       formularios, personal, cuentas), Dar de baja/Reactivar (flota), Retirar (solo Roles de Auth).
-    - **Pie de cajones: el de `DrawerLateral`** (cajón estándar, 2026-10-15; `PieDrawer` se retiró) — [Cancelar] secundario lg + acción primario lg, estado
-      gris → rojo tras intentar → verde «Listo para guardar».
+    - **Pie de cajones: el de `DrawerLateral`** (cajón estándar, 2026-10-15; `PieDrawer` se retiró) — [Cancelar] secundario lg + acción primario lg, con
+      los estados de la regla 18.
     - **Tablas que se paginan en el navegador: `usePaginaLocal`** (`hooks/usePaginaLocal.ts`) + `Paginacion`,
       de a 10: vuelve a la primera si cambian las filas y salta a la de la fila resaltada.
     - **«+ Nuevo X»** va a la derecha de la barra de su tabla (md); si la tabla no tiene barra —Roles de
@@ -572,8 +583,9 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
       rol», Retirar con confirmación de peligro reversible: el rol se reactiva), Cuentas («+ Nueva cuenta», ↺ Activar en la fila con
       `PUT {activo:true}`), Permisos («Sin cambios») y Carga inicial. `BotonEliminarCatalogo` se retiró.
     - **Aviso al salir: `useAvisoAlSalir`**: `beforeunload` y, como la app usa `<BrowserRouter>` (sin
-      `useBlocker`), el clic en enlaces internos en fase de captura con `window.confirm`. «Atrás» del
-      navegador no queda cubierto.
+      `useBlocker`), el clic en enlaces internos en fase de captura con `mensaje.confirmar` («¿Salir sin
+      guardar?», desde el 2026-10-16; `window.confirm` lo prohíbe el lint). «Atrás» del navegador no
+      queda cubierto.
     - **Paginador único: `Paginacion`** (numerado, 10/25/50). **Filtro de estado único:**
       `SelectorSegmentado` en el orden Activos | Inactivos (De baja, Vigentes) | Todos, arrancando en
       Activos.
@@ -601,24 +613,66 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
       vive en `docs/FASE5-diseno-interfaz.md` §2.2.
 
 18. **Un solo cajón: `<DrawerLateral>` (`components/common/DrawerLateral.tsx`).** Añadida el 2026-10-15,
-    del cajón estándar (plan «drawer-estandar»). **Todo formulario se captura en un cajón**; `MarcoModal`
-    queda solo para confirmaciones y decisiones cortas (D2): `ModalConfirmacion`, `ModalBajaConMotivo`,
-    `ModalReactivarFicha`, `ModalCandidatos` y la tarea de taller de `PasoAsignar`. Un caso nuevo se
-    decide y se suma a la lista de `common/cajonEstandar.spec.ts`, que falla si no.
+    del cajón estándar (plan «drawer-estandar»). **Todo formulario se captura en un cajón** y **todo
+    mensaje es `MensajeModal`**: desde el 2026-10-16 no hay `MarcoModal` (se retiró). Una confirmación
+    es `MensajeModal` (la baja con motivo lleva su campo dentro) y el error de la acción queda en ese
+    mismo modal. El diálogo de candidatos de «Planificar el día» es el cajón `DrawerCandidatos` (`lg`,
+    lectura: cada fila actúa sola) y la tarea de taller, `DrawerTareaTaller` (`md`); los dos confirman
+    «Quitar asignación» con `MensajeModal` peligro. `common/cajonEstandar.spec.ts` falla si `MarcoModal`
+    vuelve a aparecer.
 
     | Pieza | Qué fija |
     |---|---|
     | **Ancho** | `lg` (por omisión) = `clamp(720px, 50vw, 860px)` para formularios con varias secciones; `md` = 600 px para los cortos; 100 % por debajo de `md` (768 px). No hay otros |
-    | **Cabecera** | `titulo` (20 px) + `subtitulo` (13 px; admite un nodo: identificador en mono, cuadro de color) + aspa de 36 px. **Sin versalita**: el contexto va en el subtítulo. `ayuda` opcional bajo la cabecera |
+    | **Panel** | Pegado a la derecha, alto completo, `rounded-l-2xl` arriba y abajo con `overflow-hidden` (la curva recorta cabecera, cuerpo y pie), sombra lateral y entrada de 220 ms. El cuerpo es el ÚNICO scroll. Ningún hijo con márgenes negativos, ancho sobre el 100 % ni `w-screen` (lo vigila `cajonEstandar.spec.ts`) |
+    | **Cabecera** | **Azul corporativo** (`app-cajon-barra`, `--app-cajon-barra` = `--color-secondary`, igual en los dos temas): `titulo` (20 px, blanco) + `subtitulo` (13 px, claro suave; admite un nodo: identificador en mono, cuadro de color) + aspa `fantasma` de 36 px. **Sin versalita**: el contexto va en el subtítulo. Una `Insignia` del subtítulo se pinta translúcida sola (`BarraOscuraContexto`). `ayuda` opcional al principio del cuerpo |
     | **Cuerpo** | Secciones con `SeccionDrawer` (tarjeta, título de 14 px legible, **sin número**) y campos con `CampoDrawer` (etiqueta, `*` roja, ayuda, error con `aria-describedby`) |
-    | **Pie** | Lo arma el cajón, nunca a mano: [`extraPie` · estado] ··· [`accionesPie`] [Cancelar `secundario lg`] [`textoGuardar` `primario lg`], con `onGuardar` o `formId`. Estado (`estadoPie`): «Sin cambios pendientes» / «N campos por completar» en gris → «Falta: …» en rojo tras intentar → «Listo para guardar» en verde → «Guardando…»; siempre con texto, y el rojo y el verde con icono (regla 6). `motivoGuardar` apaga de verdad («Sin cambios»); `guardarPendiente` se ve apagado pero valida al pulsar |
+    | **Pie** | **Azul, como la cabecera.** Lo arma el cajón, nunca a mano: [`extraPie` · estado] ··· [`accionesPie`] [Cancelar `secundario lg`, blanco] [`textoGuardar` `primario lg`, borde blanco], con `onGuardar` o `formId`. El estado sale de **`estadoPieDrawer`** (`utils/estadoPieDrawer.util.ts`), igual en todos: edición sin cambios «Sin cambios pendientes» (y Guardar apagado «Sin cambios», `motivoSinCambios`) · edición con cambios «Cambios sin guardar» (ámbar, tono `cambios`) · alta con faltantes «N campos por completar» (claro suave, nunca naranja) · tras intentar «Falta: …» (rojo claro, icono; el foco va al primer campo inválido y su borde se pone rojo) · alta completa «Listo para guardar» (verde claro, check) · «Guardando…». Se admite contexto propio delante («1 efectivo · Sin cambios pendientes»). `motivoGuardar` apaga de verdad; `guardarPendiente` se ve apagado pero valida al pulsar. Apagado sobre el azul: colores fijos sin opacidad (`--app-cajon-deshabilitado-*`) y el motivo en el `title` |
     | **Lectura** | `modo="lectura"`: [Cerrar] y, con `onAccionLectura`, [Listo]. Para consultas y para lo que se guarda al instante (ausencias, personal de la Jornada) |
     | **Descarte** | Con `sucio`, el aspa, Escape, el velo y Cancelar preguntan «¿Descartar cambios?» [Seguir editando] / [Descartar] (rojo relleno). Mientras `guardando`, nada cierra y el cuerpo va `inert` |
-    | **Al guardar** | El cajón se cierra, aviso breve (`AvisoEfimero`) y la fila resaltada. `ModalExito` se retiró |
+    | **Al guardar** | El cajón se cierra, aviso breve (`toast.exito`, `utils/mensaje.ts`) y la fila resaltada. Con «Agregar otro después» (`extraPie`), el formulario se limpia, el cajón sigue abierto y sale el aviso igual. `ModalExito` se retiró |
+    | **Instantánea** | La estructura de cada cajón (ancho, cabecera, secciones, campos, pie) está fijada con `pruebas/resumenCajon.ts` en `common/cajonesSnapshots.spec.tsx` (los de una pantalla, en la prueba de su pantalla). Un cambio de forma se mira y se acepta con `-u`, no a ciegas |
     | **Un cajón a la vez** | Las capas son una pila (`usePanelAccesible`): Escape, el tabulador y el velo solo actúan sobre la de arriba. Un flujo que necesita otro cajón lo REEMPLAZA y vuelve al cerrar («Ver paradas» ↔ «Registrar parada»), o lo pinta como vista dentro del mismo («Reparto de carga» en la Jornada). Abrir un segundo cajón avisa en desarrollo (`console.warn`); una confirmación encima sí se apila |
 
     > `antetitulo`, `marca`, `pie` y los anchos `xl`/`formulario`/`2xl`/`3xl`/`amplio` se retiraron al
     > terminar la migración. Las clases viven en `docs/FASE5-diseno-interfaz.md` §2.2 («Cajón estándar»).
+
+19. **Mensajes estándar: `MensajeModal`, avisos breves y `AvisoEnLinea`.** Añadida el 2026-10-16, del
+    plan «mensajes-estandar». Todo lo que se le dice al usuario es una de tres piezas, con las
+    mismas cuatro familias de color e icono (`--app-msg-*`, `common/IconoMensaje.tsx`: advertencia,
+    error, éxito, info). **No hay `window.alert`/`confirm`/`prompt`** (lint `no-alert` y
+    `no-restricted-globals`), ni `alert alert-*` fuera de `components/common/`, ni `MarcoModal`,
+    `ModalConfirmacion`, `AvisoEfimero`, `ModalProvider` o `Alert.tsx`: lo vigilan
+    `common/mensajesEstandar.spec.ts` y `common/cajonEstandar.spec.ts`.
+
+    | Pieza | Cuándo | Cómo |
+    |---|---|---|
+    | **`MensajeModal` advertencia** | Confirmar algo con consecuencias NO destructivas (cerrar o reabrir el cuadro, publicar el mes, emitir) | Acción `primario`. Título como pregunta: verbo + objeto («¿Cerrar el cuadro del día?») |
+    | **`MensajeModal` peligro** | Toda confirmación destructiva: dar de baja, desactivar, eliminar, retirar, quitar todos, descartar | Icono de advertencia, acción `peligroRelleno` (M2). Foco inicial en el botón SEGURO; Escape y el velo son «Cancelar»; Enter no confirma |
+    | **`MensajeModal` error** | Una ACCIÓN del usuario falló o no se permite (409, 403, 422, 500) | [Entendido], o [Cerrar] + [Reintentar] si reintentar puede salir bien. «Ver detalle» con lo técnico |
+    | **`MensajeModal` éxito** | Solo los hitos: cuadro cerrado ([Ver órdenes]), órdenes emitidas, mes publicado, permisos guardados, carga inicial terminada | [Aceptar], o [Cerrar] + la acción siguiente |
+    | **`MensajeModal` info** | Una explicación sin riesgo | [Entendido] |
+    | **Aviso breve (`toast.*`)** | Éxitos rutinarios (guardado, creado, reactivado…), «Guardado con avisos», un error leve | Abajo a la derecha, 4 s, se pausa con el ratón, máximo 3. El error leve lleva «Ver», que abre el `MensajeModal` error. La fila resaltada sigue |
+    | **`AvisoEnLinea`** | Lo que vive DENTRO de la página, un formulario o un cajón: contexto (ventana de carga, «Sin rol en Auth central…»), el error de CARGA de una pantalla (con [Reintentar]) y el `errorServidor` de un cajón | `variante` + `titulo`/`accion` opcionales; `rol="alert"` si una advertencia debe interrumpir. `AvisoVentana` y `AvisoVentanaCerrada` lo usan por dentro |
+
+    - **El servicio (`utils/mensaje.ts`)**, sin montar nada a mano: `mensaje.confirmar({variante, titulo,
+      mensaje, detalle, textoPrincipal, textoSecundario, onPrincipal})` → `Promise<boolean>`;
+      `mensaje.error`/`exito`/`advertencia`/`info`; **`mensaje.errorDe(fallo, {titulo, reintentar})`** para
+      el error de una acción; `toast.exito`/`advertencia`/`info`/`error(titulo, {texto, accion, fallo})`. Un solo
+      modal a la vez (cola). Lo pinta el único `MensajeHost`, en `AppProviders`.
+      `configMensajes.exitoComoModal` cambia todos los avisos de éxito a modal desde un solo sitio.
+    - **Declarativo también vale**: una confirmación con estado propio pinta `<MensajeModal abierto …>`.
+      Con `onPrincipal` async, el botón dice «Procesando…», todo queda bloqueado y, si falla, **el MISMO
+      modal pasa a error**: no se cierra para avisar arriba en la página.
+    - **`traductorErrores`** (`utils/traductorErrores.ts`) es el único sitio que pone título a un código
+      de negocio del servidor; el mensaje sigue siendo el del servidor (regla 7). Un código desconocido
+      de 4xx: «No se pudo completar la acción» + el mensaje del servidor. 500, tiempo agotado o un fallo del
+      navegador: el texto genérico, y lo técnico al detalle.
+    - **`varianteDeAviso(trato)`** y **`avisoDeFallo(fallo)`** (`errorApi.util.ts`) dan la familia de un
+      aviso en línea (el 403 es error, no advertencia). `claseDeAviso` se retiró.
+    - **Lo que sigue en línea, a propósito**: el rechazo al registrar en P-01 (`avisoGeneral`, junto al
+      formulario que se corrige), los errores dentro de un cajón y los de un campo. Son avisos de
+      formulario (spec §7), no mensajes.
 
 ---
 
@@ -732,7 +786,8 @@ una a la otra.
 ## 9. Reglas para Claude en este repositorio
 
 1. Antes de construir una pantalla, lee su wireframe y su mockup, y contrasta con el prototipo.
-2. Reutiliza los componentes existentes: no reescribas `Boton`, `FormikField` ni los modales.
+2. Reutiliza los componentes existentes: no reescribas `Boton`, `FormikField`, `DrawerLateral`,
+   `MensajeModal` ni `AvisoEnLinea`.
    `FormikField` se unificó en M-22 (D-01): añade tipos nuevos sobre `CampoTexto`, no copiando un
    componente. `TablaOperativos` sirve a P-01 y P-02, y desde el 2026-10-13 las dos la montan
    dentro de `PanelOperativos` (con `useTablaOperativos`: filtros, páginas y resaltado) y con

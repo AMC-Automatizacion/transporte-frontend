@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import ModalCandidatos from "./ModalCandidatos.tsx";
+import DrawerCandidatos from "./DrawerCandidatos.tsx";
 import PasoAsignar from "./PasoAsignar.tsx";
 import PasoEmitir from "./PasoEmitir.tsx";
 import PasoFinDelDia from "./PasoFinDelDia.tsx";
@@ -602,6 +602,83 @@ describe("Paso 2 · Asignar", () => {
     expect(screen.getByText(/Modo lectura: Disponible a las 15H55/)).toBeInTheDocument();
   });
 
+  // ── Tarea de taller en su cajón (2026-10-16): era un MarcoModal con el error DETRÁS ──
+  const TAREA = {
+    id: 50,
+    operativoId: null,
+    identificador: null,
+    tipo: "TAREA" as const,
+    horaInicio: "09:00",
+    horaFin: "10:00",
+    cruzaMedianoche: false,
+    conductorId: null,
+    conductor: null,
+    vehiculoId: 100,
+    placa: "PMA7056",
+    zonalOrigen: null,
+    zonalDestino: null,
+    compartidoConTramoId: null,
+    descripcion: "Llevar PMA7056 a taller",
+  };
+
+  it("la tarea de taller abre su cajón, exige el conductor y el error del servidor queda en el cajón", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(PlanificacionService.consultar).mockResolvedValue({ ...PLAN, tramos: [TAREA] });
+    vi.mocked(PlanificacionService.asignarTarea).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: {
+          data: { codigo: "SOLAPAMIENTO_HORARIO", mensaje: "ESCALERAS KEVIN ya tiene un tramo a esa hora." },
+        },
+      },
+    });
+    pasoAsignar(resumen());
+
+    const tarjeta = (await screen.findByText("Llevar PMA7056 a taller")).closest("li")!;
+    await usuario.click(within(tarjeta as HTMLElement).getByRole("button", { name: "Asignar conductor" }));
+
+    const cajon = screen.getByRole("dialog", { name: "Llevar PMA7056 a taller" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    // Sin conductor, «Asignar» valida: no envía nada y dice qué falta.
+    await usuario.click(within(cajon).getByRole("button", { name: "Asignar" }));
+    expect(PlanificacionService.asignarTarea).not.toHaveBeenCalled();
+    expect(within(cajon).getByText("Falta: conductor")).toBeInTheDocument();
+
+    await usuario.selectOptions(within(cajon).getByRole("combobox", { name: /Conductor/ }), "10");
+    await usuario.click(within(cajon).getByRole("button", { name: "Asignar" }));
+
+    expect(PlanificacionService.asignarTarea).toHaveBeenCalledWith(50, 10);
+    expect(await within(cajon).findByText("ESCALERAS KEVIN ya tiene un tramo a esa hora.")).toBeInTheDocument();
+  });
+
+  it("quitar el conductor de una tarea confirma antes y avisa al terminar", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    vi.mocked(PlanificacionService.consultar).mockResolvedValue({
+      ...PLAN,
+      tramos: [{ ...TAREA, conductorId: 10, conductor: "ESCALERAS KEVIN" }],
+    });
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue();
+    pasoAsignar(resumen(), { onAviso });
+
+    // Asignada, la tarea se abre desde su tramo en la línea de tiempo.
+    await usuario.click(await screen.findByRole("button", { name: /Llevar PMA7056 a taller/ }));
+    const cajon = screen.getByRole("dialog", { name: "Llevar PMA7056 a taller" });
+    expect(within(cajon).getByText("Asignada a ESCALERAS KEVIN.")).toBeInTheDocument();
+
+    await usuario.click(within(cajon).getByRole("button", { name: "Quitar asignación" }));
+    expect(PlanificacionService.quitar).not.toHaveBeenCalled();
+    await usuario.click(
+      within(screen.getByRole("alertdialog", { name: "¿Quitar el conductor de la tarea?" })).getByRole(
+        "button",
+        { name: "Sí, quitar" },
+      ),
+    );
+
+    await waitFor(() => expect(PlanificacionService.quitar).toHaveBeenCalledWith(50));
+    await waitFor(() => expect(onAviso).toHaveBeenCalledWith("Se quitó el conductor de la tarea."));
+  });
+
   it("el pie dice cuántos quedan y solo deja continuar con al menos uno cubierto", () => {
     pasoAsignar(resumen());
     expect(screen.getByRole("button", { name: "Continuar con 2 sin cubrir →" })).toHaveAttribute("aria-disabled", "true");
@@ -737,11 +814,11 @@ const CANDIDATOS: RespuestaCandidatos = {
 };
 
 const dialogo = (
-  props: Partial<React.ComponentProps<typeof ModalCandidatos>> = {},
+  props: Partial<React.ComponentProps<typeof DrawerCandidatos>> = {},
   op: OperativoJornada = operativo(),
 ) =>
   render(
-    <ModalCandidatos
+    <DrawerCandidatos
       fecha={FECHA}
       operativo={op}
       soloLectura={false}
@@ -753,7 +830,7 @@ const dialogo = (
     />,
   );
 
-describe("Diálogo «Asignar / Cambiar conductor»", () => {
+describe("Cajón «Asignar / Cambiar conductor»", () => {
   it("muestra el motivo de cada uno y deshabilita a los ocupados y a los libres sin activar", async () => {
     vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
     dialogo();
@@ -882,10 +959,65 @@ describe("Diálogo «Asignar / Cambiar conductor»", () => {
     expect(await screen.findByText("Asignado hoy a ESCALERAS KEVIN")).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Quitar asignación" }));
 
+    // Confirma antes (peligro): nada se suelta hasta «Sí, quitar».
+    const confirmacion = screen.getByRole("alertdialog", {
+      name: "¿Quitar la asignación de OCDMIT-001?",
+    });
+    expect(PlanificacionService.quitar).not.toHaveBeenCalled();
+    await usuario.click(within(confirmacion).getByRole("button", { name: "Sí, quitar" }));
+
     await waitFor(() => expect(PlanificacionService.quitar).toHaveBeenCalledTimes(2));
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(7);
     expect(PlanificacionService.quitar).toHaveBeenCalledWith(8);
-    expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor.");
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 vuelve a quedar sin conductor."),
+    );
+  });
+
+  it("si el servidor rechaza «Quitar asignación», el error queda en la misma confirmación", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
+    });
+    vi.mocked(PlanificacionService.quitar).mockRejectedValue({
+      status: 423,
+      originalError: {
+        response: {
+          data: { codigo: "VENTANA_CARGA_CERRADA", mensaje: "La ventana de asignación está cerrada." },
+        },
+      },
+    });
+    dialogo(
+      { onHecho },
+      operativo({
+        cubierto: true,
+        tramos: [
+          { id: 7, tipo: "DEJAR", horaInicio: "13:30", horaFin: "14:00", conductorId: 10, conductor: "ESCALERAS KEVIN", vehiculoId: 100, placa: "PMA7056" },
+        ],
+      }),
+    );
+
+    await usuario.click(await screen.findByRole("button", { name: "Quitar asignación" }));
+    await usuario.click(screen.getByRole("button", { name: "Sí, quitar" }));
+
+    const error = await screen.findByRole("alertdialog", { name: "No se pudo quitar la asignación" });
+    expect(error).toBeInTheDocument();
+    expect(onHecho).not.toHaveBeenCalled();
+    // El cajón sigue abierto detrás: no se cerró para avisar en otra parte.
+    expect(screen.getByRole("dialog", { name: /Cambiar conductor · OCDMIT-001/ })).toBeInTheDocument();
+  });
+
+  it("es un cajón: un solo diálogo, en consulta, con «Cerrar» en el pie", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    dialogo();
+
+    await screen.findByTestId("candidato-10");
+    const cajon = screen.getByRole("dialog", { name: "Asignar conductor · OCDMIT-001" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(cajon).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+    expect(within(cajon).queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
   });
 
   // ── Sustitución de flota (2026-10-15) ──

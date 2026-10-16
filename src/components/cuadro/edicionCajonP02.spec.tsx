@@ -254,20 +254,25 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([]);
   });
 
-  it("el pie indica «Sin cambios pendientes» y pasa a «Listo para guardar» al editar", async () => {
+  it("el pie indica «Sin cambios pendientes» (Guardar apagado) y pasa a «Cambios sin guardar» al editar", async () => {
     const dialogo = await abrirEdicion();
 
     expect(
       within(dialogo).getByText(/Sin cambios pendientes/),
     ).toBeInTheDocument();
+    // Editar sin cambios no guarda nada: «Guardar cambios» apagado con su motivo.
+    const guardar = within(dialogo).getByRole("button", { name: "Guardar cambios" });
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    expect(guardar).toHaveAttribute("title", "Sin cambios");
 
     await userEvent.click(
       within(dialogo).getByRole("button", { name: "ensuciar formulario" }),
     );
 
     expect(
-      within(dialogo).getByText(/Listo para guardar/),
+      within(dialogo).getByText(/Cambios sin guardar/),
     ).toBeInTheDocument();
+    expect(guardar).not.toHaveAttribute("aria-disabled");
   });
 
   it("descartar con cambios avisa de que nada se guardó todavía (personal incluido)", async () => {
@@ -307,6 +312,8 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     vi.mocked(OperativoService.obtener).mockResolvedValue(
       operativo({ version: 2 }),
     );
+    // Guardar exige un cambio (sin cambios, «Guardar cambios» va apagado).
+    estadoForm.dirty = true;
 
     const dialogo = await abrirEdicion();
 
@@ -339,6 +346,7 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
   */
   it("abre el cajón único en modo «editar» y al guardar cierra, avisa y resalta la fila", async () => {
     vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+    estadoForm.dirty = true;
 
     const dialogo = await abrirEdicion();
     expect(
@@ -366,6 +374,7 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     VALORES.tiposControlIds = [30, 31];
     VALORES.tipoLibre = "Patrullaje mixto";
     vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+    estadoForm.dirty = true;
 
     const dialogo = await abrirEdicion();
     await userEvent.click(
@@ -393,6 +402,7 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
     VALORES.tipoTransporte = "SOLO_INICIO";
     VALORES.esMacrooperativo = true;
     vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+    estadoForm.dirty = true;
 
     const dialogo = await abrirEdicion();
     await userEvent.click(

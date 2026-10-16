@@ -65,7 +65,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
     mensaje: null,
     horaCierre: null,
     cargando: false,
-    cuentaAtras: { urgencia: "NORMAL", tiempo: "06:39", texto: "para cerrar la ventana." },
+    cuentaAtras: { urgencia: "HOLGADA", tiempo: "06:39", texto: "para cerrar la ventana." },
   }),
 }));
 

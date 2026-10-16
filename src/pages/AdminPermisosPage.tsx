@@ -14,13 +14,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import { PermisosService, type Permiso } from "../services/permisos.service.ts";
 import type { RolDepartamental } from "../config/env.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, type AvisoTexto } from "../utils/errorApi.util.ts";
+import { mensaje } from "../utils/mensaje.ts";
 
 const AdminPermisosPage = () => {
   const { roles, nombreDe } = useCatalogoRoles();
@@ -32,20 +33,15 @@ const AdminPermisosPage = () => {
   const [guardados, setGuardados] = useState<Set<string>>(new Set());
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   /** El guardado se confirma con un aviso breve (antes, `ModalExito`): la matriz no tiene filas. */
-  const [exito, setExito] = useState<string | null>(null);
-  const terminarAviso = useCallback(() => setExito(null), []);
 
   useEffect(() => {
     void (async () => {
       try {
         setCatalogo(await PermisosService.listarPermisos());
       } catch (fallo: unknown) {
-        const error = presentarError(fallo);
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        setAviso(avisoDeFallo(fallo));
       } finally {
         setCargando(false);
       }
@@ -65,8 +61,7 @@ const AdminPermisosPage = () => {
       setOtorgados(new Set(suyos));
       setGuardados(new Set(suyos));
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     }
   }, []);
 
@@ -82,7 +77,6 @@ const AdminPermisosPage = () => {
   const guardar = async (): Promise<void> => {
     if (!rol) return;
     setGuardando(true);
-    setAviso(null);
     try {
       const resultado = await PermisosService.guardarPermisosDeRol(
         rol,
@@ -90,12 +84,14 @@ const AdminPermisosPage = () => {
       );
       setOtorgados(new Set(resultado));
       setGuardados(new Set(resultado));
-      setExito(
-        `Permisos de ${nombreDe(rol as RolDepartamental)} actualizados. El cambio rige desde la próxima petición.`,
-      );
+      // Un HITO (M7): modal de éxito.
+      void mensaje.exito({
+        titulo: `Permisos de ${nombreDe(rol as RolDepartamental)} guardados`,
+        mensaje: "El cambio rige desde la próxima petición.",
+        textoPrincipal: "Aceptar",
+      });
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron guardar los permisos" });
     } finally {
       setGuardando(false);
     }
@@ -118,9 +114,9 @@ const AdminPermisosPage = () => {
   return (
     <div className="flex flex-col gap-4">
       {aviso && (
-        <div className={aviso.clase} role="alert">
-          <span>{aviso.texto}</span>
-        </div>
+        <AvisoEnLinea variante={aviso.variante} titulo="No se pudieron cargar los permisos">
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <PanelCatalogo
@@ -215,8 +211,6 @@ const AdminPermisosPage = () => {
           )}
         </div>
       </PanelCatalogo>
-
-      <AvisoEfimero key={exito ?? ""} mensaje={exito} onTerminar={terminarAviso} />
     </div>
   );
 };

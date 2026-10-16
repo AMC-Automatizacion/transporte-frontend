@@ -27,6 +27,7 @@ import Iconos from "../../common/Iconos.tsx";
 import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type DrawerOperacionVehiculoProps = {
   fecha: string;
@@ -176,14 +177,9 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
       sucio={sinRegistrar.size > 0}
     >
       {avisoCombustible && (
-        <div
-          className="alert alert-warning alert-soft py-2 text-sm"
-          role="status"
-        >
-          <span className="flex items-center gap-1">
+        <AvisoEnLinea variante="advertencia">
             <Iconos nombre="combustible" /> Dejar con combustible para el siguiente turno.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       <SeccionDrawer

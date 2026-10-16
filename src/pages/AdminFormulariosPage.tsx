@@ -29,16 +29,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import DrawerFormulario from "../components/formularios/DrawerFormulario.tsx";
 import TablaFormularios from "../components/formularios/TablaFormularios.tsx";
 import type { ColorPaleta, FormularioAdmin } from "../interfaces/Formulario.ts";
 import { FormulariosAdminService } from "../services/formulariosAdmin.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 import {
   cambiosDeEdicion,
   cuerpoDeAlta,
@@ -63,8 +64,6 @@ const OPCIONES_VIGENCIA: { valor: FiltroVigencia; nombre: string }[] = [
 /** Lo que se está editando: `"nuevo"` es un alta; una fila, su edición; `null`, cerrado. */
 type Edicion = FormularioAdmin | "nuevo" | null;
 
-/** El aviso breve tras guardar, con su enlace opcional. */
-type Hecho = { texto: string; irA?: string };
 
 const NOTA_PIE =
   "Los formularios no se eliminan: se desactivan, para que los cuadros anteriores se sigan leyendo. El número y el código quedan fijos al crear.";
@@ -82,8 +81,7 @@ const AdminFormulariosPage = () => {
   const [apertura, setApertura] = useState(0);
   const [errorDrawer, setErrorDrawer] = useState<string | null>(null);
   const [baja, setBaja] = useState<FormularioAdmin | null>(null);
-  const [avisoPagina, setAvisoPagina] = useState<{ clase: string; texto: string } | null>(null);
-  const [hecho, setHecho] = useState<Hecho | null>(null);
+  const [avisoPagina, setAvisoPagina] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -97,8 +95,7 @@ const AdminFormulariosPage = () => {
       setPaleta(colores);
       setAvisoPagina(null);
     } catch (error) {
-      const info = presentarError(error);
-      setAvisoPagina({ texto: info.mensaje, clase: claseDeAviso(info.trato) });
+      setAvisoPagina(avisoDeFallo(error));
     } finally {
       setCargando(false);
     }
@@ -114,8 +111,6 @@ const AdminFormulariosPage = () => {
     const espera = window.setTimeout(() => setResaltado(null), MS_RESALTADO);
     return () => window.clearTimeout(espera);
   }, [resaltado]);
-
-  const terminarAviso = useCallback(() => setHecho(null), []);
 
   const vigentes = formularios.filter((fila) => fila.activo).length;
 
@@ -143,6 +138,8 @@ const AdminFormulariosPage = () => {
     setErrorDrawer(null);
   }, []);
 
+  const irACatalogos = (codigo: string) => navegar(rutaCatalogosConAreas(codigo));
+
   const guardar = async (valores: ValoresFormularioAdmin): Promise<void> => {
     if (edicion === null) return;
     setProcesando(true);
@@ -150,9 +147,9 @@ const AdminFormulariosPage = () => {
     try {
       if (edicion === "nuevo") {
         const creado = await FormulariosAdminService.crear(cuerpoDeAlta(valores));
-        setHecho({
-          texto: `${creado.numero}. ${creado.nombre} creado · configure sus áreas y catálogos`,
-          irA: creado.codigo,
+        toast.exito(`${creado.numero}. ${creado.nombre} creado`, {
+          texto: "Configure sus áreas y catálogos.",
+          accion: { texto: "Ir a Catálogos", onClick: () => irACatalogos(creado.codigo) },
         });
         setResaltado(creado.codigo);
         // Se ve en la lista aunque el filtro estuviera en «Inactivos».
@@ -162,7 +159,7 @@ const AdminFormulariosPage = () => {
           edicion.codigo,
           cambiosDeEdicion(edicion, valores),
         );
-        setHecho({ texto: `${guardado.numero}. ${guardado.nombre} actualizado.` });
+        toast.exito(`${guardado.numero}. ${guardado.nombre} actualizado.`);
         setResaltado(guardado.codigo);
       }
       setEdicion(null);
@@ -174,29 +171,32 @@ const AdminFormulariosPage = () => {
     }
   };
 
+  /** Activa o desactiva. Si el servidor lo rechaza, lanza. */
+  const aplicarActivo = async (fila: FormularioAdmin, activo: boolean): Promise<void> => {
+    if (activo) {
+      await FormulariosAdminService.actualizar(fila.codigo, { activo: true });
+      toast.exito(`${fila.numero}. ${fila.nombre} reactivado.`);
+    } else {
+      await FormulariosAdminService.darDeBaja(fila.codigo);
+      toast.exito(`${fila.numero}. ${fila.nombre} desactivado.`);
+    }
+    setResaltado(fila.codigo);
+    setBaja(null);
+    await cargar();
+  };
+
+  /** Reactivar no se confirma: el error va al mensaje estándar. */
   const cambiarActivo = async (fila: FormularioAdmin, activo: boolean): Promise<void> => {
     setProcesando(true);
     try {
-      if (activo) {
-        await FormulariosAdminService.actualizar(fila.codigo, { activo: true });
-        setHecho({ texto: `${fila.numero}. ${fila.nombre} reactivado.` });
-      } else {
-        await FormulariosAdminService.darDeBaja(fila.codigo);
-        setHecho({ texto: `${fila.numero}. ${fila.nombre} desactivado.` });
-      }
-      setResaltado(fila.codigo);
-      setBaja(null);
-      await cargar();
+      await aplicarActivo(fila, activo);
     } catch (error) {
-      const info = presentarError(error);
-      setAvisoPagina({ texto: info.mensaje, clase: claseDeAviso(info.trato) });
+      void mensaje.errorDe(error, { titulo: activo ? `No se pudo reactivar ${fila.nombre}` : `No se pudo desactivar ${fila.nombre}` });
       setBaja(null);
     } finally {
       setProcesando(false);
     }
   };
-
-  const irACatalogos = (codigo: string) => navegar(rutaCatalogosConAreas(codigo));
 
   // Paginado en el navegador (estándar de tablas): la fila recién guardada abre su página.
   const pagina0 = usePaginaLocal(filas, resaltado, (fila) => fila.codigo);
@@ -217,12 +217,17 @@ const AdminFormulariosPage = () => {
       </header>
 
       {avisoPagina && (
-        <div
-          className={`alert ${avisoPagina.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={avisoPagina.variante}
+          titulo="No se pudieron cargar los formularios"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{avisoPagina.texto}</span>
-        </div>
+          {avisoPagina.texto}
+        </AvisoEnLinea>
       )}
 
       <section
@@ -323,28 +328,18 @@ const AdminFormulariosPage = () => {
         />
       )}
 
-      <ModalConfirmacion
-        peligro
+      {/* Si el servidor rechaza la baja, el error queda en este mismo modal. */}
+      <MensajeModal
         abierto={baja !== null}
+        variante="peligro"
         titulo={baja ? `¿Desactivar ${baja.numero}. ${baja.nombre}?` : ""}
         mensaje="Dejará de aparecer en el registro de operativos. Los cuadros anteriores se siguen leyendo y puede reactivarlo después."
-        textoSi="Sí, desactivar"
-        textoNo="Cancelar"
-        procesando={procesando}
-        onConfirmar={() => void (baja && cambiarActivo(baja, false))}
-        onCancelar={() => setBaja(null)}
+        textoPrincipal="Sí, desactivar"
+        tituloError="No se pudo desactivar"
+        onPrincipal={() => (baja ? aplicarActivo(baja, false) : undefined)}
+        onSecundario={() => setBaja(null)}
       />
 
-      <AvisoEfimero
-        key={hecho?.texto ?? "sin-aviso"}
-        mensaje={hecho?.texto ?? null}
-        onTerminar={terminarAviso}
-        accion={
-          hecho?.irA
-            ? { texto: "Ir a Catálogos", onClick: () => irACatalogos(hecho.irA ?? "") }
-            : undefined
-        }
-      />
     </section>
   );
 };

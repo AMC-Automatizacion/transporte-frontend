@@ -214,7 +214,7 @@ describe("desactivar y reactivar", () => {
       screen.getByRole("button", { name: "Desactivar 3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS" }),
     );
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo).toHaveTextContent("¿Desactivar 3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS?");
     expect(dialogo).toHaveTextContent(
       "Dejará de aparecer en el registro de operativos. Los cuadros anteriores se siguen leyendo y puede reactivarlo después.",
@@ -223,7 +223,7 @@ describe("desactivar y reactivar", () => {
 
     await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, desactivar" }));
     expect(servicio.darDeBaja).toHaveBeenCalledWith("LIMPIA");
-    expect(await screen.findByText("3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS desactivado.")).toBeInTheDocument();
+    expect(await screen.findByText("3. OPERATIVOS DE CONTROL LIMPIAPARABRISAS desactivado")).toBeInTheDocument();
   });
 
   it("reactivar no pide confirmación", async () => {
@@ -233,7 +233,7 @@ describe("desactivar y reactivar", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Activar 2. FORMULARIO RETIRADO" }));
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(servicio.actualizar).toHaveBeenCalledWith("VIEJO", { activo: true });
   });
 });
@@ -268,7 +268,7 @@ describe("cajón de edición", () => {
     await userEvent.clear(nombre);
     await userEvent.type(nombre, "operativos fijos");
     expect(nombre).toHaveValue("OPERATIVOS FIJOS");
-    expect(within(cajon).getByText("Listo para guardar")).toBeInTheDocument();
+    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
     expect(guardar).not.toHaveAttribute("aria-disabled");
 
     await userEvent.click(guardar);
@@ -330,7 +330,7 @@ describe("cajón de edición", () => {
 
     await userEvent.click(within(fila as HTMLElement).getByText(/Aplica el descanso tras patrullar/));
     expect(patrulla).toBeChecked();
-    expect(within(cajon).getByText("Listo para guardar")).toBeInTheDocument();
+    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
   });
 
   it("con cambios, cerrar pregunta «¿Descartar los cambios?»; sin cambios, el foco vuelve a «Editar»", async () => {
@@ -448,7 +448,8 @@ describe("cajón de alta", () => {
     const fila = await waitFor(() => filaDe(/OPERATIVO NUEVO/));
     expect(within(fila).getByText("⚠ Sin áreas")).toBeInTheDocument();
     expect(fila).toHaveAttribute("data-resaltado", "true");
-    expect(screen.getByText("4. OPERATIVO NUEVO creado · configure sus áreas y catálogos")).toBeInTheDocument();
+    expect(screen.getByText("4. OPERATIVO NUEVO creado")).toBeInTheDocument();
+    expect(screen.getByText("Configure sus áreas y catálogos.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Ir a Catálogos" }));
     expect(screen.getByTestId("destino")).toHaveTextContent(

@@ -30,6 +30,7 @@ import {
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Un código de la patrulla: su operativo de una persona y si quien mira lo puede tocar. */
 export type MiembroPatrulla = {
@@ -78,12 +79,7 @@ const RosterPatrulla: FC<RosterPatrullaProps> = ({
       </span>
 
       {aviso && (
-        <div
-          className="alert alert-error"
-          role="alert"
-        >
-          <span>{aviso}</span>
-        </div>
+        <AvisoEnLinea variante="error">{aviso}</AvisoEnLinea>
       )}
 
       <ul className="flex flex-col gap-2">

@@ -70,6 +70,7 @@ import Boton from "../common/Boton.tsx";
 import SelectorTokens from "../forms/SelectorTokens.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 // Etiqueta del token y de la lista de zonales. Fuera del componente: son dependencias del filtro
 // memoizado de `SelectorTokens` (regla 2 de CLAUDE.md), y recrearlas cada render lo invalidaría.
@@ -319,20 +320,15 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         del que habla. Aquí queda alineado con él en los cuatro tamaños, y sin introducir
         ninguna clase de posicionamiento nueva.
 
-        `alert-warning` y no `alert-error`: no es un fallo de quien captura, es una
+        `advertencia` y no `error`: no es un fallo de quien captura, es una
         configuración que falta. El color no carga solo con el significado —el texto dice
         qué pasa y a quién acudir—, como exige la regla 6 de CLAUDE.md.
       */}
       {sinPuntos && !puntoNuevoNombre && (
-        <div
-          className="alert alert-warning mt-2"
-          role="status"
-        >
-          <span>
+        <AvisoEnLinea variante="advertencia" className="mt-2">
             Esta zonal no tiene puntos de encuentro en este formulario. El
             administrador puede cargarlos en Catálogos del cuadro.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*

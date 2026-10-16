@@ -31,7 +31,6 @@ import type { FormikHelpers, FormikProps } from "formik";
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormularioOperativo from "../components/cuadro/FormularioOperativo.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
 import Boton from "../components/common/Boton.tsx";
 import BotonEnlace from "../components/common/BotonEnlace.tsx";
 import RosterPatrulla, {
@@ -50,6 +49,7 @@ import PanelOperativos from "../components/cuadro/PanelOperativos.tsx";
 import AccionesOperativo, {
   type AccionPrincipal,
 } from "../components/cuadro/AccionesOperativo.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
@@ -81,7 +81,7 @@ import {
   motivoDeSoloLectura,
   puedeAportarA,
 } from "../utils/accesoOperativo.util.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import {
   cambioDeHorario,
   codigoDeTramite,
@@ -94,6 +94,7 @@ import {
   laJornadaSeAbriraSola,
 } from "../utils/jornada.util.ts";
 import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
+import { toast } from "../utils/mensaje.ts";
 
 /** Por qué una fila no se edita aquí: la ventana o el cuadro. */
 const MOTIVO_BLOQUEO = "La ventana de carga está cerrada o el cuadro fue cerrado.";
@@ -368,13 +369,8 @@ const CuadroRegistroPage = () => {
    */
   const personalOriginalRef = useRef<PersonaAsignada[]>([]);
   /** Error del servidor al guardar en el cajón: dentro de él, sobre el pie, sin cerrarlo. */
-  const [errorCajon, setErrorCajon] = useState<{
-    texto: string;
-    clase: string;
-  } | null>(null);
+  const [errorCajon, setErrorCajon] = useState<AvisoTexto | null>(null);
   /** Aviso breve tras guardar en el cajón (abajo a la derecha, desaparece solo). */
-  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
-  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
 
   /**
    * Los últimos valores del formulario, reportados desde dentro de `<Formik>` (el
@@ -410,10 +406,7 @@ const CuadroRegistroPage = () => {
   const [guardando, setGuardando] = useState(false);
   /** Una edición o una baja en vuelo. Apaga las acciones para no repetirlas. */
   const [procesando, setProcesando] = useState(false);
-  const [avisoGeneral, setAvisoGeneral] = useState<{
-    texto: string;
-    clase: string;
-  } | null>(null);
+  const [avisoGeneral, setAvisoGeneral] = useState<AvisoTexto | null>(null);
 
   const formularioElegido = useMemo(
     () => formularios.find((formulario) => formulario.codigo === codigoElegido),
@@ -746,7 +739,7 @@ const CuadroRegistroPage = () => {
           const error = presentarError(fallo);
           setAvisoGeneral({
             texto: error.mensaje,
-            clase: claseDeAviso(error.trato),
+            variante: varianteDeAviso(error.trato),
           });
         }
       })
@@ -774,7 +767,7 @@ const CuadroRegistroPage = () => {
   const adicional = useAdicionalOperativo({
     ventanaAbierta: ventana.puedeEscribir,
     alRegistrar: async (creado, aviso) => {
-      setAvisoBreve(aviso);
+      toast.exito(aviso);
       await cargarOperativosDelFormulario();
       resaltar(creado.id);
     },
@@ -1366,10 +1359,10 @@ const CuadroRegistroPage = () => {
         // formato que no es nuestro. `jornadaPorAbrir` se evaluó antes de guardar, así
         // que sigue describiendo cómo estaba la jornada al empezar.
         if (jornadaPorAbrir) {
-          setAvisoBreve(`${registrado} Se abrió la jornada del ${fecha}.`);
+          toast.exito(`${registrado} Se abrió la jornada del ${fecha}.`);
           recargarCuadro();
         } else {
-          setAvisoBreve(registrado);
+          toast.exito(registrado);
         }
 
         // Se limpia todo **salvo el formulario elegido**: quien registra suele encadenar
@@ -1413,7 +1406,7 @@ const CuadroRegistroPage = () => {
         } else {
           setAvisoGeneral({
             texto: error.mensaje,
-            clase: claseDeAviso(error.trato),
+            variante: varianteDeAviso(error.trato),
           });
         }
         // `conservaCaptura` es cierto en todos los casos: no se limpia nada, ni el
@@ -1738,7 +1731,7 @@ const CuadroRegistroPage = () => {
           );
           if (actualizados === null) return;
           actualizados.forEach(empalmarEnLaLista);
-          setAvisoBreve(
+          toast.exito(
             `Patrulla actualizada: ${actualizados.length} códigos al día.`,
           );
           if (actualizados[0]) resaltar(actualizados[0].id);
@@ -1873,14 +1866,14 @@ const CuadroRegistroPage = () => {
         empalmarEnLaLista(actualizado);
         // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal. Desde el
         // 2026-10-15 también fuera del cajón: `ModalExito` se retiró.
-        setAvisoBreve(`Operativo ${actualizado.identificador} actualizado`);
+        toast.exito(`Operativo ${actualizado.identificador} actualizado`);
         resaltar(actualizado.id);
         cerrarEdicion();
       } catch (fallo: unknown) {
         const error = presentarError(fallo);
         const aviso = {
           texto: error.mensaje,
-          clase: claseDeAviso(error.trato),
+          variante: varianteDeAviso(error.trato),
         };
         // Desde el cajón, el error queda dentro de él, sobre el pie, y el cajón sigue abierto.
         if (desdeCajon) setErrorCajon(aviso);
@@ -1911,40 +1904,27 @@ const CuadroRegistroPage = () => {
   const confirmarRetiro = useCallback(async () => {
     if (!porRetirar) return;
 
-    setProcesando(true);
     setAvisoGeneral(null);
 
-    try {
-      const baja = await OperativoService.retirar(
-        porRetirar.id,
-        porRetirar.version,
-      );
+    // Si el servidor lo rechaza, la promesa falla y el MISMO modal de la confirmación lo muestra.
+    const baja = await OperativoService.retirar(porRetirar.id, porRetirar.version);
 
-      setOperativosDelFormulario((actuales) =>
-        actuales.filter((fila) => fila.id !== porRetirar.id),
-      );
-      // Si el operativo que se acaba de eliminar era el que estaba abierto, se cierra la
-      // corrección **por el camino normal**: el borrador de la captura vuelve a los
-      // campos. Vaciar `enEdicion` a secas dejaría el formulario con los datos de un
-      // operativo que ya no existe.
-      if (enEdicion?.id === porRetirar.id) cerrarEdicion();
+    setOperativosDelFormulario((actuales) =>
+      actuales.filter((fila) => fila.id !== porRetirar.id),
+    );
+    // Si el operativo que se acaba de eliminar era el que estaba abierto, se cierra la
+    // corrección **por el camino normal**: el borrador de la captura vuelve a los
+    // campos. Vaciar `enEdicion` a secas dejaría el formulario con los datos de un
+    // operativo que ya no existe.
+    if (enEdicion?.id === porRetirar.id) cerrarEdicion();
 
-      setAvisoBreve(
-        baja.eliminado
-          ? `Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`
-          : `Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`,
-      );
-      setPorRetirar(null);
-    } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAvisoGeneral({
-        texto: error.mensaje,
-        clase: claseDeAviso(error.trato),
-      });
-      setPorRetirar(null);
-    } finally {
-      setProcesando(false);
+    // Eliminado: éxito. Retirado sin eliminar: INFORMACIÓN (no se hizo lo que se pidió, y por qué).
+    if (baja.eliminado) {
+      toast.exito(`Operativo ${baja.identificador} eliminado. Su número queda libre para el siguiente registro.`);
+    } else {
+      toast.info(`Operativo ${baja.identificador} retirado del cuadro. No se elimina porque ya tiene ${baja.ordenesEmitidas === 1 ? "una orden emitida" : `${baja.ordenesEmitidas} órdenes emitidas`}: una orden ya comunicada no puede quedarse sin origen.`);
     }
+    setPorRetirar(null);
   }, [porRetirar, enEdicion, cerrarEdicion]);
 
   /**
@@ -2025,27 +2005,17 @@ const CuadroRegistroPage = () => {
           es un hecho con consecuencias —la matriz del día sale de ahí— y quien lo
           provoca debe saberlo de antemano. */}
       {jornadaPorAbrir && (
-        <div
-          className="alert alert-info"
-          role="status"
-        >
-          <span>
-            La jornada del {fecha} todavía no está abierta. Se abrirá sola al
-            registrar el primer operativo.
-          </span>
-        </div>
+        <AvisoEnLinea variante="info">
+          La jornada del {fecha} todavía no está abierta. Se abrirá sola al
+          registrar el primer operativo.
+        </AvisoEnLinea>
       )}
 
       {sinJornada && !jornadaPorAbrir && (
-        <div
-          className="alert alert-warning"
-          role="status"
-        >
-          <span>
-            La jornada del {fecha} ya pasó y no puede abrirse. El cuadro se arma
-            para el día siguiente.
-          </span>
-        </div>
+        <AvisoEnLinea variante="advertencia">
+          La jornada del {fecha} ya pasó y no puede abrirse. El cuadro se arma
+          para el día siguiente.
+        </AvisoEnLinea>
       )}
 
       {/* Caso 9 del plan: la ventana cerrada se avisa ANTES de capturar, con su hora. */}
@@ -2065,21 +2035,14 @@ const CuadroRegistroPage = () => {
       {!ventana.cargando && <AvisoVentana cuentaAtras={ventana.cuentaAtras} />}
 
       {cuadro && !cuadro.admiteEscritura && (
-        <div className="alert alert-warning">
-          <span>
-            El cuadro del {cuadro.fecha} fue cerrado por la Dirección y no admite
-            modificaciones.
-          </span>
-        </div>
+        <AvisoEnLinea variante="advertencia">
+          El cuadro del {cuadro.fecha} fue cerrado por la Dirección y no admite
+          modificaciones.
+        </AvisoEnLinea>
       )}
 
       {avisoGeneral && (
-        <div
-          className={`alert ${avisoGeneral.clase}`}
-          role="alert"
-        >
-          <span>{avisoGeneral.texto}</span>
-        </div>
+        <AvisoEnLinea variante={avisoGeneral.variante}>{avisoGeneral.texto}</AvisoEnLinea>
       )}
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
@@ -2154,20 +2117,15 @@ const CuadroRegistroPage = () => {
                 registrar se lee como una avería.
               */}
               {esAporte && (
-                <div
-                  className="alert alert-info"
-                  role="status"
-                >
-                  <span>
-                    Su departamento <strong>aporta personal</strong> a este
-                    formulario; los operativos los registra{" "}
-                    {NOMBRE_DIRECCION[formularioElegido.rolDueno]}. Abajo están
-                    los operativos del día: pulse{" "}
-                    <strong>Agregar Personal</strong> en el que le corresponda y
-                    se abrirá <strong>su</strong> formulario, en lectura salvo el
-                    personal.
-                  </span>
-                </div>
+                <AvisoEnLinea variante="info">
+                  Su departamento <strong>aporta personal</strong> a este
+                  formulario; los operativos los registra{" "}
+                  {NOMBRE_DIRECCION[formularioElegido.rolDueno]}. Abajo están
+                  los operativos del día: pulse{" "}
+                  <strong>Agregar Personal</strong> en el que le corresponda y
+                  se abrirá <strong>su</strong> formulario, en lectura salvo el
+                  personal.
+                </AvisoEnLinea>
               )}
 
               {/* Caso 2 del plan: la barra toma el color que entrega el servidor. */}
@@ -2217,17 +2175,12 @@ const CuadroRegistroPage = () => {
                     ═══════════════════════════════════════════════════════════════════
                   */}
                   {editandoPatrulla && (
-                    <div
-                      className="alert alert-info"
-                      role="status"
-                    >
-                      <span>
-                        Está corrigiendo la patrulla{" "}
-                        <strong>{enEdicion?.identificador}</strong>. Lo que estaba
-                        capturando quedó guardado y vuelve al cancelar o al
-                        guardar los cambios.
-                      </span>
-                    </div>
+                    <AvisoEnLinea variante="info">
+                      Está corrigiendo la patrulla{" "}
+                      <strong>{enEdicion?.identificador}</strong>. Lo que estaba
+                      capturando quedó guardado y vuelve al cancelar o al
+                      guardar los cambios.
+                    </AvisoEnLinea>
                   )}
 
                   {/*
@@ -2420,8 +2373,7 @@ const CuadroRegistroPage = () => {
         acciones={accionesDeFila}
         accionesFilaPatrulla={accionesDeFilaPatrulla}
         porRetirar={porRetirar}
-        procesando={procesando}
-        onConfirmarRetiro={() => void confirmarRetiro()}
+        onConfirmarRetiro={confirmarRetiro}
         onCancelarRetiro={() => setPorRetirar(null)}
       />
 
@@ -2582,12 +2534,6 @@ const CuadroRegistroPage = () => {
 
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}
-
-      <AvisoEfimero
-        key={avisoBreve ?? ""}
-        mensaje={avisoBreve}
-        onTerminar={terminarAvisoBreve}
-      />
     </section>
   );
 };

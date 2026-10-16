@@ -382,7 +382,7 @@ describe("cajones", () => {
       2,
       expect.objectContaining({ placa: "PMA-7056", descripcion: "Auto gris" }),
     );
-    expect(await screen.findByText("El vehículo PMA-7056 quedó guardado.")).toBeInTheDocument();
+    expect(await screen.findByText("El vehículo PMA-7056 quedó guardado")).toBeInTheDocument();
   });
 
   it("una cédula repetida bloquea el alta del conductor", async () => {
@@ -492,7 +492,7 @@ describe("baja y reactivación", () => {
     await usuario.click(screen.getByRole("button", { name: "Sí, dar de baja" }));
     expect(FlotaService.desactivarVehiculo).toHaveBeenCalledWith(1);
     expect(
-      await screen.findByText("El vehículo de placa PBA-1235 dejó de ofrecerse en la asignación de transporte."),
+      await screen.findByText("El vehículo de placa PBA-1235 dejó de ofrecerse en la asignación de transporte"),
     ).toBeInTheDocument();
   });
 
@@ -508,7 +508,9 @@ describe("baja y reactivación", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Dar de baja ESCALERAS KEVIN ANDRES" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    // Un mensaje estándar de error (no se permite), con el porqué y qué hacer.
+    const error = await screen.findByRole("alertdialog", { name: "No se puede dar de baja" });
+    expect(error).toHaveTextContent(
       "ESCALERAS KEVIN ANDRES tiene transporte asignado el 15/10/2026 a las 07H30 (operativo F5-2026-10-15-003) y 1 operativo más. Libere esa asignación en «Planificar el día» antes de darlo de baja.",
     );
     expect(screen.queryByRole("button", { name: "Sí, dar de baja" })).toBeNull();
@@ -548,7 +550,7 @@ describe("baja y reactivación", () => {
     await usuario.click(screen.getByRole("button", { name: "Reactivar ABM-999" }));
 
     expect(FlotaService.reactivarVehiculo).toHaveBeenCalledWith(3);
-    expect(await screen.findByText("ABM-999 quedó reactivado.")).toBeInTheDocument();
+    expect(await screen.findByText("ABM-999 quedó reactivado")).toBeInTheDocument();
   });
 });
 
@@ -669,10 +671,10 @@ describe("cajones (ajustes del 2026-10-15)", () => {
     expect(within(cajon).getByText("1 campo por completar")).not.toHaveClass("text-warning");
 
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
-    expect(within(cajon).getByText("Falta: nombre")).toHaveClass("text-error");
+    expect(within(cajon).getByText("Falta: nombre")).toHaveClass("text-[var(--app-cajon-estado-error)]");
 
     await usuario.type(within(cajon).getByLabelText(/Nombre del garaje/), "Quitumbe");
-    expect(within(cajon).getByText("Listo para guardar")).toHaveClass("text-[var(--app-text-exito)]");
+    expect(within(cajon).getByText("Listo para guardar")).toHaveClass("text-[var(--app-cajon-estado-listo)]");
   });
 
   it("el nombre del garaje: sin «Se guarda en mayúsculas», y el repetido sin distinguir mayúsculas", async () => {
@@ -909,7 +911,7 @@ describe("ajustes finales (2026-10-15)", () => {
     await usuario.click(screen.getByRole("button", { name: "Reactivar Garaje Calderón" }));
     expect(screen.queryByRole("button", { name: "Sí, dar de baja" })).toBeNull();
     expect(FlotaService.reactivarUbicacion).toHaveBeenCalledWith(3);
-    expect(await screen.findByText("Garaje Calderón vuelve a estar vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Garaje Calderón vuelve a estar vigente")).toBeInTheDocument();
   });
 
   it("conductores: orden de columnas, la cédula en «Identificación» y solo «Licencia X» bajo el nombre", () => {

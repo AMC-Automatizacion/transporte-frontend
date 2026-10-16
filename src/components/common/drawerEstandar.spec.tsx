@@ -16,7 +16,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import CampoDrawer from "./CampoDrawer.tsx";
 import DrawerLateral from "./DrawerLateral.tsx";
-import MarcoModal from "./MarcoModal.tsx";
+import Insignia from "./Insignia.tsx";
+import MensajeModal from "./MensajeModal.tsx";
 import SeccionDrawer from "./SeccionDrawer.tsx";
 import { enfocarPrimerError } from "../../utils/enfocarPrimerError.util.ts";
 
@@ -35,7 +36,6 @@ describe("DrawerLateral · ancho", () => {
     const clases = dialogo("A").className;
     expect(clases).toContain("w-full");
     expect(clases).toContain("md:max-w-[clamp(45rem,50vw,53.75rem)]");
-    expect(clases).toContain("md:rounded-l-2xl");
   });
 
   it("md mide 600 px desde md", () => {
@@ -48,7 +48,77 @@ describe("DrawerLateral · ancho", () => {
   });
 });
 
+describe("DrawerLateral · panel", () => {
+  const conPie = () =>
+    render(
+      <DrawerLateral abierto titulo="P" ancho="lg" onCerrar={vi.fn()} onGuardar={vi.fn()}>
+        <p>c</p>
+      </DrawerLateral>,
+    );
+
+  it("esquinas izquierdas de 16 px que recortan cabecera, cuerpo y pie; sin borde lateral", () => {
+    conPie();
+    const panel = dialogo("P");
+    expect(panel).toHaveClass("rounded-l-2xl", "overflow-hidden", "flex-col", "h-full", "app-cajon-amplio");
+    expect(panel.className).not.toContain("border-l");
+  });
+
+  it("el cuerpo es el único que se desplaza; cabecera y pie quedan fijos", () => {
+    conPie();
+    const panel = dialogo("P");
+    const desplazables = panel.querySelectorAll(".overflow-y-auto");
+    expect(desplazables).toHaveLength(1);
+    expect(desplazables[0]).toHaveClass("flex-1", "min-h-0");
+    expect(panel.className).not.toContain("overflow-y-auto");
+    const barras = panel.querySelectorAll(".app-cajon-barra");
+    expect(barras).toHaveLength(2);
+    barras.forEach((barra) => expect(barra).toHaveClass("shrink-0"));
+  });
+
+  it("cabecera y pie azules: aspa fantasma, Cancelar blanco y Guardar con borde blanco", () => {
+    conPie();
+    expect(aspa("P")).toHaveClass("btn-ghost", "app-boton-barra-fantasma", "btn-square");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveClass("app-boton-barra-secundario");
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveClass(
+      "btn-primary",
+      "app-boton-barra-primario",
+    );
+  });
+});
+
 describe("DrawerLateral · cabecera", () => {
+  it("la insignia del subtítulo es translúcida y la ayuda abre el cuerpo", () => {
+    render(
+      <DrawerLateral
+        abierto
+        titulo="Editar cuenta"
+        subtitulo={
+          <span>
+            <span className="font-mono">jperez</span> <Insignia variante="exito">Activa</Insignia>
+          </span>
+        }
+        ayuda="El identificador no cambia al editar."
+        ancho="lg"
+        onCerrar={vi.fn()}
+      >
+        <p>cuerpo</p>
+      </DrawerLateral>,
+    );
+    const insignia = screen.getByText("Activa");
+    expect(insignia).toHaveClass("badge", "app-insignia-barra");
+    expect(insignia).not.toHaveClass("badge-success");
+    expect(insignia.closest(".app-cajon-barra")).not.toBeNull();
+    const ayuda = screen.getByText("El identificador no cambia al editar.");
+    expect(ayuda).toHaveClass("text-xs", "text-app-muted");
+    expect(ayuda.parentElement).toHaveClass("overflow-y-auto");
+    expect(ayuda.parentElement?.firstElementChild).toBe(ayuda);
+  });
+
+  it("fuera del cajón, la misma insignia conserva su variante", () => {
+    render(<Insignia variante="exito">Activa</Insignia>);
+    expect(screen.getByText("Activa")).toHaveClass("badge-success");
+  });
+
   it("título, subtítulo y ayuda; sin versalita de contexto", () => {
     render(
       <DrawerLateral
@@ -117,25 +187,53 @@ describe("DrawerLateral · pie del formulario", () => {
     expect(guardar).not.toHaveBeenCalled();
   });
 
-  it("pendiente va en gris, sin icono", () => {
+  it("pendiente va en el claro suave de la barra, sin icono", () => {
     conEstado({ tono: "pendiente", texto: "3 campos por completar" });
     const texto = screen.getByText("3 campos por completar");
     expect(texto).toHaveClass("text-app-muted");
+    expect(texto.closest(".app-cajon-barra")).not.toBeNull();
     expect(texto.querySelector("svg")).toBeNull();
   });
 
-  it("error va en rojo y con icono (no solo color)", () => {
+  it("cambios sin guardar va en ámbar claro", () => {
+    conEstado({ tono: "cambios", texto: "Cambios sin guardar" });
+    expect(screen.getByText("Cambios sin guardar")).toHaveClass(
+      "text-[var(--app-cajon-estado-cambios)]",
+    );
+    expect(screen.getByRole("button", { name: "Guardar" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("error va en rojo claro y con icono (no solo color)", () => {
     conEstado({ tono: "error", texto: "Falta: zonal, punto" });
     const texto = screen.getByText("Falta: zonal, punto");
-    expect(texto).toHaveClass("text-error");
+    expect(texto).toHaveClass("text-[var(--app-cajon-estado-error)]");
     expect(texto.querySelector("svg")).not.toBeNull();
   });
 
-  it("listo va en verde y con el check", () => {
+  it("listo va en verde claro y con el check", () => {
     conEstado({ tono: "listo", texto: "Listo para guardar" });
     const texto = screen.getByText("Listo para guardar");
-    expect(texto.className).toContain("--app-text-exito");
+    expect(texto).toHaveClass("text-[var(--app-cajon-estado-listo)]");
     expect(texto.querySelector("svg")).not.toBeNull();
+  });
+
+  it("Guardar apagado sobre el azul lleva el motivo y el aspecto de barra (sin opacidad, por CSS)", () => {
+    render(
+      <DrawerLateral
+        abierto
+        titulo="F"
+        ancho="md"
+        onCerrar={vi.fn()}
+        onGuardar={vi.fn()}
+        motivoGuardar="Complete el nombre"
+      >
+        <p>c</p>
+      </DrawerLateral>,
+    );
+    const boton = screen.getByRole("button", { name: "Guardar" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(boton).toHaveAttribute("title", "Complete el nombre");
+    expect(boton).toHaveClass("app-boton-barra-primario");
   });
 
   it("guardarPendiente: se ve apagado, pero al pulsarlo valida igual", async () => {
@@ -324,6 +422,35 @@ describe("DrawerLateral · foco inicial", () => {
     );
     expect(aspa("Ver")).toHaveFocus();
   });
+
+  it("al intentar guardar con errores, el foco va al primer campo inválido", async () => {
+    const Formulario = () => {
+      const [intentado, setIntentado] = useState(false);
+      return (
+        <DrawerLateral
+          abierto
+          titulo="Alta"
+          ancho="md"
+          onCerrar={vi.fn()}
+          onGuardar={() => setIntentado(true)}
+          guardarPendiente={!intentado}
+        >
+          <CampoDrawer etiqueta="Sigla" requerido>
+            <input defaultValue="AMC" />
+          </CampoDrawer>
+          <CampoDrawer etiqueta="Denominación" requerido error={intentado ? "Escriba la denominación." : null}>
+            <input />
+          </CampoDrawer>
+        </DrawerLateral>
+      );
+    };
+    render(<Formulario />);
+    expect(screen.getByLabelText(/Sigla/)).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await vi.waitFor(() => expect(screen.getByLabelText(/Denominación/)).toHaveFocus());
+    expect(screen.getByLabelText(/Denominación/)).toHaveAttribute("aria-invalid", "true");
+  });
 });
 
 describe("DrawerLateral · modo lectura", () => {
@@ -372,16 +499,19 @@ describe("Pila de capas (D7)", () => {
           <DrawerLateral abierto titulo="Paradas" ancho="lg" modo="lectura" onCerrar={cerrarAbajo}>
             <p>lista</p>
           </DrawerLateral>
-          <MarcoModal abierto={arriba} etiqueta="Registrar parada" onCerrar={() => setArriba(false)}>
-            <p>form</p>
-          </MarcoModal>
+          <MensajeModal
+            abierto={arriba}
+            variante="advertencia"
+            titulo="¿Registrar la parada?"
+            onSecundario={() => setArriba(false)}
+          />
         </>
       );
     };
     render(<Dos />);
 
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Registrar parada" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "¿Registrar la parada?" })).toBeNull();
     expect(dialogo("Paradas")).toBeInTheDocument();
     expect(cerrarAbajo).not.toHaveBeenCalled();
 
@@ -422,9 +552,7 @@ describe("Pila de capas (D7)", () => {
         <DrawerLateral abierto titulo="Cajón" ancho="md" onCerrar={vi.fn()}>
           <p>a</p>
         </DrawerLateral>
-        <MarcoModal abierto etiqueta="Confirmar" onCerrar={vi.fn()}>
-          <p>b</p>
-        </MarcoModal>
+        <MensajeModal variante="advertencia" titulo="¿Confirmar?" onSecundario={vi.fn()} />
       </>,
     );
     expect(aviso).not.toHaveBeenCalled();
@@ -437,9 +565,7 @@ describe("Pila de capas (D7)", () => {
         <DrawerLateral abierto titulo="Uno" ancho="md" onCerrar={vi.fn()}>
           <p>a</p>
         </DrawerLateral>
-        <MarcoModal abierto etiqueta="Dos" onCerrar={vi.fn()}>
-          <p>b</p>
-        </MarcoModal>
+        <MensajeModal variante="advertencia" titulo="¿Dos?" onSecundario={vi.fn()} />
       </>,
     );
     expect(document.body.style.overflow).toBe("hidden");
@@ -448,9 +574,7 @@ describe("Pila de capas (D7)", () => {
         <DrawerLateral abierto titulo="Uno" ancho="md" onCerrar={vi.fn()}>
           <p>a</p>
         </DrawerLateral>
-        <MarcoModal abierto={false} etiqueta="Dos" onCerrar={vi.fn()}>
-          <p>b</p>
-        </MarcoModal>
+        <MensajeModal abierto={false} variante="advertencia" titulo="¿Dos?" onSecundario={vi.fn()} />
       </>,
     );
     expect(document.body.style.overflow).toBe("hidden");

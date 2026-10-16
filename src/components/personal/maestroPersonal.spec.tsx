@@ -136,7 +136,7 @@ describe("P-07 · baja y reactivación con confirmación", () => {
       screen.getByRole("button", { name: "Desactivar APELLIDO01 NOMBRE" }),
     );
 
-    const dialogo = screen.getByRole("dialog", {
+    const dialogo = screen.getByRole("alertdialog", {
       name: "¿Desactivar a APELLIDO01 NOMBRE?",
     });
     expect(
@@ -156,7 +156,7 @@ describe("P-07 · baja y reactivación con confirmación", () => {
       detalle: undefined,
     });
     expect(
-      await screen.findByText("APELLIDO01 NOMBRE dejó el maestro; conserva 3 operativos."),
+      await screen.findByText("APELLIDO01 NOMBRE dejó el maestro; conserva 3 operativos"),
     ).toBeInTheDocument();
   });
 
@@ -170,11 +170,11 @@ describe("P-07 · baja y reactivación con confirmación", () => {
     );
     expect(PersonalService.reactivar).not.toHaveBeenCalled();
 
-    const dialogo = screen.getByRole("dialog", { name: "¿Activar a APELLIDO14 NOMBRE?" });
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Activar a APELLIDO14 NOMBRE?" });
     await userEvent.click(within(dialogo).getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(PersonalService.reactivar).toHaveBeenCalledWith(14));
     expect(
-      await screen.findByText("APELLIDO14 NOMBRE vuelve al maestro."),
+      await screen.findByText("APELLIDO14 NOMBRE vuelve al maestro"),
     ).toBeInTheDocument();
   });
 });
@@ -196,7 +196,7 @@ describe("P-07 · tras guardar la ficha", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     expect(
-      await screen.findByText("Ficha de APELLIDO03 NOMBRE actualizada."),
+      await screen.findByText("Ficha de APELLIDO03 NOMBRE actualizada"),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Editar funcionario" })).toBeNull(),

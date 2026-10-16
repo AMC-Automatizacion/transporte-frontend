@@ -23,12 +23,18 @@
  * ámbar oscuro del plugin (5,92:1 en claro, 10,56:1 en oscuro). Un dato que falta, no un estado
  * neutro ni una alerta.
  *
+ * SOBRE UNA BARRA AZUL (2026-10-15, cajón estándar): dentro de `BarraOscuraContexto` —la cabecera y
+ * el pie de `DrawerLateral`— toda variante se pinta translúcida (`app-insignia-barra`: fondo blanco
+ * al 14 %, borde blanco al 35 %, texto blanco). La palabra sigue siendo la señal.
+ *
  * El texto es la señal (regla 6): el color acompaña. `title` es opcional, para ampliar lo que el
  * distintivo resume (p. ej. «N áreas» con la lista).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC, ReactNode } from "react";
+import { useContext, type FC, type ReactNode } from "react";
+
+import { BarraOscuraContexto } from "./barraOscura.ts";
 
 export type VarianteInsignia = "exito" | "neutro" | "aviso" | "avisoSuave" | "error" | "suave";
 
@@ -49,13 +55,14 @@ type InsigniaProps = {
   className?: string;
 };
 
-const Insignia: FC<InsigniaProps> = ({ variante, children, title, className }) => (
-  <span
-    className={`badge badge-sm ${CLASE_VARIANTE[variante]}${className ? ` ${className}` : ""}`}
-    title={title}
-  >
-    {children}
-  </span>
-);
+const Insignia: FC<InsigniaProps> = ({ variante, children, title, className }) => {
+  const enBarra = useContext(BarraOscuraContexto);
+  const clase = enBarra ? "app-insignia-barra" : CLASE_VARIANTE[variante];
+  return (
+    <span className={`badge badge-sm ${clase}${className ? ` ${className}` : ""}`} title={title}>
+      {children}
+    </span>
+  );
+};
 
 export default Insignia;

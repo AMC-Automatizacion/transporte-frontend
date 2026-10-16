@@ -84,6 +84,7 @@ import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type PanelAdicionalOperativoProps = {
   /** El operativo del que nace. Aporta la jornada, el formulario y los valores de partida. */
@@ -282,19 +283,14 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
 
         Se anuncia antes de capturar porque cambia lo que hay que hacer después: con
         transporte heredado el adicional está listo; sin él, hay que esperar a la DAF. Desde el
-        2026-10-08 va como aviso SUAVE (`alert-soft`), no como barra azul sólida.
+        2026-10-08 va como aviso SUAVE (hoy `AvisoEnLinea` info), no como barra azul sólida.
       */}
       {origen.estadoTransporte === "ASIGNADO" && (
-        <div
-          className="alert alert-info alert-soft"
-          role="note"
-        >
-          <span className="text-sm">
+        <AvisoEnLinea variante="info">
             {origen.identificador} ya tiene conductor y placa asignados por la
             DAF. <strong>Se heredarán</strong> si ese conductor puede cubrir el
             horario del adicional; si no, quedará pendiente de la DAF.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*
@@ -306,16 +302,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         de la jornada.
       */}
       {ventanaCerrada && !bloqueado && (
-        <div
-          className="alert alert-warning"
-          role="alert"
-        >
-          <span className="text-sm">
+        <AvisoEnLinea variante="advertencia" rol="alert">
             Su ventana de carga está cerrada. Un adicional puede registrarse de
             todos modos, porque se dispone el día de la ejecución, y queda
             constancia en la auditoría de que se creó fuera de ventana.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {/*
@@ -388,23 +379,23 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             la que se creía haber puesto, y nadie lo notaría hasta el operativo.
           */}
           {noHeredados.length > 0 && (
-            <div
-              className="alert alert-warning"
-              role="alert"
+            <AvisoEnLinea
+              variante="advertencia"
+              rol="alert"
+              titulo={
+                noHeredados.length === 1
+                  ? "Una persona del operativo original no se pudo heredar:"
+                  : `${noHeredados.length} personas del operativo original no se pudieron heredar:`
+              }
             >
-              <div className="flex flex-col gap-1 text-xs">
-                <span>
-                  {noHeredados.length === 1
-                    ? "Una persona del operativo original no se pudo heredar:"
-                    : `${noHeredados.length} personas del operativo original no se pudieron heredar:`}
-                </span>
+              <span className="flex flex-col gap-1" data-testid="no-heredados">
                 {noHeredados.map((persona) => (
                   <span key={persona.nombre}>
                     <strong>{persona.nombre}</strong> · {persona.motivo}
                   </span>
                 ))}
-              </div>
-            </div>
+              </span>
+            </AvisoEnLinea>
           )}
         </div>
       )}

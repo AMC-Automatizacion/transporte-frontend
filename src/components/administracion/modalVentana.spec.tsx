@@ -88,7 +88,7 @@ describe("«Editar ventana de carga» · apertura y cierre", () => {
     const { onCancelar } = pintar();
     await escribir("Hora de cierre", "18:00");
 
-    expect(screen.getByText("Listo para guardar")).toBeInTheDocument();
+    expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[1]);
 
     expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
@@ -294,8 +294,9 @@ describe("«Editar ventana de carga» · presentación", () => {
     pintar();
 
     const texto = screen.getByText("La carga cerró a las 19H25. Vuelve a abrirse mañana.");
-    const tarjeta = texto.closest(".border-l-4");
-    expect(tarjeta).toHaveClass("border-l-primary", "bg-base-100");
+    // El aviso en línea estándar (mensajes estándar, 2026-10-16), variante info.
+    const tarjeta = texto.closest("[data-variante]");
+    expect(tarjeta).toHaveAttribute("data-variante", "info");
     expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
   });
 

@@ -32,14 +32,14 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
 import type { Operativo } from "../interfaces/Operativo.ts";
 import { nombreDePersona, type PersonaElegible } from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { turnoDePrimera } from "../utils/personal.util.ts";
 import {
   OPCION_ADICIONALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
 
-type AvisoServidor = { texto: string; clase: string };
+type AvisoServidor = AvisoTexto;
 
 type Opciones = {
   /** ¿Está abierta la ventana de carga? Solo cambia el texto del aviso: el adicional se la salta. */
@@ -197,8 +197,7 @@ export const useAdicionalOperativo = ({ ventanaAbierta, alRegistrar }: Opciones)
       } catch (fallo: unknown) {
         // El cajón sigue abierto con lo capturado: un rechazo del servidor —una persona no
         // elegible, el cuadro ya cerrado— se corrige y se reintenta sin volver a escribirlo todo.
-        const presentado = presentarError(fallo);
-        setError({ texto: presentado.mensaje, clase: claseDeAviso(presentado.trato) });
+        setError(avisoDeFallo(fallo));
       } finally {
         setGuardando(false);
       }

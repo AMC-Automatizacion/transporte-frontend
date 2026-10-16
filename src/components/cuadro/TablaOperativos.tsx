@@ -24,7 +24,7 @@
  *      `GET /operativos` solo admite `fecha` y `formulario`: los demás filtros llegarían y
  *      se ignorarían. Una fila de filtros que no filtra es peor que ninguna.
  *   2. Sus acciones por fila abren modales del registro `ModalType`, y el diseño dice
- *      justo lo contrario para el retiro: `ModalConfirmacion` se usa directamente
+ *      justo lo contrario para el retiro: la confirmación (`MensajeModal`) se usa directamente
  *      (FASE5 §4.6, y el comentario de `interfaces/Modal.ts`).
  *   3. Trae dos botones fijos de exportación a CSV y PDF **que no hacen nada**. Sacar el
  *      cuadro a un archivo no es una función que nadie haya pedido en esta pantalla, y en

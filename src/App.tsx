@@ -6,7 +6,6 @@ import "./App.css";
 import { useRoutes } from "react-router-dom";
 import { routes } from "./config/routes";
 // import { ThemeProvider } from "./providers/ThemeProvider";
-// import { ModalProvider } from "./providers/ModalProvider";
 import { AppProviders } from "./providers/AppProviders";
 
 function App() {

@@ -19,21 +19,22 @@
  * que la enciende y vuelve a asignar. Con la ventana cerrada la simulación responde 423 y no se
  * muestra nada.
  *
- * LO QUE SE CONSERVA. Asignar, cambiar y quitar por el diálogo de candidatos; propios medios y pedir
- * priorización en ese diálogo; hoja de ruta y operación del vehículo bajo cada conductor; las tareas
- * de taller pendientes, con su propio botón. Se retiraron los KPIs, «Por cubrir» con arrastre y
+ * LO QUE SE CONSERVA. Asignar, cambiar y quitar por el cajón de candidatos; propios medios y pedir
+ * priorización en ese cajón; hoja de ruta y operación del vehículo bajo cada conductor; las tareas
+ * de taller pendientes, con su propio botón y su cajón (`DrawerTareaTaller`, 2026-10-16).
+ * UN CAJÓN A LA VEZ: abrir candidatos, tarea u operación cierra los otros dos. Se retiraron los KPIs, «Por cubrir» con arrastre y
  * «Libres del día»: la columna «Sin conductor» y la barra de progreso dicen lo mismo con menos.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useCallback, useEffect, useMemo, useState, type FC } from "react";
 
-import ModalCandidatos from "./ModalCandidatos.tsx";
+import DrawerCandidatos from "./DrawerCandidatos.tsx";
+import DrawerTareaTaller from "./DrawerTareaTaller.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import DrawerOperacionVehiculo from "../linea/DrawerOperacionVehiculo.tsx";
 import LineaConductores from "../linea/LineaConductores.tsx";
 import Boton, { clasesBoton } from "../../common/Boton.tsx";
-import MarcoModal from "../../common/MarcoModal.tsx";
 import type {
   OperativoJornada,
   RespuestaHuecos,
@@ -46,6 +47,7 @@ import { PlanificacionService } from "../../../services/planificacion.service.ts
 import { TrasladosService } from "../../../services/traslados.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
   operativosExclusivos,
   visibleEnLinea,
@@ -61,6 +63,7 @@ import {
   nombreTipoTransporte,
   TEXTO_PRIORITARIO,
 } from "../../../utils/tipoTransporte.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 export type VistaConductores = "linea" | "tabla";
 
@@ -103,12 +106,11 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
 
   const [eligiendo, setEligiendo] = useState<OperativoJornada | null>(null);
   const [tarea, setTarea] = useState<TramoPlanificado | null>(null);
-  const [conductorTarea, setConductorTarea] = useState<number | "">("");
   const [operacion, setOperacion] = useState<{ vehiculoId: number; conductorId: number } | null>(
     null,
   );
 
-  // Cierres estables: `MarcoModal` reengancha el foco si cambia la identidad de `onCerrar`.
+  // Cierres estables: la pila de capas no se re-apila si `onCerrar` conserva su identidad.
   const cerrarCandidatos = useCallback(() => setEligiendo(null), []);
   const cerrarTarea = useCallback(() => setTarea(null), []);
   const cerrarOperacion = useCallback(() => setOperacion(null), []);
@@ -206,12 +208,14 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
 
   const asignarAutomaticamente = async (conLibres: boolean) => {
     setAsignando(true);
-    setError(null);
     try {
       const antes = totales.cubiertos;
       const propuesta = await PlanificacionService.optimizar(fecha, conLibres, compartir);
       if (propuesta.asignaciones.length === 0) {
-        onAviso("No hay asignaciones posibles con los conductores disponibles.");
+        // No es un éxito: nada cambió. Información, no confirmación.
+        toast.info("No hay asignaciones posibles", {
+          texto: "Ningún conductor disponible puede cubrir los operativos pendientes.",
+        });
         await onRecargar();
         return;
       }
@@ -222,7 +226,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         `${cubiertos} ${cubiertos === 1 ? "operativo asignado" : "operativos asignados"} automáticamente.`,
       );
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo asignar automáticamente" });
     } finally {
       setAsignando(false);
     }
@@ -234,14 +238,22 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     void asignarAutomaticamente(true);
   };
 
+  /** Un cajón a la vez: abrir uno cierra los otros. */
+  const elegirConductor = (operativo: OperativoJornada) => {
+    setTarea(null);
+    setOperacion(null);
+    setEligiendo(operativo);
+  };
+
   const alTramo = (tramo: TramoPlanificado) => {
     if (tramo.tipo === "TAREA") {
+      setEligiendo(null);
+      setOperacion(null);
       setTarea(tramo);
-      setConductorTarea(tramo.conductorId ?? "");
       return;
     }
     const operativo = resumen.operativos.find((o) => o.id === tramo.operativoId);
-    if (operativo) setEligiendo(operativo);
+    if (operativo) elegirConductor(operativo);
   };
 
   const hojaDeRuta = async (vehiculoId: number) => {
@@ -250,7 +262,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       const placa = plan?.vehiculos.find((v) => v.id === vehiculoId)?.placa ?? vehiculoId;
       descargarArchivo(pdf, `hoja-ruta-${placa}-${fecha}.pdf`);
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo descargar la hoja de ruta" });
     }
   };
 
@@ -259,23 +271,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       await PlanificacionService.desactivar(fecha, conductorId);
       await onRecargar();
     } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
-    }
-  };
-
-  const guardarTarea = async (quitar: boolean) => {
-    if (!tarea) return;
-    setError(null);
-    try {
-      if (quitar) await PlanificacionService.quitar(tarea.id);
-      else if (conductorTarea !== "") {
-        await PlanificacionService.asignarTarea(tarea.id, conductorTarea);
-      }
-      setTarea(null);
-      onAviso(quitar ? "Se quitó el conductor de la tarea." : "Tarea de taller asignada.");
-      await onRecargar();
-    } catch (fallo: unknown) {
-      setError(presentarError(fallo).mensaje);
+      void mensaje.errorDe(fallo, { titulo: "No se pudo quitar la activación" });
     }
   };
 
@@ -397,35 +393,33 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       </div>
 
       {soloLectura && (
-        <div className="alert alert-info" role="status">
-          <span>
+        <AvisoEnLinea variante="info">
             Modo lectura: {motivoBloqueo ?? "la ventana de asignación no está abierta"}. Puede
             revisar todo; asignar se habilita cuando abra la ventana.
-          </span>
-        </div>
+          </AvisoEnLinea>
       )}
 
       {simulacion?.sugerencia.aplica && (
-        <div className="alert alert-warning" role="status">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              No alcanzan los conductores de turno para {simulacion.sugerencia.pendientesSinLibres}{" "}
-              {simulacion.sugerencia.pendientesSinLibres === 1 ? "operativo" : "operativos"}. Hay{" "}
-              {simulacion.sugerencia.libres.length}{" "}
-              {simulacion.sugerencia.libres.length === 1 ? "conductor" : "conductores"} de libre (
-              {simulacion.sugerencia.libres.map((l) => l.nombre).join(", ")}) que podrían cubrirlos.
-            </span>
+        <AvisoEnLinea
+          variante="advertencia"
+          accion={
             <Boton tamano="sm" cargando={asignando} onClick={usarLibresSugeridos}>
               Usar conductor de libre
             </Boton>
-          </div>
-        </div>
+          }
+        >
+          No alcanzan los conductores de turno para {simulacion.sugerencia.pendientesSinLibres}{" "}
+          {simulacion.sugerencia.pendientesSinLibres === 1 ? "operativo" : "operativos"}. Hay{" "}
+          {simulacion.sugerencia.libres.length}{" "}
+          {simulacion.sugerencia.libres.length === 1 ? "conductor" : "conductores"} de libre (
+          {simulacion.sugerencia.libres.map((l) => l.nombre).join(", ")}) que podrían cubrirlos.
+        </AvisoEnLinea>
       )}
 
       {error && (
-        <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-        </div>
+        <AvisoEnLinea variante="error" titulo="No se pudo cargar el plan del día">
+          {error}
+        </AvisoEnLinea>
       )}
 
       {/*
@@ -476,7 +470,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                   variante="acento"
                   tamano="sm"
                   className="mt-1"
-                  onClick={() => setEligiendo(operativo)}
+                  onClick={() => elegirConductor(operativo)}
                 >
                   Asignar conductor
                 </Boton>
@@ -553,7 +547,11 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               soloLectura={soloLectura}
               onTramo={alTramo}
               onHojaRuta={(id) => void hojaDeRuta(id)}
-              onOperacion={(vehiculoId, conductorId) => setOperacion({ vehiculoId, conductorId })}
+              onOperacion={(vehiculoId, conductorId) => {
+                setEligiendo(null);
+                setTarea(null);
+                setOperacion({ vehiculoId, conductorId });
+              }}
               onQuitarActivacion={(id) => void quitarActivacion(id)}
             />
           )}
@@ -593,7 +591,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                         <Boton
                           variante={operativo.cubierto ? "enlace" : "acento"}
                           tamano="sm"
-                          onClick={() => setEligiendo(operativo)}
+                          onClick={() => elegirConductor(operativo)}
                         >
                           {operativo.cubierto ? "Cambiar" : "Asignar"}
                         </Boton>
@@ -608,7 +606,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       </div>
 
       {eligiendo && (
-        <ModalCandidatos
+        <DrawerCandidatos
           fecha={fecha}
           operativo={eligiendo}
           soloLectura={soloLectura}
@@ -624,64 +622,18 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       )}
 
       {tarea && (
-        <MarcoModal
-          abierto
-          etiqueta="Tarea de taller"
-          titulo={tarea.descripcion ?? "Llevar a taller"}
-          antetitulo={`Tarea de taller · ${franja(tarea.horaInicio, tarea.horaFin)}`}
-          ancho="sm"
+        <DrawerTareaTaller
+          key={tarea.id}
+          tarea={tarea}
+          conductores={conductoresParaTarea}
+          bloqueo={bloqueo}
           onCerrar={cerrarTarea}
-          pie={
-            <div className="flex justify-end gap-2">
-              <Boton tamano="lg" onClick={cerrarTarea}>
-                Cerrar
-              </Boton>
-              {tarea.conductorId !== null ? (
-                <Boton
-                  variante="peligro"
-                  tamano="lg"
-                  motivoDeshabilitado={bloqueo}
-                  onClick={() => void guardarTarea(true)}
-                >
-                  Quitar asignación
-                </Boton>
-              ) : (
-                <Boton
-                  variante="primario"
-                  tamano="lg"
-                  motivoDeshabilitado={
-                    bloqueo ?? (conductorTarea === "" ? "Elija un conductor." : null)
-                  }
-                  onClick={() => void guardarTarea(false)}
-                >
-                  Asignar
-                </Boton>
-              )}
-            </div>
-          }
-        >
-          {tarea.conductorId !== null ? (
-            <p className="text-sm text-app-strong">Asignada a {tarea.conductor}.</p>
-          ) : (
-            <label className="flex flex-col gap-1">
-              <span className="label-text">Conductor</span>
-              <select
-                className="select select-bordered select-sm"
-                value={conductorTarea}
-                onChange={(e) =>
-                  setConductorTarea(e.target.value === "" ? "" : Number(e.target.value))
-                }
-              >
-                <option value="">Elija…</option>
-                {conductoresParaTarea.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </MarcoModal>
+          onHecho={(mensaje) => {
+            setTarea(null);
+            onAviso(mensaje);
+            void onRecargar();
+          }}
+        />
       )}
 
       {operacion && (

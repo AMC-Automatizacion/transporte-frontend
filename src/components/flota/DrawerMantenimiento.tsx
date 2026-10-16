@@ -33,6 +33,8 @@ import { DateTextInput, TextInput } from "../forms/FormikField.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaMantenimiento } from "../../config/validationSchemas.ts";
 import type { VehiculoDeLaFlota } from "../../interfaces/Transporte.ts";
+import { textoPorCompletar } from "../../utils/estadoPieDrawer.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type ValoresMantenimiento = {
   desde: string;
@@ -79,9 +81,6 @@ type DrawerMantenimientoProps = {
   onGuardar: (valores: ValoresMantenimiento) => void;
   onCancelar: () => void;
 };
-
-/** «1 campo por completar» / «2 campos por completar». */
-const porCompletar = (n: number) => `${n} ${n === 1 ? "campo" : "campos"} por completar`;
 
 const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
   abierto,
@@ -132,7 +131,7 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
           faltan.length > 0
             ? submitCount > 0
               ? { tono: "error", texto: `Falta: ${faltan.join(", ")}` }
-              : { tono: "pendiente", texto: porCompletar(faltan.length) }
+              : { tono: "pendiente", texto: textoPorCompletar(faltan.length) }
             : submitCount > 0 && conErrores
               ? { tono: "error", texto: "Revise los campos marcados" }
               : { tono: "listo", texto: "Listo para registrar" };
@@ -239,9 +238,7 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
 
                 {/* Con hora, se avisa EN EL MOMENTO de lo que va a pasar (2026-10-06). */}
                 {values.hora.trim() !== "" && (
-                  <div className="alert alert-info md:col-span-2" role="status">
-                    <span>{AVISO_TAREA_TALLER}</span>
-                  </div>
+                  <AvisoEnLinea variante="info" className="md:col-span-2">{AVISO_TAREA_TALLER}</AvisoEnLinea>
                 )}
               </SeccionDrawer>
             </form>

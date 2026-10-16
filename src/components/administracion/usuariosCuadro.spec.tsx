@@ -232,7 +232,7 @@ describe("Cuentas del cuadro", () => {
       expect(UsuariosCuadroService.actualizar).toHaveBeenCalledWith(7, { activo: true });
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(
-        await screen.findByText(`La cuenta de ${COMPLETA.nombre} vuelve a estar activa.`),
+        await screen.findByText(`La cuenta de ${COMPLETA.nombre} vuelve a estar activa`),
       ).toBeInTheDocument();
     });
   });
@@ -403,12 +403,15 @@ describe("Cuentas del cuadro", () => {
         screen.getByLabelText("DMIP · Unidad de Operativos"),
       );
 
-      expect(
-        screen.getByRole("button", { name: "Guardar cambios" }),
-      ).toHaveAttribute("aria-disabled", "true");
+      // Se ve apagado; pulsarlo no envía, nombra lo que falta y explica el porqué (tras intentar).
+      const guardar = screen.getByRole("button", { name: "Guardar cambios" });
+      expect(guardar).toHaveAttribute("aria-disabled", "true");
+      expect(screen.queryByText(/entraría y no podría hacer nada/)).toBeNull();
+      await userEvent.click(guardar);
       expect(
         screen.getByText(/entraría y no podría hacer nada/),
       ).toBeInTheDocument();
+      expect(screen.getByText("Falta: al menos un rol")).toBeInTheDocument();
       expect(alGuardar).not.toHaveBeenCalled();
     });
   });

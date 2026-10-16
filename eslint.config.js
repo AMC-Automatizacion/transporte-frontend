@@ -66,6 +66,15 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...reglasDeTexto, ...reglasDeBoton],
+      // Mensajes estándar (2026-10-16): nada de diálogos nativos; se usa `mensaje` (utils/mensaje.ts).
+      // Desde el bloque 2 ya no queda ningún `window.confirm`: es error.
+      'no-alert': 'error',
+      'no-restricted-globals': [
+        'error',
+        { name: 'confirm', message: 'Use mensaje.confirmar() de utils/mensaje.ts.' },
+        { name: 'alert', message: 'Use mensaje.info() o toast de utils/mensaje.ts.' },
+        { name: 'prompt', message: 'Use un cajón o un MensajeModal con su campo.' },
+      ],
     },
   },
   {

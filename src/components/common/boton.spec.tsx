@@ -12,6 +12,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { BarraOscuraContexto } from "./barraOscura.ts";
 import Boton, { clasesBoton, type TamanoBoton, type VarianteBoton } from "./Boton.tsx";
 
 describe("Boton · variantes y tamaños", () => {
@@ -45,15 +46,30 @@ describe("Boton · variantes y tamaños", () => {
     expect(screen.getByRole("button", { name: "Más acciones" })).toHaveClass("btn-square");
   });
 
-  it("en barra oscura el primario suma un borde claro; el secundario no cambia", () => {
+  it("en barra oscura: primario con borde blanco, secundario blanco, el resto sin cambio", () => {
     render(
       <>
         <Boton variante="primario" enBarraOscura>Cerrar cuadro</Boton>
         <Boton variante="secundario" enBarraOscura>Exportar PDF</Boton>
+        <Boton variante="peligro" enBarraOscura>Retirar</Boton>
       </>,
     );
-    expect(screen.getByRole("button", { name: "Cerrar cuadro" })).toHaveClass("border-base-100");
-    expect(screen.getByRole("button", { name: "Exportar PDF" })).not.toHaveClass("border-base-100");
+    expect(screen.getByRole("button", { name: "Cerrar cuadro" })).toHaveClass("app-boton-barra-primario");
+    expect(screen.getByRole("button", { name: "Exportar PDF" })).toHaveClass("app-boton-barra-secundario");
+    expect(screen.getByRole("button", { name: "Retirar" }).className).not.toContain("app-boton-barra");
+  });
+
+  it("dentro de BarraOscuraContexto toma el aspecto de barra sin pedirlo", () => {
+    render(
+      <BarraOscuraContexto.Provider value>
+        <Boton variante="fantasma" icono="cerrar" aria-label="Cerrar" />
+      </BarraOscuraContexto.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Cerrar" })).toHaveClass(
+      "btn-ghost",
+      "app-boton-barra-fantasma",
+      "btn-square",
+    );
   });
 });
 

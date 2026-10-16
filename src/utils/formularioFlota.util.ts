@@ -40,6 +40,7 @@ import {
   esPlacaValida,
   normalizarPlaca,
 } from "./flota.util.ts";
+import { estadoPieDrawer } from "./estadoPieDrawer.util.ts";
 import { esTelefonoValido } from "./personal.util.ts";
 import { normalizar } from "./texto.util.ts";
 
@@ -49,35 +50,25 @@ export type ErroresDe<T> = Partial<Record<keyof T, string>>;
 // ─────────────────────────── Pie del cajón ───────────────────────────
 
 /**
- * Lo que dice el pie del cajón estándar (2026-10-15): al editar sin cambios, «Sin cambios
- * pendientes»; tras intentar guardar con algo pendiente, qué falta con nombre (rojo); antes, cuántos
- * obligatorios quedan («N campos por completar») o qué hay por revisar (gris); y si no falta nada,
- * «Listo para guardar» (verde). El texto es la señal; el color acompaña (regla 6).
+ * Lo que dice el pie de los tres cajones: el estado común del cajón estándar (`estadoPieDrawer`),
+ * con los obligatorios vacíos contados aparte y, si no queda ninguno, los avisos de formato «por
+ * revisar». El texto es la señal; el color acompaña (regla 6).
  */
 export const estadoDelPie = (
   intentado: boolean,
   pendientes: string[],
   obligatoriosVacios: number,
-  sinCambios = false,
-): EstadoPie => {
-  if (sinCambios) return { tono: "sinCambios", texto: "Sin cambios pendientes" };
-  if (intentado && pendientes.length > 0) {
-    return { tono: "error", texto: `Falta: ${pendientes.join(", ")}` };
-  }
-  if (obligatoriosVacios > 0) {
-    return {
-      tono: "pendiente",
-      texto:
-        obligatoriosVacios === 1
-          ? "1 campo por completar"
-          : `${obligatoriosVacios} campos por completar`,
-    };
-  }
-  if (pendientes.length > 0) {
-    return { tono: "pendiente", texto: `Por revisar: ${pendientes.join(", ")}` };
-  }
-  return { tono: "listo", texto: "Listo para guardar" };
-};
+  esEdicion = false,
+  hayCambios = false,
+): EstadoPie =>
+  estadoPieDrawer({
+    esEdicion,
+    hayCambios,
+    intentado,
+    faltan: pendientes,
+    porCompletar: obligatoriosVacios,
+    porRevisar: pendientes,
+  });
 
 /** Los nombres de los campos con error, en el orden del formulario. */
 const pendientesDe = <T>(errores: ErroresDe<T>, nombres: Record<keyof T, string>): string[] =>

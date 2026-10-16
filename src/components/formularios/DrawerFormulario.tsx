@@ -55,6 +55,7 @@ import {
 } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
 import { OPCIONES_TRANSPORTE } from "../../utils/tipoTransporte.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /**
  * Campo fijo (número y código al editar, prefijo que numera por área): `readOnly` con texto
@@ -297,8 +298,9 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   const numeroVisible = valores.numero.trim() || "?";
 
   // ─── Pie del cajón estándar ───
-  // Antes de intentar, gris («N secciones por completar»); con errores tras intentar, rojo; completo,
-  // verde. En edición sin cambios, «Sin cambios pendientes» y «Guardar cambios» apagado.
+  // Antes de intentar, gris («N secciones por completar»); con errores tras intentar, rojo; el alta
+  // completa, verde; la edición con cambios, «Cambios sin guardar». En edición sin cambios, «Sin
+  // cambios pendientes» y «Guardar cambios» apagado.
   const sinCambiosEnEdicion = !esAlta && !hayCambios;
   const estado: EstadoPie =
   sinCambiosEnEdicion
@@ -313,7 +315,9 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
               ? "1 sección por completar"
               : `${pendientes.length} secciones por completar`,
         }
-      : { tono: "listo", texto: "Listo para guardar" };
+      : esAlta
+        ? { tono: "listo", texto: "Listo para guardar" }
+        : { tono: "cambios", texto: "Cambios sin guardar" };
 
   return (
     <DrawerLateral
@@ -488,11 +492,9 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           <span className="text-app-muted">{valores.colorNombre || "Sin color elegido"}</span>
         </div>
         {colorRepetido && (
-          <div className="alert alert-warning alert-soft py-2 text-sm">
-            <span>
+          <AvisoEnLinea variante="advertencia">
               ⚠ Este color ya lo usa {colorRepetido.numero}. {colorRepetido.codigo}: conviene uno distinto.
-            </span>
-          </div>
+            </AvisoEnLinea>
         )}
         {intentado && errores.colorFondo && <span className="text-sm text-error">{errores.colorFondo}</span>}
       </SeccionDrawer>
@@ -597,9 +599,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             Se configuran en Catálogos del cuadro después de crear el formulario.
           </p>
         ) : fila.areas.length === 0 ? (
-          <div className="alert alert-warning alert-soft py-2 text-sm">
-            <span>Este formulario no tiene áreas: el registro no ofrecerá personal.</span>
-          </div>
+          <AvisoEnLinea variante="advertencia">Este formulario no tiene áreas: el registro no ofrecerá personal.</AvisoEnLinea>
         ) : (
           <ul
             aria-label="Áreas admitidas (solo lectura)"

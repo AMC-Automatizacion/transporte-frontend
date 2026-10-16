@@ -64,7 +64,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
     mensaje: null,
     horaCierre: null,
     cargando: false,
-    cuentaAtras: { urgencia: "NORMAL", tiempo: "06:39", texto: "para cerrar la ventana." },
+    cuentaAtras: { urgencia: "HOLGADA", tiempo: "06:39", texto: "para cerrar la ventana." },
   }),
 }));
 
@@ -272,7 +272,7 @@ describe("Mis operativos · grupo de acciones único", () => {
     await usuario.click(screen.getByRole("button", { name: "Más acciones" }));
     await usuario.click(screen.getByRole("button", { name: "Eliminar" }));
 
-    const modal = await screen.findByRole("dialog", { name: "¿Eliminar OCPMO-001?" });
+    const modal = await screen.findByRole("alertdialog", { name: "¿Eliminar OCPMO-001?" });
     expect(
       within(modal).getByText("Se quitará del cuadro y se liberará al personal asignado."),
     ).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe("Mis operativos · grupo de acciones único", () => {
 
     // Apagado de verdad: no abre la confirmación y el menú sigue abierto para leer el motivo.
     await usuario.click(eliminar);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Ver detalle" })).toBeInTheDocument();
   });
 

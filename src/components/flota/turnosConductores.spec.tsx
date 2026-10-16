@@ -249,7 +249,7 @@ describe("Turnos de conductores", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Publicar mes" }));
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     expect(
       within(dialogo).getByText(/esos días el conductor queda sin turno cargado/),
     ).toBeInTheDocument();
@@ -261,6 +261,10 @@ describe("Turnos de conductores", () => {
     await waitFor(() =>
       expect(TurnosConductoresService.publicar).toHaveBeenCalledTimes(1),
     );
+    // Publicar el mes es un HITO (M7): modal de éxito con [Aceptar].
+    const exito = await screen.findByRole("alertdialog", { name: /^Mes publicado/ });
+    await usuario.click(within(exito).getByRole("button", { name: "Aceptar" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
   /**
    * «COPIAR MES ANTERIOR» (2026-10-06): no hay importación de Excel; con el mes vacío se ofrece
@@ -301,7 +305,7 @@ describe("Turnos de conductores", () => {
     expect(screen.getByRole("button", { name: "Continuar rotación" })).toBeInTheDocument();
 
     await usuario.click(screen.getByRole("button", { name: "Copiar mes anterior" }));
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     // PÉREZ: 7 días − el 02 (ausencia de octubre) − el 03 (su ausencia de noviembre) = 5; LOOR: 1.
     expect(within(dialogo).getByText(/Se escribirán 6 celdas/)).toBeInTheDocument();
     expect(TurnosConductoresService.aplicarLote).not.toHaveBeenCalled();

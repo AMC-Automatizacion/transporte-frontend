@@ -171,10 +171,12 @@ describe("La ficha en el cajón (paso 2)", () => {
         { crearOtro: true, origen: "AUTH" },
       ),
     );
-    // El aviso lo da la página (abajo a la derecha); el cajón vuelve al paso 1 SIN selección.
+    // El aviso lo da la página (abajo a la derecha); el cajón SIGUE ABIERTO y vuelve al paso 1
+    // sin selección, listo para el siguiente.
     expect(
       await screen.findByRole("button", { name: "Continuar →" }),
     ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("«← Atrás» conserva lo escrito: al volver y continuar, el área sigue elegida", async () => {

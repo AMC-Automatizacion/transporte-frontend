@@ -163,7 +163,7 @@ describe("pasar a otro tipo con transporte asignado pide confirmación", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo).toHaveTextContent("la asignación se libera");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cambiar y liberar" }));
 
@@ -208,7 +208,7 @@ describe("cambiar horario o zonal con transporte asignado pide confirmación (20
 
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo).toHaveTextContent("Si cambia su horario o su zonal");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cambiar y liberar" }));
 
@@ -238,7 +238,7 @@ describe("cambiar horario o zonal con transporte asignado pide confirmación (20
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
     await vi.waitFor(() => expect(alFallar).toHaveBeenCalledWith(fallo));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(guardar).toHaveBeenCalledTimes(1);
   });
 });

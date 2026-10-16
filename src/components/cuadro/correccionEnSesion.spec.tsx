@@ -189,6 +189,7 @@ vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
     idForm,
     onGuardar,
     onAgregarPersona,
+    onEstadoEnvio,
     avisoPersonal,
     confirmacionPersonal,
   }: {
@@ -196,6 +197,12 @@ vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
     idForm?: string;
     onGuardar: (valores: unknown, ayudas: unknown) => void;
     onAgregarPersona: (persona: { id: number }) => void;
+    onEstadoEnvio?: (estado: {
+      faltantes: string[];
+      hayCambios: boolean;
+      zonalesIds: number[];
+      intentado: boolean;
+    }) => void;
     avisoPersonal?: string | null;
     confirmacionPersonal?: string | null;
   }) => (
@@ -213,6 +220,15 @@ vi.mock("../../components/cuadro/PanelEdicionOperativo.tsx", () => ({
           onClick={() => onAgregarPersona(PERSONA)}
         >
           asignar-en-cajón
+        </button>
+        {/* Un cambio en los generales: sin él, «Guardar cambios» va apagado («Sin cambios»). */}
+        <button
+          type="button"
+          onClick={() =>
+            onEstadoEnvio?.({ faltantes: [], hayCambios: true, zonalesIds: [], intentado: false })
+          }
+        >
+          cambiar-en-cajón
         </button>
       </form>
       {avisoPersonal && <p>{avisoPersonal}</p>}
@@ -477,7 +493,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     // Se acota al diálogo: el identificador también está en la fila de la tabla, y
     // encontrarlo ahí no probaría que la confirmación lo nombre.
-    const dialogo = screen.getByRole("dialog", { name: "¿Eliminar OCF-001-02-SEP-2026?" });
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Eliminar OCF-001-02-SEP-2026?" });
 
     expect(
       within(dialogo).getByText("Se quitará del cuadro y se liberará al personal asignado."),
@@ -500,7 +516,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar" }),
     );
 
     await waitFor(() =>
@@ -530,6 +546,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await registrarUno();
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: "cambiar-en-cajón" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
     );
@@ -543,6 +560,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
 
     await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: "cambiar-en-cajón" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
     );

@@ -45,8 +45,9 @@ import {
   type FC,
 } from "react";
 
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import Boton from "../common/Boton.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import type {
   Apartado,
@@ -573,70 +574,73 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         propio aviso en su panel.
       */}
       {errorCarga && (
-        <div className="alert alert-error" role="alert">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">
-              No se pudo cargar la plantilla
-            </span>
-            <span className="text-xs">{errorCarga.mensaje}</span>
-            <span className="text-xs">
+        <AvisoEnLinea
+          variante="error"
+          titulo="No se pudo cargar la plantilla"
+          accion={
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
+              onClick={() => setIntentoCarga((valor) => valor + 1)}
+            >
+              Reintentar
+            </Boton>
+          }
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>{errorCarga.mensaje}</span>
+            <span className="text-xs text-app-muted">
               Código de seguimiento: {errorCarga.seguimiento}
             </span>
-          </div>
-          <Boton
-            variante="secundario"
-            tamano="sm"
-            icono="actualizar"
-            onClick={() => setIntentoCarga((valor) => valor + 1)}
-          >
-            Reintentar
-          </Boton>
-        </div>
+          </span>
+        </AvisoEnLinea>
       )}
       {errorGuardar && (
-        <div className="alert alert-error" role="alert">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">
-              No se pudo guardar la plantilla
-            </span>
-            <span className="text-xs">{errorGuardar.mensaje}</span>
-            <span className="text-xs">
+        <AvisoEnLinea
+          variante="error"
+          titulo="No se pudo guardar la plantilla"
+          accion={
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono="actualizar"
+              onClick={() => void guardar()}
+              deshabilitado={guardando}
+            >
+              Reintentar
+            </Boton>
+          }
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>{errorGuardar.mensaje}</span>
+            <span className="text-xs text-app-muted">
               Código de seguimiento: {errorGuardar.seguimiento}
             </span>
-          </div>
-          <Boton
-            variante="secundario"
-            tamano="sm"
-            icono="actualizar"
-            onClick={() => void guardar()}
-            deshabilitado={guardando}
-          >
-            Reintentar
-          </Boton>
-        </div>
+          </span>
+        </AvisoEnLinea>
       )}
 
       {deshacer && (
-        <div
-          className="alert alert-warning"
-          role="status"
+        <AvisoEnLinea
+          variante="advertencia"
+          accion={
+            <span className="flex gap-2">
+              <Boton variante="secundario" tamano="sm" icono="activar" onClick={restaurarEliminado}>
+                Deshacer
+              </Boton>
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                icono="cerrar"
+                onClick={() => setDeshacer(null)}
+                aria-label="Descartar el aviso"
+              />
+            </span>
+          }
         >
-          <span className="text-xs">
-            Se eliminó «{deshacer.apartado.titulo}».
-          </span>
-          <div className="flex gap-2">
-            <Boton variante="secundario" tamano="sm" icono="activar" onClick={restaurarEliminado}>
-              Deshacer
-            </Boton>
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              icono="cerrar"
-              onClick={() => setDeshacer(null)}
-              aria-label="Descartar el aviso"
-            />
-          </div>
-        </div>
+          Se eliminó «{deshacer.apartado.titulo}».
+        </AvisoEnLinea>
       )}
 
       {cargando ? (
@@ -1101,18 +1105,18 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         </>
       )}
 
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={confirmandoSalir}
-        titulo="Descartar cambios"
-        mensaje="¿Descartar los cambios de la plantilla? Se perderá lo editado; las órdenes ya emitidas no se verían afectadas."
-        textoSi="Descartar"
-        textoNo="Seguir editando"
-        onConfirmar={() => {
+        variante="peligro"
+        titulo="¿Descartar cambios?"
+        mensaje="Se perderá lo editado en la plantilla. Las órdenes ya emitidas no se ven afectadas."
+        textoPrincipal="Descartar"
+        textoSecundario="Seguir editando"
+        onPrincipal={() => {
           setConfirmandoSalir(false);
           onVolver();
         }}
-        onCancelar={() => setConfirmandoSalir(false)}
+        onSecundario={() => setConfirmandoSalir(false)}
       />
     </section>
   );

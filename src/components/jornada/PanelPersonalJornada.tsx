@@ -55,6 +55,8 @@ import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
+import { toast } from "../../utils/mensaje.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 type PanelPersonalJornadaProps = {
   fila: FilaJornada;
@@ -86,7 +88,6 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
    * señal es que el nombre aparezca en la bandeja, y ahí aparecería igual si la petición
    * se hubiera perdido. Mismo criterio y mismo texto que P-01 en modo aporte.
    */
-  const [confirmacion, setConfirmacion] = useState<string | null>(null);
 
   /**
    * El detalle del operativo: es de donde salen el área, el teléfono y las horas.
@@ -151,7 +152,6 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
   const agregar = useCallback(
     async (persona: PersonaElegible) => {
       setAviso(null);
-      setConfirmacion(null);
 
       try {
         setOperativo(
@@ -159,7 +159,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
             funcionarioId: persona.id,
           }),
         );
-        setConfirmacion(
+        toast.exito(
           `Se agregó a ${nombreDePersona(persona)} al operativo ${fila.identificador}.`,
         );
         onCambio();
@@ -175,7 +175,6 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
   const retirar = useCallback(
     async (funcionarioId: number) => {
       setAviso(null);
-      setConfirmacion(null);
 
       // El nombre se toma antes de llamar: la respuesta ya no trae a esa persona.
       const retirada = operativo?.personal.find(
@@ -186,7 +185,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         setOperativo(
           await OperativoService.retirarPersonal(fila.id, funcionarioId),
         );
-        setConfirmacion(
+        toast.exito(
           retirada
             ? `Se retiró a ${retirada.nombre} del operativo ${fila.identificador}.`
             : `Se retiró a la persona del operativo ${fila.identificador}.`,
@@ -218,22 +217,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       <div className="flex min-h-0 flex-1 flex-col gap-4">
 
         {aviso && (
-          <div
-            className="alert alert-error"
-            role="alert"
-          >
-            <span>{aviso}</span>
-          </div>
-        )}
-
-        {/* `role="status"` y no `alert`: confirmar no interrumpe. Ver `SelectorPersonal`. */}
-        {confirmacion && (
-          <div
-            className="alert alert-success"
-            role="status"
-          >
-            <span>{confirmacion}</span>
-          </div>
+          <AvisoEnLinea variante="error">{aviso}</AvisoEnLinea>
         )}
 
         {cargando ? (

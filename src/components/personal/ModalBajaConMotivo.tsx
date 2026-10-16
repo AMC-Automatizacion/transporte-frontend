@@ -10,23 +10,22 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * LA BAJA YA NO SE CONFIRMA A SECAS: pide un MOTIVO. Es un `select` de códigos fijos
  * (fin de contrato / renuncia / traslado / otro) y, SOLO cuando el motivo es «Otro», un
- * detalle libre OBLIGATORIO. Sustituye al `ModalConfirmacion` de la baja.
+ * detalle libre OBLIGATORIO.
  *
- * El texto recuerda que la baja es LÓGICA —la ficha no se borra, su histórico sobrevive—, que es
- * lo que el `ModalConfirmacion` anterior advertía. Los errores van por campo y en palabras (regla
- * 6); nada depende solo del color.
+ * El texto recuerda que la baja es LÓGICA —la ficha no se borra, su histórico sobrevive—. Los
+ * errores van por campo y en palabras (regla 6), y solo tras el primer intento; nada depende solo
+ * del color.
  *
- * 2026-10-08 · TÍTULO CON EL NOMBRE Y BOTÓN DE PELIGRO. «¿Desactivar a NOMBRE?», cabecera blanca
- * como los demás modales y el texto pedido. El motivo SE CONSERVA obligatorio (trazabilidad del
- * servidor). El botón es de peligro con contorno —`btn-outline btn-error`—: el manual prohíbe el
- * rojo como fondo completo (regla 16 de CLAUDE.md).
+ * MENSAJES ESTÁNDAR (2026-10-16). Es un `MensajeModal` de PELIGRO con el motivo en su espacio
+ * corto (`children`): es el único mensaje con campos, porque el motivo es parte de la decisión.
+ * `validar` detiene el envío sin cerrar mientras falte el motivo; si el servidor rechaza la baja,
+ * el MISMO modal pasa a error con su mensaje.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import MarcoModal from "../common/MarcoModal.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import type {
   BajaFuncionario,
   Funcionario,
@@ -37,8 +36,8 @@ import { NOMBRE_MOTIVO_BAJA, nombreCompleto } from "../../utils/personal.util.ts
 type ModalBajaConMotivoProps = {
   abierto: boolean;
   funcionario: Funcionario | null;
-  procesando: boolean;
-  onConfirmar: (baja: BajaFuncionario) => void;
+  /** Da de baja. Si el servidor la rechaza, lanza: el error se muestra en el mismo modal. */
+  onConfirmar: (baja: BajaFuncionario) => Promise<void>;
   onCancelar: () => void;
 };
 
@@ -47,7 +46,6 @@ const MOTIVOS = Object.keys(NOMBRE_MOTIVO_BAJA) as MotivoBaja[];
 const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
   abierto,
   funcionario,
-  procesando,
   onConfirmar,
   onCancelar,
 }) => {
@@ -65,94 +63,48 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
   const errorDetalle =
     intento && faltaDetalle ? "Con motivo «Otro», escriba el detalle." : "";
 
-  const confirmar = () => {
+  const validar = () => {
     setIntento(true);
-    if (faltaMotivo || faltaDetalle) return;
-    onConfirmar({
-      motivo: motivo as MotivoBaja,
-      detalle: motivo === "OTRO" ? detalle.trim() : undefined,
-    });
+    return !faltaMotivo && !faltaDetalle;
   };
 
-  const pie = (
-    <div className="flex justify-end gap-2">
-      <Boton
-        tamano="lg"
-        onClick={onCancelar}
-        deshabilitado={procesando}
-      >
-        Cancelar
-      </Boton>
-      <Boton
-        variante="peligro"
-        tamano="lg"
-        icono="desactivar"
-        onClick={confirmar}
-        cargando={procesando}
-      >
-        {procesando ? "Desactivando…" : "Desactivar"}
-      </Boton>
-    </div>
-  );
-
   return (
-    <MarcoModal
-      abierto={abierto}
-      etiqueta={`¿Desactivar a ${nombreCompleto(funcionario)}?`}
-      onCerrar={procesando ? undefined : onCancelar}
-      cabecera={
-        <div className="flex items-start gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h3 className="text-lg font-semibold">
-              ¿Desactivar a {nombreCompleto(funcionario)}?
-            </h3>
-          </div>
-          {!procesando && (
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              icono="cerrar"
-              aria-label="Cerrar"
-              onClick={onCancelar}
-            />
-          )}
-        </div>
+    <MensajeModal
+      variante="peligro"
+      titulo={`¿Desactivar a ${nombreCompleto(funcionario)}?`}
+      mensaje="Dejará de aparecer para asignar a operativos. Su historial se conserva y puede activarse después."
+      textoPrincipal="Desactivar"
+      tituloError="No se pudo desactivar"
+      validar={validar}
+      onPrincipal={() =>
+        onConfirmar({
+          motivo: motivo as MotivoBaja,
+          detalle: motivo === "OTRO" ? detalle.trim() : undefined,
+        })
       }
-      pie={pie}
+      onSecundario={onCancelar}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-sm">
-          Dejará de aparecer para asignar a operativos. Su historial se conserva
-          y puede activarse después.
-        </p>
-
         <label className="flex flex-col gap-1">
           <span className="label-text">
             Motivo de la baja<span className="text-error ml-1">*</span>
           </span>
           <select
-            className="select select-bordered select-sm"
+            className="select select-bordered select-sm w-full"
             aria-label="Motivo de la baja"
             aria-invalid={Boolean(errorMotivo) || undefined}
             value={motivo}
-            disabled={procesando}
             onChange={(evento) => setMotivo(evento.target.value as MotivoBaja | "")}
           >
             <option value="">Seleccione un motivo…</option>
             {MOTIVOS.map((codigo) => (
-              <option
-                key={codigo}
-                value={codigo}
-              >
+              <option key={codigo} value={codigo}>
                 {NOMBRE_MOTIVO_BAJA[codigo]}
               </option>
             ))}
           </select>
           {errorMotivo && (
-            <span
-              className="text-xs text-error"
-              role="alert"
-            >
+            <span className="text-xs text-error" role="alert">
               {errorMotivo}
             </span>
           )}
@@ -165,26 +117,22 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
               Detalle<span className="text-error ml-1">*</span>
             </span>
             <textarea
-              className="textarea textarea-bordered"
+              className="textarea textarea-bordered w-full"
               aria-label="Detalle del motivo de la baja"
               aria-invalid={Boolean(errorDetalle) || undefined}
               rows={2}
               value={detalle}
-              disabled={procesando}
               onChange={(evento) => setDetalle(evento.target.value)}
             />
             {errorDetalle && (
-              <span
-                className="text-xs text-error"
-                role="alert"
-              >
+              <span className="text-xs text-error" role="alert">
                 {errorDetalle}
               </span>
             )}
           </label>
         )}
       </div>
-    </MarcoModal>
+    </MensajeModal>
   );
 };
 

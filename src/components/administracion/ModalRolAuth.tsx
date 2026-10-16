@@ -27,12 +27,13 @@
 import { useState, type FC } from "react";
 
 import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import DrawerLateral from "../common/DrawerLateral.tsx";
 import SeccionDrawer from "../common/SeccionDrawer.tsx";
 
 import type { RolDepartamental } from "../../config/env.ts";
 import type { RolAuth } from "../../interfaces/RolAuth.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
+import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 
 type ModalRolAuthProps = {
   /** `null` al dar de alta; la fila al editar. */
@@ -48,9 +49,6 @@ type ModalRolAuthProps = {
   }) => void;
   onCancelar: () => void;
 };
-
-/** «1 campo por completar» / «3 campos por completar». */
-const porCompletar = (n: number) => `${n} ${n === 1 ? "campo" : "campos"} por completar`;
 
 const ModalRolAuth: FC<ModalRolAuthProps> = ({
   rolAuth,
@@ -94,14 +92,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
     ? idAuth !== "" || nombreAuth !== "" || rol !== ""
     : nombreAuth !== rolAuth.nombreAuth || rol !== rolAuth.rol || activo !== rolAuth.activo;
 
-  const estadoPie: EstadoPie =
-    !esAlta && !sucio
-      ? { tono: "sinCambios", texto: "Sin cambios pendientes" }
-      : faltan.length === 0
-        ? { tono: "listo", texto: "Listo para guardar" }
-        : intentado
-          ? { tono: "error", texto: `Falta: ${faltan.join(", ")}` }
-          : { tono: "pendiente", texto: porCompletar(faltan.length) };
+  const estadoPie = estadoPieDrawer({ esEdicion: !esAlta, hayCambios: sucio, intentado, faltan });
 
   const guardar = () => {
     if (faltan.length > 0) {
@@ -133,6 +124,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
       guardando={guardando}
       onGuardar={guardar}
       estadoPie={estadoPie}
+      motivoGuardar={motivoSinCambios(!esAlta, sucio)}
       guardarPendiente={faltan.length > 0}
       errorServidor={aviso}
     >

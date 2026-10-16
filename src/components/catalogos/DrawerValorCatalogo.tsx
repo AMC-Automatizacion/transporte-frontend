@@ -59,6 +59,8 @@ import {
   type ExistentesCatalogo,
   type PropuestaCatalogo,
 } from "../../utils/catalogos.util.ts";
+import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type TipoCatalogo = "zonal" | "punto" | "tipoControl" | "institucion";
 
@@ -180,27 +182,24 @@ const NOMBRE_CAMPO: Record<"zonaId" | "sigla" | "nombre" | "zonalId", string> = 
   zonalId: "zonal",
 };
 
-/** El estado del pie: sin cambios, el duplicado, qué falta (con nombre tras intentar), o listo. */
+/**
+ * El estado del pie: el común del cajón estándar (`estadoPieDrawer`), salvo el duplicado, que se
+ * avisa en rojo en cuanto aparece porque bloquea el guardado.
+ */
 const estadoDelCajon = (
   intentado: boolean,
   errores: ReturnType<typeof erroresDe>,
   duplicado: string | null,
-  sinCambios: boolean,
+  esEdicion: boolean,
+  hayCambios: boolean,
 ): EstadoPie => {
-  if (sinCambios) return { tono: "sinCambios", texto: "Sin cambios pendientes" };
-  if (duplicado) return { tono: "error", texto: "Valor repetido: corríjalo para guardar" };
-  const faltan = (Object.keys(NOMBRE_CAMPO) as (keyof typeof NOMBRE_CAMPO)[]).filter(
-    (campo) => Boolean(errores[campo]),
-  );
-  if (faltan.length > 0) {
-    return intentado
-      ? { tono: "error", texto: `Falta: ${faltan.map((campo) => NOMBRE_CAMPO[campo]).join(", ")}` }
-      : {
-          tono: "pendiente",
-          texto: faltan.length === 1 ? "1 campo por completar" : `${faltan.length} campos por completar`,
-        };
+  if (duplicado && (!esEdicion || hayCambios)) {
+    return { tono: "error", texto: "Valor repetido: corríjalo para guardar" };
   }
-  return { tono: "listo", texto: "Listo para guardar" };
+  const faltan = (Object.keys(NOMBRE_CAMPO) as (keyof typeof NOMBRE_CAMPO)[])
+    .filter((campo) => Boolean(errores[campo]))
+    .map((campo) => NOMBRE_CAMPO[campo]);
+  return estadoPieDrawer({ esEdicion, hayCambios, intentado, faltan });
 };
 
 const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
@@ -325,8 +324,8 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
       sucio={hayCambios}
       guardando={guardando}
       onGuardar={() => void guardar()}
-      estadoPie={estadoDelCajon(intentado, errores, duplicado, !esAlta && !hayCambios)}
-      motivoGuardar={duplicado ?? (!esAlta && !hayCambios ? "Sin cambios" : null)}
+      estadoPie={estadoDelCajon(intentado, errores, duplicado, !esAlta, hayCambios)}
+      motivoGuardar={motivoSinCambios(!esAlta, hayCambios) ?? duplicado}
       guardarPendiente={hayErrores}
       errorServidor={errorServidor ?? (intentado && duplicado ? duplicado : null)}
       extraPie={
@@ -478,12 +477,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
 
           {/* El duplicado se avisa en vivo, en ámbar, sin esperar a guardar. */}
           {duplicado && !intentado && (
-            <div
-              className="alert alert-warning alert-soft py-2 text-sm"
-              role="status"
-            >
-              <span>{duplicado}</span>
-            </div>
+            <AvisoEnLinea variante="advertencia">{duplicado}</AvisoEnLinea>
           )}
 
         </div>

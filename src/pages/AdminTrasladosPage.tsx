@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Insignia from "../components/common/Insignia.tsx";
 import {
@@ -35,7 +36,8 @@ import {
   type ParTraslado,
   type ZonalTraslado,
 } from "../services/traslados.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, type AvisoTexto } from "../utils/errorApi.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 import { ANTETITULO_DAF } from "../utils/daf.util.ts";
 import {
   CLASE_RANGO_TRASLADO,
@@ -70,17 +72,15 @@ const AdminTrasladosPage = () => {
   const [guardando, setGuardando] = useState(false);
   /** Lo tecleado y aún no guardado, por par «origen-destino». */
   const [borrador, setBorrador] = useState<Record<string, string>>({});
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
       setMatriz(await TrasladosService.obtener());
+      setAviso(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      setAviso(avisoDeFallo(fallo));
     } finally {
       setCargando(false);
     }
@@ -157,18 +157,11 @@ const AdminTrasladosPage = () => {
     try {
       const { guardados: cuantos } = await TrasladosService.guardar(pares);
       setBorrador({});
-      setAviso({
-        texto:
-          cuantos === 1
-            ? "Se guardó 1 traslado."
-            : `Se guardaron ${cuantos} traslados.`,
-        clase: "alert-success",
-      });
+      toast.exito(cuantos === 1 ? "Se guardó 1 traslado" : `Se guardaron ${cuantos} traslados`);
       await cargar();
     } catch (fallo: unknown) {
       // Regla 7: el mensaje del servidor, tal cual. Lo tecleado se conserva.
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron guardar los traslados" });
     } finally {
       setGuardando(false);
     }
@@ -200,9 +193,17 @@ const AdminTrasladosPage = () => {
       </header>
 
       {aviso && (
-        <div className={`alert ${aviso.clase}`} role="alert">
-          <span>{aviso.texto}</span>
-        </div>
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudieron cargar los traslados"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       <PanelCatalogo
@@ -247,14 +248,12 @@ const AdminTrasladosPage = () => {
       >
         <div className="flex flex-col gap-3 px-1 pt-1">
           {matriz && (
-            <div className="alert alert-info text-xs" role="note">
-              <span>
-                Celda vacía = regla general: misma zonal{" "}
-                {matriz.reglaGeneral.mismaZona} min · mismo sector{" "}
-                {matriz.reglaGeneral.mismoSector} min · otro sector{" "}
-                {matriz.reglaGeneral.otroSector} min.
-              </span>
-            </div>
+            <AvisoEnLinea variante="info" className="text-xs">
+              Celda vacía = regla general: misma zonal{" "}
+              {matriz.reglaGeneral.mismaZona} min · mismo sector{" "}
+              {matriz.reglaGeneral.mismoSector} min · otro sector{" "}
+              {matriz.reglaGeneral.otroSector} min.
+            </AvisoEnLinea>
           )}
 
           {matriz?.cobertura && matriz.cobertura.sinTiempo > 0 && (
@@ -265,16 +264,14 @@ const AdminTrasladosPage = () => {
 
           {/* Una zonal sin sector cae siempre en «otro sector»: se dice, y dónde corregirlo. */}
           {sinSector.length > 0 && (
-            <div className="alert alert-warning text-xs" role="note">
-              <span>
-                Zonales sin sector:{" "}
-                {sinSector.map((zonal) => zonal.nombre).join(", ")} — revíselos en{" "}
-                <Link to="/home/administracion/catalogos-cuadro" className="link link-hover">
-                  Catálogos
-                </Link>
-                .
-              </span>
-            </div>
+            <AvisoEnLinea variante="advertencia" className="text-xs">
+              Zonales sin sector:{" "}
+              {sinSector.map((zonal) => zonal.nombre).join(", ")} — revíselos en{" "}
+              <Link to="/home/administracion/catalogos-cuadro" className="link link-hover">
+                Catálogos
+              </Link>
+              .
+            </AvisoEnLinea>
           )}
 
           {matriz && (
@@ -319,13 +316,11 @@ const AdminTrasladosPage = () => {
           )}
 
           {invalidos > 0 && (
-            <div className="alert alert-warning text-xs" role="alert">
-              <span>
-                {invalidos === 1
-                  ? "Hay 1 celda fuera de rango: use minutos enteros de 0 a 600, o déjela vacía."
-                  : `Hay ${invalidos} celdas fuera de rango: use minutos enteros de 0 a 600, o déjelas vacías.`}
-              </span>
-            </div>
+            <AvisoEnLinea variante="advertencia" rol="alert" className="text-xs">
+              {invalidos === 1
+                ? "Hay 1 celda fuera de rango: use minutos enteros de 0 a 600, o déjela vacía."
+                : `Hay ${invalidos} celdas fuera de rango: use minutos enteros de 0 a 600, o déjelas vacías.`}
+            </AvisoEnLinea>
           )}
 
           {!cargando && zonales.length === 0 ? (

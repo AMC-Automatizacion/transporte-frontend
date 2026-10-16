@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useAvisoAlSalir } from "./useAvisoAlSalir.ts";
 import { usePaginaLocal } from "./usePaginaLocal.ts";
+import { reiniciarMensajes } from "../utils/mensaje.ts";
 
 const filas = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1 }));
 
@@ -49,23 +50,27 @@ const Pantalla = ({ cambios, alNavegar }: { cambios: boolean; alNavegar?: () => 
   useAvisoAlSalir(cambios);
   // Hace las veces del <Link> del router: navega en su propio clic.
   return (
-    <a
-      href="/otra"
-      onClick={(evento) => {
-        evento.preventDefault();
-        alNavegar?.();
-      }}
-    >
-      Ir a otra pantalla
-    </a>
+    <>
+      <a
+        href="/otra"
+        onClick={(evento) => {
+          evento.preventDefault();
+          alNavegar?.();
+        }}
+      >
+        Ir a otra pantalla
+      </a>
+    </>
   );
 };
 
 describe("useAvisoAlSalir", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => reiniciarMensajes());
+  });
 
-  it("con cambios, un enlace interno pregunta: si se cancela no navega; si se acepta, sí", async () => {
-    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("con cambios, un enlace interno pregunta en el modal estándar: si se sigue editando no navega; si se sale, sí", async () => {
     const navegar = vi.fn();
     render(
       <Pantalla
@@ -76,21 +81,27 @@ describe("useAvisoAlSalir", () => {
     const enlace = screen.getByRole("link", { name: "Ir a otra pantalla" });
 
     await userEvent.click(enlace);
-    expect(confirmar).toHaveBeenCalledTimes(1);
+    const pregunta = screen.getByRole("alertdialog", { name: "¿Salir sin guardar?" });
+    expect(pregunta).toHaveTextContent("Hay cambios sin guardar");
+    expect(navegar).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(navegar).not.toHaveBeenCalled();
 
-    confirmar.mockReturnValue(true);
     await userEvent.click(enlace);
+    await userEvent.click(screen.getByRole("button", { name: "Salir sin guardar" }));
     expect(navegar).toHaveBeenCalledTimes(1);
   });
 
   it("sin cambios no pregunta, y cerrar la pestaña tampoco avisa", async () => {
-    const confirmar = vi.spyOn(window, "confirm");
-    render(<Pantalla cambios={false} />);
+    const navegar = vi.fn();
+    render(<Pantalla cambios={false} alNavegar={navegar} />);
     const evento = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(evento);
     expect(evento.defaultPrevented).toBe(false);
-    expect(confirmar).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("link", { name: "Ir a otra pantalla" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(navegar).toHaveBeenCalledTimes(1);
   });
 
   it("con cambios, cerrar o recargar la pestaña pide el aviso del navegador", () => {

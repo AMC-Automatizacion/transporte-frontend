@@ -50,6 +50,7 @@
 
 import { useMemo, useState, type FC, type ReactNode } from "react";
 
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
 import PanelAdicionalOperativo, {
   type PanelAdicionalOperativoProps,
@@ -60,7 +61,9 @@ import PanelEdicionOperativo, {
 import type { EstadoEnvio } from "./FormularioOperativo.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
+import type { AvisoTexto } from "../../utils/errorApi.util.ts";
 import { cambiaronZonales } from "../../utils/edicionOperativo.util.ts";
+import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 
 /** `id` del `<form>` del cajón: el botón del pie lo envía con `form=`. Uno abierto a la vez. */
 const ID_FORM = "form-drawer-operativo";
@@ -76,7 +79,7 @@ const rotuloDelPie = (nombre: string): string => {
   return corto.charAt(0).toUpperCase() + corto.slice(1);
 };
 
-type AvisoServidor = { texto: string; clase: string };
+type AvisoServidor = AvisoTexto;
 
 type PropsComunes = {
   /** Cierra y DESCARTA lo capturado. Se llama ya confirmado: el cajón pregunta antes si hace falta. */
@@ -229,25 +232,26 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
     props.modo === "adicional" ? "Listo para registrar" : "Listo para guardar";
   const enLectura = props.modo === "personal" || (props.modo === "editar" && props.soloLectura);
 
-  /** El pie: «N efectivos · …», gris → rojo tras intentar → verde; en lectura, solo informa. */
+  /*
+    El pie: «N efectivos · …» con los estados comunes del cajón estándar. Al editar sin cambios dice
+    «Sin cambios pendientes» y «Guardar cambios» queda apagado («Sin cambios»): el personal que se
+    guardó al instante ya no es un cambio pendiente. Con cambios, «Cambios sin guardar». En lectura,
+    solo informa. (El rojo de «Falta: …» va tras intentar; el adicional completo, «Listo para
+    registrar».)
+  */
   const estadoPie: EstadoPie =
     props.modo === "personal"
       ? { tono: "pendiente", texto: "Cada persona se guarda en el momento." }
       : enLectura
         ? { tono: "pendiente", texto: `${textoEfectivos} · Solo lectura` }
-        : incompleto
-          ? estado?.intentado
-            ? { tono: "error", texto: `Falta: ${faltantes.map(rotuloDelPie).join(", ")}` }
-            : {
-                tono: "pendiente",
-                texto: `${textoEfectivos} · ${
-                  faltantes.length === 1 ? "1 campo" : `${faltantes.length} campos`
-                } por completar`,
-              }
-          : props.modo === "editar" && !hayCambios
-            ? // Gris y SIN apagar «Guardar cambios»: el personal ya guardado al instante no cuenta como cambio.
-              { tono: "pendiente", texto: `${textoEfectivos} · Sin cambios pendientes` }
-            : { tono: "listo", texto: `${textoEfectivos} · ${textoListo}` };
+        : estadoPieDrawer({
+            esEdicion: props.modo === "editar",
+            hayCambios,
+            intentado: estado?.intentado ?? false,
+            faltan: faltantes.map(rotuloDelPie),
+            textoListo,
+            contexto: textoEfectivos,
+          });
 
   return (
     <DrawerLateral
@@ -279,12 +283,10 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       motivoGuardar={
         props.bloqueado
           ? "No se puede guardar: el cuadro o la ventana de carga están cerrados."
-          : incompleto
-            ? null
-            : undefined
+          : motivoSinCambios(props.modo === "editar", hayCambios)
       }
       errorServidor={errorServidor?.texto}
-      claseErrorServidor={errorServidor?.clase}
+      varianteErrorServidor={errorServidor?.variante}
       mensajeDescarte={
         props.mensajeDescarte ??
         (props.modo === "adicional"
@@ -299,14 +301,9 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       >
         {avisoContexto}
         {avisoTransporte && (
-          <div
-            className="alert alert-info alert-soft"
-            role="note"
-          >
-            <span className="text-sm">
-              Este cambio puede dejar el transporte pendiente de reasignación por la DAF.
-            </span>
-          </div>
+          <AvisoEnLinea variante="info">
+            Este cambio puede dejar el transporte pendiente de reasignación por la DAF.
+          </AvisoEnLinea>
         )}
         {props.modo === "adicional" ? (
           <PanelAdicionalOperativo

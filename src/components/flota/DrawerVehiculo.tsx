@@ -24,6 +24,7 @@
 
 import { useId, useMemo, useState, type FC } from "react";
 
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import { CampoCajon } from "./PiezasCajonFlota.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import SeccionDrawer from "../common/SeccionDrawer.tsx";
@@ -131,7 +132,7 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
       sucio={hayCambios}
       guardando={guardando}
       onGuardar={guardar}
-      estadoPie={estadoDelPie(intentado, pendientes, obligatoriosVaciosVehiculo(valores), sinCambios)}
+      estadoPie={estadoDelPie(intentado, pendientes, obligatoriosVaciosVehiculo(valores), !esAlta, hayCambios)}
       motivoGuardar={sinCambios ? "Sin cambios" : null}
       guardarPendiente={pendientes.length > 0}
       errorServidor={errorServidor}
@@ -261,19 +262,12 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
           </CampoCajon>
         </div>
         {documentos && enAlerta && documentos.vence && (
-          <div
-            className={`alert alert-soft py-2 text-sm ${
-              documentos.estado === "VENCIDO" ? "alert-error" : "alert-warning"
-            }`}
-            role="status"
-          >
-            <span>
-              ⚠ {textoDocumentos(documentos)} ({fechaLarga(documentos.vence)}).
-              {documentos.estado === "VENCIDO"
-                ? " Renuévelo antes de que salga a un operativo."
-                : ` Se avisa con ${diasAviso} días de anticipación.`}
-            </span>
-          </div>
+          <AvisoEnLinea variante={documentos.estado === "VENCIDO" ? "error" : "advertencia"}>
+            {textoDocumentos(documentos)} ({fechaLarga(documentos.vence)}).
+            {documentos.estado === "VENCIDO"
+              ? " Renuévelo antes de que salga a un operativo."
+              : ` Se avisa con ${diasAviso} días de anticipación.`}
+          </AvisoEnLinea>
         )}
       </SeccionDrawer>
     </DrawerLateral>

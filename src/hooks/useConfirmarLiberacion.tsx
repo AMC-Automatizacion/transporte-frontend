@@ -26,7 +26,7 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import { presentarError } from "../utils/errorApi.util.ts";
 
 export const CODIGO_CAMBIO_TIPO_CON_TRANSPORTE = "CAMBIO_TIPO_CON_TRANSPORTE";
@@ -81,15 +81,15 @@ export const useConfirmarLiberacion = (): ConfirmarLiberacion => {
   return {
     ejecutar,
     modal: (
-      <ModalConfirmacion
-        peligro
+      <MensajeModal
         abierto={mensaje !== null}
+        variante="peligro"
         titulo="¿Liberar el transporte asignado?"
         mensaje={mensaje ?? ""}
-        textoSi="Sí, cambiar y liberar"
-        textoNo="No cambiar"
-        onConfirmar={() => responder(true)}
-        onCancelar={() => responder(false)}
+        textoPrincipal="Sí, cambiar y liberar"
+        textoSecundario="No cambiar"
+        onPrincipal={() => responder(true)}
+        onSecundario={() => responder(false)}
       />
     ),
   };

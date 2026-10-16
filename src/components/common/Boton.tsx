@@ -21,15 +21,19 @@
  *   · exito        borde y texto verde: volver a poner en uso (Activar, Reactivar).
  *   · peligroTexto sin borde, texto rojo y papelera: el borrado definitivo.
  *   · enlace       texto azul sin borde: navegación o acciones menores.
- *   · peligroRelleno  relleno rojo: SOLO el botón que confirma una acción IRREVERSIBLE en
- *                  `ModalConfirmacion` (D1: excepción al manual de marca decidida por el negocio).
+ *   · peligroRelleno  relleno rojo (`--app-peligro-relleno`, #c2200f): el botón que confirma una
+ *                  acción DESTRUCTIVA en un mensaje de peligro (M2 de los mensajes estándar,
+ *                  2026-10-16; antes solo lo irreversible, D1).
+ *   · fantasma     sin fondo ni borde: el aspa ✕ de la cabecera del cajón (2026-10-15).
  *
  *   TAMAÑOS: sm 32 px / 13 px (fila, paginador, tarjeta) · md 36 px / 14 px (barras y cabeceras) ·
  *   lg 40 px / 14 px (pie de cajones y modales). Nada por debajo de 32 px. Sin texto, el botón es
  *   cuadrado (`btn-square`) y su nombre accesible es obligatorio.
  *
- *   EN BARRA OSCURA (cabeceras azules): el secundario ya es blanco; el primario suma un borde
- *   claro para que no se lea azul sobre azul.
+ *   EN BARRA OSCURA (cabeceras azules y, desde el 2026-10-15, la cabecera y el pie del cajón
+ *   estándar): el secundario es blanco con texto azul, el primario suma un borde blanco (y apagado
+ *   toma colores fijos, sin opacidad), el enlace y el fantasma van en blanco. Se pide con
+ *   `enBarraOscura` o llega solo por `BarraOscuraContexto`, que provee `DrawerLateral`.
  *
  * DESHABILITADO SIEMPRE CON `aria-disabled`, NUNCA CON `disabled`. daisyUI le quita el puntero a un
  * `:disabled`, así que su `title` no se mostraba nunca («Resuelva los puntos pendientes», «Publique
@@ -42,8 +46,16 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { ButtonHTMLAttributes, FC, MouseEvent, ReactNode, Ref } from "react";
+import {
+  useContext,
+  type ButtonHTMLAttributes,
+  type FC,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 
+import { BarraOscuraContexto } from "./barraOscura.ts";
 import Iconos, { type NombreIcono } from "./Iconos.tsx";
 
 export type VarianteBoton =
@@ -54,7 +66,8 @@ export type VarianteBoton =
   | "exito"
   | "peligroTexto"
   | "enlace"
-  | "peligroRelleno";
+  | "peligroRelleno"
+  | "fantasma";
 
 export type TamanoBoton = "sm" | "md" | "lg";
 
@@ -96,7 +109,16 @@ export const CLASES_VARIANTE: Record<VarianteBoton, string> = {
   exito: "btn-outline btn-success text-[var(--app-text-exito)] hover:text-success-content",
   peligroTexto: "btn-ghost text-[var(--app-text-peligro)]",
   enlace: "btn-link",
-  peligroRelleno: "btn-error",
+  peligroRelleno: "btn-error app-boton-peligro-relleno",
+  fantasma: "btn-ghost",
+};
+
+/** El aspecto de cada variante SOBRE UNA BARRA AZUL (`ui/componentes-propios.css`). */
+const CLASES_EN_BARRA: Partial<Record<VarianteBoton, string>> = {
+  primario: "app-boton-barra-primario",
+  secundario: "app-boton-barra-secundario",
+  enlace: "app-boton-barra-enlace",
+  fantasma: "app-boton-barra-fantasma",
 };
 
 /** La altura y el texto de cada tamaño. */
@@ -121,7 +143,7 @@ export function clasesBoton(
     "btn whitespace-nowrap",
     CLASES_VARIANTE[variante],
     CLASES_TAMANO[tamano],
-    enBarraOscura && variante === "primario" ? "border-base-100" : "",
+    enBarraOscura ? (CLASES_EN_BARRA[variante] ?? "") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -145,10 +167,11 @@ const Boton: FC<BotonProps> = ({
   ref,
   ...nativos
 }) => {
+  const enBarra = useContext(BarraOscuraContexto) || enBarraOscura;
   const apagado = deshabilitado || Boolean(motivoDeshabilitado) || cargando;
   const sinTexto = children === undefined || children === null || children === "";
   const clases = [
-    clasesBoton(variante, tamano, enBarraOscura),
+    clasesBoton(variante, tamano, enBarra),
     sinTexto ? "btn-square" : "",
     className ?? "",
   ]

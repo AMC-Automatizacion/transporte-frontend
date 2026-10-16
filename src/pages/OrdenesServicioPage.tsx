@@ -25,10 +25,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
+import { useSearchParams } from "react-router-dom";
 
-import ModalConfirmacion from "../components/common/ModalConfirmacion.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
-import AvisoEfimero from "../components/common/AvisoEfimero.tsx";
+import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
@@ -50,7 +51,7 @@ import { colorEstado } from "../config/env.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type { Matriz, OrdenServicio } from "../interfaces/Documento.ts";
 import { DocumentoService } from "../services/documento.service.ts";
-import { claseDeAviso, presentarError } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { turnoDePrimera } from "../utils/personal.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { conDiaYMesEnMayuscula } from "../utils/texto.util.ts";
@@ -62,6 +63,7 @@ import {
   resumenEstado,
   type OperativoEmisible,
 } from "../utils/ordenes.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
 
 const OrdenesServicioPage = () => {
   /**
@@ -85,7 +87,12 @@ const OrdenesServicioPage = () => {
    */
   // Para devolver el foco a «Editar plantilla» al salir del editor a pantalla completa (E15).
   const editarPlantillaRef = useRef<HTMLButtonElement>(null);
-  const [fecha, setFecha] = useState(() => fechaDeJornadaPorDefecto());
+  // `?fecha=AAAA-MM-DD` la fija quien llega desde la matriz (cuadro recién cerrado → «Ver órdenes»).
+  const [parametros] = useSearchParams();
+  const [fecha, setFecha] = useState(() => {
+    const pedida = parametros.get("fecha");
+    return pedida && /^\d{4}-\d{2}-\d{2}$/.test(pedida) ? pedida : fechaDeJornadaPorDefecto();
+  });
 
   const [matriz, setMatriz] = useState<Matriz | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -129,9 +136,8 @@ const OrdenesServicioPage = () => {
   const [reintentandoId, setReintentandoId] = useState<number | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
 
-  const [aviso, setAviso] = useState<{ texto: string; clase: string } | null>(
-    null,
-  );
+  /** El error de CARGA de la matriz; los de las acciones son mensajes estándar o van en su cajón. */
+  const [aviso, setAviso] = useState<AvisoTexto | null>(null);
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -152,16 +158,11 @@ const OrdenesServicioPage = () => {
   );
   const [abriendoAdicional, setAbriendoAdicional] = useState(false);
   /** Error del servidor al registrar el adicional: se muestra dentro de su cajón. */
-  const [errorAdicional, setErrorAdicional] = useState<{
-    texto: string;
-    clase: string;
-  } | null>(null);
+  const [errorAdicional, setErrorAdicional] = useState<AvisoTexto | null>(null);
   /**
    * Aviso breve tras registrar un adicional o emitir órdenes (abajo a la derecha, desaparece
    * solo). La emisión también va por aquí desde el 2026-10-15: `ModalExito` se retiró.
    */
-  const [avisoBreve, setAvisoBreve] = useState<string | null>(null);
-  const terminarAvisoBreve = useCallback(() => setAvisoBreve(null), []);
   /** El adicional recién registrado: su fila se resalta unos segundos. */
   const [resaltadoId, setResaltadoId] = useState<number | null>(null);
   useEffect(() => {
@@ -214,7 +215,7 @@ const OrdenesServicioPage = () => {
       if (error.estado === 404) {
         setSinJornada(true);
       } else {
-        setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        setAviso({ texto: error.mensaje, variante: varianteDeAviso(error.trato) });
       }
     } finally {
       setCargando(false);
@@ -421,8 +422,7 @@ const OrdenesServicioPage = () => {
       setCreandoAdicional(await OperativoService.obtener(operativoId));
       setSeleccionado(null);
     } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+      void mensaje.errorDe(fallo, { titulo: "No se pudo abrir el adicional" });
     } finally {
       abriendoAdicionalRef.current = false;
       setAbriendoAdicional(false);
@@ -489,7 +489,7 @@ const OrdenesServicioPage = () => {
           AVISO BREVE Y FILA RESALTADA (2026-10-08), en lugar del `ModalExito`: el cajón se cierra,
           la tabla se recarga y la fila nueva se marca unos segundos, lista para emitir su orden.
         */
-        setAvisoBreve(
+        toast.exito(
           `Operativo adicional ${adicional.identificador} registrado.` +
             (cuadroCerrado
               ? " Vuelva a descargar la matriz para que la incluya."
@@ -510,11 +510,7 @@ const OrdenesServicioPage = () => {
         // El cajón sigue abierto con lo capturado: un rechazo se corrige y se reintenta
         // sin volver a escribirlo todo, que es lo que importa cuando hay prisa. El error se
         // muestra DENTRO del cajón, sobre su pie (2026-10-08).
-        const error = presentarError(fallo);
-        setErrorAdicional({
-          texto: error.mensaje,
-          clase: claseDeAviso(error.trato),
-        });
+        setErrorAdicional(avisoDeFallo(fallo));
       } finally {
         setEmitiendo(false);
       }
@@ -543,7 +539,6 @@ const OrdenesServicioPage = () => {
   const elegir = useCallback(
     (operativo: OperativoEmisible) => {
       setSeleccionado(operativo);
-      setAviso(null);
       void cargarEmitidas(operativo.id);
     },
     [cargarEmitidas],
@@ -553,7 +548,6 @@ const OrdenesServicioPage = () => {
     if (!seleccionado) return;
 
     setEmitiendo(true);
-    setAviso(null);
 
     try {
       const nuevas = await DocumentoService.emitirOrdenes(seleccionado.id);
@@ -568,21 +562,21 @@ const OrdenesServicioPage = () => {
       const borradores = nuevas.filter(
         (orden) => orden.faltantes.length > 0,
       ).length;
-      setAvisoBreve(
-        `Se emitieron ${nuevas.length} ${
+      // Un HITO (M7): modal de éxito.
+      void mensaje.exito({
+        titulo: `${nuevas.length === 1 ? "Orden emitida" : "Órdenes emitidas"} para ${seleccionado.identificador}`,
+        mensaje: `Se ${nuevas.length === 1 ? "emitió" : "emitieron"} ${nuevas.length} ${
           nuevas.length === 1 ? "orden" : "órdenes"
-        } para ${seleccionado.identificador}, una por funcionario.${
+        }, una por funcionario.${
           borradores > 0
             ? ` ${borradores} ${
                 borradores === 1 ? "quedó" : "quedaron"
               } en borrador por datos faltantes.`
             : ""
         }`,
-      );
-    } catch (fallo: unknown) {
-      const error = presentarError(fallo);
-      setConfirmando(false);
-      setAviso({ texto: error.mensaje, clase: claseDeAviso(error.trato) });
+        textoPrincipal: "Aceptar",
+      });
+      // Si falla, lanza: el error queda en el modal de la confirmación.
     } finally {
       setEmitiendo(false);
     }
@@ -597,9 +591,8 @@ const OrdenesServicioPage = () => {
    * solo los EMISIBLES —la misma vara que cada fila—; los demás ya salen apagados con su motivo.
    */
   const emitirPendientes = useCallback(async () => {
-    setConfirmandoTodas(false);
+    // El modal sigue abierto con «Procesando…» hasta que termina la última.
     setEmitiendo(true);
-    setAviso(null);
     setFallidas([]);
 
     let operativosOk = 0;
@@ -624,6 +617,7 @@ const OrdenesServicioPage = () => {
     }
 
     setEmitiendo(false);
+    setConfirmandoTodas(false);
     setFallidas(noGeneradas);
     // Refresca el estado de las filas emitidas sin re-pedir toda la jornada.
     setOrdenesPorOperativo((previo) => ({ ...previo, ...nuevasPorOperativo }));
@@ -634,8 +628,10 @@ const OrdenesServicioPage = () => {
     }
 
     if (noGeneradas.length === 0) {
-      setAvisoBreve(
-        `Se emitieron ${ordenesTotales} ${
+      // Un HITO (M7): modal de éxito.
+      void mensaje.exito({
+        titulo: "Órdenes emitidas",
+        mensaje: `Se emitieron ${ordenesTotales} ${
           ordenesTotales === 1 ? "orden" : "órdenes"
         } de ${operativosOk} ${
           operativosOk === 1 ? "operativo" : "operativos"
@@ -646,12 +642,14 @@ const OrdenesServicioPage = () => {
               } en borrador por datos faltantes.`
             : ""
         }`,
-      );
+        textoPrincipal: "Aceptar",
+      });
     } else {
-      // El detalle —cuáles y con su botón de reenviar— vive en el panel «Órdenes no generadas».
-      setAviso({
-        texto: `Se emitieron ${operativosOk} de ${pendientes.length} operativos. Las ${noGeneradas.length} no generadas aparecen abajo para revisarlas y reenviarlas.`,
-        clase: claseDeAviso("generico"),
+      // Emisión PARCIAL: no es un error (lo emitido quedó emitido), es una advertencia. El detalle
+      // —cuáles y con su botón de reenviar— vive en el panel «Órdenes no generadas».
+      void mensaje.advertencia({
+        titulo: "Emisión parcial",
+        mensaje: `Se emitieron ${operativosOk} de ${pendientes.length} operativos. Las ${noGeneradas.length} no generadas aparecen abajo para revisarlas y reenviarlas.`,
       });
     }
   }, [pendientes, seleccionado]);
@@ -660,7 +658,6 @@ const OrdenesServicioPage = () => {
   const reintentar = useCallback(
     async (operativo: OperativoEmisible) => {
       setReintentandoId(operativo.id);
-      setAviso(null);
 
       try {
         const nuevas = await DocumentoService.emitirOrdenes(operativo.id);
@@ -674,14 +671,12 @@ const OrdenesServicioPage = () => {
         // Si es el que está abierto en la vista previa, se refleja lo recién emitido.
         if (seleccionado?.id === operativo.id) setEmitidas(nuevas);
         setResaltadoId(operativo.id);
-        setAvisoBreve(
+        toast.exito(
           `Se emitió la orden de ${operativo.identificador}, una por funcionario.`,
         );
       } catch (fallo: unknown) {
-        const error = presentarError(fallo);
-        setAviso({
-          texto: `No se pudo emitir ${operativo.identificador}: ${error.mensaje}`,
-          clase: claseDeAviso(error.trato),
+        void mensaje.errorDe(fallo, {
+          titulo: `No se pudo emitir ${operativo.identificador}`,
         });
       } finally {
         setReintentandoId(null);
@@ -740,17 +735,16 @@ const OrdenesServicioPage = () => {
 
         {/* Punto 5: la plantilla propia tiene datos generales vacíos → no se puede emitir en firme. */}
         {plantillaIncompleta === true && (
-          <div
-            className="alert alert-warning flex flex-wrap items-center justify-between gap-2"
-            role="status"
+          <AvisoEnLinea
+            variante="advertencia"
+            accion={
+              <Boton variante="secundario" tamano="sm" onClick={() => setPlantillaAbierta(true)}>
+                Editar plantilla
+              </Boton>
+            }
           >
-            <span className="text-sm">
-              Completa los datos de tu plantilla para emitir órdenes.
-            </span>
-            <Boton variante="secundario" tamano="sm" onClick={() => setPlantillaAbierta(true)}>
-              Editar plantilla
-            </Boton>
-          </div>
+            Completa los datos de tu plantilla para emitir órdenes.
+          </AvisoEnLinea>
         )}
 
         {cabecera && (
@@ -787,12 +781,10 @@ const OrdenesServicioPage = () => {
       </header>
 
       {sinJornada && (
-        <div className="alert alert-info">
-          <span>
-            No hay una jornada abierta para el {fecha}. El administrador debe
-            abrir el cuadro del día.
-          </span>
-        </div>
+        <AvisoEnLinea variante="info">
+          No hay una jornada abierta para el {fecha}. El administrador debe
+          abrir el cuadro del día.
+        </AvisoEnLinea>
       )}
 
       {/*
@@ -800,21 +792,24 @@ const OrdenesServicioPage = () => {
         no esté cerrado se explica, y los botones quedan deshabilitados con el motivo.
       */}
       {matriz && !cuadroCerrado && (
-        <div className="alert alert-warning">
-          <span>
-            El cuadro del {fecha} todavía está {estado?.toLowerCase()}. Las
-            órdenes se emiten una vez cerrado, desde la Matriz Consolidada.
-          </span>
-        </div>
+        <AvisoEnLinea variante="advertencia">
+          El cuadro del {fecha} todavía está {estado?.toLowerCase()}. Las
+          órdenes se emiten una vez cerrado, desde la Matriz Consolidada.
+        </AvisoEnLinea>
       )}
 
       {aviso && (
-        <div
-          className={`alert ${aviso.clase}`}
-          role="alert"
+        <AvisoEnLinea
+          variante={aviso.variante}
+          titulo="No se pudo cargar la jornada"
+          accion={
+            <Boton tamano="sm" onClick={() => void cargar()}>
+              Reintentar
+            </Boton>
+          }
         >
-          <span>{aviso.texto}</span>
-        </div>
+          {aviso.texto}
+        </AvisoEnLinea>
       )}
 
       {/*
@@ -834,18 +829,13 @@ const OrdenesServicioPage = () => {
           onCerrar={cerrarAdicional}
           avisoContexto={
             cuadroCerrado ? (
-              <div
-                className="alert alert-warning"
-                role="status"
-              >
-                <span className="text-sm">
-                  El cuadro del {fecha} está <strong>cerrado</strong> y su matriz ya
-                  se consolidó. Un adicional dispuesto ahora se suma a la jornada
-                  bajo su autorización (RN-58), queda registrado en la auditoría, y
-                  la matriz que ya se distribuyó dejará de coincidir: vuelva a
-                  descargarla al terminar.
-                </span>
-              </div>
+              <AvisoEnLinea variante="advertencia">
+                El cuadro del {fecha} está <strong>cerrado</strong> y su matriz ya
+                se consolidó. Un adicional dispuesto ahora se suma a la jornada
+                bajo su autorización (RN-58), queda registrado en la auditoría, y
+                la matriz que ya se distribuyó dejará de coincidir: vuelva a
+                descargarla al terminar.
+              </AvisoEnLinea>
             ) : null
           }
           origen={creandoAdicional}
@@ -895,12 +885,6 @@ const OrdenesServicioPage = () => {
           onGuardar={guardarAdicional}
         />
       )}
-
-      <AvisoEfimero
-        key={avisoBreve ?? ""}
-        mensaje={avisoBreve}
-        onTerminar={terminarAvisoBreve}
-      />
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1210,8 +1194,9 @@ const OrdenesServicioPage = () => {
         </div>
       )}
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmando}
+        variante="advertencia"
         titulo={
           emitidas.length > 0
             ? "¿Reemitir las órdenes?"
@@ -1224,24 +1209,22 @@ const OrdenesServicioPage = () => {
               : `Se emitirá una orden por cada una de las ${seleccionado.personal.length} personas de ${seleccionado.identificador}.`
             : ""
         }
-        textoSi={emitidas.length > 0 ? "Sí, reemitir" : "Sí, emitir"}
-        textoNo="Cancelar"
-        procesando={emitiendo}
-        onConfirmar={() => void emitir()}
-        onCancelar={() => setConfirmando(false)}
+        textoPrincipal={emitidas.length > 0 ? "Sí, reemitir" : "Sí, emitir"}
+        tituloError="No se pudieron emitir las órdenes"
+        onPrincipal={emitir}
+        onSecundario={() => setConfirmando(false)}
       />
 
-      <ModalConfirmacion
+      <MensajeModal
         abierto={confirmandoTodas}
+        variante="advertencia"
         titulo="¿Emitir las órdenes pendientes?"
         mensaje={`Se emitirán las órdenes de ${pendientes.length} ${
           pendientes.length === 1 ? "operativo" : "operativos"
         } pendientes, una por cada funcionario asignado.`}
-        textoSi="Sí, emitir pendientes"
-        textoNo="Cancelar"
-        procesando={emitiendo}
-        onConfirmar={() => void emitirPendientes()}
-        onCancelar={() => setConfirmandoTodas(false)}
+        textoPrincipal="Sí, emitir pendientes"
+        onPrincipal={emitirPendientes}
+        onSecundario={() => setConfirmandoTodas(false)}
       />
     </section>
   );

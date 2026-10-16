@@ -31,6 +31,7 @@ import type {
   PropuestaMes,
 } from "../../../interfaces/Cobertura.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalPropuestaMesProps = {
   mes: string;
@@ -135,9 +136,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
         </label>
 
         {error && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{error}</span>
-          </div>
+          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
         )}
         {!error && !resumen && (
           <p className="text-xs text-app-muted" role="status">
@@ -147,9 +146,9 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
 
         {resumen && (
           <div className="flex flex-col gap-2" role="status">
-            <p className="alert alert-info text-xs">
+            <AvisoEnLinea variante="info">
               Celdas a llenar: {resumen.celdasALlenar}
-            </p>
+            </AvisoEnLinea>
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="font-semibold">
@@ -184,8 +183,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
             </div>
 
             {resumen.parametrosSinConfigurar.length > 0 && (
-              <div className="alert alert-warning text-xs">
-                <span>
+              <AvisoEnLinea variante="advertencia">
                   Parámetros sin configurar:{" "}
                   {resumen.parametrosSinConfigurar.join(", ")}.{" "}
                   {rutaParametros && (
@@ -193,8 +191,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
                       Ir a Ventanas y parámetros
                     </Link>
                   )}
-                </span>
-              </div>
+                </AvisoEnLinea>
             )}
           </div>
         )}

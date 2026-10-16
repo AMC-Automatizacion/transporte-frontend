@@ -11,27 +11,23 @@
  * carga» muestra «Así lo verá el funcionario», y esa promesa solo se cumple si las dos cosas son la
  * misma pieza: el registro (P-01), Mis operativos (P-02) y el modal lo pintan desde aquí.
  *
- * Tarjeta blanca con borde izquierdo azul de 4 px, candado y texto oscuro. El candado acompaña
- * (regla 13): el texto dice lo mismo sin él.
+ * Desde el 2026-10-16 (mensajes estándar) es un `AvisoEnLinea` informativo: la misma paleta e
+ * icono que el resto de los mensajes. La ventana cerrada no es un error de quien lo lee: es una
+ * explicación sin riesgo (variante info).
  */
 
 import type { FC, ReactNode } from "react";
 
-import Iconos from "./Iconos.tsx";
+import AvisoEnLinea from "./AvisoEnLinea.tsx";
 
 type AvisoVentanaCerradaProps = {
   children: ReactNode;
 };
 
 const AvisoVentanaCerrada: FC<AvisoVentanaCerradaProps> = ({ children }) => (
-  <div
-    className="flex items-start gap-2 rounded-md border border-base-300 border-l-4 border-l-primary bg-base-100 p-3 text-sm text-base-content"
-  >
-    <span className="mt-0.5 text-primary">
-      <Iconos nombre="candado" />
-    </span>
-    <span className="min-w-0 leading-normal">{children}</span>
-  </div>
+  <AvisoEnLinea variante="info">
+    <span className="leading-normal">{children}</span>
+  </AvisoEnLinea>
 );
 
 export default AvisoVentanaCerrada;

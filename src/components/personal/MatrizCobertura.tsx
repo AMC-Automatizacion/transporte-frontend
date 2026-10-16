@@ -50,7 +50,7 @@ import {
 import PanelCatalogo from "../catalogos/PanelCatalogo.tsx";
 import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
-import ModalConfirmacion from "../common/ModalConfirmacion.tsx";
+import MensajeModal from "../common/MensajeModal.tsx";
 import ModalAplicarPatron from "./cobertura/ModalAplicarPatron.tsx";
 import ModalCambiarZona from "./cobertura/ModalCambiarZona.tsx";
 import ModalContinuarRotacion from "./cobertura/ModalContinuarRotacion.tsx";
@@ -86,7 +86,9 @@ import {
   type FormatoReporte,
 } from "./cobertura/configMatriz.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
+import { mensaje, toast } from "../../utils/mensaje.ts";
 import { normalizar } from "../../utils/texto.util.ts";
+import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 type MatrizCoberturaProps = {
   /** Tras cambiar la zona de alguien: la página refresca la tabla del Maestro de personal. */
@@ -188,7 +190,6 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [noDisponible, setNoDisponible] = useState(false);
   const [errorEscritura, setErrorEscritura] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<"nada" | "guardando" | "guardado">(
     "nada",
   );
@@ -222,7 +223,6 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   const colaRef = useRef<Promise<void>>(Promise.resolve());
   const pendientesRef = useRef(0);
   const recargaRef = useRef<number | undefined>(undefined);
-  const avisoRef = useRef<number | undefined>(undefined);
   const grillaRef = useRef<HTMLDivElement>(null);
 
   const fijarMatriz = useCallback((siguiente: Matriz | null) => {
@@ -270,17 +270,9 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   useEffect(
     () => () => {
       window.clearTimeout(recargaRef.current);
-      window.clearTimeout(avisoRef.current);
     },
     [],
   );
-
-  /** Aviso efímero «X celdas actualizadas · Y omitidas por ausencias». */
-  const mostrarAviso = useCallback((texto: string) => {
-    setAviso(texto);
-    window.clearTimeout(avisoRef.current);
-    avisoRef.current = window.setTimeout(() => setAviso(null), 4000);
-  }, []);
 
   /** Relee en silencio cuando la cola queda vacía: reconcilia avisos, totales y estado del mes. */
   const programarRecarga = useCallback(() => {
@@ -357,7 +349,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       const { registrarDeshacer = true, omitidasCliente = 0 } = opciones;
       if (cambios.length === 0) {
         if (omitidasCliente > 0) {
-          mostrarAviso(
+          toast.exito(
             `0 celdas actualizadas · ${omitidasCliente} omitidas por ausencias`,
           );
         }
@@ -379,7 +371,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             previos.filter((p) => omitida.has(`${p.funcionarioId}|${p.fecha}`)),
           );
         }
-        mostrarAviso(
+        toast.exito(
           `${resultado.aplicadas} celdas actualizadas · ${
             omitidasCliente + resultado.omitidas.length
           } omitidas por ausencias`,
@@ -393,7 +385,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         await cargar(true);
       }
     },
-    [anteriores, aplicarLocal, cargar, mostrarAviso, servicio],
+    [anteriores, aplicarLocal, cargar, servicio],
   );
 
   // El efecto (reescribir) va FUERA del actualizador de estado: en StrictMode un actualizador
@@ -648,18 +640,27 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     };
   }, [rect, filas, personasFiltradas, dias, config.sujeto.plural]);
 
+  /** Publica el mes. Si falla, lanza: quien la llama decide dónde se muestra el error. */
+  const publicarMes = async (): Promise<void> => {
+    setErrorEscritura(null);
+    const resultado = await servicio.publicar(mes);
+    setMatriz((actual) =>
+      actual ? { ...actual, estadoMes: resultado.estadoMes } : actual,
+    );
+    setConfirmandoPublicar(false);
+    // Un HITO (M7): modal de éxito.
+    void mensaje.exito({
+      titulo: `Mes publicado: ${nombreMes(mes)}`,
+      textoPrincipal: "Aceptar",
+    });
+  };
+
+  /** Sin celdas vacías no se pregunta: se publica y el error va al aviso de la matriz. */
   const publicar = async (): Promise<void> => {
     setPublicando(true);
-    setErrorEscritura(null);
     try {
-      const resultado = await servicio.publicar(mes);
-      setMatriz((actual) =>
-        actual ? { ...actual, estadoMes: resultado.estadoMes } : actual,
-      );
-      setConfirmandoPublicar(false);
-      mostrarAviso(`Mes publicado: ${nombreMes(mes)}.`);
+      await publicarMes();
     } catch (fallo: unknown) {
-      setConfirmandoPublicar(false);
       setErrorEscritura(presentarError(fallo).mensaje);
     } finally {
       setPublicando(false);
@@ -710,7 +711,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       };
     }
     setZonaDe(null);
-    mostrarAviso("Zona actualizada.");
+    toast.exito("Zona actualizada.");
     onZonaCambiada?.();
   };
 
@@ -874,9 +875,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         </div>
 
         {/* D17 · Qué significa la matriz (texto de la configuración). */}
-        <div className="alert alert-info text-xs">
-          <span>{config.banner}</span>
-        </div>
+        <AvisoEnLinea variante="info">{config.banner}</AvisoEnLinea>
         {config.nota && (
           <p className="text-xs text-app-muted">{config.nota}</p>
         )}
@@ -886,25 +885,24 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           ofrecen las salidas conocidas. La importación del HORARIO vive en «Carga inicial».
         */}
         {mesSinCargar && (
-          <div
-            className="alert alert-info flex flex-col items-start gap-2 text-sm"
-            role="status"
-          >
-            <span>
-              Aún no hay turnos cargados para {nombreMes(mes)}. Empiece desde lo que ya conoce:
+          <AvisoEnLinea variante="info">
+            <span className="flex flex-col items-start gap-2">
+              <span>
+                Aún no hay turnos cargados para {nombreMes(mes)}. Empiece desde lo que ya conoce:
+              </span>
+              <span className="flex flex-wrap gap-2">
+                <Boton tamano="sm" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
+                  {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
+                </Boton>
+                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
+                  Aplicar patrón
+                </Boton>
+                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
+                  Continuar rotación
+                </Boton>
+              </span>
             </span>
-            <span className="flex flex-wrap gap-2">
-              <Boton tamano="sm" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
-                {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
-              </Boton>
-              <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-                Aplicar patrón
-              </Boton>
-              <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
-                Continuar rotación
-              </Boton>
-            </span>
-          </div>
+          </AvisoEnLinea>
         )}
 
         {/* D18 · Mes sin planificar. Compacto en una línea si la configuración lo pide. */}
@@ -937,26 +935,28 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             </p>
           )}
         {!config.avisoSinTurnoCompacto && resumenVacios && resumenVacios.personas > 0 && (
-          <div className="alert alert-warning flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span>
-              {resumenVacios.personas}{" "}
-              {resumenVacios.personas === 1
-                ? config.sujeto.singular
-                : config.sujeto.plural}{" "}
-              sin turno
-              en {resumenVacios.dias} {resumenVacios.dias === 1 ? "día" : "días"}{" "}
-              ({resumenVacios.desde?.slice(8, 10)}–
-              {resumenVacios.hasta?.slice(8, 10)})
-            </span>
-            <span className="flex gap-2">
-              <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
-                Continuar rotación
-              </Boton>
-              <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-                Aplicar patrón
-              </Boton>
-            </span>
-          </div>
+          <AvisoEnLinea
+            variante="advertencia"
+            accion={
+              <span className="flex gap-2">
+                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
+                  Continuar rotación
+                </Boton>
+                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
+                  Aplicar patrón
+                </Boton>
+              </span>
+            }
+          >
+            {resumenVacios.personas}{" "}
+            {resumenVacios.personas === 1
+              ? config.sujeto.singular
+              : config.sujeto.plural}{" "}
+            sin turno
+            en {resumenVacios.dias} {resumenVacios.dias === 1 ? "día" : "días"}{" "}
+            ({resumenVacios.desde?.slice(8, 10)}–
+            {resumenVacios.hasta?.slice(8, 10)})
+          </AvisoEnLinea>
         )}
 
         {/* D19 · Barra de herramientas. */}
@@ -1080,20 +1080,11 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           </div>
         )}
 
-        {aviso && (
-          <div className="alert alert-success text-xs" role="status">
-            <span>{aviso}</span>
-          </div>
-        )}
         {errorEscritura && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{errorEscritura}</span>
-          </div>
+          <AvisoEnLinea variante="error">{errorEscritura}</AvisoEnLinea>
         )}
         {errorCarga && (
-          <div className="alert alert-error" role="alert">
-            <span className="text-xs">{errorCarga}</span>
-          </div>
+          <AvisoEnLinea variante="error">{errorCarga}</AvisoEnLinea>
         )}
 
         {/* Leyenda: el color apoya; la letra y este rótulo son la información (regla 6). */}
@@ -1450,21 +1441,24 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         />
       )}
 
-      <ModalConfirmacion
+      {/* Con celdas vacías se pregunta; si la publicación falla, el error queda en este modal. */}
+      <MensajeModal
         abierto={confirmandoPublicar}
-        titulo="Publicar el mes"
-        mensaje={`${celdasVacias} celdas vacías: ${config.consecuenciaVacias ?? "esos días quedan sin restricción de horario"}. ¿Publicar igual?`}
-        textoSi="Publicar igual"
-        textoNo="Volver"
-        procesando={publicando}
-        onConfirmar={() => void publicar()}
-        onCancelar={() => setConfirmandoPublicar(false)}
+        variante="advertencia"
+        titulo={`¿Publicar ${nombreMes(mes)} con celdas vacías?`}
+        mensaje={`${celdasVacias} celdas vacías: ${config.consecuenciaVacias ?? "esos días quedan sin restricción de horario"}.`}
+        textoPrincipal="Publicar igual"
+        textoSecundario="Volver"
+        tituloError="No se pudo publicar el mes"
+        onPrincipal={publicarMes}
+        onSecundario={() => setConfirmandoPublicar(false)}
       />
 
       {/* Vista previa de «Copiar mes anterior»: cuántas celdas, antes de escribir ninguna. */}
-      <ModalConfirmacion
+      <MensajeModal
         abierto={copia !== null}
-        titulo="Copiar mes anterior"
+        variante="info"
+        titulo="¿Copiar el mes anterior?"
         mensaje={
           copia === null
             ? ""
@@ -1472,15 +1466,14 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               ? `${nombreMes(desplazarMes(mes, -1))} no tiene turnos que copiar.`
               : `Se escribirán ${copia.length} ${copia.length === 1 ? "celda" : "celdas"}: cada día toma el turno del mismo día de ${nombreMes(desplazarMes(mes, -1))}. Las ausencias no se copian.`
         }
-        textoSi="Copiar"
-        textoNo="Volver"
-        procesando={false}
-        onConfirmar={() => {
+        textoPrincipal={copia?.length === 0 ? "Entendido" : "Copiar"}
+        textoSecundario={copia?.length === 0 ? null : "Volver"}
+        onPrincipal={() => {
           const cambios = copia ?? [];
           setCopia(null);
           if (cambios.length > 0) void escribirLote(cambios);
         }}
-        onCancelar={() => setCopia(null)}
+        onSecundario={() => setCopia(null)}
       />
     </PanelCatalogo>
   );

@@ -174,7 +174,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
           ? { tono: "sinCambios" as const, texto: "Sin cambios pendientes" }
           : !isValid
             ? { tono: "error" as const, texto: "Revise los campos marcados" }
-            : { tono: "listo" as const, texto: "Listo para guardar" };
+            : { tono: "cambios" as const, texto: "Cambios sin guardar" };
 
         return (
           <DrawerLateral

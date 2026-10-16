@@ -31,6 +31,7 @@ import {
 } from "../../../utils/cobertura.util.ts";
 import { expandirPatronCon } from "../../../utils/matrizTurnos.util.ts";
 import { CONFIG_INSTRUCCION, type EstadoConEstilo } from "./configMatriz.ts";
+import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalAplicarPatronProps = {
   abierto: boolean;
@@ -191,10 +192,10 @@ const ModalAplicarPatron: FC<ModalAplicarPatronProps> = ({
         </div>
 
         {plan && (
-          <p className="alert alert-info text-xs" role="status">
+          <AvisoEnLinea variante="info">
             Se escribirán {plan.cambios.length} celdas ({plan.yaTenianTurno} ya
             tenían turno) · {plan.omitidasAusencia} omitidas por ausencias
-          </p>
+          </AvisoEnLinea>
         )}
       </SeccionDrawer>
     </DrawerLateral>
