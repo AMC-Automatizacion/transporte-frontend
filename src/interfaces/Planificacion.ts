@@ -78,6 +78,13 @@ export interface TramoPlanificado {
   zonalOrigen: ZonalCorta | null;
   zonalDestino: ZonalCorta | null;
   compartidoConTramoId: number | null;
+  /** Compartir unidad (2026-10-19): el identificador del anfitrión, si viaja en otra unidad. */
+  compartidoCon?: string | null;
+  /**
+   * Solo de la interfaz: los operativos que viajan en la unidad de ESTE tramo, fundidos en él por
+   * `fundirCompartidos` para que la línea de tiempo pinte UN viaje y no dos bloques encimados.
+   */
+  invitados?: string[];
   descripcion: string | null;
   mantenimientoId?: number | null;
 }

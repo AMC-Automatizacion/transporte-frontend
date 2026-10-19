@@ -31,6 +31,7 @@ import MensajeModal from "../components/common/MensajeModal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
+import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import VistaPreviaOrden from "../components/ordenes/VistaPreviaOrden.tsx";
@@ -473,7 +474,10 @@ const OrdenesServicioPage = () => {
             institucionesIds: valores.institucionesIds,
             // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
             tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
-            esMacrooperativo: valores.esMacrooperativo ?? false,
+            esMacrooperativo: macroSegunTipo(
+              valores.tipoTransporte ?? "COMPLETO",
+              valores.esMacrooperativo,
+            ),
             // Cada persona lleva su horario, OBLIGATORIO (2026-09-08, RN-66): el adicional no
             // tiene horario propio; el servidor toma su ventana de las de su gente.
             personal: personalAdicional.map((persona) => ({

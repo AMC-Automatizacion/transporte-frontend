@@ -273,21 +273,18 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     LECTURA (sin «Guardar cambios») y «Eliminar», dentro del menú «⋮», queda apagado. «Adicional»
     sigue su otra vara: se salta la ventana.
   */
-  it("con la ventana cerrada, «Eliminar» se apaga, «Adicional» no, y «Ver» abre en solo lectura", async () => {
+  it("con la ventana cerrada, «Eliminar» se oculta, «Agregar adicional» no, y «Ver detalle» abre en solo lectura", async () => {
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
-    expect(screen.getByRole("button", { name: "Adicional" })).not.toHaveAttribute(
+    // RN-61 a RN-64 (regla 11): el adicional ignora la ventana; editar y eliminar, no.
+    expect(screen.getByRole("button", { name: /^Agregar adicional\b/ })).not.toHaveAttribute(
       "aria-disabled",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    expect(screen.getByRole("button", { name: "Eliminar" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: /^Eliminar\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar\b/ })).toBeNull();
 
-    const ver = screen.getByRole("button", { name: "Ver" });
+    const ver = screen.getByRole("button", { name: /^Ver detalle\b/ });
     expect(ver).toBeEnabled();
     await userEvent.click(ver);
 
@@ -328,27 +325,27 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
       }),
     ]);
 
-    const adicional = screen.getByRole("button", { name: "Adicional" });
+    const adicional = screen.getByRole("button", { name: /^Agregar adicional\b/ });
     expect(adicional).toHaveAttribute("aria-disabled", "true");
-    expect(adicional).toHaveAttribute(
-      "title",
+    expect(adicional).toHaveAccessibleDescription(
       "Este formulario no admite operativos adicionales.",
     );
     // Y lo demás sigue estando: la restricción es solo del adicional.
-    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Editar\b/ })).toBeInTheDocument();
   });
 
   /**
    * Ventana y cuadro cerrado son cosas distintas. Reabrir el cuadro es potestad de la
    * Dirección, y es quien debe enterarse de que algo se sale de lo que ya aprobó.
    */
-  it("con el cuadro cerrado, la fila solo se consulta: «Ver» y sin «Adicional»", async () => {
+  it("con el cuadro cerrado, la fila solo se consulta: solo «Ver detalle»", async () => {
     estado.cuadroAbierto = false;
     await pintarPantalla();
 
-    expect(screen.queryByRole("button", { name: "Adicional" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Ver" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agregar adicional\b/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Ver detalle\b/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Editar\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Eliminar\b/ })).toBeNull();
   });
 
   /**
@@ -371,16 +368,13 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
 
     expect(filaDelAdicional).toBeDefined();
     const delAdicional = within(filaDelAdicional as HTMLElement).getByRole("button", {
-      name: "Adicional",
+      name: /^Agregar adicional\b/,
     });
     expect(delAdicional).toHaveAttribute("aria-disabled", "true");
-    expect(delAdicional).toHaveAttribute(
-      "title",
-      expect.stringContaining("no se encadenan"),
-    );
+    expect(delAdicional).toHaveAccessibleDescription(expect.stringContaining("no se encadenan"));
     // Y el original sí lo ofrece: el apagado es del adicional, no de la pantalla.
     const disponibles = screen
-      .getAllByRole("button", { name: "Adicional" })
+      .getAllByRole("button", { name: /^Agregar adicional\b/ })
       .filter((boton) => !boton.hasAttribute("aria-disabled"));
     expect(disponibles).toHaveLength(1);
   });
@@ -389,7 +383,7 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
-    await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Agregar adicional\b/ }));
 
     // El cajón único del adicional (2026-10-08): el título lo nombra y el subtítulo dice de qué
     // operativo nace, junto al distintivo de su formulario.
@@ -407,7 +401,7 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     estado.ventanaAbierta = false;
     await pintarPantalla();
 
-    await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Agregar adicional\b/ }));
 
     const dialogo = screen.getByRole("dialog", { name: "Operativo adicional" });
     // Fase E: las acciones viven en el pie fijo del cajón, no dentro del formulario.
@@ -459,7 +453,7 @@ describe("registrar un adicional desde el cajón", () => {
     vi.mocked(OperativoService.crearAdicional).mockResolvedValue(ADICIONAL);
     await pintarPantalla([conEquipo]);
 
-    await userEvent.click(screen.getByRole("button", { name: "Adicional" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Agregar adicional\b/ }));
     const cajon = screen.getByRole("dialog", { name: "Operativo adicional" });
 
     // Se hereda sola; su horario nace en blanco y es lo único que falta.

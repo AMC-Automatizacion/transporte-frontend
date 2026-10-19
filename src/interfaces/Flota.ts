@@ -21,6 +21,8 @@
  * `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
  */
 
+import type { EstadoDisponibilidad, MomentoAusencia } from "./Personal.ts";
+
 /** Cuerpo de `POST /administracion/conductores`. */
 export interface CrearConductor {
   cedula: string;
@@ -142,4 +144,48 @@ export interface CrearUbicacion {
 export interface ActualizarUbicacion {
   nombre?: string;
   zonalId?: number | null;
+}
+
+// ─────────────── Ausencias de los conductores (2026-10-16) ───────────────
+// Contrato: transporte-backend/docs/CONTRATO-ausencias-conductor.md. Misma forma que las del
+// personal (`Disponibilidad`), con `conductorId` en lugar de `funcionarioId`.
+
+/** Un periodo de ausencia de un conductor, con su motivo (`GET /administracion/conductores/:id/ausencias`). */
+export interface AusenciaConductor {
+  id: number;
+  conductorId: number;
+  estado: EstadoDisponibilidad;
+  desde: string;
+  hasta: string;
+  /** Puede describir una condición de salud: solo se ve en el cajón de ausencias. */
+  motivo: string | null;
+  registradoPor: number;
+  momento: MomentoAusencia;
+}
+
+/**
+ * `GET /administracion/conductores/ausencias?desde=`: las EN CURSO y PRÓXIMAS de toda la flota, en
+ * UNA consulta y sin motivo. Alimenta el distintivo de la columna «Estado».
+ */
+export interface AusenciaDeLaFlota {
+  id: number;
+  conductorId: number;
+  estado: EstadoDisponibilidad;
+  desde: string;
+  hasta: string;
+  momento: MomentoAusencia;
+}
+
+/** Un tramo ya asignado al conductor dentro del rango de la ausencia: la ausencia no lo retira. */
+export interface TramoAfectado {
+  operativoId: number;
+  identificador: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+}
+
+/** Respuesta del `POST`: la ausencia registrada y los tramos que quedan por reasignar (A5). */
+export interface AusenciaConductorRegistrada extends AusenciaConductor {
+  tramosAfectados: TramoAfectado[];
 }

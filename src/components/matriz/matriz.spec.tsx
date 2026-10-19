@@ -897,3 +897,72 @@ describe("P-04 reabre un cuadro cerrado", () => {
     expect(error).toHaveTextContent(/no está cerrado/);
   });
 });
+
+/*
+  OBSERVACIONES COMO NOTAS (2026-10-19, plan «notas-jornada-matriz»): las mismas tarjetas que Mis
+  operativos, con la nota «Comparte con X», que lleva a la fila de X dentro de la matriz.
+*/
+describe("las observaciones de la matriz son notas", () => {
+  const COMPARTIDA = {
+    id: "compartida-62",
+    tipo: "COMPARTIDA" as const,
+    texto: "Comparte con OCPMO-001-20-OCT-2026",
+    autor: "De La Guerra Portugal Lider Franklin",
+    fecha: "2026-10-19T14:00:00.000Z",
+    operativoRelacionadoId: 61,
+  };
+  const ESCRITA = {
+    id: "nota-9",
+    tipo: "NOTA" as const,
+    texto: "Pruebas tecnicas 3",
+    autor: "De La Guerra Portugal Lider Franklin",
+    fecha: "2026-10-19T13:30:00.000Z",
+    operativoRelacionadoId: null,
+  };
+
+  it("OCPMO-002 muestra la compartida y su nota; al pulsarla, OCPMO-001 se centra y destella", () => {
+    const centrar = vi.fn();
+    Element.prototype.scrollIntoView = centrar;
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            filas: [
+              fila({ id: 61, identificador: "OCPMO-001-20-OCT-2026", observaciones: [], notas: [] }),
+              fila({
+                id: 62,
+                identificador: "OCPMO-002-20-OCT-2026",
+                observaciones: ["Pruebas tecnicas 3"],
+                notas: [COMPARTIDA, ESCRITA],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    expect(screen.getByText("Pruebas tecnicas 3").closest(".app-nota")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ir al operativo OCPMO-001-20-OCT-2026/ }));
+    expect(document.querySelector('[data-operativo-id="61"]')).toHaveClass("app-fila-destello");
+    expect(centrar).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+  });
+
+  it("un servidor que solo manda los textos: cada uno es una tarjeta; sin notas, «—»", () => {
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            filas: [
+              fila({ id: 70, identificador: "A-1", observaciones: ["Una", "Dos"] }),
+              fila({ id: 71, identificador: "A-2", observaciones: [] }),
+            ],
+          }),
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+    expect(screen.getByText("Una").closest(".app-nota")).not.toBe(screen.getByText("Dos").closest(".app-nota"));
+    expect(screen.getAllByText("—").some((nodo) => nodo.classList.contains("text-app-muted"))).toBe(true);
+  });
+});

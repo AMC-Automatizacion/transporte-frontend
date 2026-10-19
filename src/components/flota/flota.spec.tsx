@@ -37,7 +37,10 @@ import TablaConductores from "./TablaConductores.tsx";
 import TablaGarajes from "./TablaGarajes.tsx";
 import TablaVehiculos from "./TablaVehiculos.tsx";
 import AdminFlotaPage from "../../pages/AdminFlotaPage.tsx";
+import { UserContext } from "../../context/UserContext.tsx";
 import type { ResumenFlota } from "../../interfaces/Flota.ts";
+import type { User } from "../../interfaces/User.ts";
+import { permisosDeRoles } from "../../pruebas/permisos.ts";
 import type { Conductor, UbicacionFlota, Vehiculo } from "../../interfaces/Transporte.ts";
 
 vi.mock("../../services/flota.service.ts", () => ({
@@ -59,6 +62,10 @@ vi.mock("../../services/flota.service.ts", () => ({
     actualizarUbicacion: vi.fn(),
     darDeBajaUbicacion: vi.fn(),
     reactivarUbicacion: vi.fn(),
+    ausenciasDeLaFlota: vi.fn(),
+    ausenciasDeConductor: vi.fn(),
+    registrarAusenciaConductor: vi.fn(),
+    retirarAusenciaConductor: vi.fn(),
   },
 }));
 vi.mock("../../services/catalogoCuadro.service.ts", () => ({
@@ -155,12 +162,31 @@ const VerUrl = () => {
   return <output data-testid="url">{ubicacion.search}</output>;
 };
 
-const montar = (ruta = "/") =>
+/**
+ * La sesión de la pantalla: por omisión el Administrador DAF, con los permisos que le da la semilla
+ * del servidor (incluido `flota:ausencias`). `permisos` permite probar sin ese permiso.
+ */
+const usuario = (permisos: string[] = permisosDeRoles(["ADMINISTRADOR_DAF"])): User => ({
+  userid: 0,
+  usuFullName: "Administración de Transportes",
+  usuEmail: "prueba",
+  rolCodes: ["ADMINISTRADOR_DAF"],
+  permisos,
+  rolName: "Administración de Transportes",
+  token: "",
+  actividades: [],
+});
+
+const montar = (ruta = "/", sesion: User = usuario()) =>
   render(
-    <MemoryRouter initialEntries={[ruta]}>
-      <AdminFlotaPage />
-      <VerUrl />
-    </MemoryRouter>,
+    <UserContext.Provider
+      value={{ user: sesion, establecerSesion: vi.fn(), estado: "conSesion", cerrarSesion: vi.fn() }}
+    >
+      <MemoryRouter initialEntries={[ruta]}>
+        <AdminFlotaPage />
+        <VerUrl />
+      </MemoryRouter>
+    </UserContext.Provider>,
   );
 
 const filaCon = (texto: string): HTMLElement => {
@@ -175,6 +201,8 @@ beforeEach(() => {
   vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(FLOTA);
   vi.mocked(FlotaService.listarConductores).mockResolvedValue(PERSONAS);
   vi.mocked(FlotaService.listarUbicaciones).mockResolvedValue(GARAJES);
+  vi.mocked(FlotaService.ausenciasDeLaFlota).mockResolvedValue([]);
+  vi.mocked(FlotaService.ausenciasDeConductor).mockResolvedValue([]);
 });
 
 describe("indicadores", () => {
@@ -1001,5 +1029,112 @@ describe("ajustes finales (2026-10-15)", () => {
     const marca = within(filaCon("AAA-002")).getByText("Revisar");
     expect(marca).toHaveAttribute("title", "Kilometraje inusual: confirme el dato.");
     expect(marca).toHaveClass("badge-warning");
+  });
+});
+
+/**
+ * AUSENCIAS DE LOS CONDUCTORES (2026-10-16, plan «ausencias-conductores-flota»). Lo que se fija:
+ * que la acción solo exista con `flota:ausencias`, que el distintivo diga en palabras si está
+ * ausente o lo estará, que el registro envíe lo capturado, que los tramos que la ausencia NO retira
+ * se avisen (A5), y que los rechazos del servidor queden en el cajón.
+ */
+describe("ausencias de los conductores", () => {
+  it("el distintivo dice «Ausente» (en curso) o «Ausencia» (próxima), con las fechas", async () => {
+    vi.mocked(FlotaService.ausenciasDeLaFlota).mockResolvedValue([
+      { id: 1, conductorId: 10, estado: "VACACIONES", desde: "2000-01-01", hasta: "2099-12-31", momento: "EN_CURSO" },
+      { id: 2, conductorId: 11, estado: "PERMISO", desde: "2099-01-01", hasta: "2099-01-05", momento: "PROXIMA" },
+    ]);
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    expect(await within(filaCon("ESCALERAS KEVIN ANDRES")).findByText("Ausente 01/01–31/12")).toBeInTheDocument();
+    expect(within(filaCon("QUISHPE JORGE")).getByText("Ausencia 01/01–05/01")).toBeInTheDocument();
+    expect(FlotaService.ausenciasDeLaFlota).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin el permiso `flota:ausencias` no se ofrece la acción ni se pregunta nada", async () => {
+    const sinPermiso = permisosDeRoles(["ADMINISTRADOR_DAF"]).filter((p) => p !== "flota:ausencias");
+    montar("/?tab=conductores", usuario(sinPermiso));
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    expect(screen.queryByRole("button", { name: /^Ausencias de/ })).not.toBeInTheDocument();
+    expect(FlotaService.ausenciasDeLaFlota).not.toHaveBeenCalled();
+  });
+
+  it("registra con lo capturado, avisa los tramos que no retira y refresca el distintivo", async () => {
+    const persona = userEvent.setup();
+    vi.mocked(FlotaService.registrarAusenciaConductor).mockResolvedValue({
+      id: 7,
+      conductorId: 10,
+      estado: "VACACIONES",
+      desde: "2099-03-10",
+      hasta: "2099-03-12",
+      motivo: null,
+      registradoPor: 1,
+      momento: "PROXIMA",
+      tramosAfectados: [
+        { operativoId: 5, identificador: "OCF-001-10-MAR-2099", fecha: "2099-03-10", horaInicio: "08:00", horaFin: "08:30" },
+      ],
+    });
+    montar("/?tab=conductores");
+    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+
+    const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
+    expect(within(cajon).getByText("1720476900")).toBeInTheDocument();
+    expect(FlotaService.ausenciasDeConductor).toHaveBeenCalledWith(10);
+
+    const [desde, hasta] = within(cajon).getAllByLabelText(/^(Desde|Hasta)/);
+    await persona.type(desde, "2099-03-10");
+    await persona.type(hasta, "2099-03-12");
+    await persona.click(within(cajon).getByRole("button", { name: "Registrar ausencia" }));
+
+    await waitFor(() =>
+      expect(FlotaService.registrarAusenciaConductor).toHaveBeenCalledWith(10, {
+        estado: "VACACIONES",
+        desde: "2099-03-10",
+        hasta: "2099-03-12",
+        motivo: undefined,
+      }),
+    );
+    expect(
+      await within(cajon).findByText(/Tiene un tramo asignado .*OCF-001-10-MAR-2099.*La ausencia no lo retira; reasígnelo en Planificar el día\./),
+    ).toBeInTheDocument();
+    // Una al cargar la pestaña y otra tras registrar.
+    await waitFor(() => expect(FlotaService.ausenciasDeLaFlota).toHaveBeenCalledTimes(2));
+  });
+
+  it("un 409 de ausencia solapada queda en el cajón, tal cual", async () => {
+    const persona = userEvent.setup();
+    const delServidor = "El conductor ya tiene una ausencia registrada que se cruza con esas fechas.";
+    vi.mocked(FlotaService.registrarAusenciaConductor).mockRejectedValue({
+      status: 409,
+      originalError: { response: { data: { codigo: "AUSENCIA_SOLAPADA", mensaje: delServidor } } },
+    });
+    montar("/?tab=conductores");
+    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+    const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
+
+    const [desde, hasta] = within(cajon).getAllByLabelText(/^(Desde|Hasta)/);
+    await persona.type(desde, "2099-03-10");
+    await persona.type(hasta, "2099-03-12");
+    await persona.click(within(cajon).getByRole("button", { name: "Registrar ausencia" }));
+
+    expect(await within(cajon).findByText(delServidor)).toBeInTheDocument();
+  });
+
+  it("quitar una ausencia próxima la retira del conductor", async () => {
+    const persona = userEvent.setup();
+    vi.mocked(FlotaService.ausenciasDeConductor).mockResolvedValue([
+      { id: 9, conductorId: 10, estado: "PERMISO", desde: "2099-01-01", hasta: "2099-01-05", motivo: null, registradoPor: 1, momento: "PROXIMA" },
+    ]);
+    vi.mocked(FlotaService.retirarAusenciaConductor).mockResolvedValue();
+    montar("/?tab=conductores");
+    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+    const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
+
+    await persona.click(await within(cajon).findByRole("button", { name: "Quitar" }));
+    await persona.click(within(cajon).getByRole("button", { name: "Sí, quitar" }));
+
+    await waitFor(() => expect(FlotaService.retirarAusenciaConductor).toHaveBeenCalledWith(10, 9));
   });
 });

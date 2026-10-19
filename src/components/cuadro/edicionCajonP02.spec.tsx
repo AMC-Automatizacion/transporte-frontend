@@ -239,7 +239,7 @@ const abrirEdicion = async () => {
   render(<MisOperativosPage />);
   await screen.findByText("OCPMO-004-31-JUL-2026");
 
-  await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
 
   // El título es «Editar operativo»; el identificador va en el subtítulo, con el chip (2026-10-08).
   const dialogo = screen.getByRole("dialog", { name: "Editar operativo" });
@@ -399,6 +399,32 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
   });
 
   it("al guardar, el payload lleva el tipo de transporte y el macrooperativo (2026-10-06)", async () => {
+    // El macrooperativo solo existe en COMPLETO (2026-10-19).
+    VALORES.tipoTransporte = "COMPLETO";
+    VALORES.esMacrooperativo = true;
+    vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
+    estadoForm.dirty = true;
+
+    const dialogo = await abrirEdicion();
+    await userEvent.click(
+      within(dialogo).getByRole("button", { name: "Guardar cambios" }),
+    );
+
+    await waitFor(() =>
+      expect(OperativoService.editar).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          tipoTransporte: "COMPLETO",
+          esMacrooperativo: true,
+        }),
+      ),
+    );
+
+    delete VALORES.tipoTransporte;
+    delete VALORES.esMacrooperativo;
+  });
+
+  it("con otro tipo que no sea Completo, el macrooperativo viaja en false (2026-10-19)", async () => {
     VALORES.tipoTransporte = "SOLO_INICIO";
     VALORES.esMacrooperativo = true;
     vi.mocked(OperativoService.editar).mockResolvedValue(operativo());
@@ -414,7 +440,7 @@ describe("P-02 · cierre y guardado del cajón de edición (Fase D)", () => {
         1,
         expect.objectContaining({
           tipoTransporte: "SOLO_INICIO",
-          esMacrooperativo: true,
+          esMacrooperativo: false,
         }),
       ),
     );

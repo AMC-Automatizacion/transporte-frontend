@@ -284,6 +284,13 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               ? (tramo.descripcion ?? "Llevar a taller")
               : `${tramo.identificador ?? ""} · ${NOMBRE_TIPO_TRAMO[tramo.tipo]}${
                   exclusivo ? ` · ${DISTINTIVO_EXCLUSIVO}` : ""
+                }${
+                  // Compartir unidad (2026-10-19): con su texto, no solo con un color (regla 6).
+                  tramo.invitados && tramo.invitados.length > 0
+                    ? ` · Compartido con ${tramo.invitados.join(", ")}`
+                    : tramo.compartidoCon
+                      ? ` · Compartido con ${tramo.compartidoCon}`
+                      : ""
                 }`;
           const clase =
             tramo.tipo === "TAREA"
@@ -298,7 +305,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               onClick={() => onTramo(tramo)}
               className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 text-left text-xs font-semibold ${clase}`}
               style={posicion(franja, eje)}
-              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId ? " · carro compartido" : ""}`}
+              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}`}
             >
               {texto}
             </button>

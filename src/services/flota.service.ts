@@ -36,6 +36,9 @@ import type {
   ActualizarConductor,
   ActualizarUbicacion,
   ActualizarVehiculo,
+  AusenciaConductor,
+  AusenciaConductorRegistrada,
+  AusenciaDeLaFlota,
   BajaDeFlota,
   ConductorCreado,
   CrearConductor,
@@ -44,6 +47,7 @@ import type {
   ImpactoBaja,
   ResumenFlota,
 } from "../interfaces/Flota";
+import type { RegistrarAusencia } from "../interfaces/Personal";
 import type {
   Conductor,
   UbicacionFlota,
@@ -235,8 +239,60 @@ const reactivarUbicacion = async (id: number): Promise<UbicacionFlota> => {
   return data;
 };
 
+// ─────────────── Ausencias de los conductores (2026-10-16) ───────────────
+// Permiso `flota:ausencias`. Contrato: `transporte-backend/docs/CONTRATO-ausencias-conductor.md`.
+
+/** `GET /administracion/conductores/:id/ausencias`: las del conductor, con su motivo. */
+const ausenciasDeConductor = async (id: number): Promise<AusenciaConductor[]> => {
+  const { data } = await httpClient.get<AusenciaConductor[]>(
+    `/administracion/conductores/${id}/ausencias`,
+  );
+  return data;
+};
+
+/**
+ * `POST /administracion/conductores/:id/ausencias`. Devuelve también los tramos ya asignados en
+ * el rango, que la ausencia NO retira: la pantalla avisa para reasignarlos (A5).
+ */
+const registrarAusenciaConductor = async (
+  id: number,
+  ausencia: RegistrarAusencia,
+): Promise<AusenciaConductorRegistrada> => {
+  const { data } = await httpClient.post<AusenciaConductorRegistrada>(
+    `/administracion/conductores/${id}/ausencias`,
+    ausencia,
+  );
+  return data;
+};
+
+/** `DELETE /administracion/conductores/:id/ausencias/:periodoId`. */
+const retirarAusenciaConductor = async (
+  id: number,
+  periodoId: number,
+): Promise<void> => {
+  await httpClient.delete(
+    `/administracion/conductores/${id}/ausencias/${periodoId}`,
+  );
+};
+
+/**
+ * `GET /administracion/conductores/ausencias?desde=`: las EN CURSO y PRÓXIMAS de toda la flota, en
+ * UNA consulta y sin motivo. Sin `desde`, el servidor usa hoy en Quito.
+ */
+const ausenciasDeLaFlota = async (desde?: string): Promise<AusenciaDeLaFlota[]> => {
+  const { data } = await httpClient.get<AusenciaDeLaFlota[]>(
+    "/administracion/conductores/ausencias",
+    { params: desde ? { desde } : undefined },
+  );
+  return data;
+};
+
 export const FlotaService = {
   resumen,
+  ausenciasDeConductor,
+  registrarAusenciaConductor,
+  retirarAusenciaConductor,
+  ausenciasDeLaFlota,
   impactoBaja,
   reactivarConductor,
   reactivarVehiculo,

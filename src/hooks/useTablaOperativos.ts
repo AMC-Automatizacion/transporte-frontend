@@ -28,6 +28,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { Operativo } from "../interfaces/Operativo.ts";
+import { useDestelloDeFila } from "./useDestelloDeFila.ts";
 import {
   MS_RESALTADO,
   filtrarOperativos,
@@ -51,6 +52,8 @@ export const useTablaOperativos = (
   const [resaltadoId, setResaltadoId] = useState<number | null>(null);
   // La fila que hay que llevar a su página: se cumple cuando ya está en la lista (tras recargar).
   const [irA, setIrA] = useState<number | null>(null);
+  // La fila a la que lleva una nota «Comparte con X»: se centra y destella (2026-10-19).
+  const destello = useDestelloDeFila();
 
   const coincidentes = useMemo(
     () => filtrarOperativos(operativos, filtros),
@@ -104,6 +107,26 @@ export const useTablaOperativos = (
     setResaltadoId(id);
   }, []);
 
+  const destacarDestello = destello.destacar;
+  /**
+   * La nota «Comparte con X» lleva a la fila de X (2026-10-19, plan «notas-jornada-matriz», J5): a
+   * su página si hace falta, centrada y con un destello. Si los filtros la ocultan, no hay fila que
+   * mostrar: lo decide quien llama con `contiene`.
+   */
+  const destacar = useCallback(
+    (id: number) => {
+      setIrA(id);
+      destacarDestello(id);
+    },
+    [destacarDestello],
+  );
+
+  /** ¿El operativo está en lo que la tabla muestra (filtrado, en alguna de sus páginas)? */
+  const contiene = useCallback(
+    (id: number) => coincidentes.some((operativo) => operativo.id === id),
+    [coincidentes],
+  );
+
   return {
     filtros,
     cambiarFiltro,
@@ -116,6 +139,9 @@ export const useTablaOperativos = (
     cambiarTamanio,
     resaltadoId,
     resaltar,
+    destacadoId: destello.destacadoId,
+    destacar,
+    contiene,
   };
 };
 

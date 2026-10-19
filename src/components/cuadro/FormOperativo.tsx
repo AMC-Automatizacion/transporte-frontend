@@ -105,6 +105,7 @@ import {
   DESCRIPCION_MACROOPERATIVO,
   ROTULO_MACROOPERATIVO,
   pideVehiculo,
+  admiteMacrooperativo,
 } from "../../utils/tipoTransporte.util.ts";
 import SelectorPersonal, {
   type PersonaAgregada,
@@ -112,6 +113,7 @@ import SelectorPersonal, {
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
+import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 
@@ -138,7 +140,8 @@ const AplicarTransporteSugerido: FC<{ sugerido?: TipoTransporte }> = ({ sugerido
   useEffect(() => {
     if (!sugerido || tipoTransporteManual || tipoTransporte === sugerido) return;
     void setFieldValue("tipoTransporte", sugerido);
-    if (!pideVehiculo(sugerido)) void setFieldValue("esMacrooperativo", false);
+    // El macrooperativo solo existe en COMPLETO (2026-10-19).
+    if (!admiteMacrooperativo(sugerido)) void setFieldValue("esMacrooperativo", false);
     // Solo al cambiar de formulario o de sugerencia: un cambio de valor a mano ya marcó «manual».
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sugerido, formularioCodigo, tipoTransporteManual]);
@@ -300,6 +303,8 @@ const PieDelAlta: FC<{
     intentado: submitCount > 0,
     efectivos,
     tipoTransporte: values.tipoTransporte,
+    compartirCon:
+      values.eleccionCompartir === "COMPARTIR" ? values.compartirConIdentificador : null,
   });
 
   return (
@@ -469,6 +474,14 @@ type FormOperativoProps = {
   personalInmediato?: boolean;
   /** Subtítulo del cajón «Reparto de carga» del alta (p. ej. «<formulario> · semana N»). */
   repartoSubtitulo?: string;
+  /**
+   * COMPARTIR UNIDAD (2026-10-19): la jornada del operativo, para preguntar si otro del mismo ámbito
+   * va al mismo punto y horario. Sin ella no se sugiere nada. No aplica al adicional (su DTO no lo
+   * admite).
+   */
+  fechaJornada?: string | null;
+  /** Al editar, el propio operativo: no cuenta como coincidencia. */
+  operativoId?: number | null;
 };
 
 const FormOperativo: FC<FormOperativoProps> = ({
@@ -513,6 +526,8 @@ const FormOperativo: FC<FormOperativoProps> = ({
   onEstadoEnvio,
   personalInmediato = false,
   repartoSubtitulo,
+  fechaJornada = null,
+  operativoId = null,
 }) => {
   /** En el cajón el formulario no pinta su pie: lo lleva el cajón. */
   const enCajon = modo !== "alta";
@@ -867,13 +882,18 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 onCambiar={(tipo) => {
                   void setFieldValue("tipoTransporte", tipo);
                   void setFieldValue("tipoTransporteManual", true);
-                  // Propios medios no pide vehículo: el macrooperativo se limpia.
+                  // El macrooperativo solo existe en COMPLETO (2026-10-19): en otro tipo se limpia.
+                  if (!admiteMacrooperativo(tipo)) void setFieldValue("esMacrooperativo", false);
+                  // Propios medios no pide vehículo: con él se limpia la solicitud de compartir
+                  // unidad (2026-10-19), que solo vale con transporte DAF.
                   if (!pideVehiculo(tipo)) {
-                    void setFieldValue("esMacrooperativo", false);
+                    void setFieldValue("eleccionCompartir", undefined);
+                    void setFieldValue("compartirConOperativoId", null);
+                    void setFieldValue("compartirConIdentificador", null);
                   }
                 }}
                 junto={
-                  pideVehiculo(values.tipoTransporte) ? (
+                  admiteMacrooperativo(values.tipoTransporte) ? (
                     <label
                       className="label cursor-pointer gap-2 whitespace-normal"
                       title={DESCRIPCION_MACROOPERATIVO}
@@ -885,9 +905,16 @@ const FormOperativo: FC<FormOperativoProps> = ({
                         checked={values.esMacrooperativo ?? false}
                         disabled={deshabilitadoGenerales}
                         aria-describedby="macrooperativo-ayuda"
-                        onChange={(evento) =>
-                          void setFieldValue("esMacrooperativo", evento.target.checked)
-                        }
+                        onChange={(evento) => {
+                          const marcado = evento.target.checked;
+                          void setFieldValue("esMacrooperativo", marcado);
+                          // Compartir y vehículo exclusivo se excluyen (como en el servidor).
+                          if (marcado && values.eleccionCompartir === "COMPARTIR") {
+                            void setFieldValue("eleccionCompartir", undefined);
+                            void setFieldValue("compartirConOperativoId", null);
+                            void setFieldValue("compartirConIdentificador", null);
+                          }
+                        }}
                       />
                       <span className="label-text min-w-0">{ROTULO_MACROOPERATIVO}</span>
                       {/* La explicación va en `title`; aquí solo para el lector de pantalla. */}
@@ -899,6 +926,18 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 }
               />
               <AplicarTransporteSugerido sugerido={tipoTransportePorDefecto} />
+              {/* Compartir unidad (2026-10-19): solo en el alta y la edición, nunca en el adicional. */}
+              {modo !== "adicional" && fechaJornada && !soloPersonal && (
+                <SugerenciaCompartirUnidad
+                  fecha={fechaJornada}
+                  personal={personalAgregado}
+                  zonalDelPunto={
+                    puntosVigentes.find((p) => String(p.id) === values.punto)?.zonalId ?? null
+                  }
+                  excluirOperativoId={operativoId}
+                  deshabilitado={deshabilitadoGenerales}
+                />
+              )}
             </div>
             {/* En la página las observaciones son su propio grupo, tras otro filete. */}
             {!enPagina && notas}

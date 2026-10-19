@@ -324,3 +324,31 @@ export const anchoDeLinea = (anchoContenedor: number, eje: EjeLinea): AnchoDeLin
     conScroll: COLUMNA_NOMBRE_PX + SEPARACION_PX + anchoPista > anchoContenedor,
   };
 };
+
+/**
+ * UNA UNIDAD COMPARTIDA ES UN VIAJE (2026-10-19, compartir unidad). Los tramos que viajan en la
+ * unidad de otro (`compartidoConTramoId`) se funden en su anfitrión cuando los dos están en la
+ * misma fila: el anfitrión lleva sus identificadores en `invitados` y el invitado no se pinta
+ * aparte, igual que el servidor los cuenta como un solo intervalo (sin «no llega» entre ellos). Un
+ * invitado cuyo anfitrión no está en la fila se deja como está, con su `compartidoCon`.
+ */
+export const fundirCompartidos = <
+  T extends { id: number; identificador: string | null; compartidoConTramoId: number | null },
+>(
+  tramos: readonly T[],
+): (T & { invitados?: string[] })[] => {
+  const ids = new Set(tramos.map((t) => t.id));
+  const invitadosPorAnfitrion = new Map<number, string[]>();
+  for (const tramo of tramos) {
+    const anfitrion = tramo.compartidoConTramoId;
+    if (anfitrion === null || !ids.has(anfitrion)) continue;
+    const lista = invitadosPorAnfitrion.get(anfitrion) ?? [];
+    if (tramo.identificador) lista.push(tramo.identificador);
+    invitadosPorAnfitrion.set(anfitrion, lista);
+  }
+  return tramos
+    .filter((t) => t.compartidoConTramoId === null || !ids.has(t.compartidoConTramoId))
+    .map((t) =>
+      invitadosPorAnfitrion.has(t.id) ? { ...t, invitados: invitadosPorAnfitrion.get(t.id) } : t,
+    );
+};

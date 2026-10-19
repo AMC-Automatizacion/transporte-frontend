@@ -62,8 +62,12 @@ import {
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
+import { notasDe } from "../../utils/notasDeTabla.util.ts";
+import { ATRIBUTO_FILA } from "../../hooks/useDestelloDeFila.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
 import Insignia from "../common/Insignia.tsx";
+import NotasObservacion from "../common/NotasObservacion.tsx";
+import Tooltip from "../common/Tooltip.tsx";
 import {
   DESCRIPCION_MACROOPERATIVO,
   opcionTransporte,
@@ -165,9 +169,8 @@ const ANCHO_COLUMNA: Partial<Record<ColumnaOperativo, string>> = {
   tipoControl: "min-w-28",
   conductor: "min-w-[130px]",
   estado: "w-24",
-  // Las notas se parten en varias líneas, con un mínimo para que no queden en columna de una
-  // palabra.
-  observaciones: "min-w-40",
+  // Las notas son tarjetas de ~220 px (2026-10-19): la fila crece lo que haga falta.
+  observaciones: "app-columna-notas",
 };
 
 /** La celda de teléfono (2026-10-13): 12 px, una línea. */
@@ -221,6 +224,22 @@ const CAMPO_ALERTADO = {
  */
 const ConColumnaTransporte = createContext(false);
 
+/** Abre el detalle de otro operativo (la nota «Comparte con X»). Lo provee la tabla. */
+const VerOperativo = createContext<((operativoId: number) => void) | undefined>(undefined);
+
+/** El operativo cuya fila destella (lo pidió una nota «Comparte con X»), o `null`. */
+const Destacado = createContext<number | null>(null);
+
+/**
+ * Los atributos de la PRIMERA fila de un operativo: su ancla (`data-operativo-id`) para que la
+ * nota «Comparte con X» la encuentre, y el destello si es la pedida (`useDestelloDeFila`).
+ */
+const anclaDeFila = (id: number): Record<string, number> => ({ [ATRIBUTO_FILA]: id });
+
+/** La clase de destello de la fila del operativo, si es la pedida. */
+const claseDestello = (id: number, destacadoId: number | null): string =>
+  destacadoId === id ? "app-fila-destello " : "";
+
 /** El `title` de Transporte en los formularios que no habilitan vehículo (RN-41, RN-42). */
 const AYUDA_SIN_VEHICULO = "Este formulario no pide vehículo a la DAF.";
 
@@ -266,6 +285,10 @@ type TablaOperativosProps = {
    * dice el total del día aunque la paginación lo parta. Sin él, cuenta los de la página.
    */
   conteoPorFecha?: Record<string, number>;
+  /** Abre el detalle del operativo con el que comparte unidad (la nota «Comparte con X»). */
+  onVerOperativo?: (operativoId: number) => void;
+  /** La fila que destella porque la pidió una nota «Comparte con X» (`useDestelloDeFila`). */
+  destacadoId?: number | null;
 };
 
 const TablaOperativos: FC<TablaOperativosProps> = ({
@@ -280,6 +303,8 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   resaltadoId = null,
   agruparPorFecha = false,
   conteoPorFecha,
+  onVerOperativo,
+  destacadoId = null,
 }) => {
   const conFiltros = Boolean(onFiltroChange);
   // La columna de acciones existe si hay acción por operativo O de patrulla.
@@ -293,6 +318,8 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
 
   return (
     <ConColumnaTransporte.Provider value={columnas.includes("transporte")}>
+    <VerOperativo.Provider value={onVerOperativo}>
+    <Destacado.Provider value={destacadoId}>
     <div className="overflow-x-auto">
       {/*
         SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
@@ -408,6 +435,8 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
         </tbody>
       </table>
     </div>
+    </Destacado.Provider>
+    </VerOperativo.Provider>
     </ConColumnaTransporte.Provider>
   );
 };
@@ -431,6 +460,7 @@ const FilasDelOperativo: FC<{
 }> = ({ operativo, columnas, acciones, claseAcciones = "", bandaGris, resaltado = false }) => {
   const filas = filasDePersonal(operativo);
   const abarca = filas.length > 1 ? filas.length : undefined;
+  const destacadoId = useContext(Destacado);
 
   /*
     RN-66: el horario baja a la fila de cada persona cuando los turnos difieren, igual que
@@ -456,9 +486,11 @@ const FilasDelOperativo: FC<{
       {filas.map((fila, indice) => (
         <tr
           key={indice}
+          // La primera fila es el ancla del operativo (la nota «Comparte con X» la busca).
+          {...(indice === 0 ? anclaDeFila(operativo.id) : {})}
           // El recién registrado se resalta (`bg-primary/10`) en lugar de su banda, unos segundos.
           data-resaltado={resaltado || undefined}
-          className={`${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
+          className={`${claseDestello(operativo.id, destacadoId)}${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
         >
           {columnas.map((columna) =>
             esPorPersona(columna) ? (
@@ -624,6 +656,7 @@ const Celda: FC<{
 }> = ({ operativo, columna, rowSpan, centrado }) => {
   const texto = valorDeColumna(operativo, columna);
   const alin = centrado ? "align-middle text-center" : "align-top";
+  const verOperativo = useContext(VerOperativo);
 
   if (columna === "conductor") {
     return <CeldaConductor operativo={operativo} rowSpan={rowSpan} alin={alin} />;
@@ -637,8 +670,54 @@ const Celda: FC<{
         rowSpan={rowSpan}
         centrado={centrado}
       >
-        {texto || null}
+        {columna === "observaciones" ? (
+          // Una tarjeta por nota (2026-10-19), con la compartida: `NotasObservacion`, el mismo
+          // componente de la Jornada y la Matriz. El «Vehículo exclusivo» va encima, fuera de él.
+          <span className="flex flex-col items-start gap-1">
+            {operativo.esMacrooperativo && (
+              <Insignia variante="suave" title={operativo.justificacionExclusivo ?? undefined}>
+                Vehículo exclusivo
+              </Insignia>
+            )}
+            {(notasDe(operativo).length > 0 || !operativo.esMacrooperativo) && (
+              <NotasObservacion
+                notas={notasDe(operativo)}
+                onIrA={verOperativo}
+                etiqueta={`Observaciones de ${operativo.identificador}`}
+              />
+            )}
+          </span>
+        ) : (
+          texto || null
+        )}
       </CeldaAlerta>
+    );
+  }
+
+  /*
+    Formulario compacto (2026-10-19): el punto de su color —lo entrega el servidor, regla 3— y
+    «N · CÓDIGO» en una línea; el nombre completo, en el tooltip. El filtro busca por número,
+    código o nombre (`valorDeColumna`).
+  */
+  if (columna === "formulario") {
+    const formulario = operativo.formulario;
+    return (
+      <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+        <Tooltip texto={`${formulario.numero}. ${formulario.nombre}`}>
+          <span
+            tabIndex={0}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap"
+            aria-label={`Formulario ${formulario.numero}. ${formulario.nombre}`}
+          >
+            <span
+              aria-hidden="true"
+              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: formulario.colorFondo }}
+            />
+            {formulario.numero} · {formulario.codigo}
+          </span>
+        </Tooltip>
+      </td>
     );
   }
 
@@ -799,13 +878,15 @@ const GrupoForm8Operativos: FC<{
   const cabeza = operativos[0];
   const total = operativos.length;
   const nombreConConteo = `${valorDeColumna(cabeza, "personal")} (${total})`;
+  const destacadoId = useContext(Destacado);
 
   return (
     <>
       {operativos.map((operativo, indice) => (
         <tr
           key={operativo.id}
-          className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+          {...anclaDeFila(operativo.id)}
+          className={`${claseDestello(operativo.id, destacadoId)}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
         >
           {columnas.map((columna) => {
             // El identificador NO se fusiona: una fila (y una acción) por operativo.
@@ -892,6 +973,7 @@ const GrupoForm6Operativos: FC<{
   claseAcciones = "",
   bandaGris,
 }) => {
+  const destacadoId = useContext(Destacado);
   // ORDEN DETERMINISTA DE LA PATRULLA (2026-09-18). Los códigos del grupo pueden llegar en distinto
   // orden según la pantalla (P-01 antepone los aportes recién puestos; P-02 los trae del servidor).
   // Se ordenan por identificador para que la CABEZA —de la que cuelgan «Editar»/«Agregar Personal»—
@@ -943,7 +1025,8 @@ const GrupoForm6Operativos: FC<{
         return (
           <tr
             key={operativo.id}
-            className={`${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+            {...anclaDeFila(operativo.id)}
+            className={`${claseDestello(operativo.id, destacadoId)}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
           >
             {columnas.map((columna) => {
               // El identificador baja POR FILA: una fila (y una acción) por cada código.

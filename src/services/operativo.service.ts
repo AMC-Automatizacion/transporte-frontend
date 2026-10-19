@@ -16,9 +16,11 @@ import httpClient from "../api/httpClient";
 import type {
   ActualizarOperativo,
   AsignarPersonal,
+  CoincidenciaTransporte,
   ConteoFormulario,
   CrearAdicional,
   CrearOperativo,
+  FiltroCoincidencias,
   FiltroOperativos,
   Operativo,
   RangoConsulta,
@@ -54,6 +56,22 @@ const conteo = async (fecha: string): Promise<ConteoFormulario[]> => {
   const { data } = await httpClient.get<ConteoFormulario[]>("/operativos/conteo", {
     params: { fecha },
   });
+  return data;
+};
+
+/**
+ * `GET /operativos/coincidencias-transporte` (2026-10-19, compartir unidad). Operativos del PROPIO
+ * ámbito del rol (RN-48) en el mismo punto, día y horario, con transporte DAF. `signal` cancela la
+ * consulta anterior cuando la captura cambia antes de que llegue la respuesta.
+ */
+const coincidenciasTransporte = async (
+  filtro: FiltroCoincidencias,
+  signal?: AbortSignal,
+): Promise<CoincidenciaTransporte[]> => {
+  const { data } = await httpClient.get<CoincidenciaTransporte[]>(
+    "/operativos/coincidencias-transporte",
+    { params: filtro, signal },
+  );
   return data;
 };
 
@@ -224,6 +242,7 @@ export const OperativoService = {
   consultar,
   rango,
   conteo,
+  coincidenciasTransporte,
   obtener,
   registrar,
   crearAdicional,

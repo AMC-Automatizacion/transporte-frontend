@@ -3,14 +3,15 @@
  * Módulo: Cuadro de Colores
  * Feature: Mis operativos · columna Acciones
  * Archivo: accionesOperativo.spec.tsx
- * Responsabilidad: Fijar el grupo de acciones único de P-02: mismo ancho en todas las filas,
- *                  «+ Adicional» apagado con su motivo, «Eliminar» solo desde «⋮» y con
- *                  confirmación, filas de consulta con «Ver», y el menú con teclado.
+ * Responsabilidad: Fijar el grupo de acciones único de P-02 (solo icono desde el 2026-10-19):
+ *                  cuatro botones en orden fijo y sin «⋮», el tooltip, «Agregar adicional»
+ *                  apagado con su motivo, «Eliminar» con confirmación y aviso, y las filas de
+ *                  consulta con solo «Ver detalle».
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-13
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +19,7 @@ import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
 import { OperativoService } from "../../services/operativo.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { fechaDeJornadaPorDefecto, sumarDias } from "../../utils/jornada.util.ts";
+import { RETRASO_TOOLTIP_MS } from "../common/Tooltip.tsx";
 
 vi.mock("../../services/operativo.service.ts", () => ({
   OperativoService: {
@@ -175,90 +177,100 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Mis operativos · grupo de acciones único", () => {
-  it("el grupo es el mismo en todas las filas: suelta, patrulla y de consulta", async () => {
-    await pintar([operativo(), ...patrulla(), cerrado()]);
+/** El botón de una acción en la fila: su nombre accesible lleva el identificador. */
+const boton = (fila: HTMLElement, accion: string, identificador: string) =>
+  within(fila).queryByRole("button", { name: `${accion} ${identificador}` });
 
-    const grupos = document.querySelectorAll("[data-acciones-operativo]");
-    expect(grupos).toHaveLength(4);
-    for (const grupo of grupos) {
-      expect(grupo).toHaveClass("app-acciones-operativo");
-      // Los dos casilleros y el «⋮», siempre en el mismo orden y con el mismo ancho.
-      const casilleros = grupo.querySelectorAll(".app-acciones-casillero");
-      expect(casilleros).toHaveLength(2);
-      expect(casilleros[0]).toHaveClass("w-[4.75rem]");
-      expect(casilleros[1]).toHaveClass("w-[6.25rem]");
-      expect(
-        within(grupo as HTMLElement).getByRole("button", { name: "Más acciones" }),
-      ).toBeInTheDocument();
-    }
-    // La columna tiene ancho fijo y va a la derecha.
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass(
-      "w-[13.75rem]",
-      "text-right",
-    );
-  });
-
-  it("fila tipo (estándar de botones): [Editar secundario] [+ Adicional acento] [⋮], todos de 32 px", async () => {
+describe("Mis operativos · acciones con icono (2026-10-19)", () => {
+  it("cuatro botones de 32 px, en orden fijo y sin «⋮»: Editar, Agregar adicional, Ver detalle, Eliminar", async () => {
     await pintar([operativo()]);
 
-    const enFila = within(filaDe("OCPMO-001"));
-    const editar = enFila.getByRole("button", { name: "Editar" });
-    const adicional = enFila.getByRole("button", { name: "Adicional" });
-    const mas = enFila.getByRole("button", { name: "Más acciones" });
+    const fila = filaDe("OCPMO-001");
+    const editar = boton(fila, "Editar", "OCPMO-001");
+    const adicional = boton(fila, "Agregar adicional", "OCPMO-001");
+    const ver = boton(fila, "Ver detalle", "OCPMO-001");
+    const eliminar = boton(fila, "Eliminar", "OCPMO-001");
 
-    expect(editar).toHaveClass("btn", "app-accion-secundaria", "btn-sm");
-    expect(adicional).toHaveClass("btn", "btn-outline", "btn-primary", "btn-sm");
-    expect(mas).toHaveClass("btn", "btn-sm");
-    // Orden fijo: Editar → acción propia → ⋮. Sin «Duplicar» (D2: no existe).
-    expect(editar.compareDocumentPosition(adicional) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(adicional.compareDocumentPosition(mas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(enFila.queryByRole("button", { name: /Duplicar/ })).toBeNull();
+    expect(editar).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
+    expect(adicional).toHaveClass("btn", "btn-sm", "btn-square", "btn-outline", "btn-primary");
+    expect(ver).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
+    expect(eliminar).toHaveClass("btn", "btn-sm", "btn-square", "btn-outline", "btn-error");
+    // Solo icono: el nombre lo dan el tooltip y el aria-label, no un texto visible.
+    expect(editar).toHaveTextContent("");
+    const orden = [editar, adicional, ver, eliminar] as HTMLElement[];
+    for (let i = 1; i < orden.length; i += 1) {
+      expect(
+        orden[i - 1].compareDocumentPosition(orden[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(within(fila).queryByRole("button", { name: /Más acciones/ })).toBeNull();
+    // La columna mide lo mismo en todas las filas y va a la derecha.
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass(
+      "w-[9.5rem]",
+      "text-right",
+    );
+    expect(fila.querySelector("[data-acciones-operativo]")).toHaveClass("app-acciones-icono");
   });
 
-  it("«+ Adicional» se apaga con su motivo cuando no aplica", async () => {
+  it("el tooltip aparece a los 300 ms con el ratón, al instante con el foco, y Escape lo cierra", async () => {
+    await pintar([operativo()]);
+    const editar = boton(filaDe("OCPMO-001"), "Editar", "OCPMO-001") as HTMLElement;
+    // El rótulo es la descripción accesible, abierto o cerrado.
+    expect(editar).toHaveAccessibleDescription("Editar");
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.mouseEnter(editar.parentElement as HTMLElement);
+      expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(RETRASO_TOOLTIP_MS);
+      });
+      expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent("Editar");
+      fireEvent.mouseLeave(editar.parentElement as HTMLElement);
+      expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    act(() => editar.focus());
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent("Editar");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+  });
+
+  it("«Agregar adicional» se apaga con su motivo cuando no aplica", async () => {
     await pintar([
       operativo(),
       operativo({ id: 2, identificador: "OCAPMO-001", esAdicional: true }),
       ...patrulla(),
     ]);
 
-    const delAdicional = within(filaDe("OCAPMO-001")).getByRole("button", {
-      name: "Adicional",
-    });
+    const delAdicional = boton(filaDe("OCAPMO-001"), "Agregar adicional", "OCAPMO-001");
     expect(delAdicional).toHaveAttribute("aria-disabled", "true");
-    expect(delAdicional).toHaveAttribute(
-      "title",
+    expect(delAdicional).toHaveAccessibleDescription(
       "Es un operativo adicional: los adicionales no se encadenan.",
     );
 
-    const deLaPatrulla = within(filaDe("IGECU-001")).getByRole("button", {
-      name: "Adicional",
-    });
+    const deLaPatrulla = boton(filaDe("IGECU-001"), "Agregar adicional", "IGECU-001");
     expect(deLaPatrulla).toHaveAttribute("aria-disabled", "true");
-    expect(deLaPatrulla).toHaveAttribute(
-      "title",
+    expect(deLaPatrulla).toHaveAccessibleDescription(
       "Este formulario no admite operativos adicionales.",
     );
 
-    // Donde sí aplica, está disponible.
-    expect(
-      within(filaDe("OCPMO-001")).getByRole("button", { name: "Adicional" }),
-    ).not.toHaveAttribute("aria-disabled");
+    expect(boton(filaDe("OCPMO-001"), "Agregar adicional", "OCPMO-001")).not.toHaveAttribute(
+      "aria-disabled",
+    );
   });
 
-  it("la patrulla lleva su acción principal una sola vez, en la cabeza", async () => {
+  it("la patrulla lleva «Editar» una sola vez, en la cabeza; cada persona conserva su «Eliminar»", async () => {
     await pintar(patrulla());
 
-    expect(within(filaDe("IGECU-001")).getByRole("button", { name: "Editar" })).toBeEnabled();
-    expect(within(filaDe("ITECU-001")).queryByRole("button", { name: "Editar" })).toBeNull();
-    // Cada persona conserva su «⋮» con su «Eliminar».
-    expect(
-      within(filaDe("ITECU-001")).getByRole("button", { name: "Más acciones" }),
-    ).toBeInTheDocument();
+    expect(boton(filaDe("IGECU-001"), "Editar", "IGECU-001")).not.toHaveAttribute("aria-disabled");
+    expect(boton(filaDe("ITECU-001"), "Editar", "ITECU-001")).toBeNull();
+    expect(boton(filaDe("ITECU-001"), "Eliminar", "ITECU-001")).toBeInTheDocument();
   });
 
-  it("«Eliminar» no está en la fila: sale del «⋮» y siempre se confirma", async () => {
+  it("«Eliminar» pide confirmación en rojo y, al confirmar, avisa", async () => {
     vi.mocked(OperativoService.retirar).mockResolvedValue({
       identificador: "OCPMO-001",
       eliminado: true,
@@ -267,72 +279,53 @@ describe("Mis operativos · grupo de acciones único", () => {
     const usuario = userEvent.setup();
     await pintar([operativo()]);
 
-    expect(screen.queryByRole("button", { name: "Eliminar" })).toBeNull();
-
-    await usuario.click(screen.getByRole("button", { name: "Más acciones" }));
-    await usuario.click(screen.getByRole("button", { name: "Eliminar" }));
+    await usuario.click(boton(filaDe("OCPMO-001"), "Eliminar", "OCPMO-001") as HTMLElement);
 
     const modal = await screen.findByRole("alertdialog", { name: "¿Eliminar OCPMO-001?" });
     expect(
-      within(modal).getByText("Se quitará del cuadro y se liberará al personal asignado."),
+      within(modal).getByText(
+        "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.",
+      ),
     ).toBeInTheDocument();
     const confirmar = within(modal).getByRole("button", { name: "Eliminar" });
     expect(confirmar).toHaveClass("btn-error");
-    // Aún no se borró: solo se pidió confirmación.
     expect(OperativoService.retirar).not.toHaveBeenCalled();
 
     await usuario.click(confirmar);
     await waitFor(() => expect(OperativoService.retirar).toHaveBeenCalledWith(1, 3));
+    expect(await screen.findByText(/OCPMO-001 eliminado/)).toBeInTheDocument();
   });
 
-  it("una fila de cuadro cerrado: solo «Ver» y el «⋮» con «Eliminar» apagado y su motivo", async () => {
-    const usuario = userEvent.setup();
+  it("una fila de cuadro cerrado: solo «Ver detalle»", async () => {
     await pintar([cerrado()]);
 
     const fila = filaDe("OCPMO-009");
-    expect(within(fila).getByRole("button", { name: "Ver" })).toBeEnabled();
-    expect(within(fila).queryByRole("button", { name: "Editar" })).toBeNull();
-    expect(within(fila).queryByRole("button", { name: "Adicional" })).toBeNull();
+    expect(boton(fila, "Ver detalle", "OCPMO-009")).not.toHaveAttribute("aria-disabled");
+    expect(boton(fila, "Editar", "OCPMO-009")).toBeNull();
+    expect(boton(fila, "Agregar adicional", "OCPMO-009")).toBeNull();
+    expect(boton(fila, "Eliminar", "OCPMO-009")).toBeNull();
+  });
 
-    await usuario.click(within(fila).getByRole("button", { name: "Más acciones" }));
-    expect(screen.getByRole("button", { name: "Ver detalle" })).toBeInTheDocument();
-    const eliminar = screen.getByRole("button", { name: "Eliminar" });
+  it("una fila de otro departamento: «Agregar personal» en lugar de Editar, y «Eliminar» apagado con su motivo", async () => {
+    await pintar([operativo({ creadoPorRol: "DMIP_INSPECCIONES" })]);
+
+    const fila = filaDe("OCPMO-001");
+    expect(boton(fila, "Editar", "OCPMO-001")).toBeNull();
+    expect(boton(fila, "Agregar personal", "OCPMO-001")).toBeInTheDocument();
+    const eliminar = boton(fila, "Eliminar", "OCPMO-001");
     expect(eliminar).toHaveAttribute("aria-disabled", "true");
-    expect(eliminar).toHaveAttribute("title", "El cuadro de esa fecha ya está cerrado");
-
-    // Apagado de verdad: no abre la confirmación y el menú sigue abierto para leer el motivo.
-    await usuario.click(eliminar);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Ver detalle" })).toBeInTheDocument();
+    expect(eliminar).not.toHaveAccessibleDescription("Eliminar");
+    expect(boton(fila, "Ver detalle", "OCPMO-001")).not.toHaveAttribute("aria-disabled");
   });
 
   it("«Ver detalle» abre el cajón en solo lectura aunque la fila admita edición", async () => {
     const usuario = userEvent.setup();
     await pintar([operativo()]);
 
-    await usuario.click(screen.getByRole("button", { name: "Más acciones" }));
-    await usuario.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await usuario.click(boton(filaDe("OCPMO-001"), "Ver detalle", "OCPMO-001") as HTMLElement);
 
     const cajon = await screen.findByRole("dialog");
     expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
     expect(within(cajon).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
-  });
-
-  it("el menú se usa con teclado: abre en la primera opción y Escape lo cierra", async () => {
-    const usuario = userEvent.setup();
-    await pintar([operativo()]);
-
-    const disparador = screen.getByRole("button", { name: "Más acciones" });
-    expect(disparador).toHaveAttribute("aria-expanded", "false");
-    await usuario.click(disparador);
-
-    expect(disparador).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Ver detalle" })).toHaveFocus();
-    await usuario.keyboard("{ArrowDown}");
-    expect(screen.getByRole("button", { name: "Eliminar" })).toHaveFocus();
-
-    await usuario.keyboard("{Escape}");
-    expect(screen.queryByRole("button", { name: "Ver detalle" })).toBeNull();
-    expect(disparador).toHaveFocus();
   });
 });

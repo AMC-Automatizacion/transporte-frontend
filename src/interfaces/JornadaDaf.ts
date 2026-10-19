@@ -48,6 +48,12 @@ export interface OperativoJornada {
   zonalId: number | null;
   tipoTransporte: "COMPLETO" | "SOLO_INICIO" | "SOLO_FIN" | "INICIO_Y_FIN";
   esMacrooperativo: boolean;
+  /**
+   * Compartir unidad (2026-10-19): con qué operativo pidió viajar quien registró, y por qué pidió
+   * vehículo exclusivo. Opcionales: un servidor anterior no los envía.
+   */
+  compartirCon?: { id: number; identificador: string } | null;
+  justificacionExclusivo?: string | null;
   transporteLiberado: boolean;
   personas: number;
   cubierto: boolean;
@@ -61,6 +67,8 @@ export interface OperativoJornada {
     conductor: string | null;
     vehiculoId: number | null;
     placa: string | null;
+    /** Viaja en la unidad de otro operativo (compartir unidad): su identificador, o `null`. */
+    compartidoCon?: string | null;
   }[];
   conductores: { id: number; nombre: string }[];
   placas: string[];
@@ -229,6 +237,8 @@ export interface RespuestaCandidatos {
     zonal: string | null;
     tipoTransporte: string;
     esMacrooperativo: boolean;
+    compartirCon?: { id: number; identificador: string } | null;
+    justificacionExclusivo?: string | null;
   };
   actual: { conductorId: number; nombre: string } | null;
   candidatos: Candidato[];
@@ -314,4 +324,53 @@ export interface FiltrosHuecos {
   conductorId?: number;
   vehiculoId?: number;
   zonalId?: number;
+}
+
+/**
+ * `GET /transporte/tramos/:operativoId/compartibles` (2026-10-19, compartir unidad). Un operativo
+ * del día que ya tiene conductor y placa, evaluado con la misma regla que «Compartir unidad» (con
+ * asientos). Los incompatibles cercanos llegan con su motivo, para mostrarlos apagados.
+ */
+export interface AnfitrionCompartible {
+  operativoId: number;
+  identificador: string;
+  formulario: string;
+  horaInicio: string;
+  horaFin: string;
+  conductor: { id: number; nombre: string };
+  vehiculo: { id: number; placa: string; asientos: number | null };
+  /** Asientos que quedan libres; `null` si la placa no los tiene registrados. */
+  asientosLibres: number | null;
+  /** Lo pidió quien registró el operativo. Va primero. */
+  solicitado: boolean;
+  compatible: boolean;
+  motivo: string | null;
+  /** «La misma unidad» (2026-10-19): traslados que harían juntos y los que quedan propios. */
+  comparte?: string[];
+  propios?: string[];
+  /** ¿Puede esa misma unidad hacer los propios? `null` si no hay propios. */
+  propiosViables?: boolean | null;
+  /** Por qué no puede hacerlos (la política con esa placa). */
+  motivoPropios?: string | null;
+}
+
+/** Un traslado del invitado sin pareja al compartir: si lo hizo la misma unidad o quedó pendiente. */
+export interface TramoPropio {
+  tramoId: number;
+  tipo: string;
+  asignado: boolean;
+  motivo?: string;
+}
+
+export interface RespuestaCompartibles {
+  operativoId: number;
+  identificador: string;
+  solicitado: { operativoId: number; identificador: string } | null;
+  anfitriones: AnfitrionCompartible[];
+}
+
+/** Operativos que viajaban en una unidad y quedaron sin conductor al quitar o reasignar al anfitrión. */
+export interface ResultadoLiberacion {
+  liberados: { operativoId: number; identificador: string }[];
+  aviso: string | null;
 }

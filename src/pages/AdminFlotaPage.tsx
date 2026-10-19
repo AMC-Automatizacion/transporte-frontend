@@ -61,6 +61,7 @@ import MensajeModal from "../components/common/MensajeModal.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import TarjetaIndicador from "../components/common/TarjetaIndicador.tsx";
+import PanelAusenciasConductor from "../components/flota/AusenciasConductor.tsx";
 import DrawerConductor from "../components/flota/DrawerConductor.tsx";
 import DrawerGaraje from "../components/flota/DrawerGaraje.tsx";
 import DrawerVehiculo from "../components/flota/DrawerVehiculo.tsx";
@@ -70,6 +71,8 @@ import TablaVehiculos from "../components/flota/TablaVehiculos.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
 import type { ImpactoBaja, ResumenFlota } from "../interfaces/Flota.ts";
 import type { Conductor, UbicacionFlota, Vehiculo } from "../interfaces/Transporte.ts";
+import { useAusenciasDeLaFlota } from "../hooks/useAusenciasDeLaFlota.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FlotaService } from "../services/flota.service.ts";
 import { fechaLarga } from "../utils/ausencias.util.ts";
@@ -264,11 +267,22 @@ const AdminFlotaPage = () => {
   const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<Resaltado>(null);
 
+  /**
+   * Ausencias de los conductores (2026-10-16, permiso `flota:ausencias`): el cajón abierto y el
+   * distintivo de la tabla. El cajón de ausencias y el de edición nunca están abiertos a la vez.
+   */
+  const puedeAusencias = usePermiso("flota:ausencias");
+  const [enAusencias, setEnAusencias] = useState<Conductor | null>(null);
+  const hoyFlota = hoyEnGuayaquil();
+  const { porConductor: ausenciasPorConductor, refrescar: refrescarAusencias } =
+    useAusenciasDeLaFlota(puedeAusencias, hoyFlota);
+
   /** `?conductor=<id>` se lee UNA vez: abre su ficha y la URL se limpia. */
   const conductorDeUrl = useRef(params.get("conductor"));
 
   const abrir = useCallback((nueva: Edicion) => {
     setErrorCajon(null);
+    setEnAusencias(null);
     setApertura((antes) => antes + 1);
     setEdicion(nueva);
   }, []);
@@ -900,6 +914,15 @@ const AdminFlotaPage = () => {
               onReactivar={(registro) =>
                 void reactivar("conductores", registro.id, registro.nombreCompleto)
               }
+              ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
+              onAusencias={
+                puedeAusencias
+                  ? (registro) => {
+                      setEdicion(null);
+                      setEnAusencias(registro);
+                    }
+                  : undefined
+              }
             />
           )}
           {pestana === "garajes" && (
@@ -953,6 +976,15 @@ const AdminFlotaPage = () => {
           errorServidor={errorCajon}
           onGuardar={(valores) => guardarConductor(edicion.registro, valores)}
           onCerrar={cerrarCajon}
+        />
+      )}
+      {enAusencias && (
+        <PanelAusenciasConductor
+          key={enAusencias.id}
+          conductor={enAusencias}
+          hoy={hoyFlota}
+          onCambio={refrescarAusencias}
+          onCerrar={() => setEnAusencias(null)}
         />
       )}
       {edicion?.tipo === "garaje" && (

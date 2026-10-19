@@ -22,7 +22,7 @@
 
 import type { Alerta } from "./Alerta";
 import type { EstadoCuadro } from "./CuadroDiario";
-import type { EstadoTransporte } from "./Operativo";
+import type { EstadoTransporte, NotaOperativo } from "./Operativo";
 
 /** Fila de la matriz: las nueve columnas más observaciones. */
 export interface FilaMatriz {
@@ -71,6 +71,13 @@ export interface FilaMatriz {
   placa: string | null;
   /** Notas del operativo (bitácora, 2026-09-09): los textos, en orden. La matriz las pinta separadas. */
   observaciones: string[];
+  /**
+   * Las notas como tarjetas (2026-10-19, plan «notas-jornada-matriz»): las escritas (`NOTA`) y la
+   * de compartir unidad (`COMPARTIDA`), de la más reciente a la más antigua. En la Jornada, una
+   * COMPARTIDA hacia un formulario que el rol no ve llega sin identificador ni
+   * `operativoRelacionadoId` (RN-48). Un servidor anterior no la manda.
+   */
+  notas?: NotaOperativo[];
   estadoTransporte: EstadoTransporte;
   esNocturno: boolean;
   alertas: Alerta[];

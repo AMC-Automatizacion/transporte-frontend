@@ -31,6 +31,7 @@
 import type { FC, MouseEvent } from "react";
 
 import Boton, { type VarianteBoton } from "./Boton.tsx";
+import Tooltip from "./Tooltip.tsx";
 import Iconos, { type NombreIcono } from "./Iconos.tsx";
 import SubMenuDropdown from "./SubMenuDropdown.tsx";
 
@@ -133,9 +134,42 @@ export const MenuFila: FC<{
   />
 );
 
+/**
+ * ¿Rótulo o solo icono? (2026-10-19, plan «acciones-icono-notas»). Las tablas DENSAS —más de ocho
+ * columnas— usan `icono`: botones cuadrados de 32 px, sin texto visible, con el nombre en el
+ * `<Tooltip>` (o el motivo si está apagado) y en `aria-label` junto al registro. El resto, icono y texto.
+ */
+export type ModoAcciones = "texto" | "icono";
+
+/** Un botón de acción de fila en modo icono: cuadrado, sin texto, con su tooltip. */
+export const BotonIcono: FC<{
+  icono: NombreIcono;
+  rotulo: string;
+  nombre: string;
+  variante?: VarianteBoton;
+  motivo?: string | null;
+  procesando?: boolean;
+  alinear?: "centro" | "fin";
+  onClick: () => void;
+}> = ({ icono, rotulo, nombre, variante = "secundario", motivo, procesando = false, alinear, onClick }) => (
+  <Tooltip texto={motivo || rotulo} alinear={alinear}>
+    <Boton
+      variante={variante}
+      tamano="sm"
+      icono={icono}
+      className="[--fontsize:1rem]"
+      deshabilitado={Boolean(motivo) || procesando}
+      onClick={onClick}
+      aria-label={`${rotulo} ${nombre}`}
+    />
+  </Tooltip>
+);
+
 type AccionesFilaProps = {
   /** El nombre del registro para los lectores de pantalla: «PBA-1235», «Garaje Calderón». */
   nombre: string;
+  /** `texto` (por omisión) o `icono` en tablas densas. */
+  modo?: ModoAcciones;
   procesando?: boolean;
   editar?: AccionEditar | null;
   propia?: AccionPropia | null;
@@ -150,8 +184,52 @@ const AccionesFila: FC<AccionesFilaProps> = ({
   propia,
   estado,
   menu = [],
+  modo = "texto",
 }) => {
   const rotuloEstado = estado ? ESTADO[estado.tipo] : null;
+  if (modo === "icono") {
+    const ultimo = menu.length > 0 ? "menu" : estado ? "estado" : propia ? "propia" : "editar";
+    return (
+      <div className="app-acciones-icono">
+        {editar && (
+          <BotonIcono
+            icono={editar.icono ?? "editar"}
+            rotulo={editar.texto ?? "Editar"}
+            nombre={nombre}
+            motivo={editar.motivo}
+            procesando={procesando}
+            alinear={ultimo === "editar" ? "fin" : undefined}
+            onClick={editar.onClick}
+          />
+        )}
+        {propia && (
+          <BotonIcono
+            icono={propia.icono}
+            rotulo={propia.etiqueta ?? propia.texto}
+            nombre={nombre}
+            variante={propia.variante ?? "acento"}
+            motivo={propia.motivo}
+            procesando={procesando}
+            alinear={ultimo === "propia" ? "fin" : undefined}
+            onClick={propia.onClick}
+          />
+        )}
+        {estado && rotuloEstado && (
+          <BotonIcono
+            icono={rotuloEstado.icono}
+            rotulo={rotuloEstado.texto}
+            nombre={nombre}
+            variante={rotuloEstado.variante}
+            motivo={estado.motivo}
+            procesando={procesando}
+            alinear={ultimo === "estado" ? "fin" : undefined}
+            onClick={estado.onClick}
+          />
+        )}
+        {menu.length > 0 && <MenuFila nombre={nombre} opciones={menu} procesando={procesando} />}
+      </div>
+    );
+  }
   return (
     <div className="flex items-center justify-end gap-1.5">
       {editar && (

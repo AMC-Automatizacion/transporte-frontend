@@ -64,6 +64,13 @@ import {
   TEXTO_PRIORITARIO,
 } from "../../../utils/tipoTransporte.util.ts";
 import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
+import Insignia from "../../common/Insignia.tsx";
+import {
+  compartidoConDe,
+  estadoMismaUnidad,
+  intencionParaLaDaf,
+  invitadosDe,
+} from "../../../utils/compartirUnidad.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
 
@@ -463,8 +470,23 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 </div>
                 <span className="text-xs text-app-strong">{operativo.formulario}</span>
                 <span className="text-xs text-app-muted">{detalleOperativo(operativo)}</span>
-                {operativo.parcial && (
-                  <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
+                {/* Compartir unidad (2026-10-19): lo que pidió quien registró, en palabras. */}
+                {intencionParaLaDaf(operativo) && (
+                  <span className="text-xs text-app-strong" data-testid={`intencion-${operativo.id}`}>
+                    {intencionParaLaDaf(operativo)}
+                  </span>
+                )}
+                {estadoMismaUnidad(operativo) ? (
+                  <span
+                    className="text-xs text-app-strong"
+                    data-testid={`misma-unidad-${operativo.id}`}
+                  >
+                    {estadoMismaUnidad(operativo)}
+                  </span>
+                ) : (
+                  operativo.parcial && (
+                    <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
+                  )
                 )}
                 <Boton
                   variante="acento"
@@ -578,7 +600,23 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       <td className="font-mono font-semibold">{operativo.identificador}</td>
                       <td>{franja(operativo.horaInicio, operativo.horaFin)}</td>
                       <td>{operativo.zonal ?? "—"}</td>
-                      <td>{nombreTipoTransporte(operativo.tipoTransporte)}</td>
+                      <td>
+                        <span className="flex flex-col gap-0.5">
+                          <span>{nombreTipoTransporte(operativo.tipoTransporte)}</span>
+                          {compartidoConDe(operativo) ? (
+                            <Insignia variante="suave">
+                              {estadoMismaUnidad(operativo) ??
+                                `Compartido con ${compartidoConDe(operativo)}`}
+                            </Insignia>
+                          ) : (
+                            intencionParaLaDaf(operativo) && (
+                              <span className="text-xs text-app-muted">
+                                {intencionParaLaDaf(operativo)}
+                              </span>
+                            )
+                          )}
+                        </span>
+                      </td>
                       <td>
                         {operativo.conductores.length > 0 ? (
                           operativo.conductores.map((c) => c.nombre).join(", ")
@@ -612,6 +650,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           soloLectura={soloLectura}
           motivoBloqueo={motivoBloqueo}
           usarLibres={usarLibres}
+          invitados={invitadosDe(eligiendo.identificador, resumen.operativos)}
           onCerrar={cerrarCandidatos}
           onHecho={(mensaje) => {
             setEligiendo(null);

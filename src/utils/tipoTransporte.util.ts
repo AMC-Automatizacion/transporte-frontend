@@ -101,6 +101,21 @@ export const pideVehiculo = (valor: string | undefined | null): boolean =>
   valor !== "PROPIOS_MEDIOS";
 
 /**
+ * ¿Admite «Requiere vehículo exclusivo (macrooperativo)»? SOLO COMPLETO (2026-10-19, a pedido del
+ * negocio): el vehículo exclusivo tiene sentido cuando la unidad acompaña TODO el operativo. En
+ * «solo dejar», «solo retirar» o «dejar y retirar» la unidad queda libre entre traslados y se puede
+ * compartir. Espejo de `macroSegunTipo` del servidor, que lo limpia en cualquier otro tipo.
+ */
+export const admiteMacrooperativo = (valor: string | undefined | null): boolean =>
+  valor === "COMPLETO";
+
+/** El macrooperativo que se envía: solo vale con COMPLETO (espejo del servidor). */
+export const macroSegunTipo = (
+  tipo: string | undefined | null,
+  macro: boolean | undefined,
+): boolean => admiteMacrooperativo(tipo) && macro === true;
+
+/**
  * Texto de la sugerencia junto a la etiqueta: «· sugerido para este formulario» si el valor actual
  * es el que propone el formulario, «· sugerido: <opción>» si se eligió otro. Sin propuesta, nada.
  */

@@ -444,7 +444,7 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
     ]);
   });
 
-  it("P-02 conserva las suyas: con Formulario, sin Transporte", () => {
+  it("P-02 conserva las suyas: con Formulario, sin Transporte, y con Observaciones (2026-10-19)", () => {
     render(<TablaOperativos operativos={[operativo()]} columnas={COLUMNAS_LISTADO} />);
 
     expect(
@@ -460,6 +460,7 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
       "Tipo de control",
       "Conductor",
       "Estado",
+      "Observaciones",
     ]);
   });
 
@@ -491,7 +492,7 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
     expect(celda.className).not.toMatch(/bg-warning|font-semibold/);
   });
 
-  it("las notas van en su columna, unidas con « · », y no como icono junto al identificador", () => {
+  it("las notas van en su columna, una tarjeta por nota, y no como icono junto al identificador", () => {
     render(
       <TablaOperativos
         operativos={[
@@ -506,14 +507,18 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
       />,
     );
 
-    const celda = screen.getByText("Llevar chalecos · Coordinar con la zonal").closest("td");
+    const celda = screen.getByText("Llevar chalecos").closest("td") as HTMLElement;
+    // Cada observación es su propia tarjeta: nunca texto pegado.
+    expect(celda.querySelectorAll(".app-nota")).toHaveLength(2);
+    expect(within(celda).getByText("Coordinar con la zonal")).toBeInTheDocument();
+    expect(celda).not.toHaveTextContent("·  Coordinar");
     expect(celda).not.toHaveTextContent("IG-002-31-JUL-2026");
     const identificador = screen.getByText("IG-002-31-JUL-2026").closest("td") as HTMLElement;
     expect(identificador).not.toHaveTextContent(/Notas|Llevar chalecos/);
     expect(identificador.querySelector("svg")).toBeNull();
   });
 
-  it("Mis operativos no lleva la columna Observaciones", () => {
+  it("Mis operativos también lleva la columna Observaciones (2026-10-19)", () => {
     render(
       <TablaOperativos
         operativos={[
@@ -527,8 +532,8 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
       />,
     );
 
-    expect(screen.queryByRole("columnheader", { name: "Observaciones" })).toBeNull();
-    expect(screen.queryByText("Llevar chalecos")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Observaciones" })).toBeInTheDocument();
+    expect(screen.getByText("Llevar chalecos")).toBeInTheDocument();
   });
 });
 
@@ -745,9 +750,9 @@ describe("caso 2 · la confirmación nombra el operativo que se retira", () => {
     expect(tituloDelRetiro(operativo())).toBe("¿Eliminar IG-002-31-JUL-2026?");
   });
 
-  it("el mensaje dice que se quita del cuadro y libera al personal", () => {
+  it("el mensaje dice que se quita el operativo, que su personal queda libre y que no se deshace", () => {
     expect(MENSAJE_DEL_RETIRO).toBe(
-      "Se quitará del cuadro y se liberará al personal asignado.",
+      "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.",
     );
   });
 });
@@ -881,7 +886,7 @@ describe("BUG #9 · la fila de la tabla refleja el personal tras asignar", () =>
     render(<MisOperativosPage />);
 
     // La fila arranca diciendo que no tiene a nadie.
-    const editar = await screen.findByRole("button", { name: "Editar" });
+    const editar = await screen.findByRole("button", { name: /^Editar\b/ });
     const tabla = () => screen.getByRole("table");
     expect(
       within(tabla()).getByText(

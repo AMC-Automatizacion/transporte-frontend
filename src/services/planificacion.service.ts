@@ -24,7 +24,12 @@ import type {
   ResultadoFinDelDia,
   ResultadoPriorizacion,
 } from "../interfaces/Planificacion";
-import type { EvaluacionDeVehiculos } from "../interfaces/JornadaDaf";
+import type {
+  EvaluacionDeVehiculos,
+  RespuestaCompartibles,
+  TramoPropio,
+  ResultadoLiberacion,
+} from "../interfaces/JornadaDaf";
 import type { EstadoMantenimiento } from "../interfaces/Transporte";
 
 const consultar = async (fecha: string): Promise<Planificacion> => {
@@ -70,8 +75,49 @@ const asignarTarea = async (
   });
 };
 
-const quitar = async (tramoId: number): Promise<void> => {
-  await httpClient.delete(`/transporte/tramos/${tramoId}/asignacion`);
+/**
+ * `DELETE …/asignacion` responde 200 con `{ liberados, aviso }` desde el 2026-10-19: si el tramo era
+ * anfitrión de una unidad compartida, sus invitados quedaron sin conductor y el aviso lo dice. Un
+ * servidor anterior respondía 204 sin cuerpo: entonces no hay nadie liberado.
+ */
+const quitar = async (tramoId: number): Promise<ResultadoLiberacion> => {
+  const { data } = await httpClient.delete<ResultadoLiberacion | "" | undefined>(
+    `/transporte/tramos/${tramoId}/asignacion`,
+  );
+  return data && typeof data === "object" ? data : { liberados: [], aviso: null };
+};
+
+/**
+ * `POST /transporte/tramos/compartir` (2026-10-19): el invitado viaja con el conductor y la placa
+ * del anfitrión. La DAF sigue escribiendo solo conductor y vehículo (RN-40).
+ */
+const compartir = async (
+  operativoId: number,
+  anfitrionOperativoId: number,
+): Promise<ResultadoCompartir> => {
+  const { data } = await httpClient.post<ResultadoCompartir>("/transporte/tramos/compartir", {
+    operativoId,
+    anfitrionOperativoId,
+  });
+  return data;
+};
+
+/**
+ * Lo que devuelve «Compartir unidad»: con quién y, desde «la misma unidad» (2026-10-19), los
+ * traslados sin pareja —hechos por la misma unidad o pendientes— y el aviso si quedó alguno.
+ */
+export interface ResultadoCompartir {
+  compartidoCon: { operativoId: number; identificador: string };
+  tramosPropios?: TramoPropio[];
+  aviso?: string | null;
+}
+
+/** Con qué operativos ya asignados puede compartir unidad uno. No escribe. */
+const compartibles = async (operativoId: number): Promise<RespuestaCompartibles> => {
+  const { data } = await httpClient.get<RespuestaCompartibles>(
+    `/transporte/tramos/${operativoId}/compartibles`,
+  );
+  return data;
 };
 
 const activar = async (
@@ -204,6 +250,8 @@ export const PlanificacionService = {
   evaluarVehiculos,
   asignarTarea,
   quitar,
+  compartir,
+  compartibles,
   activar,
   desactivar,
   optimizar,

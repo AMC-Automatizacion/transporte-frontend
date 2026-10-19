@@ -22,6 +22,9 @@
  * AJUSTES FINALES (2026-10-15): la cédula sale de debajo del nombre a su propia columna
  * «Identificación» (mono), «Contacto» pasa a «Teléfono» y bajo el nombre queda solo «Licencia X».
  * Las acciones van como botones visibles bajo el encabezado «Acciones».
+ *
+ * AUSENCIAS (2026-10-16): «📅 Ausencias» en la fila (con `flota:ausencias`) y, en «Estado», el
+ * distintivo «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -31,7 +34,10 @@ import FichasPatron from "./FichasPatron.tsx";
 import AccionesFila from "../common/AccionesFila.tsx";
 import Iconos from "../common/Iconos.tsx";
 import Insignia from "../common/Insignia.tsx";
+import type { AusenciaDeLaFlota } from "../../interfaces/Flota.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
+import { fechaCorta } from "../../utils/ausencias.util.ts";
+import { NOMBRE_ESTADO_DISPONIBILIDAD } from "../../utils/personal.util.ts";
 import { descripcionVisible, normalizarPlaca, tieneVehiculoUtil } from "../../utils/flota.util.ts";
 
 const NOMBRE_SECTOR: Record<NonNullable<Conductor["sector"]>, string> = {
@@ -59,6 +65,13 @@ type TablaConductoresProps = {
   onEditar: (conductor: Conductor) => void;
   onDarDeBaja: (conductor: Conductor) => void;
   onReactivar: (conductor: Conductor) => void;
+  /**
+   * La ausencia a mostrar de cada conductor (en curso o próxima), por `conductorId` (2026-10-16).
+   * Sale de UNA consulta de la flota; sin ella no hay distintivo.
+   */
+  ausencias?: Record<number, AusenciaDeLaFlota>;
+  /** Abre el cajón de ausencias. Sin él (sin `flota:ausencias`), la acción no se ofrece. */
+  onAusencias?: (conductor: Conductor) => void;
 };
 
 const TablaConductores: FC<TablaConductoresProps> = ({
@@ -70,6 +83,8 @@ const TablaConductores: FC<TablaConductoresProps> = ({
   onEditar,
   onDarDeBaja,
   onReactivar,
+  ausencias = {},
+  onAusencias,
 }) => {
   if (conductores.length === 0) {
     return <p className="px-2 py-6 text-center text-sm text-app-muted">{mensajeVacio}</p>;
@@ -98,6 +113,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         <tbody>
           {conductores.map((conductor) => {
             const resaltada = conductor.id === resaltado;
+            const ausencia = ausencias[conductor.id];
             const habitual = conductor.vehiculoHabitual;
             const descripcionHabitual = habitual
               ? descripcionVisible({
@@ -183,12 +199,37 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   <Insignia variante={conductor.activo ? "exito" : "neutro"}>
                     {conductor.activo ? "Activo" : "De baja"}
                   </Insignia>
+                  {/* Regla 6: el texto dice si está ausente hoy o si lo estará, y las fechas. */}
+                  {ausencia && (
+                    <span className="mt-1 block">
+                      <Insignia
+                        variante="aviso"
+                        title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
+                      >
+                        {`${ausencia.momento === "PROXIMA" ? "Ausencia" : "Ausente"} ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
+                      </Insignia>
+                    </span>
+                  )}
                 </td>
                 <td className="text-right">
                   <AccionesFila
                     nombre={conductor.nombreCompleto}
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(conductor) }}
+                    propia={
+                      onAusencias
+                        ? {
+                            texto: "Ausencias",
+                            icono: "ausencias",
+                            etiqueta: "Ausencias de",
+                            variante: "secundario",
+                            onClick: () => onAusencias(conductor),
+                            motivo: conductor.activo
+                              ? null
+                              : "Un conductor de baja no registra ausencias: reactívelo primero.",
+                          }
+                        : undefined
+                    }
                     estado={
                       conductor.activo
                         ? { tipo: "baja", onClick: () => onDarDeBaja(conductor) }

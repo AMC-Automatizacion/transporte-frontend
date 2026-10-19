@@ -165,6 +165,21 @@ export interface ObservacionOperativo {
   creadoEn: string;
 }
 
+/**
+ * Una nota de la celda «Observaciones» (2026-10-19, plan «acciones-icono-notas»). `NOTA` es una
+ * observación escrita (`t_operativo_observacion`); `COMPARTIDA` se deriva de la solicitud de
+ * compartir unidad (`compartirCon`) y apunta al operativo con `operativoRelacionadoId`. La lista
+ * llega de la más reciente a la más antigua. Ver `CONTRATO-notas-operativo.md` del backend.
+ */
+export interface NotaOperativo {
+  id: string;
+  tipo: "NOTA" | "COMPARTIDA";
+  texto: string;
+  autor: string;
+  fecha: string;
+  operativoRelacionadoId: number | null;
+}
+
 /** Respuesta de `GET /operativos` y `POST /operativos`. */
 export interface Operativo {
   id: number;
@@ -216,10 +231,24 @@ export interface Operativo {
   /** Opcionales: contratos anteriores al 2026-10-06 no los traen (se leen con `??`). */
   tipoTransporte?: TipoTransporte;
   esMacrooperativo?: boolean;
+  /**
+   * COMPARTIR UNIDAD (2026-10-19): el operativo con el que quien registró pidió viajar en la misma
+   * unidad. Es una INTENCIÓN: la ejecuta la DAF (RN-40). Opcional: contratos anteriores no lo traen.
+   */
+  compartirCon?: { id: number; identificador: string } | null;
+  /** Por qué pide vehículo exclusivo (macrooperativo), si lo justificó al registrar. */
+  justificacionExclusivo?: string | null;
+  /**
+   * Solo en la respuesta de una EDICIÓN, y solo si hay alguno. `COMPARTIR_RETIRADO`: el cambio dejó
+   * la intención de compartir sin coincidencia y el servidor la retiró (no es un error).
+   */
+  avisos?: string[];
   alertaActiva: boolean;
   alertas: Alerta[];
   /** Notas del operativo (bitácora append-only, 2026-09-09), en el orden en que se escribieron. */
   observaciones: ObservacionOperativo[];
+  /** Las notas de la tabla (NOTA y COMPARTIDA). Opcional: un servidor anterior no las trae. */
+  notas?: NotaOperativo[];
   creadoPorRol: RolDepartamental;
   creadoPor: number;
   modificadoPorRol: RolDepartamental;
@@ -297,6 +326,13 @@ export interface CrearOperativo {
   tipoTransporte?: TipoTransporte;
   /** Macrooperativo: no admite compartir carro. */
   esMacrooperativo?: boolean;
+  /**
+   * Compartir unidad (2026-10-19): el operativo con el que pide viajar, o `null` para retirar la
+   * intención. Al EDITAR solo viaja si cambió: lo que no viene se conserva.
+   */
+  compartirConOperativoId?: number | null;
+  /** Justificación del vehículo exclusivo: 10 a 300 caracteres, o `null`. */
+  justificacionExclusivo?: string | null;
 }
 
 /**
@@ -401,4 +437,45 @@ export interface RespuestaPaginada<T> {
     total: number;
     totalPaginas: number;
   };
+}
+
+/**
+ * `GET /operativos/coincidencias-transporte` (2026-10-19, compartir unidad). Los parámetros: la
+ * captura en curso. `horaInicio`/`horaFin` son la envolvente del personal (la calcula la pantalla).
+ */
+export interface FiltroCoincidencias {
+  fecha: string;
+  puntoEncuentroId: number;
+  zonalId: number;
+  horaInicio: string;
+  horaFin: string;
+  tipoTransporte: Exclude<TipoTransporte, "PROPIOS_MEDIOS">;
+  esMacrooperativo?: boolean;
+  excluirOperativoId?: number;
+}
+
+/**
+ * Un operativo del PROPIO ámbito del rol (RN-48) en el mismo punto, día y horario, con transporte
+ * DAF. `compatible` lo decide el servidor con la misma regla que usa la DAF; si no, `motivo`.
+ */
+export interface CoincidenciaTransporte {
+  operativoId: number;
+  identificador: string;
+  formularioNumero: number;
+  /** Solo nombres: ni teléfono ni cédula. */
+  personal: string[];
+  horaInicio: string;
+  horaFin: string;
+  tipoTransporte: TipoTransporte;
+  esMacrooperativo: boolean;
+  compatible: boolean;
+  motivo?: string | null;
+  /**
+   * «La misma unidad» (2026-10-19): traslados que harían juntos («dejar») y los del nuevo sin
+   * pareja («retirar»), que la misma unidad hace después si su agenda lo permite.
+   */
+  comparte?: string[];
+  propios?: string[];
+  /** Con quién va cada traslado compartido (la unidad del grupo, 2026-10-19). */
+  comparteCon?: { tipo: string; con: string }[];
 }
