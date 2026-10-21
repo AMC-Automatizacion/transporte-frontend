@@ -189,7 +189,7 @@ src/
 | `/cuadro/transporte` | **Planificar el día** | DAF. **Flujo guiado en 4 pasos desde el 2026-10-08** (Preparar → Asignar → Fin del día → Emitir). Ver la nota de abajo |
 | `/cuadro/jornada-conductores` | Redirige a Planificar el día (vista «Tabla» del paso 2) | — |
 | `/cuadro/capacidad` | Redirige a Planificar el día (paso 1, vehículos que salen) | — |
-| `/administracion/mantenimiento` | Mantenimiento de vehículos | **Solo Administrador DAF** desde el 2026-09-01. Sale la DAF operativa: sigue **viendo** el vehículo parado —el estado viaja en `GET /transporte/vehiculos`— pero ya no lo para ella |
+| `/administracion/mantenimiento` | Redirige a Flota y garajes › Vehículos, en el calendario semanal (`?tab=vehiculos&vista=calendario`) | **Retirada el 2026-10-20**: la parada se programa desde la fila del vehículo, con el permiso `flota:mantenimiento`. Ya no está en el menú |
 | `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. Cada rol ve **solo sus formularios** (los que escribe o aporta) desde el 2026-09-15. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
@@ -239,7 +239,23 @@ src/
 > pero sin cruce** (un «solo retirar» de la tarde con un «solo dejar» de la mañana) la opción se llama «Usar la
 > misma unidad que X» (`rotuloCompartir`; en el cajón, `accionCompartir`) y la nota dice «No viajan juntos: el
 > mismo conductor y vehículo pueden hacer el retiro después del traslado de X…». En el grupo A/B/C la nota dice
-> con quién va cada traslado (`comparteCon`: «retirar al personal con OCPMO-002»). Contrato:
+> con quién va cada traslado (`comparteCon`: «retirar al personal con OCPMO-002»). **«Completo» comparte unidad
+> (2026-10-20):** la unidad que acompaña un «completo» todo el día puede dejar y retirar a otros del MISMO sitio. El registro
+> lo dice con `contiene` («La unidad acompaña su operativo todo el día y además deja y retira al personal de X, sin moverse de
+> su punto.») o `contenidoEn` («Viajará en la unidad que acompaña a X todo el día.»), en `notaMismaUnidad`; en el cajón,
+> `detalleMismaUnidad` lo dice según `completo` (`ABARCA` / `DENTRO`). **Los asientos se cuentan POR MOMENTO (2026-10-21,
+> decisión definitiva del negocio):** lo que va a bordo a cada hora —el «completo» todo el día, cada dejar y cada retirar
+> en su traslado—. `textoAsientos` dice «Al dejar (08:00): 3 de 3 · Al retirar (16:00): 3 de 3» (`asientosPorMomento`),
+> «Ocupará 3 de 4 asientos» con un solo momento o, si no cabe, «0 de 2 asientos libres» con el motivo del servidor («No caben a
+> las 08:00: la unidad llevaría 3 personas y el vehículo tiene 2 asientos.»). Con la PMA-3370 en 3 asientos caben los cuatro
+> operativos del 21-OCT. Por unas horas del mismo día rigió «todo el grupo»; se revirtió. En la línea de tiempo el grupo es UNA barra del «completo», del primer inicio
+> al último fin, con el dejar y el retirar marcados dentro y dichos en el `title` (`fundirCompartidos(tramos, inicioJornada)` →
+> `marcas`). **Desde el 2026-10-21 el «completo» es la raíz y también lo hace «Asignar automáticamente»:** el
+> optimizador propone los dejar y retirar del mismo punto en la unidad del «completo» (salen en `compartidos`) y `PasoAsignar`
+> confirma aunque la propuesta no traiga asignaciones (`textoAsignacionAutomatica`: «… N traslados viajan en una unidad ya
+> asignada»). En `DrawerCandidatos`, el conductor ocupado solo por esa unidad llega como categoría `COMPARTE` («Misma
+> unidad», `app-insignia-suave`, motivo «Comparte unidad con X») y su botón «Compartir unidad» (`acento`) llama a
+> `POST /transporte/tramos/compartir` con `compartirCon`. Contrato:
 > `transporte-backend/docs/CONTRATO-compartir-unidad.md`.
 > **Sustitución de flota (2026-10-15).** En el cajón de candidatos, «Cambiar vehículo» pide
 > `POST /transporte/evaluar/vehiculos` SOLO para ese candidato y abre un desplegable con la flota del
@@ -249,6 +265,19 @@ src/
 > tiempo (distintivo «Sin vehículo»; el operativo sigue PENDIENTE hasta tener placa). RN-40 intacta:
 > la placa es uno de los dos campos de la DAF. «Traslados entre zonales» dice cuántos pares usan aún la
 > regla general (`cobertura`). Contrato: `transporte-backend/docs/CONTRATO-sustitucion-flota.md`.
+
+> **«Traslados entre zonales» (2026-10-20, plan de traslados).**
+> - **Aviso de impacto antes de guardar.** «Guardar cambios» pregunta primero
+>   `POST /administracion/traslados/verificar-impacto` (`TrasladosService.verificarImpacto`, mismo cuerpo que el PUT, no escribe):
+>   - sin asignaciones afectadas, guarda como antes;
+>   - con alguna, `MensajeModal` advertencia «Advertencia de impacto» con N, el rango («entre hoy (20/10) y el 21/10») y hasta 10 líneas (`textoParAfectado`: «21/10 · Jose Luis Sosa · OCPMO-001 (dejar) → OCPMO-005 (completo): hueco 20 min, necesita 45 (faltan 25)»), y [Cancelar] / [Guardar igual]. Guardar no retira nada: se reasigna en «Planificar el día»;
+>   - si la verificación falla, no bloquea: «No se pudo verificar el impacto» con [Guardar igual].
+> - **Escala de color:** corto verde, medio turquesa, largo naranja (`app-traslado-*`, tokens `--app-traslado-*`), con el rango en palabras.
+> - **Al salir con cambios sin guardar** se pregunta (`useAvisoAlSalir`).
+> - **Línea de tiempo:** `trasladosDe` sigue la vara del servidor. Entre el dejar y el retirar de un mismo operativo no exige traslado (`requerido: null`) y con hueco igual al traslado sí llega.
+> - **Mensajes del servidor:** el «No llega» trae «(faltan X)» y se muestra tal cual (regla 7).
+>
+> Contrato: `transporte-backend/docs/CONTRATO-traslados.md`.
 
 > **«Personal y disponibilidad» (P-07), rediseñada el 2026-10-08.** Maestro con cabecera de una
 > fila y fija, 10 por página, filtro segmentado **Activos** (por omisión) | Inactivos | Todos y un
@@ -314,6 +343,37 @@ src/
 > baja vacía la página). El menú ya no le pone `?fecha=` (`sinFechaDaf`) y la página la quita si llega.
 > **Ajustes finales del 2026-10-15:** acciones como botones visibles (`AccionesFila modo="botones"`: Editar · Dar de baja en rojo · Reactivar en verde) bajo el encabezado «Acciones»; Conductores con columna «Identificación» (cédula) y «Teléfono», y solo «Licencia X» bajo el nombre; paginador numerado a 32 px / 13 px; documentos `INCOMPLETO` («Falta SOAT», «Falta matrícula») y «Sin fechas» en ámbar suave (`avisoSuave` = `badge-soft badge-warning`), rojo solo lo vencido, y la tarjeta dice «N con fechas faltantes»; kilometraje inusual (`kmSospechoso`: sobre el tope o desde 500.000) con «Revisar».
 > **Ausencias de los conductores (2026-10-16, plan «ausencias-conductores-flota»).** Permiso `flota:ausencias` (DAF, Administrador DAF y Administrador). En la pestaña Conductores, «📅 Ausencias» en la fila (`AccionesFila` `propia`, apagada para un conductor de baja) abre `flota/AusenciasConductor.tsx`, que es el MISMO cajón de Personal: `ausencias/PanelAusenciasBase.tsx` (desde esta fecha `personal/PanelAusencias.tsx` es su envoltorio, sin cambio de comportamiento). Mismas situaciones y reglas (409 `AUSENCIA_SOLAPADA` / `AUSENCIA_PASADA`, en el cajón). Al registrar, los tramos que el conductor YA tiene en el rango (`tramosAfectados`) se avisan en ámbar: la ausencia no los retira; se reasignan en «Planificar el día». La columna «Estado» suma «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima), de UNA consulta (`hooks/useAusenciasDeLaFlota.ts`, `GET /administracion/conductores/ausencias`, sin motivo). El cajón de ausencias y el de edición nunca están abiertos a la vez. Contrato: `transporte-backend/docs/CONTRATO-ausencias-conductor.md`.
+> **Mantenimiento en Vehículos, pestañas y baja real (2026-10-20, plan «flota-mantenimiento-baja»).**
+> - **Pestañas:** Conductores · Vehículos · Garajes autorizados, con **Conductores por omisión** (`?tab=` sigue mandando).
+> - **Cinco indicadores**, en este orden:
+>   - Conductores activos;
+>   - Vehículos activos;
+>   - **En taller hoy** (`resumen.vehiculos.enTallerHoy`): ámbar si hay alguno y «No se ofrecen en Planificar el día». Al pulsarlo abre Vehículos › Lista con la ficha «Solo en taller ese día» (`?filtro=en-taller`);
+>   - Documentos por vencer;
+>   - Sin conductor habitual.
+>
+>   «Datos incompletos» dejó de ser tarjeta: en Conductores es el enlace «Ver N con datos incompletos».
+> - **Pestaña Vehículos:**
+>   - **Barra:** «Estado el día» (hoy en Quito) y [Lista | Calendario semanal] (`?vista=calendario`). Las dos vistas leen `FlotaService.disponibilidad(fecha)`, una consulta por fecha.
+>   - **Lista:** columnas Placa · Descripción del vehículo (`descripcionDelVehiculo`: «Camioneta · doble cabina blanca») · Asientos · Kilometraje · Documentos · Conductores habituales · **Disponibilidad** · Estado · Acciones. Disponibilidad es «Disponible» en verde, «En taller hasta jue 22/10» en ámbar con el motivo en el tooltip, o «—» si está de baja.
+>   - **Calendario** (`flota/CalendarioTaller.tsx`): placa × 7 días desde la fecha, con ‹ Anterior · Hoy · Siguiente ›, el día elegido resaltado y una barra ámbar por parada con su motivo. Solo muestra activos con paradas («Ningún vehículo en taller esta semana.») y respeta el buscador.
+> - **Acciones con icono en las tres tablas.** Vehículo activo: ✎ · 🔧 Programar mantenimiento (apagado sin `flota:mantenimiento`) · ⊘ Dar de baja. De baja: ✎ · ↺ Reactivar.
+> - **«Programar mantenimiento»** (`flota/DrawerMantenimiento.tsx`, `md`) reemplaza a «Ver paradas» y «Registrar parada»:
+>   - **Parada:** Desde*, Hasta* y Motivo* (`MOTIVOS_PARADA`);
+>   - **Cita en el taller (opcional):** taller, hora y zonal, plegada; con hora crea la TAREA;
+>   - **Paradas programadas:** con su estado y Eliminar;
+>   - **Cruce con otra parada:** se dice en rojo y apaga Guardar (`paradaQueSeCruza`, espejo del 409);
+>   - **Traslados ya asignados:** un `MensajeModal` advertencia antes de guardar (`impactoMantenimiento`), porque la parada no los retira;
+>   - **Al guardar:** toast «Mantenimiento de PMA-7057 programado» y se releen la disponibilidad, el calendario y los indicadores.
+> - **Página y menú:** `MantenimientoFlotaPage`, `SemanaMantenimiento`, `TransporteService.consultarVehiculos` / `consultarSemanaMantenimiento` y `VehiculoDeLaFlota` se retiraron.
+> - **La baja ya no se bloquea antes de preguntar:**
+>   - `MensajeModal` peligro «¿Dar de baja PMA-7056?» («Su historial se conserva y puede reactivarlo después.»);
+>   - el servidor decide y su 409, con el motivo real, queda en el mismo modal;
+>   - hecha: toast «PMA-7056 dado de baja» con [Deshacer], que reactiva;
+>   - «De baja» lleva en su tooltip cuándo y quién (`flota/EstadoRegistroFlota.tsx`, `bajaEn` / `bajaPorNombre`);
+>   - la baja y la reactivación esperan hasta 15 s.
+>
+> Contrato: `transporte-backend/docs/CONTRATO-flota-y-garajes.md` §9.
 
 > **«Formularios del cuadro» (rediseño del 2026-10-13).** Tabla propia (`TablaFormularios`) con
 > buscador, Vigentes | Inactivos | Todos (arranca en Vigentes) y distintivos de `Insignia`; alta y
