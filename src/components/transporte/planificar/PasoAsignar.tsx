@@ -70,6 +70,7 @@ import {
   estadoMismaUnidad,
   intencionParaLaDaf,
   invitadosDe,
+  textoAsignacionAutomatica,
 } from "../../../utils/compartirUnidad.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
@@ -218,7 +219,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     try {
       const antes = totales.cubiertos;
       const propuesta = await PlanificacionService.optimizar(fecha, conLibres, compartir);
-      if (propuesta.asignaciones.length === 0) {
+      // Una propuesta hecha solo de traslados que viajan en una unidad ya asignada (el «completo» que
+      // deja y retira en su punto, 2026-10-21) también se confirma.
+      if (propuesta.asignaciones.length === 0 && propuesta.compartidos.length === 0) {
         // No es un éxito: nada cambió. Información, no confirmación.
         toast.info("No hay asignaciones posibles", {
           texto: "Ningún conductor disponible puede cubrir los operativos pendientes.",
@@ -226,12 +229,10 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         await onRecargar();
         return;
       }
-      await PlanificacionService.confirmar(fecha, propuesta);
+      const resultado = await PlanificacionService.confirmar(fecha, propuesta);
       const nuevo = await onRecargar();
       const cubiertos = (nuevo?.totales.cubiertos ?? antes) - antes;
-      onAviso(
-        `${cubiertos} ${cubiertos === 1 ? "operativo asignado" : "operativos asignados"} automáticamente.`,
-      );
+      onAviso(textoAsignacionAutomatica(cubiertos, resultado.compartidos));
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudo asignar automáticamente" });
     } finally {

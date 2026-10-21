@@ -67,7 +67,12 @@ import {
   textoOpcionVehiculo,
 } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
-import { accionCompartir, detalleMismaUnidad, intencionParaLaDaf } from "../../../utils/compartirUnidad.util.ts";
+import {
+  accionCompartir,
+  detalleMismaUnidad,
+  intencionParaLaDaf,
+  textoAsientos,
+} from "../../../utils/compartirUnidad.util.ts";
 import { toast } from "../../../utils/mensaje.ts";
 
 type DrawerCandidatosProps = {
@@ -93,6 +98,7 @@ type DrawerCandidatosProps = {
  */
 const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: string; motivo: string }> = {
   DISPONIBLE: { texto: "Disponible", distintivo: "badge-success", motivo: "text-app-strong" },
+  COMPARTE: { texto: "Misma unidad", distintivo: "app-insignia-suave", motivo: "text-app-strong" },
   FUERA_TURNO: { texto: "Fuera de turno", distintivo: "badge-warning", motivo: "text-app-strong" },
   OCUPADO: { texto: "No disponible", distintivo: "badge-ghost", motivo: "text-app-muted" },
   LIBRE_INACTIVO: { texto: "De libre", distintivo: "badge-ghost", motivo: "text-app-muted" },
@@ -244,6 +250,28 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${anfitrion.conductor.nombre} · ${anfitrion.vehiculo.placa}).`;
     });
 
+  /**
+   * «Comparte unidad con X» (2026-10-21): el conductor ya lleva un traslado con el que este operativo
+   * viaja en su misma unidad. Es la misma acción de la sección «Compartir unidad».
+   */
+  const compartirDesdeCandidato = (candidato: Candidato) => {
+    const con = candidato.compartirCon;
+    if (!con) return;
+    const anfitrion = compartibles?.anfitriones.find((a) => a.operativoId === con.operativoId);
+    if (anfitrion) {
+      compartirCon(anfitrion);
+      return;
+    }
+    void ejecutar(async () => {
+      const { compartidoCon, aviso } = await PlanificacionService.compartir(
+        operativo.id,
+        con.operativoId,
+      );
+      if (aviso) toast.advertencia("Falta un traslado por asignar", { texto: aviso });
+      return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${candidato.nombre}${candidato.placa ? ` · ${candidato.placa}` : ""}).`;
+    });
+  };
+
   const propiosMedios = () =>
     void ejecutar(async () => {
       const resultado = await TransporteService.declararPropiosMedios(operativo.id);
@@ -375,6 +403,20 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         </Boton>
       );
     }
+    if (candidato.categoria === "COMPARTE" && candidato.compartirCon) {
+      return (
+        <Boton
+          variante="acento"
+          tamano="sm"
+          deshabilitado={trabajando}
+          motivoDeshabilitado={bloqueo}
+          onClick={() => compartirDesdeCandidato(candidato)}
+          aria-label={`Compartir unidad con ${candidato.compartirCon.identificador} (${candidato.nombre})`}
+        >
+          Compartir unidad
+        </Boton>
+      );
+    }
     // Quien no puede tomarlo se MUESTRA apagado y con su motivo (regla 14), no con un rótulo
     // «No disponible» que repetía en gris lo que ya dice la línea del motivo.
     if (!candidato.asignable) {
@@ -496,9 +538,8 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                     {[
                       anfitrion.conductor.nombre,
                       anfitrion.vehiculo.placa,
-                      anfitrion.asientosLibres !== null && anfitrion.vehiculo.asientos !== null
-                        ? `${anfitrion.asientosLibres} de ${anfitrion.vehiculo.asientos} asientos libres`
-                        : "Sin asientos registrados",
+                      // Los asientos de cada momento de la unidad (2026-10-21).
+                      textoAsientos(anfitrion),
                       franja(anfitrion.horaInicio, anfitrion.horaFin),
                     ].join(" · ")}
                   </span>

@@ -85,6 +85,11 @@ export interface TramoPlanificado {
    * `fundirCompartidos` para que la línea de tiempo pinte UN viaje y no dos bloques encimados.
    */
   invitados?: string[];
+  /**
+   * Solo de la interfaz (2026-10-20): con un «completo» en el grupo la barra abarca todo el día, y
+   * aquí van los traslados que la unidad hace dentro de ella (dejar, retirar), para marcarlos.
+   */
+  marcas?: { identificador: string | null; tipo: string; horaInicio: string; horaFin: string }[];
   descripcion: string | null;
   mantenimientoId?: number | null;
 }

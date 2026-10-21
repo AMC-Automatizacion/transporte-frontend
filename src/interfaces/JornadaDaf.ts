@@ -176,7 +176,16 @@ export interface GarajeAutorizado {
   nombre: string;
 }
 
-export type CategoriaCandidato = "DISPONIBLE" | "FUERA_TURNO" | "OCUPADO" | "LIBRE_INACTIVO";
+/**
+ * `COMPARTE` (2026-10-21): «ocupado» solo porque ya hace un traslado con el que este operativo puede
+ * viajar en su misma unidad (el «completo» que deja y retira en su punto). Se toma con «Compartir unidad».
+ */
+export type CategoriaCandidato =
+  | "DISPONIBLE"
+  | "COMPARTE"
+  | "FUERA_TURNO"
+  | "OCUPADO"
+  | "LIBRE_INACTIVO";
 
 export interface Candidato {
   conductorId: number;
@@ -189,6 +198,8 @@ export interface Candidato {
   avisos: string[];
   actual: boolean;
   asignable: boolean;
+  /** Con `COMPARTE`: el operativo cuya unidad se comparte (`POST /transporte/tramos/compartir`). */
+  compartirCon?: { operativoId: number; identificador: string } | null;
 }
 
 /**
@@ -339,8 +350,13 @@ export interface AnfitrionCompartible {
   horaFin: string;
   conductor: { id: number; nombre: string };
   vehiculo: { id: number; placa: string; asientos: number | null };
-  /** Asientos que quedan libres; `null` si la placa no los tiene registrados. */
+  /** Asientos libres en el momento más lleno de la unidad; `null` si la placa no los tiene registrados. */
   asientosLibres: number | null;
+  /**
+   * Los asientos de cada momento con este operativo a bordo (2026-10-21): uno por tipo de traslado.
+   * Vacío si no es compatible.
+   */
+  asientosPorMomento?: { tipo: string; hora: string; ocupados: number }[];
   /** Lo pidió quien registró el operativo. Va primero. */
   solicitado: boolean;
   compatible: boolean;
@@ -352,6 +368,21 @@ export interface AnfitrionCompartible {
   propiosViables?: boolean | null;
   /** Por qué no puede hacerlos (la política con esa placa). */
   motivoPropios?: string | null;
+  /**
+   * «Completo» comparte unidad (2026-10-20): `ABARCA` si el «completo» del invitado abarca los
+   * traslados de la unidad, `DENTRO` si el invitado viaja dentro del «completo» de la unidad.
+   */
+  completo?: "ABARCA" | "DENTRO" | null;
+  /**
+   * Las personas del momento más lleno de la unidad con este operativo (2026-10-21, los asientos se
+   * cuentan por momento). `null` si no es compatible.
+   */
+  personasConInvitado?: number | null;
+  /**
+   * Lo que va DENTRO del «completo» (2026-10-20): con ABARCA, los traslados de la unidad que el
+   * «completo» del invitado cubre; con DENTRO, los del invitado. Con «completo», `comparte` queda vacío.
+   */
+  contiene?: string[];
 }
 
 /** Un traslado del invitado sin pareja al compartir: si lo hizo la misma unidad o quedó pendiente. */

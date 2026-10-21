@@ -478,4 +478,10 @@ export interface CoincidenciaTransporte {
   propios?: string[];
   /** Con quién va cada traslado compartido (la unidad del grupo, 2026-10-19). */
   comparteCon?: { tipo: string; con: string }[];
+  /**
+   * «Completo» comparte unidad (2026-10-20): lo que el «completo» del nuevo abarca de la unidad
+   * («dejar», «retirar»), o el «completo» de la unidad dentro del que viajaría el nuevo.
+   */
+  contiene?: string[];
+  contenidoEn?: string | null;
 }

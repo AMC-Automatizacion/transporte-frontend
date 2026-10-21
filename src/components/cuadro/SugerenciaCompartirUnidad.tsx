@@ -223,6 +223,8 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
             {notaMismaUnidad(elegida.comparte, elegida.propios, {
               anfitrion: elegida.identificador,
               comparteCon: elegida.comparteCon,
+              contiene: elegida.contiene,
+              contenidoEn: elegida.contenidoEn,
             })}{" "}
             Sin marcar, decide la DAF.
           </span>

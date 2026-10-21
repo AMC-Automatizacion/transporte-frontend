@@ -21,7 +21,8 @@
  *
  * AJUSTES FINALES (2026-10-15): la cédula sale de debajo del nombre a su propia columna
  * «Identificación» (mono), «Contacto» pasa a «Teléfono» y bajo el nombre queda solo «Licencia X».
- * Las acciones van como botones visibles bajo el encabezado «Acciones».
+ * Las acciones van con icono y tooltip (`AccionesFila modo="icono"`, 2026-10-20) bajo «Acciones»; «De baja»
+ * dice en su tooltip cuándo y quién (`EstadoRegistroFlota`).
  *
  * AUSENCIAS (2026-10-16): «📅 Ausencias» en la fila (con `flota:ausencias`) y, en «Estado», el
  * distintivo «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima).
@@ -32,6 +33,7 @@ import type { FC } from "react";
 
 import FichasPatron from "./FichasPatron.tsx";
 import AccionesFila from "../common/AccionesFila.tsx";
+import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
 import Iconos from "../common/Iconos.tsx";
 import Insignia from "../common/Insignia.tsx";
 import type { AusenciaDeLaFlota } from "../../interfaces/Flota.ts";
@@ -105,7 +107,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
             <th scope="col">Sector · contrato</th>
             <th scope="col">Patrón</th>
             <th scope="col">Estado</th>
-            <th scope="col" className="w-[230px] text-right">
+            <th scope="col" className="w-[9.5rem] text-right">
               Acciones
             </th>
           </tr>
@@ -196,9 +198,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   <FichasPatron patron={conductor.patronRotacion} />
                 </td>
                 <td>
-                  <Insignia variante={conductor.activo ? "exito" : "neutro"}>
-                    {conductor.activo ? "Activo" : "De baja"}
-                  </Insignia>
+                  <EstadoRegistroFlota enUso={conductor.activo} textoEnUso="Activo" registro={conductor} />
                   {/* Regla 6: el texto dice si está ausente hoy o si lo estará, y las fechas. */}
                   {ausencia && (
                     <span className="mt-1 block">
@@ -211,8 +211,9 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                     </span>
                   )}
                 </td>
-                <td className="text-right">
+                <td className="whitespace-nowrap text-right">
                   <AccionesFila
+                    modo="icono"
                     nombre={conductor.nombreCompleto}
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(conductor) }}

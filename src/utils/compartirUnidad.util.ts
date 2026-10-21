@@ -94,6 +94,13 @@ const enLista = (partes: readonly string[]): string =>
 
 const conMayuscula = (texto: string): string => texto.charAt(0).toUpperCase() + texto.slice(1);
 
+/** «La unidad acompaña su operativo todo el día y además deja al personal de X…» (2026-10-20). */
+const notaCompleto = (traslados: readonly string[], de?: string): string => {
+  const verbos: Record<string, string> = { dejar: "deja", retirar: "retira" };
+  const acciones = enLista(traslados.map((t) => verbos[t] ?? t));
+  return `La unidad acompaña su operativo todo el día y además ${acciones} al personal${de ? ` de ${de}` : ""}, sin moverse de su punto.`;
+};
+
 /**
  * La nota bajo «Compartir unidad con X» (2026-10-19): lo que se comparte es el conductor con su
  * vehículo. Lo que harán juntos y, si quedan traslados propios, que la misma unidad los hará
@@ -107,8 +114,20 @@ export const notaMismaUnidad = (
     anfitrion?: string;
     /** Con quién va cada traslado compartido (la unidad del grupo: «retirar» con OCPMO-002). */
     comparteCon?: ReadonlyArray<{ tipo: string; con: string }>;
+    /** «Completo» (2026-10-20): los traslados de la unidad que abarca el «completo» del nuevo. */
+    contiene?: readonly string[];
+    /** «Completo» (2026-10-20): el operativo cuyo «completo» lleva al nuevo. */
+    contenidoEn?: string | null;
   } = {},
 ): string => {
+  // «COMPLETO» COMPARTE UNIDAD (2026-10-20): la unidad que acompaña todo el día no se mueve de su
+  // punto, así que deja o retira al personal del otro sin dejar el operativo.
+  if (opciones.contenidoEn) {
+    return `Viajará en la unidad que acompaña a ${opciones.contenidoEn} todo el día. Es una solicitud: la DAF la ejecuta al planificar el día.`;
+  }
+  if (opciones.contiene?.length) {
+    return `${notaCompleto(opciones.contiene, opciones.anfitrion)} Es una solicitud: la DAF la ejecuta al planificar el día.`;
+  }
   // NO VIAJAN JUNTOS, PERO VA LA MISMA UNIDAD (2026-10-19, «retirar es otro estado»): un «solo
   // retirar» de la tarde junto a un «solo dejar» de la mañana no se cruzan.
   if (comparte.length === 0 && propios.length > 0) {
@@ -189,8 +208,18 @@ export const detalleMismaUnidad = (anfitrion: {
   propios?: string[];
   propiosViables?: boolean | null;
   motivoPropios?: string | null;
+  identificador?: string;
+  completo?: "ABARCA" | "DENTRO" | null;
+  contiene?: readonly string[];
 }): string | null => {
   if (!anfitrion.compatible) return null;
+  // «Completo» (2026-10-20): una sola unidad todo el día.
+  if (anfitrion.completo === "DENTRO") {
+    return `Viajará en la unidad que acompaña a ${anfitrion.identificador ?? "ese operativo"} todo el día.`;
+  }
+  if (anfitrion.completo === "ABARCA") {
+    return notaCompleto([...(anfitrion.contiene ?? [])], anfitrion.identificador);
+  }
   if (!anfitrion.comparte?.length && !anfitrion.propios?.length) return null;
   const partes = [anfitrion.comparte?.length ? `Comparte: ${enLista(anfitrion.comparte)}` : "No viajan juntos"];
   if (anfitrion.propios?.length) {
@@ -202,4 +231,48 @@ export const detalleMismaUnidad = (anfitrion: {
     );
   }
   return partes.join(" · ");
+};
+
+/** Cómo se nombra cada momento de la unidad en los asientos. */
+const MOMENTO: Record<string, string> = {
+  DEJAR: "Al dejar",
+  RETIRAR: "Al retirar",
+  COMPLETO: "Todo el día",
+};
+
+/**
+ * Los asientos de la unidad (2026-10-21): se cuentan POR MOMENTO, lo que va a bordo a cada hora.
+ * Con varios momentos: «Al dejar (08:00): 3 de 3 · Al retirar (16:00): 3 de 3»; con uno: «Ocupará 3
+ * de 4 asientos»; si no cabe, lo que la unidad deja libre en su momento más lleno.
+ */
+export const textoAsientos = (anfitrion: {
+  asientosLibres: number | null;
+  vehiculo: { asientos: number | null };
+  personasConInvitado?: number | null;
+  asientosPorMomento?: readonly { tipo: string; hora: string; ocupados: number }[];
+}): string => {
+  const total = anfitrion.vehiculo.asientos;
+  if (total === null || anfitrion.asientosLibres === null) return "Sin asientos registrados";
+  const momentos = anfitrion.asientosPorMomento ?? [];
+  if (anfitrion.personasConInvitado != null && momentos.length > 1) {
+    return momentos
+      .map((m) => `${MOMENTO[m.tipo] ?? "A las"} (${m.hora}): ${m.ocupados} de ${total}`)
+      .join(" · ");
+  }
+  if (anfitrion.personasConInvitado != null) {
+    return `Ocupará ${anfitrion.personasConInvitado} de ${total} asientos`;
+  }
+  return `${anfitrion.asientosLibres} de ${total} asientos libres`;
+};
+
+/**
+ * El aviso de «Asignar automáticamente» (2026-10-21): cuántos operativos quedaron cubiertos y, si
+ * los hay, cuántos traslados viajan en una unidad ya asignada (el «completo» que deja y retira).
+ */
+export const textoAsignacionAutomatica = (cubiertos: number, compartidos: number): string => {
+  const base = `${cubiertos} ${cubiertos === 1 ? "operativo asignado" : "operativos asignados"} automáticamente.`;
+  if (compartidos === 0) return base;
+  return `${base} ${compartidos} ${
+    compartidos === 1 ? "traslado viaja" : "traslados viajan"
+  } en una unidad ya asignada (misma unidad, mismo punto).`;
 };

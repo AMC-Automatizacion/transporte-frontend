@@ -24,7 +24,9 @@ import {
   invitadosDe,
   notaMismaUnidad,
   rotuloCompartir,
+  textoAsientos,
   textoCompartirRetirado,
+  textoAsignacionAutomatica,
 } from "./compartirUnidad.util.ts";
 import { envolventeDeHorarios } from "./horario.util.ts";
 import { fundirCompartidos } from "./lineaTiempo.util.ts";
@@ -193,5 +195,134 @@ describe("«La misma unidad» (2026-10-19)", () => {
       }),
     ).toBe("Comparte: dejar · Retiro con la misma unidad: no viable (Ya tiene un tramo a esa hora.)");
     expect(detalleMismaUnidad({ compatible: false })).toBeNull();
+  });
+});
+
+describe("«Completo» comparte unidad (2026-10-20)", () => {
+  it("registro: el «completo» que abarca la unidad de X lo dice así", () => {
+    expect(
+      notaMismaUnidad([], [], { anfitrion: "OCPMO-001", contiene: ["dejar", "retirar"] }),
+    ).toBe(
+      "La unidad acompaña su operativo todo el día y además deja y retira al personal de OCPMO-001, sin moverse de su punto. Es una solicitud: la DAF la ejecuta al planificar el día.",
+    );
+    expect(rotuloCompartir("OCPMO-001", [], true, [])).toBe(
+      "Solicitar compartir unidad con OCPMO-001",
+    );
+  });
+
+  it("registro: el traslado que cae dentro del «completo» de X viaja en esa unidad", () => {
+    expect(notaMismaUnidad([], [], { anfitrion: "OCPMO-005", contenidoEn: "OCPMO-005" })).toBe(
+      "Viajará en la unidad que acompaña a OCPMO-005 todo el día. Es una solicitud: la DAF la ejecuta al planificar el día.",
+    );
+  });
+
+  it("DAF: el detalle del anfitrión según el sentido de la contención", () => {
+    expect(
+      detalleMismaUnidad({
+        compatible: true,
+        identificador: "OCPMO-001",
+        completo: "ABARCA",
+        contiene: ["dejar", "retirar"],
+      }),
+    ).toBe(
+      "La unidad acompaña su operativo todo el día y además deja y retira al personal de OCPMO-001, sin moverse de su punto.",
+    );
+    expect(
+      detalleMismaUnidad({ compatible: true, identificador: "OCPMO-005", completo: "DENTRO" }),
+    ).toBe("Viajará en la unidad que acompaña a OCPMO-005 todo el día.");
+    expect(detalleMismaUnidad({ compatible: false, completo: "ABARCA" })).toBeNull();
+  });
+
+  it("DAF: con ABARCA manda lo que el servidor dice en «contiene» (no un «comparte» de otro tipo)", () => {
+    expect(
+      detalleMismaUnidad({
+        compatible: true,
+        identificador: "OCPMO-001",
+        completo: "ABARCA",
+        comparte: [],
+        contiene: ["retirar"],
+      }),
+    ).toBe(
+      "La unidad acompaña su operativo todo el día y además retira al personal de OCPMO-001, sin moverse de su punto.",
+    );
+  });
+
+  it("DAF: los asientos se cuentan por momento (PMA-3370 con 3 asientos, 21-OCT)", () => {
+    expect(
+      textoAsientos({
+        asientosLibres: 1,
+        vehiculo: { asientos: 3 },
+        personasConInvitado: 3,
+        asientosPorMomento: [
+          { tipo: "DEJAR", hora: "08:00", ocupados: 3 },
+          { tipo: "RETIRAR", hora: "16:00", ocupados: 3 },
+        ],
+      }),
+    ).toBe("Al dejar (08:00): 3 de 3 · Al retirar (16:00): 3 de 3");
+    expect(
+      textoAsientos({
+        asientosLibres: 2,
+        vehiculo: { asientos: 4 },
+        personasConInvitado: 3,
+        asientosPorMomento: [{ tipo: "DEJAR", hora: "08:00", ocupados: 3 }],
+      }),
+    ).toBe("Ocupará 3 de 4 asientos");
+    // No cabe (el servidor no da «personasConInvitado»): lo que la unidad deja libre.
+    expect(
+      textoAsientos({ asientosLibres: 0, vehiculo: { asientos: 3 }, personasConInvitado: null }),
+    ).toBe("0 de 3 asientos libres");
+    expect(textoAsientos({ asientosLibres: 9, vehiculo: { asientos: 10 } })).toBe(
+      "9 de 10 asientos libres",
+    );
+    expect(textoAsientos({ asientosLibres: null, vehiculo: { asientos: null } })).toBe(
+      "Sin asientos registrados",
+    );
+  });
+
+  it("línea de tiempo: UNA barra de todo el día, rotulada con el «completo», con dejar y retirar marcados", () => {
+    const fundidos = fundirCompartidos(
+      [
+        { id: 10, identificador: "OCPMO-001", compartidoConTramoId: null, tipo: "DEJAR", horaInicio: "08:00", horaFin: "08:30" },
+        { id: 20, identificador: "OCPMO-002", compartidoConTramoId: 10, tipo: "RETIRAR", horaInicio: "16:00", horaFin: "16:30" },
+        { id: 50, identificador: "OCPMO-005", compartidoConTramoId: 10, tipo: "COMPLETO", horaInicio: "08:00", horaFin: "16:30" },
+      ],
+      "06:00",
+    );
+    expect(fundidos).toHaveLength(1);
+    expect(fundidos[0]).toMatchObject({
+      id: 50,
+      identificador: "OCPMO-005",
+      horaInicio: "08:00",
+      horaFin: "16:30",
+      invitados: ["OCPMO-001", "OCPMO-002"],
+      marcas: [
+        { identificador: "OCPMO-001", tipo: "DEJAR", horaInicio: "08:00", horaFin: "08:30" },
+        { identificador: "OCPMO-002", tipo: "RETIRAR", horaInicio: "16:00", horaFin: "16:30" },
+      ],
+    });
+  });
+
+  it("línea de tiempo: si nadie se sale del anfitrión, la barra es la de siempre (sin marcas)", () => {
+    const fundidos = fundirCompartidos(
+      [
+        { id: 10, identificador: "OCPMO-001", compartidoConTramoId: null, tipo: "DEJAR", horaInicio: "08:00", horaFin: "08:30" },
+        { id: 11, identificador: "OCPMO-004", compartidoConTramoId: 10, tipo: "DEJAR", horaInicio: "08:00", horaFin: "08:30" },
+      ],
+      "06:00",
+    );
+    expect(fundidos[0].marcas).toBeUndefined();
+    expect(fundidos[0].invitados).toEqual(["OCPMO-004"]);
+  });
+});
+
+describe("textoAsignacionAutomatica (2026-10-21)", () => {
+  it("sin compartidos dice solo cuántos se cubrieron", () => {
+    expect(textoAsignacionAutomatica(1, 0)).toBe("1 operativo asignado automáticamente.");
+  });
+
+  it("con compartidos dice cuántos traslados van en una unidad ya asignada", () => {
+    expect(textoAsignacionAutomatica(3, 1)).toBe(
+      "3 operativos asignados automáticamente. 1 traslado viaja en una unidad ya asignada (misma unidad, mismo punto).",
+    );
   });
 });

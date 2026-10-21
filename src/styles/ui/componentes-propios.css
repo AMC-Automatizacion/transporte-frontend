@@ -259,6 +259,19 @@ button.app-nota-compartida {
   width: 100%;
 }
 
+/* Escala de la matriz de traslados (2026-10-20): borde de la celda y de la leyenda. */
+.app-traslado-corto {
+  border-color: var(--app-traslado-corto);
+}
+
+.app-traslado-medio {
+  border-color: var(--app-traslado-medio);
+}
+
+.app-traslado-largo {
+  border-color: var(--app-traslado-largo);
+}
+
 button.app-nota-compartida:hover,
 button.app-nota-compartida:focus-visible {
   border-color: var(--app-nota-compartida-filete);

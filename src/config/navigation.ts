@@ -123,13 +123,6 @@ export const shellNavigationItems: NavigationItem[] = [
         requiredPermissions: ["flota:administrar"],
       },
       {
-        id: "administracion-mantenimiento",
-        label: "Mantenimiento",
-        path: "administracion/mantenimiento",
-        icon: "mantenimiento",
-        requiredPermissions: ["flota:mantenimiento"],
-      },
-      {
         id: "administracion-flota",
         label: "Flota y garajes",
         path: "administracion/flota",

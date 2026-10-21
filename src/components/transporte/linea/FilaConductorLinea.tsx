@@ -292,6 +292,17 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
                       ? ` · Compartido con ${tramo.compartidoCon}`
                       : ""
                 }`;
+          // «Completo» comparte unidad (2026-10-20): los traslados que la unidad hace dentro de su
+          // barra de todo el día, también en palabras (regla 6).
+          const ancho = Math.max(1, franja.fin - franja.inicio);
+          const marcas = (tramo.marcas ?? []).map((marca) => ({
+            marca,
+            franja: franjaEnLinea(marca.horaInicio, marca.horaFin, inicioJornada),
+            texto: `${NOMBRE_TIPO_TRAMO[marca.tipo as TramoPlanificado["tipo"]] ?? marca.tipo} ${
+              marca.identificador ?? ""
+            } ${marca.horaInicio}–${marca.horaFin}`,
+          }));
+          const textoMarcas = marcas.map((m) => ` · ${m.texto}`).join("");
           const clase =
             tramo.tipo === "TAREA"
               ? "bg-warning text-base-content"
@@ -305,9 +316,22 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               onClick={() => onTramo(tramo)}
               className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 text-left text-xs font-semibold ${clase}`}
               style={posicion(franja, eje)}
-              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}`}
+              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}${textoMarcas}`}
             >
               {texto}
+              {textoMarcas && <span className="sr-only">{textoMarcas}</span>}
+              {marcas.map((m) => (
+                <span
+                  key={`${m.marca.tipo}-${m.marca.horaInicio}-${m.marca.identificador ?? ""}`}
+                  aria-hidden="true"
+                  className="absolute bottom-0 h-1 rounded bg-base-100"
+                  style={{
+                    left: `${((m.franja.inicio - franja.inicio) / ancho) * 100}%`,
+                    width: `${((m.franja.fin - m.franja.inicio) / ancho) * 100}%`,
+                  }}
+                  data-testid="marca-traslado"
+                />
+              ))}
             </button>
           );
         })}

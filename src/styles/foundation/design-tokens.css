@@ -370,6 +370,18 @@
   --app-fila-destello: #fde68a;
 }
 
+/*
+  Escala de la matriz de traslados (2026-10-20, plan de traslados): corto verde, medio turquesa,
+  largo naranja. Van en el borde de la celda y en la leyenda, siempre con su texto (regla 6).
+*/
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --app-traslado-corto: var(--color-success);
+  --app-traslado-medio: #0d9488;
+  --app-traslado-largo: #ea580c;
+}
+
 [data-theme="dark"] {
   --app-nota-bg: color-mix(in srgb, #e5b93a 16%, var(--color-base-100));
   --app-nota-borde: color-mix(in srgb, #e5b93a 40%, var(--color-base-100));

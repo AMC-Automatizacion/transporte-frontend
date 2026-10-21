@@ -155,6 +155,7 @@ const LineaConductores: FC<LineaConductoresProps> = ({
                   // Compartir unidad (2026-10-19): anfitrión e invitados, un solo viaje.
                   tramos={fundirCompartidos(
                     plan.tramos.filter((t) => t.conductorId === conductor.id),
+                    plan.inicioJornada,
                   )}
                   placa={resumen?.placa ?? null}
                   avisos={resumen?.avisos ?? []}
