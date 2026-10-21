@@ -227,7 +227,12 @@ export interface SegmentoTraslado {
 
 /**
  * Los traslados entre tramos SEGUIDOS de un conductor: el hueco entre el fin de uno y el inicio del
- * siguiente. «No llega» si se cruzan, o si el hueco es menor que el traslado de la tabla.
+ * siguiente. «No llega» si se cruzan, o si el hueco es menor que el traslado de la tabla (con hueco
+ * IGUAL sí llega, como en el servidor).
+ *
+ * MISMA VARA QUE EL SERVIDOR (2026-10-20): el dejar y el retirar de un MISMO operativo no piden
+ * traslado entre sí —la asignación no lo exige—, así que entre ellos no se marca «no llega» por la
+ * tabla (`requerido: null`). Si no se sabe dónde está alguno de los dos, tampoco (`null`).
  */
 export const trasladosDe = (
   tramos: readonly TramoPlanificado[],
@@ -242,11 +247,15 @@ export const trasladosDe = (
     const anterior = ordenados[i - 1];
     const siguiente = ordenados[i];
     const hueco = siguiente.f.inicio - anterior.f.fin;
-    const requerido = minutosTraslado(
-      anterior.t.zonalDestino ?? anterior.t.zonalOrigen,
-      siguiente.t.zonalOrigen,
-      tabla,
-    );
+    const mismoOperativo =
+      anterior.t.operativoId !== null && anterior.t.operativoId === siguiente.t.operativoId;
+    const requerido = mismoOperativo
+      ? null
+      : minutosTraslado(
+          anterior.t.zonalDestino ?? anterior.t.zonalOrigen,
+          siguiente.t.zonalOrigen,
+          tabla,
+        );
     segmentos.push({
       desde: anterior.f.fin,
       hasta: Math.max(siguiente.f.inicio, anterior.f.fin),
@@ -322,5 +331,104 @@ export const anchoDeLinea = (anchoContenedor: number, eje: EjeLinea): AnchoDeLin
     anchoPista,
     columnas: `${COLUMNA_NOMBRE_PX}px ${anchoPista}px`,
     conScroll: COLUMNA_NOMBRE_PX + SEPARACION_PX + anchoPista > anchoContenedor,
+  };
+};
+
+/**
+ * UNA UNIDAD COMPARTIDA ES UN VIAJE (2026-10-19, compartir unidad). Los tramos que viajan en la
+ * unidad de otro (`compartidoConTramoId`) se funden en su anfitrión cuando los dos están en la
+ * misma fila: el anfitrión lleva sus identificadores en `invitados` y el invitado no se pinta
+ * aparte, igual que el servidor los cuenta como un solo intervalo (sin «no llega» entre ellos). Un
+ * invitado cuyo anfitrión no está en la fila se deja como está, con su `compartidoCon`.
+ */
+export const fundirCompartidos = <
+  T extends {
+    id: number;
+    identificador: string | null;
+    compartidoConTramoId: number | null;
+    tipo?: string;
+    horaInicio?: string;
+    horaFin?: string;
+  },
+>(
+  tramos: readonly T[],
+  inicioJornada?: string,
+): (T & { invitados?: string[]; marcas?: MarcaDeUnidad[] })[] => {
+  const ids = new Set(tramos.map((t) => t.id));
+  const grupoPorAnfitrion = new Map<number, T[]>();
+  for (const tramo of tramos) {
+    const anfitrion = tramo.compartidoConTramoId;
+    if (anfitrion === null || !ids.has(anfitrion)) continue;
+    grupoPorAnfitrion.set(anfitrion, [...(grupoPorAnfitrion.get(anfitrion) ?? []), tramo]);
+  }
+  return tramos
+    .filter((t) => t.compartidoConTramoId === null || !ids.has(t.compartidoConTramoId))
+    .map((t) => {
+      const grupo = grupoPorAnfitrion.get(t.id);
+      if (!grupo) return t;
+      const fundido = {
+        ...t,
+        invitados: grupo.flatMap((g) => (g.identificador ? [g.identificador] : [])),
+      };
+      return inicioJornada === undefined ? fundido : abarcarUnidad(fundido, grupo, inicioJornada);
+    });
+};
+
+/** Un traslado que la unidad hace dentro de su barra de todo el día. */
+export interface MarcaDeUnidad {
+  identificador: string | null;
+  tipo: string;
+  horaInicio: string;
+  horaFin: string;
+}
+
+/**
+ * «COMPLETO» COMPARTE UNIDAD (2026-10-20): si un tramo del grupo se sale del anfitrión (la unidad
+ * que acompaña un «completo» todo el día y además deja y retira a otros), la barra es la del grupo
+ * entero —del primer inicio al último fin, como `agendaPorUnidad` del servidor— y los traslados
+ * quedan marcados dentro de ella. Sin un tramo que se salga, la barra es la de siempre.
+ */
+const abarcarUnidad = <T extends { tipo?: string; horaInicio?: string; horaFin?: string; identificador: string | null }>(
+  anfitrion: T,
+  grupo: readonly T[],
+  inicioJornada: string,
+): T & { marcas?: MarcaDeUnidad[] } => {
+  const todos = [anfitrion, ...grupo];
+  if (todos.some((t) => t.horaInicio === undefined || t.horaFin === undefined)) return anfitrion;
+  const franjas = todos.map((t) => ({
+    tramo: t,
+    ...franjaEnLinea(t.horaInicio ?? "", t.horaFin ?? "", inicioJornada),
+  }));
+  const inicio = Math.min(...franjas.map((f) => f.inicio));
+  const fin = Math.max(...franjas.map((f) => f.fin));
+  const propia = franjas[0];
+  if (inicio === propia.inicio && fin === propia.fin) return anfitrion;
+  const marcas = franjas
+    .filter((f) => f.tramo.tipo !== "COMPLETO")
+    .map((f) => ({
+      identificador: f.tramo.identificador,
+      tipo: f.tramo.tipo ?? "",
+      horaInicio: f.tramo.horaInicio ?? "",
+      horaFin: f.tramo.horaFin ?? "",
+    }));
+  const completo = franjas.find((f) => f.tramo.tipo === "COMPLETO")?.tramo;
+  return {
+    // La barra es la del «completo» —la unidad que acompaña ese operativo todo el día—: su rótulo,
+    // y al pulsarla se abre ese operativo.
+    ...(completo ?? anfitrion),
+    ...(completo
+      ? {
+          invitados: [
+            ...new Set(
+              todos
+                .filter((t) => t !== completo && t.identificador)
+                .map((t) => t.identificador ?? ""),
+            ),
+          ],
+        }
+      : {}),
+    horaInicio: horaDeMinuto(inicio, inicioJornada).replace("H", ":"),
+    horaFin: horaDeMinuto(fin, inicioJornada).replace("H", ":"),
+    marcas,
   };
 };

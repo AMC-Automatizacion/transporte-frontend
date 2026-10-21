@@ -16,7 +16,12 @@
 
 import type { FC } from "react";
 
-type OpcionSegmentada = { valor: string; nombre: string };
+/**
+ * `motivoDeshabilitado` (2026-10-19, compartir unidad): la opción se MUESTRA apagada con su motivo
+ * en el `title` y no se puede elegir (`aria-disabled`, regla 17: nunca `disabled`, que pierde el
+ * motivo). Sin él, la opción se comporta como siempre.
+ */
+type OpcionSegmentada = { valor: string; nombre: string; motivoDeshabilitado?: string | null };
 
 type SelectorSegmentadoProps = {
   id: string;
@@ -74,6 +79,7 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
       >
         {opciones.map((opcion) => {
           const activa = valor === opcion.valor;
+          const apagada = Boolean(opcion.motivoDeshabilitado);
           return (
             <button
               key={opcion.valor}
@@ -81,11 +87,15 @@ const SelectorSegmentado: FC<SelectorSegmentadoProps> = ({
               aria-pressed={activa}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? idError : undefined}
-              onClick={() => onCambiar(opcion.valor)}
+              aria-disabled={apagada || undefined}
+              title={opcion.motivoDeshabilitado ?? undefined}
+              onClick={() => {
+                if (!apagada) onCambiar(opcion.valor);
+              }}
               // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
               className={`join-item btn btn-sm border-0 shadow-none ${
                 activa ? "btn-primary" : "btn-ghost hover:bg-base-200"
-              }`}
+              }${apagada ? " cursor-not-allowed text-app-disabled" : ""}`}
             >
               {opcion.nombre}
             </button>

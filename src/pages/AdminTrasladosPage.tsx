@@ -21,6 +21,12 @@
  * de «zonales sin sector», que queda solo para las que de verdad tienen el dato pendiente.
  *
  * ESCALA DE COLOR FIJA: ≤ 30 min corto, 31–60 medio, > 60 largo (`utils/traslados.util.ts`).
+ *
+ * AVISO DE IMPACTO ANTES DE GUARDAR (2026-10-20). «Guardar cambios» pregunta primero al servidor
+ * (`verificar-impacto`) qué asignaciones ya hechas, desde hoy, dejarían de llegar con los pares
+ * tocados. Sin ninguna, guarda; con alguna, `MensajeModal` advertencia con la lista y [Guardar
+ * igual]: guardar no retira nada, se reasigna en «Planificar el día». Si la verificación falla, no
+ * bloquea. Con algo sin guardar, salir de la pantalla pregunta (`useAvisoAlSalir`).
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -30,8 +36,11 @@ import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import Insignia from "../components/common/Insignia.tsx";
+import MensajeModal from "../components/common/MensajeModal.tsx";
+import { useAvisoAlSalir } from "../hooks/useAvisoAlSalir.ts";
 import {
   TrasladosService,
+  type ImpactoTraslados,
   type MatrizTraslados,
   type ParTraslado,
   type ZonalTraslado,
@@ -43,9 +52,15 @@ import {
   CLASE_RANGO_TRASLADO,
   LIMITE_CORTO_MIN,
   LIMITE_MEDIO_MIN,
+  NOMBRE_RANGO_TRASLADO,
   rangoTraslado,
   textoCobertura,
+  textoParAfectado,
+  textoRangoImpacto,
 } from "../utils/traslados.util.ts";
+
+/** Cuántas asignaciones afectadas se listan en el aviso; el resto, «y N más». */
+const MAX_AFECTADAS_EN_AVISO = 10;
 
 const SECTOR: Record<string, string> = {
   NORTE: "Norte",
@@ -73,6 +88,14 @@ const AdminTrasladosPage = () => {
   /** Lo tecleado y aún no guardado, por par «origen-destino». */
   const [borrador, setBorrador] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<AvisoTexto | null>(null);
+  /**
+   * Lo que espera confirmación antes de guardar: los pares y su impacto (`null` = no se pudo
+   * verificar). Mientras no haya nada, se guarda directo.
+   */
+  const [porConfirmar, setPorConfirmar] = useState<{
+    pares: ParTraslado[];
+    impacto: ImpactoTraslados | null;
+  } | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -109,6 +132,8 @@ const AdminTrasladosPage = () => {
     [borrador, guardados],
   );
   const invalidos = cambiados.filter(([, texto]) => !esValido(texto)).length;
+  // Lo tecleado y no guardado se pierde al salir: se avisa antes (como en Parámetros).
+  useAvisoAlSalir(cambiados.length > 0);
 
   /** Lo que la regla general daría para un par (sugerencia de la celda vacía). */
   const reglaPara = (origen: ZonalTraslado, destino: ZonalTraslado): number | null => {
@@ -142,6 +167,20 @@ const AdminTrasladosPage = () => {
       return siguiente;
     });
 
+  /** Guarda de verdad. Lanza si el servidor rechaza: quien la llama decide dónde se dice. */
+  const aplicar = async (pares: ParTraslado[]) => {
+    const { guardados: cuantos } = await TrasladosService.guardar(pares);
+    setBorrador({});
+    setPorConfirmar(null);
+    toast.exito(cuantos === 1 ? "Se guardó 1 traslado" : `Se guardaron ${cuantos} traslados`);
+    await cargar();
+  };
+
+  /**
+   * «Guardar cambios» (2026-10-20): primero pregunta al servidor qué asignaciones ya hechas, desde
+   * hoy, dejarían de llegar con estos pares. Sin ninguna, guarda; con alguna, lo dice y pide
+   * confirmar. Si la verificación falla, no bloquea: avisa que no se pudo medir y deja guardar.
+   */
   const guardar = async () => {
     if (cambiados.length === 0 || invalidos > 0) return;
     const pares: ParTraslado[] = cambiados.map(([par, texto]) => {
@@ -155,10 +194,17 @@ const AdminTrasladosPage = () => {
 
     setGuardando(true);
     try {
-      const { guardados: cuantos } = await TrasladosService.guardar(pares);
-      setBorrador({});
-      toast.exito(cuantos === 1 ? "Se guardó 1 traslado" : `Se guardaron ${cuantos} traslados`);
-      await cargar();
+      let impacto: ImpactoTraslados | null;
+      try {
+        impacto = await TrasladosService.verificarImpacto(pares);
+      } catch {
+        impacto = null;
+      }
+      if (impacto === null || impacto.afectadas > 0) {
+        setPorConfirmar({ pares, impacto });
+        return;
+      }
+      await aplicar(pares);
     } catch (fallo: unknown) {
       // Regla 7: el mensaje del servidor, tal cual. Lo tecleado se conserva.
       void mensaje.errorDe(fallo, { titulo: "No se pudieron guardar los traslados" });
@@ -166,6 +212,14 @@ const AdminTrasladosPage = () => {
       setGuardando(false);
     }
   };
+
+  /** El último día con una asignación afectada, para el rango del aviso. */
+  const ultimoDiaAfectado = porConfirmar?.impacto
+    ? porConfirmar.impacto.nuevasNoLlega.reduce(
+        (ultimo, par) => (par.fecha > ultimo ? par.fecha : ultimo),
+        porConfirmar.impacto.desde,
+      )
+    : null;
 
   // DMQ (todo el distrito) no tiene traslados propios: fuera de la matriz.
   const zonales = (matriz?.zonales ?? []).filter((zonal) => !zonal.esTodoElDistrito);
@@ -287,14 +341,14 @@ const AdminTrasladosPage = () => {
               </label>
               {/* Leyenda del color (regla 6): el borde nunca es la única señal. */}
               <span className="flex flex-wrap items-center gap-2" aria-label="Leyenda">
-                <span className="rounded-md border border-success px-2">
-                  Corto (≤ {LIMITE_CORTO_MIN} min)
+                <span className={`rounded-md border px-2 ${CLASE_RANGO_TRASLADO.corto}`}>
+                  {NOMBRE_RANGO_TRASLADO.corto} (≤ {LIMITE_CORTO_MIN} min)
                 </span>
-                <span className="rounded-md border border-base-300 px-2">
-                  Medio ({LIMITE_CORTO_MIN + 1}–{LIMITE_MEDIO_MIN} min)
+                <span className={`rounded-md border px-2 ${CLASE_RANGO_TRASLADO.medio}`}>
+                  {NOMBRE_RANGO_TRASLADO.medio} ({LIMITE_CORTO_MIN + 1}–{LIMITE_MEDIO_MIN} min)
                 </span>
-                <span className="rounded-md border border-error px-2">
-                  Largo (&gt; {LIMITE_MEDIO_MIN} min)
+                <span className={`rounded-md border px-2 ${CLASE_RANGO_TRASLADO.largo}`}>
+                  {NOMBRE_RANGO_TRASLADO.largo} (&gt; {LIMITE_MEDIO_MIN} min)
                 </span>
                 <span className="rounded-md bg-primary/10 px-2 font-semibold">Propio</span>
                 <span className="text-app-muted">Gris = regla general</span>
@@ -434,6 +488,62 @@ const AdminTrasladosPage = () => {
           )}
         </div>
       </PanelCatalogo>
+
+      {/* Advertencia de impacto (2026-10-20): antes de guardar, lo que dejaría de llegar. */}
+      <MensajeModal
+        abierto={porConfirmar !== null}
+        variante="advertencia"
+        titulo={
+          porConfirmar?.impacto
+            ? "Advertencia de impacto"
+            : "No se pudo verificar el impacto"
+        }
+        mensaje={
+          porConfirmar &&
+          (porConfirmar.impacto ? (
+            <div className="flex flex-col gap-2">
+              <p>
+                Aumentar el tiempo de traslado en estos pares afectará la viabilidad de{" "}
+                <strong>
+                  {porConfirmar.impacto.afectadas === 1
+                    ? "1 asignación existente"
+                    : `${porConfirmar.impacto.afectadas} asignaciones existentes`}
+                </strong>{" "}
+                {textoRangoImpacto(
+                  porConfirmar.impacto.desde,
+                  ultimoDiaAfectado ?? porConfirmar.impacto.desde,
+                )}
+                . No se retiran: reasígnelas en «Planificar el día». ¿Desea continuar y guardar
+                los cambios?
+              </p>
+              <ul className="list-disc pl-5 text-sm">
+                {porConfirmar.impacto.nuevasNoLlega
+                  .slice(0, MAX_AFECTADAS_EN_AVISO)
+                  .map((par) => (
+                    <li key={`${par.fecha}-${par.conductor}-${par.desde}-${par.hacia}`}>
+                      {textoParAfectado(par)}
+                    </li>
+                  ))}
+              </ul>
+              {porConfirmar.impacto.nuevasNoLlega.length > MAX_AFECTADAS_EN_AVISO && (
+                <p className="text-sm text-app-muted">
+                  y {porConfirmar.impacto.nuevasNoLlega.length - MAX_AFECTADAS_EN_AVISO} más.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p>
+              No se pudo comprobar si el cambio deja sin llegar alguna asignación ya hecha. Puede
+              guardar igual y revisar los avisos en «Planificar el día».
+            </p>
+          ))
+        }
+        textoPrincipal="Guardar igual"
+        textoSecundario="Cancelar"
+        tituloError="No se pudieron guardar los traslados"
+        onPrincipal={() => (porConfirmar ? aplicar(porConfirmar.pares) : undefined)}
+        onSecundario={() => setPorConfirmar(null)}
+      />
     </section>
   );
 };

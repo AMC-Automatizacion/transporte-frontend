@@ -242,3 +242,57 @@ describe("cambiar horario o zonal con transporte asignado pide confirmación (20
     expect(guardar).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+  COMPARTIR UNIDAD (2026-10-19, a pedido del usuario): la intención de quien registró —«Comparte con X»
+  o «Vehículo exclusivo»— va en la columna Observaciones, junto a las notas, y no en Transporte.
+*/
+describe("«Operativos de este formulario» · la intención de compartir va en Observaciones", () => {
+  const celdaDeColumna = (fila: HTMLElement, titulo: string): HTMLElement => {
+    const encabezados = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim() ?? "");
+    const indice = encabezados.findIndex((texto) => texto.startsWith(titulo));
+    return within(fila).getAllByRole("cell")[indice];
+  };
+
+  it("«Comparte con X» sale en Observaciones, con las notas, y no en Transporte", () => {
+    render(
+      <TablaOperativos
+        operativos={[
+          operativo({
+            tipoTransporte: "SOLO_INICIO",
+            compartirCon: { id: 56, identificador: "OCPMO-001-20-OCT-2026" },
+            observaciones: [
+              { texto: "Llevar chalecos", creadoPorRol: "DMIP_INSPECCIONES", creadoEn: "2026-07-31T12:00:00.000Z" },
+            ],
+          } as Partial<Operativo>),
+        ]}
+      />,
+    );
+
+    const fila = screen.getByText("IG-002-31-JUL-2026").closest("tr") as HTMLElement;
+    const observaciones = celdaDeColumna(fila, "Observaciones");
+    // Desde el 2026-10-19 es su propia tarjeta (`NotasObservacion`), con el identificador en mono.
+    const compartida = observaciones.querySelector(".app-nota-compartida") as HTMLElement;
+    expect(compartida).toHaveTextContent("Comparte con OCPMO-001-20-OCT-2026");
+    expect(within(observaciones).getByText("Llevar chalecos")).toBeInTheDocument();
+    expect(within(celdaDeColumna(fila, "Transporte")).queryByText(/Comparte con/)).not.toBeInTheDocument();
+  });
+
+  it("«Vehículo exclusivo» también va en Observaciones, con la justificación en el title", () => {
+    render(
+      <TablaOperativos
+        operativos={[
+          operativo({
+            tipoTransporte: "COMPLETO",
+            esMacrooperativo: true,
+            justificacionExclusivo: "Traslado de equipo pesado",
+          } as Partial<Operativo>),
+        ]}
+      />,
+    );
+
+    const fila = screen.getByText("IG-002-31-JUL-2026").closest("tr") as HTMLElement;
+    const insignia = within(celdaDeColumna(fila, "Observaciones")).getByText("Vehículo exclusivo");
+    expect(insignia.closest("[title]")).toHaveAttribute("title", "Traslado de equipo pesado");
+  });
+});

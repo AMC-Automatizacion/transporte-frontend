@@ -32,6 +32,7 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
 import type { Operativo } from "../interfaces/Operativo.ts";
 import { nombreDePersona, type PersonaElegible } from "../interfaces/Personal.ts";
 import { OperativoService } from "../services/operativo.service.ts";
+import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { avisoDeFallo, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { turnoDePrimera } from "../utils/personal.util.ts";
 import {
@@ -161,7 +162,10 @@ export const useAdicionalOperativo = ({ ventanaAbierta, alRegistrar }: Opciones)
           institucionesIds: valores.institucionesIds,
           // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
           tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
-          esMacrooperativo: valores.esMacrooperativo ?? false,
+          esMacrooperativo: macroSegunTipo(
+              valores.tipoTransporte ?? "COMPLETO",
+              valores.esMacrooperativo,
+            ),
           // Cada persona con su horario, OBLIGATORIO (RN-66): el servidor toma la ventana del
           // adicional de las de su gente.
           personal: personal.map((persona) => ({

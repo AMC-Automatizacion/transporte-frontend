@@ -21,6 +21,8 @@
  * `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
  */
 
+import type { EstadoDisponibilidad, MomentoAusencia } from "./Personal.ts";
+
 /** Cuerpo de `POST /administracion/conductores`. */
 export interface CrearConductor {
   cedula: string;
@@ -102,6 +104,11 @@ export interface ImpactoBaja {
   primeraAsignacion: AsignacionVigente | null;
   /** Conductores activos que quedarían sin vehículo habitual. Vacío para un conductor. */
   conductoresHabituales: ConductorNombrado[];
+  /**
+   * Lo que impide la baja (2026-10-20, D2), con el MISMO texto que daría el 409; `null` si se
+   * puede. La pantalla ya no lo usa para bloquear: confirma y deja decidir al servidor.
+   */
+  motivo?: string | null;
 }
 
 /** Lo que devuelven `POST`/`PATCH` de conductores: solo dos campos. La pantalla relee. */
@@ -123,6 +130,8 @@ export interface ResumenFlota {
      */
     sinFechas: number;
     sinConductorHabitual: number;
+    /** Activos con una cita de taller que los cubre hoy y no está LISTO (2026-10-20). */
+    enTallerHoy?: number;
   };
   conductores: { activos: number; deBaja: number; incompletos: number };
   garajes: { vigentes: number; deBaja: number };
@@ -142,4 +151,93 @@ export interface CrearUbicacion {
 export interface ActualizarUbicacion {
   nombre?: string;
   zonalId?: number | null;
+}
+
+// ─────────────── Ausencias de los conductores (2026-10-16) ───────────────
+// Contrato: transporte-backend/docs/CONTRATO-ausencias-conductor.md. Misma forma que las del
+// personal (`Disponibilidad`), con `conductorId` en lugar de `funcionarioId`.
+
+/** Un periodo de ausencia de un conductor, con su motivo (`GET /administracion/conductores/:id/ausencias`). */
+export interface AusenciaConductor {
+  id: number;
+  conductorId: number;
+  estado: EstadoDisponibilidad;
+  desde: string;
+  hasta: string;
+  /** Puede describir una condición de salud: solo se ve en el cajón de ausencias. */
+  motivo: string | null;
+  registradoPor: number;
+  momento: MomentoAusencia;
+}
+
+/**
+ * `GET /administracion/conductores/ausencias?desde=`: las EN CURSO y PRÓXIMAS de toda la flota, en
+ * UNA consulta y sin motivo. Alimenta el distintivo de la columna «Estado».
+ */
+export interface AusenciaDeLaFlota {
+  id: number;
+  conductorId: number;
+  estado: EstadoDisponibilidad;
+  desde: string;
+  hasta: string;
+  momento: MomentoAusencia;
+}
+
+/** Un tramo ya asignado al conductor dentro del rango de la ausencia: la ausencia no lo retira. */
+export interface TramoAfectado {
+  operativoId: number;
+  identificador: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+}
+
+/** Respuesta del `POST`: la ausencia registrada y los tramos que quedan por reasignar (A5). */
+export interface AusenciaConductorRegistrada extends AusenciaConductor {
+  tramosAfectados: TramoAfectado[];
+}
+
+// ─────────────── Mantenimiento en la pestaña Vehículos (2026-10-20) ───────────────
+// Contrato: transporte-backend/docs/CONTRATO-flota-y-garajes.md §9.
+
+export type EstadoParada = "PROGRAMADO" | "EN_TALLER" | "LISTO";
+
+/** Una parada que toca la semana elegida. Fechas AAAA-MM-DD (regla 12). */
+export interface ParadaDeLaSemana {
+  id: number;
+  desde: string;
+  hasta: string;
+  motivo: string | null;
+  estado: EstadoParada;
+  taller: string | null;
+  hora: string | null;
+}
+
+export type Disponibilidad = "DISPONIBLE" | "EN_TALLER" | "DE_BAJA";
+
+/** Un vehículo en `GET /administracion/flota/vehiculos/disponibilidad?fecha=`. */
+export interface DisponibilidadDeVehiculo {
+  vehiculoId: number;
+  placa: string;
+  activo: boolean;
+  disponibilidad: Disponibilidad;
+  /** La parada que lo tiene en el taller en la fecha; `null` si no. LISTO ya no cuenta. */
+  enTaller: { hasta: string; motivo: string | null } | null;
+  paradas: ParadaDeLaSemana[];
+}
+
+export interface DisponibilidadFlota {
+  fecha: string;
+  /** `fecha` + 6. */
+  hasta: string;
+  vehiculos: DisponibilidadDeVehiculo[];
+}
+
+/** Un traslado ya asignado a la placa en el rango de la parada: el aviso antes de guardar (D4). */
+export interface TramoAfectadoPorParada {
+  operativoId: number;
+  identificador: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
 }

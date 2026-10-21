@@ -8,62 +8,35 @@
  * Fecha: 2026-08-06
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * REDISEÑO DEL 2026-10-08 · MODAL CENTRADO DE CABECERA BLANCA.
+ * DESDE EL 2026-10-16 ES UN ENVOLTORIO de `ausencias/PanelAusenciasBase.tsx`, el cajón que
+ * comparte con las ausencias de los conductores de «Flota y garajes». Le pasa lo propio de una
+ * persona del maestro —nombre y cédula, las situaciones de ausencia y el aviso de los operativos
+ * que YA tiene en el rango— y el comportamiento es el mismo de antes.
  *
- *   · Cabecera: icono, «Ausencias», «NOMBRE · cédula» y ✕ (como «Editar ventana de carga»).
- *   · «Registrar ausencia» en una caja gris: Situación, Desde y Hasta en tres columnas y el Motivo
- *     a todo el ancho. Debajo, un MENSAJE EN VIVO: «N días · del dd/mm/aaaa al dd/mm/aaaa», o el
- *     error de rango, o el de solape con una ausencia ya registrada, o —tras intentar sin fechas—
- *     «Indique desde y hasta». Lo calcula `diagnosticarRango` (espejo; el servidor vuelve a
- *     comprobar y responde 409 `AUSENCIA_SOLAPADA`).
- *   · Con un rango válido se consultan los operativos que la persona YA TIENE en esas fechas y se
- *     avisa en ámbar. La ausencia NO los retira y no se notifica a nadie: el texto lo dice.
- *   · «Registrar ausencia» se ve apagado hasta que el rango es válido, pero recibe el clic
- *     (`aria-disabled`): así puede decir qué falta.
- *   · «Registradas (N)» con su estado —En curso / Próxima / Pasada— y «Quitar» con confirmación en
- *     la propia fila; las pasadas no se quitan (el servidor responde 409 `AUSENCIA_PASADA`).
- *
- * FECHAS COMO TEXTO `AAAA-MM-DD` (regla 12); en pantalla, dd/mm/aaaa.
+ * Rediseño del 2026-10-08: mensaje en vivo del rango, aviso en ámbar de los operativos ya
+ * asignados (la ausencia NO los retira y no se notifica a nadie: el texto lo dice) y «Registradas
+ * (N)» con En curso / Próxima / Pasada. Cajón estándar desde el 2026-10-15.
  * ═══════════════════════════════════════════════════════════════════════════════
- *
- * CAJÓN ESTÁNDAR (2026-10-15). El modal centrado pasa a `DrawerLateral` `lg` en modo LECTURA:
- * cada ausencia se registra o se quita al instante, así que el pie es solo [Cerrar]. «Registrar
- * ausencia» y «Registradas (N)» son dos `SeccionDrawer`. Con algo escrito en el formulario sin
- * registrar, cerrar pregunta «¿Descartar cambios?».
  */
 
-import { useEffect, useMemo, useState, type FC } from "react";
+import { useCallback, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import PanelAusenciasBase, {
+  type ValoresAusencia,
+} from "../ausencias/PanelAusenciasBase.tsx";
 import type {
   Disponibilidad,
-  EstadoDisponibilidad,
   Funcionario,
   OperativoDeLaPersona,
 } from "../../interfaces/Personal.ts";
 import { PersonalService } from "../../services/personal.service.ts";
 import {
-  NOMBRE_ESTADO_DISPONIBILIDAD,
   SITUACIONES_DE_AUSENCIA,
   nombreCompleto,
 } from "../../utils/personal.util.ts";
-import {
-  NOMBRE_MOMENTO,
-  VARIANTE_MOMENTO,
-  diagnosticarRango,
-  estadoDeAusencia,
-  fechaLarga,
-} from "../../utils/ausencias.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import { fechaLarga } from "../../utils/ausencias.util.ts";
 
-export type ValoresAusencia = {
-  estado: EstadoDisponibilidad;
-  desde: string;
-  hasta: string;
-  motivo: string;
-};
+export type { ValoresAusencia };
 
 type PanelAusenciasProps = {
   funcionario: Funcionario;
@@ -79,13 +52,6 @@ type PanelAusenciasProps = {
   onCerrar: () => void;
 };
 
-const VACIO: ValoresAusencia = {
-  estado: "VACACIONES",
-  desde: "",
-  hasta: "",
-  motivo: "",
-};
-
 /** El aviso de operativos ya asignados, con el texto acordado. */
 const textoOperativos = (operativos: OperativoDeLaPersona[]): string =>
   operativos.length === 1
@@ -94,341 +60,25 @@ const textoOperativos = (operativos: OperativoDeLaPersona[]): string =>
         .map((op) => `el ${fechaLarga(op.fecha)} (${op.identificador})`)
         .join(", ")}. La ausencia no los retira: avise al responsable para reemplazarlos.`;
 
-const PanelAusencias: FC<PanelAusenciasProps> = ({
-  funcionario,
-  ausencias,
-  cargando,
-  guardando,
-  hoy,
-  aviso,
-  onRegistrar,
-  onRetirar,
-  onCerrar,
-}) => {
-  const [valores, setValores] = useState<ValoresAusencia>(VACIO);
-  const [intento, setIntento] = useState(false);
-  const [porQuitar, setPorQuitar] = useState<number | null>(null);
-  const [operativos, setOperativos] = useState<OperativoDeLaPersona[]>([]);
-
-  const diagnostico = useMemo(
-    () => diagnosticarRango(valores, ausencias),
-    [valores, ausencias],
+const PanelAusencias: FC<PanelAusenciasProps> = ({ funcionario, ...resto }) => {
+  // Los operativos que la persona YA TIENE en el rango, para avisar antes de registrar.
+  const consultarImpacto = useCallback(
+    async (desde: string, hasta: string): Promise<string | null> => {
+      const lista = await PersonalService.operativosDe(funcionario.id, desde, hasta);
+      return lista.length > 0 ? textoOperativos(lista) : null;
+    },
+    [funcionario.id],
   );
-  const valido = diagnostico.tipo === "valido";
-
-  // Operativos ya asignados en el rango: solo con un rango válido, y se descarta la respuesta
-  // de un rango que ya cambió.
-  useEffect(() => {
-    if (!valido) return undefined;
-    let vigente = true;
-    PersonalService.operativosDe(funcionario.id, valores.desde, valores.hasta)
-      .then((lista) => {
-        if (vigente) setOperativos(lista);
-      })
-      .catch(() => {
-        // No poder preguntarlo no impide registrar: el aviso es una ayuda.
-        if (vigente) setOperativos([]);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [valido, funcionario.id, valores.desde, valores.hasta]);
-
-  const cambiar = (campo: keyof ValoresAusencia, valor: string) => {
-    setValores((actuales) => ({ ...actuales, [campo]: valor }));
-    if (campo === "desde" || campo === "hasta") setOperativos([]);
-  };
-
-  const registrar = async () => {
-    setIntento(true);
-    if (!valido || guardando) return;
-    const ok = await onRegistrar(valores);
-    if (ok) {
-      setValores(VACIO);
-      setIntento(false);
-      setOperativos([]);
-    }
-  };
-
-  /** El mensaje en vivo bajo el formulario. */
-  const mensajeEnVivo = (() => {
-    switch (diagnostico.tipo) {
-      case "incompleto":
-        return intento ? (
-          <span className="text-error">Indique desde y hasta.</span>
-        ) : (
-          <span className="text-app-muted">Ambas fechas se incluyen.</span>
-        );
-      case "invertido":
-        return (
-          <span className="text-error">
-            «Hasta» no puede ser anterior a «Desde».
-          </span>
-        );
-      case "solapado":
-        return (
-          <span className="text-error">
-            Se cruza con una ausencia ya registrada (del{" "}
-            {fechaLarga(diagnostico.con.desde)} al{" "}
-            {fechaLarga(diagnostico.con.hasta)}).
-          </span>
-        );
-      case "valido":
-        return (
-          <span className="text-app-strong">
-            {diagnostico.dias === 1 ? "1 día" : `${diagnostico.dias} días`} · del{" "}
-            {fechaLarga(valores.desde)} al {fechaLarga(valores.hasta)}
-          </span>
-        );
-    }
-  })();
-
-  /** Hay algo escrito sin registrar: cerrar pregunta antes. */
-  const sucio =
-    valores.desde !== "" ||
-    valores.hasta !== "" ||
-    valores.motivo.trim() !== "" ||
-    valores.estado !== VACIO.estado;
 
   return (
-    <DrawerLateral
-      abierto
-      ancho="lg"
-      modo="lectura"
-      titulo="Ausencias"
-      subtitulo={
-        <span className="block truncate">
-          {nombreCompleto(funcionario)} ·{" "}
-          <span className="font-mono">{funcionario.cedula}</span>
-        </span>
-      }
-      /* Mientras se guarda no cierra nada: no se interrumpe la escritura. */
-      guardando={guardando}
-      sucio={sucio}
-      mensajeDescarte="La ausencia que escribió y no registró se perderá."
-      onCerrar={onCerrar}
-      errorServidor={aviso}
-    >
-      <SeccionDrawer titulo="Registrar ausencia" rejilla={false}>
-        <form
-          className="flex flex-col gap-3"
-          noValidate
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            void registrar();
-          }}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="form-control w-full">
-              <span className="label-text mb-1">
-                Situación
-                <span
-                  className="text-error ml-1"
-                  aria-hidden="true"
-                >
-                  *
-                </span>
-              </span>
-              <select
-                className="select select-bordered w-full"
-                aria-required
-                value={valores.estado}
-                onChange={(evento) => cambiar("estado", evento.target.value)}
-              >
-                {SITUACIONES_DE_AUSENCIA.map((estado) => (
-                  <option
-                    key={estado}
-                    value={estado}
-                  >
-                    {NOMBRE_ESTADO_DISPONIBILIDAD[estado]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {(["desde", "hasta"] as const).map((campo) => (
-              <label
-                key={campo}
-                className="form-control w-full"
-              >
-                <span className="label-text mb-1">
-                  {campo === "desde" ? "Desde" : "Hasta"}
-                  <span
-                    className="text-error ml-1"
-                    aria-hidden="true"
-                  >
-                    *
-                  </span>
-                </span>
-                {/*
-                  Fecha nativa con su texto `AAAA-MM-DD`. No usa `DateInput` de `FormikField`, que
-                  convierte a `Date` y en Quito (UTC−5) movería el día (regla 12).
-                */}
-                <input
-                  type="date"
-                  className="input input-bordered w-full"
-                  aria-required
-                  aria-invalid={
-                    diagnostico.tipo === "invertido" ||
-                    diagnostico.tipo === "solapado" ||
-                    (intento && diagnostico.tipo === "incompleto")
-                      ? true
-                      : undefined
-                  }
-                  value={valores[campo]}
-                  onChange={(evento) => cambiar(campo, evento.target.value)}
-                />
-              </label>
-            ))}
-          </div>
-          <label className="form-control w-full">
-            <span className="label-text mb-1">Motivo (opcional)</span>
-            <input
-              type="text"
-              className="input input-bordered w-full"
-              maxLength={220}
-              placeholder="Ej. Memorando GADDMQ-AMC-2026-0123"
-              value={valores.motivo}
-              onChange={(evento) => cambiar("motivo", evento.target.value)}
-            />
-          </label>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p
-              className="text-sm"
-              role="status"
-              aria-live="polite"
-            >
-              {mensajeEnVivo}
-            </p>
-            <Boton
-              variante="acento"
-              tamano="md"
-              type="submit"
-              cargando={guardando}
-              deshabilitado={!valido}
-              onClickApagado={() => void registrar()}
-            >
-              {guardando ? "Registrando…" : "Registrar ausencia"}
-            </Boton>
-          </div>
-
-          {valido && operativos.length > 0 && (
-            <AvisoEnLinea variante="advertencia">{textoOperativos(operativos)}</AvisoEnLinea>
-          )}
-        </form>
-      </SeccionDrawer>
-
-      <SeccionDrawer
-        titulo={`Registradas (${ausencias.length})`}
-        descripcion="Mientras esté ausente no aparecerá como disponible al asignar personal a operativos ni en la cobertura por turnos."
-        rejilla={false}
-      >
-        {cargando ? (
-          <p className="py-4 text-center text-sm text-app-muted">
-            Consultando sus ausencias…
-          </p>
-        ) : ausencias.length === 0 ? (
-          <p className="rounded-md border border-dashed border-base-300 py-4 text-center text-sm text-app-muted">
-            No tiene ausencias registradas.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table table-sm table-zebra">
-              <thead>
-                <tr className="text-xs uppercase tracking-wider">
-                  <th scope="col">Situación</th>
-                  <th scope="col">Desde</th>
-                  <th scope="col">Hasta</th>
-                  <th scope="col">Motivo</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">
-                    <span className="sr-only">Acción</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {ausencias.map((periodo) => {
-                  const momento =
-                    periodo.momento ?? estadoDeAusencia(periodo, hoy);
-                  const pasada = momento === "PASADA";
-                  return (
-                    <tr key={periodo.id}>
-                      <td className="px-3 py-1 align-top">
-                        {NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ??
-                          periodo.estado}
-                      </td>
-                      <td className="px-3 py-1 align-top whitespace-nowrap">
-                        {fechaLarga(periodo.desde)}
-                      </td>
-                      <td className="px-3 py-1 align-top whitespace-nowrap">
-                        {fechaLarga(periodo.hasta)}
-                      </td>
-                      {/* El motivo puede describir una condición de salud: no sale de aquí. */}
-                      <td className="px-3 py-1 align-top">
-                        {periodo.motivo ?? "—"}
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        <span
-                          className={`badge badge-sm whitespace-nowrap ${VARIANTE_MOMENTO[momento]}`}
-                        >
-                          {NOMBRE_MOMENTO[momento]}
-                        </span>
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {porQuitar === periodo.id ? (
-                          <div
-                            className="flex flex-wrap items-center gap-1"
-                            role="group"
-                            aria-label="Confirmar quitar la ausencia"
-                          >
-                            <span className="text-xs font-semibold">
-                              ¿Quitar?
-                            </span>
-                            <Boton
-                              variante="peligro"
-                              tamano="sm"
-                              onClick={() => {
-                                setPorQuitar(null);
-                                onRetirar(periodo.id);
-                              }}
-                              deshabilitado={guardando}
-                              autoFocus
-                            >
-                              Sí, quitar
-                            </Boton>
-                            <Boton
-                              tamano="sm"
-                              onClick={() => setPorQuitar(null)}
-                            >
-                              No
-                            </Boton>
-                          </div>
-                        ) : (
-                          <Boton
-                            variante="peligroTexto"
-                            tamano="sm"
-                            icono="eliminar"
-                            onClick={() => setPorQuitar(periodo.id)}
-                            deshabilitado={guardando}
-                            motivoDeshabilitado={
-                              pasada
-                                ? "Una ausencia que ya terminó es historial: no se quita."
-                                : null
-                            }
-                          >
-                            Quitar
-                          </Boton>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SeccionDrawer>
-    </DrawerLateral>
+    <PanelAusenciasBase
+      {...resto}
+      nombre={nombreCompleto(funcionario)}
+      identificacion={funcionario.cedula}
+      situaciones={SITUACIONES_DE_AUSENCIA}
+      descripcionRegistradas="Mientras esté ausente no aparecerá como disponible al asignar personal a operativos ni en la cobertura por turnos."
+      consultarImpacto={consultarImpacto}
+    />
   );
 };
 

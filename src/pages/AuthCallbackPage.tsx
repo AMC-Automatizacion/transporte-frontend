@@ -29,6 +29,7 @@ import Loading from "../components/common/Loading";
 import { canjearCodigo } from "../services/sesion.service";
 import { useUser } from "../hooks/useUser";
 import { urlDelPortal } from "../services/sesion.service";
+import { hayPortal } from "../config/env.ts";
 import { traducirError } from "../utils/traductorErrores.ts";
 
 /** Aviso con el marco institucional, para los dos motivos por los que no se entra. */
@@ -46,9 +47,11 @@ const NoSePudo = ({ motivo, detalle }: { motivo: string; detalle?: string }) => 
           <p className="mt-1 font-mono">{detalle}</p>
         </details>
       )}
-      <a className={`${clasesBoton("primario", "sm")} mt-4`} href={urlDelPortal()}>
-        Volver al portal institucional
-      </a>
+      {hayPortal() && (
+        <a className={`${clasesBoton("primario", "sm")} mt-4`} href={urlDelPortal()}>
+          Volver al portal institucional
+        </a>
+      )}
     </div>
   </div>
 );

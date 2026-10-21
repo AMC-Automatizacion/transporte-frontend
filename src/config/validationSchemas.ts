@@ -333,7 +333,11 @@ export const esquemaMantenimiento = Yup.object({
     message: "La hora de la cita se escribe como HH:MM.",
   }),
 
-  motivo: Yup.string().max(220, "El motivo no supera los 220 caracteres."),
+  // Obligatorio desde el 2026-10-20 (Programar mantenimiento en la pestaña Vehículos): se elige de
+  // `MOTIVOS_PARADA`. El servidor lo sigue admitiendo vacío, por las paradas de antes.
+  motivo: Yup.string()
+    .required("Elija el motivo de la parada.")
+    .max(220, "El motivo no supera los 220 caracteres."),
 });
 
 /**

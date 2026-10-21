@@ -36,6 +36,9 @@ vi.mock("../../services/flota.service.ts", () => ({
   },
 }));
 vi.mock("../../services/planificacion.service.ts", () => ({ PlanificacionService: {} }));
+vi.mock("../../services/transporte.service.ts", () => ({
+  TransporteService: { listarMantenimientos: vi.fn(() => new Promise(() => {})) },
+}));
 vi.mock("../../services/cobertura.service.ts", () => ({ CoberturaService: {} }));
 vi.mock("../../services/personal.service.ts", () => ({
   PersonalService: { operativosDe: vi.fn(() => new Promise(() => {})) },
@@ -259,14 +262,10 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
   it("Programar mantenimiento", () => {
     render(
       <DrawerMantenimiento
-        abierto
-        vehiculo={null}
-        guardando={false}
-        aviso={null}
-        vehiculos={[{ id: 3, placa: "PMA-3370", descripcion: null, utilizable: true, motivo: null }]}
+        vehiculo={{ id: 3, placa: "PMA-3370", descripcion: null, activo: true, tipo: "Camioneta", asientos: 2 }}
         desdeInicial="2026-10-15"
-        onGuardar={nada}
-        onCancelar={nada}
+        onCambio={nada}
+        onCerrar={nada}
       />,
     );
     expect(resumen()).toMatchSnapshot();

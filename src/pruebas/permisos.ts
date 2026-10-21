@@ -38,6 +38,8 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
   "transporte:desasignar": ["DAF"],
   "flota:administrar": ["ADMINISTRADOR_DAF", "DAF", "ADMINISTRADOR"],
   "flota:mantenimiento": ["ADMINISTRADOR_DAF", "DAF", "ADMINISTRADOR"],
+  // Ausencias de los conductores desde «Flota y garajes» (2026-10-16).
+  "flota:ausencias": ["ADMINISTRADOR_DAF", "DAF", "ADMINISTRADOR"],
   "flota:capacidad:ver": ["DAF", "DIRECTOR"],
   "flota:capacidad:declarar": ["DAF", "ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "matriz:ver": ["DIRECTOR"],

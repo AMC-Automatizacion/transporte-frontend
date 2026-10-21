@@ -38,17 +38,20 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect, useState, type FC } from "react";
+import { useEffect, useRef, useState, type FC } from "react";
 
 import Boton from "../../common/Boton.tsx";
 import DrawerLateral from "../../common/DrawerLateral.tsx";
+import Insignia from "../../common/Insignia.tsx";
 import MensajeModal from "../../common/MensajeModal.tsx";
 import SeccionDrawer from "../../common/SeccionDrawer.tsx";
 import type {
+  AnfitrionCompartible,
   Candidato,
   EvaluacionDeVehiculos,
   OperativoJornada,
   RespuestaCandidatos,
+  RespuestaCompartibles,
 } from "../../../interfaces/JornadaDaf.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
@@ -64,6 +67,13 @@ import {
   textoOpcionVehiculo,
 } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
+import {
+  accionCompartir,
+  detalleMismaUnidad,
+  intencionParaLaDaf,
+  textoAsientos,
+} from "../../../utils/compartirUnidad.util.ts";
+import { toast } from "../../../utils/mensaje.ts";
 
 type DrawerCandidatosProps = {
   fecha: string;
@@ -72,6 +82,11 @@ type DrawerCandidatosProps = {
   motivoBloqueo: string | null;
   /** Con «Usar conductores de libre» activa, un libre se puede activar (con motivo) y asignar. */
   usarLibres: boolean;
+  /**
+   * Compartir unidad (2026-10-19): los operativos que viajan en la unidad de ÉSTE. Quitar su
+   * asignación los deja sin conductor, y la confirmación lo dice.
+   */
+  invitados?: string[];
   onCerrar: () => void;
   /** Tras asignar, quitar o declarar: la pantalla vuelve a leer la jornada. */
   onHecho: (mensaje: string) => void;
@@ -83,6 +98,7 @@ type DrawerCandidatosProps = {
  */
 const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: string; motivo: string }> = {
   DISPONIBLE: { texto: "Disponible", distintivo: "badge-success", motivo: "text-app-strong" },
+  COMPARTE: { texto: "Misma unidad", distintivo: "app-insignia-suave", motivo: "text-app-strong" },
   FUERA_TURNO: { texto: "Fuera de turno", distintivo: "badge-warning", motivo: "text-app-strong" },
   OCUPADO: { texto: "No disponible", distintivo: "badge-ghost", motivo: "text-app-muted" },
   LIBRE_INACTIVO: { texto: "De libre", distintivo: "badge-ghost", motivo: "text-app-muted" },
@@ -94,6 +110,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   soloLectura,
   motivoBloqueo,
   usarLibres,
+  invitados = [],
   onCerrar,
   onHecho,
 }) => {
@@ -112,6 +129,27 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   const [elegidas, setElegidas] = useState<Record<number, number | null>>({});
   /** «Quitar asignación» pidió confirmar. */
   const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
+  /**
+   * COMPARTIR UNIDAD (2026-10-19): con qué operativos ya asignados puede viajar éste. Si la
+   * consulta falla, la sección no aparece y el resto del cajón funciona igual.
+   */
+  const [compartibles, setCompartibles] = useState<RespuestaCompartibles | null>(null);
+  /** Lo que avisó el servidor al quitar (invitados que quedaron sin conductor). */
+  const avisosAlQuitar = useRef<string[]>([]);
+
+  useEffect(() => {
+    let vigente = true;
+    PlanificacionService.compartibles(operativo.id)
+      .then((respuesta) => {
+        if (vigente) setCompartibles(respuesta);
+      })
+      .catch(() => {
+        // Silencioso: sin la lista no se ofrece compartir; asignar sigue disponible.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [operativo.id]);
 
   useEffect(() => {
     let vigente = true;
@@ -193,9 +231,45 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
    * terminar, `onHecho` cierra el cajón con su aviso.
    */
   const quitar = async () => {
+    avisosAlQuitar.current = [];
     for (const tramo of operativo.tramos.filter((t) => t.conductorId !== null)) {
-      await PlanificacionService.quitar(tramo.id);
+      const { aviso } = await PlanificacionService.quitar(tramo.id);
+      if (aviso) avisosAlQuitar.current.push(aviso);
     }
+  };
+
+  /** Viajar en la unidad de un operativo ya asignado: mismo conductor y misma placa (RN-40). */
+  const compartirCon = (anfitrion: AnfitrionCompartible) =>
+    void ejecutar(async () => {
+      const { compartidoCon, aviso } = await PlanificacionService.compartir(
+        operativo.id,
+        anfitrion.operativoId,
+      );
+      // «La misma unidad» (2026-10-19): si un traslado propio quedó pendiente, se dice aparte.
+      if (aviso) toast.advertencia("Falta un traslado por asignar", { texto: aviso });
+      return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${anfitrion.conductor.nombre} · ${anfitrion.vehiculo.placa}).`;
+    });
+
+  /**
+   * «Comparte unidad con X» (2026-10-21): el conductor ya lleva un traslado con el que este operativo
+   * viaja en su misma unidad. Es la misma acción de la sección «Compartir unidad».
+   */
+  const compartirDesdeCandidato = (candidato: Candidato) => {
+    const con = candidato.compartirCon;
+    if (!con) return;
+    const anfitrion = compartibles?.anfitriones.find((a) => a.operativoId === con.operativoId);
+    if (anfitrion) {
+      compartirCon(anfitrion);
+      return;
+    }
+    void ejecutar(async () => {
+      const { compartidoCon, aviso } = await PlanificacionService.compartir(
+        operativo.id,
+        con.operativoId,
+      );
+      if (aviso) toast.advertencia("Falta un traslado por asignar", { texto: aviso });
+      return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${candidato.nombre}${candidato.placa ? ` · ${candidato.placa}` : ""}).`;
+    });
   };
 
   const propiosMedios = () =>
@@ -329,6 +403,20 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         </Boton>
       );
     }
+    if (candidato.categoria === "COMPARTE" && candidato.compartirCon) {
+      return (
+        <Boton
+          variante="acento"
+          tamano="sm"
+          deshabilitado={trabajando}
+          motivoDeshabilitado={bloqueo}
+          onClick={() => compartirDesdeCandidato(candidato)}
+          aria-label={`Compartir unidad con ${candidato.compartirCon.identificador} (${candidato.nombre})`}
+        >
+          Compartir unidad
+        </Boton>
+      );
+    }
     // Quien no puede tomarlo se MUESTRA apagado y con su motivo (regla 14), no con un rótulo
     // «No disponible» que repetía en gris lo que ya dice la línea del motivo.
     if (!candidato.asignable) {
@@ -363,6 +451,8 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       abierto
       titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${operativo.identificador}`}
       subtitulo={subtitulo}
+      // Compartir unidad (2026-10-19): lo que pidió quien registró, para que la DAF lo vea.
+      ayuda={intencionParaLaDaf(operativo) ?? undefined}
       ancho="lg"
       modo="lectura"
       guardando={trabajando}
@@ -419,6 +509,69 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           }
         >
           <p className="text-sm text-app-strong">Asignado hoy a {actual.nombre}</p>
+        </SeccionDrawer>
+      )}
+
+      {!actual && compartibles && compartibles.anfitriones.length > 0 && (
+        <SeccionDrawer
+          titulo="Compartir unidad"
+          descripcion="Operativos ya asignados con los que puede viajar en la misma unidad."
+          rejilla={false}
+        >
+          <ul className="flex flex-col divide-y divide-base-300" aria-label="Compartir unidad">
+            {compartibles.anfitriones.map((anfitrion) => (
+              <li
+                key={anfitrion.operativoId}
+                className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+                data-testid={`compartible-${anfitrion.operativoId}`}
+              >
+                <div className="flex min-w-0 flex-col">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold text-app-strong">
+                      {anfitrion.identificador}
+                    </span>
+                    {anfitrion.solicitado && (
+                      <Insignia variante="suave">Solicitado por el registrante</Insignia>
+                    )}
+                  </span>
+                  <span className="text-xs text-app-muted">
+                    {[
+                      anfitrion.conductor.nombre,
+                      anfitrion.vehiculo.placa,
+                      // Los asientos de cada momento de la unidad (2026-10-21).
+                      textoAsientos(anfitrion),
+                      franja(anfitrion.horaInicio, anfitrion.horaFin),
+                    ].join(" · ")}
+                  </span>
+                  {/* «La misma unidad» (2026-10-19): qué harían juntos y si la unidad hace lo propio. */}
+                  {detalleMismaUnidad(anfitrion) && (
+                    <span
+                      className="text-xs text-app-strong"
+                      data-testid={`misma-unidad-${anfitrion.operativoId}`}
+                    >
+                      {detalleMismaUnidad(anfitrion)}
+                    </span>
+                  )}
+                  {!anfitrion.compatible && anfitrion.motivo && (
+                    <span className="text-sm text-app-muted">{anfitrion.motivo}</span>
+                  )}
+                </div>
+                <Boton
+                  variante="acento"
+                  tamano="sm"
+                  deshabilitado={trabajando}
+                  motivoDeshabilitado={
+                    bloqueo ??
+                    (anfitrion.compatible ? null : (anfitrion.motivo ?? "No pueden compartir la unidad."))
+                  }
+                  onClick={() => compartirCon(anfitrion)}
+                  aria-label={`${accionCompartir(anfitrion)} con ${anfitrion.identificador}`}
+                >
+                  {accionCompartir(anfitrion)}
+                </Boton>
+              </li>
+            ))}
+          </ul>
         </SeccionDrawer>
       )}
 
@@ -498,7 +651,11 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           abierto={confirmandoQuitar}
           variante="peligro"
           titulo={`¿Quitar la asignación de ${operativo.identificador}?`}
-          mensaje={`${actual.nombre} deja de cubrirlo y el operativo vuelve a quedar sin conductor.`}
+          mensaje={`${actual.nombre} deja de cubrirlo y el operativo vuelve a quedar sin conductor.${
+            invitados.length > 0
+              ? ` ${invitados.length === 1 ? "1 operativo que comparte esta unidad quedará" : `${invitados.length} operativos que comparten esta unidad quedarán`} sin conductor: ${invitados.join(", ")}.`
+              : ""
+          }`}
           textoSecundario="No quitar"
           textoPrincipal="Sí, quitar"
           tituloError="No se pudo quitar la asignación"
@@ -506,7 +663,11 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           onSecundario={() => setConfirmandoQuitar(false)}
           onExito={() => {
             setConfirmandoQuitar(false);
-            onHecho(`${operativo.identificador} vuelve a quedar sin conductor.`);
+            onHecho(
+              [`${operativo.identificador} vuelve a quedar sin conductor.`, ...avisosAlQuitar.current].join(
+                " ",
+              ),
+            );
           }}
         />
       )}

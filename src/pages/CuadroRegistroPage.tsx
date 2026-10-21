@@ -32,6 +32,7 @@ import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
 import FormOperativo, {
   type ExtrasDelEnvio,
 } from "../components/cuadro/FormOperativo.tsx";
+import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import Boton from "../components/common/Boton.tsx";
@@ -41,6 +42,7 @@ import RosterPatrulla, {
 } from "../components/cuadro/RosterPatrulla.tsx";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
 import {
+  camposCompartirParaEnvio,
   comoValoresDeFormulario,
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
@@ -103,6 +105,7 @@ import {
 } from "../utils/jornada.util.ts";
 import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
+import { avisarCompartirRetirado } from "../utils/compartirUnidad.util.ts";
 import {
   anotarReciente,
   avisoDeOfrecidos,
@@ -1381,7 +1384,10 @@ const CuadroRegistroPage = () => {
           institucionesIds: valores.institucionesIds,
             // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
             tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
-            esMacrooperativo: valores.esMacrooperativo ?? false,
+            esMacrooperativo: macroSegunTipo(
+              valores.tipoTransporte ?? "COMPLETO",
+              valores.esMacrooperativo,
+            ),
           // TODO O NADA, desde el 2026-08-11. El personal viaja con el operativo y el
           // servidor los guarda en una sola transacción. Antes se creaba el operativo y
           // se asignaba después, una petición por persona, capturando el rechazo de cada
@@ -1405,6 +1411,8 @@ const CuadroRegistroPage = () => {
               : undefined,
           })),
           observaciones: valores.observaciones || undefined,
+          // Compartir unidad (2026-10-19): la intención de quien registra; la ejecuta la DAF.
+          ...camposCompartirParaEnvio(valores),
         });
 
         const ultimo = operativo;
@@ -1682,6 +1690,22 @@ const CuadroRegistroPage = () => {
     accesoAlOperativo(operativo, user?.rolCodes ?? []);
 
   /**
+   * La nota «Comparte con X» (2026-10-19): abre el detalle del operativo con el que comparte. Si
+   * no está en la tabla cargada, se pide por su id; es del mismo ámbito (RN-48), así que se ve.
+   */
+  const verOperativoPorId = useCallback(
+    async (operativoId: number) => {
+      const enTabla = operativosDelFormulario.find((uno) => uno.id === operativoId);
+      try {
+        abrirConsulta(enTabla ?? (await OperativoService.obtener(operativoId)));
+      } catch (fallo) {
+        mensaje.errorDe(fallo, { titulo: "No se pudo abrir el operativo" });
+      }
+    },
+    [operativosDelFormulario, abrirConsulta],
+  );
+
+  /**
    * ═══════════════════════════════════════════════════════════════════════════════
    * EL GRUPO DE ACCIONES DE UNA FILA (2026-10-13), el mismo de Mis operativos: `AccionesOperativo`.
    *
@@ -1754,6 +1778,7 @@ const CuadroRegistroPage = () => {
       <AccionesOperativo
         identificador={operativo.identificador}
         principal={principal}
+        consulta={bloqueado}
         adicional={casilleroAdicional(operativo)}
         onVerDetalle={() => abrirConsulta(operativo)}
         eliminar={eliminarDe(operativo)}
@@ -1800,6 +1825,7 @@ const CuadroRegistroPage = () => {
       <AccionesOperativo
         identificador={operativo.identificador}
         principal={principal}
+        consulta={bloqueado}
         adicional={esCabeza ? casilleroAdicional(cabeza) : null}
         onVerDetalle={() => abrirConsulta(operativo)}
         // Quien registró la patrulla y además aporta a ella: «Agregar personal» va al menú.
@@ -1873,7 +1899,10 @@ const CuadroRegistroPage = () => {
         institucionesIds: valores.institucionesIds,
             // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
             tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
-            esMacrooperativo: valores.esMacrooperativo ?? false,
+            esMacrooperativo: macroSegunTipo(
+              valores.tipoTransporte ?? "COMPLETO",
+              valores.esMacrooperativo,
+            ),
         observacionesNuevas:
           valores.observaciones.length > 0 ? valores.observaciones : undefined,
       };
@@ -2018,10 +2047,13 @@ const CuadroRegistroPage = () => {
           OperativoService.editar(enEdicion.id, {
             version: versionVigente,
             ...generales,
+            // Compartir unidad (2026-10-19): solo lo que cambió (`editarPatrulla` no lo admite).
+            ...camposCompartirParaEnvio(valores, comoValoresDeFormulario(enEdicion)),
             ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
           }),
         );
         if (actualizado === null) return;
+        avisarCompartirRetirado(actualizado, enEdicion.compartirCon?.identificador);
 
         empalmarEnLaLista(actualizado);
         // Como Mis operativos (2026-10-08): aviso breve y la fila resaltada, sin modal. Desde el
@@ -2394,6 +2426,9 @@ const CuadroRegistroPage = () => {
                   <FormOperativo
                     modo="alta"
                     refFormik={formularioRef}
+                    // Compartir unidad (2026-10-19): la jornada para buscar coincidencias.
+                    // No en la corrección de una patrulla: `editarPatrulla` no lo admite.
+                    fechaJornada={editandoPatrulla ? null : fecha || null}
                     /*
                       Subtítulo del drawer «Reparto de carga» del alta: formulario + semana del cuadro.
                     */
@@ -2519,6 +2554,7 @@ const CuadroRegistroPage = () => {
         }
         tabla={tabla}
         columnas={COLUMNAS_SESION}
+        onVerOperativo={verOperativoPorId}
         mensajeVacio={
           cargandoOperativos ? (
             "Cargando los operativos de la jornada…"

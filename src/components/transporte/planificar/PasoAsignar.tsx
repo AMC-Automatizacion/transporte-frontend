@@ -64,6 +64,14 @@ import {
   TEXTO_PRIORITARIO,
 } from "../../../utils/tipoTransporte.util.ts";
 import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
+import Insignia from "../../common/Insignia.tsx";
+import {
+  compartidoConDe,
+  estadoMismaUnidad,
+  intencionParaLaDaf,
+  invitadosDe,
+  textoAsignacionAutomatica,
+} from "../../../utils/compartirUnidad.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
 
@@ -211,7 +219,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     try {
       const antes = totales.cubiertos;
       const propuesta = await PlanificacionService.optimizar(fecha, conLibres, compartir);
-      if (propuesta.asignaciones.length === 0) {
+      // Una propuesta hecha solo de traslados que viajan en una unidad ya asignada (el «completo» que
+      // deja y retira en su punto, 2026-10-21) también se confirma.
+      if (propuesta.asignaciones.length === 0 && propuesta.compartidos.length === 0) {
         // No es un éxito: nada cambió. Información, no confirmación.
         toast.info("No hay asignaciones posibles", {
           texto: "Ningún conductor disponible puede cubrir los operativos pendientes.",
@@ -219,12 +229,10 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         await onRecargar();
         return;
       }
-      await PlanificacionService.confirmar(fecha, propuesta);
+      const resultado = await PlanificacionService.confirmar(fecha, propuesta);
       const nuevo = await onRecargar();
       const cubiertos = (nuevo?.totales.cubiertos ?? antes) - antes;
-      onAviso(
-        `${cubiertos} ${cubiertos === 1 ? "operativo asignado" : "operativos asignados"} automáticamente.`,
-      );
+      onAviso(textoAsignacionAutomatica(cubiertos, resultado.compartidos));
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudo asignar automáticamente" });
     } finally {
@@ -463,8 +471,23 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                 </div>
                 <span className="text-xs text-app-strong">{operativo.formulario}</span>
                 <span className="text-xs text-app-muted">{detalleOperativo(operativo)}</span>
-                {operativo.parcial && (
-                  <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
+                {/* Compartir unidad (2026-10-19): lo que pidió quien registró, en palabras. */}
+                {intencionParaLaDaf(operativo) && (
+                  <span className="text-xs text-app-strong" data-testid={`intencion-${operativo.id}`}>
+                    {intencionParaLaDaf(operativo)}
+                  </span>
+                )}
+                {estadoMismaUnidad(operativo) ? (
+                  <span
+                    className="text-xs text-app-strong"
+                    data-testid={`misma-unidad-${operativo.id}`}
+                  >
+                    {estadoMismaUnidad(operativo)}
+                  </span>
+                ) : (
+                  operativo.parcial && (
+                    <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
+                  )
                 )}
                 <Boton
                   variante="acento"
@@ -578,7 +601,23 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       <td className="font-mono font-semibold">{operativo.identificador}</td>
                       <td>{franja(operativo.horaInicio, operativo.horaFin)}</td>
                       <td>{operativo.zonal ?? "—"}</td>
-                      <td>{nombreTipoTransporte(operativo.tipoTransporte)}</td>
+                      <td>
+                        <span className="flex flex-col gap-0.5">
+                          <span>{nombreTipoTransporte(operativo.tipoTransporte)}</span>
+                          {compartidoConDe(operativo) ? (
+                            <Insignia variante="suave">
+                              {estadoMismaUnidad(operativo) ??
+                                `Compartido con ${compartidoConDe(operativo)}`}
+                            </Insignia>
+                          ) : (
+                            intencionParaLaDaf(operativo) && (
+                              <span className="text-xs text-app-muted">
+                                {intencionParaLaDaf(operativo)}
+                              </span>
+                            )
+                          )}
+                        </span>
+                      </td>
                       <td>
                         {operativo.conductores.length > 0 ? (
                           operativo.conductores.map((c) => c.nombre).join(", ")
@@ -612,6 +651,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           soloLectura={soloLectura}
           motivoBloqueo={motivoBloqueo}
           usarLibres={usarLibres}
+          invitados={invitadosDe(eligiendo.identificador, resumen.operativos)}
           onCerrar={cerrarCandidatos}
           onHecho={(mensaje) => {
             setEligiendo(null);

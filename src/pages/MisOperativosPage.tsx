@@ -35,6 +35,7 @@ import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import type { ExtrasDelEnvio } from "../components/cuadro/FormOperativo.tsx";
+import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import AccionesOperativo, {
   type AccionPrincipal,
@@ -47,9 +48,12 @@ import {
 import type { MiembroPatrulla } from "../components/cuadro/RosterPatrulla.tsx";
 import PanelOperativos from "../components/cuadro/PanelOperativos.tsx";
 import {
+  camposCompartirParaEnvio,
+  comoValoresDeFormulario,
   OPCION_ADICIONALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
+import { avisarCompartirRetirado } from "../utils/compartirUnidad.util.ts";
 import { useAdicionalOperativo } from "../hooks/useAdicionalOperativo.ts";
 import { useTablaOperativos } from "../hooks/useTablaOperativos.ts";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
@@ -675,7 +679,10 @@ const MisOperativosPage = () => {
         institucionesIds: valores.institucionesIds,
             // Cómo se moviliza (2026-10-06): lo elige quien registra; por defecto, completo.
             tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
-            esMacrooperativo: valores.esMacrooperativo ?? false,
+            esMacrooperativo: macroSegunTipo(
+              valores.tipoTransporte ?? "COMPLETO",
+              valores.esMacrooperativo,
+            ),
         observacionesNuevas:
           valores.observaciones.length > 0 ? valores.observaciones : undefined,
       };
@@ -818,10 +825,13 @@ const MisOperativosPage = () => {
           OperativoService.editar(editando.id, {
             version: versionVigente,
             ...generales,
+            // Compartir unidad (2026-10-19): solo lo que cambió respecto de lo guardado.
+            ...camposCompartirParaEnvio(valores, comoValoresDeFormulario(editando)),
             ...(confirmarLiberacion ? { confirmarLiberacion } : {}),
           }),
         );
         if (editado === null) return;
+        avisarCompartirRetirado(editado, editando.compartirCon?.identificador);
 
         // La nota escrita sin «Agregar» se sumó sola (2026-10-16): el aviso lo dice.
         toast.exito(`Operativo ${editando.identificador} actualizado`, {
@@ -891,6 +901,22 @@ const MisOperativosPage = () => {
     setEditando(operativo);
   }, []);
 
+  /**
+   * La nota «Comparte con X» (2026-10-19): abre el detalle del operativo con el que comparte. Si
+   * no está en la lista cargada, se pide por su id; es del mismo ámbito (RN-48), así que se ve.
+   */
+  const verOperativoPorId = useCallback(
+    async (operativoId: number) => {
+      const enLista = operativos.find((uno) => uno.id === operativoId);
+      try {
+        abrirCajon(enLista ?? (await OperativoService.obtener(operativoId)), true);
+      } catch (fallo) {
+        mensaje.errorDe(fallo, { titulo: "No se pudo abrir el operativo" });
+      }
+    },
+    [operativos, abrirCajon],
+  );
+
   /** Por qué «+ Adicional» no aplica a esta fila, o `null` si aplica. */
   const motivoSinAdicional = (operativo: Operativo): string | null => {
     if (!operativo.formulario.admiteAdicionales)
@@ -950,6 +976,7 @@ const MisOperativosPage = () => {
       <AccionesOperativo
         identificador={operativo.identificador}
         principal={principal}
+        consulta={consulta}
         adicional={casilleroAdicional(operativo)}
         onVerDetalle={() => abrirCajon(operativo, true)}
         eliminar={eliminarDe(operativo)}
@@ -994,6 +1021,7 @@ const MisOperativosPage = () => {
       <AccionesOperativo
         identificador={operativo.identificador}
         principal={principal}
+        consulta={consulta}
         adicional={esCabeza ? casilleroAdicional(cabeza) : null}
         onVerDetalle={() => abrirCajon(operativo, true)}
         // Quien registró la patrulla y además aporta a ella: «Agregar personal» va al menú.
@@ -1681,6 +1709,7 @@ const MisOperativosPage = () => {
       )}
 
       <PanelOperativos
+        onVerOperativo={verOperativoPorId}
         titulo="Operativos registrados"
         cabecera={
           <span className="badge badge-ghost badge-sm">

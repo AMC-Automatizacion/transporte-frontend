@@ -217,13 +217,14 @@ describe("P-02 · filtro Desde–Hasta", () => {
     expect(screen.getByLabelText("Hasta")).toHaveValue(VIGENTE);
     expect(screen.getByRole("button", { name: "Hoy" })).toHaveAttribute("aria-pressed", "true");
 
-    expect(await screen.findByRole("button", { name: "Editar" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Adicional/ })).not.toHaveAttribute(
+    expect(await screen.findByRole("button", { name: /^Editar\b/ })).not.toHaveAttribute(
       "aria-disabled",
     );
-    // «Eliminar» vive en el menú «⋮» (2026-10-13).
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    expect(screen.getByRole("button", { name: /Eliminar/ })).not.toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^Agregar adicional\b/ })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    // «Eliminar» vuelve a la fila, solo con icono (2026-10-19).
+    expect(screen.getByRole("button", { name: /^Eliminar\b/ })).not.toHaveAttribute(
       "aria-disabled",
     );
     expect(screen.queryByRole("columnheader", { name: "Fecha" })).not.toBeInTheDocument();
@@ -279,7 +280,7 @@ describe("P-02 · filtro Desde–Hasta", () => {
     );
   });
 
-  it("una fila de un cuadro cerrado o pasado solo ofrece «Ver» y «Eliminar» apagado con su motivo", async () => {
+  it("una fila de un cuadro cerrado o pasado solo ofrece «Ver detalle»", async () => {
     vi.mocked(OperativoService.consultar).mockResolvedValue(
       respuesta([
         // Anteayer respecto del vigente: un cuadro pasado (hoy es la víspera del vigente).
@@ -293,14 +294,13 @@ describe("P-02 · filtro Desde–Hasta", () => {
 
     render(<MisOperativosPage />);
 
-    expect(await screen.findByRole("button", { name: "Ver" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+    // Cuadro cerrado (2026-10-19): solo «Ver detalle»; lo demás se oculta.
+    expect(await screen.findByRole("button", { name: /^Ver detalle\b/ })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    expect(screen.queryByRole("button", { name: /^Editar\b/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Adicional/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Eliminar/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    const eliminar = screen.getByRole("button", { name: /Eliminar/ });
-    expect(eliminar).toHaveAttribute("aria-disabled", "true");
-    expect(eliminar).toHaveAttribute("title", "El cuadro de esa fecha ya está cerrado");
+    expect(screen.queryByRole("button", { name: /^Eliminar\b/ })).not.toBeInTheDocument();
   });
 
   it("«Hasta» anterior a «Desde» marca el campo, avisa y no consulta", async () => {

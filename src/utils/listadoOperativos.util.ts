@@ -26,6 +26,7 @@
 import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
 import { comoHorario } from "./horario.util";
 import { normalizar } from "./texto.util";
+import { notasDe, textoDeNotas } from "./notasDeTabla.util.ts";
 import { DISTINTIVO_EXCLUSIVO, nombreTipoTransporte } from "./tipoTransporte.util.ts";
 
 /**
@@ -90,8 +91,8 @@ export const COLUMNAS_SESION: ColumnaOperativo[] = [
   "transporte",
   "conductor",
   "estado",
-  // Las notas de coordinación (bitácora, 2026-09-09), unidas con « · ». Solo en P-01: P-02 no la
-  // tuvo nunca.
+  // Las notas de coordinación (bitácora, 2026-09-09): una tarjeta por nota desde el 2026-10-19
+  // (`NotasObservacion`), con la de «Comparte con X».
   "observaciones",
 ];
 
@@ -112,6 +113,9 @@ export const COLUMNAS_LISTADO: ColumnaOperativo[] = [
   "tipoControl",
   "conductor",
   "estado",
+  // Observaciones como notas (2026-10-19, plan «acciones-icono-notas»): P-02 no la tenía; ahora la
+  // lleva igual que P-01, con la nota «Comparte con X» que abre el operativo compartido.
+  "observaciones",
 ];
 
 /**
@@ -277,8 +281,9 @@ export const valorDeColumna = (
         ? `${operativo.identificador} Adicional de ${operativo.origen.identificador}`
         : operativo.identificador;
 
+    // Compacto en la celda («2 · PMO», 2026-10-19), pero se filtra por número, código O nombre.
     case "formulario":
-      return `${operativo.formulario.numero}. ${operativo.formulario.nombre}`;
+      return `${operativo.formulario.numero} · ${operativo.formulario.codigo} · ${operativo.formulario.nombre}`;
 
     /*
       SE FILTRA LO QUE SE VE (RN-66): cuando el horario baja por persona, el texto es el de
@@ -346,9 +351,10 @@ export const valorDeColumna = (
     case "estado":
       return nombreEstadoTransporte[operativo.estadoTransporte];
 
-    // Bitácora (2026-09-09): cada nota es independiente; en la tabla se leen seguidas.
+    // Bitácora (2026-09-09): cada nota es independiente. Desde el 2026-10-19 la celda las pinta
+    // como tarjetas (`NotasObservacion`) y el filtro busca en todas, incluido «Comparte con X».
     case "observaciones":
-      return operativo.observaciones.map((nota) => nota.texto).join(" · ");
+      return textoDeNotas(notasDe(operativo));
   }
 };
 
@@ -395,7 +401,7 @@ export const hayFiltrosActivos = (filtros: FiltrosListado): boolean =>
 export const tituloDelRetiro = (operativo: Operativo): string =>
   `¿Eliminar ${operativo.identificador}?`;
 export const MENSAJE_DEL_RETIRO =
-  "Se quitará del cuadro y se liberará al personal asignado.";
+  "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.";
 
 /** Una casilla del paginador numerado: una página (contada desde 1) o la elipsis. */
 export type CasillaPagina = number | "…";

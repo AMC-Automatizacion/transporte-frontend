@@ -37,7 +37,7 @@ import {
 } from "../../utils/listadoOperativos.util.ts";
 
 /** La columna de acciones: el ancho de `AccionesOperativo`, alineada a la derecha. */
-const COLUMNA_ACCIONES = { th: "w-[13.75rem] text-right", td: "text-right" };
+const COLUMNA_ACCIONES = { th: "w-[9.5rem] text-right", td: "text-right whitespace-nowrap" };
 
 type PanelOperativosProps = {
   /** El rótulo de la cabecera azul. */
@@ -63,6 +63,8 @@ type PanelOperativosProps = {
   /** Elimina el operativo. Si falla, lanza: el error se muestra en el mismo modal. */
   onConfirmarRetiro: () => Promise<void>;
   onCancelarRetiro: () => void;
+  /** Abre el detalle del operativo con el que comparte unidad (la nota «Comparte con X»). */
+  onVerOperativo?: (operativoId: number) => void;
 };
 
 const PanelOperativos: FC<PanelOperativosProps> = ({
@@ -78,7 +80,17 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
   porRetirar,
   onConfirmarRetiro,
   onCancelarRetiro,
+  onVerOperativo,
 }) => {
+  /*
+    La nota «Comparte con X» (2026-10-19, J5): si X está en esta tabla, lleva a su fila —su página,
+    centrada, con un destello—; si no (otra fecha, filtrado fuera), abre su detalle como hasta hoy.
+  */
+  const irAOperativo = (operativoId: number) => {
+    if (tabla.contiene(operativoId)) tabla.destacar(operativoId);
+    else onVerOperativo?.(operativoId);
+  };
+
   // Cuántos operativos tiene cada día en todo lo filtrado: la cabecera del día no depende de la
   // página en que caiga.
   const conteoPorFecha = agruparPorFecha
@@ -112,6 +124,8 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
             columnaAcciones={COLUMNA_ACCIONES}
             agruparPorFecha={agruparPorFecha}
             conteoPorFecha={conteoPorFecha}
+            onVerOperativo={irAOperativo}
+            destacadoId={tabla.destacadoId}
           />
 
           {tabla.coincidentes.length > 0 && (

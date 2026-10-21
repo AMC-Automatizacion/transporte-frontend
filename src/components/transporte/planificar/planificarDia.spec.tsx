@@ -71,6 +71,8 @@ vi.mock("../../../services/planificacion.service.ts", () => ({
     evaluarVehiculos: vi.fn(),
     asignarTarea: vi.fn(),
     quitar: vi.fn(),
+    compartir: vi.fn(),
+    compartibles: vi.fn(),
     activar: vi.fn(),
     desactivar: vi.fn(),
     optimizar: vi.fn(),
@@ -265,6 +267,13 @@ beforeEach(() => {
   vi.mocked(TrasladosService.obtener).mockRejectedValue(new Error("sin permiso"));
   vi.mocked(JornadaDafService.simular).mockRejectedValue(new Error("423"));
   vi.mocked(JornadaDafService.huecos).mockRejectedValue(new Error("sin huecos"));
+  // Compartir unidad (2026-10-19): sin anfitriones, la sección no aparece.
+  vi.mocked(PlanificacionService.compartibles).mockResolvedValue({
+    operativoId: 0,
+    identificador: "",
+    solicitado: null,
+    anfitriones: [],
+  });
 });
 
 // ─────────────────────────── Paso 1 ───────────────────────────
@@ -658,7 +667,7 @@ describe("Paso 2 · Asignar", () => {
       ...PLAN,
       tramos: [{ ...TAREA, conductorId: 10, conductor: "ESCALERAS KEVIN" }],
     });
-    vi.mocked(PlanificacionService.quitar).mockResolvedValue();
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue({ liberados: [], aviso: null });
     pasoAsignar(resumen(), { onAviso });
 
     // Asignada, la tarea se abre desde su tramo en la línea de tiempo.
@@ -944,7 +953,7 @@ describe("Cajón «Asignar / Cambiar conductor»", () => {
       ...CANDIDATOS,
       actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
     });
-    vi.mocked(PlanificacionService.quitar).mockResolvedValue();
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue({ liberados: [], aviso: null });
     dialogo(
       { onHecho },
       operativo({
@@ -1636,5 +1645,318 @@ describe("Stepper de «Planificar el día»", () => {
       );
     });
     expect(screen.getByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" })).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────── Compartir unidad (2026-10-19) ───────────────────────
+
+describe("Compartir unidad · la DAF ejecuta lo que pidió quien registró", () => {
+  const ANFITRION = {
+    operativoId: 600,
+    identificador: "OCPMO-001",
+    formulario: "2. CONTROL DE PMO",
+    horaInicio: "08:00",
+    horaFin: "16:30",
+    conductor: { id: 53, nombre: "ESCALERAS KEVIN" },
+    vehiculo: { id: 80, placa: "PMA-3370", asientos: 4 },
+    asientosLibres: 3,
+    solicitado: true,
+    compatible: true,
+    motivo: null,
+  };
+
+  it("los asientos se cuentan por momento: 3 de 3 al dejar y al retirar (PMA-3370 con 3) y, si no cabe, el motivo", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.compartibles).mockResolvedValue({
+      operativoId: 1,
+      identificador: "OCPMO-004",
+      solicitado: { operativoId: 600, identificador: "OCPMO-001" },
+      anfitriones: [
+        {
+          ...ANFITRION,
+          vehiculo: { id: 80, placa: "PMA-3370", asientos: 3 },
+          asientosLibres: 1,
+          personasConInvitado: 3,
+          asientosPorMomento: [
+            { tipo: "DEJAR", hora: "08:00", ocupados: 3 },
+            { tipo: "RETIRAR", hora: "16:00", ocupados: 3 },
+          ],
+        },
+        {
+          ...ANFITRION,
+          operativoId: 602,
+          identificador: "OCPMO-007",
+          solicitado: false,
+          vehiculo: { id: 81, placa: "PMA-7057", asientos: 2 },
+          asientosLibres: 0,
+          personasConInvitado: null,
+          asientosPorMomento: [],
+          compatible: false,
+          motivo:
+            "No caben a las 08:00: la unidad llevaría 3 personas y el vehículo tiene 2 asientos.",
+        },
+      ],
+    });
+    dialogo({}, operativo({ compartirCon: { id: 600, identificador: "OCPMO-001" } }));
+
+    const conSitio = await screen.findByTestId("compartible-600");
+    expect(
+      within(conSitio).getByText(
+        /PMA-3370 · Al dejar \(08:00\): 3 de 3 · Al retirar \(16:00\): 3 de 3/,
+      ),
+    ).toBeInTheDocument();
+
+    const lleno = screen.getByTestId("compartible-602");
+    expect(within(lleno).getByText(/PMA-7057 · 0 de 2 asientos libres/)).toBeInTheDocument();
+    expect(
+      within(lleno).getByText(
+        "No caben a las 08:00: la unidad llevaría 3 personas y el vehículo tiene 2 asientos.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(lleno).getByRole("button", { name: /con OCPMO-007/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("el cajón ofrece «Compartir unidad» con el pedido primero, y lo ejecuta con un clic", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.compartibles).mockResolvedValue({
+      operativoId: 1,
+      identificador: "OCDMIT-001",
+      solicitado: { operativoId: 600, identificador: "OCPMO-001" },
+      anfitriones: [
+        ANFITRION,
+        {
+          ...ANFITRION,
+          operativoId: 601,
+          identificador: "OCPMO-003",
+          solicitado: false,
+          compatible: false,
+          motivo: "No piden el mismo traslado.",
+        },
+      ],
+    });
+    vi.mocked(PlanificacionService.compartir).mockResolvedValue({
+      compartidoCon: { operativoId: 600, identificador: "OCPMO-001" },
+    });
+    dialogo({ onHecho }, operativo({ compartirCon: { id: 600, identificador: "OCPMO-001" } }));
+
+    // Lo que pidió quien registró, a la vista de la DAF.
+    expect(screen.getByText("Pide compartir con OCPMO-001")).toBeInTheDocument();
+    const pedido = await screen.findByTestId("compartible-600");
+    expect(within(pedido).getByText("Solicitado por el registrante")).toBeInTheDocument();
+    expect(within(pedido).getByText(/PMA-3370 · 3 de 4 asientos libres/)).toBeInTheDocument();
+
+    // El incompatible, apagado con su motivo (regla 6).
+    const otro = screen.getByTestId("compartible-601");
+    expect(within(otro).getByRole("button", { name: "Compartir unidad con OCPMO-003" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    await usuario.click(within(pedido).getByRole("button", { name: "Compartir unidad con OCPMO-001" }));
+    expect(PlanificacionService.compartir).toHaveBeenCalledWith(1, 600);
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 comparte la unidad de OCPMO-001 (ESCALERAS KEVIN · PMA-3370).",
+      ),
+    );
+  });
+
+  it("quitar al anfitrión avisa antes a quién deja sin conductor, y después dice lo que respondió el servidor", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
+    });
+    vi.mocked(PlanificacionService.quitar).mockResolvedValue({
+      liberados: [{ operativoId: 2, identificador: "OCPMO-004" }],
+      aviso: "1 operativo que compartía esta unidad quedó sin conductor: OCPMO-004.",
+    });
+    dialogo(
+      { onHecho, invitados: ["OCPMO-004"] },
+      operativo({
+        cubierto: true,
+        tramos: [
+          { id: 7, tipo: "DEJAR", horaInicio: "08:00", horaFin: "08:30", conductorId: 10, conductor: "ESCALERAS KEVIN", vehiculoId: 100, placa: "PMA7056" },
+        ],
+      }),
+    );
+
+    await usuario.click(await screen.findByRole("button", { name: "Quitar asignación" }));
+    const confirmacion = screen.getByRole("alertdialog", {
+      name: "¿Quitar la asignación de OCDMIT-001?",
+    });
+    expect(confirmacion).toHaveTextContent(
+      "1 operativo que comparte esta unidad quedará sin conductor: OCPMO-004.",
+    );
+    await usuario.click(within(confirmacion).getByRole("button", { name: "Sí, quitar" }));
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 vuelve a quedar sin conductor. 1 operativo que compartía esta unidad quedó sin conductor: OCPMO-004.",
+      ),
+    );
+  });
+
+  it("«la misma unidad»: dice qué comparten y si la unidad hace el retiro; si queda pendiente, lo avisa", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    vi.mocked(PlanificacionService.compartibles).mockResolvedValue({
+      operativoId: 1,
+      identificador: "OCDMIT-001",
+      solicitado: { operativoId: 600, identificador: "OCPMO-001" },
+      anfitriones: [
+        {
+          ...ANFITRION,
+          comparte: ["dejar"],
+          propios: ["retirar"],
+          propiosViables: false,
+          motivoPropios: "Ya tiene un tramo a esa hora.",
+        },
+      ],
+    });
+    vi.mocked(PlanificacionService.compartir).mockResolvedValue({
+      compartidoCon: { operativoId: 600, identificador: "OCPMO-001" },
+      tramosPropios: [{ tramoId: 21, tipo: "RETIRAR", asignado: false, motivo: "Ya tiene un tramo a esa hora." }],
+      aviso: "El retiro quedó pendiente: Ya tiene un tramo a esa hora. Asígnelo con «Asignar conductor».",
+    });
+    dialogo({ onHecho: vi.fn() }, operativo({ compartirCon: { id: 600, identificador: "OCPMO-001" } }));
+
+    expect(await screen.findByTestId("misma-unidad-600")).toHaveTextContent(
+      "Comparte: dejar · Retiro con la misma unidad: no viable (Ya tiene un tramo a esa hora.)",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Compartir unidad con OCPMO-001" }));
+    expect(await screen.findByText(/El retiro quedó pendiente/)).toBeInTheDocument();
+  });
+
+  it("con una asignación ya hecha no se ofrece compartir", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      actual: { conductorId: 10, nombre: "ESCALERAS KEVIN" },
+    });
+    vi.mocked(PlanificacionService.compartibles).mockResolvedValue({
+      operativoId: 1,
+      identificador: "OCDMIT-001",
+      solicitado: null,
+      anfitriones: [ANFITRION],
+    });
+    dialogo({}, operativo({ cubierto: true }));
+
+    expect(await screen.findByText("Asignado hoy a ESCALERAS KEVIN")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Compartir unidad" })).toBeNull();
+  });
+
+  it("la tarjeta del pendiente dice lo que pidió quien registró", async () => {
+    pasoAsignar(
+      resumen({
+        operativos: [
+          operativo({ compartirCon: { id: 600, identificador: "OCPMO-001" } }),
+          operativo({
+            id: 2,
+            identificador: "OCPMO-009",
+            esMacrooperativo: true,
+            justificacionExclusivo: "Traslada equipo pesado",
+          }),
+        ],
+      }),
+    );
+
+    expect(await screen.findByTestId("intencion-1")).toHaveTextContent(
+      "Pide compartir con OCPMO-001",
+    );
+    expect(screen.getByTestId("intencion-2")).toHaveTextContent("Exclusivo: Traslada equipo pesado");
+  });
+});
+
+// ──────────── El «completo» deja y retira en su punto (caso 21-OCT, 2026-10-21) ────────────
+
+describe("El «completo» deja y retira en su punto (2026-10-21)", () => {
+  it("«Asignar automáticamente» confirma también una propuesta hecha solo de traslados en una unidad ya asignada", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    const propuesta = {
+      estrategia: "por dificultad, sin activar libres",
+      cubiertos: 4,
+      total: 4,
+      avisos: 0,
+      asignaciones: [],
+      activaciones: [],
+      compartidos: [
+        { tramoId: 47, compartidoConTramoId: 46 },
+        { tramoId: 48, compartidoConTramoId: 46 },
+      ],
+      sinRecurso: [],
+    };
+    vi.mocked(PlanificacionService.optimizar).mockResolvedValue(propuesta);
+    vi.mocked(PlanificacionService.confirmar).mockResolvedValue({
+      aplicadas: 0,
+      omitidas: [],
+      activados: [],
+      compartidos: 2,
+      compartidosOmitidos: [],
+      correlacionId: "c0ffee00-0000-4000-8000-000000000002",
+    });
+    const despues = resumen({ totales: { ...resumen().totales, cubiertos: 2, sinConductor: 0 } });
+
+    pasoAsignar(resumen(), { onAviso, onRecargar: vi.fn().mockResolvedValue(despues) });
+    await usuario.click(screen.getByRole("button", { name: /Asignar automáticamente/ }));
+
+    await waitFor(() =>
+      expect(PlanificacionService.confirmar).toHaveBeenCalledWith(FECHA, propuesta),
+    );
+    await waitFor(() =>
+      expect(onAviso).toHaveBeenCalledWith(
+        "2 operativos asignados automáticamente. 2 traslados viajan en una unidad ya asignada (misma unidad, mismo punto).",
+      ),
+    );
+  });
+
+  it("en el cajón, el conductor de la unidad del «completo» dice «Comparte unidad con X» y comparte", async () => {
+    const usuario = userEvent.setup();
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue({
+      ...CANDIDATOS,
+      candidatos: [
+        {
+          conductorId: 53,
+          nombre: "SOSA JOSE LUIS",
+          turno: "DIA",
+          vehiculoId: 60,
+          placa: "PMA-3370",
+          categoria: "COMPARTE",
+          motivo: "Comparte unidad con OCPMO-001",
+          avisos: [],
+          actual: false,
+          asignable: false,
+          compartirCon: { operativoId: 66, identificador: "OCPMO-001" },
+        },
+        ...CANDIDATOS.candidatos,
+      ],
+    });
+    vi.mocked(PlanificacionService.compartir).mockResolvedValue({
+      compartidoCon: { operativoId: 66, identificador: "OCPMO-001" },
+    });
+    dialogo({ onHecho });
+
+    const sosa = await screen.findByTestId("candidato-53");
+    expect(within(sosa).getByText("Comparte unidad con OCPMO-001")).toBeInTheDocument();
+    expect(within(sosa).getByText("Misma unidad")).toBeInTheDocument();
+    await usuario.click(
+      within(sosa).getByRole("button", {
+        name: "Compartir unidad con OCPMO-001 (SOSA JOSE LUIS)",
+      }),
+    );
+
+    expect(PlanificacionService.compartir).toHaveBeenCalledWith(1, 66);
+    expect(PlanificacionService.asignar).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith(
+        "OCDMIT-001 comparte la unidad de OCPMO-001 (SOSA JOSE LUIS · PMA-3370).",
+      ),
+    );
   });
 });

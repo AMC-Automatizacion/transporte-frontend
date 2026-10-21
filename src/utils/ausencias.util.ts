@@ -18,6 +18,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import type { TramoAfectado } from "../interfaces/Flota.ts";
 import type { MomentoAusencia } from "../interfaces/Personal.ts";
 
 /** Lo mínimo de un periodo para estas reglas: sus dos extremos, incluidos. */
@@ -115,4 +116,23 @@ export const VARIANTE_MOMENTO: Record<MomentoAusencia, string> = {
   EN_CURSO: "badge-warning",
   PROXIMA: "badge-info",
   PASADA: "badge-ghost",
+};
+
+/** A5: el aviso de los tramos que la ausencia NO retira. */
+export const textoTramosAfectados = (
+  tramos: TramoAfectado[],
+  desde: string,
+  hasta: string,
+): string | null => {
+  if (tramos.length === 0) return null;
+  const lista = tramos
+    .map(
+      (tramo) =>
+        `${tramo.identificador} el ${fechaLarga(tramo.fecha)} (${tramo.horaInicio}–${tramo.horaFin})`,
+    )
+    .join(", ");
+  const cuantos = tramos.length === 1 ? "un tramo asignado" : `${tramos.length} tramos asignados`;
+  return `Tiene ${cuantos} entre el ${fechaLarga(desde)} y el ${fechaLarga(hasta)}: ${lista}. La ausencia no ${
+    tramos.length === 1 ? "lo retira; reasígnelo" : "los retira; reasígnelos"
+  } en Planificar el día.`;
 };

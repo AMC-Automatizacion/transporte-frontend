@@ -485,27 +485,28 @@ afterEach(() => {
 
 describe("P-01 · corregir lo que se acaba de registrar", () => {
   /*
-    El grupo de acciones único de Mis operativos (2026-10-13): «Editar», «+ Adicional» y «⋮», con
-    «Eliminar» dentro del menú. El formulario del fixture no admite adicionales: se apaga con motivo.
+    El grupo de acciones único de Mis operativos, solo con icono desde el 2026-10-19: Editar,
+    Agregar adicional, Ver detalle y Eliminar, sin «⋮». El formulario del fixture no admite
+    adicionales: se apaga con su motivo.
   */
-  it("cada fila de la sesión ofrece Editar, + Adicional y el menú con Eliminar", async () => {
+  it("cada fila de la sesión ofrece Editar, Agregar adicional, Ver detalle y Eliminar", async () => {
     await registrarUno();
 
     const fila = screen.getByText("OCF-001-02-SEP-2026").closest("tr") as HTMLElement;
 
-    expect(within(fila).getByRole("button", { name: "Editar" })).toBeEnabled();
-    const adicional = within(fila).getByRole("button", { name: "Adicional" });
-    expect(adicional).toHaveAttribute("aria-disabled", "true");
-    expect(adicional).toHaveAttribute(
-      "title",
-      "Este formulario no admite operativos adicionales.",
-    );
-    // «Eliminar» no está en la fila: sale del «⋮».
-    expect(within(fila).queryByRole("button", { name: "Eliminar" })).toBeNull();
-    await userEvent.click(within(fila).getByRole("button", { name: "Más acciones" }));
-    expect(screen.getByRole("button", { name: "Eliminar" })).not.toHaveAttribute(
+    expect(within(fila).getByRole("button", { name: /^Editar\b/ })).not.toHaveAttribute(
       "aria-disabled",
     );
+    const adicional = within(fila).getByRole("button", { name: /^Agregar adicional\b/ });
+    expect(adicional).toHaveAttribute("aria-disabled", "true");
+    expect(adicional).toHaveAccessibleDescription(
+      "Este formulario no admite operativos adicionales.",
+    );
+    expect(within(fila).getByRole("button", { name: /^Ver detalle\b/ })).toBeInTheDocument();
+    expect(within(fila).getByRole("button", { name: /^Eliminar\b/ })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    expect(within(fila).queryByRole("button", { name: /Más acciones/ })).toBeNull();
   });
 
   /**
@@ -514,10 +515,10 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
    * antes, y dice por qué.
    */
   /*
-    Con la ventana cerrada la fila solo se CONSULTA (2026-10-13, como Mis operativos): «Ver» abre el
-    cajón en solo lectura y «Eliminar» se apaga en el menú, con el motivo.
+    Con la ventana cerrada la fila solo se CONSULTA (como Mis operativos): desde el 2026-10-19 solo
+    queda «Ver detalle» —y «Agregar adicional», que ignora la ventana—; Editar y Eliminar se ocultan.
   */
-  it("con la ventana cerrada, la fila solo se consulta: «Ver» y «Eliminar» apagado", async () => {
+  it("con la ventana cerrada, la fila solo se consulta: «Ver detalle», sin Editar ni Eliminar", async () => {
     await registrarUno();
 
     VENTANA.puedeEscribir = false;
@@ -530,15 +531,12 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     // «Registrar» devuelve el mismo operativo, así que hay dos filas iguales: basta la primera.
     const fila = () =>
       screen.getAllByText("OCF-001-02-SEP-2026")[0].closest("tr") as HTMLElement;
-    const ver = await waitFor(() => within(fila()).getByRole("button", { name: "Ver" }));
-    expect(ver).toBeEnabled();
-    expect(ver).toHaveAttribute("title", expect.stringContaining("solo lectura"));
-    expect(within(fila()).queryByRole("button", { name: "Editar" })).toBeNull();
-
-    await userEvent.click(within(fila()).getByRole("button", { name: "Más acciones" }));
-    const eliminar = screen.getByRole("button", { name: "Eliminar" });
-    expect(eliminar).toHaveAttribute("aria-disabled", "true");
-    expect(eliminar).toHaveAttribute("title", expect.stringContaining("ventana de carga"));
+    const ver = await waitFor(() =>
+      within(fila()).getByRole("button", { name: /^Ver detalle\b/ }),
+    );
+    expect(ver).not.toHaveAttribute("aria-disabled");
+    expect(within(fila()).queryByRole("button", { name: /^Editar\b/ })).toBeNull();
+    expect(within(fila()).queryByRole("button", { name: /^Eliminar\b/ })).toBeNull();
   });
 
   /**
@@ -548,15 +546,16 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   it("la confirmación de la baja nombra el operativo y es la de Mis operativos", async () => {
     await registrarUno();
 
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Eliminar OCF-001/ }));
 
     // Se acota al diálogo: el identificador también está en la fila de la tabla, y
     // encontrarlo ahí no probaría que la confirmación lo nombre.
     const dialogo = screen.getByRole("alertdialog", { name: "¿Eliminar OCF-001-02-SEP-2026?" });
 
     expect(
-      within(dialogo).getByText("Se quitará del cuadro y se liberará al personal asignado."),
+      within(dialogo).getByText(
+        "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.",
+      ),
     ).toBeInTheDocument();
     expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveClass("btn-error");
     expect(OperativoService.retirar).not.toHaveBeenCalled();
@@ -573,8 +572,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await registrarUno();
 
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Eliminar OCF-001/ }));
     await userEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar" }),
     );
@@ -605,7 +603,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await registrarUno();
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     await userEvent.click(screen.getByRole("button", { name: "cambiar-en-cajón" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
@@ -619,7 +617,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     );
 
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     await userEvent.click(screen.getByRole("button", { name: "cambiar-en-cajón" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
@@ -646,7 +644,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
   it("editar abre el cajón lateral con el operativo, y deja el formulario de arriba en captura", async () => {
     await registrarUno(operativo({ observaciones: [nota("lo ya registrado")] }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
 
     // Se abre el cajón (diálogo) con el operativo; su panel lo nombra.
     const dialogo = screen.getByRole("dialog", {
@@ -681,7 +679,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     expect(CATALOGOS.cargarPuntosDeZonales).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
 
     // La zonal del operativo fixture es la 1 (Eugenio Espejo).
     expect(CATALOGOS.cargarPuntosDeZonales).toHaveBeenCalledWith([1]);
@@ -706,7 +704,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     TECLEADO.observaciones = ["media captura sin enviar"];
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     // El cajón se abre; el formulario de arriba sigue mostrando la captura, no el operativo.
     const dialogo = screen.getByRole("dialog", {
       name: "Editar operativo",
@@ -735,7 +733,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     TECLEADO.observaciones = ["media captura sin enviar"];
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     await userEvent.click(
       screen.getByRole("button", { name: "Guardar cambios" }),
     );
@@ -1040,22 +1038,19 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     );
 
     const ajena = screen.getByText("OCF-003-02-SEP-2026").closest("tr") as HTMLElement;
-    // No se edita: se consulta, y el `title` dice a quién pedírselo.
-    expect(within(ajena).queryByRole("button", { name: "Editar" })).toBeNull();
-    expect(within(ajena).getByRole("button", { name: "Ver" })).toHaveAttribute(
-      "title",
-      expect.stringContaining("DMIT_INSTRUCTOR"),
-    );
-    await userEvent.click(within(ajena).getByRole("button", { name: "Más acciones" }));
-    const eliminarAjeno = screen.getByRole("button", { name: "Eliminar" });
+    // No se edita: «Editar» va apagado (sin permiso) y el tooltip dice a quién pedírselo.
+    const editarAjeno = within(ajena).getByRole("button", { name: /^Editar\b/ });
+    expect(editarAjeno).toHaveAttribute("aria-disabled", "true");
+    expect(editarAjeno).toHaveAccessibleDescription(expect.stringContaining("DMIT_INSTRUCTOR"));
+    expect(within(ajena).getByRole("button", { name: /^Ver detalle\b/ })).toBeInTheDocument();
+    const eliminarAjeno = within(ajena).getByRole("button", { name: /^Eliminar\b/ });
     expect(eliminarAjeno).toHaveAttribute("aria-disabled", "true");
-    expect(eliminarAjeno).toHaveAttribute("title", expect.stringContaining("DMIT_INSTRUCTOR"));
-    await userEvent.keyboard("{Escape}");
+    expect(eliminarAjeno).toHaveAccessibleDescription(expect.stringContaining("DMIT_INSTRUCTOR"));
 
     // Y la propia sigue viva: lo que se apaga es la fila ajena, no la columna.
     const propia = screen.getByText("OCF-002-02-SEP-2026").closest("tr");
     expect(
-      within(propia as HTMLElement).getByRole("button", { name: "Editar" }),
+      within(propia as HTMLElement).getByRole("button", { name: /^Editar\b/ }),
     ).toBeEnabled();
   });
 
@@ -1081,7 +1076,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await registrarUno();
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
 
     // Asignar en el cajón NO toca el servidor todavía (diferido).
     await userEvent.click(
@@ -1120,7 +1115,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     await registrarUno();
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     await userEvent.click(
       screen.getByRole("button", { name: "asignar-en-cajón" }),
     );
@@ -1195,11 +1190,9 @@ describe("P-01 · la tabla única de operativos", () => {
     expect(screen.getByLabelText("Filtrar por punto")).toBeInTheDocument();
     expect(screen.getByLabelText("Filtrar por observaciones")).toBeInTheDocument();
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–1 de 1 operativos");
-    // El grupo de acciones, con su ancho fijo.
-    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass(
-      "app-acciones-operativo",
-    );
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("w-[13.75rem]");
+    // El grupo de acciones con icono, con su ancho fijo (2026-10-19).
+    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("app-acciones-icono");
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("w-[9.5rem]");
   });
 
   it("el filtro de una columna recorta la tabla, sin distinguir tildes ni mayúsculas", async () => {
@@ -1306,7 +1299,7 @@ describe("P-01 · la tabla única de operativos", () => {
       } as Partial<Operativo>),
     ]);
 
-    const adicional = screen.getByRole("button", { name: "Adicional" });
+    const adicional = screen.getByRole("button", { name: /^Agregar adicional\b/ });
     expect(adicional).not.toHaveAttribute("aria-disabled");
     await userEvent.click(adicional);
 
@@ -1320,8 +1313,7 @@ describe("P-01 · la tabla única de operativos", () => {
   it("«Ver detalle» abre el cajón en solo lectura aunque la fila admita edición", async () => {
     await abrirCon([operativo()]);
 
-    await userEvent.click(screen.getByRole("button", { name: "Más acciones" }));
-    await userEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Ver detalle\b/ }));
 
     const cajon = await screen.findByRole("dialog");
     expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
@@ -1416,7 +1408,7 @@ describe("P-01 · el rechazo de una persona va a esa persona (R2)", () => {
     vi.mocked(OperativoService.asignarPersonal).mockRejectedValue(rechazo(41));
 
     await registrarUno();
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
     await userEvent.click(screen.getByRole("button", { name: "asignar-en-cajón" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 

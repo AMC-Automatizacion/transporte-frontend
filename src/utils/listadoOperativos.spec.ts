@@ -82,10 +82,17 @@ const operativo = (parcial: Partial<Operativo> = {}): Operativo =>
   }) as Operativo;
 
 describe("valorDeColumna · lo que se ve es lo que se filtra", () => {
-  it("el formulario se lee como en el cuadro: número y nombre", () => {
+  // Compacto en la celda (2026-10-19), pero el filtro busca por número, código o nombre.
+  it("el formulario se filtra por número, código o nombre", () => {
     expect(valorDeColumna(operativo(), "formulario")).toBe(
-      "8. Inspecciones Técnicas y Generales",
+      "8 · IG · Inspecciones Técnicas y Generales",
     );
+    const filtrar = (texto: string) =>
+      coincideConFiltros(operativo(), { formulario: texto } as Parameters<typeof coincideConFiltros>[1]);
+    expect(filtrar("8")).toBe(true);
+    expect(filtrar("ig")).toBe(true);
+    expect(filtrar("inspecciones tecnicas")).toBe(true);
+    expect(filtrar("PMO")).toBe(false);
   });
 
   it("el personal se enumera por nombre", () => {
@@ -229,9 +236,9 @@ describe("columnas de P-01 (2026-10-13)", () => {
     }
   });
 
-  it("Observaciones es la última columna de P-01 y no está en P-02", () => {
+  it("Observaciones es la última columna de P-01 y, desde el 2026-10-19, también de P-02", () => {
     expect(COLUMNAS_SESION.at(-1)).toBe("observaciones");
-    expect(COLUMNAS_LISTADO).not.toContain("observaciones");
+    expect(COLUMNAS_LISTADO.at(-1)).toBe("observaciones");
   });
 });
 

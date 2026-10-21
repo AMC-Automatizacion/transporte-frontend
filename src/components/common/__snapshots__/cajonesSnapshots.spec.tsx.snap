@@ -391,32 +391,31 @@ exports[`estructura de cada cajón migrado (instantánea) > Operación del vehí
 
 exports[`estructura de cada cajón migrado (instantánea) > Programar mantenimiento 1`] = `
 {
-  "ancho": "lg",
+  "ancho": "md",
   "botonesPie": [
     "Cancelar",
-    "Registrar parada (apagado)",
+    "Programar (apagado)",
   ],
   "estadoPie": "1 campo por completar",
   "secciones": [
     {
       "campos": [
-        "Vehículo *",
         "Desde*",
         "Hasta*",
+        "Motivo *",
       ],
-      "titulo": "Vehículo y fechas",
+      "titulo": "Parada*",
     },
     {
-      "campos": [
-        "Taller",
-        "Hora de la cita",
-        "Motivo",
-        "Zonal del taller",
-      ],
-      "titulo": "Cita en el taller",
+      "campos": [],
+      "titulo": "Cita en el taller (opcional)",
+    },
+    {
+      "campos": [],
+      "titulo": "Paradas programadas",
     },
   ],
-  "subtitulo": "Elija la placa que va al taller",
+  "subtitulo": "PMA-3370 · Camioneta",
   "titulo": "Programar mantenimiento",
 }
 `;

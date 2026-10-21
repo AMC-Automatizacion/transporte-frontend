@@ -52,6 +52,12 @@ npm run lint       # debe salir con código 0
 npm run build      # debe salir con código 0
 ```
 
+**`VITE_AUTH_PORTAL_URL` es obligatoria (2026-10-16).** El código ya no trae una dirección del
+portal de Auth por omisión: en el repositorio **no se escriben IP de servidores** (ni en código,
+ni en comentarios, ni en documentación; se usan marcadores como `<IP_SERVIDOR_AUTH>`). `npm run
+build` se detiene sin ella (`vite.config.ts`) y `npm run dev` muestra «Falta configurar la
+dirección del portal de Auth». Para desarrollar, póngala en `.env.development.local` (ignorado).
+
 Las pruebas viven junto al código que verifican, como `*.spec.ts` o `*.spec.tsx`. La configuración
 compartida está en `src/pruebas/configuracion.ts`.
 
@@ -68,15 +74,16 @@ prueba que solo repita el marcado no aporta nada.
 src/
 ├── api/           httpClient · correlationId
 ├── components/
-│   ├── common/    Boton, AccionesFila, DrawerLateral, BarraPie (pie azul del cajón y del alta),
+│   ├── common/    NotasObservacion (las notas de las cuatro tablas, solo lectura), Boton, AccionesFila, DrawerLateral, BarraPie (pie azul del cajón y del alta),
 │   │               SeccionDrawer, CampoDrawer, MensajeModal, MensajeHost, AvisoEnLinea, Loading, Paginacion…
+│   ├── ausencias/ PanelAusenciasBase — el cajón de ausencias de Personal y de Flota
 │   ├── forms/     FormikField: TextInput, SelectInput, TextAreaInput
 │   │               SelectorTokens: elegir varios de un catálogo, con teclado
 │   ├── navbar/    Navbar, Sidebar, SelectorRolPruebas
 │   └── cuadro/    Componentes del módulo. FormOperativo (el formulario único del operativo, `modo`
 │                   alta | edicion | adicional), SelectorPersonal, SelectorFormulario (P-01, con «N hoy»
 │                   y recientes), ObservacionesOperativo (las notas, alta y cajón), DrawerOperativo,
-│                   TablaOperativos…
+│                   TablaOperativos, NotasDeFila (las notas de la Jornada y la Matriz)…
 ├── config/        routes · navigation · env · usuariosPrueba · validationSchemas
 ├── context/       UserContext · ThemeContext · FechaDafContext
 ├── hooks/         useCuadroDiario · useFormulariosPermitidos · useVentanaCarga
@@ -111,6 +118,11 @@ src/
                    estadoPieDrawer.util — el estado del pie de todo cajón (regla 18)
                    notasOperativo.util — las notas de la sesión: agregar, corregir, quitar,
                      fecha de Quito y la nota escrita sin «Agregar» al enviar (regla 14)
+                   compartirUnidad.util — «compartir unidad»: lo que se dice a la DAF, invitados
+                     de un anfitrión y el aviso de la intención retirada
+                   notasDeTabla.util — las notas de la celda «Observaciones» (P-01/P-02): las
+                     `notas` del servidor (NOTA y COMPARTIDA) o armadas con `observaciones`, el
+                     texto que filtra y las fechas cortas de Quito
 ```
 
 ---
@@ -177,7 +189,7 @@ src/
 | `/cuadro/transporte` | **Planificar el día** | DAF. **Flujo guiado en 4 pasos desde el 2026-10-08** (Preparar → Asignar → Fin del día → Emitir). Ver la nota de abajo |
 | `/cuadro/jornada-conductores` | Redirige a Planificar el día (vista «Tabla» del paso 2) | — |
 | `/cuadro/capacidad` | Redirige a Planificar el día (paso 1, vehículos que salen) | — |
-| `/administracion/mantenimiento` | Mantenimiento de vehículos | **Solo Administrador DAF** desde el 2026-09-01. Sale la DAF operativa: sigue **viendo** el vehículo parado —el estado viaja en `GET /transporte/vehiculos`— pero ya no lo para ella |
+| `/administracion/mantenimiento` | Redirige a Flota y garajes › Vehículos, en el calendario semanal (`?tab=vehiculos&vista=calendario`) | **Retirada el 2026-10-20**: la parada se programa desde la fila del vehículo, con el permiso `flota:mantenimiento`. Ya no está en el menú |
 | `/cuadro/jornada` | Jornada del Día | Los **tres** departamentales desde el 2026-09-01. Cada rol ve **solo sus formularios** (los que escribe o aporta) desde el 2026-09-15. La acción de personal solo donde el servidor la concede (`frol_edita_desde_jornada`); para los demás es consulta |
 | `/cuadro/matriz` | Matriz Consolidada del Día | **Solo Director** |
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
@@ -207,6 +219,44 @@ src/
 > campos, destinos, P-14), los KPIs, «Por cubrir» con arrastrar y soltar, «Libres del día»,
 > «Capacidad confirmada», el modal de propuesta y «Antes de asignar». Contrato:
 > `transporte-backend/docs/CONTRATO-planificar-dia.md`.
+> **Compartir unidad (2026-10-19, plan «compartir unidad»).** Quien registra deja la INTENCIÓN y la DAF
+> la ejecuta (RN-40). La tarjeta del pendiente dice «Pide compartir con X» o «Exclusivo: <justificación>»
+> (`utils/compartirUnidad.util.ts`). En `DrawerCandidatos`, sin asignación actual, la sección **«Compartir
+> unidad»** (`GET /transporte/tramos/:id/compartibles`) lista los operativos ya asignados con los que puede
+> viajar —el pedido primero, «Solicitado por el registrante»; los incompatibles apagados con su motivo; «X ·
+> conductor · placa · N de M asientos libres»— y [Compartir unidad] (`acento`) llama a
+> `POST /transporte/tramos/compartir`. Quitar a un anfitrión avisa antes a quién deja sin conductor y después
+> dice el `aviso` del servidor (`DELETE …/asignacion` responde 200 con `{ liberados, aviso }`). En la línea
+> de tiempo anfitrión e invitados son UN viaje (`fundirCompartidos`), «· Compartido con X». En la tabla, la
+> insignia «Compartido con X». **«La misma unidad» (2026-10-19, aclaración del negocio):** se comparte el
+> conductor con su vehículo, así que basta UN traslado en común —un «dejar y retirar» comparte el dejar con
+> un «solo dejar»—. El registro lo dice bajo las opciones (`notaMismaUnidad`: «Viajarán juntos para dejar
+> al personal; el mismo conductor y vehículo harán también el retiro si su agenda lo permite…») y, si no es
+> compatible, escribe el motivo («No se puede compartir con X: …», no solo en el `title`). En el cajón,
+> cada anfitrión dice «Comparte: dejar · Retiro con la misma unidad: viable / no viable (motivo)»
+> (`detalleMismaUnidad`); si al compartir un traslado propio queda pendiente, sale un aviso de advertencia,
+> y la tarjeta dice «Dejar compartido con X · falta el retiro» (`estadoMismaUnidad`). **Sin traslado en común
+> pero sin cruce** (un «solo retirar» de la tarde con un «solo dejar» de la mañana) la opción se llama «Usar la
+> misma unidad que X» (`rotuloCompartir`; en el cajón, `accionCompartir`) y la nota dice «No viajan juntos: el
+> mismo conductor y vehículo pueden hacer el retiro después del traslado de X…». En el grupo A/B/C la nota dice
+> con quién va cada traslado (`comparteCon`: «retirar al personal con OCPMO-002»). **«Completo» comparte unidad
+> (2026-10-20):** la unidad que acompaña un «completo» todo el día puede dejar y retirar a otros del MISMO sitio. El registro
+> lo dice con `contiene` («La unidad acompaña su operativo todo el día y además deja y retira al personal de X, sin moverse de
+> su punto.») o `contenidoEn` («Viajará en la unidad que acompaña a X todo el día.»), en `notaMismaUnidad`; en el cajón,
+> `detalleMismaUnidad` lo dice según `completo` (`ABARCA` / `DENTRO`). **Los asientos se cuentan POR MOMENTO (2026-10-21,
+> decisión definitiva del negocio):** lo que va a bordo a cada hora —el «completo» todo el día, cada dejar y cada retirar
+> en su traslado—. `textoAsientos` dice «Al dejar (08:00): 3 de 3 · Al retirar (16:00): 3 de 3» (`asientosPorMomento`),
+> «Ocupará 3 de 4 asientos» con un solo momento o, si no cabe, «0 de 2 asientos libres» con el motivo del servidor («No caben a
+> las 08:00: la unidad llevaría 3 personas y el vehículo tiene 2 asientos.»). Con la PMA-3370 en 3 asientos caben los cuatro
+> operativos del 21-OCT. Por unas horas del mismo día rigió «todo el grupo»; se revirtió. En la línea de tiempo el grupo es UNA barra del «completo», del primer inicio
+> al último fin, con el dejar y el retirar marcados dentro y dichos en el `title` (`fundirCompartidos(tramos, inicioJornada)` →
+> `marcas`). **Desde el 2026-10-21 el «completo» es la raíz y también lo hace «Asignar automáticamente»:** el
+> optimizador propone los dejar y retirar del mismo punto en la unidad del «completo» (salen en `compartidos`) y `PasoAsignar`
+> confirma aunque la propuesta no traiga asignaciones (`textoAsignacionAutomatica`: «… N traslados viajan en una unidad ya
+> asignada»). En `DrawerCandidatos`, el conductor ocupado solo por esa unidad llega como categoría `COMPARTE` («Misma
+> unidad», `app-insignia-suave`, motivo «Comparte unidad con X») y su botón «Compartir unidad» (`acento`) llama a
+> `POST /transporte/tramos/compartir` con `compartirCon`. Contrato:
+> `transporte-backend/docs/CONTRATO-compartir-unidad.md`.
 > **Sustitución de flota (2026-10-15).** En el cajón de candidatos, «Cambiar vehículo» pide
 > `POST /transporte/evaluar/vehiculos` SOLO para ese candidato y abre un desplegable con la flota del
 > día: arranca en la placa propuesta, las que darían 409 van deshabilitadas con su motivo («— en
@@ -215,6 +265,19 @@ src/
 > tiempo (distintivo «Sin vehículo»; el operativo sigue PENDIENTE hasta tener placa). RN-40 intacta:
 > la placa es uno de los dos campos de la DAF. «Traslados entre zonales» dice cuántos pares usan aún la
 > regla general (`cobertura`). Contrato: `transporte-backend/docs/CONTRATO-sustitucion-flota.md`.
+
+> **«Traslados entre zonales» (2026-10-20, plan de traslados).**
+> - **Aviso de impacto antes de guardar.** «Guardar cambios» pregunta primero
+>   `POST /administracion/traslados/verificar-impacto` (`TrasladosService.verificarImpacto`, mismo cuerpo que el PUT, no escribe):
+>   - sin asignaciones afectadas, guarda como antes;
+>   - con alguna, `MensajeModal` advertencia «Advertencia de impacto» con N, el rango («entre hoy (20/10) y el 21/10») y hasta 10 líneas (`textoParAfectado`: «21/10 · Jose Luis Sosa · OCPMO-001 (dejar) → OCPMO-005 (completo): hueco 20 min, necesita 45 (faltan 25)»), y [Cancelar] / [Guardar igual]. Guardar no retira nada: se reasigna en «Planificar el día»;
+>   - si la verificación falla, no bloquea: «No se pudo verificar el impacto» con [Guardar igual].
+> - **Escala de color:** corto verde, medio turquesa, largo naranja (`app-traslado-*`, tokens `--app-traslado-*`), con el rango en palabras.
+> - **Al salir con cambios sin guardar** se pregunta (`useAvisoAlSalir`).
+> - **Línea de tiempo:** `trasladosDe` sigue la vara del servidor. Entre el dejar y el retirar de un mismo operativo no exige traslado (`requerido: null`) y con hueco igual al traslado sí llega.
+> - **Mensajes del servidor:** el «No llega» trae «(faltan X)» y se muestra tal cual (regla 7).
+>
+> Contrato: `transporte-backend/docs/CONTRATO-traslados.md`.
 
 > **«Personal y disponibilidad» (P-07), rediseñada el 2026-10-08.** Maestro con cabecera de una
 > fila y fija, 10 por página, filtro segmentado **Activos** (por omisión) | Inactivos | Todos y un
@@ -279,6 +342,38 @@ src/
 > recuerda su página, vuelve a la 1 al filtrar, va a la página de la fila guardada y retrocede si una
 > baja vacía la página). El menú ya no le pone `?fecha=` (`sinFechaDaf`) y la página la quita si llega.
 > **Ajustes finales del 2026-10-15:** acciones como botones visibles (`AccionesFila modo="botones"`: Editar · Dar de baja en rojo · Reactivar en verde) bajo el encabezado «Acciones»; Conductores con columna «Identificación» (cédula) y «Teléfono», y solo «Licencia X» bajo el nombre; paginador numerado a 32 px / 13 px; documentos `INCOMPLETO` («Falta SOAT», «Falta matrícula») y «Sin fechas» en ámbar suave (`avisoSuave` = `badge-soft badge-warning`), rojo solo lo vencido, y la tarjeta dice «N con fechas faltantes»; kilometraje inusual (`kmSospechoso`: sobre el tope o desde 500.000) con «Revisar».
+> **Ausencias de los conductores (2026-10-16, plan «ausencias-conductores-flota»).** Permiso `flota:ausencias` (DAF, Administrador DAF y Administrador). En la pestaña Conductores, «📅 Ausencias» en la fila (`AccionesFila` `propia`, apagada para un conductor de baja) abre `flota/AusenciasConductor.tsx`, que es el MISMO cajón de Personal: `ausencias/PanelAusenciasBase.tsx` (desde esta fecha `personal/PanelAusencias.tsx` es su envoltorio, sin cambio de comportamiento). Mismas situaciones y reglas (409 `AUSENCIA_SOLAPADA` / `AUSENCIA_PASADA`, en el cajón). Al registrar, los tramos que el conductor YA tiene en el rango (`tramosAfectados`) se avisan en ámbar: la ausencia no los retira; se reasignan en «Planificar el día». La columna «Estado» suma «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima), de UNA consulta (`hooks/useAusenciasDeLaFlota.ts`, `GET /administracion/conductores/ausencias`, sin motivo). El cajón de ausencias y el de edición nunca están abiertos a la vez. Contrato: `transporte-backend/docs/CONTRATO-ausencias-conductor.md`.
+> **Mantenimiento en Vehículos, pestañas y baja real (2026-10-20, plan «flota-mantenimiento-baja»).**
+> - **Pestañas:** Conductores · Vehículos · Garajes autorizados, con **Conductores por omisión** (`?tab=` sigue mandando).
+> - **Cinco indicadores**, en este orden:
+>   - Conductores activos;
+>   - Vehículos activos;
+>   - **En taller hoy** (`resumen.vehiculos.enTallerHoy`): ámbar si hay alguno y «No se ofrecen en Planificar el día». Al pulsarlo abre Vehículos › Lista con la ficha «Solo en taller ese día» (`?filtro=en-taller`);
+>   - Documentos por vencer;
+>   - Sin conductor habitual.
+>
+>   «Datos incompletos» dejó de ser tarjeta: en Conductores es el enlace «Ver N con datos incompletos».
+> - **Pestaña Vehículos:**
+>   - **Barra:** «Estado el día» (hoy en Quito) y [Lista | Calendario semanal] (`?vista=calendario`). Las dos vistas leen `FlotaService.disponibilidad(fecha)`, una consulta por fecha.
+>   - **Lista:** columnas Placa · Descripción del vehículo (`descripcionDelVehiculo`: «Camioneta · doble cabina blanca») · Asientos · Kilometraje · Documentos · Conductores habituales · **Disponibilidad** · Estado · Acciones. Disponibilidad es «Disponible» en verde, «En taller hasta jue 22/10» en ámbar con el motivo en el tooltip, o «—» si está de baja.
+>   - **Calendario** (`flota/CalendarioTaller.tsx`): placa × 7 días desde la fecha, con ‹ Anterior · Hoy · Siguiente ›, el día elegido resaltado y una barra ámbar por parada con su motivo. Solo muestra activos con paradas («Ningún vehículo en taller esta semana.») y respeta el buscador.
+> - **Acciones con icono en las tres tablas.** Vehículo activo: ✎ · 🔧 Programar mantenimiento (apagado sin `flota:mantenimiento`) · ⊘ Dar de baja. De baja: ✎ · ↺ Reactivar.
+> - **«Programar mantenimiento»** (`flota/DrawerMantenimiento.tsx`, `md`) reemplaza a «Ver paradas» y «Registrar parada»:
+>   - **Parada:** Desde*, Hasta* y Motivo* (`MOTIVOS_PARADA`);
+>   - **Cita en el taller (opcional):** taller, hora y zonal, plegada; con hora crea la TAREA;
+>   - **Paradas programadas:** con su estado y Eliminar;
+>   - **Cruce con otra parada:** se dice en rojo y apaga Guardar (`paradaQueSeCruza`, espejo del 409);
+>   - **Traslados ya asignados:** un `MensajeModal` advertencia antes de guardar (`impactoMantenimiento`), porque la parada no los retira;
+>   - **Al guardar:** toast «Mantenimiento de PMA-7057 programado» y se releen la disponibilidad, el calendario y los indicadores.
+> - **Página y menú:** `MantenimientoFlotaPage`, `SemanaMantenimiento`, `TransporteService.consultarVehiculos` / `consultarSemanaMantenimiento` y `VehiculoDeLaFlota` se retiraron.
+> - **La baja ya no se bloquea antes de preguntar:**
+>   - `MensajeModal` peligro «¿Dar de baja PMA-7056?» («Su historial se conserva y puede reactivarlo después.»);
+>   - el servidor decide y su 409, con el motivo real, queda en el mismo modal;
+>   - hecha: toast «PMA-7056 dado de baja» con [Deshacer], que reactiva;
+>   - «De baja» lleva en su tooltip cuándo y quién (`flota/EstadoRegistroFlota.tsx`, `bajaEn` / `bajaPorNombre`);
+>   - la baja y la reactivación esperan hasta 15 s.
+>
+> Contrato: `transporte-backend/docs/CONTRATO-flota-y-garajes.md` §9.
 
 > **«Formularios del cuadro» (rediseño del 2026-10-13).** Tabla propia (`TablaFormularios`) con
 > buscador, Vigentes | Inactivos | Todos (arranca en Vigentes) y distintivos de `Insignia`; alta y
@@ -479,11 +574,12 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **«Cantidad de operativos» genera N operativos por persona, con la misma hora general** | Desde el 2026-09-09. En el ALTA, cada persona lleva un contador «Cantidad de operativos» (columna en el bloque de Personal, con el stepper `[− n +]`; por defecto 1, máx. 50): el servidor crea N operativos independientes por persona, **todos con SU MISMA hora general**. **Desde el 2026-09-14 el horario ya NO se segmenta en tramos** —el negocio pidió una sola hora ini/fin para los N—. Lo enciende el flag **`cantidadPorPersona`** del catálogo (hoy solo el 8), que es **distinto de `variosPorPersona`** (el *split* por persona —un operativo por persona— que también tiene el 5, para que cada área lleve su código, pero SIN ofrecer cantidad). Viaja en `CrearOperativo.personal[].cantidad` (solo si >1) y con N>1 la página **relee** el listado. No se ofrece en edición ni en el adicional. El servidor compone los operativos (`componerOperativosDelRegistro`): el navegador no es el control |
     | **Los N operativos idénticos del 8 se AGRUPAN en las listas** | Desde el 2026-09-14. En las cuatro tablas —registro (P-01), mis operativos (P-02), matriz (P-04) y jornada (P-13)— las copias del 8 (operativos consecutivos de UNA persona, idénticos salvo el identificador) se pintan como **un bloque**: el **identificador** —y, donde existe, la **acción** (editar/retirar)— baja a la fila de cada operativo, y **todo lo demás se fusiona** en una celda que abarca el grupo (`rowSpan`), con el personal mostrando **«Nombre (n)»**. Lo decide `agrupacionForm8.util.ts` (`agruparConsecutivos`) comparando TODOS los campos que se fusionan, así la celda combinada nunca miente; **no cablea ningún número de formulario** —solo el 8 produce copias idénticas de una persona—. Si dos difieren en algo (otro conductor, otro punto), quedan en grupos distintos. Además, la celda fusionada va **centrada** (`align-middle text-center`), como una celda combinada de Excel; el identificador y la acción, por fila, siguen arriba a la izquierda |
     | **En el form 8, al EDITAR no se toca el personal** | Desde el 2026-09-14. Los N operativos del 8 tienen su identificador **ya generado** (uno por operativo, no modificable), así que corregir uno solo cambia **zonal, punto de encuentro, instituciones y tipo de control**; agregar/retirar/editar personal (y su horario y cantidad) queda **bloqueado**. Lo enciende `personalBloqueado` de `FormOperativo` —deshabilita solo el bloque de personal, no el resto—, que la página activa cuando `enEdicion` y el formulario tiene `cantidadPorPersona` (hoy solo el 8). Es UI: el servidor no lo fuerza |
-    | **Las observaciones son NOTAS independientes, no un campo de texto** | **Desde el 2026-10-16 una sola pieza, `ObservacionesOperativo`, en el alta y en el cajón** (sustituye a `CapturadorNotas` y al `textarea` simple que el alta tuvo unas horas, R8): se teclea una nota y se **Agrega** (botón o Enter), y cada nota de la sesión —aún no guardada— muestra «Autor · dd/mm/aaaa HHhMM» (Quito) y se **corrige en línea** («Editar»: Enter guarda, Mayús+Enter salta de línea, Escape cancela, una a la vez, vacía no se guarda; no se marca «editada» porque aún no se guardó) o se **quita** (✕). Lo escrito sin «Agregar» (`notaPendiente`, viaja en el borrador con `observacionesHoras`, ninguno se envía) **se suma solo al registrar o guardar** (`conNotaPendiente`, `utils/notasOperativo.util.ts`) y el aviso de éxito lo dice («Se agregó también la nota que estaba escrita.»; en el alta y en «Guardar cambios» de los cajones de P-01 y P-02; el adicional la suma igual pero su aviso no lo menciona). Es solo interfaz: lo que viaja no cambia. Desde el 2026-09-09 (bitácora append-only): al registrar viajan en `CrearOperativo.observaciones` (`string[]`). Cada nota se guarda como una fila propia (`t_operativo_observacion`) con su autor (rol) y fecha. En **corrección** las ya escritas se muestran en **solo lectura** (no se editan ni se borran) y solo se **agregan** nuevas, que viajan en `observacionesNuevas`. La **matriz** las pinta separadas, una por renglón. Solo clases del inventario (regla 1) |
+    | **Las observaciones son NOTAS independientes, no un campo de texto** | **Desde el 2026-10-16 una sola pieza, `ObservacionesOperativo`, en el alta y en el cajón** (sustituye a `CapturadorNotas` y al `textarea` simple que el alta tuvo unas horas, R8): se teclea una nota y se **Agrega** (botón o Enter), y cada nota de la sesión —aún no guardada— muestra «Autor · dd/mm/aaaa HHhMM» (Quito) y se **corrige en línea** («Editar»: Enter guarda, Mayús+Enter salta de línea, Escape cancela, una a la vez, vacía no se guarda; no se marca «editada» porque aún no se guardó) o se **quita** (✕). Lo escrito sin «Agregar» (`notaPendiente`, viaja en el borrador con `observacionesHoras`, ninguno se envía) **se suma solo al registrar o guardar** (`conNotaPendiente`, `utils/notasOperativo.util.ts`) y el aviso de éxito lo dice («Se agregó también la nota que estaba escrita.»; en el alta y en «Guardar cambios» de los cajones de P-01 y P-02; el adicional la suma igual pero su aviso no lo menciona). Es solo interfaz: lo que viaja no cambia. Desde el 2026-09-09 (bitácora append-only): al registrar viajan en `CrearOperativo.observaciones` (`string[]`). Cada nota se guarda como una fila propia (`t_operativo_observacion`) con su autor (rol) y fecha. En **corrección** las ya escritas se muestran en **solo lectura** (no se editan ni se borran) y solo se **agregan** nuevas, que viajan en `observacionesNuevas`. La **matriz** las pinta separadas, una por renglón. **En las tablas de P-01 y P-02 (2026-10-19)** la celda «Observaciones» es `NotasObservacion` (`common/`, desde el 2026-10-19 la MISMA pieza de la Jornada y la Matriz, plan «notas-jornada-matriz»): una tarjeta ámbar por nota (`app-nota`, «Autor · dd/mm HHhMM» de Quito debajo, fecha completa en el tooltip) y la solicitud de compartir como tarjeta azul aparte (`app-nota-compartida`, «↗ Comparte con <ID>»: si ese operativo está en la tabla lleva a su fila —a su página, centrada con `scrollIntoView` y con el destello `app-fila-destello` de 1,5 s, `useDestelloDeFila`—; si no, abre su detalle); de la más reciente a la más antigua, como mucho dos con «+ N notas más» / «Ver menos», y «—» sin notas. Vienen del campo `notas` del servidor (`CONTRATO-notas-operativo.md`); el filtro busca en todas, incluido el identificador compartido. **P-02 lleva la columna desde esa fecha.** **Jornada del Día y Matriz** (2026-10-19) pintan las mismas tarjetas con `fila.notas` (`NotasDeFila` + `ProveedorNotas`; sin `notas`, los textos de `observaciones`): la compartida lleva a la fila de X si está en la tabla y, si no, no se pulsa y dice «No está en esta vista» (esas pantallas no tienen cajón de detalle). En la Jornada, una compartida hacia un formulario que el rol no ve llega del servidor SIN identificador ni `operativoRelacionadoId` (RN-48) y no se pulsa. La fusión de las copias del 8 sigue comparando solo los textos (`observaciones`). Cada fila de las cuatro tablas lleva su ancla `data-operativo-id`. Columna de ~220 px (`app-columna-notas`). La columna **Formulario** de P-02 es compacta: punto de su color + «N · CÓDIGO», con el nombre en el tooltip, y se filtra por número, código o nombre. Solo clases del inventario (regla 1) |
+    | **Compartir unidad: la sugerencia del grupo «Transporte» (2026-10-19)** | Con fecha, un punto del catálogo, una zonal, el horario del personal y un transporte DAF, `SugerenciaCompartirUnidad` pregunta (`useCoincidenciasTransporte`: 400 ms de espera, cancela la anterior, silenciosa si falla) `GET /operativos/coincidencias-transporte` con la ventana = envolvente del personal (`envolventeDeHorarios`, espejo del servidor). Solo devuelve operativos del PROPIO ámbito (RN-48), y del personal solo el nombre. Con coincidencia: `AvisoEnLinea` info «Se detectó la solicitud X (personal) registrada para el mismo punto y horario. ¿Desea solicitar esta movilización en la misma unidad?» y **UN solo check** «Solicitar compartir unidad con X» («Solicitar usar la misma unidad que X» si no viajan juntos; `rotuloCompartir`). Sin marcar, decide la DAF. Apagado y con el motivo ESCRITO si el servidor dice incompatible o si está marcado el macrooperativo («Un vehículo exclusivo no se comparte.»). **Desde el 2026-10-19 (a pedido del usuario) no hay «Propios medios», «Vehículo exclusivo» ni «Dejar que decida la DAF» en la sugerencia**: repetían «Transporte requerido» y el check del macrooperativo; y la justificación del exclusivo se retiró (opción A: el formulario ya no la pide ni la envía; la de un operativo que la trae de antes no se toca). No bloquea registrar. Si la coincidencia elegida desaparece, la solicitud se limpia y se dice. Viaja `compartirConOperativoId` (`camposCompartirParaEnvio`; al editar, solo si cambió); al editar, `avisos: ['COMPARTIR_RETIRADO']` sale como aviso breve de advertencia. La tabla de P-01/P-02 lleva la insignia «Comparte con X» o «Vehículo exclusivo» en la columna **Observaciones**, junto a las notas (no en Transporte; 2026-10-19, a pedido del usuario). Se llama «compartir unidad», nunca «adicional». No en el adicional ni en la corrección de una patrulla |
     | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts` |
     | **El personal asignado SÍ es obligatorio** | Desde el 2026-09-02, y es lo que `FASE5` §7 pedía desde el diseño: «al menos una persona · al enviar · `alert alert-error` sobre el bloque». Esta misma tabla afirmaba lo contrario, y lo construido seguía a la tabla, no al wireframe. **No se valida en Yup**: el personal no es un campo de Formik —vive en la página, y al editar en el propio operativo—, así que lo comprueba `validate` de `<Formik>`, que sí lo alcanza. En modo aporte no aplica: allí no hay botón de guardar |
 
-    > **Un solo formulario: `FormOperativo` (2026-10-16, plan «registro-operativo-rediseno»).** `FormularioOperativo` y sus siete banderas (`enCajon`, `seccionado`, `selectoresFlotantes`, `horarioInline`, `ocultarAcciones`, `bandejaSinTope`…) pasaron a **una prop `modo`**: `"alta"` (P-01, con su pie), `"edicion"` y `"adicional"` (el cajón, que lleva el pie con `idForm` + `onEstadoEnvio`). En el cajón, cuatro tarjetas `SeccionDrawer` —Personal y horario · Lugar · Control · Transporte y observaciones—. **En la página (`variante="pagina"`, por omisión en el alta; ajustes visuales del 2026-10-16)** solo «Personal y horario» es tarjeta: la columna derecha va **sin recuadros ni títulos** —Zonales + Punto · Instituciones + Tipo de control · Transporte + macrooperativo · Observaciones—, cada grupo un `role="group"` con nombre y un filete `border-t border-base-200` (14 px arriba) entre ellos (`SeccionDrawer abierta separada`); a dos columnas desde `lg` (~55/45). Mismos campos y mismo orden en los dos: lo fija `formOperativo.spec.tsx`. El «otro tipo» va **dentro del combobox** de Tipo de control como ficha «OTRO ·» (uno solo: el servidor guarda un texto); `CampoOtroTipo` se retiró. Al quitar la zonal del punto elegido, el punto se limpia. El transporte sugerido va marcado «(sugerido)». Las reglas puras viven en `utils/politicasOperativo.util.ts`; el cruce de horario, el descanso y el cupo siguen siendo del servidor.
+    > **Un solo formulario: `FormOperativo` (2026-10-16, plan «registro-operativo-rediseno»).** `FormularioOperativo` y sus siete banderas (`enCajon`, `seccionado`, `selectoresFlotantes`, `horarioInline`, `ocultarAcciones`, `bandejaSinTope`…) pasaron a **una prop `modo`**: `"alta"` (P-01, con su pie), `"edicion"` y `"adicional"` (el cajón, que lleva el pie con `idForm` + `onEstadoEnvio`). En el cajón, cuatro tarjetas `SeccionDrawer` —Personal y horario · Lugar · Control · Transporte y observaciones—. **En la página (`variante="pagina"`, por omisión en el alta; ajustes visuales del 2026-10-16)** solo «Personal y horario» es tarjeta: la columna derecha va **sin recuadros ni títulos** —Zonales + Punto · Instituciones + Tipo de control · Transporte + macrooperativo · Observaciones—, cada grupo un `role="group"` con nombre y un filete `border-t border-base-200` (14 px arriba) entre ellos (`SeccionDrawer abierta separada`); a dos columnas desde `lg` (~55/45). Mismos campos y mismo orden en los dos: lo fija `formOperativo.spec.tsx`. El «otro tipo» va **dentro del combobox** de Tipo de control como ficha «OTRO ·» (uno solo: el servidor guarda un texto); `CampoOtroTipo` se retiró. Al quitar la zonal del punto elegido, el punto se limpia. El transporte sugerido va marcado «(sugerido)». **«Requiere vehículo exclusivo (macrooperativo)» solo se ofrece con «Completo» (2026-10-19, a pedido del negocio)**: en Solo dejar, Solo retirar, Dejar y retirar o Propios medios no se muestra y se desmarca al cambiar de tipo; se envía con `macroSegunTipo` (`utils/tipoTransporte.util.ts`, espejo del servidor, que lo guarda en `false` con cualquier otro tipo). Las reglas puras viven en `utils/politicasOperativo.util.ts`; el cruce de horario, el descanso y el cupo siguen siendo del servidor.
 
     > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` no está en el
     > inventario (`progress` sí, desde el 2026-10-08, solo para «Planificar el día») de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite
@@ -583,6 +679,24 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     - **Acciones de fila: `AccionesFila`** — [✎ Editar] → [acción propia] → [estado] → [⋮], como mucho
       tres visibles, columna «Acciones» a la derecha. Verbos: Desactivar/Activar (catálogos,
       formularios, personal, cuentas), Dar de baja/Reactivar (flota), Retirar (solo Roles de Auth).
+    - **`modo="icono" | "texto"` (2026-10-19, plan «acciones-icono-notas»).** Las tablas DENSAS —más de
+      ocho columnas— usan `icono`: botones cuadrados de 32 px (icono de 16 px, 4 px entre ellos, clase
+      `app-acciones-icono`), sin texto visible, con `aria-label` = acción + registro («Eliminar
+      OCPMO-001-20-OCT-2026») y el nombre —o el motivo si está apagado— en el **`<Tooltip>`**
+      (`components/common/Tooltip.tsx`, el ÚNICO: arriba, 300 ms con el ratón, al instante con el foco,
+      Escape lo cierra, cambia de lado si no cabe, `alinear="fin"` en el último botón, portal y
+      `aria-describedby`; token `--app-tooltip-bg`). El resto de tablas, icono + texto (por omisión).
+      La pieza reutilizable es `BotonIcono` de `AccionesFila.tsx`.
+    - **Operativos (P-01 y P-02): `AccionesOperativo`, solo icono y sin «⋮» (2026-10-19).** Cuatro
+      casilleros fijos: [✎ Editar · secundario] [+ Agregar adicional · acento] [👁 Ver detalle ·
+      secundario] [🗑 Eliminar · peligro], columna `w-[9.5rem]`. Fila de CONSULTA (`consulta`: cuadro
+      cerrado o ventana vencida): solo «Ver detalle» —y «Agregar adicional» si la ventana está vencida
+      pero el cuadro abierto: RN-61 a RN-64, regla 11; NO se unifican `bloqueado` y
+      `bloqueadoParaAdicional`—. Formulario sin adicionales: «Agregar adicional» apagado con su motivo.
+      Fila de otro departamento: «Editar» apagado con el motivo; quien APORTA ve «Agregar personal»
+      (personas). La patrulla lleva «Editar» solo en la cabeza. «Eliminar» confirma con `MensajeModal`
+      peligro («Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.»)
+      y avisa con `toast` (si el servidor lo retira por tener órdenes, lo dice).
     - **Pie de cajones: el de `DrawerLateral`** (cajón estándar, 2026-10-15; `PieDrawer` se retiró) — [Cancelar] secundario lg + acción primario lg, con
       los estados de la regla 18.
     - **Tablas que se paginan en el navegador: `usePaginaLocal`** (`hooks/usePaginaLocal.ts`) + `Paginacion`,

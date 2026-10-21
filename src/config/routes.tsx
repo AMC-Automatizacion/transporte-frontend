@@ -108,11 +108,6 @@ const CargaInicialPage = lazy(() => import("../pages/CargaInicialPage.tsx"));
 
 
 
-// P-16 · mantenimiento de vehiculos (2026-08-31). RN-DAF-05: hasta hoy parar un vehiculo
-// era un INSERT a mano en la base.
-const MantenimientoFlotaPage = lazy(
-  () => import("../pages/MantenimientoFlotaPage.tsx"),
-);
 
 /**
  * Las pantallas, con los PERMISOS atómicos que las abren (RBAC). Basta tener UNO.
@@ -205,12 +200,6 @@ export const pantallas = [
     permisos: ["permisos:administrar"],
   },
   {
-    path: "administracion/mantenimiento",
-    titulo: "Mantenimiento de vehículos",
-    modulo: "M-34",
-    permisos: ["flota:mantenimiento"],
-  },
-  {
     path: "administracion/flota",
     titulo: "Flota y garajes",
     modulo: "M-33",
@@ -272,7 +261,6 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "administracion/roles-auth": <AdminRolesAuthPage />,
   "administracion/usuarios": <AdminUsuariosPage />,
   "administracion/permisos": <AdminPermisosPage />,
-  "administracion/mantenimiento": <MantenimientoFlotaPage />,
   "administracion/flota": <AdminFlotaPage />,
   "administracion/traslados": <AdminTrasladosPage />,
   "administracion/turnos-conductores": <TurnosConductoresPage />,
@@ -363,6 +351,16 @@ export const routes: RouteObject[] = [
         element: <RedireccionDaf vista="tabla" />,
       },
       { path: "cuadro/capacidad", element: <RedireccionDaf /> },
+      /*
+       * P-16 «Mantenimiento de vehículos» SE RETIRÓ el 2026-10-20 (plan «flota-mantenimiento-baja»):
+       * la parada se programa desde la pestaña Vehículos de Flota, que abre aquí en su calendario
+       * semanal. La protección la pone la ruta de destino (`flota:administrar`); el permiso
+       * `flota:mantenimiento` sigue decidiendo quién programa dentro de la pestaña.
+       */
+      {
+        path: "administracion/mantenimiento",
+        element: <Navigate to="/home/administracion/flota?tab=vehiculos&vista=calendario" replace />,
+      },
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
       { path: "*", element: <Navigate to="/home" replace /> },

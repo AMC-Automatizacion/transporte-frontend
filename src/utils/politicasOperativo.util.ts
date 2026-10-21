@@ -147,12 +147,18 @@ export const seccionesConFalta = (faltantes: readonly string[]): Set<SeccionOper
 /** «1 efectivo» / «3 efectivos». */
 export const textoEfectivos = (n: number): string => `${n} ${n === 1 ? "efectivo" : "efectivos"}`;
 
-/** «Listo para registrar · 2 efectivos · Propios medios». */
+/**
+ * «Listo para registrar · 2 efectivos · Propios medios», y con compartir unidad (2026-10-19)
+ * «… · Solo dejar · comparte con OCPMO-001».
+ */
 export const textoListoParaRegistrar = (
   efectivos: number,
   tipoTransporte: TipoTransporte | undefined,
+  compartirCon?: string | null,
 ): string =>
-  `Listo para registrar · ${textoEfectivos(efectivos)} · ${nombreTipoTransporte(tipoTransporte)}`;
+  `Listo para registrar · ${textoEfectivos(efectivos)} · ${nombreTipoTransporte(tipoTransporte)}${
+    compartirCon ? ` · comparte con ${compartirCon}` : ""
+  }`;
 
 /** El transporte con que nace un alta: el que sugiere el formulario, o «Completo». */
 export const transporteInicial = (sugerido: TipoTransporte | undefined): TipoTransporte =>
@@ -167,11 +173,13 @@ export const estadoPieAlta = ({
   intentado,
   efectivos,
   tipoTransporte,
+  compartirCon,
 }: {
   faltantes: string[];
   intentado: boolean;
   efectivos: number;
   tipoTransporte: TipoTransporte | undefined;
+  compartirCon?: string | null;
 }): EstadoPie =>
   estadoPieDrawer({
     esEdicion: false,
@@ -179,7 +187,7 @@ export const estadoPieAlta = ({
     intentado,
     faltan: faltantes,
     nombrarFaltantes: true,
-    textoListo: textoListoParaRegistrar(efectivos, tipoTransporte),
+    textoListo: textoListoParaRegistrar(efectivos, tipoTransporte, compartirCon),
   });
 
 /**

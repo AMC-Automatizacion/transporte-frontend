@@ -36,6 +36,7 @@ import {
   desplazamientoDeRotulo,
   ejeDeLinea,
   franjaEnLinea,
+  fundirCompartidos,
   marcasHorarias,
   porcentajeEnEje,
   visibleEnLinea,
@@ -151,7 +152,11 @@ const LineaConductores: FC<LineaConductoresProps> = ({
                 <FilaConductorLinea
                   key={conductor.id}
                   conductor={conductor}
-                  tramos={plan.tramos.filter((t) => t.conductorId === conductor.id)}
+                  // Compartir unidad (2026-10-19): anfitrión e invitados, un solo viaje.
+                  tramos={fundirCompartidos(
+                    plan.tramos.filter((t) => t.conductorId === conductor.id),
+                    plan.inicioJornada,
+                  )}
                   placa={resumen?.placa ?? null}
                   avisos={resumen?.avisos ?? []}
                   huecos={huecosDe.get(conductor.id) ?? []}

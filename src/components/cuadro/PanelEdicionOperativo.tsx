@@ -276,6 +276,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.
           observacionesExistentes={operativo.observaciones}
           valoresIniciales={comoValoresDeFormulario(operativo)}
+          // Compartir unidad (2026-10-19): coincidencias de su jornada, sin contarse a sí mismo.
+          fechaJornada={soloPersonal || conRoster ? null : operativo.cuadroFecha}
+          operativoId={operativo.id}
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
           personalBloqueado={personalBloqueado}

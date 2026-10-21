@@ -26,7 +26,6 @@
  */
 
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
@@ -310,30 +309,25 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
     render(<MisOperativosPage />);
 
     const agregar = await screen.findByRole("button", {
-      name: "Agregar Personal",
+      name: /^Agregar personal\b/,
     });
 
     expect(agregar).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar\b/ })).toBeNull();
 
-    // Desde el 2026-10-13 ocupa el casillero principal del grupo único, con el mismo estilo
-    // secundario que «Editar»: «Eliminar» ya no está al lado, sino en el menú «⋮».
+    // Ocupa el casillero principal del grupo único, con el mismo estilo secundario que «Editar».
     expect(agregar).toHaveClass("app-accion-secundaria");
   });
 
   it("«Eliminar» llega apagado, y dice por qué", async () => {
     render(<MisOperativosPage />);
 
-    // «Eliminar» vive en el menú «⋮» desde el 2026-10-13.
-    await userEvent.click(await screen.findByRole("button", { name: "Más acciones" }));
-    const retirar = screen.getByRole("button", { name: "Eliminar" });
+    // «Eliminar» vuelve a la fila desde el 2026-10-19, solo con icono.
+    const retirar = await screen.findByRole("button", { name: /^Eliminar\b/ });
 
     expect(retirar).toHaveAttribute("aria-disabled", "true");
-    // Regla 6: el motivo va escrito, no solo insinuado por el gris.
-    expect(retirar).toHaveAttribute(
-      "title",
-      expect.stringContaining("DMIP_OPERATIVOS"),
-    );
+    // Regla 6: el motivo va escrito (en el tooltip), no solo insinuado por el gris.
+    expect(retirar).toHaveAccessibleDescription(expect.stringContaining("DMIP_OPERATIVOS"));
   });
 
   /**
@@ -345,9 +339,9 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
   it("no se le ofrece registrar un adicional", async () => {
     render(<MisOperativosPage />);
 
-    await screen.findByRole("button", { name: "Agregar Personal" });
+    await screen.findByRole("button", { name: /^Agregar personal\b/ });
     // El casillero se queda (el grupo no cambia de ancho), apagado y con su motivo.
-    expect(screen.getByRole("button", { name: "Adicional" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^Agregar adicional\b/ })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -400,9 +394,9 @@ describe("P-02 sobre una patrulla del Form 6 (el DMIT aporta Instrucción)", () 
     render(<MisOperativosPage />);
 
     const agregar = await screen.findByRole("button", {
-      name: "Agregar Personal",
+      name: /^Agregar personal\b/,
     });
     expect(agregar).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar\b/ })).toBeNull();
   });
 });

@@ -344,3 +344,50 @@
   --app-peligro-relleno: #c2200f;
   --app-peligro-relleno-hover: #9b1a0c;
 }
+
+/*
+  TOOLTIP Y NOTAS DEL OPERATIVO (2026-10-19, plan «acciones-icono-notas»).
+  · Tooltip: fondo azul noche #15204a con texto blanco (15 : 1). Igual en los dos temas.
+  · Nota normal (ámbar) y nota «Comparte con» (azul): fondo, borde y filete izquierdo. En oscuro,
+    el fondo se mezcla con la base para no deslumbrar; el texto lo pone `text-app-*`.
+*/
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --app-tooltip-bg: #15204a;
+  --app-tooltip-fg: #ffffff;
+}
+
+:root,
+[data-theme="light"] {
+  --app-nota-bg: #fffbea;
+  --app-nota-borde: #f3e3a3;
+  --app-nota-filete: #e5b93a;
+  --app-nota-compartida-bg: #eef3ff;
+  --app-nota-compartida-borde: #c7d6fb;
+  --app-nota-compartida-filete: #2458d6;
+  /* Destello de la fila a la que lleva «Comparte con X» (2026-10-19, plan «notas-jornada-matriz»). */
+  --app-fila-destello: #fde68a;
+}
+
+/*
+  Escala de la matriz de traslados (2026-10-20, plan de traslados): corto verde, medio turquesa,
+  largo naranja. Van en el borde de la celda y en la leyenda, siempre con su texto (regla 6).
+*/
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --app-traslado-corto: var(--color-success);
+  --app-traslado-medio: #0d9488;
+  --app-traslado-largo: #ea580c;
+}
+
+[data-theme="dark"] {
+  --app-nota-bg: color-mix(in srgb, #e5b93a 16%, var(--color-base-100));
+  --app-nota-borde: color-mix(in srgb, #e5b93a 40%, var(--color-base-100));
+  --app-nota-filete: #e5b93a;
+  --app-nota-compartida-bg: color-mix(in srgb, #2458d6 22%, var(--color-base-100));
+  --app-nota-compartida-borde: color-mix(in srgb, #2458d6 45%, var(--color-base-100));
+  --app-nota-compartida-filete: #7f9cf5;
+  --app-fila-destello: color-mix(in srgb, #e5b93a 45%, var(--color-base-100));
+}
