@@ -254,6 +254,13 @@
   background: var(--app-nota-compartida-bg);
 }
 
+/* Nota informativa de composición (2026-10-22): la arma la pantalla, no se pulsa. */
+.app-nota-informativa {
+  border-color: var(--app-nota-informativa-borde);
+  border-left-color: var(--app-nota-informativa-filete);
+  background: var(--app-nota-informativa-bg);
+}
+
 button.app-nota-compartida {
   cursor: pointer;
   width: 100%;

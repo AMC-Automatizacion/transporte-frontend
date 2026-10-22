@@ -366,6 +366,10 @@
   --app-nota-compartida-bg: #eef3ff;
   --app-nota-compartida-borde: #c7d6fb;
   --app-nota-compartida-filete: #2458d6;
+  /* Nota INFORMATIVA de composición (2026-10-22): gris pizarra, distinta de la escrita y la compartida. */
+  --app-nota-informativa-bg: #f1f5f9;
+  --app-nota-informativa-borde: #cbd5e1;
+  --app-nota-informativa-filete: #64748b;
   /* Destello de la fila a la que lleva «Comparte con X» (2026-10-19, plan «notas-jornada-matriz»). */
   --app-fila-destello: #fde68a;
 }
@@ -389,5 +393,8 @@
   --app-nota-compartida-bg: color-mix(in srgb, #2458d6 22%, var(--color-base-100));
   --app-nota-compartida-borde: color-mix(in srgb, #2458d6 45%, var(--color-base-100));
   --app-nota-compartida-filete: #7f9cf5;
+  --app-nota-informativa-bg: color-mix(in srgb, #64748b 18%, var(--color-base-100));
+  --app-nota-informativa-borde: color-mix(in srgb, #64748b 45%, var(--color-base-100));
+  --app-nota-informativa-filete: #94a3b8;
   --app-fila-destello: color-mix(in srgb, #e5b93a 45%, var(--color-base-100));
 }

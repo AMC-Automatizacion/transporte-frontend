@@ -60,7 +60,7 @@ import type {
 import { JornadaService } from "../services/jornada.service.ts";
 import { NOMBRE_AREA } from "../utils/personal.util.ts";
 import { presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
-import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { esperaDeLaJornada, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { conDiaYMesEnMayuscula } from "../utils/texto.util.ts";
 
 /** Los roles bajo los que opera esta pantalla. Hoy es uno. */
@@ -174,17 +174,13 @@ const JornadaDiaPage = () => {
    * podría reclamar gente que el servidor rechazaría al asignarla.
    * ════════════════════════════════════════════════════════════════════════════════
    */
-  const esperando = useMemo(() => {
-    const filas = (jornada?.secciones ?? [])
-      .flatMap((seccion) => seccion.filas)
-      .filter((fila) => fila.areasPendientesDelRol.length > 0);
-
-    const areas = [
-      ...new Set(filas.flatMap((fila) => fila.areasPendientesDelRol)),
-    ];
-
-    return { operativos: filas.length, areas };
-  }, [jornada]);
+  const esperando = useMemo(
+    () =>
+      esperaDeLaJornada(
+        (jornada?.secciones ?? []).flatMap((seccion) => seccion.filas),
+      ),
+    [jornada],
+  );
 
   return (
     <section className="app-page-shell">

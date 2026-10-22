@@ -129,6 +129,11 @@ export interface PersonaConHorario {
 }
 
 /** RN-31 y RN-32. Se informa, no bloquea. Ver PV-29. */
+/**
+ * RN-31 y RN-32. DESDE EL 2026-10-22 ES DEL REGISTRO (`grupoRegistro`), no del operativo, y
+ * solo en formularios de varias áreas: `areasPendientes` son las que ningún operativo del
+ * registro tiene. Se informa (nota en Observaciones y en el panel); no se reclama.
+ */
 export interface ComposicionOperativo {
   esPatrulla: boolean;
   completa: boolean;

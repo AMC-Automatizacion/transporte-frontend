@@ -62,7 +62,7 @@ import {
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
-import { notasDe } from "../../utils/notasDeTabla.util.ts";
+import { notaDeComposicion, notasDe } from "../../utils/notasDeTabla.util.ts";
 import { ATRIBUTO_FILA } from "../../hooks/useDestelloDeFila.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
 import Insignia from "../common/Insignia.tsx";
@@ -239,6 +239,12 @@ const anclaDeFila = (id: number): Record<string, number> => ({ [ATRIBUTO_FILA]: 
 /** La clase de destello de la fila del operativo, si es la pedida. */
 const claseDestello = (id: number, destacadoId: number | null): string =>
   destacadoId === id ? "app-fila-destello " : "";
+
+/** La nota informativa de composición del registro (2026-10-22), si la hay. */
+const informativasDe = (operativo: Operativo): string[] => {
+  const nota = notaDeComposicion(operativo.composicion?.areasPendientes);
+  return nota ? [nota] : [];
+};
 
 /** El `title` de Transporte en los formularios que no habilitan vehículo (RN-41, RN-42). */
 const AYUDA_SIN_VEHICULO = "Este formulario no pide vehículo a la DAF.";
@@ -679,9 +685,14 @@ const Celda: FC<{
                 Vehículo exclusivo
               </Insignia>
             )}
-            {(notasDe(operativo).length > 0 || !operativo.esMacrooperativo) && (
+            {(notasDe(operativo).length > 0 ||
+              notaDeComposicion(operativo.composicion?.areasPendientes) !== null ||
+              !operativo.esMacrooperativo) && (
               <NotasObservacion
                 notas={notasDe(operativo)}
+                // La composición del registro, como nota informativa (2026-10-22): quien
+                // registra decide si agrega a esa persona.
+                informativas={informativasDe(operativo)}
                 onIrA={verOperativo}
                 etiqueta={`Observaciones de ${operativo.identificador}`}
               />

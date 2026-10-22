@@ -103,6 +103,13 @@ export interface FilaJornada {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   areasPendientesDelRol: AreaPersonal[];
+  /**
+   * LO QUE SE INFORMA A QUIEN REGISTRA (2026-10-22): las áreas del formulario que ningún
+   * operativo del REGISTRO (`grupoRegistro`) tiene. Se pinta como nota informativa en
+   * Observaciones y quien registra decide si agrega a esa persona; no entra en el aviso de
+   * arriba. Llega calculada; vacía en las secciones donde el rol solo aporta.
+   */
+  composicionPorInformar: AreaPersonal[];
   /** POL-06. Por celda: la pantalla sabe cuál marcar en Amarillo de Alerta. */
   alertas: Alerta[];
 }

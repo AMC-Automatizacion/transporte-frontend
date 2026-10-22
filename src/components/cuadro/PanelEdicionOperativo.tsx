@@ -218,20 +218,22 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           nadie, y de eso avisa el cierre con su propio mensaje.
           ═══════════════════════════════════════════════════════════════════════════
         */}
-        {operativo.composicion.esPatrulla &&
-          !operativo.composicion.completa && (
-            <AvisoEnLinea variante="advertencia">
-                Falta personal de{" "}
-                {operativo.composicion.areasPendientes.length === 1
-                  ? "el área"
-                  : "las áreas"}{" "}
+        {/*
+          INFORMACIÓN, NO ADVERTENCIA (2026-10-22, decisión del negocio): el servidor la mide sobre
+          TODO el registro (`grupoRegistro`) y quien registra decide si agrega a esa persona.
+          También en el 8, que no es patrulla.
+        */}
+        {operativo.composicion.areasPendientes.length > 0 && (
+            <AvisoEnLinea variante="info">
+                Este registro no tiene{" "}
                 <strong>
                   {operativo.composicion.areasPendientes
                     .map((area) => NOMBRE_AREA[area])
                     .join(", ")}
                 </strong>
-                . La patrulla se compone con una persona de cada área que admite el
-                formulario.
+                . Puede agregar{" "}
+                {operativo.composicion.areasPendientes.length === 1 ? "a esa persona" : "a esas personas"}{" "}
+                si corresponde.
               </AvisoEnLinea>
           )}
 

@@ -82,6 +82,7 @@ const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   estadoTransporte: "PENDIENTE",
   esNocturno: true,
   areasPendientesDelRol: [],
+  composicionPorInformar: [],
   alertas: [],
   ...parcial,
 });
@@ -216,6 +217,7 @@ describe("las copias del formulario 8 se agrupan en un solo bloque", () => {
         esNocturno: false,
         observaciones: ["Pruebas tecnicas"],
         areasPendientesDelRol: [],
+        composicionPorInformar: [],
         zonales: ["DMQ"],
         puntoEncuentro: "HCAM",
         tipoControl: "CONTROL",
@@ -577,6 +579,47 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     expect(resumen).toHaveTextContent(
       "2 operativos esperan personal que a su departamento le toca asignar: Personal de Instrucción.",
     );
+  });
+
+  it("una patrulla de tres códigos se cuenta una vez (2026-10-22)", async () => {
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
+      ...jornada,
+      secciones: [
+        seccion({
+          acceso: "APORTA",
+          filas: [
+            fila({ id: 10, grupoRegistro: "P1", areasPendientesDelRol: ["INSTRUCCION"] }),
+            fila({ id: 11, grupoRegistro: "P1", areasPendientesDelRol: ["INSTRUCCION"] }),
+            fila({ id: 12, grupoRegistro: "P1", areasPendientesDelRol: ["INSTRUCCION"] }),
+          ],
+        }),
+      ],
+    });
+    render(<JornadaDiaPage />);
+    await screen.findAllByText("AMC-2026-AGO-26");
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 operativo espera personal que a su departamento le toca asignar: Personal de Instrucción.",
+    );
+  });
+
+  it("lo que le falta al registro de quien registra va en Observaciones, como información", async () => {
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
+      ...jornada,
+      secciones: [
+        seccion({
+          filas: [fila({ id: 10, composicionPorInformar: ["TECNICO"] })],
+        }),
+      ],
+    });
+    render(<JornadaDiaPage />);
+    await screen.findAllByText("AMC-2026-AGO-26");
+
+    expect(
+      screen.getByText("Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde."),
+    ).toBeInTheDocument();
+    // Y no entra en el aviso de arriba: no es un pendiente.
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("sin nada pendiente no aparece ningún recuento", async () => {

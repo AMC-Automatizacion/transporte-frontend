@@ -85,6 +85,7 @@ const FILA = {
   horario: "08H00 A 12H00",
   personal: [],
   areasPendientesDelRol: [],
+  composicionPorInformar: [],
   alertas: [],
 } as unknown as FilaJornada;
 
