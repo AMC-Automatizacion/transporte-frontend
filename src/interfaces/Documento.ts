@@ -22,7 +22,11 @@
 
 import type { Alerta } from "./Alerta";
 import type { EstadoCuadro } from "./CuadroDiario";
-import type { EstadoTransporte, NotaOperativo } from "./Operativo";
+import type {
+  EstadoTransporte,
+  NotaOperativo,
+  TipoTransporte,
+} from "./Operativo";
 
 /** Fila de la matriz: las nueve columnas más observaciones. */
 export interface FilaMatriz {
@@ -79,6 +83,11 @@ export interface FilaMatriz {
    */
   notas?: NotaOperativo[];
   estadoTransporte: EstadoTransporte;
+  /**
+   * Transporte pedido (2026-10-23). Con OTRA_INSTITUCION el distintivo no dice «Pendiente». Opcional:
+   * un servidor anterior no lo manda.
+   */
+  tipoTransporte?: TipoTransporte;
   esNocturno: boolean;
   alertas: Alerta[];
 }

@@ -27,7 +27,12 @@ import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
 import { comoHorario } from "./horario.util";
 import { normalizar } from "./texto.util";
 import { notasDe, textoDeNotas } from "./notasDeTabla.util.ts";
-import { DISTINTIVO_EXCLUSIVO, nombreTipoTransporte } from "./tipoTransporte.util.ts";
+import {
+  CONDUCTOR_OTRA_INSTITUCION,
+  DISTINTIVO_EXCLUSIVO,
+  ESTADO_OTRA_INSTITUCION,
+  nombreTipoTransporte,
+} from "./tipoTransporte.util.ts";
 
 /**
  * Columnas que la tabla sabe pintar. El orden lo decide quien la usa.
@@ -195,6 +200,18 @@ export const horarioBajaPorPersona = (operativo: Operativo): boolean =>
       persona.horaFin !== operativo.personal[0].horaFin,
   );
 
+/**
+ * El distintivo de transporte de una fila de la Jornada o la Matriz (2026-10-23). Con «Vehículo de
+ * otra institución» no es «Pendiente»: la DAF no tiene nada que resolver.
+ */
+export const nombreEstadoDeFila = (fila: {
+  estadoTransporte: EstadoTransporte;
+  tipoTransporte?: string;
+}): string =>
+  fila.tipoTransporte === "OTRA_INSTITUCION"
+    ? ESTADO_OTRA_INSTITUCION
+    : nombreEstadoTransporte[fila.estadoTransporte];
+
 /** Filtros activos, por columna. Ausente o vacío significa «sin filtrar». */
 export type FiltrosListado = Partial<Record<ColumnaOperativo, string>>;
 
@@ -345,11 +362,16 @@ export const valorDeColumna = (
      * cuando la tabla ya tiene la columna «Transporte» (P-01), que lo dice ahí.
      * ═══════════════════════════════════════════════════════════════════════════════
      */
+    // Vehículo de otra institución (2026-10-23): la DAF no asigna, y se dice con palabras.
     case "conductor":
+      if (operativo.tipoTransporte === "OTRA_INSTITUCION") return CONDUCTOR_OTRA_INSTITUCION;
       return operaPorPropiosMedios(operativo) ? "Propios medios" : "";
 
+    // Y su estado no es «Pendiente»: no hay nada que la DAF tenga que resolver.
     case "estado":
-      return nombreEstadoTransporte[operativo.estadoTransporte];
+      return operativo.tipoTransporte === "OTRA_INSTITUCION"
+        ? ESTADO_OTRA_INSTITUCION
+        : nombreEstadoTransporte[operativo.estadoTransporte];
 
     // Bitácora (2026-09-09): cada nota es independiente. Desde el 2026-10-19 la celda las pinta
     // como tarjetas (`NotasObservacion`) y el filtro busca en todas, incluido «Comparte con X».

@@ -35,7 +35,7 @@ import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinInformacion from "./FilaSinInformacion.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { colorEstado } from "../../config/env.ts";
-import { nombreEstadoTransporte } from "../../utils/listadoOperativos.util.ts";
+import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
 
@@ -443,12 +443,8 @@ const RestoDeLaFila: FC<{
       className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
-      <span
-        className={`badge badge-sm ${colorEstado(
-          nombreEstadoTransporte[fila.estadoTransporte],
-        )}`}
-      >
-        {nombreEstadoTransporte[fila.estadoTransporte]}
+      <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(fila))}`}>
+        {nombreEstadoDeFila(fila)}
       </span>
     </td>
 

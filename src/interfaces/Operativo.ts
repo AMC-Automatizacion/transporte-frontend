@@ -30,14 +30,16 @@ export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
 /**
  * Cómo se moviliza el operativo (2026-10-06, rediseño de la DAF). Lo elige quien registra:
  * COMPLETO (el conductor lleva, espera y trae), SOLO_INICIO (solo dejar), SOLO_FIN (solo retirar),
- * INICIO_Y_FIN (dejar y retirar; entre medio el conductor queda libre) o PROPIOS_MEDIOS.
+ * INICIO_Y_FIN (dejar y retirar; entre medio el conductor queda libre), PROPIOS_MEDIOS u
+ * OTRA_INSTITUCION (2026-10-23: va en el vehículo de otra institución, p. ej. GIR; la DAF no asigna).
  */
 export type TipoTransporte =
   | "COMPLETO"
   | "SOLO_INICIO"
   | "SOLO_FIN"
   | "INICIO_Y_FIN"
-  | "PROPIOS_MEDIOS";
+  | "PROPIOS_MEDIOS"
+  | "OTRA_INSTITUCION";
 
 /** Datos del formulario que viajan con cada operativo, para pintar la fila. */
 export interface FormularioDelOperativo {
@@ -454,7 +456,7 @@ export interface FiltroCoincidencias {
   zonalId: number;
   horaInicio: string;
   horaFin: string;
-  tipoTransporte: Exclude<TipoTransporte, "PROPIOS_MEDIOS">;
+  tipoTransporte: Exclude<TipoTransporte, "PROPIOS_MEDIOS" | "OTRA_INSTITUCION">;
   esMacrooperativo?: boolean;
   excluirOperativoId?: number;
 }

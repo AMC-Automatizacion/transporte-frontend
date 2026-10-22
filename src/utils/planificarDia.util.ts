@@ -154,7 +154,13 @@ export const lineaDeDetalle = (totales: ResumenJornadaDaf["totales"]): string =>
     totales.avisos === 0
       ? "sin avisos"
       : `${plural(totales.avisos, "aviso", "avisos")} en los conductores`,
-  ].join(" · ");
+    // Vehículo de otra institución (2026-10-23): no piden vehículo, pero se dice que existen.
+    totales.otraInstitucion
+      ? `${plural(totales.otraInstitucion, "operativo", "operativos")} en vehículo de otra institución`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 };
 
 /** «OCFIJ-002 · termina 17H00 en Centro». */

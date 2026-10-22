@@ -151,6 +151,8 @@ export interface ResumenJornadaDaf {
     cubiertos: number;
     sinConductor: number;
     propiosMedios: number;
+    /** En vehículo de otra institución (2026-10-23): tampoco piden vehículo. */
+    otraInstitucion?: number;
     conductoresEnUso: number;
     libresEnUso: number;
     vehiculosDisponibles: number;

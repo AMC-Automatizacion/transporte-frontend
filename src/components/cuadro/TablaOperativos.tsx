@@ -69,6 +69,7 @@ import Insignia from "../common/Insignia.tsx";
 import NotasObservacion from "../common/NotasObservacion.tsx";
 import Tooltip from "../common/Tooltip.tsx";
 import {
+  CONDUCTOR_OTRA_INSTITUCION,
   DESCRIPCION_MACROOPERATIVO,
   opcionTransporte,
 } from "../../utils/tipoTransporte.util.ts";
@@ -623,6 +624,12 @@ const CeldaConductor: FC<{
         </span>
       );
     }
+    // Vehículo de otra institución (2026-10-23): «Otra institución». Con la columna «Transporte»
+    // (P-01) ya se lee ahí: aquí basta el guion.
+    if (operativo.tipoTransporte === "OTRA_INSTITUCION")
+      return (
+        <span className="text-app-muted">{conTransporte ? "—" : CONDUCTOR_OTRA_INSTITUCION}</span>
+      );
     // Con la columna «Transporte» (P-01) ya se lee ahí: aquí basta el guion.
     if (propios)
       return (

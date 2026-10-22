@@ -23,6 +23,7 @@ import {
   coincideConFiltros,
   filtrarOperativos,
   hayFiltrosActivos,
+  nombreEstadoDeFila,
   paginar,
   rangoPaginas,
   valorDeColumna,
@@ -260,5 +261,25 @@ describe("rangoPaginas (paginador numerado, 2026-10-15)", () => {
   it("una página fuera de rango se acota", () => {
     expect(rangoPaginas(40, 12)).toEqual(rangoPaginas(12, 12));
     expect(rangoPaginas(0, 12)).toEqual(rangoPaginas(1, 12));
+  });
+});
+
+/** VEHÍCULO DE OTRA INSTITUCIÓN (2026-10-23): la DAF no asigna, y las celdas lo dicen. */
+describe("columnas · vehículo de otra institución", () => {
+  const enOtra = operativo({ tipoTransporte: "OTRA_INSTITUCION" });
+
+  it("el conductor dice «Otra institución» y el transporte su nombre", () => {
+    expect(valorDeColumna(enOtra, "conductor")).toBe("Otra institución");
+    expect(valorDeColumna(enOtra, "transporte")).toBe("Vehículo de otra institución");
+  });
+
+  it("su estado no es «Pendiente»: la DAF no tiene nada que resolver", () => {
+    expect(valorDeColumna(enOtra, "estado")).toBe("Otra institución");
+    expect(
+      nombreEstadoDeFila({ estadoTransporte: "PENDIENTE", tipoTransporte: "OTRA_INSTITUCION" }),
+    ).toBe("Otra institución");
+    expect(nombreEstadoDeFila({ estadoTransporte: "PENDIENTE", tipoTransporte: "COMPLETO" })).toBe(
+      "Pendiente",
+    );
   });
 });
