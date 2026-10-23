@@ -52,6 +52,7 @@ import type { FormikProps } from "formik";
 
 import CuadroRegistroPage from "../../pages/CuadroRegistroPage.tsx";
 import { OperativoService } from "../../services/operativo.service.ts";
+import { PersonalService } from "../../services/personal.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 import { fechaDeJornadaPorDefecto } from "../../utils/jornada.util.ts";
@@ -683,6 +684,30 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     // La zonal del operativo fixture es la 1 (Eugenio Espejo).
     expect(CATALOGOS.cargarPuntosDeZonales).toHaveBeenCalledWith([1]);
+  });
+
+  /*
+    EL CAJÓN PIDE LOS ELEGIBLES CON EL HORARIO DEL OPERATIVO (2026-10-23), como P-02: sin él, el
+    servidor no descarta a quien tiene un turno que no contiene esa ventana y el cajón lo ofrecía
+    como disponible. El alta sigue pidiendo sin horario (RN-66).
+  */
+  it("editar pide el personal elegible con el horario del operativo", async () => {
+    await registrarUno(operativo({ cuadroFecha: "2026-09-02" }));
+
+    expect(PersonalService.consultarElegibles).not.toHaveBeenCalledWith(
+      expect.objectContaining({ horaInicio: expect.any(String) }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^Editar\b/ }));
+
+    await waitFor(() =>
+      expect(PersonalService.consultarElegibles).toHaveBeenCalledWith({
+        formulario: "OCF",
+        inicio: "2026-09-02",
+        horaInicio: "08:00",
+        horaFin: "12:00",
+      }),
+    );
   });
 
   /**

@@ -832,6 +832,60 @@ const CuadroRegistroPage = () => {
     // (`codigoElegido|fecha`) no cambia, así que no se vacía ni parpadea, solo se refresca el semáforo.
   }, [codigoElegido, fecha, recargaPersonal]);
 
+  /**
+   * LOS ELEGIBLES DEL OPERATIVO ABIERTO SE PIDEN CON SU HORARIO (2026-10-23), como en P-02. El
+   * alta pide sin horario (RN-66), pero un operativo que ya existe sí tiene su ventana, y sin
+   * ella el servidor no descarta a quien tiene un turno que no la contiene: el cajón de aporte
+   * de esta pantalla ofrecía como disponibles a personas que P-02 mostraba en «No disponibles».
+   * Lista aparte para no tocar la del alta, que sigue a la vista debajo del cajón.
+   */
+  const [candidatosEdicion, setCandidatosEdicion] = useState<PersonaElegible[]>([]);
+  const [cargandoPersonalEdicion, setCargandoPersonalEdicion] = useState(false);
+  const operativoConsultado = useRef<number | null>(null);
+  const edicionId = enEdicion?.id ?? null;
+  const edicionFormulario = enEdicion?.formulario.codigo ?? null;
+  const edicionFecha = enEdicion?.cuadroFecha ?? null;
+  const edicionInicio = enEdicion?.horaInicio ?? "";
+  const edicionFin = enEdicion?.horaFin ?? "";
+
+  useEffect(() => {
+    if (edicionId === null || !edicionFormulario || !edicionFecha) {
+      setCandidatosEdicion([]);
+      operativoConsultado.current = null;
+      return;
+    }
+
+    let vigente = true;
+
+    // Solo abrir otro operativo vacía la lista; la recarga tras asignar es silenciosa.
+    if (operativoConsultado.current !== edicionId) {
+      setCandidatosEdicion([]);
+      setCargandoPersonalEdicion(true);
+    }
+    operativoConsultado.current = edicionId;
+
+    PersonalService.consultarElegibles({
+      formulario: edicionFormulario,
+      inicio: edicionFecha,
+      ...(edicionInicio && edicionFin
+        ? { horaInicio: edicionInicio, horaFin: edicionFin }
+        : {}),
+    })
+      .then((personas) => {
+        if (vigente) setCandidatosEdicion(personas);
+      })
+      .catch(() => {
+        if (vigente) setCandidatosEdicion([]);
+      })
+      .finally(() => {
+        if (vigente) setCargandoPersonalEdicion(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [edicionId, edicionFormulario, edicionFecha, edicionInicio, edicionFin, recargaPersonal]);
+
   const bloqueado =
     cargandoCuadro ||
     !ventana.puedeEscribir ||
@@ -2610,8 +2664,8 @@ const CuadroRegistroPage = () => {
           onZonalesElegidas={(zonalesIds) => {
             void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
-          candidatos={candidatos}
-          cargandoPersonal={cargandoPersonal}
+          candidatos={candidatosEdicion}
+          cargandoPersonal={cargandoPersonalEdicion}
           onAgregarPersona={(persona) =>
             void agregarPersonaAlOperativo(persona)
           }
@@ -2673,8 +2727,8 @@ const CuadroRegistroPage = () => {
           onZonalesElegidas={(zonalesIds) => {
             void catalogos.cargarPuntosDeZonales(zonalesIds);
           }}
-          candidatos={candidatos}
-          cargandoPersonal={cargandoPersonal}
+          candidatos={candidatosEdicion}
+          cargandoPersonal={cargandoPersonalEdicion}
           onAgregarPersona={(persona) =>
             void agregarPersonaAlOperativo(persona)
           }
