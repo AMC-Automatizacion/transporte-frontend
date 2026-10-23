@@ -11,6 +11,7 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/personal.service.ts", () => ({
@@ -68,7 +69,11 @@ beforeEach(() => {
 });
 
 const abrir = async () => {
-  const vista = render(<AdminPersonalPage />);
+  const vista = render(
+    <MemoryRouter>
+      <AdminPersonalPage />
+    </MemoryRouter>,
+  );
   await screen.findByText("APELLIDO01 NOMBRE");
   return vista;
 };

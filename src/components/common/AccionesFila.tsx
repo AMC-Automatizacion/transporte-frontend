@@ -185,7 +185,8 @@ type AccionesFilaProps = {
   modo?: ModoAcciones;
   procesando?: boolean;
   editar?: AccionEditar | null;
-  propia?: AccionPropia | null;
+  /** Una acción propia o varias, en su orden (2026-10-24: «Ver turnos» · «Ausencias» en Personal). */
+  propia?: AccionPropia | AccionPropia[] | null;
   estado?: AccionEstado | null;
   menu?: OpcionMenu[];
 };
@@ -200,8 +201,10 @@ const AccionesFila: FC<AccionesFilaProps> = ({
   modo = "texto",
 }) => {
   const rotuloEstado = estado ? ESTADO[estado.tipo] : null;
+  const propias = propia ? (Array.isArray(propia) ? propia : [propia]) : [];
   if (modo === "icono") {
-    const ultimo = menu.length > 0 ? "menu" : estado ? "estado" : propia ? "propia" : "editar";
+    const ultimo =
+      menu.length > 0 ? "menu" : estado ? "estado" : propias.length > 0 ? "propia" : "editar";
     return (
       <div className="app-acciones-icono">
         {editar && (
@@ -215,19 +218,20 @@ const AccionesFila: FC<AccionesFilaProps> = ({
             onClick={editar.onClick}
           />
         )}
-        {propia && (
+        {propias.map((accion, i) => (
           <BotonIcono
-            icono={propia.icono}
-            rotulo={propia.etiqueta ?? propia.texto}
-            tooltip={propia.texto}
+            key={accion.texto}
+            icono={accion.icono}
+            rotulo={accion.etiqueta ?? accion.texto}
+            tooltip={accion.texto}
             nombre={nombre}
-            variante={propia.variante ?? "acento"}
-            motivo={propia.motivo}
+            variante={accion.variante ?? "acento"}
+            motivo={accion.motivo}
             procesando={procesando}
-            alinear={ultimo === "propia" ? "fin" : undefined}
-            onClick={propia.onClick}
+            alinear={ultimo === "propia" && i === propias.length - 1 ? "fin" : undefined}
+            onClick={accion.onClick}
           />
-        )}
+        ))}
         {estado && rotuloEstado && (
           <BotonIcono
             icono={rotuloEstado.icono}
@@ -258,19 +262,20 @@ const AccionesFila: FC<AccionesFilaProps> = ({
           {editar.texto ?? "Editar"}
         </Boton>
       )}
-      {propia && (
+      {propias.map((accion) => (
         <Boton
-          variante={propia.variante ?? "acento"}
+          key={accion.texto}
+          variante={accion.variante ?? "acento"}
           tamano="sm"
-          icono={propia.icono}
+          icono={accion.icono}
           deshabilitado={procesando}
-          motivoDeshabilitado={propia.motivo}
-          onClick={propia.onClick}
-          aria-label={`${propia.etiqueta ?? propia.texto} ${nombre}`}
+          motivoDeshabilitado={accion.motivo}
+          onClick={accion.onClick}
+          aria-label={`${accion.etiqueta ?? accion.texto} ${nombre}`}
         >
-          {propia.texto}
+          {accion.texto}
         </Boton>
-      )}
+      ))}
       {estado && rotuloEstado && (
         <Boton
           variante={rotuloEstado.variante}

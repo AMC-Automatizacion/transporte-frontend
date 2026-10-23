@@ -55,6 +55,8 @@ import {
   faCalendarWeek,
   faBan,
   faCalendarDays,
+  faCalendarCheck,
+  faCalendarPlus,
   faCarSide,
   faCheck,
   faChevronDown,
@@ -85,6 +87,7 @@ import {
   faPenToSquare,
   faPlus,
   faRotateLeft,
+  faRightLeft,
   faRoute,
   faTruck,
   faScrewdriverWrench,
@@ -199,6 +202,11 @@ const ACCIONES = {
   // «Ver» de Mis operativos (2026-10-13): un cuadro cerrado o pasado solo se consulta.
   ver: faEye,
   ausencias: faCalendarDays,
+  // Cobertura por turnos (2026-10-24): los dos iconos de la fila de cada persona.
+  asignarTurnos: faCalendarPlus,
+  cambiarZona: faRightLeft,
+  // Personal y disponibilidad (2026-10-24): de la fila del maestro a sus turnos en la cobertura.
+  verTurnos: faCalendarCheck,
   /*
    * DESACTIVAR y ACTIVAR son las dos caras de la misma acción reversible de P-08 (PV-36):
    * un valor de catálogo se retira de la oferta y se puede volver a ofrecer. NO es

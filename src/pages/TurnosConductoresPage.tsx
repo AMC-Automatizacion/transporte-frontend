@@ -13,8 +13,8 @@
  * `flota:administrar`, el mismo en la ruta y en el menú (regla 4).
  *
  * PLANTILLA VISUAL (2026-10-24): el encabezado es `EncabezadoPagina`. El estado del mes y el
- * selector ‹ mes › los tiene la matriz, así que ella entrega las dos piezas y la página las coloca
- * (chips y contexto a la derecha).
+ * selector ‹ mes › los tiene la matriz, así que ella entrega sus piezas (`marco`) y la página las
+ * coloca: chips y contexto a la derecha, y debajo el panel de siempre.
  */
 
 import type { FC } from "react";
@@ -32,14 +32,17 @@ const TurnosConductoresPage: FC = () => {
     <MatrizCobertura
       config={CONFIG_CONDUCTORES}
       mesInicial={fecha.slice(0, 7)}
-      encabezado={({ estadoMes, selectorMes }) => (
-        <EncabezadoPagina
-          modulo="Transporte · DAF"
-          titulo="Turnos de conductores"
-          subtitulo="Turno de cada conductor, día por día. La asignación de transporte lo lee."
-          chips={estadoMes}
-          contexto={selectorMes}
-        />
+      marco={({ estadoMes, selectorMes, panel }) => (
+        <>
+          <EncabezadoPagina
+            modulo="Transporte · DAF"
+            titulo="Turnos de conductores"
+            subtitulo="Turno de cada conductor, día por día. La asignación de transporte lo lee."
+            chips={estadoMes}
+            contexto={selectorMes}
+          />
+          {panel}
+        </>
       )}
     />
   </section>

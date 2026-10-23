@@ -37,6 +37,7 @@ import type { FC } from "react";
 import AccionesFila from "../common/AccionesFila.tsx";
 import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
 import Insignia from "../common/Insignia.tsx";
+import Tooltip from "../common/Tooltip.tsx";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
@@ -77,6 +78,13 @@ type TablaPersonalProps = {
    */
   puedeAdministrar: boolean;
   mensajeVacio: string;
+  /**
+   * ENLACES A LA COBERTURA (2026-10-24), solo para el personal de Instrucción y solo si la página
+   * tiene la pestaña: «Ver turnos» en la fila y la etiqueta «Ausente …» como enlace a esos días.
+   * Sin ellos, la fila queda como siempre.
+   */
+  onVerTurnos?: (funcionario: Funcionario) => void;
+  onVerAusenciaEnCobertura?: (funcionario: Funcionario, ausencia: AusenciaDelMaestro) => void;
 };
 
 const COLUMNAS = [
@@ -103,6 +111,8 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onReactivar,
   puedeAdministrar,
   mensajeVacio,
+  onVerTurnos,
+  onVerAusenciaEnCobertura,
 }) => {
   // La jornada laboral (2026-10-23): la ficha guarda el id y aquí se pinta el nombre.
   const { jornadas } = useJornadasLaborales();
@@ -139,6 +149,8 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
             personal.map((funcionario) => {
               const ausencia = ausencias[funcionario.id];
               const nombre = nombreCompleto(funcionario);
+              // Solo el personal de Instrucción tiene turnos en la cobertura.
+              const conCobertura = funcionario.area === "INSTRUCCION";
 
               return (
                 <tr
@@ -205,12 +217,29 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                     </EtiquetaEstado>
                     {ausencia && (
                       <span className="mt-1 block">
-                        <EtiquetaEstado
-                          tono="aviso"
-                          title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
-                        >
-                          {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
-                        </EtiquetaEstado>
+                        {conCobertura && onVerAusenciaEnCobertura ? (
+                          <Tooltip texto="Ver esos días en Cobertura por turnos">
+                            <button
+                              type="button"
+                              className="cursor-pointer"
+                              aria-label={`Ver la ausencia de ${nombre} en Cobertura por turnos`}
+                              onClick={() => onVerAusenciaEnCobertura(funcionario, ausencia)}
+                            >
+                              <EtiquetaEstado tono="aviso">
+                                <span className="underline">
+                                  {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
+                                </span>
+                              </EtiquetaEstado>
+                            </button>
+                          </Tooltip>
+                        ) : (
+                          <EtiquetaEstado
+                            tono="aviso"
+                            title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
+                          >
+                            {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
+                          </EtiquetaEstado>
+                        )}
                       </span>
                     )}
                   </td>
@@ -223,15 +252,29 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                           ? { onClick: () => onEditar(funcionario) }
                           : null
                       }
-                      propia={{
-                        texto: "Ausencias",
-                        icono: "ausencias",
-                        etiqueta: "Ausencias de",
-                        onClick: () => onAusencias(funcionario),
-                        motivo: funcionario.activo
-                          ? null
-                          : "Una ficha inactiva no registra ausencias: actívela primero.",
-                      }}
+                      propia={[
+                        // Orden: Editar · Ver turnos · Ausencias · Desactivar.
+                        ...(conCobertura && onVerTurnos
+                          ? [
+                              {
+                                texto: "Ver turnos",
+                                icono: "verTurnos" as const,
+                                etiqueta: "Ver turnos de",
+                                variante: "secundario" as const,
+                                onClick: () => onVerTurnos(funcionario),
+                              },
+                            ]
+                          : []),
+                        {
+                          texto: "Ausencias",
+                          icono: "ausencias",
+                          etiqueta: "Ausencias de",
+                          onClick: () => onAusencias(funcionario),
+                          motivo: funcionario.activo
+                            ? null
+                            : "Una ficha inactiva no registra ausencias: actívela primero.",
+                        },
+                      ]}
                       estado={
                         puedeAdministrar
                           ? funcionario.activo

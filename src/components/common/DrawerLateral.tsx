@@ -253,6 +253,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
             <Boton
               variante="primario"
               tamano="lg"
+              cargando={guardando}
               motivoDeshabilitado={motivoGuardar}
               onClick={onAccionLectura}
             >

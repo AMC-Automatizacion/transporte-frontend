@@ -279,6 +279,18 @@ src/
 >
 > Contrato: `transporte-backend/docs/CONTRATO-traslados.md`.
 
+> **«Personal y disponibilidad» (P-07) en DOS PESTAÑAS (2026-10-24).** Un solo `EncabezadoPagina` (subtítulo
+> según la pestaña) y un solo `PanelTabla` con `Pestanas sobreBarra` «Maestro de personal» · «Cobertura por
+> turnos», en `?tab=maestro|cobertura` (maestro por omisión). La cobertura solo para quien gestiona Instrucción
+> (y sin 404); si no, sin pestañas y con el título «Maestro de personal». `MatrizCobertura` queda MONTADA
+> (`marco`), así cada pestaña conserva sus filtros. Enlaces de navegación: «Ver turnos» en la fila (solo
+> Instrucción; `AccionesFila` acepta varias `propia`) y «Ausente dd/mm–dd/mm» abren la cobertura con la persona
+> en el buscador (`enfoque`; la ausencia, en su mes); en la cobertura el nombre abre el MISMO `PanelAusencias`
+> (`onVerAusencias`), y registrar o quitar una ausencia relee la matriz (`recarga`). **Cajón de Ausencias
+> (Personal y Flota):** «Registrar ausencia» en el pie junto a [Cerrar], estado «✓ Se bloquearán N días (dd/mm al
+> dd/mm)» o «Revise las fechas» (apagado), errores en línea con el texto del servidor (`textoSolape` de cada
+> envoltorio), ayuda bajo las fechas (`ayudaFechas`) y las pasadas dicen «Historial» en vez de «Quitar».
+>
 > **«Personal y disponibilidad» (P-07), rediseñada el 2026-10-08.** Maestro con cabecera de una
 > fila y fija, 10 por página, filtro segmentado **Activos** (por omisión) | Inactivos | Todos y un
 > solo contador «N funcionarios · X activos de Y en el maestro» (Y = sus direcciones). La columna
@@ -412,11 +424,40 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 > `BotonEnlace` también lee `BarraOscuraContexto`.
 > **Y en Transporte DAF (2026-10-24):** Planificar el día (cada paso es un `PanelTabla` «PASO N · …» vía
 > `TarjetaPaso`; la ventana «La asignación abre a las…» salió de la lista del paso 1 y es un aviso info bajo el
-> encabezado, `AvisoVentanaJornada`), Turnos de conductores (`plantillaEstandar` en `CONFIG_CONDUCTORES`:
-> mes y estado en el encabezado por el render prop `encabezado` de `MatrizCobertura`, botones en la cabecera,
-> filtros sin rótulos, leyenda una vez; **la cobertura de Instrucción no cambia**), Flota y garajes (pestañas
-> en la cabecera, sin números) y Traslados (`PanelTabla`, «Guardar cambios» en la cabecera). En «Ventanas y
-> parámetros», con una sola pestaña visible (administrador DAF) la cabecera lleva el título y no pestañas.
+> encabezado, `AvisoVentanaJornada`), Turnos de conductores (mes y estado en el encabezado por el render prop
+> `marco` de `MatrizCobertura`), Flota y garajes (pestañas en la cabecera, sin números) y Traslados
+> (`PanelTabla`, «Guardar cambios» en la cabecera). En «Ventanas y parámetros», con una sola pestaña visible
+> (administrador DAF) la cabecera lleva el título y no pestañas.
+>
+> **Cobertura por turnos simplificada (2026-10-24, prototipos IN1/IN2), igual en Instrucción y en Turnos de
+> conductores** (`MatrizCobertura` + `cobertura/configMatriz.ts`; las banderas de aspecto se retiraron):
+> - **Encabezado y panel por `marco`:** la matriz entrega sus piezas (`estadoMes`, `selectorMes`, `acciones`,
+>   `filtros`, `contenido`, `nota` y `panel`, más `disponible` = no hubo 404) y la página las coloca: la DAF en
+>   su `EncabezadoPagina`, «Personal y disponibilidad» en su pestaña. Sin `marco`, solo el panel. Estado del
+>   mes, «Guardado hace un momento» y ‹ mes › en el encabezado; cabecera azul «Turnos de <mes>» con Exportar y
+>   «Publicar mes», sin contadores.
+> - **Mes sin turnos:** tarjeta de estado vacío con «Asignar turnos del mes» (y «Copiar mes anterior» en la DAF).
+>   Quien no tiene ningún turno: aviso «N personas no tienen ningún turno en <mes>».
+> - **Sin selector de modo.** El clic simple cambia el turno en el orden de `config.estados` (D → N → — →
+>   vacía), encolado y optimista, con «Deshacer». Mayús+clic o arrastrar marcan un rango en la fila SIN cambiar
+>   nada; con dos días o más aparece la barra «<Nombre> · del 3 al 7 (5 días) · Poner: [D · Diurno]…», que
+>   escribe en un lote. Una línea fija sobre la grilla explica los dos gestos. Teclado igual (D, N, -, Supr,
+>   flechas, Mayús+flechas, Ctrl+Z). Ausencias con 🔒 y «Vacaciones: se edita en Ausencias»; vacía punteada, «Sin
+>   restricción».
+> - **Grilla:** la zona es solo un título (sin subtotal); fila con «Asignar turnos a esta persona» y «Cambiar
+>   zona» (`BotonIcono`, iconos `asignarTurnos` y `cambiarZona`); pie con las filas `principal` y «Sin turno»,
+>   el resto tras «Ver todos los totales»; leyenda simple (`significado`) bajo la grilla.
+> - **Un solo cajón, `cobertura/DrawerAsignarTurnos.tsx`** (reemplaza a `ModalAplicarPatron` y
+>   `ModalContinuarRotacion`). Desde el icono de una fila el alcance es SOLO esa persona (`unaPersona`: tarjeta
+>   fija con iniciales, nombre y zona; pasos 1 · ¿Qué horario? y 2 · ¿Desde cuándo?); desde la barra, el estado
+>   vacío o el aviso, el paso 1 es ¿A quién? (casillas, Todos · Ninguno · Solo quienes no tienen turno).
+>   ¿Qué horario?: «Lunes a viernes de día» alineado al calendario, los `patronesRapidos`, «Seguir el ciclo de
+>   <mes anterior>» con `proponerRotacion` (apagado si no hay ciclo; solo llena días vacíos) y «Personalizado»
+>   con casillas tocables. ¿Desde cuándo?: sin «solo celdas vacías»; asignar SIEMPRE escribe el horario desde
+>   esa fecha (`soloVacias: false`, solo viaja lo que cambia) y nunca toca las ausencias. Vista previa de dos
+>   semanas: «Se asignarán X días de N personas», las ausencias y «Y días que ya tenían otro turno se
+>   reemplazan»; sin cambios, «Ya tiene ese horario». UN lote; el aviso «Turnos asignados a <nombre>» (o «a N
+>   personas») trae «Deshacer». Lógica pura en `utils/asignarTurnos.util.ts`.
 >
 > **«Ventanas y parámetros» en pestañas, con guardado único (2026-10-24, prototipos CARGA1–3).** Tres
 > pestañas —Ventanas de carga · Jornadas laborales · Parámetros—, cada una con su permiso
