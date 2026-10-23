@@ -178,8 +178,9 @@ export const pantallas = [
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    // El DMIT entra por los parámetros de turno; la administración general por las ventanas.
-    permisos: ["ventanas:administrar", "parametros:administrar"],
+    // El DMIT entra por los parámetros de turno; la administración general por las ventanas; y
+    // desde el 2026-10-24 la pestaña «Jornadas laborales» tiene su propio permiso.
+    permisos: ["ventanas:administrar", "parametros:administrar", "jornadas:administrar"],
   },
   {
     path: "administracion/roles-auth",

@@ -33,6 +33,8 @@ import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
+import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
+import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
 import type { ExtrasDelEnvio } from "../components/cuadro/FormOperativo.tsx";
 import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
@@ -1371,125 +1373,124 @@ const MisOperativosPage = () => {
 
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-2">
-        <p className="page-heading-kicker font-semibold uppercase">
-          {user?.rolName ?? "Departamento"}
-        </p>
-        <h1 className="page-heading-title">
-          Mis operativos
-        </h1>
-        {/*
-          UN SOLO DÍA: los chips del cuadro, como siempre. VARIOS DÍAS (2026-10-13): no hay un
-          cuadro que nombrar; el resumen dice cuántos operativos y cuántos cuadros abarca.
-        */}
-        {unDia ? (
-          <CamposCalculados
-            cuadro={cuadro}
-            cargando={cargandoCuadro}
-          />
-        ) : (
-          <div role="status">
-            <Insignia variante="suave">
-              {cargando
-                ? "Cargando…"
-                : resumenDelRango(rangoAplicado, operativos.length, cuadrosDelRango)}
-            </Insignia>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaDesde"
-            >
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Desde
-              </span>
-            </label>
-            <input
-              id="fechaDesde"
-              type="date"
-              className={`input input-bordered input-sm ${
-                errorRango?.campo === "desde" ? "input-error" : ""
-              }`}
-              value={rango.desde}
-              aria-invalid={errorRango?.campo === "desde"}
-              aria-describedby={errorRango ? "errorRango" : undefined}
-              onChange={(evento) => cambiarRango({ ...rango, desde: evento.target.value })}
+      {/*
+        PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina`. El rango Desde–Hasta, sus atajos y
+        «Limpiar filtros» son el contexto de la pantalla y van a la derecha; los atajos son un
+        `SelectorSegmentado` (eran pastillas sueltas), con el mismo comportamiento.
+      */}
+      <EncabezadoPagina
+        modulo="Cuadro de Colores"
+        titulo="Mis operativos"
+        subtitulo="Los operativos que registró su departamento, por fecha o por rango."
+        perfil={user?.rolName}
+        chips={
+          /*
+            UN SOLO DÍA: los chips del cuadro, como siempre. VARIOS DÍAS (2026-10-13): no hay un
+            cuadro que nombrar; el resumen dice cuántos operativos y cuántos cuadros abarca.
+          */
+          unDia ? (
+            <CamposCalculados
+              cuadro={cuadro}
+              cargando={cargandoCuadro}
             />
-          </div>
-          <span
-            className="pb-2 text-app-muted"
-            aria-hidden="true"
-          >
-            →
-          </span>
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaHasta"
+          ) : (
+            <span role="status">
+              <Insignia variante="suave">
+                {cargando
+                  ? "Cargando…"
+                  : resumenDelRango(rangoAplicado, operativos.length, cuadrosDelRango)}
+              </Insignia>
+            </span>
+          )
+        }
+        contexto={
+          <>
+            <div className="form-control">
+              <label
+                className="label"
+                htmlFor="fechaDesde"
+              >
+                <span className="text-app-label text-xs uppercase tracking-[0.12em]">
+                  Desde
+                </span>
+              </label>
+              <input
+                id="fechaDesde"
+                type="date"
+                className={`input input-bordered input-sm ${
+                  errorRango?.campo === "desde" ? "input-error" : ""
+                }`}
+                value={rango.desde}
+                aria-invalid={errorRango?.campo === "desde"}
+                aria-describedby={errorRango ? "errorRango" : undefined}
+                onChange={(evento) => cambiarRango({ ...rango, desde: evento.target.value })}
+              />
+            </div>
+            <span
+              className="pb-2 text-app-muted"
+              aria-hidden="true"
             >
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Hasta
-              </span>
-            </label>
-            <input
-              id="fechaHasta"
-              type="date"
-              className={`input input-bordered input-sm ${
-                errorRango?.campo === "hasta" ? "input-error" : ""
-              }`}
-              value={rango.hasta}
-              aria-invalid={errorRango?.campo === "hasta"}
-              aria-describedby={errorRango ? "errorRango" : undefined}
-              onChange={(evento) => cambiarRango({ ...rango, hasta: evento.target.value })}
+              →
+            </span>
+            <div className="form-control">
+              <label
+                className="label"
+                htmlFor="fechaHasta"
+              >
+                <span className="text-app-label text-xs uppercase tracking-[0.12em]">
+                  Hasta
+                </span>
+              </label>
+              <input
+                id="fechaHasta"
+                type="date"
+                className={`input input-bordered input-sm ${
+                  errorRango?.campo === "hasta" ? "input-error" : ""
+                }`}
+                value={rango.hasta}
+                aria-invalid={errorRango?.campo === "hasta"}
+                aria-describedby={errorRango ? "errorRango" : undefined}
+                onChange={(evento) => cambiarRango({ ...rango, hasta: evento.target.value })}
+              />
+            </div>
+
+            {/*
+              Atajos anclados al cuadro vigente; el que coincide con el rango se marca. Con un rango
+              a mano, ninguno (`valor` "").
+            */}
+            <SelectorSegmentado
+              id="atajosRango"
+              etiqueta="Atajos de fechas"
+              etiquetaOculta
+              opciones={ATAJOS_RANGO.map(({ clave, nombre }) => ({ valor: clave, nombre }))}
+              valor={atajoDelRango ?? ""}
+              onCambiar={(valor) => {
+                const atajo = ATAJOS_RANGO.find(({ clave }) => clave === valor);
+                if (atajo) cambiarRango(rangoDeAtajo(atajo.clave, vigente));
+              }}
             />
-          </div>
 
-          {/* Atajos anclados al cuadro vigente; el que coincide con el rango se resalta. */}
-          <div
-            className="flex flex-wrap gap-1 pb-1"
-            role="group"
-            aria-label="Atajos de fechas"
-          >
-            {ATAJOS_RANGO.map(({ clave, nombre }) => {
-              const activo = atajoDelRango === clave;
-              return (
-                <button
-                  key={clave}
-                  type="button"
-                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                  className={`btn btn-sm rounded-full ${activo ? "btn-primary" : "btn-outline"}`}
-                  aria-pressed={activo}
-                  onClick={() => cambiarRango(rangoDeAtajo(clave, vigente))}
-                >
-                  {nombre}
-                </button>
-              );
-            })}
-          </div>
+            <Boton
+              variante="enlace"
+              tamano="sm"
+              onClick={limpiarFiltros}
+              deshabilitado={!tabla.filtrando && rango.desde === vigente && rango.hasta === vigente}
+            >
+              Limpiar filtros
+            </Boton>
 
-          <Boton
-            variante="enlace"
-            tamano="sm"
-            onClick={limpiarFiltros}
-            deshabilitado={!tabla.filtrando && rango.desde === vigente && rango.hasta === vigente}
-          >
-            Limpiar filtros
-          </Boton>
-        </div>
-
-        {errorRango && (
-          <p
-            id="errorRango"
-            className="text-sm text-error"
-            role="alert"
-          >
-            {errorRango.mensaje}
-          </p>
-        )}
-      </header>
+            {errorRango && (
+              <p
+                id="errorRango"
+                className="w-full text-sm text-error"
+                role="alert"
+              >
+                {errorRango.mensaje}
+              </p>
+            )}
+          </>
+        }
+      />
 
       {/* RN-56 y RN-58. Se avisa antes de intentar editar, no al guardar. */}
       {/* El mismo aviso que muestra la vista previa de «Editar ventana de carga» (2026-10-07). */}
@@ -1711,15 +1712,7 @@ const MisOperativosPage = () => {
       <PanelOperativos
         onVerOperativo={verOperativoPorId}
         titulo="Operativos registrados"
-        cabecera={
-          <span className="badge badge-ghost badge-sm">
-            {cargando
-              ? "Cargando…"
-              : tabla.filtrando
-                ? `${tabla.coincidentes.length} de ${operativos.length} registros`
-                : `${operativos.length} ${operativos.length === 1 ? "registro" : "registros"}`}
-          </span>
-        }
+        // Sin contador en la cabecera (plantilla visual, 2026-10-24): el total va en el pie.
         tabla={tabla}
         columnas={COLUMNAS_LISTADO}
         // Con varios días (2026-10-13), una fila de cabecera por fecha en lugar de la columna.
@@ -1751,15 +1744,12 @@ const MisOperativosPage = () => {
             </p>
           )
         }
+        // La ayuda vivía fuera del panel; desde la plantilla visual (2026-10-24), en su pie.
+        nota="La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla muestra únicamente los operativos de sus formularios."
         porRetirar={porRetirar}
         onConfirmarRetiro={confirmarRetiro}
         onCancelarRetiro={() => setPorRetirar(null)}
       />
-
-      <p className="text-xs text-app-muted">
-        La Matriz Consolidada del Día es exclusiva de la Dirección. Esta pantalla
-        muestra únicamente los operativos de sus formularios.
-      </p>
 
       {/* Transporte requerido (2026-10-07): liberar el transporte al cambiar el tipo. */}
       {modalLiberacion}

@@ -20,7 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -165,7 +165,14 @@ describe("barra plegable (rediseño 2026-10-12)", () => {
       />,
     );
 
-    expect(screen.getByText("2 de 4")).toBeInTheDocument();
+    // Plantilla visual (2026-10-24): sin el distintivo «N de M»; la cabecera es la azul.
+    expect(screen.queryByText("2 de 4")).toBeNull();
+    const panel = screen.getByRole("region", { name: "Áreas de personal admitidas" });
+    const cabecera = panel.querySelector(".app-section-header") as HTMLElement;
+    expect(within(cabecera).getByText("Áreas de personal admitidas")).toHaveClass("uppercase");
+    expect(within(cabecera).getByRole("button", { name: /Cambiar/ }).className).toContain(
+      "app-boton-barra-enlace",
+    );
     expect(
       screen.getByText("Inspector General - DMIP, Inspector Técnico - DMIP"),
     ).toBeInTheDocument();

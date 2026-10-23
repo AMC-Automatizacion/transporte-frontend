@@ -64,11 +64,11 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
   return (
     <div className="overflow-x-auto">
       <table
-        className="app-data-table table table-sm"
+        className="table table-sm table-zebra w-full text-sm"
         aria-label="Garajes autorizados"
       >
         <thead>
-          <tr>
+          <tr className="text-xs uppercase tracking-wider text-app-label">
             <th scope="col">Garaje</th>
             <th scope="col">Zonal</th>
             <th scope="col">Vehículos que lo usan</th>
@@ -87,7 +87,7 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
               <tr
                 key={garaje.id}
                 data-resaltado={resaltada || undefined}
-                className={`transition-colors ${resaltada ? "bg-success/10" : ""}`}
+                className={`transition-colors hover:bg-primary/5 ${resaltada ? "bg-success/10" : ""}`}
               >
                 <td>
                   <span className={`font-semibold ${vigente ? "text-app-strong" : "text-app-muted"}`}>

@@ -105,7 +105,7 @@ const CONDUCTOR: Conductor = {
   activo: true,
   sector: null,
   parqueaderoAutorizado: false,
-  tipoContrato: "NOMBRAMIENTO",
+  jornadaLaboralId: 1,
 };
 
 const GARAJE: UbicacionFlota = {
@@ -126,7 +126,7 @@ const FUNCIONARIO: Funcionario = {
   correoPersonal: null,
   cargo: null,
   area: "TECNICO",
-  tipoContrato: "OCASIONAL",
+  jornadaLaboralId: 2,
   direccion: "DMIP_INSPECCIONES",
   activo: true,
 };

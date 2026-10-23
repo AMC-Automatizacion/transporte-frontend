@@ -21,6 +21,10 @@
  * estado. Enviar esos parámetros produciría una fila de filtros que no filtra nada, que
  * es peor que no tenerla. Lo que se filtra es la jornada del perfil —decenas de filas,
  * no miles—, ya recortada por el servidor (PER-02).
+ *
+ * PLANTILLA VISUAL (2026-10-24): `partesDeHorario` se retiró. Partía el horario en dos líneas para
+ * `TablaOperativos`; ahora el horario va en UNA línea sin partirse (`horarioLegible`), como en la
+ * Jornada, la Matriz y Órdenes.
  */
 
 import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
@@ -378,18 +382,6 @@ export const valorDeColumna = (
     case "observaciones":
       return textoDeNotas(notasDe(operativo));
   }
-};
-
-/**
- * El horario en sus dos mitades, para pintarlo en dos líneas (2026-10-13): «08H00 a» arriba y
- * «15H00» abajo. Solo un rango simple: varios horarios unidos por coma, o un texto sin «a», dan
- * `null` y se pintan tal cual. El filtro sigue usando el texto de una línea (`valorDeColumna`).
- */
-export const partesDeHorario = (
-  horario: string,
-): { inicio: string; fin: string } | null => {
-  const partes = /^(\S+)\s+(a)\s+(\S+)$/i.exec(horario.trim());
-  return partes ? { inicio: `${partes[1]} ${partes[2]}`, fin: partes[3] } : null;
 };
 
 /** `true` si el operativo satisface **todos** los filtros activos. */

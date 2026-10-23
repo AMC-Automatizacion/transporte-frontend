@@ -150,6 +150,39 @@ beforeEach(() => {
 });
 
 describe("MatrizCobertura · Instrucción", () => {
+  /**
+   * PLANTILLA VISUAL DE LA DAF (2026-10-24): solo cambia con `plantillaEstandar`. Instrucción
+   * conserva su aspecto: banner azul, rótulos encima de los filtros, contadores y su cabecera.
+   */
+  it("conserva su aspecto de siempre (la plantilla de la DAF no la alcanza)", async () => {
+    const { container } = render(<MatrizCobertura />);
+    await screen.findByRole("grid");
+
+    // Sin encabezado de página propio ni cabecera de PanelTabla.
+    expect(container.querySelector("header")).toBeNull();
+    expect(container.querySelector(".app-panel-tabla")).toBeNull();
+    // Contador y estado del mes en el distintivo; el mes junto a los botones.
+    expect(screen.getByText("2 personas · 1 zona")).toBeInTheDocument();
+    expect(screen.getByText("Borrador")).toHaveClass("badge", "badge-ghost");
+    expect(screen.getByRole("button", { name: "Mes anterior" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exportar Excel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Exportar PDF" })).not.toBeInTheDocument();
+    // El banner que explica la matriz sigue en su aviso azul.
+    expect(
+      screen
+        .getByText(/En Instrucción esta matriz define quién puede salir/)
+        .closest("[data-variante]"),
+    ).toHaveAttribute("data-variante", "info");
+    // Rótulos visibles encima de los filtros y el segmentado de siempre.
+    expect(screen.getByText("Buscar persona")).toHaveClass("text-xs", "font-medium");
+    expect(screen.getByPlaceholderText("Apellido o nombre")).toBeInTheDocument();
+    expect(screen.getByText("Al pulsar una celda")).toHaveClass("text-xs", "font-medium");
+    expect(screen.queryByText("Al pulsar una celda:")).not.toBeInTheDocument();
+    // El grupo con su contador y la cabecera de la grilla sin versalitas.
+    expect(screen.getByRole("button", { name: "▾ Norte (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Personal" })).not.toHaveClass("uppercase");
+  });
+
   it("la rotación por clic llega a vacía: D → N → — → vacía", async () => {
     const usuario = userEvent.setup();
     await pintar();

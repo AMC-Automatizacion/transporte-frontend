@@ -98,7 +98,11 @@ export interface ConductorPlanificado {
   id: number;
   nombre: string;
   sector: string | null;
-  tipoContrato: string | null;
+  /**
+   * Su JORNADA LABORAL (2026-10-23), que reemplaza al tipo de contrato: nombre, días y, si tiene
+   * horario, su ventana en la línea (con la tolerancia del conductor). `null` = sin jornada.
+   */
+  jornada?: { nombre: string; dias: number[]; ventana: FranjaLinea | null } | null;
   parqueaderoAutorizado: boolean;
   actaVigente: boolean;
   turno: TurnoConductor | null;
@@ -127,7 +131,6 @@ export interface Planificacion {
    * Franjas en MINUTOS DESDE `inicioJornada` (la misma escala que `minutoEnLinea`), ya convertidas
    * por el servidor: el navegador las dibuja tal cual, sin volver a restar el inicio.
    */
-  ventanaNombramiento?: FranjaLinea;
   ventanasTurno?: { DIA: FranjaLinea; NOCHE: FranjaLinea; ECU_NOCHE: FranjaLinea };
   operativos: OperativoPlanificado[];
   bloques: BloquePlanificado[];

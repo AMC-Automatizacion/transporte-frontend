@@ -37,8 +37,10 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
     sinGrupo: "Sin sector",
     filtro: "Sector",
   },
-  banner:
-    "D Día · N Noche · E ECU noche · L Libre · A Administrativo. La asignación de transporte solo ofrece al conductor en el turno que tenga ese día; vacía, sin turno cargado.",
+  // La leyenda (D Día · N Noche · E ECU noche · L Libre · A Administrativo) la dicen las fichas de
+  // color de la matriz; aquí solo lo que significa (plantilla visual, 2026-10-24).
+  explicacion:
+    "La asignación de transporte solo ofrece al conductor en el turno que tenga ese día; vacía, sin turno cargado.",
   nota: "La carga el jefe de la DAF antes de fin de mes.",
   consecuenciaVacias: "esos días el conductor queda sin turno cargado",
   vacio:
@@ -109,9 +111,9 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
   nombreArchivo: (mes, formato = "xlsx") => `turnos-conductores-${mes}.${formato}`,
   servicio: TurnosConductoresService,
   copiarMesAnterior: true,
-  avisoSinTurnoCompacto: true,
   cerosAtenuados: true,
   subtotalCompacto: true,
   exportarPublicado: true,
   rutaParametros: "/home/administracion/ventanas",
+  plantillaEstandar: true,
 };

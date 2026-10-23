@@ -175,8 +175,9 @@ export const shellNavigationItems: NavigationItem[] = [
         label: "Ventanas y parámetros",
         path: "administracion/ventanas",
         icon: "ventanas",
-        // El DMIT entra por los parámetros de turno; la administración general por las ventanas.
-        requiredPermissions: ["ventanas:administrar", "parametros:administrar"],
+        // El DMIT entra por los parámetros de turno; la administración general por las ventanas;
+        // las jornadas laborales, con su propio permiso (2026-10-24).
+        requiredPermissions: ["ventanas:administrar", "parametros:administrar", "jornadas:administrar"],
       },
       {
         id: "administracion-roles-auth",

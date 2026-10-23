@@ -24,10 +24,15 @@
  * EL CUPO COMPARTIDO no se toca desde aquí (`esCompartida`, PER-06): se muestra para que quien
  * retire esa área sepa lo que se lleva por delante.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * PLANTILLA VISUAL (2026-10-24): la misma cabecera azul de `PanelTabla` (título en mayúsculas,
+ * «Cambios sin guardar» y «Cambiar / Ocultar» a la derecha, con las variantes de barra). El resumen
+ * de las áreas baja a la franja blanca, y el distintivo «N de M» se retiró: era solo una cuenta.
  */
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
 
+import { BarraOscuraContexto } from "../common/barraOscura.ts";
 import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
@@ -103,48 +108,50 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   return (
     <section
       aria-label="Áreas de personal admitidas"
-      className="app-shell-surface rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+      className="app-modules-panel app-data-panel app-panel-tabla app-shell-surface overflow-visible rounded-2xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
-        <h2 className="text-app-strong text-sm font-semibold">
+      <div className="app-section-header flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-6 py-4">
+        <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
           Áreas de personal admitidas
         </h2>
-        <span className="badge badge-ghost badge-sm">
-          {marcadas.length} de {TODAS.length}
-        </span>
-        <span className="text-app-muted min-w-0 flex-1 text-sm">
-          {marcadas.length === 0
-            ? "Ninguna área: el formulario no ofrecerá personal"
-            : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
-        </span>
-        {hayCambios && (
-          <span
-            className="badge badge-warning badge-sm"
-            role="status"
-          >
-            Cambios sin guardar
-          </span>
-        )}
-        <Boton
-          variante="enlace"
-          tamano="sm"
-          expandido={desplegado}
-          aria-controls={idCuerpo}
-          onClick={() => setDesplegado((antes) => !antes)}
-        >
-          {desplegado ? "Ocultar" : "Cambiar"}
-          <span
-            className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
-          >
-            <Iconos nombre="desplegar" />
-          </span>
-        </Boton>
+        <BarraOscuraContexto.Provider value>
+          <div className="flex flex-wrap items-center gap-2">
+            {hayCambios && (
+              <span
+                className="badge badge-warning badge-sm"
+                role="status"
+              >
+                Cambios sin guardar
+              </span>
+            )}
+            <Boton
+              variante="enlace"
+              tamano="sm"
+              expandido={desplegado}
+              aria-controls={idCuerpo}
+              onClick={() => setDesplegado((antes) => !antes)}
+            >
+              {desplegado ? "Ocultar" : "Cambiar"}
+              <span
+                className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
+              >
+                <Iconos nombre="desplegar" />
+              </span>
+            </Boton>
+          </div>
+        </BarraOscuraContexto.Provider>
       </div>
+
+      <p className="text-app-muted px-6 py-3 text-sm">
+        {marcadas.length === 0
+          ? "Ninguna área: el formulario no ofrecerá personal"
+          : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
+      </p>
 
       {desplegado && (
         <div
           id={idCuerpo}
-          className="flex flex-col gap-3 border-t border-base-300 px-5 py-3"
+          className="flex flex-col gap-3 border-t border-base-300 px-6 py-3"
         >
           <p className="text-app-muted text-sm">
             Al registrar un operativo de este formulario solo se ofrece personal de

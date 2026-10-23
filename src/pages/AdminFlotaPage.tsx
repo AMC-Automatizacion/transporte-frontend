@@ -56,6 +56,12 @@
  *     servidor; su 409 (con el motivo real, D2) queda en el MISMO modal. Hecha, aviso breve «X dado
  *     de baja» con [Deshacer] (reactiva). La espera de la baja es de 15 s (`flota.service.ts`).
  *
+ * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` y `PanelTabla` con las pestañas en la cabecera
+ * azul (`Pestanas sobreBarra`, sin números) y «+ Nuevo …» a su derecha. La barra blanca lleva el
+ * buscador, la ficha del indicador, el segmentado, lo propio de Vehículos y, a la derecha, «Ver datos
+ * incompletos»; el contador «X de Y» se retiró (el total está en el paginador). La ayuda de cada
+ * pestaña pasó a la nota del pie.
+ *
  * Contrato: `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
@@ -71,9 +77,11 @@ import { useSearchParams } from "react-router-dom";
 
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
+import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import Insignia from "../components/common/Insignia.tsx";
 import MensajeModal from "../components/common/MensajeModal.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
+import PanelTabla from "../components/common/PanelTabla.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import TarjetaIndicador from "../components/common/TarjetaIndicador.tsx";
 import PanelAusenciasConductor from "../components/flota/AusenciasConductor.tsx";
@@ -97,10 +105,8 @@ import { useAusenciasDeLaFlota } from "../hooks/useAusenciasDeLaFlota.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FlotaService } from "../services/flota.service.ts";
-import { ANTETITULO_DAF } from "../utils/daf.util.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import {
-  esGarajeVigente,
   filtrarConductores,
   filtrarGarajes,
   filtrarVehiculos,
@@ -584,22 +590,6 @@ const AdminFlotaPage = () => {
     [garajes, busquedas.garajes, estados.garajes],
   );
 
-  const vigentes: Record<Pestana, number> = {
-    vehiculos: vehiculos.filter((uno) => uno.activo).length,
-    conductores: conductores.filter((uno) => uno.activo).length,
-    garajes: garajes.filter(esGarajeVigente).length,
-  };
-  const totales: Record<Pestana, number> = {
-    vehiculos: vehiculos.length,
-    conductores: conductores.length,
-    garajes: garajes.length,
-  };
-  const visibles: Record<Pestana, number> = {
-    vehiculos: vehiculosVisibles.length,
-    conductores: conductoresVisibles.length,
-    garajes: garajesVisibles.length,
-  };
-
   /** Los ids visibles de cada pestaña, en orden: para saber en qué página quedó una fila. */
   const idsVisibles: Record<Pestana, number[]> = useMemo(
     () => ({
@@ -867,14 +857,11 @@ const AdminFlotaPage = () => {
 
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-1">
-        <p className="page-heading-kicker font-semibold uppercase">{ANTETITULO_DAF}</p>
-        <h1 className="page-heading-title">Flota y garajes</h1>
-        <p className="page-heading-subtitle text-sm">
-          Lo que la DAF puede asignar al planificar el día: vehículos, conductores y dónde se guarda
-          la flota.
-        </p>
-      </header>
+      <EncabezadoPagina
+        modulo="Transporte · DAF"
+        titulo="Flota y garajes"
+        subtitulo="Lo que la DAF puede asignar al planificar el día: vehículos, conductores y dónde se guarda la flota."
+      />
 
       <div
         role="group"
@@ -942,32 +929,40 @@ const AdminFlotaPage = () => {
         </AvisoEnLinea>
       )}
 
-      <section
-        aria-label="Flota"
-        className="app-shell-surface flex flex-col gap-4 rounded-3xl border border-base-300 bg-base-100 px-4 pt-2 pb-4 shadow-[0_12px_32px_rgba(15,23,42,0.12)] md:px-6"
-      >
-        <Pestanas
-          etiqueta="Maestro"
-          pestanas={PESTANAS.map((una) => ({
-            id: una.id,
-            titulo: una.titulo,
-            cuenta: vigentes[una.id],
-            etiquetaCuenta: una.id === "garajes" ? "vigentes" : "activos",
-          }))}
-          activa={pestana}
-          onElegir={(id) => irA(id)}
-        />
-
-        <div
-          id={`panel-${pestana}`}
-          role="tabpanel"
-          aria-labelledby={`pestana-${pestana}`}
-          className="flex flex-col gap-3"
-        >
-          <div className="flex flex-wrap items-center gap-3">
+      <PanelTabla
+        etiqueta="Flota"
+        cabecera={
+          <Pestanas
+            etiqueta="Maestro"
+            sobreBarra
+            pestanas={PESTANAS.map((una) => ({ id: una.id, titulo: una.titulo }))}
+            activa={pestana}
+            onElegir={(id) => irA(id)}
+          />
+        }
+        acciones={
+          <Boton
+            variante="primario"
+            tamano="md"
+            deshabilitado={cargando || procesando}
+            onClick={() =>
+              abrir(
+                pestana === "vehiculos"
+                  ? { tipo: "vehiculo", registro: null }
+                  : pestana === "conductores"
+                    ? { tipo: "conductor", registro: null }
+                    : { tipo: "garaje", registro: null },
+              )
+            }
+          >
+            {configuracion.nuevo}
+          </Boton>
+        }
+        filtros={
+          <>
             <input
               type="search"
-              className="input input-bordered w-full sm:w-80"
+              className="input input-bordered input-sm w-full min-w-[320px] sm:max-w-md"
               placeholder={configuracion.marcador}
               aria-label={configuracion.marcador.replace("…", "")}
               value={busquedas[pestana]}
@@ -1025,132 +1020,109 @@ const AdminFlotaPage = () => {
                 />
               </>
             )}
-            <span
-              className="text-sm text-app-strong"
-              role="status"
-            >
-              {cargando ? "Cargando…" : `${visibles[pestana]} de ${totales[pestana]}`}
-            </span>
-            <Boton
-              variante="primario"
-              tamano="md"
-              className="sm:ml-auto"
-              deshabilitado={cargando || procesando}
-              onClick={() =>
-                abrir(
-                  pestana === "vehiculos"
-                    ? { tipo: "vehiculo", registro: null }
-                    : pestana === "conductores"
-                      ? { tipo: "conductor", registro: null }
-                      : { tipo: "garaje", registro: null },
-                )
-              }
-            >
-              {configuracion.nuevo}
-            </Boton>
-          </div>
-
-          <p className="text-xs text-app-muted">
-            {configuracion.ayuda}
             {pestana === "conductores" && !indicador && (resumen?.conductores.incompletos ?? 0) > 0 && (
-              <>
-                {" "}
-                <Boton
-                  variante="enlace"
-                  tamano="sm"
-                  onClick={() => irAIndicador("conductores", "incompletos")}
-                >
-                  Ver {resumen?.conductores.incompletos} con datos incompletos
-                </Boton>
-              </>
+              <Boton
+                variante="enlace"
+                tamano="sm"
+                className="ml-auto"
+                onClick={() => irAIndicador("conductores", "incompletos")}
+              >
+                Ver datos incompletos
+              </Boton>
             )}
-          </p>
-
-          <div
-            ref={refTabla}
-            className="scroll-mt-4"
-          >
-          {pestana === "vehiculos" && vista === "calendario" && (
-            <CalendarioTaller
-              desde={desdeSemana}
-              fechaElegida={fechaEstado}
-              filas={filasCalendario}
-              error={semana.error}
-              onCambiarDesde={setDesdeSemana}
-              onHoy={() => setDesdeSemana(hoyFlota)}
-            />
-          )}
-          {pestana === "vehiculos" && vista === "lista" && (
-            <TablaVehiculos
-              vehiculos={paginaVehiculos.filas}
-              conductores={conductores}
-              procesando={procesando}
-              kmMaximo={resumen?.kmMaximo ?? KM_MAXIMO_POR_DEFECTO}
-              resaltado={resaltadoAqui}
-              mensajeVacio={mensajeVacio()}
-              disponibilidad={disponibilidadPorVehiculo}
-              puedeProgramar={puedeProgramar}
-              onProgramar={(registro) => {
-                setEdicion(null);
-                setEnAusencias(null);
-                setEnMantenimiento(registro);
-              }}
-              onEditar={(registro) => abrir({ tipo: "vehiculo", registro })}
-              onDarDeBaja={(registro) => void pedirBaja({ tipo: "vehiculo", registro })}
-              onReactivar={(registro) => void reactivar("vehiculos", registro.id, normalizarPlaca(registro.placa))}
-            />
-          )}
-          {pestana === "conductores" && (
-            <TablaConductores
-              conductores={paginaConductores.filas}
-              vehiculos={vehiculos}
-              procesando={procesando}
-              resaltado={resaltadoAqui}
-              mensajeVacio={mensajeVacio()}
-              onEditar={(registro) => abrir({ tipo: "conductor", registro })}
-              onDarDeBaja={(registro) => void pedirBaja({ tipo: "conductor", registro })}
-              onReactivar={(registro) =>
-                void reactivar("conductores", registro.id, registro.nombreCompleto)
-              }
-              ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
-              onAusencias={
-                puedeAusencias
-                  ? (registro) => {
-                      setEdicion(null);
-                      setEnMantenimiento(null);
-                      setEnAusencias(registro);
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {pestana === "garajes" && (
-            <TablaGarajes
-              garajes={paginaGarajes.filas}
-              hoy={hoyEnGuayaquil()}
-              procesando={procesando}
-              resaltado={resaltadoAqui}
-              mensajeVacio={mensajeVacio()}
-              onEditar={(registro) => abrir({ tipo: "garaje", registro })}
-              onDarDeBaja={(registro) => setBaja({ tipo: "garaje", registro })}
-              onReactivar={(registro) => void reactivar("garajes", registro.id, registro.nombre)}
-            />
-          )}
-          </div>
-
-          {!cargando && !calendarioAbierto && (
-            <Paginacion
-              page={pagina.pagina}
-              pageSize={tamanoActual}
-              total={pagina.total}
-              etiqueta=""
-              opciones={[...TAMANOS]}
-              onPage={cambiarPagina}
-              onPageSize={cambiarTamano}
-            />
-          )}
+          </>
+        }
+        nota={configuracion.ayuda}
+        cuerpo={{
+          id: `panel-${pestana}`,
+          role: "tabpanel",
+          "aria-labelledby": `pestana-${pestana}`,
+        }}
+      >
+        <div
+          ref={refTabla}
+          className="scroll-mt-4"
+        >
+        {pestana === "vehiculos" && vista === "calendario" && (
+          <CalendarioTaller
+            desde={desdeSemana}
+            fechaElegida={fechaEstado}
+            filas={filasCalendario}
+            error={semana.error}
+            onCambiarDesde={setDesdeSemana}
+            onHoy={() => setDesdeSemana(hoyFlota)}
+          />
+        )}
+        {pestana === "vehiculos" && vista === "lista" && (
+          <TablaVehiculos
+            vehiculos={paginaVehiculos.filas}
+            conductores={conductores}
+            procesando={procesando}
+            kmMaximo={resumen?.kmMaximo ?? KM_MAXIMO_POR_DEFECTO}
+            resaltado={resaltadoAqui}
+            mensajeVacio={mensajeVacio()}
+            disponibilidad={disponibilidadPorVehiculo}
+            puedeProgramar={puedeProgramar}
+            onProgramar={(registro) => {
+              setEdicion(null);
+              setEnAusencias(null);
+              setEnMantenimiento(registro);
+            }}
+            onEditar={(registro) => abrir({ tipo: "vehiculo", registro })}
+            onDarDeBaja={(registro) => void pedirBaja({ tipo: "vehiculo", registro })}
+            onReactivar={(registro) => void reactivar("vehiculos", registro.id, normalizarPlaca(registro.placa))}
+          />
+        )}
+        {pestana === "conductores" && (
+          <TablaConductores
+            conductores={paginaConductores.filas}
+            vehiculos={vehiculos}
+            procesando={procesando}
+            resaltado={resaltadoAqui}
+            mensajeVacio={mensajeVacio()}
+            onEditar={(registro) => abrir({ tipo: "conductor", registro })}
+            onDarDeBaja={(registro) => void pedirBaja({ tipo: "conductor", registro })}
+            onReactivar={(registro) =>
+              void reactivar("conductores", registro.id, registro.nombreCompleto)
+            }
+            ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
+            onAusencias={
+              puedeAusencias
+                ? (registro) => {
+                    setEdicion(null);
+                    setEnMantenimiento(null);
+                    setEnAusencias(registro);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {pestana === "garajes" && (
+          <TablaGarajes
+            garajes={paginaGarajes.filas}
+            hoy={hoyEnGuayaquil()}
+            procesando={procesando}
+            resaltado={resaltadoAqui}
+            mensajeVacio={mensajeVacio()}
+            onEditar={(registro) => abrir({ tipo: "garaje", registro })}
+            onDarDeBaja={(registro) => setBaja({ tipo: "garaje", registro })}
+            onReactivar={(registro) => void reactivar("garajes", registro.id, registro.nombre)}
+          />
+        )}
         </div>
-      </section>
+
+        {!cargando && !calendarioAbierto && (
+          <Paginacion
+            page={pagina.pagina}
+            pageSize={tamanoActual}
+            total={pagina.total}
+            etiqueta=""
+            opciones={[...TAMANOS]}
+            onPage={cambiarPagina}
+            onPageSize={cambiarTamano}
+          />
+        )}
+      </PanelTabla>
 
       {edicion?.tipo === "vehiculo" && (
         <DrawerVehiculo

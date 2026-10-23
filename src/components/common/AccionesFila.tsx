@@ -40,7 +40,8 @@ export type EstadoFila = "desactivar" | "activar" | "baja" | "reactivar" | "reti
 
 const ESTADO: Record<EstadoFila, { texto: string; icono: NombreIcono; variante: VarianteBoton }> = {
   desactivar: { texto: "Desactivar", icono: "desactivar", variante: "peligro" },
-  activar: { texto: "Activar", icono: "activar", variante: "exito" },
+  // «Activar» se lee «Reactivar» en todas las tablas (plantilla visual, 2026-10-24): misma acción.
+  activar: { texto: "Reactivar", icono: "activar", variante: "exito" },
   baja: { texto: "Dar de baja", icono: "desactivar", variante: "peligro" },
   reactivar: { texto: "Reactivar", icono: "activar", variante: "exito" },
   retirar: { texto: "Retirar", icono: "desactivar", variante: "peligro" },
@@ -146,13 +147,25 @@ export const BotonIcono: FC<{
   icono: NombreIcono;
   rotulo: string;
   nombre: string;
+  /** El texto del tooltip, si no es el rótulo (la propia «Ausencias» con nombre «Ausencias de»). */
+  tooltip?: string;
   variante?: VarianteBoton;
   motivo?: string | null;
   procesando?: boolean;
   alinear?: "centro" | "fin";
   onClick: () => void;
-}> = ({ icono, rotulo, nombre, variante = "secundario", motivo, procesando = false, alinear, onClick }) => (
-  <Tooltip texto={motivo || rotulo} alinear={alinear}>
+}> = ({
+  icono,
+  rotulo,
+  nombre,
+  tooltip,
+  variante = "secundario",
+  motivo,
+  procesando = false,
+  alinear,
+  onClick,
+}) => (
+  <Tooltip texto={motivo || tooltip || rotulo} alinear={alinear}>
     <Boton
       variante={variante}
       tamano="sm"
@@ -206,6 +219,7 @@ const AccionesFila: FC<AccionesFilaProps> = ({
           <BotonIcono
             icono={propia.icono}
             rotulo={propia.etiqueta ?? propia.texto}
+            tooltip={propia.texto}
             nombre={nombre}
             variante={propia.variante ?? "acento"}
             motivo={propia.motivo}

@@ -27,7 +27,6 @@ import type {
   NivelEquidad,
   NivelFatiga,
   PersonaElegible,
-  TipoContrato,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
@@ -57,15 +56,12 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 };
 
 /**
- * `NOMBRAMIENTO` y `OCASIONAL` no son etiquetas administrativas cualesquiera.
- *
- * De ellas depende RN-26: quién puede salir de noche y en fin de semana. Por eso el
- * formulario de alta explica la consecuencia en lugar de limitarse a pedir el dato.
+ * `NOMBRE_CONTRATO` se retiró el 2026-10-23: el tipo de contrato se dio de baja y lo reemplaza la
+ * jornada laboral, un catálogo del servidor (`useJornadasLaborales`, `utils/jornadaLaboral.util.ts`).
  */
-export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
-  NOMBRAMIENTO: "Nombramiento",
-  OCASIONAL: "Ocasional",
-};
+
+/** El valor del filtro «Jornada» para quien aún no tiene jornada asignada. */
+export const FILTRO_SIN_JORNADA = "sin";
 
 /**
  * MOTIVO DE LA BAJA en palabras (2026-09-30). El servidor guarda el código; la pantalla lo ofrece y
@@ -312,7 +308,8 @@ export const nombreCompleto = (funcionario: Funcionario): string =>
 export interface FiltrosPersonal {
   busqueda?: string;
   area?: AreaPersonal | "";
-  contrato?: TipoContrato | "";
+  /** Id de la jornada laboral como texto, `FILTRO_SIN_JORNADA` o "" (todas). */
+  jornada?: string;
   /** `""` todos · `activos` · `inactivos`. */
   estado?: "" | "activos" | "inactivos";
 }
@@ -322,6 +319,19 @@ export interface FiltrosPersonal {
  * el contador decía «68 de 68» aunque 38 fueran bajas. «Limpiar filtros» vuelve AQUÍ, no a vacío.
  */
 export const FILTROS_INICIALES: FiltrosPersonal = { estado: "activos" };
+
+/**
+ * Los filtros iniciales con la jornada que llega en la URL (`?jornada=<id>` o `?jornada=sin`,
+ * 2026-10-24): el enlace «N fichas de personal →» de «Jornadas laborales» abre la pantalla ya
+ * filtrada. Un valor que no es un id ni `sin` se ignora.
+ */
+export const filtrosDesdeUrl = (busqueda: string): FiltrosPersonal => {
+  const jornada = new URLSearchParams(busqueda).get("jornada");
+  if (jornada === null || !(jornada === FILTRO_SIN_JORNADA || /^\d+$/.test(jornada))) {
+    return FILTROS_INICIALES;
+  }
+  return { ...FILTROS_INICIALES, jornada };
+};
 
 /**
  * TELÉFONO: celular de diez dígitos que empieza por 09 (2026-10-08). Espejo de `esTelefonoValido`
@@ -365,7 +375,7 @@ export const contarFichasActivas = (
 /**
  * Filtra en memoria sobre el maestro ya recibido.
  *
- * El servidor admite `area` y `direccion` como parámetros, pero no `tipoContrato` ni la
+ * El servidor admite `area` y `direccion` como parámetros, pero no la jornada laboral ni la
  * búsqueda por nombre. Repartir los filtros entre servidor y memoria daría dos
  * comportamientos distintos en la misma barra —unos recargarían y otros no—, así que se
  * pide el maestro una vez y se filtra aquí. Son decenas de fichas, no miles.
@@ -378,7 +388,14 @@ export const filtrarPersonal = (
 
   return personal.filter((funcionario) => {
     if (filtros.area && funcionario.area !== filtros.area) return false;
-    if (filtros.contrato && funcionario.tipoContrato !== filtros.contrato) {
+    if (filtros.jornada === FILTRO_SIN_JORNADA && funcionario.jornadaLaboralId != null) {
+      return false;
+    }
+    if (
+      filtros.jornada &&
+      filtros.jornada !== FILTRO_SIN_JORNADA &&
+      String(funcionario.jornadaLaboralId) !== filtros.jornada
+    ) {
       return false;
     }
     if (filtros.estado === "activos" && !funcionario.activo) return false;
@@ -397,7 +414,7 @@ export const hayFiltrosDePersonal = (filtros: FiltrosPersonal): boolean =>
   Boolean(
     (filtros.busqueda ?? "").trim() ||
       filtros.area ||
-      filtros.contrato ||
+      filtros.jornada ||
       (filtros.estado ?? "") !== (FILTROS_INICIALES.estado ?? ""),
   );
 

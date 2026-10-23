@@ -22,6 +22,9 @@
  *     «Activar», todas visibles con `AccionesFila`; sin «⋮».
  *
  * NI LA AUSENCIA NI LA BAJA DEPENDEN DEL COLOR (regla 6): cada distintivo lleva su texto.
+ *
+ * PLANTILLA VISUAL (2026-10-24): cabecera con `text-app-label`, el estado y la ausencia con
+ * `EtiquetaEstado` y las acciones en modo icono (mismo nombre accesible, el rótulo en el tooltip).
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * LA CÉDULA Y EL TELÉFONO SE MUESTRAN AQUÍ Y EN NINGÚN OTRO SITIO. Es la única pantalla
@@ -32,6 +35,10 @@
 import type { FC } from "react";
 
 import AccionesFila from "../common/AccionesFila.tsx";
+import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
+import Insignia from "../common/Insignia.tsx";
+import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
+import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
 import type {
   AusenciaDelMaestro,
@@ -40,11 +47,13 @@ import type {
 import type { Zonal } from "../../interfaces/Formulario.ts";
 import {
   NOMBRE_AREA,
-  NOMBRE_CONTRATO,
   NOMBRE_ESTADO_DISPONIBILIDAD,
   nombreCompleto,
 } from "../../utils/personal.util.ts";
 import { fechaCorta } from "../../utils/ausencias.util.ts";
+
+const AYUDA_SIN_JORNADA =
+  "Sin jornada laboral no se la convoca a ningún operativo. Asígnela con «Editar».";
 
 type TablaPersonalProps = {
   personal: Funcionario[];
@@ -75,7 +84,7 @@ const COLUMNAS = [
   "Apellidos y nombres",
   "Área",
   "Zonal",
-  "Contrato",
+  "Jornada",
   "Teléfono",
   "Correos",
   "Estado",
@@ -95,14 +104,16 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   puedeAdministrar,
   mensajeVacio,
 }) => {
+  // La jornada laboral (2026-10-23): la ficha guarda el id y aquí se pinta el nombre.
+  const { jornadas } = useJornadasLaborales();
   const nombreZonal = new Map(zonales.map((zonal) => [zonal.id, zonal.nombre]));
 
 
   return (
     <div className="max-h-[70vh] overflow-auto rounded-md border border-base-300">
-      <table className="table table-sm table-zebra">
+      <table className="table table-sm table-zebra w-full text-sm">
         <thead className="sticky top-0 z-10 bg-base-100">
-          <tr className="text-xs uppercase tracking-wider">
+          <tr className="text-xs uppercase tracking-wider text-app-label">
             {COLUMNAS.map((columna) => (
               <th
                 key={columna}
@@ -161,9 +172,14 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       ? (nombreZonal.get(funcionario.zonalId) ?? "—")
                       : "—"}
                   </td>
+                  {/* Jornada laboral (2026-10-23): sin ella no se la convoca, y se dice. */}
                   <td className="px-3 py-1 align-top">
-                    {NOMBRE_CONTRATO[funcionario.tipoContrato] ??
-                      funcionario.tipoContrato}
+                    {nombreDeJornada(funcionario.jornadaLaboralId, jornadas) ?? (
+                      <Insignia variante="aviso" title={AYUDA_SIN_JORNADA}>
+                        ⚠ Sin jornada
+                        <span className="sr-only">: {AYUDA_SIN_JORNADA}</span>
+                      </Insignia>
+                    )}
                   </td>
                   <td className="px-3 py-1 align-top font-mono">
                     {funcionario.telefono ?? "—"}
@@ -184,27 +200,24 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                     )}
                   </td>
                   <td className="px-3 py-1 align-top">
-                    <span
-                      className={`badge badge-sm whitespace-nowrap ${
-                        funcionario.activo ? "badge-success" : "badge-ghost"
-                      }`}
-                    >
+                    <EtiquetaEstado tono={funcionario.activo ? "activo" : "inactivo"}>
                       {funcionario.activo ? "Activo" : "Inactivo"}
-                    </span>
+                    </EtiquetaEstado>
                     {ausencia && (
                       <span className="mt-1 block">
-                        <span
-                          className="badge badge-warning badge-sm whitespace-nowrap"
+                        <EtiquetaEstado
+                          tono="aviso"
                           title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
                         >
                           {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
-                        </span>
+                        </EtiquetaEstado>
                       </span>
                     )}
                   </td>
                   <td className="px-3 py-1 align-top">
                     <AccionesFila
                       nombre={nombre}
+                      modo="icono"
                       editar={
                         puedeAdministrar
                           ? { onClick: () => onEditar(funcionario) }

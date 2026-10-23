@@ -29,6 +29,10 @@ import TablaJornada from "./TablaJornada.tsx";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
 
+// La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({ user: { rolCodes: ["DMIT_INSTRUCTOR"], rolName: "DMIT Instrucción", displayName: "Prueba" } }),
+}));
 vi.mock("../../services/jornada.service.ts", () => ({
   JornadaService: { consultarJornada: vi.fn() },
 }));
@@ -125,14 +129,14 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     tabla([seccion({ acceso: "APORTA" })]);
 
     expect(
-      screen.getByRole("button", { name: "Agregar personal" }),
+      screen.getByRole("button", { name: /^Agregar personal\b/ }),
     ).toBeInTheDocument();
   });
 
   it("donde no participa, la fila no ofrece nada", () => {
     tabla([seccion({ acceso: "LECTURA", puedeEditarPersonal: false })]);
 
-    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agregar personal\b/ })).toBeNull();
   });
 
   /**
@@ -152,7 +156,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
   it("con ESCRITURA pero sin el camino, tampoco ofrece nada", () => {
     tabla([seccion({ acceso: "ESCRITURA", puedeEditarPersonal: false })]);
 
-    expect(screen.queryByRole("button", { name: "Agregar personal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agregar personal\b/ })).toBeNull();
   });
 
   /**
@@ -172,7 +176,39 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
       }),
     ]);
 
-    expect(screen.getAllByRole("button", { name: "Agregar personal" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Agregar personal\b/ })).toHaveLength(1);
+  });
+
+  /**
+   * PLANTILLA VISUAL (2026-10-24): si NINGUNA sección de las que se muestran concede el camino, la
+   * columna Acciones sobra —era una columna entera vacía para quien solo consulta— y no se pinta.
+   * Con una sola que lo conceda, la columna está para todas (las demás, con su celda vacía).
+   */
+  it("si nadie puede agregar personal, la columna Acciones no se pinta", () => {
+    const { container } = tabla([
+      seccion({ acceso: "ESCRITURA", puedeEditarPersonal: false }),
+    ]);
+
+    expect(screen.queryByRole("columnheader", { name: "Acciones" })).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(12);
+    // El banner de la sección sigue abarcando la tabla entera.
+    expect(container.querySelector("[colspan]")).toHaveAttribute("colspan", "12");
+  });
+
+  it("con una sección que lo concede, la columna Acciones está", () => {
+    tabla([
+      seccion({ numero: 6, codigo: "ICNECU", acceso: "APORTA" }),
+      seccion({
+        numero: 1,
+        codigo: "FIJOS",
+        acceso: "LECTURA",
+        puedeEditarPersonal: false,
+        filas: [fila({ id: 2, identificador: "OCF-001-26-AGO-2026" })],
+      }),
+    ]);
+
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(13);
   });
 
   it("el bloqueo apaga el botón y dice por qué, no lo esconde", () => {
@@ -180,9 +216,10 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     // sistema existe para reemplazar.
     tabla([seccion({ acceso: "ESCRITURA" })], true);
 
-    const boton = screen.getByRole("button", { name: "Agregar personal" });
+    const boton = screen.getByRole("button", { name: /^Agregar personal\b/ });
     expect(boton).toHaveAttribute("aria-disabled", "true");
-    expect(boton).toHaveAttribute("title", "El cuadro del día ya fue cerrado.");
+    // Botón de icono (plantilla visual, 2026-10-24): el motivo va en su tooltip.
+    expect(boton).toHaveAccessibleDescription("El cuadro del día ya fue cerrado.");
   });
 });
 
@@ -427,7 +464,7 @@ describe("la jornada agrupa la fila por persona", () => {
   it("y la acción sigue siendo una sola, abarcando los dos renglones", () => {
     tabla([seccion({ acceso: "APORTA" })]);
 
-    const boton = screen.getByRole("button", { name: "Agregar personal" });
+    const boton = screen.getByRole("button", { name: /^Agregar personal\b/ });
 
     expect(boton.closest("td")).toHaveAttribute("rowspan", "2");
   });
@@ -437,7 +474,7 @@ describe("la jornada agrupa la fila por persona", () => {
 
     expect(screen.getByText("ICNECU-001-26-AGO-2026")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Agregar personal" }),
+      screen.getByRole("button", { name: /^Agregar personal\b/ }),
     ).toBeInTheDocument();
   });
 
@@ -698,7 +735,7 @@ describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
     ]);
 
     // Un solo operativo: el horario compartido se fusiona y aparece UNA vez, no tres.
-    expect(screen.getAllByText("08H30 A 16H30")).toHaveLength(1);
+    expect(screen.getAllByText("08H30 a 16H30")).toHaveLength(1);
     // Los tres códigos siguen visibles, cada uno en su fila.
     expect(screen.getByText("IGNECU-001")).toBeInTheDocument();
     expect(screen.getByText("INECU-001")).toBeInTheDocument();
@@ -795,7 +832,7 @@ describe("el registro del Form 8 agrupa el personal por persona con su total", (
     expect(screen.getByText("IG-001")).toBeInTheDocument();
     expect(screen.getByText("IT-002")).toBeInTheDocument();
     // El horario compartido se fusiona: aparece UNA vez para todo el bloque.
-    expect(screen.getAllByText("08H00 A 12H30")).toHaveLength(1);
+    expect(screen.getAllByText("08H00 a 12H30")).toHaveLength(1);
   });
 });
 

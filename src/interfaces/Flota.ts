@@ -36,14 +36,14 @@ export interface CrearConductor {
    */
   vehiculoHabitualId?: number;
   /**
-   * OMITIRLOS SIGNIFICA «NO CONSTA», y no es lo mismo que un valor por defecto: sin
-   * `tipoContrato` la regla que impide conducir de noche a quien es de nombramiento **no
-   * se aplica** a ese conductor.
+   * OMITIRLOS SIGNIFICA «NO CONSTA», y no es lo mismo que un valor por defecto. Sin
+   * `jornadaLaboralId` (2026-10-23, reemplaza al tipo de contrato) no se le asigna transporte.
    */
   sector?: "NORTE" | "SUR" | "CENTRO" | "VALLE";
   /** RN-DAF-04. Quien lo tiene se lleva el vehículo a casa y al día siguiente repite. */
   parqueaderoAutorizado?: boolean;
-  tipoContrato?: "NOMBRAMIENTO" | "OCASIONAL";
+  /** La jornada laboral (2026-10-23). `null` la retira: deja de asignársele transporte. */
+  jornadaLaboralId?: number | null;
   /** Acta de parqueadero (Art. 8): obligatoria si hay parqueadero autorizado. AAAA-MM-DD. */
   actaParqueaderoNumero?: string | null;
   actaParqueaderoDesde?: string | null;

@@ -36,7 +36,7 @@ export interface Requisito {
   accion: AccionRequisito | null;
 }
 
-export type FaltaConductor = "sector" | "contrato" | "parqueadero";
+export type FaltaConductor = "sector" | "jornada" | "parqueadero";
 
 export interface OperativoJornada {
   id: number;

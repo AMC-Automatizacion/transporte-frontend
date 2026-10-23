@@ -36,7 +36,7 @@ const FUNCIONARIO: Funcionario = {
   correoPersonal: null,
   cargo: null,
   area: "TECNICO",
-  tipoContrato: "OCASIONAL",
+  jornadaLaboralId: 2,
   direccion: "DMIP_INSPECCIONES",
   activo: true,
 };

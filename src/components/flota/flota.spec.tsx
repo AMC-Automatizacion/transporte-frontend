@@ -14,7 +14,7 @@
  *
  *   · que el filtro arranque en Activos y la pestaña viva en la URL;
  *   · que cada indicador lleve a su pestaña con su filtro;
- *   · que un vehículo sin conductor habitual, un conductor sin vehículo o sin contrato y un
+ *   · que un vehículo sin conductor habitual, un conductor sin vehículo o sin jornada y un
  *     garaje sin zonal se señalen, con su porqué;
  *   · que los garajes ya no tengan el combo en línea ni dos bajas;
  *   · que una placa o una cédula repetida no se envíen;
@@ -113,7 +113,7 @@ const conductor = (parcial: Partial<Conductor> = {}): Conductor => ({
   activo: true,
   sector: "SUR",
   parqueaderoAutorizado: false,
-  tipoContrato: "OCASIONAL",
+  jornadaLaboralId: 2,
   patronRotacion: "DDDDDLL",
   faltantes: [],
   ...parcial,
@@ -158,9 +158,9 @@ const PERSONAS: Conductor[] = [
     nombreCompleto: "QUISHPE JORGE",
     telefono: null,
     vehiculoHabitual: null,
-    tipoContrato: null,
+    jornadaLaboralId: null,
     patronRotacion: null,
-    faltantes: ["VEHICULO_HABITUAL", "TIPO_CONTRATO", "PATRON_ROTACION"],
+    faltantes: ["VEHICULO_HABITUAL", "JORNADA_LABORAL", "PATRON_ROTACION"],
   }),
 ];
 
@@ -248,7 +248,7 @@ describe("indicadores", () => {
     expect(screen.getByText("PBA-1235")).toBeInTheDocument();
 
     await usuario.click(screen.getByRole("tab", { name: /Conductores/ }));
-    await usuario.click(screen.getByRole("button", { name: "Ver 1 con datos incompletos" }));
+    await usuario.click(screen.getByRole("button", { name: "Ver datos incompletos" }));
     expect(screen.getByRole("tab", { name: /Conductores/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("QUISHPE JORGE")).toBeInTheDocument();
     expect(screen.queryByText("ESCALERAS KEVIN ANDRES")).toBeNull();
@@ -274,7 +274,7 @@ describe("pestañas y filtro", () => {
 
     expect(screen.getByRole("button", { name: "Activos" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("ABM-999")).toBeNull();
-    expect(screen.getByText("2 de 3")).toBeInTheDocument();
+    expect(await textoPaginador()).toBe("Mostrando 1–2 de 2");
 
     await usuario.click(screen.getByRole("button", { name: "De baja" }));
     expect(screen.getByText("ABM-999")).toBeInTheDocument();
@@ -337,23 +337,23 @@ describe("distintivos", () => {
     expect(screen.getByText("85.000 km")).toBeInTheDocument();
   });
 
-  it("conductor sin vehículo (o con uno de baja) y sin contrato, con su efecto", () => {
+  it("conductor sin vehículo (o con uno de baja) y sin jornada, con su efecto", () => {
     render(
       <TablaConductores
         {...propsTabla}
         conductores={[
           conductor({
             vehiculoHabitual: { id: 3, placa: "ABM-999", activo: false },
-            tipoContrato: null,
+            jornadaLaboralId: null,
             patronRotacion: null,
           }),
         ]}
       />,
     );
     expect(screen.getByText(/⚠ Sin vehículo/)).toBeInTheDocument();
-    expect(screen.getByText(/⚠ Sin contrato/)).toHaveAttribute(
+    expect(screen.getByText(/⚠ Sin jornada/)).toHaveAttribute(
       "title",
-      "La regla de nocturnidad por nombramiento no se aplica.",
+      "Sin jornada laboral no se le asigna transporte.",
     );
     expect(screen.getByText("Sin patrón")).toBeInTheDocument();
   });
@@ -587,7 +587,7 @@ describe("baja y reactivación", () => {
     montar();
     await screen.findByText("PMA-7056");
 
-    // Tras la baja, con el filtro «Activos» la fila sale y el contador baja.
+    // Tras la baja, con el filtro «Activos» la fila sale y el paginador baja.
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(
       FLOTA.map((uno) => (uno.id === 2 ? { ...uno, activo: false } : uno)),
     );
@@ -596,7 +596,7 @@ describe("baja y reactivación", () => {
     await usuario.click(confirmarBaja());
     expect(await screen.findByText("PMA-7056 dado de baja")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("PMA-7056", { selector: "td span" })).toBeNull());
-    expect(screen.getByText("1 de 3")).toBeInTheDocument();
+    expect(await textoPaginador()).toBe("Mostrando 1–1 de 1");
 
     await usuario.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(FlotaService.reactivarVehiculo).toHaveBeenCalledWith(2);
@@ -872,12 +872,11 @@ const textoPaginador = async (): Promise<string> =>
 const filasDeDatos = () => screen.getAllByRole("row").length - 1;
 
 describe("paginado (A8)", () => {
-  it("con 19 registros: 10 por página, «Mostrando 1–10 de 19» y el contador cuenta lo filtrado", async () => {
+  it("con 19 registros: 10 por página, «Mostrando 1–10 de 19» (el total está en el paginador)", async () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
     montar();
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 19");
     expect(filasDeDatos()).toBe(10);
-    expect(screen.getByText("19 de 19")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Página 2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "‹ Anterior" })).toHaveAttribute("aria-disabled", "true");
@@ -1084,7 +1083,7 @@ describe("ajustes finales (2026-10-15)", () => {
       "Identificación",
       "Teléfono",
       "Vehículo habitual",
-      "Sector · contrato",
+      "Sector · jornada",
       "Patrón",
       "Estado",
       "Acciones",
@@ -1408,5 +1407,40 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     await usuario.click(screen.getByRole("button", { name: "Programar mantenimiento PBA-1235" }));
     const cajon = await screen.findByRole("dialog", { name: "Programar mantenimiento" });
     expect(cajon).toHaveTextContent("PBA-1235 · Camioneta");
+  });
+});
+
+describe("plantilla visual (2026-10-24)", () => {
+  /** La cabecera azul de `PanelTabla` que contiene a un elemento. */
+  const cabeceraDe = (elemento: HTMLElement) => elemento.closest(".app-section-header");
+
+  it("las pestañas van en la cabecera azul, sin números, y «+ Nuevo …» a su derecha", async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByText("PBA-1235");
+
+    const pestanas = screen.getByRole("tablist", { name: "Maestro" });
+    const cabecera = cabeceraDe(pestanas);
+    expect(cabecera).not.toBeNull();
+    for (const pestana of within(pestanas).getAllByRole("tab")) {
+      expect(pestana.textContent).not.toMatch(/\d/);
+    }
+    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo vehículo" })).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("tab", { name: "Conductores" }));
+    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo conductor" })).toBeInTheDocument();
+    await usuario.click(screen.getByRole("tab", { name: "Garajes autorizados" }));
+    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo garaje" })).toBeInTheDocument();
+  });
+
+  it("sin el contador «X de Y» en la barra, y la ayuda de la pestaña como nota del pie", async () => {
+    montar();
+    await screen.findByText("PBA-1235");
+
+    expect(screen.queryByText(/^\d+ de \d+$/)).toBeNull();
+    const nota = screen.getByText(
+      "Un vehículo sin conductor habitual no se propone automáticamente al planificar el día.",
+    );
+    expect(nota.closest("[data-nota-panel]")).not.toBeNull();
   });
 });

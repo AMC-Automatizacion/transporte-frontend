@@ -25,6 +25,11 @@
  * publicado, subtotal compacto «D1 · N2» y los días bajo el mínimo resaltados en el pie. La
  * importación del HORARIO salió de aquí: se hace una sola vez en «Carga inicial».
  *
+ * PLANTILLA VISUAL DE LA DAF (2026-10-24, `plantillaEstandar`): mismas piezas y mismas acciones en
+ * otra disposición —estado del mes y ‹ mes › en el encabezado de la página (`encabezado`), botones
+ * en la cabecera azul de `PanelTabla`, filtros sin rótulo encima, leyenda una sola vez y grupos sin
+ * contador—. Sin la bandera (Instrucción) el aspecto no cambia: lo vigila `matrizCobertura.spec`.
+ *
  * EDICIÓN OPTIMISTA: la vista cambia al instante (setState funcional); las escrituras por celda se
  * ENCOLAN (una tras otra, nunca en paralelo) y, si una falla, se revierte su celda y se muestra el
  * mensaje del servidor tal cual (regla 7). Los rangos y patrones van en UN lote. Tras escribir se
@@ -45,12 +50,16 @@ import {
   type FC,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 
 import PanelCatalogo from "../catalogos/PanelCatalogo.tsx";
 import Boton from "../common/Boton.tsx";
+import EtiquetaEstado, { type TonoEstado } from "../common/EtiquetaEstado.tsx";
 import Iconos from "../common/Iconos.tsx";
 import MensajeModal from "../common/MensajeModal.tsx";
+import PanelTabla from "../common/PanelTabla.tsx";
+import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
 import ModalAplicarPatron from "./cobertura/ModalAplicarPatron.tsx";
 import ModalCambiarZona from "./cobertura/ModalCambiarZona.tsx";
 import ModalContinuarRotacion from "./cobertura/ModalContinuarRotacion.tsx";
@@ -100,18 +109,27 @@ type MatrizCoberturaProps = {
   config?: ConfigMatriz;
   /** Mes con el que abre (`AAAA-MM`); por omisión el actual. La DAF pasa el de su fecha de trabajo. */
   mesInicial?: string;
+  /**
+   * Solo con `config.plantillaEstandar` (2026-10-24): el estado del mes y el selector ‹ mes › viven
+   * aquí, pero se leen en el ENCABEZADO de la página. La página lo pinta con estas dos piezas
+   * (`EncabezadoPagina`: chips y contexto), sin duplicar el estado del mes.
+   */
+  encabezado?: (partes: { estadoMes: ReactNode; selectorMes: ReactNode }) => ReactNode;
 };
 
 
-const ESTADO_MES: Record<EstadoMesCobertura, { texto: string; clase: string }> =
-  {
-    BORRADOR: { texto: "Borrador", clase: "badge-ghost" },
-    PUBLICADO: { texto: "Publicado", clase: "badge-success" },
-    PUBLICADO_CON_CAMBIOS: {
-      texto: "Publicado · con cambios",
-      clase: "badge-warning",
-    },
-  };
+const ESTADO_MES: Record<
+  EstadoMesCobertura,
+  { texto: string; clase: string; tono: TonoEstado }
+> = {
+  BORRADOR: { texto: "Borrador", clase: "badge-ghost", tono: "borrador" },
+  PUBLICADO: { texto: "Publicado", clase: "badge-success", tono: "activo" },
+  PUBLICADO_CON_CAMBIOS: {
+    texto: "Publicado · con cambios",
+    clase: "badge-warning",
+    tono: "aviso",
+  },
+};
 
 /** Una celda de la grilla: fila visible × columna de día. */
 type Posicion = { f: number; c: number };
@@ -159,8 +177,11 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   onZonaCambiada,
   config = CONFIG_INSTRUCCION,
   mesInicial,
+  encabezado,
 }) => {
   const servicio = config.servicio;
+  // Plantilla visual de la DAF (2026-10-24); Instrucción conserva su aspecto (sin la bandera).
+  const estandar = !!config.plantillaEstandar;
   const SIN_ZONA = config.grupo.sinGrupo;
   /*
     COLOR, LETRA Y NOMBRE POR ESTADO, de la configuración: tokens del tema (regla 2), sólidos para
@@ -752,634 +773,518 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     return partes.join(" ");
   };
 
+  // Rótulos de la cabecera de la grilla en la plantilla de la DAF (los de las tablas del sistema).
+  const rotuloCabecera = estandar ? " text-xs uppercase tracking-wider" : "";
+
   let indiceFila = -1;
 
-  return (
-    <PanelCatalogo
-      titulo={config.titulo}
-      distintivo={
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="badge badge-ghost badge-sm whitespace-nowrap">
-            {cargando
-              ? "Cargando…"
-              : `${personas} ${personas === 1 ? config.sujeto.singular : config.sujeto.plural} · ${cantidadZonas} ${
-                  cantidadZonas === 1 ? config.grupo.singular : config.grupo.plural
-                }`}
-          </span>
-          {estadoMes && (
-            <span
-              className={`badge badge-sm whitespace-nowrap ${estadoMes.clase}`}
-            >
-              {estadoMes.texto}
-            </span>
-          )}
-        </span>
-      }
-      procesando={cargando}
+  // ─────────────── Piezas comunes a los dos aspectos (Instrucción y DAF) ───────────────
+
+  /** D16 · ‹ mes ›: en la cabecera del panel (Instrucción) o en el encabezado de la página (DAF). */
+  const selectorMes = (
+    <div className="flex items-center gap-1.5">
+      <Boton
+        tamano="sm"
+        onClick={() => setMes((m) => desplazarMes(m, -1))}
+        aria-label="Mes anterior"
+      >
+        ‹
+      </Boton>
+      <span className="min-w-32 text-center text-sm font-semibold capitalize text-app-strong">
+        {nombreMes(mes)}
+      </span>
+      <Boton
+        tamano="sm"
+        onClick={() => setMes((m) => desplazarMes(m, 1))}
+        aria-label="Mes siguiente"
+      >
+        ›
+      </Boton>
+    </div>
+  );
+
+  const indicadorGuardado = (
+    <span className="text-xs text-app-muted" role="status">
+      {guardado === "guardando"
+        ? "Guardando…"
+        : guardado === "guardado"
+          ? "Guardado hace un momento"
+          : ""}
+    </span>
+  );
+
+  const botonPropuesta = proponerMes && (
+    <Boton
+      tamano="md"
+      onClick={() => setPropuestaAbierta(true)}
+      motivoDeshabilitado={!matriz ? "Espere a que cargue la matriz del mes." : null}
     >
-      <div className="flex flex-col gap-3 px-1 pt-1">
-        {/* D16 · Mes, guardado, exportar y publicar. */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Boton
-              tamano="sm"
-              onClick={() => setMes((m) => desplazarMes(m, -1))}
-              aria-label="Mes anterior"
-            >
-              ‹
-            </Boton>
-            <span className="min-w-32 text-center text-sm font-semibold capitalize text-app-strong">
-              {nombreMes(mes)}
-            </span>
-            <Boton
-              tamano="sm"
-              onClick={() => setMes((m) => desplazarMes(m, 1))}
-              aria-label="Mes siguiente"
-            >
-              ›
-            </Boton>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-app-muted" role="status">
-              {guardado === "guardando"
-                ? "Guardando…"
-                : guardado === "guardado"
-                  ? "Guardado hace un momento"
-                  : ""}
-            </span>
-            {proponerMes && (
-              <Boton
-                tamano="md"
-                onClick={() => setPropuestaAbierta(true)}
-                motivoDeshabilitado={!matriz ? "Espere a que cargue la matriz del mes." : null}
-              >
-                Generar propuesta del mes
-              </Boton>
-            )}
-            {config.exportarPublicado ? (
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="flex items-center gap-1.5" role="group" aria-label="Exportar">
-                  <span className="text-sm text-app-label">
-                    {exportando ? "Exportando…" : "Exportar"}
-                  </span>
-                  {(
-                    [
-                      { formato: "xlsx", texto: "Excel" },
-                      { formato: "pdf", texto: "PDF" },
-                    ] as const
-                  ).map(({ formato, texto }) => (
-                    <Boton
-                      key={formato}
-                      tamano="md"
-                      onClick={() => void exportar(formato)}
-                      deshabilitado={!matriz || exportando !== null}
-                      motivoDeshabilitado={
-                        exportarBloqueado ? "Publique el mes para exportar el reporte" : null
-                      }
-                      aria-label={`Exportar ${texto}`}
-                    >
-                      {texto}
-                    </Boton>
-                  ))}
-                </span>
-                {exportarBloqueado && (
-                  <span className="text-xs text-app-muted">
-                    Publique el mes para exportar el reporte
-                  </span>
-                )}
-              </span>
-            ) : (
-              <Boton
-                tamano="md"
-                onClick={() => void exportar("xlsx")}
-                cargando={exportando !== null}
-                deshabilitado={!matriz}
-              >
-                {exportando ? "Exportando…" : "Exportar Excel"}
-              </Boton>
-            )}
-            <Boton
-              variante="primario"
-              tamano="md"
-              onClick={() =>
-                celdasVacias > 0
-                  ? setConfirmandoPublicar(true)
-                  : void publicar()
-              }
-              cargando={publicando}
-              deshabilitado={!matriz}
-            >
-              Publicar mes
-            </Boton>
-          </div>
-        </div>
+      Generar propuesta del mes
+    </Boton>
+  );
 
-        {/* D17 · Qué significa la matriz (texto de la configuración). */}
-        <AvisoEnLinea variante="info">{config.banner}</AvisoEnLinea>
-        {config.nota && (
-          <p className="text-xs text-app-muted">{config.nota}</p>
-        )}
+  // Con `exportarPublicado` (DAF): Excel y PDF, apagados con su motivo mientras el mes es borrador.
+  const botonesExportar = config.exportarPublicado ? (
+    (
+      [
+        { formato: "xlsx", texto: "Exportar Excel" },
+        { formato: "pdf", texto: "Exportar PDF" },
+      ] as const
+    ).map(({ formato, texto }) => (
+      <Boton
+        key={formato}
+        tamano="md"
+        onClick={() => void exportar(formato)}
+        cargando={exportando === formato}
+        deshabilitado={!matriz || exportando !== null}
+        motivoDeshabilitado={
+          exportarBloqueado ? "Publique el mes para exportar el reporte" : null
+        }
+      >
+        {texto}
+      </Boton>
+    ))
+  ) : (
+    <Boton
+      tamano="md"
+      onClick={() => void exportar("xlsx")}
+      cargando={exportando !== null}
+      deshabilitado={!matriz}
+    >
+      {exportando ? "Exportando…" : "Exportar Excel"}
+    </Boton>
+  );
 
-        {/*
-          MES SIN CARGAR (2026-10-06, solo con `copiarMesAnterior`): para no empezar de cero se
-          ofrecen las salidas conocidas. La importación del HORARIO vive en «Carga inicial».
-        */}
-        {mesSinCargar && (
-          <AvisoEnLinea variante="info">
-            <span className="flex flex-col items-start gap-2">
-              <span>
-                Aún no hay turnos cargados para {nombreMes(mes)}. Empiece desde lo que ya conoce:
-              </span>
-              <span className="flex flex-wrap gap-2">
-                <Boton tamano="sm" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
-                  {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
-                </Boton>
-                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-                  Aplicar patrón
-                </Boton>
-                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
-                  Continuar rotación
-                </Boton>
-              </span>
-            </span>
-          </AvisoEnLinea>
-        )}
+  const botonPublicar = (
+    <Boton
+      variante="primario"
+      tamano="md"
+      onClick={() =>
+        celdasVacias > 0
+          ? setConfirmandoPublicar(true)
+          : void publicar()
+      }
+      cargando={publicando}
+      deshabilitado={!matriz}
+    >
+      Publicar mes
+    </Boton>
+  );
 
-        {/* D18 · Mes sin planificar. Compacto en una línea si la configuración lo pide. */}
-        {!mesSinCargar &&
-          config.avisoSinTurnoCompacto &&
-          resumenVacios &&
-          resumenVacios.personas > 0 && (
-            <p
-              className="flex flex-wrap items-center gap-2 text-xs text-app-muted"
-              role="status"
-            >
-              <span>
-                <span aria-hidden="true">⚠ </span>
-                {resumenVacios.personas}{" "}
-                {resumenVacios.personas === 1
-                  ? config.sujeto.singular
-                  : config.sujeto.plural}{" "}
-                sin turno en {resumenVacios.dias}{" "}
-                {resumenVacios.dias === 1 ? "día" : "días"} (
-                {resumenVacios.desde?.slice(8, 10)}–{resumenVacios.hasta?.slice(8, 10)})
-              </span>
-              <span className="flex flex-wrap gap-2">
-                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
-                  Continuar rotación
-                </Boton>
-                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-                  Aplicar patrón
-                </Boton>
-              </span>
-            </p>
-          )}
-        {!config.avisoSinTurnoCompacto && resumenVacios && resumenVacios.personas > 0 && (
-          <AvisoEnLinea
-            variante="advertencia"
-            accion={
-              <span className="flex gap-2">
-                <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
-                  Continuar rotación
-                </Boton>
-                <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-                  Aplicar patrón
-                </Boton>
-              </span>
-            }
-          >
-            {resumenVacios.personas}{" "}
-            {resumenVacios.personas === 1
-              ? config.sujeto.singular
-              : config.sujeto.plural}{" "}
-            sin turno
-            en {resumenVacios.dias} {resumenVacios.dias === 1 ? "día" : "días"}{" "}
-            ({resumenVacios.desde?.slice(8, 10)}–
-            {resumenVacios.hasta?.slice(8, 10)})
-          </AvisoEnLinea>
-        )}
+  const botonDeshacer = (
+    <Boton
+      tamano="sm"
+      onClick={deshacerUltimo}
+      motivoDeshabilitado={deshacer.length === 0 ? "No hay cambios que deshacer." : null}
+    >
+      Deshacer ({deshacer.length})
+    </Boton>
+  );
 
-        {/* D19 · Barra de herramientas. */}
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">{config.sujeto.buscar}</span>
-            <input
-              type="search"
-              className="input input-bordered input-sm"
-              value={busqueda}
-              onChange={(evento) => setBusqueda(evento.target.value)}
-              placeholder="Apellido o nombre"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">{config.grupo.filtro}</span>
-            <select
-              className="select select-bordered select-sm"
-              value={zonaFiltro}
-              onChange={(evento) => setZonaFiltro(evento.target.value)}
-            >
-              <option value="">Todas</option>
-              {zonasDisponibles.map((zona) => (
-                <option key={zona} value={zona}>
-                  {zona}
-                </option>
-              ))}
-            </select>
-          </label>
-          {config.conDenominacion && (
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Denominación</span>
-            <select
-              className="select select-bordered select-sm"
-              value={denominacionFiltro}
-              onChange={(evento) => setDenominacionFiltro(evento.target.value)}
-            >
-              <option value="">Todas</option>
-              {DENOMINACIONES.map((d) => (
-                <option key={d.valor} value={d.valor}>
-                  {d.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          )}
-          <label className="flex items-center gap-2 pb-1 text-xs">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={soloAvisos}
-              onChange={(evento) => setSoloAvisos(evento.target.checked)}
-            />
-            Solo con avisos
-          </label>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Al pulsar una celda</span>
-            <div className="join" role="group" aria-label="Al pulsar una celda">
-              <button
-                type="button"
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`btn btn-sm join-item ${modo === "rotar" ? "btn-primary" : ""}`}
-                aria-pressed={modo === "rotar"}
-                onClick={() => setModo("rotar")}
-              >
-                Rotar turno
-              </button>
-              <button
-                type="button"
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`btn btn-sm join-item ${modo === "seleccionar" ? "btn-primary" : ""}`}
-                aria-pressed={modo === "seleccionar"}
-                onClick={() => setModo("seleccionar")}
-              >
-                Seleccionar rango
-              </button>
-            </div>
-          </div>
-          <Boton
-            tamano="sm"
-            onClick={deshacerUltimo}
-            motivoDeshabilitado={deshacer.length === 0 ? "No hay cambios que deshacer." : null}
-          >
-            Deshacer ({deshacer.length})
+  const insigniaAvisos = matriz?.avisosConfigurados && (
+    <span className="badge badge-warning badge-sm whitespace-nowrap">
+      Avisos de descanso: {totalAvisos}
+    </span>
+  );
+
+  /*
+    MES SIN CARGAR (2026-10-06, solo con `copiarMesAnterior`): para no empezar de cero se
+    ofrecen las salidas conocidas. La importación del HORARIO vive en «Carga inicial».
+  */
+  const avisoMesSinCargar = mesSinCargar && (
+    <AvisoEnLinea variante="info">
+      <span className="flex flex-col items-start gap-2">
+        <span>
+          Aún no hay turnos cargados para {nombreMes(mes)}. Empiece desde lo que ya conoce:
+        </span>
+        <span className="flex flex-wrap gap-2">
+          <Boton tamano="sm" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
+            {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
           </Boton>
-          {matriz?.avisosConfigurados && (
-            <span className="badge badge-warning badge-sm whitespace-nowrap">
-              Avisos de descanso: {totalAvisos}
-            </span>
-          )}
-        </div>
+          <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
+            Aplicar patrón
+          </Boton>
+          <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
+            Continuar rotación
+          </Boton>
+        </span>
+      </span>
+    </AvisoEnLinea>
+  );
 
-        {/* Barra de selección (D21). */}
-        {rect && (
-          <div
-            className="flex flex-wrap items-center gap-2 rounded-md bg-primary/10 p-2 text-xs"
-            role="toolbar"
-            aria-label="Acciones sobre la selección"
-          >
-            <span className="font-semibold">{tamanoSeleccion} celdas:</span>
-            {config.estados.map((estado) => (
-              <Boton
-                key={estado.valor}
-                tamano="sm"
-                className="min-w-8"
-                onClick={() => fijarEn(posicionesSeleccion(), estado.valor)}
-                aria-label={estado.etiquetaBoton}
-              >
-                {estado.letra}
-              </Boton>
-            ))}
-            <Boton tamano="sm" onClick={() => fijarEn(posicionesSeleccion(), null)}>
-              Limpiar
+  /* D18 · Mes sin planificar. Con el mes sin cargar lo dice el aviso de arriba. */
+  const avisoSinTurno = !mesSinCargar &&
+    resumenVacios &&
+    resumenVacios.personas > 0 && (
+      <AvisoEnLinea
+        variante="advertencia"
+        accion={
+          <span className="flex gap-2">
+            <Boton tamano="sm" onClick={() => setRotacionAbierta(true)}>
+              Continuar rotación
             </Boton>
             <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
-              Aplicar patrón…
+              Aplicar patrón
             </Boton>
-            <Boton variante="enlace" tamano="sm" onClick={() => setSeleccion(null)}>
-              Quitar selección
+          </span>
+        }
+      >
+        {resumenVacios.personas}{" "}
+        {resumenVacios.personas === 1
+          ? config.sujeto.singular
+          : config.sujeto.plural}{" "}
+        sin turno
+        en {resumenVacios.dias} {resumenVacios.dias === 1 ? "día" : "días"}{" "}
+        ({resumenVacios.desde?.slice(8, 10)}–
+        {resumenVacios.hasta?.slice(8, 10)})
+      </AvisoEnLinea>
+    );
+
+  /** Barra de selección, errores, leyenda y la grilla: iguales en los dos aspectos. */
+  const cuerpo = (
+    <>
+      {/* Barra de selección (D21). */}
+      {rect && (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-md bg-primary/10 p-2 text-xs"
+          role="toolbar"
+          aria-label="Acciones sobre la selección"
+        >
+          <span className="font-semibold">{tamanoSeleccion} celdas:</span>
+          {config.estados.map((estado) => (
+            <Boton
+              key={estado.valor}
+              tamano="sm"
+              className="min-w-8"
+              onClick={() => fijarEn(posicionesSeleccion(), estado.valor)}
+              aria-label={estado.etiquetaBoton}
+            >
+              {estado.letra}
             </Boton>
-          </div>
-        )}
-
-        {errorEscritura && (
-          <AvisoEnLinea variante="error">{errorEscritura}</AvisoEnLinea>
-        )}
-        {errorCarga && (
-          <AvisoEnLinea variante="error">{errorCarga}</AvisoEnLinea>
-        )}
-
-        {/* Leyenda: el color apoya; la letra y este rótulo son la información (regla 6). */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
-          {LEYENDA.map((elemento) => (
-            <span key={elemento.estado} className="flex items-center gap-1">
-              <span
-                className={`inline-block h-3 w-3 rounded-sm border border-base-300 ${
-                  COLOR[elemento.estado] ?? ""
-                }`}
-              />
-              {elemento.texto}
-            </span>
           ))}
+          <Boton tamano="sm" onClick={() => fijarEn(posicionesSeleccion(), null)}>
+            Limpiar
+          </Boton>
+          <Boton tamano="sm" onClick={() => setPatronAbierto(true)}>
+            Aplicar patrón…
+          </Boton>
+          <Boton variante="enlace" tamano="sm" onClick={() => setSeleccion(null)}>
+            Quitar selección
+          </Boton>
         </div>
+      )}
 
-        {cargando ? (
-          <p className="py-6 text-center text-sm text-app-muted">
-            {config.cargando}
-          </p>
-        ) : !matriz || personas === 0 ? (
-          <p className="py-6 text-center text-sm text-app-muted">
-            {config.vacio}
-          </p>
-        ) : (
-          // D20 · La grilla: una sola caja de desplazamiento con cabecera, nombres y pie fijos.
-          <div
-            ref={grillaRef}
-            className="max-h-[70vh] overflow-auto rounded-md border border-base-300 focus:outline-none"
-            tabIndex={0}
-            onKeyDown={alTeclear}
-            role="grid"
-            aria-label={`${config.nombreGrilla} de ${nombreMes(mes)}`}
-            aria-multiselectable
-          >
-            <table className="table table-xs">
-              <thead>
-                <tr>
+      {errorEscritura && (
+        <AvisoEnLinea variante="error">{errorEscritura}</AvisoEnLinea>
+      )}
+      {errorCarga && (
+        <AvisoEnLinea variante="error">{errorCarga}</AvisoEnLinea>
+      )}
+
+      {/* Leyenda: el color apoya; la letra y este rótulo son la información (regla 6). */}
+      <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
+        {LEYENDA.map((elemento) => (
+          <span key={elemento.estado} className="flex items-center gap-1">
+            <span
+              className={`inline-block h-3 w-3 rounded-sm border border-base-300 ${
+                COLOR[elemento.estado] ?? ""
+              }`}
+            />
+            {elemento.texto}
+          </span>
+        ))}
+      </div>
+
+      {cargando ? (
+        <p className="py-6 text-center text-sm text-app-muted">
+          {config.cargando}
+        </p>
+      ) : !matriz || personas === 0 ? (
+        <p className="py-6 text-center text-sm text-app-muted">
+          {config.vacio}
+        </p>
+      ) : (
+        // D20 · La grilla: una sola caja de desplazamiento con cabecera, nombres y pie fijos.
+        <div
+          ref={grillaRef}
+          className="max-h-[70vh] overflow-auto rounded-md border border-base-300 focus:outline-none"
+          tabIndex={0}
+          onKeyDown={alTeclear}
+          role="grid"
+          aria-label={`${config.nombreGrilla} de ${nombreMes(mes)}`}
+          aria-multiselectable
+        >
+          <table className="table table-xs">
+            <thead>
+              <tr>
+                <th
+                  scope="col"
+                  className={`sticky left-0 top-0 z-30 bg-base-100 text-left${
+                    estandar ? `${rotuloCabecera} text-app-label` : ""
+                  }`}
+                >
+                  {config.sujeto.columna}
+                </th>
+                {dias.map((fecha) => (
                   <th
+                    key={fecha}
                     scope="col"
-                    className="sticky left-0 top-0 z-30 bg-base-100 text-left"
+                    className={`sticky top-0 z-10 text-center ${
+                      fecha === hoy
+                        ? "bg-primary text-primary-content"
+                        : "bg-base-100"
+                    } ${diaSemana(fecha) === 1 ? "border-l border-base-content/40" : ""}${
+                      // Hoy conserva su texto sobre el azul; los demás, el gris de los rótulos.
+                      estandar
+                        ? `${rotuloCabecera}${fecha === hoy ? "" : " text-app-label"}`
+                        : ""
+                    }`}
+                    title={`${nombreDiaSemana(fecha)} ${fecha.slice(8, 10)}${fecha === hoy ? " · hoy" : ""}`}
                   >
-                    {config.sujeto.columna}
+                    <div>{nombreDiaSemana(fecha).slice(0, 2)}</div>
+                    <div>{fecha.slice(8, 10)}</div>
                   </th>
-                  {dias.map((fecha) => (
+                ))}
+              </tr>
+            </thead>
+            {grupos.map((grupo) => {
+              const colapsada = colapsadas.has(grupo.zona);
+              return (
+                <tbody key={grupo.zona}>
+                  <tr className="bg-base-200">
                     <th
-                      key={fecha}
-                      scope="col"
-                      className={`sticky top-0 z-10 text-center ${
-                        fecha === hoy
-                          ? "bg-primary text-primary-content"
-                          : "bg-base-100"
-                      } ${diaSemana(fecha) === 1 ? "border-l border-base-content/40" : ""}`}
-                      title={`${nombreDiaSemana(fecha)} ${fecha.slice(8, 10)}${fecha === hoy ? " · hoy" : ""}`}
+                      scope="rowgroup"
+                      className="sticky left-0 z-10 bg-base-200 text-left"
                     >
-                      <div>{nombreDiaSemana(fecha).slice(0, 2)}</div>
-                      <div>{fecha.slice(8, 10)}</div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {grupos.map((grupo) => {
-                const colapsada = colapsadas.has(grupo.zona);
-                return (
-                  <tbody key={grupo.zona}>
-                    <tr className="bg-base-200">
-                      <th
-                        scope="rowgroup"
-                        className="sticky left-0 z-10 bg-base-200 text-left"
+                      <Boton
+                        variante="enlace"
+                        tamano="sm"
+                        aria-expanded={!colapsada}
+                        onClick={() =>
+                          setColapsadas((actual) => {
+                            const siguiente = new Set(actual);
+                            if (siguiente.has(grupo.zona))
+                              siguiente.delete(grupo.zona);
+                            else siguiente.add(grupo.zona);
+                            return siguiente;
+                          })
+                        }
                       >
-                        <Boton
-                          variante="enlace"
-                          tamano="sm"
-                          aria-expanded={!colapsada}
-                          onClick={() =>
-                            setColapsadas((actual) => {
-                              const siguiente = new Set(actual);
-                              if (siguiente.has(grupo.zona))
-                                siguiente.delete(grupo.zona);
-                              else siguiente.add(grupo.zona);
-                              return siguiente;
-                            })
-                          }
-                        >
-                          {colapsada ? "▸" : "▾"} {grupo.zona} (
-                          {grupo.personas.length})
-                        </Boton>
-                      </th>
-                      {dias.map((fecha, c) => {
-                        // Subtotal de los estados «en servicio» del grupo (D/N en Instrucción).
-                        const cuentas = config.activos.map(
-                          (valor) =>
-                            grupo.personas.filter(
-                              (persona) => persona.celdas[c]?.estado === valor,
-                            ).length,
-                        );
-                        const suma = cuentas.reduce((a, b) => a + b, 0);
-                        // Compacto (DAF): «D1 · N2», solo lo distinto de cero; sin nadie, «—».
-                        const texto = config.subtotalCompacto
-                          ? suma === 0
-                            ? "—"
-                            : config.activos
-                                .flatMap((valor, i) =>
-                                  cuentas[i] > 0
-                                    ? [`${LETRA[valor] ?? valor}${cuentas[i]}`]
-                                    : [],
-                                )
-                                .join(" · ")
-                          : cuentas.join("/");
-                        return (
-                          <td
-                            key={fecha}
-                            className={`text-center text-xs ${
-                              // Con ceros atenuados (DAF) el subtotal vacío es gris, sin fondo:
-                              // solo «Sin turno» del pie se resalta. Instrucción conserva su aviso.
-                              suma === 0
-                                ? config.cerosAtenuados
-                                  ? "text-app-muted"
-                                  : "bg-warning/20 text-warning"
-                                : ""
-                            }`}
-                            title={`Subtotal ${grupo.zona} · ${fecha.slice(8, 10)}: ${config.activos
-                              .map(
-                                (valor, i) =>
-                                  `${cuentas[i]} ${(NOMBRE[valor] ?? valor).toLowerCase()}`,
-                              )
-                              .join(", ")}`}
-                          >
-                            {texto}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                    {!colapsada &&
-                      grupo.personas.map((persona) => {
-                        indiceFila += 1;
-                        const f = indiceFila;
-                        const denominacion = nombreDenominacion(
-                          persona.denominacion,
-                        );
-                        const cargoDistinto =
-                          persona.cargo &&
-                          normalizar(persona.cargo) !==
-                            normalizar(denominacion ?? "")
-                            ? persona.cargo
-                            : null;
-                        return (
-                          <tr key={persona.funcionarioId}>
-                            <th
-                              scope="row"
-                              className="sticky left-0 z-10 bg-base-100 text-left font-normal"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex flex-col">
-                                  <span className="whitespace-nowrap font-medium">
-                                    {persona.nombre}
-                                  </span>
-                                  {denominacion && (
-                                    <span className="text-xs text-app-muted">
-                                      {denominacion}
-                                    </span>
-                                  )}
-                                  {cargoDistinto && (
-                                    <span className="text-xs text-app-muted">
-                                      {cargoDistinto}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  {persona.avisos > 0 && (
-                                    <span className="badge badge-warning badge-xs whitespace-nowrap">
-                                      {persona.avisos}{" "}
-                                      {persona.avisos === 1 ? "aviso" : "avisos"}
-                                    </span>
-                                  )}
-                                  {config.conCambiarGrupo && (
-                                    <Boton
-                                      variante="enlace"
-                                      tamano="sm"
-                                      onClick={() => setZonaDe(persona)}
-                                      aria-label={`Cambiar zona de ${persona.nombre}`}
-                                    >
-                                      Cambiar zona
-                                    </Boton>
-                                  )}
-                                </div>
-                              </div>
-                            </th>
-                            {persona.celdas.map((celda, c) => {
-                              const estadoTexto = celda.estado
-                                ? (NOMBRE[celda.estado] ?? celda.estado)
-                                : "sin turno";
-                              const descripcion = `${persona.nombre} · ${nombreDiaSemana(celda.fecha).toLowerCase()} ${celda.fecha.slice(8, 10)} · ${estadoTexto}${
-                                celda.esAusencia ? " (de Ausencias)" : ""
-                              }${celda.aviso ? ` · ${celda.aviso}` : ""}`;
-                              return (
-                                <td
-                                  key={celda.fecha}
-                                  role="gridcell"
-                                  aria-label={descripcion}
-                                  aria-selected={enSeleccion(f, c)}
-                                  aria-readonly={celda.esAusencia}
-                                  title={descripcion}
-                                  className={claseCelda(
-                                    celda.estado,
-                                    celda.esAusencia,
-                                    celda.fecha,
-                                    f,
-                                    c,
-                                  )}
-                                  onClick={(evento) => alPulsarCelda(evento, f, c)}
-                                >
-                                  <span className="inline-flex items-center gap-0.5">
-                                    {celda.esAusencia && (
-                                      <Iconos nombre="candado" />
-                                    )}
-                                    {celda.estado
-                                      ? (LETRA[celda.estado] ?? celda.estado)
-                                      : ""}
-                                    {celda.aviso && (
-                                      <span className="text-warning" aria-hidden="true">
-                                        !
-                                      </span>
-                                    )}
-                                  </span>
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                );
-              })}
-              {/* D25 · Pie de totales de TODO el personal en alcance. */}
-              <tfoot>
-                {[
-                  ...config.pie.map((fila) => ({
-                    rotulo: fila.rotulo,
-                    clave: fila.clave,
-                    minimo: fila.minimo,
-                    valor: (t: (typeof totales)[number]) =>
-                      t.porEstado[fila.valor] ?? 0,
-                  })),
-                  {
-                    rotulo: "Ausencias",
-                    clave: "ausencias",
-                    minimo: undefined,
-                    valor: (t: (typeof totales)[number]) => t.ausencias,
-                  },
-                  {
-                    rotulo: "Sin turno",
-                    clave: "sinTurno",
-                    minimo: undefined,
-                    valor: (t: (typeof totales)[number]) => t.sinTurno,
-                  },
-                ].map(({ rotulo, clave, minimo, valor }) => (
-                  <tr key={clave}>
-                    <th
-                      scope="row"
-                      className="sticky bottom-0 left-0 z-30 bg-base-200 text-left"
-                    >
-                      {rotulo}
+                        {colapsada ? "▸" : "▾"} {grupo.zona}
+                        {/* Sin contador en la plantilla de la DAF: el grupo se lee por su nombre. */}
+                        {!estandar && <> ({grupo.personas.length})</>}
+                      </Boton>
                     </th>
-                    {totales.map((total, c) => {
-                      // Día bajo el mínimo (DAF): lo marca el servidor; se resalta y se dice (regla 6).
-                      const bajo =
-                        minimo !== undefined &&
-                        !!matriz?.bajoMinimo?.[dias[c]]?.[minimo];
+                    {dias.map((fecha, c) => {
+                      // Subtotal de los estados «en servicio» del grupo (D/N en Instrucción).
+                      const cuentas = config.activos.map(
+                        (valor) =>
+                          grupo.personas.filter(
+                            (persona) => persona.celdas[c]?.estado === valor,
+                          ).length,
+                      );
+                      const suma = cuentas.reduce((a, b) => a + b, 0);
+                      // Compacto (DAF): «D1 · N2», solo lo distinto de cero; sin nadie, «—».
+                      const texto = config.subtotalCompacto
+                        ? suma === 0
+                          ? "—"
+                          : config.activos
+                              .flatMap((valor, i) =>
+                                cuentas[i] > 0
+                                  ? [`${LETRA[valor] ?? valor}${cuentas[i]}`]
+                                  : [],
+                              )
+                              .join(" · ")
+                        : cuentas.join("/");
                       return (
                         <td
-                          key={dias[c]}
-                          className={`sticky bottom-0 z-10 bg-base-200 text-center text-xs ${
-                            (clave === "sinTurno" && total.sinTurno > 0) || bajo
-                              ? "text-warning font-semibold"
-                              : config.cerosAtenuados && valor(total) === 0
+                          key={fecha}
+                          className={`text-center text-xs ${
+                            // Con ceros atenuados (DAF) el subtotal vacío es gris, sin fondo:
+                            // solo «Sin turno» del pie se resalta. Instrucción conserva su aviso.
+                            suma === 0
+                              ? config.cerosAtenuados
                                 ? "text-app-muted"
-                                : ""
+                                : "bg-warning/20 text-warning"
+                              : ""
                           }`}
-                          data-total={`${clave}-${dias[c]}`}
-                          title={bajo ? "bajo el mínimo" : undefined}
+                          title={`Subtotal ${grupo.zona} · ${fecha.slice(8, 10)}: ${config.activos
+                            .map(
+                              (valor, i) =>
+                                `${cuentas[i]} ${(NOMBRE[valor] ?? valor).toLowerCase()}`,
+                            )
+                            .join(", ")}`}
                         >
-                          {valor(total)}
-                          {bajo && <span aria-hidden="true">!</span>}
+                          {texto}
                         </td>
                       );
                     })}
                   </tr>
-                ))}
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </div>
+                  {!colapsada &&
+                    grupo.personas.map((persona) => {
+                      indiceFila += 1;
+                      const f = indiceFila;
+                      const denominacion = nombreDenominacion(
+                        persona.denominacion,
+                      );
+                      const cargoDistinto =
+                        persona.cargo &&
+                        normalizar(persona.cargo) !==
+                          normalizar(denominacion ?? "")
+                          ? persona.cargo
+                          : null;
+                      return (
+                        <tr key={persona.funcionarioId}>
+                          <th
+                            scope="row"
+                            className="sticky left-0 z-10 bg-base-100 text-left font-normal"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-col">
+                                <span className="whitespace-nowrap font-medium">
+                                  {persona.nombre}
+                                </span>
+                                {denominacion && (
+                                  <span className="text-xs text-app-muted">
+                                    {denominacion}
+                                  </span>
+                                )}
+                                {cargoDistinto && (
+                                  <span className="text-xs text-app-muted">
+                                    {cargoDistinto}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-col items-end gap-1">
+                                {persona.avisos > 0 && (
+                                  <span className="badge badge-warning badge-xs whitespace-nowrap">
+                                    {persona.avisos}{" "}
+                                    {persona.avisos === 1 ? "aviso" : "avisos"}
+                                  </span>
+                                )}
+                                {config.conCambiarGrupo && (
+                                  <Boton
+                                    variante="enlace"
+                                    tamano="sm"
+                                    onClick={() => setZonaDe(persona)}
+                                    aria-label={`Cambiar zona de ${persona.nombre}`}
+                                  >
+                                    Cambiar zona
+                                  </Boton>
+                                )}
+                              </div>
+                            </div>
+                          </th>
+                          {persona.celdas.map((celda, c) => {
+                            const estadoTexto = celda.estado
+                              ? (NOMBRE[celda.estado] ?? celda.estado)
+                              : "sin turno";
+                            const descripcion = `${persona.nombre} · ${nombreDiaSemana(celda.fecha).toLowerCase()} ${celda.fecha.slice(8, 10)} · ${estadoTexto}${
+                              celda.esAusencia ? " (de Ausencias)" : ""
+                            }${celda.aviso ? ` · ${celda.aviso}` : ""}`;
+                            return (
+                              <td
+                                key={celda.fecha}
+                                role="gridcell"
+                                aria-label={descripcion}
+                                aria-selected={enSeleccion(f, c)}
+                                aria-readonly={celda.esAusencia}
+                                title={descripcion}
+                                className={claseCelda(
+                                  celda.estado,
+                                  celda.esAusencia,
+                                  celda.fecha,
+                                  f,
+                                  c,
+                                )}
+                                onClick={(evento) => alPulsarCelda(evento, f, c)}
+                              >
+                                <span className="inline-flex items-center gap-0.5">
+                                  {celda.esAusencia && (
+                                    <Iconos nombre="candado" />
+                                  )}
+                                  {celda.estado
+                                    ? (LETRA[celda.estado] ?? celda.estado)
+                                    : ""}
+                                  {celda.aviso && (
+                                    <span className="text-warning" aria-hidden="true">
+                                      !
+                                    </span>
+                                  )}
+                                </span>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              );
+            })}
+            {/* D25 · Pie de totales de TODO el personal en alcance. */}
+            <tfoot>
+              {[
+                ...config.pie.map((fila) => ({
+                  rotulo: fila.rotulo,
+                  clave: fila.clave,
+                  minimo: fila.minimo,
+                  valor: (t: (typeof totales)[number]) =>
+                    t.porEstado[fila.valor] ?? 0,
+                })),
+                {
+                  rotulo: "Ausencias",
+                  clave: "ausencias",
+                  minimo: undefined,
+                  valor: (t: (typeof totales)[number]) => t.ausencias,
+                },
+                {
+                  rotulo: "Sin turno",
+                  clave: "sinTurno",
+                  minimo: undefined,
+                  valor: (t: (typeof totales)[number]) => t.sinTurno,
+                },
+              ].map(({ rotulo, clave, minimo, valor }) => (
+                <tr key={clave}>
+                  <th
+                    scope="row"
+                    className="sticky bottom-0 left-0 z-30 bg-base-200 text-left"
+                  >
+                    {rotulo}
+                  </th>
+                  {totales.map((total, c) => {
+                    // Día bajo el mínimo (DAF): lo marca el servidor; se resalta y se dice (regla 6).
+                    const bajo =
+                      minimo !== undefined &&
+                      !!matriz?.bajoMinimo?.[dias[c]]?.[minimo];
+                    return (
+                      <td
+                        key={dias[c]}
+                        className={`sticky bottom-0 z-10 bg-base-200 text-center text-xs ${
+                          (clave === "sinTurno" && total.sinTurno > 0) || bajo
+                            ? "text-warning font-semibold"
+                            : config.cerosAtenuados && valor(total) === 0
+                              ? "text-app-muted"
+                              : ""
+                        }`}
+                        data-total={`${clave}-${dias[c]}`}
+                        title={bajo ? "bajo el mínimo" : undefined}
+                      >
+                        {valor(total)}
+                        {bajo && <span aria-hidden="true">!</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </>
+  );
 
+  const modales = (
+    <>
       {patronAbierto && matriz && (
         <ModalAplicarPatron
           abierto
@@ -1475,6 +1380,247 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         }}
         onSecundario={() => setCopia(null)}
       />
+    </>
+  );
+
+  /*
+    PLANTILLA DE LA DAF (2026-10-24, `plantillaEstandar`). El estado del mes y ‹ mes › suben al
+    encabezado de la página; los botones, a la cabecera azul del panel (toman solos las variantes de
+    barra); los filtros van sin rótulo encima, con su nombre accesible; la explicación y la nota, al
+    pie. Mismos controles y mismas acciones que en Instrucción.
+  */
+  if (estandar) {
+    const notaPie = [config.explicacion, config.nota].filter(Boolean).join(" ");
+    return (
+      <>
+        {encabezado?.({
+          estadoMes: estadoMes && (
+            <EtiquetaEstado tono={estadoMes.tono}>{estadoMes.texto}</EtiquetaEstado>
+          ),
+          selectorMes,
+        })}
+        <PanelTabla
+          titulo={config.titulo}
+          acciones={
+            <>
+              {botonPropuesta}
+              {botonesExportar}
+              {botonPublicar}
+            </>
+          }
+          filtros={
+            <>
+              <input
+                type="search"
+                className="input input-bordered input-sm"
+                aria-label={config.sujeto.buscar}
+                placeholder={config.sujeto.buscar}
+                value={busqueda}
+                onChange={(evento) => setBusqueda(evento.target.value)}
+              />
+              <select
+                className="select select-bordered select-sm"
+                aria-label={config.grupo.filtro}
+                value={zonaFiltro}
+                onChange={(evento) => setZonaFiltro(evento.target.value)}
+              >
+                <option value="">{`Todos los ${config.grupo.plural}`}</option>
+                {zonasDisponibles.map((zona) => (
+                  <option key={zona} value={zona}>
+                    {zona}
+                  </option>
+                ))}
+              </select>
+              {config.conDenominacion && (
+                <select
+                  className="select select-bordered select-sm"
+                  aria-label="Denominación"
+                  value={denominacionFiltro}
+                  onChange={(evento) => setDenominacionFiltro(evento.target.value)}
+                >
+                  <option value="">Todas las denominaciones</option>
+                  {DENOMINACIONES.map((d) => (
+                    <option key={d.valor} value={d.valor}>
+                      {d.nombre}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={soloAvisos}
+                  onChange={(evento) => setSoloAvisos(evento.target.checked)}
+                />
+                Solo con avisos
+              </label>
+              {insigniaAvisos}
+              {indicadorGuardado}
+              {exportarBloqueado && (
+                <span className="text-xs text-app-muted">
+                  Publique el mes para exportar el reporte
+                </span>
+              )}
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <span className="text-xs text-app-label" aria-hidden="true">
+                  Al pulsar una celda:
+                </span>
+                <SelectorSegmentado
+                  id="modo-celda"
+                  etiqueta="Al pulsar una celda"
+                  etiquetaOculta
+                  opciones={[
+                    { valor: "rotar", nombre: "Rotar turno" },
+                    { valor: "seleccionar", nombre: "Seleccionar rango" },
+                  ]}
+                  valor={modo}
+                  onCambiar={(valor) => setModo(valor === "seleccionar" ? "seleccionar" : "rotar")}
+                />
+                {botonDeshacer}
+              </div>
+            </>
+          }
+          nota={notaPie || undefined}
+        >
+          {avisoMesSinCargar}
+          {avisoSinTurno}
+          {cuerpo}
+          {modales}
+        </PanelTabla>
+      </>
+    );
+  }
+
+  // INSTRUCCIÓN: el aspecto de siempre («Cobertura por turnos» de Personal y disponibilidad).
+  return (
+    <PanelCatalogo
+      titulo={config.titulo}
+      distintivo={
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="badge badge-ghost badge-sm whitespace-nowrap">
+            {cargando
+              ? "Cargando…"
+              : `${personas} ${personas === 1 ? config.sujeto.singular : config.sujeto.plural} · ${cantidadZonas} ${
+                  cantidadZonas === 1 ? config.grupo.singular : config.grupo.plural
+                }`}
+          </span>
+          {estadoMes && (
+            <span
+              className={`badge badge-sm whitespace-nowrap ${estadoMes.clase}`}
+            >
+              {estadoMes.texto}
+            </span>
+          )}
+        </span>
+      }
+      procesando={cargando}
+    >
+      <div className="flex flex-col gap-3 px-1 pt-1">
+        {/* D16 · Mes, guardado, exportar y publicar. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {selectorMes}
+          <div className="flex flex-wrap items-center gap-2">
+            {indicadorGuardado}
+            {botonPropuesta}
+            {botonesExportar}
+            {botonPublicar}
+          </div>
+        </div>
+
+        {/* D17 · Qué significa la matriz (texto de la configuración). */}
+        {config.banner && <AvisoEnLinea variante="info">{config.banner}</AvisoEnLinea>}
+        {config.nota && (
+          <p className="text-xs text-app-muted">{config.nota}</p>
+        )}
+
+        {avisoMesSinCargar}
+        {avisoSinTurno}
+
+        {/* D19 · Barra de herramientas. */}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium">{config.sujeto.buscar}</span>
+            <input
+              type="search"
+              className="input input-bordered input-sm"
+              value={busqueda}
+              onChange={(evento) => setBusqueda(evento.target.value)}
+              placeholder="Apellido o nombre"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium">{config.grupo.filtro}</span>
+            <select
+              className="select select-bordered select-sm"
+              value={zonaFiltro}
+              onChange={(evento) => setZonaFiltro(evento.target.value)}
+            >
+              <option value="">Todas</option>
+              {zonasDisponibles.map((zona) => (
+                <option key={zona} value={zona}>
+                  {zona}
+                </option>
+              ))}
+            </select>
+          </label>
+          {config.conDenominacion && (
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium">Denominación</span>
+            <select
+              className="select select-bordered select-sm"
+              value={denominacionFiltro}
+              onChange={(evento) => setDenominacionFiltro(evento.target.value)}
+            >
+              <option value="">Todas</option>
+              {DENOMINACIONES.map((d) => (
+                <option key={d.valor} value={d.valor}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          )}
+          <label className="flex items-center gap-2 pb-1 text-xs">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={soloAvisos}
+              onChange={(evento) => setSoloAvisos(evento.target.checked)}
+            />
+            Solo con avisos
+          </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium">Al pulsar una celda</span>
+            <div className="join" role="group" aria-label="Al pulsar una celda">
+              <button
+                type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
+                className={`btn btn-sm join-item ${modo === "rotar" ? "btn-primary" : ""}`}
+                aria-pressed={modo === "rotar"}
+                onClick={() => setModo("rotar")}
+              >
+                Rotar turno
+              </button>
+              <button
+                type="button"
+                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
+                className={`btn btn-sm join-item ${modo === "seleccionar" ? "btn-primary" : ""}`}
+                aria-pressed={modo === "seleccionar"}
+                onClick={() => setModo("seleccionar")}
+              >
+                Seleccionar rango
+              </button>
+            </div>
+          </div>
+          {botonDeshacer}
+          {insigniaAvisos}
+        </div>
+
+        {cuerpo}
+      </div>
+
+      {modales}
     </PanelCatalogo>
   );
 };

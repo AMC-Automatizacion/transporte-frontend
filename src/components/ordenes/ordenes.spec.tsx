@@ -24,6 +24,10 @@ import { MemoryRouter } from "react-router-dom";
 import OrdenesServicioPage from "../../pages/OrdenesServicioPage.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
 
+// La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({ user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba" } }),
+}));
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {
     consultarMatriz: vi.fn(),
@@ -853,7 +857,10 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
       cabecera: {
         estado,
         ordenTrabajo: "AMC-2026-08-22",
+        fecha: "2026-08-22",
         fechaNatural: "viernes 22 de agosto de 2026",
+        nroSemana: 34,
+        anioSemana: 2026,
       },
       secciones: [
         {
@@ -947,18 +954,42 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
 
     render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
-    const revisar = await screen.findByRole("button", { name: "Revisar y emitir" });
+    // Botones de icono con su tooltip (plantilla visual, 2026-10-24): el nombre accesible dice la
+    // acción y el operativo.
+    const revisar = await screen.findByRole("button", {
+      name: "Revisar y emitir OCPMO-001-22-AGO-2026",
+    });
     expect(revisar).toHaveClass("btn", "btn-primary", "btn-sm");
-    // Apagado con aria-disabled, para que el motivo se vea al pasar el mouse.
+    // Apagado con aria-disabled, para que el motivo se vea al pasar el mouse (en el tooltip).
     expect(revisar).toHaveAttribute("aria-disabled", "true");
-    expect(revisar.getAttribute("title")).toContain("Disponible cuando el cuadro esté cerrado");
+    expect(revisar).toHaveAccessibleDescription(/Disponible cuando el cuadro esté cerrado/);
 
-    const adicional = screen.getByRole("button", { name: "Adicional" });
+    const adicional = screen.getByRole("button", {
+      name: "Agregar adicional OCPMO-001-22-AGO-2026",
+    });
     expect(adicional).toHaveClass("btn", "btn-outline", "btn-primary", "btn-sm");
     // El orden: la acción propia de la pantalla y después el «+ Adicional».
     expect(
       revisar.compareDocumentPosition(adicional) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("el identificador va en monoespaciada y a la izquierda, y la columna se llama «Acciones»", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada(
+        [fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])],
+        "BORRADOR",
+      ),
+    );
+
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
+
+    const identificador = await screen.findByText("OCPMO-001-22-AGO-2026");
+    expect(identificador).toHaveClass("font-mono", "font-semibold");
+    // Plantilla visual (2026-10-24): ya no se empuja a la derecha.
+    expect(identificador.parentElement).not.toHaveClass("justify-end");
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Acción" })).not.toBeInTheDocument();
   });
 
   it("no se ofrece «Emitir pendientes» mientras el cuadro no esté cerrado", async () => {
@@ -1066,7 +1097,10 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       cabecera: {
         estado: "CERRADO",
         ordenTrabajo: "AMC-2026-08-22",
+        fecha: "2026-08-22",
         fechaNatural: "viernes 22 de agosto de 2026",
+        nroSemana: 34,
+        anioSemana: 2026,
       },
       secciones: [
         {
@@ -1124,11 +1158,11 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Revisar y emitir" }),
+      await screen.findByRole("button", { name: /^Revisar y emitir\b/ }),
     );
 
     expect(
-      await screen.findByRole("button", { name: "Mostrando" }),
+      await screen.findByRole("button", { name: /^Mostrando\b/ }),
     ).toBeInTheDocument();
   });
 
@@ -1144,7 +1178,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
 
     // Ya emitida → el botón de la fila dice «Ver órdenes».
     await userEvent.click(
-      await screen.findByRole("button", { name: "Ver órdenes" }),
+      await screen.findByRole("button", { name: /^Ver órdenes\b/ }),
     );
     // En el panel, «Reemitir órdenes» pide confirmación con el texto de la versión nueva.
     await userEvent.click(
@@ -1255,7 +1289,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
 
     render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
     await userEvent.click(
-      await screen.findByRole("button", { name: "Ver órdenes" }),
+      await screen.findByRole("button", { name: /^Ver órdenes\b/ }),
     );
 
     const reemitir = await screen.findByRole("button", {

@@ -245,7 +245,7 @@ const PLAN: Planificacion = {
       id: 10,
       nombre: "ESCALERAS KEVIN",
       sector: "CENTRO",
-      tipoContrato: "OCASIONAL",
+      jornada: { nombre: "Lunes a Domingo 24/7", dias: [1, 2, 3, 4, 5, 6, 7], ventana: null },
       parqueaderoAutorizado: false,
       actaVigente: false,
       turno: "DIA",
@@ -303,7 +303,7 @@ describe("Paso 1 · Preparar", () => {
     },
   });
 
-  it("bloquea «Continuar» hasta completar los requisitos y cuenta los pendientes", () => {
+  it("bloquea «Continuar» hasta completar los requisitos, sin distintivo de pendientes", () => {
     enRouter(
       <PasoPreparar
         fecha={FECHA}
@@ -315,7 +315,31 @@ describe("Paso 1 · Preparar", () => {
     );
 
     expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("2 pendientes")).toBeInTheDocument();
+    // Plantilla visual (2026-10-24): la cabecera ya no cuenta los pendientes; lo dice el pie.
+    expect(screen.queryByText("2 pendientes")).not.toBeInTheDocument();
+    expect(screen.getByText("Resuelva los puntos pendientes para continuar.")).toBeInTheDocument();
+    // «Confirmar» y «Corregir» siguen siendo secundarios: el único primario es «Continuar».
+    expect(screen.getByRole("button", { name: "Confirmar" })).toHaveClass("app-accion-secundaria");
+    expect(screen.getByRole("button", { name: "Corregir" })).toHaveClass("app-accion-secundaria");
+  });
+
+  it("el título del paso va en la cabecera azul, en mayúsculas, y la ventana sale de la lista", () => {
+    const { container } = enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={resumen()}
+        onRecargar={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+
+    const titulo = screen.getByRole("heading", { level: 2, name: "Paso 1 · Preparar la jornada" });
+    expect(titulo).toHaveClass("uppercase");
+    expect(container.querySelector(".app-section-header")).toContainElement(titulo);
+    // El requisito `VENTANA` lo pinta la página bajo su encabezado, no la lista del paso.
+    expect(screen.queryByText("Ventana de asignación abierta")).not.toBeInTheDocument();
+    expect(screen.getByText("Cuadro del día aprobado")).toBeInTheDocument();
   });
 
   it("con todo listo, «Continuar» lleva al paso 2", async () => {
@@ -331,7 +355,8 @@ describe("Paso 1 · Preparar", () => {
       />,
     );
 
-    expect(screen.getByText("Listo para asignar")).toBeInTheDocument();
+    expect(screen.queryByText("Listo para asignar")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toHaveClass("btn-primary");
     await usuario.click(screen.getByRole("button", { name: "Continuar a asignar →" }));
     expect(onContinuar).toHaveBeenCalled();
   });
@@ -1645,6 +1670,95 @@ describe("Stepper de «Planificar el día»", () => {
       );
     });
     expect(screen.getByRole("heading", { name: "Paso 4 · Emitir hojas de ruta" })).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────── Plantilla visual (2026-10-24) ───────────────────────
+
+describe("Plantilla visual de «Planificar el día»", () => {
+  const pagina = () =>
+    render(
+      <MemoryRouter initialEntries={[`/home/cuadro/transporte?fecha=${FECHA}`]}>
+        <FechaDafProvider>
+          <AsignacionTransportePage />
+        </FechaDafProvider>
+      </MemoryRouter>,
+    );
+
+  /** Paso 1 con la ventana todavía cerrada: el servidor manda el requisito `VENTANA` en espera. */
+  const enEspera = () =>
+    resumen({
+      preparacion: {
+        ...resumen().preparacion,
+        listos: false,
+        pendientes: 1,
+        requisitos: [
+          {
+            clave: "CUADRO",
+            estado: "PENDIENTE",
+            titulo: "Cuadro del día sin aprobar",
+            detalle: "La Dirección aún no aprueba el cuadro.",
+            accion: { tipo: "VER_MATRIZ" },
+          },
+          {
+            clave: "VENTANA",
+            estado: "ESPERA",
+            titulo: "La asignación abre a las 15H00",
+            detalle: "Mientras tanto puede revisar todo en modo lectura.",
+            accion: null,
+          },
+        ],
+      },
+      ventana: {
+        abierta: false,
+        horaApertura: "15:00",
+        horaCierre: "16:50",
+        mensaje: "",
+        zonaHoraria: "America/Guayaquil",
+      },
+    });
+
+  it("el encabezado dice el módulo, el título, el subtítulo y lleva la fecha a la derecha", async () => {
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(enEspera());
+    pagina();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Planificar el día" }))
+      .toBeInTheDocument();
+    expect(screen.getByText("Transporte · DAF")).toHaveClass("page-heading-kicker");
+    expect(
+      screen.getByText("Prepare, asigne y emita el transporte de la jornada en cuatro pasos."),
+    ).toHaveClass("page-heading-subtitle");
+    expect(screen.getByLabelText("Fecha de la jornada")).toHaveValue(FECHA);
+  });
+
+  it("la ventana en espera va como aviso informativo bajo el encabezado, con la cuenta regresiva", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 11:53 en Quito: faltan 03:07 para las 15:00.
+    vi.setSystemTime(new Date("2026-10-09T16:53:00Z"));
+    try {
+      vi.mocked(JornadaDafService.resumen).mockResolvedValue(enEspera());
+      pagina();
+
+      const titulo = await screen.findByRole("heading", { name: "Paso 1 · Preparar la jornada" });
+      const aviso = screen
+        .getAllByRole("status")
+        .find((nodo) => nodo.textContent?.includes("La asignación abre a las 15H00"));
+      expect(aviso).toBeDefined();
+      expect(aviso).toHaveAttribute("data-variante", "info");
+      expect(aviso).toHaveTextContent(
+        "La asignación abre a las 15H00 · faltan 03:07. Mientras tanto puede revisar todo en modo lectura.",
+      );
+      expect(within(aviso as HTMLElement).getByText("03:07")).toHaveClass("font-mono");
+      // Va ANTES del paso (bajo el encabezado) y ya no es un renglón de la lista.
+      expect(
+        (aviso as HTMLElement).compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const paso = screen.getByRole("region", { name: "Paso 1 · Preparar la jornada" });
+      expect(within(paso).queryByText(/La asignación abre/)).toBeNull();
+      expect(within(paso).getByText("Cuadro del día sin aprobar")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

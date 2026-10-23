@@ -33,6 +33,10 @@
  * `Table` sigue siendo lo correcto donde la consulta la resuelva el servidor —P-07, con
  * cincuenta y dos funcionarios y filtros reales—; y allí sí habrá que memoizar
  * `findRecordsFn` con `useCallback`, como advierte el plan.
+ *
+ * PLANTILLA VISUAL (2026-10-24): la cabecera lleva el estilo de las demás tablas
+ * (`text-xs uppercase tracking-wider text-app-label`; la fila de filtros sigue debajo) y el horario
+ * va en una sola línea sin partirse (`horarioLegible`).
  */
 
 import {
@@ -55,13 +59,13 @@ import {
   horarioBajaPorPersona,
   nombreEstadoTransporte,
   operaPorPropiosMedios,
-  partesDeHorario,
   tiposDelOperativo,
   valorDeColumna,
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
+import { horarioLegible } from "../../utils/texto.util.ts";
 import { notaDeComposicion, notasDe } from "../../utils/notasDeTabla.util.ts";
 import { ATRIBUTO_FILA } from "../../hooks/useDestelloDeFila.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
@@ -187,16 +191,15 @@ const TextoTelefono: FC<{ telefono: string | null }> = ({ telefono }) => {
 };
 
 /**
- * El horario en dos líneas (2026-10-13): «08H00 a» arriba y «15H00» abajo, cada una sin partirse.
- * Lo que no es un rango simple (varios horarios unidos por coma) se pinta tal cual.
+ * El horario en UNA línea que no se parte (plantilla visual, 2026-10-24), con la «a» en minúscula
+ * (`horarioLegible`). Iba en dos líneas desde el 2026-10-13; ahora se lee igual que en la Jornada,
+ * la Matriz y Órdenes. `data-horario` conserva el texto del servidor para encontrarlo.
  */
 const TextoHorario: FC<{ horario: string }> = ({ horario }) => {
-  const partes = horario ? partesDeHorario(horario) : null;
-  if (!partes) return <>{horario}</>;
+  if (!horario) return null;
   return (
-    <span data-horario={horario}>
-      <span className="block whitespace-nowrap">{partes.inicio}</span>
-      <span className="block whitespace-nowrap">{partes.fin}</span>
+    <span className="whitespace-nowrap" data-horario={horario}>
+      {horarioLegible(horario)}
     </span>
   );
 };
@@ -336,7 +339,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
       */}
       <table className="table table-sm">
         <thead>
-          <tr>
+          <tr className="text-xs uppercase tracking-wider text-app-label">
             {columnas.map((columna) => (
               <th
                 key={columna}
@@ -557,7 +560,7 @@ const CeldaDePersona: FC<{
     );
   }
 
-  // RN-66: el horario propio de la persona, en dos líneas como el del operativo.
+  // RN-66: el horario propio de la persona, en una línea como el del operativo.
   if (columna === "horario") {
     return (
       <td className="px-2 py-1 align-top">

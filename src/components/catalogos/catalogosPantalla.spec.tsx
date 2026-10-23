@@ -340,23 +340,48 @@ describe("cabecera · formulario que se está configurando", () => {
   });
 });
 
-describe("pestañas y contadores", () => {
-  it("cada pestaña dice cuántos activos tiene, y las flechas cambian de pestaña", async () => {
+describe("pestañas en la cabecera azul, sin contadores (plantilla visual, 2026-10-24)", () => {
+  it("las pestañas van en la cabecera, sin número, y las flechas cambian de pestaña", async () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    const puntos = screen.getByRole("tab", { name: /Puntos de encuentro y zonales/ });
-    expect(within(puntos).getByText("3")).toBeInTheDocument(); // 3 puntos activos
+    const cabecera = screen.getByRole("tablist").closest(".app-section-header") as HTMLElement;
+    expect(cabecera).not.toBeNull();
+    const puntos = screen.getByRole("tab", { name: "Puntos de encuentro y zonales" });
+    expect(puntos.textContent).toBe("Puntos de encuentro y zonales");
     expect(puntos).toHaveAttribute("aria-selected", "true");
-    // Con el interruptor encendido (por omisión) cuenta las zonales con puntos.
-    expect(screen.getByText("4 zonales con puntos · 3 de 5 puntos activos")).toBeInTheDocument();
+    // Sin «N zonales con puntos · X de Y puntos activos».
+    expect(screen.queryByText(/puntos activos/)).toBeNull();
 
     puntos.focus();
     await userEvent.keyboard("{ArrowRight}");
-    const tipos = screen.getByRole("tab", { name: /Tipos de control/ });
+    const tipos = screen.getByRole("tab", { name: "Tipos de control" });
     expect(tipos).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("2 de 2")).toBeInTheDocument();
+    // Sin «X de Y».
+    expect(screen.queryByText("2 de 2")).toBeNull();
     expect(screen.getByText("CONTROL ESPACIO PÚBLICO")).toBeInTheDocument();
+    expect(
+      within(cabecera).getByRole("button", { name: "+ Nuevo tipo de control" }),
+    ).toBeInTheDocument();
+  });
+
+  it("las altas de puntos van en la cabecera: zonal en primario y punto en secundario", async () => {
+    abrirPantalla();
+    await screen.findByText("Zonal Calderón");
+
+    const cabecera = screen.getByRole("tablist").closest(".app-section-header") as HTMLElement;
+    const zonal = within(cabecera).getByRole("button", { name: "+ Nueva zonal" });
+    const punto = within(cabecera).getByRole("button", { name: "+ Nuevo punto de encuentro" });
+    expect(zonal.className).toContain("app-boton-barra-primario");
+    expect(punto.className).toContain("app-boton-barra-secundario");
+    expect(punto.className).not.toContain("btn-outline");
+    // El buscador, ancho, en la barra blanca; la nota de eliminar, al pie del panel.
+    expect(screen.getByRole("searchbox", { name: /Buscar zonal o punto/ }).className).toContain(
+      "min-w-[320px]",
+    );
+    expect(
+      screen.getByText(/Solo se puede eliminar un valor que nunca se usó/).closest("[data-nota-panel]"),
+    ).not.toBeNull();
   });
 });
 
@@ -372,12 +397,23 @@ describe("acordeón de zonales", () => {
     expect(screen.queryByText("Estación Quitumbe")).toBeNull();
   });
 
-  it("cada zonal dice sus puntos activos", async () => {
+  it("la zonal ya no lleva el contador «X de N puntos activos» (plantilla visual)", async () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    expect(screen.getByText("1 de 2 puntos activos")).toBeInTheDocument();
-    expect(screen.getByText("0 de 1 puntos activos")).toBeInTheDocument();
+    expect(screen.queryByText("1 de 2 puntos activos")).toBeNull();
+    expect(screen.queryByText(/de \d+ puntos activos/)).toBeNull();
+  });
+
+  it("«Agregar punto» es solo el icono «+», sin el «+ + Punto» duplicado", async () => {
+    abrirPantalla();
+    await screen.findByText("Zonal Calderón");
+
+    const fila = cabeceraDe("Zonal Calderón").closest("li") as HTMLElement;
+    const agregar = within(fila).getByRole("button", { name: "Agregar punto Zonal Calderón" });
+    expect(agregar.textContent).toBe("");
+    expect(agregar).toHaveAccessibleDescription("Agregar punto");
+    expect(screen.queryByText(/\+ Punto/)).toBeNull();
   });
 
   it("la tabla de puntos ya no lleva la columna «Formularios»", async () => {
@@ -457,7 +493,7 @@ describe("acordeón de zonales", () => {
     await screen.findByText("DMQ");
 
     const fila = cabeceraDe("DMQ").closest("li") as HTMLElement;
-    expect(within(fila).getByRole("button", { name: /Agregar un punto a/ })).toBeInTheDocument();
+    expect(within(fila).getByRole("button", { name: "Agregar punto DMQ" })).toBeInTheDocument();
     expect(within(fila).getByRole("button", { name: /^Editar/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByTitle("Más acciones de DMQ"));
@@ -569,12 +605,13 @@ describe("interruptor «Solo zonales con puntos en este formulario»", () => {
     expect(
       screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
     ).not.toBeChecked();
-    expect(screen.getByText("5 zonales · 3 de 5 puntos activos")).toBeInTheDocument();
     expect(screen.getByText(/1 zonal no tiene puntos en este formulario/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Ocultarlas" }));
     await waitFor(() => expect(screen.queryByText("Zonal Tumbaco")).toBeNull());
-    expect(screen.getByText("4 zonales con puntos · 3 de 5 puntos activos")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+    ).toBeChecked();
   });
 
   it("la búsqueda respeta el interruptor y el estado se conserva al cambiar de pestaña", async () => {
@@ -644,14 +681,21 @@ describe("llegada desde Formularios del cuadro · ?formulario=…&areas=abierto"
 });
 
 describe("fila tipo · estándar de botones", () => {
-  it("[✎ Editar] [⊘ Desactivar] [⋮], de 32 px; Desactivar es peligro (rojo), no ámbar", async () => {
+  it("[✎] [⊘ Desactivar] [⋮] en modo icono, de 32 px; Desactivar es peligro (rojo), no ámbar", async () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
 
     const fila = screen.getByText("CONTROL LIBADORES").closest("tr") as HTMLElement;
     const botones = within(fila).getAllByRole("button");
-    expect(botones.map((boton) => boton.textContent)).toEqual(["Editar", "Desactivar", ""]);
+    // Plantilla visual (2026-10-24): solo icono; el nombre accesible no cambia.
+    expect(botones.map((boton) => boton.textContent)).toEqual(["", "", ""]);
+    expect(botones.map((boton) => boton.getAttribute("aria-label"))).toEqual([
+      "Editar CONTROL LIBADORES",
+      "Desactivar CONTROL LIBADORES",
+      "Más acciones de CONTROL LIBADORES",
+    ]);
+    expect(within(fila).getByText("Activo")).toHaveClass("badge-success", "rounded-full");
     expect(botones[1].className).toContain("btn-error");
     expect(botones[1].className).not.toContain("btn-warning");
     botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
@@ -873,7 +917,9 @@ describe("cajón de alta y edición", () => {
     await screen.findByText("Zonal Quitumbe");
 
     const filaQuitumbe = cabeceraDe("Zonal Quitumbe").closest("li") as HTMLElement;
-    await userEvent.click(within(filaQuitumbe).getByRole("button", { name: /Agregar un punto a/ }));
+    await userEvent.click(
+      within(filaQuitumbe).getByRole("button", { name: "Agregar punto Zonal Quitumbe" }),
+    );
 
     const cajon = await screen.findByRole("dialog", { name: "Nuevo punto de encuentro" });
     expect(

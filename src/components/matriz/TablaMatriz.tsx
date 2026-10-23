@@ -24,6 +24,9 @@
  * LA CELDA CON ALERTA LA PINTA `CeldaAlerta`, el mismo componente de P-01 y P-02: el
  * Amarillo de Alerta lleva **siempre** el mensaje del servidor, en el `title` y como texto
  * visible cuando la celda está vacía (regla 6).
+ *
+ * PLANTILLA VISUAL (2026-10-24): el horario va en una línea que no se parte, con la «a» en
+ * minúscula (`horarioLegible`), como en la Jornada, Registro, Mis operativos y Órdenes.
  */
 
 import type { FC } from "react";
@@ -38,6 +41,7 @@ import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
+import { horarioLegible } from "../../utils/texto.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8: los operativos de UNA sola persona que son
@@ -312,8 +316,8 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
               </td>
             )}
             {horarioPorPersona ? (
-              <td className={`px-3 py-1 align-top${borde}`}>
-                {comoHorario(persona.horaInicio, persona.horaFin)}
+              <td className={`px-3 py-1 align-top whitespace-nowrap${borde}`}>
+                {horarioLegible(comoHorario(persona.horaInicio, persona.horaFin))}
                 {indice === 0 && fila.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">
                     Nocturno
@@ -323,10 +327,10 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
             ) : (
               indice === 0 && (
                 <td
-                  className={`px-3 py-1 align-top${borde}`}
+                  className={`px-3 py-1 align-top whitespace-nowrap${borde}`}
                   rowSpan={abarca}
                 >
-                  {fila.horario}
+                  {horarioLegible(fila.horario)}
                   {fila.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno
@@ -505,10 +509,10 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           {indice === 0 && (
             <>
               <td
-                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
                 rowSpan={total}
               >
-                {cabeza.horario}
+                {horarioLegible(cabeza.horario)}
                 {cabeza.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
                 )}
@@ -618,10 +622,10 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
             {horarioPorPersona ? (
               esPrimeraDeLaPersona && (
                 <td
-                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  className={`px-3 py-1 align-top whitespace-nowrap${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                   rowSpan={abarcaPersona}
                 >
-                  {fila.horario}
+                  {horarioLegible(fila.horario)}
                   {indice === 0 && fila.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno
@@ -632,10 +636,10 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
             ) : (
               indice === 0 && (
                 <td
-                  className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                  className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
                   rowSpan={total}
                 >
-                  {cabeza.horario}
+                  {horarioLegible(cabeza.horario)}
                   {cabeza.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno

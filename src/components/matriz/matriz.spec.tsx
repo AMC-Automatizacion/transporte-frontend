@@ -19,6 +19,10 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import MatrizConsolidadaPage from "../../pages/MatrizConsolidadaPage.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
 
+// La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({ user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba" } }),
+}));
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: { consultarMatriz: vi.fn(), exportarMatriz: vi.fn() },
 }));
@@ -557,8 +561,8 @@ describe("la fila de datos", () => {
       />,
     );
 
-    expect(screen.getByText("07H00 A 16H00")).toBeInTheDocument();
-    expect(screen.getByText("09H00 A 18H00")).toBeInTheDocument();
+    expect(screen.getByText("07H00 a 16H00")).toBeInTheDocument();
+    expect(screen.getByText("09H00 a 18H00")).toBeInTheDocument();
   });
 
   it("cuando todas heredan el horario del operativo, se pinta una sola vez", () => {
@@ -571,7 +575,7 @@ describe("la fila de datos", () => {
 
     // La fixture da a las dos personas la misma ventana efectiva (18:00–23:30): el
     // horario del operativo aparece una vez, no uno por persona.
-    expect(screen.getAllByText("18H00 A 23H30")).toHaveLength(1);
+    expect(screen.getAllByText("18H00 a 23H30")).toHaveLength(1);
   });
 
   it("el estado de transporte lleva color y palabra", () => {

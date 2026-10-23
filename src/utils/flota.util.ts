@@ -321,7 +321,7 @@ export const secuenciaPatron = (patron: string): string =>
 /** Lo que falta, en palabras, para el indicador y el distintivo. */
 const NOMBRE_FALTANTE: Record<FaltanteConductor, string> = {
   VEHICULO_HABITUAL: "vehículo habitual",
-  TIPO_CONTRATO: "tipo de contrato",
+  JORNADA_LABORAL: "jornada laboral",
   PATRON_ROTACION: "patrón",
 };
 
@@ -338,17 +338,17 @@ export const tieneVehiculoUtil = (conductor: Conductor): boolean =>
 /**
  * Qué le falta a la ficha de un conductor para PLANIFICAR con él (2026-10-06). ESPEJO de
  * `faltantesDeConductor` del servidor que alimenta el paso 1 de «Planificar el día»: sin sector,
- * sin contrato, o con parqueadero autorizado y sin acta VIGENTE en `fecha`. Lo usa la ficha que
- * se abre desde allí para señalar los campos. No es el `faltantes` de la flota (vehículo,
- * contrato, patrón): son dos preguntas distintas.
+ * sin jornada laboral, o con parqueadero autorizado y sin acta VIGENTE en `fecha`. Lo usa la ficha
+ * que se abre desde allí para señalar los campos. No es el `faltantes` de la flota (vehículo,
+ * jornada, patrón): son dos preguntas distintas.
  */
 export const faltantesDeConductor = (
   conductor: Conductor,
   fecha: string = hoyEnGuayaquil(),
-): ("sector" | "contrato" | "parqueadero")[] => {
-  const faltan: ("sector" | "contrato" | "parqueadero")[] = [];
+): ("sector" | "jornada" | "parqueadero")[] => {
+  const faltan: ("sector" | "jornada" | "parqueadero")[] = [];
   if (!conductor.sector) faltan.push("sector");
-  if (!conductor.tipoContrato) faltan.push("contrato");
+  if (conductor.jornadaLaboralId == null) faltan.push("jornada");
   const actaVigente =
     !!conductor.actaParqueaderoNumero &&
     !!conductor.actaParqueaderoDesde &&

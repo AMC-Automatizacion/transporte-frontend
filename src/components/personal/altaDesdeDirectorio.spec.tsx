@@ -131,7 +131,7 @@ describe("el alta empieza en el directorio de Auth", () => {
       await screen.findByText("PEREZ LOPEZ JUAN CARLOS"),
     ).toBeInTheDocument();
     // Si abriera la ficha, este campo estaría a la vista.
-    expect(screen.queryByLabelText(/Tipo de contrato/)).toBeNull();
+    expect(screen.queryByLabelText(/Jornada laboral/)).toBeNull();
   });
 
   it("elegir a alguien y «Continuar» cierra el directorio y abre su ficha con lo que Auth sabe", async () => {

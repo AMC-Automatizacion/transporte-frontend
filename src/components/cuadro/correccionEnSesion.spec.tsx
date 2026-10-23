@@ -1236,8 +1236,9 @@ describe("P-01 · la tabla única de operativos", () => {
   });
 
   /**
-   * R11 (2026-10-16): el aviso dice qué se registró y dónde quedó; el «N hoy» del selector y el «N
-   * en la jornada» de la tabla se vuelven a pedir; el formulario se limpia y sigue el mismo.
+   * R11 (2026-10-16): el aviso dice qué se registró y dónde quedó; el «N hoy» del selector se vuelve
+   * a pedir; el formulario se limpia y sigue el mismo. El «N en la jornada» de la cabecera de la tabla
+   * se retiró con la plantilla visual (2026-10-24): el panel ya no lleva contadores.
    */
   it("al registrar avisa, refresca los contadores y deja el formulario limpio en el mismo", async () => {
     vi.mocked(OperativoService.conteo).mockResolvedValue([
@@ -1245,8 +1246,10 @@ describe("P-01 · la tabla única de operativos", () => {
       { formularioId: 2, total: 0 },
     ]);
     await abrirCon([operativo({ id: 9, identificador: "OCF-001-02-SEP-2026" })]);
-    expect(await screen.findByText("4 en la jornada")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("4 hoy");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("4 hoy"),
+    );
+    expect(screen.queryByText(/en la jornada$/)).not.toBeInTheDocument();
 
     vi.mocked(OperativoService.conteo).mockResolvedValue([
       { formularioId: 1, total: 5 },
@@ -1261,8 +1264,9 @@ describe("P-01 · la tabla única de operativos", () => {
     const avisos = await screen.findByRole("region", { name: "Avisos" });
     expect(avisos).toHaveTextContent("OCF-002-02-SEP-2026 registrado");
     expect(avisos).toHaveTextContent("Quedó en la tabla de abajo, resaltado.");
-    expect(await screen.findByText("5 en la jornada")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("5 hoy");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent("5 hoy"),
+    );
     expect(AYUDAS.resetForm).toHaveBeenCalledWith({
       values: expect.objectContaining({ formularioCodigo: "OCF", zonalesIds: [] }),
     });

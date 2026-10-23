@@ -114,7 +114,7 @@ describe("ruta y menú declaran los mismos permisos", () => {
     { ruta: "administracion/carga-inicial", permisos: ["carga-inicial:administrar"] },
     {
       ruta: "administracion/ventanas",
-      permisos: ["ventanas:administrar", "parametros:administrar"],
+      permisos: ["ventanas:administrar", "parametros:administrar", "jornadas:administrar"],
     },
   ];
 

@@ -86,16 +86,15 @@ export interface Conductor extends DatosDeBaja {
    */
   faltantes?: FaltanteConductor[];
   /**
-   * Los tres del 2026-08-31. `null` significa **no consta**, y cada regla lo respeta: sin
-   * contrato registrado, la que impide conducir de noche NO se aplica a ese conductor.
+   * Los tres del 2026-08-31. `null` significa **no consta**, y cada regla lo respeta.
    */
   sector: "NORTE" | "SUR" | "CENTRO" | "VALLE" | null;
   parqueaderoAutorizado: boolean;
   /**
-   * El enumerado del servidor es NOMBRAMIENTO | OCASIONAL («contrato» en el habla de la DAF).
-   * Hasta el 2026-10-06 la pantalla enviaba «CONTRATO», que el servidor rechazaba.
+   * La JORNADA LABORAL (2026-10-23), que reemplaza al tipo de contrato: en qué días y horas trabaja.
+   * `null` = sin jornada: no se le asigna transporte.
    */
-  tipoContrato: "NOMBRAMIENTO" | "OCASIONAL" | null;
+  jornadaLaboralId: number | null;
   /**
    * Acta de parqueadero (Art. 8, 2026-10-06). Sin acta VIGENTE no se declara DOMICILIO como
    * guarda del vehículo. Fechas AAAA-MM-DD (regla 12). Opcionales en la respuesta (contratos viejos).
@@ -133,7 +132,7 @@ export interface UbicacionFlota extends DatosDeBaja {
 /** Lo que el servidor señala como faltante en la ficha de un conductor (2026-10-14). */
 export type FaltanteConductor =
   | "VEHICULO_HABITUAL"
-  | "TIPO_CONTRATO"
+  | "JORNADA_LABORAL"
   | "PATRON_ROTACION";
 
 /** Un vehículo que quedó en un garaje, con la última fecha (AAAA-MM-DD). */

@@ -319,7 +319,7 @@ src/
 > (`?tab=vehiculos|conductores|garajes&filtro=documentos|sin-conductor|incompletos`); `?conductor=<id>`
 > sigue abriendo esa ficha. Barra común con Activos | De baja | Todos (Vigentes en garajes) **que
 > arranca en Activos**. Distintivos de `Insignia` (nueva variante `error`): documentos, «⚠ Sin
-> conductor habitual», «⚠ Sin vehículo», «⚠ Sin contrato», «⚠ Sin zonal: no se sugerirá»; patrón en
+> conductor habitual», «⚠ Sin vehículo», «⚠ Sin jornada» (antes «⚠ Sin contrato»), «⚠ Sin zonal: no se sugerirá»; patrón en
 > fichas de la paleta de «Turnos del mes» (`utils/paletaTurnos.util.ts`). Acciones con `AccionesFila`
 > (Editar + ⋮ con Dar de baja / Reactivar). Alta y edición en `DrawerVehiculo`, `DrawerConductor` y
 > `DrawerGaraje` (`ancho="md"` (conductor `lg`) desde el cajón estándar, pie con estado, errores tras intentar guardar, repetidos de
@@ -398,6 +398,47 @@ src/
 pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 ---
+
+> **Plantilla visual única (2026-10-24).** Las once pantallas de Cuadro de Colores (Registro, Mis
+> operativos, Jornada, Matriz, Órdenes) y de Administración (Personal, Catálogos, Formularios, Ventanas,
+> Roles, Cuentas) usan las mismas piezas, sin cambiar lo que hacen: `common/EncabezadoPagina` (antetítulo
+> = módulo, chip «Perfil: <rol de la sesión>», chips código · fecha · semana · estado, selectores a la
+> derecha), `common/PanelTabla` (cabecera azul #1E2E78 `rounded-2xl`, solo título o pestañas `sobreBarra`
+> sin números, botones a la derecha que toman solos las variantes de barra, barra blanca de filtros, nota
+> al pie con `NotaPanel`), `common/EtiquetaEstado` (estado único) y `AccionesFila modo="icono"` en todas
+> las tablas. **Sin contadores** en cabeceras ni barras: el total está en «Mostrando X–Y de Z». La fecha
+> en un solo formato (`fechaEnPalabras`: «Sábado 24 de octubre de 2026») y el horario en una línea
+> (`horarioLegible`: «08H00 a 16H30»). «Activar» se lee «Reactivar» y «Retirar» (Roles) «Desactivar».
+> `BotonEnlace` también lee `BarraOscuraContexto`.
+> **Y en Transporte DAF (2026-10-24):** Planificar el día (cada paso es un `PanelTabla` «PASO N · …» vía
+> `TarjetaPaso`; la ventana «La asignación abre a las…» salió de la lista del paso 1 y es un aviso info bajo el
+> encabezado, `AvisoVentanaJornada`), Turnos de conductores (`plantillaEstandar` en `CONFIG_CONDUCTORES`:
+> mes y estado en el encabezado por el render prop `encabezado` de `MatrizCobertura`, botones en la cabecera,
+> filtros sin rótulos, leyenda una vez; **la cobertura de Instrucción no cambia**), Flota y garajes (pestañas
+> en la cabecera, sin números) y Traslados (`PanelTabla`, «Guardar cambios» en la cabecera). En «Ventanas y
+> parámetros», con una sola pestaña visible (administrador DAF) la cabecera lleva el título y no pestañas.
+>
+> **«Ventanas y parámetros» en pestañas, con guardado único (2026-10-24, prototipos CARGA1–3).** Tres
+> pestañas —Ventanas de carga · Jornadas laborales · Parámetros—, cada una con su permiso
+> (`ventanas:administrar`, `jornadas:administrar`, `parametros:administrar`; la ruta y el menú aceptan
+> cualquiera), recordada en `?tab=`. **Ventanas**: estado EN VIVO (`utils/estadoVentana.util.ts`, espejo
+> del evaluador del servidor), barra de 24 h y aviso «El mensaje no coincide con el horario» con «Usar
+> mensaje sugerido» (`detectarHoraInconsistente` / `mensajeSugerido` de `mensajeVentana.util.ts`).
+> **Jornadas**: «N fichas de personal →» abre Personal con `?jornada=<id>` (`filtrosDesdeUrl`).
+> **Parámetros**: secciones de `config/catalogoParametros.ts` (grupo, etiqueta y «Afecta»; lo no
+> catalogado cae en «Otros»), buscador y filtros, «Modificado» contra `valorSiembra` con «↺ Restaurar»,
+> «Sin configurar», nombre de quien lo cambió. **Sin «Guardar» por fila**: el borrador vive en la página
+> y `PUT /parametros` guarda todos o ninguno tras confirmar el resumen; un rechazo vuelve en
+> `detalles.errores` y se pinta bajo su fila (`erroresPorClave`). `TablaParametros` se retiró.
+>
+> **«Jornada laboral» reemplaza al «Tipo de contrato» (2026-10-23).** Nombramiento y Ocasional se dieron
+> de baja. Cada ficha de personal y cada conductor tienen una jornada de un catálogo que se administra
+> en «Ventanas y parámetros › Jornadas laborales» (`components/administracion/PanelJornadasLaborales.tsx`,
+> permiso `jornadas:administrar`). Se lee con `useJornadasLaborales` (caché del módulo; quien escribe
+> llama a `recargar`) y se nombra con `utils/jornadaLaboral.util.ts`. Las fichas guardan solo
+> `jornadaLaboralId`: **sin jornada no se convoca** (el servidor responde `JORNADA_NO_ADMITE_TURNO` y,
+> para el conductor, `SIN_JORNADA`), y Personal y Flota lo dicen con «⚠ Sin jornada». En las pruebas el
+> catálogo lo simula `pruebas/configuracion.ts` con las dos jornadas sembradas (`pruebas/jornadasDePrueba.ts`).
 
 ## 6. Reglas invariables de interfaz
 
@@ -564,7 +605,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     |---|---|
     | **Tres grupos, no una sábana** | Los campos van agrupados y rotulados con `app-section-heading`: `01 · DATOS DEL OPERATIVO`, `02 · PERSONAL ASIGNADO`, `03 · COORDINACIÓN`. Son subtítulos: **no** abren un `<h1>` nuevo |
     | **La etiqueta del formulario se acorta, el número no** | El nombre completo va en `title`; la etiqueta visible se recorta. Las nueve etiquetas largas empujan el ancho y en tablet parten los tabs en dos filas. El número **siempre** se pinta: es el equivalente textual del banner (regla 6) |
-    | **Un selector de formulario, no una rejilla (2026-10-16, R10)** | `SelectorFormulario` vive en la barra azul «FORMULARIO», con la fecha de la jornada a la derecha: caja blanca con punto de color, «N. NOMBRE», «N hoy» (`GET /operativos/conteo?fecha=`, `OperativoService.conteo`) y ▾. Al abrir: buscador por número, nombre o código sin tildes (`combobox` sobre un `listbox`, ↓/↑/Enter/Escape), grupos por departamento dueño («DMIP · Unidad de Operativos», «DMIP · Inspecciones Técnicas y Generales», «DMIT · Instrucción»), «N hoy» y ✓; «Sin formularios con ese texto.». Solo `ESCRITURA` y `COMPARTIDO` (con «Aporta personal»; sin `onAportar`, apagado). **RECIENTES** al lado: los tres últimos usados sin el actual («N · CÓDIGO»), en `localStorage` por usuario y SOLO con ids (única excepción a «nada en disco»: no son datos personales). Debajo de la barra, una **línea de ayuda** con lo que declara el formulario (condicionante nocturno, vehículo siempre requerido, transporte sugerido; `lineaDeAyuda`). Reglas puras en `utils/selectorFormulario.util.ts`. Cambiar de formulario (lista o recientes) **no pregunta ni descarta**: aparta la captura bajo su formulario (regla 15) |
+    | **Un selector de formulario, no una rejilla (2026-10-16, R10)** | `SelectorFormulario` vive en la barra azul «FORMULARIO» (la fecha de la jornada pasó al encabezado de la página, a la derecha, con la plantilla visual del 2026-10-24): caja blanca con punto de color, «N. NOMBRE», «N hoy» (`GET /operativos/conteo?fecha=`, `OperativoService.conteo`) y ▾. Al abrir: buscador por número, nombre o código sin tildes (`combobox` sobre un `listbox`, ↓/↑/Enter/Escape), grupos por departamento dueño («DMIP · Unidad de Operativos», «DMIP · Inspecciones Técnicas y Generales», «DMIT · Instrucción»), «N hoy» y ✓; «Sin formularios con ese texto.». Solo `ESCRITURA` y `COMPARTIDO` (con «Aporta personal»; sin `onAportar`, apagado). **RECIENTES** al lado: los tres últimos usados sin el actual («N · CÓDIGO»), en `localStorage` por usuario y SOLO con ids (única excepción a «nada en disco»: no son datos personales). Debajo de la barra, una **línea de ayuda** con lo que declara el formulario (condicionante nocturno, vehículo siempre requerido, transporte sugerido; `lineaDeAyuda`). Reglas puras en `utils/selectorFormulario.util.ts`. Cambiar de formulario (lista o recientes) **no pregunta ni descarta**: aparta la captura bajo su formulario (regla 15) |
     | **Para elegir personal se usa `SelectorTokens`** | No se escribe otro selector. Es el caso que lo originó: se asignan **más de 30** efectivos y con lista plana no hay señal de lo ya elegido. Buscador por **apellido, unidad o cargo** —no solo apellido—, filtros por área con su conteo y, desde el 2026-10-01, candidatos en una **grilla de 2 columnas (2×3, 6/pág)** con TARJETAS donde **solo el botón «+ Agregar» es clicable** (no la tarjeta), orden sugeridos→menor carga→alfabético, pestañas de unidad solo si hay más de una, y el botón de lista «**Completar con N de menor carga**» (se retiró «Asignar visibles» y la pista «↵ asigna el primer elegible»; el modo de tarjeta-botón clicable completo solo lo conserva P-13, que usa `SelectorPersonal` directo). **Desde el 2026-10-16 (bloque 3 del rediseño del registro)** la tarjeta «Personal y horario» —alta, edición y adicional— es: cabecera con «Ver reparto de carga» en la línea del título (lo pinta `FormOperativo` en el `accion` de `SeccionDrawer`; el selector lo recibe con `verReparto`/`onCambiarVerReparto`), «N de M efectivos» (ámbar sin nadie, verde con gente, rojo con «· agregue al menos una persona» tras intentar; icono + texto) y «Horario por defecto: …» —el de la primera persona, `turnoDePrimera`: el formulario no declara uno—; franja **SELECCIONADOS** punteada con cada persona, su horario en línea y su «✕» (el motivo de un horario mal escrito, «Termina al día siguiente» si cruza la medianoche y el rechazo del servidor para esa persona —`detalles.funcionarioId`, `funcionarioDelRechazo`— van debajo de ella; vale en el alta y en los cajones de edición y adicional de P-01 y P-02, que reciben `idPersonaRechazada`); «Completar con N de menor carga» con **N = hasta 4** (`cuantosCompletar`); DISPONIBLES solo con quien puede salir, **8 por página** (4×2), tarjeta con el nombre en una línea (`truncate` + `title`) y «Cargo · N op. esta semana»; y «▸ No disponibles (N)» plegado al final, con el motivo en ámbar y «+ Agregar» apagado con el motivo. «Cupo completo» solo con un cupo real (`cupo`): hoy ningún operativo declara un número exigido de efectivos, así que M son los candidatos. Se retiró el «Cambiar turno» de la lista compacta |
     | **La bandeja de asignados tiene alto acotado** | Con desplazamiento propio. Treinta asignados no estiran la página; ese estiramiento es el defecto que se está corrigiendo |
     | **El horario del operativo desapareció; se captura POR PERSONA, con los campos de hora inline** | Desde el 2026-09-08 (RN-66). **El operativo ya no tiene campo de horario en el registro**: cada persona lleva el suyo. **Desde el 2026-10-01 el bloque de personal del ALTA comparte la presentación del cajón de P-02**: AGREGADOS en una columna y DISPONIBLES en una **grilla de 2 columnas (2×3, 6/pág)** con tarjetas (solo el botón «+ Agregar» clicable), filtros en pestañas (`role="tablist"`, solo con más de una unidad), botón «Completar con N de menor carga», contador único y nota de borrador; se retiraron «Asignar visibles» y «↵ asigna el primer elegible», **PERO el horario sigue capturándose POR PERSONA con los dos campos de hora SIEMPRE VISIBLES inline** (regla 14, no detrás de «Cambiar turno»): lo gobierna `horarioInline` de `SelectorPersonal` (`FormOperativo` lo pone en sus tres modos). Cada asignado lleva dos **campos de hora ESCRIBIBLES** —inicio y fin— (`input input-bordered input-sm` + un `<datalist>` compartido con las horas 00:00–23:30 de `horasSeleccionables()`, desde el 2026-09-21): se teclea la hora («14» sugiere 14:00/14:30) o se elige de la lista, y es **OBLIGATORIO**: el vacío es el `placeholder` («Inicio…»/«Fin…»), no «heredar». El `:00/:30` lo garantiza la lista y lo revalida el servidor (RN-07). `FormOperativo.validate` rechaza el envío mientras alguna persona no tenga las dos horas. **Default-from-first**: al agregar a alguien su turno arranca copiando el de la **primera** persona asignada (`turnoDePrimera`), editable; la primera arranca vacía y hay que llenarla. Viaja en `CrearOperativo.personal` (`{ funcionarioId, horaInicio, horaFin }`); **no** se envía `horaInicio/horaFin` del operativo. El **servidor deriva la ventana del operativo** de las personas (`RangoHorario.envolvente`) y lo hace nocturno si **alguna** persona lo es; devuelve la ventana **efectiva** en `PersonaAsignada`. La lista de elegibles se pide **sin horario** (área+ausencia); el cruce lo valida el servidor por persona. El **adicional funciona igual** (por persona): hereda a su equipo en cuanto llegan los elegibles —sin horario, se dispara solo—, y a cada heredado se le fija su horario abajo. La **edición SÍ ofrece horario por persona desde el 2026-09-09**: la bandeja de corrección muestra los mismos dos campos de hora escribibles por persona (con su turno ya lleno) y cambiarlo es un `PATCH /operativos/:id/personal/:funcionarioId` **inmediato** —como asignar o retirar en edición—; el servidor **re-deriva la ventana del operativo** (envolvente) de los turnos y revalida el descanso/cruce de esa persona. `FormOperativo` ya no tiene un «modo clásico» de horario único |
@@ -581,10 +622,11 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
     > **Un solo formulario: `FormOperativo` (2026-10-16, plan «registro-operativo-rediseno»).** `FormularioOperativo` y sus siete banderas (`enCajon`, `seccionado`, `selectoresFlotantes`, `horarioInline`, `ocultarAcciones`, `bandejaSinTope`…) pasaron a **una prop `modo`**: `"alta"` (P-01, con su pie), `"edicion"` y `"adicional"` (el cajón, que lleva el pie con `idForm` + `onEstadoEnvio`). En el cajón, cuatro tarjetas `SeccionDrawer` —Personal y horario · Lugar · Control · Transporte y observaciones—. **En la página (`variante="pagina"`, por omisión en el alta; ajustes visuales del 2026-10-16)** solo «Personal y horario» es tarjeta: la columna derecha va **sin recuadros ni títulos** —Zonales + Punto · Instituciones + Tipo de control · Transporte + macrooperativo · Observaciones—, cada grupo un `role="group"` con nombre y un filete `border-t border-base-200` (14 px arriba) entre ellos (`SeccionDrawer abierta separada`); a dos columnas desde `lg` (~55/45). Mismos campos y mismo orden en los dos: lo fija `formOperativo.spec.tsx`. El «otro tipo» va **dentro del combobox** de Tipo de control como ficha «OTRO ·» (uno solo: el servidor guarda un texto); `CampoOtroTipo` se retiró. Al quitar la zonal del punto elegido, el punto se limpia. El transporte sugerido va marcado «(sugerido)». **«Requiere vehículo exclusivo (macrooperativo)» solo se ofrece con «Completo» (2026-10-19, a pedido del negocio)**: en Solo dejar, Solo retirar, Dejar y retirar o Propios medios no se muestra y se desmarca al cambiar de tipo; se envía con `macroSegunTipo` (`utils/tipoTransporte.util.ts`, espejo del servidor, que lo guarda en `false` con cualquier otro tipo). Las reglas puras viven en `utils/politicasOperativo.util.ts`; el cruce de horario, el descanso y el cupo siguen siendo del servidor.
 
-    > **Y el pie de acción fijo sigue siendo un punto abierto.** `sticky bottom-0` no está en el
-    > inventario (`progress` sí, desde el 2026-10-08, solo para «Planificar el día») de `docs/FASE5-diseno-interfaz.md` §2.2, y la regla 1 no admite
-    > excepciones por comodidad: **hasta que se amplíe el inventario, el pie va al final del panel**
-    > y el avance se muestra solo con el distintivo. Ampliarlo se decide, no se supone.
+    > **Y el pie de acción fijo sigue siendo un punto abierto, con UNA excepción decidida.** `sticky bottom-0`
+    > entró al inventario de `docs/FASE5-diseno-interfaz.md` §2.2 el 2026-10-24 **solo** para la barra del
+    > guardado único de «Ventanas y parámetros › Parámetros» (`BarraCambiosParametros`, por decisión del
+    > usuario). Para todo lo demás la regla 1 sigue sin admitir excepciones por comodidad: **el pie va al
+    > final del panel** y el avance se muestra solo con el distintivo. Otra ampliación se decide, no se supone.
 
     > **Reordenar el pie no unifica las dos varas.** `bloqueado` y `bloqueadoParaAdicional` siguen
     > separadas (regla 11): al mover los botones es tentador dejar una sola condición, y eso
@@ -856,8 +898,8 @@ forma de llamar a otro origen.
 
 Tres cosas que conviene saber antes de tocar esa vista:
 
-1. **Auth no conoce el tipo de contrato**, ni el área, ni el teléfono. Se siguen capturando en el
-   formulario de la ficha, y el del contrato decide si esa persona puede salir de noche (RN-26).
+1. **Auth no conoce la jornada laboral** (antes, el tipo de contrato), ni el área, ni el teléfono. Se siguen capturando en el
+   formulario de la ficha, y la jornada decide en qué días y horas se convoca a esa persona (RN-26).
    No los precargue con un valor por omisión «razonable»: invita a no mirarlos.
 2. **El nombre viene en un solo campo** y se parte por heurística —`partirNombre`, en
    `interfaces/DirectorioAuth.ts`, misma regla que aplica el servidor—. Llega **editable** y la

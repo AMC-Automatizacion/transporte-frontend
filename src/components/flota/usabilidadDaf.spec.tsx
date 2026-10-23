@@ -29,11 +29,11 @@ const completo: Conductor = {
   activo: true,
   sector: "NORTE",
   parqueaderoAutorizado: false,
-  tipoContrato: "NOMBRAMIENTO",
+  jornadaLaboralId: 1,
 };
 
 describe("Planificar · lo que falta en la ficha del conductor", () => {
-  it("lo que falta sigue la regla del servidor: sector, contrato y acta vigente si guarda en casa", () => {
+  it("lo que falta sigue la regla del servidor: sector, jornada y acta vigente si guarda en casa", () => {
     expect(faltantesDeConductor(completo, "2026-10-07")).toEqual([]);
     expect(
       faltantesDeConductor(
@@ -49,7 +49,7 @@ describe("Flota · «Incompleto» abre la edición con lo que falta señalado (2
     const usuario = userEvent.setup();
     render(
       <DrawerConductor
-        conductor={{ ...completo, sector: null, tipoContrato: null }}
+        conductor={{ ...completo, sector: null, jornadaLaboralId: null }}
         conductores={[]}
         vehiculos={[]}
         guardando={false}
@@ -61,7 +61,7 @@ describe("Flota · «Incompleto» abre la edición con lo que falta señalado (2
     );
 
     const sector = screen.getByLabelText("Sector donde vive");
-    const contrato = screen.getByLabelText("Tipo de contrato");
+    const contrato = screen.getByLabelText("Jornada laboral");
     expect(sector).toHaveClass("select-error");
     expect(contrato).toHaveClass("select-error");
     expect(screen.getAllByText("Falta este dato")).toHaveLength(2);

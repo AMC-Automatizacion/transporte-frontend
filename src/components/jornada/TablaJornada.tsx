@@ -28,11 +28,17 @@
  * el Amarillo de Alerta lleva **siempre** el mensaje del servidor, en el `title` y como
  * texto visible cuando la celda está vacía (regla 6). Ese sí se comparte: no es una
  * pieza de la matriz, es la forma en que este sistema pinta una alerta.
+ *
+ * PLANTILLA VISUAL (2026-10-24). El horario va en una línea que no se parte, con la «a» en
+ * minúscula (`horarioLegible`). «Agregar personal» es un botón de icono con su tooltip
+ * (`BotonIcono`), con el «Falta …» debajo como siempre. Y si NINGUNA sección de lo que se muestra
+ * concede el camino (`puedeEditarPersonal`), la columna Acciones no se pinta: era una columna
+ * entera vacía para quien solo consulta.
  */
 
-import type { FC } from "react";
+import { createContext, useContext, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
+import { BotonIcono } from "../common/AccionesFila.tsx";
 import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import NotasDeFila, { ProveedorNotas } from "../cuadro/NotasDeFila.tsx";
@@ -45,6 +51,7 @@ import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
 import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
+import { horarioLegible } from "../../utils/texto.util.ts";
 
 /**
  * Clave de fusión de las copias del formulario 8 (mismo criterio que `TablaMatriz`): los
@@ -135,6 +142,12 @@ const COLUMNAS = [
 */
 const BORDE_OPERATIVO = "border-t border-base-300";
 
+/**
+ * ¿Se pinta la columna Acciones? (plantilla visual, 2026-10-24). La decide la tabla —alguna
+ * sección con `puedeEditarPersonal`— y la leen las filas, que están varios niveles más abajo.
+ */
+const ConAcciones = createContext(true);
+
 type TablaJornadaProps = {
   secciones: SeccionJornada[];
   mensajeVacio: string;
@@ -151,63 +164,74 @@ const TablaJornada: FC<TablaJornadaProps> = ({
   onEditarPersonal,
   bloqueado,
   motivoBloqueo,
-}) => (
-  /*
-   * El desplazamiento vive **dentro** del contenedor, no en la página: a 375 px las doce
-   * columnas no caben de ninguna manera, y lo que no puede pasar es que la página entera
-   * se desplace en horizontal y arrastre la navegación con ella.
-   *
-   * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
-   */
-  <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
-  <div className="overflow-x-auto">
-    {/*
-      SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
-      VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
-      operativos seguidos podían salir del mismo gris—. La banda se pinta POR OPERATIVO en
-      `Fila` (2026-09-14, mismo cambio que `TablaMatriz`): gris y blanco alternos por operativo.
-    */}
-    <table className="table table-sm">
-      <thead>
-        <tr className="text-xs uppercase tracking-wider text-app-label">
-          {COLUMNAS.map((titulo) => (
-            <th
-              key={titulo}
-              scope="col"
-              className={titulo === "Observaciones" ? "app-columna-notas" : undefined}
-            >
-              {titulo}
-            </th>
-          ))}
-        </tr>
-      </thead>
+}) => {
+  // Sin ninguna sección donde se asigne personal desde aquí, la columna Acciones sobra.
+  const conAcciones = secciones.some((seccion) => seccion.puedeEditarPersonal);
+  const columnas = conAcciones
+    ? COLUMNAS
+    : COLUMNAS.filter((titulo) => titulo !== "Acciones");
 
-      <tbody>
-        {secciones.length === 0 ? (
-          <tr>
-            <td
-              colSpan={COLUMNAS.length}
-              className="px-3 py-6 text-center text-sm text-app-muted"
-            >
-              {mensajeVacio}
-            </td>
+  return (
+    /*
+     * El desplazamiento vive **dentro** del contenedor, no en la página: a 375 px las doce
+     * columnas no caben de ninguna manera, y lo que no puede pasar es que la página entera
+     * se desplace en horizontal y arrastre la navegación con ella.
+     *
+     * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
+     */
+    <ConAcciones.Provider value={conAcciones}>
+    <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
+    <div className="overflow-x-auto">
+      {/*
+        SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
+        VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
+        operativos seguidos podían salir del mismo gris—. La banda se pinta POR OPERATIVO en
+        `Fila` (2026-09-14, mismo cambio que `TablaMatriz`): gris y blanco alternos por operativo.
+      */}
+      <table className="table table-sm">
+        <thead>
+          <tr className="text-xs uppercase tracking-wider text-app-label">
+            {columnas.map((titulo) => (
+              <th
+                key={titulo}
+                scope="col"
+                className={titulo === "Observaciones" ? "app-columna-notas" : undefined}
+              >
+                {titulo}
+              </th>
+            ))}
           </tr>
-        ) : (
-          secciones.map((seccion) => (
-            <Seccion
-              key={seccion.codigo}
-              seccion={seccion}
-              onEditarPersonal={onEditarPersonal}
-              bloqueado={bloqueado}
-              motivoBloqueo={motivoBloqueo}
-            />
-          ))
-        )}
-      </tbody>
-    </table>
-  </div>
-  </ProveedorNotas>
-);
+        </thead>
+
+        <tbody>
+          {secciones.length === 0 ? (
+            <tr>
+              <td
+                colSpan={columnas.length}
+                className="px-3 py-6 text-center text-sm text-app-muted"
+              >
+                {mensajeVacio}
+              </td>
+            </tr>
+          ) : (
+            secciones.map((seccion) => (
+              <Seccion
+                key={seccion.codigo}
+                seccion={seccion}
+                columnas={columnas.length}
+                onEditarPersonal={onEditarPersonal}
+                bloqueado={bloqueado}
+                motivoBloqueo={motivoBloqueo}
+              />
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+    </ProveedorNotas>
+    </ConAcciones.Provider>
+  );
+};
 
 /**
  * Una sección: su banner, y debajo sus filas o su evidencia.
@@ -218,20 +242,22 @@ const TablaJornada: FC<TablaJornadaProps> = ({
  */
 const Seccion: FC<{
   seccion: SeccionJornada;
+  /** Cuántas columnas pinta la tabla (sin Acciones si nadie asigna personal). */
+  columnas: number;
   onEditarPersonal: (fila: FilaJornada, seccion: SeccionJornada) => void;
   bloqueado: boolean;
   motivoBloqueo: string | null;
-}> = ({ seccion, onEditarPersonal, bloqueado, motivoBloqueo }) => (
+}> = ({ seccion, columnas, onEditarPersonal, bloqueado, motivoBloqueo }) => (
   <>
     <BannerJornada
       seccion={seccion}
-      columnas={COLUMNAS.length}
+      columnas={columnas}
     />
 
     {seccion.evidencia && (
       <FilaSinCarga
         evidencia={seccion.evidencia}
-        columnas={COLUMNAS.length}
+        columnas={columnas}
       />
     )}
 
@@ -362,8 +388,8 @@ const Fila: FC<{
               </td>
             )}
             {horarioPorPersona ? (
-              <td className={`px-3 py-1 align-top${borde}`}>
-                {comoHorario(persona.horaInicio, persona.horaFin)}
+              <td className={`px-3 py-1 align-top whitespace-nowrap${borde}`}>
+                {horarioLegible(comoHorario(persona.horaInicio, persona.horaFin))}
                 {indice === 0 && fila.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">
                     Nocturno
@@ -373,10 +399,10 @@ const Fila: FC<{
             ) : (
               indice === 0 && (
                 <td
-                  className={`px-3 py-1 align-top${borde}`}
+                  className={`px-3 py-1 align-top whitespace-nowrap${borde}`}
                   rowSpan={abarca}
                 >
-                  {fila.horario}
+                  {horarioLegible(fila.horario)}
                   {fila.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno
@@ -472,153 +498,163 @@ const RestoDeLaFila: FC<{
   abarca,
   centrado,
   areasPendientes,
-}) => (
-  <>
-    <td
-      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      {fila.zonales.join(", ")}
-    </td>
+}) => {
+  const conAcciones = useContext(ConAcciones);
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="puntoEncuentro"
-      rowSpan={abarca}
-      className={BORDE_OPERATIVO}
-      centrado={centrado}
-    >
-      {fila.puntoEncuentro || null}
-    </CeldaAlerta>
+  return (
+    <>
+      <td
+        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        rowSpan={abarca}
+      >
+        {fila.zonales.join(", ")}
+      </td>
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="tipoControl"
-      rowSpan={abarca}
-      className={BORDE_OPERATIVO}
-      centrado={centrado}
-    >
-      {fila.tipoControl || null}
-    </CeldaAlerta>
+      <CeldaAlerta
+        alertas={fila.alertas}
+        campo="puntoEncuentro"
+        rowSpan={abarca}
+        className={BORDE_OPERATIVO}
+        centrado={centrado}
+      >
+        {fila.puntoEncuentro || null}
+      </CeldaAlerta>
 
-    <td
-      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      {fila.instituciones.join(", ")}
-    </td>
+      <CeldaAlerta
+        alertas={fila.alertas}
+        campo="tipoControl"
+        rowSpan={abarca}
+        className={BORDE_OPERATIVO}
+        centrado={centrado}
+      >
+        {fila.tipoControl || null}
+      </CeldaAlerta>
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="conductor"
-      rowSpan={abarca}
-      className={BORDE_OPERATIVO}
-      centrado={centrado}
-    >
-      {fila.conductor}
-    </CeldaAlerta>
+      <td
+        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        rowSpan={abarca}
+      >
+        {fila.instituciones.join(", ")}
+      </td>
 
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="placa"
-      rowSpan={abarca}
-      className={BORDE_OPERATIVO}
-      centrado={centrado}
-    >
-      {fila.placa}
-    </CeldaAlerta>
+      <CeldaAlerta
+        alertas={fila.alertas}
+        campo="conductor"
+        rowSpan={abarca}
+        className={BORDE_OPERATIVO}
+        centrado={centrado}
+      >
+        {fila.conductor}
+      </CeldaAlerta>
 
-    <td
-      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(fila))}`}>
-        {nombreEstadoDeFila(fila)}
-      </span>
-    </td>
+      <CeldaAlerta
+        alertas={fila.alertas}
+        campo="placa"
+        rowSpan={abarca}
+        className={BORDE_OPERATIVO}
+        centrado={centrado}
+      >
+        {fila.placa}
+      </CeldaAlerta>
 
-    {/*
-      OBSERVACIONES SIN ALERTA (2026-09-14). Ya no es `CeldaAlerta`: la única alerta que tenía
-      —ALV-05, «este operativo no tiene ninguna nota»— se retiró por ruido a petición del
-      negocio, así que sin notas la celda queda VACÍA (ni «—» ni mensaje ni Amarillo de Alerta).
+      <td
+        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        rowSpan={abarca}
+      >
+        <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(fila))}`}>
+          {nombreEstadoDeFila(fila)}
+        </span>
+      </td>
 
-      NOTAS INDEPENDIENTES (bitácora, 2026-09-21): cada observación es una nota aparte y se pinta
-      en SU renglón, separada de la anterior. Antes se pintaban seguidas y varias notas se leían
-      como una sola. Mismo criterio que `TablaMatriz`.
+      {/*
+        OBSERVACIONES SIN ALERTA (2026-09-14). Ya no es `CeldaAlerta`: la única alerta que tenía
+        —ALV-05, «este operativo no tiene ninguna nota»— se retiró por ruido a petición del
+        negocio, así que sin notas la celda queda VACÍA (ni «—» ni mensaje ni Amarillo de Alerta).
 
-      COMO TARJETAS (2026-10-19, plan «notas-jornada-matriz»): `NotasDeFila` → `NotasObservacion`,
-      el mismo componente de Mis operativos, con la nota «Comparte con X». Sin notas, «—».
-    */}
-    <td
-      className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      <NotasDeFila fila={fila} />
-    </td>
+        NOTAS INDEPENDIENTES (bitácora, 2026-09-21): cada observación es una nota aparte y se pinta
+        en SU renglón, separada de la anterior. Antes se pintaban seguidas y varias notas se leían
+        como una sola. Mismo criterio que `TablaMatriz`.
 
-    {/*
-      LA CELDA EXISTE SIEMPRE, EL BOTÓN NO.
-      Es una sola tabla continua: quitar la celda en las secciones de lectura
-      descuadraría las columnas de todas las demás. En lectura queda vacía, y quien
-      quiera saber por qué lo lee en el banner de la sección —«solo lectura»—, que es
-      donde se dice una vez en lugar de repetirse en cada fila.
+        COMO TARJETAS (2026-10-19, plan «notas-jornada-matriz»): `NotasDeFila` → `NotasObservacion`,
+        el mismo componente de Mis operativos, con la nota «Comparte con X». Sin notas, «—».
+      */}
+      <td
+        className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        rowSpan={abarca}
+      >
+        <NotasDeFila fila={fila} />
+      </td>
 
-      ═══════════════════════════════════════════════════════════════════════════════
-      Y LO DECIDE `puedeEditarPersonal`, NO `acceso`. 2026-09-01.
+      {/*
+        LA CELDA EXISTE SIEMPRE, EL BOTÓN NO.
+        Es una sola tabla continua: quitar la celda en las secciones de lectura
+        descuadraría las columnas de todas las demás. En lectura queda vacía, y quien
+        quiera saber por qué lo lee en el banner de la sección —«solo lectura»—, que es
+        donde se dice una vez en lugar de repetirse en cada fila.
+        La excepción es la tabla entera (plantilla visual, 2026-10-24): si NINGUNA sección
+        concede el camino, la columna no se pinta (`ConAcciones`), y nada se descuadra.
 
-      Preguntaba `acceso !== "LECTURA"`, que es «participo en este formulario». No es la
-      misma pregunta que «asigno personal DESDE aquí»: cuando esta rejilla se abrió a los
-      tres departamentos, ese mismo día, los dos nuevos tenían ESCRITURA en sus propios
-      formularios y por tanto la acción, cuando la decisión del negocio decía **solo en
-      lectura**. Tienen P-01 y P-02 para eso, que son sus pantallas.
+        ═══════════════════════════════════════════════════════════════════════════════
+        Y LO DECIDE `puedeEditarPersonal`, NO `acceso`. 2026-09-01.
 
-      EL SERVIDOR LO RESUELVE CONTRA `t_formulario_rol`, así que aquí no se comprueba
-      ningún rol y conceder o retirar el camino es un `UPDATE`. Escribir el nombre de un
-      departamento en este `if` habría creado la segunda fuente de verdad sobre permisos
-      que este módulo lleva evitando desde el 2026-08-25.
-      ═══════════════════════════════════════════════════════════════════════════════
-    */}
-    <td
-      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      {seccion.puedeEditarPersonal && (
-        <>
-          <Boton
-            variante="acento"
-            tamano="sm"
-            onClick={() => onEditarPersonal(fila, seccion)}
-            deshabilitado={bloqueado}
-            motivoDeshabilitado={bloqueado ? motivoBloqueo : null}
-          >
-            Agregar personal
-          </Boton>
+        Preguntaba `acceso !== "LECTURA"`, que es «participo en este formulario». No es la
+        misma pregunta que «asigno personal DESDE aquí»: cuando esta rejilla se abrió a los
+        tres departamentos, ese mismo día, los dos nuevos tenían ESCRITURA en sus propios
+        formularios y por tanto la acción, cuando la decisión del negocio decía **solo en
+        lectura**. Tienen P-01 y P-02 para eso, que son sus pantallas.
 
-          {/*
-            QUÉ FALTA DE LO QUE A ESTE DEPARTAMENTO LE TOCA PONER.
-            Es el aviso por fila, y ocupa el sitio de la notificación que no existe:
-            cuando otro departamento registra el operativo, esta línea es lo que le dice
-            al que consulta que le toca mover ficha.
+        EL SERVIDOR LO RESUELVE CONTRA `t_formulario_rol`, así que aquí no se comprueba
+        ningún rol y conceder o retirar el camino es un `UPDATE`. Escribir el nombre de un
+        departamento en este `if` habría creado la segunda fuente de verdad sobre permisos
+        que este módulo lleva evitando desde el 2026-08-25.
+        ═══════════════════════════════════════════════════════════════════════════════
+      */}
+      {conAcciones && (
+        <td
+          className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+          rowSpan={abarca}
+        >
+          {seccion.puedeEditarPersonal && (
+            <>
+              {/* Icono con su tooltip (plantilla visual, 2026-10-24); apagado, el motivo. */}
+              <BotonIcono
+                icono="agregar"
+                rotulo="Agregar personal"
+                nombre={fila.identificador}
+                variante="acento"
+                motivo={bloqueado ? motivoBloqueo : null}
+                procesando={bloqueado}
+                alinear="fin"
+                onClick={() => onEditarPersonal(fila, seccion)}
+              />
 
-            EN TEXTO NEUTRO Y A PROPÓSITO. El color de atención va en el resumen de la
-            cabecera, que se lee una vez; aquí, en una tabla de doce columnas y decenas de
-            filas, un distintivo de color por fila deja de señalar nada. Y el nombre se
-            escribe entero —nunca el código del enumerado— porque `NOMBRE_AREA` es la
-            única traducción del sistema.
-          */}
-          {(areasPendientes ?? fila.areasPendientesDelRol).length > 0 && (
-            <span className="mt-1 block text-xs text-app-muted">
-              Falta{" "}
-              {(areasPendientes ?? fila.areasPendientesDelRol)
-                .map((area) => NOMBRE_AREA[area])
-                .join(", ")}
-            </span>
+              {/*
+                QUÉ FALTA DE LO QUE A ESTE DEPARTAMENTO LE TOCA PONER.
+                Es el aviso por fila, y ocupa el sitio de la notificación que no existe:
+                cuando otro departamento registra el operativo, esta línea es lo que le dice
+                al que consulta que le toca mover ficha.
+
+                EN TEXTO NEUTRO Y A PROPÓSITO. El color de atención va en el resumen de la
+                cabecera, que se lee una vez; aquí, en una tabla de doce columnas y decenas de
+                filas, un distintivo de color por fila deja de señalar nada. Y el nombre se
+                escribe entero —nunca el código del enumerado— porque `NOMBRE_AREA` es la
+                única traducción del sistema.
+              */}
+              {(areasPendientes ?? fila.areasPendientesDelRol).length > 0 && (
+                <span className="mt-1 block text-xs text-app-muted">
+                  Falta{" "}
+                  {(areasPendientes ?? fila.areasPendientesDelRol)
+                    .map((area) => NOMBRE_AREA[area])
+                    .join(", ")}
+                </span>
+              )}
+            </>
           )}
-        </>
+        </td>
       )}
-    </td>
-  </>
-);
+    </>
+  );
+};
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -662,10 +698,10 @@ const GrupoForm8: FC<{
           {indice === 0 && (
             <>
               <td
-                className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
                 rowSpan={total}
               >
-                {cabeza.horario}
+                {horarioLegible(cabeza.horario)}
                 {cabeza.esNocturno && (
                   <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
                 )}
@@ -790,10 +826,10 @@ const GrupoForm6: FC<{
             {horarioPorPersona ? (
               esPrimeraDeLaPersona && (
                 <td
-                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  className={`px-3 py-1 align-top whitespace-nowrap${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                   rowSpan={abarcaPersona}
                 >
-                  {fila.horario}
+                  {horarioLegible(fila.horario)}
                   {indice === 0 && fila.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno
@@ -804,10 +840,10 @@ const GrupoForm6: FC<{
             ) : (
               indice === 0 && (
                 <td
-                  className={`px-3 py-1 align-middle text-center ${BORDE_OPERATIVO}`}
+                  className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
                   rowSpan={total}
                 >
-                  {cabeza.horario}
+                  {horarioLegible(cabeza.horario)}
                   {cabeza.esNocturno && (
                     <span className="badge badge-ghost badge-xs ml-2">
                       Nocturno

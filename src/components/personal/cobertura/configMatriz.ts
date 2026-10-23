@@ -83,8 +83,14 @@ export interface ConfigMatriz {
     /** Rótulo del filtro. */
     filtro: string;
   };
-  banner: string;
-  /** Nota bajo el banner (p. ej. quién la carga y cuándo). */
+  /**
+   * El aviso azul que explica la matriz (Instrucción). Con `plantillaEstandar` no se pinta: la
+   * leyenda ya la dicen las fichas de color y la explicación va en `explicacion`.
+   */
+  banner?: string;
+  /** Qué significa la matriz, sin repetir la leyenda: va en la nota al pie (`plantillaEstandar`). */
+  explicacion?: string;
+  /** Nota bajo el banner (p. ej. quién la carga y cuándo); al pie con `plantillaEstandar`. */
   nota?: string;
   /** Qué significa publicar con celdas vacías. Sin él, la frase de Instrucción. */
   consecuenciaVacias?: string;
@@ -112,20 +118,23 @@ export interface ConfigMatriz {
    * para que su comportamiento no cambie:
    *   · `copiarMesAnterior`: con el mes vacío, el estado vacío ofrece «Copiar mes anterior»,
    *     «Aplicar patrón» y «Continuar rotación» (no hay importación de Excel: se carga aquí).
-   *   · `avisoSinTurnoCompacto`: el aviso «N sin turno» va en una línea, no como alerta.
    *   · `cerosAtenuados`: los ceros del pie se pintan en gris (`text-app-muted`).
    *   · `subtotalCompacto`: el subtotal del grupo se lee «D1 · N2» (solo lo distinto de cero) y,
    *     sin nadie, «—» en gris; Instrucción conserva «1/2».
-   *   · `exportarPublicado`: «Exportar» es un menú Excel / PDF y solo se habilita con el mes
+   *   · `exportarPublicado`: «Exportar Excel» y «Exportar PDF», que solo se habilitan con el mes
    *     publicado (el reporte es lo publicado; el servidor responde 409 si no).
    *   · `rutaParametros`: a dónde lleva «Parámetros sin configurar» en la propuesta del mes.
+   *   · `plantillaEstandar` (2026-10-24, plantilla visual de la DAF): el encabezado de la página
+   *     lleva el estado del mes y el selector ‹ mes ›, el panel es `PanelTabla` (botones en la
+   *     cabecera azul, filtros sin rótulo encima, aviso «sin turno» como advertencia, explicación y
+   *     nota al pie) y los grupos van sin contador. Instrucción conserva su aspecto de siempre.
    */
   copiarMesAnterior?: boolean;
-  avisoSinTurnoCompacto?: boolean;
   cerosAtenuados?: boolean;
   subtotalCompacto?: boolean;
   exportarPublicado?: boolean;
   rutaParametros?: string;
+  plantillaEstandar?: boolean;
 }
 
 /** La configuración de la cobertura de Instrucción: el comportamiento histórico de la matriz. */
@@ -145,7 +154,7 @@ export const CONFIG_INSTRUCCION: ConfigMatriz = {
     filtro: "Zona",
   },
   banner:
-    "En Instrucción esta matriz define quién puede salir: D/N solo dentro de la ventana de ese turno (también con nombramiento) · — no se asigna · vacía sin restricción.",
+    "En Instrucción esta matriz define quién puede salir: D/N solo dentro de la ventana de ese turno (cualquiera que sea su jornada laboral) · — no se asigna · vacía sin restricción.",
   vacio:
     "No hay personal de Instrucción a su alcance. Registre personas con área «Personal de Instrucción» en el Maestro de personal.",
   cargando: "Cargando la cobertura…",

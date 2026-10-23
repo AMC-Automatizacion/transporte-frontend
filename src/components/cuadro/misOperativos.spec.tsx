@@ -309,19 +309,18 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
     expect(filtrarOperativos([conPersona(null)], { personal: "aguirre" })).toHaveLength(1);
   });
 
-  it("el horario va en dos líneas: «08H00 a» arriba y «15H00» abajo", () => {
+  // Plantilla visual (2026-10-24): el horario ya no se parte en dos líneas.
+  it("el horario va en una sola línea que no se parte, con la «a» en minúscula", () => {
     render(
       <TablaOperativos
-        operativos={[operativo({ horario: "08H00 a 15H00" })]}
+        operativos={[operativo({ horario: "08H00 A 15H00" })]}
         columnas={COLUMNAS_LISTADO}
       />,
     );
 
-    const inicio = screen.getByText("08H00 a");
-    const fin = screen.getByText("15H00");
-    expect(inicio).toHaveClass("block", "whitespace-nowrap");
-    expect(fin).toHaveClass("block", "whitespace-nowrap");
-    expect(inicio.closest("td")).toBe(fin.closest("td"));
+    const horario = screen.getByText("08H00 a 15H00");
+    expect(horario).toHaveClass("whitespace-nowrap");
+    expect(horario).toHaveAttribute("data-horario", "08H00 A 15H00");
     // El filtro sigue usando el texto de una línea.
     expect(
       filtrarOperativos([operativo({ horario: "08H00 a 15H00" })], { horario: "08h00 a 15" }),

@@ -61,7 +61,7 @@ const nuevoAlmacen = (): PersonaCobertura[] =>
         conductorId: 10,
         nombre: "PÉREZ JUAN",
         sector: "NORTE",
-        tipoContrato: "NOMBRAMIENTO",
+        jornada: "Lunes a Viernes 8 horas",
         celdas: DIAS.map((fecha, i) => ({
           fecha,
           estado: i === 2 ? "VACACIONES" : null,
@@ -72,7 +72,7 @@ const nuevoAlmacen = (): PersonaCobertura[] =>
         conductorId: 11,
         nombre: "LOOR ANA",
         sector: "NORTE",
-        tipoContrato: "OCASIONAL",
+        jornada: "Lunes a Domingo 24/7",
         celdas: DIAS.map((fecha) => ({ fecha, estado: null, esAusencia: false })),
       },
     ],
@@ -149,15 +149,83 @@ describe("Turnos de conductores", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Turnos de conductores" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("La carga el jefe de la DAF antes de fin de mes."),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Norte/).length).toBeGreaterThan(0);
+    // La explicación y la nota de la DAF van juntas en la nota al pie del panel.
+    const nota = screen.getByText(/La carga el jefe de la DAF antes de fin de mes\./);
+    expect(nota.closest("[data-nota-panel]")).toHaveTextContent(
+      "La asignación de transporte solo ofrece al conductor en el turno que tenga ese día; vacía, sin turno cargado. La carga el jefe de la DAF antes de fin de mes.",
+    );
+    // El grupo se lee por su nombre, sin contador (plantilla visual, 2026-10-24).
+    expect(screen.getByRole("button", { name: "▾ Norte" })).toBeInTheDocument();
+    expect(screen.queryByText(/Norte \(\d+\)/)).not.toBeInTheDocument();
+    // Ni el distintivo «N conductores · N sectores» en la cabecera.
+    expect(screen.queryByText(/conductores · \d+ sector/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Cambiar zona/ }),
     ).not.toBeInTheDocument();
     // Sin «Cambiar grupo», la matriz ni siquiera pide el catálogo de zonales.
     expect(CatalogoCuadroService.listarZonales).not.toHaveBeenCalled();
+  });
+
+  it("plantilla: estado del mes y ‹ mes › en el encabezado; botones en la cabecera azul", async () => {
+    await pintar();
+
+    const encabezado = screen
+      .getByRole("heading", { level: 1, name: "Turnos de conductores" })
+      .closest("header") as HTMLElement;
+    expect(within(encabezado).getByText("Transporte · DAF")).toBeInTheDocument();
+    expect(within(encabezado).getByRole("button", { name: "Mes anterior" })).toBeInTheDocument();
+    expect(within(encabezado).getByRole("button", { name: "Mes siguiente" })).toBeInTheDocument();
+    expect(within(encabezado).getByText("noviembre de 2026")).toBeInTheDocument();
+    const chips = encabezado.querySelector("[data-chips-encabezado]") as HTMLElement;
+    expect(within(chips).getByText("Borrador")).toBeInTheDocument();
+
+    const cabeceraAzul = screen
+      .getByRole("heading", { level: 2, name: "Turnos de conductores" })
+      .closest(".app-section-header") as HTMLElement;
+    for (const nombre of [
+      "Publicar mes",
+      "Generar propuesta del mes",
+      "Exportar Excel",
+      "Exportar PDF",
+    ]) {
+      expect(within(cabeceraAzul).getByRole("button", { name: nombre })).toBeInTheDocument();
+    }
+    // Ya no hay un rótulo «Exportar» suelto delante de los dos botones.
+    expect(screen.queryByText("Exportar")).not.toBeInTheDocument();
+  });
+
+  it("plantilla: filtros sin rótulo encima y la leyenda una sola vez", async () => {
+    await pintar();
+
+    expect(screen.getByRole("searchbox", { name: "Buscar conductor" })).toHaveAttribute(
+      "placeholder",
+      "Buscar conductor",
+    );
+    const sector = screen.getByRole("combobox", { name: "Sector" });
+    expect(within(sector).getByRole("option", { name: "Todos los sectores" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Solo con avisos" })).toBeInTheDocument();
+    const modo = screen.getByRole("group", { name: "Al pulsar una celda" });
+    expect(within(modo).getByRole("button", { name: "Rotar turno" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Al pulsar una celda:")).toBeInTheDocument();
+
+    // La leyenda solo en las fichas de color; sin el aviso azul que la repetía.
+    expect(screen.getAllByText("D Día")).toHaveLength(1);
+    expect(screen.queryByText(/D Día · N Noche/)).not.toBeInTheDocument();
+  });
+
+  it("plantilla: «N conductor sin turno» es un aviso de advertencia con sus dos salidas", async () => {
+    almacen[1].celdas[0].estado = "DIA";
+    await pintar();
+
+    const aviso = screen
+      .getByText(/sin turno en/)
+      .closest('[data-variante="advertencia"]') as HTMLElement;
+    expect(aviso).toBeInTheDocument();
+    expect(within(aviso).getByRole("button", { name: "Continuar rotación" })).toBeInTheDocument();
+    expect(within(aviso).getByRole("button", { name: "Aplicar patrón" })).toBeInTheDocument();
   });
 
   it("la rotación por clic recorre los cinco turnos y llega a vacía", async () => {
@@ -379,7 +447,7 @@ describe("Turnos de conductores", () => {
     expect(await screen.findByRole("button", { name: "Deshacer (1)" })).not.toHaveAttribute("aria-disabled");
   });
 
-  it("«Exportar» Excel / PDF se apaga con el mes sin publicar y dice por qué", async () => {
+  it("«Exportar Excel» y «Exportar PDF» se apagan con el mes sin publicar y dice por qué", async () => {
     await pintar();
 
     expect(screen.getByRole("button", { name: "Exportar Excel" })).toHaveAttribute("aria-disabled", "true");

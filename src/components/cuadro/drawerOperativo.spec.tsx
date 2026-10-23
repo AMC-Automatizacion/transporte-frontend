@@ -38,6 +38,10 @@ import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 
+// La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
+vi.mock("../../hooks/useUser.ts", () => ({
+  useUser: () => ({ user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba" } }),
+}));
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {
     consultarMatriz: vi.fn(),
@@ -309,7 +313,10 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
     cabecera: {
       estado: "CERRADO",
       ordenTrabajo: "AMC-2026-10-09",
+      fecha: "2026-10-09",
       fechaNatural: "viernes 9 de octubre de 2026",
+      nroSemana: 41,
+      anioSemana: 2026,
     },
     secciones: [
       {
@@ -362,11 +369,10 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
   it("«+ Adicional» abre el cajón sin mover la tabla, y al cerrar el foco vuelve al botón", async () => {
     render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
-    const boton = await screen.findByRole("button", { name: "Adicional" });
-    expect(boton).toHaveAttribute(
-      "title",
-      "Registrar un operativo adicional a partir de OCPMO-001-09-OCT-2026",
-    );
+    // Botón de icono (plantilla visual, 2026-10-24): el nombre dice la acción y el operativo.
+    const boton = await screen.findByRole("button", {
+      name: "Agregar adicional OCPMO-001-09-OCT-2026",
+    });
     const tabla = screen.getByRole("table");
 
     await userEvent.click(boton);
@@ -391,7 +397,9 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
     await userEvent.click(aspa);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("button", { name: "Adicional" })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Agregar adicional OCPMO-001-09-OCT-2026" }),
+    ).toHaveFocus();
   });
 });
 

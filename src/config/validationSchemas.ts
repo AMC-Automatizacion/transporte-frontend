@@ -197,9 +197,9 @@ export const esquemaFuncionario = Yup.object({
   */
   zonalId: Yup.string(),
 
-  // De este campo depende RN-26: quién puede salir de noche y en fin de semana.
-  tipoContrato: Yup.string().required(
-    "Indique el tipo de contrato: de él depende si la persona puede salir de noche o en fin de semana.",
+  // De este campo depende RN-26 (2026-10-23): en qué días y horas se puede convocar a la persona.
+  jornadaLaboralId: Yup.string().required(
+    "Indique la jornada laboral: de ella depende en qué días y horas se puede convocar a la persona.",
   ),
 
   /*

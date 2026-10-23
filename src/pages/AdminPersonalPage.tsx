@@ -25,6 +25,10 @@
  *     recién creada o editada se resalta en verde `MS_RESALTADO` ms en su página.
  *   · Baja con su modal centrado (motivo obligatorio) y REACTIVAR también con confirmación.
  *
+ * PLANTILLA VISUAL (2026-10-24): encabezado `EncabezadoPagina` y la tabla en `PanelTabla`, con
+ * cabecera azul «Maestro de personal», «+ Nuevo funcionario» en ella y los filtros en la barra
+ * blanca. El contador «N funcionarios · X activos de Y» se retiró: el total lo dice el paginador.
+ *
  * DAR DE BAJA NO BORRA. El histórico de quién salió en cada operativo depende de la ficha, y
  * quien sale hoy puede reingresar con su historial intacto. El servidor dice cuántos operativos
  * conserva, y se muestra.
@@ -39,7 +43,9 @@ import PanelAusencias, {
 } from "../components/personal/PanelAusencias.tsx";
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
+import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
+import PanelTabla from "../components/common/PanelTabla.tsx";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
 import DrawerFlujoAlta, {
   type OrigenAlta,
@@ -56,7 +62,6 @@ import type {
   BajaFuncionario,
   Disponibilidad,
   Funcionario,
-  TipoContrato,
 } from "../interfaces/Personal.ts";
 import { PersonalService } from "../services/personal.service.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
@@ -66,14 +71,16 @@ import { MS_RESALTADO, paginar } from "../utils/listadoOperativos.util.ts";
 import { ausenciaAMostrar, fechaLarga } from "../utils/ausencias.util.ts";
 import {
   FILTROS_INICIALES,
+  filtrosDesdeUrl,
   NOMBRE_AREA,
-  NOMBRE_CONTRATO,
+  FILTRO_SIN_JORNADA,
   filtrarPersonal,
   hayFiltrosDePersonal,
   nombreCompleto,
   type FiltrosPersonal,
 } from "../utils/personal.util.ts";
 import { toast } from "../utils/mensaje.ts";
+import { useJornadasLaborales } from "../hooks/useJornadasLaborales.ts";
 
 /** Opciones del selector de estado. «Todos» es el valor vacío del filtro. */
 const OPCIONES_ESTADO = [
@@ -108,7 +115,12 @@ const AdminPersonalPage = () => {
     [],
   );
 
-  const [filtros, setFiltros] = useState<FiltrosPersonal>(FILTROS_INICIALES);
+  // «N fichas de personal →» de «Jornadas laborales» abre con `?jornada=` (2026-10-24).
+  const [filtros, setFiltros] = useState<FiltrosPersonal>(() =>
+    filtrosDesdeUrl(window.location.search),
+  );
+  // El catálogo de jornadas laborales (2026-10-23), para el filtro «Jornada».
+  const { jornadas } = useJornadasLaborales();
   const [pagina, setPagina] = useState(0);
   // 10 por página, como Mis operativos (2026-10-08).
   const [tamanio, setTamanio] = useState(10);
@@ -218,11 +230,6 @@ const AdminPersonalPage = () => {
     [personal],
   );
 
-  const activos = useMemo(
-    () => personal.filter((funcionario) => funcionario.activo).length,
-    [personal],
-  );
-
   const pagina0 = useMemo(
     () => paginar(coincidentes, pagina, tamanio),
     [coincidentes, pagina, tamanio],
@@ -269,7 +276,8 @@ const AdminPersonalPage = () => {
             correoPersonal: editando.correoPersonal ?? "",
             cargo: editando.cargo ?? "",
             area: editando.area,
-            tipoContrato: editando.tipoContrato,
+            jornadaLaboralId:
+              editando.jornadaLaboralId != null ? String(editando.jornadaLaboralId) : "",
             zonalId: editando.zonalId != null ? String(editando.zonalId) : "",
           }
         : null,
@@ -304,7 +312,7 @@ const AdminPersonalPage = () => {
         correoPersonal: valores.correoPersonal || undefined,
         cargo: valores.cargo || undefined,
         area: valores.area as AreaPersonal,
-        tipoContrato: valores.tipoContrato as TipoContrato,
+        jornadaLaboralId: Number(valores.jornadaLaboralId),
         zonalId,
       };
 
@@ -467,18 +475,11 @@ const AdminPersonalPage = () => {
 
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <p className="page-heading-kicker font-semibold uppercase">
-            Administración
-          </p>
-          <h1 className="page-heading-title">Personal y disponibilidad</h1>
-          <p className="page-heading-subtitle text-sm">
-            Maestro de funcionarios de la AMC. Es la única pantalla que muestra
-            cédulas y teléfonos.
-          </p>
-        </div>
-      </header>
+      <EncabezadoPagina
+        modulo="Administración"
+        titulo="Personal y disponibilidad"
+        subtitulo="Maestro de funcionarios de la AMC. Es la única pantalla que muestra cédulas y teléfonos."
+      />
 
       {aviso && (
         <AvisoEnLinea
@@ -494,12 +495,23 @@ const AdminPersonalPage = () => {
         </AvisoEnLinea>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
-        <div className="app-data-panel-body flex flex-col gap-3 px-2 pb-4 pt-4 md:px-4">
-          <div className="flex flex-wrap items-center gap-2">
+      <PanelTabla
+        titulo="Maestro de personal"
+        acciones={
+          puedeAdministrar && (
+            <Boton
+              variante="primario"
+              onClick={abrirDirectorio}
+            >
+              + Nuevo funcionario
+            </Boton>
+          )
+        }
+        filtros={
+          <>
             <input
               type="search"
-              className="input input-bordered input-sm w-full sm:max-w-xs"
+              className="input input-bordered input-sm min-w-[320px]"
               placeholder="Buscar por cédula, nombre o cargo…"
               aria-label="Buscar en el maestro"
               value={filtros.busqueda ?? ""}
@@ -527,19 +539,18 @@ const AdminPersonalPage = () => {
 
             <select
               className="select select-bordered select-sm"
-              aria-label="Filtrar por contrato"
-              value={filtros.contrato ?? ""}
-              onChange={(evento) =>
-                cambiarFiltro({ contrato: evento.target.value as TipoContrato | "" })
-              }
+              aria-label="Filtrar por jornada laboral"
+              value={filtros.jornada ?? ""}
+              onChange={(evento) => cambiarFiltro({ jornada: evento.target.value })}
             >
-              <option value="">Todo contrato</option>
-              {Object.entries(NOMBRE_CONTRATO).map(([valor, nombre]) => (
+              <option value="">Toda jornada</option>
+              <option value={FILTRO_SIN_JORNADA}>Sin jornada</option>
+              {jornadas.map((jornada) => (
                 <option
-                  key={valor}
-                  value={valor}
+                  key={jornada.id}
+                  value={String(jornada.id)}
                 >
-                  {nombre}
+                  {jornada.nombre}
                 </option>
               ))}
             </select>
@@ -568,59 +579,40 @@ const AdminPersonalPage = () => {
                 Limpiar filtros
               </Boton>
             )}
+          </>
+        }
+      >
+        <TablaPersonal
+          personal={pagina0.filas}
+          zonales={zonales}
+          ausencias={ausenciaPorFicha}
+          seleccionadoId={enAusencias?.id ?? null}
+          resaltadoId={resaltadoId}
+          onAusencias={(funcionario) => void abrirAusencias(funcionario)}
+          onEditar={(funcionario) => setEditando(funcionario)}
+          onDarDeBaja={setPorDarDeBaja}
+          onReactivar={setPorReactivar}
+          puedeAdministrar={puedeAdministrar}
+          mensajeVacio={
+            cargando
+              ? "Cargando el maestro…"
+              : filtrando
+                ? "Ningún funcionario coincide con el filtro."
+                : "No hay funcionarios activos. Registre el primero."
+          }
+        />
 
-            <span
-              className="ml-auto text-sm text-app-muted"
-              role="status"
-              title="«En el maestro» son las fichas de las direcciones que usted administra."
-            >
-              {cargando
-                ? "Cargando…"
-                : `${coincidentes.length} funcionarios · ${activos} activos de ${personal.length} en el maestro`}
-            </span>
-            {/* Estándar de botones (D4): «+ Nuevo» a la derecha de la barra de su tabla. */}
-            {puedeAdministrar && (
-              <Boton
-                variante="primario"
-                onClick={abrirDirectorio}
-              >
-                + Nuevo funcionario
-              </Boton>
-            )}
-          </div>
-
-          <TablaPersonal
-            personal={pagina0.filas}
-            zonales={zonales}
-            ausencias={ausenciaPorFicha}
-            seleccionadoId={enAusencias?.id ?? null}
-            resaltadoId={resaltadoId}
-            onAusencias={(funcionario) => void abrirAusencias(funcionario)}
-            onEditar={(funcionario) => setEditando(funcionario)}
-            onDarDeBaja={setPorDarDeBaja}
-            onReactivar={setPorReactivar}
-            puedeAdministrar={puedeAdministrar}
-            mensajeVacio={
-              cargando
-                ? "Cargando el maestro…"
-                : filtrando
-                  ? "Ningún funcionario coincide con el filtro."
-                  : "No hay funcionarios activos. Registre el primero."
-            }
+        {coincidentes.length > 0 && (
+          <Paginacion
+            page={pagina0.pagina}
+            pageSize={tamanio}
+            total={pagina0.total}
+            onPage={setPagina}
+            onPageSize={setTamanio}
+            etiqueta="funcionarios"
           />
-
-          {coincidentes.length > 0 && (
-            <Paginacion
-              page={pagina0.pagina}
-              pageSize={tamanio}
-              total={pagina0.total}
-              onPage={setPagina}
-              onPageSize={setTamanio}
-              etiqueta="funcionarios"
-            />
-          )}
-        </div>
-      </div>
+        )}
+      </PanelTabla>
 
       {/* COBERTURA POR TURNOS · SOLO INSTRUCCIÓN: se monta si quien entró gestiona esa área. */}
       {areasQueGestiona.includes("INSTRUCCION" as AreaPersonal) && (
@@ -677,9 +669,9 @@ const AdminPersonalPage = () => {
       <MensajeModal
         abierto={porReactivar !== null}
         variante="advertencia"
-        titulo={porReactivar ? `¿Activar a ${nombreCompleto(porReactivar)}?` : ""}
+        titulo={porReactivar ? `¿Reactivar a ${nombreCompleto(porReactivar)}?` : ""}
         mensaje="Volverá a aparecer para asignar a operativos, con su historial intacto."
-        textoPrincipal="Activar"
+        textoPrincipal="Reactivar"
         tituloError="No se pudo activar"
         onPrincipal={reactivar}
         onSecundario={() => setPorReactivar(null)}
