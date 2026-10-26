@@ -220,8 +220,10 @@ const AdminPersonalPage = () => {
       const [fichas, areas, zonalesDelCatalogo] = await Promise.all([
         PersonalService.listar(true),
         PersonalService.areasQueGestiona(),
-        // Para el campo Zonal de la ficha. Si falla, el maestro sigue sirviendo.
-        CatalogoCuadroService.listarZonales().catch(() => [] as Zonal[]),
+        // Para el campo Zonal de la ficha. Con las desactivadas (2026-10-26): una ficha puede
+        // conservar una zonal que se desactivó después, y debe verse cuál es. Si falla, el maestro
+        // sigue sirviendo.
+        CatalogoCuadroService.listarZonales(true).catch(() => [] as Zonal[]),
         cargarAusenciasMaestro(),
       ]);
       setPersonal(fichas);
@@ -357,8 +359,10 @@ const AdminPersonalPage = () => {
       valores: ValoresFichaAlta,
       { crearOtro, origen }: { crearOtro: boolean; origen: OrigenAlta },
     ): Promise<ResultadoGuardado> => {
-      // Vacía va `undefined`: no se envía y el servidor conserva la que hubiera.
-      const zonalId = valores.zonalId !== "" ? Number(valores.zonalId) : undefined;
+      // Vacía: en el alta no se envía; al editar va `null` y la quita (2026-10-26). El campo
+      // muestra la zonal que tiene la ficha, así que dejarlo en «Sin zonal» es quitarla.
+      const zonalId =
+        valores.zonalId !== "" ? Number(valores.zonalId) : editando ? null : undefined;
 
       const datos = {
         apellidos: valores.apellidos,

@@ -116,7 +116,12 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
 }) => {
   // La jornada laboral (2026-10-23): la ficha guarda el id y aquí se pinta el nombre.
   const { jornadas } = useJornadasLaborales();
-  const nombreZonal = new Map(zonales.map((zonal) => [zonal.id, zonal.nombre]));
+  const nombreZonal = new Map(
+    zonales.map((zonal) => [
+      zonal.id,
+      zonal.activo === false ? `${zonal.nombre} (desactivada)` : zonal.nombre,
+    ]),
+  );
 
 
   return (

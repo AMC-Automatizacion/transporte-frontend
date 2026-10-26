@@ -106,6 +106,14 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
   const actualId = values.jornadaLaboralId ? Number(values.jornadaLaboralId) : null;
   const opcionesJornada = jornadasElegibles(jornadas, actualId);
   const elegida = jornadas.find((jornada) => jornada.id === actualId);
+  // Igual con la zonal (2026-10-26): la desactivada solo se ofrece a quien ya la tiene, y se dice.
+  const zonalActualId = values.zonalId ? Number(values.zonalId) : null;
+  const opcionesZonal = zonales
+    .filter((zonal) => zonal.activo !== false || zonal.id === zonalActualId)
+    .map((zonal) => ({
+      value: String(zonal.id),
+      label: zonal.activo === false ? `${zonal.nombre} (desactivada)` : zonal.nombre,
+    }));
 
   return (
     <div className="flex flex-col gap-4">
@@ -231,10 +239,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
             component={SelectInput}
             label="Zonal (opcional)"
             opcionVacia="Sin zonal"
-            options={zonales.map((zonal) => ({
-              value: String(zonal.id),
-              label: zonal.nombre,
-            }))}
+            options={opcionesZonal}
           />
         </div>
         <Field

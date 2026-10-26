@@ -256,6 +256,47 @@ const montarEdicion = (
     />,
   );
 
+/*
+  ZONAL DESACTIVADA DESPUÉS (2026-10-26, QA). La ficha conservaba una zonal que luego se desactivó:
+  el campo decía «Sin zonal» y al guardar el servidor la rechazaba. Ahora se ve cuál es, marcada
+  «(desactivada)», y no se ofrece a nadie más.
+*/
+describe("La ficha en el cajón · zonal desactivada", () => {
+  const ZONALES = [
+    { id: 3, codigo: "NORTE", nombre: "Eugenio Espejo", activo: true },
+    { id: 9, codigo: "CENTRO", nombre: "Manuela Sáenz", activo: false },
+    { id: 11, codigo: "SUR", nombre: "Quitumbe", activo: false },
+  ] as Zonal[];
+
+  it("la que ya tiene se ve elegida y marcada; otras desactivadas no se ofrecen", () => {
+    render(
+      <DrawerFlujoAlta
+        abierto
+        proposito={PARA_FICHA}
+        filas={[] as FilaDirectorio[]}
+        disponible
+        motivo={null}
+        cargando={false}
+        onActualizar={vi.fn()}
+        onCerrar={vi.fn()}
+        areasQueGestiona={["OPERATIVOS"] as AreaPersonal[]}
+        zonales={ZONALES}
+        onGuardar={vi.fn()}
+        edicion
+        valoresEdicion={{ ...VALORES_EDICION, zonalId: "9" }}
+      />,
+    );
+
+    const campo = screen.getByLabelText(/Zonal \(opcional\)/);
+    expect(campo).toHaveValue("9");
+    expect(
+      screen.getByRole("option", { name: "Manuela Sáenz (desactivada)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Eugenio Espejo" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Quitumbe/ })).toBeNull();
+  });
+});
+
 describe("La ficha en el cajón · EDICIÓN (req. F)", () => {
   it("abre directo en la ficha: sin stepper y con la cédula en solo lectura", () => {
     montarEdicion(vi.fn().mockResolvedValue({ ok: true, nombre: "PEREZ JUAN" }));
