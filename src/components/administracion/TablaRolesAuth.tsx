@@ -111,7 +111,6 @@ const TablaRolesAuth: FC<TablaRolesAuthProps> = ({
                   <td className="px-3 py-2 align-top">
                     <AccionesFila
                       nombre={`el rol ${rol.idAuth}`}
-                      modo="icono"
                       procesando={procesando}
                       editar={{ onClick: () => onEditar(rol) }}
                       estado={

@@ -25,14 +25,14 @@
  * retire esa área sepa lo que se lleva por delante.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * PLANTILLA VISUAL (2026-10-24): la misma cabecera azul de `PanelTabla` (título en mayúsculas,
- * «Cambios sin guardar» y «Cambiar / Ocultar» a la derecha, con las variantes de barra). El resumen
- * de las áreas baja a la franja blanca, y el distintivo «N de M» se retiró: era solo una cuenta.
+ * EN LÍNEA CON EL SELECTOR DEL FORMULARIO (2026-10-24): ya no es un panel azul aparte. Bajo el
+ * título de la página, a la derecha del selector, va el rótulo «ÁREAS DE PERSONAL ADMITIDAS», las
+ * áreas y el enlace «Cambiar», que despliega el MISMO cuerpo de siempre (chips y «Guardar áreas»)
+ * bajo la fila. La lógica no cambia: mismo guardado del conjunto y mismo aviso de cambios pendientes.
  */
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
 
-import { BarraOscuraContexto } from "../common/barraOscura.ts";
 import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
@@ -106,52 +106,48 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   const ocupado = procesando || cargando;
 
   return (
-    <section
+    <div
+      role="group"
       aria-label="Áreas de personal admitidas"
-      className="app-modules-panel app-data-panel app-panel-tabla app-shell-surface overflow-visible rounded-2xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+      className="relative flex min-w-0 flex-col gap-1.5"
     >
-      <div className="app-section-header flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-6 py-4">
-        <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
-          Áreas de personal admitidas
-        </h2>
-        <BarraOscuraContexto.Provider value>
-          <div className="flex flex-wrap items-center gap-2">
-            {hayCambios && (
-              <span
-                className="badge badge-warning badge-sm"
-                role="status"
-              >
-                Cambios sin guardar
-              </span>
-            )}
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              expandido={desplegado}
-              aria-controls={idCuerpo}
-              onClick={() => setDesplegado((antes) => !antes)}
-            >
-              {desplegado ? "Ocultar" : "Cambiar"}
-              <span
-                className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
-              >
-                <Iconos nombre="desplegar" />
-              </span>
-            </Boton>
-          </div>
-        </BarraOscuraContexto.Provider>
+      <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-app-muted">
+        Áreas de personal admitidas
+      </span>
+      <div className="flex min-h-11 flex-wrap items-center gap-2">
+        <span className="text-[0.8125rem] text-app-strong">
+          {marcadas.length === 0
+            ? "Ninguna área: el formulario no ofrecerá personal"
+            : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
+        </span>
+        {hayCambios && (
+          <span
+            className="badge badge-warning badge-sm"
+            role="status"
+          >
+            Cambios sin guardar
+          </span>
+        )}
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          expandido={desplegado}
+          aria-controls={idCuerpo}
+          onClick={() => setDesplegado((antes) => !antes)}
+        >
+          {desplegado ? "Ocultar" : "Cambiar"}
+          <span
+            className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
+          >
+            <Iconos nombre="desplegar" />
+          </span>
+        </Boton>
       </div>
-
-      <p className="text-app-muted px-6 py-3 text-sm">
-        {marcadas.length === 0
-          ? "Ninguna área: el formulario no ofrecerá personal"
-          : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
-      </p>
 
       {desplegado && (
         <div
           id={idCuerpo}
-          className="flex flex-col gap-3 border-t border-base-300 px-6 py-3"
+          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-xl border border-base-300 bg-base-100 p-4 shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
         >
           <p className="text-app-muted text-sm">
             Al registrar un operativo de este formulario solo se ofrece personal de
@@ -215,7 +211,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 };
 

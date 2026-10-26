@@ -269,7 +269,6 @@ const PanelJornadasLaborales: FC<PanelJornadasLaboralesProps> = ({
                   </td>
                   <td className="px-3 py-2 text-right align-top">
                     <AccionesFila
-                      modo="icono"
                       nombre={`la jornada ${jornada.nombre}`}
                       procesando={procesandoId === jornada.id}
                       editar={{ onClick: () => abrir(jornada) }}

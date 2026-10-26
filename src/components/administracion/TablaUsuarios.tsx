@@ -165,7 +165,6 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
                   <td className="px-3 py-2 align-top">
                     <AccionesFila
                       nombre={usuario.nombre}
-                      modo="icono"
                       procesando={procesando}
                       editar={{ onClick: () => onEditar(usuario) }}
                       estado={

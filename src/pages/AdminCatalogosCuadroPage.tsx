@@ -41,11 +41,11 @@
  * `GET :codigo/zonas-disponibles` (las zonas de la ciudad que una zonal nueva puede tomar).
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` con el selector del formulario a la derecha
- * (contexto) y `PanelTabla` con las pestañas EN la cabecera azul (`Pestanas sobreBarra`, sin el
- * número de activos), las altas de la pestaña a su derecha («+ Nuevo punto de encuentro» pasa de
- * `acento` a `secundario`), la barra blanca de filtros (`BarraCatalogo`) y la nota de eliminar al
- * pie. Se retiraron los contadores («N zonales con puntos · X de Y puntos activos», «X de Y»).
+ * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` con el selector del formulario BAJO el título
+ * (`debajo`) y sus áreas de personal en la misma línea; `PanelTabla` con las pestañas EN la
+ * cabecera azul (`Pestanas sobreBarra`, sin el número de activos), las altas de la pestaña a su
+ * derecha («+ Nuevo punto de encuentro» pasa de `acento` a `secundario`), la barra blanca de
+ * filtros (`BarraCatalogo`) y la nota de eliminar al pie. Se retiraron los contadores («N zonales con puntos · X de Y puntos activos», «X de Y»).
  */
 
 import {
@@ -518,14 +518,26 @@ const AdminCatalogosCuadroPage = () => {
       <EncabezadoPagina
         modulo="Administración"
         titulo="Catálogos del cuadro"
-        subtitulo="Opciones que verá el registro de operativos de cada formulario."
-        contexto={
-          <SelectorFormularioCabecera
-            formularios={formularios}
-            seleccionado={codigo}
-            onSeleccionar={pedirFormulario}
-            deshabilitado={procesando}
-          />
+        subtitulo="Opciones que verá el registro de operativos. Cada formulario tiene las suyas."
+        // El formulario que se configura gobierna toda la pantalla: va junto al título (2026-10-24),
+        // con sus áreas de personal en la misma línea.
+        debajo={
+          <div className="flex flex-wrap items-start gap-6">
+            <SelectorFormularioCabecera
+              formularios={formularios}
+              seleccionado={codigo}
+              onSeleccionar={pedirFormulario}
+              deshabilitado={procesando}
+            />
+            <PanelAreasFormulario
+              areas={formulario?.areas ?? []}
+              cargando={cargando}
+              procesando={procesando}
+              onGuardar={(areas) => void guardarAreas(areas)}
+              onCambiosPendientes={setAreasSucias}
+              desplegadoInicial={pedido.areasAbiertas}
+            />
+          </div>
         }
       />
 
@@ -556,15 +568,6 @@ const AdminCatalogosCuadroPage = () => {
           {aviso.texto}
         </AvisoEnLinea>
       )}
-
-      <PanelAreasFormulario
-        areas={formulario?.areas ?? []}
-        cargando={cargando}
-        procesando={procesando}
-        onGuardar={(areas) => void guardarAreas(areas)}
-        onCambiosPendientes={setAreasSucias}
-        desplegadoInicial={pedido.areasAbiertas}
-      />
 
       <PanelTabla
         etiqueta="Catálogos del formulario"

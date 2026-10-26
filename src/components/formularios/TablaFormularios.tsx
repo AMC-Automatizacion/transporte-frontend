@@ -148,7 +148,6 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
                 <td>
                   <AccionesFila
                     nombre={`${fila.numero}. ${fila.nombre}`}
-                    modo="icono"
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(fila) }}
                     estado={

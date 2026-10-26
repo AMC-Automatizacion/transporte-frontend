@@ -165,14 +165,13 @@ describe("barra plegable (rediseño 2026-10-12)", () => {
       />,
     );
 
-    // Plantilla visual (2026-10-24): sin el distintivo «N de M»; la cabecera es la azul.
+    // En línea con el selector del formulario (2026-10-24): rótulo en mayúsculas y un enlace «Cambiar»
+    // normal (ya no va sobre la cabecera azul de un panel aparte).
     expect(screen.queryByText("2 de 4")).toBeNull();
-    const panel = screen.getByRole("region", { name: "Áreas de personal admitidas" });
-    const cabecera = panel.querySelector(".app-section-header") as HTMLElement;
-    expect(within(cabecera).getByText("Áreas de personal admitidas")).toHaveClass("uppercase");
-    expect(within(cabecera).getByRole("button", { name: /Cambiar/ }).className).toContain(
-      "app-boton-barra-enlace",
-    );
+    const panel = screen.getByRole("group", { name: "Áreas de personal admitidas" });
+    expect(panel.querySelector(".app-section-header")).toBeNull();
+    expect(within(panel).getByText("Áreas de personal admitidas")).toHaveClass("uppercase");
+    expect(within(panel).getByRole("button", { name: /Cambiar/ }).className).toContain("btn-link");
     expect(
       screen.getByText("Inspector General - DMIP, Inspector Técnico - DMIP"),
     ).toBeInTheDocument();

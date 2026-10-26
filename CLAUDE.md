@@ -320,6 +320,10 @@ src/
 > (`zonasDisponibles`); al cambiar de formulario se recarga todo, se limpia la búsqueda y se
 > cierran los acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
 > cobertura. Contrato: `transporte-backend/docs/CONTRATO-zonal-por-formulario.md`.
+> **Desde el 2026-10-24 el selector del formulario va BAJO EL TÍTULO** (`debajo` de `EncabezadoPagina`): rótulo
+> azul en mayúsculas, caja de 44 px con borde azul de 2 px y, pegado, el `CuadroFormulario` (`lg`, 40 px) con su
+> color y número; a su derecha, en la misma línea, las áreas («ÁREAS DE PERSONAL ADMITIDAS» + «Cambiar», que
+> despliega el mismo cuerpo de chips). Ya no hay panel azul de áreas.
 > Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
 > de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
 
@@ -680,7 +684,12 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > de la patrulla: cada persona al instante, sin botón de envío). Mismo ancho, secciones, pie con
     > su estado, confirmación de descarte («¿Descartar cambios?», regla 18), foco y error del servidor
     > sobre el pie. **Con la ventana o el cuadro cerrados, «Editar» ya no se apaga: abre en SOLO
-    > LECTURA** (sin «Guardar cambios»); «Eliminar» sí se apaga. Si el operativo tiene transporte
+    > LECTURA** (sin «Guardar cambios»); «Eliminar» sí se apaga. **Todo cambio espera a «Guardar cambios» (2026-10-24):** el personal del Form 4 (patrulla SIN grupo, un
+    > operativo suelto) ya no se guarda al instante; solo la patrulla CON grupo (Form 5/6, roster) y el aporte
+    > (modo «personal») guardan cada persona en el momento. **Consultar es solo mirar (2026-10-24):** con
+    > «Ver detalle» —o la ventana / el cuadro cerrados— el título es «Detalle del operativo» y el cuerpo va en un
+    > `fieldset disabled`, así que no queda NINGÚN control activo (campos, personal, reparto de carga); editar es
+    > el botón «Editar». Si el operativo tiene transporte
     > asignado y el borrador cambia un turno o las zonales, avisa «Este cambio puede dejar el
     > transporte pendiente de reasignación por la DAF». Se retiraron `DrawerEdicionOperativo` y los
     > `DrawerLateral` sueltos de Registro. La Jornada del Día no edita el operativo (solo personal,
@@ -770,6 +779,12 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
       Escape lo cierra, cambia de lado si no cabe, `alinear="fin"` en el último botón, portal y
       `aria-describedby`; token `--app-tooltip-bg`). El resto de tablas, icono + texto (por omisión).
       La pieza reutilizable es `BotonIcono` de `AccionesFila.tsx`.
+      **Regla desde el 2026-10-24:** `texto` en las tablas de 6 columnas o menos (Catálogos, Formularios,
+      Ventanas y parámetros, Roles de Auth, Cuentas); `icono` solo en las densas (Registro, Mis operativos,
+      Jornada del Día, Personal y disponibilidad, Flota y garajes). En los dos modos, el motivo de una acción
+      apagada va en el `Tooltip`. **«Eliminar» visible** (`eliminar` de `AccionesFila`): al final, `peligro`
+      con papelera, apagado con el motivo del servidor; en Catálogos va así y SIN «⋮» (la zonal: [✎ Editar]
+      [+ Punto] [⊘ Desactivar | ↺ Reactivar] [🗑 Eliminar]; puntos, tipos e instituciones: [✎] [⊘ | ↺] [🗑]).
     - **Operativos (P-01 y P-02): `AccionesOperativo`, solo icono y sin «⋮» (2026-10-19).** Cuatro
       casilleros fijos: [✎ Editar · secundario] [+ Agregar adicional · acento] [👁 Ver detalle ·
       secundario] [🗑 Eliminar · peligro], columna `w-[9.5rem]`. Fila de CONSULTA (`consulta`: cuadro

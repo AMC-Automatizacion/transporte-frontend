@@ -37,8 +37,9 @@
  * que la tabla de puntos ya no lleva la columna «Formularios».
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * PLANTILLA VISUAL (2026-10-24): las acciones de la zonal y de cada punto en modo icono. La acción
- * propia de la zonal se llama «Agregar punto» (el icono ya es el «+»: antes se leía «+ + Punto»).
+ * ACCIONES CON TEXTO Y SIN «⋮» (2026-10-24): la zonal lleva [✎ Editar] [+ Punto] [⊘ Desactivar |
+ * ↺ Reactivar] [🗑 Eliminar], todo visible; «Eliminar» apagado con el motivo del servidor. La
+ * acción propia se rotula «Punto» (el icono ya es el «+»; antes se leía «+ + Punto»).
  * Se retiró el distintivo «X de N puntos activos» (era solo una cuenta); los avisos siguen. Los
  * estados, con `EtiquetaEstado`, y la tabla de puntos con la cabecera de las demás.
  */
@@ -225,39 +226,29 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                 <div className="ml-auto">
                   <AccionesFila
                     nombre={zonal.nombre}
-                    modo="icono"
                     procesando={procesando}
                     editar={{ onClick: () => onEditarZonal(zonal) }}
                     propia={{
-                      texto: "Agregar punto",
+                      // El icono ya es el «+»: se lee «+ Punto».
+                      texto: "Punto",
                       icono: "agregar",
+                      etiqueta: "Agregar punto a",
                       onClick: () => onAgregarPunto(grupo.id),
                       motivo: desactivada
                         ? "Active la zonal para agregarle puntos."
                         : null,
                     }}
-                    menu={[
+                    estado={
                       desactivada
-                        ? {
-                            texto: "Reactivar zonal",
-                            icono: "activar",
-                            onClick: () => onActivarZonal(zonal),
-                          }
-                        : {
-                            texto: "Desactivar zonal",
-                            icono: "desactivar",
-                            onClick: () => onDesactivarZonal(zonal),
-                          },
-                      {
-                        texto: "Eliminar",
-                        peligro: true,
-                        separadorAntes: true,
-                        onClick: () => onEliminarZonal(zonal),
-                        motivo: zonal.puedeEliminar
-                          ? null
-                          : (zonal.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR),
-                      },
-                    ]}
+                        ? { tipo: "activar", onClick: () => onActivarZonal(zonal) }
+                        : { tipo: "desactivar", onClick: () => onDesactivarZonal(zonal) }
+                    }
+                    eliminar={{
+                      onClick: () => onEliminarZonal(zonal),
+                      motivo: zonal.puedeEliminar
+                        ? null
+                        : (zonal.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR),
+                    }}
                   />
                 </div>
               )}

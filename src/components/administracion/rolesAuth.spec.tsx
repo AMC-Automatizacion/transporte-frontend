@@ -144,7 +144,7 @@ describe("Roles de Auth central", () => {
       expect(screen.getByText("Desactivada")).toHaveClass("badge-ghost", "rounded-full");
     });
 
-    it("la fila vigente ofrece «Desactivar» (antes «Retirar») como icono", async () => {
+    it("la fila vigente ofrece «Desactivar» (antes «Retirar») con su rótulo (modo texto, 2026-10-24)", async () => {
       const desactivar = vi.fn();
       render(
         <TablaRolesAuth
@@ -159,8 +159,8 @@ describe("Roles de Auth central", () => {
 
       expect(screen.queryByRole("button", { name: /^Retirar/ })).toBeNull();
       const boton = screen.getByRole("button", { name: "Desactivar el rol 53" });
-      expect(boton.textContent).toBe("");
-      expect(screen.getByRole("button", { name: "Editar el rol 53" }).textContent).toBe("");
+      expect(boton.textContent).toBe("Desactivar");
+      expect(screen.getByRole("button", { name: "Editar el rol 53" }).textContent).toBe("Editar");
       await userEvent.click(boton);
       expect(desactivar).toHaveBeenCalledWith(OPERATIVOS);
     });

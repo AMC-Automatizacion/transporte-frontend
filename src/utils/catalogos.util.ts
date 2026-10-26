@@ -228,4 +228,4 @@ export const formularioPedido = (
 };
 
 /** Motivo por omisión cuando el servidor no dice por qué un valor no se puede eliminar. */
-export const MOTIVO_NO_ELIMINAR = "Ya se usó en un cuadro: solo puede desactivarse.";
+export const MOTIVO_NO_ELIMINAR = "Ya se usó en un cuadro: solo se puede desactivar.";

@@ -10,15 +10,15 @@
  * EL MISMO ESTILO QUE LA TABLA DE PUNTOS (rediseño del 2026-10-12): estado en distintivo con
  * texto y nombre en gris si está desactivado.
  *
- * ESTÁNDAR DE BOTONES (2026-10-15): `AccionesFila` con [✎ Editar] [⊘ Desactivar | ↺ Activar]
- * [⋮ 🗑 Eliminar]. «Eliminar» va en el «⋮», apagado con el motivo del servidor (o «Ya se usó en un
- * cuadro: solo puede desactivarse»). Pagina de a 10 en el navegador (`Paginacion`): vuelve a la
+ * ESTÁNDAR DE BOTONES (2026-10-15): `AccionesFila` con [✎ Editar] [⊘ Desactivar | ↺ Reactivar]
+ * [🗑 Eliminar], con texto y sin «⋮» desde el 2026-10-24. «Eliminar» va visible al final, apagado con
+ * el motivo del servidor (o «Ya se usó en un cuadro: solo se puede desactivar») en su tooltip. Pagina de a 10 en el navegador (`Paginacion`): vuelve a la
  * primera cuando cambia el número de filas (búsqueda o filtro) y salta a la de la fila resaltada. La búsqueda y el
  * filtro los hace la página: aquí llegan las filas ya filtradas. La antigua `TablaCatalogo` se
  * retiró el 2026-10-13, cuando «Formularios del cuadro» pasó a su propia `TablaFormularios`.
  *
  * PLANTILLA VISUAL (2026-10-24): `table table-sm table-zebra` con la cabecera de las demás tablas,
- * el estado con `EtiquetaEstado` y las acciones en modo icono.
+ * el estado con `EtiquetaEstado`.
  */
 
 import type { ReactNode } from "react";
@@ -121,7 +121,6 @@ const TablaValoresCatalogo = <T extends Fila>({
                   <td>
                     <AccionesFila
                       nombre={nombre}
-                      modo="icono"
                       procesando={procesando}
                       editar={{ onClick: () => onEditar(fila) }}
                       estado={
@@ -132,17 +131,13 @@ const TablaValoresCatalogo = <T extends Fila>({
                             }
                           : { tipo: "activar", onClick: () => onActivar(fila) }
                       }
-                      menu={[
-                        {
-                          texto: "Eliminar",
-                          peligro: true,
-                          onClick: () => onEliminar(fila),
-                          motivo:
-                            fila.puedeEliminar === false
-                              ? (fila.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR)
-                              : null,
-                        },
-                      ]}
+                      eliminar={{
+                        onClick: () => onEliminar(fila),
+                        motivo:
+                          fila.puedeEliminar === false
+                            ? (fila.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR)
+                            : null,
+                      }}
                     />
                   </td>
                 </tr>

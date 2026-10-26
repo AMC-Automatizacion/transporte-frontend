@@ -34,6 +34,11 @@ type EncabezadoPaginaProps = {
   chips?: ReactNode;
   /** Selectores de contexto y botones de la cabecera, a la derecha. */
   contexto?: ReactNode;
+  /**
+   * Bajo el título y el subtítulo, a todo el ancho (2026-10-24): lo que gobierna la pantalla entera
+   * y merece ir junto al título, como el formulario que se configura en Catálogos.
+   */
+  debajo?: ReactNode;
 };
 
 const EncabezadoPagina: FC<EncabezadoPaginaProps> = ({
@@ -43,22 +48,26 @@ const EncabezadoPagina: FC<EncabezadoPaginaProps> = ({
   perfil,
   chips,
   contexto,
+  debajo,
 }) => (
-  <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-    <div className="flex min-w-0 flex-col gap-1">
-      <p className="page-heading-kicker font-semibold uppercase">{modulo}</p>
-      <h1 className="page-heading-title">{titulo}</h1>
-      {subtitulo && <p className="page-heading-subtitle text-sm">{subtitulo}</p>}
-      {(perfil || chips) && (
-        <div className="flex flex-wrap items-center gap-2 pt-1" data-chips-encabezado>
-          {perfil && <span className="badge badge-ghost badge-sm">Perfil: {perfil}</span>}
-          {chips}
-        </div>
+  <header className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="page-heading-kicker font-semibold uppercase">{modulo}</p>
+        <h1 className="page-heading-title">{titulo}</h1>
+        {subtitulo && <p className="page-heading-subtitle text-sm">{subtitulo}</p>}
+        {(perfil || chips) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1" data-chips-encabezado>
+            {perfil && <span className="badge badge-ghost badge-sm">Perfil: {perfil}</span>}
+            {chips}
+          </div>
+        )}
+      </div>
+      {contexto && (
+        <div className="app-page-header-actions flex flex-wrap items-end gap-3">{contexto}</div>
       )}
     </div>
-    {contexto && (
-      <div className="app-page-header-actions flex flex-wrap items-end gap-3">{contexto}</div>
-    )}
+    {debajo}
   </header>
 );
 

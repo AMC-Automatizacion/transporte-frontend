@@ -214,7 +214,7 @@ describe("Cuentas del cuadro", () => {
   });
 
   describe("las acciones de la fila (estándar de botones)", () => {
-    it("la cuenta activa muestra [✎] [⊘ Desactivar]; la desactivada, [✎] [↺ Reactivar], solo icono", async () => {
+    it("la cuenta activa muestra [✎] [⊘ Desactivar]; la desactivada, [✎] [↺ Reactivar], con su rótulo", async () => {
       const activar = vi.fn();
       render(
         <TablaUsuarios
@@ -231,10 +231,10 @@ describe("Cuentas del cuadro", () => {
       const desactivar = screen.getByRole("button", { name: `Desactivar ${COMPLETA.nombre}` });
       expect(desactivar.className).toContain("btn-error");
       expect(desactivar.className).toContain("btn-sm");
-      expect(desactivar.textContent).toBe("");
+      expect(desactivar.textContent).toBe("Desactivar");
       const boton = screen.getByRole("button", { name: "Reactivar CUENTA APAGADA" });
       expect(boton.className).toContain("btn-success");
-      expect(boton.textContent).toBe("");
+      expect(boton.textContent).toBe("Reactivar");
       expect(screen.queryByRole("button", { name: "Desactivar CUENTA APAGADA" })).toBeNull();
       await userEvent.click(boton);
       expect(activar).toHaveBeenCalledWith(expect.objectContaining({ id: 99 }));
