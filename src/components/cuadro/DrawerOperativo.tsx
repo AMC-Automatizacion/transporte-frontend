@@ -217,9 +217,13 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       ? `${total} de ${delOrigen} efectivos`
       : `${total} ${total === 1 ? "efectivo" : "efectivos"}`;
 
-  const titulo =
-    props.titulo ??
-    (props.modo === "adicional" ? "Operativo adicional" : "Editar operativo");
+  // Consultar («Ver detalle», o la ventana / el cuadro cerrados): nada se puede tocar, y el título
+  // no dice «Editar».
+  const consultando = props.modo === "editar" && props.soloLectura;
+  const titulo = consultando
+    ? (props.titulo?.replace(/^Editar /, "Detalle de ") ?? "Detalle del operativo")
+    : (props.titulo ??
+      (props.modo === "adicional" ? "Operativo adicional" : "Editar operativo"));
 
   // El botón principal: no en «personal» (nada que enviar) ni al consultar en lectura.
   const conAccion =
@@ -229,7 +233,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
     props.modo === "adicional" ? "Registrar adicional" : "Guardar cambios";
   const textoListo =
     props.modo === "adicional" ? "Listo para registrar" : "Listo para guardar";
-  const enLectura = props.modo === "personal" || (props.modo === "editar" && props.soloLectura);
+  const enLectura = props.modo === "personal" || consultando;
 
   /*
     El pie: «N efectivos · …» con los estados comunes del cajón estándar. Al editar sin cambios dice
@@ -310,6 +314,20 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
             idForm={ID_FORM}
             onEstadoEnvio={setEstado}
           />
+        ) : consultando ? (
+          /*
+            «VER DETALLE» ES SOLO MIRAR (2026-10-24). Cada control ya llega apagado con `bloqueado`,
+            pero algunos caminos se escapaban (el reparto de carga agregaba y quitaba personal). Un
+            `fieldset` apagado apaga de una vez TODO control nativo de dentro: no queda nada que
+            escribir, elegir ni pulsar. Editar es el botón «Editar» de la fila.
+          */
+          <fieldset disabled aria-label="Detalle del operativo, solo lectura" className="min-w-0">
+            <PanelEdicionOperativo
+              {...panelDe(props)}
+              idForm={ID_FORM}
+              onEstadoEnvio={setEstado}
+            />
+          </fieldset>
         ) : (
           <PanelEdicionOperativo
             {...panelDe(props)}

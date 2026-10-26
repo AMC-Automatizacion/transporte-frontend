@@ -1025,7 +1025,8 @@ const CuadroRegistroPage = () => {
       operativo !== null &&
       !esAporte &&
       !agregandoAPatrulla &&
-      !operativo.formulario.esPatrulla &&
+      // Todo cambio espera a «Guardar cambios» (2026-10-24): solo la patrulla CON grupo (roster) no.
+      !(operativo.formulario.esPatrulla && operativo.grupoRegistro) &&
       accesoAlOperativo(operativo, user?.rolCodes ?? []) === "PROPIO",
     [esAporte, agregandoAPatrulla, user],
   );

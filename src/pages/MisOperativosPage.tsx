@@ -452,11 +452,17 @@ const MisOperativosPage = () => {
    * roster, al instante). El APORTE (operativo ajeno, solo-personal) NO tiene «Guardar cambios», así
    * que ahí el personal sigue al instante: no hay a dónde diferirlo.
    */
+  /*
+    TODO CAMBIO ESPERA A «GUARDAR CAMBIOS» (2026-10-24, pedido del usuario). Antes quedaba fuera
+    cualquier formulario de patrulla, y el Form 4 (un operativo suelto, sin grupo) guardaba cada
+    persona al instante. Ahora solo queda fuera la patrulla CON grupo (Form 5/6), cuyo personal se
+    gestiona con el roster, código por código.
+  */
   const esEdicionDiferida = useCallback(
     (operativo: Operativo | null, aportandoAPatrulla: boolean): boolean =>
       operativo !== null &&
       !aportandoAPatrulla &&
-      !operativo.formulario.esPatrulla &&
+      !(operativo.formulario.esPatrulla && operativo.grupoRegistro) &&
       accesoDe(operativo) === "PROPIO",
     [accesoDe],
   );

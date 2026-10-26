@@ -929,4 +929,50 @@ describe("BUG #9 · la fila de la tabla refleja el personal tras asignar", () =>
       ),
     ).toBeNull();
   });
+
+  /*
+    TODO CAMBIO ESPERA A «GUARDAR CAMBIOS» (2026-10-24): un formulario de patrulla SIN grupo (el
+    Form 4, un operativo suelto) ya no guarda cada persona al instante. Solo la patrulla con grupo
+    (Form 5/6) sigue con su roster.
+  */
+  it("en un operativo de patrulla sin grupo (Form 4) el personal también espera a «Guardar cambios»", async () => {
+    const instituciones = [{ id: 7, sigla: "AMC", nombre: "AMC" }];
+    const base = operativo();
+    const deEcu = operativo({
+      creadoPorRol: "DMIP_OPERATIVOS",
+      personal: [],
+      instituciones,
+      grupoRegistro: null,
+      formulario: { ...base.formulario, esPatrulla: true },
+    });
+    const meta = { total: 1, pagina: 1, tamanio: 200, totalPaginas: 1 };
+    vi.mocked(OperativoService.consultar).mockResolvedValue({ datos: [deEcu], meta });
+    vi.mocked(OperativoService.asignarPersonal).mockResolvedValue(deEcu);
+    vi.mocked(OperativoService.actualizarTurnoPersonal).mockResolvedValue(deEcu);
+    vi.mocked(OperativoService.editar).mockResolvedValue(deEcu);
+    vi.mocked(PersonalService.consultarElegibles).mockResolvedValue([
+      {
+        id: 7,
+        apellidos: "REDROVAN",
+        nombres: "JUAN",
+        area: "OPERATIVOS",
+        cargo: null,
+        elegible: true,
+        motivo: null,
+      },
+    ]);
+
+    render(<MisOperativosPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ Agregar" }));
+
+    expect(OperativoService.asignarPersonal).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Se guarda al instante/)).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(OperativoService.asignarPersonal).toHaveBeenCalledWith(1, { funcionarioId: 7 }),
+    );
+  });
 });

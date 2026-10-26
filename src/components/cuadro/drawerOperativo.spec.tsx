@@ -484,11 +484,25 @@ describe("el modo «editar» del cajón único", () => {
   it("con la ventana cerrada se abre en solo lectura: sin «Guardar cambios» y con «Cerrar»", () => {
     pintarEdicion({ soloLectura: true, bloqueado: true });
 
-    const cajon = cajonEdicion();
+    const cajon = screen.getByRole("dialog", { name: "Detalle del operativo" });
     expect(
       within(cajon).queryByRole("button", { name: "Guardar cambios" }),
     ).toBeNull();
     expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
+  });
+
+  /*
+    «VER DETALLE» ES SOLO MIRAR (2026-10-24): ningún control del cuerpo queda activo —ni campos, ni
+    personal, ni el reparto de carga—. Solo se cierra (el aspa y «Cerrar» del pie, fuera del cuerpo).
+  */
+  it("en consulta no queda NINGÚN control activo en el cuerpo del cajón", () => {
+    pintarEdicion({ soloLectura: true, bloqueado: true });
+
+    const cuerpo = screen.getByRole("group", { name: "Detalle del operativo, solo lectura" });
+    expect(cuerpo).toBeDisabled();
+    const controles = cuerpo.querySelectorAll("input, select, textarea, button");
+    expect(controles.length).toBeGreaterThan(0);
+    controles.forEach((control) => expect(control).toBeDisabled());
   });
 
   it("con personal sin aplicar, cerrar pregunta «¿Descartar los cambios?»", async () => {

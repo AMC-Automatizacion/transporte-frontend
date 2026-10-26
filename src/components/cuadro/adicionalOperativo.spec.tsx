@@ -289,7 +289,7 @@ describe("la ventana cerrada no bloquea el adicional, el cuadro cerrado sí", ()
     await userEvent.click(ver);
 
     const dialogo = await screen.findByRole("dialog", {
-      name: "Editar operativo",
+      name: "Detalle del operativo",
     });
     expect(within(dialogo).getByText(/Solo lectura/)).toBeInTheDocument();
     expect(
