@@ -24,7 +24,7 @@
  * parte» salen de `clasificarReparto`. Solo el ANCHO de la barra va en `style` inline (dato).
  *
  * AGREGAR/QUITAR NO DECIDE AQUÍ el modo de guardado: llama a `onAgregar`/`onQuitar`, que la pantalla
- * conecta a su estado (borrador en el alta, diferido en la edición, inmediato en el aporte). El
+ * conecta a su estado (borrador en el alta, diferido en la edición y en el aporte). El
  * `modo` solo cambia los textos (franja informativa, rótulo del botón y de los grupos).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
@@ -48,10 +48,10 @@ import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
 /**
  * Cómo se guarda lo que se agrega/quita, SOLO para el texto (las acciones las resuelve la pantalla):
  *   · borrador  (P-01 alta): pasa al formulario y se registra con «Registrar operativo».
- *   · diferido  (edición P-01/P-02): se aplica al «Guardar cambios».
- *   · inmediato (aporte): se guarda al instante.
+ *   · diferido  (edición P-01/P-02 y aporte): se aplica al «Guardar cambios». Desde el 2026-10-29
+ *     el aporte ya no guarda al instante: el modo «inmediato» se retiró.
  */
-export type ModoReparto = "borrador" | "diferido" | "inmediato";
+export type ModoReparto = "borrador" | "diferido";
 
 type RepartoCargaProps = {
   /** Mismo listado que alimenta el selector; se leen sus señales ya calculadas. */
@@ -301,9 +301,7 @@ const RepartoCarga: FC<RepartoCargaProps> = ({
         <span className="text-xs">
           {modo === "borrador"
             ? "Lo que agregue aquí pasa al formulario y se registra con «Registrar operativo»."
-            : modo === "diferido"
-              ? "Los cambios se aplican al pulsar «Guardar cambios»."
-              : "Se guarda al instante."}
+            : "Los cambios se aplican al pulsar «Guardar cambios»."}
         </span>
       </div>
 

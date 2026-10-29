@@ -1339,14 +1339,19 @@ describe("P-01 · la tabla única de operativos", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("«Ver detalle» abre el cajón en solo lectura aunque la fila admita edición", async () => {
+  it("«Ver detalle» abre el DETALLE aunque la fila admita edición; «Editar» abre la edición", async () => {
     await abrirCon([operativo()]);
 
     await userEvent.click(screen.getByRole("button", { name: /^Ver detalle\b/ }));
 
-    const cajon = await screen.findByRole("dialog");
-    expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
+    // El detalle de solo lectura (2026-10-27), no el formulario de edición apagado.
+    const cajon = await screen.findByRole("dialog", { name: "Detalle del operativo" });
+    expect(cajon.querySelector("[data-detalle-operativo]")).not.toBeNull();
+    expect(cajon.querySelector("[data-drawer-operativo]")).toBeNull();
     expect(within(cajon).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+
+    await userEvent.click(within(cajon).getByRole("button", { name: "Editar" }));
+    expect(await screen.findByRole("dialog", { name: "Editar operativo" })).toBeInTheDocument();
   });
 });
 

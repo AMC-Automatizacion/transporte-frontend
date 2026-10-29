@@ -44,8 +44,15 @@ export type AccesoSeccion = "ESCRITURA" | "APORTA" | "LECTURA";
 export interface FilaJornada {
   id: number;
   identificador: string;
-  /** Lote del registro-patrulla (Form 5/6): agrupa los N en la jornada. Nulo en el resto. */
-  grupoRegistro: string | null;
+  /** Id único del registro (2026-10-27): siempre presente; lo comparten los operativos que nacen de él. */
+  grupoRegistro: string;
+  /**
+   * ¿Se agrupa con su registro (patrulla 5/6 u 8)? Lo decide el servidor (`esLoteDeRegistro`).
+   * Que tenga id NO lo dice: desde el 2026-10-27 todos lo tienen.
+   */
+  esLote: boolean;
+  /** Registro por zonas del 8 (2026-10-28): de la zona principal. `null` en los demás. */
+  esZonaPrincipal?: boolean | null;
   esAdicional: boolean;
   /** Identificador del operativo del que nace. Nulo en uno ordinario. */
   origen: string | null;
@@ -64,6 +71,8 @@ export interface FilaJornada {
     funcionarioId: number;
     nombre: string;
     telefono: string | null;
+    /** El cargo ACTUAL del Maestro (2026-10-27), leído en vivo. Sin cargo, `null`. */
+    cargo: string | null;
     esResponsable: boolean;
     /** Ventana efectiva de la persona (su turno propio o el del operativo). 2026-09-08. */
     horaInicio: string;

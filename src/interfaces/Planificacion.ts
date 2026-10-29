@@ -15,6 +15,7 @@
  */
 
 import type { TipoTransporte } from "./Operativo.ts";
+import type { RegistroDaf } from "./JornadaDaf.ts";
 
 export type TipoTramo = "DEJAR" | "RETIRAR" | "COMPLETO" | "TAREA";
 export type TurnoConductor = "DIA" | "NOCHE" | "ECU_NOCHE" | "LIBRE" | "ADMINISTRATIVO";
@@ -53,6 +54,10 @@ export interface OperativoPlanificado {
   /** El código del rol que lo registró (para decidir, no para mostrar). */
   departamentoCodigo?: string;
   zonal: ZonalCorta | null;
+  /** Punto de encuentro de la zona principal (2026-10-28). */
+  punto?: string | null;
+  /** Registro por zonas del 8 (2026-10-28): un solo operativo con todos sus identificadores. */
+  registro?: RegistroDaf | null;
   funcionarios: { id: number; nombre: string }[];
   bloque: number | null;
 }

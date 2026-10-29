@@ -41,6 +41,7 @@ import { createContext, useContext, type FC } from "react";
 import { BotonIcono } from "../common/AccionesFila.tsx";
 import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
+import { nombreConCargo } from "../cuadro/NombreConCargo.tsx";
 import NotasDeFila, { ProveedorNotas } from "../cuadro/NotasDeFila.tsx";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinCarga from "./FilaSinCarga.tsx";
@@ -50,7 +51,16 @@ import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { colorEstado } from "../../config/env.ts";
 import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
-import { agruparPorClave } from "../../utils/agrupacionForm8.util.ts";
+import {
+  agruparPorClave,
+  ordenarPorPersona,
+  ordenarPorPersonaYZona,
+} from "../../utils/agrupacionForm8.util.ts";
+import {
+  esRegistroPorZonas,
+  lineasDeZona,
+  type LineaDeZona,
+} from "../../utils/zonasDelBloque.util.ts";
 import { horarioLegible } from "../../utils/texto.util.ts";
 
 /**
@@ -68,7 +78,20 @@ const claveDeFusion = (fila: FilaJornada): string | null => {
   // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
   // entrara en la clave, el aportado quedaría siempre en un grupo aparte en cuanto la patrulla
   // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante.
-  if (fila.grupoRegistro) {
+  // REGISTRO POR ZONAS DEL 8 (2026-10-28): UN bloque por registro. Zonal, punto, tipo e
+  // instituciones cambian por zona y NO parten el bloque: se dicen en una línea por zona.
+  if (esRegistroPorZonas(fila)) {
+    return JSON.stringify([
+      "ZONAS",
+      fila.grupoRegistro,
+      fila.esNocturno,
+      fila.esAdicional,
+      fila.conductor,
+      fila.placa,
+      fila.estadoTransporte,
+    ]);
+  }
+  if (fila.esLote) {
     // SIN `areasPendientesDelRol` (2026-09-21): se calcula POR OPERATIVO —cada código de una
     // persona reclama las áreas que ÉL no tiene—, así que difiere entre los códigos de la misma
     // patrulla (el IGNECU «reclama» Instrucción aunque el INECU ya la cubra). Si entrara en la
@@ -277,7 +300,7 @@ const Seccion: FC<{
           motivoBloqueo={motivoBloqueo}
           bandaGris={indiceGrupo % 2 === 0}
         />
-      ) : grupo[0].grupoRegistro ? (
+      ) : grupo[0].esLote ? (
         <GrupoForm6
           key={grupo[0].id}
           filas={grupo}
@@ -345,6 +368,7 @@ const Fila: FC<{
             funcionarioId: 0,
             nombre: "",
             telefono: null,
+            cargo: null,
             esResponsable: false,
             horaInicio: "",
             horaFin: "",
@@ -381,7 +405,7 @@ const Fila: FC<{
           >
             {indice === 0 && (
               <td
-                className={`px-3 py-1 align-top font-mono font-semibold${borde}`}
+                className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${borde}`}
                 rowSpan={abarca}
               >
                 {fila.identificador}
@@ -423,10 +447,10 @@ const Fila: FC<{
             className={indice === 0 ? BORDE_OPERATIVO : undefined}
           >
             {persona.nombre ? (
-              persona.esResponsable ? (
-                `${persona.nombre} (R)`
-              ) : (
-                persona.nombre
+              // El cargo del Maestro bajo el nombre (2026-10-27), como en Mis operativos.
+              nombreConCargo(
+                persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre,
+                persona.cargo,
               )
             ) : seccion.acceso === "LECTURA" ? (
               /*
@@ -489,6 +513,11 @@ const RestoDeLaFila: FC<{
    * cubre). 2026-09-21.
    */
   areasPendientes?: AreaPersonal[];
+  /**
+   * Registro por zonas (2026-10-28): una línea por zona —zonal, punto, tipo y sus identificadores—
+   * que ocupa las tres columnas Zonal · Punto · Tipo; las instituciones, la unión del registro.
+   */
+  zonas?: { lineas: LineaDeZona[]; instituciones: string[] };
 }> = ({
   fila,
   seccion,
@@ -498,48 +527,66 @@ const RestoDeLaFila: FC<{
   abarca,
   centrado,
   areasPendientes,
+  zonas,
 }) => {
   const conAcciones = useContext(ConAcciones);
 
   return (
     <>
+      {zonas ? (
+        <td
+          className={`px-3 py-1 align-middle ${BORDE_OPERATIVO}`}
+          rowSpan={abarca}
+          colSpan={3}
+        >
+          <ul aria-label="Zonas del registro">
+            {zonas.lineas.map((linea) => (
+              <li key={linea.clave}>{linea.texto}</li>
+            ))}
+          </ul>
+        </td>
+      ) : (
+        <>
+          <td
+            className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+            rowSpan={abarca}
+          >
+            {fila.zonales.join(", ")}
+          </td>
+
+          <CeldaAlerta
+            alertas={fila.alertas}
+            campo="puntoEncuentro"
+            rowSpan={abarca}
+            className={BORDE_OPERATIVO}
+            centrado={centrado}
+          >
+            {fila.puntoEncuentro || null}
+          </CeldaAlerta>
+
+          <CeldaAlerta
+            alertas={fila.alertas}
+            campo="tipoControl"
+            rowSpan={abarca}
+            className={BORDE_OPERATIVO}
+            centrado={centrado}
+          >
+            {fila.tipoControl || null}
+          </CeldaAlerta>
+        </>
+      )}
+
       <td
         className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
       >
-        {fila.zonales.join(", ")}
-      </td>
-
-      <CeldaAlerta
-        alertas={fila.alertas}
-        campo="puntoEncuentro"
-        rowSpan={abarca}
-        className={BORDE_OPERATIVO}
-        centrado={centrado}
-      >
-        {fila.puntoEncuentro || null}
-      </CeldaAlerta>
-
-      <CeldaAlerta
-        alertas={fila.alertas}
-        campo="tipoControl"
-        rowSpan={abarca}
-        className={BORDE_OPERATIVO}
-        centrado={centrado}
-      >
-        {fila.tipoControl || null}
-      </CeldaAlerta>
-
-      <td
-        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-        rowSpan={abarca}
-      >
-        {fila.instituciones.join(", ")}
+        {(zonas?.instituciones ?? fila.instituciones).join(", ")}
       </td>
 
       <CeldaAlerta
         alertas={fila.alertas}
         campo="conductor"
+        textoCorto="Sin asignar"
         rowSpan={abarca}
         className={BORDE_OPERATIVO}
         centrado={centrado}
@@ -550,6 +597,7 @@ const RestoDeLaFila: FC<{
       <CeldaAlerta
         alertas={fila.alertas}
         campo="placa"
+        textoCorto="Sin asignar"
         rowSpan={abarca}
         className={BORDE_OPERATIVO}
         centrado={centrado}
@@ -689,7 +737,7 @@ const GrupoForm8: FC<{
         >
           {/* El identificador NO se fusiona: una fila por operativo. Borde solo en la primera. */}
           <td
-            className={`px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
           </td>
@@ -698,7 +746,7 @@ const GrupoForm8: FC<{
           {indice === 0 && (
             <>
               <td
-                className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
+                className={`px-3 py-1 align-top whitespace-nowrap ${BORDE_OPERATIVO}`}
                 rowSpan={total}
               >
                 {horarioLegible(cabeza.horario)}
@@ -712,13 +760,12 @@ const GrupoForm8: FC<{
                 campo="personal"
                 rowSpan={total}
                 className={BORDE_OPERATIVO}
-                centrado
               >
-                {nombreConConteo}
+                {nombreConCargo(nombreConConteo, persona.cargo)}
               </CeldaAlerta>
 
               <td
-                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono ${BORDE_OPERATIVO}`}
+                className={`px-3 py-1 align-top whitespace-nowrap font-mono ${BORDE_OPERATIVO}`}
                 rowSpan={total}
               >
                 {persona.telefono ?? "Sin teléfono"}
@@ -758,8 +805,34 @@ const GrupoForm6: FC<{
   bloqueado: boolean;
   motivoBloqueo: string | null;
   bandaGris: boolean;
-}> = ({ filas, seccion, onEditarPersonal, bloqueado, motivoBloqueo, bandaGris }) => {
+}> = ({ filas: llegadas, seccion, onEditarPersonal, bloqueado, motivoBloqueo, bandaGris }) => {
+  const idDePersona = (fila: FilaJornada): string =>
+    String(fila.personal[0]?.funcionarioId ?? `sin-${fila.id}`);
+  // Los códigos de cada persona, SEGUIDOS (2026-10-26): ver `ordenarPorPersona`. En un registro por
+  // zonas (2026-10-28), además, la zona principal primero y cada zona con sus códigos juntos.
+  const porZonas = esRegistroPorZonas(llegadas[0]);
+  const filas = porZonas
+    ? ordenarPorPersonaYZona(
+        llegadas,
+        idDePersona,
+        (fila) => fila.zonales.join(", "),
+        (fila) => fila.esZonaPrincipal,
+        (fila) => fila.identificador,
+      )
+    : ordenarPorPersona(llegadas, idDePersona, (fila) => fila.identificador);
   const cabeza = filas[0];
+  const zonas = porZonas
+    ? {
+        lineas: lineasDeZona(filas, {
+          zonal: (fila) => fila.zonales.join(", "),
+          punto: (fila) => fila.puntoEncuentro,
+          tipo: (fila) => fila.tipoControl,
+          identificador: (fila) => fila.identificador,
+          esPrincipal: (fila) => fila.esZonaPrincipal,
+        }),
+        instituciones: [...new Set(filas.flatMap((fila) => fila.instituciones))],
+      }
+    : undefined;
   const total = filas.length;
   const anclaDeFila = useAnclaDeFila();
 
@@ -781,9 +854,8 @@ const GrupoForm6: FC<{
   // teléfono y —si difiere— el horario se fusionan por persona en vez de repetirse por fila, y el
   // nombre muestra el total de operativos de esa persona: «VILLAVICENCIO VACA MIGUEL ANGEL (2)».
   // En la patrulla cada persona trae UN código (n=1): no se muestra el conteo y el marcado queda
-  // idéntico al de antes. Los códigos de una persona van contiguos, así que el `rowSpan` calza.
-  const idDePersona = (fila: FilaJornada): string =>
-    String(fila.personal[0]?.funcionarioId ?? `sin-${fila.id}`);
+  // idéntico al de antes. Los códigos de una persona van contiguos porque `ordenarPorPersona` los
+  // juntó arriba: así el `rowSpan` calza aunque el servidor los entregue intercalados.
   const conteoPorPersona = new Map<string, number>();
   for (const fila of filas) {
     const clave = idDePersona(fila);
@@ -816,7 +888,7 @@ const GrupoForm6: FC<{
           >
             {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
             <td
-              className={`px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+              className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
             </td>
@@ -840,7 +912,7 @@ const GrupoForm6: FC<{
             ) : (
               indice === 0 && (
                 <td
-                  className={`px-3 py-1 align-middle text-center whitespace-nowrap ${BORDE_OPERATIVO}`}
+                  className={`px-3 py-1 align-top whitespace-nowrap ${BORDE_OPERATIVO}`}
                   rowSpan={total}
                 >
                   {horarioLegible(cabeza.horario)}
@@ -854,23 +926,22 @@ const GrupoForm6: FC<{
             )}
 
             {/* Personal y teléfono se fusionan POR PERSONA: solo en su primera fila, con «(n)» en
-                el nombre cuando la persona lleva varios operativos (las copias del 8). CENTRADOS
-                (2026-09-22), como el resto de la celda combinada del bloque. */}
+                el nombre cuando la persona lleva varios operativos (las copias del 8). Arriba a la
+                izquierda (2026-10-26), como en las demás filas; antes iban centrados. */}
             {esPrimeraDeLaPersona && (
               <CeldaAlerta
                 alertas={fila.alertas}
                 campo="personal"
                 rowSpan={abarcaPersona}
                 className={indice === 0 ? BORDE_OPERATIVO : undefined}
-                centrado
               >
-                {etiquetaPersonal}
+                {nombreConCargo(etiquetaPersonal, persona?.cargo)}
               </CeldaAlerta>
             )}
 
             {esPrimeraDeLaPersona && (
               <td
-                className={`px-3 py-1 align-middle text-center whitespace-nowrap font-mono${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                className={`px-3 py-1 align-top whitespace-nowrap font-mono${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                 rowSpan={abarcaPersona}
               >
                 {persona?.telefono ?? "Sin teléfono"}
@@ -889,6 +960,7 @@ const GrupoForm6: FC<{
                 centrado
                 // «Falta …» muestra el pendiente COLECTIVO, no el del código cabeza.
                 areasPendientes={areasPendientes}
+                zonas={zonas}
               />
             )}
           </tr>

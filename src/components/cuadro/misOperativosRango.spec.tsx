@@ -74,7 +74,8 @@ const VIGENTE = fechaDeJornadaPorDefecto();
 const operativo = (parcial: Partial<Operativo> = {}): Operativo => ({
   id: 1,
   identificador: "OCF-001",
-  grupoRegistro: null,
+  grupoRegistro: "registro-suelto",
+  esLote: false,
   secuencial: 1,
   cuadroFecha: VIGENTE,
   cuadroEstado: "BORRADOR",
@@ -153,10 +154,11 @@ describe("columna «Tipo de control»", () => {
       />,
     );
 
-  it("va entre Punto y Conductor", () => {
+  it("va entre Punto y Transporte, y Transporte antes de Conductor (2026-10-26)", () => {
     const i = COLUMNAS_LISTADO.indexOf("tipoControl");
     expect(COLUMNAS_LISTADO[i - 1]).toBe("punto");
-    expect(COLUMNAS_LISTADO[i + 1]).toBe("conductor");
+    expect(COLUMNAS_LISTADO[i + 1]).toBe("transporte");
+    expect(COLUMNAS_LISTADO[i + 2]).toBe("conductor");
   });
 
   it("muestra hasta dos tipos separados por coma, sin «+N»", () => {

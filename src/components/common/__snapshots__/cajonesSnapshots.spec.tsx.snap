@@ -153,6 +153,8 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo formulario 1`]
         "Filtra el personal por el rol que consultaSolo se ofrece personal de las áreas del rol que registra.",
         "Un operativo por persona (split)Cada persona asignada genera su propio operativo, todos vinculados al mismo registro.",
         "Ofrece fijar cantidad de operativos por personaMuestra «Cantidad de operativos» para crear N copias por persona. Sin esta bandera solo se admite 1. Requiere «Un operativo por persona».",
+        "Un solo tipo de personal por operativoAl registrar se elige primero el tipo de personal (p. ej. Inspector General o Técnico) y solo se ofrecen personas de ese tipo.",
+        "Máximo de personas por operativoCon 1, cada operativo lleva una sola persona y el registro ofrece «Reemplazar».Sin tope12345678910",
       ],
       "titulo": "Comportamiento al registrar",
     },

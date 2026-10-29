@@ -47,7 +47,7 @@ vi.mock("../../services/documento.service.ts", () => ({
     consultarMatriz: vi.fn(),
     emitirOrdenes: vi.fn(),
     consultarOrdenesDeOperativo: vi.fn(),
-    obtenerPlantilla: vi.fn(() => new Promise(() => {})),
+    listarPlantillas: vi.fn(() => new Promise(() => {})),
   },
 }));
 vi.mock("../ordenes/EditorPlantillaOrden.tsx", () => ({ default: () => null }));
@@ -64,7 +64,8 @@ const origen = (parcial: Partial<Operativo> = {}): Operativo =>
   ({
     id: 1,
     identificador: "OCPMO-001-09-OCT-2026",
-    grupoRegistro: null,
+    grupoRegistro: "registro-suelto",
+    esLote: false,
     secuencial: 1,
     cuadroFecha: "2026-10-09",
     esAdicional: false,
@@ -335,7 +336,8 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
           {
             id: 1,
             identificador: "OCPMO-001-09-OCT-2026",
-            grupoRegistro: null,
+            grupoRegistro: "registro-suelto",
+            esLote: false,
             esAdicional: false,
             origen: null,
             horario: "09H00 A 18H00",
@@ -406,7 +408,7 @@ describe("en Órdenes de servicio el adicional abre el cajón", () => {
 /*
   ═══════════════════════════════════════════════════════════════════════════════
   MODO «EDITAR» (2026-10-08). El MISMO componente que el adicional: solo cambia el contenido.
-  Se prueban sus decisiones propias —título, pie, solo lectura, aviso de la DAF, descarte— y que
+  Se prueban sus decisiones propias —título, pie, bloqueo, aviso de la DAF, descarte— y que
   no es otro marcado: el atributo `data-drawer-operativo` lo dice en las dos.
   ═══════════════════════════════════════════════════════════════════════════════
 */
@@ -429,7 +431,6 @@ const pintarEdicion = (
   render(
     <DrawerOperativo
       modo="editar"
-      soloLectura={false}
       personalPendiente={false}
       horarioCambiado={false}
       operativo={origen({ personal: [PERSONA] })}
@@ -444,7 +445,6 @@ const pintarEdicion = (
       onCambiarHorarioPersona={vi.fn()}
       avisoPersonal={null}
       bloqueado={false}
-      personalInmediato={false}
       guardando={false}
       onGuardar={onGuardar}
       onCerrar={onCerrar}
@@ -481,28 +481,22 @@ describe("el modo «editar» del cajón único", () => {
     expect(resumenCajon(cajon)).toMatchSnapshot();
   });
 
-  it("con la ventana cerrada se abre en solo lectura: sin «Guardar cambios» y con «Cerrar»", () => {
-    pintarEdicion({ soloLectura: true, bloqueado: true });
-
-    const cajon = screen.getByRole("dialog", { name: "Detalle del operativo" });
-    expect(
-      within(cajon).queryByRole("button", { name: "Guardar cambios" }),
-    ).toBeNull();
-    expect(within(cajon).getByText(/Solo lectura/)).toBeInTheDocument();
-  });
-
   /*
-    «VER DETALLE» ES SOLO MIRAR (2026-10-24): ningún control del cuerpo queda activo —ni campos, ni
-    personal, ni el reparto de carga—. Solo se cierra (el aspa y «Cerrar» del pie, fuera del cuerpo).
+    CONSULTAR YA NO ES ESTE CAJÓN (2026-10-27): «Ver detalle» abre `DetalleOperativoLectura`. Si la
+    ventana o el cuadro se cierran con la edición abierta, el cajón sigue siendo «Editar operativo»
+    y «Guardar cambios» queda apagado con su motivo.
   */
-  it("en consulta no queda NINGÚN control activo en el cuerpo del cajón", () => {
-    pintarEdicion({ soloLectura: true, bloqueado: true });
+  it("con la ventana cerrada «Guardar cambios» queda apagado con su motivo", () => {
+    pintarEdicion({ bloqueado: true });
 
-    const cuerpo = screen.getByRole("group", { name: "Detalle del operativo, solo lectura" });
-    expect(cuerpo).toBeDisabled();
-    const controles = cuerpo.querySelectorAll("input, select, textarea, button");
-    expect(controles.length).toBeGreaterThan(0);
-    controles.forEach((control) => expect(control).toBeDisabled());
+    const cajon = cajonEdicion();
+    const guardar = within(cajon).getByRole("button", { name: "Guardar cambios" });
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    expect(guardar).toHaveAttribute(
+      "title",
+      "No se puede guardar: el cuadro o la ventana de carga están cerrados.",
+    );
+    expect(within(cajon).queryByText(/Solo lectura/)).toBeNull();
   });
 
   it("con personal sin aplicar, cerrar pregunta «¿Descartar los cambios?»", async () => {

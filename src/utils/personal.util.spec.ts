@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { compararPorCarga } from "./personal.util";
+import { compararPorCarga, conPersonaReemplazada } from "./personal.util";
 import type { PersonaElegible } from "../interfaces/Personal";
 
 /** Construye un candidato con lo justo para el comparador; el resto no influye en el orden. */
@@ -84,5 +84,44 @@ describe("compararPorCarga · orden del selector por carga", () => {
     ];
 
     expect(ordenar(lista)).toEqual([10, 20, 30]);
+  });
+});
+
+describe("«Reemplazar» del formulario de una sola persona (2026-10-28)", () => {
+  it("la persona nueva conserva horario y cantidad; nombre, área y trámite se renuevan", () => {
+    const lista = [
+      {
+        funcionarioId: 1,
+        nombre: "AGUAS PRUEBA",
+        area: "TECNICO" as const,
+        telefono: "0999",
+        horaInicio: "08:00",
+        horaFin: "16:30",
+        cantidad: 3,
+        tramiteCodigo: "DENUNCIA-1",
+      },
+    ];
+    const entrante = {
+      id: 2,
+      apellidos: "ALVAREZ",
+      nombres: "RENE",
+      area: "TECNICO",
+      cargo: " Inspector ",
+      elegible: true,
+      motivo: null,
+    } as PersonaElegible;
+
+    expect(conPersonaReemplazada(lista, 1, entrante)).toEqual([
+      expect.objectContaining({
+        funcionarioId: 2,
+        nombre: "ALVAREZ RENE",
+        telefono: null,
+        cargo: "Inspector",
+        horaInicio: "08:00",
+        horaFin: "16:30",
+        cantidad: 3,
+        tramiteCodigo: null,
+      }),
+    ]);
   });
 });

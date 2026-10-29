@@ -68,6 +68,11 @@ import {
 } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 import {
+  avisoAsignacionDelRegistro,
+  identificadorParaDaf,
+  tambienAtiende,
+} from "../../../utils/registroDaf.util.ts";
+import {
   accionCompartir,
   detalleMismaUnidad,
   intencionParaLaDaf,
@@ -210,7 +215,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         conductorId: candidato.conductorId,
         vehiculoId: vehiculoDe(candidato),
       });
-      return `${operativo.identificador} asignado a ${candidato.nombre}${sinPlaca(candidato)}.`;
+      return `${identificadorParaDaf(operativo)} asignado a ${candidato.nombre}${sinPlaca(candidato)}.`;
     });
 
   /** Activar a un libre (horas extra, con su motivo) y asignarle el operativo. */
@@ -223,7 +228,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         conductorId: candidato.conductorId,
         vehiculoId: vehiculoDe(candidato),
       });
-      return `${candidato.nombre} queda activado (horas extra) y asignado a ${operativo.identificador}${sinPlaca(candidato)}.`;
+      return `${candidato.nombre} queda activado (horas extra) y asignado a ${identificadorParaDaf(operativo)}${sinPlaca(candidato)}.`;
     });
 
   /**
@@ -247,7 +252,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       );
       // «La misma unidad» (2026-10-19): si un traslado propio quedó pendiente, se dice aparte.
       if (aviso) toast.advertencia("Falta un traslado por asignar", { texto: aviso });
-      return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${anfitrion.conductor.nombre} · ${anfitrion.vehiculo.placa}).`;
+      return `${identificadorParaDaf(operativo)} comparte la unidad de ${compartidoCon.identificador} (${anfitrion.conductor.nombre} · ${anfitrion.vehiculo.placa}).`;
     });
 
   /**
@@ -268,7 +273,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         con.operativoId,
       );
       if (aviso) toast.advertencia("Falta un traslado por asignar", { texto: aviso });
-      return `${operativo.identificador} comparte la unidad de ${compartidoCon.identificador} (${candidato.nombre}${candidato.placa ? ` · ${candidato.placa}` : ""}).`;
+      return `${identificadorParaDaf(operativo)} comparte la unidad de ${compartidoCon.identificador} (${candidato.nombre}${candidato.placa ? ` · ${candidato.placa}` : ""}).`;
     });
   };
 
@@ -449,10 +454,19 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   return (
     <DrawerLateral
       abierto
-      titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${operativo.identificador}`}
+      titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${identificadorParaDaf(operativo)}`}
       subtitulo={subtitulo}
       // Compartir unidad (2026-10-19): lo que pidió quien registró, para que la DAF lo vea.
-      ayuda={intencionParaLaDaf(operativo) ?? undefined}
+      // Registro por zonas (2026-10-28): las zonas que también atiende y que la asignación es de todos.
+      ayuda={
+        [
+          intencionParaLaDaf(operativo),
+          tambienAtiende(operativo.registro),
+          avisoAsignacionDelRegistro(operativo.registro),
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
       ancho="lg"
       modo="lectura"
       guardando={trabajando}
@@ -650,7 +664,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         <MensajeModal
           abierto={confirmandoQuitar}
           variante="peligro"
-          titulo={`¿Quitar la asignación de ${operativo.identificador}?`}
+          titulo={`¿Quitar la asignación de ${identificadorParaDaf(operativo)}?`}
           mensaje={`${actual.nombre} deja de cubrirlo y el operativo vuelve a quedar sin conductor.${
             invitados.length > 0
               ? ` ${invitados.length === 1 ? "1 operativo que comparte esta unidad quedará" : `${invitados.length} operativos que comparten esta unidad quedarán`} sin conductor: ${invitados.join(", ")}.`
@@ -664,7 +678,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           onExito={() => {
             setConfirmandoQuitar(false);
             onHecho(
-              [`${operativo.identificador} vuelve a quedar sin conductor.`, ...avisosAlQuitar.current].join(
+              [`${identificadorParaDaf(operativo)} vuelve a quedar sin conductor.`, ...avisosAlQuitar.current].join(
                 " ",
               ),
             );

@@ -124,6 +124,15 @@ export const esquemaOperativo = Yup.object().shape({
 export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
 
 /**
+ * REGISTRO POR ZONAS (2026-10-28, formulario 8). Zonal, punto, instituciones y tipo de control van
+ * por zona y los valida `FormOperativo.validate` con `faltantesDeZonas`; aquí solo queda lo común.
+ */
+export const esquemaOperativoPorZonas = esquemaOperativo.pick([
+  "formularioCodigo",
+  "observaciones",
+]);
+
+/**
  * Alta y edición de un funcionario. Pantalla P-07 (M-27).
  *
  * ═══════════════════════════════════════════════════════════════════════════════

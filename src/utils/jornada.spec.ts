@@ -92,11 +92,12 @@ describe("laJornadaSeAbriraSola", () => {
  * falta Instrucción se anunciaba como «3 operativos esperan personal».
  */
 describe("esperaDeLaJornada", () => {
+  // `null`: un registro de un solo operativo, con su propio id (2026-10-27: todos tienen uno).
   const fila = (
     id: number,
     grupoRegistro: string | null,
     areasPendientesDelRol: ("INSTRUCCION" | "TECNICO")[],
-  ) => ({ id, grupoRegistro, areasPendientesDelRol });
+  ) => ({ grupoRegistro: grupoRegistro ?? `registro-${id}`, areasPendientesDelRol });
 
   it("los códigos de una misma patrulla cuentan como uno", () => {
     expect(

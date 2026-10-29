@@ -20,13 +20,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type {
-  EstadoDisponibilidad,
-  Funcionario,
-  MotivoBaja,
-  NivelEquidad,
-  NivelFatiga,
-  PersonaElegible,
+import {
+  nombreDePersona,
+  type EstadoDisponibilidad,
+  type Funcionario,
+  type MotivoBaja,
+  type NivelEquidad,
+  type NivelFatiga,
+  type PersonaElegible,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
@@ -435,6 +436,33 @@ export const hayFiltrosDePersonal = (filtros: FiltrosPersonal): boolean =>
  * utilidad al tipo del componente.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+/**
+ * «REEMPLAZAR» (2026-10-28, formularios de UNA persona por operativo: el 8). La persona nueva ocupa
+ * el lugar de la saliente y CONSERVA lo que es del puesto —horario, cantidad de operativos, quién la
+ * asignó—; lo que es de la persona —nombre, área, cargo, teléfono y trámite de Inspección— se renueva.
+ * Sirve igual al alta (`PersonaAgregada`) que al borrador de la edición (`PersonaAsignada`).
+ */
+export const conPersonaReemplazada = <T extends { funcionarioId: number }>(
+  lista: readonly T[],
+  salienteId: number,
+  entrante: PersonaElegible,
+): T[] =>
+  lista.map((persona) =>
+    persona.funcionarioId === salienteId
+      ? ({
+          ...persona,
+          funcionarioId: entrante.id,
+          nombre: nombreDePersona(entrante),
+          area: entrante.area,
+          // RN-34: el teléfono lo resuelve el servidor; el cargo, del Maestro hasta que confirme.
+          telefono: null,
+          cargo: entrante.cargo?.trim() || null,
+          tramiteCodigo: null,
+          tramiteInspeccion: null,
+        } as T)
+      : persona,
+  );
+
 export const turnoDePrimera = <
   T extends { horaInicio?: string; horaFin?: string },
 >(

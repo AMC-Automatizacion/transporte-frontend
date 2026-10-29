@@ -78,7 +78,7 @@ const pintar = (
       deshabilitado={false}
       avisoRechazo={null}
       listaCompacta
-      guardadoInmediato
+      conGuardarCambios
       onCambiarHorario={vi.fn()}
       horasHorario={HORAS}
       {...props}
@@ -86,20 +86,14 @@ const pintar = (
   );
 
 describe("SelectorPersonal · lista compacta (P-02)", () => {
-  it("cuenta los efectivos y avisa del guardado inmediato", () => {
+  it("cuenta los efectivos y no promete guardar al instante: todo espera a «Guardar cambios»", () => {
     pintar();
 
     expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
-    expect(screen.getByText(/Se guarda al instante/)).toBeInTheDocument();
+    // Desde el 2026-10-29 ningún cajón guarda al instante (aporte simple y patrulla incluidos).
+    expect(screen.queryByText(/Se guarda al instante/)).toBeNull();
     // El distintivo de carga va en la tarjeta del disponible (BAUTISTA, AMBAR).
     expect(screen.getByText("Carga Media")).toBeInTheDocument();
-  });
-
-  it("sin guardado inmediato (adicional) NO promete «Se guarda al instante»", () => {
-    pintar({ guardadoInmediato: false });
-
-    expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
-    expect(screen.queryByText(/Se guarda al instante/)).toBeNull();
   });
 
   it("el botón de lista se rotula «Completar con N de menor carga» (no «N sugeridos»)", () => {
@@ -259,7 +253,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
       candidatos: conCarga,
       repartoEnCajon: false,
       horarioInline: true,
-      guardadoInmediato: false,
+      conGuardarCambios: false,
     });
 
     const boton = screen.getByRole("button", { name: "Ver reparto de carga" });
@@ -292,7 +286,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
       candidatos: conCarga,
       repartoEnCajon: false,
       horarioInline: true,
-      guardadoInmediato: false,
+      conGuardarCambios: false,
     });
 
     const boton = screen.getByRole("button", { name: "Ver reparto de carga" });

@@ -607,6 +607,33 @@ describe("Paso 2 · Asignar", () => {
     expect(within(tarjeta).getByText("14H00–18H00 · Quitumbe · Completo")).toBeInTheDocument();
   });
 
+  it("un registro por zonas del 8 es UNA tarjeta con el rango y «También atiende» (2026-10-28)", () => {
+    pasoAsignar(
+      resumen({
+        operativos: [
+          operativo({
+            identificador: "IG-030-28-OCT-2026",
+            registro: {
+              grupoRegistro: "registro-nicole",
+              identificadores: [
+                ...Array.from({ length: 13 }, (_, i) => `IG-0${30 + i}-28-OCT-2026`),
+                "IG-043-28-OCT-2026",
+              ],
+              tambienAtiende: [{ zonal: "Calderón", punto: "AMC Calderón" }],
+            },
+          }),
+        ],
+      }),
+    );
+
+    const tarjeta = screen.getByTestId("sin-conductor-1");
+    expect(within(tarjeta).getByText("IG-030 a IG-043")).toBeInTheDocument();
+    expect(
+      within(tarjeta).getByText("También atiende: Calderón (AMC Calderón)"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^sin-conductor-/)).toHaveLength(1);
+  });
+
   it("los avisos del conductor van como chips bajo su nombre en la línea de tiempo", async () => {
     pasoAsignar(
       resumen({

@@ -349,6 +349,9 @@ const JornadaDiaPage = () => {
           fila={enPanel.fila}
           seccion={enPanel.seccion}
           fecha={fecha}
+          roles={user?.rolCodes ?? []}
+          // Si la ventana o el cuadro se cierran con el cajón abierto, «Guardar cambios» se apaga.
+          motivoBloqueo={motivoBloqueo}
           onCerrar={() => setEnPanel(null)}
           onCambio={() => void cargar()}
         />

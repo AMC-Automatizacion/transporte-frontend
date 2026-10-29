@@ -38,6 +38,13 @@ export interface Requisito {
 
 export type FaltaConductor = "sector" | "jornada" | "parqueadero";
 
+/** Un registro por zonas visto por la DAF: un solo operativo con todos sus identificadores. */
+export interface RegistroDaf {
+  grupoRegistro: string;
+  identificadores: string[];
+  tambienAtiende: { zonal: string; punto: string | null }[];
+}
+
 export interface OperativoJornada {
   id: number;
   identificador: string;
@@ -46,6 +53,13 @@ export interface OperativoJornada {
   horaFin: string;
   zonal: string | null;
   zonalId: number | null;
+  /** Punto de encuentro (2026-10-28): el origen de la zona principal en un registro por zonas. */
+  punto?: string | null;
+  /**
+   * Registro por zonas del 8 (2026-10-28): UNA solicitud por registro, con sus identificadores y
+   * las demás zonas («También atiende»). `null` o ausente en los demás formularios.
+   */
+  registro?: RegistroDaf | null;
   tipoTransporte: "COMPLETO" | "SOLO_INICIO" | "SOLO_FIN" | "INICIO_Y_FIN";
   esMacrooperativo: boolean;
   /**

@@ -88,9 +88,6 @@ export const OPCIONES_TRANSPORTE: readonly OpcionTransporte[] = [
 /** Lo que se lee en la celda del conductor de un operativo en vehículo de otra institución. */
 export const CONDUCTOR_OTRA_INSTITUCION = "Otra institución";
 
-/** El distintivo de su estado: no es «Pendiente», porque la DAF no tiene nada que resolver. */
-export const ESTADO_OTRA_INSTITUCION = "Otra institución";
-
 /** El texto del macrooperativo (vehículo exclusivo). */
 export const DESCRIPCION_MACROOPERATIVO =
   "No comparte vehículo con otros operativos aunque coincidan en hora y zona.";

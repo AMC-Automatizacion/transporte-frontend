@@ -40,11 +40,11 @@ import { DatetimeUtil } from "./datetime.util.ts";
  * (`areasPendientesDelRol`): aquí solo se cuentan los registros distintos y se juntan.
  */
 export const esperaDeLaJornada = (
-  filas: readonly Pick<FilaJornada, "id" | "grupoRegistro" | "areasPendientesDelRol">[],
+  filas: readonly Pick<FilaJornada, "grupoRegistro" | "areasPendientesDelRol">[],
 ): { operativos: number; areas: AreaPersonal[] } => {
   const pendientes = filas.filter((fila) => fila.areasPendientesDelRol.length > 0);
   const registros = new Set(
-    pendientes.map((fila) => fila.grupoRegistro ?? `operativo:${fila.id}`),
+    pendientes.map((fila) => fila.grupoRegistro),
   );
   return {
     operativos: registros.size,
