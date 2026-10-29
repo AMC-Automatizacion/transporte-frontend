@@ -564,7 +564,16 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
    «RN-40 · la DAF solo escribe conductor y placa» de `planificar/planificarDia.spec.tsx`: el
    cajón no tiene ningún control de captura y el envío solo lleva identificación + conductor y
    vehículo. Si agregas un campo, caerá, y debe.
-10. **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
+10. **Órdenes de servicio: solo la Dirección y un formato por departamento (2026-10-27).** Quién entra lo
+    dice `config/ordenesServicio.ts` (`ROLES_QUE_EMITEN_ORDENES`, espejo del servidor): lo leen la ruta y el
+    menú, que la oculta a los demás. «Editar plantilla» tiene tres pestañas (DMIT · Instrucción / DMIP · Unidad
+    de Operativos / DMIP · Inspecciones Técnicas y Generales), cada una con sus datos generales, tabla de
+    control, apartados y versión; cambiar de pestaña con cambios pregunta «¿Descartar cambios?». La orden sale
+    con el formato del ÁREA de la persona; la tarjeta dice «Formato: <departamento>» bajo el número y el cajón
+    del documento lo repite en su subtítulo. Quien no tiene formato no recibe orden y la emisión lo avisa
+    (`textoSinFormato`, `utils/ordenes.util.ts`).
+
+    **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
     primero en el servidor, que es donde el dato se construye y se guarda.
@@ -681,20 +690,69 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > **Y la EDICIÓN usa ese mismo cajón (2026-10-08).** `DrawerOperativo` tiene `modo`:
     > `"adicional"` (Órdenes, Mis operativos), `"editar"` (Mis operativos y Registro: título «Editar
     > operativo», «Guardar cambios», personal DIFERIDO) y `"personal"` (aporte y «Agregar Personal»
-    > de la patrulla: cada persona al instante, sin botón de envío). Mismo ancho, secciones, pie con
+    > de la patrulla). **El aporte se confirma con «Guardar cambios» desde el 2026-10-28:**
+    > - agregar, «Completar con N», quitar y cambiar horas solo tocan el borrador, y quien se agregó lleva «Nuevo»;
+    > - el pie dice «Sin cambios pendientes» (Guardar apagado), «N cambios sin guardar · +X persona(s) · −Y persona(s) · Z horario(s)» o «Revise los horarios» (apagado). Lo calculan las reglas puras de `utils/borradorPersonal.util.ts`;
+    > - Guardar envía el conjunto final en una llamada, `OperativoService.guardarPersonal` → `PUT /operativos/:id/personal/lote`, todo o nada;
+    > - si el servidor rechaza a alguien, el motivo va bajo esa persona (`detalles.funcionarioId`) y el borrador queda;
+    > - con éxito, toast «Personal guardado: N personas en <identificador>», el cajón se cierra y la tabla se relee;
+    > - cerrar con cambios pregunta «¿Descartar cambios?»; con la ventana o el cuadro cerrados, Guardar se apaga con su motivo y el `AvisoVentanaCerrada`.
+    >
+    > **Desde el 2026-10-29 también la patrulla 5/6, y en un solo lugar.** `hooks/useBorradorAporte.ts` lleva el borrador, el pie y el guardado de TODAS las variantes; lo usan `CajonAportePersonal` (Mis operativos y Registro, sobre `DrawerOperativo` «personal», que ya exige `borrador`) y `PanelPersonalJornada`:
+    > - en la patrulla (`esAporteDePatrulla`: `esLote` y `esPatrulla`) el borrador es la persona de cada código del registro (`personalDelRegistro`); una persona nueva dice «Nuevo código <prefijo>… al guardar» (`prefijosPorArea` de catálogos) y Guardar envía el registro entero al mismo `…/personal/lote`, que crea, retira y ajusta códigos;
+    > - el título es «Personal de patrulla» con los códigos del registro unidos con « · » en el subtítulo, nunca el `grupoRegistro`; el aviso, «Personal guardado: N personas en la patrulla A · B»;
+    > - quien aporta ve a la gente del dueño con «Del dueño del formulario · lectura» (`puedeTocarPersona`, RF-063) y solo candidatos de Instrucción; agrega con el rol que elige el servidor (`rolQueAgrega`);
+    > - el texto superior es «Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura.»; «Se guarda al instante» se retiró (`SelectorPersonal` ya no tiene `guardadoInmediato`: `conGuardarCambios`; `RepartoCarga` ya no tiene el modo «inmediato»; `personalInmediato` salió de toda la cadena);
+    > - la Jornada usa la misma lista compacta, con el horario de cada persona, y monta un solo cajón: el hook se inicia con `iniciar` cuando llega el operativo.
+    >
+    > Mismo ancho, secciones, pie con
     > su estado, confirmación de descarte («¿Descartar cambios?», regla 18), foco y error del servidor
-    > sobre el pie. **Con la ventana o el cuadro cerrados, «Editar» ya no se apaga: abre en SOLO
-    > LECTURA** (sin «Guardar cambios»); «Eliminar» sí se apaga. **Todo cambio espera a «Guardar cambios» (2026-10-24):** el personal del Form 4 (patrulla SIN grupo, un
-    > operativo suelto) ya no se guarda al instante; solo la patrulla CON grupo (Form 5/6, roster) y el aporte
-    > (modo «personal») guardan cada persona en el momento. **Consultar es solo mirar (2026-10-24):** con
-    > «Ver detalle» —o la ventana / el cuadro cerrados— el título es «Detalle del operativo» y el cuerpo va en un
-    > `fieldset disabled`, así que no queda NINGÚN control activo (campos, personal, reparto de carga); editar es
-    > el botón «Editar». Si el operativo tiene transporte
+    > sobre el pie. **Con la ventana o el cuadro cerrados la fila ofrece «Ver»** (el detalle); «Eliminar» se
+    > apaga. Si se cierran con la edición abierta, «Guardar cambios» queda apagado con su motivo. **Todo cambio espera a «Guardar cambios» (2026-10-24):** el personal del Form 4 (patrulla SIN grupo, un
+    > operativo suelto) ya no se guarda al instante; solo la patrulla CON grupo propia (Form 5/6, roster) sigue
+    > en el momento. El aporte (modo «personal») va al borrador desde el 2026-10-28 (la patrulla, 2026-10-29). **Consultar es solo mirar (2026-10-27):** «Ver» y
+    > «Ver detalle» abren `DetalleOperativoLectura` (`DrawerLateral` `md`, modo lectura), NO el formulario de
+    > edición: Personal y horario (nombre, cargo, teléfono, horario y el trámite solo si lo tiene), Lugar,
+    > Control, Transporte (requerido, conductor y placa o «Sin asignar»; «—» con propios medios u otra institución;
+    > estado) y Observaciones (`NotasObservacion` o «Sin observaciones»), en pares rótulo/valor, «—» en lo vacío y el
+    > horario con `horarioLegible` («08H00 a 16H30»). **Ficha (2026-10-28):** cuerpo gris y una tarjeta blanca por
+    > sección con icono (tokens `--app-detalle-*`, prop `claseCuerpo`); arriba, un resumen de tres tarjetas (Horario ·
+    > Lugar · Personal: «N personas», «N códigos de patrulla» o «1 código»); el aviso «Transporte pendiente: la DAF
+    > todavía no asigna conductor ni vehículo.» solo si hace falta vehículo de la DAF y no hay conductor; cada persona
+    > con avatar de iniciales (primer nombre + primer apellido), «☎ teléfono» y el horario a la derecha; «Lugar y
+    > control» en 2×2; el estado junto al título de Transporte y «Sin asignar» en ámbar; el pie «Registrado por
+    > **<nombre>**» con la fecha debajo. **Patrulla:** la página pasa `grupo` (los códigos del mismo
+    > `grupoRegistro` de su lista); el título es «Detalle de patrulla», debajo todos los identificadores con « · »
+    > (nunca el UUID), y el personal de todos los códigos, cada persona con su identificador; pie «Registrado por
+    > <nombre> · <fecha y hora>» (`registradoPor` del servidor). «Editar» aparece solo si la fila lo ofrecería
+    > (propia, ventana y cuadro abiertos) y abre el cajón de edición. `DrawerOperativo` ya no tiene
+    > `soloLectura`. Si el operativo tiene transporte
     > asignado y el borrador cambia un turno o las zonales, avisa «Este cambio puede dejar el
     > transporte pendiente de reasignación por la DAF». Se retiraron `DrawerEdicionOperativo` y los
     > `DrawerLateral` sueltos de Registro. La Jornada del Día no edita el operativo (solo personal,
     > `PanelPersonalJornada`) y queda fuera. Las dos varas `bloqueado` / `bloqueadoParaAdicional`
     > siguen separadas.
+    >
+    > **Una persona y un tipo de personal (2026-10-28, el 8).** Lo deciden dos datos del formulario
+    > (`elegirUnaArea` y `maxPersonas = 1` en catálogos), no su número. `FormOperativo` arma
+    > `tipoUnico` y `SelectorPersonal` (lista compacta) cambia así:
+    > - antes de la lista, «1 · Tipo de personal *» en tarjetas de radio, sin «Todas», con «N disponibles · identificador IG-» (`prefijosPorArea`);
+    > - hasta elegir, solo «Elija el tipo de personal para ver los disponibles»; después, la lista, el buscador y «No disponibles» muestran solo ese tipo;
+    > - sin pestañas ni «Completar con N de menor carga»; el contador dice «1 persona»;
+    > - con alguien elegido, las demás dicen «Reemplazar»: `conPersonaReemplazada` conserva horario, cantidad y quién asignó;
+    > - cambiar el tipo con alguien elegido pide `MensajeModal` «¿Cambiar a <tipo>? Se quitará a <nombre>.» [Cancelar] [Cambiar];
+    > - al editar, el tipo queda fijo (la persona registrada; el identificador ya lleva su prefijo). El borrador con una baja y un alta se guarda con `reemplazarPersonal` (`reemplazoDelBorrador`), y el personal de un lote del 8 (cantidad > 1) sigue bloqueado.
+    >
+    > **Registro por zonas (2026-10-28, el 8).** Lo decide `cantidadPorZona` del catálogo. La columna derecha cambia Zonales, Punto, Instituciones y Tipo de control por **«3 · Zonas»** (`BloqueZonas`, reglas en `utils/registroPorZonas.util.ts`):
+    > - sin persona: «Elija primero el tipo de personal y la persona.»;
+    > - una tarjeta por zona con Zonal, Punto de encuentro, Cantidad (− n +), Instituciones y Tipo de control; en la cabecera, «Zona N», los números de vista previa («IG-030 a IG-042», de `GET /operativos/proximo-identificador`) y quitar la zona;
+    > - al elegir la persona, la Zona 1 toma su zonal del Maestro (y su punto si es el único) con «✓ Su zonal (del Maestro) · principal para transporte». Si no está, la principal es la Zona 1 con «Principal para transporte»;
+    > - «Agregar zona» copia instituciones y tipo de control de la anterior. Una zonal ya usada se ve deshabilitada;
+    > - el resumen dice «Se generarán N identificadores: La Delicia 13 (IG-030 a IG-042) · Calderón 1 (IG-043).». Debajo va «Transporte requerido · común a todo el operativo» con «La DAF lo ve como un solo operativo…», y después las observaciones;
+    > - el pie dice «Listo para registrar · 1 persona · <transporte> · N zonas · M identificadores» o lo que falta («Zona 2: tipo de control»). Registrar queda apagado mientras falte algo;
+    > - registra con `OperativoService.registrarPorZonas`. La edición (P-01 y P-02) carga las zonas del registro (`zonasDeLosOperativos`, con `grupo` en `DrawerOperativo`) y guarda el registro completo con `editarPorZonas`.
+    >
+    > En los listados el registro es un bloque por persona con una línea por zona, la principal primero (`ordenarPorPersonaYZona`, `rangoIdentificadores.util.ts`). En «Planificar el día» es una sola solicitud con el rango de identificadores y «También atiende».
 15. **En P-01 «Editar» un operativo propio abre el CAJÓN LATERAL (como P-02), y la tabla trae la
     jornada entera.** Añadida el 2026-09-01 por la tarde; **cambiada el 2026-10-01**: hasta entonces
     «Editar» cargaba el operativo en el formulario de arriba (modo corrección inline). Ahora abre el
@@ -705,7 +763,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
     | Regla | Qué significa |
     |---|---|
-    | **«Editar» un operativo propio abre el cajón lateral, no el formulario de arriba** | `DrawerOperativo` (modo «editar», que monta `PanelEdicionOperativo`) con `personalInmediato={false}`: el personal (alta/baja/turno) se acumula en `enEdicion` y se aplica al «Guardar cambios», en orden bajas→altas→turnos y luego los generales (`editar`). Un fallo por persona (descanso/cruce) detiene el guardado, lo avisa y NO toca los generales; lo ya aplicado queda guardado y el cajón sigue abierto. Es el mismo modelo que Mis operativos (P-02). **El APORTE** (operativo ajeno, DMIT) sigue en su cajón de solo-personal al instante, y la **PATRULLA** propia se corrige **inline** con el roster (su personal al instante): ninguno de los dos es diferido |
+    | **«Editar» un operativo propio abre el cajón lateral, no el formulario de arriba** | `DrawerOperativo` (modo «editar», que monta `PanelEdicionOperativo`) con `personalInmediato={false}`: el personal (alta/baja/turno) se acumula en `enEdicion` y se aplica al «Guardar cambios», en orden bajas→altas→turnos y luego los generales (`editar`). Un fallo por persona (descanso/cruce) detiene el guardado, lo avisa y NO toca los generales; lo ya aplicado queda guardado y el cajón sigue abierto. Es el mismo modelo que Mis operativos (P-02). **El APORTE** (operativo ajeno, DMIT) va en `CajonAportePersonal`, con su propio borrador y «Guardar cambios» (simple desde el 2026-10-28, patrulla desde el 2026-10-29), y la **PATRULLA** propia se corrige **inline** con el roster (su personal al instante) |
     | **El formulario de arriba es siempre el del alta** | Ya no cambia de modo al editar: sus propiedades se derivan de `editandoPatrulla` (la única edición que sigue inline), no de `enEdicion`. El personal del formulario sale siempre de `personalAgregado` (la captura en memoria); la edición propia tiene su propio personal en el cajón |
     | **Entrar a corregir no pierde la captura** | «LO CAPTURADO NUNCA SE PIERDE» de la cabecera del archivo. El borrador del alta se aparta al abrir la corrección —leyendo `refFormik`— y vuelve al cancelar **y** al guardar, por `enableReinitialize`; el formulario de arriba, al quedarse en alta, lo muestra de vuelta |
     | **`resetForm()` a secas está prohibido en esta pantalla** | Repone `initialValues`, que mientras hay borrador **es el borrador**: al registrar, el formulario se habría rellenado solo con lo que se acababa de enviar. Se le dice a qué se vuelve |
@@ -854,7 +912,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Cabecera** | **Azul corporativo** (`app-cajon-barra`, `--app-cajon-barra` = `--color-secondary`, igual en los dos temas): `titulo` (20 px, blanco) + `subtitulo` (13 px, claro suave; admite un nodo: identificador en mono, cuadro de color) + aspa `fantasma` de 36 px. **Sin versalita**: el contexto va en el subtítulo. Una `Insignia` del subtítulo se pinta translúcida sola (`BarraOscuraContexto`). `ayuda` opcional al principio del cuerpo |
     | **Cuerpo** | Secciones con `SeccionDrawer` (tarjeta, título de 14 px legible, **sin número**) y campos con `CampoDrawer` (etiqueta, `*` roja, ayuda, error con `aria-describedby`) |
     | **Pie** | **Azul, como la cabecera.** Lo arma el cajón, nunca a mano: [`extraPie` · estado] ··· [`accionesPie`] [Cancelar `secundario lg`, blanco] [`textoGuardar` `primario lg`, borde blanco], con `onGuardar` o `formId`. El estado sale de **`estadoPieDrawer`** (`utils/estadoPieDrawer.util.ts`), igual en todos: edición sin cambios «Sin cambios pendientes» (y Guardar apagado «Sin cambios», `motivoSinCambios`) · edición con cambios «Cambios sin guardar» (ámbar, tono `cambios`) · alta con faltantes «N campos por completar» (claro suave, nunca naranja) · tras intentar «Falta: …» (rojo claro, icono; el foco va al primer campo inválido y su borde se pone rojo) · alta completa «Listo para guardar» (verde claro, check) · «Guardando…». Se admite contexto propio delante («1 efectivo · Sin cambios pendientes»). `motivoGuardar` apaga de verdad; `guardarPendiente` se ve apagado pero valida al pulsar. Apagado sobre el azul: colores fijos sin opacidad (`--app-cajon-deshabilitado-*`) y el motivo en el `title` |
-    | **Lectura** | `modo="lectura"`: [Cerrar] y, con `onAccionLectura`, [Listo]. Para consultas y para lo que se guarda al instante (ausencias, personal de la Jornada) |
+    | **Lectura** | `modo="lectura"`: [Cerrar] y, con `onAccionLectura`, [Listo]. Para consultas y para lo que se guarda al instante (ausencias). El personal de la Jornada lleva [Cancelar] [Guardar cambios] desde el 2026-10-28 |
     | **Descarte** | Con `sucio`, el aspa, Escape, el velo y Cancelar preguntan «¿Descartar cambios?» [Seguir editando] / [Descartar] (rojo relleno). Mientras `guardando`, nada cierra y el cuerpo va `inert` |
     | **Al guardar** | El cajón se cierra, aviso breve (`toast.exito`, `utils/mensaje.ts`) y la fila resaltada. Con «Agregar otro después» (`extraPie`), el formulario se limpia, el cajón sigue abierto y sale el aviso igual. `ModalExito` se retiró |
     | **Instantánea** | La estructura de cada cajón (ancho, cabecera, secciones, campos, pie) está fijada con `pruebas/resumenCajon.ts` en `common/cajonesSnapshots.spec.tsx` (los de una pantalla, en la prueba de su pantalla). Un cambio de forma se mira y se acepta con `-u`, no a ciegas |
