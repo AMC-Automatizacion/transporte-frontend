@@ -62,7 +62,11 @@ import {
 } from "../utils/valoresOperativo.util.ts";
 import { colorEstado } from "../config/env.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
-import type { Matriz, OrdenServicio } from "../interfaces/Documento.ts";
+import type {
+  Matriz,
+  OrdenServicio,
+  SinFormatoOrden,
+} from "../interfaces/Documento.ts";
 import { DocumentoService } from "../services/documento.service.ts";
 import { avisoDeFallo, presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { turnoDePrimera } from "../utils/personal.util.ts";
@@ -74,6 +78,7 @@ import {
   contarEstados,
   partesResumenCabecera,
   resumenEstado,
+  textoSinFormato,
   type OperativoEmisible,
 } from "../utils/ordenes.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
@@ -129,7 +134,7 @@ const OrdenesServicioPage = () => {
    * ¿A la plantilla PROPIA le faltan datos generales? (punto 5). `null` mientras no se sabe o si
    * falló la consulta: el aviso es una ayuda, no bloquea la página.
    */
-  const [plantillaIncompleta, setPlantillaIncompleta] = useState<boolean | null>(
+  const [formatosIncompletos, setFormatosIncompletos] = useState<string[] | null>(
     null,
   );
 
@@ -278,29 +283,36 @@ const OrdenesServicioPage = () => {
     // `recargaOrdenes` re-pide la lista al volver del editor de plantilla (H35).
   }, [operativos, recargaOrdenes]);
 
-  // La plantilla PROPIA del Director en sesión (la crea el servidor desde la base si no existe): si le
-  // faltan datos generales, la página lo avisa con un acceso directo al editor. Un fallo aquí no
-  // bloquea nada: simplemente no se muestra el aviso.
+  // LOS TRES FORMATOS (2026-10-27): si a alguno le faltan datos generales —o aún no se guardó—, la
+  // página lo avisa nombrándolo, con un acceso directo al editor. Un fallo aquí no bloquea nada:
+  // simplemente no se muestra el aviso.
   useEffect(() => {
     let vigente = true;
-    DocumentoService.obtenerPlantilla()
-      .then((plantilla) => {
+    DocumentoService.listarPlantillas()
+      .then((formatos) => {
         if (!vigente) return;
-        const dg = plantilla.datosGenerales;
-        setPlantillaIncompleta(
-          [
-            dg.direccionResponsable,
-            dg.numeroMemorando,
-            dg.fechaMemorando,
-            dg.designado,
-            dg.firmante,
-            dg.firmanteCargo,
-            dg.firmanteDependencia,
-          ].some((valor) => (valor ?? "").trim() === ""),
+        setFormatosIncompletos(
+          formatos
+            .filter((formato) => {
+              const dg = formato.datosGenerales;
+              return (
+                !formato.configurado ||
+                [
+                  dg.direccionResponsable,
+                  dg.numeroMemorando,
+                  dg.fechaMemorando,
+                  dg.designado,
+                  dg.firmante,
+                  dg.firmanteCargo,
+                  dg.firmanteDependencia,
+                ].some((valor) => (valor ?? "").trim() === "")
+              );
+            })
+            .map((formato) => formato.nombre),
         );
       })
       .catch(() => {
-        if (vigente) setPlantillaIncompleta(null);
+        if (vigente) setFormatosIncompletos(null);
       });
     return () => {
       vigente = false;
@@ -566,7 +578,8 @@ const OrdenesServicioPage = () => {
     setEmitiendo(true);
 
     try {
-      const nuevas = await DocumentoService.emitirOrdenes(seleccionado.id);
+      const { ordenes: nuevas, sinFormato } =
+        await DocumentoService.emitirOrdenes(seleccionado.id);
       setEmitidas(nuevas);
       setOrdenesPorOperativo((previo) => ({
         ...previo,
@@ -578,20 +591,28 @@ const OrdenesServicioPage = () => {
       const borradores = nuevas.filter(
         (orden) => orden.faltantes.length > 0,
       ).length;
-      // Un HITO (M7): modal de éxito.
-      void mensaje.exito({
-        titulo: `${nuevas.length === 1 ? "Orden emitida" : "Órdenes emitidas"} para ${seleccionado.identificador}`,
-        mensaje: `Se ${nuevas.length === 1 ? "emitió" : "emitieron"} ${nuevas.length} ${
-          nuevas.length === 1 ? "orden" : "órdenes"
-        }, una por funcionario.${
-          borradores > 0
-            ? ` ${borradores} ${
-                borradores === 1 ? "quedó" : "quedaron"
-              } en borrador por datos faltantes.`
-            : ""
-        }`,
-        textoPrincipal: "Aceptar",
-      });
+      // Un HITO (M7): modal de éxito; con alguien sin formato (2026-10-27), advertencia con el aviso.
+      const resumen = `Se ${nuevas.length === 1 ? "emitió" : "emitieron"} ${nuevas.length} ${
+        nuevas.length === 1 ? "orden" : "órdenes"
+      }, una por funcionario.${
+        borradores > 0
+          ? ` ${borradores} ${
+              borradores === 1 ? "quedó" : "quedaron"
+            } en borrador por datos faltantes.`
+          : ""
+      }`;
+      if (sinFormato.length > 0) {
+        void mensaje.advertencia({
+          titulo: `Órdenes de ${seleccionado.identificador} con avisos`,
+          mensaje: `${resumen} ${textoSinFormato(sinFormato)}`,
+        });
+      } else {
+        void mensaje.exito({
+          titulo: `${nuevas.length === 1 ? "Orden emitida" : "Órdenes emitidas"} para ${seleccionado.identificador}`,
+          mensaje: resumen,
+          textoPrincipal: "Aceptar",
+        });
+      }
       // Si falla, lanza: el error queda en el modal de la confirmación.
     } finally {
       setEmitiendo(false);
@@ -616,10 +637,13 @@ const OrdenesServicioPage = () => {
     let borradoresTotales = 0;
     const noGeneradas: OperativoEmisible[] = [];
     const nuevasPorOperativo: Record<number, OrdenServicio[]> = {};
+    const sinFormatoTotales: SinFormatoOrden[] = [];
 
     for (const operativo of pendientes) {
       try {
-        const nuevas = await DocumentoService.emitirOrdenes(operativo.id);
+        const { ordenes: nuevas, sinFormato } =
+          await DocumentoService.emitirOrdenes(operativo.id);
+        sinFormatoTotales.push(...sinFormato);
         operativosOk += 1;
         ordenesTotales += nuevas.length;
         borradoresTotales += nuevas.filter(
@@ -643,7 +667,17 @@ const OrdenesServicioPage = () => {
       setEmitidas(nuevasPorOperativo[seleccionado.id]);
     }
 
-    if (noGeneradas.length === 0) {
+    if (noGeneradas.length === 0 && sinFormatoTotales.length > 0) {
+      // Alguien quedó sin orden por falta de formato (2026-10-27): advertencia con el aviso.
+      void mensaje.advertencia({
+        titulo: "Órdenes emitidas con avisos",
+        mensaje: `Se emitieron ${ordenesTotales} ${
+          ordenesTotales === 1 ? "orden" : "órdenes"
+        } de ${operativosOk} ${
+          operativosOk === 1 ? "operativo" : "operativos"
+        }. ${textoSinFormato(sinFormatoTotales)}`,
+      });
+    } else if (noGeneradas.length === 0) {
       // Un HITO (M7): modal de éxito.
       void mensaje.exito({
         titulo: "Órdenes emitidas",
@@ -676,7 +710,8 @@ const OrdenesServicioPage = () => {
       setReintentandoId(operativo.id);
 
       try {
-        const nuevas = await DocumentoService.emitirOrdenes(operativo.id);
+        const { ordenes: nuevas, sinFormato } =
+          await DocumentoService.emitirOrdenes(operativo.id);
         setFallidas((actuales) =>
           actuales.filter((otro) => otro.id !== operativo.id),
         );
@@ -687,9 +722,15 @@ const OrdenesServicioPage = () => {
         // Si es el que está abierto en la vista previa, se refleja lo recién emitido.
         if (seleccionado?.id === operativo.id) setEmitidas(nuevas);
         setResaltadoId(operativo.id);
-        toast.exito(
-          `Se emitió la orden de ${operativo.identificador}, una por funcionario.`,
-        );
+        if (sinFormato.length > 0) {
+          toast.advertencia(`Órdenes de ${operativo.identificador} con avisos`, {
+            texto: textoSinFormato(sinFormato),
+          });
+        } else {
+          toast.exito(
+            `Se emitió la orden de ${operativo.identificador}, una por funcionario.`,
+          );
+        }
       } catch (fallo: unknown) {
         void mensaje.errorDe(fallo, {
           titulo: `No se pudo emitir ${operativo.identificador}`,
@@ -786,8 +827,8 @@ const OrdenesServicioPage = () => {
         }
       />
 
-      {/* Punto 5: la plantilla propia tiene datos generales vacíos → no se puede emitir en firme. */}
-      {plantillaIncompleta === true && (
+      {/* Un formato con datos generales vacíos → sus órdenes no se pueden emitir en firme. */}
+      {formatosIncompletos !== null && formatosIncompletos.length > 0 && (
         <AvisoEnLinea
           variante="advertencia"
           accion={
@@ -796,7 +837,9 @@ const OrdenesServicioPage = () => {
             </Boton>
           }
         >
-          Completa los datos de tu plantilla para emitir órdenes.
+          {formatosIncompletos.length === 1
+            ? `Complete los datos del formato ${formatosIncompletos[0]} para emitir sus órdenes.`
+            : `Complete los datos de los formatos ${formatosIncompletos.join(", ")} para emitir sus órdenes.`}
         </AvisoEnLinea>
       )}
 

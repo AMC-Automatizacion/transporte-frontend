@@ -13,6 +13,7 @@
  */
 
 import type { NombreIcono } from "../components/common/Iconos.tsx";
+import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
 
 export type NavigationItem = {
   id: string;
@@ -91,7 +92,7 @@ export const shellNavigationItems: NavigationItem[] = [
         path: "cuadro/ordenes",
         icon: "ordenes",
         requiredPermissions: ["ordenes:gestionar"],
-        requiredRoles: ["DIRECTOR"],
+        requiredRoles: [...ROLES_QUE_EMITEN_ORDENES],
       },
     ],
   },

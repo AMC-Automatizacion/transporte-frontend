@@ -33,6 +33,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router-dom";
 
 import InicioSegunRol from "../components/common/InicioSegunRol.tsx";
+import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
 import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
@@ -245,7 +246,7 @@ export type Ruta = (typeof pantallas)[number]["path"];
  * (`requiredRoles`) y `InicioSegunRol` lo respeta.
  */
 export const ROLES_REQUERIDOS: Partial<Record<Ruta, readonly string[]>> = {
-  "cuadro/ordenes": ["DIRECTOR"],
+  "cuadro/ordenes": ROLES_QUE_EMITEN_ORDENES,
 };
 
 const CONSTRUIDAS: Record<Ruta, ReactNode> = {
