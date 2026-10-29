@@ -398,3 +398,36 @@
   --app-nota-informativa-filete: #94a3b8;
   --app-fila-destello: color-mix(in srgb, #e5b93a 45%, var(--color-base-100));
 }
+
+/*
+  FICHA DE SOLO LECTURA DEL OPERATIVO. Añadidos el 2026-10-28 (`DetalleOperativoLectura`).
+
+  El cuerpo del cajón es gris claro y cada sección, una tarjeta blanca con borde suave y título
+  azul de marca. «Sin asignar» (conductor y placa) va en ámbar oscuro. Los valores claros son los
+  que fijó el negocio; en oscuro el fondo baja bajo `base-100` para que la tarjeta se distinga.
+
+    token                  claro      oscuro                                uso
+    detalle-fondo          #f5f7fb    negro 25 % + base-100                  cuerpo del cajón
+    detalle-tarjeta        #ffffff    base-100                               cada sección
+    detalle-borde          #e6e9f0    base-content 14 % + base-100           borde de la tarjeta
+    detalle-titulo         #1e2e78    #a5b8ff                                título de la sección
+    detalle-pendiente      #b45309    #fdba8c                                «Sin asignar»
+
+  CONTRASTE (WCAG 2.x, texto): título 11,9 : 1 sobre blanco; «Sin asignar» 5,0 : 1 sobre blanco.
+*/
+:root,
+[data-theme="light"] {
+  --app-detalle-fondo: #f5f7fb;
+  --app-detalle-tarjeta: #ffffff;
+  --app-detalle-borde: #e6e9f0;
+  --app-detalle-titulo: #1e2e78;
+  --app-detalle-pendiente: #b45309;
+}
+
+[data-theme="dark"] {
+  --app-detalle-fondo: color-mix(in srgb, black 25%, var(--color-base-100));
+  --app-detalle-tarjeta: var(--color-base-100);
+  --app-detalle-borde: color-mix(in srgb, var(--color-base-content) 14%, var(--color-base-100));
+  --app-detalle-titulo: #a5b8ff;
+  --app-detalle-pendiente: #fdba8c;
+}
