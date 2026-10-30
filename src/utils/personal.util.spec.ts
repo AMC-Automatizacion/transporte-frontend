@@ -14,7 +14,16 @@
 
 import { describe, expect, it } from "vitest";
 
-import { compararPorCarga, conPersonaReemplazada } from "./personal.util";
+import {
+  avisoCargaAlta,
+  compararPorCarga,
+  conPersonaReemplazada,
+  conteoSemaforo,
+  nivelDeCargaPersonal,
+  pideConfirmarCarga,
+  sugerenciasDeMenorCarga,
+  textoModalCargaAlta,
+} from "./personal.util";
 import type { PersonaElegible } from "../interfaces/Personal";
 
 /** Construye un candidato con lo justo para el comparador; el resto no influye en el orden. */
@@ -36,54 +45,74 @@ const persona = (
 const ordenar = (lista: PersonaElegible[]): number[] =>
   [...lista].sort(compararPorCarga).map((p) => p.id);
 
-describe("compararPorCarga · orden del selector por carga", () => {
-  it("ordena de menor a mayor carga: baja (VERDE) → media (AMBAR) → alta (ROJO)", () => {
+describe("compararPorCarga · orden del selector por carga (por operativos, 2026-10-30)", () => {
+  it("ordena por nivel de carga: baja (VERDE) → media (AMBAR) → alta (ROJO)", () => {
     const lista = [
-      persona(1, { nivelFatiga: "ROJO" }),
-      persona(2, { nivelFatiga: "VERDE" }),
-      persona(3, { nivelFatiga: "AMBAR" }),
+      persona(1, { nivelCarga: "ROJO" }),
+      persona(2, { nivelCarga: "VERDE" }),
+      persona(3, { nivelCarga: "AMBAR" }),
     ];
 
     expect(ordenar(lista)).toEqual([2, 3, 1]);
   });
 
+  it("el nivel es el de OPERATIVOS, no la fatiga por horas", () => {
+    const lista = [
+      persona(1, { nivelCarga: "AMBAR", nivelFatiga: "VERDE" }),
+      persona(2, { nivelCarga: "VERDE", nivelFatiga: "ROJO" }),
+    ];
+
+    expect(ordenar(lista)).toEqual([2, 1]);
+  });
+
   it("pone a los elegibles primero, aunque el no elegible tenga menos carga", () => {
     const lista = [
-      persona(1, { elegible: false, motivo: "ausente", nivelFatiga: "VERDE" }),
-      persona(2, { elegible: true, nivelFatiga: "ROJO" }),
+      persona(1, { elegible: false, motivo: "ausente", nivelCarga: "VERDE" }),
+      persona(2, { elegible: true, nivelCarga: "ROJO" }),
     ];
 
     // El de carga alta pero asignable encabeza; el de carga baja no convocable queda detrás.
     expect(ordenar(lista)).toEqual([2, 1]);
   });
 
-  it("a igualdad de nivel, el índice afina: menor carga arriba", () => {
+  it("a igual nivel: menos operativos arriba; a igual operativos, menor índice; al final, el apellido", () => {
     const lista = [
-      persona(1, { nivelFatiga: "AMBAR", indiceCarga: 8 }),
-      persona(2, { nivelFatiga: "AMBAR", indiceCarga: 6 }),
+      persona(1, { nivelCarga: "ROJO", operativosAsignados: 4, indiceCarga: 33 }),
+      persona(2, { nivelCarga: "ROJO", operativosAsignados: 3, indiceCarga: 25.5 }),
+      persona(3, { nivelCarga: "ROJO", operativosAsignados: 3, indiceCarga: 25 }),
+      persona(4, { nivelCarga: "AMBAR", operativosAsignados: 2, indiceCarga: 17 }),
+      persona(5, { nivelCarga: "AMBAR", operativosAsignados: 2, indiceCarga: 16.5 }),
+      persona(6, { nivelCarga: "AMBAR", operativosAsignados: 2, indiceCarga: 16.5 }),
     ];
 
-    expect(ordenar(lista)).toEqual([2, 1]);
+    // 5 y 6 empatan en todo menos el apellido: APELLIDO5 antes que APELLIDO6.
+    expect(ordenar(lista)).toEqual([5, 6, 4, 3, 2, 1]);
   });
 
   it("quien no trae carga calculada va al final", () => {
     const lista = [
       persona(1, {}),
-      persona(2, { nivelFatiga: "ROJO" }),
-      persona(3, { nivelFatiga: "VERDE" }),
+      persona(2, { nivelCarga: "ROJO" }),
+      persona(3, { nivelCarga: "VERDE" }),
     ];
 
     expect(ordenar(lista)).toEqual([3, 2, 1]);
   });
+});
 
-  it("es estable: a igualdad de carga conserva el orden que ya traía", () => {
-    const lista = [
-      persona(10, { nivelFatiga: "VERDE" }),
-      persona(20, { nivelFatiga: "VERDE" }),
-      persona(30, { nivelFatiga: "VERDE" }),
-    ];
+describe("conteoSemaforo (2026-10-30)", () => {
+  const lista = [
+    persona(1, { nivelCarga: "AMBAR", nivelFatiga: "ROJO" }),
+    persona(2, { nivelCarga: "AMBAR", nivelFatiga: "ROJO" }),
+    persona(3, { nivelCarga: "ROJO", nivelFatiga: "ROJO" }),
+  ];
 
-    expect(ordenar(lista)).toEqual([10, 20, 30]);
+  it("el personal cuenta por operativos (nivelCarga)", () => {
+    expect(conteoSemaforo(lista, nivelDeCargaPersonal)).toEqual({ baja: 0, media: 2, alta: 1 });
+  });
+
+  it("sin indicar, cuenta la fatiga (lo que usa la DAF)", () => {
+    expect(conteoSemaforo(lista)).toEqual({ baja: 0, media: 0, alta: 3 });
   });
 });
 
@@ -123,5 +152,89 @@ describe("«Reemplazar» del formulario de una sola persona (2026-10-28)", () =>
         tramiteCodigo: null,
       }),
     ]);
+  });
+});
+
+describe("avisoCargaAlta (2026-10-30)", () => {
+  it("sin nadie en «Carga Alta» no avisa", () => {
+    expect(
+      avisoCargaAlta([
+        { nombre: "PEREZ JUAN", nivelFatiga: "AMBAR", operativosAsignados: 3 },
+        { nombre: "SIN CARGA" },
+      ]),
+    ).toBeNull();
+  });
+
+  it("una persona en «Carga Alta»: su nombre y sus operativos, en singular cuando es uno", () => {
+    expect(
+      avisoCargaAlta([{ nombre: "PEREZ JUAN", nivelFatiga: "ROJO", operativosAsignados: 1 }]),
+    ).toEqual({
+      titulo: "Carga alta de operativos",
+      texto:
+        "PEREZ JUAN tiene una carga alta de operativos (1 operativo esta semana). Considere repartir con quien tenga menos carga.",
+    });
+  });
+
+  it("varias a la vez dan UN solo aviso con los nombres de las que están en carga alta", () => {
+    expect(
+      avisoCargaAlta([
+        { nombre: "A", nivelFatiga: "ROJO" },
+        { nombre: "B", nivelFatiga: "VERDE" },
+        { nombre: "C", nivelFatiga: "ROJO" },
+      ])?.texto,
+    ).toBe(
+      "2 de los seleccionados tienen una carga alta de operativos: A, C. Considere repartir con quien tenga menos carga.",
+    );
+  });
+});
+
+describe("pideConfirmarCarga (2026-10-30)", () => {
+  it("solo con Carga Alta por operativos, no por la fatiga de horas", () => {
+    expect(pideConfirmarCarga(persona(1, { nivelCarga: "ROJO" }))).toBe(true);
+    expect(pideConfirmarCarga(persona(1, { nivelCarga: "AMBAR", nivelFatiga: "ROJO" }))).toBe(false);
+  });
+});
+
+describe("sugerenciasDeMenorCarga (2026-10-30)", () => {
+  const velasquez = persona(1, { nivelCarga: "ROJO", operativosAsignados: 3 });
+
+  it("hasta tres, del mismo tipo, con menos operativos y que no estén en Alta, en el orden del selector", () => {
+    const lista = [
+      velasquez,
+      persona(2, { nivelCarga: "AMBAR", operativosAsignados: 2, indiceCarga: 17 }),
+      persona(3, { nivelCarga: "AMBAR", operativosAsignados: 2, indiceCarga: 16.5 }),
+      persona(4, { nivelCarga: "VERDE", operativosAsignados: 1, indiceCarga: 8.5 }),
+      persona(5, { nivelCarga: "VERDE", operativosAsignados: 0 }),
+    ];
+
+    expect(sugerenciasDeMenorCarga(velasquez, lista, []).map((p) => p.id)).toEqual([5, 4, 3]);
+  });
+
+  it("no propone a quien ya está agregada, no es elegible, es de otro tipo, está en Alta o no tiene menos operativos", () => {
+    const lista = [
+      velasquez,
+      persona(2, { nivelCarga: "VERDE", operativosAsignados: 0 }),
+      persona(3, { nivelCarga: "VERDE", operativosAsignados: 0, elegible: false }),
+      persona(4, { nivelCarga: "VERDE", operativosAsignados: 0, area: "TECNICO" }),
+      persona(5, { nivelCarga: "ROJO", operativosAsignados: 2 }),
+      persona(6, { nivelCarga: "ROJO", operativosAsignados: 3 }),
+    ];
+
+    expect(sugerenciasDeMenorCarga(velasquez, lista, [2])).toEqual([]);
+  });
+});
+
+describe("textoModalCargaAlta (2026-10-30)", () => {
+  it("título y mensaje con los operativos de la semana", () => {
+    expect(textoModalCargaAlta(persona(1, { operativosAsignados: 3 }))).toEqual({
+      titulo: "APELLIDO1 Nombre1 tiene carga alta",
+      mensaje: "Ya tiene 3 operativos esta semana. Considere repartir con quien tenga menos carga.",
+    });
+  });
+
+  it("sin el conteo del servidor no inventa números", () => {
+    expect(textoModalCargaAlta(persona(1)).mensaje).toBe(
+      "Ya tiene una carga alta esta semana. Considere repartir con quien tenga menos carga.",
+    );
   });
 });

@@ -190,7 +190,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       abierto
       ancho="lg"
       modo="form"
-      titulo={borrador.esPatrulla ? "Personal de patrulla" : `Personal de ${fila.identificador}`}
+      titulo={borrador.esPatrulla ? "Personal del operativo" : `Personal de ${fila.identificador}`}
       // La patrulla se nombra por sus códigos, no por su `grupoRegistro`.
       subtitulo={`${
         borrador.identificadores.length > 0 ? `${borrador.identificadores.join(" · ")} · ` : ""

@@ -39,6 +39,7 @@ const crear = (n: number, desde = 1): PersonaElegible[] =>
       motivo: null,
       indiceCarga: id,
       nivelFatiga: "VERDE",
+      nivelCarga: "VERDE",
       operativosAsignados: id,
     };
   });
@@ -120,9 +121,9 @@ describe("Personal y horario · disponibles", () => {
     expect(screen.queryByText(/Mostrando/)).toBeNull();
   });
 
-  it("ordena a los sugeridos primero y luego de menor a mayor carga", () => {
+  it("ordena por operativos de la semana: quien menos tiene (el sugerido) va primero (2026-10-30)", () => {
     const candidatos = crear(4).map((persona) =>
-      persona.id === 4 ? { ...persona, sugerido: true } : persona,
+      persona.id === 4 ? { ...persona, operativosAsignados: 0, sugerido: true } : persona,
     );
     pintar({ candidatos });
 

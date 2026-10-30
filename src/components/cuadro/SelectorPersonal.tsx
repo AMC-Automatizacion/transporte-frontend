@@ -85,8 +85,14 @@ import {
   cruzaMedianoche,
 } from "../../utils/horario.util.ts";
 import {
+  nivelDeCargaPersonal,
+  operativosDeLaSemana,
+  pideConfirmarCarga,
+  sugerenciasDeMenorCarga,
+  textoModalCargaAlta,
   compararPorCarga,
   conteoSemaforo as contarSemaforo,
+  filaDePersona,
   cuantosCompletar,
   hayCargaCalculada,
   NOMBRE_AREA,
@@ -302,6 +308,11 @@ type SelectorPersonalProps = {
    */
   detalleDePersona?: (persona: PersonaAgregada) => ReactNode;
   /**
+   * Una acción propia junto a cada persona de la lista compacta (2026-10-31: «Cambiar por…» de la
+   * patrulla, que conserva el código). Solo para quien se puede tocar (`editable`).
+   */
+  accionDePersona?: (persona: PersonaAgregada) => ReactNode;
+  /**
    * UNA PERSONA Y UN TIPO DE PERSONAL (2026-10-28): formularios con `elegirUnaArea` y
    * `maxPersonas = 1` (hoy el 8). Antes de la lista va «Tipo de personal», obligatorio y sin «Todas»;
    * la lista, el buscador y «No disponibles» muestran solo ese tipo; con una persona elegida, las
@@ -365,6 +376,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   rotulosNuevos,
   rotuloLectura,
   detalleDePersona,
+  accionDePersona,
   tipoUnico,
   onReemplazar,
 }) => {
@@ -448,7 +460,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * (2026-10-05) son los MISMOS datos que pinta el reparto, contados por nivel.
    */
   const hayCarga = useMemo(() => hayCargaCalculada(candidatos), [candidatos]);
-  const conteoSemaforo = useMemo(() => contarSemaforo(candidatos), [candidatos]);
+  const conteoSemaforo = useMemo(
+    () => contarSemaforo(candidatos, nivelDeCargaPersonal),
+    [candidatos],
+  );
 
   // ── Reparto de carga (2026-10-01) ────────────────────────────────────────────────
   // El modo solo cambia los TEXTOS del reparto; las acciones reusan onAgregar/onRetirar del selector.
@@ -461,10 +476,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const cuotaReparto = candidatos.find(
     (persona) => persona.cuotaJusta !== undefined,
   )?.cuotaJusta;
+  const filasReparto = useMemo(() => candidatos.map(filaDePersona), [candidatos]);
+
+
   // `RepartoCarga` agrega por id; el selector espera la persona completa.
   const agregarDesdeReparto = (id: number) => {
     const persona = candidatos.find((candidato) => candidato.id === id);
-    if (persona) onAgregar(persona);
+    if (persona) agregarUna(persona);
   };
   const cerrarReparto = () => setVerReparto(false);
   const volverDelReparto = () => {
@@ -532,7 +550,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const saliente = tipoUnico ? agregadas[0] : undefined;
 
   /** «+ Agregar» o, con alguien elegido en el modo de un solo tipo, «Reemplazar». */
-  const elegir = (persona: PersonaElegible) => {
+  const aplicarEleccion = (persona: PersonaElegible) => {
     if (!saliente) {
       onAgregar(persona);
       return;
@@ -544,6 +562,104 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     onRetirar(saliente.funcionarioId);
     onAgregar(persona);
   };
+
+  /**
+   * CARGA ALTA ANTES DE AGREGAR (2026-10-30; reemplaza al aviso breve, que tapaba el pie del alta).
+   * «+ Agregar» o «Reemplazar» sobre alguien con «Carga Alta» NO agrega todavía: deja la elección
+   * pendiente y abre un `MensajeModal` advertencia: hasta tres personas con menos operativos, cada
+   * una con su etiqueta y [Elegir], y abajo [Agregar igual] y «Cancelar». Es solo un aviso: «Agregar
+   * igual» siempre está y ninguna regla de elegibilidad cambia. «Completar con N de menor carga» y
+   * «Asignar visibles» no pasan por aquí. «Carga Alta» es por OPERATIVOS (`nivelCarga`, 2026-10-30).
+   *
+   * `via` recuerda qué botón se pulsó: «elegir» respeta el reemplazo del modo de un solo tipo;
+   * «agregar» suma sin más, como el «+ Agregar» de siempre.
+   */
+  const [pendienteCarga, setPendienteCarga] = useState<{
+    persona: PersonaElegible;
+    via: "agregar" | "elegir";
+  } | null>(null);
+  const aplicar = (persona: PersonaElegible, via: "agregar" | "elegir") => {
+    if (via === "elegir") aplicarEleccion(persona);
+    else onAgregar(persona);
+  };
+  const conAvisoDeCarga = (persona: PersonaElegible, via: "agregar" | "elegir") => {
+    if (pideConfirmarCarga(persona)) setPendienteCarga({ persona, via });
+    else aplicar(persona, via);
+  };
+  const agregarUna = (persona: PersonaElegible) => conAvisoDeCarga(persona, "agregar");
+  const sugeridasCarga = pendienteCarga
+    ? sugerenciasDeMenorCarga(pendienteCarga.persona, candidatos, idsAgregados)
+    : [];
+  const textosCarga = pendienteCarga
+    ? textoModalCargaAlta(pendienteCarga.persona)
+    : null;
+  /** Resuelve el modal: agrega a quien se indique (o a nadie, con `null`) y lo cierra. */
+  const resolverCarga = (persona: PersonaElegible | null) => {
+    if (pendienteCarga && persona) aplicar(persona, pendienteCarga.via);
+    setPendienteCarga(null);
+  };
+  const modalCarga = pendienteCarga && textosCarga && (
+    <MensajeModal
+      variante="advertencia"
+      titulo={textosCarga.titulo}
+      mensaje={textosCarga.mensaje}
+      onSecundario={() => resolverCarga(null)}
+      pie={
+        <>
+          <Boton
+            variante="secundario"
+            tamano="lg"
+            className="w-full"
+            onClick={() => resolverCarga(pendienteCarga.persona)}
+          >
+            Agregar igual
+          </Boton>
+          <Boton variante="enlace" tamano="sm" onClick={() => resolverCarga(null)}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      {sugeridasCarga.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-app-label">Con menos carga:</p>
+          <ul
+            aria-label="Con menos carga"
+            className="flex flex-col divide-y divide-base-200 rounded-box border border-base-300"
+          >
+            {sugeridasCarga.map((sugerida) => {
+              const nombre = nombreDePersona(sugerida);
+              return (
+                <li
+                  key={sugerida.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-app-strong" title={nombre}>
+                      {nombre}
+                    </p>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-app-muted">
+                      {sugerida.nivelCarga && <EtiquetaCarga nivel={sugerida.nivelCarga} />}
+                      {operativosDeLaSemana(sugerida.operativosAsignados, true)}
+                    </span>
+                  </div>
+                  <Boton
+                    variante="acento"
+                    tamano="sm"
+                    aria-label={`Elegir a ${nombre}`}
+                    onClick={() => resolverCarga(sugerida)}
+                  >
+                    Elegir
+                  </Boton>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </MensajeModal>
+  );
+  const elegir = (persona: PersonaElegible) => conAvisoDeCarga(persona, "elegir");
 
   /*
    * Cambiar el filtro —búsqueda o área— vuelve la caja a la primera página: la lista es
@@ -593,18 +709,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       agregadas.map((persona) => persona.funcionarioId),
     );
 
-    // Orden de la lista (2026-10-01): SUGERIDOS primero, luego menor carga y, a igualdad, alfabético.
-    // Los sugeridos son los que están bajo su cuota —a quienes conviene repartir—, así que encabezan.
+    // Orden de la lista (2026-10-30): nivel de carga → operativos de la semana → índice → apellido
+    // (`compararPorCarga`). Los «Sugerido» —los que menos operativos tienen— quedan arriba solos.
     return candidatos
       .filter((persona) => !yaAgregadas.has(persona.id))
-      .sort((a, b) => {
-        if (Boolean(a.sugerido) !== Boolean(b.sugerido)) {
-          return a.sugerido ? -1 : 1;
-        }
-        const porCarga = compararPorCarga(a, b);
-        if (porCarga !== 0) return porCarga;
-        return nombreDePersona(a).localeCompare(nombreDePersona(b));
-      });
+      .sort(compararPorCarga);
   }, [candidatos, agregadas]);
 
   /**
@@ -774,9 +883,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         {NOMBRE_AREA[persona.area]}
         {persona.cargo ? ` · ${persona.cargo}` : ""}
       </span>
-      {persona.nivelFatiga && (
+      {persona.nivelCarga && (
         <span className="mt-0.5 flex flex-wrap gap-1">
-          <EtiquetaCarga nivel={persona.nivelFatiga} />
+          <EtiquetaCarga nivel={persona.nivelCarga} />
           {persona.sugerido && (
             <span className="badge badge-primary badge-sm">Sugerido</span>
           )}
@@ -802,13 +911,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           Volver al operativo
         </Boton>
         <RepartoCarga
-          personas={candidatos}
+          personas={filasReparto}
           cuota={cuotaReparto}
           idsAgregados={idsAgregados}
           onAgregar={agregarDesdeReparto}
           onQuitar={onRetirar}
           modo={modoReparto}
         />
+        {modalCarga}
       </div>
     );
   }
@@ -835,7 +945,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       onAccionLectura={cerrarReparto}
     >
       <RepartoCarga
-        personas={candidatos}
+        personas={filasReparto}
         cuota={cuotaReparto}
         idsAgregados={idsAgregados}
         onAgregar={agregarDesdeReparto}
@@ -889,7 +999,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             ? "Cupo completo"
             : null
       }
-      onClick={() => onAgregar(persona)}
+      onClick={() => agregarUna(persona)}
     >
       + {verboAsignar}
     </Boton>
@@ -951,9 +1061,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               {detalle}
             </p>
           )}
-          {(persona.nivelFatiga || persona.sugerido) && (
+          {(persona.nivelCarga || persona.sugerido) && (
             <span className="mt-1 flex flex-wrap items-center gap-1">
-              {persona.nivelFatiga && <EtiquetaCarga nivel={persona.nivelFatiga} />}
+              {persona.nivelCarga && <EtiquetaCarga nivel={persona.nivelCarga} />}
               {persona.sugerido && (
                 <span className="badge badge-primary badge-sm whitespace-nowrap">
                   Sugerido
@@ -1030,6 +1140,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           </span>
         </div>
         {repartoAparte}
+        {modalCarga}
         {listaDeHoras}
 
         {/* TIPO DE PERSONAL (2026-10-28): obligatorio y sin «Todas»; al editar queda fijo. */}
@@ -1191,6 +1302,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                             {detalleDePersona(persona)}
                           </span>
                         )}
+                        {accionDePersona && persona.editable !== false && accionDePersona(persona)}
                       </span>
 
                       <div className="flex min-w-0 items-center gap-2">
@@ -1563,6 +1675,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       </div>
 
       {repartoAparte}
+      {modalCarga}
 
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
@@ -2071,7 +2184,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   // El motivo también en `title`: en una lista larga es lo que se lee al
                   // pasar por encima, sin tener que buscar la línea correspondiente.
                   title={persona.motivo ?? undefined}
-                  onClick={() => onAgregar(persona)}
+                  onClick={() => agregarUna(persona)}
                   className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
                 >
                   {detalleCandidato(persona)}

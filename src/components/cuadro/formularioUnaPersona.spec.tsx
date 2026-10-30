@@ -15,7 +15,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -218,5 +218,51 @@ describe("formulario de una persona y un tipo de personal (2026-10-28)", () => {
     expect(screen.getByRole("tab", { name: /Todas/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Completar con/ })).toBeInTheDocument();
     expect(screen.getByText("0 de 3 efectivos")).toBeInTheDocument();
+  });
+});
+
+describe("«Reemplazar» con carga alta pregunta antes (2026-10-30)", () => {
+  /** ALVAREZ con «Carga Alta» y ZAMBRANO, del mismo tipo, con carga baja. */
+  const CON_CARGA: PersonaElegible[] = [
+    CANDIDATOS[0],
+    { ...CANDIDATOS[1], nivelCarga: "ROJO", indiceCarga: 12, operativosAsignados: 5 },
+    { ...inspector(4, "ZAMBRANO", "TECNICO"), nivelCarga: "VERDE", indiceCarga: 1, operativosAsignados: 0 },
+    CANDIDATOS[2],
+  ];
+  const reemplazarDe = (nombre: string) => {
+    const tarjeta = screen.getByTitle(nombre).parentElement?.parentElement as HTMLElement;
+    return within(tarjeta).getByRole("button", { name: "Reemplazar" });
+  };
+
+  it("no reemplaza hasta confirmar, y «Elegir a» reemplaza por la sugerida del mismo tipo", async () => {
+    const usuario = userEvent.setup();
+    render(<Arnes candidatos={CON_CARGA} iniciales={[AGUAS_08_A_1630]} />);
+
+    await usuario.click(reemplazarDe("ALVAREZ PRUEBA"));
+
+    expect(screen.getByRole("alertdialog", { name: "ALVAREZ PRUEBA tiene carga alta" })).toBeInTheDocument();
+    // Todavía no se reemplazó: AGUAS sigue elegido.
+    expect(screen.getByLabelText(/Cantidad de operativos de AGUAS PRUEBA/)).toBeInTheDocument();
+    // La sugerida es del mismo tipo (BENAVIDES es General y no se propone).
+    const lista = screen.getByRole("list", { name: "Con menos carga" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(lista).getByText("ZAMBRANO PRUEBA")).toBeInTheDocument();
+    expect(within(lista).getByText("0 op. esta semana")).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Elegir a ZAMBRANO PRUEBA" }));
+
+    expect(screen.getByLabelText(/Cantidad de operativos de ZAMBRANO PRUEBA/)).toHaveTextContent("2");
+    expect(screen.queryByLabelText(/Cantidad de operativos de AGUAS PRUEBA/)).toBeNull();
+  });
+
+  it("«Agregar igual» reemplaza por la elegida", async () => {
+    const usuario = userEvent.setup();
+    render(<Arnes candidatos={CON_CARGA} iniciales={[AGUAS_08_A_1630]} />);
+
+    await usuario.click(reemplazarDe("ALVAREZ PRUEBA"));
+    await usuario.click(screen.getByRole("button", { name: "Agregar igual" }));
+
+    expect(screen.getByLabelText(/Cantidad de operativos de ALVAREZ PRUEBA/)).toBeInTheDocument();
+    expect(screen.getByText("1 persona")).toBeInTheDocument();
   });
 });

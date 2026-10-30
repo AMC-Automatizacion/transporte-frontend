@@ -65,7 +65,7 @@ import {
   type FormikHelpers,
   type FormikProps,
 } from "formik";
-import { useContext, useEffect, useRef, useState, type FC, type Ref } from "react";
+import { useContext, useEffect, useRef, useState, type FC, type ReactNode, type Ref } from "react";
 
 import {
   esquemaOperativo,
@@ -104,6 +104,7 @@ import { conNotaPendiente } from "../../utils/notasOperativo.util.ts";
 import {
   conteoSemaforo,
   hayCargaCalculada,
+  nivelDeCargaPersonal,
   NOMBRE_AREA,
 } from "../../utils/personal.util.ts";
 import {
@@ -148,6 +149,11 @@ export type VarianteFormOperativo = "pagina" | "drawer";
 export type ExtrasDelEnvio = {
   /** Se sumó la nota escrita sin «Agregar»: el aviso de éxito lo menciona. */
   notaPendienteAgregada: boolean;
+  /**
+   * EDITAR PATRULLA (2026-10-31): ¿cambiaron los datos comunes (no el personal)? Lo pone el cajón; si
+   * no cambiaron, solo se guarda el personal y no se envía el PATCH de la patrulla.
+   */
+  generalesCambiaron?: boolean;
 };
 
 /**
@@ -502,8 +508,6 @@ type FormOperativoProps = {
   tramitePorLote?: boolean;
   /** Personal en solo lectura (2026-09-14, form 8 al editar): el resto del formulario sigue vivo. */
   personalBloqueado?: boolean;
-  /** Oculta el bloque de personal (2026-09-18, patrulla con su roster): solo los generales. */
-  personalOculto?: boolean;
   /** Al asignar una persona, propone su zonal (2026-09-24). Solo el alta. */
   proponerZonalDePersona?: boolean;
   /**
@@ -518,6 +522,12 @@ type FormOperativoProps = {
   rotulosNuevos?: ReadonlyMap<number, string>;
   /** Junto a quien llega en lectura, por qué (el aporte, 2026-10-29). */
   rotuloLectura?: string;
+  /**
+   * EDITAR PATRULLA (2026-10-31): el código de cada persona junto a su nombre y su «Cambiar por…».
+   * `detalleDePersona` reemplaza al de la zonal del Maestro (solo del registro por zonas).
+   */
+  detalleDePersona?: (persona: PersonaAgregada) => ReactNode;
+  accionDePersona?: (persona: PersonaAgregada) => ReactNode;
   /** Subtítulo del cajón «Reparto de carga» del alta (p. ej. «<formulario> · semana N»). */
   repartoSubtitulo?: string;
   /**
@@ -572,13 +582,14 @@ const FormOperativo: FC<FormOperativoProps> = ({
   onCambiarTramitePersona,
   tramitePorLote = false,
   personalBloqueado = false,
-  personalOculto = false,
   proponerZonalDePersona = false,
   idForm,
   onEstadoEnvio,
   idsNuevos,
   rotulosNuevos,
   rotuloLectura,
+  detalleDePersona,
+  accionDePersona,
   repartoSubtitulo,
   fechaJornada = null,
   operativoId = null,
@@ -764,7 +775,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
 
         const deshabilitadoGenerales = bloqueado || soloPersonal;
 
-        const tarjetaPersonal = !personalOculto && (
+        const tarjetaPersonal = (
           <div
             // Destino del foco cuando lo que falta es el personal o su horario (`FocoAlPrimerError`).
             id={ID_BLOQUE_PERSONAL}
@@ -782,7 +793,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                     ref={refBotonReparto}
                     onClick={() => setVerReparto(true)}
                     expandido={verReparto}
-                    conteo={conteoSemaforo(candidatos)}
+                    conteo={conteoSemaforo(candidatos, nivelDeCargaPersonal)}
                   />
                 ) : undefined
               }
@@ -828,15 +839,17 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 idsNuevos={idsNuevos}
                 rotulosNuevos={rotulosNuevos}
                 rotuloLectura={rotuloLectura}
+                accionDePersona={accionDePersona}
                 detalleDePersona={
-                  porZonas
+                  detalleDePersona ??
+                  (porZonas
                     ? (persona) => {
                         const zonal = zonalDelMaestro(persona.funcionarioId);
                         return `Zonal en el Maestro: ${
                           zonal === null ? "sin zonal" : (nombreDeZonal(zonal) ?? "otra zonal")
                         }`;
                       }
-                    : undefined
+                    : undefined)
                 }
                 // El título de la tarjeta («Personal y horario *») reemplaza al rótulo del bloque.
                 ocultarEtiqueta
@@ -1128,7 +1141,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
             */}
             <div
               className={`grid grid-cols-1 gap-4 ${
-                !enCajon && !personalOculto ? "lg:grid-cols-[11fr_9fr] lg:items-start" : ""
+                !enCajon ? "lg:grid-cols-[11fr_9fr] lg:items-start" : ""
               }`}
             >
               {tarjetaPersonal}
@@ -1188,7 +1201,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
               />
             )}
 
-            <FocoAlPrimerError personalPrimero={!personalOculto} />
+            <FocoAlPrimerError personalPrimero />
             {onEstadoEnvio && (
               <ReporteroDeEstado faltantes={faltantes} onEstadoEnvio={onEstadoEnvio} />
             )}

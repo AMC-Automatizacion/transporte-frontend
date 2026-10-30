@@ -137,6 +137,13 @@ export interface PersonaElegible {
    */
   indiceCarga?: number;
   nivelFatiga?: NivelFatiga;
+  /**
+   * NIVEL DE CARGA DEL PERSONAL (2026-10-30): por OPERATIVOS del período de equidad
+   * (`CARGA_OP_MEDIA` / `CARGA_OP_ALTA`; 0–1 Baja, 2 Media, 3 o más Alta). Es lo que pinta la
+   * etiqueta, ordena la lista y abre el aviso de carga alta; coincide con «N op. esta semana». El
+   * índice de horas (`nivelFatiga`) sigue viajando y solo desempata.
+   */
+  nivelCarga?: NivelFatiga;
   /** Cuántos operativos tiene asignados la persona en el período de equidad (semana). */
   operativosAsignados?: number;
   cuotaJusta?: number;

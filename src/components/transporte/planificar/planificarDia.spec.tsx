@@ -33,6 +33,7 @@ import type {
 } from "../../../interfaces/JornadaDaf.ts";
 import type { Planificacion } from "../../../interfaces/Planificacion.ts";
 import AsignacionTransportePage from "../../../pages/AsignacionTransportePage.tsx";
+import { toast } from "../../../utils/mensaje.ts";
 
 const permisos = vi.hoisted(() => ({ concedidos: new Set<string>(["flota:capacidad:declarar"]) }));
 vi.mock("../../../hooks/usePermiso.ts", () => ({
@@ -2099,5 +2100,106 @@ describe("El «completo» deja y retira en su punto (2026-10-21)", () => {
         "OCDMIT-001 comparte la unidad de OCPMO-001 (SOSA JOSE LUIS · PMA-3370).",
       ),
     );
+  });
+});
+
+// ─────────────────────── Reparto de carga de los conductores (2026-10-30) ───────────────────────
+
+/** Los mismos candidatos con las señales de carga que calcula el servidor. */
+const CANDIDATOS_CON_CARGA: RespuestaCandidatos = {
+  ...CANDIDATOS,
+  candidatos: CANDIDATOS.candidatos.map((candidato) =>
+    candidato.conductorId === 10
+      ? {
+          ...candidato,
+          indiceCarga: 14,
+          nivelFatiga: "ROJO",
+          operativosAsignados: 6,
+          cuotaJusta: 8,
+          desviacionCarga: 6,
+          nivelEquidad: "ENCIMA",
+        }
+      : {
+          ...candidato,
+          indiceCarga: 2,
+          nivelFatiga: "VERDE",
+          operativosAsignados: 1,
+          cuotaJusta: 8,
+          desviacionCarga: -6,
+          nivelEquidad: "DEBAJO",
+        },
+  ),
+};
+
+describe("Cajón de candidatos · reparto de carga (2026-10-30)", () => {
+  it("cada candidato lleva su etiqueta de carga y «Ver reparto de carga» abre la vista en el mismo cajón", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS_CON_CARGA);
+    dialogo();
+
+    const alto = await screen.findByTestId("candidato-10");
+    expect(within(alto).getByText("Carga Alta")).toBeInTheDocument();
+    expect(within(screen.getByTestId("candidato-12")).getByText("Carga Baja")).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Ver reparto de carga" }));
+
+    // Una VISTA del mismo cajón (un solo diálogo), en modo consulta: sin «Agregar/Asignar» en el reparto.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByText(/Solo consulta: asigne al conductor/)).toBeInTheDocument();
+    expect(screen.queryByTestId("candidato-10")).not.toBeInTheDocument();
+    expect(screen.getByText(/No disponible: Ocupado 08H00–16H30 con OCPMO-001/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Asignar/ })).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Volver a los conductores" }));
+    expect(await screen.findByTestId("candidato-10")).toBeInTheDocument();
+  });
+
+  it("sin carga calculada (contrato anterior) no se ofrece el reparto", async () => {
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS);
+    dialogo();
+
+    await screen.findByTestId("candidato-10");
+    expect(screen.queryByRole("button", { name: "Ver reparto de carga" })).not.toBeInTheDocument();
+  });
+
+  it("asignar a un conductor con «Carga Alta» asigna igual y avisa (informativo); con carga baja no avisa", async () => {
+    const usuario = userEvent.setup();
+    const info = vi.spyOn(toast, "info");
+    const onHecho = vi.fn();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS_CON_CARGA);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo({ onHecho });
+
+    await usuario.click(await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    await waitFor(() =>
+      expect(onHecho).toHaveBeenCalledWith("OCDMIT-001 asignado a ESCALERAS KEVIN."),
+    );
+    expect(info).toHaveBeenCalledWith("Carga alta de operativos", {
+      texto:
+        "ESCALERAS KEVIN tiene una carga alta de operativos (6 operativos esta semana). Considere repartir con quien tenga menos carga.",
+    });
+
+    info.mockClear();
+    await usuario.click(screen.getByRole("button", { name: "Asignar igual a TOAPANTA MARCO" }));
+    await waitFor(() => expect(PlanificacionService.asignar).toHaveBeenCalledTimes(2));
+    expect(info).not.toHaveBeenCalled();
+    info.mockRestore();
+  });
+
+  it("RN-40 sigue intacta: la carga no viaja en lo que se envía", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(JornadaDafService.candidatos).mockResolvedValue(CANDIDATOS_CON_CARGA);
+    vi.mocked(PlanificacionService.asignar).mockResolvedValue();
+    dialogo();
+
+    await usuario.click(await screen.findByRole("button", { name: "Asignar a ESCALERAS KEVIN" }));
+
+    expect(PlanificacionService.asignar).toHaveBeenCalledWith({
+      fecha: FECHA,
+      operativoIds: [1],
+      conductorId: 10,
+      vehiculoId: 100,
+    });
   });
 });

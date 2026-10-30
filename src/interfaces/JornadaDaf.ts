@@ -15,6 +15,7 @@
  */
 
 import type { TurnoConductor } from "./Planificacion.ts";
+import type { NivelEquidad, NivelFatiga } from "./Personal.ts";
 
 export type Paso = 1 | 2 | 3 | 4;
 
@@ -216,6 +217,19 @@ export interface Candidato {
   asignable: boolean;
   /** Con `COMPARTE`: el operativo cuya unidad se comparte (`POST /transporte/tramos/compartir`). */
   compartirCon?: { operativoId: number; identificador: string } | null;
+  /**
+   * REPARTO DE CARGA (2026-10-30). Las MISMAS dos señales advisory que el personal del registro:
+   * FATIGA (`indiceCarga`, `nivelFatiga`) y EQUIDAD frente a la cuota justa de los que pueden
+   * tomar el operativo. Opcionales: solo llegan si el servidor las calculó. No cambian la
+   * categoría ni `asignable`.
+   */
+  indiceCarga?: number;
+  nivelFatiga?: NivelFatiga;
+  /** Operativos que condujo en el período de equidad (semana). */
+  operativosAsignados?: number;
+  cuotaJusta?: number;
+  desviacionCarga?: number;
+  nivelEquidad?: NivelEquidad;
 }
 
 /**
