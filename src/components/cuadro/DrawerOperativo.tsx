@@ -68,6 +68,7 @@ import PanelEdicionOperativo, {
 import type { EstadoEnvio } from "./FormOperativo.tsx";
 import type { AvisoTexto } from "../../utils/errorApi.util.ts";
 import { cambiaronZonales } from "../../utils/edicionOperativo.util.ts";
+import { motivoCruces } from "../../utils/personal.util.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 import {
   estadoPieDelBorrador,
@@ -225,6 +226,8 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
         cambiaronZonales(estado.zonalesIds, zonalesOriginales)));
 
   const faltantes = estado?.faltantes ?? [];
+  // Ocupación del día (2026-10-31): alguien elegido se cruza con otro operativo. Manda sobre el resto.
+  const motivoCruce = motivoCruces(estado?.cruces ?? 0);
   const incompleto = faltantes.length > 0;
 
   // «N de M efectivos» compara con el original del adicional; al editar, el personal es el propio.
@@ -267,7 +270,9 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
     con personal cambiado, el resumen del borrador. «Falta: personal» solo si el borrador quedó vacío:
     el formulario cuenta el personal del borrador, no un personal propio vacío.
   */
-  const estadoPie: EstadoPie = borrador
+  const estadoPie: EstadoPie = motivoCruce
+    ? { tono: "error", texto: motivoCruce }
+    : borrador
     ? estadoPieDelBorrador(borrador.resumen, borrador.horariosInvalidos)
     : borradorEditar?.horariosInvalidos
       ? { tono: "error", texto: "Revise los horarios" }
@@ -318,7 +323,9 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       */
       guardarPendiente={!borrador && incompleto}
       motivoGuardar={
-        borrador
+        motivoCruce && !props.bloqueado
+          ? motivoCruce
+          : borrador
           ? motivoGuardarBorrador(
               borrador.resumen,
               borrador.horariosInvalidos,

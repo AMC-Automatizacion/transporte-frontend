@@ -269,6 +269,12 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           operativoId={operativo.id}
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
+          // El aporte toma el horario del operativo y no lo edita (2026-10-31).
+          horarioFijo={
+            soloPersonal && operativo.horaInicio && operativo.horaFin
+              ? { horaInicio: operativo.horaInicio, horaFin: operativo.horaFin }
+              : null
+          }
           personalBloqueado={personalBloqueado}
           guardando={guardando}
           onGuardar={onGuardar}

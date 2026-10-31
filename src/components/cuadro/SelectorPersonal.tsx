@@ -54,6 +54,7 @@
  */
 
 import {
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -74,6 +75,7 @@ import Iconos from "../common/Iconos.tsx";
 import Insignia from "../common/Insignia.tsx";
 import MensajeModal from "../common/MensajeModal.tsx";
 import Paginacion from "../common/Paginacion.tsx";
+import Tooltip from "../common/Tooltip.tsx";
 import {
   nombreDePersona,
   type PersonaElegible,
@@ -97,6 +99,15 @@ import {
   hayCargaCalculada,
   NOMBRE_AREA,
   turnoDePrimera,
+  avisoCruceSeleccionado,
+  cierreOcupacion,
+  etiquetaOcupacion,
+  horarioCompleto,
+  lineaOperativoDelDia,
+  ocupacionDe,
+  ORDEN_OCUPACION,
+  type HorarioDelOperativo,
+  type Ocupacion,
 } from "../../utils/personal.util.ts";
 import { motivoHorarioPersona } from "../../utils/politicasOperativo.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
@@ -325,6 +336,21 @@ type SelectorPersonalProps = {
    * (`conPersonaReemplazada`). Sin él, se quita a la elegida y se agrega a la nueva.
    */
   onReemplazar?: (salienteId: number, entrante: PersonaElegible) => void;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * HORARIO DEL OPERATIVO (2026-10-31, solo interfaz: RN-66 intacta). En la lista compacta, sobre la
+   * lista va «Horario del operativo *»: quien se agrega lo hereda (y se cambia por persona como
+   * siempre), y con él cada disponible dice «Ocupado» o «Se cruza» con sus otros operativos del día
+   * (`operativosDelDia`). No viaja al servidor: siguen viajando los horarios por persona.
+   *
+   * `horarioInicial`: el del alta (la primera persona) o, al editar, el más común del personal.
+   * `horarioFijo`: el aporte lo toma del operativo y no se edita.
+   * `onCrucesCambian`: cuántas personas ELEGIDAS se cruzan con otro operativo, para el pie.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  horarioInicial?: HorarioDelOperativo | null;
+  horarioFijo?: boolean;
+  onCrucesCambian?: (cuantas: number) => void;
 };
 
 /** Configuración del modo «un solo tipo de personal» (2026-10-28). */
@@ -379,6 +405,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   accionDePersona,
   tipoUnico,
   onReemplazar,
+  horarioInicial = null,
+  horarioFijo = false,
+  onCrucesCambian,
 }) => {
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
@@ -478,6 +507,92 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   )?.cuotaJusta;
   const filasReparto = useMemo(() => candidatos.map(filaDePersona), [candidatos]);
 
+  /*
+    ═══════════════════════════════════════════════════════════════════════════════
+    HORARIO DEL OPERATIVO Y OCUPACIÓN DEL DÍA (2026-10-31). El horario lo hereda quien se agrega y
+    contra él cada disponible dice «Ocupado» o «Se cruza» (`ocupacionDe`, espejo de RN-28). A cada
+    persona ELEGIDA se la juzga por SU horario. Si el horario cambia, se pregunta si aplicarlo a
+    quienes tenían el anterior. El servidor sigue decidiendo el cruce al guardar.
+    ═══════════════════════════════════════════════════════════════════════════════
+  */
+  const [horario, setHorario] = useState<{ horaInicio: string; horaFin: string }>(() => {
+    const base = horarioInicial ?? turnoDePrimera(agregadas);
+    return { horaInicio: base.horaInicio ?? "", horaFin: base.horaFin ?? "" };
+  });
+  const horarioValido: HorarioDelOperativo | null = horarioCompleto(horario) ? horario : null;
+  // El último horario completo: contra él se pregunta si aplicar el nuevo a los ya agregados.
+  const [horarioConfirmado, setHorarioConfirmado] = useState<HorarioDelOperativo | null>(
+    () => (horarioCompleto(horario) ? horario : null),
+  );
+  const [porAplicar, setPorAplicar] = useState<{
+    anterior: HorarioDelOperativo;
+    nuevo: HorarioDelOperativo;
+    ids: number[];
+  } | null>(null);
+
+  const ocupaciones = useMemo(
+    () =>
+      new Map<number, Ocupacion>(
+        candidatos.map((persona) => [persona.id, ocupacionDe(persona, horarioValido)]),
+      ),
+    [candidatos, horarioValido],
+  );
+  const ocupacionDeCandidato = (persona: PersonaElegible): Ocupacion =>
+    ocupaciones.get(persona.id) ?? ocupacionDe(persona, horarioValido);
+  const seCruza = (persona: PersonaElegible) => ocupacionDeCandidato(persona).estado === "CRUCE";
+
+  /** Agrega y le pone el horario del operativo, si lo hay (el resto de la pantalla no cambia). */
+  const agregarConHorario = (persona: PersonaElegible) => {
+    onAgregar(persona);
+    if (horarioValido && onCambiarHorario) {
+      onCambiarHorario(persona.id, horarioValido.horaInicio, horarioValido.horaFin);
+    }
+  };
+
+  /** Al salir del campo: si el horario completo cambió, ¿se aplica a quienes tenían el anterior? */
+  const confirmarHorario = () => {
+    if (!horarioValido || horarioFijo) return;
+    const anterior = horarioConfirmado;
+    setHorarioConfirmado(horarioValido);
+    if (
+      !anterior ||
+      (anterior.horaInicio === horarioValido.horaInicio && anterior.horaFin === horarioValido.horaFin)
+    ) {
+      return;
+    }
+    const ids = agregadas
+      .filter(
+        (persona) =>
+          persona.editable !== false &&
+          persona.horaInicio === anterior.horaInicio &&
+          persona.horaFin === anterior.horaFin,
+      )
+      .map((persona) => persona.funcionarioId);
+    if (ids.length > 0 && onCambiarHorario) {
+      setPorAplicar({ anterior, nuevo: horarioValido, ids });
+    }
+  };
+
+  /** Las ELEGIDAS que se cruzan con otro operativo, juzgadas por su propio horario. */
+  const crucesElegidas = useMemo(() => {
+    const porId = new Map(candidatos.map((persona) => [persona.id, persona]));
+    const cruces = new Map<number, Ocupacion>();
+    for (const elegida of agregadas) {
+      const candidato = porId.get(elegida.funcionarioId);
+      const suyo = {
+        horaInicio: elegida.horaInicio ?? "",
+        horaFin: elegida.horaFin ?? "",
+      };
+      if (!candidato || !horarioCompleto(suyo)) continue;
+      const ocupacion = ocupacionDe(candidato, suyo);
+      if (ocupacion.estado === "CRUCE") cruces.set(elegida.funcionarioId, ocupacion);
+    }
+    return cruces;
+  }, [candidatos, agregadas]);
+  useEffect(() => {
+    onCrucesCambian?.(crucesElegidas.size);
+  }, [crucesElegidas, onCrucesCambian]);
+
 
   // `RepartoCarga` agrega por id; el selector espera la persona completa.
   const agregarDesdeReparto = (id: number) => {
@@ -552,7 +667,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   /** «+ Agregar» o, con alguien elegido en el modo de un solo tipo, «Reemplazar». */
   const aplicarEleccion = (persona: PersonaElegible) => {
     if (!saliente) {
-      onAgregar(persona);
+      agregarConHorario(persona);
       return;
     }
     if (onReemplazar) {
@@ -560,7 +675,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       return;
     }
     onRetirar(saliente.funcionarioId);
-    onAgregar(persona);
+    agregarConHorario(persona);
   };
 
   /**
@@ -580,7 +695,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   } | null>(null);
   const aplicar = (persona: PersonaElegible, via: "agregar" | "elegir") => {
     if (via === "elegir") aplicarEleccion(persona);
-    else onAgregar(persona);
+    else agregarConHorario(persona);
   };
   const conAvisoDeCarga = (persona: PersonaElegible, via: "agregar" | "elegir") => {
     if (pideConfirmarCarga(persona)) setPendienteCarga({ persona, via });
@@ -588,7 +703,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   };
   const agregarUna = (persona: PersonaElegible) => conAvisoDeCarga(persona, "agregar");
   const sugeridasCarga = pendienteCarga
-    ? sugerenciasDeMenorCarga(pendienteCarga.persona, candidatos, idsAgregados)
+    ? sugerenciasDeMenorCarga(pendienteCarga.persona, candidatos, idsAgregados, horarioValido)
     : [];
   const textosCarga = pendienteCarga
     ? textoModalCargaAlta(pendienteCarga.persona)
@@ -711,10 +826,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
     // Orden de la lista (2026-10-30): nivel de carga → operativos de la semana → índice → apellido
     // (`compararPorCarga`). Los «Sugerido» —los que menos operativos tienen— quedan arriba solos.
+    // Antes (2026-10-31): libres, luego ocupados sin cruce, luego quien se cruza con el horario.
     return candidatos
       .filter((persona) => !yaAgregadas.has(persona.id))
-      .sort(compararPorCarga);
-  }, [candidatos, agregadas]);
+      .sort(
+        (una, otra) =>
+          ORDEN_OCUPACION[ocupaciones.get(una.id)?.estado ?? "LIBRE"] -
+            ORDEN_OCUPACION[ocupaciones.get(otra.id)?.estado ?? "LIBRE"] ||
+          compararPorCarga(una, otra),
+      );
+  }, [candidatos, agregadas, ocupaciones]);
 
   /**
    * Las áreas que de verdad hay entre los candidatos, con cuántos quedan en cada una.
@@ -805,7 +926,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
   /** Agrega de una vez lo que el filtro dejó a la vista. No duplica: salen de `visibles`. */
   const asignarVisibles = () => {
-    for (const persona of asignables) onAgregar(persona);
+    for (const persona of asignables) agregarConHorario(persona);
   };
 
   /**
@@ -860,10 +981,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
   /** Cupo real lleno (R4): «+ Agregar» se apaga con «Cupo completo». Sin cupo, nunca. */
   const cupoCompleto = cupo !== null && agregadas.length >= cupo;
-  /** «Completar con N de menor carga»: hasta cuatro elegibles, y no más que los cupos libres. */
-  const nCompletar = cuantosCompletar(asignables.length, agregadas.length, cupo);
+  /**
+   * «Completar con N de menor carga»: hasta cuatro elegibles, y no más que los cupos libres. Desde el
+   * 2026-10-31 salta a quien se cruza con el horario del operativo.
+   */
+  const completables = asignables.filter((persona) => !seCruza(persona));
+  const nCompletar = cuantosCompletar(completables.length, agregadas.length, cupo);
   const completar = () => {
-    for (const persona of asignables.slice(0, nCompletar)) onAgregar(persona);
+    for (const persona of completables.slice(0, nCompletar)) agregarConHorario(persona);
   };
   const motivoCompletar = cupoCompleto
     ? "Cupo completo"
@@ -886,7 +1011,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       {persona.nivelCarga && (
         <span className="mt-0.5 flex flex-wrap gap-1">
           <EtiquetaCarga nivel={persona.nivelCarga} />
-          {persona.sugerido && (
+          {persona.sugerido && !seCruza(persona) && (
             <span className="badge badge-primary badge-sm">Sugerido</span>
           )}
         </span>
@@ -1027,6 +1152,37 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * hay cargo, no se escribe nada en su lugar. El no disponible lleva su motivo en ámbar, tal cual
    * lo redacta el servidor (PV-37).
    */
+  /**
+   * «Ocupado 08H00–16H30» (ámbar suave) o «Se cruza 18H00–22H00» (rojo), con el globito «Ese día ya
+   * está en:» —una línea por operativo y, al final, si choca o no con el horario—. Enfocable, para
+   * que el globito se abra con el teclado y al tocar en el móvil. El texto es la señal (regla 6).
+   * El icono de información al final y el cursor de clic dicen que abre el globito (2026-10-31).
+   */
+  const etiquetaDeOcupacion = (ocupacion: Ocupacion) => {
+    const texto = etiquetaOcupacion(ocupacion);
+    if (!texto) return null;
+    const globito = [
+      "Ese día ya está en:",
+      ...ocupacion.operativos.map(lineaOperativoDelDia),
+      cierreOcupacion(ocupacion, horarioValido),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return (
+      <Tooltip texto={globito}>
+        <span tabIndex={0} className="inline-flex cursor-pointer rounded-full">
+          <Insignia
+            variante={ocupacion.estado === "CRUCE" ? "error" : "avisoSuave"}
+            className="gap-1 whitespace-nowrap"
+          >
+            {texto}
+            <Iconos nombre="informacion" />
+          </Insignia>
+        </span>
+      </Tooltip>
+    );
+  };
+
   const tarjetaCandidato = (persona: PersonaElegible) => {
     const nombre = nombreDePersona(persona);
     const detalle = [
@@ -1039,11 +1195,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       .filter(Boolean)
       .join(" · ");
 
+    const ocupacion = ocupacionDeCandidato(persona);
+    const cruza = ocupacion.estado === "CRUCE";
     return (
       <div
         key={persona.id}
-        className={`flex items-center justify-between gap-2 rounded-box border border-base-300 p-2 ${
-          persona.elegible ? "" : "bg-base-200"
+        data-ocupacion={ocupacion.estado}
+        /*
+          Con cruce, fondo blanco y borde rojo suave (2026-10-31): la señal es la etiqueta «Se cruza»,
+          no el fondo. «Ocupado» y libre, el borde de siempre.
+        */
+        className={`flex items-center justify-between gap-2 rounded-box border p-2 ${
+          !persona.elegible
+            ? "border-base-300 bg-base-200"
+            : cruza
+              ? "border-[color:color-mix(in_srgb,var(--app-msg-error-fg)_35%,transparent)] bg-base-100"
+              : "border-base-300"
         }`}
       >
         <div className="min-w-0 flex-1">
@@ -1061,14 +1228,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               {detalle}
             </p>
           )}
-          {(persona.nivelCarga || persona.sugerido) && (
+          {(persona.nivelCarga || persona.sugerido || ocupacion.estado !== "LIBRE") && (
             <span className="mt-1 flex flex-wrap items-center gap-1">
               {persona.nivelCarga && <EtiquetaCarga nivel={persona.nivelCarga} />}
-              {persona.sugerido && (
+              {/* «Sugerido» nunca marca a quien se cruza con el horario (2026-10-31). */}
+              {persona.sugerido && !cruza && (
                 <span className="badge badge-primary badge-sm whitespace-nowrap">
                   Sugerido
                 </span>
               )}
+              {etiquetaDeOcupacion(ocupacion)}
             </span>
           )}
           {!persona.elegible && persona.motivo && (
@@ -1105,11 +1274,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         ? "text-error"
         : "text-warning"
       : "text-success";
-    const turnoBase = turnoDePrimera(agregadas);
-    const textoHorarioBase =
-      turnoBase.horaInicio && turnoBase.horaFin
-        ? `Horario por defecto: ${comoHoraInstitucional(turnoBase.horaInicio)} a ${comoHoraInstitucional(turnoBase.horaFin)}`
-        : "Horario por defecto: el de la primera persona que agregue";
 
     return (
       <div className="flex flex-col gap-3">
@@ -1127,21 +1291,97 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               : `${agregadas.length} de ${totalEfectivos} efectivos`}
             {sinNadie && faltaTrasIntento ? " · agregue al menos una persona" : ""}
           </span>
-          <span className="flex items-center gap-2">
-            {onCambiarHorario && (
-              <span
-                className="text-xs text-app-muted"
-                title="Se copia a cada persona que agregue; puede cambiarlo en cada una."
-              >
-                {textoHorarioBase}
-              </span>
-            )}
-            {botonRepartoPropioVisible}
-          </span>
+          <span className="flex items-center gap-2">{botonRepartoPropioVisible}</span>
         </div>
         {repartoAparte}
         {modalCarga}
         {listaDeHoras}
+
+        {/*
+          HORARIO DEL OPERATIVO (2026-10-31): lo hereda quien se agrega y con él se ve quién está
+          libre. En el aporte viene del operativo y no se edita. No viaja al servidor (RN-66).
+        */}
+        {onCambiarHorario &&
+          (horarioFijo ? (
+            <p className="text-sm text-app-strong">
+              <span className="font-semibold">Horario del operativo:</span>{" "}
+              {horarioValido
+                ? `${comoHoraInstitucional(horarioValido.horaInicio)} a ${comoHoraInstitucional(horarioValido.horaFin)}`
+                : "sin horario"}
+            </p>
+          ) : (
+            <div
+              role="group"
+              aria-label="Horario del operativo"
+              className="flex flex-wrap items-center gap-2"
+              // Se pregunta al salir del grupo, no al pasar del inicio al fin.
+              onBlur={(evento) => {
+                if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+                confirmarHorario();
+              }}
+            >
+              <span className="text-sm font-semibold text-app-label">
+                Horario del operativo <span aria-hidden="true">*</span>
+              </span>
+              <input
+                type="text"
+                list={idHoras}
+                aria-label="Hora de inicio del operativo"
+                className="input input-bordered input-sm w-28"
+                placeholder="Inicio…"
+                value={horario.horaInicio}
+                disabled={deshabilitado}
+                onChange={(evento) =>
+                  setHorario((antes) => ({ ...antes, horaInicio: evento.target.value }))
+                }
+              />
+              <span aria-hidden="true" className="text-sm text-app-muted">
+                a
+              </span>
+              <input
+                type="text"
+                list={idHoras}
+                aria-label="Hora de fin del operativo"
+                className="input input-bordered input-sm w-28"
+                placeholder="Fin…"
+                value={horario.horaFin}
+                disabled={deshabilitado}
+                onChange={(evento) =>
+                  setHorario((antes) => ({ ...antes, horaFin: evento.target.value }))
+                }
+              />
+              <span className="text-xs text-app-muted">
+                Se copia a cada persona que agregue; puede cambiarlo en cada una.
+              </span>
+            </div>
+          ))}
+
+        {/* ¿Aplicar el nuevo horario a quienes tenían el anterior? */}
+        <MensajeModal
+          abierto={porAplicar !== null}
+          variante="advertencia"
+          titulo="¿Aplicar el nuevo horario?"
+          mensaje={
+            porAplicar
+              ? `¿Aplicar ${comoHoraInstitucional(porAplicar.nuevo.horaInicio)} a ${comoHoraInstitucional(porAplicar.nuevo.horaFin)} también a ${
+                  porAplicar.ids.length === 1
+                    ? "la persona que tenía"
+                    : `las ${porAplicar.ids.length} personas que tenían`
+                } ${comoHoraInstitucional(porAplicar.anterior.horaInicio)} a ${comoHoraInstitucional(porAplicar.anterior.horaFin)}?`
+              : ""
+          }
+          textoPrincipal="Aplicar"
+          textoSecundario="No"
+          onPrincipal={() => {
+            if (porAplicar) {
+              for (const id of porAplicar.ids) {
+                onCambiarHorario?.(id, porAplicar.nuevo.horaInicio, porAplicar.nuevo.horaFin);
+              }
+            }
+            setPorAplicar(null);
+          }}
+          onSecundario={() => setPorAplicar(null)}
+        />
 
         {/* TIPO DE PERSONAL (2026-10-28): obligatorio y sin «Todas»; al editar queda fijo. */}
         {tipoUnico && (
@@ -1401,6 +1641,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     {motivoHorario && (
                       <p className="text-xs text-error">{motivoHorario}</p>
                     )}
+                    {/* Se cruza con otro operativo de ese día, con SU horario (2026-10-31). */}
+                    {crucesElegidas.has(persona.funcionarioId) && (
+                      <p className="text-xs text-error">
+                        {avisoCruceSeleccionado(
+                          crucesElegidas.get(persona.funcionarioId) as Ocupacion,
+                        )}
+                      </p>
+                    )}
                     {nocturno && (
                       <p className="text-xs text-app-muted">
                         Termina al día siguiente (cruza la medianoche).
@@ -1507,7 +1755,27 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               <span className="font-semibold text-app-label">
                 Disponibles ({asignables.length})
               </span>{" "}
-              · sugeridos primero, luego de menor a mayor carga
+              {horarioValido
+                ? "· libres primero · luego ocupados sin cruce · al final los que se cruzan"
+                : "· sugeridos primero, luego de menor a mayor carga"}
+            </p>
+          )}
+          {/* Qué dice cada etiqueta, con las insignias reales (2026-10-31). */}
+          {horarioValido && asignables.length > 0 && (
+            <p
+              aria-label="Leyenda de ocupación"
+              className="flex flex-wrap items-center gap-1 text-xs text-app-muted"
+            >
+              <Insignia variante="avisoSuave">Ocupado</Insignia>
+              <span>= tiene otro operativo ese día ·</span>
+              <Insignia variante="error">Se cruza</Insignia>
+              <span>= choca con este horario</span>
+            </p>
+          )}
+          {/* Sin horario no se juzga el cruce: las tarjetas se ven igual (2026-10-31). */}
+          {!cargando && onCambiarHorario && !horarioValido && asignables.length > 0 && (
+            <p role="status" className="text-xs text-app-muted">
+              Ingrese el horario del operativo para ver quién está libre
             </p>
           )}
           {cargando && (

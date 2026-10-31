@@ -82,6 +82,22 @@ export type DenominacionInstruccion =
   | "AUXILIAR_FLAGRANCIA";
 
 /**
+ * Un operativo del día de la persona (2026-10-31). RN-48: de un formulario que quien consulta no
+ * puede ver solo llega el horario, con `ajeno: true`.
+ */
+export type OperativoDelDia =
+  | {
+      ajeno: false;
+      identificador: string;
+      formulario: { numero: number; codigo: string };
+      horaInicio: string;
+      horaFin: string;
+      zonal: string | null;
+      punto: string | null;
+    }
+  | { ajeno: true; horaInicio: string; horaFin: string };
+
+/**
  * Persona ofrecida en el desplegable de asignación. Respuesta de `GET /personal/elegible`.
  *
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -150,6 +166,12 @@ export interface PersonaElegible {
   desviacionCarga?: number;
   nivelEquidad?: NivelEquidad;
   sugerido?: boolean;
+  /**
+   * DÓNDE MÁS ESTÁ ESE DÍA (2026-10-31): sus operativos de la fecha, sin el registro que se edita.
+   * Con el horario del operativo, la tarjeta dice «Ocupado» o «Se cruza» (`ocupacionDe`). El
+   * servidor sigue decidiendo el cruce (RN-28) al guardar. Vacío o ausente = libre.
+   */
+  operativosDelDia?: OperativoDelDia[];
 }
 
 /** Nivel del semáforo de fatiga. El texto legible lo pone `NIVEL_FATIGA` (regla 6). */

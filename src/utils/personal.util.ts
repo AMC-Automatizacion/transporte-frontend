@@ -27,11 +27,14 @@ import {
   type MotivoBaja,
   type NivelEquidad,
   type NivelFatiga,
+  type OperativoDelDia,
   type PersonaElegible,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
-import { normalizar } from "./texto.util";
+import { horarioLegible, normalizar } from "./texto.util";
+import { comoHorario, comoHoraInstitucional, esHoraValida, seCruzan } from "./horario.util.ts";
+import { identificadorCorto } from "./rangoIdentificadores.util.ts";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -309,11 +312,15 @@ export const MAXIMO_SUGERENCIAS_CARGA = 3;
  * A QUIÉN PROPONER EN SU LUGAR (hasta tres): personas DISPONIBLES (elegibles y aún no agregadas) del
  * MISMO tipo de personal, con MENOS operativos que la elegida y que NO estén en Carga Alta, en el
  * orden del selector (`compararPorCarga`). Sin nadie así, la lista va vacía y el modal no propone.
+ *
+ * Con el horario del operativo (2026-10-31) tampoco propone a quien se cruza con él: la misma regla de
+ * las etiquetas (`ocupacionDe`, espejo de RN-28). Sin horario no se juzga el cruce.
  */
 export const sugerenciasDeMenorCarga = (
   elegida: PersonaElegible,
   candidatos: readonly PersonaElegible[],
   idsAgregados: readonly number[],
+  horario: HorarioDelOperativo | null = null,
   maximo: number = MAXIMO_SUGERENCIAS_CARGA,
 ): PersonaElegible[] => {
   const agregados = new Set(idsAgregados);
@@ -327,7 +334,8 @@ export const sugerenciasDeMenorCarga = (
         c.area === elegida.area &&
         c.nivelCarga !== "ROJO" &&
         c.operativosAsignados !== undefined &&
-        c.operativosAsignados < suyos,
+        c.operativosAsignados < suyos &&
+        ocupacionDe(c, horario).estado !== "CRUCE",
     )
     .sort(compararPorCarga)
     .slice(0, maximo);
@@ -626,4 +634,133 @@ export const turnoDePrimera = <
   const primera = agregadas[0];
 
   return { horaInicio: primera?.horaInicio, horaFin: primera?.horaFin };
+};
+
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  OCUPACIÓN DEL DÍA (2026-10-31). Al asignar personal se ve, antes de guardar, si la persona ya está
+  en otro operativo ese día y si se cruza con el horario del operativo. El cruce lo decide
+  `seCruzan` (espejo de RN-28); el servidor sigue siendo la autoridad al guardar.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+
+/** El horario del operativo que se arma: inicio y fin, o nada si falta alguno. */
+export type HorarioDelOperativo = { horaInicio: string; horaFin: string };
+
+/** ¿Tiene las dos horas bien escritas? Sin eso no se juzga el cruce. */
+export const horarioCompleto = (
+  horario: { horaInicio?: string | null; horaFin?: string | null } | null | undefined,
+): horario is HorarioDelOperativo =>
+  Boolean(horario?.horaInicio && horario?.horaFin) &&
+  esHoraValida(horario?.horaInicio ?? "") &&
+  esHoraValida(horario?.horaFin ?? "");
+
+/** LIBRE ese día; OCUPADO en otro operativo que no choca; CRUCE si alguno choca con el horario. */
+export type EstadoOcupacion = "LIBRE" | "OCUPADO" | "CRUCE";
+
+export type Ocupacion = {
+  estado: EstadoOcupacion;
+  operativos: OperativoDelDia[];
+  /** Los que chocan con el horario (vacío sin horario: no se juzga). */
+  cruces: OperativoDelDia[];
+};
+
+export const ocupacionDe = (
+  persona: { operativosDelDia?: OperativoDelDia[] },
+  horario: HorarioDelOperativo | null,
+): Ocupacion => {
+  const operativos = persona.operativosDelDia ?? [];
+  const cruces = horarioCompleto(horario)
+    ? operativos.filter((operativo) => seCruzan(operativo, horario))
+    : [];
+  const estado: EstadoOcupacion =
+    operativos.length === 0 ? "LIBRE" : cruces.length > 0 ? "CRUCE" : "OCUPADO";
+  return { estado, operativos, cruces };
+};
+
+/** Libres, luego ocupados sin cruce, luego con cruce. */
+export const ORDEN_OCUPACION: Record<EstadoOcupacion, number> = { LIBRE: 0, OCUPADO: 1, CRUCE: 2 };
+
+/** «08H00–16H30», corto, para la etiqueta. */
+const horarioCorto = (operativo: { horaInicio: string; horaFin: string }): string =>
+  `${comoHoraInstitucional(operativo.horaInicio)}–${comoHoraInstitucional(operativo.horaFin)}`;
+
+/** «08H00 a 16H30», el de las tablas. */
+const horarioLargo = (operativo: { horaInicio: string; horaFin: string }): string =>
+  horarioLegible(comoHorario(operativo.horaInicio, operativo.horaFin));
+
+/** «Ocupado 08H00–16H30», «Se cruza 18H00–22H00 +1», o `null` si está libre. */
+export const etiquetaOcupacion = (ocupacion: Ocupacion): string | null => {
+  if (ocupacion.estado === "LIBRE") return null;
+  const lista = ocupacion.estado === "CRUCE" ? ocupacion.cruces : ocupacion.operativos;
+  const mas = lista.length > 1 ? ` +${lista.length - 1}` : "";
+  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioCorto(lista[0])}${mas}`;
+};
+
+/**
+ * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 08H00 a 16H30 · Zonal Calderón · Estación
+ * Río Coca». RN-48: de un operativo ajeno, «08H00 a 16H30 · otro departamento».
+ */
+export const lineaOperativoDelDia = (operativo: OperativoDelDia): string =>
+  operativo.ajeno
+    ? `${horarioLargo(operativo)} · otro departamento`
+    : [
+        operativo.identificador,
+        `${operativo.formulario.numero}. ${operativo.formulario.codigo}`,
+        horarioLargo(operativo),
+        operativo.zonal,
+        operativo.punto,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+/** La última línea del globito: si choca o no con el horario del operativo. Sin horario, `null`. */
+export const cierreOcupacion = (
+  ocupacion: Ocupacion,
+  horario: HorarioDelOperativo | null,
+): string | null => {
+  if (!horarioCompleto(horario) || ocupacion.estado === "LIBRE") return null;
+  return ocupacion.estado === "CRUCE"
+    ? `Choca con ${horarioLargo(horario)}: si lo agrega, cambie el horario`
+    : `No choca con ${horarioLargo(horario)}: se puede agregar`;
+};
+
+/**
+ * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (08H00 a 16H30). Cambie el horario
+ * o quítelo.». De un operativo ajeno: «con un operativo de otro departamento».
+ */
+export const avisoCruceSeleccionado = (ocupacion: Ocupacion): string | null => {
+  const choque = ocupacion.cruces[0];
+  if (!choque) return null;
+  const con = choque.ajeno
+    ? "un operativo de otro departamento"
+    : identificadorCorto(choque.identificador);
+  return `⚠ Se cruza con ${con} (${horarioLargo(choque)}). Cambie el horario o quítelo.`;
+};
+
+/** «Revise los horarios · 2 personas se cruzan con otro operativo», o `null` sin cruces. */
+export const motivoCruces = (cuantas: number): string | null =>
+  cuantas === 0
+    ? null
+    : `Revise los horarios · ${cuantas} ${cuantas === 1 ? "persona se cruza" : "personas se cruzan"} con otro operativo`;
+
+/** El horario más común del personal (al editar): el que llevan más personas; `null` sin horarios. */
+export const horarioMasComun = (
+  personal: ReadonlyArray<{ horaInicio?: string | null; horaFin?: string | null }>,
+): HorarioDelOperativo | null => {
+  const cuenta = new Map<string, { horario: HorarioDelOperativo; veces: number }>();
+  for (const persona of personal) {
+    if (!horarioCompleto(persona)) continue;
+    const clave = `${persona.horaInicio}|${persona.horaFin}`;
+    const actual = cuenta.get(clave);
+    cuenta.set(clave, {
+      horario: { horaInicio: persona.horaInicio, horaFin: persona.horaFin },
+      veces: (actual?.veces ?? 0) + 1,
+    });
+  }
+  let mejor: { horario: HorarioDelOperativo; veces: number } | null = null;
+  for (const candidato of cuenta.values()) {
+    if (!mejor || candidato.veces > mejor.veces) mejor = candidato;
+  }
+  return mejor?.horario ?? null;
 };

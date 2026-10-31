@@ -585,6 +585,8 @@ const MisOperativosPage = () => {
       ...(conHorario
         ? { horaInicio: horario.inicio, horaFin: horario.fin }
         : {}),
+      // Al editar, sus propios códigos no cuentan en la ocupación del día (2026-10-31).
+      excluirRegistro: editando?.grupoRegistro,
     })
       .then((personas) => {
         if (vigente) setCandidatos(personas);

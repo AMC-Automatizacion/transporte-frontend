@@ -56,6 +56,7 @@ import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { toast } from "../../utils/mensaje.ts";
+import { motivoCruces } from "../../utils/personal.util.ts";
 import { useBorradorAporte } from "../../hooks/useBorradorAporte.ts";
 import { useCatalogosFormulario } from "../../hooks/useCatalogosFormulario.ts";
 import { useConfirmarLiberacion } from "../../hooks/useConfirmarLiberacion.tsx";
@@ -90,6 +91,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
   const [cargando, setCargando] = useState(true);
   const [cargandoPersonal, setCargandoPersonal] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [cruces, setCruces] = useState(0);
   const catalogos = useCatalogosFormulario(seccion.codigo);
   const { ejecutar: conLiberacion, modal: modalLiberacion } = useConfirmarLiberacion();
 
@@ -158,6 +160,8 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       inicio: fecha,
       horaInicio: operativo.horaInicio,
       horaFin: operativo.horaFin,
+      // Sus propios códigos no cuentan en la ocupación del día (2026-10-31).
+      excluirRegistro: operativo.grupoRegistro,
     })
       .then((personas) => {
         if (vigente) setCandidatos(personas);
@@ -182,6 +186,9 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
     onCerrar();
   };
 
+  // Ocupación del día (2026-10-31): alguien elegido se cruza con otro operativo y no se guarda.
+  const motivoCruce = motivoCruces(cruces);
+
   // Quien aporta solo pone Personal de Instrucción; el dueño del formulario, todas las áreas.
   const esDueno = operativo !== null && roles.includes(operativo.formulario.rolDueno);
 
@@ -205,8 +212,12 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       guardando={borrador.guardando}
       onGuardar={() => void guardar()}
       textoGuardar="Guardar cambios"
-      estadoPie={borrador.estadoPie}
-      motivoGuardar={operativo ? (motivoBloqueo ?? borrador.motivoGuardar) : "Cargando el operativo…"}
+      estadoPie={motivoCruce ? { tono: "error", texto: motivoCruce } : borrador.estadoPie}
+      motivoGuardar={
+        operativo
+          ? (motivoBloqueo ?? motivoCruce ?? borrador.motivoGuardar)
+          : "Cargando el operativo…"
+      }
       mensajeDescarte="Se perderán las personas agregadas, las quitadas y los horarios cambiados. Nada se ha guardado todavía."
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -242,6 +253,10 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
               idPersonaRechazada={borrador.rechazo?.funcionarioId ?? null}
               listaCompacta
               horarioInline
+              // El horario del operativo, fijo: contra él se ve quién está ocupado ese día.
+              horarioInicial={{ horaInicio: operativo.horaInicio, horaFin: operativo.horaFin }}
+              horarioFijo
+              onCrucesCambian={setCruces}
               /* El reparto, como vista de este mismo cajón. */
               repartoEnCajon
               conGuardarCambios

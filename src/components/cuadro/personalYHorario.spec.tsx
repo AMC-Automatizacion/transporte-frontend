@@ -261,13 +261,14 @@ describe("Personal y horario · seleccionados y contador", () => {
     expect(contador).toHaveTextContent("agregue al menos una persona");
   });
 
-  it("el horario por defecto es el de la primera persona", () => {
+  it("el horario del operativo arranca con el de la primera persona", () => {
     pintar({
       agregadas: [
         { funcionarioId: 1, nombre: "PERSONA01 PRUEBA", telefono: null, horaInicio: "08:00", horaFin: "16:30" },
       ],
     });
-    expect(screen.getByText("Horario por defecto: 08H00 a 16H30")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("08:00");
+    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("16:30");
   });
 
   it("un horario mal escrito se explica bajo esa persona; cruzar la medianoche es válido", () => {

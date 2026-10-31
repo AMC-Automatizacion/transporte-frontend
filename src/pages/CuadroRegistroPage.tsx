@@ -865,6 +865,8 @@ const CuadroRegistroPage = () => {
   const edicionFecha = enEdicion?.cuadroFecha ?? null;
   const edicionInicio = enEdicion?.horaInicio ?? "";
   const edicionFin = enEdicion?.horaFin ?? "";
+  // Sus propios códigos no cuentan en la ocupación del día (2026-10-31).
+  const edicionRegistro = enEdicion?.grupoRegistro;
 
   useEffect(() => {
     if (edicionId === null || !edicionFormulario || !edicionFecha) {
@@ -888,6 +890,7 @@ const CuadroRegistroPage = () => {
       ...(edicionInicio && edicionFin
         ? { horaInicio: edicionInicio, horaFin: edicionFin }
         : {}),
+      excluirRegistro: edicionRegistro,
     })
       .then((personas) => {
         if (vigente) setCandidatosEdicion(personas);
@@ -902,7 +905,7 @@ const CuadroRegistroPage = () => {
     return () => {
       vigente = false;
     };
-  }, [edicionId, edicionFormulario, edicionFecha, edicionInicio, edicionFin, recargaPersonal]);
+  }, [edicionId, edicionFormulario, edicionFecha, edicionInicio, edicionFin, edicionRegistro, recargaPersonal]);
 
   const bloqueado =
     cargandoCuadro ||

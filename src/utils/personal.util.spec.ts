@@ -222,6 +222,31 @@ describe("sugerenciasDeMenorCarga (2026-10-30)", () => {
 
     expect(sugerenciasDeMenorCarga(velasquez, lista, [2])).toEqual([]);
   });
+
+  it("con el horario del operativo no propone a quien se cruza (2026-10-31)", () => {
+    const enOcf = {
+      ajeno: false as const,
+      identificador: "OCF-001-31-OCT-2026",
+      formulario: { numero: 1, codigo: "OCF" },
+      horaInicio: "08:00",
+      horaFin: "16:30",
+      zonal: null,
+      punto: null,
+    };
+    const aguirre = persona(2, { nivelCarga: "AMBAR", operativosAsignados: 2, operativosDelDia: [enOcf] });
+    const bolanos = persona(3, { nivelCarga: "VERDE", operativosAsignados: 1, operativosDelDia: [enOcf] });
+    const yunda = persona(4, { nivelCarga: "VERDE", operativosAsignados: 0 });
+    const horario = { horaInicio: "08:00", horaFin: "16:30" };
+
+    expect(sugerenciasDeMenorCarga(velasquez, [velasquez, aguirre, bolanos], [], horario)).toEqual([]);
+    expect(
+      sugerenciasDeMenorCarga(velasquez, [velasquez, aguirre, bolanos, yunda], [], horario).map((p) => p.id),
+    ).toEqual([4]);
+    // Sin horario no se juzga el cruce: se proponen como antes.
+    expect(
+      sugerenciasDeMenorCarga(velasquez, [velasquez, aguirre, bolanos], []).map((p) => p.id),
+    ).toEqual([3, 2]);
+  });
 });
 
 describe("textoModalCargaAlta (2026-10-30)", () => {

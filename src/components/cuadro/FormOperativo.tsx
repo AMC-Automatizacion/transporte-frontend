@@ -104,8 +104,11 @@ import { conNotaPendiente } from "../../utils/notasOperativo.util.ts";
 import {
   conteoSemaforo,
   hayCargaCalculada,
+  horarioMasComun,
+  motivoCruces,
   nivelDeCargaPersonal,
   NOMBRE_AREA,
+  type HorarioDelOperativo,
 } from "../../utils/personal.util.ts";
 import {
   CAMPOS_DEL_FORMULARIO,
@@ -211,6 +214,8 @@ export type EstadoEnvio = {
   zonalesIds: number[];
   /** Ya se intentó enviar (`submitCount > 0`): el pie pasa de gris a rojo («Falta: …»). */
   intentado: boolean;
+  /** Cuántas personas elegidas se cruzan con otro operativo del día (2026-10-31): apaga Guardar. */
+  cruces: number;
 };
 
 /**
@@ -219,8 +224,9 @@ export type EstadoEnvio = {
  */
 const ReporteroDeEstado: FC<{
   faltantes: string[];
+  cruces: number;
   onEstadoEnvio: (estado: EstadoEnvio) => void;
-}> = ({ faltantes, onEstadoEnvio }) => {
+}> = ({ faltantes, cruces, onEstadoEnvio }) => {
   const { values, dirty, submitCount } = useFormikContext<ValoresOperativo>();
   const intentado = submitCount > 0;
   const clave = faltantes.join("|");
@@ -233,8 +239,9 @@ const ReporteroDeEstado: FC<{
       hayCambios: dirty,
       zonalesIds: zonales === "" ? [] : zonales.split(",").map(Number),
       intentado,
+      cruces,
     });
-  }, [clave, dirty, zonales, intentado, onEstadoEnvio]);
+  }, [clave, dirty, zonales, intentado, cruces, onEstadoEnvio]);
 
   return null;
 };
@@ -317,9 +324,12 @@ const PieDelAlta: FC<{
   variante: VarianteFormOperativo;
   /** El texto de «listo» propio (registro por zonas, 2026-10-28). Sin él, el de siempre. */
   textoListo?: string;
+  /** «Revise los horarios · N personas se cruzan…» (2026-10-31): manda sobre el resto y apaga. */
+  motivoCruce: string | null;
 }> = ({
   variante,
   textoListo,
+  motivoCruce,
   faltantes,
   efectivos,
   hayDatos,
@@ -332,7 +342,9 @@ const PieDelAlta: FC<{
   const { values, submitCount } = useFormikContext<ValoresOperativo>();
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
 
-  const estadoPie = textoListo
+  const estadoPie = motivoCruce
+    ? { tono: "error" as const, texto: motivoCruce }
+    : textoListo
     ? estadoPieDrawer({
         esEdicion: false,
         hayCambios: false,
@@ -379,6 +391,7 @@ const PieDelAlta: FC<{
           tamano="lg"
           cargando={guardando}
           deshabilitado={bloqueado}
+          motivoDeshabilitado={motivoCruce}
         >
           {guardando ? "Guardando…" : textoAccion}
         </Boton>
@@ -508,6 +521,11 @@ type FormOperativoProps = {
   tramitePorLote?: boolean;
   /** Personal en solo lectura (2026-09-14, form 8 al editar): el resto del formulario sigue vivo. */
   personalBloqueado?: boolean;
+  /**
+   * El horario del operativo, FIJO (el aporte, 2026-10-31): quien se agrega lo hereda y no se edita.
+   * Sin él, en el alta arranca con la primera persona y al editar con el más común del personal.
+   */
+  horarioFijo?: HorarioDelOperativo | null;
   /** Al asignar una persona, propone su zonal (2026-09-24). Solo el alta. */
   proponerZonalDePersona?: boolean;
   /**
@@ -582,6 +600,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
   onCambiarTramitePersona,
   tramitePorLote = false,
   personalBloqueado = false,
+  horarioFijo = null,
   proponerZonalDePersona = false,
   idForm,
   onEstadoEnvio,
@@ -622,6 +641,17 @@ const FormOperativo: FC<FormOperativoProps> = ({
     línea del título «Personal y horario» y el selector abre o cierra el reparto según este estado.
   */
   const [verReparto, setVerReparto] = useState(false);
+
+  /*
+    HORARIO DEL OPERATIVO Y CRUCES (2026-10-31). El horario con que arranca se fija al montar: el del
+    aporte o, al editar, el más común del personal. El selector avisa cuántas personas elegidas se
+    cruzan con otro operativo del día; mientras haya alguna, el pie lo dice y no se guarda.
+  */
+  const [horarioInicial] = useState<HorarioDelOperativo | null>(() =>
+    horarioFijo ?? (modo === "edicion" ? horarioMasComun(personalAgregado) : null),
+  );
+  const [cruces, setCruces] = useState(0);
+  const motivoCruce = motivoCruces(cruces);
 
   /*
     UNA PERSONA Y UN TIPO DE PERSONAL (2026-10-28): lo deciden dos datos del formulario, no su número.
@@ -688,6 +718,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
             personal: "Indique el horario (inicio y fin) de cada persona asignada.",
           };
         }
+        if (motivoCruce) return { personal: `${motivoCruce}.` };
         return {};
       }}
       /*
@@ -835,6 +866,9 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 listaCompacta
                 // El horario de cada persona, con sus dos campos a la vista (regla 14, RN-66).
                 horarioInline
+                horarioInicial={horarioInicial}
+                horarioFijo={horarioFijo !== null}
+                onCrucesCambian={setCruces}
                 conGuardarCambios={modo === "edicion"}
                 idsNuevos={idsNuevos}
                 rotulosNuevos={rotulosNuevos}
@@ -1193,6 +1227,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 guardando={guardando}
                 onLimpiar={onLimpiar}
                 onCancelar={onCancelar}
+                motivoCruce={motivoCruce}
                 textoListo={
                   porZonas
                     ? textoListoPorZonas(nombreTipoTransporte(values.tipoTransporte), zonas)
@@ -1203,7 +1238,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
 
             <FocoAlPrimerError personalPrimero />
             {onEstadoEnvio && (
-              <ReporteroDeEstado faltantes={faltantes} onEstadoEnvio={onEstadoEnvio} />
+              <ReporteroDeEstado
+                faltantes={faltantes}
+                cruces={cruces}
+                onEstadoEnvio={onEstadoEnvio}
+              />
             )}
             {onValoresCambian && (
               <ReporteroDeValores onValoresCambian={onValoresCambian} />
