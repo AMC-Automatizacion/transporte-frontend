@@ -57,6 +57,11 @@ import { PersonalService } from "../../services/personal.service.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { toast } from "../../utils/mensaje.ts";
 import { motivoCruces } from "../../utils/personal.util.ts";
+import {
+  conFaltaDeComposicion,
+  personalPorArea,
+} from "../../utils/personalPorArea.util.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { useBorradorAporte } from "../../hooks/useBorradorAporte.ts";
 import { useCatalogosFormulario } from "../../hooks/useCatalogosFormulario.ts";
 import { useConfirmarLiberacion } from "../../hooks/useConfirmarLiberacion.tsx";
@@ -191,6 +196,26 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
 
   // Quien aporta solo pone Personal de Instrucción; el dueño del formulario, todas las áreas.
   const esDueno = operativo !== null && roles.includes(operativo.formulario.rolDueno);
+  const candidatosDelRol = esDueno
+    ? candidatos
+    : candidatos.filter((persona) => persona.area === "INSTRUCCION");
+  const elegidas = borrador.personal.map((persona) => ({
+    funcionarioId: persona.funcionarioId,
+    nombre: persona.nombre,
+    telefono: persona.telefono,
+    horaInicio: persona.horaInicio,
+    horaFin: persona.horaFin,
+    area: persona.area as AreaPersonal,
+    editable: borrador.editable(persona),
+  }));
+  /*
+    PERSONAL POR ÁREA (2026-11-04), con la misma regla que el registro: General y Técnico en el
+    catálogo, pestañas sin «Todas» y, en la patrulla, el área que falta, en ámbar y sin apagar.
+  */
+  const porArea = personalPorArea(catalogos.catalogos, candidatosDelRol, elegidas);
+  const estadoPie = motivoCruce
+    ? { tono: "error" as const, texto: motivoCruce }
+    : conFaltaDeComposicion(borrador.estadoPie, porArea?.faltan ?? [], "guardar");
 
   return (
     <DrawerLateral
@@ -212,7 +237,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       guardando={borrador.guardando}
       onGuardar={() => void guardar()}
       textoGuardar="Guardar cambios"
-      estadoPie={motivoCruce ? { tono: "error", texto: motivoCruce } : borrador.estadoPie}
+      estadoPie={estadoPie}
       motivoGuardar={
         operativo
           ? (motivoBloqueo ?? motivoCruce ?? borrador.motivoGuardar)
@@ -230,20 +255,10 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         ) : (
           operativo && (
             <SelectorPersonal
-              candidatos={
-                esDueno
-                  ? candidatos
-                  : candidatos.filter((persona) => persona.area === "INSTRUCCION")
-              }
+              candidatos={candidatosDelRol}
               cargando={cargandoPersonal}
-              agregadas={borrador.personal.map((persona) => ({
-                funcionarioId: persona.funcionarioId,
-                nombre: persona.nombre,
-                telefono: persona.telefono,
-                horaInicio: persona.horaInicio,
-                horaFin: persona.horaFin,
-                editable: borrador.editable(persona),
-              }))}
+              agregadas={elegidas}
+              porArea={porArea}
               onAgregar={borrador.agregar}
               onRetirar={borrador.quitar}
               onCambiarHorario={borrador.cambiarHorario}
@@ -254,7 +269,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
               listaCompacta
               horarioInline
               // El horario del operativo, fijo: contra él se ve quién está ocupado ese día.
-              horarioInicial={{ horaInicio: operativo.horaInicio, horaFin: operativo.horaFin }}
+              horarioOperativo={{ horaInicio: operativo.horaInicio, horaFin: operativo.horaFin }}
               horarioFijo
               onCrucesCambian={setCruces}
               /* El reparto, como vista de este mismo cajón. */
