@@ -196,6 +196,7 @@ src/
 | `/mis-ordenes` | Mis órdenes | Funcionario |
 | `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú. **Rediseñada el 2026-10-08**: ver la nota de abajo |
 | `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13**: ver la nota de abajo |
+| `/administracion/zonas-ciudad` | **Zonas de la ciudad** | Permiso `catalogos:administrar`. **Desde el 2026-11-05**: ver la nota de abajo |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
@@ -326,6 +327,17 @@ src/
 > despliega el mismo cuerpo de chips). Ya no hay panel azul de áreas.
 > Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
 > de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
+
+> **«Zonas de la ciudad» (2026-11-05): la tabla maestra de las zonales.** `pages/AdminZonasCiudadPage.tsx`, en el
+> menú tras Catálogos (icono `zonasCiudad`), con el mismo permiso. Administra `t_zonal` por `/administracion/zonas`
+> (`services/zonasCiudad.service.ts`): tabla Zona (nombre y código) · Sector · Uso («2 formularios · 8 operativos…» y
+> «Activa en los formularios 1, 4») · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
+> Eliminar). Desactivar y Eliminar llegan apagados con el motivo del servidor (`puedeDesactivar`, `puedeEliminar`); el
+> DMQ no se edita. Alta y edición en `administracion/DrawerZonaCiudad.tsx` (`md`): nombre (repetido en vivo, espejo
+> del 409), sector y orden; cambiar el sector con `paresSinTiempo` > 0 lo advierte. Reglas puras en
+> `utils/zonaCiudad.util.ts`. Una zona nueva aparece sola en personal, flota y traslados; en cada formulario se agrega
+> en Catálogos, cuyo alta de zonal enlaza a esta pantalla («¿No está? Créela en Zonas de la ciudad», un `<a>` porque
+> el cajón también se monta fuera del enrutador). Contrato: `transporte-backend/docs/CONTRATO-zonas-ciudad.md`.
 
 > **«Flota y garajes» (P-12), rediseñada el 2026-10-14.** Cuatro indicadores clicables
 > (`TarjetaIndicador`, de `GET /administracion/flota/resumen`: vehículos activos, documentos por
