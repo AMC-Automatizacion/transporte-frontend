@@ -286,17 +286,6 @@ export const esquemaTipoControl = Yup.object({
     .required("Indique el nombre del tipo de control."),
 });
 
-/**
- * Alta o corrección de una zonal. Pantalla P-08 (2026-09-04). Solo el nombre: el código
- * lo autogenera el servidor. El máximo es 90, el ancho de `zona_nombre`.
- */
-export const esquemaZonal = Yup.object({
-  nombre: Yup.string()
-    .min(3, "El nombre de la zonal es demasiado corto.")
-    .max(90, "El nombre de la zonal no puede superar los 90 caracteres.")
-    .required("Indique el nombre de la zonal."),
-});
-
 /** Alta de una institución participante. Pantalla P-08 (M-28). */
 export const esquemaInstitucion = Yup.object({
   sigla: Yup.string()

@@ -25,7 +25,9 @@ import {
   clave,
 
   formularioPedido,
+  direccionCatalogos,
   leerPedidoCatalogos,
+  pestanaInicial,
   pasaEstado,
   resumenZonal,
   textoSinPuntos,
@@ -61,18 +63,6 @@ describe("clave · la regla de comparación del servidor", () => {
 });
 
 describe("buscarDuplicado", () => {
-  it("zonal: el mismo nombre sin tildes ni mayúsculas es duplicado", () => {
-    expect(buscarDuplicado({ tipo: "zonal", nombre: "zonal calderon" }, EXISTENTES)).toBe(
-      "Ya existe una zonal con ese nombre en este formulario.",
-    );
-  });
-
-  it("zonal: editarse a sí misma no es duplicado", () => {
-    expect(
-      buscarDuplicado({ tipo: "zonal", nombre: "Zonal Calderón" }, EXISTENTES, 1),
-    ).toBeNull();
-  });
-
   it("punto: duplicado solo dentro de SU zonal, y nombra la zonal", () => {
     expect(
       buscarDuplicado({ tipo: "punto", nombre: "PARQUE  central", zonalId: 1 }, EXISTENTES),
@@ -107,7 +97,7 @@ describe("buscarDuplicado", () => {
   });
 
   it("vacío no es duplicado (lo dice el campo obligatorio)", () => {
-    expect(buscarDuplicado({ tipo: "zonal", nombre: "  " }, EXISTENTES)).toBeNull();
+    expect(buscarDuplicado({ tipo: "tipoControl", nombre: "  " }, EXISTENTES)).toBeNull();
   });
 });
 
@@ -175,8 +165,33 @@ describe("pedido por la dirección · ?formulario=…&areas=abierto", () => {
     expect(leerPedidoCatalogos("?formulario=FIJOS&areas=abierto")).toEqual({
       formulario: "FIJOS",
       areasAbiertas: true,
+      pestana: null,
     });
-    expect(leerPedidoCatalogos("")).toEqual({ formulario: null, areasAbiertas: false });
+    expect(leerPedidoCatalogos("")).toEqual({
+      formulario: null,
+      areasAbiertas: false,
+      pestana: null,
+    });
+  });
+
+  it("?tab= elige la pestaña; una que no existe se ignora (2026-11-05)", () => {
+    expect(leerPedidoCatalogos("?tab=zonas").pestana).toBe("zonas");
+    expect(leerPedidoCatalogos("?tab=otra").pestana).toBeNull();
+  });
+
+  it("se entra por ?tab=; si no, con formulario por sus puntos; si no, por Zonas", () => {
+    expect(pestanaInicial(leerPedidoCatalogos("?tab=tipos&formulario=PMO"))).toBe("tipos");
+    expect(pestanaInicial(leerPedidoCatalogos("?formulario=PMO"))).toBe("puntos");
+    expect(pestanaInicial(leerPedidoCatalogos(""))).toBe("zonas");
+  });
+
+  it("la dirección cambia la pestaña y el formulario sin tocar lo demás", () => {
+    expect(direccionCatalogos("?areas=abierto", { pestana: "zonas" })).toBe(
+      "?areas=abierto&tab=zonas",
+    );
+    expect(direccionCatalogos("?tab=zonas", { pestana: "puntos", formulario: "DMIT" })).toBe(
+      "?tab=puntos&formulario=DMIT",
+    );
   });
 
   it("el formulario se busca por código o por id; uno ajeno se ignora", () => {

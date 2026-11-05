@@ -195,8 +195,8 @@ src/
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
 | `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú. **Rediseñada el 2026-10-08**: ver la nota de abajo |
-| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13**: ver la nota de abajo |
-| `/administracion/zonas-ciudad` | **Zonas de la ciudad** | Permiso `catalogos:administrar`. **Desde el 2026-11-05**: ver la nota de abajo |
+| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Permiso `catalogos:administrar`. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13; «Zonas de la ciudad» es su primera pestaña desde el 2026-11-05** (`?tab=zonas`): ver la nota de abajo |
+| `/administracion/zonas-ciudad` | Redirige | A `/administracion/catalogos-cuadro?tab=zonas` (`Navigate replace`) desde el 2026-11-05; ya no está en el menú |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
@@ -317,9 +317,14 @@ src/
 > `PanelPuntosEncuentro`; `TablaCatalogo` y `ModalCatalogo` se retiraron el 2026-10-13.
 > **Desde el 2026-10-13 cada formulario tiene su configuración PROPIA**: zonales, puntos, tipos e
 > instituciones son del formulario elegido, todo viaja por `/administracion/catalogos/:codigo/…`
-> y no hay copias ni «Disponible en los formularios». La zonal nueva elige su **zona de la ciudad**
-> (`zonasDisponibles`); al cambiar de formulario se recarga todo, se limpia la búsqueda y se
-> cierran los acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
+> y no hay copias ni «Disponible en los formularios». **Desde el 2026-11-05 un formulario no crea
+> zonales: AGREGA zonas del maestro** con «+ Agregar zonales» (`catalogos/DrawerAgregarZonales.tsx`,
+> `md`): casillas de las zonas activas que aún no tiene («Zonal Calderón · Norte»), buscador, «N zonas
+> por agregar» y un solo `agregarZonales(codigo, zonaIds)`. Sin zonas libres, lo dice y enlaza a
+> «Zonas de la ciudad». El nombre y el sector de la cabecera del acordeón son los del maestro; la
+> zonal ya no tiene «Editar» (solo Desactivar/Activar y Eliminar) y `DrawerValorCatalogo` ya no tiene
+> el tipo zonal. Al cambiar de formulario se recarga todo, se limpia la búsqueda y se cierran los
+> acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
 > cobertura. Contrato: `transporte-backend/docs/CONTRATO-zonal-por-formulario.md`.
 > **Desde el 2026-10-24 el selector del formulario va BAJO EL TÍTULO** (`debajo` de `EncabezadoPagina`): rótulo
 > azul en mayúsculas, caja de 44 px con borde azul de 2 px y, pegado, el `CuadroFormulario` (`lg`, 40 px) con su
@@ -328,16 +333,23 @@ src/
 > Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
 > de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
 
-> **«Zonas de la ciudad» (2026-11-05): la tabla maestra de las zonales.** `pages/AdminZonasCiudadPage.tsx`, en el
-> menú tras Catálogos (icono `zonasCiudad`), con el mismo permiso. Administra `t_zonal` por `/administracion/zonas`
+> **«Zonas de la ciudad» (2026-11-05): la tabla maestra de las zonales, PRIMERA PESTAÑA de Catálogos del cuadro.**
+> Nació como pantalla aparte y el mismo día pasó a ser la primera pestaña (`?tab=zonas`): es la pestaña por omisión
+> si la dirección no pide otra ni un formulario (`?formulario=` abre sus puntos), y cambiar de pestaña escribe `?tab=`
+> con `history.replaceState` (la página se monta también sin enrutador). Con ella activa, el selector del formulario y
+> las áreas quedan con `aria-disabled` (`apagadoPor`, el id de la nota «Común a todos los formularios») y el
+> formulario elegido se conserva. Piezas: `hooks/useZonasCiudad.ts` (carga solo al pedirla) y
+> `administracion/PanelZonasCiudad.tsx` (la tabla; la página pone «+ Nueva zona», la nota y el cajón).
+> `/administracion/zonas-ciudad` redirige aquí; el menú ya no la tiene. Administra `t_zonal` por `/administracion/zonas`
 > (`services/zonasCiudad.service.ts`): tabla Zona (nombre y código) · Sector · Uso («2 formularios · 8 operativos…» y
-> «Activa en los formularios 1, 4») · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
+> «Activa en los formularios 1, 4», cada número un enlace a los puntos de ese formulario si el rol lo ve) · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
 > Eliminar). Desactivar y Eliminar llegan apagados con el motivo del servidor (`puedeDesactivar`, `puedeEliminar`); el
 > DMQ no se edita. Alta y edición en `administracion/DrawerZonaCiudad.tsx` (`md`): nombre (repetido en vivo, espejo
 > del 409), sector y orden; cambiar el sector con `paresSinTiempo` > 0 lo advierte. Reglas puras en
 > `utils/zonaCiudad.util.ts`. Una zona nueva aparece sola en personal, flota y traslados; en cada formulario se agrega
-> en Catálogos, cuyo alta de zonal enlaza a esta pantalla («¿No está? Créela en Zonas de la ciudad», un `<a>` porque
-> el cajón también se monta fuera del enrutador). Contrato: `transporte-backend/docs/CONTRATO-zonas-ciudad.md`.
+> en Catálogos con «Agregar zonales», cuyo «+ Crear zona nueva» abre `DrawerZonaCiudad` ENCIMA (la pila de capas de
+> `DrawerLateral` cierra solo el de arriba) y, al guardar, la zona llega marcada (`zonaNuevaId`). Renombrar una zona que usan formularios avisa «El nuevo nombre se verá en los N
+> formularios que la usan» (`avisoRenombre`). Contrato: `transporte-backend/docs/CONTRATO-zonas-ciudad.md`.
 
 > **«Flota y garajes» (P-12), rediseñada el 2026-10-14.** Cuatro indicadores clicables
 > (`TarjetaIndicador`, de `GET /administracion/flota/resumen`: vehículos activos, documentos por
@@ -887,7 +899,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     - **«+ Nuevo X»** va a la derecha de la barra de su tabla (md); si la tabla no tiene barra —Roles de
       Auth, Cuentas—, en la cabecera azul como `primario enBarraOscura` sm.
     - **Administración migrada (2026-10-15)**: Personal (Editar · 📅 Ausencias · Desactivar/Activar, sin
-      ⋮), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Nueva zonal», «+ Nuevo
+      ⋮), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Agregar zonales», «+ Nuevo
       punto de encuentro», «+ Nuevo tipo de control», «+ Nueva institución»), Formularios (sin ⋮),
       Ventanas, Parámetros («Guardar» secundario apagado «Sin cambios» → primario con cambios,
       «Descartar» solo con cambios, fila resaltada y `useAvisoAlSalir` antes de salir), Roles («+ Nuevo

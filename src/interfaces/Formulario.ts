@@ -15,6 +15,7 @@
 
 import type { RolDepartamental } from "../config/env";
 import type { TipoTransporte } from "./Operativo.ts";
+import type { SectorCiudad } from "./ZonaCiudad.ts";
 
 /** Qué puede hacer el rol actual sobre el formulario. PER-01. */
 /**
@@ -154,6 +155,8 @@ export interface Zonal {
   id: number;
   codigo: string;
   nombre: string;
+  /** Sector de la zona de la ciudad; `null` en el DMQ (2026-11-05). */
+  sector?: SectorCiudad | null;
   esDmq?: boolean;
   /**
    * Vigente o desactivada. Al registrar solo llegan las vigentes; importa en
@@ -217,13 +220,15 @@ export interface Institucion extends DatosDeAdministracion {
 /**
  * Zonal DEL FORMULARIO tal como la ve la ADMINISTRACIÓN (`GET /administracion/catalogos/:codigo/zonales`,
  * 2026-10-13). `id` es el de la ZONA DE LA CIUDAD (el `zonalId` de puntos y operativos); el
- * nombre, el estado y los conteos son de ESTE formulario. `zonalFormularioId` es informativo.
+ * nombre y el sector son los de «Zonas de la ciudad» (2026-11-05), y el estado y los conteos, los
+ * de ESTE formulario. `zonalFormularioId` es informativo.
  */
 export interface ZonalAdmin {
   id: number;
   zonalFormularioId: number;
   codigo: string;
   nombre: string;
+  sector: SectorCiudad | null;
   esDmq: boolean;
   activo: boolean;
   orden: number;
@@ -307,15 +312,6 @@ export interface CrearTipoControl {
 
 export interface CrearInstitucion {
   sigla: string;
-  nombre: string;
-}
-
-/**
- * Alta de una zonal DEL FORMULARIO (2026-10-13): la ZONA DE LA CIUDAD a la que corresponde
- * (`GET …/:codigo/zonas-disponibles`; una por formulario) y el nombre que tendrá en él.
- */
-export interface CrearZonal {
-  zonaId: number;
   nombre: string;
 }
 
@@ -422,12 +418,11 @@ export type ActualizarFormulario = Partial<
 };
 
 /**
- * Corrección de una zonal: solo el nombre —el código queda fijo tras crearse— y el estado.
- * `activo: true` es el camino de reactivación, igual que en los otros catálogos.
+ * Una zonal del formulario solo cambia de ESTADO (2026-11-05): el nombre se cambia en «Zonas de
+ * la ciudad». `activo: true` es el camino de reactivación, igual que en los otros catálogos.
  */
 export type ActualizarZonal = {
-  nombre?: string;
-  activo?: boolean;
+  activo: boolean;
 };
 
 /**

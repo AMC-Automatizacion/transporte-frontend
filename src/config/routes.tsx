@@ -89,11 +89,6 @@ const AdminFormulariosPage = lazy(
   () => import("../pages/AdminFormulariosPage.tsx"),
 );
 
-// Zonas de la ciudad (2026-11-05). La tabla maestra de las zonales (t_zonal).
-const AdminZonasCiudadPage = lazy(
-  () => import("../pages/AdminZonasCiudadPage.tsx"),
-);
-
 // P-09 · ventanas y parámetros (M-29). Última de las nueve.
 const AdminVentanasPage = lazy(() => import("../pages/AdminVentanasPage.tsx"));
 const AdminRolesAuthPage = lazy(
@@ -181,12 +176,6 @@ export const pantallas = [
     permisos: ["catalogos:administrar"],
   },
   {
-    path: "administracion/zonas-ciudad",
-    titulo: "Zonas de la ciudad",
-    modulo: "M-28",
-    permisos: ["catalogos:administrar"],
-  },
-  {
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
@@ -270,7 +259,6 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "administracion/personal": <AdminPersonalPage />,
   "administracion/catalogos-cuadro": <AdminCatalogosCuadroPage />,
   "administracion/formularios-cuadro": <AdminFormulariosPage />,
-  "administracion/zonas-ciudad": <AdminZonasCiudadPage />,
   "administracion/ventanas": <AdminVentanasPage />,
   "administracion/roles-auth": <AdminRolesAuthPage />,
   "administracion/usuarios": <AdminUsuariosPage />,
@@ -374,6 +362,15 @@ export const routes: RouteObject[] = [
       {
         path: "administracion/mantenimiento",
         element: <Navigate to="/home/administracion/flota?tab=vehiculos&vista=calendario" replace />,
+      },
+      /*
+       * «Zonas de la ciudad» es la primera pestaña de Catálogos del cuadro desde el 2026-11-05: los
+       * enlaces viejos abren allí. La protección la pone la ruta de destino (`catalogos:administrar`,
+       * el mismo permiso que tenía la pantalla).
+       */
+      {
+        path: "administracion/zonas-ciudad",
+        element: <Navigate to="/home/administracion/catalogos-cuadro?tab=zonas" replace />,
       },
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.

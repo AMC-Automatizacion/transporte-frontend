@@ -9,7 +9,8 @@
  *
  * Una zona es un nombre, un sector y un orden. El código no se pide: el servidor lo deriva del
  * nombre y no cambia. El sector decide el traslado por defecto «mismo sector» de la matriz, por eso
- * cambiarlo en una zona con traslados sin tiempo propio lo advierte antes de guardar. El nombre
+ * cambiarlo en una zona con traslados sin tiempo propio lo advierte antes de guardar. Renombrar
+ * una zona que usan formularios también avisa: es el nombre de su zonal en todos ellos. El nombre
  * repetido se avisa en vivo (espejo del 409); lo demás, tras intentar guardar.
  *
  * CAJÓN ESTÁNDAR (regla 18): `DrawerLateral` `ancho="md"`, pie con su estado y descarte con aviso.
@@ -27,7 +28,12 @@ import type {
   ZonaCiudad,
 } from "../../interfaces/ZonaCiudad.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
-import { avisoCambioSector, SECTORES, zonaConNombre } from "../../utils/zonaCiudad.util.ts";
+import {
+  avisoCambioSector,
+  avisoRenombre,
+  SECTORES,
+  zonaConNombre,
+} from "../../utils/zonaCiudad.util.ts";
 
 type DrawerZonaCiudadProps = {
   /** La zona a editar, o `null` para una nueva. */
@@ -93,6 +99,11 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
     .map((campo) => NOMBRE_CAMPO[campo]);
   const cambiaSector = zona !== null && valores.sector !== "" && valores.sector !== zona.sector;
   const avisoSector = cambiaSector ? avisoCambioSector(zona) : null;
+  const renombra =
+    zona !== null &&
+    valores.nombre.trim() !== "" &&
+    valores.nombre.trim().replace(/s+/g, " ") !== zona.nombre;
+  const avisoNombre = renombra ? avisoRenombre(zona) : null;
 
   const errorDe = (campo: Campo): string | null =>
     intentado || (campo === "nombre" && repetido) ? (errores[campo] ?? null) : null;
@@ -147,6 +158,8 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
               }
             />
           </CampoDrawer>
+
+          {avisoNombre && <AvisoEnLinea variante="info">{avisoNombre}</AvisoEnLinea>}
 
           <CampoDrawer
             id={`${id}-sector`}
@@ -207,7 +220,7 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
       {esAlta && (
         <p className="px-1 text-xs text-app-muted">
           La zona nueva aparece en personal, flota y la matriz de traslados. En cada formulario
-          hay que agregarla en Catálogos del cuadro.
+          se agrega en Catálogos del cuadro, con «Agregar zonales».
         </p>
       )}
     </DrawerLateral>

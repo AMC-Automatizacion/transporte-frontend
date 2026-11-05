@@ -43,6 +43,14 @@ export const textoUso = (uso: UsoDeZona): string => {
   return partes.length > 0 ? partes.join(" · ") : "Sin uso";
 };
 
+/** «Zonal Calderón · Norte»: cómo se lee una zona al agregarla a un formulario. */
+export const etiquetaZona = (zona: { nombre: string; sector?: SectorCiudad | null }): string =>
+  `${zona.nombre} · ${nombreSector(zona.sector ?? null)}`;
+
+/** «1 zona por agregar», «3 zonas por agregar». */
+export const textoPorAgregar = (n: number): string =>
+  `${n} ${n === 1 ? "zona" : "zonas"} por agregar`;
+
 /** La zona que ya tiene ese nombre, sin tildes ni mayúsculas, salvo la que se edita. */
 export const zonaConNombre = (
   nombre: string,
@@ -52,6 +60,18 @@ export const zonaConNombre = (
   const clave = normalizar(nombre.trim().replace(/\s+/g, " "));
   if (clave === "") return null;
   return zonas.find((z) => z.id !== exceptoId && normalizar(z.nombre) === clave) ?? null;
+};
+
+/**
+ * El aviso de renombrar una zona que algún formulario usa (2026-11-05): el nombre de la zonal es
+ * el de la zona, así que el cambio se ve en todos ellos.
+ */
+export const avisoRenombre = (zona: ZonaCiudad): string | null => {
+  const n = zona.uso.formularios;
+  if (n === 0) return null;
+  return n === 1
+    ? "El nuevo nombre se verá en el formulario que la usa."
+    : `El nuevo nombre se verá en los ${n} formularios que la usan.`;
 };
 
 /** El aviso de cambiar el sector: cuántos traslados toman otro tiempo por defecto. */
