@@ -4,7 +4,7 @@
 Qué hace el sistema, funcionalidad por funcionalidad · 7 de agosto de 2026 · **actualizado el 5 de noviembre de 2026**
 
 > Estado: refleja la rama `base/cuadro-colores` (backend `24520af`, frontend `d13a5db`). El
-> servidor expone 215 manejadores de ruta sobre 55 modelos y 105 migraciones; las pruebas suman
+> servidor expone 215 manejadores de ruta sobre 55 modelos y 106 migraciones; las pruebas suman
 > 2420 unitarias en el backend (151 suites) y 2081 en el frontend (140 archivos).
 
 ---

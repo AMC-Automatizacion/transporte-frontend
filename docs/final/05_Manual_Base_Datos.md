@@ -47,7 +47,7 @@ El reparto sigue los submódulos del backend (`transporte-backend/src/modules/`)
 | `t_formulario_area` | Áreas de personal que admite cada formulario | |
 | `t_formulario_rol` | Qué puede hacer cada rol en cada formulario: `ESCRITURA` o `APORTA` con cupo | nueva |
 | `t_zonal` | Zonas de la ciudad, con su sector | |
-| `t_zonal_formulario` | Las zonales **de cada formulario**, con nombre y estado propios | nueva |
+| `t_zonal_formulario` | Las zonas agregadas a **cada formulario**, con estado propio; el nombre es el de la zona | nueva |
 | `t_punto_encuentro` | Puntos de encuentro, cada uno de un formulario y una zona | |
 | `t_tipo_control` | Tipos de control, cada uno de un formulario | |
 | `t_institucion` | Instituciones, cada una de un formulario | |
@@ -508,6 +508,8 @@ Nombre y propósito, sacados del encabezado de cada `migration.sql` y del commit
 | `20261028120000_una_persona_y_un_tipo_por_operativo` | `form_max_personas`, `form_elegir_una_area` y su `CHECK` |
 | `20261028150000_registro_por_zonas` | Crea `t_registro_operativo` y `form_cantidad_por_zona` |
 | `20261030120000_carga_por_operativos` | Parámetros `CARGA_OP_MEDIA`/`_ALTA`; **borra historial** de cuadros no cerrados. Ver §9.3 |
+| `20261105090000_zona_ciudad_nombre_unico` | Índice único `uq_zonal_nombre` sobre el nombre de la zona, en minúsculas |
+| `20261105120000_zonal_formulario_sin_nombre` | Borra `zofo_nombre`; se detiene si algún nombre difiere del de su zona. Antes, `reporte-nombres-zonales` |
 
 ### 9.3. Migraciones irreversibles · respaldar antes
 

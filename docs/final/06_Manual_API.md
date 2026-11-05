@@ -230,9 +230,9 @@ Todo cuelga del formulario: un valor de otro formulario responde `404`.
 |---|---|---|
 | `GET` | `/administracion/catalogos/:codigo` | Catálogos del formulario, **incluidos los desactivados**, con `puedeEliminar` |
 | `GET` | `/administracion/catalogos/:codigo/zonales` | Zonales del formulario con sus puntos y usos |
-| `GET` | `/administracion/catalogos/:codigo/zonas-disponibles` | Zonas de la ciudad que el formulario aún no tiene |
-| `POST` | `/administracion/catalogos/:codigo/zonales` | Alta de zonal (`CrearZonalDto`) |
-| `PUT` | `/administracion/catalogos/:codigo/zonales/:zonaId` | Edición (`ActualizarZonalDto`) |
+| `GET` | `/administracion/catalogos/:codigo/zonas-disponibles` | Zonas activas del maestro que el formulario aún no tiene, con su `sector` |
+| `POST` | `/administracion/catalogos/:codigo/zonales` | Agrega zonas del maestro (`AgregarZonalesDto`: `{ zonaIds }`, todas o ninguna; `{ zonaId }` suelto por compatibilidad). Ya agregada, `409`; inexistente o inactiva, `400`. Desde el 5-NOV sin `nombre` |
+| `PUT` | `/administracion/catalogos/:codigo/zonales/:zonaId` | Solo el estado (`ActualizarZonalDto`: `{ activo }`) |
 | `DELETE` | `/administracion/catalogos/:codigo/zonales/:zonaId` | Desactiva |
 | `DELETE` | `/administracion/catalogos/:codigo/zonales/:zonaId/permanente` | Borra, solo si nunca se usó y no tiene puntos; si no, `409` |
 | `POST` · `PUT` · `DELETE` · `DELETE …/permanente` | `/administracion/catalogos/:codigo/puntos[/:id]` | Alta, edición, desactivación y borrado físico de puntos |

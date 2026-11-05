@@ -257,16 +257,21 @@ Administra, **formulario por formulario**, lo que ofrece el registro de operativ
    recarga todo y se limpia la búsqueda.
 2. A su derecha están las **«ÁREAS DE PERSONAL ADMITIDAS»**; «Cambiar» las despliega. **Es el único
    sitio donde se editan** las áreas de un formulario; de ellas depende a quién ofrece el registro.
-3. Tres pestañas: **«Puntos de encuentro y zonales»**, **«Tipos de control»** e **«Instituciones
-   participantes»**, con buscador y Todos | Activos | Inactivos.
-4. Alta y edición en un cajón: «+ Nueva zonal», «+ Nuevo punto de encuentro», «+ Nuevo tipo de
+3. Cuatro pestañas: **«Zonas de la ciudad»** (común a todos los formularios, §5.4), **«Puntos de
+   encuentro y zonales»**, **«Tipos de control»** e **«Instituciones participantes»**; las tres
+   últimas con buscador y Todos | Activos | Inactivos.
+4. Alta y edición en un cajón: «+ Agregar zonales», «+ Nuevo punto de encuentro», «+ Nuevo tipo de
    control», «+ Nueva institución». Un nombre repetido se avisa mientras se escribe.
 
 ### 5.2. Zonales y puntos
 
-Las zonales se leen en **acordeón**, con sus puntos dentro («Expandir todo» / «Contraer todo»). Una
-zonal nueva elige su **zona de la ciudad**; cuando el formulario ya tiene una por cada zona, la
-pantalla lo dice. El buscador filtra por zonal o por punto, sin tildes.
+Las zonales se leen en **acordeón**, con sus puntos dentro («Expandir todo» / «Contraer todo»).
+Cada una muestra el nombre y el sector que tiene en «Zonas de la ciudad» (§5.4).
+
+Un formulario no crea zonales: **agrega zonas** del maestro. «+ Agregar zonales» lista las zonas
+activas que el formulario aún no tiene, con su sector y un buscador; se marcan las que hagan falta
+y se agregan todas juntas. Si no queda ninguna, el cajón lo dice y enlaza a «Zonas de la ciudad».
+En el formulario, una zonal solo se activa o desactiva; el nombre se cambia en el maestro. El buscador filtra por zonal o por punto, sin tildes.
 
 Una zonal sin puntos no produce ningún error: el día del registro no ofrece ningún punto. Por eso
 conviene revisar que cada zonal tenga los suyos mientras se completa la matriz zonal ↔ punto
@@ -287,17 +292,22 @@ conviene revisar que cada zonal tenga los suyos mientras se completa la matriz z
 
 Desde el 5 de noviembre de 2026 las zonas de la ciudad —la lista de la que salen las zonales de cada
 formulario, la ficha de personal, la flota y la matriz de traslados— se administran en
-**Administración › Zonas de la ciudad**, con el mismo permiso que Catálogos.
+**Catálogos del cuadro › Zonas de la ciudad**, la primera pestaña. Es la que abre si no se pide
+otra. Con ella activa, el selector del formulario y las áreas se ven apagados con la nota «Común a
+todos los formularios»: estas zonas no son de ningún formulario. Al volver a otra pestaña, el
+formulario elegido sigue ahí. La dirección antigua (`/administracion/zonas-ciudad`) lleva aquí.
 
 | Acción | Cuándo | Efecto |
 |---|---|---|
 | **+ Nueva zona** | Una zona que aún no existe, como «Matriz» | Nombre, sector (Norte, Centro, Sur o Valle) y orden. El código se genera solo |
-| **Editar** | Corregir el nombre, el sector o el orden | Cambiar el sector cambia el tiempo de traslado por defecto; la pantalla avisa cuántos traslados afecta |
+| **Editar** | Corregir el nombre, el sector o el orden | El nombre nuevo se ve en todos los formularios que usan la zona, y la pantalla dice en cuántos. Cambiar el sector cambia el tiempo de traslado por defecto; la pantalla avisa cuántos traslados afecta |
 | **Desactivar** | Una zona que ya no se ofrece | Solo cuando ningún formulario la tiene activa: antes se desactiva su zonal en Catálogos |
 | **Eliminar** | Solo si nunca se usó | Se borra con sus tiempos de traslado |
 
 El DMQ es todo el distrito y no se modifica. Una zona nueva no aparece sola en los formularios:
-después de crearla se agrega en cada uno desde Catálogos, en «+ Nueva zonal».
+se agrega en cada uno con «+ Agregar zonales». Desde ese cajón también se crea una zona que falta
+(«+ Crear zona nueva»): queda marcada y se agrega al confirmar. En la columna «Uso», cada número de
+formulario lleva a sus «Puntos de encuentro y zonales».
 
 ---
 

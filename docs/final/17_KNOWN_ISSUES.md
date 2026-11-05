@@ -51,7 +51,7 @@ paquetes de actualización para QA (22-OCT, 23-OCT, 23-OCT «b», 26-OCT, 29-OCT
 | **F-09** | COMPARTIDO entre dos «completo» no compara el punto | 🟠 |
 | **F-10** | Datos sospechosos en los catálogos | 🟡 |
 | **F-11** | Tras la migración de jornada laboral nadie tiene jornada | 🟠 |
-| **D-10** | 8 suites de integración con fixtures desactualizados | ⚪ |
+| **D-10** | 7 suites de integración fallan, con la causa de cada una (base de pruebas recreada) | ⚪ |
 | **D-11** | Paquetes de QA marcados «ENSAYO» | ⚪ |
 | **D-12** | Tramos heredados en los códigos que no representan al registro | 🟡 |
 | **D-13** | Los contratos de API solo existen en el respaldo | ⚪ |
@@ -509,23 +509,27 @@ Hoy la matriz imprime la identificación institucional **en texto**.
 | D-07 | `PENDIENTES-VALIDACION.md` con **dos versiones** | Las mismas dos carpetas: 666 líneas en la raíz y 657 en el frontend |
 | D-08 | **Diecisiete** archivos de spec con **71** errores de tipo | `npx tsc --noEmit -p tsconfig.json` en el backend, 5-NOV-2026. No afectan al `build`, que los excluye. Eran cinco el 19-AGO. Los que más acumulan: `operativos.service.spec.ts` (36) y `test/operativos.integracion-spec.ts` (8) |
 | ~~D-09~~ | ~~La jornada del `NOMBRAMIENTO` se cita pero no se aplica~~ | **CERRADA**: aplicada entera el 22-SEP-2026 y reemplazada por la jornada laboral el 23-OCT-2026 |
-| D-10 | **8 suites de integración fallan** por fixtures desactualizados | Ver la sección siguiente |
+| D-10 | **7 suites de integración fallan**, cada una por una causa identificada | Ver la sección siguiente |
 | D-11 | Paquetes de QA marcados **«ENSAYO»** | Ver la sección siguiente |
 | D-12 | Tramos heredados en los códigos que no representan al registro | Ver la sección siguiente |
 | D-13 | Los contratos de API **solo existen en el respaldo** | Ver la sección siguiente |
 
-### D-10 · Ocho suites de integración con fixtures desactualizados
+### D-10 · Siete suites de integración que fallan
 
-`test/` tiene 22 suites. La última, `registro-agrupado-patrulla.integracion-spec.ts`, pasa **7/7**.
-En la corrida completa **8 suites fallan** por fixtures desactualizados: datos de prueba que no
-siguieron a los cambios de modelo de octubre (id de registro obligatorio, jornada laboral en lugar
-del contrato, una persona por operativo en el 8, registro agrupado para la DAF). **No verificamos
-una regresión detrás**, pero tampoco la descartamos suite por suite, y este documento no lista
-cuáles son las ocho.
+El 5-NOV recreamos `transportedb_pruebas`: tenía dos migraciones que ya no están en la carpeta y le
+faltaban las tres últimas. Su esquema coincide ahora con el de desarrollo (`DESPLIEGUE.md` §4.1).
+De las **22** suites pasan **15**, entre ellas todas las que tocan zonales. Fallan siete, por causas
+que ya existían antes de la 1.1.8:
 
-**Qué hacer.** Actualizar los fixtures antes del próximo paquete, empezando por las cinco suites que
-además tienen errores de tipo (D-08). Mientras tanto, una suite roja de integración no distingue un
-defecto de un dato viejo, que es justamente lo que esa red tiene que distinguir.
+| Suite | Causa |
+|---|---|
+| `asignacion-personal`, `operativos`, `ordenes-servicio`, `solicitud-apoyo`, `matriz-consolidada` | Su preparación crea puntos de encuentro con la relación `formularios`, retirada el 29-SEP (cada punto es de un formulario). Fallan antes de la primera aserción. Son las cinco con errores de tipo de D-08 |
+| `personal-disponibilidad` | 5 de 31 casos esperan las reglas de personal anteriores: cuatro direcciones con personal (hoy dos) y el 400 por cédula con dígito verificador incorrecto (hoy 201) |
+| `registro-por-zonas` | 3 de 4 casos registran para una fecha fija, el 4-NOV, que ya pasó: la jornada no se abre (400) |
+
+**Qué hacer.** Corregir la preparación de las cinco primeras (`formularioId` en el punto), decidir si
+las expectativas de `personal-disponibilidad` siguen vigentes y calcular la fecha de
+`registro-por-zonas` a partir de hoy.
 
 ### D-11 · Paquetes de QA marcados «ENSAYO»
 

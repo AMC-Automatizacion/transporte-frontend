@@ -1,7 +1,7 @@
 # 18 · Registro de cambios final
 
 **Módulo Transportes / Cuadro de Colores Operativo — Agencia Metropolitana de Control**
-Versión 1.1.7 · 5 de noviembre de 2026
+Versión 1.1.9 · 5 de noviembre de 2026
 
 > **Este documento sustituye a un `CHANGELOG.md` que nunca existió.** No hay ninguno en los dos
 > repositorios; la historia del proyecto vive en los treinta informes de módulo `M01`…`M30`, en
@@ -17,11 +17,11 @@ Versión 1.1.7 · 5 de noviembre de 2026
 | Versión desplegada | **1.1.0** (etiqueta de las dos imágenes). Primera instalación de producción y QA detrás del Gateway el **21-OCT-2026** |
 | Commits desde el 2 de septiembre | **104** en el backend · **134** en el frontend |
 | Modelos Prisma | **55** · **20** enumerados |
-| Migraciones | **105** |
+| Migraciones | **106** |
 | Manejadores de ruta | **215** en 39 controladores, más `GET /estado` (216 endpoints). `grep` da 221 porque cinco coincidencias están en comentarios |
-| Pruebas del backend | **153** suites · **2453** unitarias |
-| Pruebas del frontend | **141** archivos · **2088** pruebas |
-| Integración | **22** suites en `test/`. La nueva, `registro-agrupado-patrulla`, pasa **7/7**. En la corrida completa **8 suites fallan** por fixtures desactualizados, sin regresión verificada (ver `17_KNOWN_ISSUES.md`, D-10) |
+| Pruebas del backend | **154** suites · **2457** unitarias |
+| Pruebas del frontend | **141** archivos · **2102** pruebas |
+| Integración | **22** suites en `test/`. Con la base de pruebas recreada el 5-NOV pasan **15** (382 casos, 227 en verde). **7 suites fallan**, cada una por una causa identificada y ajena a la 1.1.8 (ver `17_KNOWN_ISSUES.md`, D-10) |
 
 *Recuentos del 5 de noviembre de 2026. Modelos, enumerados, migraciones y manejadores los
 contamos sobre el código; las cifras de pruebas son las de la última corrida de cada suite.*
@@ -69,6 +69,46 @@ por sí sola un estado del código. Lo que identifica un paquete es el par de co
 >
 > **El salto de endpoints no lo produce solo este cambio.** Recoge también el operativo adicional
 > y el ajuste de la ventana por rol, que **todavía no tienen entrada propia en este registro**.
+
+---
+
+## 1.1.9 · 5 de noviembre de 2026 · **«Zonas de la ciudad» pasa a Catálogos del cuadro**
+
+Sin paquete de QA ni migración: solo el frontend.
+
+La lista maestra de zonas era una pantalla aparte del menú. Ahora es la **primera pestaña** de
+Catálogos del cuadro, sin mezclarse con lo que es de cada formulario.
+
+| Pieza | Qué hace |
+|---|---|
+| Pestaña «Zonas de la ciudad» | Primera y por omisión (`?tab=zonas`). La misma tabla, el mismo cajón y las mismas reglas (`PanelZonasCiudad`, `useZonasCiudad`). Con `?formulario=` se abre en «Puntos de encuentro y zonales» |
+| Lo común, apagado | Con la pestaña activa, el selector del formulario y las áreas quedan con `aria-disabled` y la nota «Común a todos los formularios». El formulario elegido se conserva |
+| «+ Crear zona nueva» | En «Agregar zonales», abre la zona encima del cajón; al guardarla queda marcada |
+| «Uso» | Cada formulario de «Activa en los formularios…» lleva a sus puntos de encuentro y zonales |
+| Menú y rutas | La entrada del menú se retiró; `/administracion/zonas-ciudad` redirige a la pestaña, con el mismo permiso |
+
+---
+
+## 1.1.8 · 5 de noviembre de 2026 · **la zonal toma el nombre del maestro**
+
+Sin paquete de QA todavía. Una migración: `20261105120000_zonal_formulario_sin_nombre`.
+
+«Nueva zonal» pedía la zona de la ciudad **y** un nombre libre que se guardaba en
+`t_zonal_formulario`. Ese nombre duplicaba el de «Zonas de la ciudad» y se desfasaba al
+renombrar la zona. Ahora el maestro es la única fuente del nombre, y un formulario no crea
+zonales: agrega zonas del maestro.
+
+| Pieza | Qué hace |
+|---|---|
+| «+ Agregar zonales» (`DrawerAgregarZonales`) | Casillas de las zonas activas que el formulario aún no tiene, con su sector y buscador; se agregan varias en una sola vez. Sin zonas libres, lo dice y enlaza a «Zonas de la ciudad» |
+| `POST …/:codigo/zonales` | Recibe `{ zonaIds }`: todas o ninguna, con una traza por zona. Ya agregada, 409; inexistente o inactiva, 400. El nombre ya no se acepta |
+| Editar zonal | Solo se activa o desactiva en el formulario. El nombre se cambia en «Zonas de la ciudad», que avisa en cuántos formularios se verá |
+| Acordeón de Catálogos | Cada zonal con el nombre y el sector del maestro |
+| Migración y reporte | La migración borra `zofo_nombre` y se detiene si algún nombre difiere del de su zona; `reporte-nombres-zonales` muestra esas diferencias antes de instalar |
+
+**Antes de instalar en QA o producción** se corre `node dist/scripts/reporte-nombres-zonales.js`.
+Si lista diferencias, se decide cada caso antes de aplicar la migración. En desarrollo no había
+ninguna.
 
 ---
 

@@ -123,18 +123,19 @@ formularios. No se administra desde Catálogos.
 
 ### 1.6. `t_zonal_formulario` · nueva
 
-Las zonales **de cada formulario**, con nombre y estado propios (13-OCT).
+Las zonales **de cada formulario** (13-OCT): una zona del maestro agregada al formulario, con
+estado propio. Desde el 5-NOV el nombre es el de la zona (`t_zonal.zona_nombre`).
 
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
 | `zofo_id` | serial | No | |
 | `form_id` | int | No | Formulario. `CASCADE` |
 | `zona_id` | int | No | Zona de la ciudad a la que corresponde. `RESTRICT` |
-| `zofo_nombre` | varchar(90) | No | Nombre en ese formulario |
 | `zofo_activo` | bool | No | Baja lógica |
 | `zofo_orden` | int | No | Orden de presentación |
 
-Únicos: (`form_id`, `zona_id`) y (`form_id`, `zofo_nombre`).
+Único: (`form_id`, `zona_id`). `zofo_nombre` y su único se borraron el 5-NOV
+(`20261105120000_zonal_formulario_sin_nombre`).
 
 ### 1.7. `t_punto_encuentro`
 
