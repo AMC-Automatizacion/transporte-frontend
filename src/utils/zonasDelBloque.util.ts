@@ -166,9 +166,27 @@ export const bloquesDeFilas = <F extends FilaDeTablaPorZonas>(
     esPrincipal: (fila) => fila.esZonaPrincipal,
   });
 
-/** ¿Se pinta en dos niveles? Un registro por zonas con más de una zona. */
-export const esBloquePorZonas = (filas: readonly FilaDeTablaPorZonas[]): boolean =>
-  filas.length > 0 && esRegistroPorZonas(filas[0]) && bloquesDeFilas(filas).length > 1;
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * DOS PREGUNTAS DISTINTAS (2026-11-06). Antes `esBloquePorZonas` exigía más de una zona para todo,
+ * y un registro de UNA zona con varios códigos (Zonal Chocó Andino, IG-001 a IG-005) caía en el
+ * agrupamiento viejo de copias, con Ver y Eliminar en cada código. Ahora:
+ *   · `esOperativoAgrupado`: TODO registro por zonas del 8 es UN operativo, con 1 o N zonas y 1 o N
+ *     códigos. Decide las celdas combinadas y las acciones únicas («Todo el operativo»).
+ *   · `tieneVariasZonas`: decide lo que solo tiene sentido entre zonas —la marca Z1/Z2, el filete
+ *     entre zonas, «Zona principal» y «Prioridad: <zona>» bajo el conductor—.
+ * Las copias viejas del 8 (sin `esZonaPrincipal`) siguen por `agruparConsecutivos`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+/** ¿Las filas son UN operativo por zonas? Todo registro por zonas lo es, sin contar zonas ni códigos. */
+export const esOperativoAgrupado = (
+  filas: readonly { esLote: boolean; esZonaPrincipal?: boolean | null }[],
+): boolean => filas.length > 0 && esRegistroPorZonas(filas[0]);
+
+/** ¿El registro tiene más de una zona? Solo entonces van Z1/Z2, separadores y «Zona principal». */
+export const tieneVariasZonas = (bloques: readonly BloqueDeZona<unknown>[]): boolean =>
+  bloques.length > 1;
 
 /** «16 controles · 2 zonas», bajo el nombre de la persona. */
 export function resumenDelRegistro(

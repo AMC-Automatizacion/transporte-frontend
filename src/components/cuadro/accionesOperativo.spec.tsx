@@ -537,4 +537,103 @@ describe("Mis operativos · acciones del registro por zonas (2026-10-31)", () =>
     expect(screen.queryByRole("button", { name: `Editar ${RANGO}` })).toBeNull();
     expect(screen.queryByRole("button", { name: `Eliminar ${RANGO}` })).toBeNull();
   });
+
+  /*
+    UNA SOLA ZONA TAMBIÉN ES UN OPERATIVO (2026-11-06). MARTINEZ CORDERO, Zonal Chocó Andino, IG-001
+    a IG-005: antes cada código llevaba su Ver y su Eliminar, y Eliminar quitaba uno solo.
+  */
+  describe("con una sola zona (2026-11-06)", () => {
+    const MARTINEZ = {
+      ...SALAZAR,
+      funcionarioId: 310,
+      nombre: "MARTINEZ CORDERO BRYAN ALEXANDER",
+    } as Operativo["personal"][number];
+    const deMartinez = (n: number) =>
+      codigo(n, {
+        grupoRegistro: "registro-martinez",
+        esZonaPrincipal: true,
+        zonales: [{ id: 9, codigo: "ZCA", nombre: "Zonal Chocó Andino" }],
+        personal: [MARTINEZ],
+      });
+    const CHOCO = [1, 2, 3, 4, 5].map(deMartinez);
+    const RANGO_CHOCO = "IG-001 a IG-005";
+
+    it("un solo grupo de acciones «Todo el operativo», con el rango; nada por código", async () => {
+      await pintar(CHOCO);
+
+      for (const accion of ["Editar", "Agregar adicional", "Ver detalle", "Eliminar"]) {
+        expect(screen.getAllByRole("button", { name: new RegExp(`^${accion} IG-`) })).toHaveLength(1);
+        expect(screen.getByRole("button", { name: `${accion} ${RANGO_CHOCO}` })).toBeInTheDocument();
+      }
+      expect(screen.getByText("Todo el operativo")).toBeInTheDocument();
+      expect(screen.getByText("MARTINEZ CORDERO BRYAN ALEXANDER (5)")).toBeInTheDocument();
+      expect(screen.getByText("5 controles · 1 zona")).toBeInTheDocument();
+    });
+
+    it("«Eliminar» retira los cinco códigos con una sola llamada al registro", async () => {
+      const usuario = userEvent.setup();
+      vi.mocked(OperativoService.retirarRegistro).mockResolvedValue({
+        retirados: 5,
+        eliminados: 5,
+        desactivados: 0,
+        identificadores: [1, 2, 3, 4, 5].map(numero),
+        identificadoresDesactivados: [],
+      });
+      await pintar(CHOCO);
+
+      await usuario.click(screen.getByRole("button", { name: `Eliminar ${RANGO_CHOCO}` }));
+      const modal = screen.getByRole("alertdialog", { name: "¿Eliminar el operativo completo?" });
+      expect(
+        within(modal).getByText(
+          "Se quitarán los 5 códigos (IG-001 a IG-005) de MARTINEZ CORDERO BRYAN ALEXANDER en Zonal Chocó Andino. Esta acción no se puede deshacer.",
+        ),
+      ).toBeInTheDocument();
+      await usuario.click(within(modal).getByRole("button", { name: "Eliminar operativo" }));
+
+      await waitFor(() =>
+        expect(OperativoService.retirarRegistro).toHaveBeenCalledWith("registro-martinez"),
+      );
+      expect(OperativoService.retirarRegistro).toHaveBeenCalledTimes(1);
+      expect(OperativoService.retirar).not.toHaveBeenCalled();
+    });
+
+    it("«Ver detalle» muestra la zona y el rango, sin «Zona 1 ·»", async () => {
+      const usuario = userEvent.setup();
+      await pintar(CHOCO);
+
+      await usuario.click(screen.getByRole("button", { name: `Ver detalle ${RANGO_CHOCO}` }));
+
+      const cajon = await screen.findByRole("dialog", { name: /Detalle del operativo/ });
+      expect(within(cajon).getByText(RANGO_CHOCO)).toBeInTheDocument();
+      expect(within(cajon).getByRole("region", { name: "Zonal Chocó Andino" })).toBeInTheDocument();
+      expect(within(cajon).queryByRole("region", { name: /^Zona \d · / })).toBeNull();
+      expect(within(cajon).getByText("5 códigos · 1 zona")).toBeInTheDocument();
+    });
+
+    it("con un solo código: una fila con Editar, Adicional, Ver y Eliminar del registro", async () => {
+      const usuario = userEvent.setup();
+      vi.mocked(OperativoService.retirarRegistro).mockResolvedValue({
+        retirados: 1,
+        eliminados: 1,
+        desactivados: 0,
+        identificadores: [numero(1)],
+        identificadoresDesactivados: [],
+      });
+      await pintar([deMartinez(1)]);
+
+      for (const accion of ["Editar", "Agregar adicional", "Ver detalle", "Eliminar"]) {
+        expect(screen.getByRole("button", { name: `${accion} IG-001` })).toBeInTheDocument();
+      }
+      expect(screen.queryByText("Todo el operativo")).toBeNull();
+      expect(screen.queryByText("MARTINEZ CORDERO BRYAN ALEXANDER (1)")).toBeNull();
+
+      await usuario.click(screen.getByRole("button", { name: "Eliminar IG-001" }));
+      const modal = screen.getByRole("alertdialog", { name: "¿Eliminar el operativo completo?" });
+      await usuario.click(within(modal).getByRole("button", { name: "Eliminar operativo" }));
+      await waitFor(() =>
+        expect(OperativoService.retirarRegistro).toHaveBeenCalledWith("registro-martinez"),
+      );
+      expect(OperativoService.retirar).not.toHaveBeenCalled();
+    });
+  });
 });

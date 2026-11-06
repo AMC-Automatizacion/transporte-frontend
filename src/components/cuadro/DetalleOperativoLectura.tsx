@@ -72,6 +72,7 @@ import { compactarIdentificadores } from "../../utils/rangoIdentificadores.util.
 import {
   bloquesDeZona,
   esRegistroPorZonas,
+  tieneVariasZonas,
 } from "../../utils/zonasDelBloque.util.ts";
 import { DISTINTIVO_EXCLUSIVO, nombreTipoTransporte } from "../../utils/tipoTransporte.util.ts";
 
@@ -182,8 +183,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
   onEditar,
 }) => {
   const codigos = grupo && grupo.length > 1 ? grupo : [operativo];
-  // Registro por zonas (2026-10-31): un operativo con varios códigos, uno por zona y unidad.
-  const porZonas = esRegistroPorZonas(operativo) && codigos.length > 1;
+  // Registro por zonas (2026-10-31): un operativo con varios códigos, uno por zona y unidad. Desde
+  // el 2026-11-06 TODO registro por zonas, con 1 o N zonas y 1 o N códigos.
+  const porZonas = esRegistroPorZonas(operativo);
   const zonas = porZonas
     ? bloquesDeZona(codigos, {
         zonal: (codigo) => valorDeColumna(codigo, "zonal"),
@@ -196,6 +198,10 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
       })
     : [];
   const esPatrulla = codigos.length > 1 && !porZonas;
+  // «Zona principal» y «Zona N ·» solo dicen algo entre varias zonas.
+  const variasZonas = tieneVariasZonas(zonas);
+  const textoZonas = `${zonas.length} ${zonas.length === 1 ? "zona" : "zonas"}`;
+  const textoCodigos = `${codigos.length} ${codigos.length === 1 ? "código" : "códigos"}`;
   // Cada persona con el código al que va: en la patrulla se pinta su identificador. En el registro
   // por zonas es UNA persona: se lista una vez.
   const personas = (porZonas ? [codigos[0]] : codigos).flatMap((codigo) =>
@@ -294,7 +300,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
             rotulo="Lugar"
             icono="lugar"
             valor={porZonas ? (zonas[0]?.zonal ?? VACIO) : zonales}
-            detalle={porZonas ? `Principal · ${zonas.length} zonas` : punto}
+            detalle={
+              porZonas ? (variasZonas ? `Principal · ${textoZonas}` : zonas[0]?.punto) : punto
+            }
           />
           <TarjetaResumen
             rotulo="Personal"
@@ -302,7 +310,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
             valor={`${personas.length} ${personas.length === 1 ? "persona" : "personas"}`}
             detalle={
               porZonas
-                ? `${codigos.length} códigos · ${zonas.length} zonas`
+                ? `${textoCodigos} · ${textoZonas}`
                 : esPatrulla
                   ? `${codigos.length} códigos`
                   : "1 código"
@@ -388,10 +396,10 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           zonas.map((zona, indice) => (
             <Seccion
               key={zona.clave}
-              titulo={`Zona ${indice + 1} · ${zona.zonal}`}
+              titulo={variasZonas ? `Zona ${indice + 1} · ${zona.zonal}` : zona.zonal}
               icono="lugarYControl"
               accion={
-                zona.esPrincipal ? (
+                variasZonas && zona.esPrincipal ? (
                   <Insignia variante="suave" className="whitespace-nowrap">
                     Zona principal
                   </Insignia>

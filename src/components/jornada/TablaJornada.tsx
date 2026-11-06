@@ -58,7 +58,7 @@ import {
   ordenarPorPersonaYZona,
 } from "../../utils/agrupacionForm8.util.ts";
 import {
-  esBloquePorZonas,
+  esOperativoAgrupado,
   esRegistroPorZonas,
   lineasDeZona,
   type LineaDeZona,
@@ -314,8 +314,8 @@ const Seccion: FC<{
           motivoBloqueo={motivoBloqueo}
           bandaGris={indiceGrupo % 2 === 0}
         />
-      ) : esBloquePorZonas(grupo) ? (
-        // Registro por zonas con varias zonas (2026-10-31): la MISMA estructura de la Matriz.
+      ) : esOperativoAgrupado(grupo) ? (
+        // Registro por zonas (1 o N zonas, 2026-11-06): la MISMA estructura de la Matriz.
         <GrupoPorZonas
           key={grupo[0].id}
           filas={grupo}

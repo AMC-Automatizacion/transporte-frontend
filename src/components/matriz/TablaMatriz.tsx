@@ -46,7 +46,7 @@ import {
   ordenarPorPersonaYZona,
 } from "../../utils/agrupacionForm8.util.ts";
 import {
-  esBloquePorZonas,
+  esOperativoAgrupado,
   esRegistroPorZonas,
   lineasDeZona,
   type LineaDeZona,
@@ -247,7 +247,7 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
           fila={grupo[0]}
           bandaGris={indiceGrupo % 2 === 0}
         />
-      ) : esBloquePorZonas(grupo) ? (
+      ) : esOperativoAgrupado(grupo) ? (
         <GrupoPorZonas
           key={grupo[0].id}
           filas={grupo}

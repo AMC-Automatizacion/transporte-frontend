@@ -447,3 +447,57 @@ describe("DetalleOperativoLectura · patrulla (2026-10-27)", () => {
     expect(within(unica).queryByText("OCPMO-001-28-OCT-2026")).toBeNull();
   });
 });
+
+/*
+  REGISTRO POR ZONAS DE UNA SOLA ZONA (2026-11-06). MARTINEZ CORDERO, Zonal Chocó Andino, IG-001 a
+  IG-005: también es UN operativo, así que el detalle va por zonas aunque haya una sola. La zona es
+  su sección, sin «Zona 1 ·» ni «Zona principal», y el subtítulo lleva el rango compactado.
+*/
+describe("DetalleOperativoLectura · registro por zonas de una zona (2026-11-06)", () => {
+  const martinez = persona({
+    funcionarioId: 310,
+    nombre: "MARTINEZ CORDERO BRYAN ALEXANDER",
+    cargo: "Inspector General",
+  });
+  const codigo = (n: number) =>
+    operativo({
+      id: 100 + n,
+      identificador: `IG-${String(n).padStart(3, "0")}-06-NOV-2026`,
+      secuencial: n,
+      esLote: true,
+      esZonaPrincipal: true,
+      grupoRegistro: "registro-martinez",
+      zonales: [{ id: 9, codigo: "ZCA", nombre: "Zonal Chocó Andino" }],
+      puntoEncuentro: { id: 40, nombre: "AMC Chocó Andino", zonalNombre: "Zonal Chocó Andino" },
+      personal: [martinez],
+    });
+  const pintarRegistro = (grupo: Operativo[]) => {
+    render(<DetalleOperativoLectura operativo={grupo[0]} grupo={grupo} onCerrar={vi.fn()} />);
+    return screen.getByRole("dialog", { name: "Detalle del operativo" });
+  };
+
+  it("cinco códigos: el rango en el subtítulo, la zona como sección y una sola persona", () => {
+    const cajon = pintarRegistro([1, 2, 3, 4, 5].map(codigo));
+
+    expect(cajon.textContent).not.toContain("registro-martinez");
+    expect(within(cajon).getAllByText(/IG-001 a IG-005/).length).toBeGreaterThan(0);
+    const zona = within(cajon).getByRole("region", { name: "Zonal Chocó Andino" });
+    expect(within(zona).getByText("AMC Chocó Andino")).toBeInTheDocument();
+    expect(within(zona).getByText(/IG-001 a IG-005 · 5 códigos/)).toBeInTheDocument();
+    expect(within(cajon).queryByText(/^Zona 1 ·/)).toBeNull();
+    expect(within(cajon).queryByText("Zona principal")).toBeNull();
+    const resumen = within(cajon).getByRole("group", { name: "Resumen" });
+    expect(within(resumen).getByText("1 persona")).toBeInTheDocument();
+    expect(within(resumen).getByText("5 códigos · 1 zona")).toBeInTheDocument();
+    const lista = within(cajon).getByRole("list", { name: "Personal asignado" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("un solo código también va por zonas: «1 código · 1 zona»", () => {
+    const cajon = pintarRegistro([codigo(1)]);
+
+    const resumen = within(cajon).getByRole("group", { name: "Resumen" });
+    expect(within(resumen).getByText("1 código · 1 zona")).toBeInTheDocument();
+    expect(within(cajon).queryByText(/^Zona 1 ·/)).toBeNull();
+  });
+});

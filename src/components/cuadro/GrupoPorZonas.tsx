@@ -20,8 +20,11 @@
  *     punto, tipo e instituciones— abarca solo las filas de esa zona;
  *   · el identificador va por fila, con la marca de su zona (Z1, Z2…).
  * La zona principal va primero y cada zona abre con el borde de separación, que cruza el
- * identificador y las columnas de zona. Todo lo combinado va centrado en vertical. Con una sola
- * zona el registro sigue por el grupo de lote de cada tabla, sin cambios (`esBloquePorZonas`).
+ * identificador y las columnas de zona. Todo lo combinado va centrado en vertical.
+ *
+ * CON UNA SOLA ZONA (2026-11-06) también es UN operativo (`esOperativoAgrupado`): la zona es una
+ * celda que abarca todos sus códigos con el rango «IG-001 a IG-005 · 5 controles», y sin la marca
+ * Z1, sin «Zona principal» ni «Prioridad: …», que solo dicen algo entre varias (`tieneVariasZonas`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -41,6 +44,7 @@ import {
   bloquesDeFilas,
   prioridadDelTransporte,
   resumenDelRegistro,
+  tieneVariasZonas,
   type BloqueDeZona,
 } from "../../utils/zonasDelBloque.util.ts";
 
@@ -91,6 +95,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
   const cabeza = filas[0];
   const persona = cabeza.personal[0];
   const total = filas.length;
+  const varias = tieneVariasZonas(bloques);
   const anclaDeFila = useAnclaDeFila();
   const nombre = persona?.nombre
     ? `${persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre} (${total})`
@@ -110,13 +115,15 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
               <td
                 className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${enLaZona === 0 ? ` ${BORDE}` : ""}`}
               >
-                <Insignia
-                  variante={bloque.esPrincipal ? "suave" : "neutro"}
-                  title={bloque.zonal}
-                  className="mr-2"
-                >
-                  {bloque.marca}
-                </Insignia>
+                {varias && (
+                  <Insignia
+                    variante={bloque.esPrincipal ? "suave" : "neutro"}
+                    title={bloque.zonal}
+                    className="mr-2"
+                  >
+                    {bloque.marca}
+                  </Insignia>
+                )}
                 {fila.identificador}
               </td>
 
@@ -159,7 +166,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                 </>
               )}
 
-              {enLaZona === 0 && <CeldasDeZona bloque={bloque} />}
+              {enLaZona === 0 && <CeldasDeZona bloque={bloque} varias={varias} />}
 
               {indice === 0 && (
                 <>
@@ -170,7 +177,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     rowSpan={total}
                     alMedio
                     className={BORDE}
-                    pie={prioridadDelTransporte(bloques)}
+                    pie={varias ? prioridadDelTransporte(bloques) : null}
                   >
                     {cabeza.conductor}
                   </CeldaAlerta>
@@ -207,8 +214,11 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
   );
 };
 
-/** Zonal (con su rango y «Zona principal»), punto, tipo e instituciones de UNA zona. */
-const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas> }> = ({ bloque }) => {
+/** Zonal (con su rango y, entre varias, «Zona principal»), punto, tipo e instituciones de UNA zona. */
+const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> = ({
+  bloque,
+  varias,
+}) => {
   const primera = bloque.filas[0];
   const abarca = bloque.filas.length > 1 ? bloque.filas.length : undefined;
   return (
@@ -216,7 +226,7 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas> }> = ({ bloque }) =>
       <td className={`min-w-[11rem] px-3 py-1 align-middle ${BORDE}`} rowSpan={abarca}>
         <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
         <span className="block whitespace-nowrap text-xs text-app-muted">{bloque.rango}</span>
-        {bloque.esPrincipal && (
+        {varias && bloque.esPrincipal && (
           <span className="block text-xs font-semibold text-primary">Zona principal</span>
         )}
       </td>

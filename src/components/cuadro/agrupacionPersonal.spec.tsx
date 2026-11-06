@@ -986,10 +986,79 @@ describe("registro por zonas del formulario 8", () => {
     expect(paginaDelOperativo([...registro, otro], 16, 1)).toBe(0);
   });
 
-  it("con una sola zona sigue como antes: zonal y punto en listas", () => {
-    pintar([1, 2].map((n) => codigo(n, "Zonal La Mariscal", true)));
+  /*
+    UNA SOLA ZONA TAMBIÉN ES UN OPERATIVO (2026-11-06). MARTINEZ CORDERO, Zonal Chocó Andino, IG-001
+    a IG-005: antes caía en el agrupamiento de copias, con Ver y Eliminar en cada código.
+  */
+  describe("con una sola zona (2026-11-06)", () => {
+    const martinez = {
+      ...persona(310, "MARTINEZ CORDERO BRYAN ALEXANDER", "0991112233", "08:00", "16:00"),
+      cargo: "Inspector General",
+    };
+    const deMartinez = (n: number) =>
+      ({
+        ...codigo(n, "Zonal Chocó Andino", true, "registro-martinez"),
+        personal: [martinez],
+      }) as Operativo;
+    const choco = [5, 3, 1, 4, 2].map(deMartinez);
+    const pintarRegistro = (operativos: Operativo[]) =>
+      render(
+        <TablaOperativos
+          operativos={operativos}
+          columnas={COLUMNAS_LISTADO}
+          acciones={(op) => <button type="button">{`Por código ${op.identificador}`}</button>}
+          accionesFilaPatrulla={(op) => <button type="button">{`Fila ${op.identificador}`}</button>}
+          accionesRegistro={(cabeza, grupo) => (
+            <button type="button">{`Todo ${cabeza.identificador} (${grupo.length})`}</button>
+          )}
+        />,
+      );
 
-    expect(screen.getByRole("list", { name: "Zonal por zona" })).toBeInTheDocument();
-    expect(screen.queryByText("Zona principal")).toBeNull();
+    it("una celda de zona con el rango, sobre los cinco códigos, sin Z1 ni «Zona principal»", () => {
+      pintarRegistro(choco);
+
+      const zona = celdaCon("Zonal Chocó Andino");
+      expect(zona.rowSpan).toBe(5);
+      expect(within(zona).getByText("IG-001 a IG-005 · 5 controles")).toBeInTheDocument();
+      expect(screen.queryByText("Zona principal")).toBeNull();
+      expect(screen.queryByText("Z1")).toBeNull();
+      expect(celdaCon("AMC Chocó Andino").rowSpan).toBe(5);
+      const identificadores = screen
+        .getAllByText(/^IG-00\d-31-OCT-2026$/)
+        .map((nodo) => nodo.closest("td")?.textContent);
+      expect(identificadores).toEqual([1, 2, 3, 4, 5].map(numero));
+    });
+
+    it("la persona dice «(5)» y «5 controles · 1 zona», sin «Prioridad» bajo el conductor", () => {
+      pintarRegistro(choco);
+
+      expect(celdaCon("MARTINEZ CORDERO BRYAN ALEXANDER (5)").rowSpan).toBe(5);
+      expect(screen.getByText("5 controles · 1 zona")).toBeInTheDocument();
+      expect(screen.queryByText(/^Prioridad:/)).toBeNull();
+    });
+
+    it("las acciones del registro van UNA vez, sobre los cinco; nada por código", () => {
+      pintarRegistro(choco);
+
+      const todo = screen.getByRole("button", { name: `Todo ${numero(1)} (5)` });
+      expect((todo.closest("td") as HTMLTableCellElement).rowSpan).toBe(5);
+      expect(screen.queryByRole("button", { name: /^Fila / })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Por código / })).toBeNull();
+    });
+
+    it("con un solo código es una fila normal, con las acciones del registro", () => {
+      pintarRegistro([deMartinez(1)]);
+
+      expect(screen.getByText("MARTINEZ CORDERO BRYAN ALEXANDER")).toBeInTheDocument();
+      expect(screen.queryByText("MARTINEZ CORDERO BRYAN ALEXANDER (1)")).toBeNull();
+      expect(screen.queryByText(/controles? ·/)).toBeNull();
+      expect(screen.getByText("Zonal Chocó Andino")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: `Todo ${numero(1)} (1)` })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Fila / })).toBeNull();
+    });
+
+    it("el registro de una zona cuenta como UN operativo al paginar", () => {
+      expect(paginarPorGrupos(choco, 0, 1)).toMatchObject({ total: 1, totalPaginas: 1 });
+    });
   });
 });

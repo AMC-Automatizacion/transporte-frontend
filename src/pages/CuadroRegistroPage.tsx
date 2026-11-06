@@ -1840,7 +1840,12 @@ const CuadroRegistroPage = () => {
     return (
       <AccionesOperativo
         identificador={compactarIdentificadores(delRegistro(cabeza).map((op) => op.identificador))}
-        rotulo="Todo el operativo"
+        // Un registro por zonas de UN código se lee como una fila normal (2026-11-06): sin rótulo.
+        rotulo={
+          cabeza.formulario.esPatrulla || delRegistro(cabeza).length > 1
+            ? "Todo el operativo"
+            : undefined
+        }
         principal={principal}
         consulta={bloqueado}
         adicional={!esPropio && aporta ? null : casilleroAdicional(cabeza)}
