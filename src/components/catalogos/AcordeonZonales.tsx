@@ -279,10 +279,10 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                     filtro.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="table table-sm table-zebra w-full text-sm">
+                  <div className="app-data-table-shell overflow-x-auto">
+                    <table className="app-data-table table table-sm table-zebra w-full text-sm">
                       <thead>
-                        <tr className="text-xs uppercase tracking-wider text-app-label">
+                        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
                           <th scope="col">Punto de encuentro</th>
                           <th scope="col">Estado</th>
                           <th scope="col" className="text-right">

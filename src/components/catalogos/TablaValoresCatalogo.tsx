@@ -79,10 +79,10 @@ const TablaValoresCatalogo = <T extends Fila>({
 
   return (
     <div className="flex flex-col">
-      <div className="overflow-x-auto">
-        <table className="table table-sm table-zebra w-full text-sm" aria-label={etiqueta}>
+      <div className="app-data-table-shell overflow-x-auto">
+        <table className="app-data-table table table-sm table-zebra w-full text-sm" aria-label={etiqueta}>
           <thead>
-            <tr className="text-xs uppercase tracking-wider text-app-label">
+            <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
               {columnas.map((columna) => (
                 <th key={columna.titulo} scope="col">
                   {columna.titulo}

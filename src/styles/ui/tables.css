@@ -9,6 +9,17 @@
   z-index: 10;
 }
 
+/* Fila de títulos de la tabla corporativa (2026-11-06, copiada de `tables.css` de Ejecución):
+   aire arriba, títulos pegados abajo y un filete suave. La versalita y la interletra las pone
+   el marcado (`text-xs uppercase tracking-[0.16em]`); la franja, `panels-theme.css`. */
+.app-data-table-header-row th {
+  padding-top: 0.65rem;
+  padding-bottom: 0.45rem;
+  vertical-align: bottom;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-base-300) 70%, transparent);
+}
+
 .app-data-table-filter-input {
   height: 1.85rem;
   border-radius: 0.85rem;

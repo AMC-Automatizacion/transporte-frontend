@@ -127,13 +127,21 @@ describe("el cambio de tema no se anima", () => {
     });
   });
 
-  it("vuelve a marcar en cada cambio, no solo en el primero", async () => {
+  /**
+   * MODO OSCURO ENCENDIDO (2026-11-06, a pedido del usuario; `MODO_OSCURO_HABILITADO`). Lo
+   * guardado manda al arrancar y cada cambio vuelve a marcar el documento. Si se apaga otra vez,
+   * esta prueba cae a propósito y hay que reescribirla.
+   */
+  it("respeta el tema guardado y vuelve a marcar en cada cambio", async () => {
+    window.localStorage.setItem("sigoc-theme", "dark");
+
     render(
       <ThemeProvider>
         <Interruptor />
       </ThemeProvider>,
     );
 
+    expect(raiz().getAttribute("data-theme")).toBe("dark");
     await vi.waitFor(() => {
       expect(raiz().hasAttribute(ATRIBUTO)).toBe(false);
     });
@@ -147,10 +155,9 @@ describe("el cambio de tema no se anima", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cambiar tema" }));
 
+    expect(raiz().getAttribute("data-theme")).toBe("light");
+    expect(window.localStorage.getItem("sigoc-theme")).toBe("light");
     expect(puesto).toHaveBeenCalled();
-    await vi.waitFor(() => {
-      expect(raiz().hasAttribute(ATRIBUTO)).toBe(false);
-    });
   });
 
   /** Y el tema sigue haciendo lo suyo: eso no debe romperse por el camino. */

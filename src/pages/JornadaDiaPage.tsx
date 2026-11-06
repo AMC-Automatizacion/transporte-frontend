@@ -57,8 +57,9 @@ import FiltroJornada, {
 } from "../components/jornada/FiltroJornada.tsx";
 import PanelPersonalJornada from "../components/jornada/PanelPersonalJornada.tsx";
 import TablaJornada from "../components/jornada/TablaJornada.tsx";
-import { colorEstado, rolUser } from "../config/env.ts";
+import { colorEstado, ROLES_DE_CARGA, rolUser } from "../config/env.ts";
 import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
@@ -101,6 +102,7 @@ const JornadaDiaPage = () => {
 
   const ventana = useVentanaCarga(ROLES_DE_LA_PANTALLA);
   const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -200,7 +202,7 @@ const JornadaDiaPage = () => {
         modulo="Cuadro de Colores"
         titulo="Jornada del Día"
         subtitulo="La jornada completa. Puede asignar personal en los formularios en los que su departamento participa; el resto se muestra en lectura."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_DE_CARGA)}
         chips={
           cabecera && (
             <>

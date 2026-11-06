@@ -168,10 +168,10 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
   resaltado = null,
   ahora,
 }) => (
-  <div className="overflow-x-auto">
-    <table className="table table-sm table-zebra w-full text-sm">
+  <div className="app-data-table-shell overflow-x-auto">
+    <table className="app-data-table table table-sm table-zebra w-full text-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-app-label">
+        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
           <th scope="col">Rol</th>
           <th scope="col">Tipo</th>
           <th scope="col">Franja permitida (00H00 – 24H00)</th>

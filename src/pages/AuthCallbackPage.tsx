@@ -35,7 +35,7 @@ import { traducirError } from "../utils/traductorErrores.ts";
 /** Aviso con el marco institucional, para los dos motivos por los que no se entra. */
 const NoSePudo = ({ motivo, detalle }: { motivo: string; detalle?: string }) => (
   <div className="flex min-h-screen items-center justify-center bg-base-200 p-6">
-    <div className="app-modules-panel app-shell-surface max-w-md rounded-md border border-base-300 bg-base-100 p-6">
+    <div className="app-modules-panel app-shell-surface max-w-md rounded-3xl border border-base-300 bg-base-100 p-6">
       <h1 className="page-heading-title">
         No se pudo iniciar sesión
       </h1>

@@ -71,6 +71,7 @@ import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import {
   esBorradorVacio,
   guardarBorrador,
@@ -156,6 +157,7 @@ const RECHAZOS_DE_PERSONAL = [
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -1838,7 +1840,12 @@ const CuadroRegistroPage = () => {
     return (
       <AccionesOperativo
         identificador={compactarIdentificadores(delRegistro(cabeza).map((op) => op.identificador))}
-        rotulo="Todo el operativo"
+        // Un registro por zonas de UN código se lee como una fila normal (2026-11-06): sin rótulo.
+        rotulo={
+          cabeza.formulario.esPatrulla || delRegistro(cabeza).length > 1
+            ? "Todo el operativo"
+            : undefined
+        }
         principal={principal}
         consulta={bloqueado}
         adicional={!esPropio && aporta ? null : casilleroAdicional(cabeza)}
@@ -2263,7 +2270,7 @@ const CuadroRegistroPage = () => {
         modulo="Cuadro de Colores"
         titulo="Registro de operativo"
         subtitulo="Cargue los operativos de su departamento para el cuadro del día."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_DE_CARGA)}
         chips={
           <CamposCalculados
             cuadro={cuadro}
@@ -2337,7 +2344,7 @@ const CuadroRegistroPage = () => {
         <AvisoEnLinea variante={avisoGeneral.variante}>{avisoGeneral.texto}</AvisoEnLinea>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-2xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           {/*
             EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el
@@ -2345,7 +2352,7 @@ const CuadroRegistroPage = () => {
             botones del cuerpo, que crecía con cada formulario nuevo.
           */}
           <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
               Formulario
             </h2>
             {cargandoFormularios ? (

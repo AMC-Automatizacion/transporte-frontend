@@ -222,9 +222,10 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
     );
     const activo = screen.getByText("Activo");
     const inactivo = screen.getByText("Inactivo");
-    // Plantilla visual (2026-10-24): los dos son `EtiquetaEstado` (verde / gris).
+    // Plantilla visual (2026-10-24): los dos son `EtiquetaEstado` (verde / gris). Desde el 2026-11-06
+    // el verde es relleno tenue con borde (tonos corporativos), ya no contorno.
     const sinVariante = (clase: string) =>
-      clase.replace(/badge-success badge-outline|badge-ghost/, "").replace(/\s+/g, " ").trim();
+      clase.replace(/badge-success|badge-ghost/, "").replace(/\s+/g, " ").trim();
     expect(sinVariante(activo.className)).toBe(sinVariante(inactivo.className));
     expect(activo.className).toContain("badge-success");
     expect(inactivo.className).toContain("badge-ghost");

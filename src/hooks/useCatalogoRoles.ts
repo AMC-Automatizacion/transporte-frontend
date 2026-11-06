@@ -57,12 +57,22 @@ const pedir = async (): Promise<RolDelCatalogo[]> => {
   return enVuelo;
 };
 
-export const useCatalogoRoles = () => {
+type OpcionesCatalogo = {
+  /**
+   * `false` para no pedir la lista (2026-11-06). La barra superior nombra el rol de TODA sesión,
+   * pero `GET /administracion/roles` exige `roles:ver`, que solo tienen las cuentas de
+   * administración: sin esta opción cada carga de un operador dejaría un 403 en el servidor.
+   * Con `false` se usa lo que ya esté en caché y `nombreDe` cae en el código.
+   */
+  consultar?: boolean;
+};
+
+export const useCatalogoRoles = ({ consultar = true }: OpcionesCatalogo = {}) => {
   const [roles, setRoles] = useState<RolDelCatalogo[]>(cache ?? []);
-  const [cargando, setCargando] = useState(cache === null);
+  const [cargando, setCargando] = useState(cache === null && consultar);
 
   useEffect(() => {
-    if (cache) return;
+    if (cache || !consultar) return;
 
     let vigente = true;
 
@@ -84,7 +94,7 @@ export const useCatalogoRoles = () => {
     return () => {
       vigente = false;
     };
-  }, []);
+  }, [consultar]);
 
   /**
    * El nombre legible, con el código como respaldo.

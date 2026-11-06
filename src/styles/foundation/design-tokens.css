@@ -420,7 +420,7 @@
   --app-detalle-fondo: #f5f7fb;
   --app-detalle-tarjeta: #ffffff;
   --app-detalle-borde: #e6e9f0;
-  --app-detalle-titulo: #1e2e78;
+  --app-detalle-titulo: var(--color-secondary); /* era #1e2e78; secondary desde el 2026-11-06 */
   --app-detalle-pendiente: #b45309;
 }
 
@@ -430,4 +430,53 @@
   --app-detalle-borde: color-mix(in srgb, var(--color-base-content) 14%, var(--color-base-100));
   --app-detalle-titulo: #a5b8ff;
   --app-detalle-pendiente: #fdba8c;
+}
+
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  INSIGNIAS CON LOS TONOS CORPORATIVOS (2026-11-06, alineación con Ejecución).
+
+  Transporte CONSERVA sus insignias tenues con borde (decisión del negocio): relleno muy suave,
+  borde del color y texto oscuro del mismo tono. Solo cambian los tonos, que salen de la paleta
+  de Ejecución. Los aplica `ui/tipografia.plugin.js` a badge-success / -warning / -error / -info,
+  que es lo que usan `Insignia` y `EtiquetaEstado`: una sola fuente.
+
+  CONTRASTE DEL TEXTO SOBRE SU RELLENO (WCAG 2.x, fórmula de luminancia relativa):
+
+    familia   claro: fondo · borde · texto          contraste   oscuro: texto y contraste sobre su fondo
+    éxito     #e9f8f5 · #6ed0bd · #143a34           11,4 : 1    #6ed0bd   7,0 : 1
+    aviso     #fef1e7 · #f48a42 · #8c3f06            6,7 : 1    #f9a866   7,2 : 1
+    error     #fbe9e6 · #e8a99c · #cb1f03            4,8 : 1    #fca5a5   8,2 : 1
+    info      #eef0ff · #8fa1ff · #1f2b63           11,7 : 1    #c3ccff   8,7 : 1
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+:root,
+[data-theme="light"] {
+  --app-insignia-exito-bg: #e9f8f5;
+  --app-insignia-exito-borde: #6ed0bd;
+  --app-insignia-exito-fg: #143a34;
+  --app-insignia-aviso-bg: #fef1e7;
+  --app-insignia-aviso-borde: #f48a42;
+  --app-insignia-aviso-fg: #8c3f06;
+  --app-insignia-error-bg: #fbe9e6;
+  --app-insignia-error-borde: #e8a99c;
+  --app-insignia-error-fg: #cb1f03;
+  --app-insignia-info-bg: #eef0ff;
+  --app-insignia-info-borde: #8fa1ff;
+  --app-insignia-info-fg: #1f2b63;
+}
+
+[data-theme="dark"] {
+  --app-insignia-exito-bg: color-mix(in srgb, #6ed0bd 16%, var(--color-base-100));
+  --app-insignia-exito-borde: #6ed0bd;
+  --app-insignia-exito-fg: #6ed0bd;
+  --app-insignia-aviso-bg: color-mix(in srgb, #f48a42 16%, var(--color-base-100));
+  --app-insignia-aviso-borde: #f48a42;
+  --app-insignia-aviso-fg: #f9a866;
+  --app-insignia-error-bg: color-mix(in srgb, #cb1f03 24%, var(--color-base-100));
+  --app-insignia-error-borde: #e8a99c;
+  --app-insignia-error-fg: #fca5a5;
+  --app-insignia-info-bg: color-mix(in srgb, #8fa1ff 16%, var(--color-base-100));
+  --app-insignia-info-borde: #8fa1ff;
+  --app-insignia-info-fg: #c3ccff;
 }

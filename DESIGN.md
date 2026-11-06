@@ -41,6 +41,8 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 600
 rounded:
+  panel: "1.5rem"
+  desplegable: "1rem"
   md: "0.375rem"
   fila: "0.28rem"
   none: "0"
@@ -107,7 +109,7 @@ recurso expresivo, y cualquier información que dependa solo del color.
 
 **Key Characteristics:**
 - Denso e institucional: optimizado para el operador que repite, no para el visitante.
-- Cajas rectas, un solo radio (0.375rem), bordes de 1 px que sí se ven.
+- Esquinas del corporativo de Ejecución (paneles 1.5rem, desplegables 1rem, controles 0.375rem), bordes de 1 px que sí se ven.
 - Dos temas completos (claro y oscuro) con contraste **medido**, nunca estimado.
 - Toda señal cromática lleva equivalente textual — en un sistema llamado *cuadro de colores*.
 - El peso máximo real es 600: la negrita se construye con tamaño, espaciado y contraste.
@@ -159,9 +161,10 @@ define el frontend.
 
 ## Typography
 
-**Display/Body Font:** Montserrat (con pila de sistema como respaldo) — la tipografía
-oficial del manual, servida **localmente** (`public/fuentes/`): la aplicación corre en
-intranet y con CDN la marca desaparecería.
+**Display/Body Font:** la del sistema. Montserrat es la tipografía oficial del manual, pero
+**no se carga** (no hay archivos de fuente ni `@font-face`), igual que en `ejecucion-frontend`,
+que es la referencia visual desde el 2026-11-06. Lo que sigue sobre Montserrat describe la
+intención del manual, no lo que pinta hoy el navegador.
 
 **Dato Font:** monoespaciada del sistema — cédulas, placas, identificadores, cuenta atrás.
 
@@ -210,7 +213,7 @@ nunca el cuerpo de la página.
 
 **La sombra es atmósfera, no jerarquía** (confirmado 2026-09-03). Su único trabajo es
 separar el panel del fondo texturado institucional; la importancia jamás se comunica con
-elevación. Superficies planas de marca —cajas rectas— con sombras amplias, suaves y
+elevación. Superficies planas de marca con sombras amplias, suaves y
 teñidas del azul marino, nunca negras.
 
 ### Shadow Vocabulary
@@ -228,9 +231,18 @@ teñidas del azul marino, nunca negras.
 
 ## Shapes
 
-Cajas rectas por manual: **un solo radio de trabajo, 0.375rem** (`rounded-md`), en
-paneles, tarjetas, botones, campos y modales. Radios menores en la barra lateral (fila
-0.28rem, acento activo 0.12–0.14rem). `rounded-full` solo en avatar y puntos de estado.
+**Las esquinas siguen la interfaz corporativa de SIGOC, `ejecucion-frontend`** (decisión del
+2026-11-06; antes se aplicaba «cajas rectas» con un solo radio de 0.375rem):
+
+| Superficie | Radio |
+|---|---|
+| Panel de datos (`PanelTabla` y los paneles de página), barra lateral, paneles de alertas y perfil | `rounded-3xl` (1.5rem) |
+| Desplegables, menús flotantes, tarjetas de indicador | `rounded-2xl` (1rem) |
+| Cajón lateral | `rounded-l-2xl` |
+| Botones, campos y distintivos | el radio de daisyUI / `rounded-md` |
+
+Radios menores en la barra lateral (fila 0.28rem, acento activo 0.12–0.14rem). `rounded-full`
+solo en avatar, puntos de estado y pastillas.
 Bordes de **1 px siempre visibles** — el borde por omisión de daisyUI era demasiado tenue
 y se refuerza con `color-mix` hacia la tinta (82 % base-300 + 18 % base-content). Sin
 formas orgánicas, sin píldoras en botones, sin esquinas mixtas.

@@ -1203,16 +1203,29 @@ describe("registro por zonas del formulario 8", () => {
     for (const f of delGrupo) expect(f.columnas).toBe(columnasDeCabecera(tablaHtml));
   });
 
-  it("con una sola zona sigue como antes: una línea en la celda de zonas", () => {
+  /*
+    UNA SOLA ZONA TAMBIÉN ES UN OPERATIVO (2026-11-06): la misma estructura de la Matriz y UNA
+    sola acción sobre los cinco códigos.
+  */
+  it("con una sola zona: una celda de zona con su rango y una sola acción, sin Z1 ni «Zona principal»", () => {
     tabla([
       seccion({
         numero: 8,
-        totalOperativos: 2,
-        filas: [1, 2].map((n) => codigo(n, "Zonal La Mariscal", true)),
+        totalOperativos: 5,
+        filas: [3, 1, 5, 2, 4].map((n) => codigo(n, "Zonal Chocó Andino", true)),
       }),
     ]);
 
-    expect(screen.getByRole("list", { name: "Zonas del registro" })).toBeInTheDocument();
+    const zona = celdaCon("Zonal Chocó Andino");
+    expect(zona.rowSpan).toBe(5);
+    expect(within(zona).getByText("IG-001 a IG-005 · 5 controles")).toBeInTheDocument();
+    expect(celdaCon("VIZCAINO TRUJILLO MAYRA ROCIO (5)").rowSpan).toBe(5);
+    expect(screen.getByText("5 controles · 1 zona")).toBeInTheDocument();
     expect(screen.queryByText("Zona principal")).toBeNull();
+    expect(screen.queryByText(/^Prioridad:/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Zonas del registro" })).toBeNull();
+    const agregar = screen.getAllByRole("button", { name: /Agregar personal/ });
+    expect(agregar).toHaveLength(1);
+    expect((agregar[0].closest("td") as HTMLTableCellElement).rowSpan).toBe(5);
   });
 });

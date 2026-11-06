@@ -347,7 +347,7 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
           <div className="overflow-x-auto">
             <table className="table table-sm table-zebra">
               <thead>
-                <tr className="text-xs uppercase tracking-wider">
+                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
                   <th scope="col">Situación</th>
                   <th scope="col">Desde</th>
                   <th scope="col">Hasta</th>

@@ -17,9 +17,11 @@ import {
 } from "./agrupacionForm8.util";
 import {
   bloquesDeZona,
+  esOperativoAgrupado,
   lineasDeZona,
   prioridadDelTransporte,
   resumenDelRegistro,
+  tieneVariasZonas,
 } from "./zonasDelBloque.util.ts";
 
 describe("agruparPorClave", () => {
@@ -204,5 +206,55 @@ describe("bloquesDeZona (2026-10-30)", () => {
     expect(resumenDelRegistro(bloques, 16)).toBe("16 controles · 1 zona");
     expect(prioridadDelTransporte(bloques)).toBe("Prioridad: La Mariscal");
     expect(prioridadDelTransporte([])).toBeNull();
+  });
+});
+
+/*
+  DOS PREGUNTAS DISTINTAS (2026-11-06): «¿es UN operativo?» no depende de cuántas zonas tenga; «¿tiene
+  varias zonas?» decide solo Z1/Z2, el separador, «Zona principal» y «Prioridad».
+*/
+describe("esOperativoAgrupado y tieneVariasZonas (2026-11-06)", () => {
+  type Codigo = { identificador: string; zonal: string; esLote: boolean; esZonaPrincipal?: boolean | null };
+  const campos = {
+    zonal: (f: Codigo) => f.zonal,
+    punto: () => "",
+    tipo: () => "",
+    instituciones: () => "",
+    identificador: (f: Codigo) => f.identificador,
+    esPrincipal: (f: Codigo) => f.esZonaPrincipal,
+  };
+  const codigo = (n: number, zonal: string, esZonaPrincipal: boolean | null = true): Codigo => ({
+    identificador: `IG-${String(n).padStart(3, "0")}`,
+    zonal,
+    esLote: true,
+    esZonaPrincipal,
+  });
+  const choco = [1, 2, 3, 4, 5].map((n) => codigo(n, "Zonal Chocó Andino"));
+
+  it("una zona y cinco códigos: UN operativo, sin varias zonas, con su rango", () => {
+    const bloques = bloquesDeZona(choco, campos);
+
+    expect(esOperativoAgrupado(choco)).toBe(true);
+    expect(tieneVariasZonas(bloques)).toBe(false);
+    expect(bloques[0].rango).toBe("IG-001 a IG-005 · 5 controles");
+    expect(resumenDelRegistro(bloques)).toBe("5 controles · 1 zona");
+  });
+
+  it("una zona y un código también es UN operativo", () => {
+    expect(esOperativoAgrupado([codigo(1, "Zonal Chocó Andino")])).toBe(true);
+  });
+
+  it("dos zonas: UN operativo con varias zonas", () => {
+    const filas = [codigo(1, "Zonal La Mariscal"), codigo(2, "Zonal Manuela Sáenz", false)];
+
+    expect(esOperativoAgrupado(filas)).toBe(true);
+    expect(tieneVariasZonas(bloquesDeZona(filas, campos))).toBe(true);
+  });
+
+  it("las copias viejas del 8 (sin esZonaPrincipal) y lo que no es lote siguen como antes", () => {
+    expect(esOperativoAgrupado([codigo(1, "Zonal X", null), codigo(2, "Zonal X", null)])).toBe(false);
+    expect(esOperativoAgrupado([{ ...codigo(1, "Zonal X"), esZonaPrincipal: undefined }])).toBe(false);
+    expect(esOperativoAgrupado([{ ...codigo(1, "Zonal X"), esLote: false }])).toBe(false);
+    expect(esOperativoAgrupado([])).toBe(false);
   });
 });

@@ -10,7 +10,7 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * LA ÚNICA TARJETA DE INDICADOR ESTABA ESCRITA EN LÍNEA en el paso 4 de «Planificar el día»
- * (`PasoEmitir`). Esta es la misma composición —`rounded-md border p-3`, título `text-app-label`,
+ * (`PasoEmitir`). Esta es la misma composición —`rounded-2xl border p-3`, título `text-app-label`,
  * valor `text-2xl font-semibold text-app-strong`, detalle `text-xs text-app-muted`— con dos
  * diferencias: es un BOTÓN (lleva a la pestaña con su filtro) y puede pedir atención.
  *
@@ -68,7 +68,7 @@ const TarjetaIndicador: FC<TarjetaIndicadorProps> = ({
       aria-pressed={activa}
       aria-label={`${titulo}: ${valor ?? "sin dato"}. ${detalle}${nota ? `. ${nota}` : ""}${textoAtencion}`}
       data-atencion={grado}
-      className={`flex flex-col gap-1 rounded-md border p-3 text-left transition-colors hover:bg-primary/5 ${
+      className={`flex flex-col gap-1 rounded-2xl border p-3 text-left transition-colors hover:bg-primary/5 ${
         CLASE_ATENCION[grado]
       } ${activa ? "ring-2 ring-primary" : ""}`}
     >

@@ -161,6 +161,8 @@ const rgb = (hex: string): number[] =>
 /** Resuelve `var(--color-x)`, `white` o `color-mix(in srgb, A N%, B)` a un color sRGB. */
 const resolver = (valor: string, colores: Record<string, string>): number[] => {
   const color = (texto: string): number[] => {
+    // Un hexadecimal escrito tal cual (los tonos corporativos de las insignias, 2026-11-06).
+    if (texto.trim().startsWith("#")) return rgb(texto.trim());
     const nombre =
       /var\(--color-([a-z0-9-]+)\)/.exec(texto)?.[1] ?? texto.trim();
     return rgb(colores[nombre]);
@@ -259,29 +261,21 @@ describe("Tipografía · cuerpo de tablas y acciones de fila", () => {
     expect(plugin).toMatch(/'\.btn\[aria-disabled="true"\]:hover'/);
   });
 
-  it("los distintivos de éxito, aviso y error llegan a 4,5:1 con su relleno tenue, en los dos temas", () => {
-    expect(plugin).toMatch(/".badge-success, .badge-warning, .badge-error":/);
-    expect(plugin).toMatch(
-      /"--badge-bg":\s*"color-mix\(in srgb, var\(--badge-color\) 18%, var\(--color-base-100\)\)"/,
-    );
-    expect(plugin).toMatch(
-      /"--badge-fg":\s*"color-mix\(in srgb, var\(--badge-color\) 40%, var\(--color-base-content\)\)"/,
-    );
+  // Tonos corporativos de Ejecución desde el 2026-11-06: relleno, borde y texto por familia en
+  // `--app-insignia-*`, que el plugin aplica a badge-success / -warning / -error / -info.
+  it("los distintivos de éxito, aviso, error e info llegan a 4,5:1 con su relleno tenue, en los dos temas", () => {
+    const familias = { success: "exito", warning: "aviso", error: "error", info: "info" } as const;
+    for (const [clase, familia] of Object.entries(familias)) {
+      expect(plugin).toContain(`".badge-${clase}": {`);
+      expect(plugin).toContain(`"--badge-bg": "var(--app-insignia-${familia}-bg)"`);
+      expect(plugin).toContain(`"--badge-fg": "var(--app-insignia-${familia}-fg)"`);
+    }
     for (const tema of ["light", "dark"] as const) {
       const colores = coloresDelTema(tema);
-      for (const color of ["success", "warning", "error"]) {
-        const fondo = resolver(
-          `color-mix(in srgb, var(--color-${color}) 18%, var(--color-base-100))`,
-          colores,
-        );
-        const texto = resolver(
-          `color-mix(in srgb, var(--color-${color}) 40%, var(--color-base-content))`,
-          colores,
-        );
-        expect(
-          contraste(texto, fondo),
-          `${color} (${tema})`,
-        ).toBeGreaterThanOrEqual(4.5);
+      for (const familia of Object.values(familias)) {
+        const fondo = resolver(tokenDelTema(tema, `--app-insignia-${familia}-bg`), colores);
+        const texto = resolver(tokenDelTema(tema, `--app-insignia-${familia}-fg`), colores);
+        expect(contraste(texto, fondo), `${familia} (${tema})`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -320,13 +314,12 @@ describe("Tipografía · interruptor e insignia suave (2026-10-13)", () => {
 });
 
 describe("Tipografía · descripciones", () => {
-  it("el subtítulo de página no tiene colores por tema: manda el token secundario", () => {
+  it("el subtítulo de página lleva los colores del corporativo de Ejecución, sin opacidad", () => {
+    expect(cabecera).toMatch(/\.page-heading-subtitle \{\s*font-size: 0\.875rem;\s*\}/);
     expect(cabecera).toMatch(
-      /\.page-heading-subtitle \{\s*font-size: 0\.875rem;\s*color: var\(--app-text-muted\);/,
+      /\[data-theme="light"\] \.page-heading-subtitle \{\s*color: #5a6d99;/,
     );
-    expect(cabecera).not.toMatch(
-      /\[data-theme="[a-z]+"\] \.page-heading-subtitle/,
-    );
+    expect(cabecera).not.toMatch(/\.page-heading-subtitle \{[^}]*opacity/);
   });
 
   it("la ayuda y la nota al pie de un panel suben a 13 px", () => {

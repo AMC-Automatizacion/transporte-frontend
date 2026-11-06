@@ -1178,21 +1178,39 @@ describe("registro por zonas del formulario 8", () => {
     for (const f of delGrupo) expect(f.columnas).toBe(esperadas);
   });
 
-  it("con una sola zona sigue como antes: una línea en la celda de zonas", () => {
-    render(
+  /*
+    UNA SOLA ZONA TAMBIÉN ES UN OPERATIVO (2026-11-06): una celda de zona con el rango sobre sus
+    códigos, «(5)» y «5 controles · 1 zona», sin Z1, «Zona principal» ni «Prioridad».
+  */
+  it("con una sola zona: una celda de zona con su rango, sin Z1, «Zona principal» ni «Prioridad»", () => {
+    const { container } = render(
       <TablaMatriz
         secciones={[
           seccion({
             numero: 8,
-            totalOperativos: 2,
-            filas: [1, 2].map((n) => codigo(n, "Zonal La Mariscal", true)),
+            totalOperativos: 5,
+            filas: [3, 1, 5, 2, 4].map((n) => codigo(n, "Zonal Chocó Andino", true)),
           }),
         ]}
         mensajeVacio="Sin datos"
       />,
     );
 
-    expect(screen.getByRole("list", { name: "Zonas del registro" })).toBeInTheDocument();
+    const zona = celdaCon("Zonal Chocó Andino");
+    expect(zona.rowSpan).toBe(5);
+    expect(within(zona).getByText("IG-001 a IG-005 · 5 controles")).toBeInTheDocument();
+    expect(celdaCon("VIZCAINO TRUJILLO MAYRA ROCIO (5)").rowSpan).toBe(5);
+    expect(screen.getByText("5 controles · 1 zona")).toBeInTheDocument();
     expect(screen.queryByText("Zona principal")).toBeNull();
+    expect(screen.queryByText(/^Prioridad:/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Zonas del registro" })).toBeNull();
+    const identificadores = screen
+      .getAllByText(/^IG-00\d-31-OCT-2026$/, { exact: false })
+      .map((nodo) => nodo.closest("td")?.textContent);
+    expect(identificadores).toEqual([1, 2, 3, 4, 5].map(numero));
+    const tablaHtml = container.querySelector("table") as HTMLTableElement;
+    const delGrupo = ocupacionPorFila(tablaHtml).filter((f) => /IG-0\d\d/.test(f.texto));
+    expect(delGrupo).toHaveLength(5);
+    for (const f of delGrupo) expect(f.columnas).toBe(columnasDeCabecera(tablaHtml));
   });
 });

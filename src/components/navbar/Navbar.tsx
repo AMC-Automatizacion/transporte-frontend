@@ -3,15 +3,19 @@
  * Módulo: App Shell
  * Feature: Barra de navegación
  * Archivo: Navbar.tsx
- * Responsabilidad: Presentar la barra superior con avisos, tema y selector de perfil.
+ * Responsabilidad: Presentar la barra superior con avisos, nombre y rol de la sesión, tema y
+ *                  selector de perfil.
  * Desarrollador: Johan Freire · adaptado por Jose Sosa
  * Fecha: 2026-08-04
+ * Modificado: 2026-11-06 — nombre y rol junto al avatar (`UserProfileButton`), cabecera del panel con
+ *   `UserInfoPerfil` e interruptor de tema restaurado.
  */
 import { useRef } from "react";
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
 import Iconos from "../common/Iconos";
+import UserInfoPerfil from "../common/UserInfoPerfil.tsx";
 import AlertList from "./AlertList";
 import type { Alert } from "../../interfaces/Alert";
 import { useTheme } from "../../hooks/useTheme";
@@ -64,7 +68,7 @@ export default function Navbar({
       indicativo: { activo: true, cantidad: totalAlerts },
     },
     menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
+      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
     renderItem: (items: Alert[]) => <AlertList items={items} />,
   };
 
@@ -99,10 +103,18 @@ export default function Navbar({
   const propsPerfil = {
     items: itemsPerfil,
     menuClassName:
-      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
+      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
     renderItem: (items: PerfilItem[]) => (
       <>
+        {/*
+          CABECERA DEL PANEL (2026-11-06): quién es y con qué rol entró (`UserInfoPerfil`) y la fila
+          del tema, como en Ejecución, con sus mismas clases `app-profile-panel-theme*` y
+          `app-profile-panel-switch*`. Ejecución apagó el modo oscuro (reunión del 2026-09-16);
+          Transporte lo conserva por decisión del negocio desde el 2026-11-06:
+          `MODO_OSCURO_HABILITADO` en providers/ThemeProvider.tsx está en true.
+        */}
         <li className="!m-0 !list-none !p-0">
+          <UserInfoPerfil />
           <div className="app-profile-panel-theme">
             <div className="app-profile-panel-theme-copy">
               <p className="app-profile-panel-theme-label">Tema</p>
@@ -194,9 +206,8 @@ export default function Navbar({
           </a>
         </div>
         {/* Botones finales para alertas y perfil de usuario */}
+        {/* Campana · nombre y rol · avatar. El bloque nombre/rol + avatar abre el panel de perfil. */}
         <div className="navbar-end gap-1">
-
-
           {/* Botón para visualización rápida de alertas del usuario */}
           <SubMenuDropdown
             {...alertProps}

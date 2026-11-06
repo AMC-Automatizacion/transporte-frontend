@@ -1,5 +1,9 @@
+/* Antetítulo como el corporativo de Ejecución (2026-11-06): 14 px y 0,18em de interletra. Allá lo
+   pone el marcado (`text-sm tracking-[0.18em]`); aquí va en la clase para no repetirlo. */
 .page-heading-kicker {
   color: var(--color-primary);
+  font-size: 0.875rem;
+  letter-spacing: 0.18em;
 }
 
 .page-heading-title {
@@ -8,12 +12,12 @@
   line-height: 1.2;
 }
 
-/* Texto secundario con su token (2026-10-08): antes `opacity: 0.7`, que daba 4,8:1 sobre blanco
-   y no llegaba a 4,5:1 sobre el gris de fondo. Y SIN reglas por tema: el claro lo pintaba con un
-   azul propio (#5a6d99) que le ganaba al token. Ver docs/estilos.md. */
+/* Subtítulo con los colores del corporativo de Ejecución (2026-11-06), en las reglas por tema de
+   abajo: #5a6d99 en claro y el blanco azulado al 76 % en oscuro. Sin el `opacity: 0.7` de allá:
+   con él el claro bajaba de 4,5:1; sin él da 5,2:1 sobre blanco y 4,6:1 sobre el gris de fondo.
+   Ver docs/estilos.md. */
 .page-heading-subtitle {
   font-size: 0.875rem;
-  color: var(--app-text-muted);
 }
 
 .page-data-header {
@@ -63,11 +67,19 @@
   color: var(--color-secondary);
 }
 
+[data-theme="light"] .page-heading-subtitle {
+  color: #5a6d99;
+}
+
 [data-theme="dark"] .page-heading-kicker {
-  color: #72b9e7;
+  color: #f4f8ff;
 }
 
 [data-theme="dark"] .page-heading-title {
   color: #f4f8ff;
+}
+
+[data-theme="dark"] .page-heading-subtitle {
+  color: rgba(237, 244, 255, 0.76);
 }
 

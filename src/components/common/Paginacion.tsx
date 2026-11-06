@@ -11,7 +11,9 @@
  * UN SOLO PAGINADOR (estándar de botones, 2026-10-15). El de «Flota y garajes» en todas las tablas:
  * «Filas por página», «‹ Anterior», las páginas con elipsis (`rangoPaginas`: 1 … 4 5 6 … 12) y
  * «Siguiente ›», todos `<Boton tamano="sm">` (32 px, 13 px), números de al menos 32 px de ancho y
- * 4 px entre botones. La página actual va en `primario` (y `aria-current`). Si todo cabe en una
+ * 4 px entre botones. La página actual va en `primario` (y `aria-current`) y las demás en texto
+ * (`fantasma`); ‹ Anterior y Siguiente › con el relleno suave en primario: el aspecto de `Pagination`
+ * de Ejecución (2026-11-06), que no es numerada. Si todo cabe en una
  * página, solo queda el texto «Mostrando…»; sin registros no se pinta nada (la tabla ya dice que
  * está vacía). El paginador viejo («« ‹ Pág. 1 / 4 › »» y «10 / pág.») se retiró.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -34,6 +36,9 @@ interface PaginacionProps {
 
 /** 13 px: el texto del paginador. */
 const TEXTO_13 = "text-[0.8125rem]";
+
+/** ‹ Anterior y Siguiente ›: el relleno suave en primario de `Pagination` de Ejecución (`btn-soft btn-primary`). */
+const NAVEGAR = "bg-primary/10 text-primary";
 
 const Paginacion: FC<PaginacionProps> = ({
   page, pageSize, total, onPage, onPageSize, opciones = [10, 25, 50], etiqueta = "registros",
@@ -71,7 +76,7 @@ const Paginacion: FC<PaginacionProps> = ({
             </span>
           )}
           <div className="flex flex-wrap items-center gap-1">
-            <Boton tamano="sm" deshabilitado={page <= 0} onClick={() => onPage(page - 1)}>
+            <Boton variante="fantasma" tamano="sm" className={NAVEGAR} deshabilitado={page <= 0} onClick={() => onPage(page - 1)}>
               ‹ Anterior
             </Boton>
             {rangoPaginas(page + 1, totalPaginas).map((casilla, indice) =>
@@ -86,7 +91,7 @@ const Paginacion: FC<PaginacionProps> = ({
               ) : (
                 <Boton
                   key={casilla}
-                  variante={casilla === page + 1 ? "primario" : "secundario"}
+                  variante={casilla === page + 1 ? "primario" : "fantasma"}
                   tamano="sm"
                   className="min-w-8"
                   aria-label={`Página ${casilla}`}
@@ -97,7 +102,7 @@ const Paginacion: FC<PaginacionProps> = ({
                 </Boton>
               ),
             )}
-            <Boton tamano="sm" deshabilitado={page >= totalPaginas - 1} onClick={() => onPage(page + 1)}>
+            <Boton variante="fantasma" tamano="sm" className={NAVEGAR} deshabilitado={page >= totalPaginas - 1} onClick={() => onPage(page + 1)}>
               Siguiente ›
             </Boton>
           </div>

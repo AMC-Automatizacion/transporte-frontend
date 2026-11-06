@@ -275,7 +275,7 @@ const CamposConductor: FC<CamposConductorProps> = ({
           </CampoCajon>
         </div>
         {!valores.jornadaLaboralId && (
-          <AvisoEnLinea variante="advertencia">⚠ {AVISO_SIN_JORNADA}</AvisoEnLinea>
+          <AvisoEnLinea variante="advertencia">{AVISO_SIN_JORNADA}</AvisoEnLinea>
         )}
       </SeccionDrawer>
 

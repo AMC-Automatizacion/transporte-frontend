@@ -1,6 +1,6 @@
 ---
 name: diseno-sigoc
-description: Sistema de diseño y marca de SIGOC — Quito Alcaldía Metropolitana, manual Nueva Imagen 2025. Úsala SIEMPRE al crear o ajustar interfaz: colores, tipografía y estilo. Define la paleta oficial, la tipografía Montserrat y las reglas de estilo minimalista con cajas rectas.
+description: Sistema de diseño y marca de SIGOC — Quito Alcaldía Metropolitana, manual Nueva Imagen 2025. Úsala SIEMPRE al crear o ajustar interfaz: colores, tipografía y estilo. Define la paleta oficial, la tipografía Montserrat y las reglas de estilo minimalista. Las formas (radios de esquina) siguen la interfaz corporativa de ejecucion-frontend.
 ---
 
 # Diseño SIGOC — Nueva Imagen (Quito Alcaldía Metropolitana)
@@ -40,14 +40,20 @@ sin librerías nuevas.
 
 ## Tipografía
 
-- **Montserrat** es la fuente oficial para digital.
+- **Montserrat** es la fuente oficial para digital. **No está cargada** en Transporte ni en
+  Ejecución: hoy se ve la fuente del sistema. Incorporarla es una decisión aparte (archivos locales y
+  CSP), no algo que se suponga.
 - **Preferir MAYÚSCULAS** en títulos y etiquetas.
 - Párrafos largos en minúsculas, peso Medium o Regular.
 
 ## Estilo
 
 - **Minimalista**: menos elementos, mensajes directos.
-- **Cajas rectas**, no formas orgánicas.
+- **Esquinas como la interfaz corporativa de Ejecución** (`ejecucion-frontend`, decisión del
+  2026-11-06), no formas orgánicas: paneles y barra lateral `rounded-3xl`; desplegables,
+  menús y tarjetas `rounded-2xl`; botones y campos con el radio de daisyUI. Antes se leía
+  «cajas rectas» del manual y se aplicaba `rounded-md` a todo: la referencia visual de SIGOC
+  es Ejecución.
 - **Reducir degradados** y fondos texturados.
 - La textura institucional solo en monotono con transparencia sobre los fondos.
 

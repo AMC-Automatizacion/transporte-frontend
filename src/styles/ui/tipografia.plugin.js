@@ -53,6 +53,13 @@ export default function tipografia({ addComponents }) {
       "font-size": "0.8125rem",
     },
 
+    // Celda a 14 px en las tablas de 6 columnas o menos (2026-11-06, aspecto corporativo de
+    // Ejecución): ahí sobra espacio y se lee mejor. Las densas siguen en 13 px. Misma
+    // especificidad (0,0,2) y después de la anterior: gana; una utilidad en la celda sigue mandando.
+    ":where(.app-data-table:not(:has(thead th:nth-child(7)))) tbody td": {
+      "font-size": "0.875rem",
+    },
+
     // Acción de fila (Editar, Ver órdenes…): 13 px, 600, color de acción y 32 px de alto.
     // Por las variables de `.btn` (`--size`, `--fontsize`), así `btn-xs` no lo recorta.
     // Especificidad 0,1,0 y después de daisyUI: le gana a `.btn`; Tailwind intercala estas
@@ -122,18 +129,37 @@ export default function tipografia({ addComponents }) {
       `badge-success` se sumó el 2026-10-08: «Carga baja» salía sólida junto a «Carga media» y
       «Carga alta» tenues. Los tres estados del semáforo llevan ahora el mismo tratamiento.
     */
-    ".badge-success, .badge-warning, .badge-error": {
-      "--badge-bg":
-        "color-mix(in srgb, var(--badge-color) 18%, var(--color-base-100))",
-      "--badge-fg":
-        "color-mix(in srgb, var(--badge-color) 40%, var(--color-base-content))",
+    /*
+      Desde el 2026-11-06 los tonos son los corporativos de Ejecución, en tokens
+      (`--app-insignia-*`, `foundation/design-tokens.css`): relleno, borde y texto por familia,
+      con su contraste medido. Se suma `badge-info`, que usa la variante `info` de `Insignia`.
+    */
+    ".badge-success": {
+      "--badge-bg": "var(--app-insignia-exito-bg)",
+      "--badge-fg": "var(--app-insignia-exito-fg)",
+      "border-color": "var(--app-insignia-exito-borde)",
+    },
+    ".badge-warning": {
+      "--badge-bg": "var(--app-insignia-aviso-bg)",
+      "--badge-fg": "var(--app-insignia-aviso-fg)",
+      "border-color": "var(--app-insignia-aviso-borde)",
+    },
+    ".badge-error": {
+      "--badge-bg": "var(--app-insignia-error-bg)",
+      "--badge-fg": "var(--app-insignia-error-fg)",
+      "border-color": "var(--app-insignia-error-borde)",
+    },
+    ".badge-info": {
+      "--badge-bg": "var(--app-insignia-info-bg)",
+      "--badge-fg": "var(--app-insignia-info-fg)",
+      "border-color": "var(--app-insignia-info-borde)",
     },
     /*
       `badge-soft` se sumó el 2026-10-15 («Sin fechas», «Falta SOAT» de la flota): daisyUI pinta el
       texto con el color puro, y `warning` sobre su relleno tenue da 2,29:1 en claro. Con
       `--badge-fg` queda en 5,92:1 en claro y 10,56:1 en oscuro.
     */
-    ".badge-outline:is(.badge-success, .badge-warning, .badge-error), .badge-dash:is(.badge-success, .badge-warning, .badge-error), .badge-soft:is(.badge-success, .badge-warning, .badge-error)":
+    ".badge-outline:is(.badge-success, .badge-warning, .badge-error, .badge-info), .badge-dash:is(.badge-success, .badge-warning, .badge-error, .badge-info), .badge-soft:is(.badge-success, .badge-warning, .badge-error, .badge-info)":
       {
         color: "var(--badge-fg)",
       },

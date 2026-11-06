@@ -104,8 +104,8 @@ Ampliación del 2026-10-08. Todo vive en **sitios compartidos**: `ui/tipografia.
 | Acción de fila (`.btn-ghost` dentro de `tbody td`) | 13 px, 600, `--app-text-accion`, 32 px de alto por `--size` | plugin |
 | Desactivar / Retirar (`text-error`) y Activar (`text-success`) en fila | `--app-text-peligro` / `--app-text-exito` | plugin, especificidad 0,3,0 |
 | Botón deshabilitado, **en toda la aplicación** | `--app-text-disabled`, fondo `base-200`, borde de `base-content` al 22 % | plugin |
-| Distintivo `badge-success` / `badge-warning` / `badge-error` | Relleno del color al 18 %, borde del color, texto al 40 % con `base-content` | plugin |
-| Subtítulo bajo el H1 (`.page-heading-subtitle`) | `--app-text-muted`, 14 px. **Sin reglas por tema** | `page-header.css` |
+| Distintivo `badge-success` / `badge-warning` / `badge-error` / `badge-info` | Desde el 2026-11-06, los tonos corporativos de Ejecución en tokens `--app-insignia-*` (relleno, borde y texto por familia). Claro: éxito 11,4:1, aviso 6,7:1, error 4,8:1, info 11,7:1; oscuro, todos ≥ 7:1 | plugin + `design-tokens.css` |
+| Subtítulo bajo el H1 (`.page-heading-subtitle`) | 14 px, con los colores del corporativo de Ejecución (2026-11-06): #5a6d99 en claro (5,2:1 sobre blanco, 4,6:1 sobre `base-200`) y `rgba(237,244,255,0.76)` en oscuro. Sin el `opacity: 0.7` de Ejecución, que lo bajaba de 4,5:1 | `page-header.css` |
 | Ayuda bajo el encabezado de un panel y nota al pie de su tabla | `<p class="text-xs text-app-muted">` hijo directo de `.app-data-panel-body` sube a 13 px | plugin |
 
 ### Especificidad: por qué unas ceden y otras ganan

@@ -26,8 +26,10 @@
  *     cabecera (fija) → cuerpo (`flex-1 min-h-0`, el ÚNICO scroll) → pie (fijo).
  *   · CABECERA y PIE AZULES (`app-cajon-barra`, revisión 2): fondo azul corporativo en los dos
  *     temas; dentro, los roles de texto pasan a claros y `BarraOscuraContexto` pinta los botones
- *     (Cancelar blanco, Guardar con borde blanco y apagado sin opacidad, aspa blanca) y las
- *     insignias (translúcidas) sin que cada llamador lo pida.
+ *     y las insignias (translúcidas) sin que cada llamador lo pida. Desde el 2026-11-06 (aspecto
+ *     corporativo de Ejecución) la CABECERA lleva el degradado secondary → primary (sólido hasta el
+ *     30 %, para que el subtítulo claro conserve el contraste) y el pie sigue en secondary sólido;
+ *     en los dos, Guardar va en blanco con texto secondary y Cancelar con borde blanco translúcido.
  *   · CABECERA: título de 20 px, subtítulo de 13 px y aspa de 36 px. Sin versalita de contexto:
  *     lo que iba ahí pasa al subtítulo. La `ayuda` va al principio del cuerpo (12 px).
  *   · PIE fijo: [extraPie · estado] ··· [accionesPie] [Cancelar] [Guardar], `lg` los dos. En modo
@@ -312,7 +314,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
         className={`app-cajon-amplio absolute inset-y-0 right-0 flex h-full w-full ${ANCHO[ancho]} flex-col overflow-hidden rounded-l-2xl bg-base-100 focus:outline-none`}
       >
         <BarraOscuraContexto.Provider value>
-          <div className="app-cajon-barra flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-4">
+          <div className="app-cajon-barra bg-linear-135 from-secondary from-30% to-primary flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-4">
             <div className="flex min-w-0 flex-col gap-1">
               <h2 id={idTitulo} className="text-xl font-semibold text-app-strong">
                 {titulo}

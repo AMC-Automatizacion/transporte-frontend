@@ -58,7 +58,7 @@ import {
   ordenarPorPersonaYZona,
 } from "../../utils/agrupacionForm8.util.ts";
 import {
-  esBloquePorZonas,
+  esOperativoAgrupado,
   esRegistroPorZonas,
   lineasDeZona,
   type LineaDeZona,
@@ -206,16 +206,16 @@ const TablaJornada: FC<TablaJornadaProps> = ({
      */
     <ConAcciones.Provider value={conAcciones}>
     <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       {/*
         SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
         VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
         operativos seguidos podían salir del mismo gris—. La banda se pinta POR OPERATIVO en
         `Fila` (2026-09-14, mismo cambio que `TablaMatriz`): gris y blanco alternos por operativo.
       */}
-      <table className="table table-sm">
+      <table className="app-data-table table table-sm">
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             {columnas.map((titulo) => (
               <th
                 key={titulo}
@@ -314,8 +314,8 @@ const Seccion: FC<{
           motivoBloqueo={motivoBloqueo}
           bandaGris={indiceGrupo % 2 === 0}
         />
-      ) : esBloquePorZonas(grupo) ? (
-        // Registro por zonas con varias zonas (2026-10-31): la MISMA estructura de la Matriz.
+      ) : esOperativoAgrupado(grupo) ? (
+        // Registro por zonas (1 o N zonas, 2026-11-06): la MISMA estructura de la Matriz.
         <GrupoPorZonas
           key={grupo[0].id}
           filas={grupo}

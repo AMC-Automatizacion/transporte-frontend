@@ -448,7 +448,7 @@ describe("cajón de alta", () => {
     expect(within(cajon).getByText(/Los operativos se numerarán OCN-001-\d{2}-[A-Z]{3}-\d{4}/)).toBeInTheDocument();
     await userEvent.type(within(cajon).getByLabelText(/^Nombre del formulario/), "operativo nuevo");
     await userEvent.click(within(cajon).getByRole("button", { name: /^Azul \(ya lo usa 3\. LIMPIA\)/ }));
-    expect(within(cajon).getByText("⚠ Este color ya lo usa 3. LIMPIA: conviene uno distinto.")).toBeInTheDocument();
+    expect(within(cajon).getByText("Este color ya lo usa 3. LIMPIA: conviene uno distinto.")).toBeInTheDocument();
     await userEvent.selectOptions(within(cajon).getByLabelText(/^Departamento dueño/), "DMIP_OPERATIVOS");
 
     servicio.listar.mockResolvedValue([FIJOS, VIEJO, LIMPIA, REACN, NUEVO]);

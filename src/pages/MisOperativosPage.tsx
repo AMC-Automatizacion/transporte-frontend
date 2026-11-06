@@ -70,6 +70,7 @@ import { esRegistroPorZonas } from "../utils/zonasDelBloque.util.ts";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
 import type { Operativo, PersonaAsignada } from "../interfaces/Operativo.ts";
@@ -135,6 +136,7 @@ const MS_ESPERA_RANGO = 400;
 const MisOperativosPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
 
   /**
    * LA JORNADA QUE SE PROPONE ES LA DE MAÑANA, no la de hoy. RN-01.
@@ -1138,7 +1140,12 @@ const MisOperativosPage = () => {
     return (
       <AccionesOperativo
         identificador={compactarIdentificadores(delRegistro(cabeza).map((op) => op.identificador))}
-        rotulo="Todo el operativo"
+        // Un registro por zonas de UN código se lee como una fila normal (2026-11-06): sin rótulo.
+        rotulo={
+          cabeza.formulario.esPatrulla || delRegistro(cabeza).length > 1
+            ? "Todo el operativo"
+            : undefined
+        }
         principal={principal}
         consulta={consulta}
         adicional={!esPropio && aporta ? null : casilleroAdicional(cabeza)}
@@ -1427,7 +1434,7 @@ const MisOperativosPage = () => {
         modulo="Cuadro de Colores"
         titulo="Mis operativos"
         subtitulo="Los operativos que registró su departamento, por fecha o por rango."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_DE_CARGA)}
         chips={
           /*
             UN SOLO DÍA: los chips del cuadro, como siempre. VARIOS DÍAS (2026-10-13): no hay un

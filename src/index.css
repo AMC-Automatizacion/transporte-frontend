@@ -42,7 +42,8 @@
   --color-info: #8fa1ff;
   --color-info-content: #1f2b63;
   --color-warning: #f48a42;
-  --color-warning-content: #ffffff;
+  /* Texto sobre el naranja como Ejecución (2026-11-06): #ffffff daba 2,5:1; #2d1605 da 7,0:1. */
+  --color-warning-content: #2d1605;
   --color-error: #cb1f03;
   --color-error-content: #fff;
 }
@@ -69,6 +70,6 @@
   --color-info-content: #121c46;
   --color-warning: #f48a42;
   --color-warning-content: #2d1605;
-  --color-error: #ea3446;
+  --color-error: #cb1f03;
   --color-error-content: #ffffff;
 }

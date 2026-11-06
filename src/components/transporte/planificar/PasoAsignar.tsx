@@ -601,10 +601,10 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           )}
 
           {vista === "tabla" && (
-            <div className="overflow-x-auto">
-              <table className="table table-sm table-zebra w-full text-sm">
+            <div className="app-data-table-shell overflow-x-auto">
+              <table className="app-data-table table table-sm table-zebra w-full text-sm">
                 <thead>
-                  <tr className="text-xs uppercase tracking-wider">
+                  <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
                     <th>Operativo</th>
                     <th>Horario</th>
                     <th>Zona</th>

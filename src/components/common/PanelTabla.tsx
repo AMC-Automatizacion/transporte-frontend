@@ -9,7 +9,7 @@
  * Fecha: 2026-10-24
  *
  * PLANTILLA VISUAL (2026-10-24).
- *   · Cabecera azul (#1E2E78, `app-modules-panel > app-section-header`) y `rounded-2xl`, en todas:
+ *   · Cabecera azul (#20347d, `app-modules-panel > app-section-header`) y `rounded-3xl`, en todas:
  *     Personal, Catálogos y Formularios eran paneles blancos.
  *   · En la cabecera, SOLO el título en mayúsculas (o las pestañas) y, a la derecha, los botones
  *     que ya tenía la pantalla. Sin contadores: el total se lee en el pie «Mostrando X–Y de Z».
@@ -57,11 +57,11 @@ const PanelTabla: FC<PanelTablaProps> = ({
 }) => (
   <section
     aria-label={etiqueta}
-    className="app-modules-panel app-data-panel app-panel-tabla app-shell-surface overflow-visible rounded-2xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+    className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
   >
     <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
       {cabecera ?? (
-        <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+        <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
           {titulo}
         </h2>
       )}
@@ -81,7 +81,7 @@ const PanelTabla: FC<PanelTablaProps> = ({
       {nota && <NotaPanel>{nota}</NotaPanel>}
     </div>
     {pie && (
-      <div className="flex flex-col gap-3 rounded-b-2xl border-t border-base-300 bg-base-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-b-3xl border-t border-base-300 bg-base-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
         {pie}
       </div>
     )}

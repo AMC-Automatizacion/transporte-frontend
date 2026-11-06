@@ -166,7 +166,7 @@ const SubMenuDropdown = <T,>({
       }}
       onClick={cerrarYVolver}
       onKeyDown={alTeclear}
-      className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
+      className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
     >
       {renderItem(items)}
     </ul>
@@ -211,7 +211,7 @@ const SubMenuDropdown = <T,>({
             )}
           </button>
         ) : (
-          <UserProfileButton onClick={alternar} />
+          <UserProfileButton onClick={alternar} abierto={abierto} />
         )}
       </div>
       {abierto && createPortal(menu, document.body)}

@@ -135,7 +135,7 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
       <div className="overflow-x-auto">
         <table className="table table-sm table-zebra w-full text-sm" aria-label="Paradas de taller de la semana">
           <thead>
-            <tr className="text-xs uppercase tracking-wider text-app-label">
+            <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
               <th scope="col">Placa</th>
               {dias.map((dia) => (
                 <th

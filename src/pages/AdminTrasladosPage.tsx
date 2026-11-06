@@ -386,7 +386,7 @@ const AdminTrasladosPage = () => {
                   Minutos de traslado de la zonal de la fila a la de la columna
                 </caption>
                 <thead>
-                  <tr className="text-xs uppercase tracking-wider text-app-label">
+                  <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
                     <th
                       scope="col"
                       className="sticky left-0 z-10 bg-base-100 text-left"

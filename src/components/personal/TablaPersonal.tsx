@@ -141,10 +141,10 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
 
 
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-md border border-base-300">
-      <table className="table table-sm table-zebra w-full text-sm">
+    <div className="app-data-table-shell max-h-[70vh] overflow-auto">
+      <table className="app-data-table table table-sm table-zebra w-full text-sm">
         <thead className="sticky top-0 z-10 bg-base-100">
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             {COLUMNAS.map((columna) => (
               <th key={columna.titulo} scope="col" className={columna.clase}>
                 {columna.titulo}

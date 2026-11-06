@@ -136,7 +136,7 @@ const CargaInicialPage: FC = () => {
 
       <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">Archivo de carga</h2>
+          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">Archivo de carga</h2>
         </div>
         <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3 px-1 pt-1">
@@ -214,7 +214,7 @@ const CargaInicialPage: FC = () => {
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">Previsualización</h2>
+              <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">Previsualización</h2>
             <span className="badge badge-ghost badge-sm whitespace-nowrap" role="status">
               {previa.resumen.validas}{" "}
               {previa.resumen.validas === 1 ? "fila válida" : "filas válidas"} ·{" "}
@@ -246,10 +246,10 @@ const CargaInicialPage: FC = () => {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="table table-sm table-zebra">
+          <div className="app-data-table-shell overflow-x-auto">
+            <table className="app-data-table table table-sm table-zebra">
               <thead>
-                <tr className="text-xs uppercase tracking-wider text-app-label">
+                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
                   <th scope="col">Fila</th>
                   <th scope="col">Estado</th>
                   {columnas.map((columna) => (

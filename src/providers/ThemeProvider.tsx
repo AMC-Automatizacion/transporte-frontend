@@ -6,9 +6,17 @@
  * Responsabilidad: Gestiona el tema activo y su persistencia visual en la aplicación.
  * Desarrollador: Cristian Alberto Proaño Estévez
  * Fecha: 2026-03-30
+ * Modificado: 2026-11-06 — interruptor maestro `MODO_OSCURO_HABILITADO`; el mismo día se apagó (como en
+ *   Ejecución) y se volvió a encender a pedido del usuario, con el interruptor en el panel de perfil.
  */
 
-import { useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from "react";
 import {
   THEME_STORAGE_KEY,
   ThemeContext,
@@ -16,7 +24,31 @@ import {
   type ThemeContextValue,
 } from "../context/ThemeContext";
 
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  MODO OSCURO — interruptor maestro (2026-11-06).
+
+  ENCENDIDO, a pedido del usuario: el panel de perfil (`navbar/Navbar.tsx`) ofrece «Tema · Claro /
+  Oscuro» y la elección se guarda en `localStorage` (`THEME_STORAGE_KEY`). Ejecución lo tiene
+  apagado; aquí se decidió conservarlo.
+
+  Con `false` el tema sería SIEMPRE "light": no se consultaría lo guardado ni la preferencia
+  del sistema y `setTheme` quedaría fijado en claro. Si se vuelve a apagar, ocultar el
+  interruptor NO basta (quien tuviera el oscuro guardado quedaría atrapado): hay que poner esta
+  constante a false, comentar el interruptor del panel de perfil y ajustar
+  `temaProvider.spec.tsx`, que fija el estado encendido.
+
+  La anotación `boolean` evita que TypeScript estreche el literal y deje de comprobar la rama
+  original.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+const MODO_OSCURO_HABILITADO: boolean = true;
+
 const getInitialTheme = (): AppTheme => {
+  if (!MODO_OSCURO_HABILITADO) {
+    return "light";
+  }
+
   if (typeof window === "undefined") {
     return "light";
   }
@@ -97,12 +129,17 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     };
   }, [theme]);
 
+  // Con el modo oscuro apagado el setter del contexto solo admite "light" (sin puerta trasera).
+  const fijarTema = useCallback((tema: AppTheme) => {
+    setTheme(MODO_OSCURO_HABILITADO ? tema : "light");
+  }, []);
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
-      setTheme,
+      setTheme: fijarTema,
     }),
-    [theme],
+    [theme, fijarTema],
   );
 
   return (

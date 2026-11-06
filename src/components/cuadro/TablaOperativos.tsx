@@ -64,16 +64,13 @@ import {
   type ColumnaOperativo,
   type FiltrosListado,
 } from "../../utils/listadoOperativos.util.ts";
-import {
-  ordenarPorPersona,
-  ordenarPorPersonaYZona,
-} from "../../utils/agrupacionForm8.util.ts";
+import { ordenarPorPersona } from "../../utils/agrupacionForm8.util.ts";
 import {
   bloquesDeZona,
-  esRegistroPorZonas,
-  lineasDeZona,
+  esOperativoAgrupado,
   prioridadDelTransporte,
   resumenDelRegistro,
+  tieneVariasZonas,
   type BloqueDeZona,
 } from "../../utils/zonasDelBloque.util.ts";
 import { gruposDeOperativos } from "../../utils/grupoOperativos.util.ts";
@@ -299,16 +296,16 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
     <VerOperativo.Provider value={onVerOperativo}>
     <Destacado.Provider value={destacadoId}>
     <TotalesPorRegistro.Provider value={totalesPorRegistro}>
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       {/*
         SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
         ocupar varios `<tr>`, así que el bloque salía a dos tonos. La banda se pinta POR OPERATIVO
         —o por GRUPO— en `FilasDelOperativo`/`GrupoForm8Operativos` (2026-09-14, igual que la matriz
         y la jornada): un solo tono por operativo, gris y blanco alternos.
       */}
-      <table className="table table-sm">
+      <table className="app-data-table table table-sm">
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             {columnas.map((columna) => (
               <th
                 key={columna}
@@ -382,12 +379,11 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                   lleve un solo código: así sus acciones fusionadas se ofrecen desde el primero.
                 */}
                 {/*
-                  Registro por zonas con más de una zona —o con códigos que el filtro dejó fuera—:
-                  dos niveles. Con una sola zona, como antes (`GrupoForm6Operativos`).
+                  Registro por zonas del 8 (2026-11-06): SIEMPRE un operativo, con 1 o N zonas y
+                  1 o N códigos (`esOperativoAgrupado`). Lo que solo vale entre zonas lo decide
+                  dentro `tieneVariasZonas`.
                 */}
-                {esRegistroPorZonas(grupo[0]) &&
-                (bloquesDeOperativos(grupo).length > 1 ||
-                  (totalesPorRegistro?.get(grupo[0].grupoRegistro) ?? 0) > grupo.length) ? (
+                {esOperativoAgrupado(grupo) ? (
                 <GrupoPorZonasOperativos
                   operativos={grupo}
                   columnas={columnas}
@@ -1008,35 +1004,20 @@ const GrupoForm6Operativos: FC<{
   // sea SIEMPRE la misma (el código del registrante, IGNECU), y así los botones se comporten IGUAL
   // en las dos tablas.
   // Y CADA PERSONA SEGUIDA (2026-10-28, la corrección de la Jornada y la Matriz): sobre ese orden,
-  // `ordenarPorPersona` junta los códigos de cada quien sin mover la cabeza. En un registro por
-  // zonas, además, la zona principal primero y cada zona con sus códigos juntos.
+  // `ordenarPorPersona` junta los códigos de cada quien sin mover la cabeza. El registro por zonas
+  // ya no pasa por aquí: va siempre por `GrupoPorZonasOperativos` (2026-11-06).
   const porIdentificador = [...operativos].sort((una, otra) =>
     una.identificador.localeCompare(otra.identificador),
   );
   const personaDe = (operativo: Operativo): string =>
     String(operativo.personal[0]?.funcionarioId ?? `sin-${operativo.id}`);
-  const porZonas = esRegistroPorZonas(porIdentificador[0]);
-  const ordenados = porZonas
-    ? ordenarPorPersonaYZona(
-        porIdentificador,
-        personaDe,
-        (operativo) => valorDeColumna(operativo, "zonal"),
-        (operativo) => operativo.esZonaPrincipal,
-        (operativo) => operativo.identificador,
-      )
-    : ordenarPorPersona(porIdentificador, personaDe, (operativo) => operativo.identificador);
+  const ordenados = ordenarPorPersona(
+    porIdentificador,
+    personaDe,
+    (operativo) => operativo.identificador,
+  );
   const cabeza = ordenados[0];
   const total = ordenados.length;
-  // Una línea por zona (2026-10-28): zonal con su rango, punto y tipo de control, la principal primero.
-  const zonas = porZonas
-    ? lineasDeZona(ordenados, {
-        zonal: (operativo) => valorDeColumna(operativo, "zonal"),
-        punto: (operativo) => valorDeColumna(operativo, "punto"),
-        tipo: (operativo) => valorDeColumna(operativo, "tipoControl"),
-        identificador: (operativo) => operativo.identificador,
-        esPrincipal: (operativo) => operativo.esZonaPrincipal,
-      })
-    : null;
 
   // HORARIO POR PERSONA cuando las ventanas de los códigos difieren (RN-66): cada persona de la
   // patrulla puede tener su turno propio. Si difieren, el horario BAJA por fila (como personal); si
@@ -1137,27 +1118,6 @@ const GrupoForm6Operativos: FC<{
               // El resto —horario (si coincide), zonal, punto…— se fusiona en la primera fila y
               // abarca el grupo. SIN `centrado`: se alinea arriba, como cualquier otro operativo.
               if (indice !== 0) return null;
-              // Registro por zonas: zonal, punto y tipo, UNA LÍNEA POR ZONA y alineadas entre sí.
-              if (
-                zonas &&
-                (columna === "zonal" || columna === "punto" || columna === "tipoControl")
-              ) {
-                return (
-                  <td key={columna} className="px-2 py-1 align-top" rowSpan={total}>
-                    <ul aria-label={`${TITULO_COLUMNA[columna]} por zona`}>
-                      {zonas.map((linea) => (
-                        <li key={linea.clave}>
-                          {columna === "zonal"
-                            ? `${linea.zonal} · ${linea.identificadores}`
-                            : columna === "punto"
-                              ? linea.punto
-                              : linea.tipo}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                );
-              }
               return (
                 <Celda
                   key={columna}
@@ -1222,8 +1182,13 @@ const COLUMNAS_DE_ZONA: readonly ColumnaOperativo[] = ["zonal", "punto", "tipoCo
  *   · lo de la ZONA —zonal (con «IG-001 a IG-010 · 10 controles» y «Zona principal»), punto y
  *     tipo— abarca solo las filas de su zona, y cada zona abre con un borde;
  *   · el identificador va por fila, con la marca de su zona (Z1, Z2…).
- * El «(n)» y «16 controles · 2 zonas» cuentan el registro entero (`TotalesPorRegistro`). Con una
- * sola zona, el registro sigue por `GrupoForm6Operativos`, sin cambios.
+ * El «(n)» y «16 controles · 2 zonas» cuentan el registro entero (`TotalesPorRegistro`).
+ *
+ * CON UNA SOLA ZONA (2026-11-06) sigue siendo UN operativo: la zona es una celda que abarca todos
+ * sus códigos con «IG-001 a IG-005 · 5 controles», la persona dice «Nombre (5)» y «5 controles · 1
+ * zona», y las acciones van una vez. Sin la marca Z1, sin «Zona principal» ni «Prioridad: …», que
+ * solo dicen algo entre varias zonas (`tieneVariasZonas`). Con UN solo código se lee como una fila
+ * normal —sin «(1)», sin el resumen ni el rango—, pero sus acciones siguen siendo las del registro.
  *
  * LAS ACCIONES SON DEL REGISTRO COMPLETO (2026-10-31): el operativo es UNO aunque tenga varios
  * códigos. Van una vez, en la celda combinada (`accionesRegistro`), y la página las arma sobre TODO
@@ -1263,7 +1228,10 @@ const GrupoPorZonasOperativos: FC<{
   const total = filas.length;
   const enElRegistro = totales?.get(cabeza.grupoRegistro) ?? total;
   const persona = filasDePersonal(cabeza)[0];
-  const resumen = resumenDelRegistro(bloques, enElRegistro);
+  const varias = tieneVariasZonas(bloques);
+  // Un registro de un solo código se lee como una fila normal (sin «(1)», resumen ni rango).
+  const unSoloCodigo = enElRegistro === 1;
+  const resumen = unSoloCodigo ? undefined : resumenDelRegistro(bloques, enElRegistro);
 
   return (
     <>
@@ -1285,13 +1253,15 @@ const GrupoPorZonasOperativos: FC<{
                       className={`px-2 py-1 align-top${enLaZona === 0 ? ` ${BORDE_ZONA}` : ""}`}
                     >
                       <span className="whitespace-nowrap">
-                        <Insignia
-                          variante={bloque.esPrincipal ? "suave" : "neutro"}
-                          title={bloque.zonal}
-                          className="mr-1"
-                        >
-                          {bloque.marca}
-                        </Insignia>
+                        {varias && (
+                          <Insignia
+                            variante={bloque.esPrincipal ? "suave" : "neutro"}
+                            title={bloque.zonal}
+                            className="mr-1"
+                          >
+                            {bloque.marca}
+                          </Insignia>
+                        )}
                         <span className="font-mono text-xs font-semibold">
                           {operativo.identificador}
                         </span>
@@ -1312,10 +1282,12 @@ const GrupoPorZonasOperativos: FC<{
                         rowSpan={abarcaZona}
                       >
                         <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
-                        <span className="block whitespace-nowrap text-xs text-app-muted">
-                          {bloque.rango}
-                        </span>
-                        {bloque.esPrincipal && (
+                        {!unSoloCodigo && (
+                          <span className="block whitespace-nowrap text-xs text-app-muted">
+                            {bloque.rango}
+                          </span>
+                        )}
+                        {varias && bloque.esPrincipal && (
                           <span className="block text-xs font-semibold text-primary">
                             Zona principal
                           </span>
@@ -1348,7 +1320,10 @@ const GrupoPorZonasOperativos: FC<{
                       pie={resumen}
                     >
                       {persona &&
-                        nombreConCargo(`${persona.nombre} (${enElRegistro})`, persona.cargo)}
+                        nombreConCargo(
+                          unSoloCodigo ? persona.nombre : `${persona.nombre} (${enElRegistro})`,
+                          persona.cargo,
+                        )}
                     </CeldaAlerta>
                   );
                 }
@@ -1370,7 +1345,7 @@ const GrupoPorZonasOperativos: FC<{
                       operativo={cabeza}
                       rowSpan={total}
                       alin="align-middle"
-                      pie={prioridadDelTransporte(bloques)}
+                      pie={varias ? prioridadDelTransporte(bloques) : undefined}
                     />
                   );
                 }
