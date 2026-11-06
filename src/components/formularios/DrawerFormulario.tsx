@@ -499,8 +499,8 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
         </div>
         {colorRepetido && (
           <AvisoEnLinea variante="advertencia">
-              ⚠ Este color ya lo usa {colorRepetido.numero}. {colorRepetido.codigo}: conviene uno distinto.
-            </AvisoEnLinea>
+            Este color ya lo usa {colorRepetido.numero}. {colorRepetido.codigo}: conviene uno distinto.
+          </AvisoEnLinea>
         )}
         {intentado && errores.colorFondo && <span className="text-sm text-error">{errores.colorFondo}</span>}
       </SeccionDrawer>

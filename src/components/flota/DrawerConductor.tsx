@@ -155,7 +155,7 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
       errorServidor={errorServidor}
     >
       {conductor?.activo && textoFaltantes(conductor.faltantes) && (
-        <AvisoEnLinea variante="advertencia">⚠ {textoFaltantes(conductor.faltantes)}.</AvisoEnLinea>
+        <AvisoEnLinea variante="advertencia">{textoFaltantes(conductor.faltantes)}.</AvisoEnLinea>
       )}
       <CamposConductor
         idBase={idBase}
