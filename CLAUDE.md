@@ -305,6 +305,18 @@ src/
 > ausencias con mensaje en vivo (`utils/ausencias.util.ts`), aviso de los operativos que la ausencia
 > **no** retira y estado En curso / Próxima / Pasada (las pasadas no se quitan). Contrato:
 > `transporte-backend/docs/CONTRATO-personal-rediseno.md`.
+>
+> **Eliminar una ficha sin relaciones (2026-11-06).** Las acciones de la fila son [Editar] [Ausencias]
+> [Desactivar | Reactivar] [Eliminar] (más «Ver turnos» en Instrucción). «Eliminar» va al final, en
+> `peligro` con la papelera; con `puedeEliminar = false` (llega en `GET /administracion/personal`) se ve
+> apagado (`aria-disabled`) y el `Tooltip` dice `motivoNoEliminable` tal cual («Tiene 1 operativo.
+> Desactívelo en su lugar.»). Confirma con `MensajeModal` peligro «¿Eliminar a <nombre>?» — «Se borrará su
+> ficha del maestro. Esta acción no se puede deshacer.» (botón rojo relleno) y llama a
+> `PersonalService.eliminar` → `DELETE /administracion/personal/:id/permanente`. Un 409
+> `PERSONAL_CON_REGISTROS` (por ejemplo, le asignaron un operativo mientras tanto) deja el MISMO modal en
+> error con el texto del servidor. Hecho: toast «Ficha eliminada» y la tabla se relee. La columna «Acciones»
+> y las de dato corto (Cédula, Área, Zonal, Jornada, Teléfono, Estado) van con `w-px whitespace-nowrap`
+> (encabezado «Acciones» a la derecha); «Apellidos y nombres» y «Correos» se reparten el espacio libre.
 
 > **«Catálogos del cuadro» (P-08), rediseñada el 2026-10-12.** Cabecera con el selector del
 > formulario que se configura (`SelectorFormularioCabecera`, con su color; pregunta si hay áreas sin
@@ -899,7 +911,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     - **«+ Nuevo X»** va a la derecha de la barra de su tabla (md); si la tabla no tiene barra —Roles de
       Auth, Cuentas—, en la cabecera azul como `primario enBarraOscura` sm.
     - **Administración migrada (2026-10-15)**: Personal (Editar · 📅 Ausencias · Desactivar/Activar, sin
-      ⋮), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Agregar zonales», «+ Nuevo
+      ⋮; desde el 2026-11-06 suma 🗑 Eliminar visible al final, apagado con el motivo del servidor), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Agregar zonales», «+ Nuevo
       punto de encuentro», «+ Nuevo tipo de control», «+ Nueva institución»), Formularios (sin ⋮),
       Ventanas, Parámetros («Guardar» secundario apagado «Sin cambios» → primario con cambios,
       «Descartar» solo con cambios, fila resaltada y `useAvisoAlSalir` antes de salir), Roles («+ Nuevo

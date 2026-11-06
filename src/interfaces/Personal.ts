@@ -73,6 +73,14 @@ export interface Funcionario {
   zonalId?: number | null;
   denominacion?: DenominacionInstruccion | null;
   activo: boolean;
+  /**
+   * Si la ficha se puede ELIMINAR (2026-11-06): solo sin operativos, órdenes, historial, turnos de
+   * cobertura ni cuenta vinculada. Llega solo en el LISTADO del maestro, por eso es opcional. Con
+   * `false`, `motivoNoEliminable` es el texto del servidor («Tiene 1 operativo. Desactívelo en su
+   * lugar.»), el mismo del 409 `PERSONAL_CON_REGISTROS`.
+   */
+  puedeEliminar?: boolean;
+  motivoNoEliminable?: string | null;
 }
 
 /** Denominación del personal de Instrucción en la cobertura mensual por turnos. */

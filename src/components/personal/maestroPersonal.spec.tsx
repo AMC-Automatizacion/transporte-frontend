@@ -24,6 +24,7 @@ vi.mock("../../services/personal.service.ts", () => ({
     actualizar: vi.fn(),
     desactivar: vi.fn(),
     reactivar: vi.fn(),
+    eliminar: vi.fn(),
     listarAusencias: vi.fn(),
     registrarAusencia: vi.fn(),
     retirarAusencia: vi.fn(),
@@ -191,6 +192,63 @@ describe("P-07 · baja y reactivación con confirmación", () => {
     expect(
       await screen.findByText("APELLIDO14 NOMBRE vuelve al maestro"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("P-07 · eliminar una ficha sin relaciones (2026-11-06)", () => {
+  it("«Eliminar» confirma en peligro, borra, avisa «Ficha eliminada» y relee la tabla", async () => {
+    vi.mocked(PersonalService.eliminar).mockResolvedValue({
+      id: 1,
+      mensaje: "Se eliminó la ficha de APELLIDO01 NOMBRE.",
+    });
+    await abrir();
+    expect(PersonalService.listar).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar APELLIDO01 NOMBRE" }));
+    expect(PersonalService.eliminar).not.toHaveBeenCalled();
+
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Eliminar a APELLIDO01 NOMBRE?" });
+    expect(
+      within(dialogo).getByText(
+        "Se borrará su ficha del maestro. Esta acción no se puede deshacer.",
+      ),
+    ).toBeInTheDocument();
+    const confirmar = within(dialogo).getByRole("button", { name: "Eliminar" });
+    expect(confirmar.className).toContain("btn-error");
+
+    await userEvent.click(confirmar);
+
+    await waitFor(() => expect(PersonalService.eliminar).toHaveBeenCalledWith(1));
+    expect(await screen.findByText("Ficha eliminada")).toBeInTheDocument();
+    await waitFor(() => expect(PersonalService.listar).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("un 409 del servidor deja el MISMO modal en error, con su texto", async () => {
+    vi.mocked(PersonalService.eliminar).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: {
+          data: {
+            statusCode: 409,
+            codigo: "PERSONAL_CON_REGISTROS",
+            mensaje: "Tiene 1 operativo. Desactívelo en su lugar.",
+          },
+        },
+      },
+    });
+    await abrir();
+
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar APELLIDO01 NOMBRE" }));
+    const dialogo = screen.getByRole("alertdialog", { name: "¿Eliminar a APELLIDO01 NOMBRE?" });
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Eliminar" }));
+
+    expect(
+      await screen.findByText("Tiene 1 operativo. Desactívelo en su lugar."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.queryByText("Ficha eliminada")).toBeNull();
+    expect(PersonalService.listar).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -90,6 +90,7 @@ const TITULOS: Record<string, string> = {
   AUSENCIA_PASADA: "La ausencia ya terminó",
   PERSONA_NO_ENCONTRADA_EN_AUTH: "La persona no está en Auth central",
   RECURSO_CON_ASIGNACION: "No se pudo dar de baja",
+  PERSONAL_CON_REGISTROS: "No se puede eliminar",
   NO_AUTENTICADO: "La sesión terminó",
   "APP-UNAUTHORIZED-001": "La sesión terminó",
   RECURSO_NO_ENCONTRADO: "No se encontró el registro",

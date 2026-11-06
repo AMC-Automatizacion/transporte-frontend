@@ -164,6 +164,7 @@ const AdminPersonalPage = () => {
   const [ausenciasDe, setAusenciasDe] = useState<Disponibilidad[] | null>(null);
   const [porDarDeBaja, setPorDarDeBaja] = useState<Funcionario | null>(null);
   const [porReactivar, setPorReactivar] = useState<Funcionario | null>(null);
+  const [porEliminar, setPorEliminar] = useState<Funcionario | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [resaltadoId, setResaltadoId] = useState<number | null>(null);
 
@@ -526,6 +527,16 @@ const AdminPersonalPage = () => {
     await cargar();
   }, [porReactivar, cargar]);
 
+  const eliminar = useCallback(async () => {
+    if (!porEliminar) return;
+    // Si el servidor la rechaza (409: le asignaron un operativo mientras tanto), lanza y el MISMO
+    // modal pasa a error con su texto.
+    await PersonalService.eliminar(porEliminar.id);
+    setPorEliminar(null);
+    toast.exito("Ficha eliminada");
+    await cargar();
+  }, [porEliminar, cargar]);
+
   const filtrando = hayFiltrosDePersonal(filtros);
 
   const cambiarFiltro = (cambio: Partial<FiltrosPersonal>) => {
@@ -632,6 +643,7 @@ const AdminPersonalPage = () => {
         onEditar={(funcionario) => setEditando(funcionario)}
         onDarDeBaja={setPorDarDeBaja}
         onReactivar={setPorReactivar}
+        onEliminar={setPorEliminar}
         puedeAdministrar={puedeAdministrar}
         mensajeVacio={
           cargando
@@ -785,6 +797,18 @@ const AdminPersonalPage = () => {
           tituloError="No se pudo activar"
           onPrincipal={reactivar}
           onSecundario={() => setPorReactivar(null)}
+        />
+
+        {/* Borrado definitivo (2026-11-06): peligro, rojo relleno; un 409 queda en este modal. */}
+        <MensajeModal
+          abierto={porEliminar !== null}
+          variante="peligro"
+          titulo={porEliminar ? `¿Eliminar a ${nombreCompleto(porEliminar)}?` : ""}
+          mensaje="Se borrará su ficha del maestro. Esta acción no se puede deshacer."
+          textoPrincipal="Eliminar"
+          tituloError="No se pudo eliminar"
+          onPrincipal={eliminar}
+          onSecundario={() => setPorEliminar(null)}
         />
       </section>
     );
