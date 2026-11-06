@@ -26,6 +26,7 @@ desde entonces entraron 104 commits en el backend y 134 en el frontend, y el sis
 | Las **zonas de la ciudad** se administran desde la aplicación («Zonas de la ciudad») | 5-NOV | `03` §5.4, `06`, `18` 1.1.7 |
 | La zonal toma el nombre del maestro; Catálogos **agrega zonas**, no crea zonales | 5-NOV | `03` §5.1–5.4, `06`, `15`, `18` 1.1.8 |
 | «Zonas de la ciudad» es la primera pestaña de Catálogos del cuadro | 5-NOV | `03` §5.1 y §5.4, `18` 1.1.9 |
+| La pestaña Zonas, sin selector y con «Uso» en una línea | 6-NOV | `03` §5.4, `18` 1.1.10 |
 
 **Lo que hay que saber antes de leer el resto:**
 
@@ -35,11 +36,11 @@ desde entonces entraron 104 commits en el backend y 134 en el frontend, y el sis
 - **El administrador vigente es `ADMINISTRADOR_DMIP`.** `ADMINISTRADOR` se conserva en el enumerado
   y no se usa.
 - **«Mis órdenes» (P-06) se retiró** junto con el perfil de funcionario de campo.
-- **Las cifras de pruebas de hoy:** backend 2457 unitarias en 154 suites, frontend 2102 pruebas en
+- **Las cifras de pruebas de hoy:** backend 2457 unitarias en 154 suites, frontend 2104 pruebas en
   141 archivos. En integración, con la base de pruebas recreada, fallan 7 de 22 suites, cada una
   por una causa identificada (`17_KNOWN_ISSUES.md` D-10).
 
-El detalle por versión está en `18_CHANGELOG_FINAL.md` (0.8.0 a 1.1.9) y lo pendiente, en
+El detalle por versión está en `18_CHANGELOG_FINAL.md` (0.8.0 a 1.1.10) y lo pendiente, en
 `17_KNOWN_ISSUES.md`.
 
 ---

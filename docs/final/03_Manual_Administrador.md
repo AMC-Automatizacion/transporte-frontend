@@ -293,9 +293,8 @@ conviene revisar que cada zonal tenga los suyos mientras se completa la matriz z
 Desde el 5 de noviembre de 2026 las zonas de la ciudad —la lista de la que salen las zonales de cada
 formulario, la ficha de personal, la flota y la matriz de traslados— se administran en
 **Catálogos del cuadro › Zonas de la ciudad**, la primera pestaña. Es la que abre si no se pide
-otra. Con ella activa, el selector del formulario y las áreas se ven apagados con la nota «Común a
-todos los formularios»: estas zonas no son de ningún formulario. Al volver a otra pestaña, el
-formulario elegido sigue ahí. La dirección antigua (`/administracion/zonas-ciudad`) lleva aquí.
+otra. Con ella activa no se muestran el selector del formulario ni las áreas: estas zonas no son de
+ningún formulario. Al volver a otra pestaña, el formulario elegido sigue ahí. La dirección antigua (`/administracion/zonas-ciudad`) lleva aquí.
 
 | Acción | Cuándo | Efecto |
 |---|---|---|
@@ -303,6 +302,11 @@ formulario elegido sigue ahí. La dirección antigua (`/administracion/zonas-ciu
 | **Editar** | Corregir el nombre, el sector o el orden | El nombre nuevo se ve en todos los formularios que usan la zona, y la pantalla dice en cuántos. Cambiar el sector cambia el tiempo de traslado por defecto; la pantalla avisa cuántos traslados afecta |
 | **Desactivar** | Una zona que ya no se ofrece | Solo cuando ningún formulario la tiene activa: antes se desactiva su zonal en Catálogos |
 | **Eliminar** | Solo si nunca se usó | Se borra con sus tiempos de traslado |
+
+La columna «Uso» dice en una línea cuántos formularios y puntos tiene la zona («6 formularios · 64
+puntos»), o «Sin uso». Si Desactivar o Eliminar llegan apagados, al pasar el ratón sobre el botón se
+lee por qué: en qué formularios hay que desactivar antes su zonal, o todo lo que usa la zona
+(operativos, fichas, garajes…).
 
 El DMQ es todo el distrito y no se modifica. Una zona nueva no aparece sola en los formularios:
 se agrega en cada uno con «+ Agregar zonales». Desde ese cajón también se crea una zona que falta

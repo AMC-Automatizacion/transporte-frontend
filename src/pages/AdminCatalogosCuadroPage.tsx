@@ -60,7 +60,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -176,7 +175,6 @@ const AdminCatalogosCuadroPage = () => {
   /** La zona se está creando desde «Agregar zonales»: al guardarla, queda marcada allí. */
   const [zonaDesdeAgregar, setZonaDesdeAgregar] = useState(false);
   const [zonaNuevaId, setZonaNuevaId] = useState<number | null>(null);
-  const idNotaComun = useId();
   const [busquedas, setBusquedas] = useState<Record<PestanaFormulario, string>>({
     puntos: "",
     tipos: "",
@@ -280,6 +278,21 @@ const AdminCatalogosCuadroPage = () => {
     [zonales, puntos, tiposControl, instituciones],
   );
 
+  /**
+   * La pestaña y el formulario en la dirección (`?tab=&formulario=`), sin recargar ni pasar por el
+   * enrutador: la página también se monta sin él. El formulario va aunque la pestaña sea Zonas.
+   */
+  const escribirDireccion = (nueva: Pestana, formularioActual: string) => {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      direccionCatalogos(window.location.search, {
+        pestana: nueva,
+        formulario: formularioActual || undefined,
+      }),
+    );
+  };
+
   // ─── Formulario: cambiar, con confirmación si hay áreas sin guardar ───
   /**
    * Otro formulario es otra configuración: lo cargado del anterior se descarta, la búsqueda se
@@ -288,6 +301,7 @@ const AdminCatalogosCuadroPage = () => {
   const cambiarFormulario = (nuevo: string) => {
     if (nuevo === codigo) return;
     setCodigo(nuevo);
+    escribirDireccion(pestana, nuevo);
     setZonales([]);
     setZonasLibres([]);
     setBusquedas({ puntos: "", tipos: "", instituciones: "" });
@@ -302,25 +316,10 @@ const AdminCatalogosCuadroPage = () => {
   };
 
   /** Cambia de pestaña y lo deja en la dirección (`?tab=`), sin recargar ni pasar por el enrutador. */
-  const elegirPestana = (nueva: Pestana, formularioNuevo?: string) => {
+  const elegirPestana = (nueva: Pestana) => {
     setPestana(nueva);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      direccionCatalogos(window.location.search, { pestana: nueva, formulario: formularioNuevo }),
-    );
+    escribirDireccion(nueva, codigo);
   };
-
-  /** Desde «Uso» de una zona: los puntos de encuentro y zonales de ese formulario. */
-  const irAFormulario = (codigoFormulario: string) => {
-    elegirPestana("puntos", codigoFormulario);
-    pedirFormulario(codigoFormulario);
-  };
-
-  const codigosPorNumero = useMemo(
-    () => new Map(formularios.map((uno) => [uno.numero, uno.codigo])),
-    [formularios],
-  );
 
   // ─── Acordeón ───
   const zonalesConPuntos = useMemo(
@@ -617,16 +616,16 @@ const AdminCatalogosCuadroPage = () => {
             : "Opciones que verá el registro de operativos. Cada formulario tiene las suyas."
         }
         // El formulario que se configura gobierna toda la pantalla: va junto al título (2026-10-24),
-        // con sus áreas de personal en la misma línea.
+        // con sus áreas de personal en la misma línea. Las zonas de la ciudad no son de ningún
+        // formulario: con esa pestaña no se muestra, y el elegido sigue en `codigo` (2026-11-06).
         debajo={
-          <div className="flex flex-col gap-2">
+          esZonas ? undefined : (
             <div className="flex flex-wrap items-start gap-6">
               <SelectorFormularioCabecera
                 formularios={formularios}
                 seleccionado={codigo}
                 onSeleccionar={pedirFormulario}
                 deshabilitado={procesando}
-                apagadoPor={esZonas ? idNotaComun : null}
               />
               <PanelAreasFormulario
                 areas={formulario?.areas ?? []}
@@ -635,18 +634,9 @@ const AdminCatalogosCuadroPage = () => {
                 onGuardar={(areas) => void guardarAreas(areas)}
                 onCambiosPendientes={setAreasSucias}
                 desplegadoInicial={pedido.areasAbiertas}
-                apagadoPor={esZonas ? idNotaComun : null}
               />
             </div>
-            {esZonas && (
-              <p
-                id={idNotaComun}
-                className="text-sm text-app-muted"
-              >
-                Común a todos los formularios
-              </p>
-            )}
-          </div>
+          )
         }
       />
 
@@ -804,8 +794,6 @@ const AdminCatalogosCuadroPage = () => {
             cargando={zonasCiudad.cargando}
             procesandoId={zonasCiudad.procesandoId}
             resaltadoId={zonasCiudad.resaltadoId}
-            codigosPorNumero={codigosPorNumero}
-            onIrAFormulario={irAFormulario}
             onEditar={zonasCiudad.abrir}
             onDesactivar={(zona) => void zonasCiudad.desactivar(zona)}
             onReactivar={(zona) => void zonasCiudad.reactivar(zona)}

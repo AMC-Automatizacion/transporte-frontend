@@ -1,7 +1,7 @@
 # 18 · Registro de cambios final
 
 **Módulo Transportes / Cuadro de Colores Operativo — Agencia Metropolitana de Control**
-Versión 1.1.9 · 5 de noviembre de 2026
+Versión 1.1.10 · 6 de noviembre de 2026
 
 > **Este documento sustituye a un `CHANGELOG.md` que nunca existió.** No hay ninguno en los dos
 > repositorios; la historia del proyecto vive en los treinta informes de módulo `M01`…`M30`, en
@@ -20,7 +20,7 @@ Versión 1.1.9 · 5 de noviembre de 2026
 | Migraciones | **106** |
 | Manejadores de ruta | **215** en 39 controladores, más `GET /estado` (216 endpoints). `grep` da 221 porque cinco coincidencias están en comentarios |
 | Pruebas del backend | **154** suites · **2457** unitarias |
-| Pruebas del frontend | **141** archivos · **2102** pruebas |
+| Pruebas del frontend | **141** archivos · **2104** pruebas |
 | Integración | **22** suites en `test/`. Con la base de pruebas recreada el 5-NOV pasan **15** (382 casos, 227 en verde). **7 suites fallan**, cada una por una causa identificada y ajena a la 1.1.8 (ver `17_KNOWN_ISSUES.md`, D-10) |
 
 *Recuentos del 5 de noviembre de 2026. Modelos, enumerados, migraciones y manejadores los
@@ -69,6 +69,18 @@ por sí sola un estado del código. Lo que identifica un paquete es el par de co
 >
 > **El salto de endpoints no lo produce solo este cambio.** Recoge también el operativo adicional
 > y el ajuste de la ventana por rol, que **todavía no tienen entrada propia en este registro**.
+
+---
+
+## 1.1.10 · 6 de noviembre de 2026 · **la pestaña Zonas, sin ruido**
+
+Sin paquete de QA ni migración: solo el frontend. El servidor sigue enviando el mismo detalle.
+
+| Pieza | Qué hace |
+|---|---|
+| Selector del formulario | Con la pestaña Zonas activa no se muestran el formulario ni las áreas (antes, apagados con la nota «Común a todos los formularios»). El elegido se conserva en el estado y en `?formulario=` |
+| «Uso» | Una línea: «6 formularios · 64 puntos», «Sin uso», o «En uso» si solo la usan operativos, fichas o garajes. Sin «Activa en los formularios…» ni sus enlaces |
+| Tooltip de los botones apagados | Eliminar: «No se puede eliminar: la usan N formularios, M operativos… Desactívela.». Desactivar: «Primero desactive su zonal en los formularios 1, 2, 3.» |
 
 ---
 

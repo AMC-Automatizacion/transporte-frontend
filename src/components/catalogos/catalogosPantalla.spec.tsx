@@ -218,7 +218,7 @@ const conflicto = (mensaje: string) => ({
   },
 });
 
-/** Una zona del maestro con «Activa en los formularios 2». */
+/** Una zona del maestro, activa en el formulario 2. */
 const ZONA_CALDERON: ZonaCiudad = {
   id: 1,
   codigo: "CALDERON",
@@ -1218,17 +1218,13 @@ describe("pestaña «Zonas de la ciudad» (2026-11-05)", () => {
     expect(ZonasCiudadService.listar).toHaveBeenCalled();
   });
 
-  it("?tab=zonas apaga el selector y las áreas con la nota «Común a todos los formularios»", async () => {
+  it("?tab=zonas no muestra el selector del formulario, las áreas ni la nota «Común a todos…»", async () => {
     abrirPantalla({ direccion: "?tab=zonas" });
     await screen.findByText("Zonal Calderón");
 
-    const selector = screen.getByRole("button", { name: /Formulario que está configurando/ });
-    expect(selector).toHaveAttribute("aria-disabled", "true");
-    expect(selector).toHaveAccessibleDescription("Común a todos los formularios");
-    expect(screen.getByRole("group", { name: "Áreas de personal admitidas" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Áreas de personal admitidas" })).toBeNull();
+    expect(screen.queryByText("Común a todos los formularios")).toBeNull();
     expect(
       screen.getByText("La lista maestra de zonas. Cada formulario agrega las que usa."),
     ).toBeInTheDocument();
@@ -1253,22 +1249,31 @@ describe("pestaña «Zonas de la ciudad» (2026-11-05)", () => {
     await screen.findByText("Zonal La Mariscal");
 
     await userEvent.click(screen.getByRole("tab", { name: "Zonas de la ciudad" }));
-    expect(window.location.search).toContain("tab=zonas");
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
+    const enZonas = new URLSearchParams(window.location.search);
+    expect(enZonas.get("tab")).toBe("zonas");
+    expect(enZonas.get("formulario")).toBe("PMO");
     await userEvent.click(screen.getByRole("tab", { name: "Puntos de encuentro y zonales" }));
 
     expect(await screen.findByText("Zonal La Mariscal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Formulario que está configurando/ })).toHaveTextContent(
+      "2. Control de Punto",
+    );
     expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("PMO");
     expect(window.location.search).toContain("tab=puntos");
   });
 
-  it("el formulario de «Activa en los formularios» abre sus puntos de encuentro y zonales", async () => {
-    abrirPantalla({ direccion: "?tab=zonas" });
+  it("?tab=zonas&formulario=PMO guarda el formulario sin mostrarlo, y vuelve al pasar a Puntos", async () => {
+    abrirPantalla({ direccion: "?tab=zonas&formulario=PMO" });
     await screen.findByText("Zonal Calderón");
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "Abrir las zonales del formulario 2" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Puntos de encuentro y zonales" }));
 
     expect(await screen.findByText("Zonal La Mariscal")).toBeInTheDocument();
-    expect(pestanaElegida()).toBe("Puntos de encuentro y zonales");
+    expect(screen.getByRole("button", { name: /Formulario que está configurando/ })).toHaveTextContent(
+      "2. Control de Punto",
+    );
     expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("PMO");
     expect(new URLSearchParams(window.location.search).get("formulario")).toBe("PMO");
   });

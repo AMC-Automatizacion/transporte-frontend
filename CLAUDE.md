@@ -348,14 +348,18 @@ src/
 > **«Zonas de la ciudad» (2026-11-05): la tabla maestra de las zonales, PRIMERA PESTAÑA de Catálogos del cuadro.**
 > Nació como pantalla aparte y el mismo día pasó a ser la primera pestaña (`?tab=zonas`): es la pestaña por omisión
 > si la dirección no pide otra ni un formulario (`?formulario=` abre sus puntos), y cambiar de pestaña escribe `?tab=`
-> con `history.replaceState` (la página se monta también sin enrutador). Con ella activa, el selector del formulario y
-> las áreas quedan con `aria-disabled` (`apagadoPor`, el id de la nota «Común a todos los formularios») y el
-> formulario elegido se conserva. Piezas: `hooks/useZonasCiudad.ts` (carga solo al pedirla) y
+> con `history.replaceState` (la página se monta también sin enrutador). **Con ella activa NO se muestran el selector del
+> formulario ni las áreas (2026-11-06; del 5-NOV al 6-NOV se veían apagados con la nota «Común a todos los formularios»)**:
+> el formulario elegido sigue en el estado y en `?formulario=` (cambiar de pestaña o de formulario escribe los dos), así que
+> `?tab=zonas&formulario=PMO` abre Zonas y, al pasar a Puntos, aparece PMO. Piezas: `hooks/useZonasCiudad.ts` (carga solo al pedirla) y
 > `administracion/PanelZonasCiudad.tsx` (la tabla; la página pone «+ Nueva zona», la nota y el cajón).
 > `/administracion/zonas-ciudad` redirige aquí; el menú ya no la tiene. Administra `t_zonal` por `/administracion/zonas`
-> (`services/zonasCiudad.service.ts`): tabla Zona (nombre y código) · Sector · Uso («2 formularios · 8 operativos…» y
-> «Activa en los formularios 1, 4», cada número un enlace a los puntos de ese formulario si el rol lo ve) · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
-> Eliminar). Desactivar y Eliminar llegan apagados con el motivo del servidor (`puedeDesactivar`, `puedeEliminar`); el
+> (`services/zonasCiudad.service.ts`): tabla Zona (nombre y código) · Sector · Uso (una línea desde el 2026-11-06: «6 formularios · 64 puntos», «Sin uso», o «En uso» si solo
+> la usan operativos, fichas o garajes; `textoUso`) · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
+> Eliminar). Desactivar y Eliminar llegan apagados según el servidor (`puedeDesactivar`, `puedeEliminar`) y el detalle
+> va a su `Tooltip`: «No se puede eliminar: la usan 6 formularios, 120 operativos, 64 puntos, 4 fichas y 2 garajes o
+> talleres. Desactívela.» (`motivoEliminarZona`) y «Primero desactive su zonal en los formularios 1, 2, 3.»
+> (`motivoDesactivarZona`); el DMQ conserva su motivo y, sin uso que nombrar, se muestra el del servidor. El
 > DMQ no se edita. Alta y edición en `administracion/DrawerZonaCiudad.tsx` (`md`): nombre (repetido en vivo, espejo
 > del 409), sector y orden; cambiar el sector con `paresSinTiempo` > 0 lo advierte. Reglas puras en
 > `utils/zonaCiudad.util.ts`. Una zona nueva aparece sola en personal, flota y traslados; en cada formulario se agrega

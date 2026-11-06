@@ -3,7 +3,7 @@
  * Módulo: Administración
  * Feature: Zonas de la ciudad
  * Archivo: panelZonasCiudad.spec.tsx
- * Responsabilidad: Fijar las decisiones de «Zonas de la ciudad»: alta, DMQ intocable y motivos del servidor.
+ * Responsabilidad: Fijar las decisiones de «Zonas de la ciudad»: alta, DMQ intocable, «Uso» en una línea y el detalle en el tooltip.
  *
  * Desde el 2026-11-05 es una pestaña de Catálogos: aquí se monta como allí, con `useZonasCiudad`,
  * `PanelZonasCiudad` y `DrawerZonaCiudad`. La pestaña en sí la prueba `catalogosPantalla.spec`.
@@ -34,6 +34,10 @@ import { ZonasCiudadService } from "../../services/zonasCiudad.service.ts";
 import {
   avisoCambioSector,
   avisoRenombre,
+  detalleUso,
+  MOTIVO_DMQ,
+  motivoDesactivarZona,
+  motivoEliminarZona,
   nombreSector,
   textoUso,
   zonaConNombre,
@@ -68,14 +72,31 @@ const DMQ = zona({
   esDmq: true,
 });
 
+/** La zonal con más uso de los datos de prueba (2026-11-06). */
+const EUGENIO_ESPEJO = zona({
+  id: 5,
+  codigo: "EUGENIO_ESPEJO",
+  nombre: "Zonal Eugenio Espejo",
+  uso: { operativos: 120, formularios: 6, puntos: 64, personal: 4, flota: 2 },
+  formulariosActivos: [1, 2, 3, 4, 5, 6],
+});
+
+/** Una zona que nadie usa. */
+const MATRIZ = zona({
+  id: 12,
+  codigo: "MATRIZ",
+  nombre: "Matriz",
+  sector: "CENTRO",
+  uso: { ...SIN_USO },
+  formulariosActivos: [],
+  puedeDesactivar: true,
+  motivoNoDesactivar: null,
+  puedeEliminar: true,
+  motivoNoEliminar: null,
+});
+
 /** La pestaña tal como la arma Catálogos: el hook, la tabla y el cajón. */
-const PestanaZonas = ({
-  codigos = new Map<number, string>(),
-  onIr = () => undefined,
-}: {
-  codigos?: ReadonlyMap<number, string>;
-  onIr?: (codigo: string) => void;
-}) => {
+const PestanaZonas = () => {
   const z = useZonasCiudad(true);
   return (
     <>
@@ -87,8 +108,6 @@ const PestanaZonas = ({
         cargando={z.cargando}
         procesandoId={z.procesandoId}
         resaltadoId={z.resaltadoId}
-        codigosPorNumero={codigos}
-        onIrAFormulario={onIr}
         onEditar={z.abrir}
         onDesactivar={(una) => void z.desactivar(una)}
         onReactivar={(una) => void z.reactivar(una)}
@@ -108,7 +127,7 @@ const PestanaZonas = ({
   );
 };
 
-const montar = (props: Parameters<typeof PestanaZonas>[0] = {}) => render(<PestanaZonas {...props} />);
+const montar = () => render(<PestanaZonas />);
 
 /** El nombre puede repetirse en el código (el DMQ): basta la primera aparición. */
 const filaDe = async (nombre: string) =>
@@ -120,9 +139,37 @@ describe("zonaCiudad.util", () => {
     expect(nombreSector(null)).toBe("Todo el distrito");
   });
 
-  it("dice el uso en palabras, o «Sin uso»", () => {
+  it("«Uso» en una línea: formularios y puntos, «Sin uso», o «En uso» si solo la usa el resto", () => {
     expect(textoUso(SIN_USO)).toBe("Sin uso");
     expect(textoUso({ ...SIN_USO, formularios: 1, puntos: 3 })).toBe("1 formulario · 3 puntos");
+    expect(textoUso(EUGENIO_ESPEJO.uso)).toBe("6 formularios · 64 puntos");
+    expect(textoUso({ ...SIN_USO, personal: 2 })).toBe("En uso");
+    expect(detalleUso(EUGENIO_ESPEJO.uso)).toBe(
+      "6 formularios · 120 operativos · 64 puntos · 4 fichas · 2 garajes o talleres",
+    );
+  });
+
+  it("el motivo de Eliminar nombra todo lo que la usa; el DMQ y el servidor tienen la última palabra", () => {
+    expect(motivoEliminarZona(EUGENIO_ESPEJO)).toBe(
+      "No se puede eliminar: la usan 6 formularios, 120 operativos, 64 puntos, 4 fichas y 2 garajes o talleres. Desactívela.",
+    );
+    expect(motivoEliminarZona(zona({ uso: { ...SIN_USO, personal: 1 } }))).toBe(
+      "No se puede eliminar: la usan 1 ficha. Desactívela.",
+    );
+    expect(motivoEliminarZona(MATRIZ)).toBeNull();
+    expect(motivoEliminarZona(DMQ)).toBe(MOTIVO_DMQ);
+    expect(motivoEliminarZona(zona({ uso: { ...SIN_USO } }))).toBe(
+      "Ya se usó en operativos: solo puede desactivarse.",
+    );
+  });
+
+  it("el motivo de Desactivar dice en qué formularios desactivar antes su zonal", () => {
+    expect(motivoDesactivarZona(zona())).toBe("Primero desactive su zonal en los formularios 1, 4.");
+    expect(motivoDesactivarZona(zona({ formulariosActivos: [4] }))).toBe(
+      "Primero desactive su zonal en el formulario 4.",
+    );
+    expect(motivoDesactivarZona(MATRIZ)).toBeNull();
+    expect(motivoDesactivarZona(DMQ)).toBe(MOTIVO_DMQ);
   });
 
   it("encuentra el nombre repetido sin tildes ni mayúsculas, salvo la propia", () => {
@@ -162,7 +209,6 @@ describe("Zonas de la ciudad", () => {
     );
 
     const calderon = await filaDe("Zonal Calderón");
-    expect(within(calderon).getByText("Activa en los formularios 1, 4")).toBeInTheDocument();
     expect(within(calderon).getByRole("button", { name: /Desactivar/ })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -198,18 +244,27 @@ describe("Zonas de la ciudad", () => {
     });
   });
 
-  it("en «Uso», el formulario que el rol ve es un enlace a sus zonales; el que no, queda en texto", async () => {
-    const onIr = vi.fn();
-    montar({ codigos: new Map([[1, "FIJOS"]]), onIr });
-    const calderon = await filaDe("Zonal Calderón");
+  it("«Uso» va en una línea, sin enlaces; el detalle está en el tooltip de los botones apagados", async () => {
+    vi.mocked(ZonasCiudadService.listar).mockResolvedValue([EUGENIO_ESPEJO, MATRIZ]);
+    montar();
 
-    await userEvent.click(
-      within(calderon).getByRole("button", { name: "Abrir las zonales del formulario 1" }),
+    const espejo = await filaDe("Zonal Eugenio Espejo");
+    // La celda «Uso» (tercera columna) dice solo eso: ni operativos, ni fichas, ni «Activa en…».
+    expect(within(espejo).getAllByRole("cell")[2]).toHaveTextContent(/^6 formularios · 64 puntos$/);
+    expect(within(espejo).queryByRole("button", { name: /Abrir las zonales/ })).toBeNull();
+
+    const eliminar = within(espejo).getByRole("button", { name: /Eliminar/ });
+    expect(eliminar).toHaveAttribute("aria-disabled", "true");
+    expect(eliminar).toHaveAccessibleDescription(
+      "No se puede eliminar: la usan 6 formularios, 120 operativos, 64 puntos, 4 fichas y 2 garajes o talleres. Desactívela.",
     );
-    expect(onIr).toHaveBeenCalledWith("FIJOS");
-    expect(
-      within(calderon).queryByRole("button", { name: "Abrir las zonales del formulario 4" }),
-    ).toBeNull();
+    expect(within(espejo).getByRole("button", { name: /Desactivar/ })).toHaveAccessibleDescription(
+      "Primero desactive su zonal en los formularios 1, 2, 3, 4, 5, 6.",
+    );
+
+    const matriz = await filaDe("Matriz");
+    expect(within(matriz).getByText("Sin uso")).toBeInTheDocument();
+    expect(within(matriz).getByRole("button", { name: /Eliminar/ })).not.toHaveAttribute("aria-disabled");
   });
 
   it("cambiar el sector de una zona con traslados sin tiempo propio lo advierte", async () => {

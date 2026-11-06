@@ -11,30 +11,33 @@
  * LAS ZONALES SALEN DE AQUÍ (2026-11-05). Cada zonal de un formulario, la ficha de personal, la
  * flota, los tramos y la matriz de traslados apuntan a una zona de esta lista. Es la primera
  * pestaña de Catálogos del cuadro: no es de ningún formulario, por eso con ella activa el selector
- * del formulario queda apagado. Mismo permiso: `catalogos:administrar`.
+ * del formulario no se muestra. Mismo permiso: `catalogos:administrar`.
  *
  * Solo la tabla: la página pone el `PanelTabla`, «+ Nueva zona», la nota y el cajón, y el estado
- * vive en `useZonasCiudad`. En «Uso», cada formulario donde la zona está activa es un enlace a
- * «Puntos de encuentro y zonales» de ese formulario; si no es de los que el rol ve, queda en texto.
+ * vive en `useZonasCiudad`. «Uso» va en una línea («6 formularios · 64 puntos»); el detalle
+ * —operativos, fichas, garajes y en qué formularios está activa— va al tooltip de Eliminar y
+ * Desactivar cuando están apagados (2026-11-06).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { Fragment, type FC } from "react";
+import type { FC } from "react";
 
 import AccionesFila from "../common/AccionesFila.tsx";
-import Boton from "../common/Boton.tsx";
 import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
 import type { ZonaCiudad } from "../../interfaces/ZonaCiudad.ts";
-import { MOTIVO_DMQ, nombreSector, textoUso } from "../../utils/zonaCiudad.util.ts";
+import {
+  MOTIVO_DMQ,
+  motivoDesactivarZona,
+  motivoEliminarZona,
+  nombreSector,
+  textoUso,
+} from "../../utils/zonaCiudad.util.ts";
 
 type PanelZonasCiudadProps = {
   zonas: ZonaCiudad[];
   cargando: boolean;
   procesandoId: number | null;
   resaltadoId: number | null;
-  /** Número → código de los formularios que el rol ve: los que se pueden abrir desde «Uso». */
-  codigosPorNumero: ReadonlyMap<number, string>;
-  onIrAFormulario: (codigo: string) => void;
   onEditar: (zona: ZonaCiudad) => void;
   onDesactivar: (zona: ZonaCiudad) => void;
   onReactivar: (zona: ZonaCiudad) => void;
@@ -46,8 +49,6 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
   cargando,
   procesandoId,
   resaltadoId,
-  codigosPorNumero,
-  onIrAFormulario,
   onEditar,
   onDesactivar,
   onReactivar,
@@ -84,34 +85,7 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
                 <span className="block font-mono text-xs text-app-muted">{zona.codigo}</span>
               </td>
               <td className="px-3 py-2 align-top">{nombreSector(zona.sector)}</td>
-              <td className="px-3 py-2 align-top text-xs">
-                <span className="block">{textoUso(zona.uso)}</span>
-                {zona.formulariosActivos.length > 0 && (
-                  <span className="block text-app-muted">
-                    Activa en {zona.formulariosActivos.length === 1 ? "el formulario" : "los formularios"}{" "}
-                    {zona.formulariosActivos.map((numero, indice) => {
-                      const codigo = codigosPorNumero.get(numero);
-                      return (
-                        <Fragment key={numero}>
-                          {indice > 0 && ", "}
-                          {codigo ? (
-                            <Boton
-                              variante="enlace"
-                              tamano="sm"
-                              aria-label={`Abrir las zonales del formulario ${numero}`}
-                              onClick={() => onIrAFormulario(codigo)}
-                            >
-                              {numero}
-                            </Boton>
-                          ) : (
-                            numero
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </span>
-                )}
-              </td>
+              <td className="px-3 py-2 align-top text-xs">{textoUso(zona.uso)}</td>
               {/* El estado lleva color y palabra (regla 6). */}
               <td className="px-3 py-2 align-top">
                 <EtiquetaEstado tono={zona.activo ? "activo" : "inactivo"}>
@@ -131,13 +105,13 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
                       ? {
                           tipo: "desactivar",
                           onClick: () => onDesactivar(zona),
-                          motivo: zona.puedeDesactivar ? null : zona.motivoNoDesactivar,
+                          motivo: motivoDesactivarZona(zona),
                         }
                       : { tipo: "activar", onClick: () => onReactivar(zona) }
                   }
                   eliminar={{
                     onClick: () => onEliminar(zona),
-                    motivo: zona.puedeEliminar ? null : zona.motivoNoEliminar,
+                    motivo: motivoEliminarZona(zona),
                   }}
                 />
               </td>

@@ -22,7 +22,7 @@ import { ZonasCiudadService } from "../services/zonasCiudad.service.ts";
 import { avisoDeFallo, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import { traducirError } from "../utils/traductorErrores.ts";
-import { textoUso } from "../utils/zonaCiudad.util.ts";
+import { detalleUso } from "../utils/zonaCiudad.util.ts";
 
 export const useZonasCiudad = (activo: boolean) => {
   const [zonas, setZonas] = useState<ZonaCiudad[]>([]);
@@ -108,7 +108,7 @@ export const useZonasCiudad = (activo: boolean) => {
       titulo: `¿Desactivar «${zona.nombre}»?`,
       mensaje:
         "Dejará de ofrecerse en las fichas, la flota y las zonales nuevas de los formularios. " +
-        `Quien ya la tiene la conserva: ${textoUso(zona.uso).toLowerCase()}.`,
+        `Quien ya la tiene la conserva: ${detalleUso(zona.uso).toLowerCase()}.`,
       textoPrincipal: "Desactivar",
       onPrincipal: () => conProceso(zona, () => ZonasCiudadService.desactivar(zona.id)),
     });

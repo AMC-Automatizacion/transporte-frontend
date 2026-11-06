@@ -56,11 +56,6 @@ type PanelAreasFormularioProps = {
    * `?areas=abierto`, que es justo para cambiar las áreas. Solo cuenta al montar.
    */
   desplegadoInicial?: boolean;
-  /**
-   * Apagado porque la pestaña es común a todos los formularios (2026-11-05): el `id` de la nota que
-   * lo explica. Se pliega y «Cambiar» queda apagado; las áreas elegidas se conservan.
-   */
-  apagadoPor?: string | null;
 };
 
 const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
@@ -70,7 +65,6 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   onGuardar,
   onCambiosPendientes,
   desplegadoInicial = false,
-  apagadoPor = null,
 }) => {
   const idCuerpo = useId();
   const [desplegado, setDesplegado] = useState(desplegadoInicial);
@@ -115,9 +109,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
     <div
       role="group"
       aria-label="Áreas de personal admitidas"
-      aria-disabled={apagadoPor ? true : undefined}
-      aria-describedby={apagadoPor ?? undefined}
-      className={`relative flex min-w-0 flex-col gap-1.5 ${apagadoPor ? "text-app-disabled" : ""}`}
+      className="relative flex min-w-0 flex-col gap-1.5"
     >
       <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-app-muted">
         Áreas de personal admitidas
@@ -139,12 +131,11 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
         <Boton
           variante="enlace"
           tamano="sm"
-          expandido={desplegado && !apagadoPor}
+          expandido={desplegado}
           aria-controls={idCuerpo}
-          motivoDeshabilitado={apagadoPor ? "Común a todos los formularios" : null}
           onClick={() => setDesplegado((antes) => !antes)}
         >
-          {desplegado && !apagadoPor ? "Ocultar" : "Cambiar"}
+          {desplegado ? "Ocultar" : "Cambiar"}
           <span
             className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
           >
@@ -153,7 +144,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
         </Boton>
       </div>
 
-      {desplegado && !apagadoPor && (
+      {desplegado && (
         <div
           id={idCuerpo}
           className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-xl border border-base-300 bg-base-100 p-4 shadow-[0_20px_45px_rgba(15,23,42,0.20)]"

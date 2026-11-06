@@ -31,16 +31,66 @@ export const nombreSector = (sector: SectorCiudad | null): string =>
 const plural = (n: number, uno: string, varios: string): string =>
   `${n} ${n === 1 ? uno : varios}`;
 
-/** «3 formularios · 64 puntos · 4 fichas», o «Sin uso». */
-export const textoUso = (uso: UsoDeZona): string => {
-  const partes = [
+/** Cada uso que pasa de 0, en palabras («6 formularios», «2 garajes o talleres»…). */
+const partesDeUso = (uso: UsoDeZona): string[] =>
+  [
     uso.formularios > 0 ? plural(uso.formularios, "formulario", "formularios") : null,
     uso.operativos > 0 ? plural(uso.operativos, "operativo", "operativos") : null,
     uso.puntos > 0 ? plural(uso.puntos, "punto", "puntos") : null,
     uso.personal > 0 ? plural(uso.personal, "ficha", "fichas") : null,
     uso.flota > 0 ? plural(uso.flota, "garaje o taller", "garajes o talleres") : null,
   ].filter((parte): parte is string => parte !== null);
+
+const hayUso = (uso: UsoDeZona): boolean => partesDeUso(uso).length > 0;
+
+/** «a, b y c». */
+const enumerar = (partes: string[]): string =>
+  partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+
+/**
+ * La celda «Uso», en una línea (2026-11-06): «6 formularios · 64 puntos», «Sin uso», o «En uso»
+ * si solo la usan operativos, fichas o garajes. El detalle va al tooltip de Eliminar.
+ */
+export const textoUso = (uso: UsoDeZona): string => {
+  const partes = [
+    uso.formularios > 0 ? plural(uso.formularios, "formulario", "formularios") : null,
+    uso.puntos > 0 ? plural(uso.puntos, "punto", "puntos") : null,
+  ].filter((parte): parte is string => parte !== null);
+  if (partes.length > 0) return partes.join(" · ");
+  return hayUso(uso) ? "En uso" : "Sin uso";
+};
+
+/** Todo el uso, para decirlo al confirmar: «2 formularios · 8 operativos · 4 fichas». */
+export const detalleUso = (uso: UsoDeZona): string => {
+  const partes = partesDeUso(uso);
   return partes.length > 0 ? partes.join(" · ") : "Sin uso";
+};
+
+/**
+ * El tooltip de «Eliminar» apagado: «No se puede eliminar: la usan 6 formularios, 120 operativos,
+ * 4 fichas y 2 garajes o talleres. Desactívela.». Quien decide es `puedeEliminar` del servidor; si
+ * dice que no y no hay uso que nombrar, se muestra su motivo.
+ */
+export const motivoEliminarZona = (zona: ZonaCiudad): string | null => {
+  if (zona.puedeEliminar) return null;
+  if (zona.esDmq) return MOTIVO_DMQ;
+  const partes = partesDeUso(zona.uso);
+  if (partes.length === 0) return zona.motivoNoEliminar;
+  return `No se puede eliminar: la usan ${enumerar(partes)}. Desactívela.`;
+};
+
+/**
+ * El tooltip de «Desactivar» apagado: «Primero desactive su zonal en los formularios 1, 2, 3.».
+ * Quien decide es `puedeDesactivar` del servidor; sin formularios que nombrar, su motivo.
+ */
+export const motivoDesactivarZona = (zona: ZonaCiudad): string | null => {
+  if (zona.puedeDesactivar) return null;
+  if (zona.esDmq) return MOTIVO_DMQ;
+  const numeros = zona.formulariosActivos;
+  if (numeros.length === 0) return zona.motivoNoDesactivar;
+  return numeros.length === 1
+    ? `Primero desactive su zonal en el formulario ${numeros[0]}.`
+    : `Primero desactive su zonal en los formularios ${numeros.join(", ")}.`;
 };
 
 /** «Zonal Calderón · Norte»: cómo se lee una zona al agregarla a un formulario. */

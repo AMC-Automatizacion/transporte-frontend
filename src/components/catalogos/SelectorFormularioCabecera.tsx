@@ -43,12 +43,6 @@ type SelectorFormularioCabeceraProps = {
   seleccionado: string;
   onSeleccionar: (codigo: string) => void;
   deshabilitado?: boolean;
-  /**
-   * Apagado porque lo que se ve no es de ningún formulario (pestaña «Zonas de la ciudad»). Es el
-   * `id` de la nota que lo explica: se anuncia con `aria-describedby` y el botón queda con
-   * `aria-disabled`, enfocable, para que el lector de pantalla lo lea. El formulario se conserva.
-   */
-  apagadoPor?: string | null;
 };
 
 const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
@@ -56,7 +50,6 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   seleccionado,
   onSeleccionar,
   deshabilitado = false,
-  apagadoPor = null,
 }) => {
   const idEtiqueta = useId();
   const idLista = useId();
@@ -82,7 +75,6 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   }, [abierto]);
 
   const abrir = (indice = indiceElegido) => {
-    if (apagadoPor) return;
     setActivo(indice);
     setAbierto(true);
   };
@@ -97,7 +89,6 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   };
 
   const alTeclear = (evento: KeyboardEvent<HTMLButtonElement>) => {
-    if (apagadoPor) return;
     const ultimo = formularios.length - 1;
     if (!abierto) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(evento.key)) {
@@ -143,7 +134,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   return (
     <div
       ref={contenedor}
-      className={`relative flex w-full flex-col gap-1.5 md:w-auto ${apagadoPor ? "text-app-disabled" : ""}`}
+      className="relative flex w-full flex-col gap-1.5 md:w-auto"
     >
       <span
         id={idEtiqueta}
@@ -165,8 +156,6 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
           aria-labelledby={`${idEtiqueta} ${idLista}-valor`}
           aria-controls={abierto ? idLista : undefined}
           aria-activedescendant={abierto ? idOpcion(activo) : undefined}
-          aria-disabled={apagadoPor ? true : undefined}
-          aria-describedby={apagadoPor ?? undefined}
           disabled={deshabilitado || formularios.length === 0}
           onClick={() => (abierto ? setAbierto(false) : abrir())}
           onKeyDown={alTeclear}
