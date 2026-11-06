@@ -1,0 +1,3 @@
+# Instantáneas de Vitest: siempre en LF. Vitest las reescribe en LF al correr las pruebas y, con
+# core.autocrlf=true, Git las marcaba como modificadas sin cambio real (2026-11-06).
+*.snap text eol=lf
