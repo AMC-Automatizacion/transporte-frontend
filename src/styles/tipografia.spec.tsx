@@ -320,13 +320,12 @@ describe("Tipografía · interruptor e insignia suave (2026-10-13)", () => {
 });
 
 describe("Tipografía · descripciones", () => {
-  it("el subtítulo de página no tiene colores por tema: manda el token secundario", () => {
+  it("el subtítulo de página lleva los colores del corporativo de Ejecución, sin opacidad", () => {
+    expect(cabecera).toMatch(/\.page-heading-subtitle \{\s*font-size: 0\.875rem;\s*\}/);
     expect(cabecera).toMatch(
-      /\.page-heading-subtitle \{\s*font-size: 0\.875rem;\s*color: var\(--app-text-muted\);/,
+      /\[data-theme="light"\] \.page-heading-subtitle \{\s*color: #5a6d99;/,
     );
-    expect(cabecera).not.toMatch(
-      /\[data-theme="[a-z]+"\] \.page-heading-subtitle/,
-    );
+    expect(cabecera).not.toMatch(/\.page-heading-subtitle \{[^}]*opacity/);
   });
 
   it("la ayuda y la nota al pie de un panel suben a 13 px", () => {

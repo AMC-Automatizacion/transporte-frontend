@@ -2337,7 +2337,7 @@ const CuadroRegistroPage = () => {
         <AvisoEnLinea variante={avisoGeneral.variante}>{avisoGeneral.texto}</AvisoEnLinea>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-2xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           {/*
             EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el

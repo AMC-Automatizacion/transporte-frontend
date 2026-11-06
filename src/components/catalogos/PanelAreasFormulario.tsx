@@ -147,7 +147,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
       {desplegado && (
         <div
           id={idCuerpo}
-          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-xl border border-base-300 bg-base-100 p-4 shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
         >
           <p className="text-app-muted text-sm">
             Al registrar un operativo de este formulario solo se ofrece personal de

@@ -385,13 +385,3 @@ button.app-nota-compartida:focus-visible {
   background: #1e2e78;
   color: #ffffff;
 }
-
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   PANEL DE TABLA ESTÁNDAR (`PanelTabla`, plantilla visual 2026-10-24): `rounded-2xl`, así que la
-   cabecera azul redondea con 1rem y no con el 1.5rem del panel `rounded-3xl`.
-   ───────────────────────────────────────────────────────────────────────────── */
-.app-data-panel.app-panel-tabla > .app-section-header {
-  border-top-left-radius: calc(1rem - 1px) !important;
-  border-top-right-radius: calc(1rem - 1px) !important;
-}

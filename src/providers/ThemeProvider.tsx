@@ -6,9 +6,17 @@
  * Responsabilidad: Gestiona el tema activo y su persistencia visual en la aplicación.
  * Desarrollador: Cristian Alberto Proaño Estévez
  * Fecha: 2026-03-30
+ * Modificado: 2026-11-06 — el modo oscuro queda apagado detrás de `MODO_OSCURO_HABILITADO`, como en
+ *   el corporativo de Ejecución.
  */
 
-import { useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from "react";
 import {
   THEME_STORAGE_KEY,
   ThemeContext,
@@ -16,7 +24,36 @@ import {
   type ThemeContextValue,
 } from "../context/ThemeContext";
 
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  MODO OSCURO — interruptor maestro (2026-11-06, alineación con Ejecución).
+
+  El corporativo de SIGOC (ejecucion-frontend) quitó el modo oscuro el 2026-09-16 y aquí se
+  sigue su decisión. Ocultar el interruptor de la barra NO basta: este provider elegiría el
+  oscuro si el navegador lo tenía guardado o si el sistema operativo lo prefiere, y quien lo
+  tuviera se quedaría atrapado sin forma de volver al claro.
+
+  Con `false` el tema es SIEMPRE "light": no se consulta lo guardado ni la preferencia del
+  sistema, el efecto reescribe lo guardado a "light" y `setTheme` también queda fijado.
+
+  El tema oscuro NO se borra (ThemeContext, useTheme, los bloques [data-theme="dark"] de las
+  hojas). Para reactivarlo:
+    1. Poner esta constante a true.
+    2. Descomentar el bloque «MODO OSCURO» del panel de perfil en `navbar/Navbar.tsx`, con sus
+       imports de `Iconos` y `useTheme`.
+    3. Ajustar `temaProvider.spec.tsx`, que fija el estado apagado y fallará a propósito.
+
+  La anotación `boolean` evita que TypeScript estreche el literal y deje de comprobar la rama
+  original.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+const MODO_OSCURO_HABILITADO: boolean = false;
+
 const getInitialTheme = (): AppTheme => {
+  if (!MODO_OSCURO_HABILITADO) {
+    return "light";
+  }
+
   if (typeof window === "undefined") {
     return "light";
   }
@@ -97,12 +134,17 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     };
   }, [theme]);
 
+  // Con el modo oscuro apagado el setter del contexto solo admite "light" (sin puerta trasera).
+  const fijarTema = useCallback((tema: AppTheme) => {
+    setTheme(MODO_OSCURO_HABILITADO ? tema : "light");
+  }, []);
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
-      setTheme,
+      setTheme: fijarTema,
     }),
-    [theme],
+    [theme, fijarTema],
   );
 
   return (

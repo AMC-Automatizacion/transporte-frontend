@@ -105,7 +105,7 @@ Ampliación del 2026-10-08. Todo vive en **sitios compartidos**: `ui/tipografia.
 | Desactivar / Retirar (`text-error`) y Activar (`text-success`) en fila | `--app-text-peligro` / `--app-text-exito` | plugin, especificidad 0,3,0 |
 | Botón deshabilitado, **en toda la aplicación** | `--app-text-disabled`, fondo `base-200`, borde de `base-content` al 22 % | plugin |
 | Distintivo `badge-success` / `badge-warning` / `badge-error` | Relleno del color al 18 %, borde del color, texto al 40 % con `base-content` | plugin |
-| Subtítulo bajo el H1 (`.page-heading-subtitle`) | `--app-text-muted`, 14 px. **Sin reglas por tema** | `page-header.css` |
+| Subtítulo bajo el H1 (`.page-heading-subtitle`) | 14 px, con los colores del corporativo de Ejecución (2026-11-06): #5a6d99 en claro (5,2:1 sobre blanco, 4,6:1 sobre `base-200`) y `rgba(237,244,255,0.76)` en oscuro. Sin el `opacity: 0.7` de Ejecución, que lo bajaba de 4,5:1 | `page-header.css` |
 | Ayuda bajo el encabezado de un panel y nota al pie de su tabla | `<p class="text-xs text-app-muted">` hijo directo de `.app-data-panel-body` sube a 13 px | plugin |
 
 ### Especificidad: por qué unas ceden y otras ganan

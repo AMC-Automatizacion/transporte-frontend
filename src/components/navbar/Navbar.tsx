@@ -11,10 +11,11 @@ import { useRef } from "react";
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
-import Iconos from "../common/Iconos";
+// Iconos y useTheme: los usaba el interruptor del tema, hoy comentado (bloque «MODO OSCURO»).
+// import Iconos from "../common/Iconos";
 import AlertList from "./AlertList";
 import type { Alert } from "../../interfaces/Alert";
-import { useTheme } from "../../hooks/useTheme";
+// import { useTheme } from "../../hooks/useTheme";
 import { useUser } from "../../hooks/useUser";
 
 type NavbarProps = {
@@ -35,7 +36,7 @@ export default function Navbar({
   // docs/FASE2-documentacion-funcional.md §18.
   const alerts: Alert[] = [];
   const totalAlerts = 0;
-  const { theme, setTheme } = useTheme();
+  // const { theme, setTheme } = useTheme();
   const { cerrarSesion } = useUser();
   /**
    * Evita el doble cierre, que pide el contrato compartido.
@@ -51,7 +52,7 @@ export default function Navbar({
     cerrando.current = true;
     void cerrarSesion();
   };
-  const isDarkTheme = theme === "dark";
+  // const isDarkTheme = theme === "dark";
 
   const alertProps = {
     botonBarra: {
@@ -64,7 +65,7 @@ export default function Navbar({
       indicativo: { activo: true, cantidad: totalAlerts },
     },
     menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
+      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
     renderItem: (items: Alert[]) => <AlertList items={items} />,
   };
 
@@ -99,9 +100,18 @@ export default function Navbar({
   const propsPerfil = {
     items: itemsPerfil,
     menuClassName:
-      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md p-0",
+      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
     renderItem: (items: PerfilItem[]) => (
       <>
+        {/* ─────────────────────────────────────────────────────────────────────────────────
+            MODO OSCURO — DESHABILITADO (2026-11-06, alineación con el corporativo de Ejecución,
+            que lo quitó en la reunión del 2026-09-16).
+
+            Se COMENTA, no se borra: el tema oscuro sigue entero (ThemeContext, useTheme y los
+            bloques [data-theme="dark"] de las hojas). El apagado de verdad vive en
+            providers/ThemeProvider.tsx (MODO_OSCURO_HABILITADO), que también fija setTheme en
+            claro: descomentar SOLO este bloque pintaría un interruptor que no hace nada.
+            ─────────────────────────────────────────────────────────────────────────────────
         <li className="!m-0 !list-none !p-0">
           <div className="app-profile-panel-theme">
             <div className="app-profile-panel-theme-copy">
@@ -151,6 +161,7 @@ export default function Navbar({
             </button>
           </div>
         </li>
+        */}
 
         <li className="!m-0 !list-none !p-0">
           <ul className="app-profile-panel-list">

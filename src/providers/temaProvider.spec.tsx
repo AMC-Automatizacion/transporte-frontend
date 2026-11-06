@@ -127,30 +127,27 @@ describe("el cambio de tema no se anima", () => {
     });
   });
 
-  it("vuelve a marcar en cada cambio, no solo en el primero", async () => {
+  /**
+   * MODO OSCURO APAGADO (2026-11-06, como el corporativo de Ejecución). Quien lo tenía guardado
+   * no puede quedar atrapado en él sin interruptor: arranca en claro, lo guardado se reescribe
+   * y pedir el oscuro no lo enciende. Si se reactiva (`MODO_OSCURO_HABILITADO`), esta prueba
+   * cae a propósito y hay que reescribirla.
+   */
+  it("con el modo oscuro apagado, el tema es siempre claro", async () => {
+    window.localStorage.setItem("sigoc-theme", "dark");
+
     render(
       <ThemeProvider>
         <Interruptor />
       </ThemeProvider>,
     );
 
-    await vi.waitFor(() => {
-      expect(raiz().hasAttribute(ATRIBUTO)).toBe(false);
-    });
-
-    const puesto = vi.fn();
-    const original = raiz().setAttribute.bind(raiz());
-    vi.spyOn(raiz(), "setAttribute").mockImplementation((nombre, valor) => {
-      if (nombre === ATRIBUTO) puesto();
-      original(nombre, valor);
-    });
+    expect(raiz().getAttribute("data-theme")).toBe("light");
+    expect(window.localStorage.getItem("sigoc-theme")).toBe("light");
 
     await userEvent.click(screen.getByRole("button", { name: "Cambiar tema" }));
 
-    expect(puesto).toHaveBeenCalled();
-    await vi.waitFor(() => {
-      expect(raiz().hasAttribute(ATRIBUTO)).toBe(false);
-    });
+    expect(raiz().getAttribute("data-theme")).toBe("light");
   });
 
   /** Y el tema sigue haciendo lo suyo: eso no debe romperse por el camino. */

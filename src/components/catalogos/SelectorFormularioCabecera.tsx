@@ -175,7 +175,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
           id={idLista}
           role="listbox"
           aria-labelledby={idEtiqueta}
-          className="app-shell-surface absolute top-full left-0 z-30 mt-1 w-full rounded-md border border-base-300 bg-base-100 p-1 text-sm shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+          className="app-shell-surface absolute top-full left-0 z-30 mt-1 w-full rounded-2xl border border-base-300 bg-base-100 p-1 text-sm shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
         >
           {formularios.map((formulario, indice) => {
             const esElegido = formulario.codigo === seleccionado;

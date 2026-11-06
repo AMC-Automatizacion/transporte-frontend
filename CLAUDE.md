@@ -459,7 +459,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 > operativos, Jornada, Matriz, Órdenes) y de Administración (Personal, Catálogos, Formularios, Ventanas,
 > Roles, Cuentas) usan las mismas piezas, sin cambiar lo que hacen: `common/EncabezadoPagina` (antetítulo
 > = módulo, chip «Perfil: <rol de la sesión>», chips código · fecha · semana · estado, selectores a la
-> derecha), `common/PanelTabla` (cabecera azul #1E2E78 `rounded-2xl`, solo título o pestañas `sobreBarra`
+> derecha), `common/PanelTabla` (cabecera azul #20347d `rounded-3xl` desde el 2026-11-06, como Ejecución; solo título o pestañas `sobreBarra`
 > sin números, botones a la derecha que toman solos las variantes de barra, barra blanca de filtros, nota
 > al pie con `NotaPanel`), `common/EtiquetaEstado` (estado único) y `AccionesFila modo="icono"` en todas
 > las tablas. **Sin contadores** en cabeceras ni barras: el total está en «Mostrando X–Y de Z». La fecha
@@ -527,7 +527,24 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 ## 6. Reglas invariables de interfaz
 
-> **El estándar visual es el de `instruccion-frontend` (2026-09-14).** Ambos son proyectos de la
+> **La referencia visual es la interfaz corporativa de `ejecucion-frontend` (2026-11-06).** Se
+> alinearon con ella (fases 1 a 3, sin tocar lo que hace cada pantalla):
+> - **Esquinas:** paneles de página, `PanelTabla`, barra lateral y paneles de alertas y perfil en
+>   `rounded-3xl`; desplegables, menús y `TarjetaIndicador` en `rounded-2xl` (antes `rounded-md`/`2xl`).
+>   La cabecera azul del panel es #20347d, como allá (era #1e2e78).
+> - **Cabecera de página:** antetítulo de 14 px con 0,18em de interletra y subtítulo #5a6d99 (claro) /
+>   blanco azulado al 76 % (oscuro), en `ui/page-header.css`. Sin el `opacity: 0.7` de allá, para no
+>   bajar de 4,5:1.
+> - **Modo oscuro apagado,** como allá: `MODO_OSCURO_HABILITADO = false` en `providers/ThemeProvider.tsx`
+>   fija el claro (también a quien lo tenía guardado) y el interruptor del panel de perfil va comentado
+>   en `navbar/Navbar.tsx`. El tema oscuro no se borró.
+> - **Pendiente (fase 4):** la tabla estándar de Ejecución (`Table.tsx` + `tables.css`: títulos en
+>   versalitas, filtros en la cabecera, columna de acciones fija, paginación centrada).
+>
+> Si una pauta de abajo o de la skill `diseno-sigoc` contradice a Ejecución en lo visual, manda
+> Ejecución.
+>
+> **Antes (2026-09-14) el estándar era `instruccion-frontend`.** Ambos son proyectos de la
 > AMC sobre el mismo sistema de diseño (misma paleta daisyUI, mismas familias de clases `app-*`,
 > mismo armazón). El diseño de este módulo se alineó con el de `instruccion-frontend`: esquinas
 > `rounded-3xl`, contenedor de página a **80rem**, tablas con `table-zebra` y paso del cursor
