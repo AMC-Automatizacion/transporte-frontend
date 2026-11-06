@@ -45,6 +45,9 @@ vi.mock("../../services/operativo.service.ts", () => ({
     retirarPersonal: vi.fn(),
     actualizarTurnoPersonal: vi.fn(),
     editar: vi.fn(),
+    // La sugerencia de «compartir unidad» pregunta a los 400 ms; sin esto, el temporizador
+    // salta después de la prueba y deja un error no manejado que pone `npm test` en 1.
+    coincidenciasTransporte: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock("../../services/personal.service.ts", () => ({

@@ -27,5 +27,13 @@ export default defineConfig({
     setupFiles: ["./src/pruebas/configuracion.ts"],
     include: ["src/**/*.spec.{ts,tsx}"],
     css: false,
+    /*
+      COMO MUCHO 8 TRABAJADORES (2026-11-06). Por omisión Vitest abre uno por núcleo, y en una
+      máquina de 28 núcleos eso son 28 jsdom a la vez: con la memoria justa, las pruebas que montan
+      pantallas enteras pasaban de los 5 s y fallaban por tiempo, cada vez una distinta (solas
+      pasaban siempre). Con 8 la batería entera pasa en unos 3 minutos. En una máquina con menos
+      núcleos no cambia nada: el tope solo limita, no obliga.
+    */
+    maxWorkers: 8,
   },
 });
