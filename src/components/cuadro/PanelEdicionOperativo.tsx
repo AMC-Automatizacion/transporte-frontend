@@ -27,7 +27,7 @@
  * es el del cajón (`idForm`), y el estado del envío le llega por `onEstadoEnvio`.
  */
 
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import type { FormikHelpers } from "formik";
 
 import FormOperativo, {
@@ -39,6 +39,7 @@ import {
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { zonasDeLosOperativos } from "../../utils/registroPorZonas.util.ts";
 import type {
   AreaPersonal,
   CatalogosFormulario,
@@ -46,11 +47,15 @@ import type {
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
-import RosterPatrulla, { type MiembroPatrulla } from "./RosterPatrulla.tsx";
 import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type PanelEdicionOperativoProps = {
   operativo: Operativo;
+  /**
+   * Los identificadores de su registro (2026-10-28). En el registro por zonas del 8 se edita el
+   * registro COMPLETO: las tarjetas muestran sus zonas, armadas desde estos operativos.
+   */
+  grupo?: Operativo[];
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
@@ -60,6 +65,8 @@ export type PanelEdicionOperativoProps = {
   cargandoPersonal: boolean;
   onAgregarPersona: (persona: PersonaElegible) => void;
   onRetirarPersona: (funcionarioId: number) => void;
+  /** «Reemplazar» del formulario de una sola persona (2026-10-28). Ver `FormOperativo`. */
+  onReemplazarPersona?: (salienteId: number, entrante: PersonaElegible) => void;
   /**
    * CAMBIAR EL TURNO DE UNA PERSONA YA ASIGNADA (Fase C, 2026-09-30). En edición el turno se guarda
    * al instante (`PATCH /operativos/:id/personal/:funcionarioId`), como asignar y retirar. La lista
@@ -103,27 +110,21 @@ export type PanelEdicionOperativoProps = {
    */
   personalBloqueado?: boolean;
   /**
-   * ROSTER DE LA PATRULLA (2026-09-18). Al editar una patrulla (Form 5/6) como registrante, en
-   * lugar del bloque de personal se pinta el roster: cada código de área (IGNECU/ITNECU/INECU) con
-   * su «Cambiar» (misma área, conserva el código) y «Agregar persona». Vacío = no es patrulla o no
-   * corresponde editarla, y se pinta el personal normal.
+   * EDITAR PATRULLA (2026-10-31; reemplaza al roster que guardaba al instante): el código de cada
+   * persona junto a su nombre y su «Cambiar por…» (misma área, conserva el código), en borrador.
    */
-  miembrosPatrulla?: MiembroPatrulla[];
-  onCambiarPersonaPatrulla?: (operativoId: number, funcionarioId: number) => void;
-  onQuitarMiembroPatrulla?: (operativo: Operativo) => void;
-  onAgregarMiembroPatrulla?: (funcionarioId: number) => void;
+  detalleDePersona?: (persona: PersonaAgregada) => ReactNode;
+  accionDePersona?: (persona: PersonaAgregada) => ReactNode;
   guardando: boolean;
   onGuardar: (
     valores: ValoresOperativo,
     ayudas: FormikHelpers<ValoresOperativo>,
     extras?: ExtrasDelEnvio,
   ) => void | Promise<void>;
-  /**
-   * ¿El personal se guarda al instante? (2026-10-01). Por omisión true (conducta de P-02 hasta hoy y
-   * del aporte). En la edición DIFERIDA del operativo propio la página lo pasa false: el personal se
-   * acumula y se aplica al «Guardar cambios», así que se apaga el rótulo «Se guarda al instante».
-   */
-  personalInmediato?: boolean;
+  /** Borrador del aporte (2026-10-28): quienes se agregaron y aún no se guardan («Nuevo»). */
+  idsNuevos?: ReadonlySet<number>;
+  /** El rótulo de cada persona nueva si no es «Nuevo» (la patrulla, 2026-10-29). */
+  rotulosNuevos?: ReadonlyMap<number, string>;
   /** `id` del `<form>`: el botón del pie del cajón lo envía con `form=`. */
   idForm: string;
   /** Qué falta, si hay cambios y las zonales elegidas, para el pie y el aviso del cajón. */
@@ -136,6 +137,7 @@ const esAreaPersonal = (area: string): area is AreaPersonal =>
 
 const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   operativo,
+  grupo,
   catalogos,
   puntos,
   cargandoPuntos,
@@ -144,6 +146,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   cargandoPersonal,
   onAgregarPersona,
   onRetirarPersona,
+  onReemplazarPersona,
   onCambiarHorarioPersona,
   puedeEditarPersona = () => true,
   onCambiarTramitePersona,
@@ -153,27 +156,17 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
   bloqueado,
   soloPersonal = false,
   personalBloqueado = false,
-  miembrosPatrulla,
-  onCambiarPersonaPatrulla,
-  onQuitarMiembroPatrulla,
-  onAgregarMiembroPatrulla,
+  detalleDePersona,
+  accionDePersona,
   guardando,
   onGuardar,
-  personalInmediato = true,
+  idsNuevos,
+  rotulosNuevos,
   idForm,
   onEstadoEnvio,
 }) => {
-  /**
-   * ROSTER DE LA PATRULLA: se pinta cuando la página lo entrega y hay miembros. Sustituye al
-   * bloque de personal del formulario, que se OCULTA (aquí solo se editan los generales).
-   */
-  const conRoster = Boolean(
-    miembrosPatrulla &&
-      miembrosPatrulla.length > 0 &&
-      onCambiarPersonaPatrulla &&
-      onQuitarMiembroPatrulla &&
-      onAgregarMiembroPatrulla,
-  );
+  // La patrulla (5/6): `editarPatrulla` no admite compartir unidad, así que no se sugiere.
+  const esPatrulla = operativo.esLote && operativo.formulario.esPatrulla;
 
   /**
    * El personal ya asignado se toma **del operativo**, no de un estado propio: así lo que
@@ -199,8 +192,9 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
     <div className="flex flex-col gap-4">
         {/* RN-13: el identificador no cambia al editar, y conviene que se vea (ayuda corta). */}
         <p className="text-xs text-app-muted">
+          {/* Desde el 2026-10-29 todas las variantes del aporte se confirman con «Guardar cambios». */}
           {soloPersonal
-            ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura. Cada persona se guarda en el momento."
+            ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura."
             : "El identificador no cambia al editar."}
         </p>
 
@@ -218,38 +212,24 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           nadie, y de eso avisa el cierre con su propio mensaje.
           ═══════════════════════════════════════════════════════════════════════════
         */}
-        {operativo.composicion.esPatrulla &&
-          !operativo.composicion.completa && (
-            <AvisoEnLinea variante="advertencia">
-                Falta personal de{" "}
-                {operativo.composicion.areasPendientes.length === 1
-                  ? "el área"
-                  : "las áreas"}{" "}
+        {/*
+          INFORMACIÓN, NO ADVERTENCIA (2026-10-22, decisión del negocio): el servidor la mide sobre
+          TODO el registro (`grupoRegistro`) y quien registra decide si agrega a esa persona.
+          También en el 8, que no es patrulla.
+        */}
+        {operativo.composicion.areasPendientes.length > 0 && (
+            <AvisoEnLinea variante="info">
+                Este registro no tiene{" "}
                 <strong>
                   {operativo.composicion.areasPendientes
                     .map((area) => NOMBRE_AREA[area])
                     .join(", ")}
                 </strong>
-                . La patrulla se compone con una persona de cada área que admite el
-                formulario.
+                . Puede agregar{" "}
+                {operativo.composicion.areasPendientes.length === 1 ? "a esa persona" : "a esas personas"}{" "}
+                si corresponde.
               </AvisoEnLinea>
           )}
-
-        {/*
-          ROSTER DE LA PATRULLA: cambiar/agregar/quitar cada código de área. Reemplaza al bloque de
-          personal del formulario (que abajo va OCULTO); los generales se siguen editando abajo.
-        */}
-        {conRoster && (
-          <RosterPatrulla
-            miembros={miembrosPatrulla ?? []}
-            candidatos={candidatos}
-            onCambiar={onCambiarPersonaPatrulla!}
-            onQuitar={onQuitarMiembroPatrulla!}
-            onAgregar={onAgregarMiembroPatrulla!}
-            aviso={avisoPersonal}
-            bloqueado={bloqueado}
-          />
-        )}
 
         <FormOperativo
           modo="edicion"
@@ -263,32 +243,47 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           personalAgregado={personalAgregado}
           onAgregarPersona={onAgregarPersona}
           onRetirarPersona={onRetirarPersona}
+          onReemplazarPersona={onReemplazarPersona}
           onCambiarHorarioPersona={onCambiarHorarioPersona}
           fechaTramites={
             onCambiarTramitePersona ? operativo.cuadroFecha : null
           }
           onCambiarTramitePersona={onCambiarTramitePersona}
           // Form 8 por lote: el trámite de una copia se aplica a todas las de esa persona.
-          tramitePorLote={personalBloqueado && operativo.grupoRegistro !== null}
+          tramitePorLote={personalBloqueado && operativo.esLote}
           avisoPersonal={avisoPersonal}
           idPersonaRechazada={idPersonaRechazada}
           confirmacionPersonal={confirmacionPersonal}
           // Las notas ya escritas (bitácora): se muestran en solo lectura; aquí solo se agregan.
           observacionesExistentes={operativo.observaciones}
-          valoresIniciales={comoValoresDeFormulario(operativo)}
+          valoresIniciales={
+            catalogos?.cantidadPorZona
+              ? {
+                  ...comoValoresDeFormulario(operativo),
+                  zonas: zonasDeLosOperativos(grupo?.length ? grupo : [operativo]),
+                }
+              : comoValoresDeFormulario(operativo)
+          }
           // Compartir unidad (2026-10-19): coincidencias de su jornada, sin contarse a sí mismo.
-          fechaJornada={soloPersonal || conRoster ? null : operativo.cuadroFecha}
+          fechaJornada={soloPersonal || esPatrulla ? null : operativo.cuadroFecha}
           operativoId={operativo.id}
           bloqueado={bloqueado}
           soloPersonal={soloPersonal}
+          // El aporte toma el horario del operativo y no lo edita (2026-10-31).
+          horarioFijo={
+            soloPersonal && operativo.horaInicio && operativo.horaFin
+              ? { horaInicio: operativo.horaInicio, horaFin: operativo.horaFin }
+              : null
+          }
           personalBloqueado={personalBloqueado}
-          // Con roster, el personal se gestiona arriba: aquí se oculta y solo quedan los generales.
-          personalOculto={conRoster}
           guardando={guardando}
           onGuardar={onGuardar}
-          // Gobierna el rótulo «Se guarda al instante» de la lista compacta. En el aporte el
-          // personal es inmediato; en la edición diferida del operativo propio, false.
-          personalInmediato={personalInmediato}
+          idsNuevos={idsNuevos}
+          rotulosNuevos={rotulosNuevos}
+          detalleDePersona={detalleDePersona}
+          accionDePersona={accionDePersona}
+          // En el aporte, quien no es de este departamento llega en lectura y se dice.
+          rotuloLectura={soloPersonal ? "Del dueño del formulario · lectura" : undefined}
           idForm={idForm}
           onEstadoEnvio={onEstadoEnvio}
         />

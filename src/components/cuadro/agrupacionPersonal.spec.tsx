@@ -36,8 +36,10 @@ import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { SeccionMatriz } from "../../interfaces/Documento.ts";
 import {
   COLUMNAS_LISTADO,
+  COLUMNAS_SESION,
   filtrarOperativos,
 } from "../../utils/listadoOperativos.util.ts";
+import { paginaDelOperativo, paginarPorGrupos } from "../../utils/grupoOperativos.util.ts";
 
 // ─────────────────────────── P-01 y P-02 ───────────────────────────
 
@@ -63,6 +65,8 @@ const persona = (
   nombre,
   area: "OPERATIVOS",
   telefono,
+  // El cargo del Maestro (2026-10-27): sin cargo por omisión; las pruebas del cargo lo ponen.
+  cargo: null as string | null,
   esResponsable: id === 1,
   asignadoPorRol: "DMIP_OPERATIVOS" as const,
   horaInicio,
@@ -344,7 +348,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     const general = persona(1, "BENAVIDES FERNANDO", null);
     const tecnico = persona(2, "CAMPAÑA JUAN", null);
     const instruccion = persona(3, "DIAZ ANA", null);
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -392,7 +396,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
         creadoEn: "2026-09-17T20:00:00.000Z",
       },
     ];
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -426,7 +430,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
     const general = persona(1, "BENAVIDES FERNANDO", null);
     const tecnico = persona(2, "CAMPAÑA JUAN", null);
     const instruccion = persona(3, "DIAZ ANA", null);
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -482,7 +486,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
   it("la patrulla NO se centra: la celda fusionada se alinea arriba, como los demás", () => {
     const general = persona(1, "BENAVIDES FERNANDO", null);
     const instruccion = persona(2, "DIAZ ANA", null);
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -508,7 +512,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
   it("la cabeza de la patrulla no depende del orden de llegada del grupo", () => {
     const general = persona(1, "BENAVIDES FERNANDO", null);
     const instruccion = persona(2, "DIAZ ANA", null);
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -538,7 +542,7 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
   it("la patrulla se agrupa aunque los códigos tengan horarios distintos", () => {
     const general = persona(1, "BENAVIDES", null);
     const instruccion = persona(2, "DIAZ", null);
-    const base = { ...operativo([general]), grupoRegistro: "lote-1" };
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -579,8 +583,8 @@ describe("la patrulla del formulario 6 se agrupa en la lista", () => {
    */
   it("agrupa la patrulla aunque sus códigos lleguen intercalados con los de otra", () => {
     const base = operativo([persona(1, "X", null)]);
-    const enA = { ...base, grupoRegistro: "lote-A" };
-    const enB = { ...base, grupoRegistro: "lote-B" };
+    const enA = { ...base, grupoRegistro: "lote-A", esLote: true };
+    const enB = { ...base, grupoRegistro: "lote-B", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -659,7 +663,7 @@ describe("el bloque del formulario 8 se lee como un solo operativo", () => {
   it("los códigos del 8 con el mismo lote son un bloque de un solo color", () => {
     const gua = persona(1, "GUAYAQUIL", null);
     const alv = persona(2, "ALVARADO", null);
-    const base = { ...operativo([gua]), grupoRegistro: "reg-8" };
+    const base = { ...operativo([gua]), grupoRegistro: "reg-8", esLote: true };
     const { container } = render(
       <TablaOperativos
         operativos={[
@@ -692,7 +696,7 @@ describe("el bloque del formulario 8 se lee como un solo operativo", () => {
   it("en el registro del 8 el nombre se agrupa por persona con su total entre paréntesis", () => {
     const villavicencio = persona(1, "VILLAVICENCIO VACA MIGUEL ANGEL", null);
     const alvarado = persona(2, "ALVARADO", null);
-    const base = { ...operativo([villavicencio]), grupoRegistro: "reg-8" };
+    const base = { ...operativo([villavicencio]), grupoRegistro: "reg-8", esLote: true };
     render(
       <TablaOperativos
         operativos={[
@@ -736,5 +740,256 @@ describe("el bloque del formulario 8 se lee como un solo operativo", () => {
     const horario = screen.getByText(porHorario("08H00 A 12H30")).closest("td")!;
     expect(horario).toHaveClass("align-top");
     expect(horario).not.toHaveClass("text-center");
+  });
+});
+
+/*
+  EL CARGO DEL MAESTRO BAJO EL NOMBRE (2026-10-27). Es el «Cargo (opcional)» de la ficha, leído en
+  vivo: segunda línea en gris de 11 px, sin negrita, tal cual; sin cargo no hay segunda línea.
+*/
+describe("la celda Personal muestra el cargo del Maestro bajo el nombre", () => {
+  const conCargo = (base: ReturnType<typeof persona>, cargo: string | null) => ({ ...base, cargo });
+  const celdaDe = (nombre: string) => screen.getByText(nombre).closest("td") as HTMLElement;
+
+  it.each([
+    ["Mis operativos", COLUMNAS_LISTADO],
+    ["Registro", COLUMNAS_SESION],
+  ])("%s: con cargo, nombre y cargo en dos líneas", (_pantalla, columnas) => {
+    render(
+      <TablaOperativos
+        operativos={[operativo([conCargo(ULLOA, "Agente de control")])]}
+        columnas={columnas}
+      />,
+    );
+
+    const cargo = within(celdaDe("ULLOA JOSSUE")).getByText("Agente de control");
+    expect(cargo).toHaveClass("block", "text-[0.6875rem]", "font-normal", "text-app-muted");
+    expect(screen.getByText("ULLOA JOSSUE")).toHaveClass("block");
+  });
+
+  it("sin cargo (null o vacío) solo el nombre, sin «—»", () => {
+    render(
+      <TablaOperativos
+        operativos={[operativo([conCargo(ULLOA, null), conCargo(MEJIA, "  ")])]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    expect(celdaDe("ULLOA JOSSUE").textContent).toBe("ULLOA JOSSUE");
+    expect(celdaDe("MEJÍA ARIEL").textContent).toBe("MEJÍA ARIEL");
+  });
+
+  it("con varias personas, cada nombre lleva su cargo y su teléfono en su renglón", () => {
+    render(
+      <TablaOperativos
+        operativos={[operativo([conCargo(ULLOA, "Agente"), conCargo(MEJIA, "Supervisor")])]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    const filaUlloa = celdaDe("ULLOA JOSSUE").closest("tr") as HTMLElement;
+    const filaMejia = celdaDe("MEJÍA ARIEL").closest("tr") as HTMLElement;
+    expect(within(filaUlloa).getByText("Agente")).toBeInTheDocument();
+    expect(within(filaUlloa).getByText("97 969 0786")).toBeInTheDocument();
+    expect(within(filaMejia).getByText("Supervisor")).toBeInTheDocument();
+    expect(within(filaMejia).getByText("98 342 9026")).toBeInTheDocument();
+  });
+
+  it("en las copias del 8 el cargo va bajo «Nombre (n)»", () => {
+    const base = operativo([conCargo(persona(9, "SOSA JOSE", null), "Inspector general")]);
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IG-001" },
+          { ...base, id: 2, identificador: "IG-002" },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    expect(within(celdaDe("SOSA JOSE (2)")).getByText("Inspector general")).toBeInTheDocument();
+  });
+
+  it("en la patrulla cada persona lleva su propio cargo", () => {
+    const general = conCargo(persona(1, "BENAVIDES FERNANDO", null), "Inspector general");
+    const tecnico = conCargo(persona(2, "CAMPAÑA JUAN", null), "Inspector técnico");
+    const base = { ...operativo([general]), grupoRegistro: "lote-1", esLote: true };
+    render(
+      <TablaOperativos
+        operativos={[
+          { ...base, id: 1, identificador: "IGNECU-001", personal: [general] },
+          { ...base, id: 2, identificador: "ITNECU-001", personal: [tecnico] },
+        ]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+
+    expect(within(celdaDe("BENAVIDES FERNANDO")).getByText("Inspector general")).toBeInTheDocument();
+    expect(within(celdaDe("CAMPAÑA JUAN")).getByText("Inspector técnico")).toBeInTheDocument();
+  });
+
+  it("se lee en vivo: al recargar con otro cargo en el Maestro, se ve el nuevo", () => {
+    const { rerender } = render(
+      <TablaOperativos
+        operativos={[operativo([conCargo(ULLOA, "Agente")])]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+    expect(screen.getByText("Agente")).toBeInTheDocument();
+
+    rerender(
+      <TablaOperativos
+        operativos={[operativo([conCargo(ULLOA, "Inspector")])]}
+        columnas={COLUMNAS_LISTADO}
+      />,
+    );
+    expect(screen.queryByText("Agente")).toBeNull();
+    expect(screen.getByText("Inspector")).toBeInTheDocument();
+  });
+
+  it("el filtro de Personal encuentra por cargo, sin tildes ni mayúsculas", () => {
+    const listado = [
+      { ...operativo([conCargo(ULLOA, "Agente de control")]), id: 1 },
+      { ...operativo([conCargo(MEJIA, "Supervisor")]), id: 2 },
+    ];
+
+    for (const buscado of ["agente", "AGÉNTE"]) {
+      expect(filtrarOperativos(listado, { personal: buscado }).map((op) => op.id)).toEqual([1]);
+    }
+    // Y por el nombre, como siempre.
+    expect(filtrarOperativos(listado, { personal: "mejia" }).map((op) => op.id)).toEqual([2]);
+  });
+});
+
+/*
+  REGISTRO POR ZONAS DEL 8, EN DOS NIVELES (2026-10-30), en Mis operativos. VIZCAINO TRUJILLO atiende
+  La Mariscal (la principal, IG-001 a IG-010) y Manuela Sáenz (IG-011 a IG-016): lo del operativo
+  —persona, transporte, acciones— abarca las 16 filas; zonal, punto y tipo, solo las de su zona.
+  Y la paginación cuenta el registro como UN operativo: nunca lo parte entre páginas.
+*/
+describe("registro por zonas del formulario 8", () => {
+  const vizcaino = {
+    ...persona(197, "VIZCAINO TRUJILLO MAYRA ROCIO", "0987471922", "08:00", "13:00"),
+    cargo: "Inspectora General",
+  };
+  const numero = (n: number) => `IG-${String(n).padStart(3, "0")}-31-OCT-2026`;
+  const codigo = (n: number, zonal: string, esZonaPrincipal: boolean, grupo = "registro-vizcaino") =>
+    ({
+      ...operativo([vizcaino]),
+      id: n,
+      identificador: numero(n),
+      cuadroFecha: "2026-10-31",
+      grupoRegistro: grupo,
+      esLote: true,
+      esZonaPrincipal,
+      zonales: [{ id: n, codigo: zonal, nombre: zonal }],
+      puntoEncuentro: { nombre: `AMC ${zonal.replace("Zonal ", "")}` },
+    }) as Operativo;
+  // El servidor puede entregarlas en cualquier orden: Manuela Sáenz llega primero.
+  const registro = [
+    ...[11, 12, 13, 14, 15, 16].map((n) => codigo(n, "Zonal Manuela Sáenz", false)),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => codigo(n, "Zonal La Mariscal", true)),
+  ];
+  const pintar = (operativos: Operativo[], totales?: ReadonlyMap<string, number>) =>
+    render(
+      <TablaOperativos
+        operativos={operativos}
+        columnas={COLUMNAS_LISTADO}
+        acciones={(op) => <button type="button">{`Ver ${op.identificador}`}</button>}
+        totalesPorRegistro={totales}
+      />,
+    );
+  const celdaCon = (texto: string) => screen.getByText(texto).closest("td") as HTMLTableCellElement;
+
+  it("persona con cargo, (16) y «16 controles · 2 zonas», y «Prioridad» bajo el conductor", () => {
+    pintar(registro);
+
+    expect(celdaCon("VIZCAINO TRUJILLO MAYRA ROCIO (16)").rowSpan).toBe(16);
+    expect(screen.getByText("Inspectora General")).toBeInTheDocument();
+    expect(screen.getByText("16 controles · 2 zonas")).toBeInTheDocument();
+    expect(celdaCon("Prioridad: Zonal La Mariscal").rowSpan).toBe(16);
+  });
+
+  it("cada zona es su bloque, la principal primero, con su rango y sus marcas Z1/Z2", () => {
+    pintar(registro);
+
+    const mariscal = celdaCon("Zonal La Mariscal");
+    expect(mariscal.rowSpan).toBe(10);
+    expect(within(mariscal).getByText("IG-001 a IG-010 · 10 controles")).toBeInTheDocument();
+    expect(within(mariscal).getByText("Zona principal")).toBeInTheDocument();
+    const saenz = celdaCon("Zonal Manuela Sáenz");
+    expect(saenz.rowSpan).toBe(6);
+    expect(within(saenz).getByText("IG-011 a IG-016 · 6 controles")).toBeInTheDocument();
+    expect(celdaCon("AMC Manuela Sáenz").rowSpan).toBe(6);
+
+    const identificadores = screen
+      .getAllByText(/^IG-0\d\d-31-OCT-2026$/)
+      .map((nodo) => nodo.closest("td")?.textContent);
+    expect(identificadores).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Z1${numero(n)}`),
+      ...[11, 12, 13, 14, 15, 16].map((n) => `Z2${numero(n)}`),
+    ]);
+  });
+
+  it("todas las celdas combinadas van centradas en vertical, del operativo y de la zona", () => {
+    const { container } = pintar(registro);
+
+    const combinadas = [...container.querySelectorAll("td[rowspan]")] as HTMLTableCellElement[];
+    expect(combinadas.length).toBeGreaterThan(0);
+    for (const celda of combinadas) {
+      expect(celda.classList.contains("align-middle")).toBe(true);
+      expect(celda.classList.contains("align-top")).toBe(false);
+    }
+  });
+
+  it("el separador abre cada zona en Identificador, Zonal, Punto y Tipo; el rango en una línea", () => {
+    pintar(registro);
+
+    const abre = (texto: string) =>
+      (screen.getByText(texto, { exact: false }).closest("td") as HTMLTableCellElement).classList;
+    expect(abre(numero(11)).contains("border-t")).toBe(true);
+    expect(abre(numero(12)).contains("border-t")).toBe(false);
+    expect(abre("Zonal Manuela Sáenz").contains("border-t")).toBe(true);
+    expect(abre("AMC Manuela Sáenz").contains("border-t")).toBe(true);
+    // La primera fila de Z2 abre con borde en sus cuatro celdas: identificador, zonal, punto y tipo.
+    const filaZ2 = screen.getByText(numero(11), { exact: false }).closest("tr") as HTMLElement;
+    expect(filaZ2.querySelectorAll("td.border-t")).toHaveLength(4);
+    expect(screen.getByText("IG-011 a IG-016 · 6 controles").classList).toContain("whitespace-nowrap");
+  });
+
+  it("las acciones van UNA vez por operativo, en una celda que abarca las 16 filas", () => {
+    pintar(registro);
+
+    const botones = screen.getAllByRole("button", { name: /^Ver IG-/ });
+    expect(botones).toHaveLength(1);
+    expect((botones[0].closest("td") as HTMLTableCellElement).rowSpan).toBe(16);
+  });
+
+  it("el (n) cuenta el registro entero aunque el filtro deje solo una zona", () => {
+    pintar(
+      registro.filter((op) => op.esZonaPrincipal),
+      new Map([["registro-vizcaino", 16]]),
+    );
+
+    expect(screen.getByText("VIZCAINO TRUJILLO MAYRA ROCIO (16)")).toBeInTheDocument();
+    expect(screen.getByText("16 controles · 1 zona")).toBeInTheDocument();
+  });
+
+  it("con 10 por página el registro entra completo en la página 1 y el siguiente pasa a la 2", () => {
+    const otro = { ...operativo([ULLOA]), id: 99, cuadroFecha: "2026-10-31" } as Operativo;
+    const primera = paginarPorGrupos([...registro, otro], 0, 10);
+
+    expect(primera.total).toBe(2);
+    expect(primera.filas).toHaveLength(17);
+    expect(paginarPorGrupos([...registro, otro], 1, 1).filas.map((op) => op.id)).toEqual([99]);
+    expect(paginaDelOperativo([...registro, otro], 99, 1)).toBe(1);
+    expect(paginaDelOperativo([...registro, otro], 16, 1)).toBe(0);
+  });
+
+  it("con una sola zona sigue como antes: zonal y punto en listas", () => {
+    pintar([1, 2].map((n) => codigo(n, "Zonal La Mariscal", true)));
+
+    expect(screen.getByRole("list", { name: "Zonal por zona" })).toBeInTheDocument();
+    expect(screen.queryByText("Zona principal")).toBeNull();
   });
 });

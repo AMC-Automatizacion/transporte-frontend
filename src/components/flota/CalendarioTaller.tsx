@@ -133,9 +133,9 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
       {error && <AvisoEnLinea variante="error">{error}</AvisoEnLinea>}
 
       <div className="overflow-x-auto">
-        <table className="app-data-table table table-sm" aria-label="Paradas de taller de la semana">
+        <table className="table table-sm table-zebra w-full text-sm" aria-label="Paradas de taller de la semana">
           <thead>
-            <tr>
+            <tr className="text-xs uppercase tracking-wider text-app-label">
               <th scope="col">Placa</th>
               {dias.map((dia) => (
                 <th
@@ -159,7 +159,7 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
               </tr>
             ) : (
               conParadas.map((fila) => (
-                <tr key={fila.vehiculoId} data-vehiculo-id={fila.vehiculoId}>
+                <tr key={fila.vehiculoId} className="hover:bg-primary/5" data-vehiculo-id={fila.vehiculoId}>
                   <th scope="row" className="font-mono font-semibold text-app-strong">
                     {normalizarPlaca(fila.placa)}
                   </th>

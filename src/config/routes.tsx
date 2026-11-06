@@ -33,6 +33,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router-dom";
 
 import InicioSegunRol from "../components/common/InicioSegunRol.tsx";
+import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
 import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
@@ -178,8 +179,9 @@ export const pantallas = [
     path: "administracion/ventanas",
     titulo: "Ventanas y parámetros",
     modulo: "M-29",
-    // El DMIT entra por los parámetros de turno; la administración general por las ventanas.
-    permisos: ["ventanas:administrar", "parametros:administrar"],
+    // El DMIT entra por los parámetros de turno; la administración general por las ventanas; y
+    // desde el 2026-10-24 la pestaña «Jornadas laborales» tiene su propio permiso.
+    permisos: ["ventanas:administrar", "parametros:administrar", "jornadas:administrar"],
   },
   {
     path: "administracion/roles-auth",
@@ -244,7 +246,7 @@ export type Ruta = (typeof pantallas)[number]["path"];
  * (`requiredRoles`) y `InicioSegunRol` lo respeta.
  */
 export const ROLES_REQUERIDOS: Partial<Record<Ruta, readonly string[]>> = {
-  "cuadro/ordenes": ["DIRECTOR"],
+  "cuadro/ordenes": ROLES_QUE_EMITEN_ORDENES,
 };
 
 const CONSTRUIDAS: Record<Ruta, ReactNode> = {

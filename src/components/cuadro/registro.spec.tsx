@@ -438,8 +438,8 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     render(
       <SelectorPersonal
         candidatos={[
-          { ...candidatos[0], nivelFatiga: "VERDE", sugerido: true },
-          { ...candidatos[1], nivelFatiga: "ROJO", sugerido: false },
+          { ...candidatos[0], nivelCarga: "VERDE", sugerido: true },
+          { ...candidatos[1], nivelCarga: "ROJO", sugerido: false },
         ]}
         cargando={false}
         agregadas={[]}
@@ -474,6 +474,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
         indiceCarga: 34,
         operativosAsignados: 4,
         nivelFatiga: "ROJO",
+        nivelCarga: "ROJO",
         cuotaJusta: 17,
         desviacionCarga: 17,
         nivelEquidad: "ENCIMA",
@@ -484,6 +485,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
         indiceCarga: 0,
         operativosAsignados: 0,
         nivelFatiga: "VERDE",
+        nivelCarga: "VERDE",
         cuotaJusta: 17,
         desviacionCarga: -17,
         nivelEquidad: "DEBAJO",
@@ -1645,10 +1647,28 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
     );
 
     expect(screen.getByText("AMC-2026-JUL-31")).toBeInTheDocument();
-    expect(screen.getByText("2026-07-31")).toBeInTheDocument();
+    // La fecha en palabras (plantilla visual, 2026-10-24), no el AAAA-MM-DD del servidor.
+    expect(screen.getByText("Viernes 31 de julio de 2026")).toBeInTheDocument();
+    expect(screen.queryByText("2026-07-31")).not.toBeInTheDocument();
     expect(screen.getByText("Semana 31 de 2026")).toBeInTheDocument();
     // El estado lleva color y **también** texto.
     expect(screen.getByText("Aprobado")).toBeInTheDocument();
+  });
+
+  it("los chips van en el orden de todas las pantallas: código · fecha · semana · estado", () => {
+    const { container } = render(
+      <CamposCalculados
+        cuadro={cuadro}
+        cargando={false}
+      />,
+    );
+
+    expect(Array.from(container.querySelectorAll(".badge"), (chip) => chip.textContent)).toEqual([
+      "AMC-2026-JUL-31",
+      "Viernes 31 de julio de 2026",
+      "Semana 31 de 2026",
+      "Aprobado",
+    ]);
   });
 
   it("sin jornada abierta lo dice, en lugar de mostrar valores vacíos", () => {

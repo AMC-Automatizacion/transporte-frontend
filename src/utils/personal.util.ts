@@ -20,18 +20,21 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type {
-  EstadoDisponibilidad,
-  Funcionario,
-  MotivoBaja,
-  NivelEquidad,
-  NivelFatiga,
-  PersonaElegible,
-  TipoContrato,
+import {
+  nombreDePersona,
+  type EstadoDisponibilidad,
+  type Funcionario,
+  type MotivoBaja,
+  type NivelEquidad,
+  type NivelFatiga,
+  type OperativoDelDia,
+  type PersonaElegible,
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
-import { normalizar } from "./texto.util";
+import { horarioLegible, normalizar } from "./texto.util";
+import { comoHorario, comoHoraInstitucional, esHoraValida, seCruzan } from "./horario.util.ts";
+import { identificadorCorto } from "./rangoIdentificadores.util.ts";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -57,15 +60,12 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 };
 
 /**
- * `NOMBRAMIENTO` y `OCASIONAL` no son etiquetas administrativas cualesquiera.
- *
- * De ellas depende RN-26: quién puede salir de noche y en fin de semana. Por eso el
- * formulario de alta explica la consecuencia en lugar de limitarse a pedir el dato.
+ * `NOMBRE_CONTRATO` se retiró el 2026-10-23: el tipo de contrato se dio de baja y lo reemplaza la
+ * jornada laboral, un catálogo del servidor (`useJornadasLaborales`, `utils/jornadaLaboral.util.ts`).
  */
-export const NOMBRE_CONTRATO: Record<TipoContrato, string> = {
-  NOMBRAMIENTO: "Nombramiento",
-  OCASIONAL: "Ocasional",
-};
+
+/** El valor del filtro «Jornada» para quien aún no tiene jornada asignada. */
+export const FILTRO_SIN_JORNADA = "sin";
 
 /**
  * MOTIVO DE LA BAJA en palabras (2026-09-30). El servidor guarda el código; la pantalla lo ofrece y
@@ -181,20 +181,22 @@ export const clasificarReparto = (
  *
  * LOS ELEGIBLES VAN PRIMERO: a quien no se puede convocar tampoco se le puede elegir, así que
  * no encabeza la lista aunque su carga sea baja —quedaría por encima de gente que sí es
- * asignable—. A igualdad de nivel, el índice afina (menor arriba); quien no trae carga
- * calculada va al final. Es ESTABLE: los empates conservan el orden que ya traían (el
- * alfabético del servidor).
+ * asignable—. Quien no trae carga calculada va al final.
+ *
+ * POR OPERATIVOS DESDE EL 2026-10-30: nivel de carga (`nivelCarga`, por operativos de la semana),
+ * luego cuántos operativos, luego el índice de horas (desempate) y, por último, el apellido. Así el
+ * orden coincide con la etiqueta y con «N op. esta semana».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 const ORDEN_FATIGA: Record<NivelFatiga, number> = { VERDE: 0, AMBAR: 1, ROJO: 2 };
 
 /** Peso de carga para ordenar; sin nivel calculado va al final (tras VERDE/AMBAR/ROJO). */
 const pesoDeCarga = (persona: PersonaElegible): number =>
-  persona.nivelFatiga ? ORDEN_FATIGA[persona.nivelFatiga] : 3;
+  persona.nivelCarga ? ORDEN_FATIGA[persona.nivelCarga] : 3;
 
 /**
  * Compara dos candidatos por carga para ordenar el selector: elegibles primero y, dentro de
- * cada grupo, de menor a mayor carga (nivel del semáforo y, a igualdad, el índice).
+ * cada grupo, nivel de carga → operativos de la semana → índice de horas → apellido.
  */
 export const compararPorCarga = (
   a: PersonaElegible,
@@ -205,7 +207,14 @@ export const compararPorCarga = (
   const porNivel = pesoDeCarga(a) - pesoDeCarga(b);
   if (porNivel !== 0) return porNivel;
 
-  return (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0);
+  const porOperativos =
+    (a.operativosAsignados ?? 0) - (b.operativosAsignados ?? 0);
+  if (porOperativos !== 0) return porOperativos;
+
+  const porIndice = (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0);
+  if (porIndice !== 0) return porIndice;
+
+  return nombreDePersona(a).localeCompare(nombreDePersona(b));
 };
 
 /**
@@ -213,21 +222,172 @@ export const compararPorCarga = (
  * semáforo. Es lo que resume el botón «Ver reparto de carga». Vive aquí y no en el selector porque
  * desde el 2026-10-16 el botón lo pinta la cabecera de la tarjeta «Personal y horario».
  */
-export const hayCargaCalculada = (candidatos: readonly PersonaElegible[]): boolean =>
+export const hayCargaCalculada = (candidatos: readonly ConCarga[]): boolean =>
   candidatos.some((persona) => persona.indiceCarga !== undefined);
 
-export const conteoSemaforo = (
+/**
+ * Lo que necesitan el semáforo y el aviso de carga: la persona del registro o, desde el 2026-10-30,
+ * el conductor de la DAF, que trae las mismas señales.
+ */
+type ConCarga = Pick<PersonaElegible, "indiceCarga" | "nivelFatiga">;
+
+/**
+ * Una fila de `RepartoCarga` (2026-10-30): lo que se lee de una persona o de un conductor. Las
+ * señales son las mismas que calcula el servidor para los dos (fatiga y equidad); `area` solo la
+ * tiene el personal.
+ */
+export type FilaReparto = Pick<
+  PersonaElegible,
+  | "id"
+  | "elegible"
+  | "motivo"
+  | "indiceCarga"
+  | "operativosAsignados"
+  | "desviacionCarga"
+  | "nivelEquidad"
+  | "sugerido"
+> & {
+  nombre: string;
+  area?: AreaPersonal;
+  /**
+   * El nivel que pinta la etiqueta y el color de la barra (2026-10-30): el del PERSONAL es por
+   * operativos (`nivelCarga`); el del conductor de la DAF, su fatiga (`nivelFatiga`).
+   */
+  nivel?: NivelFatiga;
+};
+
+/** La persona del registro como fila del reparto: su nivel es el de carga por operativos. */
+export const filaDePersona = (persona: PersonaElegible): FilaReparto => ({
+  ...persona,
+  nombre: nombreDePersona(persona),
+  nivel: persona.nivelCarga,
+});
+
+/**
+ * AVISO DE CARGA ALTA AL SELECCIONAR (2026-10-30). Al agregar a una persona o asignar a un
+ * conductor con «Carga Alta» (fatiga `ROJO`, el umbral `FATIGA_UMBRAL_ROJO`) sale un aviso breve
+ * INFORMATIVO: no frena ni pregunta, la selección ya se hizo. Varios a la vez («Completar con N»)
+ * dan UN solo aviso con sus nombres. Sin nadie en carga alta, `null`: no se avisa.
+ */
+export const avisoCargaAlta = (
+  seleccionados: readonly (ConCarga & {
+    nombre: string;
+    operativosAsignados?: number;
+  })[],
+): { titulo: string; texto: string } | null => {
+  const altos = seleccionados.filter((s) => s.nivelFatiga === "ROJO");
+  if (altos.length === 0) return null;
+  if (altos.length === 1) {
+    const [uno] = altos;
+    const cuantos =
+      uno.operativosAsignados !== undefined
+        ? ` (${uno.operativosAsignados} ${uno.operativosAsignados === 1 ? "operativo" : "operativos"} esta semana)`
+        : "";
+    return {
+      titulo: "Carga alta de operativos",
+      texto: `${uno.nombre} tiene una carga alta de operativos${cuantos}. Considere repartir con quien tenga menos carga.`,
+    };
+  }
+  return {
+    titulo: "Carga alta de operativos",
+    texto: `${altos.length} de los seleccionados tienen una carga alta de operativos: ${altos
+      .map((s) => s.nombre)
+      .join(", ")}. Considere repartir con quien tenga menos carga.`,
+  };
+};
+
+/**
+ * CARGA ALTA ANTES DE AGREGAR (2026-10-30). Al pulsar «+ Agregar» o «Reemplazar» sobre alguien con
+ * «Carga Alta» —por OPERATIVOS de la semana, `nivelCarga` `ROJO`— no se agrega todavía: se pregunta
+ * con un `MensajeModal` advertencia. Es solo un aviso: «Agregar igual» siempre está, y no cambia
+ * ninguna regla de elegibilidad.
+ */
+export const pideConfirmarCarga = (persona: PersonaElegible): boolean =>
+  persona.nivelCarga === "ROJO";
+
+/** Tope de personas que propone el modal de carga alta. */
+export const MAXIMO_SUGERENCIAS_CARGA = 3;
+
+/**
+ * A QUIÉN PROPONER EN SU LUGAR (hasta tres): personas DISPONIBLES (elegibles y aún no agregadas) del
+ * MISMO tipo de personal, con MENOS operativos que la elegida y que NO estén en Carga Alta, en el
+ * orden del selector (`compararPorCarga`). Sin nadie así, la lista va vacía y el modal no propone.
+ *
+ * Con el horario del operativo (2026-10-31) tampoco propone a quien se cruza con él: la misma regla de
+ * las etiquetas (`ocupacionDe`, espejo de RN-28). Sin horario no se juzga el cruce.
+ */
+export const sugerenciasDeMenorCarga = (
+  elegida: PersonaElegible,
   candidatos: readonly PersonaElegible[],
+  idsAgregados: readonly number[],
+  horario: HorarioDelOperativo | null = null,
+  maximo: number = MAXIMO_SUGERENCIAS_CARGA,
+): PersonaElegible[] => {
+  const agregados = new Set(idsAgregados);
+  const suyos = elegida.operativosAsignados ?? 0;
+  return candidatos
+    .filter(
+      (c) =>
+        c.id !== elegida.id &&
+        c.elegible &&
+        !agregados.has(c.id) &&
+        c.area === elegida.area &&
+        c.nivelCarga !== "ROJO" &&
+        c.operativosAsignados !== undefined &&
+        c.operativosAsignados < suyos &&
+        ocupacionDe(c, horario).estado !== "CRUCE",
+    )
+    .sort(compararPorCarga)
+    .slice(0, maximo);
+};
+
+/** «N op. esta semana» (corto) o «N operativos esta semana», o nada si el servidor no lo trae. */
+export const operativosDeLaSemana = (
+  cantidad: number | undefined,
+  corto: boolean,
+): string | null => {
+  if (cantidad === undefined) return null;
+  if (corto) return `${cantidad} op. esta semana`;
+  return `${cantidad} ${cantidad === 1 ? "operativo" : "operativos"} esta semana`;
+};
+
+/** Los textos del modal de carga alta: título y mensaje (la lista de sugeridas va aparte). */
+export const textoModalCargaAlta = (
+  elegida: PersonaElegible,
+): { titulo: string; mensaje: string } => {
+  const semana = operativosDeLaSemana(elegida.operativosAsignados, false);
+  return {
+    titulo: `${nombreDePersona(elegida)} tiene carga alta`,
+    mensaje: `${
+      semana ? `Ya tiene ${semana}.` : "Ya tiene una carga alta esta semana."
+    } Considere repartir con quien tenga menos carga.`,
+  };
+};
+
+/**
+ * Cuántos hay en cada nivel del semáforo: lo que resume el botón «Ver reparto de carga». El
+ * PERSONAL cuenta por `nivelCarga` (operativos, 2026-10-30, con `nivelDeCargaPersonal`); la DAF,
+ * por omisión, por la fatiga del conductor (`nivelFatiga`).
+ */
+export const conteoSemaforo = <T extends ConCarga>(
+  candidatos: readonly T[],
+  nivelDe: (item: T) => NivelFatiga | undefined = (item) => item.nivelFatiga,
 ): { baja: number; media: number; alta: number } =>
   candidatos.reduce(
     (cuenta, persona) => {
-      if (persona.nivelFatiga === "VERDE") cuenta.baja += 1;
-      else if (persona.nivelFatiga === "AMBAR") cuenta.media += 1;
-      else if (persona.nivelFatiga === "ROJO") cuenta.alta += 1;
+      const nivel = nivelDe(persona);
+      if (nivel === "VERDE") cuenta.baja += 1;
+      else if (nivel === "AMBAR") cuenta.media += 1;
+      else if (nivel === "ROJO") cuenta.alta += 1;
       return cuenta;
     },
     { baja: 0, media: 0, alta: 0 },
   );
+
+/** El nivel de carga del personal (por operativos), para `conteoSemaforo`. */
+export const nivelDeCargaPersonal = (
+  persona: PersonaElegible,
+): NivelFatiga | undefined => persona.nivelCarga;
 
 /** Tope de «Completar con N de menor carga»: completa de a pocos, no vacía la lista (R4). */
 export const MAXIMO_COMPLETAR = 4;
@@ -312,7 +472,8 @@ export const nombreCompleto = (funcionario: Funcionario): string =>
 export interface FiltrosPersonal {
   busqueda?: string;
   area?: AreaPersonal | "";
-  contrato?: TipoContrato | "";
+  /** Id de la jornada laboral como texto, `FILTRO_SIN_JORNADA` o "" (todas). */
+  jornada?: string;
   /** `""` todos · `activos` · `inactivos`. */
   estado?: "" | "activos" | "inactivos";
 }
@@ -322,6 +483,19 @@ export interface FiltrosPersonal {
  * el contador decía «68 de 68» aunque 38 fueran bajas. «Limpiar filtros» vuelve AQUÍ, no a vacío.
  */
 export const FILTROS_INICIALES: FiltrosPersonal = { estado: "activos" };
+
+/**
+ * Los filtros iniciales con la jornada que llega en la URL (`?jornada=<id>` o `?jornada=sin`,
+ * 2026-10-24): el enlace «N fichas de personal →» de «Jornadas laborales» abre la pantalla ya
+ * filtrada. Un valor que no es un id ni `sin` se ignora.
+ */
+export const filtrosDesdeUrl = (busqueda: string): FiltrosPersonal => {
+  const jornada = new URLSearchParams(busqueda).get("jornada");
+  if (jornada === null || !(jornada === FILTRO_SIN_JORNADA || /^\d+$/.test(jornada))) {
+    return FILTROS_INICIALES;
+  }
+  return { ...FILTROS_INICIALES, jornada };
+};
 
 /**
  * TELÉFONO: celular de diez dígitos que empieza por 09 (2026-10-08). Espejo de `esTelefonoValido`
@@ -365,7 +539,7 @@ export const contarFichasActivas = (
 /**
  * Filtra en memoria sobre el maestro ya recibido.
  *
- * El servidor admite `area` y `direccion` como parámetros, pero no `tipoContrato` ni la
+ * El servidor admite `area` y `direccion` como parámetros, pero no la jornada laboral ni la
  * búsqueda por nombre. Repartir los filtros entre servidor y memoria daría dos
  * comportamientos distintos en la misma barra —unos recargarían y otros no—, así que se
  * pide el maestro una vez y se filtra aquí. Son decenas de fichas, no miles.
@@ -378,7 +552,14 @@ export const filtrarPersonal = (
 
   return personal.filter((funcionario) => {
     if (filtros.area && funcionario.area !== filtros.area) return false;
-    if (filtros.contrato && funcionario.tipoContrato !== filtros.contrato) {
+    if (filtros.jornada === FILTRO_SIN_JORNADA && funcionario.jornadaLaboralId != null) {
+      return false;
+    }
+    if (
+      filtros.jornada &&
+      filtros.jornada !== FILTRO_SIN_JORNADA &&
+      String(funcionario.jornadaLaboralId) !== filtros.jornada
+    ) {
       return false;
     }
     if (filtros.estado === "activos" && !funcionario.activo) return false;
@@ -397,7 +578,7 @@ export const hayFiltrosDePersonal = (filtros: FiltrosPersonal): boolean =>
   Boolean(
     (filtros.busqueda ?? "").trim() ||
       filtros.area ||
-      filtros.contrato ||
+      filtros.jornada ||
       (filtros.estado ?? "") !== (FILTROS_INICIALES.estado ?? ""),
   );
 
@@ -418,6 +599,33 @@ export const hayFiltrosDePersonal = (filtros: FiltrosPersonal): boolean =>
  * utilidad al tipo del componente.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
+/**
+ * «REEMPLAZAR» (2026-10-28, formularios de UNA persona por operativo: el 8). La persona nueva ocupa
+ * el lugar de la saliente y CONSERVA lo que es del puesto —horario, cantidad de operativos, quién la
+ * asignó—; lo que es de la persona —nombre, área, cargo, teléfono y trámite de Inspección— se renueva.
+ * Sirve igual al alta (`PersonaAgregada`) que al borrador de la edición (`PersonaAsignada`).
+ */
+export const conPersonaReemplazada = <T extends { funcionarioId: number }>(
+  lista: readonly T[],
+  salienteId: number,
+  entrante: PersonaElegible,
+): T[] =>
+  lista.map((persona) =>
+    persona.funcionarioId === salienteId
+      ? ({
+          ...persona,
+          funcionarioId: entrante.id,
+          nombre: nombreDePersona(entrante),
+          area: entrante.area,
+          // RN-34: el teléfono lo resuelve el servidor; el cargo, del Maestro hasta que confirme.
+          telefono: null,
+          cargo: entrante.cargo?.trim() || null,
+          tramiteCodigo: null,
+          tramiteInspeccion: null,
+        } as T)
+      : persona,
+  );
+
 export const turnoDePrimera = <
   T extends { horaInicio?: string; horaFin?: string },
 >(
@@ -426,4 +634,133 @@ export const turnoDePrimera = <
   const primera = agregadas[0];
 
   return { horaInicio: primera?.horaInicio, horaFin: primera?.horaFin };
+};
+
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  OCUPACIÓN DEL DÍA (2026-10-31). Al asignar personal se ve, antes de guardar, si la persona ya está
+  en otro operativo ese día y si se cruza con el horario del operativo. El cruce lo decide
+  `seCruzan` (espejo de RN-28); el servidor sigue siendo la autoridad al guardar.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+
+/** El horario del operativo que se arma: inicio y fin, o nada si falta alguno. */
+export type HorarioDelOperativo = { horaInicio: string; horaFin: string };
+
+/** ¿Tiene las dos horas bien escritas? Sin eso no se juzga el cruce. */
+export const horarioCompleto = (
+  horario: { horaInicio?: string | null; horaFin?: string | null } | null | undefined,
+): horario is HorarioDelOperativo =>
+  Boolean(horario?.horaInicio && horario?.horaFin) &&
+  esHoraValida(horario?.horaInicio ?? "") &&
+  esHoraValida(horario?.horaFin ?? "");
+
+/** LIBRE ese día; OCUPADO en otro operativo que no choca; CRUCE si alguno choca con el horario. */
+export type EstadoOcupacion = "LIBRE" | "OCUPADO" | "CRUCE";
+
+export type Ocupacion = {
+  estado: EstadoOcupacion;
+  operativos: OperativoDelDia[];
+  /** Los que chocan con el horario (vacío sin horario: no se juzga). */
+  cruces: OperativoDelDia[];
+};
+
+export const ocupacionDe = (
+  persona: { operativosDelDia?: OperativoDelDia[] },
+  horario: HorarioDelOperativo | null,
+): Ocupacion => {
+  const operativos = persona.operativosDelDia ?? [];
+  const cruces = horarioCompleto(horario)
+    ? operativos.filter((operativo) => seCruzan(operativo, horario))
+    : [];
+  const estado: EstadoOcupacion =
+    operativos.length === 0 ? "LIBRE" : cruces.length > 0 ? "CRUCE" : "OCUPADO";
+  return { estado, operativos, cruces };
+};
+
+/** Libres, luego ocupados sin cruce, luego con cruce. */
+export const ORDEN_OCUPACION: Record<EstadoOcupacion, number> = { LIBRE: 0, OCUPADO: 1, CRUCE: 2 };
+
+/** «08H00–16H30», corto, para la etiqueta. */
+const horarioCorto = (operativo: { horaInicio: string; horaFin: string }): string =>
+  `${comoHoraInstitucional(operativo.horaInicio)}–${comoHoraInstitucional(operativo.horaFin)}`;
+
+/** «08H00 a 16H30», el de las tablas. */
+const horarioLargo = (operativo: { horaInicio: string; horaFin: string }): string =>
+  horarioLegible(comoHorario(operativo.horaInicio, operativo.horaFin));
+
+/** «Ocupado 08H00–16H30», «Se cruza 18H00–22H00 +1», o `null` si está libre. */
+export const etiquetaOcupacion = (ocupacion: Ocupacion): string | null => {
+  if (ocupacion.estado === "LIBRE") return null;
+  const lista = ocupacion.estado === "CRUCE" ? ocupacion.cruces : ocupacion.operativos;
+  const mas = lista.length > 1 ? ` +${lista.length - 1}` : "";
+  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioCorto(lista[0])}${mas}`;
+};
+
+/**
+ * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 08H00 a 16H30 · Zonal Calderón · Estación
+ * Río Coca». RN-48: de un operativo ajeno, «08H00 a 16H30 · otro departamento».
+ */
+export const lineaOperativoDelDia = (operativo: OperativoDelDia): string =>
+  operativo.ajeno
+    ? `${horarioLargo(operativo)} · otro departamento`
+    : [
+        operativo.identificador,
+        `${operativo.formulario.numero}. ${operativo.formulario.codigo}`,
+        horarioLargo(operativo),
+        operativo.zonal,
+        operativo.punto,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+/** La última línea del globito: si choca o no con el horario del operativo. Sin horario, `null`. */
+export const cierreOcupacion = (
+  ocupacion: Ocupacion,
+  horario: HorarioDelOperativo | null,
+): string | null => {
+  if (!horarioCompleto(horario) || ocupacion.estado === "LIBRE") return null;
+  return ocupacion.estado === "CRUCE"
+    ? `Choca con ${horarioLargo(horario)}: si lo agrega, cambie el horario`
+    : `No choca con ${horarioLargo(horario)}: se puede agregar`;
+};
+
+/**
+ * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (08H00 a 16H30). Cambie el horario
+ * o quítelo.». De un operativo ajeno: «con un operativo de otro departamento».
+ */
+export const avisoCruceSeleccionado = (ocupacion: Ocupacion): string | null => {
+  const choque = ocupacion.cruces[0];
+  if (!choque) return null;
+  const con = choque.ajeno
+    ? "un operativo de otro departamento"
+    : identificadorCorto(choque.identificador);
+  return `⚠ Se cruza con ${con} (${horarioLargo(choque)}). Cambie el horario o quítelo.`;
+};
+
+/** «Revise los horarios · 2 personas se cruzan con otro operativo», o `null` sin cruces. */
+export const motivoCruces = (cuantas: number): string | null =>
+  cuantas === 0
+    ? null
+    : `Revise los horarios · ${cuantas} ${cuantas === 1 ? "persona se cruza" : "personas se cruzan"} con otro operativo`;
+
+/** El horario más común del personal (al editar): el que llevan más personas; `null` sin horarios. */
+export const horarioMasComun = (
+  personal: ReadonlyArray<{ horaInicio?: string | null; horaFin?: string | null }>,
+): HorarioDelOperativo | null => {
+  const cuenta = new Map<string, { horario: HorarioDelOperativo; veces: number }>();
+  for (const persona of personal) {
+    if (!horarioCompleto(persona)) continue;
+    const clave = `${persona.horaInicio}|${persona.horaFin}`;
+    const actual = cuenta.get(clave);
+    cuenta.set(clave, {
+      horario: { horaInicio: persona.horaInicio, horaFin: persona.horaFin },
+      veces: (actual?.veces ?? 0) + 1,
+    });
+  }
+  let mejor: { horario: HorarioDelOperativo; veces: number } | null = null;
+  for (const candidato of cuenta.values()) {
+    if (!mejor || candidato.veces > mejor.veces) mejor = candidato;
+  }
+  return mejor?.horario ?? null;
 };

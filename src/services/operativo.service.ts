@@ -20,12 +20,16 @@ import type {
   ConteoFormulario,
   CrearAdicional,
   CrearOperativo,
+  EditarPorZonas,
   FiltroCoincidencias,
   FiltroOperativos,
   Operativo,
+  ProximoIdentificador,
   RangoConsulta,
+  RegistrarPorZonas,
   RespuestaPaginada,
   ResultadoBaja,
+  ResultadoBajaDeRegistro,
 } from "../interfaces/Operativo";
 
 /** `GET /operativos`. Paginado; el servidor decide qué filas ve cada rol. */
@@ -87,6 +91,48 @@ const registrar = async (operativo: CrearOperativo): Promise<Operativo> => {
 };
 
 /**
+ * `POST /operativos/por-zonas` (formulario 8, 2026-10-28): una persona, varias zonas con su
+ * cantidad y un transporte común. Devuelve TODOS los identificadores creados, en orden.
+ */
+const registrarPorZonas = async (
+  registro: RegistrarPorZonas,
+): Promise<Operativo[]> => {
+  const { data } = await httpClient.post<Operativo[]>(
+    "/operativos/por-zonas",
+    registro,
+  );
+  return data;
+};
+
+/** `PUT /operativos/registro/:grupoRegistro/zonas`: edita el registro por zonas COMPLETO. */
+const editarPorZonas = async (
+  grupoRegistro: string,
+  cambios: EditarPorZonas,
+): Promise<Operativo[]> => {
+  const { data } = await httpClient.put<Operativo[]>(
+    `/operativos/registro/${grupoRegistro}/zonas`,
+    cambios,
+  );
+  return data;
+};
+
+/**
+ * `GET /operativos/proximo-identificador`: la vista previa de la numeración (prefijo del tipo y
+ * siguiente número del día). No reserva nada: los números los asigna el registro.
+ */
+const proximoIdentificador = async (
+  fecha: string,
+  formulario: string,
+  area: string,
+): Promise<ProximoIdentificador> => {
+  const { data } = await httpClient.get<ProximoIdentificador>(
+    "/operativos/proximo-identificador",
+    { params: { fecha, formulario, area } },
+  );
+  return data;
+};
+
+/**
  * `POST /operativos/:id/adicional`. 2026-08-20.
  *
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -139,6 +185,17 @@ const retirar = async (
   const { data } = await httpClient.delete<ResultadoBaja>(`/operativos/${id}`, {
     params: { version },
   });
+  return data;
+};
+
+/**
+ * `DELETE /operativos/registro/:grupoRegistro` (2026-10-31): retira el registro por zonas del 8
+ * COMPLETO —todos sus códigos, todo o nada—, y también la patrulla 5/6 (2026-10-31).
+ */
+const retirarRegistro = async (grupoRegistro: string): Promise<ResultadoBajaDeRegistro> => {
+  const { data } = await httpClient.delete<ResultadoBajaDeRegistro>(
+    `/operativos/registro/${grupoRegistro}`,
+  );
   return data;
 };
 
@@ -223,6 +280,24 @@ const actualizarTurnoPersonal = async (
 };
 
 /**
+ * Guarda el personal POR LOTE (2026-10-28): el conjunto final de personas con su turno. El servidor
+ * aplica altas, bajas y cambios de horario en una transacción; si rechaza a alguien no guarda nada
+ * y lo nombra en `detalles.funcionarioId`. `confirmarLiberacion`, como en el cambio de turno.
+ */
+const guardarPersonal = async (
+  id: number,
+  // `reemplazaA` (2026-10-31): en la patrulla, la persona toma el código de quien sale.
+  personal: { funcionarioId: number; horaInicio: string; horaFin: string; reemplazaA?: number }[],
+  confirmarLiberacion = false,
+): Promise<Operativo> => {
+  const { data } = await httpClient.put<Operativo>(
+    `/operativos/${id}/personal/lote`,
+    confirmarLiberacion ? { personal, confirmarLiberacion: true } : { personal },
+  );
+  return data;
+};
+
+/**
  * Fija o quita el trámite de Inspección de una persona ya asignada (2026-10-07). `null` lo quita.
  * El servidor vuelve a preguntar a Inspección antes de guardarlo: aquí solo viaja el código.
  */
@@ -245,13 +320,18 @@ export const OperativoService = {
   coincidenciasTransporte,
   obtener,
   registrar,
+  registrarPorZonas,
+  editarPorZonas,
+  proximoIdentificador,
   crearAdicional,
   editar,
   editarPatrulla,
   retirar,
+  retirarRegistro,
   asignarPersonal,
   reemplazarPersonal,
   retirarPersonal,
   actualizarTurnoPersonal,
+  guardarPersonal,
   fijarTramitePersonal,
 };

@@ -58,6 +58,16 @@ describe("Traslados entre zonales", () => {
     expect(celda("Quitumbe", "Calderón")).toHaveAttribute("placeholder", "40");
   });
 
+  it("plantilla visual (2026-10-24): «Guardar cambios» en la cabecera azul, la regla al pie y sin «N zonales»", async () => {
+    render(<AdminTrasladosPage />);
+    const regla = await screen.findByText(/misma zonal 10 min · mismo sector 20 min/);
+
+    const guardar = screen.getByRole("button", { name: "Guardar cambios" });
+    expect(guardar.closest(".app-section-header")).not.toBeNull();
+    expect(regla.closest("[data-nota-panel]")).not.toBeNull();
+    expect(screen.queryByText(/^\d+ zonales?$/)).toBeNull();
+  });
+
   it("guarda SOLO los pares tocados, y el vacío viaja como null", async () => {
     const usuario = userEvent.setup();
     render(<AdminTrasladosPage />);

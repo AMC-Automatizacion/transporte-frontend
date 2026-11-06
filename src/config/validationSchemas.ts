@@ -124,6 +124,15 @@ export const esquemaOperativo = Yup.object().shape({
 export type OperativoFormValues = Yup.InferType<typeof esquemaOperativo>;
 
 /**
+ * REGISTRO POR ZONAS (2026-10-28, formulario 8). Zonal, punto, instituciones y tipo de control van
+ * por zona y los valida `FormOperativo.validate` con `faltantesDeZonas`; aquí solo queda lo común.
+ */
+export const esquemaOperativoPorZonas = esquemaOperativo.pick([
+  "formularioCodigo",
+  "observaciones",
+]);
+
+/**
  * Alta y edición de un funcionario. Pantalla P-07 (M-27).
  *
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -197,9 +206,9 @@ export const esquemaFuncionario = Yup.object({
   */
   zonalId: Yup.string(),
 
-  // De este campo depende RN-26: quién puede salir de noche y en fin de semana.
-  tipoContrato: Yup.string().required(
-    "Indique el tipo de contrato: de él depende si la persona puede salir de noche o en fin de semana.",
+  // De este campo depende RN-26 (2026-10-23): en qué días y horas se puede convocar a la persona.
+  jornadaLaboralId: Yup.string().required(
+    "Indique la jornada laboral: de ella depende en qué días y horas se puede convocar a la persona.",
   ),
 
   /*

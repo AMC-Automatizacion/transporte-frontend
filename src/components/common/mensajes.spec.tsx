@@ -447,3 +447,43 @@ describe("partirAviso · título corto y texto debajo", () => {
     expect(within(region).getByText("Ya aparece en el maestro.")).toBeInTheDocument();
   });
 });
+
+describe("MensajeModal · pie propio (`pie`, 2026-10-30)", () => {
+  it("reemplaza la fila de botones; Escape y el velo llaman a onSecundario; el foco va al primer botón del pie", async () => {
+    const usuario = userEvent.setup();
+    const onSecundario = vi.fn();
+    const agregar = vi.fn();
+    render(
+      <MensajeModal
+        variante="advertencia"
+        titulo="PEREZ JUAN tiene carga alta"
+        onSecundario={onSecundario}
+        pie={
+          <>
+            <button type="button" onClick={agregar}>
+              Agregar igual
+            </button>
+            <button type="button" onClick={onSecundario}>
+              Cancelar
+            </button>
+          </>
+        }
+      />,
+    );
+
+    const modal = screen.getByRole("alertdialog", { name: "PEREZ JUAN tiene carga alta" });
+    expect(within(modal).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Agregar igual",
+      "Cancelar",
+    ]);
+    expect(within(modal).getByRole("button", { name: "Agregar igual" })).toHaveFocus();
+
+    await usuario.click(within(modal).getByRole("button", { name: "Agregar igual" }));
+    expect(agregar).toHaveBeenCalledTimes(1);
+
+    await usuario.keyboard("{Escape}");
+    fireEvent.click(document.querySelector("[data-velo-mensaje]") as Element);
+    expect(onSecundario).toHaveBeenCalledTimes(2);
+    expect(agregar).toHaveBeenCalledTimes(1);
+  });
+});

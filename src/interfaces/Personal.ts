@@ -16,8 +16,6 @@
 import type { AreaPersonal } from "./Formulario";
 import type { RolDepartamental } from "../config/env";
 
-export type TipoContrato = "NOMBRAMIENTO" | "OCASIONAL";
-
 /**
  * Motivo de la baja lógica (2026-09-30). Códigos fijos que reconoce el servidor; «OTRO» exige un
  * detalle escrito. El nombre legible lo pone `NOMBRE_MOTIVO_BAJA` (regla 6).
@@ -65,7 +63,11 @@ export interface Funcionario {
   correoPersonal: string | null;
   cargo: string | null;
   area: AreaPersonal;
-  tipoContrato: TipoContrato;
+  /**
+   * La JORNADA LABORAL (2026-10-23), que reemplaza al tipo de contrato: decide en qué días y horas
+   * se convoca a la persona. `null` = sin jornada asignada, y entonces no se la convoca.
+   */
+  jornadaLaboralId: number | null;
   direccion: RolDepartamental;
   /** Zona y denominación de Instrucción (nulos para el resto; opcionales en el tipo). */
   zonalId?: number | null;
@@ -78,6 +80,22 @@ export type DenominacionInstruccion =
   | "LIDER_ZONAL"
   | "INSTRUCTOR_METROPOLITANO"
   | "AUXILIAR_FLAGRANCIA";
+
+/**
+ * Un operativo del día de la persona (2026-10-31). RN-48: de un formulario que quien consulta no
+ * puede ver solo llega el horario, con `ajeno: true`.
+ */
+export type OperativoDelDia =
+  | {
+      ajeno: false;
+      identificador: string;
+      formulario: { numero: number; codigo: string };
+      horaInicio: string;
+      horaFin: string;
+      zonal: string | null;
+      punto: string | null;
+    }
+  | { ajeno: true; horaInicio: string; horaFin: string };
 
 /**
  * Persona ofrecida en el desplegable de asignación. Respuesta de `GET /personal/elegible`.
@@ -135,12 +153,25 @@ export interface PersonaElegible {
    */
   indiceCarga?: number;
   nivelFatiga?: NivelFatiga;
+  /**
+   * NIVEL DE CARGA DEL PERSONAL (2026-10-30): por OPERATIVOS del período de equidad
+   * (`CARGA_OP_MEDIA` / `CARGA_OP_ALTA`; 0–1 Baja, 2 Media, 3 o más Alta). Es lo que pinta la
+   * etiqueta, ordena la lista y abre el aviso de carga alta; coincide con «N op. esta semana». El
+   * índice de horas (`nivelFatiga`) sigue viajando y solo desempata.
+   */
+  nivelCarga?: NivelFatiga;
   /** Cuántos operativos tiene asignados la persona en el período de equidad (semana). */
   operativosAsignados?: number;
   cuotaJusta?: number;
   desviacionCarga?: number;
   nivelEquidad?: NivelEquidad;
   sugerido?: boolean;
+  /**
+   * DÓNDE MÁS ESTÁ ESE DÍA (2026-10-31): sus operativos de la fecha, sin el registro que se edita.
+   * Con el horario del operativo, la tarjeta dice «Ocupado» o «Se cruza» (`ocupacionDe`). El
+   * servidor sigue decidiendo el cruce (RN-28) al guardar. Vacío o ausente = libre.
+   */
+  operativosDelDia?: OperativoDelDia[];
 }
 
 /** Nivel del semáforo de fatiga. El texto legible lo pone `NIVEL_FATIGA` (regla 6). */
@@ -207,7 +238,8 @@ export interface CrearFuncionario {
   correoPersonal?: string;
   cargo?: string;
   area: AreaPersonal;
-  tipoContrato: TipoContrato;
+  /** La jornada laboral (2026-10-23). Obligatoria en el alta; `null` la retira al editar. */
+  jornadaLaboralId: number | null;
   /**
    * Zonal de trabajo, opcional, para todas las áreas (2026-09-21; Instrucción incluida desde el
    * 2026-10-08). Sin valor no viaja y el servidor conserva la que hubiera.

@@ -187,7 +187,7 @@ describe("quién aparece en la línea (2026-10-08)", () => {
     id: 7,
     nombre: "QUISHPE JORGE",
     sector: "NORTE",
-    tipoContrato: "OCASIONAL",
+    jornada: { nombre: "Lunes a Domingo 24/7", dias: [1, 2, 3, 4, 5, 6, 7], ventana: null },
     parqueaderoAutorizado: false,
     actaVigente: false,
     turno: "DIA" as const,

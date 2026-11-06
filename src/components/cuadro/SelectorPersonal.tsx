@@ -54,12 +54,14 @@
  */
 
 import {
+  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
   type FC,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -70,8 +72,10 @@ import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
 import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import Iconos from "../common/Iconos.tsx";
+import Insignia from "../common/Insignia.tsx";
 import MensajeModal from "../common/MensajeModal.tsx";
 import Paginacion from "../common/Paginacion.tsx";
+import Tooltip from "../common/Tooltip.tsx";
 import {
   nombreDePersona,
   type PersonaElegible,
@@ -83,12 +87,27 @@ import {
   cruzaMedianoche,
 } from "../../utils/horario.util.ts";
 import {
+  nivelDeCargaPersonal,
+  operativosDeLaSemana,
+  pideConfirmarCarga,
+  sugerenciasDeMenorCarga,
+  textoModalCargaAlta,
   compararPorCarga,
   conteoSemaforo as contarSemaforo,
+  filaDePersona,
   cuantosCompletar,
   hayCargaCalculada,
   NOMBRE_AREA,
   turnoDePrimera,
+  avisoCruceSeleccionado,
+  cierreOcupacion,
+  etiquetaOcupacion,
+  horarioCompleto,
+  lineaOperativoDelDia,
+  ocupacionDe,
+  ORDEN_OCUPACION,
+  type HorarioDelOperativo,
+  type Ocupacion,
 } from "../../utils/personal.util.ts";
 import { motivoHorarioPersona } from "../../utils/politicasOperativo.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
@@ -213,11 +232,11 @@ type SelectorPersonalProps = {
    */
   listaCompacta?: boolean;
   /**
-   * SOLO en `listaCompacta`: si asignar/retirar/turno se guardan al instante (edición de P-02) o no
-   * (el adicional, cuyo personal entra con él al registrar). Gobierna el rótulo «Se guarda al
-   * instante» de la cabecera: no se pinta cuando el guardado es diferido, para no mentir (regla 6).
+   * Si lo elegido se confirma con «Guardar cambios» (la edición y el aporte) en lugar de entrar con
+   * el registro. Solo cambia los textos del reparto y de «Quitar todos». Desde el 2026-10-29 ningún
+   * cajón guarda al instante: el rótulo «Se guarda al instante» se retiró.
    */
-  guardadoInmediato?: boolean;
+  conGuardarCambios?: boolean;
   /**
    * EN EL CAJÓN: la etiqueta «Personal asignado» la pone la cabecera de la sección
    * (`app-section-heading`), así que aquí se oculta su texto para no repetirla. Los controles del
@@ -279,6 +298,73 @@ type SelectorPersonalProps = {
    * exigido de efectivos, así que nadie lo pasa: no se inventa.
    */
   cupo?: number | null;
+  /**
+   * BORRADOR DEL APORTE (2026-10-28). Quienes se agregaron y aún no se guardan: llevan la etiqueta
+   * «Nuevo» junto al nombre hasta «Guardar cambios».
+   */
+  idsNuevos?: ReadonlySet<number>;
+  /**
+   * El rótulo de cada persona nueva, si no es «Nuevo» (2026-10-29): en la patrulla, el código que
+   * tendrá al guardar («Nuevo código INECU… al guardar»).
+   */
+  rotulosNuevos?: ReadonlyMap<number, string>;
+  /**
+   * Junto a quien no se puede tocar (`editable === false`), por qué (2026-10-29): en el aporte,
+   * «Del dueño del formulario · lectura».
+   */
+  rotuloLectura?: string;
+  /**
+   * Un dato más junto al nombre de cada persona elegida (2026-10-28): en el registro por zonas,
+   * «Zonal en el Maestro: La Delicia». Lo arma quien conoce el catálogo.
+   */
+  detalleDePersona?: (persona: PersonaAgregada) => ReactNode;
+  /**
+   * Una acción propia junto a cada persona de la lista compacta (2026-10-31: «Cambiar por…» de la
+   * patrulla, que conserva el código). Solo para quien se puede tocar (`editable`).
+   */
+  accionDePersona?: (persona: PersonaAgregada) => ReactNode;
+  /**
+   * UNA PERSONA Y UN TIPO DE PERSONAL (2026-10-28): formularios con `elegirUnaArea` y
+   * `maxPersonas = 1` (hoy el 8). Antes de la lista va «Tipo de personal», obligatorio y sin «Todas»;
+   * la lista, el buscador y «No disponibles» muestran solo ese tipo; con una persona elegida, las
+   * demás dicen «Reemplazar». Sin «Completar con N de menor carga» y con «1 persona» por contador.
+   * Solo en la lista compacta.
+   */
+  tipoUnico?: TipoUnicoDePersonal;
+  /**
+   * «Reemplazar»: la persona nueva toma el lugar de la elegida conservando horario y cantidad
+   * (`conPersonaReemplazada`). Sin él, se quita a la elegida y se agrega a la nueva.
+   */
+  onReemplazar?: (salienteId: number, entrante: PersonaElegible) => void;
+  /**
+   * ═══════════════════════════════════════════════════════════════════════════════
+   * HORARIO DEL OPERATIVO (2026-10-31, solo interfaz: RN-66 intacta). En la lista compacta, sobre la
+   * lista va «Horario del operativo *»: quien se agrega lo hereda (y se cambia por persona como
+   * siempre), y con él cada disponible dice «Ocupado» o «Se cruza» con sus otros operativos del día
+   * (`operativosDelDia`). No viaja al servidor: siguen viajando los horarios por persona.
+   *
+   * `horarioInicial`: el del alta (la primera persona) o, al editar, el más común del personal.
+   * `horarioFijo`: el aporte lo toma del operativo y no se edita.
+   * `onCrucesCambian`: cuántas personas ELEGIDAS se cruzan con otro operativo, para el pie.
+   * ═══════════════════════════════════════════════════════════════════════════════
+   */
+  horarioInicial?: HorarioDelOperativo | null;
+  horarioFijo?: boolean;
+  onCrucesCambian?: (cuantas: number) => void;
+};
+
+/** Configuración del modo «un solo tipo de personal» (2026-10-28). */
+export type TipoUnicoDePersonal = {
+  /** Los tipos que se ofrecen, con su prefijo ordinario (IG/IT) si el formulario lo tiene. */
+  opciones: readonly { area: AreaPersonal; prefijo: string | null }[];
+  /** Al editar, el tipo de la persona registrada: no se cambia (el identificador ya lo lleva). */
+  fijo: AreaPersonal | null;
+};
+
+/** «Inspector General - DMIP» → [«Inspector General», «DMIP»]: el tipo y su unidad, por separado. */
+const partesDeArea = (codigo: AreaPersonal): [string, string | null] => {
+  const [nombre, unidad] = NOMBRE_AREA[codigo].split(" - ");
+  return [nombre, unidad ?? null];
 };
 
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
@@ -297,7 +383,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onCambiarCantidad,
   bandejaSinTope = false,
   listaCompacta = false,
-  guardadoInmediato = false,
+  conGuardarCambios = false,
   ocultarEtiqueta = false,
   repartoEnCajon = false,
   repartoSubtitulo,
@@ -312,6 +398,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   faltaTrasIntento = false,
   idPersonaRechazada = null,
   cupo = null,
+  idsNuevos,
+  rotulosNuevos,
+  rotuloLectura,
+  detalleDePersona,
+  accionDePersona,
+  tipoUnico,
+  onReemplazar,
+  horarioInicial = null,
+  horarioFijo = false,
+  onCrucesCambian,
 }) => {
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
@@ -393,15 +489,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * (2026-10-05) son los MISMOS datos que pinta el reparto, contados por nivel.
    */
   const hayCarga = useMemo(() => hayCargaCalculada(candidatos), [candidatos]);
-  const conteoSemaforo = useMemo(() => contarSemaforo(candidatos), [candidatos]);
+  const conteoSemaforo = useMemo(
+    () => contarSemaforo(candidatos, nivelDeCargaPersonal),
+    [candidatos],
+  );
 
   // ── Reparto de carga (2026-10-01) ────────────────────────────────────────────────
   // El modo solo cambia los TEXTOS del reparto; las acciones reusan onAgregar/onRetirar del selector.
-  const modoReparto: ModoReparto = guardadoInmediato
-    ? "inmediato"
-    : repartoEnCajon
-      ? "diferido"
-      : "borrador";
+  const modoReparto: ModoReparto =
+    conGuardarCambios || repartoEnCajon ? "diferido" : "borrador";
   const idsAgregados = useMemo(
     () => agregadas.map((persona) => persona.funcionarioId),
     [agregadas],
@@ -409,10 +505,99 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const cuotaReparto = candidatos.find(
     (persona) => persona.cuotaJusta !== undefined,
   )?.cuotaJusta;
+  const filasReparto = useMemo(() => candidatos.map(filaDePersona), [candidatos]);
+
+  /*
+    ═══════════════════════════════════════════════════════════════════════════════
+    HORARIO DEL OPERATIVO Y OCUPACIÓN DEL DÍA (2026-10-31). El horario lo hereda quien se agrega y
+    contra él cada disponible dice «Ocupado» o «Se cruza» (`ocupacionDe`, espejo de RN-28). A cada
+    persona ELEGIDA se la juzga por SU horario. Si el horario cambia, se pregunta si aplicarlo a
+    quienes tenían el anterior. El servidor sigue decidiendo el cruce al guardar.
+    ═══════════════════════════════════════════════════════════════════════════════
+  */
+  const [horario, setHorario] = useState<{ horaInicio: string; horaFin: string }>(() => {
+    const base = horarioInicial ?? turnoDePrimera(agregadas);
+    return { horaInicio: base.horaInicio ?? "", horaFin: base.horaFin ?? "" };
+  });
+  const horarioValido: HorarioDelOperativo | null = horarioCompleto(horario) ? horario : null;
+  // El último horario completo: contra él se pregunta si aplicar el nuevo a los ya agregados.
+  const [horarioConfirmado, setHorarioConfirmado] = useState<HorarioDelOperativo | null>(
+    () => (horarioCompleto(horario) ? horario : null),
+  );
+  const [porAplicar, setPorAplicar] = useState<{
+    anterior: HorarioDelOperativo;
+    nuevo: HorarioDelOperativo;
+    ids: number[];
+  } | null>(null);
+
+  const ocupaciones = useMemo(
+    () =>
+      new Map<number, Ocupacion>(
+        candidatos.map((persona) => [persona.id, ocupacionDe(persona, horarioValido)]),
+      ),
+    [candidatos, horarioValido],
+  );
+  const ocupacionDeCandidato = (persona: PersonaElegible): Ocupacion =>
+    ocupaciones.get(persona.id) ?? ocupacionDe(persona, horarioValido);
+  const seCruza = (persona: PersonaElegible) => ocupacionDeCandidato(persona).estado === "CRUCE";
+
+  /** Agrega y le pone el horario del operativo, si lo hay (el resto de la pantalla no cambia). */
+  const agregarConHorario = (persona: PersonaElegible) => {
+    onAgregar(persona);
+    if (horarioValido && onCambiarHorario) {
+      onCambiarHorario(persona.id, horarioValido.horaInicio, horarioValido.horaFin);
+    }
+  };
+
+  /** Al salir del campo: si el horario completo cambió, ¿se aplica a quienes tenían el anterior? */
+  const confirmarHorario = () => {
+    if (!horarioValido || horarioFijo) return;
+    const anterior = horarioConfirmado;
+    setHorarioConfirmado(horarioValido);
+    if (
+      !anterior ||
+      (anterior.horaInicio === horarioValido.horaInicio && anterior.horaFin === horarioValido.horaFin)
+    ) {
+      return;
+    }
+    const ids = agregadas
+      .filter(
+        (persona) =>
+          persona.editable !== false &&
+          persona.horaInicio === anterior.horaInicio &&
+          persona.horaFin === anterior.horaFin,
+      )
+      .map((persona) => persona.funcionarioId);
+    if (ids.length > 0 && onCambiarHorario) {
+      setPorAplicar({ anterior, nuevo: horarioValido, ids });
+    }
+  };
+
+  /** Las ELEGIDAS que se cruzan con otro operativo, juzgadas por su propio horario. */
+  const crucesElegidas = useMemo(() => {
+    const porId = new Map(candidatos.map((persona) => [persona.id, persona]));
+    const cruces = new Map<number, Ocupacion>();
+    for (const elegida of agregadas) {
+      const candidato = porId.get(elegida.funcionarioId);
+      const suyo = {
+        horaInicio: elegida.horaInicio ?? "",
+        horaFin: elegida.horaFin ?? "",
+      };
+      if (!candidato || !horarioCompleto(suyo)) continue;
+      const ocupacion = ocupacionDe(candidato, suyo);
+      if (ocupacion.estado === "CRUCE") cruces.set(elegida.funcionarioId, ocupacion);
+    }
+    return cruces;
+  }, [candidatos, agregadas]);
+  useEffect(() => {
+    onCrucesCambian?.(crucesElegidas.size);
+  }, [crucesElegidas, onCrucesCambian]);
+
+
   // `RepartoCarga` agrega por id; el selector espera la persona completa.
   const agregarDesdeReparto = (id: number) => {
     const persona = candidatos.find((candidato) => candidato.id === id);
-    if (persona) onAgregar(persona);
+    if (persona) agregarUna(persona);
   };
   const cerrarReparto = () => setVerReparto(false);
   const volverDelReparto = () => {
@@ -462,6 +647,136 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const [area, setArea] = useState<AreaPersonal | null>(null);
 
   /*
+    UN SOLO TIPO DE PERSONAL (2026-10-28). El tipo lo fija, en este orden: la persona registrada (al
+    editar), la persona elegida y, sin nadie, la opción marcada. Así nunca se contradicen la lista y
+    la franja de seleccionados. Cambiarlo con alguien elegido pide confirmar y la quita.
+  */
+  const [tipoMarcado, setTipoMarcado] = useState<AreaPersonal | null>(null);
+  const [tipoPorConfirmar, setTipoPorConfirmar] = useState<AreaPersonal | null>(null);
+  const idTipo = useId();
+  const tipo: AreaPersonal | null = tipoUnico
+    ? (tipoUnico.fijo ?? agregadas[0]?.area ?? tipoMarcado)
+    : null;
+  /** El filtro de área efectivo: el tipo elegido en ese modo; si no, la pestaña. */
+  const areaFiltro = tipoUnico ? tipo : area;
+  /** Sin tipo elegido no hay lista: solo el texto que pide elegirlo. */
+  const ocultarLista = Boolean(tipoUnico) && tipo === null;
+  /** La persona que «Reemplazar» sustituye: la elegida, en el modo de un solo tipo. */
+  const saliente = tipoUnico ? agregadas[0] : undefined;
+
+  /** «+ Agregar» o, con alguien elegido en el modo de un solo tipo, «Reemplazar». */
+  const aplicarEleccion = (persona: PersonaElegible) => {
+    if (!saliente) {
+      agregarConHorario(persona);
+      return;
+    }
+    if (onReemplazar) {
+      onReemplazar(saliente.funcionarioId, persona);
+      return;
+    }
+    onRetirar(saliente.funcionarioId);
+    agregarConHorario(persona);
+  };
+
+  /**
+   * CARGA ALTA ANTES DE AGREGAR (2026-10-30; reemplaza al aviso breve, que tapaba el pie del alta).
+   * «+ Agregar» o «Reemplazar» sobre alguien con «Carga Alta» NO agrega todavía: deja la elección
+   * pendiente y abre un `MensajeModal` advertencia: hasta tres personas con menos operativos, cada
+   * una con su etiqueta y [Elegir], y abajo [Agregar igual] y «Cancelar». Es solo un aviso: «Agregar
+   * igual» siempre está y ninguna regla de elegibilidad cambia. «Completar con N de menor carga» y
+   * «Asignar visibles» no pasan por aquí. «Carga Alta» es por OPERATIVOS (`nivelCarga`, 2026-10-30).
+   *
+   * `via` recuerda qué botón se pulsó: «elegir» respeta el reemplazo del modo de un solo tipo;
+   * «agregar» suma sin más, como el «+ Agregar» de siempre.
+   */
+  const [pendienteCarga, setPendienteCarga] = useState<{
+    persona: PersonaElegible;
+    via: "agregar" | "elegir";
+  } | null>(null);
+  const aplicar = (persona: PersonaElegible, via: "agregar" | "elegir") => {
+    if (via === "elegir") aplicarEleccion(persona);
+    else agregarConHorario(persona);
+  };
+  const conAvisoDeCarga = (persona: PersonaElegible, via: "agregar" | "elegir") => {
+    if (pideConfirmarCarga(persona)) setPendienteCarga({ persona, via });
+    else aplicar(persona, via);
+  };
+  const agregarUna = (persona: PersonaElegible) => conAvisoDeCarga(persona, "agregar");
+  const sugeridasCarga = pendienteCarga
+    ? sugerenciasDeMenorCarga(pendienteCarga.persona, candidatos, idsAgregados, horarioValido)
+    : [];
+  const textosCarga = pendienteCarga
+    ? textoModalCargaAlta(pendienteCarga.persona)
+    : null;
+  /** Resuelve el modal: agrega a quien se indique (o a nadie, con `null`) y lo cierra. */
+  const resolverCarga = (persona: PersonaElegible | null) => {
+    if (pendienteCarga && persona) aplicar(persona, pendienteCarga.via);
+    setPendienteCarga(null);
+  };
+  const modalCarga = pendienteCarga && textosCarga && (
+    <MensajeModal
+      variante="advertencia"
+      titulo={textosCarga.titulo}
+      mensaje={textosCarga.mensaje}
+      onSecundario={() => resolverCarga(null)}
+      pie={
+        <>
+          <Boton
+            variante="secundario"
+            tamano="lg"
+            className="w-full"
+            onClick={() => resolverCarga(pendienteCarga.persona)}
+          >
+            Agregar igual
+          </Boton>
+          <Boton variante="enlace" tamano="sm" onClick={() => resolverCarga(null)}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      {sugeridasCarga.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-app-label">Con menos carga:</p>
+          <ul
+            aria-label="Con menos carga"
+            className="flex flex-col divide-y divide-base-200 rounded-box border border-base-300"
+          >
+            {sugeridasCarga.map((sugerida) => {
+              const nombre = nombreDePersona(sugerida);
+              return (
+                <li
+                  key={sugerida.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-app-strong" title={nombre}>
+                      {nombre}
+                    </p>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-app-muted">
+                      {sugerida.nivelCarga && <EtiquetaCarga nivel={sugerida.nivelCarga} />}
+                      {operativosDeLaSemana(sugerida.operativosAsignados, true)}
+                    </span>
+                  </div>
+                  <Boton
+                    variante="acento"
+                    tamano="sm"
+                    aria-label={`Elegir a ${nombre}`}
+                    onClick={() => resolverCarga(sugerida)}
+                  >
+                    Elegir
+                  </Boton>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </MensajeModal>
+  );
+  const elegir = (persona: PersonaElegible) => conAvisoDeCarga(persona, "elegir");
+
+  /*
    * Cambiar el filtro —búsqueda o área— vuelve la caja a la primera página: la lista es
    * otra y quedarse en una página que ya no existe dejaría la vista en blanco. Se hace
    * en el propio manejador, no en un efecto, para no encadenar renders.
@@ -478,6 +793,23 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     setPaginaNoDisponibles(0);
   };
 
+  const elegirTipo = (siguiente: AreaPersonal) => {
+    if (siguiente === tipo) return;
+    if (agregadas.length > 0) {
+      setTipoPorConfirmar(siguiente);
+      return;
+    }
+    setTipoMarcado(siguiente);
+    filtrarPorBusqueda("");
+  };
+
+  const confirmarCambioDeTipo = () => {
+    for (const persona of agregadas) onRetirar(persona.funcionarioId);
+    setTipoMarcado(tipoPorConfirmar);
+    setTipoPorConfirmar(null);
+    filtrarPorBusqueda("");
+  };
+
   /**
    * Quien todavía no está asignado. Es la base de todo lo demás: de aquí salen los
    * conteos por área y, tras aplicar los dos filtros, la lista visible.
@@ -492,19 +824,18 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       agregadas.map((persona) => persona.funcionarioId),
     );
 
-    // Orden de la lista (2026-10-01): SUGERIDOS primero, luego menor carga y, a igualdad, alfabético.
-    // Los sugeridos son los que están bajo su cuota —a quienes conviene repartir—, así que encabezan.
+    // Orden de la lista (2026-10-30): nivel de carga → operativos de la semana → índice → apellido
+    // (`compararPorCarga`). Los «Sugerido» —los que menos operativos tienen— quedan arriba solos.
+    // Antes (2026-10-31): libres, luego ocupados sin cruce, luego quien se cruza con el horario.
     return candidatos
       .filter((persona) => !yaAgregadas.has(persona.id))
-      .sort((a, b) => {
-        if (Boolean(a.sugerido) !== Boolean(b.sugerido)) {
-          return a.sugerido ? -1 : 1;
-        }
-        const porCarga = compararPorCarga(a, b);
-        if (porCarga !== 0) return porCarga;
-        return nombreDePersona(a).localeCompare(nombreDePersona(b));
-      });
-  }, [candidatos, agregadas]);
+      .sort(
+        (una, otra) =>
+          ORDEN_OCUPACION[ocupaciones.get(una.id)?.estado ?? "LIBRE"] -
+            ORDEN_OCUPACION[ocupaciones.get(otra.id)?.estado ?? "LIBRE"] ||
+          compararPorCarga(una, otra),
+      );
+  }, [candidatos, agregadas, ocupaciones]);
 
   /**
    * Las áreas que de verdad hay entre los candidatos, con cuántos quedan en cada una.
@@ -532,7 +863,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     const texto = normalizar(busqueda);
 
     return disponibles
-      .filter((persona) => area === null || persona.area === area)
+      .filter((persona) => areaFiltro === null || persona.area === areaFiltro)
       .filter((persona) => {
         if (texto === "") return true;
 
@@ -556,7 +887,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
         return donde.includes(texto);
       });
-  }, [busqueda, area, disponibles]);
+  }, [busqueda, areaFiltro, disponibles]);
 
   /** Los que «Asignar visibles» agregaría: los de la lista que además pueden salir. */
   const asignables = useMemo(
@@ -589,13 +920,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     const primero = asignables[0];
     if (!primero) return;
 
-    onAgregar(primero);
+    elegir(primero);
     filtrarPorBusqueda("");
   };
 
   /** Agrega de una vez lo que el filtro dejó a la vista. No duplica: salen de `visibles`. */
   const asignarVisibles = () => {
-    for (const persona of asignables) onAgregar(persona);
+    for (const persona of asignables) agregarConHorario(persona);
   };
 
   /**
@@ -650,10 +981,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
   /** Cupo real lleno (R4): «+ Agregar» se apaga con «Cupo completo». Sin cupo, nunca. */
   const cupoCompleto = cupo !== null && agregadas.length >= cupo;
-  /** «Completar con N de menor carga»: hasta cuatro elegibles, y no más que los cupos libres. */
-  const nCompletar = cuantosCompletar(asignables.length, agregadas.length, cupo);
+  /**
+   * «Completar con N de menor carga»: hasta cuatro elegibles, y no más que los cupos libres. Desde el
+   * 2026-10-31 salta a quien se cruza con el horario del operativo.
+   */
+  const completables = asignables.filter((persona) => !seCruza(persona));
+  const nCompletar = cuantosCompletar(completables.length, agregadas.length, cupo);
   const completar = () => {
-    for (const persona of asignables.slice(0, nCompletar)) onAgregar(persona);
+    for (const persona of completables.slice(0, nCompletar)) agregarConHorario(persona);
   };
   const motivoCompletar = cupoCompleto
     ? "Cupo completo"
@@ -673,10 +1008,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         {NOMBRE_AREA[persona.area]}
         {persona.cargo ? ` · ${persona.cargo}` : ""}
       </span>
-      {persona.nivelFatiga && (
+      {persona.nivelCarga && (
         <span className="mt-0.5 flex flex-wrap gap-1">
-          <EtiquetaCarga nivel={persona.nivelFatiga} />
-          {persona.sugerido && (
+          <EtiquetaCarga nivel={persona.nivelCarga} />
+          {persona.sugerido && !seCruza(persona) && (
             <span className="badge badge-primary badge-sm">Sugerido</span>
           )}
         </span>
@@ -701,13 +1036,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           Volver al operativo
         </Boton>
         <RepartoCarga
-          personas={candidatos}
+          personas={filasReparto}
           cuota={cuotaReparto}
           idsAgregados={idsAgregados}
           onAgregar={agregarDesdeReparto}
           onQuitar={onRetirar}
           modo={modoReparto}
         />
+        {modalCarga}
       </div>
     );
   }
@@ -734,7 +1070,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       onAccionLectura={cerrarReparto}
     >
       <RepartoCarga
-        personas={candidatos}
+        personas={filasReparto}
         cuota={cuotaReparto}
         idsAgregados={idsAgregados}
         onAgregar={agregarDesdeReparto}
@@ -788,9 +1124,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             ? "Cupo completo"
             : null
       }
-      onClick={() => onAgregar(persona)}
+      onClick={() => agregarUna(persona)}
     >
       + {verboAsignar}
+    </Boton>
+  );
+
+  /** «Reemplazar» (2026-10-28): con una persona elegida en el modo de un solo tipo. */
+  const botonReemplazar = (persona: PersonaElegible) => (
+    <Boton
+      variante="secundario"
+      tamano="sm"
+      icono="cambiarZona"
+      className="shrink-0"
+      deshabilitado={deshabilitado}
+      motivoDeshabilitado={!persona.elegible ? (persona.motivo ?? "No disponible") : null}
+      title={saliente ? `Cambia a ${saliente.nombre} por ${nombreDePersona(persona)}` : undefined}
+      onClick={() => elegir(persona)}
+    >
+      Reemplazar
     </Boton>
   );
 
@@ -800,6 +1152,37 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * hay cargo, no se escribe nada en su lugar. El no disponible lleva su motivo en ámbar, tal cual
    * lo redacta el servidor (PV-37).
    */
+  /**
+   * «Ocupado 08H00–16H30» (ámbar suave) o «Se cruza 18H00–22H00» (rojo), con el globito «Ese día ya
+   * está en:» —una línea por operativo y, al final, si choca o no con el horario—. Enfocable, para
+   * que el globito se abra con el teclado y al tocar en el móvil. El texto es la señal (regla 6).
+   * El icono de información al final y el cursor de clic dicen que abre el globito (2026-10-31).
+   */
+  const etiquetaDeOcupacion = (ocupacion: Ocupacion) => {
+    const texto = etiquetaOcupacion(ocupacion);
+    if (!texto) return null;
+    const globito = [
+      "Ese día ya está en:",
+      ...ocupacion.operativos.map(lineaOperativoDelDia),
+      cierreOcupacion(ocupacion, horarioValido),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return (
+      <Tooltip texto={globito}>
+        <span tabIndex={0} className="inline-flex cursor-pointer rounded-full">
+          <Insignia
+            variante={ocupacion.estado === "CRUCE" ? "error" : "avisoSuave"}
+            className="gap-1 whitespace-nowrap"
+          >
+            {texto}
+            <Iconos nombre="informacion" />
+          </Insignia>
+        </span>
+      </Tooltip>
+    );
+  };
+
   const tarjetaCandidato = (persona: PersonaElegible) => {
     const nombre = nombreDePersona(persona);
     const detalle = [
@@ -812,11 +1195,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       .filter(Boolean)
       .join(" · ");
 
+    const ocupacion = ocupacionDeCandidato(persona);
+    const cruza = ocupacion.estado === "CRUCE";
     return (
       <div
         key={persona.id}
-        className={`flex items-center justify-between gap-2 rounded-box border border-base-300 p-2 ${
-          persona.elegible ? "" : "bg-base-200"
+        data-ocupacion={ocupacion.estado}
+        /*
+          Con cruce, fondo blanco y borde rojo suave (2026-10-31): la señal es la etiqueta «Se cruza»,
+          no el fondo. «Ocupado» y libre, el borde de siempre.
+        */
+        className={`flex items-center justify-between gap-2 rounded-box border p-2 ${
+          !persona.elegible
+            ? "border-base-300 bg-base-200"
+            : cruza
+              ? "border-[color:color-mix(in_srgb,var(--app-msg-error-fg)_35%,transparent)] bg-base-100"
+              : "border-base-300"
         }`}
       >
         <div className="min-w-0 flex-1">
@@ -834,21 +1228,23 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               {detalle}
             </p>
           )}
-          {(persona.nivelFatiga || persona.sugerido) && (
+          {(persona.nivelCarga || persona.sugerido || ocupacion.estado !== "LIBRE") && (
             <span className="mt-1 flex flex-wrap items-center gap-1">
-              {persona.nivelFatiga && <EtiquetaCarga nivel={persona.nivelFatiga} />}
-              {persona.sugerido && (
+              {persona.nivelCarga && <EtiquetaCarga nivel={persona.nivelCarga} />}
+              {/* «Sugerido» nunca marca a quien se cruza con el horario (2026-10-31). */}
+              {persona.sugerido && !cruza && (
                 <span className="badge badge-primary badge-sm whitespace-nowrap">
                   Sugerido
                 </span>
               )}
+              {etiquetaDeOcupacion(ocupacion)}
             </span>
           )}
           {!persona.elegible && persona.motivo && (
             <p className="mt-0.5 text-xs text-warning">{persona.motivo}</p>
           )}
         </div>
-        {botonAgregar(persona)}
+        {saliente ? botonReemplazar(persona) : botonAgregar(persona)}
       </div>
     );
   };
@@ -878,11 +1274,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         ? "text-error"
         : "text-warning"
       : "text-success";
-    const turnoBase = turnoDePrimera(agregadas);
-    const textoHorarioBase =
-      turnoBase.horaInicio && turnoBase.horaFin
-        ? `Horario por defecto: ${comoHoraInstitucional(turnoBase.horaInicio)} a ${comoHoraInstitucional(turnoBase.horaFin)}`
-        : "Horario por defecto: el de la primera persona que agregue";
 
     return (
       <div className="flex flex-col gap-3">
@@ -893,33 +1284,174 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             className={`inline-flex items-center gap-1.5 text-sm font-semibold ${tonoContador}`}
           >
             <Iconos nombre={sinNadie ? "alerta" : "check"} />
-            {agregadas.length} de {totalEfectivos} efectivos
+            {tipoUnico
+              ? sinNadie
+                ? "Sin persona elegida"
+                : `${agregadas.length} ${agregadas.length === 1 ? "persona" : "personas"}`
+              : `${agregadas.length} de ${totalEfectivos} efectivos`}
             {sinNadie && faltaTrasIntento ? " · agregue al menos una persona" : ""}
           </span>
-          <span className="flex items-center gap-2">
-            {onCambiarHorario && (
-              <span
-                className="text-xs text-app-muted"
-                title="Se copia a cada persona que agregue; puede cambiarlo en cada una."
-              >
-                {textoHorarioBase}
-              </span>
-            )}
-            {botonRepartoPropioVisible}
-          </span>
+          <span className="flex items-center gap-2">{botonRepartoPropioVisible}</span>
         </div>
-        {guardadoInmediato && (
-          <p
-            role="status"
-            className="text-xs text-app-muted"
-          >
-            Se guarda al instante: no necesita pulsar «Guardar cambios».
-          </p>
-        )}
         {repartoAparte}
+        {modalCarga}
         {listaDeHoras}
 
+        {/*
+          HORARIO DEL OPERATIVO (2026-10-31): lo hereda quien se agrega y con él se ve quién está
+          libre. En el aporte viene del operativo y no se edita. No viaja al servidor (RN-66).
+        */}
+        {onCambiarHorario &&
+          (horarioFijo ? (
+            <p className="text-sm text-app-strong">
+              <span className="font-semibold">Horario del operativo:</span>{" "}
+              {horarioValido
+                ? `${comoHoraInstitucional(horarioValido.horaInicio)} a ${comoHoraInstitucional(horarioValido.horaFin)}`
+                : "sin horario"}
+            </p>
+          ) : (
+            <div
+              role="group"
+              aria-label="Horario del operativo"
+              className="flex flex-wrap items-center gap-2"
+              // Se pregunta al salir del grupo, no al pasar del inicio al fin.
+              onBlur={(evento) => {
+                if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+                confirmarHorario();
+              }}
+            >
+              <span className="text-sm font-semibold text-app-label">
+                Horario del operativo <span aria-hidden="true">*</span>
+              </span>
+              <input
+                type="text"
+                list={idHoras}
+                aria-label="Hora de inicio del operativo"
+                className="input input-bordered input-sm w-28"
+                placeholder="Inicio…"
+                value={horario.horaInicio}
+                disabled={deshabilitado}
+                onChange={(evento) =>
+                  setHorario((antes) => ({ ...antes, horaInicio: evento.target.value }))
+                }
+              />
+              <span aria-hidden="true" className="text-sm text-app-muted">
+                a
+              </span>
+              <input
+                type="text"
+                list={idHoras}
+                aria-label="Hora de fin del operativo"
+                className="input input-bordered input-sm w-28"
+                placeholder="Fin…"
+                value={horario.horaFin}
+                disabled={deshabilitado}
+                onChange={(evento) =>
+                  setHorario((antes) => ({ ...antes, horaFin: evento.target.value }))
+                }
+              />
+              <span className="text-xs text-app-muted">
+                Se copia a cada persona que agregue; puede cambiarlo en cada una.
+              </span>
+            </div>
+          ))}
+
+        {/* ¿Aplicar el nuevo horario a quienes tenían el anterior? */}
+        <MensajeModal
+          abierto={porAplicar !== null}
+          variante="advertencia"
+          titulo="¿Aplicar el nuevo horario?"
+          mensaje={
+            porAplicar
+              ? `¿Aplicar ${comoHoraInstitucional(porAplicar.nuevo.horaInicio)} a ${comoHoraInstitucional(porAplicar.nuevo.horaFin)} también a ${
+                  porAplicar.ids.length === 1
+                    ? "la persona que tenía"
+                    : `las ${porAplicar.ids.length} personas que tenían`
+                } ${comoHoraInstitucional(porAplicar.anterior.horaInicio)} a ${comoHoraInstitucional(porAplicar.anterior.horaFin)}?`
+              : ""
+          }
+          textoPrincipal="Aplicar"
+          textoSecundario="No"
+          onPrincipal={() => {
+            if (porAplicar) {
+              for (const id of porAplicar.ids) {
+                onCambiarHorario?.(id, porAplicar.nuevo.horaInicio, porAplicar.nuevo.horaFin);
+              }
+            }
+            setPorAplicar(null);
+          }}
+          onSecundario={() => setPorAplicar(null)}
+        />
+
+        {/* TIPO DE PERSONAL (2026-10-28): obligatorio y sin «Todas»; al editar queda fijo. */}
+        {tipoUnico && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-xs font-semibold text-app-label">
+              1 · Tipo de personal <span aria-hidden="true">*</span>
+            </legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {(tipoUnico.opciones.length > 0
+                ? tipoUnico.opciones
+                : areas.map(([codigo]) => ({ area: codigo, prefijo: null }))
+              ).map(({ area: codigo, prefijo }) => {
+                const [nombreTipo, unidad] = partesDeArea(codigo);
+                const marcado = tipo === codigo;
+                const tipoBloqueado = deshabilitado || tipoUnico.fijo !== null;
+                const cuantos = disponibles.filter(
+                  (persona) => persona.area === codigo && persona.elegible,
+                ).length;
+                const detalleTipo = [
+                  unidad,
+                  `${cuantos} ${cuantos === 1 ? "disponible" : "disponibles"}`,
+                  prefijo ? `identificador ${prefijo}-` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <label
+                    key={codigo}
+                    className={`flex items-start gap-2 rounded-box border p-3 ${
+                      marcado ? "border-primary bg-base-200" : "border-base-300"
+                    } ${tipoBloqueado ? "cursor-not-allowed" : "cursor-pointer"}`}
+                  >
+                    <input
+                      type="radio"
+                      name={idTipo}
+                      className="radio radio-primary radio-sm mt-0.5"
+                      checked={marcado}
+                      disabled={tipoBloqueado}
+                      onChange={() => elegirTipo(codigo)}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm font-semibold">{nombreTipo}</span>
+                      <span className="text-xs text-app-muted">{detalleTipo}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {tipoUnico.fijo !== null && (
+              <p className="text-xs text-app-muted">
+                El tipo lo fija la persona registrada: el identificador ya lleva su prefijo.
+              </p>
+            )}
+            <p className="mt-1 text-xs font-semibold text-app-label">
+              2 · Persona <span aria-hidden="true">*</span>
+            </p>
+          </fieldset>
+        )}
+
+        {ocultarLista && (
+          <p
+            role="status"
+            className="rounded-box border border-dashed border-base-300 bg-base-200 p-3 text-sm text-app-muted"
+          >
+            Elija el tipo de personal para ver los disponibles
+          </p>
+        )}
+
         {/* SELECCIONADOS. */}
+        {!ocultarLista && (
         <div className="flex flex-col gap-2 rounded-box border border-dashed border-base-300 bg-base-200 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-app-label">
@@ -939,7 +1471,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
           {sinNadie ? (
             <p className="text-sm text-app-muted">
-              Aún no agrega personal. Use «+ Agregar» o «Completar con los de menor carga».
+              {tipoUnico
+                ? "Aún no elige a nadie. Use «+ Agregar» en la persona de la lista."
+                : "Aún no agrega personal. Use «+ Agregar» o «Completar con los de menor carga»."}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -982,15 +1516,33 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     <div
                       className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2`}
                     >
-                      <span
-                        className="badge badge-primary min-w-0 max-w-full"
-                        title={
-                          persona.telefono
-                            ? `${persona.nombre} · ${persona.telefono}`
-                            : persona.nombre
-                        }
-                      >
-                        <span className="min-w-0 truncate">{persona.nombre}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="badge badge-primary min-w-0 max-w-full"
+                          title={
+                            persona.telefono
+                              ? `${persona.nombre} · ${persona.telefono}`
+                              : persona.nombre
+                          }
+                        >
+                          <span className="min-w-0 truncate">{persona.nombre}</span>
+                        </span>
+                        {idsNuevos?.has(persona.funcionarioId) && (
+                          <Insignia variante="info" className="shrink-0">
+                            {rotulosNuevos?.get(persona.funcionarioId) ?? "Nuevo"}
+                          </Insignia>
+                        )}
+                        {rotuloLectura && persona.editable === false && (
+                          <span className="shrink-0 text-xs text-app-muted">
+                            {rotuloLectura}
+                          </span>
+                        )}
+                        {detalleDePersona && (
+                          <span className="min-w-0 truncate text-xs text-app-muted">
+                            {detalleDePersona(persona)}
+                          </span>
+                        )}
+                        {accionDePersona && persona.editable !== false && accionDePersona(persona)}
                       </span>
 
                       <div className="flex min-w-0 items-center gap-2">
@@ -1089,6 +1641,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     {motivoHorario && (
                       <p className="text-xs text-error">{motivoHorario}</p>
                     )}
+                    {/* Se cruza con otro operativo de ese día, con SU horario (2026-10-31). */}
+                    {crucesElegidas.has(persona.funcionarioId) && (
+                      <p className="text-xs text-error">
+                        {avisoCruceSeleccionado(
+                          crucesElegidas.get(persona.funcionarioId) as Ocupacion,
+                        )}
+                      </p>
+                    )}
                     {nocturno && (
                       <p className="text-xs text-app-muted">
                         Termina al día siguiente (cruza la medianoche).
@@ -1102,6 +1662,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             </ul>
           )}
         </div>
+        )}
 
         {/* El rechazo que no es de una persona de la franja, y la confirmación, encima de la lista. */}
         {avisoRechazo && !rechazoEnPersona && (
@@ -1109,19 +1670,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         )}
         {confirmacion && <AvisoEnLinea variante="exito">{confirmacion}</AvisoEnLinea>}
 
-        {/* El buscador y «Completar con N de menor carga». */}
+        {/* El buscador y «Completar con N de menor carga» (este, no en el modo de un solo tipo). */}
+        {!ocultarLista && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             id="busquedaPersonal"
             type="search"
             aria-label="Buscar personal"
             className="input input-bordered w-full"
-            placeholder="Buscar por apellido, unidad o cargo…"
+            placeholder={
+              tipo && tipoUnico
+                ? `Buscar ${partesDeArea(tipo)[0].toLocaleLowerCase("es")} por apellido o cargo…`
+                : "Buscar por apellido, unidad o cargo…"
+            }
             value={busqueda}
             disabled={deshabilitado}
             onChange={(e) => filtrarPorBusqueda(e.target.value)}
             onKeyDown={alTeclear}
           />
+          {!tipoUnico && (
           <Boton
             variante="secundario"
             tamano="sm"
@@ -1133,10 +1700,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           >
             Completar con {nCompletar} de menor carga
           </Boton>
+          )}
         </div>
+        )}
 
         {/* PESTAÑAS DE UNIDAD solo si hay MÁS de una unidad; con una sola, filtrarían por nada. */}
-        {!cargando && areas.length > 1 && (
+        {!tipoUnico && !cargando && areas.length > 1 && (
           <div
             role="tablist"
             aria-label="Filtrar disponibles por unidad"
@@ -1171,13 +1740,44 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         )}
 
         {/* DISPONIBLES. */}
+        {!ocultarLista && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-app-muted">
-            <span className="font-semibold text-app-label">
-              Disponibles ({asignables.length})
-            </span>{" "}
-            · sugeridos primero, luego de menor a mayor carga
-          </p>
+          {tipoUnico && tipo ? (
+            <p className="text-xs text-app-muted">
+              <span className="font-semibold text-app-label">
+                {saliente ? "Otros disponibles" : "Disponibles"} ({asignables.length})
+              </span>{" "}
+              · {partesDeArea(tipo)[0]}
+              {saliente ? " · «Reemplazar» cambia a la persona elegida" : ""}
+            </p>
+          ) : (
+            <p className="text-xs text-app-muted">
+              <span className="font-semibold text-app-label">
+                Disponibles ({asignables.length})
+              </span>{" "}
+              {horarioValido
+                ? "· libres primero · luego ocupados sin cruce · al final los que se cruzan"
+                : "· sugeridos primero, luego de menor a mayor carga"}
+            </p>
+          )}
+          {/* Qué dice cada etiqueta, con las insignias reales (2026-10-31). */}
+          {horarioValido && asignables.length > 0 && (
+            <p
+              aria-label="Leyenda de ocupación"
+              className="flex flex-wrap items-center gap-1 text-xs text-app-muted"
+            >
+              <Insignia variante="avisoSuave">Ocupado</Insignia>
+              <span>= tiene otro operativo ese día ·</span>
+              <Insignia variante="error">Se cruza</Insignia>
+              <span>= choca con este horario</span>
+            </p>
+          )}
+          {/* Sin horario no se juzga el cruce: las tarjetas se ven igual (2026-10-31). */}
+          {!cargando && onCambiarHorario && !horarioValido && asignables.length > 0 && (
+            <p role="status" className="text-xs text-app-muted">
+              Ingrese el horario del operativo para ver quién está libre
+            </p>
+          )}
           {cargando && (
             <p className="text-sm text-app-muted">Consultando personal disponible…</p>
           )}
@@ -1206,9 +1806,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             />
           )}
         </div>
+        )}
 
         {/* NO DISPONIBLES, plegado al final. */}
-        {!cargando && noDisponibles.length > 0 && (
+        {!ocultarLista && !cargando && noDisponibles.length > 0 && (
           <div className="flex flex-col gap-2">
             <Boton
               variante="enlace"
@@ -1246,17 +1847,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           abierto={confirmandoQuitarTodos}
           variante="peligro"
           titulo={`¿Quitar a los ${retirables.length} asignados?`}
-          mensaje={
-            guardadoInmediato
-              ? "Se retiran todos del operativo. Este cambio se guarda al instante."
-              : "Se retiran todos del operativo. Puede volver a agregarlos antes de guardar."
-          }
+          mensaje="Se retiran todos del operativo. Puede volver a agregarlos antes de guardar."
           textoPrincipal="Quitar todos"
           onPrincipal={() => {
             quitarTodos();
             setConfirmandoQuitarTodos(false);
           }}
           onSecundario={() => setConfirmandoQuitarTodos(false)}
+        />
+
+        {/* Cambiar el tipo con alguien elegido (2026-10-28): se pregunta y se la quita. */}
+        <MensajeModal
+          abierto={tipoPorConfirmar !== null}
+          variante="advertencia"
+          titulo={tipoPorConfirmar ? `¿Cambiar a ${partesDeArea(tipoPorConfirmar)[0]}?` : ""}
+          mensaje={saliente ? `Se quitará a ${saliente.nombre}.` : ""}
+          textoPrincipal="Cambiar"
+          onPrincipal={confirmarCambioDeTipo}
+          onSecundario={() => setTipoPorConfirmar(null)}
         />
       </div>
     );
@@ -1335,6 +1943,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       </div>
 
       {repartoAparte}
+      {modalCarga}
 
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
@@ -1364,8 +1973,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               Va acompañado del nombre completo, no solo, para que el `title` se sostenga
               por sí mismo al leerlo.
             */
+            <span key={persona.funcionarioId} className="flex min-w-0 items-center gap-1">
             <span
-              key={persona.funcionarioId}
               /*
                 `min-w-0` deja que el distintivo se encoja por debajo de su contenido
                 cuando un nombre largo excede la fila; sin él, el distintivo se saldría
@@ -1399,6 +2008,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   {...propsRetirar(persona.funcionarioId)}
                 />
               )}
+            </span>
+            {idsNuevos?.has(persona.funcionarioId) && (
+              <Insignia variante="info" className="shrink-0">
+                {rotulosNuevos?.get(persona.funcionarioId) ?? "Nuevo"}
+              </Insignia>
+            )}
+            {rotuloLectura && persona.editable === false && (
+              <span className="shrink-0 text-xs text-app-muted">{rotuloLectura}</span>
+            )}
             </span>
           ))}
         </div>
@@ -1834,7 +2452,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   // El motivo también en `title`: en una lista larga es lo que se lee al
                   // pasar por encima, sin tener que buscar la línea correspondiente.
                   title={persona.motivo ?? undefined}
-                  onClick={() => onAgregar(persona)}
+                  onClick={() => agregarUna(persona)}
                   className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-base-200"
                 >
                   {detalleCandidato(persona)}
