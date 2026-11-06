@@ -183,10 +183,10 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
           Ningún vehículo tiene operativos asignados en esta jornada.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="table table-sm table-zebra w-full text-sm">
+        <div className="app-data-table-shell overflow-x-auto">
+          <table className="app-data-table table table-sm table-zebra w-full text-sm">
             <thead>
-              <tr className="text-xs uppercase tracking-wider">
+              <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
                 <th>Vehículo</th>
                 <th>Conductor</th>
                 <th>Último operativo</th>

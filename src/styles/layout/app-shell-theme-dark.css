@@ -1,4 +1,13 @@
 /* Dark Theme: Shell */
+
+/* La textura institucional es una imagen CLARA: a opacidad plena volvía gris el fondo oscuro y el
+   título blanco de la página casi no se leía (2026-11-06, al volver el modo oscuro). En oscuro va
+   tenue, «monotono con transparencia» como pide el manual de marca. Ejecución no lo trae porque
+   tiene el modo oscuro apagado. */
+[data-theme="dark"] .bg-system::before {
+  opacity: 0.06;
+}
+
 [data-theme="dark"] .app-shell-surface {
   background: linear-gradient(
     180deg,

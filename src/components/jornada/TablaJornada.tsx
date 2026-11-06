@@ -206,16 +206,16 @@ const TablaJornada: FC<TablaJornadaProps> = ({
      */
     <ConAcciones.Provider value={conAcciones}>
     <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       {/*
         SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
         VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
         operativos seguidos podían salir del mismo gris—. La banda se pinta POR OPERATIVO en
         `Fila` (2026-09-14, mismo cambio que `TablaMatriz`): gris y blanco alternos por operativo.
       */}
-      <table className="table table-sm">
+      <table className="app-data-table table table-sm">
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             {columnas.map((titulo) => (
               <th
                 key={titulo}

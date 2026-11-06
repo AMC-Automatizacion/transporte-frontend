@@ -299,16 +299,16 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
     <VerOperativo.Provider value={onVerOperativo}>
     <Destacado.Provider value={destacadoId}>
     <TotalesPorRegistro.Provider value={totalesPorRegistro}>
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       {/*
         SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
         ocupar varios `<tr>`, así que el bloque salía a dos tonos. La banda se pinta POR OPERATIVO
         —o por GRUPO— en `FilasDelOperativo`/`GrupoForm8Operativos` (2026-09-14, igual que la matriz
         y la jornada): un solo tono por operativo, gris y blanco alternos.
       */}
-      <table className="table table-sm">
+      <table className="app-data-table table table-sm">
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             {columnas.map((columna) => (
               <th
                 key={columna}

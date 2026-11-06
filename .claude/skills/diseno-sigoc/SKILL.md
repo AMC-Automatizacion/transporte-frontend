@@ -40,7 +40,9 @@ sin librerías nuevas.
 
 ## Tipografía
 
-- **Montserrat** es la fuente oficial para digital.
+- **Montserrat** es la fuente oficial para digital. **No está cargada** en Transporte ni en
+  Ejecución: hoy se ve la fuente del sistema. Incorporarla es una decisión aparte (archivos locales y
+  CSP), no algo que se suponga.
 - **Preferir MAYÚSCULAS** en títulos y etiquetas.
 - Párrafos largos en minúsculas, peso Medium o Regular.
 

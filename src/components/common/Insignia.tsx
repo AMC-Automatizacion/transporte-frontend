@@ -49,14 +49,19 @@ export type VarianteInsignia =
   | "suave"
   | "info";
 
+/*
+  Tonos corporativos de Ejecución (2026-11-06): éxito, aviso, error e info toman relleno, borde y
+  texto de los tokens `--app-insignia-*` por medio de `ui/tipografia.plugin.js`. Éxito dejó el
+  contorno (`badge-outline`) e info sus colores sueltos: las cuatro familias se pintan igual.
+*/
 const CLASE_VARIANTE: Record<VarianteInsignia, string> = {
-  exito: "badge-success badge-outline",
+  exito: "badge-success",
   neutro: "badge-ghost",
   aviso: "badge-warning",
   avisoSuave: "badge-soft badge-warning border-warning/40",
   error: "badge-error",
   suave: "app-insignia-suave",
-  info: "border-transparent bg-[var(--app-msg-info-bg)] text-[var(--app-msg-info-fg)]",
+  info: "badge-info",
 };
 
 type InsigniaProps = {

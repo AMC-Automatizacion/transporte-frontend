@@ -146,9 +146,9 @@ const PanelParametros: FC<PanelParametrosProps> = ({
             abierto={forzado || abiertos.has(grupo.id)}
             onAlternar={() => alternar(grupo.id)}
           >
-            <table className="table table-sm w-full text-sm">
+            <table className="app-data-table table table-sm w-full text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wider text-app-label">
+                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
                   <th scope="col">Parámetro</th>
                   <th scope="col">Valor</th>
                   <th scope="col">Estado</th>

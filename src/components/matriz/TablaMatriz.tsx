@@ -167,7 +167,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
    * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
    */
   <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
-  <div className="overflow-x-auto">
+  <div className="app-data-table-shell overflow-x-auto">
     {/*
       SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
       VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
@@ -175,9 +175,9 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
       `Fila` (2026-09-14, a petición del negocio): gris y blanco alternos por operativo, para
       que cada uno se lea como un bloque distinto. Ver la banda en `Seccion`/`Fila`.
     */}
-    <table className="table table-sm">
+    <table className="app-data-table table table-sm">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-app-label">
+        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
           {COLUMNAS.map((titulo) => (
             <th
               key={titulo}

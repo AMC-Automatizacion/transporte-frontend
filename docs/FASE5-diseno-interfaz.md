@@ -59,6 +59,30 @@ Extraídas de las páginas existentes del proyecto. Son las que se reutilizan ta
 > sombra propia que añadía `refinamiento.css`—, como los de instruccion; se conserva el contorno
 > del secundario y el realce del ghost para no perder contraste. Todo del mismo sistema AMC.
 >
+> **ASPECTO CORPORATIVO DE EJECUCIÓN, SEGUNDA PASADA (2026-11-06, decisión del negocio; ver CLAUDE.md §6).**
+> Se suman al inventario, tal como los usa `ejecucion-frontend`:
+> - **Tabla de datos:** `app-data-table` en la `<table>`, `app-data-table-shell` en su contenedor con
+>   desplazamiento y `app-data-table-header-row text-xs uppercase tracking-[0.16em]` en la fila de títulos
+>   (en las 20 tablas de datos; las grillas sin equivalente —calendario del taller, cobertura por turnos,
+>   matriz de traslados y ausencias del cajón— conservan su estructura y solo toman la fila de títulos).
+>   La franja, el borde y el radio del contenedor los pone `ui/panels-theme.css`; el aire de la fila de
+>   títulos, `ui/tables.css`. Celda a 13 px en las densas y a 14 px en las de 6 columnas o menos (plugin,
+>   por `:has()`, sin marcado).
+> - **Título del panel:** `app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95`.
+> - **Paginación:** activa `primario`, el resto `fantasma`; ‹ Anterior y Siguiente › `fantasma` +
+>   `bg-primary/10 text-primary` (el `btn-soft btn-primary` de Ejecución).
+> - **Cabecera del cajón:** `app-cajon-barra bg-linear-135 from-secondary from-30% to-primary`.
+> - **Advertencia en línea:** `border-warning bg-warning text-warning-content` (lo arma `AvisoEnLinea`).
+> - **Aviso breve:** `rounded-2xl` y la sombra `--app-shell-dropdown-shadow` en `.app-toast`.
+> - **Botones sobre azul:** `app-boton-barra-primario` blanco con texto secondary; `app-boton-barra-secundario`
+>   sin relleno, texto blanco y borde blanco al 45 %.
+> - **Insignias:** tokens `--app-insignia-{exito,aviso,error,info}-{bg,borde,fg}`; la variante `exito` de
+>   `Insignia` deja `badge-outline` y la `info` pasa a `badge-info`.
+> - **Pestaña activa sobre la cabecera:** texto y contador en secondary (#20347d).
+>
+> Las menciones de `refinamiento.css` y `avisos-y-distintivos.css` de esta página son históricas: esas
+> hojas ya no existen, y la fuente es la del sistema (no se carga Montserrat).
+>
 > **Alineado con la interfaz corporativa de `ejecucion-frontend` el 2026-11-06.** Paneles, barra
 > lateral y paneles de alertas y perfil en `rounded-3xl`; desplegables, menús flotantes y
 > `TarjetaIndicador` en `rounded-2xl`; cabecera azul del panel #20347d; antetítulo de 14 px con

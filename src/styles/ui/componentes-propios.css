@@ -96,15 +96,24 @@
   color: var(--app-cajon-barra);
 }
 
-/* Secundario sobre azul: fondo blanco, texto azul (también en oscuro). */
+/* Secundario sobre azul (2026-11-06, aspecto corporativo): sin relleno, texto blanco y borde blanco
+   translúcido; al pasar, blanco al 14 %. Así no compite con el primario, que es el blanco lleno. */
 .btn.app-boton-barra-secundario {
-  --btn-color: var(--app-cajon-texto);
-  --btn-fg: var(--app-cajon-barra);
-  --btn-border: var(--app-cajon-texto);
+  --btn-color: transparent;
+  --btn-bg: transparent;
+  --btn-fg: var(--app-cajon-texto);
+  --btn-border: color-mix(in srgb, var(--app-cajon-texto) 45%, transparent);
+  --btn-shadow: none;
+}
+.btn.app-boton-barra-secundario:hover {
+  --btn-bg: color-mix(in srgb, var(--app-cajon-texto) 14%, transparent);
 }
 
-/* Primario sobre azul: con borde blanco para no leerse azul sobre azul. */
+/* Primario sobre azul (2026-11-06, aspecto corporativo): blanco lleno con texto secondary
+   (11,4:1). Es la acción más visible de la barra. */
 .btn.app-boton-barra-primario {
+  --btn-color: var(--app-cajon-texto);
+  --btn-fg: var(--color-secondary);
   --btn-border: var(--app-cajon-texto);
 }
 
@@ -151,6 +160,11 @@
 
 .app-mensaje-fondo {
   animation: app-modal-entrar-fondo 150ms ease-out;
+}
+
+/* Aviso breve con la sombra corporativa de lo que flota (2026-11-06, como el modal). */
+.app-toast {
+  box-shadow: var(--app-shell-dropdown-shadow);
 }
 
 .app-mensaje-caja {
@@ -340,7 +354,7 @@ button.app-nota-compartida:focus-visible {
    PESTAÑAS SOBRE LA CABECERA AZUL (2026-10-24, «Ventanas y parámetros»).
    `Pestanas` con `sobreBarra`. Sobre #20347d (claro) o la superficie fuerte (oscuro):
      · inactiva: blanco al 75 % (≈ 8:1), blanco al pasar el ratón;
-     · activa: fondo blanco sombreado, texto #1E2E78 en negrita (≈ 12:1), como la pestaña
+     · activa: fondo blanco sombreado, texto secondary #20347d en negrita (≈ 11:1; antes #1E2E78, 2026-11-06), como la pestaña
        sombreada de Flota; su contador, azul sólido con texto blanco;
      · foco: anillo blanco.
    ───────────────────────────────────────────────────────────────────────────── */
@@ -359,8 +373,8 @@ button.app-nota-compartida:focus-visible {
 
 .tabs .tab.app-pestana-barra-activa,
 .tabs .tab.app-pestana-barra-activa:hover {
-  --tab-color: #1e2e78;
-  color: #1e2e78;
+  --tab-color: var(--color-secondary);
+  color: var(--color-secondary);
   background: #ffffff;
   font-weight: 700;
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
@@ -381,7 +395,7 @@ button.app-nota-compartida:focus-visible {
 }
 
 .tab.app-pestana-barra-activa .badge.app-pestana-barra-cuenta {
-  --badge-bg: #1e2e78;
-  background: #1e2e78;
+  --badge-bg: var(--color-secondary);
+  background: var(--color-secondary);
   color: #ffffff;
 }

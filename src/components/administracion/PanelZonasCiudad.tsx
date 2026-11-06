@@ -54,10 +54,10 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
   onReactivar,
   onEliminar,
 }) => (
-  <div className="overflow-x-auto">
-    <table className="table table-sm table-zebra">
+  <div className="app-data-table-shell overflow-x-auto">
+    <table className="app-data-table table table-sm table-zebra">
       <thead>
-        <tr className="text-xs uppercase tracking-wider text-app-label">
+        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
           <th scope="col">Zona</th>
           <th scope="col">Sector</th>
           <th scope="col">Uso</th>

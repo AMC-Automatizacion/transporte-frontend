@@ -161,9 +161,10 @@ define el frontend.
 
 ## Typography
 
-**Display/Body Font:** Montserrat (con pila de sistema como respaldo) — la tipografía
-oficial del manual, servida **localmente** (`public/fuentes/`): la aplicación corre en
-intranet y con CDN la marca desaparecería.
+**Display/Body Font:** la del sistema. Montserrat es la tipografía oficial del manual, pero
+**no se carga** (no hay archivos de fuente ni `@font-face`), igual que en `ejecucion-frontend`,
+que es la referencia visual desde el 2026-11-06. Lo que sigue sobre Montserrat describe la
+intención del manual, no lo que pinta hoy el navegador.
 
 **Dato Font:** monoespaciada del sistema — cédulas, placas, identificadores, cuenta atrás.
 

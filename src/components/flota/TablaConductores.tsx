@@ -92,13 +92,13 @@ const TablaConductores: FC<TablaConductoresProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       <table
-        className="table table-sm table-zebra w-full text-sm"
+        className="app-data-table table table-sm table-zebra w-full text-sm"
         aria-label="Conductores"
       >
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             <th scope="col">Conductor</th>
             <th scope="col">Identificación</th>
             <th scope="col">Teléfono</th>

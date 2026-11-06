@@ -64,7 +64,7 @@ const TarjetaToast: FC<{ entrada: EntradaToast }> = ({ entrada }) => {
       onBlur={(evento) => {
         if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setPausado(false);
       }}
-      className={`app-toast pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-l-4 border-base-300 bg-base-100 p-3 ${clases.bordeIzquierdo}`}
+      className={`app-toast pointer-events-auto flex w-full items-start gap-3 rounded-2xl border border-l-4 border-base-300 bg-base-100 p-3 ${clases.bordeIzquierdo}`}
     >
       <span
         className={`flex size-7 shrink-0 items-center justify-center rounded-full ${clases.fondo} ${clases.color}`}

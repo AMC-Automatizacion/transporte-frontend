@@ -62,13 +62,13 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="app-data-table-shell overflow-x-auto">
       <table
-        className="table table-sm table-zebra w-full text-sm"
+        className="app-data-table table table-sm table-zebra w-full text-sm"
         aria-label="Garajes autorizados"
       >
         <thead>
-          <tr className="text-xs uppercase tracking-wider text-app-label">
+          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             <th scope="col">Garaje</th>
             <th scope="col">Zonal</th>
             <th scope="col">Vehículos que lo usan</th>
