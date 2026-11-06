@@ -363,6 +363,15 @@ export const routes: RouteObject[] = [
         path: "administracion/mantenimiento",
         element: <Navigate to="/home/administracion/flota?tab=vehiculos&vista=calendario" replace />,
       },
+      /*
+       * «Zonas de la ciudad» es la primera pestaña de Catálogos del cuadro desde el 2026-11-05: los
+       * enlaces viejos abren allí. La protección la pone la ruta de destino (`catalogos:administrar`,
+       * el mismo permiso que tenía la pantalla).
+       */
+      {
+        path: "administracion/zonas-ciudad",
+        element: <Navigate to="/home/administracion/catalogos-cuadro?tab=zonas" replace />,
+      },
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
       { path: "*", element: <Navigate to="/home" replace /> },

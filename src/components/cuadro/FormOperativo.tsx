@@ -124,6 +124,7 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
   VALORES_INICIALES,
+  horarioDeLaCaptura,
   type ValoresOperativo,
 } from "../../utils/valoresOperativo.util.ts";
 import {
@@ -136,6 +137,11 @@ import SelectorPersonal, {
   type PersonaAgregada,
 } from "./SelectorPersonal.tsx";
 import SelectorZonalPunto from "./SelectorZonalPunto.tsx";
+import {
+  conFaltaDeComposicion,
+  personalPorArea,
+} from "../../utils/personalPorArea.util.ts";
+import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
@@ -216,6 +222,8 @@ export type EstadoEnvio = {
   intentado: boolean;
   /** Cuántas personas elegidas se cruzan con otro operativo del día (2026-10-31): apaga Guardar. */
   cruces: number;
+  /** Las áreas que le faltan a la patrulla (2026-11-04): el pie las nombra en ámbar, sin apagar. */
+  faltaComposicion: AreaPersonal[];
 };
 
 /**
@@ -225,11 +233,13 @@ export type EstadoEnvio = {
 const ReporteroDeEstado: FC<{
   faltantes: string[];
   cruces: number;
+  faltaComposicion: AreaPersonal[];
   onEstadoEnvio: (estado: EstadoEnvio) => void;
-}> = ({ faltantes, cruces, onEstadoEnvio }) => {
+}> = ({ faltantes, cruces, faltaComposicion, onEstadoEnvio }) => {
   const { values, dirty, submitCount } = useFormikContext<ValoresOperativo>();
   const intentado = submitCount > 0;
   const clave = faltantes.join("|");
+  const claveComposicion = faltaComposicion.join("|");
   // Como texto, para que el efecto no se dispare con cada arreglo nuevo de las mismas zonales.
   const zonales = values.zonalesIds.join(",");
 
@@ -240,8 +250,10 @@ const ReporteroDeEstado: FC<{
       zonalesIds: zonales === "" ? [] : zonales.split(",").map(Number),
       intentado,
       cruces,
+      faltaComposicion:
+        claveComposicion === "" ? [] : (claveComposicion.split("|") as AreaPersonal[]),
     });
-  }, [clave, dirty, zonales, intentado, cruces, onEstadoEnvio]);
+  }, [clave, dirty, zonales, intentado, cruces, claveComposicion, onEstadoEnvio]);
 
   return null;
 };
@@ -326,10 +338,13 @@ const PieDelAlta: FC<{
   textoListo?: string;
   /** «Revise los horarios · N personas se cruzan…» (2026-10-31): manda sobre el resto y apaga. */
   motivoCruce: string | null;
+  /** Las áreas que le faltan a la patrulla (2026-11-04): ámbar y sin apagar «Registrar». */
+  faltaComposicion: AreaPersonal[];
 }> = ({
   variante,
   textoListo,
   motivoCruce,
+  faltaComposicion,
   faltantes,
   efectivos,
   hayDatos,
@@ -353,14 +368,17 @@ const PieDelAlta: FC<{
         nombrarFaltantes: true,
         textoListo,
       })
-    : estadoPieAlta({
-        faltantes,
-        intentado: submitCount > 0,
-        efectivos,
-        tipoTransporte: values.tipoTransporte,
-        compartirCon:
-          values.eleccionCompartir === "COMPARTIR" ? values.compartirConIdentificador : null,
-      });
+    : conFaltaDeComposicion(
+        estadoPieAlta({
+          faltantes,
+          intentado: submitCount > 0,
+          efectivos,
+          tipoTransporte: values.tipoTransporte,
+          compartirCon:
+            values.eleccionCompartir === "COMPARTIR" ? values.compartirConIdentificador : null,
+        }),
+        faltaComposicion,
+      );
 
   return (
     <>
@@ -523,9 +541,15 @@ type FormOperativoProps = {
   personalBloqueado?: boolean;
   /**
    * El horario del operativo, FIJO (el aporte, 2026-10-31): quien se agrega lo hereda y no se edita.
-   * Sin él, en el alta arranca con la primera persona y al editar con el más común del personal.
+   * Sin él, en el alta es el de la captura (`values.horarioOperativo`, vacío si no hay) y al editar
+   * arranca con el más común del personal.
    */
   horarioFijo?: HorarioDelOperativo | null;
+  /**
+   * De quién es la captura del alta: «<código>·<fecha>» (2026-11-04). Al cambiar, el selector de
+   * personal vuelve a su primera pestaña y suelta la búsqueda; el horario ya viaja con los valores.
+   */
+  idCaptura?: string;
   /** Al asignar una persona, propone su zonal (2026-09-24). Solo el alta. */
   proponerZonalDePersona?: boolean;
   /**
@@ -601,6 +625,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
   tramitePorLote = false,
   personalBloqueado = false,
   horarioFijo = null,
+  idCaptura,
   proponerZonalDePersona = false,
   idForm,
   onEstadoEnvio,
@@ -643,12 +668,20 @@ const FormOperativo: FC<FormOperativoProps> = ({
   const [verReparto, setVerReparto] = useState(false);
 
   /*
-    HORARIO DEL OPERATIVO Y CRUCES (2026-10-31). El horario con que arranca se fija al montar: el del
-    aporte o, al editar, el más común del personal. El selector avisa cuántas personas elegidas se
+    HORARIO DEL OPERATIVO Y CRUCES (2026-10-31; controlado desde el 2026-11-04). En el ALTA es parte
+    de la captura (`values.horarioOperativo`): se aparta y se carga con el formulario y la fecha, y
+    viaja en el borrador. En los CAJONES no se persiste: nace con cada apertura —el del aporte, fijo,
+    o al editar el más común del personal— y vive aquí, fuera de Formik, para que cambiarlo no cuente
+    como «Cambios sin guardar» (no viaja al servidor). El selector avisa cuántas personas elegidas se
     cruzan con otro operativo del día; mientras haya alguna, el pie lo dice y no se guarda.
   */
-  const [horarioInicial] = useState<HorarioDelOperativo | null>(() =>
-    horarioFijo ?? (modo === "edicion" ? horarioMasComun(personalAgregado) : null),
+  const [horarioDelCajon, setHorarioDelCajon] = useState<HorarioDelOperativo>(
+    () =>
+      horarioFijo ??
+      (modo === "edicion" ? horarioMasComun(personalAgregado) : null) ?? {
+        horaInicio: "",
+        horaFin: "",
+      },
   );
   const [cruces, setCruces] = useState(0);
   const motivoCruce = motivoCruces(cruces);
@@ -670,6 +703,12 @@ const FormOperativo: FC<FormOperativoProps> = ({
           fijo: tipoFijo,
         }
       : undefined;
+  /*
+    PERSONAL POR ÁREA (2026-11-04): con Inspector General y Técnico en las áreas del catálogo, una
+    pestaña por área y sin «Todas»; en la patrulla, el área que falta. Lo decide el catálogo, no el
+    número. El modo de un solo tipo (el 8) devuelve `null` y sigue con sus tarjetas.
+  */
+  const porArea = personalPorArea(catalogos, candidatos, personalAgregado);
   /** «IG para Inspector General e IT para Inspector Técnico», del catálogo. */
   const prefijosDelTipo = (catalogos?.prefijosPorArea ?? [])
     .map((fila) => `${fila.prefijo} para ${NOMBRE_AREA[fila.area].split(" - ")[0]}`)
@@ -836,6 +875,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 onAgregar={agregarConZonal}
                 onRetirar={onRetirarPersona}
                 tipoUnico={tipoUnicoDePersonal}
+                porArea={porArea}
                 onReemplazar={
                   porZonas && onReemplazarPersona && modo === "alta"
                     ? (salienteId, entrante) => {
@@ -866,7 +906,13 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 listaCompacta
                 // El horario de cada persona, con sus dos campos a la vista (regla 14, RN-66).
                 horarioInline
-                horarioInicial={horarioInicial}
+                horarioOperativo={modo === "alta" ? horarioDeLaCaptura(values) : horarioDelCajon}
+                onCambiarHorarioOperativo={
+                  modo === "alta"
+                    ? (horario) => void setFieldValue("horarioOperativo", horario)
+                    : setHorarioDelCajon
+                }
+                idCaptura={idCaptura}
                 horarioFijo={horarioFijo !== null}
                 onCrucesCambian={setCruces}
                 conGuardarCambios={modo === "edicion"}
@@ -1228,6 +1274,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 onLimpiar={onLimpiar}
                 onCancelar={onCancelar}
                 motivoCruce={motivoCruce}
+                faltaComposicion={porArea?.faltan ?? []}
                 textoListo={
                   porZonas
                     ? textoListoPorZonas(nombreTipoTransporte(values.tipoTransporte), zonas)
@@ -1241,6 +1288,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
               <ReporteroDeEstado
                 faltantes={faltantes}
                 cruces={cruces}
+                faltaComposicion={porArea?.faltan ?? []}
                 onEstadoEnvio={onEstadoEnvio}
               />
             )}

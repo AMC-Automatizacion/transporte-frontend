@@ -26,7 +26,6 @@ import type {
   CrearInstitucion,
   CrearPunto,
   CrearTipoControl,
-  CrearZonal,
   EstadoVentana,
   Formulario,
   Institucion,
@@ -160,11 +159,12 @@ const zonasDisponibles = async (codigo: string): Promise<Zonal[]> => {
 };
 
 /**
- * Alta de una zonal del formulario: la zona de la ciudad y el nombre. La reactivación es un
+ * Agrega zonas de la ciudad al formulario, varias en una sola vez (2026-11-05). La zonal toma el
+ * nombre de «Zonas de la ciudad». Todas o ninguna: una ya agregada es 409. La reactivación es un
  * `PUT` con `activo: true`, como en los demás catálogos.
  */
-const crearZonal = async (codigo: string, zonal: CrearZonal): Promise<ZonalAdmin> => {
-  const { data } = await httpClient.post<ZonalAdmin>(rutaAdmin(codigo, "zonales"), zonal);
+const agregarZonales = async (codigo: string, zonaIds: number[]): Promise<ZonalAdmin[]> => {
+  const { data } = await httpClient.post<ZonalAdmin[]>(rutaAdmin(codigo, "zonales"), { zonaIds });
   return data;
 };
 
@@ -329,7 +329,7 @@ export const CatalogoCuadroService = {
   listarZonalesAdmin,
   zonasDisponibles,
   obtenerMiVentana,
-  crearZonal,
+  agregarZonales,
   actualizarZonal,
   desactivarZonal,
   crearPunto,

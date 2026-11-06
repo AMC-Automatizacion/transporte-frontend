@@ -70,6 +70,7 @@ import type { AvisoTexto } from "../../utils/errorApi.util.ts";
 import { cambiaronZonales } from "../../utils/edicionOperativo.util.ts";
 import { motivoCruces } from "../../utils/personal.util.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
+import { conFaltaDeComposicion } from "../../utils/personalPorArea.util.ts";
 import {
   estadoPieDelBorrador,
   motivoGuardarBorrador,
@@ -270,7 +271,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
     con personal cambiado, el resumen del borrador. «Falta: personal» solo si el borrador quedó vacío:
     el formulario cuenta el personal del borrador, no un personal propio vacío.
   */
-  const estadoPie: EstadoPie = motivoCruce
+  const estadoPieBase: EstadoPie = motivoCruce
     ? { tono: "error", texto: motivoCruce }
     : borrador
     ? estadoPieDelBorrador(borrador.resumen, borrador.horariosInvalidos)
@@ -286,6 +287,12 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
             }`,
           }
         : estadoPieComun;
+  // La patrulla con un área sin nadie (2026-11-04): «Falta: Inspector Técnico» en ámbar, sin apagar.
+  const estadoPie = conFaltaDeComposicion(
+    estadoPieBase,
+    estado?.faltaComposicion ?? [],
+    props.modo === "adicional" ? "registrar" : "guardar",
+  );
 
   // La patrulla se nombra por sus códigos, no por su `grupoRegistro` (2026-10-29).
   const identificadores =

@@ -17,7 +17,7 @@
  * desactivados (ajustes del 2026-10-13). Qué zonales llegan aquí —todas o solo las que tienen
  * puntos— lo decide el interruptor de la página.
  *
- * ACORDEÓN DE BOTONES, NO `<details>`. La cabecera lleva acciones (+ Punto, Editar, ⋮) y un botón
+ * ACORDEÓN DE BOTONES, NO `<details>`. La cabecera lleva acciones (+ Punto, Desactivar…) y un botón
  * dentro de `<summary>` también abre y cierra. Por eso el disparador es un botón con
  * `aria-expanded` que gobierna una región, y las acciones van al lado, no dentro. QUÉ ZONALES
  * ESTÁN ABIERTAS lo guarda la página (para «Expandir/Contraer todo», la búsqueda que abre y para
@@ -28,7 +28,7 @@
  * apaga con `aria-disabled` y no con `disabled`, para que el `title` con el motivo se vea al pasar
  * el cursor y el lector de pantalla lo anuncie (regla 6).
  *
- * TODAS LAS ZONALES SE ADMINISTRAN IGUAL, DMQ INCLUIDO (2026-10-13): «Editar», «+ Punto» y ⋮
+ * TODAS LAS ZONALES SE ADMINISTRAN IGUAL, DMQ INCLUIDO (2026-10-13): «+ Punto» y ⋮
  * (Desactivar/Activar, Eliminar), con `AccionesFila` (estándar de botones, 2026-10-15). Los
  * puntos: [✎ Editar] [⊘ Desactivar | ↺ Activar] [⋮ 🗑 Eliminar]. La regla «tiene puntos o ya se usó» solo APAGA «Eliminar», con el
  * motivo del servidor; no oculta nada. Sin candados ni marcas de «zonal del sistema».
@@ -37,9 +37,13 @@
  * que la tabla de puntos ya no lleva la columna «Formularios».
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * ACCIONES CON TEXTO Y SIN «⋮» (2026-10-24): la zonal lleva [✎ Editar] [+ Punto] [⊘ Desactivar |
- * ↺ Reactivar] [🗑 Eliminar], todo visible; «Eliminar» apagado con el motivo del servidor. La
- * acción propia se rotula «Punto» (el icono ya es el «+»; antes se leía «+ + Punto»).
+ * ACCIONES CON TEXTO Y SIN «⋮» (2026-10-24): la zonal lleva [+ Punto] [⊘ Desactivar | ↺ Reactivar]
+ * [🗑 Eliminar], todo visible; «Eliminar» apagado con el motivo del servidor. La acción propia se
+ * rotula «Punto» (el icono ya es el «+»; antes se leía «+ + Punto»).
+ *
+ * EL NOMBRE ES EL DEL MAESTRO (2026-11-05): la cabecera muestra el nombre y el sector de la zona
+ * en «Zonas de la ciudad». La zonal ya no se edita aquí: el nombre se cambia en esa pantalla y se
+ * ve en todos los formularios; en este, solo se activa o desactiva.
  * Se retiró el distintivo «X de N puntos activos» (era solo una cuenta); los avisos siguen. Los
  * estados, con `EtiquetaEstado`, y la tabla de puntos con la cabecera de las demás.
  */
@@ -61,6 +65,7 @@ import {
   resumenZonal,
   type FiltroEstado,
 } from "../../utils/catalogos.util.ts";
+import { nombreSector } from "../../utils/zonaCiudad.util.ts";
 
 /** Id del grupo de puntos cuya zonal no está en el catálogo (no debería ocurrir; se muestra). */
 const SIN_ZONAL = -1;
@@ -78,7 +83,6 @@ type AcordeonZonalesProps = {
   resaltado: Resaltado;
   procesando: boolean;
   onAgregarPunto: (zonalId: number) => void;
-  onEditarZonal: (zonal: ZonalAdmin) => void;
   onDesactivarZonal: (zonal: ZonalAdmin) => void;
   onActivarZonal: (zonal: ZonalAdmin) => void;
   onEliminarZonal: (zonal: ZonalAdmin) => void;
@@ -108,7 +112,6 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
   resaltado,
   procesando,
   onAgregarPunto,
-  onEditarZonal,
   onDesactivarZonal,
   onActivarZonal,
   onEliminarZonal,
@@ -209,6 +212,11 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                 >
                   {grupo.nombre}
                 </span>
+                {zonal !== null && (
+                  <span className="text-app-muted shrink-0 text-sm font-normal">
+                    · {nombreSector(zonal.sector)}
+                  </span>
+                )}
               </button>
               {desactivada && <EtiquetaEstado tono="inactivo">Inactiva</EtiquetaEstado>}
               {resumen.sinPuntos && zonal !== null && (
@@ -227,7 +235,6 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                   <AccionesFila
                     nombre={zonal.nombre}
                     procesando={procesando}
-                    editar={{ onClick: () => onEditarZonal(zonal) }}
                     propia={{
                       // El icono ya es el «+»: se lee «+ Punto».
                       texto: "Punto",

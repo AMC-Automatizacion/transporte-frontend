@@ -80,6 +80,7 @@ const propiedades = {
   onEditar: vi.fn(),
   onDarDeBaja: vi.fn(),
   onReactivar: vi.fn(),
+  onEliminar: vi.fn(),
   puedeAdministrar: true,
   mensajeVacio: "Sin registros",
 };
@@ -260,7 +261,7 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
  * pinta apagado. Es presentación: quien decide es el servidor.
  */
 describe("la tabla del maestro distingue quién administra", () => {
-  it("quien administra ve [✎ Editar] [📅 Ausencias] [⊘ Desactivar], en ese orden y sin «⋮»", async () => {
+  it("quien administra ve [✎ Editar] [📅 Ausencias] [⊘ Desactivar] [🗑 Eliminar], en ese orden y sin «⋮»", async () => {
     const editar = vi.fn();
     const ausencias = vi.fn();
     render(
@@ -279,6 +280,8 @@ describe("la tabla del maestro distingue quién administra", () => {
       "Editar YUNDA JESSICA",
       "Ausencias de YUNDA JESSICA",
       "Desactivar YUNDA JESSICA",
+      // Al final, en peligro (2026-11-06).
+      "Eliminar YUNDA JESSICA",
     ]);
     botones.forEach((boton) => expect(boton.textContent).toBe(""));
     expect(botones[0].className).toContain("app-accion-secundaria");
@@ -303,9 +306,69 @@ describe("la tabla del maestro distingue quién administra", () => {
     );
     expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Desactivar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Eliminar/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Ausencias de/ })).not.toHaveAttribute(
       "aria-disabled",
     );
+  });
+});
+
+/**
+ * ELIMINAR (2026-11-06): al final, en peligro, y apagado con el motivo del SERVIDOR cuando la ficha
+ * tiene registros. Quien decide sigue siendo el servidor (409); esto solo evita ofrecerlo en vano.
+ */
+describe("la tabla del maestro · eliminar una ficha sin relaciones", () => {
+  it("sin relaciones, «Eliminar» va activo y avisa a la página con la ficha", async () => {
+    const eliminar = vi.fn();
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario({ puedeEliminar: true, motivoNoEliminable: null })]}
+        onEliminar={eliminar}
+      />,
+    );
+
+    const boton = screen.getByRole("button", { name: "Eliminar YUNDA JESSICA" });
+    expect(boton).not.toHaveAttribute("aria-disabled");
+    expect(boton.className).toContain("btn-error");
+    await userEvent.click(boton);
+    expect(eliminar).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+  });
+
+  it("con registros, «Eliminar» se ve apagado y el tooltip dice el motivo del servidor", async () => {
+    const eliminar = vi.fn();
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[
+          funcionario({
+            puedeEliminar: false,
+            motivoNoEliminable: "Tiene 1 operativo. Desactívelo en su lugar.",
+          }),
+        ]}
+        onEliminar={eliminar}
+      />,
+    );
+
+    const boton = screen.getByRole("button", { name: "Eliminar YUNDA JESSICA" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(boton).toHaveAccessibleDescription("Tiene 1 operativo. Desactívelo en su lugar.");
+    await userEvent.click(boton);
+    expect(eliminar).not.toHaveBeenCalled();
+  });
+
+  it("una ficha inactiva también se puede eliminar si no tiene registros", () => {
+    render(
+      <TablaPersonal
+        {...propiedades}
+        personal={[funcionario({ activo: false, puedeEliminar: true, motivoNoEliminable: null })]}
+      />,
+    );
+
+    const botones = within(screen.getAllByRole("cell").at(-1) as HTMLElement)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(botones.slice(-2)).toEqual(["Reactivar YUNDA JESSICA", "Eliminar YUNDA JESSICA"]);
   });
 });
 

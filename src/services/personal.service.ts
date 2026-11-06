@@ -173,6 +173,18 @@ const desactivar = async (
 };
 
 /**
+ * `DELETE /administracion/personal/:id/permanente` (2026-11-06). Borrado DEFINITIVO, solo de una
+ * ficha sin ninguna relación; sus ausencias se van con ella. Con alguna, el servidor responde 409
+ * `PERSONAL_CON_REGISTROS` con el motivo en palabras, que la pantalla muestra tal cual.
+ */
+const eliminar = async (id: number): Promise<{ id: number; mensaje: string }> => {
+  const { data } = await httpClient.delete<{ id: number; mensaje: string }>(
+    `/administracion/personal/${id}/permanente`,
+  );
+  return data;
+};
+
+/**
  * `POST /administracion/personal/:id/reactivar`. Reingreso: la ficha vuelve al maestro.
  *
  * Es la vuelta de la baja. No borra ni pide confirmación —es reversible—; el servidor
@@ -287,6 +299,7 @@ export const PersonalService = {
   actualizar,
   desactivar,
   reactivar,
+  eliminar,
   listarAusencias,
   listarAusenciasDelMaestro,
   operativosDe,

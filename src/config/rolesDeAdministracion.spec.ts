@@ -20,7 +20,10 @@ import { describe, expect, it } from "vitest";
 
 import type { RolDepartamental } from "./env.ts";
 import { shellNavigationItems, type NavigationItem } from "./navigation.ts";
-import { pantallas, ROLES_REQUERIDOS } from "./routes.tsx";
+import type { ReactElement } from "react";
+import type { RouteObject } from "react-router-dom";
+
+import { pantallas, ROLES_REQUERIDOS, routes } from "./routes.tsx";
 import { permisosDeRoles } from "../pruebas/permisos.ts";
 
 /** El super-administrador general: abre todo lo de administración, nada más. */
@@ -106,6 +109,8 @@ describe("el super-administrador general", () => {
 describe("ruta y menú declaran los mismos permisos", () => {
   const CASOS: { ruta: string; permisos: string[] }[] = [
     { ruta: "administracion/personal", permisos: ["personal:administrar"] },
+    // Zonas de la ciudad es su primera pestaña desde el 2026-11-05: el mismo permiso.
+    { ruta: "administracion/catalogos-cuadro", permisos: ["catalogos:administrar"] },
     { ruta: "administracion/flota", permisos: ["flota:administrar"] },
     // Rediseño de la DAF (2026-10-06): las dos pantallas nuevas, con el permiso de la flota.
     { ruta: "administracion/traslados", permisos: ["flota:administrar"] },
@@ -154,5 +159,31 @@ describe("roles exigidos además del permiso (excepción a la regla 4)", () => {
       ]);
     }
     expect(ROLES_REQUERIDOS["cuadro/ordenes"]).toEqual(["DIRECTOR"]);
+  });
+});
+
+describe("«Zonas de la ciudad» es una pestaña de Catálogos (2026-11-05)", () => {
+  /** La ruta, buscada en todo el árbol. */
+  const rutaDe = (ruta: string, arbol: RouteObject[] = routes): RouteObject | undefined => {
+    for (const nodo of arbol) {
+      if (nodo.path === ruta) return nodo;
+      const hija = rutaDe(ruta, nodo.children ?? []);
+      if (hija) return hija;
+    }
+    return undefined;
+  };
+
+  it("el menú ya no tiene la entrada y la pantalla ya no existe", () => {
+    expect(rutasDeMenuQueAbre(permisosSuper)).not.toContain("administracion/zonas-ciudad");
+    expect(pantallas.map((pantalla) => pantalla.path)).not.toContain("administracion/zonas-ciudad");
+  });
+
+  it("el enlace viejo redirige a la pestaña, sin dejarlo en el historial", () => {
+    const destino = (rutaDe("administracion/zonas-ciudad")?.element as ReactElement<{
+      to: string;
+      replace: boolean;
+    }>).props;
+    expect(destino.to).toBe("/home/administracion/catalogos-cuadro?tab=zonas");
+    expect(destino.replace).toBe(true);
   });
 });

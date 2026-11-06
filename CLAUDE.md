@@ -195,7 +195,8 @@ src/
 | `/cuadro/ordenes` | Órdenes de servicio | **Solo Director** |
 | `/mis-ordenes` | Mis órdenes | Funcionario |
 | `/administracion/personal` | Personal y disponibilidad | **Administrador DMIP y Administrador DMIT**, y cada uno ve **solo sus áreas**: el DMIP «Unidad de Operativos», «Inspector General» e «Inspector Técnico»; el DMIT «Personal de Instrucción». Lo acota el servidor por `func_direccion`, no el menú. **Rediseñada el 2026-10-08**: ver la nota de abajo |
-| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Administrador. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13**: ver la nota de abajo |
+| `/administracion/catalogos-cuadro` | Catálogos del cuadro | Permiso `catalogos:administrar`. **Rediseñada el 2026-10-12; configuración propia por formulario desde el 2026-10-13; «Zonas de la ciudad» es su primera pestaña desde el 2026-11-05** (`?tab=zonas`): ver la nota de abajo |
+| `/administracion/zonas-ciudad` | Redirige | A `/administracion/catalogos-cuadro?tab=zonas` (`Navigate replace`) desde el 2026-11-05; ya no está en el menú |
 | `/administracion/ventanas` | Ventanas y parámetros | Administrador |
 | `/administracion/roles-auth` | Roles de Auth central | Administrador |
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
@@ -304,6 +305,18 @@ src/
 > ausencias con mensaje en vivo (`utils/ausencias.util.ts`), aviso de los operativos que la ausencia
 > **no** retira y estado En curso / Próxima / Pasada (las pasadas no se quitan). Contrato:
 > `transporte-backend/docs/CONTRATO-personal-rediseno.md`.
+>
+> **Eliminar una ficha sin relaciones (2026-11-06).** Las acciones de la fila son [Editar] [Ausencias]
+> [Desactivar | Reactivar] [Eliminar] (más «Ver turnos» en Instrucción). «Eliminar» va al final, en
+> `peligro` con la papelera; con `puedeEliminar = false` (llega en `GET /administracion/personal`) se ve
+> apagado (`aria-disabled`) y el `Tooltip` dice `motivoNoEliminable` tal cual («Tiene 1 operativo.
+> Desactívelo en su lugar.»). Confirma con `MensajeModal` peligro «¿Eliminar a <nombre>?» — «Se borrará su
+> ficha del maestro. Esta acción no se puede deshacer.» (botón rojo relleno) y llama a
+> `PersonalService.eliminar` → `DELETE /administracion/personal/:id/permanente`. Un 409
+> `PERSONAL_CON_REGISTROS` (por ejemplo, le asignaron un operativo mientras tanto) deja el MISMO modal en
+> error con el texto del servidor. Hecho: toast «Ficha eliminada» y la tabla se relee. La columna «Acciones»
+> y las de dato corto (Cédula, Área, Zonal, Jornada, Teléfono, Estado) van con `w-px whitespace-nowrap`
+> (encabezado «Acciones» a la derecha); «Apellidos y nombres» y «Correos» se reparten el espacio libre.
 
 > **«Catálogos del cuadro» (P-08), rediseñada el 2026-10-12.** Cabecera con el selector del
 > formulario que se configura (`SelectorFormularioCabecera`, con su color; pregunta si hay áreas sin
@@ -316,9 +329,14 @@ src/
 > `PanelPuntosEncuentro`; `TablaCatalogo` y `ModalCatalogo` se retiraron el 2026-10-13.
 > **Desde el 2026-10-13 cada formulario tiene su configuración PROPIA**: zonales, puntos, tipos e
 > instituciones son del formulario elegido, todo viaja por `/administracion/catalogos/:codigo/…`
-> y no hay copias ni «Disponible en los formularios». La zonal nueva elige su **zona de la ciudad**
-> (`zonasDisponibles`); al cambiar de formulario se recarga todo, se limpia la búsqueda y se
-> cierran los acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
+> y no hay copias ni «Disponible en los formularios». **Desde el 2026-11-05 un formulario no crea
+> zonales: AGREGA zonas del maestro** con «+ Agregar zonales» (`catalogos/DrawerAgregarZonales.tsx`,
+> `md`): casillas de las zonas activas que aún no tiene («Zonal Calderón · Norte»), buscador, «N zonas
+> por agregar» y un solo `agregarZonales(codigo, zonaIds)`. Sin zonas libres, lo dice y enlaza a
+> «Zonas de la ciudad». El nombre y el sector de la cabecera del acordeón son los del maestro; la
+> zonal ya no tiene «Editar» (solo Desactivar/Activar y Eliminar) y `DrawerValorCatalogo` ya no tiene
+> el tipo zonal. Al cambiar de formulario se recarga todo, se limpia la búsqueda y se cierran los
+> acordeones. `GET /zonales` (zonas de la ciudad) sigue sirviendo a personal, flota y
 > cobertura. Contrato: `transporte-backend/docs/CONTRATO-zonal-por-formulario.md`.
 > **Desde el 2026-10-24 el selector del formulario va BAJO EL TÍTULO** (`debajo` de `EncabezadoPagina`): rótulo
 > azul en mayúsculas, caja de 44 px con borde azul de 2 px y, pegado, el `CuadroFormulario` (`lg`, 40 px) con su
@@ -326,6 +344,28 @@ src/
 > despliega el mismo cuerpo de chips). Ya no hay panel azul de áreas.
 > Acepta `?formulario=<código o id>&areas=abierto` (2026-10-13): abre con ese formulario y la barra
 > de áreas desplegada. Es el ÚNICO sitio donde se editan las áreas de un formulario.
+
+> **«Zonas de la ciudad» (2026-11-05): la tabla maestra de las zonales, PRIMERA PESTAÑA de Catálogos del cuadro.**
+> Nació como pantalla aparte y el mismo día pasó a ser la primera pestaña (`?tab=zonas`): es la pestaña por omisión
+> si la dirección no pide otra ni un formulario (`?formulario=` abre sus puntos), y cambiar de pestaña escribe `?tab=`
+> con `history.replaceState` (la página se monta también sin enrutador). **Con ella activa NO se muestran el selector del
+> formulario ni las áreas (2026-11-06; del 5-NOV al 6-NOV se veían apagados con la nota «Común a todos los formularios»)**:
+> el formulario elegido sigue en el estado y en `?formulario=` (cambiar de pestaña o de formulario escribe los dos), así que
+> `?tab=zonas&formulario=PMO` abre Zonas y, al pasar a Puntos, aparece PMO. Piezas: `hooks/useZonasCiudad.ts` (carga solo al pedirla) y
+> `administracion/PanelZonasCiudad.tsx` (la tabla; la página pone «+ Nueva zona», la nota y el cajón).
+> `/administracion/zonas-ciudad` redirige aquí; el menú ya no la tiene. Administra `t_zonal` por `/administracion/zonas`
+> (`services/zonasCiudad.service.ts`): tabla Zona (nombre y código) · Sector · Uso (una línea desde el 2026-11-06: «6 formularios · 64 puntos», «Sin uso», o «En uso» si solo
+> la usan operativos, fichas o garajes; `textoUso`) · Estado · Acciones (`AccionesFila` texto: Editar, Desactivar | Reactivar,
+> Eliminar). Desactivar y Eliminar llegan apagados según el servidor (`puedeDesactivar`, `puedeEliminar`) y el detalle
+> va a su `Tooltip`: «No se puede eliminar: la usan 6 formularios, 120 operativos, 64 puntos, 4 fichas y 2 garajes o
+> talleres. Desactívela.» (`motivoEliminarZona`) y «Primero desactive su zonal en los formularios 1, 2, 3.»
+> (`motivoDesactivarZona`); el DMQ conserva su motivo y, sin uso que nombrar, se muestra el del servidor. El
+> DMQ no se edita. Alta y edición en `administracion/DrawerZonaCiudad.tsx` (`md`): nombre (repetido en vivo, espejo
+> del 409), sector y orden; cambiar el sector con `paresSinTiempo` > 0 lo advierte. Reglas puras en
+> `utils/zonaCiudad.util.ts`. Una zona nueva aparece sola en personal, flota y traslados; en cada formulario se agrega
+> en Catálogos con «Agregar zonales», cuyo «+ Crear zona nueva» abre `DrawerZonaCiudad` ENCIMA (la pila de capas de
+> `DrawerLateral` cierra solo el de arriba) y, al guardar, la zona llega marcada (`zonaNuevaId`). Renombrar una zona que usan formularios avisa «El nuevo nombre se verá en los N
+> formularios que la usan» (`avisoRenombre`). Contrato: `transporte-backend/docs/CONTRATO-zonas-ciudad.md`.
 
 > **«Flota y garajes» (P-12), rediseñada el 2026-10-14.** Cuatro indicadores clicables
 > (`TarjetaIndicador`, de `GET /administracion/flota/resumen`: vehículos activos, documentos por
@@ -746,6 +786,13 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     > - cambiar el tipo con alguien elegido pide `MensajeModal` «¿Cambiar a <tipo>? Se quitará a <nombre>.» [Cancelar] [Cambiar];
     > - al editar, el tipo queda fijo (la persona registrada; el identificador ya lleva su prefijo). El borrador con una baja y un alta se guarda con `reemplazarPersonal` (`reemplazoDelBorrador`), y el personal de un lote del 8 (cantidad > 1) sigue bloqueado.
     >
+    > **Personal por área, sin «Todas» (2026-11-04).** Lo deciden las áreas del catálogo (`areasAdmitidas` y `esPatrulla` de `GET /formularios/:codigo/catalogos`), nunca el número: con Inspector General **y** Técnico admitidos —hoy el 5, el 6 y el 10 de prueba—, `personalPorArea` (`utils/personalPorArea.util.ts`) arma la prop `porArea` de `SelectorPersonal`. La usan `FormOperativo` (alta, Editar operativo, adicional, aporte y patrulla) y `PanelPersonalJornada`:
+    > - una pestaña por área con «(N)», General primero y activa al abrir; otra área admitida con candidatos (Instrucción en el 6) lleva la suya. Sin «Todas»;
+    > - la lista, «Buscar en <área>…», la paginación, «No disponibles» y «Completar con N» solo del área activa;
+    > - cada seleccionado lleva su área bajo el nombre y, en la patrulla, «· Nuevo IGECU-… al guardar» (si el cajón ya lo rotula, no se repite);
+    > - en la patrulla, con alguien elegido, el área de inspección sin nadie lleva punto ámbar y «Falta» en su pestaña, «· falta Inspector Técnico» en el contador y «Falta: Inspector Técnico · puede registrar igual» en el pie (`conFaltaDeComposicion`). **No bloquea**: el servidor tampoco (PV-29), y no se reclama Instrucción, que aporta el DMIT;
+    > - quien solo tiene un área entre sus candidatos (el DMIT que aporta) no ve pestañas. El 8 sigue con `tipoUnico`, que manda sobre esto, y los formularios sin esas dos áreas no cambian.
+    >
     > **Registro por zonas (2026-10-28, el 8).** Lo decide `cantidadPorZona` del catálogo. La columna derecha cambia Zonales, Punto, Instituciones y Tipo de control por **«3 · Zonas»** (`BloqueZonas`, reglas en `utils/registroPorZonas.util.ts`):
     > - sin persona: «Elija primero el tipo de personal y la persona.»;
     > - una tarjeta por zona con Zonal, Punto de encuentro, Cantidad (− n +), Instituciones y Tipo de control; en la cabecera, «Zona N», los números de vista previa («IG-030 a IG-042», de `GET /operativos/proximo-identificador`) y quitar la zona;
@@ -779,6 +826,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     | **Quien no puede, lo ve apagado y con el motivo** | Regla 6, y el mensaje nombra al departamento al que hay que pedírselo. Ocultar la acción en una fila y no en la de al lado se lee como una avería |
     | **Salir a otra pantalla y volver tampoco pierde la captura** | Añadido el 2026-09-04. React Router **desmonta** P-01 al navegar —a la Jornada del día, por ejemplo—, así que el borrador que ya sobrevivía a «Editar» no sobrevivía a esto: al volver, el formulario nacía vacío. Se conserva en `sessionStorage`, **no `localStorage`**, y es decisión de seguridad: lleva datos personales del personal (RN-34), es por pestaña y se borra al cerrarla; `UserProvider` ya declara que aquí no se persiste nada sensible en disco. Vive en `utils/borradorOperativo.util.ts`, se guarda en cada cambio —`FormOperativo` lo avisa por `onValoresCambian`, y no por `refFormik`, que al desmontar queda a `null`—, y **se retira al cerrar sesión** (`limpiarTodosLosBorradores`, desde `UserProvider`) y **al registrar con éxito**. Solo en alta: una corrección no se persiste, su captura ya está a salvo en `borrador` |
     | **Cada formulario guarda SU captura, y el otro no la ve** | Añadido el 2026-09-10, a petición del negocio: «si cambio de formulario, el otro no debe ver lo que estoy editando». El borrador dejó de ser uno por usuario a ser uno por **(usuario, formulario, FECHA)** —clave `…v6.form.<usuario>.<fecha>.<codigo>` desde el 2026-09-21—; aparte va un **puntero de sesión** (`…v6.ptr.<usuario>`) con la fecha y el último formulario, para reabrir donde iba. Al cambiar de pestaña —o de **fecha de la jornada**— se guarda lo capturado bajo el (formulario, fecha) que se abandona y se carga —o se vacía— lo del que entra; `codigoActivoRef` **y `fechaActivaRef`** son el formulario y el día dueños de lo que hay en memoria y solo se mueven tras guardar, para que `persistirBorrador` nunca escriba bajo la clave equivocada durante el cambio. **Cambiar la fecha de la jornada YA NO borra** (2026-09-21): cada día conserva su captura bajo su clave (RN-66: cada captura queda con su día), así que volver a una fecha la restaura; solo se vacía el listado de operativos y se cierra la corrección abierta. Cambiar de formulario **cambia directo y no pierde nada**: volver al formulario devuelve su captura tal cual —personal con sus horarios, lugar, control, transporte, notas de la lista y lo escrito sin «Agregar»—. El rediseño del 2026-10-16 (R10) llegó a preguntar «¿Cambiar de formulario?» y descartar; **se revirtió el mismo día a pedido del usuario**. Solo «Limpiar» (que pregunta) y registrar con éxito vacían la captura, y solo la del formulario actual |
+    | **El «Horario del operativo» es parte de la captura** | Desde el 2026-11-04. Vivía en un `useState` de `SelectorPersonal` que nacía una sola vez, y el horario escrito en un formulario aparecía en el otro. Ahora es `ValoresOperativo.horarioOperativo` (Formik), así que se aparta y se carga con el (formulario, fecha), viaja en el borrador y Limpiar o registrar lo vacían solo en el formulario actual. `SelectorPersonal` lo recibe por `horarioOperativo` / `onCambiarHorarioOperativo` y no guarda copia; el «anterior» de «¿Aplicar el nuevo horario?» se toma al entrar al grupo de horas. Con otra `idCaptura` (`<código>·<fecha>`) vuelve a la primera pestaña de área y suelta la búsqueda, sin `key`. **La clave sigue en `v6`**: el campo es opcional y un borrador anterior abre con el horario vacío (subirla borraría las capturas en curso). En los cajones (edición, adicional) no se persiste: nace con cada apertura, al editar con el más común del personal, y vive en `FormOperativo` fuera de Formik para no contar como «Cambios sin guardar». En el aporte y la Jornada sigue fijo. No viaja al servidor |
 
 16. **Responsivo y móvil-first.** El sistema ya es móvil-first y su especificación es
     `docs/FASE5-diseno-interfaz.md §9`. Los puntos de corte son los del proyecto —`sm/md/lg/xl` de
@@ -867,7 +915,7 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
     - **«+ Nuevo X»** va a la derecha de la barra de su tabla (md); si la tabla no tiene barra —Roles de
       Auth, Cuentas—, en la cabecera azul como `primario enBarraOscura` sm.
     - **Administración migrada (2026-10-15)**: Personal (Editar · 📅 Ausencias · Desactivar/Activar, sin
-      ⋮), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Nueva zonal», «+ Nuevo
+      ⋮; desde el 2026-11-06 suma 🗑 Eliminar visible al final, apagado con el motivo del servidor), Catálogos (Editar · Desactivar/Activar · ⋮ 🗑 Eliminar con motivo; «+ Agregar zonales», «+ Nuevo
       punto de encuentro», «+ Nuevo tipo de control», «+ Nueva institución»), Formularios (sin ⋮),
       Ventanas, Parámetros («Guardar» secundario apagado «Sin cambios» → primario con cambios,
       «Descartar» solo con cambios, fila resaltada y `useAvisoAlSalir` antes de salir), Roles («+ Nuevo

@@ -202,7 +202,6 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
         edicion={{ tipo: "institucion", fila: null }}
         formulario={undefined}
         zonales={[]}
-        zonasDisponibles={[]}
         zonalInicial={null}
         existentes={{ zonales: [], puntos: [], tiposControl: [], instituciones: [] }}
         guardando={false}

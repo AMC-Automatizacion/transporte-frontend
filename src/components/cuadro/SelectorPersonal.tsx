@@ -98,7 +98,6 @@ import {
   cuantosCompletar,
   hayCargaCalculada,
   NOMBRE_AREA,
-  turnoDePrimera,
   avisoCruceSeleccionado,
   cierreOcupacion,
   etiquetaOcupacion,
@@ -110,6 +109,12 @@ import {
   type Ocupacion,
 } from "../../utils/personal.util.ts";
 import { motivoHorarioPersona } from "../../utils/politicasOperativo.util.ts";
+import {
+  nombreCortoDeArea,
+  rotuloNuevoConPrefijo,
+  textoDeAreas,
+  type PersonalPorArea,
+} from "../../utils/personalPorArea.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
 import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
@@ -332,6 +337,14 @@ type SelectorPersonalProps = {
    */
   tipoUnico?: TipoUnicoDePersonal;
   /**
+   * PERSONAL POR ÁREA, SIN «TODAS» (2026-11-04): formularios cuyo catálogo admite Inspector General e
+   * Inspector Técnico a la vez (`personalPorArea`). Una pestaña por área, arrancando en General; la
+   * lista, el buscador, la paginación, «No disponibles» y «Completar con N» solo del área activa;
+   * cada seleccionado con su área (y, en la patrulla, su prefijo); y el área que falta a la patrulla
+   * con un punto ámbar y «Falta». Sin él, como siempre. `tipoUnico` (el 8) manda sobre esto.
+   */
+  porArea?: PersonalPorArea | null;
+  /**
    * «Reemplazar»: la persona nueva toma el lugar de la elegida conservando horario y cantidad
    * (`conPersonaReemplazada`). Sin él, se quita a la elegida y se agrega a la nueva.
    */
@@ -343,14 +356,25 @@ type SelectorPersonalProps = {
    * siempre), y con él cada disponible dice «Ocupado» o «Se cruza» con sus otros operativos del día
    * (`operativosDelDia`). No viaja al servidor: siguen viajando los horarios por persona.
    *
-   * `horarioInicial`: el del alta (la primera persona) o, al editar, el más común del personal.
+   * CONTROLADO DESDE ARRIBA (2026-11-04). El selector no guarda copia: el horario es parte de la
+   * captura (`ValoresOperativo.horarioOperativo`), así cada (formulario, fecha) conserva el suyo y no
+   * se arrastra al cambiar de formulario. Antes era un `useState` que nacía una sola vez.
+   *
+   * `horarioOperativo`: el valor; `onCambiarHorarioOperativo`, cómo se escribe.
    * `horarioFijo`: el aporte lo toma del operativo y no se edita.
    * `onCrucesCambian`: cuántas personas ELEGIDAS se cruzan con otro operativo, para el pie.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  horarioInicial?: HorarioDelOperativo | null;
+  horarioOperativo?: HorarioDelOperativo | null;
+  onCambiarHorarioOperativo?: (horario: HorarioDelOperativo) => void;
   horarioFijo?: boolean;
   onCrucesCambian?: (cuantas: number) => void;
+  /**
+   * DE QUIÉN ES LA CAPTURA QUE SE MIRA (2026-11-04): «<código>·<fecha>». Al cambiar, el selector
+   * vuelve a la primera pestaña de área y suelta la búsqueda, las páginas, el tipo marcado y las
+   * preguntas pendientes. Sin `key`: el resto de su estado se conserva.
+   */
+  idCaptura?: string;
 };
 
 /** Configuración del modo «un solo tipo de personal» (2026-10-28). */
@@ -404,10 +428,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   detalleDePersona,
   accionDePersona,
   tipoUnico,
+  porArea = null,
   onReemplazar,
-  horarioInicial = null,
+  horarioOperativo = null,
+  onCambiarHorarioOperativo,
   horarioFijo = false,
   onCrucesCambian,
+  idCaptura,
 }) => {
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
@@ -515,15 +542,25 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     quienes tenían el anterior. El servidor sigue decidiendo el cruce al guardar.
     ═══════════════════════════════════════════════════════════════════════════════
   */
-  const [horario, setHorario] = useState<{ horaInicio: string; horaFin: string }>(() => {
-    const base = horarioInicial ?? turnoDePrimera(agregadas);
-    return { horaInicio: base.horaInicio ?? "", horaFin: base.horaFin ?? "" };
-  });
-  const horarioValido: HorarioDelOperativo | null = horarioCompleto(horario) ? horario : null;
-  // El último horario completo: contra él se pregunta si aplicar el nuevo a los ya agregados.
-  const [horarioConfirmado, setHorarioConfirmado] = useState<HorarioDelOperativo | null>(
-    () => (horarioCompleto(horario) ? horario : null),
+  // Controlado (2026-11-04): el valor llega de la captura; aquí no se guarda copia.
+  const horaInicioOperativo = horarioOperativo?.horaInicio ?? "";
+  const horaFinOperativo = horarioOperativo?.horaFin ?? "";
+  const horario = useMemo(
+    () => ({ horaInicio: horaInicioOperativo, horaFin: horaFinOperativo }),
+    [horaInicioOperativo, horaFinOperativo],
   );
+  const horarioValido: HorarioDelOperativo | null = useMemo(
+    () => (horarioCompleto(horario) ? horario : null),
+    [horario],
+  );
+  const cambiarHorarioOperativo = (cambio: Partial<HorarioDelOperativo>) =>
+    onCambiarHorarioOperativo?.({ ...horario, ...cambio });
+  /**
+   * El horario completo que había al ENTRAR al grupo de horas: contra él se pregunta, al salir, si
+   * aplicar el nuevo a quienes tenían el anterior. Se toma al entrar en vez de guardarse con la
+   * captura: así no hay un segundo horario que conservar ni que se cruce entre formularios.
+   */
+  const horarioAlEntrar = useRef<HorarioDelOperativo | null>(null);
   const [porAplicar, setPorAplicar] = useState<{
     anterior: HorarioDelOperativo;
     nuevo: HorarioDelOperativo;
@@ -549,11 +586,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     }
   };
 
-  /** Al salir del campo: si el horario completo cambió, ¿se aplica a quienes tenían el anterior? */
+  /** Al salir del grupo: si el horario completo cambió, ¿se aplica a quienes tenían el anterior? */
   const confirmarHorario = () => {
+    const anterior = horarioAlEntrar.current;
+    horarioAlEntrar.current = null;
     if (!horarioValido || horarioFijo) return;
-    const anterior = horarioConfirmado;
-    setHorarioConfirmado(horarioValido);
     if (
       !anterior ||
       (anterior.horaInicio === horarioValido.horaInicio && anterior.horaFin === horarioValido.horaFin)
@@ -657,8 +694,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const tipo: AreaPersonal | null = tipoUnico
     ? (tipoUnico.fijo ?? agregadas[0]?.area ?? tipoMarcado)
     : null;
+  /*
+    POR ÁREA (2026-11-04): siempre hay un área activa —sin «Todas»—. Se deriva y no se guarda: si el
+    catálogo llega después, o el área marcada deja de estar entre las pestañas, cae en la primera
+    (General). El modo de un solo tipo (el 8) manda sobre esto.
+  */
+  const porAreaActivo = tipoUnico ? null : porArea;
+  const areaPestana: AreaPersonal | null = porAreaActivo
+    ? area !== null && porAreaActivo.areas.includes(area)
+      ? area
+      : porAreaActivo.areas[0]
+    : area;
   /** El filtro de área efectivo: el tipo elegido en ese modo; si no, la pestaña. */
-  const areaFiltro = tipoUnico ? tipo : area;
+  const areaFiltro = tipoUnico ? tipo : areaPestana;
   /** Sin tipo elegido no hay lista: solo el texto que pide elegirlo. */
   const ocultarLista = Boolean(tipoUnico) && tipo === null;
   /** La persona que «Reemplazar» sustituye: la elegida, en el modo de un solo tipo. */
@@ -693,6 +741,26 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     persona: PersonaElegible;
     via: "agregar" | "elegir";
   } | null>(null);
+  /*
+    OTRA CAPTURA, OTRA VISTA (2026-11-04). Al cambiar de formulario o de fecha la página no remonta el
+    selector: se ajusta aquí, durante el render (el patrón de React para derivar estado de una prop),
+    y no con `key`, que perdería el resto. Vuelve a la primera pestaña de área y suelta la búsqueda,
+    las páginas, el tipo marcado del 8 y las preguntas pendientes, que eran de la captura anterior.
+  */
+  const [capturaVista, setCapturaVista] = useState(idCaptura);
+  if (capturaVista !== idCaptura) {
+    setCapturaVista(idCaptura);
+    setArea(null);
+    setBusqueda("");
+    setPaginaCandidatos(0);
+    setPaginaNoDisponibles(0);
+    setVerNoDisponibles(false);
+    setTipoMarcado(null);
+    setTipoPorConfirmar(null);
+    setPorAplicar(null);
+    setPendienteCarga(null);
+  }
+
   const aplicar = (persona: PersonaElegible, via: "agregar" | "elegir") => {
     if (via === "elegir") aplicarEleccion(persona);
     else agregarConHorario(persona);
@@ -1269,11 +1337,32 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   if (listaCompacta) {
     const totalEfectivos = cupo ?? candidatos.length;
     const sinNadie = agregadas.length === 0;
+    // La patrulla con un área sin nadie (2026-11-04): ámbar y «· falta Inspector Técnico».
+    const faltanAreas = porAreaActivo?.faltan ?? [];
     const tonoContador = sinNadie
       ? faltaTrasIntento
         ? "text-error"
         : "text-warning"
-      : "text-success";
+      : faltanAreas.length > 0
+        ? "text-warning"
+        : "text-success";
+    /** El área de una elegida: la suya o, si no la trae (la Jornada), la de su candidatura. */
+    const areaDeElegida = (persona: PersonaAgregada): AreaPersonal | undefined =>
+      persona.area ??
+      candidatos.find((candidato) => candidato.id === persona.funcionarioId)?.area;
+    /**
+     * «Inspector General - DMIP» bajo el nombre y, en la patrulla, el código que tendrá quien se suma:
+     * «· Nuevo IGECU-… al guardar». En el alta todos son nuevos; en los cajones, los de `idsNuevos`, y
+     * si el cajón ya lo rotula («Nuevo código IGECU… al guardar») no se repite.
+     */
+    const lineaDeArea = (persona: PersonaAgregada, areaPersona: AreaPersonal): string => {
+      const prefijo = porAreaActivo?.prefijos.get(areaPersona);
+      const esNueva = idsNuevos ? idsNuevos.has(persona.funcionarioId) : true;
+      const yaRotulada = rotulosNuevos?.has(persona.funcionarioId) ?? false;
+      return prefijo && esNueva && !yaRotulada
+        ? `${NOMBRE_AREA[areaPersona]} · ${rotuloNuevoConPrefijo(prefijo)}`
+        : NOMBRE_AREA[areaPersona];
+    };
 
     return (
       <div className="flex flex-col gap-3">
@@ -1283,13 +1372,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             aria-live="polite"
             className={`inline-flex items-center gap-1.5 text-sm font-semibold ${tonoContador}`}
           >
-            <Iconos nombre={sinNadie ? "alerta" : "check"} />
+            <Iconos nombre={sinNadie || faltanAreas.length > 0 ? "alerta" : "check"} />
             {tipoUnico
               ? sinNadie
                 ? "Sin persona elegida"
                 : `${agregadas.length} ${agregadas.length === 1 ? "persona" : "personas"}`
               : `${agregadas.length} de ${totalEfectivos} efectivos`}
             {sinNadie && faltaTrasIntento ? " · agregue al menos una persona" : ""}
+            {faltanAreas.length > 0 ? ` · falta ${textoDeAreas(faltanAreas)}` : ""}
           </span>
           <span className="flex items-center gap-2">{botonRepartoPropioVisible}</span>
         </div>
@@ -1314,7 +1404,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               role="group"
               aria-label="Horario del operativo"
               className="flex flex-wrap items-center gap-2"
-              // Se pregunta al salir del grupo, no al pasar del inicio al fin.
+              // Se toma el anterior al ENTRAR al grupo y se pregunta al salir, no al pasar del
+              // inicio al fin.
+              onFocus={(evento) => {
+                if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+                horarioAlEntrar.current = horarioValido;
+              }}
               onBlur={(evento) => {
                 if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
                 confirmarHorario();
@@ -1331,9 +1426,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 placeholder="Inicio…"
                 value={horario.horaInicio}
                 disabled={deshabilitado}
-                onChange={(evento) =>
-                  setHorario((antes) => ({ ...antes, horaInicio: evento.target.value }))
-                }
+                onChange={(evento) => cambiarHorarioOperativo({ horaInicio: evento.target.value })}
               />
               <span aria-hidden="true" className="text-sm text-app-muted">
                 a
@@ -1346,9 +1439,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 placeholder="Fin…"
                 value={horario.horaFin}
                 disabled={deshabilitado}
-                onChange={(evento) =>
-                  setHorario((antes) => ({ ...antes, horaFin: evento.target.value }))
-                }
+                onChange={(evento) => cambiarHorarioOperativo({ horaFin: evento.target.value })}
               />
               <span className="text-xs text-app-muted">
                 Se copia a cada persona que agregue; puede cambiarlo en cada una.
@@ -1638,6 +1729,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       )}
                     </div>
 
+                    {porAreaActivo && areaDeElegida(persona) && (
+                      <p className="text-xs text-app-muted">
+                        {lineaDeArea(persona, areaDeElegida(persona) as AreaPersonal)}
+                      </p>
+                    )}
                     {motivoHorario && (
                       <p className="text-xs text-error">{motivoHorario}</p>
                     )}
@@ -1681,7 +1777,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             placeholder={
               tipo && tipoUnico
                 ? `Buscar ${partesDeArea(tipo)[0].toLocaleLowerCase("es")} por apellido o cargo…`
-                : "Buscar por apellido, unidad o cargo…"
+                : porAreaActivo && areaPestana
+                  ? `Buscar en ${NOMBRE_AREA[areaPestana]}…`
+                  : "Buscar por apellido, unidad o cargo…"
             }
             value={busqueda}
             disabled={deshabilitado}
@@ -1704,8 +1802,50 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         </div>
         )}
 
+        {/*
+          PESTAÑAS POR ÁREA, SIN «TODAS» (2026-11-04): General y Técnico juntos en el catálogo. Cada una
+          con cuántos quedan; la que le falta a la patrulla, con un punto ámbar y la palabra «Falta»
+          (regla 6: el color nunca va solo).
+        */}
+        {porAreaActivo && !cargando && (
+          <div
+            role="tablist"
+            aria-label="Personal por área"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {porAreaActivo.areas.map((codigo) => {
+              const activa = areaPestana === codigo;
+              const cuantos = areas.find(([conteo]) => conteo === codigo)?.[1] ?? 0;
+              const falta = porAreaActivo.faltan.includes(codigo);
+              return (
+                <button
+                  key={codigo}
+                  type="button"
+                  role="tab"
+                  aria-selected={activa}
+                  disabled={deshabilitado}
+                  onClick={() => filtrarPorArea(codigo)}
+                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
+                  className={`btn btn-sm gap-1.5 ${activa ? "btn-primary" : "btn-ghost"}`}
+                >
+                  {NOMBRE_AREA[codigo]} ({cuantos})
+                  {falta && (
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-2 w-2 rounded-full bg-warning"
+                      />
+                      Falta
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* PESTAÑAS DE UNIDAD solo si hay MÁS de una unidad; con una sola, filtrarían por nada. */}
-        {!tipoUnico && !cargando && areas.length > 1 && (
+        {!tipoUnico && !porAreaActivo && !cargando && areas.length > 1 && (
           <div
             role="tablist"
             aria-label="Filtrar disponibles por unidad"
@@ -1783,9 +1923,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           )}
           {!cargando && asignables.length === 0 && (
             <p className="text-sm text-app-muted">
-              {busqueda.trim() !== "" || area !== null
-                ? "No hay personal disponible que coincida con la búsqueda."
-                : "No queda personal disponible."}
+              {busqueda.trim() === "" && porAreaActivo && areaPestana
+                ? `No queda personal disponible de ${nombreCortoDeArea(areaPestana)}.`
+                : busqueda.trim() !== "" || area !== null
+                  ? "No hay personal disponible que coincida con la búsqueda."
+                  : "No queda personal disponible."}
             </p>
           )}
           {!cargando && asignables.length > 0 && (

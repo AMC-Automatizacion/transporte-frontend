@@ -41,6 +41,15 @@
  * `GET :codigo/zonas-disponibles` (las zonas de la ciudad que una zonal nueva puede tomar).
  * ═══════════════════════════════════════════════════════════════════════════════
  *
+ * «ZONAS DE LA CIUDAD», PRIMERA PESTAÑA (2026-11-05). El maestro de las zonales vive aquí y no en
+ * una pantalla aparte: `PanelZonasCiudad` + `useZonasCiudad` + `DrawerZonaCiudad`. No es de ningún
+ * formulario, así que con ella activa el selector y las áreas quedan apagados con la nota «Común a
+ * todos los formularios», y el formulario elegido se conserva para las otras pestañas. Se entra por
+ * ella si la dirección no pide otra (`?tab=`) ni un formulario (`?formulario=` abre sus puntos);
+ * cambiar de pestaña escribe `?tab=` sin recargar. «Activa en los formularios 1, 7…» lleva a los
+ * puntos de ese formulario, y «Agregar zonales» crea una zona encima del cajón y la deja marcada.
+ * `/administracion/zonas-ciudad` redirige a `?tab=zonas`.
+ *
  * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` con el selector del formulario BAJO el título
  * (`debajo`) y sus áreas de personal en la misma línea; `PanelTabla` con las pestañas EN la
  * cabecera azul (`Pestanas sobreBarra`, sin el número de activos), las altas de la pestaña a su
@@ -56,10 +65,13 @@ import {
   useState,
 } from "react";
 
+import DrawerZonaCiudad from "../components/administracion/DrawerZonaCiudad.tsx";
+import PanelZonasCiudad from "../components/administracion/PanelZonasCiudad.tsx";
 import AcordeonZonales, {
   type Resaltado,
 } from "../components/catalogos/AcordeonZonales.tsx";
 import BarraCatalogo from "../components/catalogos/BarraCatalogo.tsx";
+import DrawerAgregarZonales from "../components/catalogos/DrawerAgregarZonales.tsx";
 import DrawerValorCatalogo, {
   type EdicionCatalogo,
   type TipoCatalogo,
@@ -76,6 +88,7 @@ import PanelTabla from "../components/common/PanelTabla.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
+import { useZonasCiudad } from "../hooks/useZonasCiudad.ts";
 import type {
   AreaPersonal,
   Institucion,
@@ -85,30 +98,37 @@ import type {
   ZonalAdmin,
 } from "../interfaces/Formulario.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
+import type { GuardarZonaCiudad } from "../interfaces/ZonaCiudad.ts";
 import {
   clave,
+  direccionCatalogos,
   estaActivo,
   formularioPedido,
   leerPedidoCatalogos,
+  pestanaInicial,
   pasaEstado,
   textoSinPuntos,
   tienePuntos,
   zonalesQueCoinciden,
   type FiltroEstado,
+  type PestanaCatalogo,
 } from "../utils/catalogos.util.ts";
 import { avisoDeFallo, presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 
-type Pestana = "puntos" | "tipos" | "instituciones";
+type Pestana = PestanaCatalogo;
+/** Las pestañas que son de un formulario: tienen buscador, filtro de estado y formulario elegido. */
+type PestanaFormulario = Exclude<Pestana, "zonas">;
 
 const PESTANAS: { id: Pestana; titulo: string }[] = [
+  { id: "zonas", titulo: "Zonas de la ciudad" },
   { id: "puntos", titulo: "Puntos de encuentro y zonales" },
   { id: "tipos", titulo: "Tipos de control" },
   { id: "instituciones", titulo: "Instituciones participantes" },
 ];
 
-const MARCADORES: Record<Pestana, string> = {
+const MARCADORES: Record<PestanaFormulario, string> = {
   puntos: "Buscar zonal o punto…",
   tipos: "Buscar tipo de control…",
   instituciones: "Buscar sigla o denominación…",
@@ -122,6 +142,9 @@ type Pendiente = {
   /** Solo la zonal: cuántos puntos activos de este formulario arrastra su baja. */
   puntosActivos?: number;
 };
+
+const NOTA_ZONAS =
+  "Una zona nueva no aparece sola en los formularios: agréguela a cada uno con «Agregar zonales». Para desactivarla, primero desactive su zonal en los formularios que la usan. Solo se elimina una zona que nunca se usó.";
 
 const NOTA_ELIMINAR =
   "Solo se puede eliminar un valor que nunca se usó en un cuadro. Los que ya se usaron se desactivan: dejan de ofrecerse, pero los cuadros anteriores se siguen leyendo.";
@@ -140,15 +163,24 @@ const AdminCatalogosCuadroPage = () => {
   const recargar = catalogos.recargar;
 
   const [zonales, setZonales] = useState<ZonalAdmin[]>([]);
-  /** Zonas de la ciudad que este formulario aún no tiene: las que admite una zonal nueva. */
+  /** Zonas activas del maestro que este formulario aún no tiene: las que ofrece «Agregar zonales». */
   const [zonasLibres, setZonasLibres] = useState<Zonal[]>([]);
-  const [pestana, setPestana] = useState<Pestana>("puntos");
-  const [busquedas, setBusquedas] = useState<Record<Pestana, string>>({
+  /** El cajón «Agregar zonales» abierto (2026-11-05). */
+  const [agregandoZonales, setAgregandoZonales] = useState(false);
+  const [pestana, setPestana] = useState<Pestana>(() =>
+    pestanaInicial(leerPedidoCatalogos(window.location.search)),
+  );
+  const esZonas = pestana === "zonas";
+  const zonasCiudad = useZonasCiudad(esZonas);
+  /** La zona se está creando desde «Agregar zonales»: al guardarla, queda marcada allí. */
+  const [zonaDesdeAgregar, setZonaDesdeAgregar] = useState(false);
+  const [zonaNuevaId, setZonaNuevaId] = useState<number | null>(null);
+  const [busquedas, setBusquedas] = useState<Record<PestanaFormulario, string>>({
     puntos: "",
     tipos: "",
     instituciones: "",
   });
-  const [filtros, setFiltros] = useState<Record<Pestana, FiltroEstado>>({
+  const [filtros, setFiltros] = useState<Record<PestanaFormulario, FiltroEstado>>({
     puntos: "activos",
     tipos: "activos",
     instituciones: "activos",
@@ -246,6 +278,21 @@ const AdminCatalogosCuadroPage = () => {
     [zonales, puntos, tiposControl, instituciones],
   );
 
+  /**
+   * La pestaña y el formulario en la dirección (`?tab=&formulario=`), sin recargar ni pasar por el
+   * enrutador: la página también se monta sin él. El formulario va aunque la pestaña sea Zonas.
+   */
+  const escribirDireccion = (nueva: Pestana, formularioActual: string) => {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      direccionCatalogos(window.location.search, {
+        pestana: nueva,
+        formulario: formularioActual || undefined,
+      }),
+    );
+  };
+
   // ─── Formulario: cambiar, con confirmación si hay áreas sin guardar ───
   /**
    * Otro formulario es otra configuración: lo cargado del anterior se descarta, la búsqueda se
@@ -254,6 +301,7 @@ const AdminCatalogosCuadroPage = () => {
   const cambiarFormulario = (nuevo: string) => {
     if (nuevo === codigo) return;
     setCodigo(nuevo);
+    escribirDireccion(pestana, nuevo);
     setZonales([]);
     setZonasLibres([]);
     setBusquedas({ puntos: "", tipos: "", instituciones: "" });
@@ -265,6 +313,12 @@ const AdminCatalogosCuadroPage = () => {
     if (nuevo === codigo) return;
     if (areasSucias) setCodigoPendiente(nuevo);
     else cambiarFormulario(nuevo);
+  };
+
+  /** Cambia de pestaña y lo deja en la dirección (`?tab=`), sin recargar ni pasar por el enrutador. */
+  const elegirPestana = (nueva: Pestana) => {
+    setPestana(nueva);
+    escribirDireccion(nueva, codigo);
   };
 
   // ─── Acordeón ───
@@ -303,8 +357,65 @@ const AdminCatalogosCuadroPage = () => {
 
   const cerrarDrawer = useCallback(() => {
     setEdicion(null);
+    setAgregandoZonales(false);
+    setZonaNuevaId(null);
     setErrorDrawer(null);
   }, []);
+
+  const abrirAgregarZonales = () => {
+    setErrorDrawer(null);
+    setZonaNuevaId(null);
+    setAgregandoZonales(true);
+  };
+
+  /** «+ Crear zona nueva» en «Agregar zonales»: el cajón de la zona, encima. */
+  const crearZonaDesdeAgregar = () => {
+    setZonaDesdeAgregar(true);
+    zonasCiudad.abrir(null);
+  };
+
+  const cerrarZona = () => {
+    setZonaDesdeAgregar(false);
+    zonasCiudad.cerrar();
+  };
+
+  /** Guarda la zona; si se creó desde «Agregar zonales», recarga las disponibles y la marca allí. */
+  const guardarZona = async (datos: GuardarZonaCiudad) => {
+    const guardada = await zonasCiudad.guardar(datos);
+    if (guardada && zonaDesdeAgregar) {
+      setZonaDesdeAgregar(false);
+      setZonaNuevaId(guardada.id);
+      await cargarZonales();
+    }
+  };
+
+  /** Agrega las zonas marcadas, todas en una sola vez; el 409 o el 400 se muestran en el cajón. */
+  const agregarZonales = useCallback(
+    async (zonaIds: number[]) => {
+      if (!formulario) return;
+      setProcesando(true);
+      setErrorDrawer(null);
+      try {
+        const agregadas = await CatalogoCuadroService.agregarZonales(formulario.codigo, zonaIds);
+        setAbiertas((antes) => new Set([...(antes ?? []), ...agregadas.map((zonal) => zonal.id)]));
+        if (agregadas.length > 0) setResaltado({ tipo: "zonal", id: agregadas[0].id });
+        // Nacen sin puntos: con el interruptor encendido no se verían las que se acaban de agregar.
+        setSoloConPuntos(false);
+        setAgregandoZonales(false);
+        toast.exito(
+          agregadas.length === 1
+            ? `Zonal «${agregadas[0].nombre}» agregada.`
+            : `${agregadas.length} zonales agregadas.`,
+        );
+        await cargarZonales();
+      } catch (fallo: unknown) {
+        setErrorDrawer(presentarError(fallo).mensaje);
+      } finally {
+        setProcesando(false);
+      }
+    },
+    [formulario, cargarZonales],
+  );
 
   const guardar = useCallback(
     async (valores: ValoresCatalogo, agregarOtro: boolean): Promise<boolean> => {
@@ -315,26 +426,7 @@ const AdminCatalogosCuadroPage = () => {
       try {
         let mensaje = "";
 
-        if (edicion.tipo === "zonal") {
-          if (edicion.fila) {
-            await CatalogoCuadroService.actualizarZonal(codigoForm, edicion.fila.id, {
-              nombre: valores.nombre,
-            });
-            setResaltado({ tipo: "zonal", id: edicion.fila.id });
-            mensaje = "Zonal actualizada.";
-          } else {
-            const creada = await CatalogoCuadroService.crearZonal(codigoForm, {
-              zonaId: valores.zonaId ?? 0,
-              nombre: valores.nombre,
-            });
-            setResaltado({ tipo: "zonal", id: creada.id });
-            abrirZonal(creada.id);
-            // Nace sin puntos: con el interruptor encendido no se vería la que se acaba de crear.
-            setSoloConPuntos(false);
-            mensaje = `Zonal «${valores.nombre}» creada.`;
-          }
-          await cargarZonales();
-        } else {
+        {
           if (edicion.tipo === "punto") {
             const zonalId = valores.zonalId ?? 0;
             let idPunto: number;
@@ -486,8 +578,8 @@ const AdminCatalogosCuadroPage = () => {
     [formulario, recargarFormularios],
   );
 
-  const busqueda = busquedas[pestana];
-  const filtro = filtros[pestana];
+  const busqueda = pestana === "zonas" ? "" : busquedas[pestana];
+  const filtro = pestana === "zonas" ? "todos" : filtros[pestana];
   const termino = clave(busqueda);
 
   const tiposVisibles = tiposControl.filter(
@@ -518,26 +610,33 @@ const AdminCatalogosCuadroPage = () => {
       <EncabezadoPagina
         modulo="Administración"
         titulo="Catálogos del cuadro"
-        subtitulo="Opciones que verá el registro de operativos. Cada formulario tiene las suyas."
+        subtitulo={
+          esZonas
+            ? "La lista maestra de zonas. Cada formulario agrega las que usa."
+            : "Opciones que verá el registro de operativos. Cada formulario tiene las suyas."
+        }
         // El formulario que se configura gobierna toda la pantalla: va junto al título (2026-10-24),
-        // con sus áreas de personal en la misma línea.
+        // con sus áreas de personal en la misma línea. Las zonas de la ciudad no son de ningún
+        // formulario: con esa pestaña no se muestra, y el elegido sigue en `codigo` (2026-11-06).
         debajo={
-          <div className="flex flex-wrap items-start gap-6">
-            <SelectorFormularioCabecera
-              formularios={formularios}
-              seleccionado={codigo}
-              onSeleccionar={pedirFormulario}
-              deshabilitado={procesando}
-            />
-            <PanelAreasFormulario
-              areas={formulario?.areas ?? []}
-              cargando={cargando}
-              procesando={procesando}
-              onGuardar={(areas) => void guardarAreas(areas)}
-              onCambiosPendientes={setAreasSucias}
-              desplegadoInicial={pedido.areasAbiertas}
-            />
-          </div>
+          esZonas ? undefined : (
+            <div className="flex flex-wrap items-start gap-6">
+              <SelectorFormularioCabecera
+                formularios={formularios}
+                seleccionado={codigo}
+                onSeleccionar={pedirFormulario}
+                deshabilitado={procesando}
+              />
+              <PanelAreasFormulario
+                areas={formulario?.areas ?? []}
+                cargando={cargando}
+                procesando={procesando}
+                onGuardar={(areas) => void guardarAreas(areas)}
+                onCambiosPendientes={setAreasSucias}
+                desplegadoInicial={pedido.areasAbiertas}
+              />
+            </div>
+          )
         }
       />
 
@@ -552,6 +651,20 @@ const AdminCatalogosCuadroPage = () => {
           }
         >
           {catalogos.error.mensaje}
+        </AvisoEnLinea>
+      )}
+
+      {esZonas && zonasCiudad.aviso && (
+        <AvisoEnLinea
+          variante={zonasCiudad.aviso.variante}
+          titulo="No se pudieron cargar las zonas"
+          accion={
+            <Boton tamano="sm" onClick={() => void zonasCiudad.cargar()}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {zonasCiudad.aviso.texto}
         </AvisoEnLinea>
       )}
 
@@ -577,11 +690,20 @@ const AdminCatalogosCuadroPage = () => {
             sobreBarra
             pestanas={PESTANAS.map((p) => ({ id: p.id, titulo: p.titulo }))}
             activa={pestana}
-            onElegir={setPestana}
+            onElegir={(nueva) => elegirPestana(nueva)}
           />
         }
         acciones={
           <>
+            {esZonas && (
+              <Boton
+                variante="primario"
+                deshabilitado={zonasCiudad.cargando || zonasCiudad.guardando}
+                onClick={() => zonasCiudad.abrir(null)}
+              >
+                + Nueva zona
+              </Boton>
+            )}
             {pestana === "puntos" && (
               <>
                 <Boton
@@ -594,14 +716,9 @@ const AdminCatalogosCuadroPage = () => {
                 <Boton
                   variante="primario"
                   deshabilitado={procesando || !formulario}
-                  motivoDeshabilitado={
-                    zonasLibres.length === 0
-                      ? "Este formulario ya tiene una zonal por cada zona de la ciudad."
-                      : null
-                  }
-                  onClick={() => abrir({ tipo: "zonal", fila: null })}
+                  onClick={abrirAgregarZonales}
                 >
-                  + Nueva zonal
+                  + Agregar zonales
                 </Boton>
               </>
             )}
@@ -626,6 +743,7 @@ const AdminCatalogosCuadroPage = () => {
           </>
         }
         filtros={
+          pestana === "zonas" ? undefined : (
           <BarraCatalogo
             id={pestana}
             marcador={MARCADORES[pestana]}
@@ -661,15 +779,27 @@ const AdminCatalogosCuadroPage = () => {
               </>
             )}
           </BarraCatalogo>
+          )
         }
-        nota={NOTA_ELIMINAR}
+        nota={esZonas ? NOTA_ZONAS : NOTA_ELIMINAR}
         cuerpo={{
           id: `panel-${pestana}`,
           role: "tabpanel",
           "aria-labelledby": `pestana-${pestana}`,
         }}
       >
-        {cargando && !catalogos.catalogos ? (
+        {esZonas ? (
+          <PanelZonasCiudad
+            zonas={zonasCiudad.zonas}
+            cargando={zonasCiudad.cargando}
+            procesandoId={zonasCiudad.procesandoId}
+            resaltadoId={zonasCiudad.resaltadoId}
+            onEditar={zonasCiudad.abrir}
+            onDesactivar={(zona) => void zonasCiudad.desactivar(zona)}
+            onReactivar={(zona) => void zonasCiudad.reactivar(zona)}
+            onEliminar={(zona) => void zonasCiudad.eliminar(zona)}
+          />
+        ) : cargando && !catalogos.catalogos ? (
           <div
             className="flex justify-center py-8"
             role="status"
@@ -707,7 +837,6 @@ const AdminCatalogosCuadroPage = () => {
               resaltado={resaltadoZonas}
               procesando={procesando}
               onAgregarPunto={(zonalId) => abrir({ tipo: "punto", fila: null }, zonalId)}
-              onEditarZonal={(zonal) => abrir({ tipo: "zonal", fila: zonal })}
               onDesactivarZonal={(zonal) =>
                 setBaja({
                   tipo: "zonal",
@@ -790,7 +919,6 @@ const AdminCatalogosCuadroPage = () => {
         edicion={edicion}
         formulario={formulario}
         zonales={zonales}
-        zonasDisponibles={zonasLibres}
         zonalInicial={zonalInicial}
         existentes={existentes}
         guardando={procesando}
@@ -798,6 +926,32 @@ const AdminCatalogosCuadroPage = () => {
         onGuardar={guardar}
         onCerrar={cerrarDrawer}
       />
+
+      {agregandoZonales && (
+        <DrawerAgregarZonales
+          formulario={formulario}
+          zonasDisponibles={zonasLibres}
+          guardando={procesando}
+          errorServidor={errorDrawer}
+          onAgregar={(zonaIds) => void agregarZonales(zonaIds)}
+          onCrearZona={crearZonaDesdeAgregar}
+          zonaNuevaId={zonaNuevaId}
+          onCerrar={cerrarDrawer}
+        />
+      )}
+
+      {/* Después de «Agregar zonales», para quedar encima cuando se abre desde él. */}
+      {zonasCiudad.enEdicion !== undefined && (
+        <DrawerZonaCiudad
+          key={zonasCiudad.enEdicion?.id ?? "nueva"}
+          zona={zonasCiudad.enEdicion}
+          zonas={zonasCiudad.zonas}
+          guardando={zonasCiudad.guardando}
+          errorServidor={zonasCiudad.errorServidor}
+          onGuardar={(datos) => void guardarZona(datos)}
+          onCerrar={cerrarZona}
+        />
+      )}
 
       <MensajeModal
         abierto={codigoPendiente !== null}

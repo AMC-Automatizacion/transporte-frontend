@@ -3,8 +3,8 @@
  * Módulo: Cuadro de Colores
  * Feature: Catálogos del cuadro
  * Archivo: DrawerValorCatalogo.tsx
- * Responsabilidad: Crear y editar una zonal, un punto, un tipo de control o una institución, en un
- *                  cajón lateral.
+ * Responsabilidad: Crear y editar un punto, un tipo de control o una institución, en un cajón
+ *                  lateral.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-12
  *
@@ -22,10 +22,9 @@
  * no ofrece «Disponible en los formularios», y el subtítulo dice de qué formulario es el valor
  * («Zonal de 1. Operativos de control fijos»).
  *
- * LA ZONAL NUEVA PIDE SU ZONA DE LA CIUDAD. La zonal es del formulario, pero corresponde a una de
- * las zonas de la ciudad (`t_zonal`), que es lo que Transporte compara entre formularios. Solo se
- * ofrecen las que el formulario aún no tiene (`zonasDisponibles`), y al elegir una se propone su
- * nombre si el campo está vacío o conserva la propuesta anterior. Al editar, la zona no cambia.
+ * LA ZONAL YA NO SE CREA AQUÍ (2026-11-05). Un formulario no crea zonales: agrega zonas de
+ * «Zonas de la ciudad», que da el nombre, con `DrawerAgregarZonales`. Por eso este cajón no tiene
+ * el tipo zonal.
  *
  * CAJÓN ESTÁNDAR (2026-10-15): `DrawerLateral` `ancho="md"` pone el pie, el foco inicial y la
  * confirmación «¿Descartar cambios?» al cerrar con cambios (aspa, Escape, velo o Cancelar). Los
@@ -45,14 +44,12 @@ import type {
   Institucion,
   PuntoEncuentro,
   TipoControl,
-  Zonal,
   ZonalAdmin,
 } from "../../interfaces/Formulario.ts";
 import {
   esquemaInstitucion,
   esquemaPunto,
   esquemaTipoControl,
-  esquemaZonal,
 } from "../../config/validationSchemas.ts";
 import {
   buscarDuplicado,
@@ -64,23 +61,23 @@ import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type TipoCatalogo = "zonal" | "punto" | "tipoControl" | "institucion";
 
+/** Lo que este cajón crea o edita: todo menos la zonal, que se agrega desde el maestro. */
+type TipoValor = Exclude<TipoCatalogo, "zonal">;
+
 /** Qué se edita. `fila: null` es un alta. */
 export type EdicionCatalogo =
-  | { tipo: "zonal"; fila: ZonalAdmin | null }
   | { tipo: "punto"; fila: PuntoEncuentro | null }
   | { tipo: "tipoControl"; fila: TipoControl | null }
   | { tipo: "institucion"; fila: Institucion | null };
 
-/** Lo que el cajón entrega para guardar. `zonaId` es la zona de la ciudad de una zonal NUEVA. */
+/** Lo que el cajón entrega para guardar. */
 export type ValoresCatalogo = {
   nombre: string;
   sigla: string;
   zonalId: number | null;
-  zonaId: number | null;
 };
 
-const TITULOS: Record<TipoCatalogo, { nuevo: string; editar: string }> = {
-  zonal: { nuevo: "Nueva zonal", editar: "Editar zonal" },
+const TITULOS: Record<TipoValor, { nuevo: string; editar: string }> = {
   punto: { nuevo: "Nuevo punto de encuentro", editar: "Editar punto de encuentro" },
   tipoControl: { nuevo: "Nuevo tipo de control", editar: "Editar tipo de control" },
   institucion: {
@@ -90,8 +87,7 @@ const TITULOS: Record<TipoCatalogo, { nuevo: string; editar: string }> = {
 };
 
 /** «Zonal de 1. Operativos de control fijos»: de qué formulario es lo que se crea o edita. */
-const SUJETOS: Record<TipoCatalogo, string> = {
-  zonal: "Zonal",
+const SUJETOS: Record<TipoValor, string> = {
   punto: "Punto de encuentro",
   tipoControl: "Tipo de control",
   institucion: "Institución participante",
@@ -102,8 +98,6 @@ type DrawerValorCatalogoProps = {
   formulario: Formulario | undefined;
   /** Las zonales DEL FORMULARIO (para el combo del punto). */
   zonales: ZonalAdmin[];
-  /** Zonas de la ciudad que el formulario aún no tiene: las que admite una zonal nueva. */
-  zonasDisponibles: Zonal[];
   /** Zonal preseleccionada al abrir desde «+ Punto» de una zonal. */
   zonalInicial: number | null;
   existentes: ExistentesCatalogo;
@@ -124,13 +118,11 @@ const valoresIniciales = (
     sigla: edicion?.tipo === "institucion" ? (edicion.fila?.sigla ?? "") : "",
     zonalId:
       edicion?.tipo === "punto" ? (edicion.fila?.zonalId ?? zonalInicial) : null,
-    zonaId: null,
   };
 };
 
 /** Los mismos esquemas de siempre (longitudes y obligatorios), uno por catálogo. */
 const ESQUEMAS = {
-  zonal: esquemaZonal,
   punto: esquemaPunto,
   tipoControl: esquemaTipoControl,
   institucion: esquemaInstitucion,
@@ -138,20 +130,7 @@ const ESQUEMAS = {
 
 /** Primer mensaje de cada campo, o vacío si todo es válido. */
 const erroresDe = (
-  tipo: TipoCatalogo,
-  valores: ValoresCatalogo,
-  esAlta: boolean,
-): Partial<Record<"nombre" | "sigla" | "zonalId" | "zonaId", string>> => {
-  // La zona de la ciudad solo se elige al crear una zonal; no está en el esquema compartido.
-  const deZona =
-    tipo === "zonal" && esAlta && valores.zonaId === null
-      ? { zonaId: "Elija la zona de la ciudad." }
-      : {};
-  return { ...deZona, ...erroresDeEsquema(tipo, valores) };
-};
-
-const erroresDeEsquema = (
-  tipo: TipoCatalogo,
+  tipo: TipoValor,
   valores: ValoresCatalogo,
 ): Partial<Record<"nombre" | "sigla" | "zonalId", string>> => {
   try {
@@ -175,8 +154,7 @@ const erroresDeEsquema = (
 };
 
 /** Cómo se nombra cada campo en el pie («Falta: nombre, zonal»). */
-const NOMBRE_CAMPO: Record<"zonaId" | "sigla" | "nombre" | "zonalId", string> = {
-  zonaId: "zona de la ciudad",
+const NOMBRE_CAMPO: Record<"sigla" | "nombre" | "zonalId", string> = {
   sigla: "sigla",
   nombre: "nombre",
   zonalId: "zonal",
@@ -206,7 +184,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   edicion,
   formulario,
   zonales,
-  zonasDisponibles,
   zonalInicial,
   existentes,
   guardando,
@@ -215,7 +192,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   onCerrar,
 }) => {
   const id = useId();
-  const tipo = edicion?.tipo ?? "zonal";
+  const tipo = edicion?.tipo ?? "punto";
   const esAlta = edicion?.fila == null;
 
   const [valores, setValores] = useState<ValoresCatalogo>(() =>
@@ -248,17 +225,15 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   const fila = edicion.fila;
 
   // ─── Validación (los errores se MUESTRAN solo tras intentar guardar) ───
-  const errores = erroresDe(tipo, valores, esAlta);
+  const errores = erroresDe(tipo, valores);
   const hayErrores = Object.keys(errores).length > 0;
 
   const propuesta: PropuestaCatalogo =
-    tipo === "zonal"
-      ? { tipo, nombre: valores.nombre }
-      : tipo === "punto"
-        ? { tipo, nombre: valores.nombre, zonalId: valores.zonalId ?? -1 }
-        : tipo === "tipoControl"
-          ? { tipo, nombre: valores.nombre }
-          : { tipo, sigla: valores.sigla, nombre: valores.nombre };
+    tipo === "punto"
+      ? { tipo, nombre: valores.nombre, zonalId: valores.zonalId ?? -1 }
+      : tipo === "tipoControl"
+        ? { tipo, nombre: valores.nombre }
+        : { tipo, sigla: valores.sigla, nombre: valores.nombre };
   const duplicado = buscarDuplicado(propuesta, existentes, fila?.id ?? null);
 
 
@@ -276,7 +251,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
         nombre: "",
         sigla: "",
         zonalId: valores.zonalId,
-        zonaId: null,
       };
       setValores(siguiente);
       setBase(siguiente);
@@ -285,21 +259,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
         cuerpo.current?.querySelector<HTMLElement>("input:not([disabled])")?.focus();
       }, 0);
     }
-  };
-
-  // Al elegir la zona se propone su nombre, salvo que ya se haya escrito otro.
-  const elegirZona = (texto: string) => {
-    const zonaId = texto === "" ? null : Number(texto);
-    setValores((antes) => {
-      const previa = zonasDisponibles.find((zona) => zona.id === antes.zonaId);
-      const nueva = zonasDisponibles.find((zona) => zona.id === zonaId);
-      const propuesto = antes.nombre.trim() === "" || antes.nombre === previa?.nombre;
-      return {
-        ...antes,
-        zonaId,
-        nombre: propuesto ? (nueva?.nombre ?? "") : antes.nombre,
-      };
-    });
   };
 
   // Zonales que se ofrecen al punto: las activas, más la suya si está desactivada (para no
@@ -347,38 +306,6 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
           ref={cuerpo}
           className="flex flex-col gap-4"
         >
-          {tipo === "zonal" && esAlta && (
-            <CampoDrawer
-              id={`${id}-zona`}
-              etiqueta="Zona de la ciudad"
-              requerido
-              ayuda={
-                zonasDisponibles.length === 0
-                  ? "Este formulario ya tiene todas las zonas de la ciudad."
-                  : "La que usa Transporte para los traslados."
-              }
-              error={intentado ? (errores.zonaId ?? null) : null}
-            >
-              <select
-                id={`${id}-zona`}
-                className="select select-bordered w-full"
-                value={valores.zonaId ?? ""}
-                aria-invalid={intentado && Boolean(errores.zonaId)}
-                onChange={(evento) => elegirZona(evento.target.value)}
-              >
-                <option value="">Seleccione…</option>
-                {zonasDisponibles.map((zona) => (
-                  <option
-                    key={zona.id}
-                    value={zona.id}
-                  >
-                    {zona.nombre}
-                  </option>
-                ))}
-              </select>
-            </CampoDrawer>
-          )}
-
           {tipo === "institucion" && (
             <CampoDrawer
               id={`${id}-sigla`}
@@ -403,23 +330,19 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
           <CampoDrawer
             id={`${id}-nombre`}
             etiqueta={
-              tipo === "zonal"
-                ? "Nombre de la zonal"
-                : tipo === "punto"
-                  ? "Nombre del punto de encuentro"
-                  : tipo === "tipoControl"
-                    ? "Nombre del tipo de control"
-                    : "Denominación"
+              tipo === "punto"
+                ? "Nombre del punto de encuentro"
+                : tipo === "tipoControl"
+                  ? "Nombre del tipo de control"
+                  : "Denominación"
             }
             requerido
             ayuda={
-              tipo === "zonal"
-                ? "Después podrá agregarle puntos de encuentro."
-                : tipo === "tipoControl"
-                  ? "Se guarda en mayúsculas."
-                  : tipo === "institucion"
-                    ? "Nombre completo de la institución."
-                    : undefined
+              tipo === "tipoControl"
+                ? "Se guarda en mayúsculas."
+                : tipo === "institucion"
+                  ? "Nombre completo de la institución."
+                  : undefined
             }
             error={errorNombre}
           >
@@ -427,13 +350,11 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
               id={`${id}-nombre`}
               className={`input input-bordered w-full ${tipo === "tipoControl" ? "uppercase" : ""}`}
               placeholder={
-                tipo === "zonal"
-                  ? "Ej. Zonal Los Chillos"
-                  : tipo === "punto"
-                    ? "Ej. AMC Matriz"
-                    : tipo === "tipoControl"
-                      ? "Ej. CONTROL DE OBRAS"
-                      : "Ej. Agencia Metropolitana de Tránsito"
+                tipo === "punto"
+                  ? "Ej. AMC Matriz"
+                  : tipo === "tipoControl"
+                    ? "Ej. CONTROL DE OBRAS"
+                    : "Ej. Agencia Metropolitana de Tránsito"
               }
               value={valores.nombre}
               aria-invalid={Boolean(errorNombre)}

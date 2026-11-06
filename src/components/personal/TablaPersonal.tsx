@@ -25,6 +25,12 @@
  *
  * PLANTILLA VISUAL (2026-10-24): cabecera con `text-app-label`, el estado y la ausencia con
  * `EtiquetaEstado` y las acciones en modo icono (mismo nombre accesible, el rótulo en el tooltip).
+ *
+ * ELIMINAR (2026-11-06): [Editar] [Ausencias] [Desactivar | Reactivar] [Eliminar], con «Eliminar» al
+ * final en `peligro` y apagado con el motivo del servidor (`motivoNoEliminable`) si la ficha tiene
+ * operativos, órdenes, historial, cobertura o cuenta. Las columnas de dato corto y «Acciones» se
+ * ajustan a su contenido (`w-px whitespace-nowrap`); el espacio libre queda para «Apellidos y
+ * nombres» y «Correos».
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * LA CÉDULA Y EL TELÉFONO SE MUESTRAN AQUÍ Y EN NINGÚN OTRO SITIO. Es la única pantalla
@@ -72,6 +78,8 @@ type TablaPersonalProps = {
   onEditar: (funcionario: Funcionario) => void;
   onDarDeBaja: (funcionario: Funcionario) => void;
   onReactivar: (funcionario: Funcionario) => void;
+  /** Borrado definitivo (2026-11-06). La confirmación es de la página. */
+  onEliminar: (funcionario: Funcionario) => void;
   /**
    * Si quien mira administra el maestro. Sin ello no se pintan «Editar» ni el «⋮» (se ocultan, no
    * se apagan: a ese perfil no le servirán nunca). «Ausencias» queda para todos.
@@ -87,16 +95,23 @@ type TablaPersonalProps = {
   onVerAusenciaEnCobertura?: (funcionario: Funcionario, ausencia: AusenciaDelMaestro) => void;
 };
 
-const COLUMNAS = [
-  "Cédula",
-  "Apellidos y nombres",
-  "Área",
-  "Zonal",
-  "Jornada",
-  "Teléfono",
-  "Correos",
-  "Estado",
-  "Acciones",
+/** Ajustada a su contenido: no toma espacio libre. */
+const AJUSTADA = "w-px whitespace-nowrap";
+
+/**
+ * Las columnas y su ancho (2026-11-06). Sin clase de ancho, solo «Apellidos y nombres» y
+ * «Correos», que se reparten el espacio libre. La de la celda se repite en el `<td>`.
+ */
+const COLUMNAS: { titulo: string; clase?: string }[] = [
+  { titulo: "Cédula", clase: AJUSTADA },
+  { titulo: "Apellidos y nombres" },
+  { titulo: "Área", clase: AJUSTADA },
+  { titulo: "Zonal", clase: AJUSTADA },
+  { titulo: "Jornada", clase: AJUSTADA },
+  { titulo: "Teléfono", clase: AJUSTADA },
+  { titulo: "Correos" },
+  { titulo: "Estado", clase: AJUSTADA },
+  { titulo: "Acciones", clase: `${AJUSTADA} text-right` },
 ];
 
 const TablaPersonal: FC<TablaPersonalProps> = ({
@@ -109,6 +124,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
   onEditar,
   onDarDeBaja,
   onReactivar,
+  onEliminar,
   puedeAdministrar,
   mensajeVacio,
   onVerTurnos,
@@ -130,12 +146,8 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
         <thead className="sticky top-0 z-10 bg-base-100">
           <tr className="text-xs uppercase tracking-wider text-app-label">
             {COLUMNAS.map((columna) => (
-              <th
-                key={columna}
-                scope="col"
-                className={columna === "Acciones" ? "text-right" : undefined}
-              >
-                {columna}
+              <th key={columna.titulo} scope="col" className={columna.clase}>
+                {columna.titulo}
               </th>
             ))}
           </tr>
@@ -169,7 +181,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                         : "hover:bg-primary/5"
                   }
                 >
-                  <td className="px-3 py-1 align-top font-mono">
+                  <td className={`px-3 py-1 align-top font-mono ${AJUSTADA}`}>
                     {funcionario.cedula}
                   </td>
                   <td className="px-3 py-1 align-top">
@@ -180,17 +192,17 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-1 align-top">
+                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
                     {NOMBRE_AREA[funcionario.area]}
                   </td>
                   {/* Una zonal fuera del catálogo vigente también se ve como «—», no como un id. */}
-                  <td className="px-3 py-1 align-top">
+                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
                     {funcionario.zonalId != null
                       ? (nombreZonal.get(funcionario.zonalId) ?? "—")
                       : "—"}
                   </td>
                   {/* Jornada laboral (2026-10-23): sin ella no se la convoca, y se dice. */}
-                  <td className="px-3 py-1 align-top">
+                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
                     {nombreDeJornada(funcionario.jornadaLaboralId, jornadas) ?? (
                       <Insignia variante="aviso" title={AYUDA_SIN_JORNADA}>
                         ⚠ Sin jornada
@@ -198,7 +210,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       </Insignia>
                     )}
                   </td>
-                  <td className="px-3 py-1 align-top font-mono">
+                  <td className={`px-3 py-1 align-top font-mono ${AJUSTADA}`}>
                     {funcionario.telefono ?? "—"}
                   </td>
                   <td
@@ -216,7 +228,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-1 align-top">
+                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
                     <EtiquetaEstado tono={funcionario.activo ? "activo" : "inactivo"}>
                       {funcionario.activo ? "Activo" : "Inactivo"}
                     </EtiquetaEstado>
@@ -248,7 +260,7 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-1 align-top">
+                  <td className={`px-3 py-1 align-top text-right ${AJUSTADA}`}>
                     <AccionesFila
                       nombre={nombre}
                       modo="icono"
@@ -285,6 +297,19 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
                           ? funcionario.activo
                             ? { tipo: "desactivar", onClick: () => onDarDeBaja(funcionario) }
                             : { tipo: "activar", onClick: () => onReactivar(funcionario) }
+                          : null
+                      }
+                      // Al final, en peligro; apagado con el motivo del servidor (2026-11-06).
+                      eliminar={
+                        puedeAdministrar
+                          ? {
+                              onClick: () => onEliminar(funcionario),
+                              motivo:
+                                funcionario.puedeEliminar === false
+                                  ? (funcionario.motivoNoEliminable ??
+                                    "Esta ficha tiene registros: desactívela en su lugar.")
+                                  : null,
+                            }
                           : null
                       }
                     />

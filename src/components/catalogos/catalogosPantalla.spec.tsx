@@ -37,6 +37,8 @@ import AdminCatalogosCuadroPage from "../../pages/AdminCatalogosCuadroPage.tsx";
 import { CatalogoCuadroService } from "../../services/catalogoCuadro.service.ts";
 import { useCatalogosFormulario } from "../../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../../hooks/useFormulariosPermitidos.ts";
+import { ZonasCiudadService } from "../../services/zonasCiudad.service.ts";
+import type { ZonaCiudad } from "../../interfaces/ZonaCiudad.ts";
 import type {
   Formulario,
   Institucion,
@@ -50,7 +52,7 @@ vi.mock("../../services/catalogoCuadro.service.ts", () => ({
   CatalogoCuadroService: {
     listarZonalesAdmin: vi.fn(),
     zonasDisponibles: vi.fn(),
-    crearZonal: vi.fn(),
+    agregarZonales: vi.fn(),
     actualizarZonal: vi.fn(),
     desactivarZonal: vi.fn(),
     eliminarZonal: vi.fn(),
@@ -67,6 +69,16 @@ vi.mock("../../services/catalogoCuadro.service.ts", () => ({
     desactivarInstitucion: vi.fn(),
     eliminarInstitucion: vi.fn(),
     reemplazarAreas: vi.fn(),
+  },
+}));
+vi.mock("../../services/zonasCiudad.service.ts", () => ({
+  ZonasCiudadService: {
+    listar: vi.fn(),
+    crear: vi.fn(),
+    actualizar: vi.fn(),
+    desactivar: vi.fn(),
+    reactivar: vi.fn(),
+    eliminar: vi.fn(),
   },
 }));
 vi.mock("../../hooks/useCatalogosFormulario.ts", () => ({
@@ -103,6 +115,7 @@ const LIMPIA = formulario(3, "LIMPIA", "Operativos de control limpiaparabrisas")
 const zonal = (parcial: Partial<ZonalAdmin> & { id: number; nombre: string }): ZonalAdmin => ({
   zonalFormularioId: parcial.id + 100,
   codigo: parcial.nombre.toUpperCase(),
+  sector: null,
   esDmq: false,
   activo: true,
   orden: parcial.id,
@@ -117,6 +130,7 @@ const zonal = (parcial: Partial<ZonalAdmin> & { id: number; nombre: string }): Z
 const CALDERON = zonal({
   id: 1,
   nombre: "Zonal Calderón",
+  sector: "NORTE",
   usos: 17,
   puntos: 2,
   puntosActivos: 1,
@@ -191,10 +205,10 @@ const PMO_INSTITUCIONES: Institucion[] = [
   { id: 80, formularioId: 2, sigla: "SS", nombre: "Secretaría de Seguridad", activo: true, puedeEliminar: true, motivoNoEliminar: null },
 ];
 
-/** Zonas de la ciudad que el formulario 1 aún no tiene. */
+/** Zonas activas del maestro que el formulario 1 aún no tiene. */
 const ZONAS_LIBRES: Zonal[] = [
-  { id: 5, codigo: "LA_DELICIA", nombre: "Zonal La Delicia" },
-  { id: 6, codigo: "LA_MARISCAL", nombre: "Zonal La Mariscal" },
+  { id: 5, codigo: "LA_DELICIA", nombre: "Zonal La Delicia", sector: "NORTE" },
+  { id: 6, codigo: "LA_MARISCAL", nombre: "Zonal La Mariscal", sector: "CENTRO" },
 ];
 
 const conflicto = (mensaje: string) => ({
@@ -204,9 +218,37 @@ const conflicto = (mensaje: string) => ({
   },
 });
 
+/** Una zona del maestro, activa en el formulario 2. */
+const ZONA_CALDERON: ZonaCiudad = {
+  id: 1,
+  codigo: "CALDERON",
+  nombre: "Zonal Calderón",
+  sector: "NORTE",
+  orden: 1,
+  esDmq: false,
+  activo: true,
+  uso: { operativos: 3, formularios: 1, puntos: 2, personal: 0, flota: 0 },
+  formulariosActivos: [2],
+  paresSinTiempo: 0,
+  puedeDesactivar: false,
+  motivoNoDesactivar: "La usa el formulario 2.",
+  puedeEliminar: false,
+  motivoNoEliminar: "Ya se usó.",
+};
+
+/**
+ * Sin dirección propia, la pantalla abre en «Puntos de encuentro y zonales» (`?tab=puntos`): la
+ * mayoría de estas pruebas son de esa pestaña. Desde el 2026-11-05 sin `?tab=` abriría en Zonas.
+ */
 const abrirPantalla = (
-  extras: { zonales?: ZonalAdmin[]; zonasLibres?: Zonal[] } = {},
+  extras: { zonales?: ZonalAdmin[]; zonasLibres?: Zonal[]; direccion?: string } = {},
 ) => {
+  if (extras.direccion !== undefined) {
+    window.history.replaceState(null, "", `/home/administracion/catalogos-cuadro${extras.direccion}`);
+  } else if (window.location.search === "") {
+    window.history.replaceState(null, "", "/home/administracion/catalogos-cuadro?tab=puntos");
+  }
+  vi.mocked(ZonasCiudadService.listar).mockResolvedValue([ZONA_CALDERON]);
   vi.mocked(useFormulariosPermitidos).mockReturnValue({
     formularios: [FIJOS, PMO, LIMPIA],
     propios: [FIJOS, PMO, LIMPIA],
@@ -267,6 +309,7 @@ const elegirFormulario = async (nombre: RegExp) => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("cabecera · formulario que se está configurando", () => {
@@ -387,12 +430,12 @@ describe("pestañas en la cabecera azul, sin contadores (plantilla visual, 2026-
     ).toBeInTheDocument();
   });
 
-  it("las altas de puntos van en la cabecera: zonal en primario y punto en secundario", async () => {
+  it("las altas de puntos van en la cabecera: zonales en primario y punto en secundario", async () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
     const cabecera = screen.getByRole("tablist").closest(".app-section-header") as HTMLElement;
-    const zonal = within(cabecera).getByRole("button", { name: "+ Nueva zonal" });
+    const zonal = within(cabecera).getByRole("button", { name: "+ Agregar zonales" });
     const punto = within(cabecera).getByRole("button", { name: "+ Nuevo punto de encuentro" });
     expect(zonal.className).toContain("app-boton-barra-primario");
     expect(punto.className).toContain("app-boton-barra-secundario");
@@ -522,13 +565,14 @@ describe("acordeón de zonales", () => {
     expect(container.querySelectorAll('[data-chevron="abierto"]')).toHaveLength(2);
   });
 
-  it("una zonal con puntos (DMQ incluido): [Editar] [+ Punto] [Desactivar] [Eliminar] visibles, sin ⋮", async () => {
+  it("una zonal con puntos (DMQ incluido): [+ Punto] [Desactivar] [Eliminar] visibles, sin Editar ni ⋮", async () => {
     abrirPantalla();
     await screen.findByText("DMQ");
 
     const fila = cabeceraDe("DMQ").closest("li") as HTMLElement;
     expect(within(fila).getByRole("button", { name: "Agregar punto a DMQ" })).toBeInTheDocument();
-    expect(within(fila).getByRole("button", { name: /^Editar/ })).toBeInTheDocument();
+    // El nombre se cambia en «Zonas de la ciudad»: aquí la zonal no se edita.
+    expect(within(fila).queryByRole("button", { name: /^Editar/ })).toBeNull();
     // Desactivar es un botón visible, no una opción de menú; y no hay «⋮».
     expect(within(fila).getByRole("button", { name: "Desactivar DMQ" })).toHaveTextContent("Desactivar");
     expect(screen.queryByTitle("Más acciones de DMQ")).toBeNull();
@@ -544,30 +588,12 @@ describe("acordeón de zonales", () => {
     expect(CatalogoCuadroService.eliminarZonal).not.toHaveBeenCalled();
   });
 
-  it("DMQ se edita en el cajón como cualquier zonal, por la ruta de su formulario", async () => {
-    vi.mocked(CatalogoCuadroService.actualizarZonal).mockResolvedValue({
-      id: 11,
-      codigo: "DMQ",
-      nombre: "DMQ Distrito",
-    });
+  it("la cabecera de cada zonal muestra el nombre del maestro y su sector", async () => {
     abrirPantalla();
-    await screen.findByText("DMQ");
+    await screen.findByText("Zonal Calderón");
 
-    const fila = cabeceraDe("DMQ").closest("li") as HTMLElement;
-    await userEvent.click(within(fila).getByRole("button", { name: /^Editar/ }));
-    const cajon = await screen.findByRole("dialog", { name: "Editar zonal" });
-    const campo = within(cajon).getByLabelText(/Nombre de la zonal/);
-    expect(campo).toHaveValue("DMQ");
-    // Al editar, la zona de la ciudad no cambia: no se ofrece.
-    expect(within(cajon).queryByLabelText(/Zona de la ciudad/)).toBeNull();
-
-    await userEvent.type(campo, " Distrito");
-    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar" }));
-    await waitFor(() =>
-      expect(CatalogoCuadroService.actualizarZonal).toHaveBeenCalledWith("FIJOS", 11, {
-        nombre: "DMQ Distrito",
-      }),
-    );
+    expect(cabeceraDe("Zonal Calderón")).toHaveTextContent("Zonal Calderón· Norte");
+    expect(cabeceraDe("DMQ")).toHaveTextContent("DMQ· Todo el distrito");
   });
 
   it("desactivar una zonal pide confirmación y solo afecta a este formulario", async () => {
@@ -787,99 +813,164 @@ describe("cajón de alta y edición", () => {
     ]);
   });
 
-  it("crea una zonal con su zona de la ciudad, propone el nombre, la abre y la resalta", async () => {
-    vi.mocked(CatalogoCuadroService.crearZonal).mockResolvedValue(
-      zonal({ id: 5, nombre: "Zonal La Delicia" }),
-    );
-    abrirPantalla();
+  it("«Agregar zonales» lista solo la zona que falta y la agrega con el nombre del maestro", async () => {
+    const DMQ_ZONA: Zonal = { id: 12, codigo: "DMQ", nombre: "DMQ", sector: null, esDmq: true };
+    vi.mocked(CatalogoCuadroService.agregarZonales).mockResolvedValue([
+      zonal({ id: 12, nombre: "DMQ", esDmq: true }),
+    ]);
+    abrirPantalla({ zonasLibres: [DMQ_ZONA] });
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
-    const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
-    expect(
-      within(cajon).getByText("Zonal de 1. Operativos de control fijos"),
-    ).toBeInTheDocument();
-    expect(within(cajon).queryByText(/comunes a todos los formularios/)).toBeNull();
-
-    const zona = within(cajon).getByLabelText(/Zona de la ciudad/);
-    const nombre = within(cajon).getByLabelText(/Nombre de la zonal/);
-    // Solo se ofrecen las zonas que el formulario aún no tiene.
-    expect(within(zona).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Seleccione…",
-      "Zonal La Delicia",
-      "Zonal La Mariscal",
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    expect(within(cajon).getByText("1. Operativos de control fijos")).toBeInTheDocument();
+    // Sin campo de nombre: la zonal toma el del maestro.
+    expect(within(cajon).queryByLabelText(/Nombre/)).toBeNull();
+    expect(within(cajon).getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual([
+      "DMQ · Todo el distrito",
     ]);
-    await userEvent.selectOptions(zona, "5");
-    expect(nombre).toHaveValue("Zonal La Delicia");
-    // Cambiar de zona cambia la propuesta mientras no se haya escrito otro nombre.
-    await userEvent.selectOptions(zona, "6");
-    expect(nombre).toHaveValue("Zonal La Mariscal");
-    await userEvent.clear(nombre);
-    await userEvent.type(nombre, "Zonal Centro Norte");
-    await userEvent.selectOptions(zona, "5");
-    expect(nombre).toHaveValue("Zonal Centro Norte");
 
-    await userEvent.clear(nombre);
-    await userEvent.type(nombre, "Zonal La Delicia");
-    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar" }));
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "DMQ · Todo el distrito" }));
+    expect(within(cajon).getByText("1 zona por agregar")).toBeInTheDocument();
+    await userEvent.click(within(cajon).getByRole("button", { name: "Agregar" }));
 
     await waitFor(() =>
-      expect(CatalogoCuadroService.crearZonal).toHaveBeenCalledWith("FIJOS", {
-        zonaId: 5,
-        nombre: "Zonal La Delicia",
-      }),
+      expect(CatalogoCuadroService.agregarZonales).toHaveBeenCalledWith("FIJOS", [12]),
     );
-    expect(await screen.findByText("Zonal «Zonal La Delicia» creada")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Nueva zonal" })).toBeNull();
+    expect(await screen.findByText("Zonal «DMQ» agregada")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Agregar zonales" })).toBeNull();
+    // Recarga las zonales y las zonas que quedan libres.
+    expect(CatalogoCuadroService.listarZonalesAdmin).toHaveBeenCalledTimes(2);
   });
 
-  it("la zonal nueva exige la zona de la ciudad; los errores aparecen solo tras intentar guardar", async () => {
+  it("de diez zonas que faltan, marca tres y las agrega en una sola vez", async () => {
+    const libres: Zonal[] = Array.from({ length: 10 }, (_, i) => ({
+      id: 20 + i,
+      codigo: `ZONA_${i}`,
+      nombre: `Zonal ${String.fromCharCode(65 + i)}`,
+      sector: i % 2 === 0 ? "NORTE" : "SUR",
+    }));
+    vi.mocked(CatalogoCuadroService.agregarZonales).mockResolvedValue([
+      zonal({ id: 20, nombre: "Zonal A" }),
+      zonal({ id: 23, nombre: "Zonal D" }),
+      zonal({ id: 25, nombre: "Zonal F" }),
+    ]);
+    abrirPantalla({ zonasLibres: libres });
+    await screen.findByText("Zonal Calderón");
+
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    expect(within(cajon).getAllByRole("checkbox")).toHaveLength(10);
+
+    // Se marcan en desorden; viajan en el orden de la lista.
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Zonal F · Sur" }));
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Zonal A · Norte" }));
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Zonal D · Sur" }));
+    expect(within(cajon).getByText("3 zonas por agregar")).toBeInTheDocument();
+    await userEvent.click(within(cajon).getByRole("button", { name: "Agregar" }));
+
+    await waitFor(() =>
+      expect(CatalogoCuadroService.agregarZonales).toHaveBeenCalledWith("FIJOS", [20, 23, 25]),
+    );
+    expect(CatalogoCuadroService.agregarZonales).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("3 zonales agregadas")).toBeInTheDocument();
+  });
+
+  it("el buscador filtra por nombre o sector, sin tildes; sin marcar ninguna, «Agregar» queda apagado", async () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
-    const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
-    expect(within(cajon).queryByText("Indique el nombre de la zonal.")).toBeNull();
-    expect(within(cajon).queryByText("Elija la zona de la ciudad.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    const agregar = within(cajon).getByRole("button", { name: "Agregar" });
+    expect(agregar).toHaveAttribute("aria-disabled", "true");
+    expect(agregar).toHaveAttribute("title", "Marque al menos una zona.");
 
-    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar" }));
-    expect(within(cajon).getByText("Indique el nombre de la zonal.")).toBeInTheDocument();
-    expect(within(cajon).getByText("Elija la zona de la ciudad.")).toBeInTheDocument();
-
-    // Con nombre pero sin zona, tampoco se envía.
-    await userEvent.type(within(cajon).getByLabelText(/Nombre de la zonal/), "Zonal Nueva");
-    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar" }));
-    expect(within(cajon).getByText("Elija la zona de la ciudad.")).toBeInTheDocument();
-    expect(CatalogoCuadroService.crearZonal).not.toHaveBeenCalled();
+    await userEvent.type(within(cajon).getByLabelText("Buscar zona"), "centro");
+    expect(within(cajon).getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual([
+      "Zonal La Mariscal · Centro",
+    ]);
+    await userEvent.clear(within(cajon).getByLabelText("Buscar zona"));
+    await userEvent.type(within(cajon).getByLabelText("Buscar zona"), "zzz");
+    expect(within(cajon).getByText("Ninguna zona coincide con «zzz».")).toBeInTheDocument();
+    await userEvent.click(agregar);
+    expect(CatalogoCuadroService.agregarZonales).not.toHaveBeenCalled();
   });
 
-  it("«+ Zonal» se apaga, con el motivo, cuando el formulario ya tiene todas las zonas", async () => {
+  it("sin zonas disponibles lo dice y ofrece crear una", async () => {
     abrirPantalla({ zonasLibres: [] });
     await screen.findByText("Zonal Calderón");
 
-    const boton = screen.getByRole("button", { name: "+ Nueva zonal" });
-    await waitFor(() => expect(boton).toHaveAttribute("aria-disabled", "true"));
-    expect(boton).toHaveAttribute(
-      "title",
-      "Este formulario ya tiene una zonal por cada zona de la ciudad.",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    expect(
+      within(cajon).getByText(/Este formulario ya tiene todas las zonas activas del maestro\./),
+    ).toBeInTheDocument();
+    expect(within(cajon).getByRole("button", { name: "+ Crear zona nueva" })).toBeInTheDocument();
+    expect(within(cajon).queryByRole("checkbox")).toBeNull();
   });
 
-  it("un duplicado se avisa en vivo y bloquea «Guardar»", async () => {
+  it("«+ Crear zona nueva» abre la zona encima; al guardarla queda marcada y se agrega al confirmar", async () => {
+    const MATRIZ: ZonaCiudad = {
+      ...ZONA_CALDERON,
+      id: 50,
+      codigo: "MATRIZ",
+      nombre: "Matriz",
+      sector: "CENTRO",
+      orden: 12,
+      formulariosActivos: [],
+    };
+    vi.mocked(ZonasCiudadService.crear).mockResolvedValue(MATRIZ);
+    vi.mocked(CatalogoCuadroService.agregarZonales).mockResolvedValue([
+      zonal({ id: 50, nombre: "Matriz", sector: "CENTRO" }),
+    ]);
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
-    const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
-    await userEvent.type(within(cajon).getByLabelText(/Nombre de la zonal/), "zonal calderon");
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    await userEvent.click(within(cajon).getByRole("button", { name: "+ Crear zona nueva" }));
+
+    // El cajón de la zona, ENCIMA: el de «Agregar zonales» sigue abierto debajo.
+    const zona = await screen.findByRole("dialog", { name: "Nueva zona de la ciudad" });
+    expect(screen.getByRole("dialog", { name: "Agregar zonales" })).toBeInTheDocument();
+    vi.mocked(CatalogoCuadroService.zonasDisponibles).mockResolvedValue([
+      ...ZONAS_LIBRES,
+      { id: 50, codigo: "MATRIZ", nombre: "Matriz", sector: "CENTRO" },
+    ]);
+    await userEvent.type(within(zona).getByLabelText(/Nombre/), "Matriz");
+    await userEvent.selectOptions(within(zona).getByLabelText(/Sector de la ciudad/), "CENTRO");
+    await userEvent.click(within(zona).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Nueva zona de la ciudad" })).toBeNull(),
+    );
+    const nueva = await within(cajon).findByRole("checkbox", { name: "Matriz · Centro" });
+    expect(nueva).toBeChecked();
+    expect(within(cajon).getByText("1 zona por agregar")).toBeInTheDocument();
+
+    await userEvent.click(within(cajon).getByRole("button", { name: "Agregar" }));
+    await waitFor(() =>
+      expect(CatalogoCuadroService.agregarZonales).toHaveBeenCalledWith("FIJOS", [50]),
+    );
+  });
+
+  it("el 409 de una zona ya agregada se muestra en el cajón, que sigue abierto", async () => {
+    vi.mocked(CatalogoCuadroService.agregarZonales).mockRejectedValue(
+      conflicto("Este formulario ya tiene la zonal Zonal La Delicia."),
+    );
+    abrirPantalla();
+    await screen.findByText("Zonal Calderón");
+
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Zonal La Delicia · Norte" }));
+    await userEvent.click(within(cajon).getByRole("button", { name: "Agregar" }));
 
     expect(
-      within(cajon).getByText("Ya existe una zonal con ese nombre en este formulario."),
+      await within(cajon).findByText("Este formulario ya tiene la zonal Zonal La Delicia."),
     ).toBeInTheDocument();
-    const guardar = within(cajon).getByRole("button", { name: "Guardar" });
-    expect(guardar).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(guardar);
-    expect(CatalogoCuadroService.crearZonal).not.toHaveBeenCalled();
+    expect(within(cajon).getByRole("checkbox", { name: "Zonal La Delicia · Norte" })).toBeChecked();
   });
 
   it("el mismo nombre de otro formulario NO es duplicado aquí", async () => {
@@ -1097,13 +1188,93 @@ describe("cajón de alta y edición", () => {
     abrirPantalla();
     await screen.findByText("Zonal Calderón");
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Nueva zonal" }));
-    const cajon = await screen.findByRole("dialog", { name: "Nueva zonal" });
-    await userEvent.type(within(cajon).getByLabelText(/Nombre de la zonal/), "Algo");
+    await userEvent.click(screen.getByRole("button", { name: "+ Agregar zonales" }));
+    const cajon = await screen.findByRole("dialog", { name: "Agregar zonales" });
+    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Zonal La Delicia · Norte" }));
     await userEvent.click(within(cajon).getByRole("button", { name: "Cancelar" }));
 
     expect(await screen.findByText("¿Descartar cambios?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva zonal" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Agregar zonales" })).toBeNull());
+  });
+});
+
+describe("pestaña «Zonas de la ciudad» (2026-11-05)", () => {
+  const pestanaElegida = () =>
+    screen.getAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true")
+      ?.textContent;
+
+  it("va primera, y sin parámetros es la que abre", async () => {
+    abrirPantalla({ direccion: "" });
+
+    expect(await screen.findByText("Zonal Calderón")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Zonas de la ciudad",
+      "Puntos de encuentro y zonales",
+      "Tipos de control",
+      "Instituciones participantes",
+    ]);
+    expect(pestanaElegida()).toBe("Zonas de la ciudad");
+    expect(ZonasCiudadService.listar).toHaveBeenCalled();
+  });
+
+  it("?tab=zonas no muestra el selector del formulario, las áreas ni la nota «Común a todos…»", async () => {
+    abrirPantalla({ direccion: "?tab=zonas" });
+    await screen.findByText("Zonal Calderón");
+
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Áreas de personal admitidas" })).toBeNull();
+    expect(screen.queryByText("Común a todos los formularios")).toBeNull();
+    expect(
+      screen.getByText("La lista maestra de zonas. Cada formulario agrega las que usa."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Nueva zona" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(
+      screen.getByText(/Una zona nueva no aparece sola en los formularios: agréguela a cada uno con «Agregar zonales»/),
+    ).toBeInTheDocument();
+  });
+
+  it("?formulario=PMO sin pestaña abre «Puntos de encuentro y zonales» de PMO", async () => {
+    abrirPantalla({ direccion: "?formulario=PMO" });
+
+    expect(await screen.findByText("Zonal La Mariscal")).toBeInTheDocument();
+    expect(pestanaElegida()).toBe("Puntos de encuentro y zonales");
+  });
+
+  it("al volver de Zonas se conserva el formulario elegido, y la dirección lleva la pestaña", async () => {
+    abrirPantalla();
+    await screen.findByText("Zonal Calderón");
+    await elegirFormulario(/2\. Control de Punto/);
+    await screen.findByText("Zonal La Mariscal");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Zonas de la ciudad" }));
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
+    const enZonas = new URLSearchParams(window.location.search);
+    expect(enZonas.get("tab")).toBe("zonas");
+    expect(enZonas.get("formulario")).toBe("PMO");
+    await userEvent.click(screen.getByRole("tab", { name: "Puntos de encuentro y zonales" }));
+
+    expect(await screen.findByText("Zonal La Mariscal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Formulario que está configurando/ })).toHaveTextContent(
+      "2. Control de Punto",
+    );
+    expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("PMO");
+    expect(window.location.search).toContain("tab=puntos");
+  });
+
+  it("?tab=zonas&formulario=PMO guarda el formulario sin mostrarlo, y vuelve al pasar a Puntos", async () => {
+    abrirPantalla({ direccion: "?tab=zonas&formulario=PMO" });
+    await screen.findByText("Zonal Calderón");
+    expect(screen.queryByRole("button", { name: /Formulario que está configurando/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Puntos de encuentro y zonales" }));
+
+    expect(await screen.findByText("Zonal La Mariscal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Formulario que está configurando/ })).toHaveTextContent(
+      "2. Control de Punto",
+    );
+    expect(vi.mocked(useCatalogosFormulario).mock.lastCall?.[0]).toBe("PMO");
+    expect(new URLSearchParams(window.location.search).get("formulario")).toBe("PMO");
   });
 });

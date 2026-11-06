@@ -101,13 +101,13 @@ export const textoSinPuntos = (cuantas: number, ocultas: boolean): string =>
 // ─────────────────────────── Duplicados ───────────────────────────
 
 export type PropuestaCatalogo =
-  | { tipo: "zonal"; nombre: string }
   | { tipo: "punto"; nombre: string; zonalId: number }
   | { tipo: "tipoControl"; nombre: string }
   | { tipo: "institucion"; sigla: string; nombre: string };
 
 /** Lo que la pantalla tiene cargado para comparar: todo es del formulario que se administra. */
 export type ExistentesCatalogo = {
+  /** Para nombrar la zonal en el aviso del punto repetido. */
   zonales: { id: number; nombre: string }[];
   puntos: PuntoEncuentro[];
   tiposControl: TipoControl[];
@@ -126,15 +126,6 @@ export const buscarDuplicado = (
   const otro = <T extends { id: number }>(fila: T) => fila.id !== excluirId;
 
   switch (propuesta.tipo) {
-    case "zonal": {
-      const buscada = clave(propuesta.nombre);
-      if (!buscada) return null;
-      return existentes.zonales.some(
-        (zonal) => otro(zonal) && clave(zonal.nombre) === buscada,
-      )
-        ? "Ya existe una zonal con ese nombre en este formulario."
-        : null;
-    }
     case "punto": {
       const buscada = clave(propuesta.nombre);
       if (!buscada) return null;
@@ -201,18 +192,48 @@ export const zonalesQueCoinciden = (
   return ids;
 };
 
-/** Lo que pide la dirección al entrar: un formulario elegido y, quizá, la barra de áreas abierta. */
-export type PedidoCatalogos = { formulario: string | null; areasAbiertas: boolean };
+/** Las pestañas de Catálogos: «Zonas de la ciudad» es común; las otras tres, del formulario. */
+export const PESTANAS_CATALOGO = ["zonas", "puntos", "tipos", "instituciones"] as const;
+export type PestanaCatalogo = (typeof PESTANAS_CATALOGO)[number];
+
+/** Lo que pide la dirección al entrar: pestaña, formulario elegido y, quizá, la barra de áreas abierta. */
+export type PedidoCatalogos = {
+  formulario: string | null;
+  areasAbiertas: boolean;
+  pestana: PestanaCatalogo | null;
+};
 
 /**
  * Lee `?formulario=<código o id>&areas=abierto` (2026-10-13): «Cambiar en Catálogos del cuadro →»
  * y el «Ir a Catálogos» tras crear un formulario llegan así, con ese formulario elegido y la barra
- * de áreas desplegada, porque aquí es el único sitio donde se editan.
+ * de áreas desplegada, porque aquí es el único sitio donde se editan. Y `?tab=` (2026-11-05), la
+ * pestaña; una que no existe se ignora.
  */
 export const leerPedidoCatalogos = (busqueda: string): PedidoCatalogos => {
   const parametros = new URLSearchParams(busqueda);
   const formulario = parametros.get("formulario")?.trim() || null;
-  return { formulario, areasAbiertas: parametros.get("areas") === "abierto" };
+  const tab = parametros.get("tab");
+  const pestana = PESTANAS_CATALOGO.find((una) => una === tab) ?? null;
+  return { formulario, areasAbiertas: parametros.get("areas") === "abierto", pestana };
+};
+
+/**
+ * La pestaña con la que se entra (2026-11-05): la que pide `?tab=`; si no, con un formulario
+ * pedido, sus «Puntos de encuentro y zonales» (los enlaces de «Uso» y de otras pantallas); si no,
+ * «Zonas de la ciudad», el maestro de las zonales.
+ */
+export const pestanaInicial = (pedido: PedidoCatalogos): PestanaCatalogo =>
+  pedido.pestana ?? (pedido.formulario ? "puntos" : "zonas");
+
+/** La dirección con la pestaña y, si se indica, el formulario, sin tocar lo demás. */
+export const direccionCatalogos = (
+  actual: string,
+  cambios: { pestana: PestanaCatalogo; formulario?: string },
+): string => {
+  const parametros = new URLSearchParams(actual);
+  parametros.set("tab", cambios.pestana);
+  if (cambios.formulario) parametros.set("formulario", cambios.formulario);
+  return `?${parametros.toString()}`;
 };
 
 /** El código del formulario pedido, buscado por código o por id; `null` si no es de la lista. */
