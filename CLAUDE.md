@@ -458,7 +458,8 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 > **Plantilla visual única (2026-10-24).** Las once pantallas de Cuadro de Colores (Registro, Mis
 > operativos, Jornada, Matriz, Órdenes) y de Administración (Personal, Catálogos, Formularios, Ventanas,
 > Roles, Cuentas) usan las mismas piezas, sin cambiar lo que hacen: `common/EncabezadoPagina` (antetítulo
-> = módulo, chip «Perfil: <rol de la sesión>», chips código · fecha · semana · estado, selectores a la
+> = módulo, chip «Perfil: <rol de la pantalla>» —`rolDePantalla` de `hooks/useRolesDeSesion.ts`: el primero de
+los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolName`, que guarda el nombre—, chips código · fecha · semana · estado, selectores a la
 > derecha), `common/PanelTabla` (cabecera azul #20347d `rounded-3xl` desde el 2026-11-06, como Ejecución; solo título o pestañas `sobreBarra`
 > sin números, botones a la derecha que toman solos las variantes de barra, barra blanca de filtros, nota
 > al pie con `NotaPanel`), `common/EtiquetaEstado` (estado único) y `AccionesFila modo="icono"` en todas
@@ -527,40 +528,74 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
 ## 6. Reglas invariables de interfaz
 
-> **La referencia visual es la interfaz corporativa de `ejecucion-frontend` (2026-11-06).** Se
-> alinearon con ella (fases 1 a 3, sin tocar lo que hace cada pantalla):
-> - **Esquinas:** paneles de página, `PanelTabla`, barra lateral y paneles de alertas y perfil en
->   `rounded-3xl`; desplegables, menús y `TarjetaIndicador` en `rounded-2xl` (antes `rounded-md`/`2xl`).
->   La cabecera azul del panel es #20347d, como allá (era #1e2e78).
-> - **Cabecera de página:** antetítulo de 14 px con 0,18em de interletra y subtítulo #5a6d99 (claro) /
->   blanco azulado al 76 % (oscuro), en `ui/page-header.css`. Sin el `opacity: 0.7` de allá, para no
->   bajar de 4,5:1.
-> - **Modo oscuro apagado,** como allá: `MODO_OSCURO_HABILITADO = false` en `providers/ThemeProvider.tsx`
->   fija el claro (también a quien lo tenía guardado) y el interruptor del panel de perfil va comentado
->   en `navbar/Navbar.tsx`. El tema oscuro no se borró.
-> - **Pendiente (fase 4):** la tabla estándar de Ejecución (`Table.tsx` + `tables.css`: títulos en
->   versalitas, filtros en la cabecera, columna de acciones fija, paginación centrada).
+> **EL ASPECTO LO DICTA `ejecucion-frontend`; LOS PATRONES FUNCIONALES SON DE TRANSPORTE (decisión
+> del negocio, 2026-11-06).** Transporte adopta el aspecto corporativo de Ejecución —tema, armazón,
+> encabezados, paneles, tablas y avisos— y conserva lo que hace mejor para su uso, que es otro: un
+> operador que registra decenas de operativos al día en tablas de 9 a 13 columnas.
 >
-> Si una pauta de abajo o de la skill `diseno-sigoc` contradice a Ejecución en lo visual, manda
-> Ejecución.
+> | Se toma de Ejecución | Qué es |
+> |---|---|
+> | Tema y tokens | `src/index.css` idéntico al de Ejecución (claro y oscuro); los `--app-shell-*`, `--app-data-panel-*` y `--app-table-row-padding-y` de `design-tokens.css`, con sus mismos valores |
+> | Armazón | Barra superior y lateral en #20347d, grupo y subitem activos en celeste, línea guía, fondo `--app-shell-background` (hojas `layout/*` iguales) |
+> | Encabezado y paneles | Antetítulo 14 px a 0,18em, título 30 px en secondary; panel `rounded-3xl` con `--app-data-panel-shadow` y cabecera #20347d sólida, como se ve en Ejecución; título del panel en versalita a 0,18em |
+> | Tablas | `app-data-table` + `app-data-table-shell` + fila `app-data-table-header-row text-xs uppercase tracking-[0.16em]`: franja suave, contenedor con borde y radio, filas alternas, alto de fila por token |
+> | Avisos | La advertencia en línea sobre el naranja con texto #2d1605 (su `alert-warning`) |
 >
-> **Antes (2026-09-14) el estándar era `instruccion-frontend`.** Ambos son proyectos de la
-> AMC sobre el mismo sistema de diseño (misma paleta daisyUI, mismas familias de clases `app-*`,
-> mismo armazón). El diseño de este módulo se alineó con el de `instruccion-frontend`: esquinas
-> `rounded-3xl`, contenedor de página a **80rem**, tablas con `table-zebra` y paso del cursor
-> `hover:bg-primary/5`, y botones de color **planos** (sin sombra propia). Lo que este módulo
-> **conserva por encima de instruccion**, porque es marca oficial o calidad, no se pierde:
-> **Montserrat** local (skill `diseno-sigoc`, *Nueva Imagen 2025*), la capa de acabado
-> `refinamiento.css`/`avisos-y-distintivos.css`, y los mensajes `MensajeModal` (theme-aware; `MarcoModal` se retiró el 2026-10-16). El
-> detalle vive en `docs/FASE5-diseno-interfaz.md` §2.2, que sigue siendo la fuente de verdad.
+> | Se conserva de Transporte | Por qué |
+> |---|---|
+> | Botones por función (`Boton`, 9 variantes; sm 32 / md 36 / lg 40) | La variante dice qué hace el botón (crear, sacar de uso, reponer, borrar) sin leer el rótulo; Ejecución usa clases sueltas |
+> | Acciones de icono con `Tooltip` en las tablas densas | Con 9 o más columnas no caben botones con texto sin desbordar |
+> | Insignias tenues con borde, con los tonos corporativos (`--app-insignia-*`) | Las sólidas de daisyUI no llegaban a 4,5:1 (blanco sobre naranja: 2,5:1) |
+> | Etiquetas de formulario firmes (14 px, 600, color pleno) | Las de daisyUI salen al 60 % y se pierden en formularios largos |
+> | Apagado con `aria-disabled` y el motivo en el `Tooltip`; rojo relleno solo al confirmar algo destructivo | Un `disabled` nativo no muestra el motivo; el rojo como fondo lo reserva el manual a lo irreversible |
+>
+> Lo que se cambia es SOLO la apariencia: flujos, validaciones, cajones, mensajes, permisos y textos
+> siguen igual. Dos puntos donde Ejecución no tiene equivalente y se decidió aquí: la cabecera del
+> cajón lleva el degradado secondary → primary (el pie sigue sólido, para que sus estados conserven el
+> contraste) y la paginación sigue numerada (la de Ejecución no lo es), con la página activa en
+> primario, el resto en texto y ‹ › con el relleno suave en primario.
+>
+> **TRANSPORTE CONSERVA EL MODO OSCURO, aunque Ejecución lo deshabilitó** (allá se quitó en la reunión
+> del 2026-09-16; aquí se mantiene por decisión del negocio desde el 2026-11-06). Lo gobierna
+> `MODO_OSCURO_HABILITADO` (true) en `providers/ThemeProvider.tsx`; el panel de perfil ofrece la fila
+> «Tema · Claro / Oscuro» con su interruptor (`app-profile-panel-switch`, `aria-pressed`, guardado en
+> `localStorage`). Lo fijan `providers/temaProvider.spec.tsx` y `navbar/navbar.spec.tsx`. Si algún día
+> se apaga, no basta con ocultar el interruptor: ver la nota de `ThemeProvider.tsx`. En oscuro la
+> textura del fondo va al 6 % (`app-shell-theme-dark.css`): a opacidad plena volvía gris el fondo.
+>
+> **Barra superior y panel de perfil (2026-11-06).** Orden: campana · nombre y rol · avatar. El bloque
+> nombre/rol + avatar es UN botón (`common/UserProfileButton.tsx`, `aria-haspopup`, `aria-expanded`) que
+> abre el panel; el texto va en `--app-shell-chrome-fg` y el rol al 75 % con `color-mix` (no
+> `opacity-75`, que el lint prohíbe). Por debajo de `md` solo se ve el avatar. El rol mostrado es el
+> primero de `rolCodes` (el principal, en el orden del servidor) y el resto va en el `title`. El panel
+> abre con `common/UserInfoPerfil.tsx` («Usuario» y «Rol», como en Ejecución), luego el tema, luego
+> Acerca de · Versión · Cerrar sesión. Los nombres de rol salen de `hooks/useRolesDeSesion.ts`: el
+> catálogo (`useCatalogoRoles`) solo se consulta con `roles:ver` —sin él daría 403— y, si no está,
+> `NOMBRE_DIRECCION`. `rolName` NO es el rol: guarda el nombre de la persona.
+>
+> **La fuente es la del
+> sistema en los dos proyectos**: ninguno carga Montserrat. Para comparar con Ejecución hay un clon de
+> solo lectura y un arnés de capturas con Playwright fuera de los repositorios (ver el informe de la
+> alineación). El detalle de clases vive en `docs/FASE5-diseno-interfaz.md` §2.2.
+>
+> **Antes (2026-09-14) el estándar era `instruccion-frontend`**, del mismo sistema de diseño AMC:
+> esquinas `rounded-3xl`, tablas con `table-zebra`, botones de color planos y los mensajes
+> `MensajeModal` (theme-aware; `MarcoModal` se retiró el 2026-10-16). Ejecución lo reemplaza como
+> referencia visual.
 
-1. **No se introducen clases CSS nuevas.** El inventario permitido está en
-   `docs/FASE5-diseno-interfaz.md` §2.2. Si una composición parece requerirlo, avisa.
+1. **No se introducen clases CSS nuevas fuera del inventario** de `docs/FASE5-diseno-interfaz.md`
+   §2.2. Desde el 2026-11-06 el inventario se amplía, sin más trámite, con las clases corporativas
+   de `ejecucion-frontend` que ya traen las hojas compartidas (`app-data-table*`, `app-section-*`,
+   `app-shell-*`…), porque el aspecto lo dicta Ejecución; cualquier otra clase nueva se avisa antes.
 
    > **Texto y contraste (2026-10-08): `docs/estilos.md`.** Cuatro utilidades —`text-app-strong`,
    > `text-app-label`, `text-app-muted`, `text-app-disabled`— y ningún gris suelto: el lint marca
    > `text-base-content/NN`, `opacity-NN` sobre texto y `text-gray-*`/`text-slate-*` como error.
-2. **No se alteran los colores del tema** de daisyUI en `src/index.css`.
+2. **Los colores del tema de daisyUI en `src/index.css` son los de `ejecucion-frontend`**, valor por
+   valor en claro y en oscuro (autorizado por el negocio el 2026-11-06; ese día se igualaron el texto
+   sobre el naranja, #2d1605, y el error en oscuro, #cb1f03). Se tocan solo para seguir a Ejecución.
+   Los tokens propios de Transporte (traslados, notas, cajón, turnos, tooltip, detalle, insignias)
+   viven en `foundation/design-tokens.css`, derivados de esa paleta y con su contraste medido.
 3. **Los colores de banner los entrega el backend.** El frontend no los define ni los interpreta.
    Única excepción, y es de legibilidad: el **color del texto sobre el banner** se elige entre blanco
    y negro por luminancia (`banner.util.ts`), porque `colorAcento` sigue llevando relleno (PV-25).
@@ -605,8 +640,8 @@ pantalla, TypeScript lo dirá. Cada una va en su propio fragmento diferido.
 
     - **No agregues recursos externos** —ni una fuente de Google, ni un script de CDN, ni una
       imagen remota— sin declararlos en `nginx.conf`. Si no, el navegador los descarta **sin
-      error visible en la interfaz**: el aviso sale en la consola. Hoy todo es local, incluida
-      Montserrat.
+      error visible en la interfaz**: el aviso sale en la consola. Hoy todo es local: la fuente es la del
+      sistema (no se carga Montserrat, aunque el manual de marca la nombre).
     - **No llames a otro origen desde el navegador.** En Docker la API va por el proxy del
       mismo origen; `connect-src 'self'` lo respalda. Esto es deliberado: aunque alguien
       lograra ejecutar código, no podría enviar los datos del cuadro fuera.
@@ -1130,7 +1165,7 @@ una a la otra.
 
 | Necesito | Archivo |
 |---|---|
-| **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de las reglas 2 y 13 |
+| **Paleta, tipografía y estilo de marca** | **`.claude/skills/diseno-sigoc/SKILL.md`** — manual *Nueva Imagen 2025* de la Alcaldía. Es la fuente de la regla 13; el aspecto (regla 2 y §6) lo dicta `ejecucion-frontend` desde el 2026-11-06 |
 | **Texto y contraste: los cuatro tokens, la corrección de daisyUI y el lint** | **`docs/estilos.md`** |
 | Guía de implementación y orden de pantallas | `docs/implementacion/IMPLEMENTATION_GUIDE.md` §12 |
 | Wireframes, mockups, estados, responsive, accesibilidad | `docs/FASE5-diseno-interfaz.md` |
@@ -1165,5 +1200,5 @@ una a la otra.
 9. **Un prototipo externo no es una fuente de estilo.** Los que llegan de fuera del repositorio
    traen hexadecimales a mano, fuentes remotas y estilos en línea: se leen por su **estructura,
    orden, densidad y comportamiento**, y se implementan con las clases del inventario, las
-   variables del tema y Montserrat local. Si una composición del prototipo parece exigir una clase
+   variables del tema y la fuente del sistema. Si una composición del prototipo parece exigir una clase
    nueva, **avisa antes de escribirla** (regla 1); no la introduzcas porque el prototipo la tenga.

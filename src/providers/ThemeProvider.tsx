@@ -6,8 +6,8 @@
  * Responsabilidad: Gestiona el tema activo y su persistencia visual en la aplicación.
  * Desarrollador: Cristian Alberto Proaño Estévez
  * Fecha: 2026-03-30
- * Modificado: 2026-11-06 — el modo oscuro queda apagado detrás de `MODO_OSCURO_HABILITADO`, como en
- *   el corporativo de Ejecución.
+ * Modificado: 2026-11-06 — interruptor maestro `MODO_OSCURO_HABILITADO`; el mismo día se apagó (como en
+ *   Ejecución) y se volvió a encender a pedido del usuario, con el interruptor en el panel de perfil.
  */
 
 import {
@@ -26,28 +26,23 @@ import {
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
-  MODO OSCURO — interruptor maestro (2026-11-06, alineación con Ejecución).
+  MODO OSCURO — interruptor maestro (2026-11-06).
 
-  El corporativo de SIGOC (ejecucion-frontend) quitó el modo oscuro el 2026-09-16 y aquí se
-  sigue su decisión. Ocultar el interruptor de la barra NO basta: este provider elegiría el
-  oscuro si el navegador lo tenía guardado o si el sistema operativo lo prefiere, y quien lo
-  tuviera se quedaría atrapado sin forma de volver al claro.
+  ENCENDIDO, a pedido del usuario: el panel de perfil (`navbar/Navbar.tsx`) ofrece «Tema · Claro /
+  Oscuro» y la elección se guarda en `localStorage` (`THEME_STORAGE_KEY`). Ejecución lo tiene
+  apagado; aquí se decidió conservarlo.
 
-  Con `false` el tema es SIEMPRE "light": no se consulta lo guardado ni la preferencia del
-  sistema, el efecto reescribe lo guardado a "light" y `setTheme` también queda fijado.
-
-  El tema oscuro NO se borra (ThemeContext, useTheme, los bloques [data-theme="dark"] de las
-  hojas). Para reactivarlo:
-    1. Poner esta constante a true.
-    2. Descomentar el bloque «MODO OSCURO» del panel de perfil en `navbar/Navbar.tsx`, con sus
-       imports de `Iconos` y `useTheme`.
-    3. Ajustar `temaProvider.spec.tsx`, que fija el estado apagado y fallará a propósito.
+  Con `false` el tema sería SIEMPRE "light": no se consultaría lo guardado ni la preferencia
+  del sistema y `setTheme` quedaría fijado en claro. Si se vuelve a apagar, ocultar el
+  interruptor NO basta (quien tuviera el oscuro guardado quedaría atrapado): hay que poner esta
+  constante a false, comentar el interruptor del panel de perfil y ajustar
+  `temaProvider.spec.tsx`, que fija el estado encendido.
 
   La anotación `boolean` evita que TypeScript estreche el literal y deje de comprobar la rama
   original.
   ═══════════════════════════════════════════════════════════════════════════════
 */
-const MODO_OSCURO_HABILITADO: boolean = false;
+const MODO_OSCURO_HABILITADO: boolean = true;
 
 const getInitialTheme = (): AppTheme => {
   if (!MODO_OSCURO_HABILITADO) {

@@ -42,7 +42,8 @@ import { BotonIcono } from "../components/common/AccionesFila.tsx";
 import Boton from "../components/common/Boton.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
-import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
+import { ROLES_QUE_EMITEN_ORDENES } from "../config/ordenesServicio.ts";
 import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
@@ -744,7 +745,7 @@ const OrdenesServicioPage = () => {
 
   const cabecera = matriz?.cabecera;
   const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
-  const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
 
   // EDITAR PLANTILLA: vista a pantalla completa DENTRO del layout (ya no un modal). Reemplaza la
   // página mientras se edita; «← Órdenes de servicio» vuelve (con confirmación si hay cambios).
@@ -772,7 +773,7 @@ const OrdenesServicioPage = () => {
         modulo="Cuadro de Colores"
         titulo="Órdenes de servicio"
         subtitulo="Emita la orden de servicio de cada operativo del cuadro."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_QUE_EMITEN_ORDENES)}
         chips={
           cabecera && (
             <>
@@ -997,10 +998,10 @@ const OrdenesServicioPage = () => {
           )
         }
       >
-        <div className="overflow-x-auto">
-          <table className="table table-sm table-zebra">
+        <div className="app-data-table-shell overflow-x-auto">
+          <table className="app-data-table table table-sm table-zebra">
             <thead>
-              <tr className="text-xs uppercase tracking-wider text-app-label">
+              <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
                 <th scope="col">Identificador</th>
                 <th scope="col">Formulario</th>
                 <th scope="col">Horario</th>
@@ -1148,7 +1149,7 @@ const OrdenesServicioPage = () => {
       {fallidas.length > 0 && (
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
               Órdenes no generadas ({fallidas.length})
             </h2>
           </div>
@@ -1193,7 +1194,7 @@ const OrdenesServicioPage = () => {
         <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+              <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
                 Órdenes de {seleccionado.identificador}
               </h2>
               {/*

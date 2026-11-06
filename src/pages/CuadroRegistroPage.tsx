@@ -71,6 +71,7 @@ import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import {
   esBorradorVacio,
   guardarBorrador,
@@ -156,6 +157,7 @@ const RECHAZOS_DE_PERSONAL = [
 const CuadroRegistroPage = () => {
   /** El antetítulo nombra al departamento dueño de estos formularios. */
   const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -2263,7 +2265,7 @@ const CuadroRegistroPage = () => {
         modulo="Cuadro de Colores"
         titulo="Registro de operativo"
         subtitulo="Cargue los operativos de su departamento para el cuadro del día."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_DE_CARGA)}
         chips={
           <CamposCalculados
             cuadro={cuadro}
@@ -2345,7 +2347,7 @@ const CuadroRegistroPage = () => {
             botones del cuerpo, que crecía con cada formulario nuevo.
           */}
           <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-            <h2 className="app-section-heading text-sm font-semibold uppercase text-primary/95">
+            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
               Formulario
             </h2>
             {cargandoFormularios ? (

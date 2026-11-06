@@ -211,7 +211,7 @@ const SubMenuDropdown = <T,>({
             )}
           </button>
         ) : (
-          <UserProfileButton onClick={alternar} />
+          <UserProfileButton onClick={alternar} abierto={abierto} />
         )}
       </div>
       {abierto && createPortal(menu, document.body)}

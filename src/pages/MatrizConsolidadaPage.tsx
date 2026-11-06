@@ -52,9 +52,9 @@ import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import MensajeModal from "../components/common/MensajeModal.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
 import TablaMatriz from "../components/matriz/TablaMatriz.tsx";
-import { colorEstado } from "../config/env.ts";
+import { colorEstado, rolUser } from "../config/env.ts";
 import { usePermiso, useTieneRol } from "../hooks/usePermiso.ts";
-import { useUser } from "../hooks/useUser.ts";
+import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { ROLES_REQUERIDOS } from "../config/routes.tsx";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type { Matriz } from "../interfaces/Documento.ts";
@@ -65,6 +65,9 @@ import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/error
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { fechaEnPalabras } from "../utils/texto.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
+
+/** El chip «Perfil: …»: la matriz es de la Dirección (constante de módulo, no un arreglo por pintado). */
+const ROLES_DE_LA_MATRIZ = [rolUser.rolDirector] as const;
 
 const MatrizConsolidadaPage = () => {
   /**
@@ -87,7 +90,7 @@ const MatrizConsolidadaPage = () => {
   const [confirmandoReapertura, setConfirmandoReapertura] = useState(false);
   const [reabriendo, setReabriendo] = useState(false);
   const puedeReabrir = usePermiso("cuadro:cerrar-reabrir");
-  const { user } = useUser();
+  const { rolDePantalla } = useRolesDeSesion();
   // «Ver órdenes» solo a quien abre esa pantalla: el permiso Y el rol que exige la ruta.
   const navegar = useNavigate();
   const conPermisoOrdenes = usePermiso("ordenes:gestionar");
@@ -201,7 +204,7 @@ const MatrizConsolidadaPage = () => {
         modulo="Cuadro de Colores"
         titulo="Matriz Consolidada del Día"
         subtitulo="El compilado de los nueve formularios. Ningún otro perfil lo ve completo."
-        perfil={user?.rolName}
+        perfil={rolDePantalla(ROLES_DE_LA_MATRIZ)}
         chips={
           cabecera && (
             <>
