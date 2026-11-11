@@ -43,6 +43,11 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
   "flota:capacidad:ver": ["DAF", "DIRECTOR"],
   "flota:capacidad:declarar": ["DAF", "ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "matriz:ver": ["DIRECTOR"],
+  // Reportes de solo lectura (2026-11-09): por ahora SOLO la Dirección (migración 20261109180000).
+  "reportes:operativos": ["DIRECTOR"],
+  "reportes:personal": ["DIRECTOR"],
+  "reportes:zonas": ["DIRECTOR"],
+  "reportes:transporte": ["DIRECTOR"],
   "ordenes:gestionar": ["DIRECTOR"],
   "jornada:ver": ["DMIP_OPERATIVOS", "DMIP_INSPECCIONES", "DMIT_INSTRUCTOR"],
   "personal:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR"],

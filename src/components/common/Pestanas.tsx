@@ -32,6 +32,12 @@ export type DefinicionPestana<T extends string> = {
   cuenta?: number;
   /** Cómo se lee el número: «3 activos», «6 vigentes». */
   etiquetaCuenta?: string;
+  /**
+   * Una MARCA de estado junto al nombre (2026-11-11): un punto naranja con su texto para lectores de
+   * pantalla, p. ej. «Cambios sin guardar» en la plantilla de la orden. Nunca solo el color (regla 6):
+   * el texto va oculto a la vista pero se anuncia, y el punto lleva su `title`.
+   */
+  marca?: string;
 };
 
 type PestanasProps<T extends string> = {
@@ -111,6 +117,15 @@ function Pestanas<T extends string>({
             onKeyDown={alTeclear}
           >
             {una.titulo}
+            {una.marca && (
+              <span
+                className="ml-1.5 inline-block h-2 w-2 rounded-full bg-warning"
+                title={una.marca}
+                data-marca-pestana
+              >
+                <span className="sr-only">{una.marca}</span>
+              </span>
+            )}
             {una.cuenta !== undefined && (
               <span
                 className={`badge badge-sm ${

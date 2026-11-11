@@ -12,11 +12,9 @@ import AvisoPersonalPendiente from "../components/jornada/AvisoPersonalPendiente
 import Navbar from "../components/navbar/Navbar";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../components/navbar/Sidebar";
-import {
-  ID_BOTON_MENU,
-  ID_MENU_FLOTANTE,
-  useBarraPlegada,
-} from "../hooks/useBarraPlegada";
+import { CentroDescargasProvider } from "../providers/CentroDescargasProvider.tsx";
+import { RutaActualProvider } from "../providers/RutaActualProvider.tsx";
+import { ID_BOTON_MENU, ID_MENU_FLOTANTE, useBarraPlegada } from "../hooks/useBarraPlegada";
 
 type MainLayoutProps = {
   children?: React.ReactNode;
@@ -80,9 +78,13 @@ const MainLayout: FC<MainLayoutProps> = () => {
   const columnaAbierta = isSidebarOpen && !plegada;
 
   return (
-    // La clase bg-system es la contenedora del fondo con la textura de la Amc
-    <div className="app-shell-frame bg-system relative overflow-hidden bg-base-200 text-base-content">
-      {/*
+    // El centro de descargas de Reportes (2026-11-10): un solo sondeo para la campana y la pantalla.
+    <CentroDescargasProvider>
+      {/* La ruta de la pantalla abierta, para la barra superior (2026-11-10). */}
+      <RutaActualProvider>
+        {/* La clase bg-system es la contenedora del fondo con la textura de la Amc */}
+        <div className="app-shell-frame bg-system relative overflow-hidden bg-base-200 text-base-content">
+          {/*
         SALTAR AL CONTENIDO. Primer elemento enfocable del armazón: quien navega con teclado
         no tiene que recorrer la barra lateral entera en cada pantalla. Solo se ve al recibir
         el foco (`focus:not-sr-only`); en reposo es invisible y no ocupa maqueta (`sr-only`).
@@ -107,46 +109,41 @@ const MainLayout: FC<MainLayoutProps> = () => {
           Plegada, la celda sigue en la rejilla (columna de 0 rem) para que el contenido no ocupe
           su lugar, pero sin barra dentro: así no queda un segundo menú oculto al que llegue el foco.
         */}
-        <div
-          className="hidden h-full overflow-hidden lg:block"
-          data-barra-fija={plegada ? undefined : ""}
-        >
-          {!plegada && (
-            <div className="h-full overflow-hidden">
-              <Sidebar className="h-full w-65.5 rounded-none border-y-0 border-l-0 border-r border-base-300 shadow-none" />
+            <div
+              className="hidden h-full overflow-hidden lg:block"
+              data-barra-fija={plegada ? undefined : ""}
+            >
+              {!plegada && (
+                <div className="h-full overflow-hidden">
+                  <Sidebar className="h-full w-65.5 rounded-none border-y-0 border-l-0 border-r border-base-300 shadow-none" />
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <div
-          className={`fixed inset-0 z-40 transition-opacity duration-420 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            plegada ? "" : "lg:hidden"
-          } ${
-            isSidebarOpen
-              ? "pointer-events-auto opacity-100"
-              : "pointer-events-none opacity-0"
-          }`}
-        >
-          <button
-            type="button"
-            aria-label="Cerrar menú lateral"
-            className="absolute inset-0 bg-slate-950/38 backdrop-blur-[2px]"
-            onClick={closeSidebar}
-          />
+            <div
+              className={`fixed inset-0 z-40 transition-opacity duration-420 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                plegada ? "" : "lg:hidden"
+              } ${
+                isSidebarOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+              }`}
+            >
+              <button
+                type="button"
+                aria-label="Cerrar menú lateral"
+                className="absolute inset-0 bg-slate-950/38 backdrop-blur-[2px]"
+                onClick={closeSidebar}
+              />
 
-          <div
-            ref={panelFlotante}
-            id={ID_MENU_FLOTANTE}
-            className={`absolute inset-y-0 left-0 w-63.5 max-w-[calc(100vw-1rem)] p-2 pr-0 transition-transform duration-460 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-            }`}
-          >
-            <Sidebar
-              className="h-full w-full rounded-[1.75rem]"
-              onNavigate={closeSidebar}
-            />
-          </div>
-        </div>
+              <div
+                ref={panelFlotante}
+                id={ID_MENU_FLOTANTE}
+                className={`absolute inset-y-0 left-0 w-63.5 max-w-[calc(100vw-1rem)] p-2 pr-0 transition-transform duration-460 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+              >
+                <Sidebar className="h-full w-full rounded-[1.75rem]" onNavigate={closeSidebar} />
+              </div>
+            </div>
 
         <div className="app-shell-main-column transition-[width] duration-460 ease-[cubic-bezier(0.16,1,0.3,1)]">
           <Navbar
@@ -166,12 +163,14 @@ const MainLayout: FC<MainLayoutProps> = () => {
               nada. El propio componente decide si le toca pintarse; para quien no
               participa devuelve `null` sin pedir nada al servidor.
             */}
-            <AvisoPersonalPendiente />
-            <Outlet />
-          </main>
+                <AvisoPersonalPendiente />
+                <Outlet />
+              </main>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </RutaActualProvider>
+    </CentroDescargasProvider>
   );
 };
 

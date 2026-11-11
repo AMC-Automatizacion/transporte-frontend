@@ -79,8 +79,11 @@ describe("el menú lateral", () => {
     // «Planificar el día» (−2) y el grupo «Transporte · DAF» trajo su figura (+1).
     // 21 desde la versión consolidada (2026-10-06): «Carga inicial» (+1). 20 desde el 2026-10-20:
     // «Mantenimiento» salió del menú (se programa desde Flota). 21 el 2026-11-05 con «Zonas de
-    // la ciudad» (+1), y 20 de nuevo el mismo día: pasó a ser una pestaña de Catálogos.
-    expect(dibujos).toHaveLength(20);
+    // la ciudad» (+1), y 20 de nuevo el mismo día: pasó a ser una pestaña de Catálogos. 22 desde
+    // el 2026-11-09: el grupo «Reportes» y su entrada «Operativos» (+2). 25 el mismo día con
+    // «Personal y carga», «Transporte» y «Zonas» (+3). 21 desde el 2026-11-10: el generador de
+    // reportes es UNA entrada; el grupo y sus cuatro subentradas salieron (−4).
+    expect(dibujos).toHaveLength(21);
   });
 });
 
