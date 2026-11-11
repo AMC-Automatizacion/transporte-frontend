@@ -31,6 +31,9 @@ vi.mock("../../services/documento.service.ts", () => ({
     verOrdenMemorando: vi.fn(() => new Promise(() => {})),
     estadoFirma: vi.fn(() => new Promise(() => {})),
     pendientesDeFirma: vi.fn(() => Promise.resolve([])),
+    firmadasParaCorreo: vi.fn(() => Promise.resolve([])),
+    estadoCorreo: vi.fn(() => Promise.resolve({ habilitado: true, motivo: null, simulado: true })),
+    enviarPorCorreo: vi.fn(),
   },
 }));
 vi.mock("../ordenes/VisorPdf.tsx", () => ({ default: () => <div /> }));

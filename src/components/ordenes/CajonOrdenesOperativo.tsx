@@ -70,6 +70,10 @@ type CajonOrdenesOperativoProps = {
   onEditarPlantilla?: () => void;
   /** Se firmaron órdenes: la página vuelve a leerlas. */
   onFirmadas?: () => Promise<void> | void;
+  /** Abre el envío por correo de las firmadas de este operativo (2026-11-12). */
+  onEnviarCorreo?: () => void;
+  /** Por qué no se puede enviar por correo, o `null`. */
+  motivoEnviarCorreo?: string | null;
   /** Abre directo en el documento de esa orden («Ver documento» del avance de la firma en lote). */
   codigoInicial?: string | null;
   onCerrar: () => void;
@@ -104,6 +108,8 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
   onAccion,
   onEditarPlantilla,
   onFirmadas,
+  onEnviarCorreo,
+  motivoEnviarCorreo = null,
   codigoInicial = null,
   onCerrar,
 }) => {
@@ -247,14 +253,27 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
       guardando={emitiendo}
       accionesPie={
         ordenes.length > 0 && (
-          <Boton
-            tamano="lg"
-            icono="firmar"
-            motivoDeshabilitado={motivoParaNoFirmar(estadoFirma, porFirmar.length)}
-            onClick={() => setFirmando(true)}
-          >
-            {porFirmar.length > 0 ? `Firmar órdenes (${porFirmar.length})` : "Firmar órdenes"}
-          </Boton>
+          <>
+            <Boton
+              tamano="lg"
+              icono="firmar"
+              motivoDeshabilitado={motivoParaNoFirmar(estadoFirma, porFirmar.length)}
+              onClick={() => setFirmando(true)}
+            >
+              {porFirmar.length > 0 ? `Firmar órdenes (${porFirmar.length})` : "Firmar órdenes"}
+            </Boton>
+            {/* ENVIAR POR CORREO (2026-11-12): las firmadas de este operativo, a sus funcionarios. */}
+            {onEnviarCorreo && (
+              <Boton
+                tamano="lg"
+                icono="correo"
+                motivoDeshabilitado={motivoEnviarCorreo}
+                onClick={onEnviarCorreo}
+              >
+                Enviar por correo
+              </Boton>
+            )}
+          </>
         )
       }
     >

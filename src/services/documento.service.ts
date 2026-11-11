@@ -29,10 +29,14 @@ import type {
   DatosMemorando,
   DepartamentoFormato,
   EditablesMemorando,
+  EnvioDeOrden,
+  EstadoCorreo,
   EstadoFirma,
   Matriz,
   ModoVistaPrevia,
+  OrdenFirmadaParaCorreo,
   OrdenPendienteDeFirma,
+  ResultadoEnvioCorreo,
   OrdenServicio,
   Plantilla,
   ResultadoEmision,
@@ -229,7 +233,37 @@ const avanceLoteFirma = async (loteId: string): Promise<AvanceLoteFirma> => {
   return data;
 };
 
+/** `GET /ordenes-servicio/correo/estado` (2026-11-12): ¿se pueden enviar órdenes por correo? */
+const estadoCorreo = async (): Promise<EstadoCorreo> => {
+  const { data } = await httpClient.get<EstadoCorreo>("/ordenes-servicio/correo/estado");
+  return data;
+};
+
+/** `GET /ordenes-servicio/correo/firmadas?fecha=`: las firmadas de la jornada con sus correos. */
+const firmadasParaCorreo = async (fecha: string): Promise<OrdenFirmadaParaCorreo[]> => {
+  const { data } = await httpClient.get<OrdenFirmadaParaCorreo[]>(
+    "/ordenes-servicio/correo/firmadas",
+    { params: { fecha } },
+  );
+  return data;
+};
+
+/**
+ * `POST /ordenes-servicio/correo/enviar`: hasta 20 órdenes por pedido, cada una con los correos
+ * elegidos (solo de la ficha del funcionario: el servidor rechaza los demás).
+ */
+const enviarPorCorreo = async (envios: EnvioDeOrden[]): Promise<ResultadoEnvioCorreo> => {
+  const { data } = await httpClient.post<ResultadoEnvioCorreo>(
+    "/ordenes-servicio/correo/enviar",
+    { envios },
+  );
+  return data;
+};
+
 export const DocumentoService = {
+  estadoCorreo,
+  firmadasParaCorreo,
+  enviarPorCorreo,
   estadoFirma,
   firmarOrdenes,
   pendientesDeFirma,
