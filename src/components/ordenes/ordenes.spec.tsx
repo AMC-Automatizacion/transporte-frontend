@@ -43,6 +43,9 @@ vi.mock("../../services/documento.service.ts", () => ({
     estadoFirma: vi.fn(() => Promise.resolve({ habilitada: true, motivo: null })),
     firmarOrdenes: vi.fn(),
     pendientesDeFirma: vi.fn(() => Promise.resolve([])),
+    firmadasParaCorreo: vi.fn(() => Promise.resolve([])),
+    estadoCorreo: vi.fn(() => Promise.resolve({ habilitado: true, motivo: null, simulado: true })),
+    enviarPorCorreo: vi.fn(),
     firmarLote: vi.fn(),
     avanceLoteFirma: vi.fn(),
   },
@@ -109,6 +112,7 @@ import type {
   AvanceLoteFirma,
   ItemLoteFirma,
   OrdenPendienteDeFirma,
+  OrdenFirmadaParaCorreo,
   Faltante,
   FilaMatriz,
   Matriz,
@@ -979,6 +983,32 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     expect(DocumentoService.emitirOrdenes).toHaveBeenCalledTimes(2);
   });
 
+  it("después de emitir vuelve a pedir las pendientes de firma: las recién emitidas se pueden firmar", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizDeLaJornada([fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])]),
+    );
+    vi.mocked(DocumentoService.emitirOrdenes).mockResolvedValue({
+      ordenes: [],
+      sinFormato: [],
+    });
+
+    render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
+    const boton = await screen.findByRole("button", { name: /Emitir pendientes \(1\)/ });
+    await vi.waitFor(() => expect(DocumentoService.pendientesDeFirma).toHaveBeenCalled());
+    const antes = vi.mocked(DocumentoService.pendientesDeFirma).mock.calls.length;
+
+    await userEvent.click(boton);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sí, emitir pendientes" }),
+    );
+
+    await vi.waitFor(() =>
+      expect(vi.mocked(DocumentoService.pendientesDeFirma).mock.calls.length).toBeGreaterThan(
+        antes,
+      ),
+    );
+  });
+
   it("avisa cuántas hojas quedaron en borrador por datos faltantes (B4)", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
       matrizDeLaJornada([fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])]),
@@ -1744,6 +1774,100 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
 
         await userEvent.click(within(terminado).getByRole("button", { name: "Reintentar fallidas (1)" }));
         expect(await screen.findByRole("alertdialog", { name: "Firmar 1 orden" })).toBeInTheDocument();
+      });
+
+      describe("envío por correo (2026-11-12)", () => {
+        const firmada = (
+          ordenId: number,
+          parcial: Partial<OrdenFirmadaParaCorreo> = {},
+        ): OrdenFirmadaParaCorreo => ({
+          ordenId,
+          codigo: `OS-${ordenId}`,
+          numeroOrden: `AMC-OS-0000560${ordenId}-2026`,
+          funcionario: `PERSONA ${ordenId}`,
+          operativoId: ordenId,
+          operativo: `OCPMO-00${ordenId}-22-AGO-2026`,
+          correos: [
+            { direccion: `p${ordenId}@quito.gob.ec`, tipo: "INSTITUCIONAL" },
+            { direccion: `p${ordenId}@correo.com`, tipo: "PERSONAL" },
+          ],
+          ultimoEnvio: null,
+          ...parcial,
+        });
+
+        afterEach(() => {
+          vi.mocked(DocumentoService.firmadasParaCorreo).mockResolvedValue([]);
+        });
+
+        it("sin órdenes firmadas, «Enviar por correo (0)» queda apagado con su motivo", async () => {
+          jornadaDeDos();
+          render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
+          const boton = await screen.findByRole("button", { name: "Enviar por correo (0)" });
+          expect(boton).toHaveAttribute("aria-disabled", "true");
+          expect(boton).toHaveAttribute("title", "No hay órdenes firmadas para enviar");
+        });
+
+        it("marca el institucional, envía a los correos elegidos y muestra el resultado de cada orden", async () => {
+          jornadaDeDos();
+          vi.mocked(DocumentoService.firmadasParaCorreo).mockResolvedValue([
+            firmada(1),
+            firmada(2),
+          ]);
+          vi.mocked(DocumentoService.enviarPorCorreo).mockResolvedValue({
+            enviadas: 1,
+            fallidas: 1,
+            simulado: true,
+            resultados: [
+              {
+                ordenId: 1,
+                codigo: "OS-1",
+                funcionario: "PERSONA 1",
+                estado: "ENVIADO",
+                aceptados: ["p1@quito.gob.ec", "p1@correo.com"],
+                rechazados: [],
+                motivo: null,
+              },
+              {
+                ordenId: 2,
+                codigo: "OS-2",
+                funcionario: "PERSONA 2",
+                estado: "RECHAZADO",
+                aceptados: [],
+                rechazados: ["p2@quito.gob.ec"],
+                motivo: "El servicio de correo rechazó todas las direcciones.",
+              },
+            ],
+          });
+          render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "Enviar por correo (2)" }),
+          );
+          const modal = await screen.findByRole("alertdialog", {
+            name: "Enviar 2 órdenes por correo",
+          });
+          expect(within(modal).getByText(/Modo de prueba/)).toBeInTheDocument();
+          const correos1 = within(modal).getByRole("group", { name: "Correos de PERSONA 1" });
+          expect(within(correos1).getByRole("checkbox", { name: /p1@quito\.gob\.ec/ })).toBeChecked();
+          const personal = within(correos1).getByRole("checkbox", { name: /p1@correo\.com/ });
+          expect(personal).not.toBeChecked();
+          await userEvent.click(personal);
+
+          await userEvent.click(within(modal).getByRole("button", { name: "Enviar (2)" }));
+
+          expect(DocumentoService.enviarPorCorreo).toHaveBeenCalledWith([
+            { ordenId: 1, correos: ["p1@quito.gob.ec", "p1@correo.com"] },
+            { ordenId: 2, correos: ["p2@quito.gob.ec"] },
+          ]);
+          const resultado = await screen.findByRole("alertdialog", {
+            name: "Envío por correo terminado",
+          });
+          expect(within(resultado).getByText("1 en cola de envío · 1 sin enviar")).toBeInTheDocument();
+          expect(within(resultado).getByText("Rechazada")).toBeInTheDocument();
+          expect(
+            within(resultado).getByRole("button", { name: "Reintentar las no enviadas (1)" }),
+          ).toBeInTheDocument();
+        });
       });
     });
 

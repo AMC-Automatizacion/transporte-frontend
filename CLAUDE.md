@@ -710,6 +710,14 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     avance cada 1,5 s («7 de 12», estado por orden, resumen, [Reintentar fallidas], [Ver documento] →
     `CajonOrdenesOperativo` con `codigoInicial`). El cajón conserva [Firmar órdenes (N)] (`hooks/useFirmaOrdenes.ts`).
 
+    **Envío por correo (2026-11-12).** [Enviar por correo (N)] junto a «Firmar pendientes» (N = firmadas aún no
+    entregadas; apagado sin firmadas o sin servicio, con su motivo) y [Enviar por correo] en el pie del cajón.
+    `ModalEnviarCorreo`: los correos de la ficha de cada funcionario como casillas (el institucional de las no
+    entregadas, marcado), el último envío, aviso «Modo de prueba» si el servidor simula, envío en tandas de 10 y el
+    resultado por orden con [Reintentar las no enviadas]. El servicio responde «en cola», no «entregado»: los textos dicen
+    «En cola de envío». Reglas puras en `utils/correoOrdenes.util.ts`. Contrato:
+    `transporte-backend/docs/CONTRATO-envio-correo-ordenes.md`.
+
     **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía

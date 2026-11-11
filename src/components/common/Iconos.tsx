@@ -79,6 +79,7 @@ import {
   faFileLines,
   faFileSignature,
   faSignature,
+  faEnvelope,
   faGaugeHigh,
   faGear,
   faListCheck,
@@ -212,6 +213,8 @@ const ACCIONES = {
   guardar: faFloppyDisk,
   /** «Firmar órdenes» con la firma electrónica del Director (2026-11-10). */
   firmar: faSignature,
+  /** «Enviar por correo» las órdenes firmadas (2026-11-12). */
+  correo: faEnvelope,
   /*
    * Las otras dos acciones de la fila de P-07. Van con figura propia y no compartiendo
    * una: «un icono repetido no informa» (regla 13), y tres botones donde solo uno lleva

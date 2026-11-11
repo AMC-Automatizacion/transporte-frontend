@@ -55,6 +55,8 @@ import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx"
 import CajonOrdenesOperativo from "../components/ordenes/CajonOrdenesOperativo.tsx";
 import CajonAvanceFirma from "../components/ordenes/CajonAvanceFirma.tsx";
 import ModalFirmarLote from "../components/ordenes/ModalFirmarLote.tsx";
+import ModalEnviarCorreo from "../components/ordenes/ModalEnviarCorreo.tsx";
+import { cantidadPorEnviar } from "../utils/correoOrdenes.util.ts";
 import { useFirmaOrdenes } from "../hooks/useFirmaOrdenes.ts";
 import EditorPlantillaOrden from "../components/ordenes/EditorPlantillaOrden.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
@@ -74,6 +76,8 @@ import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   Matriz,
   OrdenPendienteDeFirma,
+  OrdenFirmadaParaCorreo,
+  EstadoCorreo,
   OrdenServicio,
   SinFormatoOrden,
 } from "../interfaces/Documento.ts";
@@ -149,6 +153,12 @@ const OrdenesServicioPage = () => {
   const [codigoInicial, setCodigoInicial] = useState<string | null>(null);
   /** Sube al firmar desde el cajón: relee solo las pendientes de firma. */
   const [recargaFirma, setRecargaFirma] = useState(0);
+  // ENVÍO POR CORREO (2026-11-12): las firmadas de la jornada con sus correos, el estado del servicio
+  // y qué se abre en el modal (todas, o las de un operativo desde su cajón).
+  const [firmadasCorreo, setFirmadasCorreo] = useState<OrdenFirmadaParaCorreo[]>([]);
+  const [estadoCorreo, setEstadoCorreo] = useState<EstadoCorreo | null>(null);
+  const [aEnviar, setAEnviar] = useState<"todas" | number | null>(null);
+  const [recargaCorreo, setRecargaCorreo] = useState(0);
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   /**
    * Sube al VOLVER del editor de plantilla (bug H35, 2026-10-05): guardar la plantilla puede pasar
@@ -303,6 +313,44 @@ const OrdenesServicioPage = () => {
     setDesmarcados(new Set());
     setSoloPendientesFirma(false);
   }, [fecha]);
+
+  // ENVÍO POR CORREO (2026-11-12): las firmadas cambian al firmar, al emitir y al enviar.
+  useEffect(() => {
+    let vigente = true;
+    DocumentoService.firmadasParaCorreo(fecha)
+      .then((lista) => {
+        if (vigente) setFirmadasCorreo(lista);
+      })
+      .catch(() => {
+        if (vigente) setFirmadasCorreo([]);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, recargaOrdenes, recargaFirma, recargaCorreo]);
+  useEffect(() => {
+    let vigente = true;
+    DocumentoService.estadoCorreo()
+      .then((estado) => {
+        if (vigente) setEstadoCorreo(estado);
+      })
+      .catch(() => {
+        if (vigente) setEstadoCorreo(null);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+  const porEnviarCorreo = cantidadPorEnviar(firmadasCorreo);
+  /** Por qué no se puede abrir el envío, o `null`. Con un operativo, solo sus firmadas. */
+  const motivoEnviarCorreo = (operativoId?: number): string | null => {
+    if (estadoCorreo && !estadoCorreo.habilitado) return estadoCorreo.motivo;
+    const firmadas =
+      operativoId === undefined
+        ? firmadasCorreo
+        : firmadasCorreo.filter((orden) => orden.operativoId === operativoId);
+    return firmadas.length === 0 ? "No hay órdenes firmadas para enviar" : null;
+  };
 
   /** Cuántas pendientes de firma tiene cada operativo. */
   const pendientesPorOperativo = useMemo(() => {
@@ -669,6 +717,8 @@ const OrdenesServicioPage = () => {
       }));
       setConfirmando(false);
       setResaltadoId(seleccionado.id);
+      // Las recién emitidas pueden firmarse: se re-piden las pendientes de firma.
+      setRecargaFirma((valor) => valor + 1);
       // B4: cuántas hojas quedaron en BORRADOR por datos faltantes (no consumen número).
       const borradores = nuevas.filter(
         (orden) => orden.faltantes.length > 0,
@@ -743,6 +793,8 @@ const OrdenesServicioPage = () => {
     setFallidas(noGeneradas);
     // Refresca el estado de las filas emitidas sin re-pedir toda la jornada.
     setOrdenesPorOperativo((previo) => ({ ...previo, ...nuevasPorOperativo }));
+    // Las recién emitidas pueden firmarse: se re-piden las pendientes de firma.
+    if (operativosOk > 0) setRecargaFirma((valor) => valor + 1);
 
     // Si hay un operativo abierto en la vista previa, se refresca lo suyo para verlo emitido.
     if (seleccionado && nuevasPorOperativo[seleccionado.id]) {
@@ -804,6 +856,7 @@ const OrdenesServicioPage = () => {
         // Si es el que está abierto en la vista previa, se refleja lo recién emitido.
         if (seleccionado?.id === operativo.id) setEmitidas(nuevas);
         setResaltadoId(operativo.id);
+        setRecargaFirma((valor) => valor + 1);
         if (sinFormato.length > 0) {
           toast.advertencia(`Órdenes de ${operativo.identificador} con avisos`, {
             texto: textoSinFormato(sinFormato),
@@ -1053,6 +1106,19 @@ const OrdenesServicioPage = () => {
             onClick={() => setAFirmar(marcadasFirma.map((orden) => orden.ordenId))}
           >
             {`Firmar pendientes (${marcadasFirma.length})`}
+          </Boton>
+          {/*
+            ENVIAR POR CORREO (2026-11-12). Las órdenes FIRMADAS de la jornada, cada una al correo de la
+            ficha de su funcionario que el Director elija. N = las que aún no se entregaron.
+          */}
+          <Boton
+            variante="secundario"
+            tamano="md"
+            icono="correo"
+            motivoDeshabilitado={motivoEnviarCorreo()}
+            onClick={() => setAEnviar("todas")}
+          >
+            {`Enviar por correo (${porEnviarCorreo})`}
           </Boton>
           {/*
             EMITIR PENDIENTES. Abarca solo los operativos emisibles SIN órdenes vigentes; se OCULTA
@@ -1361,6 +1427,8 @@ const OrdenesServicioPage = () => {
             setRecargaFirma((valor) => valor + 1);
             await cargarEmitidas(seleccionado.id);
           }}
+          motivoEnviarCorreo={motivoEnviarCorreo(seleccionado.id)}
+          onEnviarCorreo={() => setAEnviar(seleccionado.id)}
           onCerrar={() => {
             setSeleccionado(null);
             setCodigoInicial(null);
@@ -1377,6 +1445,19 @@ const OrdenesServicioPage = () => {
             setLoteFirma(loteId);
           }}
           onCerrar={() => setAFirmar(null)}
+        />
+      )}
+
+      {aEnviar !== null && (
+        <ModalEnviarCorreo
+          ordenes={
+            aEnviar === "todas"
+              ? firmadasCorreo
+              : firmadasCorreo.filter((orden) => orden.operativoId === aEnviar)
+          }
+          simulado={estadoCorreo?.simulado ?? false}
+          onEnviado={() => setRecargaCorreo((valor) => valor + 1)}
+          onCerrar={() => setAEnviar(null)}
         />
       )}
 

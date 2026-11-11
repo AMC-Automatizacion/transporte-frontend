@@ -278,6 +278,69 @@ export interface AvanceLoteFirma {
   items: ItemLoteFirma[];
 }
 
+/** ENVÍO POR CORREO (2026-11-12). ¿Se puede enviar desde este servidor? */
+export interface EstadoCorreo {
+  habilitado: boolean;
+  motivo: string | null;
+  /** Modo simulado: no sale ningún correo real. */
+  simulado: boolean;
+}
+
+export type TipoCorreo = "INSTITUCIONAL" | "PERSONAL";
+
+export interface CorreoDelFuncionario {
+  direccion: string;
+  tipo: TipoCorreo;
+}
+
+export type EstadoEnvioCorreo = "ENVIADO" | "PARCIAL" | "RECHAZADO" | "FALLIDO";
+
+export interface UltimoEnvioCorreo {
+  estado: EstadoEnvioCorreo;
+  destinatarios: string[];
+  aceptados: string[];
+  rechazados: string[];
+  motivo: string | null;
+  simulado: boolean;
+  enviadoEn: string;
+}
+
+/** Una orden firmada de la jornada, con los correos de la ficha de su funcionario. */
+export interface OrdenFirmadaParaCorreo {
+  ordenId: number;
+  codigo: string;
+  numeroOrden: string | null;
+  funcionario: string;
+  operativoId: number;
+  operativo: string;
+  correos: CorreoDelFuncionario[];
+  ultimoEnvio: UltimoEnvioCorreo | null;
+}
+
+export interface EnvioDeOrden {
+  ordenId: number;
+  correos: string[];
+}
+
+export type EstadoResultadoEnvio = EstadoEnvioCorreo | "NO_ENVIADA";
+
+export interface ResultadoEnvioOrden {
+  ordenId: number;
+  codigo: string | null;
+  funcionario: string | null;
+  estado: EstadoResultadoEnvio;
+  aceptados: string[];
+  rechazados: string[];
+  motivo: string | null;
+}
+
+export interface ResultadoEnvioCorreo {
+  enviadas: number;
+  fallidas: number;
+  simulado: boolean;
+  resultados: ResultadoEnvioOrden[];
+}
+
 export interface OrdenServicio {
   codigo: string;
   emitidaEn: string;
