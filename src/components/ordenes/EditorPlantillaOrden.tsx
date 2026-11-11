@@ -54,13 +54,30 @@ import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import Boton from "../common/Boton.tsx";
 import MensajeModal from "../common/MensajeModal.tsx";
 import Pestanas from "../common/Pestanas.tsx";
+import Tooltip from "../common/Tooltip.tsx";
+import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import type {
   Apartado,
+  ConfiguracionPlantilla,
   DatosGeneralesPlantilla,
   DepartamentoFormato,
+  ModoVistaPrevia,
   TipoApartado,
 } from "../../interfaces/Documento.ts";
+import {
+  COLUMNAS_APARTADO4,
+  CONFIGURACION_POR_DEFECTO,
+  MOTIVO_TABLA_CONTROL_APAGADA,
+  alternarColumna,
+  cambiosDePlantilla,
+  conLetraDensa,
+  configuracionDeEditor,
+  idsRepetidos,
+  motivoNoDesmarcar,
+  usarFuncionarios,
+  verificarApartado4SinSentido,
+} from "../../utils/plantillaOrden.util.ts";
 import { FORMATOS_ORDEN } from "../../utils/ordenes.util.ts";
 import { DocumentoService } from "../../services/documento.service.ts";
 import { esCancelacion, presentarError } from "../../utils/errorApi.util.ts";
@@ -139,6 +156,8 @@ const TOKENS: { codigo: string; nombre: string }[] = [
   { codigo: "firmante", nombre: "Firmante" },
   { codigo: "elaboradoPor", nombre: "Elaborado por" },
   { codigo: "siglasUnidad", nombre: "Siglas unidad" },
+  // El funcionario de la orden, el mismo de PARA (2026-11-11). Nunca nombra a otra persona (RN-49).
+  { codigo: "funcionarios", nombre: "Funcionarios del operativo" },
   // Trámite de Inspección del inspector (2026-10-07): la copia guardada al registrar el operativo.
   // Quien no lo tiene ve `[Etiqueta]`, pero su orden no queda en borrador por eso.
   { codigo: "tramiteCodigo", nombre: "Trámite de Inspección" },
@@ -219,6 +238,14 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
     useState<DatosGeneralesPlantilla>(DATOS_GENERALES_VACIOS);
   const [datosGeneralesOriginal, setDatosGeneralesOriginal] =
     useState<DatosGeneralesPlantilla>(DATOS_GENERALES_VACIOS);
+  // ARMADO DEL DOCUMENTO (2026-11-11): encabezado, tabla de control, columnas del Apartado Cuarto e
+  // IDS abajo. Se guarda con la versión, como los apartados.
+  const [configuracion, setConfiguracion] =
+    useState<ConfiguracionPlantilla>(CONFIGURACION_POR_DEFECTO);
+  const [configuracionOriginal, setConfiguracionOriginal] =
+    useState<ConfiguracionPlantilla>(CONFIGURACION_POR_DEFECTO);
+  const [modoVista, setModoVista] = useState<ModoVistaPrevia>("marcadores");
+  const [confirmandoGuardar, setConfirmandoGuardar] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   // Errores SEPARADOS por lo que falló: cargar y guardar van al banner global; la vista previa, a su
@@ -257,6 +284,9 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
           setApartados(plantilla.apartados);
           setOriginal(plantilla.apartados);
           setVersion(plantilla.version ?? null);
+          const armado = configuracionDeEditor(plantilla.configuracion);
+          setConfiguracion(armado);
+          setConfiguracionOriginal(armado);
           // El FIRMANTE y el funcionario designado se SUGIEREN con el Director en sesión cuando el
           // servidor los trae vacíos (editables). Se siembran como valor inicial Y como «original»
           // para que la sugerencia no cuente como un cambio sin guardar; si el usuario la edita o la
@@ -318,16 +348,25 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
     () =>
       !cargando &&
       (!sonIguales(apartados, original) ||
-        !sonIgualesDatos(datosGenerales, datosGeneralesOriginal)),
-    [apartados, original, datosGenerales, datosGeneralesOriginal, cargando],
+        !sonIgualesDatos(datosGenerales, datosGeneralesOriginal) ||
+        JSON.stringify(configuracion) !== JSON.stringify(configuracionOriginal)),
+    [
+      apartados,
+      original,
+      datosGenerales,
+      datosGeneralesOriginal,
+      configuracion,
+      configuracionOriginal,
+      cargando,
+    ],
   );
 
   // CLAVE ESTABLE DEL BORRADOR (2026-10-05): la vista previa depende SOLO del contenido (apartados +
   // datos generales), no de la identidad de los objetos. Con la pantalla quieta la clave no cambia y
   // no se regenera nada; un re-render (contexto, padre) tampoco dispara peticiones.
   const claveBorrador = useMemo(
-    () => JSON.stringify({ apartados, datosGenerales }),
-    [apartados, datosGenerales],
+    () => JSON.stringify({ apartados, datosGenerales, configuracion, modoVista }),
+    [apartados, datosGenerales, configuracion, modoVista],
   );
 
   // VISTA PREVIA: se genera al ABRIR (en cuanto termina la carga) y luego EN VIVO con debounce
@@ -343,6 +382,8 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
     const borrador = JSON.parse(claveBorrador) as {
       apartados: Apartado[];
       datosGenerales: DatosGeneralesPlantilla;
+      configuracion: ConfiguracionPlantilla;
+      modoVista: ModoVistaPrevia;
     };
     const temporizador = setTimeout(() => {
       void DocumentoService.previsualizarPlantilla(
@@ -350,6 +391,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         borrador.apartados,
         borrador.datosGenerales,
         controlador.signal,
+        { configuracion: borrador.configuracion, modo: borrador.modoVista },
       )
         .then((pdf) => {
           if (id === peticionPreview.current) {
@@ -398,6 +440,41 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
     setApartados((actual) =>
       actual.map((a, i) => (i === indice ? { ...a, ...cambio } : a)),
     );
+
+  /** Cambia el armado del documento (2026-11-11). */
+  const editarArmado = (cambio: Partial<ConfiguracionPlantilla>): void =>
+    setConfiguracion((actual) => ({ ...actual, ...cambio }));
+
+  /** «Cancelar»: descarta los cambios de ESTA pestaña y vuelve a lo guardado. */
+  const descartarCambios = (): void => {
+    setApartados(original);
+    setDatosGenerales(datosGeneralesOriginal);
+    setConfiguracion(configuracionOriginal);
+    setDeshacer(null);
+  };
+
+  const listaDeCambios = useMemo(
+    () =>
+      confirmandoGuardar
+        ? cambiosDePlantilla(
+            {
+              apartados: original,
+              datosGenerales: datosGeneralesOriginal,
+              configuracion: configuracionOriginal,
+            },
+            { apartados, datosGenerales, configuracion },
+          )
+        : [],
+    [
+      confirmandoGuardar,
+      original,
+      datosGeneralesOriginal,
+      configuracionOriginal,
+      apartados,
+      datosGenerales,
+      configuracion,
+    ],
+  );
 
   /** Cambia un campo de los datos generales de la plantilla (Director). */
   const editarDato = (cambio: Partial<DatosGeneralesPlantilla>): void =>
@@ -495,12 +572,16 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         departamento,
         apartados,
         datosGenerales,
+        configuracion,
       );
       setApartados(guardada.apartados);
       setOriginal(guardada.apartados);
       setVersion(guardada.version ?? null);
       setDatosGenerales(guardada.datosGenerales);
       setDatosGeneralesOriginal(guardada.datosGenerales);
+      const armado = configuracionDeEditor(guardada.configuracion ?? configuracion);
+      setConfiguracion(armado);
+      setConfiguracionOriginal(armado);
       onVolver();
     } catch (fallo: unknown) {
       setErrorGuardar(aFallo(fallo));
@@ -579,21 +660,24 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
           >
             {hayCambios ? "Cambios sin guardar" : "Sin cambios"}
           </span>
+          {/* «Cancelar» descarta los cambios de esta pestaña (2026-11-11); se sale con «← Órdenes». */}
           <Boton
             variante="secundario"
             tamano="md"
-            onClick={intentarSalir}
+            onClick={descartarCambios}
             deshabilitado={guardando}
+            motivoDeshabilitado={hayCambios ? null : "No hay cambios que descartar."}
           >
             Cancelar
           </Boton>
-          {/* Sin plantilla cargada no se guarda: pisaría la real con campos vacíos. */}
+          {/* Sin plantilla cargada no se guarda: pisaría la real con campos vacíos. Sin cambios, tampoco. */}
           <Boton
             variante="primario"
             tamano="md"
-            onClick={() => void guardar()}
+            onClick={() => setConfirmandoGuardar(true)}
             cargando={guardando}
             deshabilitado={cargando || errorCarga !== null}
+            motivoDeshabilitado={hayCambios ? null : "Sin cambios."}
           >
             {guardando ? "Guardando…" : "Guardar plantilla"}
           </Boton>
@@ -606,6 +690,11 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         pestanas={FORMATOS_ORDEN.map((formato) => ({
           id: formato.departamento,
           titulo: formato.nombre,
+          // Punto naranja en la pestaña con cambios sin guardar (solo puede ser la activa).
+          marca:
+            hayCambios && formato.departamento === departamento
+              ? "Cambios sin guardar"
+              : undefined,
         }))}
         activa={departamento}
         onElegir={elegirFormato}
@@ -698,6 +787,34 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             {{fechaMemorando}}, {{designado}} y el FIRMANTE del bloque «Atentamente» (origen
             'plantilla'): no se piden por orden.
           */}
+          {/*
+            ENCABEZADO (2026-11-11): PARA y ASUNTO bajo «Ciudad y fecha». Apagado, el PDF va directo a
+            la tabla ORDEN DE SERVICIO Nro.
+          */}
+          {esDirector && (
+            <fieldset className="flex flex-col gap-1 rounded-box border border-base-300 p-3">
+              <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
+                Encabezado
+              </legend>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="toggle toggle-sm"
+                  checked={configuracion.mostrarEncabezado}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    editarArmado({ mostrarEncabezado: e.target.checked })
+                  }
+                />
+                Mostrar PARA y ASUNTO
+              </label>
+              <span className="text-xs text-app-muted">
+                {configuracion.mostrarEncabezado
+                  ? "El documento lleva PARA (nombre, cargo y dependencia) y ASUNTO."
+                  : "De «Ciudad y fecha» se pasa directo a la tabla ORDEN DE SERVICIO Nro."}
+              </span>
+            </fieldset>
+          )}
+
           {esDirector && (
             <fieldset className="flex flex-col gap-2 rounded-box border border-base-300 p-3">
               <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
@@ -835,10 +952,35 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
               <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
                 Tabla de control
               </legend>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="toggle toggle-sm"
+                  checked={configuracion.mostrarTablaControl}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    editarArmado({ mostrarTablaControl: e.target.checked })
+                  }
+                />
+                Imprimir tabla de control
+              </label>
               <p className="text-xs text-app-muted">
-                Se imprime al final de cada orden. La fecha se completa sola.
+                {configuracion.mostrarTablaControl
+                  ? "Se imprime al final de cada orden. La fecha se completa sola."
+                  : "No se imprime. Quién elabora se sigue guardando con la plantilla."}
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Apagada: los campos conservan su valor, se ven apagados y dicen el motivo (2026-11-11). */}
+              <Tooltip
+                texto={configuracion.mostrarTablaControl ? null : MOTIVO_TABLA_CONTROL_APAGADA}
+                bloque
+              >
+              <fieldset
+                disabled={!configuracion.mostrarTablaControl}
+                aria-disabled={!configuracion.mostrarTablaControl || undefined}
+                className={`grid w-full grid-cols-1 gap-3 sm:grid-cols-2${
+                  configuracion.mostrarTablaControl ? "" : " text-app-disabled"
+                }`}
+                data-tabla-control
+              >
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-medium">Acción</span>
                   <input
@@ -891,7 +1033,8 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                     En mayúsculas, hasta {MAX_SIGLAS_UNIDAD} caracteres.
                   </span>
                 </label>
-              </div>
+              </fieldset>
+              </Tooltip>
             </fieldset>
           )}
 
@@ -915,6 +1058,25 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
               ))}
             </div>
           </div>
+
+          {verificarApartado4SinSentido(apartados, configuracion) && (
+            <AvisoEnLinea
+              variante="advertencia"
+              titulo="«Verificar apartado 4» ya no sirve"
+              accion={
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  onClick={() => setApartados((actual) => usarFuncionarios(actual))}
+                >
+                  {"Usar {{funcionarios}}"}
+                </Boton>
+              }
+            >
+              El Apartado Cuarto ya no imprime la columna Funcionario. Reemplace ese texto por el nombre
+              del funcionario de la orden.
+            </AvisoEnLinea>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,540px)_1fr]">
             {/* IZQUIERDA: apartados en acordeón. */}
@@ -1004,11 +1166,78 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                         )}
 
                         {apartado.tipo === "operativos" ? (
-                          <p className="text-xs text-app-muted">
-                            Este apartado se llena solo: pinta la tabla de
-                            operativos de la persona (IDS · Memorando u oficio ·
-                            Motivo).
-                          </p>
+                          <div className="flex flex-col gap-2">
+                            <p className="text-xs text-app-muted">
+                              Este apartado se llena solo con los operativos de la persona.
+                            </p>
+                            {/* COLUMNAS QUE SE IMPRIMEN (2026-11-11), en su orden fijo; al menos una. */}
+                            <fieldset className="flex flex-col gap-1.5" data-columnas-apartado4>
+                              <legend className="text-xs font-medium">Columnas que se imprimen</legend>
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
+                                {COLUMNAS_APARTADO4.map((columna) => {
+                                  const marcada = configuracion.columnasApartado4.includes(columna.id);
+                                  const motivo = marcada
+                                    ? motivoNoDesmarcar(configuracion.columnasApartado4, columna.id)
+                                    : null;
+                                  return (
+                                    <Tooltip key={columna.id} texto={motivo}>
+                                      <label className="flex cursor-pointer items-center gap-1.5 text-sm">
+                                        <input
+                                          type="checkbox"
+                                          className="checkbox checkbox-sm"
+                                          checked={marcada}
+                                          aria-disabled={motivo ? true : undefined}
+                                          onChange={() => {
+                                            if (motivo) return;
+                                            editarArmado({
+                                              columnasApartado4: alternarColumna(
+                                                configuracion.columnasApartado4,
+                                                columna.id,
+                                              ),
+                                            });
+                                          }}
+                                        />
+                                        {columna.nombre}
+                                      </label>
+                                    </Tooltip>
+                                  );
+                                })}
+                              </div>
+                            </fieldset>
+                            {conLetraDensa(configuracion.columnasApartado4) && (
+                              <AvisoEnLinea variante="info">
+                                Con más de 7 columnas, la tabla sale con letra de 7,5 pt.
+                              </AvisoEnLinea>
+                            )}
+                            {idsRepetidos(configuracion) && (
+                              <AvisoEnLinea
+                                variante="info"
+                                accion={
+                                  <Boton
+                                    variante="secundario"
+                                    tamano="sm"
+                                    onClick={() => editarArmado({ idsTablaInferior: false })}
+                                  >
+                                    Quitarla de abajo
+                                  </Boton>
+                                }
+                              >
+                                La columna IDS de la tabla inferior (IDS · Memorando u oficio · Motivo)
+                                repite el dato de IDs.
+                              </AvisoEnLinea>
+                            )}
+                            <label className="flex cursor-pointer items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                className="checkbox checkbox-sm"
+                                checked={configuracion.idsTablaInferior}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                  editarArmado({ idsTablaInferior: e.target.checked })
+                                }
+                              />
+                              Columna IDS en la tabla inferior
+                            </label>
+                          </div>
                         ) : (
                           <label className="flex flex-col gap-1">
                             <span className="text-xs font-medium">Contenido</span>
@@ -1087,8 +1316,21 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             */}
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
+                <SelectorSegmentado
+                  id="plantilla-modo-vista"
+                  etiqueta="Vista previa"
+                  etiquetaOculta
+                  opciones={[
+                    { valor: "marcadores", nombre: "Marcadores" },
+                    { valor: "ejemplo", nombre: "Ejemplo" },
+                  ]}
+                  valor={modoVista}
+                  onCambiar={(valor) => setModoVista(valor as ModoVistaPrevia)}
+                />
                 <span className="text-xs text-app-muted">
-                  Vista previa · los datos de cada orden salen como marcadores grises
+                  {modoVista === "marcadores"
+                    ? "Los datos de cada orden salen como marcadores grises."
+                    : "Con datos ficticios, para ver el documento terminado."}
                 </span>
                 {/* La PRIMERA vez (sin PDF) «Generando…»; después la versión anterior sigue a la
                     vista y solo se avisa con un discreto «Actualizando…». */}
@@ -1147,6 +1389,28 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
           </div>
         </>
       )}
+
+      <MensajeModal
+        abierto={confirmandoGuardar}
+        variante="advertencia"
+        titulo={`¿Guardar la Versión ${(version ?? 0) + 1}?`}
+        mensaje="Los borradores toman la nueva versión; las órdenes vigentes conservan la suya."
+        textoPrincipal="Guardar"
+        textoSecundario="Seguir editando"
+        onPrincipal={() => {
+          setConfirmandoGuardar(false);
+          void guardar();
+        }}
+        onSecundario={() => setConfirmandoGuardar(false)}
+      >
+        {listaDeCambios.length > 0 && (
+          <ul className="list-disc pl-5 text-left text-sm" data-lista-cambios>
+            {listaDeCambios.map((cambio) => (
+              <li key={cambio}>{cambio}</li>
+            ))}
+          </ul>
+        )}
+      </MensajeModal>
 
       <MensajeModal
         abierto={confirmandoSalir}
