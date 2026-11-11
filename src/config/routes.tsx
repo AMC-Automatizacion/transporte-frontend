@@ -34,6 +34,7 @@ import { Navigate, type RouteObject } from "react-router-dom";
 
 import InicioSegunRol from "../components/common/InicioSegunRol.tsx";
 import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
+import { ROLES_DE_REPORTES } from "./reportes.ts";
 import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
@@ -106,9 +107,8 @@ const TurnosConductoresPage = lazy(
 );
 // Carga inicial de la DAF (versión consolidada, 2026-10-06): se usa una sola vez.
 const CargaInicialPage = lazy(() => import("../pages/CargaInicialPage.tsx"));
-
-
-
+// Reportes de solo lectura (2026-11-09): una página, una ruta por reporte con su permiso.
+const ReportesPage = lazy(() => import("../pages/ReportesPage.tsx"));
 
 /**
  * Las pantallas, con los PERMISOS atómicos que las abren (RBAC). Basta tener UNO.
@@ -226,6 +226,18 @@ export const pantallas = [
     modulo: "M-39",
     permisos: ["carga-inicial:administrar"],
   },
+  /**
+   * REPORTES · GENERADOR (2026-11-10): una pantalla con el generador y el centro de descargas.
+   * Abre con CUALQUIERA de los cuatro permisos (por ahora, solo la Dirección); qué tipos ofrece lo
+   * dice `/reportes/configuracion`. Las rutas de las cuatro pestañas de gráficos (M-40 a M-43)
+   * redirigen aquí con su tipo.
+   */
+  {
+    path: "reportes",
+    titulo: "Reportes",
+    modulo: "M-40",
+    permisos: ["reportes:operativos", "reportes:personal", "reportes:transporte", "reportes:zonas"],
+  },
 ] as const;
 
 /**
@@ -243,10 +255,12 @@ export type Ruta = (typeof pantallas)[number]["path"];
  * alterar su `as const`. EXCEPCIÓN DELIBERADA A LA REGLA 4: Órdenes de servicio es solo del
  * DIRECTOR —el documento lo firma él, y el servidor responde 403 a cualquier otro rol—, así que
  * conceder `ordenes:gestionar` a otro rol no debe abrirle la pantalla. El menú lo replica
- * (`requiredRoles`) y `InicioSegunRol` lo respeta.
+ * (`requiredRoles`) y `InicioSegunRol` lo respeta. Reportes sigue la misma excepción desde el
+ * 2026-11-10: por ahora solo la Dirección (`config/reportes.ts`).
  */
 export const ROLES_REQUERIDOS: Partial<Record<Ruta, readonly string[]>> = {
   "cuadro/ordenes": ROLES_QUE_EMITEN_ORDENES,
+  reportes: ROLES_DE_REPORTES,
 };
 
 const CONSTRUIDAS: Record<Ruta, ReactNode> = {
@@ -267,6 +281,7 @@ const CONSTRUIDAS: Record<Ruta, ReactNode> = {
   "administracion/traslados": <AdminTrasladosPage />,
   "administracion/turnos-conductores": <TurnosConductoresPage />,
   "administracion/carga-inicial": <CargaInicialPage />,
+  reportes: <ReportesPage />,
 };
 
 /**
@@ -372,9 +387,21 @@ export const routes: RouteObject[] = [
         path: "administracion/zonas-ciudad",
         element: <Navigate to="/home/administracion/catalogos-cuadro?tab=zonas" replace />,
       },
+      // Las cuatro pestañas de gráficos (2026-11-09) pasaron al generador (2026-11-10).
+      ...(["operativos", "personal", "transporte", "zonas"] as const).map((tipo) => ({
+        path: `reportes/${tipo}`,
+        element: <Navigate to={`/home/reportes?tipo=${tipo}`} replace />,
+      })),
       // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
       // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
       { path: "*", element: <Navigate to="/home" replace /> },
     ],
   },
+  /*
+   * UNA RUTA DESCONOCIDA FUERA DE /home TAMBIÉN VUELVE AL INICIO (2026-11-09). Sin esta red, un
+   * enlace sin el prefijo `/home` (las pestañas de Reportes navegaban a `/reportes/personal`) no
+   * coincidía con ninguna ruta y React no pintaba nada: ni el marco. Es la pantalla en blanco que
+   * reportó la Dirección en Personal y carga, Transporte y Zonas.
+   */
+  { path: "*", element: <Navigate to="/home" replace /> },
 ];

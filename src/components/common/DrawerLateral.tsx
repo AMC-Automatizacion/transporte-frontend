@@ -48,6 +48,8 @@
  * UN CAJÓN A LA VEZ (D7). Abrir un segundo `DrawerLateral` sobre otro avisa en desarrollo
  * (`console.warn`): un flujo que necesita otro cajón REEMPLAZA al primero y vuelve a él al cerrar
  * («Registrar parada» ↔ «Ver paradas»). Las confirmaciones (`MensajeModal`) sí se apilan encima.
+ * Si el flujo es una vista DENTRO del mismo cajón (las órdenes de un operativo → su documento),
+ * `alEscape` (2026-11-09) hace que Escape vuelva a la vista anterior; el aspa y el velo cierran.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -87,6 +89,11 @@ type DrawerLateralProps = {
   ayuda?: string;
   /** Sin `onCerrar` no se pinta el aspa ni cierra con Escape/velo. */
   onCerrar?: () => void;
+  /**
+   * Escape hace esto en lugar de cerrar (el aspa y el velo siguen cerrando). Para un cajón con dos
+   * vistas, donde Escape desde la vista interior vuelve primero a la lista (Órdenes de servicio).
+   */
+  alEscape?: () => void;
   /** «lg» por omisión; «md» para los formularios cortos. */
   ancho?: AnchoDrawer;
   /** «form» (por omisión) con Cancelar + Guardar; «lectura» con Cerrar (+ Listo). */
@@ -140,6 +147,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   subtitulo,
   ayuda,
   onCerrar,
+  alEscape,
   ancho = "lg",
   modo = "form",
   sucio = false,
@@ -193,7 +201,23 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   }, []);
 
   const cerrar = onCerrar ? intentarCerrar : undefined;
-  const { esCapaSuperior } = usePanelAccesible(abierto, cerrar, tarjeta, { cajon: true });
+  // Escape: lo que pida el llamador (`alEscape`) o, si no, lo mismo que el aspa. Mientras se guarda
+  // o se confirma un descarte, Escape no hace nada, igual que al cerrar.
+  const refAlEscape = useRef(alEscape);
+  useEffect(() => {
+    refAlEscape.current = alEscape;
+  }, [alEscape]);
+  const escapar = useCallback(() => {
+    if (refGuardando.current || refConfirmando.current) return;
+    if (refAlEscape.current) refAlEscape.current();
+    else intentarCerrar();
+  }, [intentarCerrar]);
+  const { esCapaSuperior } = usePanelAccesible(
+    abierto,
+    onCerrar || alEscape ? escapar : undefined,
+    tarjeta,
+    { cajon: true },
+  );
 
   // Al cerrarse, una confirmación pendiente no sobrevive a la siguiente apertura (se ajusta al
   // pintar, no en un efecto, para no pintar una vez la confirmación vieja).

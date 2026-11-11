@@ -14,6 +14,7 @@
 
 import type { NombreIcono } from "../components/common/Iconos.tsx";
 import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
+import { ROLES_DE_REPORTES } from "./reportes.ts";
 
 export type NavigationItem = {
   id: string;
@@ -140,6 +141,25 @@ export const shellNavigationItems: NavigationItem[] = [
         requiredPermissions: ["flota:administrar"],
       },
     ],
+  },
+  /**
+   * REPORTES (2026-11-09), de solo lectura. Desde el generador (2026-11-10) es UNA entrada: la
+   * pantalla tiene el tipo de reporte en su control segmentado y el centro de descargas al pie. Se
+   * abre con cualquiera de los cuatro permisos Y el rol DIRECTOR (por ahora, solo la Dirección;
+   * `config/reportes.ts`, 2026-11-10).
+   */
+  {
+    id: "reportes",
+    label: "Reportes",
+    path: "reportes",
+    icon: "reportes",
+    requiredPermissions: [
+      "reportes:operativos",
+      "reportes:personal",
+      "reportes:transporte",
+      "reportes:zonas",
+    ],
+    requiredRoles: [...ROLES_DE_REPORTES],
   },
   {
     id: "administracion",

@@ -222,6 +222,62 @@ export interface ResultadoEmision {
 }
 
 /** Una orden, en `GET /operativos/:id/ordenes-servicio`, `/ordenes-servicio/mias` y la emisión. */
+/** `GET /ordenes-servicio/firma/estado`: si el Director en sesión puede firmar (2026-11-10). */
+export interface EstadoFirma {
+  habilitada: boolean;
+  /** Por qué no, en palabras; `null` si puede. */
+  motivo: string | null;
+}
+
+/** `POST /ordenes-servicio/firmar`: qué se firmó y qué no, con su motivo. */
+export interface ResultadoFirma {
+  firmadas: { codigo: string; certificado: string }[];
+  fallidas: { codigo: string; motivo: string }[];
+}
+
+/**
+ * Firma en lote (2026-11-11) · `GET /ordenes-servicio/firma/pendientes?fecha=`: una orden de la
+ * jornada que el Director en sesión puede firmar ahora.
+ */
+export interface OrdenPendienteDeFirma {
+  ordenId: number;
+  codigo: string;
+  numeroOrden: string | null;
+  funcionario: string;
+  operativoId: number;
+  operativo: string;
+  /** «DMIT · Instrucción»… el formato con que se emitió. */
+  formato: string;
+  /** Con conductor y vehículo (o sin pedirlos a la DAF). Sin ellos sale «Por asignar». */
+  conTransporte: boolean;
+}
+
+export type EstadoItemLote = "EN_COLA" | "FIRMANDO" | "FIRMADA" | "FALLIDA" | "YA_FIRMADA";
+
+export interface ItemLoteFirma {
+  ordenId: number;
+  codigo: string;
+  numeroOrden: string | null;
+  funcionario: string;
+  operativoId: number;
+  operativo: string;
+  estado: EstadoItemLote;
+  motivo: string | null;
+}
+
+/** `GET /ordenes-servicio/firmar-lote/:loteId`: el avance de un lote. */
+export interface AvanceLoteFirma {
+  loteId: string;
+  total: number;
+  /** Las que ya terminaron, de cualquier forma: «7 de 12». */
+  procesadas: number;
+  firmadas: number;
+  fallidas: number;
+  omitidas: number;
+  terminado: boolean;
+  items: ItemLoteFirma[];
+}
+
 export interface OrdenServicio {
   codigo: string;
   emitidaEn: string;
@@ -253,6 +309,11 @@ export interface OrdenServicio {
   plantillaVersion: number | null;
   /** El formato con que se generó; `null` en una orden de antes de los formatos (2026-10-27). */
   formato: FormatoOrden | null;
+  /**
+   * La firma electrónica del Director (2026-11-10): el titular del certificado y cuándo se firmó.
+   * `null` = sin firmar. Editar la orden borra la firma.
+   */
+  firma: { certificado: string; firmadaEn: string } | null;
 }
 
 /** Un operativo de la persona, como se lista en el apartado cuarto del memorando. */
@@ -264,6 +325,33 @@ export interface OperativoDeMemorando {
 
 /** Cómo se pinta el contenido de un apartado de la plantilla. */
 export type TipoApartado = "texto" | "lista" | "campos" | "operativos";
+
+/** Las columnas que puede imprimir el Apartado Cuarto, en su orden fijo (2026-11-11). */
+export type ColumnaApartado4 =
+  | "ids"
+  | "fecha"
+  | "zonal"
+  | "control"
+  | "punto"
+  | "funcionario"
+  | "telefono"
+  | "conductor"
+  | "placa"
+  | "institucion";
+
+/**
+ * El ARMADO de la orden por versión de plantilla (2026-11-11): encabezado PARA/ASUNTO, tabla de
+ * control, columnas del Apartado Cuarto e IDS de la tabla inferior.
+ */
+export interface ConfiguracionPlantilla {
+  mostrarEncabezado: boolean;
+  mostrarTablaControl: boolean;
+  columnasApartado4: ColumnaApartado4[];
+  idsTablaInferior: boolean;
+}
+
+/** Cómo se ve la vista previa del editor: marcadores grises o datos ficticios de ejemplo. */
+export type ModoVistaPrevia = "marcadores" | "ejemplo";
 
 /** Un apartado de la plantilla de la orden de servicio. */
 export interface Apartado {
@@ -331,6 +419,8 @@ export interface Plantilla {
   sugerenciaFirmante?: SugerenciaFirmante | null;
   /** Versión del formato: sube en cada «Guardar plantilla». 0 = sin configurar. */
   version: number;
+  /** Armado del documento de la versión vigente (2026-11-11). */
+  configuracion?: ConfiguracionPlantilla;
 }
 
 /** Los datos base del memorando que el editor precarga (`GET …/memorando/datos`). */

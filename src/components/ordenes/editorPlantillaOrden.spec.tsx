@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import EditorPlantillaOrden from "./EditorPlantillaOrden.tsx";
 import type {
   Apartado,
+  ConfiguracionPlantilla,
   DatosGeneralesPlantilla,
   Plantilla,
 } from "../../interfaces/Documento.ts";
@@ -81,6 +82,13 @@ const formato = (parcial: Partial<Plantilla>): Plantilla => ({
 });
 
 const pintar = () => render(<EditorPlantillaOrden onVolver={vi.fn()} />);
+
+/** «Guardar plantilla» abre «¿Guardar la Versión N+1?» (2026-11-11): se confirma con «Guardar». */
+const guardarConfirmando = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+  const modal = await screen.findByRole("alertdialog", { name: /^¿Guardar la Versión \d+\?$/ });
+  await userEvent.click(within(modal).getByRole("button", { name: "Guardar" }));
+};
 
 describe("EditorPlantillaOrden", () => {
   beforeEach(() => {
@@ -209,12 +217,12 @@ describe("EditorPlantillaOrden", () => {
         expect.any(Array),
         expect.objectContaining({ firmante: "DE LA GUERRA FRANKLIN" }),
         expect.any(AbortSignal),
+        expect.objectContaining({ modo: "marcadores" }),
       ),
     );
-    // Sin código de persona: el formato, la plantilla en borrador y la señal para abortar.
-    expect(
-      vi.mocked(DocumentoService.previsualizarPlantilla).mock.calls[0],
-    ).toHaveLength(4);
+    // Sin código de persona: el formato, la plantilla en borrador, la señal para abortar y el armado
+    // en edición con el modo de la vista (2026-11-11).
+    expect(vi.mocked(DocumentoService.previsualizarPlantilla).mock.calls[0]).toHaveLength(5);
     // Y ya no existe el selector «con los datos de».
     expect(screen.queryByText("con los datos de")).toBeNull();
     expect(
@@ -364,16 +372,17 @@ describe("EditorPlantillaOrden", () => {
     await userEvent.clear(memorando);
     await userEvent.type(memorando, "MEMO-NUEVO-1");
 
-    expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(
+      screen.getByText("Cambios sin guardar", { selector: "[role=status]" }),
+    ).toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Guardar plantilla" }),
-    );
+    await guardarConfirmando();
 
     expect(DocumentoService.guardarPlantilla).toHaveBeenCalledWith(
       "DMIT_INSTRUCTOR",
       expect.any(Array),
       expect.objectContaining({ numeroMemorando: "MEMO-NUEVO-1" }),
+      expect.objectContaining({ mostrarEncabezado: expect.any(Boolean) }),
     );
   });
 
@@ -405,9 +414,7 @@ describe("EditorPlantillaOrden", () => {
     await userEvent.clear(elaborado);
     await userEvent.type(elaborado, "Ana Simbaña");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Guardar plantilla" }),
-    );
+    await guardarConfirmando();
 
     expect(DocumentoService.guardarPlantilla).toHaveBeenCalledWith(
       "DMIT_INSTRUCTOR",
@@ -417,6 +424,7 @@ describe("EditorPlantillaOrden", () => {
         elaboradoPor: "Ana Simbaña",
         siglasUnidad: "DMI-AMC-QUITO-DIRECC",
       }),
+      expect.objectContaining({ mostrarEncabezado: expect.any(Boolean) }),
     );
   });
 
@@ -527,16 +535,10 @@ describe("EditorPlantillaOrden · regeneración estable de la vista previa (2026
     pintar();
     await screen.findByText("Insertar dato");
 
+    expect(screen.getByDisplayValue("LUIS ALBERTO CARRERA POZO")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Funcionario Directivo 9")).toBeInTheDocument();
     expect(
-      screen.getByDisplayValue("LUIS ALBERTO CARRERA POZO"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByDisplayValue("Funcionario Directivo 9"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByDisplayValue(
-        "LUIS ALBERTO CARRERA POZO (Funcionario Directivo 9)",
-      ),
+      screen.getByDisplayValue("LUIS ALBERTO CARRERA POZO (Funcionario Directivo 9)"),
     ).toBeInTheDocument();
     // La sugerencia es el punto de partida, no un cambio sin guardar.
     expect(screen.getByText("Sin cambios")).toBeInTheDocument();
@@ -607,6 +609,7 @@ describe("EditorPlantillaOrden · los tres formatos", () => {
         expect.any(Array),
         expect.anything(),
         expect.any(AbortSignal),
+        expect.objectContaining({ modo: "marcadores" }),
       ),
     );
   });
@@ -621,15 +624,14 @@ describe("EditorPlantillaOrden · los tres formatos", () => {
     await userEvent.clear(memorando);
     await userEvent.type(memorando, "MEMO-NUEVO");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Guardar plantilla" }),
-    );
+    await guardarConfirmando();
 
     expect(DocumentoService.guardarPlantilla).toHaveBeenCalledTimes(1);
     expect(DocumentoService.guardarPlantilla).toHaveBeenCalledWith(
       "DMIP_INSPECCIONES",
       expect.any(Array),
       expect.objectContaining({ numeroMemorando: "MEMO-NUEVO" }),
+      expect.objectContaining({ mostrarEncabezado: expect.any(Boolean) }),
     );
   });
 
@@ -646,14 +648,207 @@ describe("EditorPlantillaOrden · los tres formatos", () => {
       name: "¿Descartar cambios?",
     });
     // Mientras no se confirma, sigue en Instrucción con lo editado.
-    expect(DocumentoService.obtenerPlantilla).not.toHaveBeenCalledWith(
-      "DMIP_OPERATIVOS",
+    expect(DocumentoService.obtenerPlantilla).not.toHaveBeenCalledWith("DMIP_OPERATIVOS");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Descartar" }));
+    expect(await screen.findByDisplayValue("MEMO-DMIP_OPERATIVOS")).toBeInTheDocument();
+  });
+});
+
+describe("EditorPlantillaOrden · armado configurable (2026-11-11)", () => {
+  const APARTADOS_V2: Apartado[] = [
+    {
+      id: "primero",
+      titulo: "APARTADO PRIMERO",
+      tipo: "campos",
+      contenido: "Funcionarios responsables: Verificar apartado 4.",
+    },
+    { id: "cuarto", titulo: "APARTADO CUARTO", tipo: "operativos", contenido: "" },
+  ];
+  const CONFIG_V2: ConfiguracionPlantilla = {
+    mostrarEncabezado: false,
+    mostrarTablaControl: false,
+    columnasApartado4: ["fecha", "zonal", "institucion"],
+    idsTablaInferior: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(DocumentoService.obtenerPlantilla).mockResolvedValue(
+      formato({
+        version: 2,
+        apartados: APARTADOS_V2.map((a) => ({ ...a })),
+        datosGenerales: { ...DATOS_GENERALES, firmante: "DE LA GUERRA FRANKLIN" },
+        configuracion: { ...CONFIG_V2, columnasApartado4: [...CONFIG_V2.columnasApartado4] },
+      }),
     );
-    await userEvent.click(
-      within(dialogo).getByRole("button", { name: "Descartar" }),
+    vi.mocked(DocumentoService.previsualizarPlantilla).mockResolvedValue(new Blob(["%PDF-"]));
+    vi.mocked(DocumentoService.guardarPlantilla).mockImplementation(
+      (departamento, apartados, datosGenerales, configuracion) =>
+        Promise.resolve(
+          formato({ departamento, apartados, datosGenerales, configuracion, version: 3 }),
+        ),
     );
+  });
+
+  const abrirCuarto = async () => {
+    await screen.findByText("Insertar dato");
+    await userEvent.click(screen.getByRole("button", { name: /APARTADO CUARTO/ }));
+    return screen.getByRole("group", { name: "Columnas que se imprimen" });
+  };
+
+  it("sin cambios, Guardar y Cancelar están apagados; un interruptor marca la pestaña y la vista previa lo recibe", async () => {
+    pintar();
+    await screen.findByText("Insertar dato");
+    expect(screen.getByRole("button", { name: "Guardar plantilla" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" }));
+
+    expect(screen.getByRole("tab", { name: /DMIT · Instrucción/ })).toHaveTextContent(
+      "Cambios sin guardar",
+    );
+    await waitFor(() =>
+      expect(DocumentoService.previsualizarPlantilla).toHaveBeenLastCalledWith(
+        "DMIT_INSTRUCTOR",
+        expect.any(Array),
+        expect.anything(),
+        expect.any(AbortSignal),
+        {
+          configuracion: expect.objectContaining({ mostrarEncabezado: true }),
+          modo: "marcadores",
+        },
+      ),
+    );
+  });
+
+  it("con la tabla de control apagada, sus campos quedan deshabilitados con el motivo y conservan el valor", async () => {
+    pintar();
+    await screen.findByText("Insertar dato");
+    const elaborado = screen.getByLabelText(/^Elaborado por/);
+    expect(elaborado).toBeDisabled();
+    expect(elaborado).toHaveValue("Jose Sosa");
+    expect(document.querySelector("[data-tabla-control]")).toHaveAccessibleDescription(
+      "Active «Imprimir tabla de control» para editar.",
+    );
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Imprimir tabla de control" }));
+    expect(screen.getByLabelText(/^Elaborado por/)).not.toBeDisabled();
+  });
+
+  it("columnas: orden fijo, la última marcada no se desmarca, más de 7 avisa la letra", async () => {
+    pintar();
+    const grupo = await abrirCuarto();
+    const nombres = within(grupo)
+      .getAllByRole("checkbox")
+      .map((casilla) => casilla.closest("label")?.textContent);
+    expect(nombres).toEqual([
+      "IDs",
+      "Fecha",
+      "Zonal",
+      "Control",
+      "Punto",
+      "Funcionario",
+      "Teléfono",
+      "Conductor",
+      "Placa",
+      "Institución",
+    ]);
+
+    await userEvent.click(within(grupo).getByRole("checkbox", { name: "Fecha" }));
+    await userEvent.click(within(grupo).getByRole("checkbox", { name: "Zonal" }));
+    const ultima = within(grupo).getByRole("checkbox", { name: "Institución" });
+    expect(ultima).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(ultima);
+    expect(ultima).toBeChecked();
+
+    for (const nombre of ["IDs", "Fecha", "Zonal", "Control", "Punto", "Funcionario", "Teléfono"]) {
+      await userEvent.click(within(grupo).getByRole("checkbox", { name: nombre }));
+    }
+    expect(screen.getByText(/la tabla sale con letra de 7,5 pt/)).toBeInTheDocument();
+  });
+
+  it("con IDs marcada avisa que la tabla inferior la repite, y «Quitarla de abajo» la quita", async () => {
+    pintar();
+    const grupo = await abrirCuarto();
+    await userEvent.click(within(grupo).getByRole("checkbox", { name: "IDs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quitarla de abajo" }));
     expect(
-      await screen.findByDisplayValue("MEMO-DMIP_OPERATIVOS"),
+      screen.getByRole("checkbox", { name: "Columna IDS en la tabla inferior" }),
+    ).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: "Quitarla de abajo" })).toBeNull();
+  });
+
+  it("«Verificar apartado 4» sin la columna Funcionario avisa y el botón lo reemplaza por el dato", async () => {
+    pintar();
+    await screen.findByText("«Verificar apartado 4» ya no sirve");
+    await userEvent.click(screen.getByRole("button", { name: "Usar {{funcionarios}}" }));
+    expect(screen.queryByText("«Verificar apartado 4» ya no sirve")).toBeNull();
+
+    // El primer apartado ya está abierto al cargar.
+    expect(
+      screen.getByDisplayValue("Funcionarios responsables: {{funcionarios}}"),
     ).toBeInTheDocument();
+  });
+
+  it("Guardar confirma la Versión N+1 con la lista de cambios y envía la configuración", async () => {
+    pintar();
+    const grupo = await abrirCuarto();
+    await userEvent.click(within(grupo).getByRole("checkbox", { name: "Conductor" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    const modal = await screen.findByRole("alertdialog", { name: "¿Guardar la Versión 3?" });
+    expect(within(modal).getByText(/las órdenes vigentes conservan la suya/)).toBeInTheDocument();
+    expect(within(modal).getByText("Encabezado (PARA y ASUNTO): encendido")).toBeInTheDocument();
+    expect(
+      within(modal).getByText("Columnas del Apartado Cuarto: + Conductor"),
+    ).toBeInTheDocument();
+    await userEvent.click(within(modal).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(DocumentoService.guardarPlantilla).toHaveBeenCalledWith(
+        "DMIT_INSTRUCTOR",
+        expect.any(Array),
+        expect.anything(),
+        {
+          mostrarEncabezado: true,
+          mostrarTablaControl: false,
+          columnasApartado4: ["fecha", "zonal", "conductor", "institucion"],
+          idsTablaInferior: true,
+        },
+      ),
+    );
+  });
+
+  it("Cancelar descarta los cambios de la pestaña", async () => {
+    pintar();
+    await screen.findByText("Insertar dato");
+    const encabezado = screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" });
+    await userEvent.click(encabezado);
+    expect(encabezado).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(encabezado).not.toBeChecked();
+    expect(screen.getByText("Sin cambios", { selector: "[role=status]" })).toBeInTheDocument();
+  });
+
+  it("el selector Ejemplo pide la vista previa con datos ficticios", async () => {
+    pintar();
+    await screen.findByText("Insertar dato");
+    await userEvent.click(screen.getByRole("button", { name: "Ejemplo" }));
+    await waitFor(() =>
+      expect(DocumentoService.previsualizarPlantilla).toHaveBeenLastCalledWith(
+        "DMIT_INSTRUCTOR",
+        expect.any(Array),
+        expect.anything(),
+        expect.any(AbortSignal),
+        expect.objectContaining({ modo: "ejemplo" }),
+      ),
+    );
   });
 });

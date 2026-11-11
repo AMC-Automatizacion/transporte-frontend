@@ -202,6 +202,7 @@ src/
 | `/administracion/usuarios` | Cuentas del cuadro | Administrador |
 | `/administracion/flota` | **Flota y garajes** | **Solo Administrador DAF** desde el 2026-09-01. **Rediseñada el 2026-10-14**: ver la nota de abajo |
 | `/administracion/permisos` | Permisos por rol | Permiso `permisos:administrar` (hoy el Administrador general). Edita la matriz rol↔permiso sin desplegar (RBAC, 2026-09-16) |
+| `/home/reportes` (las viejas `/home/reportes/<tipo>` redirigen con `?tipo=`) | **Reportes — solo Dirección por ahora**: generador (tipo, filtros, columnas, plantillas, PDF/Excel/CSV, ahora o en segundo plano) y centro de descargas | **Solo Director** desde el 2026-11-09 (permisos `reportes:<tipo>`, migración `20261109180000`); la ruta y la única entrada del menú abren con cualquiera de los cuatro **y el rol DIRECTOR** (desde el 2026-11-10, `config/reportes.ts`, como Órdenes de servicio). Alcance: toda la AMC, también con otro rol departamental. Ningún otro rol tiene la entrada del menú ni la ruta; se conceden desde «Permisos por rol» |
 
 > **«Planificar el día» (P-03), rediseñada el 2026-10-08 como FLUJO GUIADO EN 4 PASOS.** Antes
 > mostraba a la vez lista de chequeo, cinco indicadores, cuatro controles, dos paneles y la línea de
@@ -526,6 +527,15 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
 > para el conductor, `SIN_JORNADA`), y Personal y Flota lo dicen con «⚠ Sin jornada». En las pruebas el
 > catálogo lo simula `pruebas/configuracion.ts` con las dos jornadas sembradas (`pruebas/jornadasDePrueba.ts`).
 
+> **«Reportes» · generador y centro de descargas (2026-11-10, reemplaza la pantalla de gráficos del 2026-11-09).** **Solo Dirección por ahora:** los cuatro permisos son solo de `DIRECTOR` (espejo en `pruebas/permisos.ts`; lo fija `reportes/reportesAcceso.spec.tsx`). Una ruta, `/home/reportes`, y una entrada de menú, con los cuatro permisos (OR). `pages/ReportesPage.tsx` según la referencia visual: «Generar reporte» con el selector de plantilla y «Guardar como plantilla» (`ModalGuardarPlantilla`: nombre obligatorio, periodo relativo); paneles `PanelTabla` «1 · Reporte y filtros» (`FiltrosReporte`: tipo con `SelectorSegmentado`, atajos Hoy · Esta semana · Este mes · Últimos 90 días, Desde/Hasta con su validación —borde `input-error`, mensaje con `role="alert"` y botón con `aria-disabled` y el motivo— contra `rangoMaxDias` de `/reportes/configuracion`, departamento solo si `alcance.todaLaAmc`, zonal, formulario, resumen y «Limpiar filtros»), «2 · Columnas del reporte» (`SelectorColumnas`: catálogo del servidor, subir/bajar/quitar con botones, mínimo 1, Restaurar; el orden es el del archivo), «3 · Formato y envío» (`FormatoYModo`: formato y modo como `radiogroup`; «Descargar ahora» solo hasta 31 días, si no se fuerza segundo plano; estimación de filas con espera de 400 ms) y «Centro de descargas» (`CentroDescargas`: estado con icono y texto, progreso, motivo, tamaño, caducidad, filtros con conteo, acciones por estado, «Quitar caducados» y vacíos). El tipo y los filtros viven en la URL (`?tipo&desde&hasta&departamento&formulario&zona`; `?centro=LISTO` filtra el centro y marca vistos). **Un solo sondeo** (`providers/CentroDescargasProvider.tsx`, montado en `MainLayout`; se lee con `hooks/useCentroDescargas.ts`): cada 10 s solo mientras haya algo en cola o generándose y con la pestaña visible; alimenta la campana del `Navbar` (listos sin ver; clic → centro en «Listos») y el aviso breve al terminar. `LimiteErrorReporte` (ErrorBoundary) envuelve el generador y el centro por separado. Los gráficos, sus componentes y los tokens `--app-serie-*` salieron el 2026-11-10. Contrato: `transporte-backend/docs/CONTRATO-reportes.md` §11.
+>
+> **Ajustes del 2026-11-10 (contrato §12).**
+> - **Acceso por rol:** `config/reportes.ts` (`ROLES_DE_REPORTES = ["DIRECTOR"]`, espejo del servidor) lo leen `ROLES_REQUERIDOS` de la ruta, `requiredRoles` del menú y `CentroDescargasProvider`. Un permiso de reportes concedido a otro rol ya no abre nada.
+> - **Barra superior:** muestra «Reportes / Generar reporte» en lugar de «SIGOC». La publica `EncabezadoPagina` (título de texto) en `context/RutaActualContext.tsx` (`providers/RutaActualProvider.tsx`, en `MainLayout`), así que vale para TODAS las pantallas con encabezado; sin él, «SIGOC». El encabezado lleva `scroll-mt-20`.
+> - **Generador:** paneles 1 y 2 con `items-start`; disponibles como chips «+ Nombre» en dos columnas (borde punteado, sólido azul al pasar o enfocar); elegidas con número, subir/bajar y ✕ gris (azul al pasar): quitar no es destructivo; campos y listas a 13 px y selects de 36 px; la tarjeta «Descargar ahora» apagada (más de 31 días) dice su motivo en el `Tooltip` común.
+> - **Centro:** Reporte (30 %) · Formato · Estado · Periodo · Tamaño · Solicitado (con «Caduca …» debajo, 11 px) · Acciones; acciones con `BotonIcono` y tooltip (Descargar y Reintentar `acento`, Cancelar y Quitar `secundario`); fila con fondo tenue al pasar. El nombre es el `titulo` del servidor (plantilla, o reporte y filtro principal), sin periodo.
+> - **Duplicados:** con una plantilla elegida el pedido lleva `plantillaId`. Ante el 409 `REPORTE_YA_LISTO` (`ejecucionRepetida`), `AvisoEnLinea` info «Ya tiene este reporte listo» bajo el panel 3 con [Descargar] [Generar de nuevo] (`repetir`) [Cerrar]; un cambio de configuración lo oculta. Los errores de las descargas `Blob` se leen como JSON (`conCuerpoLeido`) para mostrar el mensaje del servidor.
+
 ## 6. Reglas invariables de interfaz
 
 > **EL ASPECTO LO DICTA `ejecucion-frontend`; LOS PATRONES FUNCIONALES SON DE TRANSPORTE (decisión
@@ -665,6 +675,41 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     del documento lo repite en su subtítulo. Quien no tiene formato no recibe orden y la emisión lo avisa
     (`textoSinFormato`, `utils/ordenes.util.ts`).
 
+    **Las órdenes de un operativo van en UN cajón (2026-11-09), `ordenes/CajonOrdenesOperativo.tsx`.**
+    «Ver órdenes de X» (o «Revisar y emitir») ya no pinta un panel bajo la tabla.
+    - **Lista:** título «Órdenes de <identificador corto>», subtítulo «<formulario> · N órdenes vigentes», tarjetas de `VistaPreviaOrden` y pie [Cerrar] [Emitir órdenes (N) | Reemitir órdenes].
+    - **Documento:** «Ver documento» REEMPLAZA la vista en el mismo cajón `lg`: «Orden de servicio · <funcionario>», «← Órdenes», «‹ Orden i de N ›», `DocumentoOrden` (PDF de `hooks/useDocumentoOrden.tsx`) y pie [Imprimir] [Cerrar] [Descargar PDF].
+    - **Teclado:** Escape desde el documento vuelve a la lista (`alEscape` de `DrawerLateral`); la X y el velo cierran.
+    - **Fila:** queda resaltada mientras el cajón está abierto.
+
+    `VisorPdfMemorando` se retiró.
+
+    **Firma electrónica del Director (2026-11-10).** En el cajón de órdenes, cada tarjeta dice «✓ Firmada
+    por <titular> · <fecha>» o «Pendiente de firma», y el pie suma [Firmar órdenes (N)] (vigentes, propias y
+    sin firmar; `ordenesPorFirmar` y `motivoParaNoFirmar` de `utils/ordenes.util.ts`), apagado con el motivo
+    de `GET /ordenes-servicio/firma/estado` si el Director no tiene firma activa en Auth. `ModalFirmarOrdenes`
+    pide la clave UNA vez por lote (`type="password"`, `autoComplete="off"`, no se guarda); un rechazo de Auth
+    («Contraseña incorrecta») deja el mismo modal en error. Al terminar se releen las órdenes y el visor trae el
+    PDF firmado (`useDocumentoOrden` incluye `firma.firmadaEn` en su clave). Contrato:
+    `transporte-backend/docs/CONTRATO-firma-electronica.md`.
+
+    **Plantilla configurable (2026-11-11).** «Editar plantilla» suma la sección Encabezado («Mostrar PARA y
+    ASUNTO»), el interruptor «Imprimir tabla de control» (apagada, sus campos quedan deshabilitados con el motivo y
+    conservan su valor), «Columnas que se imprimen» del Apartado Cuarto (orden fijo, mínimo una, aviso de 7,5 pt con
+    más de 7, IDS repetido con [Quitarla de abajo]), el dato «Funcionarios del operativo» (`{{funcionarios}}` = el
+    funcionario de la orden, RN-49) con el aviso de «Verificar apartado 4», la vista previa Marcadores / Ejemplo, un
+    punto naranja en la pestaña con cambios (`marca` de `Pestanas`), Guardar apagado sin cambios, Cancelar que descarta
+    la pestaña y la confirmación «¿Guardar la Versión N+1?» con la lista de cambios. Reglas puras en
+    `utils/plantillaOrden.util.ts`. Contrato: `transporte-backend/docs/CONTRATO-plantilla-orden-configurable.md`.
+
+    **Firma en lote (2026-11-11; reemplaza a «Firmar todas»).** [Firmar pendientes (N)] en la cabecera de
+    «Operativos de la jornada», siempre visible: con N = 0, `aria-disabled` y «No hay órdenes pendientes de firma».
+    Las pendientes salen de `GET /ordenes-servicio/firma/pendientes`. Columna de casillas (todas marcadas por
+    omisión) y filtro «Pendientes de firma». `ModalFirmarLote` agrupa por formato, avisa las sin transporte
+    ([Firmar solo las completas (Y)] / [Firmar todas (N)]) y pide la clave una vez; `CajonAvanceFirma` pide el
+    avance cada 1,5 s («7 de 12», estado por orden, resumen, [Reintentar fallidas], [Ver documento] →
+    `CajonOrdenesOperativo` con `codigoInicial`). El cajón conserva [Firmar órdenes (N)] (`hooks/useFirmaOrdenes.ts`).
+
     **La orden de servicio tiene cuatro campos** (INV-24, RN-50): horario, funcionario, conductor y
     placa. Se pintan en un solo componente, `components/ordenes/CamposDeLaOrden.tsx`, para que haya
     un único sitio que vigilar. No le agregues ninguno: se decide con el Product Owner y se amplía
@@ -766,7 +811,7 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     | **Los errores aparecen al primer envío, no antes** | Y el foco va al primer campo inválido. Esquema en `config/validationSchemas.ts` |
     | **El personal asignado SÍ es obligatorio** | Desde el 2026-09-02, y es lo que `FASE5` §7 pedía desde el diseño: «al menos una persona · al enviar · `alert alert-error` sobre el bloque». Esta misma tabla afirmaba lo contrario, y lo construido seguía a la tabla, no al wireframe. **No se valida en Yup**: el personal no es un campo de Formik —vive en la página, y al editar en el propio operativo—, así que lo comprueba `validate` de `<Formik>`, que sí lo alcanza. En modo aporte no aplica: allí no hay botón de guardar |
 
-    > **Un solo formulario: `FormOperativo` (2026-10-16, plan «registro-operativo-rediseno»).** `FormularioOperativo` y sus siete banderas (`enCajon`, `seccionado`, `selectoresFlotantes`, `horarioInline`, `ocultarAcciones`, `bandejaSinTope`…) pasaron a **una prop `modo`**: `"alta"` (P-01, con su pie), `"edicion"` y `"adicional"` (el cajón, que lleva el pie con `idForm` + `onEstadoEnvio`). En el cajón, cuatro tarjetas `SeccionDrawer` —Personal y horario · Lugar · Control · Transporte y observaciones—. **En la página (`variante="pagina"`, por omisión en el alta; ajustes visuales del 2026-10-16)** solo «Personal y horario» es tarjeta: la columna derecha va **sin recuadros ni títulos** —Zonales + Punto · Instituciones + Tipo de control · Transporte + macrooperativo · Observaciones—, cada grupo un `role="group"` con nombre y un filete `border-t border-base-200` (14 px arriba) entre ellos (`SeccionDrawer abierta separada`); a dos columnas desde `lg` (~55/45). Mismos campos y mismo orden en los dos: lo fija `formOperativo.spec.tsx`. El «otro tipo» va **dentro del combobox** de Tipo de control como ficha «OTRO ·» (uno solo: el servidor guarda un texto); `CampoOtroTipo` se retiró. Al quitar la zonal del punto elegido, el punto se limpia. El transporte sugerido va marcado «(sugerido)». **«Requiere vehículo exclusivo (macrooperativo)» solo se ofrece con «Completo» (2026-10-19, a pedido del negocio)**: en Solo dejar, Solo retirar, Dejar y retirar o Propios medios no se muestra y se desmarca al cambiar de tipo; se envía con `macroSegunTipo` (`utils/tipoTransporte.util.ts`, espejo del servidor, que lo guarda en `false` con cualquier otro tipo). Las reglas puras viven en `utils/politicasOperativo.util.ts`; el cruce de horario, el descanso y el cupo siguen siendo del servidor.
+    > **Un solo formulario: `FormOperativo` (2026-10-16, plan «registro-operativo-rediseno»).** `FormularioOperativo` y sus siete banderas (`enCajon`, `seccionado`, `selectoresFlotantes`, `horarioInline`, `ocultarAcciones`, `bandejaSinTope`…) pasaron a **una prop `modo`**: `"alta"` (P-01, con su pie), `"edicion"` y `"adicional"` (el cajón, que lleva el pie con `idForm` + `onEstadoEnvio`). En el cajón, cuatro tarjetas `SeccionDrawer` —Personal y horario · Lugar · Control · Transporte y observaciones—. **En la página (`variante="pagina"`, por omisión en el alta; ajustes visuales del 2026-10-16)** solo «Personal y horario» es tarjeta: la columna derecha va **sin recuadros ni títulos** —Zonales + Punto · Instituciones + Tipo de control · Transporte + macrooperativo · Observaciones—, cada grupo un `role="group"` con nombre y un filete `border-t border-base-200` (14 px arriba) entre ellos (`SeccionDrawer abierta separada`); a dos columnas desde `lg` (~55/45). Mismos campos y mismo orden en los dos: lo fija `formOperativo.spec.tsx`. El «otro tipo» va **dentro del combobox** de Tipo de control como ficha «OTRO ·» (uno solo: el servidor guarda un texto); `CampoOtroTipo` se retiró. Al quitar la zonal del punto elegido, el punto se limpia. El transporte sugerido va marcado «(sugerido)». **«Requiere vehículo exclusivo (macrooperativo)» solo se ofrece con «Completo» (2026-10-19, a pedido del negocio)**: en Solo dejar, Solo retirar, Dejar y retirar o Propios medios no se muestra y se desmarca al cambiar de tipo; se envía con `macroSegunTipo` (`utils/tipoTransporte.util.ts`, espejo del servidor, que lo guarda en `false` con cualquier otro tipo). **Los seis tipos en todos los formularios (2026-11-10):** el 2026-11-09 los formularios `NO_APLICA` (1 FIJOS, 3 LIMPIA, 9 CBQ) solo ofrecían Propios medios y Vehículo de otra institución; el negocio pidió retirarlo y el selector y «Formularios del cuadro» vuelven a ofrecer los seis en todos. La DAF sigue sin asignar conductor en esos formularios (INV-13 del servidor). Las reglas puras viven en `utils/politicasOperativo.util.ts` y `utils/tipoTransporte.util.ts`; el cruce de horario, el descanso y el cupo siguen siendo del servidor.
 
     > **Y el pie de acción fijo sigue siendo un punto abierto, con UNA excepción decidida.** `sticky bottom-0`
     > entró al inventario de `docs/FASE5-diseno-interfaz.md` §2.2 el 2026-10-24 **solo** para la barra del

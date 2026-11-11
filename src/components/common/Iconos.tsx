@@ -58,6 +58,7 @@ import {
   faCalendarCheck,
   faCalendarPlus,
   faCarSide,
+  faChartPie,
   faCheck,
   faChevronDown,
   faChevronRight,
@@ -77,6 +78,7 @@ import {
   faFileImport,
   faFileLines,
   faFileSignature,
+  faSignature,
   faGaugeHigh,
   faGear,
   faListCheck,
@@ -110,6 +112,8 @@ import {
   faVanShuttle,
   faXmark,
   type IconDefinition,
+  faDownload,
+  faFloppyDisk,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { FC } from "react";
@@ -162,6 +166,11 @@ const NAVEGACION = {
   turnosConductores: faCalendarWeek,
   /** Carga inicial (2026-10-06): un archivo que ENTRA al sistema, una sola vez. */
   cargaInicial: faFileImport,
+  /**
+   * «Reportes» (2026-11-09): el pastel dice «resumen». Desde el generador (2026-11-10) es UNA
+   * entrada del menú; las cuatro subentradas y sus figuras salieron con la pantalla de gráficos.
+   */
+  reportes: faChartPie,
 } as const;
 
 /*
@@ -197,6 +206,12 @@ const ACCIONES = {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   eliminar: faTrashCan,
+  /** Descargar un archivo (generador de reportes, 2026-11-10). */
+  descargar: faDownload,
+  /** «Guardar como plantilla» (generador de reportes, 2026-11-10). */
+  guardar: faFloppyDisk,
+  /** «Firmar órdenes» con la firma electrónica del Director (2026-11-10). */
+  firmar: faSignature,
   /*
    * Las otras dos acciones de la fila de P-07. Van con figura propia y no compartiendo
    * una: «un icono repetido no informa» (regla 13), y tres botones donde solo uno lleva

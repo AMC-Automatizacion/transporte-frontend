@@ -17,12 +17,24 @@
  *   · los selectores de contexto que ya existían (fecha del cuadro, Desde–Hasta, formulario que
  *     se configura) van a la derecha desde `md`.
  * El banner de ventana va justo DEBAJO de este encabezado, en cada pantalla que lo tiene.
+ *
+ * RUTA EN LA BARRA SUPERIOR (2026-11-10): el encabezado publica «módulo / título» en
+ * `RutaActualContext` y la barra lo muestra en lugar de «SIGOC». Solo si el título es texto; al
+ * salir de la pantalla se retira. `scroll-mt-20` deja el título a la vista bajo la barra fija (64 px)
+ * cuando la pantalla se desplaza hasta él.
  */
 
-import type { FC, ReactNode } from "react";
+import { useContext, useEffect, type FC, type ReactNode } from "react";
+
+import { RutaActualContext } from "../../context/RutaActualContext.tsx";
 
 /** «Transporte · DAF» se sumó el 2026-10-24 (plantilla visual en las pantallas de la DAF). */
-export type ModuloPagina = "Cuadro de Colores" | "Administración" | "Transporte · DAF";
+export type ModuloPagina =
+  | "Cuadro de Colores"
+  | "Administración"
+  | "Transporte · DAF"
+  // Reportes de solo lectura (2026-11-09).
+  | "Reportes";
 
 type EncabezadoPaginaProps = {
   modulo: ModuloPagina;
@@ -49,26 +61,36 @@ const EncabezadoPagina: FC<EncabezadoPaginaProps> = ({
   chips,
   contexto,
   debajo,
-}) => (
-  <header className="flex flex-col gap-4">
-    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="page-heading-kicker font-semibold uppercase">{modulo}</p>
-        <h1 className="page-heading-title">{titulo}</h1>
-        {subtitulo && <p className="page-heading-subtitle text-sm">{subtitulo}</p>}
-        {(perfil || chips) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1" data-chips-encabezado>
-            {perfil && <span className="badge badge-ghost badge-sm">Perfil: {perfil}</span>}
-            {chips}
-          </div>
+}) => {
+  const { publicar } = useContext(RutaActualContext);
+  const tituloTexto = typeof titulo === "string" ? titulo : null;
+  useEffect(() => {
+    if (tituloTexto === null) return undefined;
+    publicar({ modulo, titulo: tituloTexto });
+    return () => publicar(null);
+  }, [modulo, tituloTexto, publicar]);
+
+  return (
+    <header className="flex scroll-mt-20 flex-col gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="page-heading-kicker font-semibold uppercase">{modulo}</p>
+          <h1 className="page-heading-title">{titulo}</h1>
+          {subtitulo && <p className="page-heading-subtitle text-sm">{subtitulo}</p>}
+          {(perfil || chips) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1" data-chips-encabezado>
+              {perfil && <span className="badge badge-ghost badge-sm">Perfil: {perfil}</span>}
+              {chips}
+            </div>
+          )}
+        </div>
+        {contexto && (
+          <div className="app-page-header-actions flex flex-wrap items-end gap-3">{contexto}</div>
         )}
       </div>
-      {contexto && (
-        <div className="app-page-header-actions flex flex-wrap items-end gap-3">{contexto}</div>
-      )}
-    </div>
-    {debajo}
-  </header>
-);
+      {debajo}
+    </header>
+  );
+};
 
 export default EncabezadoPagina;

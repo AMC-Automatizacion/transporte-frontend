@@ -23,14 +23,20 @@
 import httpClient from "../api/httpClient";
 import type {
   Apartado,
+  AvanceLoteFirma,
+  ConfiguracionPlantilla,
   DatosGeneralesPlantilla,
   DatosMemorando,
   DepartamentoFormato,
   EditablesMemorando,
+  EstadoFirma,
   Matriz,
+  ModoVistaPrevia,
+  OrdenPendienteDeFirma,
   OrdenServicio,
   Plantilla,
   ResultadoEmision,
+  ResultadoFirma,
 } from "../interfaces/Documento";
 
 /** `GET /matriz/:fecha`. Solo la Dirección (RN-48). */
@@ -129,10 +135,12 @@ const guardarPlantilla = async (
   departamento: DepartamentoFormato,
   apartados: Apartado[],
   datosGenerales: DatosGeneralesPlantilla,
+  /** El armado del documento (2026-11-11). Sin él, el servidor conserva el de la versión actual. */
+  configuracion?: ConfiguracionPlantilla,
 ): Promise<Plantilla> => {
   const { data } = await httpClient.put<Plantilla>(
     `/plantilla-orden/${departamento}`,
-    { apartados, datosGenerales },
+    { apartados, datosGenerales, ...(configuracion ? { configuracion } : {}) },
   );
   return data;
 };
@@ -148,18 +156,85 @@ const previsualizarPlantilla = async (
   datosGenerales: DatosGeneralesPlantilla,
   /** Cancela la petición si llega una más nueva (el editor aborta la anterior). */
   signal?: AbortSignal,
+  /** El armado EN EDICIÓN y el modo de la vista previa (2026-11-11). */
+  opciones: { configuracion?: ConfiguracionPlantilla; modo?: ModoVistaPrevia } = {},
 ): Promise<Blob> => {
   const { data } = await httpClient.post<Blob>(
     `/plantilla-orden/${departamento}/previsualizar`,
-    // La plantilla EN BORRADOR (sin guardar). La vista previa es siempre genérica (D17): los datos
-    // de la orden salen como marcadores grises; ya no hay `codigo` de una persona real.
-    { apartados, datosGenerales },
+    // La plantilla EN BORRADOR (sin guardar). Marcadores: los datos de la orden como marcadores
+    // grises; Ejemplo: valores ficticios. Nunca de una persona real.
+    {
+      apartados,
+      datosGenerales,
+      ...(opciones.configuracion ? { configuracion: opciones.configuracion } : {}),
+      ...(opciones.modo ? { modo: opciones.modo } : {}),
+    },
     { responseType: "blob", signal },
   );
   return data;
 };
 
+/** `GET /ordenes-servicio/firma/estado`. ¿El Director en sesión tiene firma activa en Auth? */
+const estadoFirma = async (): Promise<EstadoFirma> => {
+  const { data } = await httpClient.get<EstadoFirma>("/ordenes-servicio/firma/estado");
+  return data;
+};
+
+/**
+ * `POST /ordenes-servicio/firmar`. Firma un lote con la firma del Director. La clave viaja una vez
+ * en el cuerpo (`contrasena`) y no se guarda en ningún lado de este cliente.
+ */
+const firmarOrdenes = async (
+  codigos: readonly string[],
+  contrasena: string,
+): Promise<ResultadoFirma> => {
+  const { data } = await httpClient.post<ResultadoFirma>(
+    "/ordenes-servicio/firmar",
+    { codigos, contrasena },
+    // Firmar varias hojas en Auth tarda más que una consulta.
+    { timeout: 120_000 },
+  );
+  return data;
+};
+
+/** `GET /ordenes-servicio/firma/pendientes`. Las órdenes de la jornada que puede firmar ahora. */
+const pendientesDeFirma = async (fecha: string): Promise<OrdenPendienteDeFirma[]> => {
+  const { data } = await httpClient.get<OrdenPendienteDeFirma[]>(
+    "/ordenes-servicio/firma/pendientes",
+    { params: { fecha } },
+  );
+  return data;
+};
+
+/**
+ * `POST /ordenes-servicio/firmar-lote` (202). Firma en segundo plano; el avance se pide aparte. La
+ * clave viaja una vez en el cuerpo (`contrasena`) y no se guarda en ningún lado de este cliente.
+ */
+const firmarLote = async (
+  ordenes: readonly number[],
+  contrasena: string,
+): Promise<{ loteId: string; total: number }> => {
+  const { data } = await httpClient.post<{ loteId: string; total: number }>(
+    "/ordenes-servicio/firmar-lote",
+    { ordenes, contrasena },
+  );
+  return data;
+};
+
+/** `GET /ordenes-servicio/firmar-lote/:loteId`. El avance del lote, orden por orden. */
+const avanceLoteFirma = async (loteId: string): Promise<AvanceLoteFirma> => {
+  const { data } = await httpClient.get<AvanceLoteFirma>(
+    `/ordenes-servicio/firmar-lote/${encodeURIComponent(loteId)}`,
+  );
+  return data;
+};
+
 export const DocumentoService = {
+  estadoFirma,
+  firmarOrdenes,
+  pendientesDeFirma,
+  firmarLote,
+  avanceLoteFirma,
   consultarMatriz,
   exportarMatriz,
   emitirOrdenes,

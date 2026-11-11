@@ -10,7 +10,8 @@
  * Modificado: 2026-11-06 — nombre y rol junto al avatar (`UserProfileButton`), cabecera del panel con
  *   `UserInfoPerfil` e interruptor de tema restaurado.
  */
-import { useRef } from "react";
+import { useContext, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
@@ -20,6 +21,9 @@ import AlertList from "./AlertList";
 import type { Alert } from "../../interfaces/Alert";
 import { useTheme } from "../../hooks/useTheme";
 import { useUser } from "../../hooks/useUser";
+import { RutaActualContext } from "../../context/RutaActualContext.tsx";
+import { useCentroDescargas } from "../../hooks/useCentroDescargas.ts";
+import { RUTA_CENTRO_LISTOS } from "../../utils/reportes.util.ts";
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -40,6 +44,14 @@ export default function Navbar({
   const alerts: Alert[] = [];
   const totalAlerts = 0;
   const { theme, setTheme } = useTheme();
+  /**
+   * REPORTES LISTOS (2026-11-10). Para quien tiene reportes (por ahora, la Dirección), la campana
+   * cuenta los reportes de segundo plano listos que aún no vio y lleva al centro de descargas
+   * filtrado en «Listos». Para los demás roles sigue como estaba.
+   */
+  const reportes = useCentroDescargas();
+  const { ruta } = useContext(RutaActualContext);
+  const navegar = useNavigate();
   const { cerrarSesion } = useUser();
   /**
    * Evita el doble cierre, que pide el contrato compartido.
@@ -199,20 +211,58 @@ export default function Navbar({
             plegado={menuPlegado}
           />
         </div>
-        {/* Título del navbar */}
-        <div className="navbar-center">
-          <a className="app-topbar-brand text-xl font-semibold tracking-wide text-primary">
-            SIGOC
-          </a>
+        {/* La ruta de la pantalla abierta (2026-11-10); sin ella, «SIGOC». */}
+        <div className="navbar-center min-w-0">
+          {ruta ? (
+            <nav
+              aria-label="Ruta actual"
+              className="app-topbar-brand flex min-w-0 items-center gap-2 text-base font-semibold"
+              data-ruta-actual
+            >
+              <span className="hidden truncate font-normal sm:inline">{ruta.modulo}</span>
+              <span className="hidden font-normal sm:inline" aria-hidden="true">
+                /
+              </span>
+              <span className="truncate" aria-current="page">
+                {ruta.titulo}
+              </span>
+            </nav>
+          ) : (
+            <a className="app-topbar-brand text-xl font-semibold tracking-wide text-primary">
+              SIGOC
+            </a>
+          )}
         </div>
         {/* Botones finales para alertas y perfil de usuario */}
         {/* Campana · nombre y rol · avatar. El bloque nombre/rol + avatar abre el panel de perfil. */}
         <div className="navbar-end gap-1">
           {/* Botón para visualización rápida de alertas del usuario */}
-          <SubMenuDropdown
-            {...alertProps}
-            items={alerts}
-          />
+          {reportes.habilitado ? (
+            <button
+              type="button"
+              className={`${alertProps.botonBarra.estilos} relative`}
+              title="Reportes listos"
+              aria-label={
+                reportes.centro.noVistos > 0
+                  ? `Reportes listos: ${reportes.centro.noVistos} sin ver`
+                  : "Reportes listos"
+              }
+              onClick={() => navegar(RUTA_CENTRO_LISTOS)}
+              data-campana-reportes
+            >
+              <Iconos nombre="notificaciones" />
+              {reportes.centro.noVistos > 0 && (
+                <span
+                  className="badge badge-warning badge-xs absolute top-0 right-0"
+                  aria-hidden="true"
+                >
+                  {reportes.centro.noVistos > 9 ? "+9" : reportes.centro.noVistos}
+                </span>
+              )}
+            </button>
+          ) : (
+            <SubMenuDropdown {...alertProps} items={alerts} />
+          )}
 
           {/* Botón para visualización del estado del perfil de usuario que está logeado */}
           <SubMenuDropdown {...propsPerfil} />
