@@ -20,12 +20,43 @@
  */
 
 import type {
+  AvanceLoteFirma,
   DepartamentoFormato,
+  EstadoFirma,
   FormatoOrden,
   Matriz,
   OrdenServicio,
   SinFormatoOrden,
 } from "../interfaces/Documento";
+
+/** Las que se pueden firmar ahora: vigentes y completas, propias y sin firmar. */
+export const ordenesPorFirmar = (ordenes: OrdenServicio[]): OrdenServicio[] =>
+  ordenes.filter((o) => o.vigente && o.estado === "VIGENTE" && o.esPropia && !o.firma);
+
+/** «1 orden» / «N órdenes». */
+export const cantidadDeOrdenes = (n: number): string => (n === 1 ? "1 orden" : `${n} órdenes`);
+
+/** Cada cuánto se pide el avance de un lote de firma (2026-11-11). */
+export const MS_SONDEO_LOTE = 1500;
+
+/** «11 firmadas · 1 fallo · 0 omitidas». */
+export const resumenDeLote = (avance: AvanceLoteFirma): string =>
+  [
+    `${avance.firmadas} ${avance.firmadas === 1 ? "firmada" : "firmadas"}`,
+    `${avance.fallidas} ${avance.fallidas === 1 ? "fallo" : "fallos"}`,
+    `${avance.omitidas} ${avance.omitidas === 1 ? "omitida" : "omitidas"}`,
+  ].join(" · ");
+
+/** Por qué no se puede firmar, o `null`. */
+export const motivoParaNoFirmar = (
+  estado: EstadoFirma | null,
+  porFirmar: number,
+): string | null => {
+  if (estado === null) return "Comprobando su firma electrónica…";
+  if (!estado.habilitada) return estado.motivo;
+  if (porFirmar === 0) return "No hay órdenes vigentes sin firmar.";
+  return null;
+};
 
 /** Lo que P-05 necesita de un operativo para decidir si emite. */
 export interface OperativoEmisible {

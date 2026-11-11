@@ -48,6 +48,8 @@ vi.mock("../../services/documento.service.ts", () => ({
     emitirOrdenes: vi.fn(),
     consultarOrdenesDeOperativo: vi.fn(),
     listarPlantillas: vi.fn(() => new Promise(() => {})),
+    estadoFirma: vi.fn(() => new Promise(() => {})),
+    pendientesDeFirma: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock("../ordenes/EditorPlantillaOrden.tsx", () => ({ default: () => null }));

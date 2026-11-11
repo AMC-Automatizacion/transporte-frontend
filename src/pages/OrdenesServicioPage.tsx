@@ -29,6 +29,11 @@
  * cabecera azul, y el avance («X de Y con todas sus órdenes vigentes») y los distintivos por estado
  * bajan a la barra blanca. Cada fila dice su identificador en monoespaciada, a la izquierda, y sus
  * acciones son botones de icono con su tooltip (`BotonIcono`).
+ *
+ * LAS ÓRDENES DE UN OPERATIVO, EN UN CAJÓN (2026-11-09). «Ver órdenes» (o «Revisar y emitir») ya no
+ * pinta un panel debajo de la tabla, que obligaba a bajar y la sacaba de la vista: abre
+ * `CajonOrdenesOperativo` a la derecha, con la lista de hojas y, en el MISMO cajón, el documento de
+ * cada una. La fila elegida queda resaltada mientras el cajón está abierto. Mismos datos y endpoints.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,7 +52,10 @@ import { ROLES_QUE_EMITEN_ORDENES } from "../config/ordenesServicio.ts";
 import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
-import VistaPreviaOrden from "../components/ordenes/VistaPreviaOrden.tsx";
+import CajonOrdenesOperativo from "../components/ordenes/CajonOrdenesOperativo.tsx";
+import CajonAvanceFirma from "../components/ordenes/CajonAvanceFirma.tsx";
+import ModalFirmarLote from "../components/ordenes/ModalFirmarLote.tsx";
+import { useFirmaOrdenes } from "../hooks/useFirmaOrdenes.ts";
 import EditorPlantillaOrden from "../components/ordenes/EditorPlantillaOrden.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
@@ -65,6 +73,7 @@ import { colorEstado } from "../config/env.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   Matriz,
+  OrdenPendienteDeFirma,
   OrdenServicio,
   SinFormatoOrden,
 } from "../interfaces/Documento.ts";
@@ -81,6 +90,7 @@ import {
   resumenEstado,
   textoSinFormato,
   type OperativoEmisible,
+  motivoParaNoFirmar,
 } from "../utils/ordenes.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 
@@ -124,6 +134,21 @@ const OrdenesServicioPage = () => {
   const [cargandoEmitidas, setCargandoEmitidas] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [confirmandoTodas, setConfirmandoTodas] = useState(false);
+  /**
+   * FIRMA EN LOTE (2026-11-11). Las órdenes de la jornada que el Director puede firmar ahora (del
+   * servidor), los operativos DESMARCADOS en la columna de casillas (por omisión, todos marcados), el
+   * filtro «Pendientes de firma», las órdenes del modal abierto (`null` = cerrado), el lote cuyo
+   * avance se ve y la orden con que abre el cajón al pulsar «Ver documento» en el avance.
+   */
+  const firma = useFirmaOrdenes();
+  const [pendientesFirma, setPendientesFirma] = useState<OrdenPendienteDeFirma[]>([]);
+  const [desmarcados, setDesmarcados] = useState<ReadonlySet<number>>(() => new Set());
+  const [soloPendientesFirma, setSoloPendientesFirma] = useState(false);
+  const [aFirmar, setAFirmar] = useState<number[] | null>(null);
+  const [loteFirma, setLoteFirma] = useState<string | null>(null);
+  const [codigoInicial, setCodigoInicial] = useState<string | null>(null);
+  /** Sube al firmar desde el cajón: relee solo las pendientes de firma. */
+  const [recargaFirma, setRecargaFirma] = useState(0);
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   /**
    * Sube al VOLVER del editor de plantilla (bug H35, 2026-10-05): guardar la plantilla puede pasar
@@ -258,6 +283,61 @@ const OrdenesServicioPage = () => {
       ),
     [operativos, cuadroCerrado],
   );
+
+  // FIRMA EN LOTE (2026-11-11): las pendientes de la jornada, que da el servidor. Al cambiar de
+  // jornada vuelven a marcarse todos los operativos.
+  useEffect(() => {
+    let vigente = true;
+    DocumentoService.pendientesDeFirma(fecha)
+      .then((lista) => {
+        if (vigente) setPendientesFirma(lista);
+      })
+      .catch(() => {
+        if (vigente) setPendientesFirma([]);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, recargaOrdenes, recargaFirma]);
+  useEffect(() => {
+    setDesmarcados(new Set());
+    setSoloPendientesFirma(false);
+  }, [fecha]);
+
+  /** Cuántas pendientes de firma tiene cada operativo. */
+  const pendientesPorOperativo = useMemo(() => {
+    const cuenta = new Map<number, number>();
+    for (const orden of pendientesFirma) {
+      cuenta.set(orden.operativoId, (cuenta.get(orden.operativoId) ?? 0) + 1);
+    }
+    return cuenta;
+  }, [pendientesFirma]);
+  /** Las de los operativos marcados: son las N de «Firmar pendientes (N)». */
+  const marcadasFirma = useMemo(
+    () => pendientesFirma.filter((orden) => !desmarcados.has(orden.operativoId)),
+    [pendientesFirma, desmarcados],
+  );
+  const operativosConPendientes = [...pendientesPorOperativo.keys()];
+  const todosMarcados =
+    operativosConPendientes.length > 0 &&
+    operativosConPendientes.every((id) => !desmarcados.has(id));
+  const algunoMarcado = operativosConPendientes.some((id) => !desmarcados.has(id));
+  const marcarOperativo = (operativoId: number, marcado: boolean) =>
+    setDesmarcados((previos) => {
+      const siguientes = new Set(previos);
+      if (marcado) siguientes.delete(operativoId);
+      else siguientes.add(operativoId);
+      return siguientes;
+    });
+  const motivoFirmarPendientes =
+    loteFirma !== null
+      ? "Hay un lote de órdenes firmándose."
+      : marcadasFirma.length === 0
+        ? "No hay órdenes pendientes de firma"
+        : motivoParaNoFirmar(firma.estado, marcadasFirma.length);
+  const operativosVisibles = soloPendientesFirma
+    ? operativos.filter((operativo) => pendientesPorOperativo.has(operativo.id))
+    : operativos;
 
   // Al cambiar la jornada se pide el estado de órdenes de CADA operativo (una por una, con el
   // endpoint de siempre), para los chips de la tabla y el conteo de pendientes.
@@ -568,6 +648,7 @@ const OrdenesServicioPage = () => {
   const elegir = useCallback(
     (operativo: OperativoEmisible) => {
       setSeleccionado(operativo);
+      setCodigoInicial(null);
       void cargarEmitidas(operativo.id);
     },
     [cargarEmitidas],
@@ -759,8 +840,12 @@ const OrdenesServicioPage = () => {
             // órdenes de la jornada y las del operativo abierto para no mostrar faltantes viejos.
             setRecargaOrdenes((valor) => valor + 1);
             if (seleccionado) void cargarEmitidas(seleccionado.id);
-            // Devuelve el foco al disparador una vez remontada la página (E15).
-            requestAnimationFrame(() => editarPlantillaRef.current?.focus());
+            // Devuelve el foco al disparador una vez remontada la página (E15). Si se llegó desde el
+            // cajón de órdenes («Completar en la plantilla»), el cajón vuelve a abrirse y el foco
+            // es suyo: no se lleva a un botón que queda bajo el velo.
+            if (!seleccionado) {
+              requestAnimationFrame(() => editarPlantillaRef.current?.focus());
+            }
           }}
         />
       </section>
@@ -953,11 +1038,27 @@ const OrdenesServicioPage = () => {
       <PanelTabla
         titulo="Operativos de la jornada"
         acciones={
-          /*
+          <>
+          {/*
+            FIRMAR PENDIENTES (2026-11-11; reemplaza a «Firmar todas»). Las órdenes pendientes de firma
+            de los operativos MARCADOS, en un lote que el servidor firma en segundo plano. Siempre
+            visible: con N = 0, apagado con «No hay órdenes pendientes de firma»; también con el motivo
+            si el Director no tiene firma activa en Auth o si ya hay un lote firmándose.
+          */}
+          <Boton
+            variante="secundario"
+            tamano="md"
+            icono="firmar"
+            motivoDeshabilitado={motivoFirmarPendientes}
+            onClick={() => setAFirmar(marcadasFirma.map((orden) => orden.ordenId))}
+          >
+            {`Firmar pendientes (${marcadasFirma.length})`}
+          </Boton>
+          {/*
             EMITIR PENDIENTES. Abarca solo los operativos emisibles SIN órdenes vigentes; se OCULTA
             cuando no queda ninguno (N=0). Emite de uno en uno (no hay endpoint masivo).
-          */
-          pendientes.length > 0 && (
+          */}
+          {pendientes.length > 0 && (
             <Boton
               variante="primario"
               tamano="md"
@@ -967,12 +1068,23 @@ const OrdenesServicioPage = () => {
             >
               {emitiendo ? "Emitiendo…" : `Emitir pendientes (${pendientes.length})`}
             </Boton>
-          )
+          )}
+          </>
         }
         filtros={
           /* El avance y los distintivos por estado, en la barra blanca (plantilla visual). */
           (operativos.length > 0 || partesCabecera.length > 0) && (
             <>
+              {/* Solo los operativos con alguna orden pendiente de firma (2026-11-11). */}
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={soloPendientesFirma}
+                  onChange={(evento) => setSoloPendientesFirma(evento.target.checked)}
+                />
+                {`Pendientes de firma (${pendientesFirma.length})`}
+              </label>
               {operativos.length > 0 && (
                 <span className="text-xs text-app-muted">
                   {conOrdenes} de {operativos.length} con todas sus órdenes
@@ -1002,6 +1114,25 @@ const OrdenesServicioPage = () => {
           <table className="app-data-table table table-sm table-zebra">
             <thead>
               <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
+                {/* Casillas de la firma en lote: marcar o desmarcar todos los que tienen pendientes. */}
+                <th scope="col" className="w-8">
+                  {operativosConPendientes.length > 0 && (
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-sm"
+                      aria-label="Marcar o desmarcar todos para firmar"
+                      checked={todosMarcados}
+                      ref={(casilla) => {
+                        if (casilla) casilla.indeterminate = algunoMarcado && !todosMarcados;
+                      }}
+                      onChange={(evento) =>
+                        setDesmarcados(
+                          evento.target.checked ? new Set() : new Set(operativosConPendientes),
+                        )
+                      }
+                    />
+                  )}
+                </th>
                 <th scope="col">Identificador</th>
                 <th scope="col">Formulario</th>
                 <th scope="col">Horario</th>
@@ -1011,20 +1142,23 @@ const OrdenesServicioPage = () => {
               </tr>
             </thead>
             <tbody>
-              {operativos.length === 0 ? (
+              {operativosVisibles.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-3 py-6 text-center text-sm text-app-muted"
                   >
                     {cargando
                       ? "Cargando la jornada…"
-                      : "No hay operativos registrados en esta fecha."}
+                      : soloPendientesFirma && operativos.length > 0
+                        ? "No hay órdenes pendientes de firma."
+                        : "No hay operativos registrados en esta fecha."}
                   </td>
                 </tr>
               ) : (
-                operativos.map((operativo) => {
+                operativosVisibles.map((operativo) => {
                   const motivo = motivoParaNoEmitir(operativo, cuadroCerrado);
+                  const porFirmar = pendientesPorOperativo.get(operativo.id) ?? 0;
                   const emitido = estaEmitido(operativo);
                   const hojas = operativo.personal.length;
                   // ESTADO ÚNICO por operativo: la MISMA función que pinta el chip del panel
@@ -1048,6 +1182,20 @@ const OrdenesServicioPage = () => {
                             : "transition-colors hover:bg-primary/5"
                       }
                     >
+                      <td className="px-3 py-1 align-top">
+                        {porFirmar > 0 && (
+                          <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            aria-label={`Firmar las ${porFirmar} pendientes de ${operativo.identificador}`}
+                            title={`${porFirmar} ${porFirmar === 1 ? "orden pendiente" : "órdenes pendientes"} de firma`}
+                            checked={!desmarcados.has(operativo.id)}
+                            onChange={(evento) =>
+                              marcarOperativo(operativo.id, evento.target.checked)
+                            }
+                          />
+                        )}
+                      </td>
                       <td className="px-3 py-1 align-top">
                         {/* El identificador, en monoespaciada y a la izquierda (plantilla visual). */}
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
@@ -1082,28 +1230,22 @@ const OrdenesServicioPage = () => {
                       </td>
                       <td className="px-3 py-1 align-top">
                         {/*
-                          UN SOLO BOTÓN: «Mostrando» (fila abierta, cierra al pulsar), «Ver
-                          órdenes» (ya emitida) o «Revisar y emitir» (pendiente, deshabilitado con
-                          su motivo, regla 6). Desde la plantilla visual (2026-10-24), de icono
-                          con su nombre —o el motivo— en el tooltip y en `aria-label`.
+                          UN SOLO BOTÓN, que abre el cajón de las órdenes del operativo: «Ver
+                          órdenes de X» (ojo, ya emitida) o «Revisar y emitir» (pendiente,
+                          apagado con su motivo, regla 6). De icono, con su nombre —o el motivo—
+                          en el tooltip y en `aria-label`. «Mostrando» se retiró el 2026-11-09:
+                          con el cajón abierto la fila queda bajo el velo; se cierra en el cajón.
                         */}
                         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <BotonIcono
-                          icono={abierta || emitido ? "ver" : "ordenes"}
-                          rotulo={
-                            abierta
-                              ? "Mostrando"
-                              : emitido
-                                ? "Ver órdenes"
-                                : "Revisar y emitir"
-                          }
+                          icono={emitido ? "ver" : "ordenes"}
+                          rotulo={emitido ? "Ver órdenes de" : "Revisar y emitir"}
+                          tooltip={emitido ? "Ver órdenes" : undefined}
                           nombre={operativo.identificador}
-                          variante={abierta || emitido ? "secundario" : "primario"}
-                          motivo={!abierta && !emitido ? motivo : null}
+                          variante={emitido ? "secundario" : "primario"}
+                          motivo={emitido ? null : motivo}
                           procesando={emitiendo}
-                          onClick={() =>
-                            abierta ? setSeleccionado(null) : elegir(operativo)
-                          }
+                          onClick={() => elegir(operativo)}
                         />
                         {/*
                           «+ ADICIONAL» · LA URGENCIA (2026-08-20; a la columna Acción el 2026-10-08,
@@ -1190,77 +1332,78 @@ const OrdenesServicioPage = () => {
         </div>
       )}
 
+      {/*
+        LAS ÓRDENES DEL OPERATIVO ELEGIDO, EN EL CAJÓN (2026-11-09; antes, un panel bajo la tabla).
+        El chip de estado del panel se retiró: la fila ya lo dice en la columna «Órdenes» y el cajón
+        cuenta las vigentes en su subtítulo. Regla 6: la acción apagada lleva su motivo, y solo el
+        Director que generó las órdenes las reemite.
+      */}
       {seleccionado && (
-        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
-          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
-                Órdenes de {seleccionado.identificador}
-              </h2>
-              {/*
-                RESUMEN DE ESTADO (A2): la MISMA función `resumenEstado` que pinta la columna de la
-                tabla, así el chip del panel y la fila nunca se contradicen. `total` es cuántas hojas
-                debería tener el operativo (una por persona). Una reemisión deja la anterior
-                «Reemplazada» y esa ya no cuenta aquí.
-              */}
-              {(() => {
-                const resumen = resumenEstado(
-                  emitidas,
-                  seleccionado.personal.length,
-                );
-                return (
-                  <span
-                    className={`badge badge-sm whitespace-nowrap ${resumen.clase}`}
-                  >
-                    {resumen.texto}
-                  </span>
-                );
-              })()}
-            </div>
-            {/* El panel se cierra con la fila «Mostrando» o al abrir otra: ya no hay botón «Cerrar». */}
-            {/* Regla 6: apagado CON su motivo. Solo el Director que generó las órdenes las reemite. */}
-            <Boton
-              variante="primario"
-              tamano="md"
-              enBarraOscura
-              onClick={() => setConfirmando(true)}
-              cargando={emitiendo}
-              motivoDeshabilitado={
-                reemisionAjena ??
-                (cuadroCerrado ? null : "Disponible cuando el cuadro esté cerrado.")
-              }
-            >
-              {emitidas.length > 0
-                ? "Reemitir órdenes"
-                : `Emitir órdenes (${seleccionado.personal.length})`}
-            </Boton>
-          </div>
+        <CajonOrdenesOperativo
+          key={`${seleccionado.id}-${codigoInicial ?? ""}`}
+          operativo={seleccionado}
+          codigoInicial={codigoInicial}
+          ordenes={emitidas}
+          cargando={cargandoEmitidas && emitidas.length === 0}
+          textoAccion={
+            emitidas.length > 0
+              ? "Reemitir órdenes"
+              : `Emitir órdenes (${seleccionado.personal.length})`
+          }
+          motivoAccion={
+            reemisionAjena ??
+            (cuadroCerrado ? null : "Disponible cuando el cuadro esté cerrado.")
+          }
+          emitiendo={emitiendo}
+          onAccion={() => setConfirmando(true)}
+          onEditarPlantilla={() => setPlantillaAbierta(true)}
+          onFirmadas={async () => {
+            setRecargaFirma((valor) => valor + 1);
+            await cargarEmitidas(seleccionado.id);
+          }}
+          onCerrar={() => {
+            setSeleccionado(null);
+            setCodigoInicial(null);
+          }}
+        />
+      )}
 
-          <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
-            {/*
-              «Consultando…» SOLO en la primera carga (aún sin emitidas). En un REFRESCO in-situ
-              —tras completar datos/configuración/perfil desde el visor— se mantiene montado
-              `VistaPreviaOrden` con los datos actuales, para que el cajón del visor NO se cierre.
-            */}
-            {cargandoEmitidas && emitidas.length === 0 ? (
-              <span className="badge badge-ghost badge-sm">
-                Consultando lo emitido…
-              </span>
-            ) : emitidas.length > 0 ? (
-              <VistaPreviaOrden
-                ordenes={emitidas}
-                onEditarPlantilla={() => setPlantillaAbierta(true)}
-              />
-            ) : (
-              <p className="text-sm text-app-muted">
-                Aún no se emiten las órdenes de este operativo. Se emitirá una
-                por cada una de las {seleccionado.personal.length} personas
-                asignadas, y cada hoja contendrá únicamente horario, funcionario,
-                conductor y placa.
-              </p>
-            )}
-          </div>
-        </div>
+      {aFirmar !== null && (
+        <ModalFirmarLote
+          ordenes={pendientesFirma.filter((orden) => aFirmar.includes(orden.ordenId))}
+          onFirmar={async (ordenIds, contrasena) => {
+            const { loteId } = await DocumentoService.firmarLote(ordenIds, contrasena);
+            setAFirmar(null);
+            setLoteFirma(loteId);
+          }}
+          onCerrar={() => setAFirmar(null)}
+        />
+      )}
+
+      {loteFirma !== null && (
+        <CajonAvanceFirma
+          loteId={loteFirma}
+          onTerminado={() => {
+            // Releer: los chips de la tabla, las pendientes y, si está abierto, el cajón.
+            setRecargaOrdenes((valor) => valor + 1);
+            if (seleccionado) void cargarEmitidas(seleccionado.id);
+          }}
+          onReintentar={(ordenIds) => {
+            setLoteFirma(null);
+            setAFirmar(ordenIds);
+          }}
+          onVerDocumento={(item) => {
+            const operativo = operativos.find((o) => o.id === item.operativoId);
+            if (!operativo) return;
+            setLoteFirma(null);
+            elegir(operativo);
+            setCodigoInicial(item.codigo);
+          }}
+          onCerrar={() => {
+            setLoteFirma(null);
+            setRecargaOrdenes((valor) => valor + 1);
+          }}
+        />
       )}
 
       <MensajeModal

@@ -52,6 +52,7 @@ const hoja = (
     esPropia: true,
     plantillaVersion: 1,
     formato: null,
+    firma: null,
   }) as OrdenServicio;
 
 describe("resumenEstado · el chip único de la columna «Órdenes» y del panel", () => {

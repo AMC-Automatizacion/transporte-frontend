@@ -15,6 +15,7 @@
  */
 
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -26,7 +27,11 @@ vi.mock("../../hooks/useCatalogoRoles.ts", () => ({
   }),
 }));
 vi.mock("../../services/documento.service.ts", () => ({
-  DocumentoService: { verOrdenMemorando: vi.fn(() => new Promise(() => {})) },
+  DocumentoService: {
+    verOrdenMemorando: vi.fn(() => new Promise(() => {})),
+    estadoFirma: vi.fn(() => new Promise(() => {})),
+    pendientesDeFirma: vi.fn(() => Promise.resolve([])),
+  },
 }));
 vi.mock("../ordenes/VisorPdf.tsx", () => ({ default: () => <div /> }));
 vi.mock("../../services/flota.service.ts", () => ({
@@ -53,7 +58,7 @@ import DrawerGaraje from "../flota/DrawerGaraje.tsx";
 import DrawerMantenimiento from "../flota/DrawerMantenimiento.tsx";
 import DrawerVehiculo from "../flota/DrawerVehiculo.tsx";
 import DrawerFormulario from "../formularios/DrawerFormulario.tsx";
-import VisorPdfMemorando from "../ordenes/VisorPdfMemorando.tsx";
+import CajonOrdenesOperativo from "../ordenes/CajonOrdenesOperativo.tsx";
 import DrawerFlujoAlta from "../personal/DrawerFlujoAlta.tsx";
 import PanelAusencias from "../personal/PanelAusencias.tsx";
 import { PARA_FICHA } from "../personal/propositoDirectorio.ts";
@@ -385,17 +390,51 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
     expect(resumen()).toMatchSnapshot("completar conductor (cargando)");
   });
 
-  it("Visor de la orden de servicio", () => {
+  it("Órdenes del operativo: la lista y, en el mismo cajón, el documento", async () => {
+    const hoja = (codigo: string, funcionario: string) => ({
+      codigo,
+      emitidaEn: "2026-07-31T18:00:00.000Z",
+      vigente: true,
+      estado: "VIGENTE" as const,
+      version: 1,
+      numeroOrden: null,
+      fechaJornada: "2026-07-31",
+      datoAislado: { horario: "18H00 A 23H30", funcionario, conductor: null, placa: null },
+      faltantes: [],
+      firmante: null,
+      directorId: 1,
+      directorNombre: "DE LA GUERRA FRANKLIN",
+      esPropia: true,
+      plantillaVersion: 1,
+      formato: null,
+      firma: null,
+    });
     render(
       <MemoryRouter>
-        <VisorPdfMemorando
-          codigo="OS-ICNECU-001-1-1"
-          funcionario="YUNDA JESSICA"
-          vigente
+        <CajonOrdenesOperativo
+          operativo={{
+            id: 1,
+            identificador: "ICNECU-001-31-JUL-2026",
+            formulario: "7. INSTRUCCIÓN",
+            horario: "18H00 A 23H30",
+            personal: ["YUNDA JESSICA", "CAMPAÑA JUAN"],
+            esAdicional: false,
+            origen: null,
+            admiteAdicionales: false,
+          }}
+          ordenes={[hoja("OS-1", "YUNDA JESSICA"), hoja("OS-2", "CAMPAÑA JUAN")]}
+          cargando={false}
+          textoAccion="Reemitir órdenes"
+          motivoAccion={null}
+          emitiendo={false}
+          onAccion={nada}
           onCerrar={nada}
         />
       </MemoryRouter>,
     );
-    expect(resumen()).toMatchSnapshot();
+    expect(resumen()).toMatchSnapshot("órdenes del operativo · lista");
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Ver documento" })[0]);
+    expect(resumen()).toMatchSnapshot("órdenes del operativo · documento");
   });
 });

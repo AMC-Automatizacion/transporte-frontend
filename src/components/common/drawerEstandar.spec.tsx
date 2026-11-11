@@ -405,6 +405,32 @@ describe("DrawerLateral · descarte", () => {
   });
 });
 
+describe("DrawerLateral · alEscape (un cajón con dos vistas)", () => {
+  it("Escape hace lo que pide el llamador; el aspa y el velo siguen cerrando", async () => {
+    const cerrar = vi.fn();
+    const alEscape = vi.fn();
+    render(
+      <DrawerLateral abierto titulo="Vistas" modo="lectura" onCerrar={cerrar} alEscape={alEscape}>
+        <p>documento</p>
+      </DrawerLateral>,
+    );
+
+    await userEvent.keyboard("{Escape}");
+    expect(alEscape).toHaveBeenCalledTimes(1);
+    expect(cerrar).not.toHaveBeenCalled();
+
+    await userEvent.click(aspa("Vistas"));
+    expect(cerrar).toHaveBeenCalledTimes(1);
+
+    const velo = screen
+      .getAllByRole("button", { name: "Cerrar" })
+      .find((b) => b.classList.contains("inset-0"))!;
+    await userEvent.click(velo);
+    expect(cerrar).toHaveBeenCalledTimes(2);
+    expect(alEscape).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("DrawerLateral · foco inicial", () => {
   it("en un formulario, al primer campo editable (no al apagado ni al de solo lectura)", () => {
     render(

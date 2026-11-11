@@ -18,9 +18,11 @@
  * firma la emisión ve exactamente lo que va a entregar.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
- * «VER PDF» DEVUELVE EL MEMORANDO (2026-09-15). Cada tarjeta puede abrir el PDF de esa
+ * «VER DOCUMENTO» DEVUELVE EL MEMORANDO (2026-09-15). Cada tarjeta puede abrir el PDF de esa
  * orden en formato memorando —con los operativos de la persona en el apartado cuarto—. Lo
- * genera el servidor (solo DIRECTOR) y sigue siendo de ESA persona (RN-51).
+ * genera el servidor (solo DIRECTOR) y sigue siendo de ESA persona (RN-51). Desde el 2026-11-09
+ * estas tarjetas son la vista «lista» de `CajonOrdenesOperativo`, y «Ver documento» REEMPLAZA esa
+ * vista dentro del mismo cajón (`onVerDocumento`): ya no abre un segundo cajón encima.
  *
  * DOS HUECOS, DOS CAMINOS DISTINTOS (B9, 2026-10-02). Lo que le falta a una orden se completa en
  * dos sitios, y la tarjeta los separa:
@@ -31,12 +33,11 @@
  *     —de la persona y de configuración— para que se sepa que hay que abrirlo.
  */
 
-import { useState, type FC } from "react";
+import type { FC } from "react";
 
 import Boton from "../common/Boton.tsx";
 import BotonEnlace from "../common/BotonEnlace.tsx";
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
-import VisorPdfMemorando from "./VisorPdfMemorando.tsx";
 import type { Faltante, OrdenServicio } from "../../interfaces/Documento.ts";
 import { DatetimeUtil } from "../../utils/datetime.util.ts";
 import { textoFormato } from "../../utils/ordenes.util.ts";
@@ -78,33 +79,22 @@ const resumenFaltantes = (faltantes: Faltante[]): string => {
 
 type VistaPreviaOrdenProps = {
   ordenes: OrdenServicio[];
-  /**
-   * Abre el editor de la plantilla (2026-10-02): el visor lo ofrece para completar los datos
-   * generales del Director (origen 'plantilla'), que no se piden por orden.
-   */
-  onEditarPlantilla?: () => void;
+  /** «Ver documento» de una tarjeta: el cajón pasa a la vista del documento de esa orden. */
+  onVerDocumento: (codigo: string) => void;
 };
 
 const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
   ordenes,
-  onEditarPlantilla,
-}) => {
-  /** La orden cuyo PDF se está viendo en el visor; `null` con el visor cerrado. */
-  const [viendo, setViendo] = useState<string | null>(null);
-
-  /** La orden que se está viendo (para pasarle funcionario/estado al cajón del visor). */
-  const ordenViendo = viendo
-    ? (ordenes.find((orden) => orden.codigo === viendo) ?? null)
-    : null;
-
-  return (
+  onVerDocumento,
+}) => (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-app-muted">
         Una hoja por funcionario. Cada una contiene únicamente su propia
         asignación: horario, funcionario, conductor y placa.
       </p>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {/* Una columna: viven en el cajón (lg), donde dos tarjetas lado a lado no caben. */}
+      <div className="grid grid-cols-1 gap-3">
         {ordenes.map((orden) => (
           <article
             key={orden.codigo}
@@ -170,6 +160,20 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
               {!orden.esPropia && " · solo lectura"}
             </p>
 
+            {/* FIRMA ELECTRÓNICA (2026-11-10): firmada, o pendiente si ya está vigente. */}
+            {orden.firma ? (
+              <p className="mt-1 text-xs text-success" data-estado-firma="firmada">
+                ✓ Firmada por {orden.firma.certificado} ·{" "}
+                {DatetimeUtil.formatDate(new Date(orden.firma.firmadaEn))}
+              </p>
+            ) : (
+              orden.estado === "VIGENTE" && (
+                <p className="mt-1 text-xs text-warning" data-estado-firma="pendiente">
+                  Pendiente de firma
+                </p>
+              )
+            )}
+
             {orden.faltantes.length > 0 && (
               <p
                 className="mt-2 text-xs text-warning"
@@ -199,7 +203,13 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
                     Asignar transporte
                   </BotonEnlace>
                 )}
-                <Boton variante="secundario" tamano="sm" onClick={() => setViendo(orden.codigo)}>
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  // Al volver del documento, el foco regresa a ESTE botón (lo busca el cajón).
+                  data-ver-documento={orden.codigo}
+                  onClick={() => onVerDocumento(orden.codigo)}
+                >
                   Ver documento
                 </Boton>
               </div>
@@ -207,27 +217,7 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
           </article>
         ))}
       </div>
-
-      {ordenViendo && (
-        <VisorPdfMemorando
-          key={ordenViendo.codigo}
-          codigo={ordenViendo.codigo}
-          numeroOrden={ordenViendo.numeroOrden}
-          estado={ordenViendo.estado}
-          funcionario={ordenViendo.datoAislado.funcionario}
-          formato={textoFormato(ordenViendo.formato)}
-          vigente={ordenViendo.vigente}
-          // D13: la lista real de datos sin completar llega del backend en `faltantes`, cada uno con
-          // su origen, para agrupar el aviso de borrador (E21).
-          datosFaltantes={ordenViendo.faltantes}
-          onEditarPlantilla={onEditarPlantilla}
-          esPropia={ordenViendo.esPropia}
-          directorNombre={ordenViendo.directorNombre}
-          onCerrar={() => setViendo(null)}
-        />
-      )}
     </div>
-  );
-};
+);
 
 export default VistaPreviaOrden;

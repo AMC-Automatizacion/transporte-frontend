@@ -2,8 +2,8 @@
  * App: Cuadro de Colores
  * Módulo: Cuadro de Colores
  * Feature: Órdenes de servicio
- * Archivo: visorPdfMemorando.spec.tsx
- * Responsabilidad: Verificar que el cajón del memorando distingue un BORRADOR de un documento
+ * Archivo: documentoOrden.spec.tsx (antes visorPdfMemorando.spec.tsx)
+ * Responsabilidad: Verificar que la vista del documento distingue un BORRADOR de un documento
  *                  válido —en el nombre del archivo y al descargar— y que el chip de estado no se parte.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-02
@@ -16,6 +16,9 @@
  * Se dobla `VisorPdf` (react-pdf no corre en jsdom) y `descargarArchivo`, que es el punto donde se
  * decide el nombre del archivo; así se prueba la DECISIÓN —el nombre y la confirmación— sin pintar
  * el PDF ni tocar el disco.
+ *
+ * Desde el 2026-11-09 el documento es una VISTA del cajón de órdenes del operativo (antes, un cajón
+ * propio): cada prueba abre el cajón con una orden y pulsa «Ver documento».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -32,6 +35,7 @@ vi.mock("./VisorPdf.tsx", () => ({
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {
     verOrdenMemorando: vi.fn(),
+    estadoFirma: vi.fn(() => Promise.resolve({ habilitada: true, motivo: null })),
   },
 }));
 
@@ -43,25 +47,76 @@ vi.mock("../../utils/banner.util.ts", async () => {
   return { ...real, descargarArchivo: vi.fn() };
 });
 
-import VisorPdfMemorando from "./VisorPdfMemorando.tsx";
+import CajonOrdenesOperativo from "./CajonOrdenesOperativo.tsx";
 import { DocumentoService } from "../../services/documento.service.ts";
 import { descargarArchivo } from "../../utils/banner.util.ts";
-import type { Faltante } from "../../interfaces/Documento.ts";
+import type { EstadoOrden, Faltante, OrdenServicio } from "../../interfaces/Documento.ts";
 
 const PDF = new Blob(["%PDF-1.4"], { type: "application/pdf" });
 
-const pintar = (props: Partial<Parameters<typeof VisorPdfMemorando>[0]>) =>
+type Opciones = {
+  estado?: EstadoOrden;
+  numeroOrden?: string | null;
+  datosFaltantes?: Faltante[];
+  onEditarPlantilla?: () => void;
+};
+
+/** Abre el cajón con UNA orden de YUNDA JESSICA y pasa a la vista de su documento. */
+const pintar = async ({
+  estado = "VIGENTE",
+  numeroOrden = null,
+  datosFaltantes = [],
+  onEditarPlantilla,
+}: Opciones) => {
+  const orden: OrdenServicio = {
+    codigo: "OS-ICNECU-001-1-1",
+    emitidaEn: "2026-07-31T18:00:00.000Z",
+    vigente: true,
+    estado,
+    version: 1,
+    numeroOrden,
+    fechaJornada: "2026-07-31",
+    datoAislado: {
+      horario: "18H00 A 23H30",
+      funcionario: "YUNDA JESSICA",
+      conductor: null,
+      placa: null,
+    },
+    faltantes: datosFaltantes,
+    firmante: null,
+    directorId: 1,
+    directorNombre: "DE LA GUERRA FRANKLIN",
+    esPropia: true,
+    plantillaVersion: 1,
+    formato: null,
+    firma: null,
+  };
   render(
     <MemoryRouter>
-      <VisorPdfMemorando
-        codigo="OS-ICNECU-001-1-1"
-        funcionario="YUNDA JESSICA"
-        vigente
+      <CajonOrdenesOperativo
+        operativo={{
+          id: 1,
+          identificador: "ICNECU-001-31-JUL-2026",
+          formulario: "7. INSTRUCCIÓN",
+          horario: "18H00 A 23H30",
+          personal: ["YUNDA JESSICA"],
+          esAdicional: false,
+          origen: null,
+          admiteAdicionales: false,
+        }}
+        ordenes={[orden]}
+        cargando={false}
+        textoAccion="Reemitir órdenes"
+        motivoAccion={null}
+        emitiendo={false}
+        onAccion={vi.fn()}
+        onEditarPlantilla={onEditarPlantilla}
         onCerrar={vi.fn()}
-        {...props}
       />
     </MemoryRouter>,
   );
+  await userEvent.click(screen.getByRole("button", { name: "Ver documento" }));
+};
 
 // El grupo del funcionario sigue siendo posible en el contrato, aunque el cargo ya nunca falte
 // (2026-10-08: sale de la ficha y, sin dato, va en blanco).
@@ -71,14 +126,14 @@ const FALTA: Faltante = {
   origen: "persona",
 };
 
-describe("VisorPdfMemorando · borrador frente a documento válido", () => {
+describe("Documento de la orden · borrador frente a documento válido", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(DocumentoService.verOrdenMemorando).mockResolvedValue(PDF);
   });
 
   it("una orden Vigente se descarga directo, con su número oficial y SIN sufijo", async () => {
-    pintar({
+    await pintar({
       estado: "VIGENTE",
       numeroOrden: "AMC-OS-00005572-2026",
     });
@@ -99,7 +154,7 @@ describe("VisorPdfMemorando · borrador frente a documento válido", () => {
   });
 
   it("un BORRADOR pide confirmación y el archivo lleva el sufijo «-BORRADOR»", async () => {
-    pintar({
+    await pintar({
       estado: "BORRADOR",
       numeroOrden: null,
       datosFaltantes: [FALTA],
@@ -127,7 +182,7 @@ describe("VisorPdfMemorando · borrador frente a documento válido", () => {
   });
 
   it("el chip de estado no se parte en dos líneas (whitespace-nowrap)", async () => {
-    pintar({ estado: "VIGENTE", numeroOrden: "AMC-OS-00005572-2026" });
+    await pintar({ estado: "VIGENTE", numeroOrden: "AMC-OS-00005572-2026" });
 
     // El chip es el texto exacto «Vigente» (el antetítulo lleva el número, no esta palabra).
     const chip = await screen.findByText("Vigente", { exact: true });
@@ -135,7 +190,7 @@ describe("VisorPdfMemorando · borrador frente a documento válido", () => {
   });
 
   it("una orden Vigente con número muestra «Orden vigente con el número …» y sin aviso de borrador", async () => {
-    pintar({
+    await pintar({
       estado: "VIGENTE",
       numeroOrden: "AMC-OS-00005572-2026",
       datosFaltantes: [],
@@ -159,14 +214,14 @@ const FALTA_FIRMANTE: Faltante = {
   origen: "firmante",
 };
 
-describe("VisorPdfMemorando · completar datos (E21)", () => {
+describe("Documento de la orden · completar datos (E21)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(DocumentoService.verOrdenMemorando).mockResolvedValue(PDF);
   });
 
   it("el grupo del funcionario ya no ofrece «Completar datos» ni un campo de cargo (2026-10-08)", async () => {
-    pintar({ estado: "BORRADOR", numeroOrden: null, datosFaltantes: [FALTA] });
+    await pintar({ estado: "BORRADOR", numeroOrden: null, datosFaltantes: [FALTA] });
 
     expect(await screen.findByText(/Datos del funcionario:/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Completar datos" })).toBeNull();
@@ -176,7 +231,7 @@ describe("VisorPdfMemorando · completar datos (E21)", () => {
   it("el firmante faltante se completa en la plantilla: «Completar en la plantilla» abre el editor y YA NO existe «Completar mi perfil»", async () => {
     const usuario = userEvent.setup();
     const onEditarPlantilla = vi.fn();
-    pintar({
+    await pintar({
       estado: "BORRADOR",
       numeroOrden: null,
       datosFaltantes: [FALTA_FIRMANTE],
@@ -198,7 +253,7 @@ describe("VisorPdfMemorando · completar datos (E21)", () => {
 
   it("«elaborado por» y siglas faltan en la PLANTILLA: ya no hay grupo «Cuadro» ni formulario del día (2026-10-08)", async () => {
     const onEditarPlantilla = vi.fn();
-    pintar({
+    await pintar({
       estado: "BORRADOR",
       numeroOrden: null,
       datosFaltantes: [
