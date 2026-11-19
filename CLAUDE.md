@@ -163,10 +163,16 @@ src/
 > `acceso`, cae la prueba «con ESCRITURA pero sin el camino, tampoco ofrece nada».
 >
 > **No es P-04 ni la sustituye, y no comparte con ella ni un componente.** La matriz sigue
-> siendo del Director, con su exportación y su cierre; P-13 no tiene ninguna de las dos, y
-> su endpoint `GET /jornada/:fecha` **no tiene ruta de exportación**. Son dos pantallas con
-> dos permisos, y compartir piezas sería por donde se colara una regresión en la que más se
-> restringe.
+> siendo del Director, con su PDF y su cierre; P-13 no tiene ninguno de los dos. Son dos
+> pantallas con dos permisos, y compartir piezas sería por donde se colara una regresión en la
+> que más se restringe.
+>
+> **Excel sí, desde el 2026-11-12 (decisión del usuario).** «Exportar Excel» en la cabecera del
+> panel llama a `GET /jornada/:fecha/exportar[?formulario=<código>]` (`JornadaService.exportarJornada`)
+> y descarga `Jornada_del_Dia_<cuadro>.xlsx`: el libro de la Matriz (Resumen · Jornada · Datos) con
+> SOLO los formularios del rol, Perfil, ventana y Alcance en el encabezado, el cargo bajo el nombre y
+> el aviso de composición en Observaciones. Lo arma el servidor (`libro-cuadro-xlsx.ts`); la pantalla
+> no comparte componentes con P-04.
 >
 > **Amplía el alcance de lectura de cuatro formularios a nueve**, que es una excepción a
 > PER-02 tomada por el negocio con RN-48 sobre la mesa. Está documentada en
@@ -527,6 +533,40 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
 > para el conductor, `SIN_JORNADA`), y Personal y Flota lo dicen con «⚠ Sin jornada». En las pruebas el
 > catálogo lo simula `pruebas/configuracion.ts` con las dos jornadas sembradas (`pruebas/jornadasDePrueba.ts`).
 
+> **Aprobación de la Jornada del Día (2026-11-12, prototipo «Jornada del Día — aprobación»).** **Desde el 2026-11-13 son tres roles, uno por departamento** (`APROBADOR_DMIP_OPERATIVOS`, `APROBADOR_DMIP_INSPECCIONES`, `APROBADOR_DMIT_INSTRUCCION`; prototipo «Aprobadores por departamento»): el departamento sale del rol y `GET /auth/session` trae `user.apruebaDepartamentos` (uno por rol; `aprobadorDe` se retiró). La barra dice el nombre del rol, que ya lleva el departamento. Quien aprueba (o llena) más de un departamento elige en «Jornada de» (encabezado de P-13, con «· aprueba» o «· llena»), que pide `?departamento=` a la jornada y a su Excel: cada departamento es una aprobación independiente. En los formularios compartidos (4 y 6) el servidor le manda solo los operativos de su departamento. Solo los departamentos con Aprobador pasan por el flujo (hoy la Unidad de Operativos); sin él, `jornada.aprobacion` llega `null` y no hay barra.
+> - **P-13:** `BarraAprobacion` sobre la tabla (borde de la familia del estado, distintivo con símbolo y palabra, «N observaciones abiertas», «Historial»); quien llena «Enviar/Reenviar a aprobación» y «Retirar envío»; el Aprobador «Devolver con observaciones» (`Boton` `advertencia`) y «Aprobar» (`exito`). `ModalAprobacion` (Enviar, Aprobar, Devolver con comentario obligatorio, observación por operativo) sobre `MensajeModal`; `HistorialAprobacion` (cajón `md`, lectura). La observación general va en `AvisoEnLinea` sobre la tabla.
+> - **Multirol: pestañas «Jornada de» (2026-11-18, prototipo «Jornada del Día — usuario multirol»):** con dos o más departamentos (los que aprueba o llena, también sin Aprobador) el combo pasó a `SelectorDepartamentoJornada` en el `debajo` del encabezado: una pestaña (`role="tab"`) por departamento con su distintivo de estado y una línea (`lineaDePestana`: «Se enviará a X · basta con que apruebe uno», «En revisión con X desde HH:MM», «Devuelta por X», «Aprobada por X · HH:MM», «Sin Aprobador asignado»). La elección va en `?dpto=` (se sigue leyendo `?departamento=` de la campana). TODO sigue al departamento que devolvió el servidor (`jornada.departamento`): chip «Perfil», formularios, conteos, «N de N editables», la ventana (`useVentanaCarga([departamento])`), el título del panel («Jornada del día · DMIT · Instrucción») y la barra («<departamento> · …», `detalleDeEstado`). «Enviar a aprobación» abre `ModalEnviarJornada` (salió de `ModalAprobacion`): título «Jornada de <departamento>», «SE ENVÍA A» con iniciales y «Basta con que apruebe uno», «SE ENVÍAN N OPERATIVOS» por formulario con la marca Aporte, «NO SE ENVÍA» con las otras jornadas que llena y su estado, comentario opcional y el botón «Enviar a <Aprobadores>». Nombres cortos con `nombreCorto`/`listaDeNombres` (dos primeras palabras). Pruebas: `components/jornada/jornadaMultirol.spec.tsx`.
+> - **Jornada multirol, segunda vuelta (2026-11-18):** el chip de estado del encabezado es el del DEPARTAMENTO elegido (`data-estado-departamento`, distintivo de `DISTINTIVO_ESTADO`; nada si no tiene Aprobador); el del cuadro («Listo para aprobar») solo para la Dirección pura o con el cuadro cerrado. Un formulario al que el departamento APORTA sin operativos dice en neutro «<departamento> no aportó personal en este formulario.» (`TablaJornada`, `departamentoNombre`); el rojo «no fue ingresada» queda para los propios. Arriba, dos avisos separados: «N formularios propios sin operativos: <lista>» (advertencia) y «N aportes sin personal: <lista>» (neutro); las secciones en lectura (Dirección) conservan el aviso RN-53. `ModalEnviarJornada` advierte «No tiene operativos: <formularios propios>» sin bloquear. Bajo las pestañas, por cada departamento sin Aprobador, «Asignar Aprobador» → Cuentas del cuadro, solo con `usuarios:administrar` (fuera del `tablist`). **`MensajeModal` admite `antetitulo`**: tarjeta de 560 px con encabezado azul en degradado (`app-cajon-barra`), antetítulo en versalitas y título, cuerpo a la izquierda y pie con borde y los botones a la derecha (el principal al final); mismo foco, Escape, «Procesando…» y error en el mismo modal. Lo usa el envío («ENVIAR A APROBACIÓN · <fecha>», «Jornada de <departamento>»).
+> - **Solo movilización (2026-11-18):** séptima opción de «Transporte requerido», junto a «Completo» (`OPCIONES_TRANSPORTE`): conductor y vehículo de inicio a fin solo para movilizarse, sin dejar ni retirar. Es SIEMPRE exclusiva (`esExclusivoPorTipo`, `macroSegunTipo` espejo del servidor): en lugar de la casilla del macrooperativo, la nota `NOTA_EXCLUSIVO_POR_TIPO`; elegirla limpia la solicitud de compartir y `SugerenciaCompartirUnidad` no consulta coincidencias.
+> - **Reabrir jornada (2026-11-18):** con la jornada APROBADA, el Aprobador de ese departamento ve «Reabrir jornada» (`Boton` `advertencia`, `accionesDisponibles(...).reabrir`). `ModalAprobacion` modo `reabrir` («¿Reabrir la jornada aprobada?», «Motivo para reabrir» obligatorio) llama a `AprobacionService.ejecutar(..., "reabrir", motivo)`; la jornada queda DEVUELTA, el departamento agrega operativos aunque la ventana haya cerrado y la reenvía. Quien llena no ve el botón. El Historial pinta `REABRIR` en la familia advertencia.
+> - **Aporte compartido pendiente (2026-11-16):** con `aprobacion.aporteFaltante`, `AvisoEnLinea` advertencia «Falta el aporte de otro departamento» bajo la barra (al Aprobador en revisión, además «No se puede aprobar: devuelva la jornada con esta observación…»), «Aprobar» apagado con `MOTIVO_APORTE_FALTANTE` (el servidor daría 409) y el modal de «Devolver» abre con la observación escrita (`textoInicial`), editable.
+> - **Aprobación por persona (2026-11-19, prototipo `docs/Prototipo_Aprobacion_Parcial.html`; plan `transporte-backend/docs/PLAN-aprobacion-por-persona.md`):** en los formularios compartidos (4 y 6) a cada persona la aprueba el departamento de SU área, no el que registró el operativo. Los formularios no compartidos no cambian. Todo se activa con los campos nuevos del servidor (son opcionales: sin ellos la pantalla se comporta como antes).
+>
+>   | Dónde | Qué mostramos |
+>   |---|---|
+>   | Franja (`BannerJornada`) | «COMPARTIDO» con `seccion.compartido`, y «APORTE DE PERSONAL» si además el acceso es `APORTA`. «<departamento> no aportó personal en este formulario.» solo con `compartido` y `personasDelDepartamento === 0` (`sinAporteDelDepartamento`, que también decide el aviso «N aportes sin personal») |
+>   | Persona (`TablaJornada`, `Fila` y `GrupoForm6`) | Solo con `fila.aprobacionCompartida`: «Usted aprueba · <depto>» o, atenuada, «Lo aprueba <depto>» para el Aprobador; para quien llena, solo el departamento. Contexto `PorPersonaJornada` |
+>   | Columna Estado | Bajo el estado de transporte, «! Pendiente» / «◐ Aprobación parcial · N de M» / «✓ Aprobado por todos» con una línea por departamento («· aprobó 09:21» en hora de Quito, «· falta») |
+>   | Encabezado | Al Aprobador, «N operativos · N personas de su departamento» (`cabecera.personasDelDepartamento`) |
+>   | Barra y modal | Con `aprobacion.parte`: «Usted aprueba solo al personal de <depto>…» y «Aprobar mi parte». `ModalAprobacion` («Aprobar/Devolver la parte de <depto>») lista «Personal que aprueba/devuelve (N)» y «Formularios compartidos», pide motivo al devolver y la página envía `asignacionIds`. El 409 `PARTE_CAMBIO` relee la jornada y deja el mensaje en el modal |
+>   | Aviso tras aprobar | «✓ OCECU-001 aprobado por todos los departamentos» o «✓ Su parte aprobada · OCECU-001 queda con aprobación parcial 1 de 2» (`avisoTrasAprobarParte`, con la jornada releída) |
+>   | Matriz | Departamento bajo cada persona y el mismo estado del operativo compartido; la franja de un formulario compartido lista `seccion.aprobaciones`. `ModalAprobarCuadro` advierte «Operativos con aprobación parcial» (`operativosParciales`) |
+>
+>   Las piezas de presentación están en `components/cuadro/AprobacionPorPersona.tsx` y los textos puros en `utils/aprobacion.util.ts`. Pruebas: `components/jornada/aprobacionPorPersona.spec.tsx`, `components/matriz/matriz.spec.tsx` y `utils/aprobacion.util.spec.ts`.
+> - **Entrega unificada (2026-11-19, plan `transporte-backend/docs/PLAN-aprobacion-jornada-unificada.md`, contrato `CONTRATO-aprobacion-jornada-unificada.md`, prototipo `docs/Prototipo_Aprobacion_Completo.html`):** columna «Aprobación» (antes «Estado») en la Jornada, la Matriz y `GrupoPorZonas` con `CeldaAprobacion` (`AprobacionPorPersona.tsx`): un solo distintivo de `fila.aprobacionOperativo`, el detalle por departamento en los compartidos y «Validación: <estado de transporte>» (D1); todas las celdas `align-top`. Persona de un departamento sin Aprobador: «<depto> · no requiere aprobación» punteado; para la Dirección, aviso neutro con «Asignar Aprobador». Tarjetas `TarjetasJornadasDelDia` (`jornada.jornadasDelDia`) para quien llena un solo departamento y la Dirección. Reabierta (`aprobacion.situacion`/`motivo`): «↺ Reabierta», «Reabierta por X» y «Motivo de reapertura · X:». Propios vacíos en advertencia solo si puede actuar. Observaciones de envíos anteriores plegadas («💬 N resuelta(s) (envío K)»), chip «editado» (`aprobacion.editados`), ✎ «Edición bloqueada» y 💬 «Solo durante la revisión». **`ModalFlujoAprobacion`** reemplaza a `ModalEnviarJornada` y a `ModalAprobacion` (Observar pasó a `ModalObservacion`): sobre `MensajeModal` con `antetitulo` (que suma `variantePrincipal`, `notaPie` y `onPrincipalApagado`), motivo obligatorio con `aria-disabled` y «Escriba el motivo.», personal propio contado por persona y resultados simulados (`alAprobar`/`alDevolver`); `Boton` suma `advertenciaRelleno`. Historial en cajón `sm` con icono por tipo (`utils/iconoEvento.util.ts`). Campana de 380 px: pestañas «Todas»/«Sin leer (N)», grupos Hoy/Ayer/Anteriores, tiempo relativo, sin agrupar por enlace y sin la línea «sin reportes nuevos». Todo lo nuevo es opcional: sin esos campos la pantalla se comporta como antes. Pruebas: `modalFlujoAprobacion.spec.tsx`, `aprobacionJornada.spec.tsx`, `aprobacionPorPersona.spec.tsx`, `campana.spec.tsx`, `matriz.spec.tsx` y `aprobacion.util.spec.ts`.
+> - **Por fila:** el contexto `revisionJornada.ts` (lo provee la página) lo leen `AccionesRevision` (✎ «Editar operativo», apagado con el motivo en revisión o aprobada; 💬 del Aprobador con el contador) y `ObservacionesDeFila` (bajo las notas, con «Marcar resuelta» en DEVUELTO). **Desde el 2026-11-16 el ✎ no sale de la Jornada** (ver «Editar operativo en la Jornada», más abajo).
+> - **Encabezado del panel:** «Edición habilitada / Edición bloqueada / Modo revisión / Solo lectura» (`utils/aprobacion.util.ts`). Reenviar con observaciones abiertas no abre el modal: avisa «Marque como resueltas las N observaciones antes de reenviar».
+> - **Matriz:** la franja dice la aprobación del departamento dueño; «Cerrar cuadro» lista los pendientes y pide un motivo obligatorio (`CuadroDiarioService.cerrar(fecha, motivo)`). **Solo la Dirección desde el 2026-11-13** (`config/matriz.ts`, `ROLES_DE_MATRIZ`, en `ROLES_REQUERIDOS` de la ruta y `requiredRoles` del menú, como Órdenes y Reportes): el Aprobador no la ve en el menú y, por URL, ve «Sin permiso»; el servidor le responde 403 en la consulta y las dos exportaciones. Subtítulo: «Solo Dirección ve el compilado completo.». La Dirección ve la Jornada del Día en lectura (`jornada:ver`); en `pantallas` la Jornada va después de Matriz y Órdenes para que la Dirección aterrice en la Matriz.
+> - **Campana y vista del Aprobador (2026-11-13, prototipo «Aprobador · revisión»):** la campana agrupa los avisos por jornada (`utils/campana.util.ts`: `agruparAvisos` por el enlace del servidor, el más reciente con «(+N anteriores de esta jornada)» desplegable), con punto azul (`badge-primary`) y negrita en lo no leído; el número cuenta las JORNADAS con algo sin leer (`gruposSinLeer`). El clic marca leído el grupo (`CampanaService.marcarLeidas(ids)`) y navega a `/home/cuadro/jornada?fecha=…&departamento=…&historial=1`; la Jornada aplica esa consulta al cambiar (también estando en la pantalla) y abre el Historial. Para el Aprobador (`vistaAprobador`: aprueba el departamento y no lo llena), por estado (`utils/aprobacion.util.ts`): subtítulo (`subtituloAprobador`), chip «Modo revisión» / «Solo lectura · aprobada | devuelta» (`chipModoAprobador`) en lugar de «N de N formularios editables», franjas «· revisión» / «· solo lectura» (`BannerJornada`, `rotuloFranjaAprobador`), «Exportar Excel» con «Solo los operativos de <departamento>» (el servidor ya lo recorta) y el 💬 apagado con «Jornada aprobada», «Esperando reenvío» o «Esperando el envío de la jornada» (`motivoSinObservar`). Las observaciones del Aprobador llevan la insignia «Revisión»; con la jornada APROBADA las resueltas se pliegan en «💬 N observaciones resueltas» (las abiertas, siempre a la vista).
+> - **«Aprobar cuadro» (2026-11-14, reemplaza a «Cerrar cuadro»):** en la Matriz, solo Dirección. `components/matriz/ModalAprobarCuadro.tsx` pide el resumen (`CuadroDiarioService.resumenAprobacion`, `GET /cuadros/:fecha/aprobacion`): cada departamento con su distintivo (✓ Aprobado, ⟳ En revisión, ↩ Devuelto, Sin información, Sin Aprobador), formularios sin información y operativos con alerta logística; **desde el 2026-11-17, con un departamento con operativos sin aprobar no se firma**: aviso de error con cuántos faltan, «Aprobar y firmar» apagado con `MOTIVO_PENDIENTES` y sin pedir la clave (se retiró el motivo para firmar igual; el servidor da 409 `CIERRE_CON_PENDIENTES`); la clave del certificado UNA vez (`type=password`, `autoComplete=off`, se borra al cerrar). `aprobarFirmar` (60 s de espera). Si la firma falla, el motivo del servidor queda en el mismo modal con «Reintentar» y el cuadro no cambia. Firmado: chip «✓ Aprobado y firmado · dd/mm/aaaa HH:MM», el botón PDF pasa a «Descargar PDF firmado» (el servidor entrega el guardado) y «Reabrir cuadro» anula la firma. `nombreEstadoCuadro`: `APROBADO` → «Listo para aprobar», `CERRADO` → «Aprobado y firmado»; un cerrado sin firma dice «Cerrado (sin firma)».
+> - **Sin permiso (2026-11-13):** `RutaProtegida` ya no redirige a /home; muestra `AvisoEnLinea` error «Sin permiso». La matriz pantalla × rol la fija `common/accesoPorRol.spec.tsx` (menú y ruta por cada rol).
+> - **Campana:** `useCampana` (`GET /campana`, cada minuto con la pestaña visible) y `ListaCampana`; reemplazan a `AlertList`, `BadgePriority` e `interfaces/Alert.ts`, retirados. **Una sola campana para todos desde el 2026-11-13:** antes, quien tenía reportes (la Dirección) veía en su lugar el botón del centro de descargas y no recibía los avisos de la aprobación (una cuenta con DIRECTOR y DMIP Operativos no se enteraba de la devolución). Ahora el número suma avisos sin leer y reportes listos sin ver («Notificaciones: N sin leer»), y para quien tiene reportes la primera línea es «Reportes listos: N sin ver», que lleva al centro en «Listos».
+> - **Campana · ciclo de vida (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §4 y §6, prototipo «Notificaciones · ciclo»):** `GET /campana` devuelve `PanelCampana` (`{ avisos, sinLeer, masAntiguas }`: 7 días, máx. 50, sin obsoletos sueltos) y `CampanaService.todas(pagina)` pide `GET /campana/todas` (`PaginaCampana`, máx. 50). `AvisoCampana` suma `leidaEn`, `motivoCierre` (`LEIDA`/`RESUELTA`/`OBSOLETA`) y `anteriores`. `useCampana` guarda el panel: el número y «Sin leer (N)» son el `sinLeer` del servidor (D3) y marcar leídos lo ajusta con `descontarLeidos` (`utils/campana.util.ts`; sin `ids`, 0). `avisosSinLeer` se retiró. `ListaCampana`: «▸ N anteriores de esta jornada» (singular «1 anterior») como botón HERMANO del aviso, que despliega los obsoletos con borde izquierdo sin marcar leído ni navegar; chip «Resuelta · ya no pide acción»; pie «Últimos 7 días · N más antiguas» + «Ver todas →»; vacíos «Está al día» (Sin leer) y «No tiene notificaciones» con «Las de más de 7 días están en «Ver todas».». Las pestañas y «N anteriores» detienen la propagación: el `onClick` del menú de `SubMenuDropdown` cerraba el panel con cualquier clic. «Ver todas →» abre `navbar/TodasLasNotificaciones.tsx` (`DrawerLateral` `md` en lectura, «Se conservan 90 días»): tabla icono · Notificación · Fecha («fuera del panel» con más de 7 días, `fueraDelPanel`) · Estado (`estadoDelAviso` + `CHIP_ESTADO_AVISO`: Sin leer info, Leída neutro, Resuelta éxito, Obsoleta aviso), pie «N notificaciones · página X de Y» con Anterior / Siguiente / Cerrar y el error «No se pudieron cargar las notificaciones. Intente de nuevo.». El icono circular salió a `navbar/CirculoAviso.tsx`. La línea de «Reportes listos» sigue igual (D4). Pruebas: `navbar/campana.spec.tsx`, `navbar/todasLasNotificaciones.spec.tsx` y `hooks/useCampana.spec.tsx`.
+> - **Campana · prototipo «Notificaciones · operativos» (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-prototipo-operativos.md` §3, `docs/Prototipo_Notificaciones_Operativos.html`):** la causa de que el encabezado y las pestañas salieran apilados y centrados era la clase `menu` de daisyUI en el `<ul>` de `SubMenuDropdown` (cada `li` en columna y cada hijo en rejilla con `text-wrap: balance`). `SubMenuDropdown` suma `variante="menu" | "panel"`: en `panel` va sin `menu`, `p-2` ni radio propio, en columna y sin scroll (solo la lista del panel se desplaza); el teclado (`li > button`) sigue igual y el perfil y los «⋮» siguen en `menu`. `ListaCampana`: encabezado en una fila con «Marcar todas como leídas» como enlace de 12 px sin subrayado, **apagado** (`aria-disabled`, «No tiene notificaciones sin leer») con `sinLeer` en 0; pestañas en pastillas de 26 px (activa `bg-secondary`); círculo de 30 px (`CirculoAviso`, un solo tamaño; los anteriores llevan el símbolo en línea); título 13 px (negrita sin leer, 600 leída), detalle a 12 en `text-ayuda`; etiqueta en línea de `etiquetaDelAviso` (`utils/campana.util.ts`): RETIRO «Sin acción pendiente» (neutro) › RESUELTA «Resuelta» (éxito) › ENVIO sin leer «Pendiente de su revisión» (info), reemplaza al chip «Resuelta · ya no pide acción»; vacío «Está al día» / «No tiene jornadas pendientes de revisar.» en las dos pestañas; pie «Últimos 7 días» (se retiraron `textoPieCampana`, la prop `masAntiguas` del panel y `masAntiguas` de `useCampana`; el servidor lo sigue enviando). Cajón: subtítulo «<nombre de la sesión> · se conservan 90 días». Medidas en la escala (`escalaDiseno.spec.ts`): 15/12,5/11,5/10,5 px del prototipo pasan a 16/13/12/11 y el radio de 14 px a `rounded-card` (10). Pruebas: `navbar/campana.spec.tsx`, `navbar/todasLasNotificaciones.spec.tsx`, `common/subMenuDropdown.spec.tsx` y `hooks/useCampana.spec.tsx`.
+> - **Cuentas del cuadro (2026-11-13):** las casillas van en dos grupos, «Operación» y «Aprobación» (los tres Aprobadores, `aprobadores` de `useCatalogoRoles`, que lee `tipo` y `departamento` del catálogo), y se pueden marcar varios; un Aprobador sin correspondencia lleva «Sin rol en Auth». Ya no hay casilla genérica ni combo «Departamento que aprueba». Una cuenta con el rol de un departamento y el Aprobador de ese mismo departamento lleva «⚠ Llena y aprueba <departamento>» en la tabla y un aviso en el cajón, uno por cada departamento en conflicto (`llenaYAprueba(roles, departamentoQueAprueba)`, `utils/rolesAuth.util.ts`): avisa, no impide; el servidor no deja aprobar lo que la misma persona envió.
+>
+> **Roles de Auth central leídos de Auth (2026-11-12, prototipo «Roles de Auth»).** «Nuevo rol de Auth» (`ModalRolAuth`) ofrece un combo con los roles de Transporte de Auth aún sin correspondencia («126 · Transporte - Aprobador Operativos», sin fecha porque el API de Auth no la entrega; `GET …/roles-auth/disponibles`), con buscador por id o nombre y el botón «Actualizar» (`?actualizar=1`, salta la caché de 60 s del servidor); al elegir uno, «Nombre en Auth» se llena solo y no se edita, y el rol del cuadro se sugiere por el nombre (`sugerirRolDelCuadro`: «Aprobador Operativos» → Aprobador · DMIP · Unidad de Operativos, «Aprobador Inspeccion» → Aprobador · DMIP · Inspecciones, «Aprobador Instruccion» → Aprobador · DMIT · Instrucción; «Operativos Conductor» no sugiere nada). Si la lista falla, el texto es siempre «No se pudo leer la lista de roles de Auth central. Ingrese el id manualmente o pida a soporte que revise la conexión.» (`MOTIVO_SIN_AUTH`). Sin roles nuevos: «No hay roles nuevos de Transporte en Auth. Créelo primero en Auth central.». «Ingresar id manualmente» (o Auth sin leer, con el motivo del servidor) verifica el número (`GET …/verificar/:idAuth`, 400 ms): ya registrado, inexistente, de otro subsistema o sin el prefijo de Transporte se dice bajo el campo, el pie dice «1 error por corregir» (`errores` de `estadoPieDrawer`) y Guardar se apaga. Desde el 2026-11-13 el combo del rol del cuadro ofrece los tres Aprobadores como los demás roles (sin departamento aparte); elegido uno, un aviso dice qué jornada aprobará. «Sin rol en Auth central» nombra cada Aprobador sin correspondencia por separado. La página avisa «Hay N roles de Transporte en Auth sin correspondencia» con [Revisar].
+>
 > **«Reportes» · generador y centro de descargas (2026-11-10, reemplaza la pantalla de gráficos del 2026-11-09).** **Solo Dirección por ahora:** los cuatro permisos son solo de `DIRECTOR` (espejo en `pruebas/permisos.ts`; lo fija `reportes/reportesAcceso.spec.tsx`). Una ruta, `/home/reportes`, y una entrada de menú, con los cuatro permisos (OR). `pages/ReportesPage.tsx` según la referencia visual: «Generar reporte» con el selector de plantilla y «Guardar como plantilla» (`ModalGuardarPlantilla`: nombre obligatorio, periodo relativo); paneles `PanelTabla` «1 · Reporte y filtros» (`FiltrosReporte`: tipo con `SelectorSegmentado`, atajos Hoy · Esta semana · Este mes · Últimos 90 días, Desde/Hasta con su validación —borde `input-error`, mensaje con `role="alert"` y botón con `aria-disabled` y el motivo— contra `rangoMaxDias` de `/reportes/configuracion`, departamento solo si `alcance.todaLaAmc`, zonal, formulario, resumen y «Limpiar filtros»), «2 · Columnas del reporte» (`SelectorColumnas`: catálogo del servidor, subir/bajar/quitar con botones, mínimo 1, Restaurar; el orden es el del archivo), «3 · Formato y envío» (`FormatoYModo`: formato y modo como `radiogroup`; «Descargar ahora» solo hasta 31 días, si no se fuerza segundo plano; estimación de filas con espera de 400 ms) y «Centro de descargas» (`CentroDescargas`: estado con icono y texto, progreso, motivo, tamaño, caducidad, filtros con conteo, acciones por estado, «Quitar caducados» y vacíos). El tipo y los filtros viven en la URL (`?tipo&desde&hasta&departamento&formulario&zona`; `?centro=LISTO` filtra el centro y marca vistos). **Un solo sondeo** (`providers/CentroDescargasProvider.tsx`, montado en `MainLayout`; se lee con `hooks/useCentroDescargas.ts`): cada 10 s solo mientras haya algo en cola o generándose y con la pestaña visible; alimenta la campana del `Navbar` (listos sin ver; clic → centro en «Listos») y el aviso breve al terminar. `LimiteErrorReporte` (ErrorBoundary) envuelve el generador y el centro por separado. Los gráficos, sus componentes y los tokens `--app-serie-*` salieron el 2026-11-10. Contrato: `transporte-backend/docs/CONTRATO-reportes.md` §11.
 >
 > **Ajustes del 2026-11-10 (contrato §12).**
@@ -538,32 +578,46 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
 
 ## 6. Reglas invariables de interfaz
 
-> **EL ASPECTO LO DICTA `ejecucion-frontend`; LOS PATRONES FUNCIONALES SON DE TRANSPORTE (decisión
-> del negocio, 2026-11-06).** Transporte adopta el aspecto corporativo de Ejecución —tema, armazón,
-> encabezados, paneles, tablas y avisos— y conserva lo que hace mejor para su uso, que es otro: un
-> operador que registra decenas de operativos al día en tablas de 9 a 13 columnas.
+> **SISTEMA DE DISEÑO PROPIO (2026-11-14, reemplaza la regla «el aspecto lo dicta Ejecución» del
+> 2026-11-06).** Seguimos con el armazón y los paneles corporativos, pero las escalas, la paleta de
+> estados y los patrones de pantalla ahora son nuestros y viven en un solo sitio. Lo funcional no
+> cambia: flujos, validaciones, permisos y mensajes siguen igual.
 >
-> | Se toma de Ejecución | Qué es |
+> **Escalas** (`src/index.css`, `@theme`; las vigila `styles/escalaDiseno.spec.ts`):
+>
+> | Escala | Valores |
 > |---|---|
-> | Tema y tokens | `src/index.css` idéntico al de Ejecución (claro y oscuro); los `--app-shell-*`, `--app-data-panel-*` y `--app-table-row-padding-y` de `design-tokens.css`, con sus mismos valores |
-> | Armazón | Barra superior y lateral en #20347d, grupo y subitem activos en celeste, línea guía, fondo `--app-shell-background` (hojas `layout/*` iguales) |
-> | Encabezado y paneles | Antetítulo 14 px a 0,18em, título 30 px en secondary; panel `rounded-3xl` con `--app-data-panel-shadow` y cabecera #20347d sólida, como se ve en Ejecución; título del panel en versalita a 0,18em |
-> | Tablas | `app-data-table` + `app-data-table-shell` + fila `app-data-table-header-row text-xs uppercase tracking-[0.16em]`: franja suave, contenedor con borde y radio, filas alternas, alto de fila por token |
-> | Avisos | La advertencia en línea sobre el naranja con texto #2d1605 (su `alert-warning`) |
+> | Radios | `rounded-control` 6 · `rounded-card` 10 · `rounded-panel` 24 · `rounded-badge` 999 (sm/md = 6, lg/xl = 10, 2xl/3xl = 24) |
+> | Sombras | solo `shadow-sm` y `shadow-lg` (xs y md caen en sm; xl y 2xl en lg) |
+> | Letra | 11 (`text-11`) · 12 · 13 (`text-13`) · 14 · 16 · 20 · 30; medium = 600 |
+> | Controles | sm 28 · md 36 · lg 44 (`--altura-control-*`); el botón sm sigue en 32 por el área táctil |
+> | Cajones | sm 480 · md 640 · lg 880 (`--ancho-cajon-*`) |
 >
-> | Se conserva de Transporte | Por qué |
+> **Paleta de estados.** Cinco familias tenues —éxito, aviso, error, info y neutro— como
+> `bg-<familia>-fondo`, `border-<familia>-borde` y `text-<familia>-texto`, con valor propio en oscuro
+> (bloque `[data-theme="dark"]` de `index.css`). La ayuda va en `text-ayuda` (gris, nunca azul) y la
+> celda «Sin asignar» en `--color-alerta-*`. El contraste AA (4,5:1) de cada par, en los dos temas, lo
+> calcula `styles/contraste.spec.ts`.
+>
+> | Patrón | Cómo |
 > |---|---|
-> | Botones por función (`Boton`, 9 variantes; sm 32 / md 36 / lg 40) | La variante dice qué hace el botón (crear, sacar de uso, reponer, borrar) sin leer el rótulo; Ejecución usa clases sueltas |
-> | Acciones de icono con `Tooltip` en las tablas densas | Con 9 o más columnas no caben botones con texto sin desbordar |
-> | Insignias tenues con borde, con los tonos corporativos (`--app-insignia-*`) | Las sólidas de daisyUI no llegaban a 4,5:1 (blanco sobre naranja: 2,5:1) |
-> | Etiquetas de formulario firmes (14 px, 600, color pleno) | Las de daisyUI salen al 60 % y se pierden en formularios largos |
-> | Apagado con `aria-disabled` y el motivo en el `Tooltip`; rojo relleno solo al confirmar algo destructivo | Un `disabled` nativo no muestra el motivo; el rojo como fondo lo reserva el manual a lo irreversible |
+> | Estado | `StatusBadge` (icono + texto) con el diccionario único `utils/estadoVisual.util.ts`; `colorEstado` y `estadoBadgeMap` se retiraron |
+> | Transporte | `utils/estadoTransporte.util.ts` (`transporteVisible`): neutro «Propios medios» / «Otra institución» con placa «No se activa», éxito el asignado y «Sin asignar» como celda amarilla con borde en las tablas (`CLASE_CELDA_SIN_ASIGNAR`, rojo si es crítico) o insignia en las tarjetas (`EstadoTransporte`). **La columna Estado (2026-11-18)** dice lo que se LEE, no lo guardado: `nombreEstadoDeFila` toma `estadoVisible` del servidor (Jornada y Matriz) o lo calcula con `estadoTransporteVisible`, espejo de `estado-transporte-visible.ts`: «Otra institución», «Propios medios» (tipo o formulario `NO_APLICA`), «Asignado» o «Pendiente». Revierte la regla del 2026-10-26 («Otra institución» no era estado) |
+> | Avisos | `AvisoEnLinea` tenue en todas las familias (la advertencia sobre naranja sólido se retiró) y variante `neutro`. La ventana de carga: informativo con tiempo, advertencia (`role="alert"`) en los últimos 15 minutos y neutro cerrada |
+> | Campo | Ayuda O error, nunca los dos: el error reemplaza a la ayuda y lleva icono (`CampoDrawer`, `FormikField`) |
+> | Cajón | Ancho por tarea: sm (Detalle, Ausencias, Nuevo rol de Auth), md (Editar operativo, Reparto, completar o editar cuenta), lg (Documento, Buscar en Auth). En el pie, como mucho un primario y lo demás en `masAcciones` («Más acciones») |
+> | Acciones de fila | Orden fijo ver · editar · adicional · destructiva. La destructiva es `destructiva` de `Boton`: neutra y roja solo al pasar el ratón o con el foco |
+> | Tablas | Cuerpo a 13 px en todas; el panel es el único contenedor (la tabla ya no lleva borde redondeado propio). Columnas con el mismo nombre en todas las pantallas: «Tipo de control», «Institución», «Transporte» |
+> | Menú lateral | Activo en celeste `--menu-activo` (#5cbbed sólido; subitem `--menu-activo-subitem`, al 28 %; en oscuro `--menu-activo-oscuro` al 30 % y `--menu-activo-subitem-oscuro` al 20 %, `foundation/design-tokens.css`), texto blanco, barra `#72b9e7` de 0,12rem (0,08rem en oscuro) y el peso propio de cada fila (600 ítems, 500 subitems). Se revirtió el 2026-11-16 el blanco al 15 % con barra de 3 px del 2026-11-14. `aria-current="page"` lo pone `NavLink` (`navbar/menuActivo.spec.tsx`). Contraste del blanco sobre #5cbbed: ~2,2:1, bajo AA, aceptado por diseño |
 >
-> Lo que se cambia es SOLO la apariencia: flujos, validaciones, cajones, mensajes, permisos y textos
-> siguen igual. Dos puntos donde Ejecución no tiene equivalente y se decidió aquí: la cabecera del
-> cajón lleva el degradado secondary → primary (el pie sigue sólido, para que sus estados conserven el
-> contraste) y la paginación sigue numerada (la de Ejecución no lo es), con la página activa en
-> primario, el resto en texto y ‹ › con el relleno suave en primario.
+> **Catálogo vivo:** `/dev/design-system` (`pages/DesignSystemPage.tsx`), solo con
+> `import.meta.env.DEV`: no llega al paquete de producción. axe lo revisa en
+> `pruebas/accesibilidad.spec.tsx` (`axe-core` y `vitest-axe`, devDependencies autorizadas el
+> 2026-11-14; la regla `color-contrast` va apagada porque jsdom no pinta).
+>
+> Se conserva de Transporte lo que ya decidimos antes: botones por función (`Boton`), acciones de
+> icono con `Tooltip` en las tablas densas, etiquetas firmes, apagado con `aria-disabled` y su motivo,
+> rojo relleno solo al confirmar algo destructivo, cabecera del cajón en azul y paginación numerada.
 >
 > **TRANSPORTE CONSERVA EL MODO OSCURO, aunque Ejecución lo deshabilitó** (allá se quitó en la reunión
 > del 2026-09-16; aquí se mantiene por decisión del negocio desde el 2026-11-06). Lo gobierna
@@ -877,8 +931,8 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     > `soloLectura`. Si el operativo tiene transporte
     > asignado y el borrador cambia un turno o las zonales, avisa «Este cambio puede dejar el
     > transporte pendiente de reasignación por la DAF». Se retiraron `DrawerEdicionOperativo` y los
-    > `DrawerLateral` sueltos de Registro. La Jornada del Día no edita el operativo (solo personal,
-    > `PanelPersonalJornada`) y queda fuera. Las dos varas `bloqueado` / `bloqueadoParaAdicional`
+    > `DrawerLateral` sueltos de Registro. La Jornada del Día edita el operativo desde el 2026-11-16 con el mismo cajón
+    > (`EditarOperativoDrawer`, ver la regla 15). Las dos varas `bloqueado` / `bloqueadoParaAdicional`
     > siguen separadas.
     >
     > **Una persona y un tipo de personal (2026-10-28, el 8).** Lo deciden dos datos del formulario
@@ -919,6 +973,30 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     DIFERIDO —se aplica al «Guardar cambios», no al instante—; el formulario de arriba se queda
     siempre en modo ALTA. La tabla era memoria de la sesión y nacía vacía; ahora trae la jornada del
     formulario desde el servidor.
+
+    > **El cajón es un componente desde el 2026-11-16: `components/cuadro/EditarOperativoDrawer.tsx`.**
+    > Salió tal cual de `MisOperativosPage` (borrador de personal diferido, los tres caminos de guardado
+    > —zonas, lote, operativo—, el 409 con «Recargar datos», el error sobre el pie, el modal de liberación
+    > y los avisos de éxito). Lo montan **Mis operativos** (le pasa el operativo y su grupo) y la **Jornada
+    > del Día** (solo el id: el cajón pide `GET /operativos/:id` y, para un registro de varios códigos, los
+    > de su `grupoRegistro`). Si el operativo no es `PROPIO`, se abre en lectura con el aviso «Solo el
+    > departamento dueño del formulario edita el operativo». **Pendiente:** Registro de operativo
+    > (`CuadroRegistroPage`) sigue con su propia copia de `abrirEdicion`; hay que unificarla con este
+    > componente.
+    >
+    > **Editar operativo en la Jornada (2026-11-16).** El ✎ abre el cajón en la misma pantalla, sin ir a
+    > Mis operativos. Lo ve **todo departamento**, haya Aprobador o no (contexto `EdicionJornada` de
+    > `revisionJornada.ts`, aparte de la aprobación; el Aprobador sigue viendo el 💬). Apagado con su
+    > motivo, en este orden: el formulario no es del departamento (`acceso !== "ESCRITURA"`, «Solo el
+    > departamento dueño del formulario edita el operativo»), el cuadro cerrado, la ventana cerrada («La
+    > ventana de carga está cerrada») y la jornada en revisión o aprobada (`motivoBloqueo` de la
+    > aprobación). Mientras está abierto, la URL lleva `?editar=<id>` (con `replace`): el enlace abre el
+    > cajón al cargar y, si ese operativo no se puede editar, lo abre en lectura con el aviso y «Guardar
+    > cambios» apagado. `editar` no cuenta para la consulta de la campana (`fecha`, `departamento`,
+    > `historial`). Al guardar: el aviso con el identificador completo, se cierra, se relee solo la jornada
+    > de esa fecha (la tabla no se desmonta: filtro, fecha y desplazamiento se conservan) y la fila —o las
+    > de su registro— se centra y se pinta 2 s con `app-fila-editada`. Los errores del servidor quedan
+    > dentro del cajón. Pruebas: `components/jornada/editarEnJornada.spec.tsx`.
 
     | Regla | Qué significa |
     |---|---|
@@ -971,9 +1049,12 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
     | `acento` | borde y texto azul | crear o agregar DENTRO de una fila, tarjeta o sección (+ Adicional, + Punto) |
     | `peligro` | borde y texto rojo | sacar de uso, reversible (Desactivar, Dar de baja, Retirar) |
     | `exito` | borde y texto verde | volver a poner en uso (Activar, Reactivar) |
+    | `advertencia` | borde y texto naranja | «Devolver con observaciones» de la aprobación de la jornada (2026-11-12, pedido en el prototipo; daisyUI `btn-outline btn-warning` + `--app-msg-advertencia-fg`) |
+    | `advertenciaRelleno` | relleno naranja | confirmar «↩ Devolver» y «↺ Reabrir» en `ModalFlujoAprobacion` (2026-11-19) |
     | `peligroTexto` | sin borde, texto rojo, papelera | el borrado definitivo (mejor dentro del ⋮, siempre confirmado) |
     | `enlace` | texto azul | navegación o acciones menores (Limpiar filtros, Cambiar, Descartar) |
     | `peligroRelleno` | relleno rojo | la acción de toda confirmación destructiva en `MensajeModal` (M2, regla 16) |
+| `destructiva` | neutro; rojo al pasar o con el foco | Eliminar, Desactivar, Dar de baja y Retirar en una FILA (sistema de diseño, 2026-11-14) |
     | `fantasma` | sin borde ni fondo | el aspa ✕ de la cabecera del cajón (blanca sobre el azul) |
 
     | Tamaño | Alto · texto | Dónde |
@@ -986,7 +1067,7 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
       la cabecera y el pie del cajón no hace falta pedirlo: `BarraOscuraContexto` lo aplica solo.
     - **Apagado = `aria-disabled`, nunca `disabled`**, con `motivoDeshabilitado` en el `title`: daisyUI
       le quita el puntero a un `:disabled` y el motivo no se veía. Se ve en su variante al 50 %.
-    - **Acciones de fila: `AccionesFila`** — [✎ Editar] → [acción propia] → [estado] → [⋮], como mucho
+    - **Acciones de fila: `AccionesFila`** — [ver / ✎ Editar] → [acción propia] → [estado] → [eliminar] → [⋮] (destructivas en `destructiva` desde el 2026-11-14), como mucho
       tres visibles, columna «Acciones» a la derecha. Verbos: Desactivar/Activar (catálogos,
       formularios, personal, cuentas), Dar de baja/Reactivar (flota), Retirar (solo Roles de Auth).
     - **`modo="icono" | "texto"` (2026-10-19, plan «acciones-icono-notas»).** Las tablas DENSAS —más de
@@ -1004,8 +1085,8 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
       con papelera, apagado con el motivo del servidor; en Catálogos va así y SIN «⋮» (la zonal: [✎ Editar]
       [+ Punto] [⊘ Desactivar | ↺ Reactivar] [🗑 Eliminar]; puntos, tipos e instituciones: [✎] [⊘ | ↺] [🗑]).
     - **Operativos (P-01 y P-02): `AccionesOperativo`, solo icono y sin «⋮» (2026-10-19).** Cuatro
-      casilleros fijos: [✎ Editar · secundario] [+ Agregar adicional · acento] [👁 Ver detalle ·
-      secundario] [🗑 Eliminar · peligro], columna `w-[9.5rem]`. Fila de CONSULTA (`consulta`: cuadro
+      casilleros fijos, desde el 2026-11-14 en el orden de todas las tablas: [👁 Ver detalle · secundario]
+      [✎ Editar · secundario] [+ Agregar adicional · acento] [🗑 Eliminar · destructiva], columna `w-[9.5rem]`. Fila de CONSULTA (`consulta`: cuadro
       cerrado o ventana vencida): solo «Ver detalle» —y «Agregar adicional» si la ventana está vencida
       pero el cuadro abierto: RN-61 a RN-64, regla 11; NO se unifican `bloqueado` y
       `bloqueadoParaAdicional`—. Formulario sin adicionales: «Agregar adicional» apagado con su motivo.
@@ -1067,7 +1148,7 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
 
     | Pieza | Qué fija |
     |---|---|
-    | **Ancho** | `lg` (por omisión) = `clamp(720px, 50vw, 860px)` para formularios con varias secciones; `md` = 600 px para los cortos; 100 % por debajo de `md` (768 px). No hay otros |
+    | **Ancho** | `sm` 480 px, `md` 640 px y `lg` 880 px (`--ancho-cajon-*`, desde el 2026-11-14), según la tarea (ver «Sistema de diseño» arriba); 100 % por debajo de `md` (768 px). No hay otros |
     | **Panel** | Pegado a la derecha, alto completo, `rounded-l-2xl` arriba y abajo con `overflow-hidden` (la curva recorta cabecera, cuerpo y pie), sombra lateral y entrada de 220 ms. El cuerpo es el ÚNICO scroll. Ningún hijo con márgenes negativos, ancho sobre el 100 % ni `w-screen` (lo vigila `cajonEstandar.spec.ts`) |
     | **Cabecera** | **Azul corporativo** (`app-cajon-barra`, `--app-cajon-barra` = `--color-secondary`, igual en los dos temas): `titulo` (20 px, blanco) + `subtitulo` (13 px, claro suave; admite un nodo: identificador en mono, cuadro de color) + aspa `fantasma` de 36 px. **Sin versalita**: el contexto va en el subtítulo. Una `Insignia` del subtítulo se pinta translúcida sola (`BarraOscuraContexto`). `ayuda` opcional al principio del cuerpo |
     | **Cuerpo** | Secciones con `SeccionDrawer` (tarjeta, título de 14 px legible, **sin número**) y campos con `CampoDrawer` (etiqueta, `*` roja, ayuda, error con `aria-describedby`) |
@@ -1225,6 +1306,7 @@ una a la otra.
 | Prototipo aprobado por el Product Owner | `docs/PROTOTIPO-sigoc-cuadro-colores.html` |
 | **Rediseño de P-01: estructura, personal y pie de acción** | **`docs/handoff_registro_operativo/ANALISIS-codigo.md`** — origen de la regla 14. El prototipo que acompaña es **referencia**: sus hexadecimales y estilos en línea **no se llevan al código** |
 | Contratos de API | `docs/FASE4-arquitectura-tecnica.md` §8 |
+| **Id Operativo con tipo elegible (2026-11-18): `SelectorTipoOperativo` (OC/IC por instituciones, «Elegido manualmente», «Volver a automático», vista previa, bloqueado al editar), columna «Id Operativo» y `SeccionIdOperativo` en Formularios del cuadro, regla espejo en `utils/tipoOperativo.util.ts`** | **`docs/CONTRATO-id-operativo-tipo-elegible.md` del backend** |
 | Reglas de negocio | `docs/FASE2-documentacion-funcional.md` §8 |
 
 ---
