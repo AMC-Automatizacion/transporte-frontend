@@ -141,7 +141,7 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
         return (
           <li
             key={item.id}
-            className="app-sidebar-group rounded-[1.35rem] border border-transparent bg-base-200 p-1.5"
+            className="app-sidebar-group rounded-panel border border-transparent bg-base-200 p-1.5"
           >
             {item.children ? (
               <details

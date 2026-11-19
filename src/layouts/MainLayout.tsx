@@ -141,7 +141,7 @@ const MainLayout: FC<MainLayoutProps> = () => {
                   isSidebarOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
               >
-                <Sidebar className="h-full w-full rounded-[1.75rem]" onNavigate={closeSidebar} />
+                <Sidebar className="h-full w-full rounded-panel" onNavigate={closeSidebar} />
               </div>
             </div>
 
