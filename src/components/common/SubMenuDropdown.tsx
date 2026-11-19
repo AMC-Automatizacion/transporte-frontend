@@ -18,6 +18,14 @@
  * TECLADO (2026-10-13): al abrir, el foco pasa a la primera opción; las flechas, Inicio y Fin
  * recorren las opciones; Escape y Tab cierran y devuelven el foco al disparador, igual que elegir
  * una opción. Así el menú de «Más acciones» de Mis operativos se usa sin ratón.
+ *
+ * VARIANTE «panel» (2026-11-19, campana según el prototipo «Notificaciones · operativos»): la clase
+ * `menu` de daisyUI convierte cada `<li>` en columna flexible y a cada hijo en rejilla con relleno y
+ * `text-wrap: balance`, así que el encabezado y las pestañas del panel de la campana salían apilados
+ * y centrados aunque el componente pidiera `flex`. Con `variante="panel"` el `<ul>` va sin `menu` ni
+ * `p-2` (ni su radio: lo pone `menuClassName`), en columna y sin scroll propio: el contenido decide
+ * qué parte se desplaza. El teclado sigue igual
+ * (`li > button`). Los demás usos (perfil, «⋮») siguen en `menu`.
  */
 import {
   useEffect,
@@ -42,6 +50,9 @@ type MenuDesplegableProps<T> = {
     etiqueta: string;
     deshabilitado?: boolean;
     motivo?: string | null;
+    /** Con texto visible («Más acciones» del pie del cajón) y su tamaño; sin él, solo el «⋮». */
+    texto?: string;
+    tamano?: "sm" | "lg";
   };
   /** Icono de la barra superior (alertas): su estilo es el de la barra, no el de una acción. */
   botonBarra?: {
@@ -51,6 +62,8 @@ type MenuDesplegableProps<T> = {
     indicativo?: { activo: boolean; cantidad: number };
   };
   menuClassName?: string;
+  /** «menu» (por omisión): lista de opciones de daisyUI. «panel»: contenido propio (la campana). */
+  variante?: "menu" | "panel";
   items: T[];
   renderItem: (items: T[]) => ReactNode;
 };
@@ -59,9 +72,11 @@ const SubMenuDropdown = <T,>({
   disparador,
   botonBarra,
   menuClassName,
+  variante = "menu",
   items,
   renderItem,
 }: MenuDesplegableProps<T>) => {
+  const esPanel = variante === "panel";
   const [abierto, setAbierto] = useState<boolean>(false);
   // top/right en px (portal fijo) + alto máximo para no salirse del viewport.
   const [pos, setPos] = useState<{ top: number; right: number; maxHeight: number }>({
@@ -162,11 +177,13 @@ const SubMenuDropdown = <T,>({
         right: pos.right,
         zIndex: 9999,
         maxHeight: pos.maxHeight ? pos.maxHeight : undefined,
-        overflowY: "auto",
+        overflowY: esPanel ? "hidden" : "auto",
       }}
       onClick={cerrarYVolver}
       onKeyDown={alTeclear}
-      className={`app-shell-surface app-dropdown-surface menu min-w-56 rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)] ${menuClassName ?? ""}`}
+      className={`app-shell-surface app-dropdown-surface min-w-56 border border-base-300 bg-base-100 text-sm text-base-content shadow-lg ${
+        esPanel ? "flex flex-col" : "menu rounded-2xl p-2"
+      } ${menuClassName ?? ""}`}
     >
       {renderItem(items)}
     </ul>
@@ -184,19 +201,22 @@ const SubMenuDropdown = <T,>({
         {disparador ? (
           <Boton
             variante="secundario"
-            tamano="sm"
-            icono="subMenu"
-            aria-label={disparador.etiqueta}
-            title={disparador.etiqueta}
+            tamano={disparador.tamano ?? "sm"}
+            icono={disparador.texto ? "desplegar" : "subMenu"}
+            aria-label={disparador.texto ? undefined : disparador.etiqueta}
+            title={disparador.texto ? undefined : disparador.etiqueta}
             deshabilitado={disparador.deshabilitado}
             motivoDeshabilitado={disparador.motivo}
             expandido={abierto}
             onClick={alternar}
-          />
+          >
+            {disparador.texto}
+          </Boton>
         ) : botonBarra ? (
           <button
             type="button"
-            className={botonBarra.estilos}
+            // `relative`: el número se ancla a la campana y no a la barra (2026-11-13).
+            className={`${botonBarra.estilos} relative`}
             title={botonBarra.label}
             aria-label={botonBarra.label}
             aria-haspopup="menu"
@@ -205,7 +225,10 @@ const SubMenuDropdown = <T,>({
           >
             <Iconos nombre={botonBarra.icono} />
             {botonBarra.indicativo?.activo && botonBarra.indicativo.cantidad > 0 && (
-              <span className="badge badge-warning badge-xs absolute top-0 right-0">
+              <span
+                className="badge badge-warning badge-xs absolute top-0 right-0"
+                aria-hidden="true"
+              >
                 {botonBarra.indicativo.cantidad > 5 ? "+5" : botonBarra.indicativo.cantidad}
               </span>
             )}

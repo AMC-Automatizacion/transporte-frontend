@@ -43,14 +43,14 @@
 [data-theme="light"] .app-shell-overlay-card {
   background: rgba(255, 255, 255, 0.985) !important;
   border-color: rgba(90, 109, 153, 0.16) !important;
-  box-shadow: 0 14px 30px rgba(32, 52, 125, 0.13);
+  box-shadow: var(--shadow-lg);
   color: var(--color-base-content);
 }
 
 [data-theme="light"] .app-shell-overlay-card:hover {
   background: #ffffff !important;
   border-color: rgba(92, 187, 237, 0.34) !important;
-  box-shadow: 0 18px 36px rgba(27, 119, 187, 0.16);
+  box-shadow: var(--shadow-lg);
 }
 
 [data-theme="light"] .app-shell-overlay-card-copy {
@@ -138,7 +138,7 @@
 
 [data-theme="light"] .app-alert-panel-item-title {
   color: #20347d;
-  font-size: 0.925rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -187,7 +187,7 @@
 [data-theme="light"] .app-profile-panel-switch-thumb {
   background: var(--app-profile-panel-switch-thumb);
   color: #ffffff;
-  box-shadow: 0 6px 14px rgba(27, 119, 187, 0.18);
+  box-shadow: var(--shadow-sm);
 }
 
 [data-theme="light"] .app-profile-panel-list-start {

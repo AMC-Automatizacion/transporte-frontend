@@ -53,12 +53,8 @@ export default function tipografia({ addComponents }) {
       "font-size": "0.8125rem",
     },
 
-    // Celda a 14 px en las tablas de 6 columnas o menos (2026-11-06, aspecto corporativo de
-    // Ejecución): ahí sobra espacio y se lee mejor. Las densas siguen en 13 px. Misma
-    // especificidad (0,0,2) y después de la anterior: gana; una utilidad en la celda sigue mandando.
-    ":where(.app-data-table:not(:has(thead th:nth-child(7)))) tbody td": {
-      "font-size": "0.875rem",
-    },
+    // Todas las tablas a 13 px (sistema de diseño, 2026-11-14). Del 2026-11-06 al 2026-11-14 las de
+    // 6 columnas o menos iban a 14 px: dos tamaños de cuerpo se leían como dos sistemas.
 
     // Acción de fila (Editar, Ver órdenes…): 13 px, 600, color de acción y 32 px de alto.
     // Por las variables de `.btn` (`--size`, `--fontsize`), así `btn-xs` no lo recorta.
@@ -153,6 +149,19 @@ export default function tipografia({ addComponents }) {
       "--badge-bg": "var(--app-insignia-info-bg)",
       "--badge-fg": "var(--app-insignia-info-fg)",
       "border-color": "var(--app-insignia-info-borde)",
+    },
+    /*
+      SISTEMA DE DISEÑO (2026-11-14). El neutro (borrador, cerrada, desactivada, propios medios) es
+      la quinta familia tenue: fondo #F1F3F6, borde #C9D0DE, texto #26365F. Y toda insignia es una
+      píldora (999 px), aunque el radio de los controles sea 6 px.
+    */
+    ".badge-ghost": {
+      "--badge-bg": "var(--app-insignia-neutro-bg)",
+      "--badge-fg": "var(--app-insignia-neutro-fg)",
+      "border-color": "var(--app-insignia-neutro-borde)",
+    },
+    ".badge": {
+      "border-radius": "var(--radius-badge)",
     },
     /*
       `badge-soft` se sumó el 2026-10-15 («Sin fechas», «Falta SOAT» de la flota): daisyUI pinta el

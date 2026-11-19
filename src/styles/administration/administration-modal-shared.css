@@ -5,7 +5,7 @@
   min-height: 21.5rem;
   overflow: hidden;
   border: 1px solid transparent;
-  border-radius: 1.05rem;
+  border-radius: 0.625rem;
   background-clip: padding-box;
 }
 
@@ -21,7 +21,7 @@
 }
 
 .app-modules-modal-kicker {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.12em;
@@ -30,7 +30,7 @@
 
 .app-modules-modal-title {
   margin-top: 0.3rem;
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -63,7 +63,7 @@
   justify-content: center;
   border: 1px solid transparent;
   border-radius: 9999px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
   transition:
@@ -75,7 +75,7 @@
 }
 
 .app-modules-step-label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -100,9 +100,9 @@
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 0.8rem;
+  border-radius: 0.625rem;
   background: transparent;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   line-height: 1;
   transition:
     background-color 180ms ease,
@@ -149,15 +149,15 @@
 }
 
 .app-modules-modal-label {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.3;
 }
 
 .app-modules-modal-input {
   height: 3.15rem;
-  border-radius: 0.85rem;
-  font-size: 0.96rem;
+  border-radius: 0.625rem;
+  font-size: 1rem;
   font-weight: 500;
   transition:
     border-color 180ms ease,
@@ -192,9 +192,9 @@
   min-height: 2.6875rem;
   border-width: 1px;
   border-style: solid;
-  border-radius: 0.85rem;
+  border-radius: 0.625rem;
   padding-inline: 1.35rem;
-  font-size: 0.93rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -215,7 +215,7 @@
   display: grid;
   gap: 0.8rem;
   border: 1px solid transparent;
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   padding: 0.95rem 1rem 1rem;
 }
 
@@ -235,20 +235,20 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   line-height: 1;
 }
 
 .app-modules-review-status-copy {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .app-modules-review-copy {
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
@@ -276,7 +276,7 @@
 }
 
 .app-modules-review-row-label {
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -284,7 +284,7 @@
 
 .app-modules-review-row-value {
   text-align: right;
-  font-size: 1.08rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.25;
   word-break: break-word;

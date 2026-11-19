@@ -35,7 +35,7 @@ interface PaginacionProps {
 }
 
 /** 13 px: el texto del paginador. */
-const TEXTO_13 = "text-[0.8125rem]";
+const TEXTO_13 = "text-13";
 
 /** ‹ Anterior y Siguiente ›: el relleno suave en primario de `Pagination` de Ejecución (`btn-soft btn-primary`). */
 const NAVEGAR = "bg-primary/10 text-primary";

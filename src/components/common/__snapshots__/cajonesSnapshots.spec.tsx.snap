@@ -19,7 +19,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Editar ventana de ca
     },
     {
       "campos": [
-        "Mensaje que verá el funcionario",
+        "Mensaje al cerrar",
         "Ventana vigenteSi la desactiva, el rol queda sin restricción horaria y puede cargar a cualquier hora.",
       ],
       "titulo": "Mensaje y vigencia",
@@ -47,7 +47,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Nueva cuenta (paso 1
 
 exports[`estructura de cada cajón migrado (instantánea) > Nueva cuenta (paso 1) y Editar cuenta > edición 1`] = `
 {
-  "ancho": "lg",
+  "ancho": "md",
   "botonesPie": [
     "Cancelar",
     "Guardar cambios (apagado: Sin cambios)",
@@ -181,7 +181,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo funcionario (p
 
 exports[`estructura de cada cajón migrado (instantánea) > Nuevo funcionario (paso 1) y Ausencias (Personal) > ausencias 1`] = `
 {
-  "ancho": "lg",
+  "ancho": "sm",
   "botonesPie": [
     "Cerrar",
     "Registrar ausencia (apagado: Indique desde y hasta.)",
@@ -209,7 +209,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo funcionario (p
 
 exports[`estructura de cada cajón migrado (instantánea) > Nuevo rol de Auth 1`] = `
 {
-  "ancho": "md",
+  "ancho": "sm",
   "botonesPie": [
     "Cancelar",
     "Guardar (apagado)",
@@ -505,7 +505,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Órdenes del operati
   ],
   "estadoPie": "",
   "secciones": [],
-  "subtitulo": "Borrador · sin númeroVigente· Formato: plantilla anterior (por Director)",
+  "subtitulo": "VigenteBorrador · sin número · Formato: plantilla anterior (por Director)",
   "titulo": "Orden de servicio · YUNDA JESSICA",
 }
 `;
@@ -514,9 +514,9 @@ exports[`estructura de cada cajón migrado (instantánea) > Órdenes del operati
 {
   "ancho": "lg",
   "botonesPie": [
-    "Firmar órdenes (2) (apagado: Comprobando su firma electrónica…)",
+    "Más acciones",
     "Cerrar",
-    "Reemitir órdenes",
+    "Firmar órdenes (2) (apagado: Comprobando su firma electrónica…)",
   ],
   "estadoPie": "",
   "secciones": [],

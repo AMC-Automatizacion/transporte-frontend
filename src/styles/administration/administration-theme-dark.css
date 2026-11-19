@@ -72,7 +72,7 @@
 
 [data-theme="dark"] .app-modules-table-shell {
   border: 1px solid rgba(143, 161, 255, 0.12);
-  border-radius: 1.25rem;
+  border-radius: 1.5rem;
   background: rgba(15, 28, 69, 0.92);
   overflow: hidden;
   padding: 0 !important;
@@ -155,7 +155,7 @@
   border-color: rgba(114, 185, 231, 0.22) !important;
   background: linear-gradient(180deg, #1b77bb 0%, #166ca7 100%) !important;
   color: #ffffff !important;
-  box-shadow: 0 10px 22px rgba(2, 8, 24, 0.2) !important;
+  box-shadow: var(--shadow-lg) !important;
 }
 
 [data-theme="dark"] .app-modules-step.is-complete .app-modules-step-label {
@@ -228,7 +228,7 @@
 [data-theme="dark"] .app-modules-review-status-icon {
   background: linear-gradient(180deg, #1b77bb 0%, #166ca7 100%);
   color: #ffffff;
-  box-shadow: 0 12px 24px rgba(2, 8, 24, 0.38);
+  box-shadow: var(--shadow-lg);
 }
 
 [data-theme="dark"] .app-modules-review-status-copy {

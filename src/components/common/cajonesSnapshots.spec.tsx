@@ -22,6 +22,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../hooks/useCatalogoRoles.ts", () => ({
   useCatalogoRoles: () => ({
     asignables: ["DMIP_OPERATIVOS", "DAF"],
+    aprobadores: [],
+    departamentoQueAprueba: () => null,
     nombreDe: (rol: string) =>
       rol === "DMIP_OPERATIVOS" ? "DMIP · Unidad de Operativos" : rol === "DAF" ? "DAF · Transportes" : rol,
   }),
@@ -175,7 +177,18 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
   });
 
   it("Nuevo rol de Auth", () => {
-    render(<ModalRolAuth rolAuth={null} guardando={false} aviso={null} onGuardar={nada} onCancelar={nada} />);
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={{ disponible: false, motivo: null, roles: [] }}
+        onActualizar={nada}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={nada}
+        onCancelar={nada}
+      />,
+    );
     expect(resumen()).toMatchSnapshot();
   });
 

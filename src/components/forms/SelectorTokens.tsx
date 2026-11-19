@@ -418,7 +418,7 @@ const SelectorTokens = <T extends OpcionToken>({
       onMouseDown={esFlotante ? (evento) => evento.preventDefault() : undefined}
       className={
         esFlotante
-          ? "app-dropdown-surface menu flex-nowrap rounded-box border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+          ? "app-dropdown-surface menu flex-nowrap rounded-box border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-lg"
           : "menu max-h-32 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 p-2 text-sm"
       }
     >

@@ -115,6 +115,10 @@ import {
   type IconDefinition,
   faDownload,
   faFloppyDisk,
+  faComment,
+  faClockRotateLeft,
+  faArrowRotateLeft,
+  faPaperPlane,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { FC } from "react";
@@ -304,6 +308,15 @@ const ACCIONES = {
   personaAsignada: faUser,
   lugarYControl: faMap,
   observaciones: faNoteSticky,
+  /**
+   * Aprobación de la Jornada del Día (2026-11-12): la observación del Aprobador sobre un operativo
+   * (💬 del prototipo), el historial de envíos y aprobaciones, devolver y aprobar. Van con su
+   * rótulo o el nombre accesible del botón.
+   */
+  observar: faComment,
+  historial: faClockRotateLeft,
+  devolver: faArrowRotateLeft,
+  enviar: faPaperPlane,
 } as const;
 
 /*

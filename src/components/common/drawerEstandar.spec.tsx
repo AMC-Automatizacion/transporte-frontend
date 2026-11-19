@@ -30,7 +30,7 @@ const aspa = (nombre: string) =>
   dialogo(nombre).querySelector<HTMLButtonElement>('button[aria-label="Cerrar"]')!;
 
 describe("DrawerLateral · ancho", () => {
-  it("lg mide clamp(720 px, 50vw, 860 px) desde md, y el 100 % por debajo", () => {
+  it("lg mide 880 px desde md (sistema de diseño), y el 100 % por debajo", () => {
     render(
       <DrawerLateral abierto titulo="A" ancho="lg" onCerrar={vi.fn()}>
         <p>c</p>
@@ -38,16 +38,16 @@ describe("DrawerLateral · ancho", () => {
     );
     const clases = dialogo("A").className;
     expect(clases).toContain("w-full");
-    expect(clases).toContain("md:max-w-[clamp(45rem,50vw,53.75rem)]");
+    expect(clases).toContain("md:max-w-(--ancho-cajon-lg)");
   });
 
-  it("md mide 600 px desde md", () => {
+  it("md mide 640 px desde md", () => {
     render(
       <DrawerLateral abierto titulo="B" ancho="md" onCerrar={vi.fn()}>
         <p>c</p>
       </DrawerLateral>,
     );
-    expect(dialogo("B").className).toContain("md:max-w-[37.5rem]");
+    expect(dialogo("B").className).toContain("md:max-w-(--ancho-cajon-md)");
   });
 });
 
@@ -112,7 +112,7 @@ describe("DrawerLateral · cabecera", () => {
     expect(insignia).not.toHaveClass("badge-success");
     expect(insignia.closest(".app-cajon-barra")).not.toBeNull();
     const ayuda = screen.getByText("El identificador no cambia al editar.");
-    expect(ayuda).toHaveClass("text-xs", "text-app-muted");
+    expect(ayuda).toHaveClass("text-xs", "text-ayuda");
     expect(ayuda.parentElement).toHaveClass("overflow-y-auto");
     expect(ayuda.parentElement?.firstElementChild).toBe(ayuda);
   });
@@ -712,7 +712,8 @@ describe("CampoDrawer", () => {
     expect(screen.getByText("*")).toHaveClass("text-error");
   });
 
-  it("ayuda y error describen el control; con error, aria-invalid", () => {
+  // Ayuda O error, nunca los dos (sistema de diseño, 2026-11-14).
+  it("con error, el error reemplaza a la ayuda, lleva icono y marca aria-invalid", () => {
     render(
       <CampoDrawer etiqueta="Placa" ayuda="Formato AAA-9999" error="La placa ya existe">
         <input className="input" />
@@ -720,8 +721,21 @@ describe("CampoDrawer", () => {
     );
     const control = screen.getByLabelText("Placa");
     expect(control).toHaveAttribute("aria-invalid", "true");
-    expect(control).toHaveAccessibleDescription("La placa ya existe Formato AAA-9999");
-    expect(screen.getByText("La placa ya existe")).toHaveClass("text-error");
+    expect(control).toHaveAccessibleDescription("La placa ya existe");
+    expect(screen.queryByText("Formato AAA-9999")).toBeNull();
+    const error = screen.getByText("La placa ya existe").closest("p");
+    expect(error).toHaveClass("text-error");
+    expect(error?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("sin error, la ayuda describe el control en gris", () => {
+    render(
+      <CampoDrawer etiqueta="Placa" ayuda="Formato AAA-9999">
+        <input className="input" />
+      </CampoDrawer>,
+    );
+    expect(screen.getByLabelText("Placa")).toHaveAccessibleDescription("Formato AAA-9999");
+    expect(screen.getByText("Formato AAA-9999")).toHaveClass("text-ayuda");
   });
 
   it("con función, entrega las propiedades al control que elija", () => {

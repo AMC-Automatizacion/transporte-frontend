@@ -73,7 +73,7 @@
 
 [data-theme="light"] .app-modules-table-shell {
   border: 1px solid rgba(90, 109, 153, 0.12);
-  border-radius: 1.25rem;
+  border-radius: 1.5rem;
   background: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   overflow: hidden;
@@ -96,9 +96,7 @@
 [data-theme="light"] .app-modules-modal {
   background: #ffffff;
   border-color: rgba(90, 109, 153, 0.2);
-  box-shadow:
-    0 20px 42px rgba(32, 52, 125, 0.16),
-    0 8px 18px rgba(15, 23, 42, 0.07);
+  box-shadow: var(--shadow-lg);
   color: var(--color-base-content);
 }
 
@@ -158,7 +156,7 @@
   border-color: rgba(27, 119, 187, 0.24);
   background: linear-gradient(180deg, #1b77bb 0%, #166ca7 100%);
   color: #ffffff;
-  box-shadow: 0 8px 16px rgba(27, 119, 187, 0.12);
+  box-shadow: var(--shadow-lg);
 }
 
 [data-theme="light"] .app-modules-step.is-complete .app-modules-step-label {
@@ -234,7 +232,7 @@
 [data-theme="light"] .app-modules-review-status-icon {
   background: linear-gradient(180deg, #1b77bb 0%, #166ca7 100%);
   color: #ffffff;
-  box-shadow: 0 10px 18px rgba(27, 119, 187, 0.22);
+  box-shadow: var(--shadow-lg);
 }
 
 [data-theme="light"] .app-modules-review-status-copy {

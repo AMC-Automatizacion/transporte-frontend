@@ -48,7 +48,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import Boton from "./Boton.tsx";
+import Boton, { type VarianteBoton } from "./Boton.tsx";
 import IconoMensaje, { type FamiliaMensaje } from "./IconoMensaje.tsx";
 import { CLASES_FAMILIA } from "./familiasMensaje.ts";
 import { usePanelAccesible } from "../../hooks/usePanelAccesible.ts";
@@ -112,6 +112,24 @@ export type MensajeModalProps = {
    * error (`onPrincipal` falló) manda el error y el pie no se pinta.
    */
   pie?: ReactNode;
+  /**
+   * FORMATO CON ENCABEZADO (2026-11-18, sistema de diseño · «Enviar a aprobación»). Con antetítulo,
+   * la tarjeta pasa a 560 px: encabezado azul en degradado (`app-cajon-barra`, como el cajón) con el
+   * antetítulo en versalitas y el título; cuerpo alineado a la izquierda; pie con borde superior y
+   * los botones a la DERECHA, el principal al final. El comportamiento no cambia: foco, Escape,
+   * «Procesando…» y el error en el mismo modal (el encabezado se conserva y el texto del error va en
+   * el cuerpo).
+   */
+  antetitulo?: string;
+  /**
+   * EL COLOR DE LA ACCIÓN (2026-11-19, `ModalFlujoAprobacion`): Aprobar en verde, Devolver y Reabrir
+   * en naranja relleno. Sin él, primario (o rojo relleno si es peligroso).
+   */
+  variantePrincipal?: VarianteBoton;
+  /** Una nota a la izquierda del pie, solo con `antetitulo` («Mientras se revisa…»). */
+  notaPie?: ReactNode;
+  /** El clic sobre la acción apagada por `motivoPrincipal`: muestra qué falta (el motivo vacío). */
+  onPrincipalApagado?: () => void;
 };
 
 const MensajeModal: FC<MensajeModalProps> = ({
@@ -132,6 +150,10 @@ const MensajeModal: FC<MensajeModalProps> = ({
   tituloError,
   children,
   pie,
+  antetitulo,
+  variantePrincipal,
+  notaPie,
+  onPrincipalApagado,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
   const contenedorPie = useRef<HTMLDivElement>(null);
@@ -258,11 +280,13 @@ const MensajeModal: FC<MensajeModalProps> = ({
   /** El pie propio no tiene sentido sobre un error: ahí manda el error. */
   const conPiePropio = pie !== undefined && !fallo;
 
+  /** Con encabezado los botones toman su ancho y van a la derecha; si no, se reparten la fila. */
+  const anchoBoton = antetitulo ? undefined : "flex-1";
   const secundario = rotuloSecundario && (
     <Boton
       ref={botonSecundario}
       tamano="lg"
-      className="flex-1"
+      className={anchoBoton}
       deshabilitado={procesando}
       onClick={() => onSecundario?.()}
     >
@@ -273,15 +297,97 @@ const MensajeModal: FC<MensajeModalProps> = ({
     <Boton
       ref={botonPrincipal}
       tamano="lg"
-      variante={esPeligroso ? "peligroRelleno" : "primario"}
-      className="flex-1"
+      variante={
+        esPeligroso ? "peligroRelleno" : fallo ? "primario" : (variantePrincipal ?? "primario")
+      }
+      className={anchoBoton}
       cargando={procesando}
       motivoDeshabilitado={fallo ? null : motivoPrincipal}
+      onClickApagado={fallo ? undefined : onPrincipalApagado}
       onClick={() => void ejecutar()}
     >
       {procesando ? "Procesando…" : rotuloPrincipal}
     </Boton>
   );
+
+  const bloqueDetalle = detalleVisible && (
+    <div className={`flex w-full flex-col gap-2 ${antetitulo ? "items-start" : "items-center"}`}>
+      <Boton
+        variante="enlace"
+        tamano="sm"
+        aria-expanded={verDetalle}
+        aria-controls={idDetalle}
+        onClick={() => setVerDetalle((previo) => !previo)}
+      >
+        {verDetalle ? "Ocultar detalle" : "Ver detalle"}
+      </Boton>
+      {verDetalle && (
+        <pre
+          id={idDetalle}
+          className="w-full whitespace-pre-wrap break-words rounded-lg bg-base-200 p-3 text-left font-mono text-xs text-app-label"
+        >
+          {detalleVisible}
+        </pre>
+      )}
+    </div>
+  );
+
+  if (antetitulo) {
+    return createPortal(
+      <div className="fixed inset-0 z-[10003] flex items-center justify-center p-4">
+        <div
+          aria-hidden="true"
+          data-velo-mensaje=""
+          onClick={() => {
+            if (esCapaSuperior()) cerrar();
+          }}
+          className="app-mensaje-fondo absolute inset-0 bg-slate-950/45"
+        />
+        <div
+          ref={tarjeta}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby={idTitulo}
+          aria-describedby={mensajeVisible ? idMensaje : undefined}
+          aria-busy={procesando || undefined}
+          data-variante={variante}
+          data-con-encabezado=""
+          tabIndex={-1}
+          onKeyDown={alPulsar}
+          className="app-mensaje-caja relative flex max-h-full w-[560px] max-w-[90vw] flex-col overflow-hidden rounded-2xl bg-base-100 text-left focus:outline-none"
+        >
+          <header className="app-cajon-barra bg-gradient-to-br from-secondary to-primary px-5 py-4">
+            <p className="text-11 font-semibold uppercase tracking-[0.14em] text-app-muted">
+              {antetitulo}
+            </p>
+            <h2 id={idTitulo} className="mt-0.5 text-xl font-semibold text-app-strong">
+              {tituloVisible}
+            </h2>
+          </header>
+          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4">
+            {mensajeVisible && (
+              <div
+                id={idMensaje}
+                className={`text-sm leading-normal ${fallo ? clases.color : "text-app-muted"}`}
+              >
+                {mensajeVisible}
+              </div>
+            )}
+            {!fallo && children}
+            {bloqueDetalle}
+          </div>
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-5 py-3">
+            {notaPie && !fallo && (
+              <p className="mr-auto min-w-0 flex-1 text-xs text-app-muted">{notaPie}</p>
+            )}
+            {secundario}
+            {principal}
+          </footer>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[10003] flex items-center justify-center p-4">
@@ -325,27 +431,7 @@ const MensajeModal: FC<MensajeModalProps> = ({
 
         {!fallo && children && <div className="w-full text-left">{children}</div>}
 
-        {detalleVisible && (
-          <div className="flex w-full flex-col items-center gap-2">
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              aria-expanded={verDetalle}
-              aria-controls={idDetalle}
-              onClick={() => setVerDetalle((previo) => !previo)}
-            >
-              {verDetalle ? "Ocultar detalle" : "Ver detalle"}
-            </Boton>
-            {verDetalle && (
-              <pre
-                id={idDetalle}
-                className="w-full whitespace-pre-wrap break-words rounded-lg bg-base-200 p-3 text-left font-mono text-xs text-app-label"
-              >
-                {detalleVisible}
-              </pre>
-            )}
-          </div>
-        )}
+        {bloqueDetalle}
 
         {/* Un pie propio reemplaza la fila de botones; si no, en fila con el seguro a la izquierda. */}
         {conPiePropio ? (

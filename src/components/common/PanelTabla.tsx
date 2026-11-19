@@ -57,7 +57,7 @@ const PanelTabla: FC<PanelTablaProps> = ({
 }) => (
   <section
     aria-label={etiqueta}
-    className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+    className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg"
   >
     <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
       {cabecera ?? (

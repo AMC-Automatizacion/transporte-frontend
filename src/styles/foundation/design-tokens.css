@@ -73,14 +73,20 @@
   --app-shell-soft-fill: rgba(114, 185, 231, 0.12);
   --app-shell-sidebar-start: #20347d;
   --app-shell-sidebar-hover-fill: rgba(114, 185, 231, 0.14);
-  --app-shell-sidebar-active-start: #5cbbed;
+  /* Item activo del menú lateral: el color se ajusta SOLO aquí (2026-11-16, se revierte el blanco
+     al 15 % con barra de 3 px del 2026-11-14). El texto va en blanco y cada fila conserva su peso.
+     CONTRASTE: blanco sobre #5cbbed da ~2,2:1, por debajo de WCAG AA (4,5:1 texto normal, 3:1
+     texto grande). Se mantiene por ser el diseño aprobado; revisarlo si se exige AA. */
+  --menu-activo: #5cbbed;
+  --menu-activo-subitem: rgba(92, 187, 237, 0.28);
+  --app-shell-sidebar-active-start: var(--menu-activo);
   --app-shell-sidebar-active-accent: #72b9e7;
   --app-shell-sidebar-row-radius: 0.28rem;
   --app-shell-sidebar-active-radius: 0.14rem;
   --app-shell-sidebar-active-accent-width: 0.12rem;
   --app-shell-sidebar-border-subtle: rgba(255, 255, 255, 0.12);
   --app-shell-sidebar-group-selected-fill: rgba(92, 187, 237, 0.26);
-  --app-shell-sidebar-subitem-active-fill: rgba(92, 187, 237, 0.28);
+  --app-shell-sidebar-subitem-active-fill: var(--menu-activo-subitem);
   --app-shell-sidebar-icon-color: rgba(248, 251, 255, 0.84);
   --app-shell-sidebar-icon-color-strong: rgba(248, 251, 255, 0.96);
   --app-shell-sidebar-sublist-line: rgba(114, 185, 231, 0.42);
@@ -150,14 +156,17 @@
   --app-shell-soft-fill: rgba(114, 185, 231, 0.11);
   --app-shell-sidebar-start: var(--app-shell-dark-panel-surface);
   --app-shell-sidebar-hover-fill: rgba(114, 185, 231, 0.1);
-  --app-shell-sidebar-active-start: rgba(92, 187, 237, 0.3);
+  /* Item activo en tema oscuro: celeste translúcido, no el sólido del claro (2026-11-16). */
+  --menu-activo-oscuro: rgba(92, 187, 237, 0.3);
+  --menu-activo-subitem-oscuro: rgba(92, 187, 237, 0.2);
+  --app-shell-sidebar-active-start: var(--menu-activo-oscuro);
   --app-shell-sidebar-active-accent: #72b9e7;
   --app-shell-sidebar-row-radius: 0.28rem;
   --app-shell-sidebar-active-radius: 0.12rem;
   --app-shell-sidebar-active-accent-width: 0.08rem;
   --app-shell-sidebar-border-subtle: var(--app-shell-dark-panel-border);
   --app-shell-sidebar-group-selected-fill: rgba(92, 187, 237, 0.14);
-  --app-shell-sidebar-subitem-active-fill: rgba(92, 187, 237, 0.2);
+  --app-shell-sidebar-subitem-active-fill: var(--menu-activo-subitem-oscuro);
   --app-shell-sidebar-icon-color: rgba(232, 239, 255, 0.84);
   --app-shell-sidebar-icon-color-strong: rgba(244, 248, 255, 0.98);
   --app-shell-sidebar-sublist-line: rgba(114, 185, 231, 0.22);
@@ -317,14 +326,22 @@
 */
 :root,
 [data-theme="light"] {
-  --app-msg-advertencia-bg: #fff1e6;
-  --app-msg-advertencia-fg: #e8702a;
-  --app-msg-error-bg: #fdecec;
-  --app-msg-error-fg: #b42318;
-  --app-msg-exito-bg: #ecf8f1;
-  --app-msg-exito-fg: #0f7b4a;
-  --app-msg-info-bg: #eef3ff;
-  --app-msg-info-fg: #2458d6;
+  /* Paleta tenue del sistema de diseño (2026-11-14): fondo y texto de cada familia. */
+  --app-msg-advertencia-bg: #fff4ea;
+  --app-msg-advertencia-fg: #8c3f06;
+  --app-msg-advertencia-borde: #f6b98a;
+  --app-msg-error-bg: #fbe9e6;
+  --app-msg-error-fg: #a51a02;
+  --app-msg-error-borde: #e8a99c;
+  --app-msg-exito-bg: #e9f8f5;
+  --app-msg-exito-fg: #143a34;
+  --app-msg-exito-borde: #6ed0bd;
+  --app-msg-info-bg: #eaf4fc;
+  --app-msg-info-fg: #11507e;
+  --app-msg-info-borde: #7fb6e0;
+  --app-msg-neutro-bg: #f1f3f6;
+  --app-msg-neutro-fg: #26365f;
+  --app-msg-neutro-borde: #c9d0de;
 }
 
 [data-theme="dark"] {
@@ -336,6 +353,13 @@
   --app-msg-exito-fg: #86efac;
   --app-msg-info-bg: color-mix(in srgb, #2458d6 30%, var(--color-base-100));
   --app-msg-info-fg: #a5b8ff;
+  --app-msg-advertencia-borde: #b5652a;
+  --app-msg-error-borde: #b0473a;
+  --app-msg-exito-borde: #3f8f80;
+  --app-msg-info-borde: #4f7fb0;
+  --app-msg-neutro-bg: color-mix(in srgb, #c9d0de 12%, var(--color-base-100));
+  --app-msg-neutro-fg: #d6deef;
+  --app-msg-neutro-borde: #5b6b94;
 }
 
 :root,
@@ -455,15 +479,19 @@
   --app-insignia-exito-bg: #e9f8f5;
   --app-insignia-exito-borde: #6ed0bd;
   --app-insignia-exito-fg: #143a34;
-  --app-insignia-aviso-bg: #fef1e7;
-  --app-insignia-aviso-borde: #f48a42;
+  /* Paleta tenue del sistema de diseño (2026-11-14). */
+  --app-insignia-aviso-bg: #fff4ea;
+  --app-insignia-aviso-borde: #f6b98a;
   --app-insignia-aviso-fg: #8c3f06;
   --app-insignia-error-bg: #fbe9e6;
   --app-insignia-error-borde: #e8a99c;
-  --app-insignia-error-fg: #cb1f03;
-  --app-insignia-info-bg: #eef0ff;
-  --app-insignia-info-borde: #8fa1ff;
-  --app-insignia-info-fg: #1f2b63;
+  --app-insignia-error-fg: #a51a02;
+  --app-insignia-info-bg: #eaf4fc;
+  --app-insignia-info-borde: #7fb6e0;
+  --app-insignia-info-fg: #11507e;
+  --app-insignia-neutro-bg: #f1f3f6;
+  --app-insignia-neutro-borde: #c9d0de;
+  --app-insignia-neutro-fg: #26365f;
 }
 
 [data-theme="dark"] {
@@ -479,4 +507,7 @@
   --app-insignia-info-bg: color-mix(in srgb, #8fa1ff 16%, var(--color-base-100));
   --app-insignia-info-borde: #8fa1ff;
   --app-insignia-info-fg: #c3ccff;
+  --app-insignia-neutro-bg: color-mix(in srgb, #c9d0de 12%, var(--color-base-100));
+  --app-insignia-neutro-borde: #5b6b94;
+  --app-insignia-neutro-fg: #d6deef;
 }

@@ -73,7 +73,7 @@ const TarjetaToast: FC<{ entrada: EntradaToast }> = ({ entrada }) => {
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-sm font-semibold text-app-strong">{entrada.titulo}</p>
-        {entrada.texto && <p className="text-[0.8125rem] text-app-muted">{entrada.texto}</p>}
+        {entrada.texto && <p className="text-13 text-app-muted">{entrada.texto}</p>}
         {(entrada.accion || entrada.ver) && (
           <div className="mt-1 flex gap-3">
             {entrada.ver && (
