@@ -35,7 +35,7 @@
  * PLANTILLA VISUAL (2026-10-24). El encabezado es `EncabezadoPagina`: el antetítulo es el módulo y
  * el perfil de la sesión va como chip (decía «Dirección» fijo); los chips —código · fecha en
  * palabras · semana · estado, y después operativos, alertas y flota— suben al encabezado, con la
- * «Fecha del cuadro» a la derecha. La tabla va en `PanelTabla`: «Exportar PDF» y «Cerrar /
+ * «Fecha del cuadro» a la derecha. La tabla va en `PanelTabla`: «Exportar PDF», «Exportar Excel» y «Cerrar /
  * Reabrir cuadro» siguen en la cabecera azul (las variantes de barra las pone el panel), el filtro
  * de formulario baja a la barra blanca y la leyenda, a la nota del pie.
  */
@@ -49,14 +49,21 @@ import FiltroFormulario, {
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
+import Insignia from "../components/common/Insignia.tsx";
 import MensajeModal from "../components/common/MensajeModal.tsx";
+import ModalAprobarCuadro from "../components/matriz/ModalAprobarCuadro.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
 import TablaMatriz from "../components/matriz/TablaMatriz.tsx";
-import { colorEstado, rolUser } from "../config/env.ts";
+import StatusBadge from "../components/common/StatusBadge.tsx";
+import { rolUser } from "../config/env.ts";
 import { usePermiso, useTieneRol } from "../hooks/usePermiso.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { ROLES_REQUERIDOS } from "../config/routes.tsx";
-import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
+import {
+  nombreEstadoCuadro,
+  type CuadroAprobadoFirmado,
+  type FirmaDelCuadro,
+} from "../interfaces/CuadroDiario.ts";
 import type { Matriz } from "../interfaces/Documento.ts";
 import { CuadroDiarioService } from "../services/cuadroDiario.service.ts";
 import { DocumentoService } from "../services/documento.service.ts";
@@ -84,9 +91,11 @@ const MatrizConsolidadaPage = () => {
   const [sinJornada, setSinJornada] = useState(false);
 
   const [formulario, setFormulario] = useState(TODOS_LOS_FORMULARIOS);
-  const [exportando, setExportando] = useState(false);
-  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
-  const [cerrando, setCerrando] = useState(false);
+  // Qué formato se está descargando: el botón de ese formato muestra «Exportando…».
+  const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
+  // «Aprobar cuadro» (2026-11-14; reemplaza a «Cerrar cuadro»): el modal y la firma vigente.
+  const [aprobando, setAprobando] = useState(false);
+  const [firma, setFirma] = useState<FirmaDelCuadro | null>(null);
   const [confirmandoReapertura, setConfirmandoReapertura] = useState(false);
   const [reabriendo, setReabriendo] = useState(false);
   const puedeReabrir = usePermiso("cuadro:cerrar-reabrir");
@@ -108,6 +117,12 @@ const MatrizConsolidadaPage = () => {
     try {
       setMatriz(await DocumentoService.consultarMatriz(fecha));
       setAviso(null);
+      // La firma vigente del cuadro (2026-11-14). Si no se puede leer, se trata como sin firma.
+      setFirma(
+        await CuadroDiarioService.resumenAprobacion(fecha)
+          .then((resumen) => resumen.firma)
+          .catch(() => null),
+      );
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
       setMatriz(null);
@@ -136,29 +151,34 @@ const MatrizConsolidadaPage = () => {
     );
   }, [matriz, formulario]);
 
-  const exportar = useCallback(async () => {
-    setExportando(true);
+  const exportar = useCallback(async (formato: "pdf" | "xlsx") => {
+    setExportando(formato);
 
     try {
-      const documento = await DocumentoService.exportarMatriz(fecha);
-      descargarArchivo(documento, `matriz-consolidada-${fecha}.pdf`);
+      // El Excel respeta el filtro de formulario (2026-11-12) y se llama como el servidor lo
+      // nombra: «Matriz_Consolidada_<orden de trabajo>.xlsx». El PDF sigue completo.
+      const documento = await DocumentoService.exportarMatriz(fecha, formato, formulario);
+      descargarArchivo(
+        documento,
+        formato === "xlsx" && matriz
+          ? `Matriz_Consolidada_${matriz.cabecera.ordenTrabajo}.xlsx`
+          : `matriz-consolidada-${fecha}.${formato}`,
+      );
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudo exportar la matriz" });
     } finally {
-      setExportando(false);
+      setExportando(null);
     }
-  }, [fecha]);
+  }, [fecha, formulario, matriz]);
 
-  const cerrar = useCallback(async () => {
-    setCerrando(true);
-
-    try {
-      const cuadro = await CuadroDiarioService.cerrar(fecha);
-      setConfirmandoCierre(false);
-      // Un HITO (M7): modal de éxito, con el paso siguiente a mano si se puede dar.
+  /** Aprobado y firmado: un HITO (M7), con el paso siguiente a mano si se puede dar. */
+  const alAprobar = useCallback(
+    async ({ cuadro, firma: firmaNueva }: CuadroAprobadoFirmado) => {
+      setAprobando(false);
+      setFirma(firmaNueva);
       void mensaje.exito({
-        titulo: `Cuadro ${cuadro.ordenTrabajo} cerrado`,
-        mensaje: "Ya se pueden emitir las órdenes de servicio.",
+        titulo: `Cuadro ${cuadro.ordenTrabajo} aprobado y firmado`,
+        mensaje: "El PDF firmado queda guardado y ya se pueden emitir las órdenes de servicio.",
         ...(puedeVerOrdenes
           ? {
               textoSecundario: "Cerrar",
@@ -168,12 +188,9 @@ const MatrizConsolidadaPage = () => {
           : { textoPrincipal: "Aceptar" }),
       });
       await cargar();
-      // Si falla, lanza: el 409 nombra el operativo nocturno que sigue sin conductor y se muestra
-      // tal cual en el mismo modal, porque es lo que hay que resolver antes de volver a intentarlo.
-    } finally {
-      setCerrando(false);
-    }
-  }, [fecha, cargar, puedeVerOrdenes, navegar]);
+    },
+    [fecha, cargar, puedeVerOrdenes, navegar],
+  );
 
   const reabrir = useCallback(async () => {
     setReabriendo(true);
@@ -182,7 +199,7 @@ const MatrizConsolidadaPage = () => {
       const cuadro = await CuadroDiarioService.reabrir(fecha);
       setConfirmandoReapertura(false);
       toast.exito(
-        `Cuadro ${cuadro.ordenTrabajo} reabierto. Vuelve a estar aprobado; ciérrelo de nuevo cuando termine los cambios.`,
+        `Cuadro ${cuadro.ordenTrabajo} reabierto: la firma quedó anulada. Vuelva a aprobarlo y firmarlo cuando termine los cambios.`,
       );
       await cargar();
       // Si falla, lanza: el error queda en el modal de la confirmación.
@@ -192,8 +209,13 @@ const MatrizConsolidadaPage = () => {
   }, [fecha, cargar]);
 
   const cabecera = matriz?.cabecera;
-  const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
   const cerrado = cabecera?.estado === "CERRADO";
+  // Un cuadro cerrado antes del 2026-11-14 no tiene firma: se dice, no se hace pasar por firmado.
+  const estado = !cabecera
+    ? null
+    : cerrado && !firma
+      ? "Cerrado (sin firma)"
+      : nombreEstadoCuadro[cabecera.estado];
   const sinOperativos = (cabecera?.totalOperativos ?? 0) === 0;
 
   return (
@@ -203,7 +225,7 @@ const MatrizConsolidadaPage = () => {
       <EncabezadoPagina
         modulo="Cuadro de Colores"
         titulo="Matriz Consolidada del Día"
-        subtitulo="El compilado de los nueve formularios. Ningún otro perfil lo ve completo."
+        subtitulo="El compilado de los nueve formularios. Solo Dirección ve el compilado completo."
         perfil={rolDePantalla(ROLES_DE_LA_MATRIZ)}
         chips={
           cabecera && (
@@ -217,10 +239,16 @@ const MatrizConsolidadaPage = () => {
               <span className="badge badge-ghost badge-sm">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
               </span>
-              {/* El estado lleva color **y** palabra (regla 6). */}
-              <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
-                {estado}
-              </span>
+              {/* El estado lleva color **y** palabra (regla 6). Firmado: con la fecha de la firma. */}
+              {firma ? (
+                <span data-cuadro-firmado>
+                  <Insignia variante="exito">
+                    ✓ Aprobado y firmado · {fechaHoraDeFirma(firma.firmadoEn)}
+                  </Insignia>
+                </span>
+              ) : (
+                <StatusBadge estado={estado ?? ""} />
+              )}
               <span className="badge badge-ghost badge-sm">
                 {cabecera.totalOperativos} operativos
               </span>
@@ -229,7 +257,7 @@ const MatrizConsolidadaPage = () => {
                   cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
                 }`}
               >
-                {cabecera.totalAlertas} alertas
+                {cabecera.totalAlertas} con alerta logística
               </span>
               {cabecera.flota && (
                 <span
@@ -304,17 +332,41 @@ const MatrizConsolidadaPage = () => {
         titulo="Matriz consolidada"
         acciones={
           <>
+            {/* Firmado, el PDF es el guardado (el servidor no lo regenera); antes, la vista previa. */}
+            <Boton
+              variante={firma ? "primario" : "secundario"}
+              tamano="md"
+              onClick={() => void exportar("pdf")}
+              cargando={exportando === "pdf"}
+              deshabilitado={!matriz || exportando !== null}
+              motivoDeshabilitado={
+                !firma && sinOperativos ? "No hay operativos que exportar en esta jornada." : null
+              }
+              title={
+                firma
+                  ? "El PDF aprobado y firmado por la Dirección, tal como se guardó."
+                  : "Vista previa con la marca «BORRADOR · SIN FIRMA»."
+              }
+            >
+              {exportando === "pdf"
+                ? "Exportando…"
+                : firma
+                  ? "Descargar PDF firmado"
+                  : "Exportar PDF"}
+            </Boton>
+
             <Boton
               variante="secundario"
               tamano="md"
-              onClick={() => void exportar()}
-              cargando={exportando}
-              deshabilitado={!matriz}
+              onClick={() => void exportar("xlsx")}
+              cargando={exportando === "xlsx"}
+              deshabilitado={!matriz || exportando !== null}
               motivoDeshabilitado={
                 sinOperativos ? "No hay operativos que exportar en esta jornada." : null
               }
+              title="Resumen, matriz y datos para filtrar; respeta el formulario filtrado."
             >
-              {exportando ? "Exportando…" : "Exportar PDF"}
+              {exportando === "xlsx" ? "Exportando…" : "Exportar Excel"}
             </Boton>
 
             {cerrado && puedeReabrir ? (
@@ -323,7 +375,7 @@ const MatrizConsolidadaPage = () => {
                 tamano="md"
                 onClick={() => setConfirmandoReapertura(true)}
                 cargando={reabriendo}
-                title="Devuelve el cuadro a Aprobado para corregirlo."
+                title="Devuelve el cuadro a «Listo para aprobar» y anula la firma."
               >
                 {reabriendo ? "Reabriendo…" : "Reabrir cuadro"}
               </Boton>
@@ -331,13 +383,14 @@ const MatrizConsolidadaPage = () => {
               <Boton
                 variante="primario"
                 tamano="md"
-                onClick={() => setConfirmandoCierre(true)}
-                cargando={cerrando}
-                deshabilitado={!matriz}
-                motivoDeshabilitado={cerrado ? "El cuadro ya fue cerrado." : null}
-                title="Cerrar habilita la emisión de órdenes de servicio."
+                onClick={() => setAprobando(true)}
+                deshabilitado={!matriz || !puedeReabrir}
+                motivoDeshabilitado={
+                  !puedeReabrir ? "Solo la Dirección aprueba el cuadro." : null
+                }
+                title="Aprueba el cuadro con su firma electrónica y habilita la emisión de órdenes de servicio."
               >
-                {cerrado ? "Cuadro cerrado" : "Cerrar cuadro"}
+                Aprobar cuadro
               </Boton>
             )}
           </>
@@ -366,19 +419,12 @@ const MatrizConsolidadaPage = () => {
         />
       </PanelTabla>
 
-      <MensajeModal
-        abierto={confirmandoCierre}
-        variante="advertencia"
-        titulo="¿Cerrar el cuadro del día?"
-        mensaje={
-          cabecera
-            ? `Se cerrará ${cabecera.ordenTrabajo} con ${cabecera.totalOperativos} operativos, ${cabecera.totalAlertas} alertas y ${cabecera.formulariosSinCarga} formularios sin carga. Al cerrarlo se habilita la emisión de órdenes de servicio.`
-            : ""
-        }
-        textoPrincipal="Sí, cerrar"
-        tituloError="No se pudo cerrar el cuadro"
-        onPrincipal={cerrar}
-        onSecundario={() => setConfirmandoCierre(false)}
+      <ModalAprobarCuadro
+        abierto={aprobando}
+        fecha={fecha}
+        ordenTrabajo={cabecera?.ordenTrabajo ?? fecha}
+        onCancelar={() => setAprobando(false)}
+        onAprobado={(resultado) => void alAprobar(resultado)}
       />
 
       <MensajeModal
@@ -387,7 +433,7 @@ const MatrizConsolidadaPage = () => {
         titulo="¿Reabrir el cuadro del día?"
         mensaje={
           cabecera
-            ? `${cabecera.ordenTrabajo} volverá al estado Aprobado. Se podrán registrar operativos adicionales; la carga de los departamentos y la asignación de transporte siguen sujetas a sus ventanas. Las órdenes de servicio ya emitidas no se anulan. Cuando termine, vuelva a cerrarlo desde esta pantalla.`
+            ? `${cabecera.ordenTrabajo} volverá a «Listo para aprobar» y su firma quedará anulada (se conserva en el historial). Se podrán registrar operativos adicionales; la carga de los departamentos y la asignación de transporte siguen sujetas a sus ventanas. Las órdenes de servicio ya emitidas no se anulan. Cuando termine, vuelva a aprobarlo y firmarlo desde esta pantalla.`
             : ""
         }
         textoPrincipal="Sí, reabrir"
@@ -397,6 +443,24 @@ const MatrizConsolidadaPage = () => {
       />
     </section>
   );
+};
+
+/** «14/11/2026 08:05», en la hora de Quito: la fecha de la firma del cuadro. */
+const fechaHoraDeFirma = (instante: string): string => {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("es-EC", {
+      timeZone: "America/Guayaquil",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })
+      .formatToParts(new Date(instante))
+      .map((parte) => [parte.type, parte.value]),
+  );
+  return `${partes.day}/${partes.month}/${partes.year} ${partes.hour}:${partes.minute}`;
 };
 
 export default MatrizConsolidadaPage;

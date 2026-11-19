@@ -49,9 +49,18 @@ const consultarMatriz = async (fecha: string): Promise<Matriz> => {
   return data;
 };
 
-/** `GET /matriz/:fecha/exportar`. El documento formal, para archivar y firmar. */
-const exportarMatriz = async (fecha: string): Promise<Blob> => {
+/**
+ * `GET /matriz/:fecha/exportar`. En `pdf`, el documento formal para archivar y firmar; en `xlsx`
+ * (2026-11-12), el libro Resumen · Matriz · Datos. `formulario` (código) limita el Excel al filtro
+ * de la pantalla; vacío, van todos. El PDF no se filtra.
+ */
+const exportarMatriz = async (
+  fecha: string,
+  formato: "pdf" | "xlsx" = "pdf",
+  formulario = "",
+): Promise<Blob> => {
   const { data } = await httpClient.get<Blob>(`/matriz/${fecha}/exportar`, {
+    params: formato === "xlsx" && formulario ? { formato, formulario } : { formato },
     responseType: "blob",
   });
   return data;

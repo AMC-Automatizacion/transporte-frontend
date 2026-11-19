@@ -45,10 +45,70 @@ export interface AbrirCuadro {
   fecha: string;
 }
 
-/** Etiqueta legible del estado, para el distintivo de la cabecera. */
+/**
+ * Etiqueta legible del estado, para el distintivo de la cabecera.
+ *
+ * DOS «APROBADO» DISTINTOS (2026-11-14). El del DEPARTAMENTO lo da su Aprobador (franjas y barra de
+ * la Jornada); el del CUADRO lo da la Dirección al firmarlo. Por eso el estado `APROBADO` del
+ * cuadro —ventanas vencidas, todavía sin firmar— se lee «Listo para aprobar», y `CERRADO`, que
+ * es el cuadro aprobado y firmado, «Aprobado y firmado».
+ */
 export const nombreEstadoCuadro: Record<EstadoCuadro, string> = {
   BORRADOR: "Borrador",
   EN_TRANSPORTE: "En transporte",
-  APROBADO: "Aprobado",
-  CERRADO: "Cerrado",
+  APROBADO: "Listo para aprobar",
+  CERRADO: "Aprobado y firmado",
 };
+
+/** La firma vigente del cuadro (2026-11-14). */
+export interface FirmaDelCuadro {
+  firmadoEn: string;
+  titular: string;
+  sha256: string;
+}
+
+/** El estado de un departamento en el resumen de «Aprobar cuadro». */
+export type EstadoDepartamentoResumen =
+  | "BORRADOR"
+  | "EN_REVISION"
+  | "DEVUELTO"
+  | "APROBADO"
+  | "SIN_INFORMACION"
+  | "SIN_APROBADOR";
+
+/** Respuesta de `GET /cuadros/:fecha/aprobacion`. */
+export interface ResumenAprobacionCuadro {
+  estadoCuadro: EstadoCuadro;
+  /** Se puede aprobar ahora: las ventanas vencieron y no está firmado. */
+  listo: boolean;
+  departamentos: {
+    departamento: string;
+    nombre: string;
+    estado: EstadoDepartamentoResumen;
+    texto: string;
+    operativos: number;
+  }[];
+  /** Departamentos sujetos a aprobación que no están aprobados: exigen el motivo. */
+  pendientes: number;
+  formulariosSinInformacion: number;
+  operativosConAlerta: number;
+  firma: FirmaDelCuadro | null;
+  /**
+   * Operativos compartidos con aprobación parcial (2026-11-19): la Dirección lo ve como advertencia.
+   * Opcional: un servidor anterior no lo manda.
+   */
+  operativosParciales?: {
+    identificador: string;
+    aprobados: number;
+    total: number;
+    texto: string;
+    /** Nombres de los departamentos que faltan. */
+    faltan: string[];
+  }[];
+}
+
+/** Respuesta de `POST /cuadros/:fecha/aprobar-firmar`. */
+export interface CuadroAprobadoFirmado {
+  cuadro: CuadroDiario;
+  firma: FirmaDelCuadro;
+}

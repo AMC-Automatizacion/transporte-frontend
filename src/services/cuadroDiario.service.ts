@@ -18,7 +18,12 @@
  */
 
 import httpClient from "../api/httpClient";
-import type { AbrirCuadro, CuadroDiario } from "../interfaces/CuadroDiario";
+import type {
+  AbrirCuadro,
+  CuadroAprobadoFirmado,
+  CuadroDiario,
+  ResumenAprobacionCuadro,
+} from "../interfaces/CuadroDiario";
 
 /** `GET /cuadros/:fecha`. El estado llega ya sincronizado con las ventanas. */
 const obtenerPorFecha = async (fecha: string): Promise<CuadroDiario> => {
@@ -32,10 +37,32 @@ const abrir = async (cuadro: AbrirCuadro): Promise<CuadroDiario> => {
   return data;
 };
 
-/** `POST /cuadros/:fecha/cerrar`. Solo la Dirección. */
-const cerrar = async (fecha: string): Promise<CuadroDiario> => {
-  const { data } = await httpClient.post<CuadroDiario>(
-    `/cuadros/${fecha}/cerrar`,
+/**
+ * `GET /cuadros/:fecha/aprobacion` (2026-11-14). El resumen del modal «Aprobar cuadro» y la firma
+ * vigente. Solo la Dirección.
+ */
+const resumenAprobacion = async (fecha: string): Promise<ResumenAprobacionCuadro> => {
+  const { data } = await httpClient.get<ResumenAprobacionCuadro>(
+    `/cuadros/${fecha}/aprobacion`,
+  );
+  return data;
+};
+
+/**
+ * `POST /cuadros/:fecha/aprobar-firmar` (2026-11-14; reemplaza a `cerrar`). Firma la matriz con la
+ * firma electrónica de la Dirección y cierra el cuadro. La clave viaja como `contrasena` y no se
+ * guarda en ningún sitio; `motivo`, obligatorio si hay departamentos sin aprobar. La firma puede
+ * tardar: se espera hasta 60 s.
+ */
+const aprobarFirmar = async (
+  fecha: string,
+  contrasena: string,
+  motivo: string | null = null,
+): Promise<CuadroAprobadoFirmado> => {
+  const { data } = await httpClient.post<CuadroAprobadoFirmado>(
+    `/cuadros/${fecha}/aprobar-firmar`,
+    { contrasena, ...(motivo ? { motivo } : {}) },
+    { timeout: 60_000 },
   );
   return data;
 };
@@ -51,6 +78,7 @@ const reabrir = async (fecha: string): Promise<CuadroDiario> => {
 export const CuadroDiarioService = {
   obtenerPorFecha,
   abrir,
-  cerrar,
+  resumenAprobacion,
+  aprobarFirmar,
   reabrir,
 };
