@@ -129,9 +129,11 @@ import {
 } from "../../utils/valoresOperativo.util.ts";
 import {
   DESCRIPCION_MACROOPERATIVO,
+  NOTA_EXCLUSIVO_POR_TIPO,
   ROTULO_MACROOPERATIVO,
   pideVehiculo,
   admiteMacrooperativo,
+  esExclusivoPorTipo,
 } from "../../utils/tipoTransporte.util.ts";
 import SelectorPersonal, {
   type PersonaAgregada,
@@ -143,6 +145,8 @@ import {
 } from "../../utils/personalPorArea.util.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
+import SelectorTipoOperativo from "./SelectorTipoOperativo.tsx";
+import { esTipoElegible } from "../../utils/tipoOperativo.util.ts";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
 
@@ -585,6 +589,11 @@ type FormOperativoProps = {
    * previa de los identificadores de cada zona. `null` mientras no llega o al editar.
    */
   vistaPrevia?: ProximoIdentificador | null;
+  /**
+   * Id Operativo con tipo elegible (2026-11-18): cambia tras cada registro para volver a pedir la
+   * vista previa del Id con el contador nuevo.
+   */
+  refrescoIdentificador?: number;
 };
 
 const FormOperativo: FC<FormOperativoProps> = ({
@@ -638,6 +647,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
   fechaJornada = null,
   operativoId = null,
   vistaPrevia = null,
+  refrescoIdentificador = 0,
 }) => {
   /*
     REGISTRO POR ZONAS (2026-10-28): lo decide el dato `cantidadPorZona` del formulario (hoy el 8).
@@ -1044,6 +1054,24 @@ const FormOperativo: FC<FormOperativoProps> = ({
             abierta={enPagina}
             separada
           >
+            {/*
+              TIPO DE OPERATIVO (2026-11-18): solo en un formulario de tipo elegible (OC/IC en el 7),
+              junto a las instituciones que deciden el valor por defecto. Lo decide la configuración
+              del formulario, no su número. No en el adicional ni en el registro por zonas.
+            */}
+            {esTipoElegible(catalogos?.idOperativo) &&
+              !porZonas &&
+              (modo === "alta" || modo === "edicion") && (
+                <SelectorTipoOperativo
+                  configuracion={catalogos.idOperativo}
+                  instituciones={catalogos.instituciones}
+                  modo={modo}
+                  formularioCodigo={formularioCodigo}
+                  fechaJornada={fechaJornada}
+                  refresco={refrescoIdentificador}
+                  deshabilitado={deshabilitadoGenerales}
+                />
+              )}
             <div className="flex w-full min-w-0 flex-col gap-3" data-celda="instituciones">
               <SelectorTokens
                 id="instituciones"
@@ -1136,17 +1164,23 @@ const FormOperativo: FC<FormOperativoProps> = ({
                   void setFieldValue("tipoTransporte", tipo);
                   void setFieldValue("tipoTransporteManual", true);
                   // El macrooperativo solo existe en COMPLETO (2026-10-19): en otro tipo se limpia.
-                  if (!admiteMacrooperativo(tipo)) void setFieldValue("esMacrooperativo", false);
-                  // Propios medios no pide vehículo: con él se limpia la solicitud de compartir
-                  // unidad (2026-10-19), que solo vale con transporte DAF.
-                  if (!pideVehiculo(tipo)) {
+                  // Solo movilización (2026-11-18) lo es siempre: va marcado y no se ofrece.
+                  if (esExclusivoPorTipo(tipo)) void setFieldValue("esMacrooperativo", true);
+                  else if (!admiteMacrooperativo(tipo)) void setFieldValue("esMacrooperativo", false);
+                  // Propios medios no pide vehículo, y Solo movilización no se comparte: con ellos se
+                  // limpia la solicitud de compartir unidad (2026-10-19).
+                  if (!pideVehiculo(tipo) || esExclusivoPorTipo(tipo)) {
                     void setFieldValue("eleccionCompartir", undefined);
                     void setFieldValue("compartirConOperativoId", null);
                     void setFieldValue("compartirConIdentificador", null);
                   }
                 }}
                 junto={
-                  admiteMacrooperativo(values.tipoTransporte) ? (
+                  esExclusivoPorTipo(values.tipoTransporte) ? (
+                    <p className="text-xs text-app-muted" data-nota-exclusivo>
+                      {NOTA_EXCLUSIVO_POR_TIPO}
+                    </p>
+                  ) : admiteMacrooperativo(values.tipoTransporte) ? (
                     <label
                       className="label cursor-pointer gap-2 whitespace-normal"
                       title={DESCRIPCION_MACROOPERATIVO}

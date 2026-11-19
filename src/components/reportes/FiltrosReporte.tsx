@@ -105,7 +105,7 @@ const FiltrosReporte: FC<Props> = ({
           <input
             id={`${id}-desde`}
             type="date"
-            className={`input input-bordered input-sm h-9 text-[13px]${motivo ? " input-error" : ""}`}
+            className={`input input-bordered input-sm h-9 text-13${motivo ? " input-error" : ""}`}
             value={filtros.desde}
             aria-invalid={motivo ? true : undefined}
             aria-describedby={motivo ? idError : undefined}
@@ -118,21 +118,21 @@ const FiltrosReporte: FC<Props> = ({
           <input
             id={`${id}-hasta`}
             type="date"
-            className={`input input-bordered input-sm h-9 text-[13px]${motivo ? " input-error" : ""}`}
+            className={`input input-bordered input-sm h-9 text-13${motivo ? " input-error" : ""}`}
             value={filtros.hasta}
             aria-invalid={motivo ? true : undefined}
             aria-describedby={motivo ? idError : undefined}
             onChange={(evento) => fecha("hasta", evento.target.value)}
           />
           <span
-            className={`text-[13px] font-semibold ${motivo ? "text-error" : "text-app-muted"}`}
+            className={`text-13 font-semibold ${motivo ? "text-error" : "text-app-muted"}`}
             data-dias-periodo
           >
             {textoDias(filtros.desde, filtros.hasta, maxDias)}
           </span>
         </div>
         {motivo && (
-          <p id={idError} className="text-[13px] text-error" role="alert">
+          <p id={idError} className="text-13 text-error" role="alert">
             {motivo}
           </p>
         )}
@@ -143,7 +143,7 @@ const FiltrosReporte: FC<Props> = ({
           <label className="flex flex-col gap-1">
             <span className={CLASE_ETIQUETA}>Departamento</span>
             <select
-              className="select select-bordered select-sm h-9 min-h-9 w-full text-[13px]"
+              className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
               value={filtros.departamento ?? ""}
               onChange={(evento) =>
                 onCambiar({
@@ -164,7 +164,7 @@ const FiltrosReporte: FC<Props> = ({
         <label className="flex flex-col gap-1">
           <span className={CLASE_ETIQUETA}>Zonal</span>
           <select
-            className="select select-bordered select-sm h-9 min-h-9 w-full text-[13px]"
+            className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
             value={filtros.zonaId ?? ""}
             onChange={(evento) => onCambiar({ ...filtros, zonaId: entero(evento.target.value) })}
           >
@@ -179,7 +179,7 @@ const FiltrosReporte: FC<Props> = ({
         <label className="flex flex-col gap-1">
           <span className={CLASE_ETIQUETA}>Formulario</span>
           <select
-            className="select select-bordered select-sm h-9 min-h-9 w-full text-[13px]"
+            className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
             value={filtros.formularioId ?? ""}
             onChange={(evento) =>
               onCambiar({
@@ -198,7 +198,7 @@ const FiltrosReporte: FC<Props> = ({
         </label>
       </div>
 
-      <p className="text-[13px] text-app-muted" data-resumen-filtros>
+      <p className="text-13 text-app-muted" data-resumen-filtros>
         Filtros activos:{" "}
         <strong className="text-app-strong">
           {resumenFiltros(tipo, filtros, alcance, zonales)}

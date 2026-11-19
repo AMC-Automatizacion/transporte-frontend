@@ -71,7 +71,7 @@ import {
   OPCION_ADICIONALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
-import { colorEstado } from "../config/env.ts";
+import StatusBadge from "../components/common/StatusBadge.tsx";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   Matriz,
@@ -924,9 +924,7 @@ const OrdenesServicioPage = () => {
               <span className="badge badge-ghost badge-sm">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
               </span>
-              <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
-                {estado}
-              </span>
+              <StatusBadge estado={estado ?? ""} />
             </>
           )
         }
@@ -1355,7 +1353,7 @@ const OrdenesServicioPage = () => {
         REENVIAR solo esa; al salir bien, desaparece de la lista.
       */}
       {fallidas.length > 0 && (
-        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
           <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
               Órdenes no generadas ({fallidas.length})

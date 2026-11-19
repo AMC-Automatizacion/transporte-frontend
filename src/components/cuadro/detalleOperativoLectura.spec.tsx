@@ -237,7 +237,7 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     const lugar = within(cajon).getByRole("region", { name: "Lugar y control" });
     expect(valor(lugar, "Zonal")).toBe("La Delicia");
     expect(valor(lugar, "Punto de encuentro")).toBe("—");
-    expect(valor(lugar, "Instituciones")).toBe("—");
+    expect(valor(lugar, "Institución")).toBe("—");
     expect(valor(lugar, "Tipo de control")).toBe("CONTROL DE VENTAS");
 
     const transporte = within(cajon).getByRole("region", { name: "Transporte" });
@@ -330,23 +330,23 @@ describe("DetalleOperativoLectura · conductor sin vehículo de la DAF (2026-10-
     expect(within(cajon).queryByText(AVISO)).toBeNull();
   });
 
-  it("con «Propios medios», Conductor y Placa dicen «—» y no hay aviso", () => {
+  it("con «Propios medios», Conductor dice «Propios medios» y Placa «No se activa», sin aviso", () => {
     const { cajon } = pintar({ tipoTransporte: "PROPIOS_MEDIOS" });
 
     expect(within(cajon).queryByText(AVISO)).toBeNull();
     const transporte = within(cajon).getByRole("region", { name: "Transporte" });
     expect(valor(transporte, "Requerido")).toBe("Propios medios");
-    expect(valor(transporte, "Conductor")).toBe("—");
-    expect(valor(transporte, "Placa")).toBe("—");
+    expect(valor(transporte, "Conductor")).toBe("Propios medios");
+    expect(valor(transporte, "Placa")).toBe("No se activa");
   });
 
-  it("con «Vehículo de otra institución», también «—» y sin aviso", () => {
+  it("con «Vehículo de otra institución», «Otra institución» y «No se activa», sin aviso", () => {
     const { cajon } = pintar({ tipoTransporte: "OTRA_INSTITUCION" });
 
     expect(within(cajon).queryByText(AVISO)).toBeNull();
     const transporte = within(cajon).getByRole("region", { name: "Transporte" });
-    expect(valor(transporte, "Conductor")).toBe("—");
-    expect(valor(transporte, "Placa")).toBe("—");
+    expect(valor(transporte, "Conductor")).toBe("Otra institución");
+    expect(valor(transporte, "Placa")).toBe("No se activa");
   });
 
   it("un formulario que no habilita vehículo (RN-41), también «—»", () => {

@@ -41,7 +41,7 @@
  * y «Guardar cambios» envía el lote. Desde el 2026-10-29 también en la patrulla (5/6), que antes
  * guardaba cada código en su clic: el borrador lo arma `useBorradorAporte` (`CajonAportePersonal`).
  *
- * ES EL MODELO DEL CAJÓN ESTÁNDAR (2026-10-15). `DrawerLateral` `ancho="lg"` pone la cabecera, el
+ * ES EL MODELO DEL CAJÓN ESTÁNDAR (2026-10-15). `DrawerLateral` `ancho="md"` (lg hasta el 2026-11-14) pone la cabecera, el
  * pie, el foco inicial y la confirmación «¿Descartar cambios?»; aquí solo se dice qué hay (`sucio`,
  * `estadoPie`, `formId`). El pie pasa de gris («N campos por completar») a rojo («Falta: …») tras
  * el primer intento, y a verde («Listo para guardar») completo. «personal» (el aporte) lleva
@@ -303,7 +303,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
   return (
     <DrawerLateral
       abierto
-      ancho="lg"
+      ancho="md"
       modo="form"
       titulo={titulo}
       subtitulo={

@@ -184,7 +184,8 @@ const boton = (fila: HTMLElement, accion: string, identificador: string) =>
   within(fila).queryByRole("button", { name: `${accion} ${identificador}` });
 
 describe("Mis operativos · acciones con icono (2026-10-19)", () => {
-  it("cuatro botones de 32 px, en orden fijo y sin «⋮»: Editar, Agregar adicional, Ver detalle, Eliminar", async () => {
+  // Orden de todas las tablas desde el sistema de diseño (2026-11-14): ver, editar, adicional, destructiva.
+  it("cuatro botones de 32 px, en orden fijo y sin «⋮»: Ver detalle, Editar, Agregar adicional, Eliminar", async () => {
     await pintar([operativo()]);
 
     const fila = filaDe("OCPMO-001");
@@ -196,10 +197,11 @@ describe("Mis operativos · acciones con icono (2026-10-19)", () => {
     expect(editar).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
     expect(adicional).toHaveClass("btn", "btn-sm", "btn-square", "btn-outline", "btn-primary");
     expect(ver).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
-    expect(eliminar).toHaveClass("btn", "btn-sm", "btn-square", "btn-outline", "btn-error");
+    expect(eliminar).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
+    expect(eliminar).not.toHaveClass("btn-error");
     // Solo icono: el nombre lo dan el tooltip y el aria-label, no un texto visible.
     expect(editar).toHaveTextContent("");
-    const orden = [editar, adicional, ver, eliminar] as HTMLElement[];
+    const orden = [ver, editar, adicional, eliminar] as HTMLElement[];
     for (let i = 1; i < orden.length; i += 1) {
       expect(
         orden[i - 1].compareDocumentPosition(orden[i]) & Node.DOCUMENT_POSITION_FOLLOWING,

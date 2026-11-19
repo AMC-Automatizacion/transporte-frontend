@@ -17,6 +17,8 @@ import { ATRIBUTO_FILA } from "./useDestelloDeFila.ts";
 
 export type NavegacionDeNotas = {
   destacadoId: number | null;
+  /** Los operativos recién editados (Jornada del Día, 2026-11-16): `app-fila-editada`. */
+  editados?: readonly number[];
   irA: (operativoId: number) => void;
   esVisible: (operativoId: number) => boolean;
 };
@@ -29,12 +31,15 @@ export const NavegacionNotas = createContext<NavegacionDeNotas>({
 
 /**
  * Los atributos de la fila de un operativo: su ancla (`data-operativo-id`) y la clase de destello
- * si es la pedida. Se ponen en la PRIMERA fila del operativo.
+ * si es la pedida (o `app-fila-editada` si se acaba de editar). Se ponen en la PRIMERA fila del
+ * operativo.
  */
 export const useAnclaDeFila = () => {
-  const { destacadoId } = useContext(NavegacionNotas);
+  const { destacadoId, editados } = useContext(NavegacionNotas);
   return (id: number) => ({
     ancla: { [ATRIBUTO_FILA]: id } as Record<string, number>,
-    destello: destacadoId === id ? "app-fila-destello " : "",
+    destello: `${destacadoId === id ? "app-fila-destello " : ""}${
+      editados?.includes(id) ? "app-fila-editada " : ""
+    }`,
   });
 };

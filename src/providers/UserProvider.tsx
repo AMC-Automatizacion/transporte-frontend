@@ -61,6 +61,7 @@ const construirUser = (perfil: PerfilSesion): User => ({
   rolCodes: perfil.rolCodes,
   // RBAC: si una sesión antigua no los trae, el arreglo vacío no abre nada (falla cerrado).
   permisos: perfil.permisos ?? [],
+  apruebaDepartamentos: perfil.apruebaDepartamentos ?? [],
   rolName: perfil.displayName,
   token: "",
   actividades: [],

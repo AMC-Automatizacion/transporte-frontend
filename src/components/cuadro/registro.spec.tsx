@@ -1652,7 +1652,7 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
     expect(screen.queryByText("2026-07-31")).not.toBeInTheDocument();
     expect(screen.getByText("Semana 31 de 2026")).toBeInTheDocument();
     // El estado lleva color y **también** texto.
-    expect(screen.getByText("Aprobado")).toBeInTheDocument();
+    expect(screen.getByText("Listo para aprobar")).toBeInTheDocument();
   });
 
   it("los chips van en el orden de todas las pantallas: código · fecha · semana · estado", () => {
@@ -1667,7 +1667,8 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
       "AMC-2026-JUL-31",
       "Viernes 31 de julio de 2026",
       "Semana 31 de 2026",
-      "Aprobado",
+      // StatusBadge (2026-11-14): el icono del estado delante de su palabra.
+      "⟳Listo para aprobar",
     ]);
   });
 
@@ -2305,6 +2306,27 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
     expect(
       screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
     ).not.toBeChecked();
+  });
+
+  it("«Solo movilización» es exclusivo por sí mismo: nota en lugar de la casilla (2026-11-18)", async () => {
+    render(<FormOperativo {...props("INSP", "COMPLETO")} />);
+
+    await elegir("Solo movilización");
+
+    expect(
+      screen.queryByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Vehículo exclusivo: no deja ni retira personal y no se comparte con otros operativos.",
+      ),
+    ).toBeInTheDocument();
+
+    // Al volver a Completo, la casilla reaparece y la decide quien registra.
+    await elegir("Completo");
+    expect(
+      screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).toBeInTheDocument();
   });
 
   /*

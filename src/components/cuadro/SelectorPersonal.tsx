@@ -1123,7 +1123,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   const repartoAparte = !repartoEnCajon && (
     <DrawerLateral
       abierto={verReparto}
-      ancho="lg"
+      ancho="md"
       modo="lectura"
       titulo="Reparto de carga"
       subtitulo={repartoSubtitulo ?? "Personal del formulario"}
@@ -1221,7 +1221,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * lo redacta el servidor (PV-37).
    */
   /**
-   * «Ocupado 08H00–16H30» (ámbar suave) o «Se cruza 18H00–22H00» (rojo), con el globito «Ese día ya
+   * «Ocupado 08H00–16H30» (neutro con un punto) o «Se cruza 18H00–22H00» (rojo), con el globito «Ese día ya
    * está en:» —una línea por operativo y, al final, si choca o no con el horario—. Enfocable, para
    * que el globito se abra con el teclado y al tocar en el móvil. El texto es la señal (regla 6).
    * El icono de información al final y el cursor de clic dicen que abre el globito (2026-10-31).
@@ -1239,10 +1239,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     return (
       <Tooltip texto={globito}>
         <span tabIndex={0} className="inline-flex cursor-pointer rounded-full">
+          {/* «Ocupado» es neutro con un punto (sistema de diseño, 2026-11-14): no es un problema,
+              solo un dato. «Se cruza» sí es un error. */}
           <Insignia
-            variante={ocupacion.estado === "CRUCE" ? "error" : "avisoSuave"}
+            variante={ocupacion.estado === "CRUCE" ? "error" : "neutro"}
             className="gap-1 whitespace-nowrap"
           >
+            {ocupacion.estado !== "CRUCE" && <span aria-hidden="true">•</span>}
             {texto}
             <Iconos nombre="informacion" />
           </Insignia>
@@ -1906,7 +1909,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               aria-label="Leyenda de ocupación"
               className="flex flex-wrap items-center gap-1 text-xs text-app-muted"
             >
-              <Insignia variante="avisoSuave">Ocupado</Insignia>
+              <Insignia variante="neutro" className="gap-1">
+                <span aria-hidden="true">•</span>
+                Ocupado
+              </Insignia>
               <span>= tiene otro operativo ese día ·</span>
               <Insignia variante="error">Se cruza</Insignia>
               <span>= choca con este horario</span>

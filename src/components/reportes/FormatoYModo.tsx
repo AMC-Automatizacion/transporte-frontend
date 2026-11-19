@@ -132,7 +132,7 @@ const FormatoYModo: FC<Props> = ({
                   <Insignia variante={VARIANTE_FORMATO[f.id]}>{f.sigla}</Insignia>
                   <span className="flex flex-col">
                     <span className="text-sm font-semibold">{f.nombre}</span>
-                    <span className="text-[13px] text-app-muted">{f.detalle}</span>
+                    <span className="text-13 text-app-muted">{f.detalle}</span>
                   </span>
                 </div>
               );
@@ -167,7 +167,7 @@ const FormatoYModo: FC<Props> = ({
               >
                 <span className="flex flex-col">
                   <span className="text-sm font-semibold">Descargar ahora</span>
-                  <span className="text-[13px] text-app-muted">
+                  <span className="text-13 text-app-muted">
                     Para reportes rápidos (hasta {descargaDirectaMaxDias} días)
                   </span>
                 </span>
@@ -182,14 +182,14 @@ const FormatoYModo: FC<Props> = ({
             >
               <span className="flex flex-col">
                 <span className="text-sm font-semibold">Generar en segundo plano</span>
-                <span className="text-[13px] text-app-muted">
+                <span className="text-13 text-app-muted">
                   Le avisamos en la campana cuando esté listo
                 </span>
               </span>
             </div>
           </div>
           {forzarFondo && !bloqueo && (
-            <p className="text-[13px] text-app-label" data-aviso-fondo>
+            <p className="text-13 text-app-label" data-aviso-fondo>
               Más de {descargaDirectaMaxDias} días: se generará en segundo plano.
             </p>
           )}
@@ -205,7 +205,7 @@ const FormatoYModo: FC<Props> = ({
           >
             {modoEfectivo === "ahora" ? `Descargar ${sigla}` : "Generar en segundo plano"}
           </Boton>
-          <span className="text-[13px] text-app-muted">{ayuda}</span>
+          <span className="text-13 text-app-muted">{ayuda}</span>
         </div>
       </div>
       {aviso}

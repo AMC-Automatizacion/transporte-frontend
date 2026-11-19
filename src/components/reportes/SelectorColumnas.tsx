@@ -34,9 +34,9 @@ type Props = {
 
 const CLASE_ETIQUETA = "text-xs font-semibold uppercase tracking-[0.08em] text-app-label";
 const CLASE_CHIP =
-  "flex min-h-9 w-full items-center gap-1.5 rounded-field border border-dashed border-base-300 bg-base-100 px-2.5 py-1.5 text-left text-[13px] text-app-strong transition-colors hover:border-solid hover:border-primary hover:text-primary focus-visible:border-solid focus-visible:border-primary focus-visible:text-primary";
+  "flex min-h-9 w-full items-center gap-1.5 rounded-field border border-dashed border-base-300 bg-base-100 px-2.5 py-1.5 text-left text-13 text-app-strong transition-colors hover:border-solid hover:border-primary hover:text-primary focus-visible:border-solid focus-visible:border-primary focus-visible:text-primary";
 const CLASE_FILA =
-  "flex min-h-9 items-center gap-1.5 rounded-field border border-base-200 bg-base-200/40 py-1 pr-1 pl-2.5 text-[13px]";
+  "flex min-h-9 items-center gap-1.5 rounded-field border border-base-200 bg-base-200/40 py-1 pr-1 pl-2.5 text-13";
 const CLASE_ICONO_GRIS = "text-app-muted hover:text-primary";
 
 const SelectorColumnas: FC<Props> = ({ catalogo, elegidas, onCambiar, onRestaurar }) => {
@@ -51,7 +51,7 @@ const SelectorColumnas: FC<Props> = ({ catalogo, elegidas, onCambiar, onRestaura
           Disponibles
         </h3>
         {disponibles.length === 0 ? (
-          <p className="rounded-field border border-dashed border-base-300 p-2.5 text-center text-[13px] text-app-muted">
+          <p className="rounded-field border border-dashed border-base-300 p-2.5 text-center text-13 text-app-muted">
             Todas las columnas están incluidas.
           </p>
         ) : (
@@ -127,7 +127,7 @@ const SelectorColumnas: FC<Props> = ({ catalogo, elegidas, onCambiar, onRestaura
           })}
         </ol>
         {elegidas.length === 0 && (
-          <p className="text-[13px] text-error" role="alert">
+          <p className="text-13 text-error" role="alert">
             Elija al menos una columna.
           </p>
         )}

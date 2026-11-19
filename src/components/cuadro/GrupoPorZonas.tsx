@@ -20,7 +20,8 @@
  *     punto, tipo e instituciones— abarca solo las filas de esa zona;
  *   · el identificador va por fila, con la marca de su zona (Z1, Z2…).
  * La zona principal va primero y cada zona abre con el borde de separación, que cruza el
- * identificador y las columnas de zona. Todo lo combinado va centrado en vertical.
+ * identificador y las columnas de zona. Desde el 2026-11-19 (entrega unificada) todo va arriba
+ * (`align-top`), como el resto de la fila, y la columna «Aprobación» lleva `CeldaAprobacion`.
  *
  * CON UNA SOLA ZONA (2026-11-06) también es UN operativo (`esOperativoAgrupado`): la zona es una
  * celda que abarca todos sus códigos con el rango «IG-001 a IG-005 · 5 controles», y sin la marca
@@ -32,13 +33,18 @@ import type { FC, ReactNode } from "react";
 
 import CeldaAlerta from "./CeldaAlerta.tsx";
 import NotasDeFila from "./NotasDeFila.tsx";
+import { ChipEditado, ObservacionesDeFila } from "../jornada/RevisionJornada.tsx";
+import { CeldaAprobacion } from "./AprobacionPorPersona.tsx";
 import Insignia from "../common/Insignia.tsx";
 import type { Alerta } from "../../interfaces/Alerta.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
-import type { EstadoTransporte, NotaOperativo } from "../../interfaces/Operativo.ts";
+import type { AprobacionCompartida, AprobacionOperativo } from "../../interfaces/Aprobacion.ts";
+import type {
+  EstadoTransporte,
+  EstadoTransporteVisible,
+  NotaOperativo,
+} from "../../interfaces/Operativo.ts";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
-import { colorEstado } from "../../config/env.ts";
-import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { horarioLegible } from "../../utils/texto.util.ts";
 import {
   bloquesDeFilas,
@@ -69,6 +75,10 @@ export interface FilaPorZonas {
   conductor: string | null;
   placa: string | null;
   estadoTransporte: EstadoTransporte;
+  estadoVisible?: EstadoTransporteVisible;
+  tipoTransporte?: string | null;
+  aprobacionOperativo?: AprobacionOperativo;
+  aprobacionCompartida?: AprobacionCompartida | null;
   alertas: Alerta[];
   notas?: NotaOperativo[];
   observaciones: string[];
@@ -125,12 +135,13 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                   </Insignia>
                 )}
                 {fila.identificador}
+                <ChipEditado operativoId={fila.id} />
               </td>
 
               {indice === 0 && (
                 <>
                   <td
-                    className={`px-3 py-1 align-middle whitespace-nowrap ${BORDE}`}
+                    className={`px-3 py-1 align-top whitespace-nowrap ${BORDE}`}
                     rowSpan={total}
                   >
                     {horarioLegible(cabeza.horario)}
@@ -142,7 +153,6 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     alertas={cabeza.alertas}
                     campo="personal"
                     rowSpan={total}
-                    alMedio
                     className={BORDE}
                   >
                     {nombre && (
@@ -158,7 +168,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     )}
                   </CeldaAlerta>
                   <td
-                    className={`px-3 py-1 align-middle whitespace-nowrap font-mono ${BORDE}`}
+                    className={`px-3 py-1 align-top whitespace-nowrap font-mono ${BORDE}`}
                     rowSpan={total}
                   >
                     {persona?.telefono ?? "Sin teléfono"}
@@ -175,7 +185,6 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     campo="conductor"
                     textoCorto="Sin asignar"
                     rowSpan={total}
-                    alMedio
                     className={BORDE}
                     pie={varias ? prioridadDelTransporte(bloques) : null}
                   >
@@ -186,21 +195,20 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     campo="placa"
                     textoCorto="Sin asignar"
                     rowSpan={total}
-                    alMedio
                     className={BORDE}
                   >
                     {cabeza.placa}
                   </CeldaAlerta>
-                  <td className={`px-3 py-1 align-middle ${BORDE}`} rowSpan={total}>
-                    <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(cabeza))}`}>
-                      {nombreEstadoDeFila(cabeza)}
-                    </span>
+                  <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
+                    <CeldaAprobacion fila={cabeza} />
                   </td>
-                  <td className={`px-2 py-1 align-middle ${BORDE}`} rowSpan={total}>
+                  <td className={`px-2 py-1 align-top ${BORDE}`} rowSpan={total}>
                     <NotasDeFila fila={cabeza} />
+                    {/* Las observaciones del Aprobador (2026-11-12); solo con su contexto (Jornada). */}
+                    <ObservacionesDeFila fila={cabeza} />
                   </td>
                   {acciones && (
-                    <td className={`px-3 py-1 align-middle ${BORDE}`} rowSpan={total}>
+                    <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
                       {acciones(cabeza, filas)}
                     </td>
                   )}
@@ -223,7 +231,7 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> 
   const abarca = bloque.filas.length > 1 ? bloque.filas.length : undefined;
   return (
     <>
-      <td className={`min-w-[11rem] px-3 py-1 align-middle ${BORDE}`} rowSpan={abarca}>
+      <td className={`min-w-[11rem] px-3 py-1 align-top ${BORDE}`} rowSpan={abarca}>
         <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
         <span className="block whitespace-nowrap text-xs text-app-muted">{bloque.rango}</span>
         {varias && bloque.esPrincipal && (
@@ -234,7 +242,6 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> 
         alertas={primera.alertas}
         campo="puntoEncuentro"
         rowSpan={abarca}
-        alMedio
         className={BORDE}
       >
         {bloque.punto || null}
@@ -243,12 +250,11 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> 
         alertas={primera.alertas}
         campo="tipoControl"
         rowSpan={abarca}
-        alMedio
         className={BORDE}
       >
         {bloque.tipo || null}
       </CeldaAlerta>
-      <td className={`px-3 py-1 align-middle ${BORDE}`} rowSpan={abarca}>
+      <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={abarca}>
         {bloque.instituciones}
       </td>
     </>

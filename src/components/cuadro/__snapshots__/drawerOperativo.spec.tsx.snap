@@ -2,7 +2,7 @@
 
 exports[`el cuerpo va por secciones y sin listas abiertas > rotula las cuatro secciones del adicional 1`] = `
 {
-  "ancho": "lg",
+  "ancho": "md",
   "botonesPie": [
     "Cancelar",
     "Registrar adicional (apagado)",
@@ -42,7 +42,7 @@ exports[`el cuerpo va por secciones y sin listas abiertas > rotula las cuatro se
 
 exports[`el modo «editar» del cajón único > es el mismo cajón: título, identificador con el chip del formulario y «Guardar cambios» 1`] = `
 {
-  "ancho": "lg",
+  "ancho": "md",
   "botonesPie": [
     "Cancelar",
     "Guardar cambios (apagado: Sin cambios)",

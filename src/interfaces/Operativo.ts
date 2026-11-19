@@ -28,6 +28,12 @@ import type { TramiteInspeccion } from "./TramiteInspeccion.ts";
 export type EstadoTransporte = "PENDIENTE" | "ASIGNADO" | "PROPIOS_MEDIOS";
 
 /**
+ * Lo que se lee en la columna Estado (2026-11-18): sin vehículo de la DAF no es «Pendiente».
+ * Lo decide `estadoTransporteVisible` (`utils/estadoTransporte.util.ts`), espejo del servidor.
+ */
+export type EstadoTransporteVisible = EstadoTransporte | "OTRA_INSTITUCION";
+
+/**
  * Cómo se moviliza el operativo (2026-10-06, rediseño de la DAF). Lo elige quien registra:
  * COMPLETO (el conductor lleva, espera y trae), SOLO_INICIO (solo dejar), SOLO_FIN (solo retirar),
  * INICIO_Y_FIN (dejar y retirar; entre medio el conductor queda libre), PROPIOS_MEDIOS u
@@ -39,7 +45,9 @@ export type TipoTransporte =
   | "SOLO_FIN"
   | "INICIO_Y_FIN"
   | "PROPIOS_MEDIOS"
-  | "OTRA_INSTITUCION";
+  | "OTRA_INSTITUCION"
+  /** 2026-11-18: conductor y vehículo de inicio a fin solo para movilizarse; siempre exclusivo. */
+  | "SOLO_MOVILIZACION";
 
 /** Datos del formulario que viajan con cada operativo, para pintar la fila. */
 export interface FormularioDelOperativo {
@@ -197,6 +205,11 @@ export interface Operativo {
   id: number;
   identificador: string;
   secuencial: number;
+  /**
+   * Tipo elegido al registrar en un formulario de tipo elegible (2026-11-18): OC/IC en el 7. `null`
+   * en los de prefijo fijo. Queda fijo: no se edita. Opcional: un servidor anterior no lo manda.
+   */
+  tipoCodigo?: string | null;
   /** Id único del registro (2026-10-27): siempre presente; lo comparten los operativos que nacen de él. */
   grupoRegistro: string;
   /**
@@ -333,12 +346,19 @@ export interface EditarPorZonas {
 export interface ProximoIdentificador {
   prefijo: string;
   siguiente: number;
+  /** El Id completo que se asignaría (2026-11-18), p. ej. «IC-001-27-AGO-2026». */
+  identificador?: string;
 }
 
 /** Cuerpo de `POST /operativos`. */
 export interface CrearOperativo {
   cuadroFecha: string;
   formularioCodigo: string;
+  /**
+   * Tipo de operativo (2026-11-18): obligatorio en un formulario de tipo elegible (OC/IC en el 7);
+   * no viaja en los de prefijo fijo. Decide el prefijo del Id, que queda fijo.
+   */
+  tipoCodigo?: string;
   /**
    * Horario del operativo. **Opcional desde RN-66 (2026-09-08):** el operativo ya no tiene
    * horario propio; el servidor lo deriva de las ventanas de las personas. P-01 ya no lo

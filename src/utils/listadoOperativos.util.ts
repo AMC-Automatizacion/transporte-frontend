@@ -27,7 +27,12 @@
  * Jornada, la Matriz y Órdenes.
  */
 
-import type { EstadoTransporte, Operativo } from "../interfaces/Operativo";
+import type {
+  EstadoTransporte,
+  EstadoTransporteVisible,
+  Operativo,
+} from "../interfaces/Operativo";
+import { estadoTransporteVisible } from "./estadoTransporte.util.ts";
 import { comoHorario } from "./horario.util";
 import { normalizar } from "./texto.util";
 import { notasDe, textoDeNotas } from "./notasDeTabla.util.ts";
@@ -211,13 +216,25 @@ export const horarioBajaPorPersona = (operativo: Operativo): boolean =>
   );
 
 /**
- * El distintivo de transporte de una fila de la Jornada o la Matriz: el estado GUARDADO
- * (Pendiente, Asignado, Propios medios), igual que en Registro y Mis operativos. Desde el
- * 2026-10-26 «Vehículo de otra institución» ya no se pinta como un estado aparte («Otra
- * institución»): se lee en Transporte y en Conductor.
+ * El distintivo de transporte de una fila: el estado que se LEE, no el guardado (2026-11-18). Sin
+ * vehículo de la DAF dice «Propios medios» u «Otra institución», no «Pendiente». La Jornada y la
+ * Matriz traen `estadoVisible` del servidor; en los demás se calcula con el espejo
+ * (`estadoTransporteVisible`). Del 2026-10-26 al 2026-11-18 se pintaba el estado guardado.
  */
-export const nombreEstadoDeFila = (fila: { estadoTransporte: EstadoTransporte }): string =>
-  nombreEstadoTransporte[fila.estadoTransporte];
+export const nombreEstadoDeFila = (fila: {
+  estadoTransporte: EstadoTransporte;
+  estadoVisible?: EstadoTransporteVisible;
+  tipoTransporte?: string | null;
+  formulario?: { politicaVehiculo?: string | null };
+}): string =>
+  nombreEstadoTransporte[
+    fila.estadoVisible ??
+      estadoTransporteVisible({
+        estadoTransporte: fila.estadoTransporte,
+        tipoTransporte: fila.tipoTransporte,
+        politicaVehiculo: fila.formulario?.politicaVehiculo,
+      })
+  ];
 
 /** Filtros activos, por columna. Ausente o vacío significa «sin filtrar». */
 export type FiltrosListado = Partial<Record<ColumnaOperativo, string>>;
@@ -229,10 +246,11 @@ export type FiltrosListado = Partial<Record<ColumnaOperativo, string>>;
  * distintivo se resuelve por el mismo texto que lee el funcionario, de modo que el color
  * nunca puede quedar desalineado con la palabra (regla 6 de CLAUDE.md).
  */
-export const nombreEstadoTransporte: Record<EstadoTransporte, string> = {
+export const nombreEstadoTransporte: Record<EstadoTransporteVisible, string> = {
   PENDIENTE: "Pendiente",
   ASIGNADO: "Asignado",
   PROPIOS_MEDIOS: "Propios medios",
+  OTRA_INSTITUCION: "Otra institución",
 };
 
 /**

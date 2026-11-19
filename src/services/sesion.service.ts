@@ -46,6 +46,11 @@ export interface PerfilSesion {
    * fijos. Los calcula el servidor desde la matriz `t_rol_permiso`.
    */
   permisos: string[];
+  /**
+   * Los departamentos cuya jornada aprueba, uno por cada rol de Aprobador (2026-11-13). Vacío si
+   * no aprueba ninguno; una sesión anterior no lo trae.
+   */
+  apruebaDepartamentos?: RolDepartamental[];
 }
 
 interface RespuestaSesion {

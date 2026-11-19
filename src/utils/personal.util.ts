@@ -456,6 +456,11 @@ export const NOMBRE_DIRECCION: Record<RolDepartamental, string> = {
   ADMINISTRADOR_DMIP: "Administración DMIP",
   ADMINISTRADOR_DMIT: "Administración DMIT",
   ADMINISTRADOR_DAF: "Administración DAF",
+  // El genérico se retiró el 2026-11-13; los tres de ahora llevan el departamento en el nombre.
+  APROBADOR: "Aprobador",
+  APROBADOR_DMIP_OPERATIVOS: "Aprobador · DMIP · Unidad de Operativos",
+  APROBADOR_DMIP_INSPECCIONES: "Aprobador · DMIP · Inspecciones Técnicas y Generales",
+  APROBADOR_DMIT_INSTRUCCION: "Aprobador · DMIT · Instrucción",
 };
 
 export const nombreCompleto = (funcionario: Funcionario): string =>

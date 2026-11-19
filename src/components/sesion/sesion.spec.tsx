@@ -179,8 +179,9 @@ describe("Ingreso con Auth central", () => {
       );
 
       expect(screen.queryByText("solo la Dirección")).not.toBeInTheDocument();
-      expect(screen.getByText("inicio")).toBeInTheDocument();
-      // Un rol ajeno es un desvío interno, NO una expulsión de la aplicación.
+      // Desde el 2026-11-13 se dice «Sin permiso» en lugar de volver al inicio.
+      expect(screen.getByText("Sin permiso")).toBeInTheDocument();
+      // Un rol ajeno es un aviso interno, NO una expulsión de la aplicación.
       expect(irAlPortal).not.toHaveBeenCalled();
     });
 

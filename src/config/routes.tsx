@@ -34,6 +34,7 @@ import { Navigate, type RouteObject } from "react-router-dom";
 
 import InicioSegunRol from "../components/common/InicioSegunRol.tsx";
 import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
+import { ROLES_DE_MATRIZ } from "./matriz.ts";
 import { ROLES_DE_REPORTES } from "./reportes.ts";
 import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
@@ -49,6 +50,13 @@ import MainLayout from "../layouts/MainLayout";
 
 // P-01 · registro de operativo. Primera pantalla real (M-22).
 const CuadroRegistroPage = lazy(() => import("../pages/CuadroRegistroPage.tsx"));
+/*
+  SOLO EN DESARROLLO (sistema de diseño, 2026-11-14). En la construcción de producción
+  `import.meta.env.DEV` es `false` y Vite descarta el import: la página no llega al paquete.
+*/
+const DesignSystemPage = import.meta.env.DEV
+  ? lazy(() => import("../pages/DesignSystemPage.tsx"))
+  : null;
 
 // P-02 · mis operativos (M-23).
 const MisOperativosPage = lazy(() => import("../pages/MisOperativosPage.tsx"));
@@ -133,12 +141,6 @@ export const pantallas = [
     permisos: ["operativos:registrar"],
   },
   {
-    path: "cuadro/jornada",
-    titulo: "Jornada del Día",
-    modulo: "M-34",
-    permisos: ["jornada:ver"],
-  },
-  {
     path: "cuadro/transporte",
     titulo: "Planificar el día",
     modulo: "M-24",
@@ -156,6 +158,13 @@ export const pantallas = [
     titulo: "Órdenes de servicio",
     modulo: "M-26",
     permisos: ["ordenes:gestionar"],
+  },
+  // Después de la Matriz (2026-11-13): la Dirección también la abre y debe aterrizar en la Matriz.
+  {
+    path: "cuadro/jornada",
+    titulo: "Jornada del Día",
+    modulo: "M-34",
+    permisos: ["jornada:ver"],
   },
   {
     path: "administracion/personal",
@@ -260,6 +269,8 @@ export type Ruta = (typeof pantallas)[number]["path"];
  */
 export const ROLES_REQUERIDOS: Partial<Record<Ruta, readonly string[]>> = {
   "cuadro/ordenes": ROLES_QUE_EMITEN_ORDENES,
+  // La Matriz, solo la Dirección (2026-11-13; `config/matriz.ts`).
+  "cuadro/matriz": ROLES_DE_MATRIZ,
   reportes: ROLES_DE_REPORTES,
 };
 
@@ -322,6 +333,19 @@ export const routes: RouteObject[] = [
       </Suspense>
     ),
   },
+  // El catálogo del sistema de diseño, sin sesión ni datos: solo existe en desarrollo.
+  ...(DesignSystemPage
+    ? [
+        {
+          path: "/dev/design-system",
+          element: (
+            <Suspense fallback={<Loading />}>
+              <DesignSystemPage />
+            </Suspense>
+          ),
+        },
+      ]
+    : []),
   {
     path: "/",
     Component: LoginLayout,

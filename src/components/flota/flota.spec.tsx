@@ -1034,7 +1034,10 @@ describe("ajustes finales (2026-10-15)", () => {
     );
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");
     expect(screen.getByRole("button", { name: "Editar PBA-1235" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass("btn-error");
+    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass(
+      "app-accion-secundaria",
+    );
     expect(screen.queryByRole("button", { name: "Reactivar PBA-1235" })).toBeNull();
     expect(screen.getByRole("button", { name: "Reactivar ABM-999" })).toHaveClass("btn-success");
     expect(screen.queryByRole("button", { name: "Dar de baja ABM-999" })).toBeNull();
@@ -1114,8 +1117,8 @@ describe("ajustes finales (2026-10-15)", () => {
     expect(screen.getByRole("button", { name: "Siguiente ›" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveClass("btn-primary", "min-w-8");
     expect(screen.getByRole("button", { name: "Página 2" })).not.toHaveClass("btn-primary");
-    expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-[0.8125rem]");
-    expect(screen.getByText(/Mostrando/)).toHaveClass("text-[0.8125rem]");
+    expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-13");
+    expect(screen.getByText(/Mostrando/)).toHaveClass("text-13");
 
     rerender(
       <Paginacion page={1} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,

@@ -727,6 +727,8 @@ describe("el adicional en la lista de emisión", () => {
     identificador: "OCPMO-001-21-AGO-2026",
     grupoRegistro: "registro-suelto",
     esLote: false,
+    grupo: "2-1",
+    operativoGrupo: "OCPMO-001",
     esAdicional: false,
     origen: null,
     horario: "08H00 A 12H00",
@@ -888,6 +890,8 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     identificador,
     grupoRegistro: "registro-suelto",
     esLote: false,
+    grupo: `op-${id}`,
+    operativoGrupo: identificador,
     esAdicional: false,
     origen: null,
     horario: "08H00 A 12H00",
@@ -1205,6 +1209,8 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     identificador,
     grupoRegistro: "registro-suelto",
     esLote: false,
+    grupo: `op-${id}`,
+    operativoGrupo: identificador,
     esAdicional: false,
     origen: null,
     horario: "08H00 A 12H00",
@@ -1398,7 +1404,9 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Ver órdenes de\b/ }),
     );
-    // En el pie del cajón, «Reemitir órdenes» pide confirmación con el texto de la versión nueva.
+    // En «Más acciones» del pie (2026-11-14), «Reemitir órdenes» pide confirmación con el texto
+    // de la versión nueva.
+    await userEvent.click(await screen.findByRole("button", { name: "Más acciones" }));
     await userEvent.click(
       await screen.findByRole("button", { name: "Reemitir órdenes" }),
     );
@@ -1525,6 +1533,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       await screen.findByRole("button", { name: /^Ver órdenes\b/ }),
     );
 
+    await userEvent.click(await screen.findByRole("button", { name: "Más acciones" }));
     const reemitir = await screen.findByRole("button", {
       name: "Reemitir órdenes",
     });

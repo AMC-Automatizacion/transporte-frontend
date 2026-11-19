@@ -1282,6 +1282,12 @@ const CuadroRegistroPage = () => {
           : await OperativoService.registrar({
           cuadroFecha: fecha,
           formularioCodigo: valores.formularioCodigo,
+          // Id con tipo elegible (2026-11-18): el tipo viaja SOLO si el formulario lo es; en uno de
+          // prefijo fijo el servidor lo rechazaría.
+          tipoCodigo:
+            catalogos.catalogos?.idOperativo?.modo === "TIPO_ELEGIBLE"
+              ? valores.tipoCodigo || undefined
+              : undefined,
           zonalesIds: valores.zonalesIds,
           puntoEncuentroId:
             valores.punto === OPCION_ADICIONALES ||
@@ -2344,7 +2350,7 @@ const CuadroRegistroPage = () => {
         <AvisoEnLinea variante={avisoGeneral.variante}>{avisoGeneral.texto}</AvisoEnLinea>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-[2px]">
+      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
         <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           {/*
             EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el
@@ -2408,12 +2414,10 @@ const CuadroRegistroPage = () => {
                 </AvisoEnLinea>
               )}
 
-              {/* Caso 2 del plan: la barra toma el color que entrega el servidor. */}
-              <div
-                aria-hidden="true"
-                className="h-1.5 w-full rounded"
-                style={{ backgroundColor: formularioElegido.colorFondo }}
-              />
+              {/*
+                La franja del color del formulario bajo la cabecera se retiró (sistema de diseño,
+                2026-11-14): repetía el punto de color del selector, que ya lo dice con su número.
+              */}
 
               {/*
                 LÍNEA DE AYUDA DEL FORMULARIO (2026-10-16, R10). Absorbe el aviso del condicionante
@@ -2480,6 +2484,8 @@ const CuadroRegistroPage = () => {
                     modo="alta"
                     refFormik={formularioRef}
                     vistaPrevia={vistaPrevia}
+                    // Id con tipo elegible (2026-11-18): tras cada registro, vista previa nueva.
+                    refrescoIdentificador={operativosDelFormulario.length}
                     // Compartir unidad (2026-10-19): la jornada para buscar coincidencias.
                     fechaJornada={fecha || null}
                     /*

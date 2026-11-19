@@ -11,8 +11,9 @@
  * operativos son DENSAS (más de ocho columnas), así que van en `modo` icono del estándar de botones:
  * botones cuadrados de 32 px, 4 px entre ellos, el nombre en el `<Tooltip>` y en `aria-label` con
  * el identificador. Siempre en el mismo orden y en casilleros fijos, para que la columna no cambie
- * de ancho de una fila a otra:
- *   [✎ Editar · secundario]  [+ Agregar adicional · acento]  [👁 Ver detalle · secundario]  [🗑 Eliminar · peligro]
+ * de ancho de una fila a otra. Desde el sistema de diseño (2026-11-14) el orden es el de todas las
+ * tablas —ver, editar, adicional, destructiva— y Eliminar es neutro, rojo solo al pasar el ratón:
+ *   [👁 Ver detalle]  [✎ Editar]  [+ Agregar adicional · acento]  [🗑 Eliminar · destructiva]
  *
  *  - EDITAR: «Agregar personal» (personas) para quien APORTA a un formulario ajeno; vacío en las
  *    filas de una patrulla que no son su cabeza. En una fila de CONSULTA (`consulta`: cuadro cerrado
@@ -117,6 +118,16 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
   const botones = (
     <div className="app-acciones-icono" data-acciones-operativo>
       <Casillero>
+        <BotonIcono
+          icono="ver"
+          rotulo="Ver detalle"
+          nombre={identificador}
+          onClick={onVerDetalle}
+          alinear={consulta && !adicional ? "fin" : undefined}
+        />
+      </Casillero>
+
+      <Casillero>
         {editar && rotulo && (
           <BotonIcono
             icono={rotulo.icono}
@@ -138,6 +149,7 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
             variante="acento"
             motivo={adicional.motivo}
             procesando={procesando}
+            alinear={consulta ? "fin" : undefined}
             onClick={adicional.onClick}
           />
         )}
@@ -157,22 +169,12 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
         ))}
 
       <Casillero>
-        <BotonIcono
-          icono="ver"
-          rotulo="Ver detalle"
-          nombre={identificador}
-          onClick={onVerDetalle}
-          alinear={consulta ? "fin" : undefined}
-        />
-      </Casillero>
-
-      <Casillero>
         {!consulta && eliminar && (
           <BotonIcono
             icono="eliminar"
             rotulo="Eliminar"
             nombre={identificador}
-            variante="peligro"
+            variante="destructiva"
             motivo={eliminar.motivo}
             procesando={procesando}
             alinear="fin"

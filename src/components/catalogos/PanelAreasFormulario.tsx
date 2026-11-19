@@ -111,11 +111,11 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
       aria-label="Áreas de personal admitidas"
       className="relative flex min-w-0 flex-col gap-1.5"
     >
-      <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-app-muted">
+      <span className="text-11 font-semibold uppercase tracking-wide text-app-muted">
         Áreas de personal admitidas
       </span>
       <div className="flex min-h-11 flex-wrap items-center gap-2">
-        <span className="text-[0.8125rem] text-app-strong">
+        <span className="text-13 text-app-strong">
           {marcadas.length === 0
             ? "Ninguna área: el formulario no ofrecerá personal"
             : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
@@ -147,7 +147,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
       {desplegado && (
         <div
           id={idCuerpo}
-          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-lg"
         >
           <p className="text-app-muted text-sm">
             Al registrar un operativo de este formulario solo se ofrece personal de

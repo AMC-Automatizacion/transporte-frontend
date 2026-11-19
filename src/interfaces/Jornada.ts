@@ -22,11 +22,22 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import type { RolDepartamental } from "../config/env.ts";
 import type { Alerta } from "./Alerta";
 import type { AreaPersonal } from "./Formulario";
 import type { EstadoCuadro } from "./CuadroDiario";
 import type {
+  AprobacionCompartida,
+  AprobacionOperativo,
+  AprobacionPersona,
+  Situacion,
+  EstadoAprobacion,
+  EstadoAprobacionVista,
+  ObservacionRevision,
+} from "./Aprobacion";
+import type {
   EstadoTransporte,
+  EstadoTransporteVisible,
   NotaOperativo,
   TipoTransporte,
 } from "./Operativo";
@@ -77,7 +88,24 @@ export interface FilaJornada {
     /** Ventana efectiva de la persona (su turno propio o el del operativo). 2026-09-08. */
     horaInicio: string;
     horaFin: string;
+    /** Aprobación por persona (2026-11-19). Opcionales: un servidor anterior no los manda. */
+    asignacionId?: number;
+    /** El departamento que aprueba a esta persona. */
+    departamento?: RolDepartamental;
+    /** «DMIT · Instrucción», «DMIP · Unidad de Operativos». */
+    departamentoNombre?: string;
+    aprobacion?: AprobacionPersona;
   }[];
+  /**
+   * El estado del operativo con personal de varios departamentos (2026-11-19). `null` (o ausente)
+   * si es de un solo departamento. En la patrulla se calcula por registro.
+   */
+  aprobacionCompartida?: AprobacionCompartida | null;
+  /**
+   * El estado único de la aprobación del operativo (entrega unificada, 2026-11-19): la columna
+   * «Aprobación». Un servidor anterior no lo manda y la columna cae al estado de antes.
+   */
+  aprobacionOperativo?: AprobacionOperativo;
   zonales: string[];
   puntoEncuentro: string;
   tipoControl: string;
@@ -95,6 +123,11 @@ export interface FilaJornada {
    */
   notas?: NotaOperativo[];
   estadoTransporte: EstadoTransporte;
+  /**
+   * Lo que se lee en la columna Estado (2026-11-18): «Propios medios» u «Otra institución» cuando la
+   * DAF no tiene nada que asignar. Opcional: un servidor anterior no lo manda.
+   */
+  estadoVisible?: EstadoTransporteVisible;
   /**
    * Transporte pedido (2026-10-23). Con OTRA_INSTITUCION el distintivo no dice «Pendiente». Opcional:
    * un servidor anterior no lo manda.
@@ -130,6 +163,11 @@ export interface FilaJornada {
   composicionPorInformar: AreaPersonal[];
   /** POL-06. Por celda: la pantalla sabe cuál marcar en Amarillo de Alerta. */
   alertas: Alerta[];
+  /**
+   * Las observaciones del Aprobador sobre este operativo (2026-11-12), abiertas y resueltas. Un
+   * servidor anterior no las trae.
+   */
+  observacionesRevision?: ObservacionRevision[];
 }
 
 export interface SeccionJornada {
@@ -164,6 +202,10 @@ export interface SeccionJornada {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   puedeEditarPersonal: boolean;
+  /** El formulario lo llenan varios departamentos (4 y 6). 2026-11-19; opcional. */
+  compartido?: boolean;
+  /** Personas del departamento activo en la sección; `null` sin departamento. 2026-11-19. */
+  personasDelDepartamento?: number | null;
   totalOperativos: number;
   filas: FilaJornada[];
   /** RN-53. Presente solo si el formulario quedó vacío y su ventana venció. */
@@ -185,6 +227,66 @@ export interface Jornada {
     totalOperativos: number;
     totalAlertas: number;
     formulariosSinCarga: number;
+    /** Personas del departamento activo en la jornada (2026-11-19); `null` sin departamento. */
+    personasDelDepartamento?: number | null;
   };
   secciones: SeccionJornada[];
+  /**
+   * La aprobación de la jornada del departamento de quien consulta (2026-11-12). `null` (o ausente)
+   * si su departamento no tiene Aprobador: entonces no hay barra de estado.
+   */
+  aprobacion?: EstadoAprobacionVista | null;
+  /**
+   * Los departamentos entre los que elige quien aprueba o llena más de uno (2026-11-13). Con dos o
+   * más, la pantalla ofrece «Jornada de»: cada departamento es una aprobación independiente.
+   */
+  departamentos?: DepartamentoElegible[];
+  /**
+   * El departamento con que el servidor compuso la jornada (2026-11-18): la pestaña activa, el
+   * perfil y los conteos lo siguen. `null` para la Dirección pura.
+   */
+  departamento?: RolDepartamental | null;
+  /**
+   * Los tres departamentos que llenan, en orden (entrega unificada, 2026-11-19): las tarjetas de
+   * quien llena y de la Dirección, y «NO SE ENVÍA» del modal de envío.
+   */
+  jornadasDelDia?: ResumenDepartamento[];
+}
+
+/** El estado de la jornada de un departamento que llena, para sus tarjetas (2026-11-19). */
+export interface ResumenDepartamento {
+  departamento: RolDepartamental;
+  departamentoNombre: string;
+  conAprobador: boolean;
+  estado: EstadoAprobacion | null;
+  estadoNombre: string | null;
+  /** `null` sin Aprobador. */
+  situacion: Situacion | null;
+  aprobadores: string[];
+  enviadoEn: string | null;
+  aprobadoPor: string | null;
+  aprobadoEn: string | null;
+  /** Quién devolvió o reabrió. */
+  devueltoPor: string | null;
+}
+
+/**
+ * Un departamento que se puede elegir en la Jornada, con el papel que tiene en él y, desde el
+ * 2026-11-18, el estado de su jornada en esa fecha (las pestañas lo dicen).
+ */
+export interface DepartamentoElegible {
+  departamento: RolDepartamental;
+  nombre: string;
+  papel: "APRUEBA" | "LLENA";
+  /** Sin Aprobador no hay flujo: `estado` llega `null`. */
+  conAprobador?: boolean;
+  estado?: EstadoAprobacion | null;
+  estadoNombre?: string | null;
+  aprobadores?: string[];
+  enviadoEn?: string | null;
+  aprobadoPor?: string | null;
+  aprobadoEn?: string | null;
+  devueltoPor?: string | null;
+  /** Entrega unificada (2026-11-19); `null` sin Aprobador. */
+  situacion?: Situacion | null;
 }

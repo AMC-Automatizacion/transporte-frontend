@@ -120,6 +120,22 @@ const editarPorZonas = async (
  * `GET /operativos/proximo-identificador`: la vista previa de la numeración (prefijo del tipo y
  * siguiente número del día). No reserva nada: los números los asigna el registro.
  */
+/**
+ * Vista previa del Id de un formulario de TIPO ELEGIBLE (2026-11-18): el que tendría un operativo de
+ * ese tipo en la fecha del cuadro. Informativo: el definitivo lo asigna el servidor al registrar.
+ */
+const proximoIdentificadorPorTipo = async (
+  fecha: string,
+  formulario: string,
+  tipo: string,
+): Promise<ProximoIdentificador> => {
+  const { data } = await httpClient.get<ProximoIdentificador>(
+    "/operativos/proximo-identificador",
+    { params: { fecha, formulario, tipo } },
+  );
+  return data;
+};
+
 const proximoIdentificador = async (
   fecha: string,
   formulario: string,
@@ -323,6 +339,7 @@ export const OperativoService = {
   registrarPorZonas,
   editarPorZonas,
   proximoIdentificador,
+  proximoIdentificadorPorTipo,
   crearAdicional,
   editar,
   editarPatrulla,

@@ -42,6 +42,8 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
   "flota:ausencias": ["ADMINISTRADOR_DAF", "DAF", "ADMINISTRADOR"],
   "flota:capacidad:ver": ["DAF", "DIRECTOR"],
   "flota:capacidad:declarar": ["DAF", "ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
+  // 2026-11-12: el Aprobador ve la matriz y la jornada de SU departamento y la aprueba.
+  // Solo la Dirección desde el 2026-11-13 (migración 20261113120000).
   "matriz:ver": ["DIRECTOR"],
   // Reportes de solo lectura (2026-11-09): por ahora SOLO la Dirección (migración 20261109180000).
   "reportes:operativos": ["DIRECTOR"],
@@ -49,7 +51,21 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
   "reportes:zonas": ["DIRECTOR"],
   "reportes:transporte": ["DIRECTOR"],
   "ordenes:gestionar": ["DIRECTOR"],
-  "jornada:ver": ["DMIP_OPERATIVOS", "DMIP_INSPECCIONES", "DMIT_INSTRUCTOR"],
+  // + DIRECTOR (2026-11-13): los nueve formularios, en lectura.
+  "jornada:ver": [
+    "DMIP_OPERATIVOS",
+    "DMIP_INSPECCIONES",
+    "DMIT_INSTRUCTOR",
+    "DIRECTOR",
+    "APROBADOR_DMIP_OPERATIVOS",
+    "APROBADOR_DMIP_INSPECCIONES",
+    "APROBADOR_DMIT_INSTRUCCION",
+  ],
+  "jornada:aprobar": [
+    "APROBADOR_DMIP_OPERATIVOS",
+    "APROBADOR_DMIP_INSPECCIONES",
+    "APROBADOR_DMIT_INSTRUCCION",
+  ],
   "personal:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR"],
   "personal:directorio:ver": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR"],
   "catalogos:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],

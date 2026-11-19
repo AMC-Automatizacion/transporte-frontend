@@ -24,6 +24,11 @@ export interface User {
   rolCodes: RolDepartamental[];
   /** RBAC: permisos atómicos efectivos (`modulo:accion`). Gatean rutas, menú y UI. */
   permisos: string[];
+  /**
+   * Los departamentos cuya jornada aprueba: uno por cada rol de Aprobador (2026-11-13; antes
+   * `aprobadorDe`, uno solo). Vacío si no aprueba ninguno.
+   */
+  apruebaDepartamentos?: RolDepartamental[];
   rolName: string;
   token: string;
   actividades: UserActions[];

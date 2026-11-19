@@ -48,7 +48,7 @@ import {
 } from "react";
 
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import { colorEstado } from "../../config/env.ts";
+import StatusBadge from "../common/StatusBadge.tsx";
 import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_SESION,
@@ -57,7 +57,6 @@ import {
   cabeceraDeFecha,
   filasDePersonal,
   horarioBajaPorPersona,
-  nombreEstadoTransporte,
   operaPorPropiosMedios,
   tiposDelOperativo,
   valorDeColumna,
@@ -78,6 +77,8 @@ import { horarioLegible } from "../../utils/texto.util.ts";
 import { notaDeComposicion, notasDe } from "../../utils/notasDeTabla.util.ts";
 import { ATRIBUTO_FILA } from "../../hooks/useDestelloDeFila.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
+import { claseDeAlerta } from "../../interfaces/Alerta.ts";
+import { TEXTO_SIN_ASIGNAR } from "../../utils/estadoTransporte.util.ts";
 import { nombreConCargo } from "./NombreConCargo.tsx";
 import Insignia from "../common/Insignia.tsx";
 import NotasObservacion from "../common/NotasObservacion.tsx";
@@ -626,22 +627,24 @@ const CeldaConductor: FC<{
       return (
         <span className="text-app-muted">{conTransporte ? "—" : "Propios medios"}</span>
       );
+    // «Sin asignar» como en la Jornada y la Matriz (sistema de diseño, 2026-11-14): la celda
+    // amarilla con borde, no una insignia.
     if (sinConductor) {
-      return (
-        <Insignia
-          variante="aviso"
-          title={AYUDA_SIN_CONDUCTOR}
-          className="h-auto whitespace-nowrap px-2 py-0.5"
-        >
-          Sin conductor
-        </Insignia>
-      );
+      return <span title={AYUDA_SIN_CONDUCTOR}>{TEXTO_SIN_ASIGNAR}</span>;
     }
     return <span className="text-app-muted">—</span>;
   })();
+  const sinAsignar =
+    asignados.length === 0 &&
+    operativo.tipoTransporte !== "OTRA_INSTITUCION" &&
+    !propios &&
+    sinConductor;
 
   return (
-    <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
+    <td
+      className={`px-2 py-1 ${alin}${sinAsignar ? ` ${claseDeAlerta(operativo.alertas, "conductor")}` : ""}`}
+      rowSpan={rowSpan}
+    >
       {contenido}
       {pie && <span className="mt-1 block text-xs text-app-muted">{pie}</span>}
     </td>
@@ -773,13 +776,7 @@ const Celda: FC<{
         className={`whitespace-nowrap px-2 py-1 ${alin}`}
         rowSpan={rowSpan}
       >
-        <span
-          className={`badge badge-sm whitespace-nowrap ${colorEstado(
-            nombreEstadoTransporte[operativo.estadoTransporte],
-          )}`}
-        >
-          {texto}
-        </span>
+        <StatusBadge estado={texto} />
       </td>
     );
   }
