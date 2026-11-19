@@ -209,7 +209,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
     await userEvent.selectOptions(screen.getByLabelText("Tipo de ventana"), "SIN_RESTRICCION");
 
     expect(screen.getByLabelText("Hora de cierre")).toBeDisabled();
-    expect(screen.getByLabelText("Mensaje que verá el funcionario")).toBeDisabled();
+    expect(screen.getByLabelText("Mensaje al cerrar")).toBeDisabled();
     expect(screen.getByText("Sin restricción: no se muestra mensaje.")).toBeInTheDocument();
     expect(
       screen.getByText("El rol puede cargar a cualquier hora; no se usan horas ni mensaje."),
@@ -297,10 +297,10 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
 
 /** Presentación. Sin layout en jsdom: se fijan las piezas y sus clases. */
 describe("«Editar ventana de carga» · presentación", () => {
-  it("es el cajón estándar de ancho md (600 px) con secciones sin número", () => {
+  it("es el cajón estándar de ancho md (640 px) con secciones sin número", () => {
     pintar();
 
-    expect(screen.getByRole("dialog")).toHaveClass("md:max-w-[37.5rem]");
+    expect(screen.getByRole("dialog")).toHaveClass("md:max-w-(--ancho-cajon-md)");
     expect(screen.getByRole("heading", { name: "Horario" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Mensaje y vigencia" })).toBeInTheDocument();
   });
@@ -315,9 +315,9 @@ describe("«Editar ventana de carga» · presentación", () => {
     pintar();
 
     const texto = screen.getByText("La carga cerró a las 19H25. Vuelve a abrirse mañana.");
-    // El aviso en línea estándar (mensajes estándar, 2026-10-16), variante info.
+    // El aviso en línea estándar, variante neutro desde el 2026-11-14 (sistema de diseño).
     const tarjeta = texto.closest("[data-variante]");
-    expect(tarjeta).toHaveAttribute("data-variante", "info");
+    expect(tarjeta).toHaveAttribute("data-variante", "neutro");
     expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
   });
 
@@ -328,7 +328,7 @@ describe("«Editar ventana de carga» · presentación", () => {
       "Tipo de ventana",
       "Hora de apertura",
       "Hora de cierre",
-      "Mensaje que verá el funcionario",
+      "Mensaje al cerrar",
     ]) {
       expect(screen.getByText(etiqueta)).toHaveClass(
         "text-sm",

@@ -115,5 +115,28 @@ export const useCatalogoRoles = ({ consultar = true }: OpcionesCatalogo = {}) =>
     [roles],
   );
 
-  return { roles, asignables, nombreDe, cargando };
+  /** Los asignables de aprobación (2026-11-13): cada Aprobador con su departamento fijo. */
+  const aprobadores = useMemo(
+    () =>
+      roles
+        .filter((rol) => rol.asignable && rol.tipo === "APROBADOR")
+        .map((rol) => rol.codigo),
+    [roles],
+  );
+
+  /** El departamento que aprueba un rol, o `null` si no es un Aprobador. */
+  const departamentoQueAprueba = useCallback(
+    (codigo: RolDepartamental): RolDepartamental | null =>
+      roles.find((rol) => rol.codigo === codigo)?.departamento ?? null,
+    [roles],
+  );
+
+  return {
+    roles,
+    asignables,
+    aprobadores,
+    departamentoQueAprueba,
+    nombreDe,
+    cargando,
+  };
 };

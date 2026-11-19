@@ -318,7 +318,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               <SeccionDrawer titulo="Mensaje y vigencia" rejilla={false}>
                 {/* c) MENSAJE · a todo el ancho; el error reemplaza a la ayuda. */}
                 <CampoDrawer
-                  etiqueta="Mensaje que verá el funcionario"
+                  etiqueta="Mensaje al cerrar"
                   id="ventana-mensaje"
                   error={errorDeMensaje || null}
                   ayuda={

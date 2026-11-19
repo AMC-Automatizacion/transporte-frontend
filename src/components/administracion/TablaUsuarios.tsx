@@ -29,10 +29,12 @@ import type { FC } from "react";
 
 import AccionesFila from "../common/AccionesFila.tsx";
 import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
+import Insignia from "../common/Insignia.tsx";
 import Paginacion from "../common/Paginacion.tsx";
 import { usePaginaLocal } from "../../hooks/usePaginaLocal.ts";
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
 import type { RolDepartamental } from "../../config/env.ts";
+import { llenaYAprueba, textoLlenaYAprueba } from "../../utils/rolesAuth.util.ts";
 
 type TablaUsuariosProps = {
   /**
@@ -41,6 +43,11 @@ type TablaUsuariosProps = {
    * , no de un mapa escrito en el navegador.
    */
   nombreDe: (rol: RolDepartamental) => string;
+  /**
+   * El departamento que aprueba un rol de Aprobador (2026-11-13), del mismo catálogo. Sirve para
+   * el aviso «Llena y aprueba». Sin él, no se avisa.
+   */
+  departamentoQueAprueba?: (rol: RolDepartamental) => RolDepartamental | null;
   usuarios: UsuarioCuadro[];
   cargando: boolean;
   procesando: boolean;
@@ -61,6 +68,7 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
   onActivar,
   resaltadoId = null,
   nombreDe,
+  departamentoQueAprueba = () => null,
 }) => {
   const pagina = usePaginaLocal(usuarios, resaltadoId, (usuario) => usuario.id);
   return (
@@ -130,6 +138,19 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
                         </span>
                       ))}
                     </div>
+                    {/* Separación de funciones (2026-11-12): llena y aprueba la misma jornada. */}
+                    {(() => {
+                      const conflicto = llenaYAprueba(usuario.roles, departamentoQueAprueba);
+                      return conflicto.length > 0 ? (
+                        <Insignia
+                          variante="aviso"
+                          className="mt-1"
+                          title={textoLlenaYAprueba(conflicto.map(nombreDe).join(", "))}
+                        >
+                          ⚠ Llena y aprueba {conflicto.map(nombreDe).join(", ")}
+                        </Insignia>
+                      ) : null;
+                    })()}
                   </td>
 
                   <td className="px-3 py-2 align-top">

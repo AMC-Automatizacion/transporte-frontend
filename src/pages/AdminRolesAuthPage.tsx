@@ -37,12 +37,15 @@ import Boton from "../components/common/Boton.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import MensajeModal from "../components/common/MensajeModal.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
-import ModalRolAuth from "../components/administracion/ModalRolAuth.tsx";
+import ModalRolAuth, {
+  type DatosRolAuth,
+} from "../components/administracion/ModalRolAuth.tsx";
 import TablaRolesAuth from "../components/administracion/TablaRolesAuth.tsx";
 import type { RolDepartamental } from "../config/env.ts";
-import type { RolAuth } from "../interfaces/RolAuth.ts";
+import type { RolAuth, RolesDisponiblesAuth } from "../interfaces/RolAuth.ts";
 import { RolesAuthService } from "../services/rolesAuth.service.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
+import { MOTIVO_SIN_AUTH } from "../utils/rolesAuth.util.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
 import { toast } from "../utils/mensaje.ts";
 
@@ -51,13 +54,23 @@ type Edicion = { modo: "alta" } | { modo: "edicion"; rolAuth: RolAuth } | null;
 
 const AdminRolesAuthPage = () => {
   /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
-  const { nombreDe } = useCatalogoRoles();
+  const { nombreDe, asignables } = useCatalogoRoles();
 
   const [roles, setRoles] = useState<RolAuth[]>([]);
   const [sinCorrespondencia, setSinCorrespondencia] = useState<
     RolDepartamental[]
   >([]);
   const [cargando, setCargando] = useState(true);
+  /** Los roles de Transporte en Auth sin correspondencia (2026-11-12); `null` mientras llegan. */
+  const [disponibles, setDisponibles] = useState<RolesDisponiblesAuth | null>(
+    null,
+  );
+  const [actualizandoDisponibles, setActualizandoDisponibles] = useState(false);
+
+  const huecos =
+    asignables.length > 0
+      ? sinCorrespondencia.filter((rol) => asignables.includes(rol))
+      : sinCorrespondencia;
 
   const [edicion, setEdicion] = useState<Edicion>(null);
   const [guardando, setGuardando] = useState(false);
@@ -92,17 +105,28 @@ const AdminRolesAuthPage = () => {
     }
   }, []);
 
+  /**
+   * No detiene la pantalla: si falla, el alta queda con el ingreso manual del id. `actualizar`
+   * (botón «Actualizar» del combo) pide al servidor saltar su caché de 60 s.
+   */
+  const cargarDisponibles = useCallback(async (actualizar = false) => {
+    setActualizandoDisponibles(true);
+    try {
+      setDisponibles(await RolesAuthService.disponibles(actualizar));
+    } catch {
+      setDisponibles({ disponible: false, motivo: MOTIVO_SIN_AUTH, roles: [] });
+    } finally {
+      setActualizandoDisponibles(false);
+    }
+  }, []);
+
   useEffect(() => {
     void cargar();
-  }, [cargar]);
+    void cargarDisponibles();
+  }, [cargar, cargarDisponibles]);
 
   const guardar = useCallback(
-    async (datos: {
-      idAuth: number;
-      nombreAuth: string;
-      rol: RolDepartamental;
-      activo: boolean;
-    }) => {
+    async (datos: DatosRolAuth) => {
       if (!edicion) return;
 
       setGuardando(true);
@@ -137,14 +161,14 @@ const AdminRolesAuthPage = () => {
         setEdicion(null);
         // Se recarga entera y no se parchea la fila: el panorama incluye los huecos, y
         // un alta puede cerrar uno.
-        await cargar();
+        await Promise.all([cargar(), cargarDisponibles()]);
       } catch (fallo: unknown) {
         setAvisoModal(presentarError(fallo).mensaje);
       } finally {
         setGuardando(false);
       }
     },
-    [cargar, edicion, nombreDe],
+    [cargar, cargarDisponibles, edicion, nombreDe],
   );
 
   const retirar = useCallback(async () => {
@@ -181,16 +205,49 @@ const AdminRolesAuthPage = () => {
         </AvisoEnLinea>
       )}
 
-      {/* Los huecos. Color Y palabra: la regla 6 vale también aquí. */}
-      {sinCorrespondencia.length > 0 && (
+      {/*
+        Los huecos. Color Y palabra: la regla 6 vale también aquí. Solo los roles que se pueden
+        asignar (sistema de diseño, 2026-11-14): un rol retirado —el Aprobador genérico— no es un
+        hueco que haya que llenar. Mientras el catálogo no llega, `asignables` va vacío y se
+        muestran todos.
+      */}
+      {huecos.length > 0 && (
         <AvisoEnLinea
           variante="advertencia"
-          titulo={`Sin rol en Auth central: ${sinCorrespondencia.map((rol) => nombreDe(rol)).join(", ")}`}
+          titulo={`Sin rol en Auth central: ${huecos.map((rol) => nombreDe(rol)).join(", ")}`}
         >
           <span className="text-xs">
             Nadie puede entrar con esos perfiles: sin un rol de Transporte en
             Auth, esa persona no puede elegir el módulo en el portal. Debe
             crearse allí y registrarse aquí.
+          </span>
+        </AvisoEnLinea>
+      )}
+
+      {/* Roles creados en Auth que aún no dan acceso aquí (2026-11-12). */}
+      {disponibles?.disponible && disponibles.roles.length > 0 && (
+        <AvisoEnLinea
+          variante="info"
+          titulo={`Hay ${disponibles.roles.length} ${disponibles.roles.length === 1 ? "rol" : "roles"} de Transporte en Auth sin correspondencia`}
+          accion={
+            <Boton
+              tamano="sm"
+              onClick={() => {
+                setEdicion({ modo: "alta" });
+                setAvisoModal(null);
+              }}
+              deshabilitado={cargando || guardando}
+            >
+              Revisar
+            </Boton>
+          }
+        >
+          <span className="text-xs">
+            {disponibles.roles
+              .map((rol) => `${rol.id} · ${rol.nombre}`)
+              .join(" · ")}
+            . Quien entre con ellos no recibirá ningún perfil hasta registrarlos
+            aquí.
           </span>
         </AvisoEnLinea>
       )}
@@ -239,6 +296,9 @@ const AdminRolesAuthPage = () => {
           // sobreviven bajo el rótulo de la siguiente.
           key={edicion.modo === "alta" ? "alta" : edicion.rolAuth.idAuth}
           rolAuth={edicion.modo === "alta" ? null : edicion.rolAuth}
+          disponibles={disponibles}
+          onActualizar={() => void cargarDisponibles(true)}
+          actualizando={actualizandoDisponibles}
           guardando={guardando}
           aviso={avisoModal}
           onGuardar={(datos) => void guardar(datos)}
