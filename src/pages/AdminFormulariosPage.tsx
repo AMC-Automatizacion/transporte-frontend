@@ -42,7 +42,11 @@ import Paginacion from "../components/common/Paginacion.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
 import DrawerFormulario from "../components/formularios/DrawerFormulario.tsx";
 import TablaFormularios from "../components/formularios/TablaFormularios.tsx";
-import type { ColorPaleta, FormularioAdmin } from "../interfaces/Formulario.ts";
+import type {
+  ColorPaleta,
+  ConfiguracionIdOperativo,
+  FormularioAdmin,
+} from "../interfaces/Formulario.ts";
 import { FormulariosAdminService } from "../services/formulariosAdmin.service.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
@@ -145,7 +149,10 @@ const AdminFormulariosPage = () => {
 
   const irACatalogos = (codigo: string) => navegar(rutaCatalogosConAreas(codigo));
 
-  const guardar = async (valores: ValoresFormularioAdmin): Promise<void> => {
+  const guardar = async (
+    valores: ValoresFormularioAdmin,
+    idOperativo: ConfiguracionIdOperativo | null,
+  ): Promise<void> => {
     if (edicion === null) return;
     setProcesando(true);
     setErrorDrawer(null);
@@ -160,11 +167,23 @@ const AdminFormulariosPage = () => {
         // Se ve en la lista aunque el filtro estuviera en «Inactivos».
         if (vigencia === "inactivos") setVigencia("vigentes");
       } else {
-        const guardado = await FormulariosAdminService.actualizar(
-          edicion.codigo,
-          cambiosDeEdicion(edicion, valores),
-        );
-        toast.exito(`${guardado.numero}. ${guardado.nombre} actualizado.`);
+        const cambios = cambiosDeEdicion(edicion, valores);
+        let guardado: FormularioAdmin = edicion;
+        if (Object.keys(cambios).length > 0) {
+          guardado = await FormulariosAdminService.actualizar(edicion.codigo, cambios);
+        }
+        // Id Operativo (2026-11-18): su propio endpoint; aplica a los operativos nuevos.
+        if (idOperativo) {
+          guardado = await FormulariosAdminService.actualizarIdOperativo(
+            edicion.codigo,
+            idOperativo,
+          );
+        }
+        toast.exito(`${guardado.numero}. ${guardado.nombre} actualizado.`, {
+          texto: idOperativo
+            ? "El nuevo Id Operativo aplica a los operativos que se registren desde ahora."
+            : undefined,
+        });
         setResaltado(guardado.codigo);
       }
       setEdicion(null);
@@ -312,7 +331,7 @@ const AdminFormulariosPage = () => {
           numeroSugerido={numeroLibre(formularios)}
           guardando={procesando}
           errorServidor={errorDrawer}
-          onGuardar={(valores) => void guardar(valores)}
+          onGuardar={(valores, idOperativo) => void guardar(valores, idOperativo)}
           onCerrar={cerrarDrawer}
           onIrACatalogos={irACatalogos}
         />

@@ -241,6 +241,40 @@ export interface ZonalAdmin {
   motivoNoEliminar: string | null;
 }
 
+// ─────────────────── Id Operativo por formulario (2026-11-18) ───────────────────
+
+/**
+ * Cómo arma el formulario el prefijo de su Id Operativo. PREFIJO_FIJO: siempre el mismo (OCF,
+ * OCPMO…). TIPO_ELEGIBLE: quien registra elige un tipo (OC/IC en el 7) y su código es el prefijo.
+ */
+export type ModoIdOperativo = "PREFIJO_FIJO" | "TIPO_ELEGIBLE";
+
+/** Criterio de la regla del tipo por defecto. Hoy uno: las instituciones son exactamente estas. */
+export type CriterioTipoDefecto = "INSTITUCIONES_EXACTAS";
+
+/** Un tipo elegible: su código es el prefijo del Id. */
+export interface TipoOperativo {
+  codigo: string;
+  nombre: string;
+  orden: number;
+  activo: boolean;
+}
+
+/** La regla que PROPONE el tipo (no lo impone): «solo AMC → IC; si no → OC» en el 7. */
+export interface ReglaTipoDefecto {
+  criterio: CriterioTipoDefecto;
+  institucionIds: number[];
+  tipoSiCumple: string;
+  tipoEnOtroCaso: string;
+}
+
+/** La configuración del Id Operativo de un formulario. */
+export interface ConfiguracionIdOperativo {
+  modo: ModoIdOperativo;
+  tipos: TipoOperativo[];
+  regla: ReglaTipoDefecto | null;
+}
+
 /** Respuesta de `GET /formularios/:codigo/catalogos`. */
 export interface CatalogosFormulario {
   zonales: Zonal[];
@@ -292,6 +326,11 @@ export interface CatalogosFormulario {
    */
   areasAdmitidas?: AreaPersonal[];
   esPatrulla?: boolean;
+  /**
+   * El Id Operativo del formulario (2026-11-18). Opcional: un servidor anterior no lo manda y el
+   * registro sigue como siempre (prefijo fijo).
+   */
+  idOperativo?: ConfiguracionIdOperativo;
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────
@@ -367,6 +406,8 @@ export interface FormularioAdmin {
   prefijos: PrefijoFormulario[];
   /** Lo que el registro propone en «Transporte» (2026-10-06). Sin él, el servidor no lo tiene. */
   tipoTransportePorDefecto?: TipoTransporte;
+  /** Id Operativo (2026-11-18): prefijo fijo o tipo elegible, con todos sus tipos y la regla. */
+  idOperativo?: ConfiguracionIdOperativo;
 }
 
 /** Un prefijo del identificador de operativos de un formulario (`t_formulario_prefijo`). */

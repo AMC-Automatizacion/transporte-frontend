@@ -37,7 +37,12 @@ import Iconos from "../common/Iconos.tsx";
 import Insignia from "../common/Insignia.tsx";
 import SeccionDrawer from "../common/SeccionDrawer.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
-import type { ColorPaleta, FormularioAdmin, PrefijoFormulario } from "../../interfaces/Formulario.ts";
+import type {
+  ColorPaleta,
+  ConfiguracionIdOperativo,
+  FormularioAdmin,
+  PrefijoFormulario,
+} from "../../interfaces/Formulario.ts";
 import type { TipoTransporte } from "../../interfaces/Operativo.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import {
@@ -56,6 +61,11 @@ import {
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
 import { OPCIONES_TRANSPORTE } from "../../utils/tipoTransporte.util.ts";
 import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import SeccionIdOperativo from "./SeccionIdOperativo.tsx";
+import { errorDeConfiguracionId } from "../../utils/tipoOperativo.util.ts";
+
+/** Sin configuración (servidor anterior o alta), el formulario numera con prefijo fijo. */
+const ID_PREFIJO_FIJO: ConfiguracionIdOperativo = { modo: "PREFIJO_FIJO", tipos: [], regla: null };
 
 /**
  * Campo fijo (número y código al editar, prefijo que numera por área): `readOnly` con texto
@@ -174,7 +184,11 @@ type DrawerFormularioProps = {
   guardando: boolean;
   /** El rechazo del servidor (409, 400), que se muestra sin cerrar el cajón. */
   errorServidor: string | null;
-  onGuardar: (valores: ValoresFormularioAdmin) => void;
+  /**
+   * `idOperativo` (2026-11-18): la configuración del Id si CAMBIÓ en esta edición; `null` si no.
+   * Se guarda aparte (`PUT …/:codigo/id-operativo`) y aplica a los operativos nuevos.
+   */
+  onGuardar: (valores: ValoresFormularioAdmin, idOperativo: ConfiguracionIdOperativo | null) => void;
   onCerrar: () => void;
   /** «Cambiar en Catálogos del cuadro →»: navega con este formulario y la barra de áreas abierta. */
   onIrACatalogos: (codigo: string) => void;
@@ -251,16 +265,25 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   const base = useMemo(() => valoresIniciales(fila, numeroSugerido), [fila, numeroSugerido]);
   const [valores, setValores] = useState<ValoresFormularioAdmin>(base);
   const [intentado, setIntentado] = useState(false);
+  /* ID OPERATIVO (2026-11-18): solo en la edición; su guardado va por su propio endpoint. */
+  const idOperativoBase = fila?.idOperativo ?? ID_PREFIJO_FIJO;
+  const [idOperativo, setIdOperativo] = useState<ConfiguracionIdOperativo>(idOperativoBase);
+  const cambioIdOperativo =
+    !esAlta && JSON.stringify(idOperativo) !== JSON.stringify(idOperativoBase);
+  const errorIdOperativo = cambioIdOperativo ? errorDeConfiguracionId(idOperativo) : null;
 
   const prefijoEditable = esAlta || fila.prefijo !== null;
   const codigoPropio = fila?.codigo ?? null;
 
   const repetidos = repetidosDe(valores, formularios, codigoPropio, prefijoEditable);
   const errores = erroresDe(valores, prefijoEditable);
-  const pendientes = seccionesPendientes(errores, repetidos);
+  const pendientes = [
+    ...seccionesPendientes(errores, repetidos),
+    ...(errorIdOperativo ? ["Id Operativo"] : []),
+  ];
   const hayCambios = esAlta
   ? JSON.stringify(valores) !== JSON.stringify(base)
-  : Object.keys(cambiosDeEdicion(fila, valores)).length > 0;
+  : Object.keys(cambiosDeEdicion(fila, valores)).length > 0 || cambioIdOperativo;
   const colorRepetido = colorEnUso(valores.colorFondo, formularios, codigoPropio);
 
   if (!abierto) return null;
@@ -280,7 +303,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   setIntentado(true);
   if (pendientes.length > 0 || guardando) return;
   if (!esAlta && !hayCambios) return;
-  onGuardar(valores);
+  onGuardar(valores, cambioIdOperativo ? idOperativo : null);
   };
 
   const errorDe = (campo: keyof typeof errores & keyof typeof repetidos): string | null =>
@@ -443,6 +466,27 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           />
         </Campo>
       </SeccionDrawer>
+
+      {/*
+        ID OPERATIVO (2026-11-18): «Prefijo fijo» o «Tipo elegible», con sus tipos y la regla del
+        tipo por defecto. Solo al editar: un formulario nace con prefijo fijo.
+      */}
+      {!esAlta && (
+        <SeccionIdOperativo
+          codigoFormulario={fila.codigo}
+          valor={idOperativo}
+          onCambiar={setIdOperativo}
+          prefijoFijo={fila.prefijoMostrado}
+          numeraPorArea={
+            fila.variosPorPersona ||
+            Boolean(fila.cantidadPorZona) ||
+            Boolean(fila.elegirUnaArea) ||
+            fila.prefijos.some((uno) => uno.area !== null && !uno.adicional)
+          }
+          error={intentado || cambioIdOperativo ? errorIdOperativo : null}
+          deshabilitado={guardando}
+        />
+      )}
 
       <SeccionDrawer
         titulo="Color en el cuadro"
