@@ -85,7 +85,7 @@ const ESTILO_EXPLICACION: CSSProperties = {
 };
 
 const CLASE_PANEL =
-  "app-shell-surface app-dropdown-surface rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)]";
+  "app-shell-surface app-dropdown-surface rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-lg";
 
 const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
   valor,

@@ -307,7 +307,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         <>
           <details className="dropdown dropdown-end">
             <summary className={clasesBoton("secundario", "md", true)}>Opciones ({opcionesActivas})</summary>
-            <div className="dropdown-content z-10 mt-2 flex w-80 flex-col gap-3 rounded-md border border-base-300 bg-base-100 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+            <div className="dropdown-content z-10 mt-2 flex w-80 flex-col gap-3 rounded-md border border-base-300 bg-base-100 p-4 shadow-lg">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"

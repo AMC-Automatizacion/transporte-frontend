@@ -68,7 +68,12 @@ export interface OperativoJornada {
    * las demás zonas («También atiende»). `null` o ausente en los demás formularios.
    */
   registro?: RegistroDaf | null;
-  tipoTransporte: "COMPLETO" | "SOLO_INICIO" | "SOLO_FIN" | "INICIO_Y_FIN";
+  tipoTransporte:
+    | "COMPLETO"
+    | "SOLO_MOVILIZACION"
+    | "SOLO_INICIO"
+    | "SOLO_FIN"
+    | "INICIO_Y_FIN";
   esMacrooperativo: boolean;
   /**
    * Compartir unidad (2026-10-19): con qué operativo pidió viajar quien registró, y por qué pidió
