@@ -26,7 +26,6 @@ import {
   modoDelPanel,
   motivoSinObservar,
   notaDeResultado,
-  resueltasDeEnviosAnteriores,
   resumenDeParte,
   rotuloPersonalDeParte,
   sinAporteDelDepartamento,
@@ -35,7 +34,10 @@ import {
   textoDetalleCompartido,
   textoEditados,
   textoOperativoParcial,
-  textoResueltasDeEnvio,
+  textoRevisionesResueltas,
+  ordenarResueltas,
+  apellidoDe,
+  lineaRevisionResuelta,
   textoValidacion,
 } from "./aprobacion.util.ts";
 import type { AprobacionCompartida } from "../interfaces/Aprobacion.ts";
@@ -157,18 +159,39 @@ describe("aprobación por persona en los formularios compartidos (2026-11-19)", 
   });
 
   it("la etiqueta de la persona según quién mira", () => {
+    // Texto corto en una línea; el nombre completo, en el tooltip (2026-11-19).
     expect(etiquetaDepartamentoPersona(DMIT, "DMIT_INSTRUCTOR", true)).toEqual({
-      texto: "Usted aprueba · DMIT · Instrucción",
-      propia: true,
+      texto: "Usted aprueba",
+      tooltip: "Usted aprueba · DMIT · Instrucción",
+      variante: "propia",
     });
     expect(etiquetaDepartamentoPersona(DMIP, "DMIT_INSTRUCTOR", true)).toEqual({
-      texto: "Lo aprueba DMIP · Unidad de Operativos",
-      propia: false,
+      texto: "Lo aprueba Operativos",
+      tooltip: "Lo aprueba DMIP · Unidad de Operativos",
+      variante: "ajena",
     });
-    // Quien llena: solo el departamento.
-    expect(etiquetaDepartamentoPersona(DMIP, "DMIT_INSTRUCTOR", false)?.texto).toBe(
-      "DMIP · Unidad de Operativos",
-    );
+    // Quien llena o la Dirección: solo el departamento corto.
+    expect(etiquetaDepartamentoPersona(DMIP, "DMIT_INSTRUCTOR", false)).toEqual({
+      texto: "Operativos",
+      tooltip: "DMIP · Unidad de Operativos",
+      variante: "neutra",
+    });
+    // Su departamento no tiene Aprobador.
+    expect(
+      etiquetaDepartamentoPersona(
+        { ...DMIP, aprobacion: { estado: "NO_REQUIERE" } },
+        "DMIT_INSTRUCTOR",
+        true,
+      ),
+    ).toEqual({
+      texto: "No requiere aprobación",
+      tooltip: "DMIP · Unidad de Operativos no tiene Aprobador",
+      variante: "noRequiere",
+    });
+    // Un departamento fuera del mapa conserva su nombre.
+    expect(
+      etiquetaDepartamentoPersona({ departamento: "DAF", departamentoNombre: "DAF" }, null, true)?.texto,
+    ).toBe("Lo aprueba DAF");
     // Un servidor anterior no manda el departamento: sin etiqueta.
     expect(etiquetaDepartamentoPersona({}, "DMIT_INSTRUCTOR", true)).toBeNull();
   });
@@ -398,26 +421,25 @@ describe("entrega unificada · parte, editados y observaciones por envío", () =
     ).toBe("2 operativos editados: OCF-001, OCECU-001");
   });
 
-  it("pliega solo las resueltas de envíos anteriores, agrupadas por envío", () => {
-    const obs = (id: number, envio: number | undefined, resuelta = true) => ({
+  it("las revisiones resueltas: chip, orden por envío, apellido y línea", () => {
+    const obs = (id: number, envio: number | undefined, creadaEn = "2026-11-19T14:21:00.000Z") => ({
       id,
       operativoId: 1,
       texto: "x",
-      autor: "A",
-      creadaEn: "2026-11-19T10:00:00.000Z",
-      resuelta,
+      autor: "Navarrete Jungal Franklin Fernando",
+      creadaEn,
+      resuelta: true,
       envio,
     });
-    const grupos = resueltasDeEnviosAnteriores(
-      [obs(1, 1), obs(2, 2), obs(3, 1), obs(4, 1, false), obs(5, 3), obs(6, undefined)],
-      3,
-    );
-    expect(grupos.map((g) => [g.envio, g.observaciones.map((o) => o.id)])).toEqual([
-      [1, [1, 3]],
-      [2, [2]],
-    ]);
-    expect(resueltasDeEnviosAnteriores([obs(1, 1)], undefined)).toEqual([]);
-    expect(textoResueltasDeEnvio(1, 1)).toBe("💬 1 resuelta (envío 1)");
-    expect(textoResueltasDeEnvio(3, 2)).toBe("💬 3 resueltas (envío 2)");
+    expect(textoRevisionesResueltas(1)).toBe("✓ 1 revisión resuelta");
+    expect(textoRevisionesResueltas(3)).toBe("✓ 3 revisiones resueltas");
+    expect(
+      ordenarResueltas([obs(1, 2), obs(2, undefined), obs(3, 1, "2026-11-19T15:00:00.000Z"), obs(4, 1)]).map(
+        (o) => o.id,
+      ),
+    ).toEqual([4, 3, 1, 2]);
+    expect(apellidoDe("  Navarrete Jungal Franklin Fernando ")).toBe("Navarrete");
+    expect(lineaRevisionResuelta(obs(1, 1))).toBe("19/11 09h21 · envío 1");
+    expect(lineaRevisionResuelta(obs(1, undefined))).toBe("19/11 09h21");
   });
 });

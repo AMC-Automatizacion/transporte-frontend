@@ -37,10 +37,11 @@ import {
   type FilaObservable,
 } from "./revisionJornada.ts";
 import {
+  apellidoDe,
+  lineaRevisionResuelta,
   motivoSinObservar,
-  resueltasDeEnviosAnteriores,
-  textoResueltas,
-  textoResueltasDeEnvio,
+  ordenarResueltas,
+  textoRevisionesResueltas,
 } from "../../utils/aprobacion.util.ts";
 
 /**
@@ -110,13 +111,13 @@ export const ChipEditado: FC<{ operativoId: number }> = ({ operativoId }) => {
   );
 };
 
-/** Una observación del Aprobador: abierta en naranja, resuelta en verde. */
+/** Una observación ABIERTA del Aprobador, en naranja; en DEVUELTO, con «Marcar resuelta». */
 const ItemObservacion: FC<{
   observacion: ObservacionRevision;
   puedeResolver: boolean;
   onResolver: (observacion: ObservacionRevision) => void;
 }> = ({ observacion, puedeResolver, onResolver }) => {
-  const familia = CLASES_FAMILIA[observacion.resuelta ? "exito" : "advertencia"];
+  const familia = CLASES_FAMILIA.advertencia;
   return (
     <li
       className={`flex items-start gap-2 rounded-lg border border-l-4 p-2 text-xs ${familia.fondo} ${familia.borde} ${familia.bordeIzquierdo}`}
@@ -126,15 +127,9 @@ const ItemObservacion: FC<{
           Revisión
         </Insignia>
         <strong>{observacion.autor}:</strong> {observacion.texto}
-        <span className="block text-app-muted">
-          {fechaCortaDeNota(observacion.creadaEn)}
-          {observacion.resuelta ? " · resuelta" : ""}
-          {observacion.resuelta && observacion.envio !== undefined
-            ? ` · envío ${observacion.envio}`
-            : ""}
-        </span>
+        <span className="block text-app-muted">{fechaCortaDeNota(observacion.creadaEn)}</span>
       </span>
-      {puedeResolver && !observacion.resuelta && (
+      {puedeResolver && (
         <Boton variante="acento" tamano="sm" onClick={() => onResolver(observacion)}>
           Marcar resuelta
         </Boton>
@@ -143,44 +138,40 @@ const ItemObservacion: FC<{
   );
 };
 
+/*
+  EL CHIP «✓ N REVISIONES RESUELTAS» (2026-11-19, prototipo «Revisión resuelta», opción A). El enlace
+  subrayado «💬 1 resuelta (envío 1)» se leía como un hipervínculo a otra página; es un control que
+  despliega en el mismo sitio, así que va como chip verde tenue con ▼ (gira al abrir) y
+  `aria-expanded`. Es un `<button>` propio, como los enlaces de `ListaCampana`: `Boton` no tiene un
+  chip de 24 px. Abierto, una tarjeta con borde verde a la izquierda; se cierra con el mismo chip.
+*/
+const CLASE_CHIP_RESUELTAS =
+  "mt-1 inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-badge border border-[color:var(--app-insignia-exito-borde)] bg-[var(--app-insignia-exito-bg)] px-2 text-11 font-bold text-[var(--app-insignia-exito-fg)] no-underline hover:brightness-95";
+
 /**
- * Las observaciones del Aprobador debajo de la fila: abiertas en naranja, resueltas en verde. En
- * DEVUELTO, quien llena las marca resueltas desde aquí.
- *
- * Desde el 2026-11-13 llevan la etiqueta «Revisión», para no confundirlas con las notas del
- * registro (ámbar), y con la jornada APROBADA las resueltas se pliegan en «N observaciones
- * resueltas», que las despliega. Las abiertas se ven siempre.
- *
- * POR ENVÍO (entrega unificada, 2026-11-19): las resueltas de envíos ANTERIORES se pliegan siempre
- * en «💬 N resuelta(s) (envío K)»; desplegadas van en una tarjeta con borde verde y «Ocultar».
+ * Las observaciones del Aprobador debajo de la fila. Las ABIERTAS se ven siempre, en naranja (en
+ * DEVUELTO, quien llena las marca resueltas desde aquí). Las RESUELTAS —de este envío o de los
+ * anteriores— empiezan plegadas en el chip «✓ N revisiones resueltas»; desplegadas, cada una dice
+ * «<Apellido>: <texto>» y «dd/mm HHhMM · envío K». Lo desplegado es de cada operativo y no se guarda.
  */
 export const ObservacionesDeFila: FC<{ fila: FilaObservable }> = ({ fila }) => {
   const revision = useContext(RevisionJornada);
   const [verResueltas, setVerResueltas] = useState(false);
-  const [enviosAbiertos, setEnviosAbiertos] = useState<number[]>([]);
   const observaciones = revision?.observacionesDe(fila) ?? [];
   if (!revision || observaciones.length === 0) return null;
 
   const puedeResolver = !revision.esAprobador && revision.estado === "DEVUELTO";
-  const anteriores = resueltasDeEnviosAnteriores(observaciones, revision.envios);
-  const deAnteriores = new Set(anteriores.flatMap((grupo) => grupo.observaciones.map((o) => o.id)));
-  const actuales = observaciones.filter((observacion) => !deAnteriores.has(observacion.id));
-  const resueltas = actuales.filter((observacion) => observacion.resuelta);
-  const plegar = revision.estado === "APROBADO" && resueltas.length > 0 && !verResueltas;
-  const visibles = plegar ? actuales.filter((observacion) => !observacion.resuelta) : actuales;
-  const alternarEnvio = (envio: number) =>
-    setEnviosAbiertos((abiertos) =>
-      abiertos.includes(envio) ? abiertos.filter((otro) => otro !== envio) : [...abiertos, envio],
-    );
+  const abiertas = observaciones.filter((observacion) => !observacion.resuelta);
+  const resueltas = ordenarResueltas(observaciones.filter((observacion) => observacion.resuelta));
 
   return (
     <>
-      {visibles.length > 0 && (
+      {abiertas.length > 0 && (
         <ul
           className="mt-1 flex flex-col gap-1 text-left"
           aria-label={`Observaciones del Aprobador sobre ${fila.identificador}`}
         >
-          {visibles.map((observacion) => (
+          {abiertas.map((observacion) => (
             <ItemObservacion
               key={observacion.id}
               observacion={observacion}
@@ -190,58 +181,39 @@ export const ObservacionesDeFila: FC<{ fila: FilaObservable }> = ({ fila }) => {
           ))}
         </ul>
       )}
-      {revision.estado === "APROBADO" && resueltas.length > 0 && (
-        <Boton
-          variante="enlace"
-          tamano="sm"
-          aria-expanded={verResueltas}
-          onClick={() => setVerResueltas((actual) => !actual)}
-        >
-          {verResueltas
-            ? "Ocultar observaciones resueltas"
-            : `💬 ${textoResueltas(resueltas.length)}`}
-        </Boton>
-      )}
-      {anteriores.map((grupo) =>
-        enviosAbiertos.includes(grupo.envio) ? (
-          <div
-            key={grupo.envio}
-            className={`mt-1 rounded-lg border border-l-4 p-1 text-left ${CLASES_FAMILIA.exito.borde} ${CLASES_FAMILIA.exito.bordeIzquierdo}`}
-            data-resueltas-envio={grupo.envio}
+      {resueltas.length > 0 && (
+        <div className="flex flex-col items-start text-left">
+          <button
+            type="button"
+            className={CLASE_CHIP_RESUELTAS}
+            aria-expanded={verResueltas}
+            onClick={() => setVerResueltas((actual) => !actual)}
           >
-            <ul
-              className="flex flex-col gap-1"
-              aria-label={`Observaciones resueltas del envío ${grupo.envio}`}
+            {textoRevisionesResueltas(resueltas.length)}
+            <span
+              aria-hidden="true"
+              className={`inline-block transition-transform ${verResueltas ? "rotate-180" : ""}`}
             >
-              {grupo.observaciones.map((observacion) => (
-                <ItemObservacion
-                  key={observacion.id}
-                  observacion={observacion}
-                  puedeResolver={false}
-                  onResolver={revision.onResolver}
-                />
+              ▼
+            </span>
+          </button>
+          {verResueltas && (
+            <ul
+              className={`mt-1 flex w-full flex-col gap-1.5 rounded-control border border-l-[3px] p-2 text-xs ${CLASES_FAMILIA.exito.fondo} ${CLASES_FAMILIA.exito.borde} ${CLASES_FAMILIA.exito.bordeIzquierdo}`}
+              aria-label={`Revisiones resueltas de ${fila.identificador}`}
+              data-revisiones-resueltas={resueltas.length}
+            >
+              {resueltas.map((observacion) => (
+                <li key={observacion.id}>
+                  <strong>{apellidoDe(observacion.autor)}:</strong> {observacion.texto}
+                  <span className="block text-11 text-app-muted">
+                    {lineaRevisionResuelta(observacion)}
+                  </span>
+                </li>
               ))}
             </ul>
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              aria-expanded
-              onClick={() => alternarEnvio(grupo.envio)}
-            >
-              Ocultar
-            </Boton>
-          </div>
-        ) : (
-          <Boton
-            key={grupo.envio}
-            variante="enlace"
-            tamano="sm"
-            aria-expanded={false}
-            onClick={() => alternarEnvio(grupo.envio)}
-          >
-            {textoResueltasDeEnvio(grupo.observaciones.length, grupo.envio)}
-          </Boton>
-        ),
+          )}
+        </div>
       )}
     </>
   );

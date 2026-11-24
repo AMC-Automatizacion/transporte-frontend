@@ -63,6 +63,8 @@ vi.mock("../cuadro/EditarOperativoDrawer.tsx", () => ({ default: () => null }));
 
 const DMIP = "DMIP · Unidad de Operativos";
 const DMIT = "DMIT · Instrucción";
+const textoDelChip = (etiqueta: Element) =>
+  etiqueta.querySelector("[data-chip-atribucion]")?.textContent;
 const ID = "OCECU-001-20-NOV-2026";
 
 const compartida = (estado: AprobacionCompartida["estado"]): AprobacionCompartida => ({
@@ -282,8 +284,14 @@ describe("Jornada · aprobación por persona (Aprobador de Instrucción)", () =>
     await montar(caso());
     await screen.findByText(ID);
 
-    expect(screen.getByText(`Usted aprueba · ${DMIT}`)).toBeInTheDocument();
-    expect(screen.getByText(`Lo aprueba ${DMIP}`)).toBeInTheDocument();
+    // Texto corto en una línea; el nombre completo, en el tooltip (2026-11-19).
+    const etiquetas = [...document.querySelectorAll("[data-departamento-persona]")];
+    expect(etiquetas.map(textoDelChip)).toEqual(["Usted aprueba", "Lo aprueba Operativos"]);
+    expect(screen.getByText(`Usted aprueba · ${DMIT}`)).toHaveClass("sr-only");
+    expect(screen.getByText(`Lo aprueba ${DMIP}`)).toHaveClass("sr-only");
+    const chip = etiquetas[0].querySelector("[data-chip-atribucion]");
+    expect(chip?.className).toContain("whitespace-nowrap");
+    expect(chip?.className).toContain("text-ellipsis");
     expect(screen.getByText("◐ Aprobación parcial · 1 de 2")).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`${DMIP} · aprobó 09:21`))).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`${DMIT} · falta`))).toBeInTheDocument();
@@ -444,8 +452,8 @@ describe("Jornada · aprobación por persona: quien llena y los no compartidos",
     await screen.findByText(ID);
 
     const etiquetas = [...document.querySelectorAll("[data-departamento-persona]")];
-    expect(etiquetas.map((e) => e.textContent)).toEqual([DMIT, DMIP]);
-    expect(screen.queryByText(/Usted aprueba ·/)).toBeNull();
+    expect(etiquetas.map(textoDelChip)).toEqual(["DMIT", "Operativos"]);
+    expect(screen.queryByText(/Usted aprueba/)).toBeNull();
     expect(screen.queryByText(/Lo aprueba/)).toBeNull();
     // El conteo por persona es del Aprobador.
     expect(screen.queryByText(/de su departamento/)).toBeNull();
@@ -538,13 +546,14 @@ describe("Jornada · columna «Aprobación» y modal con el contrato unificado",
     expect(document.querySelector("[data-aprobacion-compartida]")).toBeNull();
   });
 
-  it("la persona de un departamento sin Aprobador lleva «· no requiere aprobación» con borde punteado", async () => {
+  it("la persona de un departamento sin Aprobador lleva «No requiere aprobación» con borde punteado", async () => {
     await montar(jornada([seccion({ filas: [FILA_UNIFICADA()] })]));
     await screen.findByText(ID);
 
     const etiqueta = document.querySelector("[data-departamento-persona='noRequiere']");
-    expect(etiqueta).toHaveTextContent(`${INSPECCIONES} · no requiere aprobación`);
-    expect(etiqueta?.querySelector(".badge")?.className).toContain("border-dashed");
+    expect(etiqueta && textoDelChip(etiqueta)).toBe("No requiere aprobación");
+    expect(etiqueta).toHaveTextContent(`${INSPECCIONES} no tiene Aprobador`);
+    expect(etiqueta?.querySelector("[data-chip-atribucion]")?.className).toContain("border-dashed");
   });
 
   it("en un operativo no compartido no hay detalle por departamento", async () => {

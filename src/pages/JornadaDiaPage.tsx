@@ -480,7 +480,6 @@ const JornadaDiaPage = () => {
             estado: aprobacion.estado,
             esAprobador,
             observacionesDe,
-            envios: aprobacion.envios,
             editados: aprobacion.editados
               ? new Set(aprobacion.editados.map((editado) => editado.operativoId))
               : undefined,

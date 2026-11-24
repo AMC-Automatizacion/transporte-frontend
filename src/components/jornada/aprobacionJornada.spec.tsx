@@ -597,23 +597,28 @@ describe("Jornada · observaciones de revisión", () => {
     expect(within(lista).getByText("Revisión")).toBeInTheDocument();
   });
 
-  it("aprobada, las resueltas se pliegan en «N observaciones resueltas» y se despliegan", async () => {
+  it("aprobada, las resueltas se pliegan en el chip «✓ N revisiones resueltas» y el mismo chip las cierra", async () => {
     comoAprobador();
     await montar(aprobacion("APROBADO", { observaciones: RESUELTAS }));
 
     expect(screen.queryByText(/Falta agregar otra persona/)).toBeNull();
-    const desplegar = screen.getByRole("button", { name: "💬 2 observaciones resueltas" });
-    fireEvent.click(desplegar);
+    const chip = screen.getByRole("button", { name: "✓ 2 revisiones resueltas" });
+    expect(chip).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(chip);
+    expect(chip).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Falta agregar otra persona/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ocultar observaciones resueltas" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ocultar/ })).toBeNull();
+    fireEvent.click(chip);
+    expect(screen.queryByText(/Falta agregar otra persona/)).toBeNull();
   });
 
-  it("en revisión, las resueltas siguen a la vista", async () => {
+  it("en revisión, las resueltas también empiezan plegadas y las abiertas se ven", async () => {
     comoAprobador();
-    await montar(aprobacion("EN_REVISION", { observaciones: RESUELTAS }));
+    await montar(aprobacion("EN_REVISION", { observaciones: [OBSERVACION, ...RESUELTAS] }));
 
-    expect(screen.getByText(/Falta agregar otra persona/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /observaciones resueltas/ })).toBeNull();
+    expect(screen.getByText("El punto no corresponde a la zonal")).toBeInTheDocument();
+    expect(screen.queryByText(/Falta agregar otra persona/)).toBeNull();
+    expect(screen.getByRole("button", { name: "✓ 2 revisiones resueltas" })).toBeInTheDocument();
   });
 });
 
@@ -787,7 +792,7 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
     envio: 1,
   };
 
-  it("las resueltas de envíos anteriores se pliegan en «💬 N resuelta(s) (envío K)» y se ocultan", async () => {
+  it("desplegadas, cada resuelta dice «<Apellido>: <texto>» y «dd/mm HHhMM · envío K»", async () => {
     comoLlena();
     await montar(
       aprobacion("DEVUELTO", {
@@ -799,13 +804,44 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
 
     expect(screen.getByText("El punto no corresponde a la zonal")).toBeInTheDocument();
     expect(screen.queryByText(/Revisar el punto de encuentro/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "💬 1 resuelta (envío 1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "✓ 1 revisión resuelta" }));
 
-    const tarjeta = document.querySelector("[data-resueltas-envio='1']");
-    expect(tarjeta).toHaveTextContent("Revisar el punto de encuentro");
-    expect(tarjeta).toHaveTextContent("resuelta · envío 1");
-    fireEvent.click(screen.getByRole("button", { name: "Ocultar" }));
-    expect(screen.queryByText(/Revisar el punto de encuentro/)).toBeNull();
+    const tarjeta = screen.getByRole("list", { name: "Revisiones resueltas de OCPMO-001-13-NOV-2026" });
+    expect(tarjeta).toHaveTextContent("Pablo: Revisar el punto de encuentro");
+    expect(tarjeta).toHaveTextContent("13/11 09h20 · envío 1");
+  });
+
+  it("lo desplegado es de cada operativo: abrir uno no abre el otro", async () => {
+    comoAprobador();
+    const DEL_OTRO = { ...ANTERIOR, id: 32, operativoId: 12, texto: "Otra cosa" };
+    const vista = aprobacion("APROBADO", { envios: 1, observaciones: [ANTERIOR, DEL_OTRO] });
+    const OTRA = {
+      ...FILA,
+      id: 12,
+      identificador: "OCPMO-002-13-NOV-2026",
+      grupoRegistro: "registro-12",
+      personal: [{ ...FILA.personal[0], funcionarioId: 2, nombre: "AYALA GALARRAGA CAMILA NICOLLE" }],
+    };
+    vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
+      ...jornadaCon(vista),
+      secciones: [
+        {
+          ...SECCION,
+          totalOperativos: 2,
+          filas: [FILA, OTRA],
+        },
+      ],
+    });
+    render(<JornadaDiaPage />, { wrapper: MemoryRouter });
+    await screen.findByRole("region", { name: "Aprobación de la jornada" });
+
+    const chips = screen.getAllByRole("button", { name: "✓ 1 revisión resuelta" });
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[0]);
+    expect(chips[0]).toHaveAttribute("aria-expanded", "true");
+    expect(chips[1]).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText(/Revisar el punto de encuentro/)).toBeInTheDocument();
+    expect(screen.queryByText(/Otra cosa/)).toBeNull();
   });
 
   it("varias resueltas del mismo envío van en plural", async () => {
@@ -817,7 +853,7 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: "💬 2 resueltas (envío 1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "✓ 2 revisiones resueltas" })).toBeInTheDocument();
   });
 
   it("«editado» junto al Id del operativo editado desde la devolución", async () => {

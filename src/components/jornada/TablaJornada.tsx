@@ -318,19 +318,9 @@ const EtiquetaDePersona: FC<{
   const vista = useContext(PorPersonaJornada);
   const compartido = fila.aprobacionOperativo?.compartido ?? Boolean(fila.aprobacionCompartida);
   if (!compartido || !persona) return null;
-  // Su departamento no tiene Aprobador (2026-11-19): borde punteado, no bloquea.
-  if (persona.aprobacion?.estado === "NO_REQUIERE" && persona.departamentoNombre) {
-    return (
-      <EtiquetaDepartamento
-        texto={`${persona.departamentoNombre} · no requiere aprobación`}
-        variante="noRequiere"
-      />
-    );
-  }
+  // Texto corto y tooltip con el nombre completo (2026-11-19); sin Aprobador, borde punteado.
   const etiqueta = etiquetaDepartamentoPersona(persona, vista.departamento, vista.esAprobador);
-  if (!etiqueta) return null;
-  const variante = !vista.esAprobador ? "neutra" : etiqueta.propia ? "propia" : "ajena";
-  return <EtiquetaDepartamento texto={etiqueta.texto} variante={variante} />;
+  return etiqueta ? <EtiquetaDepartamento {...etiqueta} /> : null;
 };
 
 const pendienteComun = (filas: readonly FilaJornada[]): AreaPersonal[] =>

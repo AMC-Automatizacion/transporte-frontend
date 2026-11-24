@@ -15,6 +15,8 @@
 import type { FamiliaMensaje } from "../components/common/IconoMensaje.tsx";
 import type { VarianteInsignia } from "../components/common/Insignia.tsx";
 import type { RolDepartamental } from "../config/env.ts";
+import { nombreCortoDepartamento } from "../config/departamentos.ts";
+import { fechaCortaDeNota } from "./notasDeTabla.util.ts";
 import type {
   AprobacionCompartida,
   AprobacionOperativo,
@@ -283,10 +285,6 @@ export const MOTIVO_SOLO_EN_REVISION = "Solo durante la revisión";
 /** El tooltip del ✎ que bloquea la aprobación (en revisión o aprobada), 2026-11-19. */
 export const MOTIVO_EDICION_BLOQUEADA = "Edición bloqueada";
 
-/** «1 observación resuelta» / «3 observaciones resueltas». */
-export const textoResueltas = (cantidad: number): string =>
-  cantidad === 1 ? "1 observación resuelta" : `${cantidad} observaciones resueltas`;
-
 /*
   APROBACIÓN POR PERSONA EN LOS FORMULARIOS COMPARTIDOS (2026-11-19, prototipo «Aprobación por
   persona»). En el 4 y el 6 a cada persona la aprueba el departamento de SU área. Estos son los
@@ -305,24 +303,35 @@ export function chipPersonasDelDepartamento(operativos: number, personas: number
   } de su departamento`;
 }
 
+/** Cómo se pinta el chip de atribución bajo el cargo. */
+export type VarianteEtiquetaPersona = "propia" | "ajena" | "neutra" | "noRequiere";
+
 /**
- * La etiqueta de una persona en un operativo compartido. El Aprobador lee «Usted aprueba · X» en su
- * gente y «Lo aprueba X» en la ajena; quien llena, solo el departamento de cada persona.
+ * El chip de atribución de una persona en un operativo compartido (2026-11-19, prototipo «Chips de
+ * atribución»). Texto CORTO en una línea —el nombre completo del departamento va en el tooltip—:
+ * «Usted aprueba» (su gente), «Lo aprueba DMIT» (la ajena), «No requiere aprobación» (departamento
+ * sin Aprobador) y, para quien llena o la Dirección, solo el departamento corto («DMIT»).
  */
 export function etiquetaDepartamentoPersona(
-  persona: { departamento?: RolDepartamental; departamentoNombre?: string },
+  persona: {
+    departamento?: RolDepartamental;
+    departamentoNombre?: string;
+    aprobacion?: { estado: string };
+  },
   departamentoActivo: RolDepartamental | null,
   esAprobador: boolean,
-): { texto: string; propia: boolean } | null {
-  if (!persona.departamentoNombre) return null;
+): { texto: string; tooltip: string; variante: VarianteEtiquetaPersona } | null {
+  const nombre = persona.departamentoNombre;
+  if (!nombre) return null;
+  if (persona.aprobacion?.estado === "NO_REQUIERE") {
+    return { texto: "No requiere aprobación", tooltip: `${nombre} no tiene Aprobador`, variante: "noRequiere" };
+  }
+  const corto = nombreCortoDepartamento(persona) ?? nombre;
+  if (!esAprobador) return { texto: corto, tooltip: nombre, variante: "neutra" };
   const propia = persona.departamento !== undefined && persona.departamento === departamentoActivo;
-  if (!esAprobador) return { texto: persona.departamentoNombre, propia };
-  return {
-    texto: propia
-      ? `Usted aprueba · ${persona.departamentoNombre}`
-      : `Lo aprueba ${persona.departamentoNombre}`,
-    propia,
-  };
+  return propia
+    ? { texto: "Usted aprueba", tooltip: `Usted aprueba · ${nombre}`, variante: "propia" }
+    : { texto: `Lo aprueba ${corto}`, tooltip: `Lo aprueba ${nombre}`, variante: "ajena" };
 }
 
 /** El distintivo del estado de un operativo compartido: símbolo y familia (regla 6: con palabra). */
@@ -548,28 +557,32 @@ export function textoEditados(editados: readonly OperativoEditado[], reabierta: 
     .join(", ")}`;
 }
 
-/**
- * Las observaciones resueltas de envíos ANTERIORES (`envio` menor que `envios`), agrupadas por
- * envío, del más antiguo al más reciente: se pliegan en «💬 N resuelta(s) (envío K)». Sin `envios`
- * o sin `envio` (servidor anterior), ninguna.
- */
-export function resueltasDeEnviosAnteriores(
-  observaciones: readonly ObservacionRevision[],
-  envios: number | undefined,
-): { envio: number; observaciones: ObservacionRevision[] }[] {
-  if (envios === undefined) return [];
-  const porEnvio = new Map<number, ObservacionRevision[]>();
-  for (const observacion of observaciones) {
-    if (!observacion.resuelta || observacion.envio === undefined || observacion.envio >= envios) {
-      continue;
-    }
-    porEnvio.set(observacion.envio, [...(porEnvio.get(observacion.envio) ?? []), observacion]);
-  }
-  return [...porEnvio.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([envio, lista]) => ({ envio, observaciones: lista }));
+/*
+  REVISIONES RESUELTAS (2026-11-19, prototipos «Columna Personal y observaciones» y «Revisión
+  resuelta»). Toda observación resuelta —del envío en curso o de uno anterior— se pliega en el chip
+  «✓ N revisiones resueltas»; las abiertas se ven siempre.
+*/
+
+/** «✓ 1 revisión resuelta» / «✓ 3 revisiones resueltas». */
+export const textoRevisionesResueltas = (cantidad: number): string =>
+  `✓ ${plural(cantidad, "revisión resuelta", "revisiones resueltas")}`;
+
+/** Las resueltas por envío (las sin envío, al final) y, dentro de cada uno, por fecha. */
+export function ordenarResueltas(observaciones: readonly ObservacionRevision[]): ObservacionRevision[] {
+  return [...observaciones].sort(
+    (a, b) =>
+      (a.envio ?? Number.MAX_SAFE_INTEGER) - (b.envio ?? Number.MAX_SAFE_INTEGER) ||
+      a.creadaEn.localeCompare(b.creadaEn),
+  );
 }
 
-/** «💬 1 resuelta (envío 1)» / «💬 3 resueltas (envío 2)». */
-export const textoResueltasDeEnvio = (cantidad: number, envio: number): string =>
-  `💬 ${plural(cantidad, "resuelta", "resueltas")} (envío ${envio})`;
+/** «Navarrete Jungal Franklin Fernando» → «Navarrete» (los nombres llegan con el apellido primero). */
+export function apellidoDe(nombre: string): string {
+  return nombre.trim().split(/\s+/)[0] ?? "";
+}
+
+/** «19/11 09h21 · envío 1» (hora de Quito); sin envío (servidor anterior), solo la fecha. */
+export function lineaRevisionResuelta(observacion: ObservacionRevision): string {
+  const fecha = fechaCortaDeNota(observacion.creadaEn);
+  return observacion.envio !== undefined ? `${fecha} · envío ${observacion.envio}` : fecha;
+}

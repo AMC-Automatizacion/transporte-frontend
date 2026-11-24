@@ -11,7 +11,7 @@
  * ENTREGA UNIFICADA (2026-11-19): `CeldaAprobacion` es la columna «Aprobación» de la Jornada, la
  * Matriz y el registro por zonas —un solo distintivo desde `aprobacionOperativo`, el detalle por
  * departamento en los compartidos y «Validación: …» con el estado de transporte (decisión D1)—, y la
- * etiqueta «<depto> · no requiere aprobación» va con borde punteado gris.
+ * etiqueta «No requiere aprobación» va con borde punteado gris.
  *
  * Son piezas de presentación, como `NotasDeFila`: el estado y los textos llegan calculados del
  * servidor y de `utils/aprobacion.util.ts`. Cada estado lleva símbolo y palabra (regla 6).
@@ -20,6 +20,8 @@
 import type { FC } from "react";
 
 import Insignia from "../common/Insignia.tsx";
+import Tooltip from "../common/Tooltip.tsx";
+import type { RolDepartamental } from "../../config/env.ts";
 import StatusBadge from "../common/StatusBadge.tsx";
 import type {
   AprobacionCompartida,
@@ -29,31 +31,48 @@ import type { EstadoTransporte, EstadoTransporteVisible } from "../../interfaces
 import {
   DISTINTIVO_COMPARTIDO,
   DISTINTIVO_OPERATIVO,
+  etiquetaDepartamentoPersona,
   lineaDetalleOperativo,
   textoDetalleCompartido,
   textoValidacion,
+  type VarianteEtiquetaPersona,
 } from "../../utils/aprobacion.util.ts";
 import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 
-/**
- * La etiqueta bajo el nombre: «Usted aprueba · DMIT · Instrucción» (propia) o, atenuada, «Lo aprueba
- * DMIP · Unidad de Operativos». En la Matriz y para quien llena, solo el departamento.
- */
+/*
+  EL CHIP DE ATRIBUCIÓN (2026-11-19, prototipo «Chips de atribución»). Antes era una `Insignia` de
+  altura fija con el texto largo («Usted aprueba · DMIP · Unidad de Operativos»): en la columna
+  Personal partía en dos o tres líneas, se salía del borde y tapaba el cargo. Ahora el texto es corto
+  y en UNA línea (`whitespace-nowrap`, con puntos suspensivos si aun así no cabe), el nombre completo
+  va en el `Tooltip` y el chip es un bloque propio debajo del cargo: persona → cargo → chip, sin
+  márgenes negativos ni posiciones absolutas, y la fila crece con su contenido.
+*/
+const CLASE_CHIP: Record<VarianteEtiquetaPersona, string> = {
+  propia:
+    "border-[color:var(--app-insignia-info-borde)] bg-[var(--app-insignia-info-bg)] text-[var(--app-insignia-info-fg)]",
+  ajena: "border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
+  neutra: "border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
+  noRequiere:
+    "border-dashed border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
+};
+
+/** El chip bajo el cargo: «Usted aprueba», «Lo aprueba DMIT», «No requiere aprobación» o «DMIT». */
 export const EtiquetaDepartamento: FC<{
   texto: string;
-  /**
-   * `propia`: la aprueba quien mira; `ajena`: atenuada; `neutra`: solo dice el departamento;
-   * `noRequiere` (2026-11-19): su departamento no tiene Aprobador, con borde punteado gris.
-   */
-  variante: "propia" | "ajena" | "neutra" | "noRequiere";
-}> = ({ texto, variante }) => (
-  <span className="mt-1 block" data-departamento-persona={variante}>
-    <Insignia
-      variante={variante === "propia" ? "info" : "neutro"}
-      className={variante === "noRequiere" ? "border-dashed border-base-300 text-app-muted" : undefined}
-    >
-      {variante === "ajena" ? <span className="text-app-muted">{texto}</span> : texto}
-    </Insignia>
+  /** El nombre completo del departamento: el tooltip, que también es la descripción accesible. */
+  tooltip: string;
+  variante: VarianteEtiquetaPersona;
+}> = ({ texto, tooltip, variante }) => (
+  <span className="mt-1 block max-w-full" data-departamento-persona={variante}>
+    <Tooltip texto={tooltip}>
+      <span
+        tabIndex={0}
+        data-chip-atribucion=""
+        className={`inline-flex h-5 max-w-full items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-badge border px-2 text-11 font-bold leading-none ${CLASE_CHIP[variante]}`}
+      >
+        {texto}
+      </span>
+    </Tooltip>
   </span>
 );
 
@@ -132,21 +151,19 @@ export const CeldaAprobacion: FC<{ fila: FilaConAprobacion }> = ({ fila }) => {
 };
 
 /**
- * La etiqueta de la persona en la Matriz: solo el departamento en un operativo compartido, o
- * «<depto> · no requiere aprobación» con borde punteado si su departamento no tiene Aprobador.
+ * La etiqueta de la persona en la Matriz (la Dirección): solo el departamento corto en un operativo
+ * compartido, o «No requiere aprobación» con borde punteado si su departamento no tiene Aprobador.
  */
 export const EtiquetaPersonaMatriz: FC<{
   fila: Pick<FilaConAprobacion, "aprobacionOperativo" | "aprobacionCompartida">;
-  persona?: { departamentoNombre?: string; aprobacion?: { estado: string } };
+  persona?: {
+    departamento?: RolDepartamental;
+    departamentoNombre?: string;
+    aprobacion?: { estado: string };
+  };
 }> = ({ fila, persona }) => {
   const compartido = fila.aprobacionOperativo?.compartido ?? Boolean(fila.aprobacionCompartida);
-  if (!compartido || !persona?.departamentoNombre) return null;
-  return persona.aprobacion?.estado === "NO_REQUIERE" ? (
-    <EtiquetaDepartamento
-      texto={`${persona.departamentoNombre} · no requiere aprobación`}
-      variante="noRequiere"
-    />
-  ) : (
-    <EtiquetaDepartamento texto={persona.departamentoNombre} variante="neutra" />
-  );
+  if (!compartido || !persona) return null;
+  const etiqueta = etiquetaDepartamentoPersona(persona, null, false);
+  return etiqueta ? <EtiquetaDepartamento {...etiqueta} /> : null;
 };

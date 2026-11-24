@@ -31,11 +31,10 @@ export interface Revision {
   onObservar: (fila: FilaJornada) => void;
   onResolver: (observacion: ObservacionRevision) => void;
   /**
-   * Entrega unificada (2026-11-19): cuántas veces se envió (las resueltas de envíos anteriores se
-   * pliegan) y los operativos editados desde la reapertura o la devolución (chip «editado»).
-   * Opcionales: un servidor anterior no los manda.
+   * Entrega unificada (2026-11-19): los operativos editados desde la reapertura o la devolución
+   * (chip «editado»). Opcional: un servidor anterior no lo manda. Las resueltas ya no se pliegan
+   * por envío sino todas en «✓ N revisiones resueltas», así que `envios` salió de aquí.
    */
-  envios?: number;
   editados?: ReadonlySet<number>;
 }
 
