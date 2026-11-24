@@ -33,13 +33,18 @@
  * (`GET /ordenes-servicio/firma/estado`) o si no hay ninguna por firmar. La clave se pide una vez
  * (`ModalFirmarOrdenes`); al terminar, la página vuelve a leer las órdenes (`onFirmadas`).
  *
+ * MODAL ÚNICO (2026-11-23, plan `transporte-backend/docs/PLAN-firmar-ordenes-modal.md`): «Firmar
+ * órdenes» abre `FirmarOrdenesModal` (el mismo de «Firmar pendientes»): con una orden, «Firmar la
+ * orden de …» y «Ver documento» en el pie, que vuelve a este cajón en el documento; con varias, el lote.
+ * Las órdenes llegan de `GET …/firma/pendientes` (`pendientesFirma`), con horario, conductor y placa.
+ *
  * Los datos, los endpoints de lectura y la emisión siguen en la página.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useRef, useState, type FC } from "react";
 
-import ModalFirmarOrdenes from "./ModalFirmarOrdenes.tsx";
+import FirmarOrdenesModal from "./FirmarOrdenesModal.tsx";
 
 import Boton from "../common/Boton.tsx";
 import type { OpcionMenu } from "../common/AccionesFila.tsx";
@@ -48,7 +53,11 @@ import Insignia from "../common/Insignia.tsx";
 import DocumentoOrden from "./DocumentoOrden.tsx";
 import VistaPreviaOrden from "./VistaPreviaOrden.tsx";
 import { useDocumentoOrden } from "../../hooks/useDocumentoOrden.tsx";
-import type { EstadoOrden, OrdenServicio } from "../../interfaces/Documento.ts";
+import type {
+  EstadoOrden,
+  OrdenPendienteDeFirma,
+  OrdenServicio,
+} from "../../interfaces/Documento.ts";
 import { motivoParaNoFirmar, ordenesPorFirmar } from "../../utils/ordenes.util.ts";
 import { useFirmaOrdenes } from "../../hooks/useFirmaOrdenes.ts";
 import type { OperativoEmisible } from "../../utils/ordenes.util.ts";
@@ -77,6 +86,15 @@ type CajonOrdenesOperativoProps = {
   motivoEnviarCorreo?: string | null;
   /** Abre directo en el documento de esa orden («Ver documento» del avance de la firma en lote). */
   codigoInicial?: string | null;
+  /** La jornada y las pendientes de firma del servidor: alimentan el modal (2026-11-23). */
+  fecha?: string;
+  pendientesFirma?: OrdenPendienteDeFirma[];
+  /** El nombre de la sesión: la tarjeta del firmante. */
+  firmante?: string;
+  /** «Asignar transporte primero», solo con el permiso de asignar. */
+  onAsignarTransporte?: () => void;
+  /** Todo firmado: «✉ Enviar por correo (N)» con esas órdenes. */
+  onEnviarCorreoOrdenes?: (ordenIds: number[]) => void;
   onCerrar: () => void;
 };
 
@@ -112,20 +130,19 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
   onEnviarCorreo,
   motivoEnviarCorreo = null,
   codigoInicial = null,
+  fecha = "",
+  pendientesFirma = [],
+  firmante = "",
+  onAsignarTransporte,
+  onEnviarCorreoOrdenes,
   onCerrar,
 }) => {
   /** ¿El Director puede firmar? Se pregunta una vez al abrir el cajón (`useFirmaOrdenes`). */
-  const { estado: estadoFirma, firmar: firmarLote } = useFirmaOrdenes();
+  const { estado: estadoFirma } = useFirmaOrdenes();
   const [firmando, setFirmando] = useState(false);
-  const porFirmar = ordenesPorFirmar(ordenes);
-
-  const firmar = async (contrasena: string) => {
-    await firmarLote(
-      porFirmar.map((o) => o.codigo),
-      contrasena,
-    );
-    await onFirmadas?.();
-  };
+  // Las de este operativo que el servidor deja firmar, con sus datos para el modal.
+  const codigosPorFirmar = new Set(ordenesPorFirmar(ordenes).map((orden) => orden.codigo));
+  const porFirmar = pendientesFirma.filter((orden) => codigosPorFirmar.has(orden.codigo));
   /** El código de la orden cuyo documento se ve; `null` en la lista. */
   const [viendo, setViendo] = useState<string | null>(codigoInicial);
   // Si la orden ya no está (una reemisión cambió los códigos), se vuelve a la lista.
@@ -291,10 +308,20 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
       masAcciones={masAcciones}
     >
       {firmando && (
-        <ModalFirmarOrdenes
-          cantidad={porFirmar.length}
-          onFirmar={firmar}
-          onCerrar={() => setFirmando(false)}
+        <FirmarOrdenesModal
+          fecha={fecha}
+          ordenes={porFirmar}
+          firmante={firmante}
+          onCerrar={(huboFirmas) => {
+            setFirmando(false);
+            if (huboFirmas) void onFirmadas?.();
+          }}
+          onVerDocumento={(orden) => {
+            setFirmando(false);
+            setViendo(orden.codigo);
+          }}
+          onAsignarTransporte={onAsignarTransporte}
+          onEnviarCorreo={onEnviarCorreoOrdenes}
         />
       )}
       {/*

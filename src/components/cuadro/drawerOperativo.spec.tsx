@@ -40,7 +40,9 @@ import { resumenCajon } from "../../pruebas/resumenCajon.ts";
 
 // La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
 vi.mock("../../hooks/useUser.ts", () => ({
-  useUser: () => ({ user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba" } }),
+  useUser: () => ({
+    user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba", permisos: [] },
+  }),
 }));
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {

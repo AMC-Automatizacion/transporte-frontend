@@ -272,12 +272,6 @@ export interface EstadoFirma {
   motivo: string | null;
 }
 
-/** `POST /ordenes-servicio/firmar`: qué se firmó y qué no, con su motivo. */
-export interface ResultadoFirma {
-  firmadas: { codigo: string; certificado: string }[];
-  fallidas: { codigo: string; motivo: string }[];
-}
-
 /**
  * Firma en lote (2026-11-11) · `GET /ordenes-servicio/firma/pendientes?fecha=`: una orden de la
  * jornada que el Director en sesión puede firmar ahora.
@@ -293,6 +287,12 @@ export interface OrdenPendienteDeFirma {
   formato: string;
   /** Con conductor y vehículo (o sin pedirlos a la DAF). Sin ellos sale «Por asignar». */
   conTransporte: boolean;
+  /** «OCPMO-001» (2026-11-23, modal «Firmar órdenes»). */
+  operativoCorto: string;
+  /** «08H00 a 16H30»: el turno de la persona. */
+  horario: string;
+  conductor: string | null;
+  placa: string | null;
 }
 
 export type EstadoItemLote = "EN_COLA" | "FIRMANDO" | "FIRMADA" | "FALLIDA" | "YA_FIRMADA";

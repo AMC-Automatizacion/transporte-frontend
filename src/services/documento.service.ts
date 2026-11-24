@@ -40,7 +40,6 @@ import type {
   OrdenServicio,
   Plantilla,
   ResultadoEmision,
-  ResultadoFirma,
 } from "../interfaces/Documento";
 
 /** `GET /matriz/:fecha`. Solo la Dirección (RN-48). */
@@ -193,23 +192,6 @@ const estadoFirma = async (): Promise<EstadoFirma> => {
   return data;
 };
 
-/**
- * `POST /ordenes-servicio/firmar`. Firma un lote con la firma del Director. La clave viaja una vez
- * en el cuerpo (`contrasena`) y no se guarda en ningún lado de este cliente.
- */
-const firmarOrdenes = async (
-  codigos: readonly string[],
-  contrasena: string,
-): Promise<ResultadoFirma> => {
-  const { data } = await httpClient.post<ResultadoFirma>(
-    "/ordenes-servicio/firmar",
-    { codigos, contrasena },
-    // Firmar varias hojas en Auth tarda más que una consulta.
-    { timeout: 120_000 },
-  );
-  return data;
-};
-
 /** `GET /ordenes-servicio/firma/pendientes`. Las órdenes de la jornada que puede firmar ahora. */
 const pendientesDeFirma = async (fecha: string): Promise<OrdenPendienteDeFirma[]> => {
   const { data } = await httpClient.get<OrdenPendienteDeFirma[]>(
@@ -230,6 +212,21 @@ const firmarLote = async (
   const { data } = await httpClient.post<{ loteId: string; total: number }>(
     "/ordenes-servicio/firmar-lote",
     { ordenes, contrasena },
+  );
+  return data;
+};
+
+/**
+ * `POST /ordenes-servicio/firmar-lote/:loteId/reintentar` (202, 2026-11-23). Un lote nuevo con SOLO
+ * las fallidas de ese lote; la clave se pide otra vez porque no se guarda.
+ */
+const reintentarLote = async (
+  loteId: string,
+  contrasena: string,
+): Promise<{ loteId: string; total: number }> => {
+  const { data } = await httpClient.post<{ loteId: string; total: number }>(
+    `/ordenes-servicio/firmar-lote/${encodeURIComponent(loteId)}/reintentar`,
+    { contrasena },
   );
   return data;
 };
@@ -274,10 +271,10 @@ export const DocumentoService = {
   firmadasParaCorreo,
   enviarPorCorreo,
   estadoFirma,
-  firmarOrdenes,
   pendientesDeFirma,
   firmarLote,
   avanceLoteFirma,
+  reintentarLote,
   consultarMatriz,
   exportarMatriz,
   emitirOrdenes,

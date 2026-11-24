@@ -26,7 +26,9 @@ import { DocumentoService } from "../../services/documento.service.ts";
 
 // La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
 vi.mock("../../hooks/useUser.ts", () => ({
-  useUser: () => ({ user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba" } }),
+  useUser: () => ({
+    user: { rolCodes: ["DIRECTOR"], rolName: "Dirección", displayName: "Prueba", permisos: [] },
+  }),
 }));
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: {
@@ -41,13 +43,13 @@ vi.mock("../../services/documento.service.ts", () => ({
     listarPlantillas: vi.fn(() => new Promise(() => {})),
     // Firma electrónica (2026-11-10): por omisión, el Director tiene su firma activa.
     estadoFirma: vi.fn(() => Promise.resolve({ habilitada: true, motivo: null })),
-    firmarOrdenes: vi.fn(),
     pendientesDeFirma: vi.fn(() => Promise.resolve([])),
     firmadasParaCorreo: vi.fn(() => Promise.resolve([])),
     estadoCorreo: vi.fn(() => Promise.resolve({ habilitado: true, motivo: null, simulado: true })),
     enviarPorCorreo: vi.fn(),
     firmarLote: vi.fn(),
     avanceLoteFirma: vi.fn(),
+    reintentarLote: vi.fn(),
   },
 }));
 // El visor real monta react-pdf (worker de pdf.js), que no corre en jsdom. Se sustituye por un
@@ -1545,6 +1547,52 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
   });
 
   describe("firma electrónica del Director (2026-11-10)", () => {
+    /** Una pendiente de firma como la da el servidor (con los datos del modal, 2026-11-23). */
+    const pendiente = (
+      ordenId: number,
+      operativoId: number,
+      parcial: Partial<OrdenPendienteDeFirma> = {},
+    ): OrdenPendienteDeFirma => ({
+      ordenId,
+      codigo: `OS-${ordenId}`,
+      numeroOrden: `AMC-OS-0000000${ordenId}-2026`,
+      funcionario: `PERSONA ${ordenId}`,
+      operativoId,
+      operativo: `OCPMO-00${operativoId}-22-AGO-2026`,
+      operativoCorto: `OCPMO-00${operativoId}`,
+      formato: "DMIT · Instrucción",
+      conTransporte: true,
+      horario: "08H00 a 16H30",
+      conductor: "Kevin Andres Escaleras",
+      placa: "PMA-7895",
+      ...parcial,
+    });
+    const avance = (parcial: Partial<AvanceLoteFirma>): AvanceLoteFirma => ({
+      loteId: "L-1",
+      total: 2,
+      procesadas: 0,
+      firmadas: 0,
+      fallidas: 0,
+      omitidas: 0,
+      terminado: false,
+      items: [],
+      ...parcial,
+    });
+    const itemLote = (
+      ordenId: number,
+      estado: ItemLoteFirma["estado"],
+      motivo: string | null = null,
+    ): ItemLoteFirma => ({
+      ordenId,
+      codigo: `OS-${ordenId}`,
+      numeroOrden: `AMC-OS-0000000${ordenId}-2026`,
+      funcionario: `PERSONA ${ordenId}`,
+      operativoId: ordenId,
+      operativo: `OCPMO-00${ordenId}-22-AGO-2026`,
+      estado,
+      motivo,
+    });
+
     const abrirCajon = async (ordenes: OrdenServicio[]) => {
       vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
         matrizCerrada([
@@ -1552,13 +1600,15 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
         ]),
       );
       vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mockResolvedValue(ordenes);
+      // La que el servidor deja firmar: OS-1 (2026-11-23, el modal toma sus datos de aquí).
+      vi.mocked(DocumentoService.pendientesDeFirma).mockResolvedValue([pendiente(1, 1)]);
       render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
       await userEvent.click(
         await screen.findByRole("button", { name: "Ver órdenes de OCPMO-001-22-AGO-2026" }),
       );
       return screen.findByRole("dialog", { name: "Órdenes de OCPMO-001" });
     };
-  
+
     const LOTE = [
       orden("YUNDA JESSICA", { codigo: "OS-1" }),
       orden("CAMPAÑA JUAN", {
@@ -1567,7 +1617,11 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       }),
       orden("PAREDES ANA", { codigo: "OS-3", estado: "BORRADOR", numeroOrden: null }),
     ];
-  
+
+    afterEach(() => {
+      vi.mocked(DocumentoService.pendientesDeFirma).mockResolvedValue([]);
+    });
+
     it("cuenta solo las vigentes sin firmar, y cada tarjeta dice su estado de firma", async () => {
       const lista = await abrirCajon(LOTE);
       const boton = await within(lista).findByRole("button", { name: "Firmar órdenes (1)" });
@@ -1575,79 +1629,40 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       expect(within(lista).getByText(/Firmada por FRANKLIN DE LA GUERRA/)).toBeInTheDocument();
       expect(within(lista).getAllByText("Pendiente de firma")).toHaveLength(1);
     });
-  
-    it("pide la clave una vez, firma el lote, avisa y vuelve a leer las órdenes", async () => {
-      vi.mocked(DocumentoService.firmarOrdenes).mockResolvedValue({
-        firmadas: [{ codigo: "OS-1", certificado: "FRANKLIN DE LA GUERRA" }],
-        fallidas: [],
-      });
+
+    it("desde el cajón, una orden: «Firmar la orden de …», firma por el lote y al cerrar vuelve a leer las órdenes (2026-11-23)", async () => {
+      vi.mocked(DocumentoService.firmarLote).mockResolvedValue({ loteId: "L-1", total: 1 });
+      vi.mocked(DocumentoService.avanceLoteFirma).mockResolvedValue(
+        avance({ total: 1, terminado: true, procesadas: 1, firmadas: 1, items: [itemLote(1, "FIRMADA")] }),
+      );
       const lista = await abrirCajon(LOTE);
       const boton = await within(lista).findByRole("button", { name: "Firmar órdenes (1)" });
       await vi.waitFor(() => expect(boton).not.toHaveAttribute("aria-disabled", "true"));
       await userEvent.click(boton);
-  
-      const modal = await screen.findByRole("alertdialog", { name: "¿Firmar 1 orden?" });
-      await userEvent.click(within(modal).getByRole("button", { name: "Firmar" }));
-      expect(within(modal).getByText("Escriba la clave de su firma electrónica.")).toBeInTheDocument();
-      expect(DocumentoService.firmarOrdenes).not.toHaveBeenCalled();
-  
+
+      const modal = await screen.findByRole("dialog", { name: "Firmar la orden de OCPMO-001" });
+      expect(within(modal).getByRole("button", { name: "✍ Firmar orden" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       const campo = within(modal).getByLabelText(/Clave de su firma electrónica/);
       expect(campo).toHaveAttribute("type", "password");
       expect(campo).toHaveAttribute("autocomplete", "off");
-      await userEvent.type(campo, "mi-clave");
+      await userEvent.type(campo, "mi-clave{Enter}");
+      await vi.waitFor(() => expect(DocumentoService.firmarLote).toHaveBeenCalledWith([1], "mi-clave"));
+
+      const firmada = await screen.findByRole("dialog", { name: "La orden de OCPMO-001 quedó firmada" });
       const lecturasAntes = vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mock.calls.length;
-      await userEvent.click(within(modal).getByRole("button", { name: "Firmar" }));
-  
+      // El ✕ de la cabecera y el «Cerrar» del pie: el del pie es el último.
+      await userEvent.click(within(firmada).getAllByRole("button", { name: "Cerrar" }).at(-1) as HTMLElement);
       await vi.waitFor(() =>
-        expect(DocumentoService.firmarOrdenes).toHaveBeenCalledWith(["OS-1"], "mi-clave"),
+        expect(vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mock.calls.length).toBeGreaterThan(
+          lecturasAntes,
+        ),
       );
-      await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-      expect(
-        vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mock.calls.length,
-      ).toBeGreaterThan(lecturasAntes);
     });
-  
+
     describe("firma en lote (2026-11-11)", () => {
-      const pendiente = (
-        ordenId: number,
-        operativoId: number,
-        parcial: Partial<OrdenPendienteDeFirma> = {},
-      ): OrdenPendienteDeFirma => ({
-        ordenId,
-        codigo: `OS-${ordenId}`,
-        numeroOrden: `AMC-OS-0000000${ordenId}-2026`,
-        funcionario: `PERSONA ${ordenId}`,
-        operativoId,
-        operativo: `OCPMO-00${operativoId}-22-AGO-2026`,
-        formato: "DMIT · Instrucción",
-        conTransporte: true,
-        ...parcial,
-      });
-      const avance = (parcial: Partial<AvanceLoteFirma>): AvanceLoteFirma => ({
-        loteId: "L-1",
-        total: 2,
-        procesadas: 0,
-        firmadas: 0,
-        fallidas: 0,
-        omitidas: 0,
-        terminado: false,
-        items: [],
-        ...parcial,
-      });
-      const itemLote = (
-        ordenId: number,
-        estado: ItemLoteFirma["estado"],
-        motivo: string | null = null,
-      ): ItemLoteFirma => ({
-        ordenId,
-        codigo: `OS-${ordenId}`,
-        numeroOrden: `AMC-OS-0000000${ordenId}-2026`,
-        funcionario: `PERSONA ${ordenId}`,
-        operativoId: ordenId,
-        operativo: `OCPMO-00${ordenId}-22-AGO-2026`,
-        estado,
-        motivo,
-      });
       const jornadaDeDos = () => {
         vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
           matrizCerrada([
@@ -1658,10 +1673,6 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
         );
         vi.mocked(DocumentoService.consultarOrdenesDeOperativo).mockResolvedValue([]);
       };
-
-      afterEach(() => {
-        vi.mocked(DocumentoService.pendientesDeFirma).mockResolvedValue([]);
-      });
 
       it("con N = 0, «Firmar pendientes (0)» queda apagado con «No hay órdenes pendientes de firma»", async () => {
         jornadaDeDos();
@@ -1698,53 +1709,54 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
         expect(screen.getByText("OCPMO-001-22-AGO-2026")).toBeInTheDocument();
       });
 
-      it("el modal agrupa por formato, avisa las sin transporte y «solo las completas» las deja fuera", async () => {
+      it("«Firmar pendientes»: el modal por departamento con «⚠ Sin transporte», firma las marcadas y al cerrar relee la tabla (2026-11-23)", async () => {
         jornadaDeDos();
         vi.mocked(DocumentoService.pendientesDeFirma).mockResolvedValue([
           pendiente(1, 1),
-          pendiente(2, 2, { formato: "DMIP · Inspecciones", conTransporte: false }),
+          pendiente(2, 2, { formato: "DMIP · Inspecciones", conTransporte: false, conductor: null, placa: null }),
           pendiente(3, 2, { formato: "DMIP · Inspecciones" }),
         ]);
-        vi.mocked(DocumentoService.firmarLote).mockResolvedValue({ loteId: "L-1", total: 2 });
+        vi.mocked(DocumentoService.firmarLote).mockResolvedValue({ loteId: "L-1", total: 3 });
         vi.mocked(DocumentoService.avanceLoteFirma).mockResolvedValue(
-          avance({ terminado: true, procesadas: 2, firmadas: 2 }),
+          avance({
+            total: 3,
+            terminado: true,
+            procesadas: 3,
+            firmadas: 3,
+            items: [itemLote(1, "FIRMADA"), itemLote(2, "FIRMADA"), itemLote(3, "FIRMADA")],
+          }),
         );
         render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
         const boton = await screen.findByRole("button", { name: "Firmar pendientes (3)" });
         await vi.waitFor(() => expect(boton).not.toHaveAttribute("aria-disabled", "true"));
         await userEvent.click(boton);
-        const modal = await screen.findByRole("alertdialog", { name: "Firmar 3 órdenes" });
-        expect(within(modal).getByRole("region", { name: "DMIT · Instrucción" })).toBeInTheDocument();
-        expect(
-          within(within(modal).getByRole("region", { name: "DMIP · Inspecciones" })).getAllByRole(
-            "listitem",
-          ),
-        ).toHaveLength(2);
-        expect(
-          within(modal).getByText(
-            "1 orden sin transporte asignado: quedará con «Por asignar» al firmarse.",
-          ),
-        ).toBeInTheDocument();
+        const modal = await screen.findByRole("dialog", { name: "Firmar 3 órdenes de servicio" });
+        expect(within(modal).getByRole("button", { name: /DMIP · Inspecciones · 2 órdenes/ })).toBeInTheDocument();
+        expect(within(modal).getAllByText("⚠ Sin transporte")).toHaveLength(1);
+        expect(within(modal).getByText(/1 orden sin transporte/)).toBeInTheDocument();
+        expect(within(modal).queryByRole("button", { name: /solo las completas/ })).toBeNull();
 
-        await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mi-clave");
-        await userEvent.click(
-          within(modal).getByRole("button", { name: "Firmar solo las completas (2)" }),
-        );
+        await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mi-clave{Enter}");
         await vi.waitFor(() =>
-          expect(DocumentoService.firmarLote).toHaveBeenCalledWith([1, 3], "mi-clave"),
+          expect(DocumentoService.firmarLote).toHaveBeenCalledWith([1, 2, 3], "mi-clave"),
         );
-        // El avance, ya terminado: resumen y la tabla se relee.
-        expect(await screen.findByText("2 firmadas · 0 fallos · 0 omitidas")).toBeInTheDocument();
+        const firmadas = await screen.findByRole("dialog", { name: "3 órdenes firmadas" });
+        const lecturas = vi.mocked(DocumentoService.pendientesDeFirma).mock.calls.length;
+        await userEvent.click(within(firmadas).getAllByRole("button", { name: "Cerrar" }).at(-1) as HTMLElement);
+        await vi.waitFor(() =>
+          expect(vi.mocked(DocumentoService.pendientesDeFirma).mock.calls.length).toBeGreaterThan(lecturas),
+        );
       });
 
-      it("el avance muestra «N de M» por orden y, con fallos, «Reintentar fallidas» vuelve a pedir la clave", async () => {
+      it("el avance va en el mismo modal y, con una falla, «↻ Reintentar» firma solo esa por el reintento del lote", async () => {
         jornadaDeDos();
         vi.mocked(DocumentoService.pendientesDeFirma).mockResolvedValue([
           pendiente(1, 1),
           pendiente(2, 2),
         ]);
         vi.mocked(DocumentoService.firmarLote).mockResolvedValue({ loteId: "L-1", total: 2 });
+        vi.mocked(DocumentoService.reintentarLote).mockResolvedValue({ loteId: "L-2", total: 1 });
         vi.mocked(DocumentoService.avanceLoteFirma)
           .mockResolvedValueOnce(
             avance({ procesadas: 1, firmadas: 1, items: [itemLote(1, "FIRMADA"), itemLote(2, "FIRMANDO")] }),
@@ -1763,26 +1775,24 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
         const boton = await screen.findByRole("button", { name: "Firmar pendientes (2)" });
         await vi.waitFor(() => expect(boton).not.toHaveAttribute("aria-disabled", "true"));
         await userEvent.click(boton);
-        const modal = await screen.findByRole("alertdialog", { name: "Firmar 2 órdenes" });
-        await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mi-clave");
-        await userEvent.click(within(modal).getByRole("button", { name: "Firmar (2)" }));
+        const modal = await screen.findByRole("dialog", { name: "Firmar 2 órdenes de servicio" });
+        await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mi-clave{Enter}");
 
-        const cajon = await screen.findByRole("dialog", { name: "Firmando órdenes" });
-        expect(await within(cajon).findByText(/1 de 2/)).toBeInTheDocument();
-        expect(within(cajon).getByText("Firmando…")).toBeInTheDocument();
-
+        expect(await screen.findByText("Firmando 2 de 2…")).toBeInTheDocument();
         const terminado = await screen.findByRole(
           "dialog",
-          { name: "Firma terminada" },
+          { name: "1 de 2 órdenes firmadas" },
           { timeout: 4000 },
         );
-        expect(within(terminado).getByText("1 firmada · 1 fallo · 0 omitidas")).toBeInTheDocument();
         expect(within(terminado).getByText("Auth no respondió.")).toBeInTheDocument();
-        expect(within(terminado).getByText("Falló")).toBeInTheDocument();
-        expect(within(terminado).getByRole("button", { name: /Ver documento/ })).toBeInTheDocument();
+        expect(within(terminado).getByText("✕ Falló")).toBeInTheDocument();
 
-        await userEvent.click(within(terminado).getByRole("button", { name: "Reintentar fallidas (1)" }));
-        expect(await screen.findByRole("alertdialog", { name: "Firmar 1 orden" })).toBeInTheDocument();
+        await userEvent.click(within(terminado).getByRole("button", { name: "↻ Reintentar 1 orden" }));
+        const reintento = await screen.findByRole("dialog", { name: "Firmar la orden de OCPMO-002" });
+        await userEvent.type(within(reintento).getByLabelText(/Clave de su firma electrónica/), "mi-clave{Enter}");
+        await vi.waitFor(() =>
+          expect(DocumentoService.reintentarLote).toHaveBeenCalledWith("L-1", "mi-clave"),
+        );
       });
 
       describe("envío por correo (2026-11-12)", () => {
@@ -1898,15 +1908,19 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       vi.mocked(DocumentoService.estadoFirma).mockResolvedValue({ habilitada: true, motivo: null });
     });
   
-    it("una clave incorrecta deja el MISMO modal en error con el texto de Auth", async () => {
-      vi.mocked(DocumentoService.firmarOrdenes).mockRejectedValue({
+    it("una clave incorrecta deja el MISMO modal con el texto bajo el campo y no firma ninguna", async () => {
+      vi.mocked(DocumentoService.firmarLote).mockRejectedValue({
         isHttpClientError: true,
         status: 400,
         message: "Request failed",
         originalError: {
           response: {
             status: 400,
-            data: { statusCode: 400, codigo: "SERVICIO_FIRMA_NO_DISPONIBLE", mensaje: "Contraseña incorrecta" },
+            data: {
+              statusCode: 400,
+              codigo: "SERVICIO_FIRMA_NO_DISPONIBLE",
+              mensaje: "Clave incorrecta. No se firmó ninguna orden.",
+            },
           },
         },
       });
@@ -1914,10 +1928,10 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
       const boton = await within(lista).findByRole("button", { name: "Firmar órdenes (1)" });
       await vi.waitFor(() => expect(boton).not.toHaveAttribute("aria-disabled", "true"));
       await userEvent.click(boton);
-      const modal = await screen.findByRole("alertdialog", { name: "¿Firmar 1 orden?" });
-      await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mala");
-      await userEvent.click(within(modal).getByRole("button", { name: "Firmar" }));
-      expect(await screen.findByText("Contraseña incorrecta")).toBeInTheDocument();
+      const modal = await screen.findByRole("dialog", { name: "Firmar la orden de OCPMO-001" });
+      await userEvent.type(within(modal).getByLabelText(/Clave de su firma electrónica/), "mala{Enter}");
+      expect(await within(modal).findByText(/Clave incorrecta\. No se firmó ninguna orden\./)).toBeInTheDocument();
+      expect(DocumentoService.avanceLoteFirma).not.toHaveBeenCalled();
     });
   });
 });

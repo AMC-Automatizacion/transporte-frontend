@@ -38,7 +38,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import MensajeModal from "../components/common/MensajeModal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
@@ -53,11 +53,12 @@ import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
 import type { PersonaAgregada } from "../components/cuadro/SelectorPersonal.tsx";
 import CajonOrdenesOperativo from "../components/ordenes/CajonOrdenesOperativo.tsx";
-import CajonAvanceFirma from "../components/ordenes/CajonAvanceFirma.tsx";
-import ModalFirmarLote from "../components/ordenes/ModalFirmarLote.tsx";
+import FirmarOrdenesModal from "../components/ordenes/FirmarOrdenesModal.tsx";
 import ModalEnviarCorreo from "../components/ordenes/ModalEnviarCorreo.tsx";
 import { cantidadPorEnviar } from "../utils/correoOrdenes.util.ts";
 import { useFirmaOrdenes } from "../hooks/useFirmaOrdenes.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
+import { useUser } from "../hooks/useUser.ts";
 import EditorPlantillaOrden from "../components/ordenes/EditorPlantillaOrden.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
@@ -149,7 +150,10 @@ const OrdenesServicioPage = () => {
   const [desmarcados, setDesmarcados] = useState<ReadonlySet<number>>(() => new Set());
   const [soloPendientesFirma, setSoloPendientesFirma] = useState(false);
   const [aFirmar, setAFirmar] = useState<number[] | null>(null);
-  const [loteFirma, setLoteFirma] = useState<string | null>(null);
+  // MODAL ÚNICO (2026-11-23): quién firma, si puede ir a asignar transporte y a dónde.
+  const { user } = useUser();
+  const puedeAsignarTransporte = usePermiso("transporte:asignar");
+  const navegar = useNavigate();
   const [codigoInicial, setCodigoInicial] = useState<string | null>(null);
   /** Sube al firmar desde el cajón: relee solo las pendientes de firma. */
   const [recargaFirma, setRecargaFirma] = useState(0);
@@ -157,7 +161,8 @@ const OrdenesServicioPage = () => {
   // y qué se abre en el modal (todas, o las de un operativo desde su cajón).
   const [firmadasCorreo, setFirmadasCorreo] = useState<OrdenFirmadaParaCorreo[]>([]);
   const [estadoCorreo, setEstadoCorreo] = useState<EstadoCorreo | null>(null);
-  const [aEnviar, setAEnviar] = useState<"todas" | number | null>(null);
+  /** «todas», las de un operativo, o las que se acaban de firmar (2026-11-23). */
+  const [aEnviar, setAEnviar] = useState<"todas" | number | number[] | null>(null);
   const [recargaCorreo, setRecargaCorreo] = useState(0);
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   /**
@@ -378,11 +383,27 @@ const OrdenesServicioPage = () => {
       return siguientes;
     });
   const motivoFirmarPendientes =
-    loteFirma !== null
-      ? "Hay un lote de órdenes firmándose."
-      : marcadasFirma.length === 0
-        ? "No hay órdenes pendientes de firma"
-        : motivoParaNoFirmar(firma.estado, marcadasFirma.length);
+    marcadasFirma.length === 0
+      ? "No hay órdenes pendientes de firma"
+      : motivoParaNoFirmar(firma.estado, marcadasFirma.length);
+  /** Al terminar de firmar: relee la tabla, las pendientes, las firmadas y el cajón abierto. */
+  const alTerminarFirma = (huboFirmas: boolean) => {
+    if (!huboFirmas) return;
+    setRecargaOrdenes((valor) => valor + 1);
+    if (seleccionado) void cargarEmitidas(seleccionado.id);
+  };
+  const irAAsignarTransporte = puedeAsignarTransporte
+    ? () => navegar(`/home/cuadro/transporte?fecha=${fecha}`)
+    : undefined;
+  /** Las firmadas que se ofrecen por correo: todas, las de un operativo o las recién firmadas. */
+  const ordenesAEnviar =
+    aEnviar === null
+      ? []
+      : aEnviar === "todas"
+        ? firmadasCorreo
+        : Array.isArray(aEnviar)
+          ? firmadasCorreo.filter((orden) => aEnviar.includes(orden.ordenId))
+          : firmadasCorreo.filter((orden) => orden.operativoId === aEnviar);
   const operativosVisibles = soloPendientesFirma
     ? operativos.filter((operativo) => pendientesPorOperativo.has(operativo.id))
     : operativos;
@@ -1427,6 +1448,11 @@ const OrdenesServicioPage = () => {
           }}
           motivoEnviarCorreo={motivoEnviarCorreo(seleccionado.id)}
           onEnviarCorreo={() => setAEnviar(seleccionado.id)}
+          fecha={fecha}
+          pendientesFirma={pendientesFirma}
+          firmante={user?.usuFullName ?? ""}
+          onAsignarTransporte={irAAsignarTransporte}
+          onEnviarCorreoOrdenes={(ids) => setAEnviar(ids)}
           onCerrar={() => {
             setSeleccionado(null);
             setCodigoInicial(null);
@@ -1435,53 +1461,33 @@ const OrdenesServicioPage = () => {
       )}
 
       {aFirmar !== null && (
-        <ModalFirmarLote
+        <FirmarOrdenesModal
+          fecha={fecha}
           ordenes={pendientesFirma.filter((orden) => aFirmar.includes(orden.ordenId))}
-          onFirmar={async (ordenIds, contrasena) => {
-            const { loteId } = await DocumentoService.firmarLote(ordenIds, contrasena);
+          firmante={user?.usuFullName ?? ""}
+          onCerrar={(huboFirmas) => {
             setAFirmar(null);
-            setLoteFirma(loteId);
+            alTerminarFirma(huboFirmas);
           }}
-          onCerrar={() => setAFirmar(null)}
+          onVerDocumento={(orden) => {
+            const operativo = operativos.find((o) => o.id === orden.operativoId);
+            setAFirmar(null);
+            if (!operativo) return;
+            elegir(operativo);
+            setCodigoInicial(orden.codigo);
+          }}
+          onAsignarTransporte={irAAsignarTransporte}
+          onEnviarCorreo={(ids) => setAEnviar(ids)}
         />
       )}
 
-      {aEnviar !== null && (
+      {/* Con las recién firmadas espera a releerlas: el modal toma su selección al abrirse. */}
+      {aEnviar !== null && ordenesAEnviar.length > 0 && (
         <ModalEnviarCorreo
-          ordenes={
-            aEnviar === "todas"
-              ? firmadasCorreo
-              : firmadasCorreo.filter((orden) => orden.operativoId === aEnviar)
-          }
+          ordenes={ordenesAEnviar}
           simulado={estadoCorreo?.simulado ?? false}
           onEnviado={() => setRecargaCorreo((valor) => valor + 1)}
           onCerrar={() => setAEnviar(null)}
-        />
-      )}
-
-      {loteFirma !== null && (
-        <CajonAvanceFirma
-          loteId={loteFirma}
-          onTerminado={() => {
-            // Releer: los chips de la tabla, las pendientes y, si está abierto, el cajón.
-            setRecargaOrdenes((valor) => valor + 1);
-            if (seleccionado) void cargarEmitidas(seleccionado.id);
-          }}
-          onReintentar={(ordenIds) => {
-            setLoteFirma(null);
-            setAFirmar(ordenIds);
-          }}
-          onVerDocumento={(item) => {
-            const operativo = operativos.find((o) => o.id === item.operativoId);
-            if (!operativo) return;
-            setLoteFirma(null);
-            elegir(operativo);
-            setCodigoInicial(item.codigo);
-          }}
-          onCerrar={() => {
-            setLoteFirma(null);
-            setRecargaOrdenes((valor) => valor + 1);
-          }}
         />
       )}
 
