@@ -272,7 +272,12 @@ export interface AvisoAnterior {
   creadaEn: string;
 }
 
-/** Un aviso de la campana. */
+/**
+ * Un aviso de la campana: el último de una jornada + departamento, con sus eventos (×N).
+ *
+ * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md`):
+ * suma `requiereAccion`, la jornada, el departamento y `eventos`.
+ */
 export interface AvisoCampana {
   id: number;
   texto: string;
@@ -283,28 +288,65 @@ export interface AvisoCampana {
   leidaEn: string | null;
   motivoCierre: MotivoCierreAviso | null;
   creadaEn: string;
-  /** Entrega unificada (2026-11-19): el icono del aviso; `null` o ausente en los antiguos. */
-  tipo?: TipoAviso | null;
-  /** «DMIT · Instrucción · jornada 20/11 · «motivo»». `texto` es el título en negrita. */
-  detalle?: string | null;
-  /** Los obsoletos de su misma jornada, del más reciente al más antiguo. Solo en el panel. */
+  /** El icono del aviso; `null` en los antiguos. */
+  tipo: TipoAviso | null;
+  /** «DMIP · Unidad de Operativos · jornada 20/11 · «motivo»». `texto` es el título. */
+  detalle: string | null;
+  /** Pide algo a quien lo recibe: va en «Requiere su atención» mientras siga sin leer. */
+  requiereAccion: boolean;
+  /** «2026-11-20». */
+  fechaJornada: string | null;
+  departamento: RolDepartamental | null;
+  /** «Operativos», «Instrucción». */
+  departamentoCorto: string | null;
+  /** El aviso y sus anteriores de la misma jornada: el chip «×N». */
+  eventos: number;
+  /** Los anteriores de su misma jornada, del más reciente al más antiguo. */
   anteriores: AvisoAnterior[];
 }
 
-/** `GET /campana`: el panel de los últimos 7 días. */
+/** `GET /campana`: el panel en tres secciones, como mucho 15 filas (2026-11-23). */
 export interface PanelCampana {
-  /** Como mucho 50, sin los obsoletos sueltos (van en `anteriores`). */
-  avisos: AvisoCampana[];
-  /** Sin leer de esos 7 días: el número de la campana. */
+  /** Sin leer y que piden acción, de cualquier antigüedad: nunca se cortan. */
+  atencion: AvisoCampana[];
+  /** Lo demás de hoy. */
+  hoy: AvisoCampana[];
+  /** De ayer a 7 días: `total` y `sinLeer` cuentan toda la sección; `items`, lo que entra. */
+  anteriores: { total: number; sinLeer: number; items: AvisoCampana[] };
+  /** Lo que no entró por el límite: «+N más en «Ver todas»». */
+  masEnVerTodas: number;
+  /** El número de la campana. */
   sinLeer: number;
-  /** Cuántos avisos del usuario tienen más de 7 días (están en «Ver todas»). */
-  masAntiguas: number;
 }
 
-/** `GET /campana/todas`: una página de todos los avisos (90 días), obsoletos incluidos. */
-export interface PaginaCampana {
+/** El estado por el que filtra «Ver todas». */
+export type EstadoCampana = "SIN_LEER" | "LEIDA" | "RESUELTA" | "OBSOLETA";
+
+/** Los filtros de «Ver todas». */
+export interface FiltrosCampana {
+  tipo?: TipoAviso;
+  departamento?: RolDepartamental;
+  estado?: EstadoCampana;
+  /** «2026-11-20». */
+  fechaJornada?: string;
+}
+
+/** Una semana de «Ver todas»: «Semana 47 · 16–22 nov». */
+export interface SemanaCampana {
+  numero: number;
+  /** Lunes, «2026-11-16». */
+  desde: string;
+  /** Domingo, «2026-11-22». */
+  hasta: string;
   items: AvisoCampana[];
+}
+
+/** `GET /campana/todas`: una página repartida en semanas (2026-11-23). */
+export interface PaginaCampana {
+  semanas: SemanaCampana[];
   total: number;
   pagina: number;
   paginas: number;
+  /** Los días que se conserva un aviso cerrado. */
+  retencionDias: number;
 }

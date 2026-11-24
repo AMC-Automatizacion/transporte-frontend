@@ -14,6 +14,8 @@
  * Modificado: 2026-11-19 — prototipo «Notificaciones · operativos»: la campana usa la variante
  *   `panel` de `SubMenuDropdown` (sin la clase `menu` de daisyUI, que apilaba el encabezado y las
  *   pestañas), el panel ya no recibe `masAntiguas` y el cajón dice el nombre de la sesión.
+ * Modificado: 2026-11-23 — panel compacto de la campana: 400 px de ancho, alto máximo
+ *   `min(520px, 100vh − 120px)` (`altoMaximo`) y el panel del servidor en tres secciones.
  */
 import { useContext, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -24,7 +26,7 @@ import Iconos from "../common/Iconos";
 import UserInfoPerfil from "../common/UserInfoPerfil.tsx";
 import ListaCampana from "./ListaCampana.tsx";
 import TodasLasNotificaciones from "./TodasLasNotificaciones.tsx";
-import type { AvisoCampana } from "../../interfaces/Aprobacion.ts";
+import type { PanelCampana } from "../../interfaces/Aprobacion.ts";
 import { useCampana } from "../../hooks/useCampana.ts";
 import { useTheme } from "../../hooks/useTheme";
 import { useUser } from "../../hooks/useUser";
@@ -32,6 +34,9 @@ import { RutaActualContext } from "../../context/RutaActualContext.tsx";
 import { useCentroDescargas } from "../../hooks/useCentroDescargas.ts";
 import { RUTA_CENTRO_LISTOS } from "../../utils/reportes.util.ts";
 import { rutaDelAviso } from "../../utils/campana.util.ts";
+
+/** El panel de la campana no crece con la cantidad: como mucho 520 px o el alto de la ventana − 120. */
+const ALTO_MAXIMO_CAMPANA = (altoVentana: number): number => Math.min(520, altoVentana - 120);
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -99,21 +104,21 @@ export default function Navbar({
       indicativo: { activo: pendientes > 0, cantidad: pendientes },
     },
     menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[23.75rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-card",
-    renderItem: (items: AvisoCampana[]) => (
+      "app-shell-overlay-panel app-alert-panel mt-4 w-[25rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-card",
+    altoMaximo: ALTO_MAXIMO_CAMPANA,
+    renderItem: ([panel]: PanelCampana[]) => (
       <ListaCampana
-        avisos={items}
-        sinLeer={campana.noLeidos}
+        panel={panel}
         onVerTodas={() => setTodasAbierto(true)}
         reportesListos={reportes.habilitado ? reportesSinVer : null}
         onIrReportes={() => navegar(RUTA_CENTRO_LISTOS)}
         onIr={(aviso) => {
           // Marca leído el aviso y abre el Historial de su jornada (el enlace trae `historial=1`).
-          void campana.marcarLeidos([aviso.id]);
+          void campana.marcarLeida(aviso.id);
           const ruta = rutaDelAviso(aviso);
           if (ruta) navegar(ruta);
         }}
-        onMarcarLeidos={() => void campana.marcarLeidos()}
+        onMarcarLeidos={() => void campana.marcarTodas()}
       />
     ),
   };
@@ -271,7 +276,7 @@ export default function Navbar({
         {/* Campana · nombre y rol · avatar. El bloque nombre/rol + avatar abre el panel de perfil. */}
         <div className="navbar-end gap-1">
           {/* Botón para visualización rápida de alertas del usuario */}
-          <SubMenuDropdown {...alertProps} items={campana.avisos} />
+          <SubMenuDropdown {...alertProps} items={[campana.panel]} />
 
           {/* Botón para visualización del estado del perfil de usuario que está logeado */}
           <SubMenuDropdown {...propsPerfil} />

@@ -3,66 +3,58 @@
  * Módulo: Cuadro de Colores
  * Feature: Campana de notificaciones
  * Archivo: ListaCampana.tsx
- * Responsabilidad: El panel de la campana: encabezado, pestañas «Todas» / «Sin leer», los avisos por
- *   día con su icono, su etiqueta y su tiempo relativo, sus anteriores plegados, el aviso de los
- *   reportes listos y el pie con «Ver todas».
+ * Responsabilidad: El panel de la campana: encabezado, pestañas «Todas» / «Sin leer», las secciones
+ *   «Requiere su atención», «Hoy» y «Anteriores», el aviso de los reportes listos y el pie con «Ver
+ *   todas».
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-12
  *
  * Reemplaza a `AlertList`, que pintaba una lista vacía con prioridades que nadie emitía. Desde el
  * 2026-11-13 es la única campana: también lleva los reportes listos de quien los tiene.
  *
- * ENTREGA UNIFICADA (2026-11-19, plan §7, prototipo «flujo completo»): pestañas, grupos «HOY»,
- * «AYER» y «ANTERIORES», icono circular por tipo, tiempo relativo y «(sin leer)» para el lector de
- * pantalla (regla 6). El clic marca leído ESE aviso y abre el Historial de su jornada.
+ * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md` §3,
+ * `docs/Prototipo_Notificaciones_Compacto.html`, vista «Después · alto máximo»). El panel NO crece con
+ * la cantidad: 400 px de ancho y alto máximo `min(520px, 100vh − 120px)` (lo pone la barra con
+ * `altoMaximo` de `SubMenuDropdown`). El encabezado, las pestañas y el pie quedan fijos; solo el cuerpo
+ * se desplaza, con scrollbar fino y los títulos de sección fijos arriba (`sticky`). El servidor entrega
+ * las secciones ya armadas y como mucho 15 filas:
+ *   · «REQUIERE SU ATENCIÓN (N)»: la ÚNICA con tarjeta completa —círculo de 30 px, título, «detalle ·
+ *     tiempo», etiqueta naranja «Corregir y reenviar» / «Pendiente de revisión» y punto azul—;
+ *   · «HOY (N)»: filas de una línea (36 px): círculo de 22 px · título · «dd/mm · depto» · «×N» si la
+ *     jornada tuvo varios eventos · hora corta. El texto largo se corta con «…» y el `title` lo dice
+ *     entero. Los reportes listos son la primera fila (⬇);
+ *   · «Anteriores»: acordeón cerrado con tres íconos apilados, «Anteriores · N · todas resueltas o
+ *     leídas» y chevron; abierto, las mismas filas compactas;
+ *   · «+N más en «Ver todas»» si el servidor dejó filas fuera.
+ * Vacío: «✓ Está al día · No tiene notificaciones sin leer». El clic en una fila o tarjeta marca leído
+ * ESE aviso y abre la Jornada del Día de esa fecha con el Historial.
  *
- * CICLO DE VIDA (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §6):
- * «Sin leer (N)» sigue el `sinLeer` del servidor (D3); bajo un aviso con `anteriores`, «▸ N
- * anteriores de esta jornada» despliega los obsoletos. Es un botón HERMANO del aviso (no anidado):
- * desplegar no marca leído ni navega.
+ * Los enlaces del panel («Marcar todas», «Ver todas») son `<button>` con aspecto de texto: `Boton` en
+ * variante `enlace` es un control de 32 px subrayado, y aquí van en línea a 12 px.
  *
- * PROTOTIPO «NOTIFICACIONES · OPERATIVOS» (2026-11-19, plan
- * `transporte-backend/docs/PLAN-notificaciones-prototipo-operativos.md` §3, A1–A11). Se pinta como la
- * vista «Después · propuesto» de `docs/Prototipo_Notificaciones_Operativos.html`:
- *   · encabezado en una fila: «Notificaciones» y, a la derecha, «Marcar todas como leídas» como
- *     enlace sin subrayado, APAGADO (no oculto) sin nada sin leer, con `aria-disabled` y el motivo;
- *   · pestañas como pastillas de 26 px en una fila;
- *   · cada aviso: círculo de 30 px, título (negrita sin leer, 600 leída), «detalle · tiempo» y la
- *     etiqueta de `etiquetaDelAviso`; sin leer, fondo azul suave y punto azul de 8 px;
- *   · vacío en las dos pestañas: «Está al día» / «No tiene jornadas pendientes de revisar.»;
- *   · pie «Últimos 7 días» y «Ver todas →» (ya no cuenta las más antiguas).
- * El encabezado, las pestañas y el pie quedan fijos; solo la lista se desplaza. Las medidas caen en la
- * escala del sistema de diseño (`styles/escalaDiseno.spec.ts`): 13 px el título del aviso, 12 el
- * detalle y 11 la etiqueta.
- *
- * Los enlaces del panel («Marcar todas», «N anteriores», «Ver todas») son `<button>` con aspecto de
- * texto: `Boton` en variante `enlace` es un control de 32 px subrayado, y aquí van en línea a 12 px.
- *
- * El menú (`SubMenuDropdown`, variante `panel`) se cierra con cualquier clic dentro. Las pestañas, «N
- * anteriores» y el enlace apagado no deben cerrarlo: detienen la propagación del clic.
+ * El menú (`SubMenuDropdown`, variante `panel`) se cierra con cualquier clic dentro. Las pestañas, el
+ * acordeón y el enlace apagado no deben cerrarlo: detienen la propagación del clic.
  */
 
 import { useState, type FC, type MouseEvent } from "react";
 
 import CirculoAviso from "./CirculoAviso.tsx";
-import type { AvisoCampana } from "../../interfaces/Aprobacion.ts";
+import type { AvisoCampana, PanelCampana } from "../../interfaces/Aprobacion.ts";
 import {
-  avisosPorDia,
-  etiquetaDelAviso,
-  textoAnteriores,
+  contextoDeFila,
+  etiquetaDeAtencion,
+  resumenAnteriores,
+  tiempoCorto,
   tiempoRelativo,
-  type EtiquetaAviso,
 } from "../../utils/campana.util.ts";
-import { ICONO_EVENTO, tipoDeAviso } from "../../utils/iconoEvento.util.ts";
+import { tipoDeAviso } from "../../utils/iconoEvento.util.ts";
 
 type ListaCampanaProps = {
-  avisos: AvisoCampana[];
-  /** Sin leer de los últimos 7 días, según el servidor. */
-  sinLeer: number;
-  /** El clic en un aviso: la barra lo marca leído y abre su jornada. */
+  panel: PanelCampana;
+  /** El clic en una fila o tarjeta: la barra la marca leída y abre su jornada. */
   onIr: (aviso: AvisoCampana) => void;
   onMarcarLeidos: () => void;
-  /** «Ver todas →»: abre «Todas las notificaciones». */
+  /** «Ver todas →» y «+N más»: abre «Todas las notificaciones». */
   onVerTodas: () => void;
   /** Reportes listos sin ver; `null` (o ausente) si la cuenta no tiene reportes. */
   reportesListos?: number | null;
@@ -74,15 +66,12 @@ type ListaCampanaProps = {
 /** El motivo de «Marcar todas como leídas» apagado. */
 const MOTIVO_SIN_PENDIENTES = "No tiene notificaciones sin leer";
 
-/** La etiqueta en línea de cada familia: fondo, borde y texto tenues de la paleta de estados. */
-const CLASES_ETIQUETA: Record<EtiquetaAviso["familia"], string> = {
-  neutro: "border-neutro-borde bg-neutro-fondo text-ayuda",
-  exito: "border-exito-borde bg-exito-fondo text-exito-texto",
-  info: "border-info-borde bg-info-fondo text-info-texto",
-};
-
 /** Los enlaces de texto del panel: 12 px, semibold, sin subrayado. */
 const CLASE_ENLACE = "shrink-0 text-xs font-semibold";
+
+/** El título de cada sección: fijo arriba mientras su sección se ve. */
+const CLASE_SECCION =
+  "sticky top-0 z-10 flex items-center gap-1.5 border-b border-base-200 bg-base-100 px-3.5 py-2 text-11 font-bold uppercase tracking-[0.12em] text-ayuda";
 
 /** Para los controles que actúan dentro del panel sin cerrarlo. */
 const sinCerrar =
@@ -92,9 +81,100 @@ const sinCerrar =
     accion();
   };
 
+/** El punto azul de lo no leído; el texto lo dice para el lector de pantalla. */
+const PuntoSinLeer: FC = () => (
+  <span className="size-2 shrink-0 rounded-badge bg-primary" aria-hidden="true" data-sin-leer="" />
+);
+
+/** «REQUIERE SU ATENCIÓN (2)»: el título y su cantidad. */
+const TituloSeccion: FC<{ texto: string; cantidad: number; id: string }> = ({ texto, cantidad, id }) => (
+  <span className={CLASE_SECCION} data-seccion-campana={id}>
+    {texto}
+    <span className="font-semibold tracking-normal">({cantidad})</span>
+  </span>
+);
+
+/** La tarjeta completa de «Requiere su atención». */
+const TarjetaAtencion: FC<{ aviso: AvisoCampana; ahora: Date; onIr: () => void }> = ({
+  aviso,
+  ahora,
+  onIr,
+}) => (
+  <li className="border-b border-base-200" data-aviso={aviso.id} data-tarjeta-atencion="">
+    <button
+      type="button"
+      className={`flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left hover:bg-primary/10 ${
+        aviso.leida ? "" : "bg-primary/5"
+      }`}
+      onClick={onIr}
+    >
+      <CirculoAviso tipo={tipoDeAviso(aviso)} />
+      <span className="flex min-w-0 flex-1 flex-col items-start">
+        <strong className="text-13 leading-tight font-bold text-app-strong" data-titulo-aviso="">
+          {aviso.texto}
+          {!aviso.leida && <span className="sr-only"> (sin leer)</span>}
+        </strong>
+        <span className="mt-0.5 text-xs text-ayuda">
+          {[aviso.detalle, tiempoRelativo(aviso.creadaEn, ahora)].filter(Boolean).join(" · ")}
+        </span>
+        {!aviso.leida && (
+          <span
+            className="mt-1 inline-block rounded-badge border border-aviso-borde bg-aviso-fondo px-1.75 py-px text-11 font-bold text-aviso-texto"
+            data-etiqueta-atencion=""
+          >
+            {etiquetaDeAtencion(aviso)}
+          </span>
+        )}
+      </span>
+      {!aviso.leida && (
+        <span className="mt-1.5">
+          <PuntoSinLeer />
+        </span>
+      )}
+    </button>
+  </li>
+);
+
+/** La fila compacta de una línea (36 px). */
+const FilaCompacta: FC<{ aviso: AvisoCampana; ahora: Date; onIr: () => void }> = ({ aviso, ahora, onIr }) => {
+  const contexto = contextoDeFila(aviso);
+  const completo = [aviso.texto, aviso.detalle ?? contexto].filter(Boolean).join(" · ");
+  return (
+    <li className="border-b border-base-200" data-aviso={aviso.id} data-fila-compacta="">
+      <button
+        type="button"
+        title={completo}
+        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-left text-xs hover:bg-primary/10 ${
+          aviso.leida ? "" : "bg-primary/5"
+        }`}
+        onClick={onIr}
+      >
+        <CirculoAviso tipo={tipoDeAviso(aviso)} tamano="sm" />
+        <span className="min-w-0 flex-1 truncate">
+          <span className="font-semibold text-app-strong" data-titulo-aviso="">
+            {aviso.texto}
+          </span>
+          {contexto && <span className="text-ayuda"> · {contexto}</span>}
+          {!aviso.leida && <span className="sr-only"> (sin leer)</span>}
+        </span>
+        {aviso.eventos > 1 && (
+          <span
+            className="shrink-0 rounded-badge border border-neutro-borde bg-neutro-fondo px-1.5 text-11 font-bold text-ayuda"
+            title={`${aviso.eventos} eventos de esta jornada`}
+            data-eventos=""
+          >
+            ×{aviso.eventos}
+          </span>
+        )}
+        <span className="shrink-0 whitespace-nowrap text-11 text-ayuda">{tiempoCorto(aviso.creadaEn, ahora)}</span>
+        {!aviso.leida && <PuntoSinLeer />}
+      </button>
+    </li>
+  );
+};
+
 const ListaCampana: FC<ListaCampanaProps> = ({
-  avisos,
-  sinLeer,
+  panel,
   onIr,
   onMarcarLeidos,
   onVerTodas,
@@ -103,21 +183,20 @@ const ListaCampana: FC<ListaCampanaProps> = ({
   ahora: ahoraFijo,
 }) => {
   const [pestana, setPestana] = useState<"todas" | "sinLeer">("todas");
-  const [desplegados, setDesplegados] = useState<ReadonlySet<number>>(() => new Set());
+  const [anterioresAbierto, setAnterioresAbierto] = useState(false);
   const [ahoraAlAbrir] = useState(() => new Date());
   const ahora = ahoraFijo ?? ahoraAlAbrir;
-  const visibles = pestana === "todas" ? avisos : avisos.filter((aviso) => !aviso.leida);
-  const grupos = avisosPorDia(visibles, ahora);
-  const conReportes = reportesListos !== null && reportesListos > 0;
-  const sinPendientes = sinLeer === 0;
+  const soloSinLeer = pestana === "sinLeer";
+  const filtrar = (avisos: AvisoCampana[]) => (soloSinLeer ? avisos.filter((aviso) => !aviso.leida) : avisos);
 
-  const alternar = (id: number) =>
-    setDesplegados((actuales) => {
-      const siguientes = new Set(actuales);
-      if (siguientes.has(id)) siguientes.delete(id);
-      else siguientes.add(id);
-      return siguientes;
-    });
+  const atencion = filtrar(panel.atencion);
+  const hoy = filtrar(panel.hoy);
+  const anteriores = filtrar(panel.anteriores.items);
+  const totalAnteriores = soloSinLeer ? panel.anteriores.sinLeer : panel.anteriores.total;
+  const conReportes = reportesListos !== null && reportesListos > 0;
+  const filasHoy = hoy.length + (conReportes ? 1 : 0);
+  const vacio = atencion.length === 0 && filasHoy === 0 && totalAnteriores === 0;
+  const sinPendientes = panel.sinLeer === 0;
 
   return (
     <>
@@ -153,7 +232,7 @@ const ListaCampana: FC<ListaCampanaProps> = ({
         {(
           [
             ["todas", "Todas"],
-            ["sinLeer", `Sin leer (${sinLeer})`],
+            ["sinLeer", `Sin leer (${panel.sinLeer})`],
           ] as const
         ).map(([valor, rotulo]) => (
           <button
@@ -172,144 +251,100 @@ const ListaCampana: FC<ListaCampanaProps> = ({
         ))}
       </li>
 
-      {/* La lista es lo único que se desplaza: el encabezado, las pestañas y el pie quedan fijos. */}
-      <li className="min-h-0 flex-1 overflow-y-auto" data-cuerpo-campana="">
+      {/* El cuerpo es lo único que se desplaza: el encabezado, las pestañas y el pie quedan fijos. */}
+      <li className="app-alert-panel-body min-h-0 flex-1 overflow-y-auto" data-cuerpo-campana="">
         <ul className="flex flex-col">
-          {conReportes && (
-            <li className="border-b border-base-200" data-aviso-reportes="">
-              <button
-                type="button"
-                className="flex w-full cursor-pointer items-start gap-2.5 bg-primary/5 px-3.5 py-2.5 text-left hover:bg-primary/10"
-                onClick={onIrReportes}
-              >
-                <CirculoAviso tipo="reporte" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <strong className="text-13 leading-tight font-bold text-app-strong">
-                    Reportes listos: {reportesListos} sin ver
-                  </strong>
-                  <span className="mt-0.5 text-xs text-ayuda">Centro de descargas</span>
-                </span>
-              </button>
-            </li>
-          )}
-
-          {grupos.length === 0 && !conReportes && (
+          {vacio && (
             <li className="flex flex-col items-center gap-1 px-3.5 py-8.5 text-center" data-campana-vacia="">
               <span className="text-xl text-exito-texto" aria-hidden="true">
                 ✓
               </span>
               <strong className="text-sm font-bold text-app-strong">Está al día</strong>
-              <span className="text-xs text-ayuda">No tiene jornadas pendientes de revisar.</span>
+              <span className="text-xs text-ayuda">No tiene notificaciones sin leer</span>
             </li>
           )}
 
-          {grupos.map((grupo) => (
-            <li key={grupo.dia} className="flex flex-col">
-              <span
-                className="border-b border-base-200 bg-base-200/50 px-3.5 pt-2.25 pb-1 text-11 font-bold uppercase tracking-[0.12em] text-ayuda"
-                data-dia-campana={grupo.dia}
-              >
-                {grupo.dia}
-              </span>
+          {atencion.length > 0 && (
+            <li className="flex flex-col">
+              <TituloSeccion texto="Requiere su atención" cantidad={atencion.length} id="atencion" />
               <ul className="flex flex-col">
-                {grupo.avisos.map((aviso) => {
-                  const anteriores = aviso.anteriores;
-                  const conAnteriores = anteriores.length > 0;
-                  const desplegado = desplegados.has(aviso.id);
-                  const idLista = `anteriores-aviso-${aviso.id}`;
-                  const etiqueta = etiquetaDelAviso(aviso);
-                  return (
-                    <li
-                      key={aviso.id}
-                      className={`flex flex-col border-b border-base-200 hover:bg-primary/5 ${
-                        aviso.leida ? "" : "bg-primary/5"
-                      } ${conAnteriores ? "pb-2.5" : ""}`}
-                      data-aviso={aviso.id}
-                    >
-                      <button
-                        type="button"
-                        className={`flex w-full cursor-pointer items-start gap-2.5 px-3.5 pt-2.5 text-left ${
-                          conAnteriores ? "" : "pb-2.5"
-                        }`}
-                        onClick={() => onIr(aviso)}
-                      >
-                        <CirculoAviso tipo={tipoDeAviso(aviso)} />
-                        <span className="flex min-w-0 flex-1 flex-col items-start">
-                          <strong
-                            className={`text-13 leading-tight text-app-strong ${
-                              aviso.leida ? "font-semibold" : "font-bold"
-                            }`}
-                            data-titulo-aviso=""
-                          >
-                            {aviso.texto}
-                            {!aviso.leida && <span className="sr-only"> (sin leer)</span>}
-                          </strong>
-                          <span className="mt-0.5 text-xs text-ayuda">
-                            {[aviso.detalle, tiempoRelativo(aviso.creadaEn, ahora)]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                          {etiqueta && (
-                            <span
-                              className={`mt-1 inline-block rounded-badge border px-1.75 py-px text-11 font-bold ${CLASES_ETIQUETA[etiqueta.familia]}`}
-                              data-etiqueta-aviso={etiqueta.familia}
-                            >
-                              {etiqueta.texto}
-                            </span>
-                          )}
-                        </span>
-                        {/* El punto azul de lo no leído; el texto lo dice para el lector de pantalla. */}
-                        {!aviso.leida && (
-                          <span
-                            className="mt-1.5 size-2 shrink-0 rounded-badge bg-primary"
-                            aria-hidden="true"
-                            data-sin-leer=""
-                          />
-                        )}
-                      </button>
-                      {conAnteriores && (
-                        <button
-                          type="button"
-                          aria-expanded={desplegado}
-                          aria-controls={desplegado ? idLista : undefined}
-                          onClick={sinCerrar(() => alternar(aviso.id))}
-                          className={`${CLASE_ENLACE} mt-1 ml-13.5 cursor-pointer self-start text-ayuda hover:text-app-strong`}
-                          data-anteriores={aviso.id}
-                        >
-                          {textoAnteriores(anteriores.length, desplegado)}
-                        </button>
-                      )}
-                      {conAnteriores && desplegado && (
-                        <ul
-                          id={idLista}
-                          aria-label="Anteriores de esta jornada"
-                          className="mt-1 mr-3.5 ml-13.5 flex flex-col border-l-2 border-base-300 pl-2"
-                        >
-                          {anteriores.map((anterior) => {
-                            const tipo = tipoDeAviso(anterior);
-                            return (
-                              <li
-                                key={anterior.id}
-                                className="flex items-start gap-1 py-0.5 text-xs text-ayuda"
-                                data-anterior={anterior.id}
-                              >
-                                <span aria-hidden="true" data-tipo-aviso={tipo}>
-                                  {ICONO_EVENTO[tipo].simbolo}
-                                </span>
-                                <span>
-                                  {anterior.texto} · {tiempoRelativo(anterior.creadaEn, ahora)}
-                                </span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
+                {atencion.map((aviso) => (
+                  <TarjetaAtencion key={aviso.id} aviso={aviso} ahora={ahora} onIr={() => onIr(aviso)} />
+                ))}
               </ul>
             </li>
-          ))}
+          )}
+
+          {filasHoy > 0 && (
+            <li className="flex flex-col">
+              <TituloSeccion texto="Hoy" cantidad={filasHoy} id="hoy" />
+              <ul className="flex flex-col">
+                {conReportes && (
+                  <li className="border-b border-base-200" data-aviso-reportes="">
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full cursor-pointer items-center gap-2 bg-primary/5 px-3.5 py-1.5 text-left text-xs hover:bg-primary/10"
+                      onClick={onIrReportes}
+                    >
+                      <CirculoAviso tipo="reporte" tamano="sm" />
+                      <span className="min-w-0 flex-1 truncate font-semibold text-app-strong">
+                        Reportes listos: {reportesListos} sin ver
+                      </span>
+                      <PuntoSinLeer />
+                    </button>
+                  </li>
+                )}
+                {hoy.map((aviso) => (
+                  <FilaCompacta key={aviso.id} aviso={aviso} ahora={ahora} onIr={() => onIr(aviso)} />
+                ))}
+              </ul>
+            </li>
+          )}
+
+          {totalAnteriores > 0 && (
+            <li className="flex flex-col" data-seccion-campana="anteriores">
+              <button
+                type="button"
+                aria-expanded={anterioresAbierto}
+                onClick={sinCerrar(() => setAnterioresAbierto((abierto) => !abierto))}
+                className="flex w-full cursor-pointer items-center gap-2 border-b border-base-200 px-3.5 py-2.5 text-left text-13 text-app-strong hover:bg-primary/10"
+                data-acordeon-anteriores=""
+              >
+                <span className="flex" aria-hidden="true">
+                  {anteriores.slice(0, 3).map((aviso, indice) => (
+                    <CirculoAviso
+                      key={aviso.id}
+                      tipo={tipoDeAviso(aviso)}
+                      tamano="sm"
+                      className={indice > 0 ? "-ml-1.5 border-2 border-base-100" : "border-2 border-base-100"}
+                    />
+                  ))}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong className="font-bold">Anteriores</strong> · {totalAnteriores}{" "}
+                  <span className="text-xs text-ayuda">· {resumenAnteriores(panel.anteriores.sinLeer)}</span>
+                </span>
+                <span className="text-11 text-ayuda" aria-hidden="true">
+                  {anterioresAbierto ? "▲" : "▼"}
+                </span>
+              </button>
+              {anterioresAbierto && (
+                <ul className="flex flex-col" aria-label="Notificaciones anteriores">
+                  {anteriores.map((aviso) => (
+                    <FilaCompacta key={aviso.id} aviso={aviso} ahora={ahora} onIr={() => onIr(aviso)} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          )}
+
+          {panel.masEnVerTodas > 0 && (
+            <li className="border-b border-base-200 px-3.5 py-2 text-center" data-mas-en-ver-todas="">
+              <button type="button" className="cursor-pointer text-xs text-ayuda hover:text-app-strong" onClick={onVerTodas}>
+                +{panel.masEnVerTodas} más en «Ver todas»
+              </button>
+            </li>
+          )}
         </ul>
       </li>
 

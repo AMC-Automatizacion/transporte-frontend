@@ -12,36 +12,42 @@
  * falla, la campana sigue como estaba —sin avisos— y no interrumpe nada: es un adorno de la barra,
  * no una pantalla.
  *
- * CICLO DE VIDA (2026-11-19, plan §6): guarda lo que dice el servidor —avisos de 7 días, `sinLeer` y
- * `masAntiguas`— y el número de la campana es `sinLeer`, no un conteo local (los sin leer de más de
- * 7 días no cuentan, decisión D3). Al marcar leídos ajusta el panel sin volver a preguntar
- * (`descontarLeidos`).
+ * CICLO DE VIDA (2026-11-19, plan §6): el número de la campana es el `sinLeer` del servidor, no un
+ * conteo local.
  *
- * PROTOTIPO «NOTIFICACIONES · OPERATIVOS» (2026-11-19, plan §3 A9): el pie del panel ya no cuenta las
- * más antiguas, así que el hook dejó de exponer `masAntiguas` (el panel del servidor lo sigue
- * trayendo; nadie lo pinta).
+ * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md`
+ * §3, F13): guarda el panel en tres secciones tal como llega. Al marcar, ajusta el panel en el acto
+ * (`descontarLeidos`) y vuelve a preguntar, porque marcar puede mover avisos entre secciones.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
-import type { AvisoCampana, PanelCampana } from "../interfaces/Aprobacion.ts";
+import type { PanelCampana } from "../interfaces/Aprobacion.ts";
 import { CampanaService } from "../services/campana.service.ts";
 import { descontarLeidos } from "../utils/campana.util.ts";
 
 const CADA_MS = 60_000;
 
-const PANEL_VACIO: PanelCampana = { avisos: [], sinLeer: 0, masAntiguas: 0 };
+export const PANEL_CAMPANA_VACIO: PanelCampana = {
+  atencion: [],
+  hoy: [],
+  anteriores: { total: 0, sinLeer: 0, items: [] },
+  masEnVerTodas: 0,
+  sinLeer: 0,
+};
 
 export type ValorCampana = {
-  avisos: AvisoCampana[];
-  /** Sin leer de los últimos 7 días, según el servidor. */
+  panel: PanelCampana;
+  /** El número de la campana, según el servidor. */
   noLeidos: number;
-  /** Sin `ids`, todos; con `ids`, solo esos (el aviso pulsado). */
-  marcarLeidos: (ids?: readonly number[]) => Promise<void>;
+  /** La fila pulsada. */
+  marcarLeida: (id: number) => Promise<void>;
+  /** «Marcar todas como leídas». */
+  marcarTodas: () => Promise<void>;
 };
 
 export const useCampana = (habilitada: boolean): ValorCampana => {
-  const [panel, setPanel] = useState<PanelCampana>(PANEL_VACIO);
+  const [panel, setPanel] = useState<PanelCampana>(PANEL_CAMPANA_VACIO);
 
   const consultar = useCallback(async () => {
     try {
@@ -65,18 +71,24 @@ export const useCampana = (habilitada: boolean): ValorCampana => {
     };
   }, [habilitada, consultar]);
 
-  const marcarLeidos = useCallback(async (ids?: readonly number[]) => {
-    try {
-      await CampanaService.marcarLeidas(ids);
-      setPanel((actual) => descontarLeidos(actual, ids, new Date()));
-    } catch {
-      // Se reintenta al volver a abrir la campana.
-    }
-  }, []);
+  const marcar = useCallback(
+    async (id?: number) => {
+      try {
+        if (id === undefined) await CampanaService.marcarLeidas();
+        else await CampanaService.marcarLeida(id);
+        setPanel((actual) => descontarLeidos(actual, id, new Date()));
+        void consultar();
+      } catch {
+        // Se reintenta al volver a abrir la campana.
+      }
+    },
+    [consultar],
+  );
 
   return {
-    avisos: panel.avisos,
+    panel,
     noLeidos: panel.sinLeer,
-    marcarLeidos,
+    marcarLeida: useCallback((id: number) => marcar(id), [marcar]),
+    marcarTodas: useCallback(() => marcar(), [marcar]),
   };
 };

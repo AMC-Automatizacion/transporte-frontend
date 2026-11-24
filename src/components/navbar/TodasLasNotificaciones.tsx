@@ -3,25 +3,25 @@
  * Módulo: Cuadro de Colores
  * Feature: Campana de notificaciones
  * Archivo: TodasLasNotificaciones.tsx
- * Responsabilidad: El cajón «Todas las notificaciones»: todo lo del usuario (90 días), paginado, con
- *   el icono, el título y el detalle, la fecha y el estado de cada aviso.
+ * Responsabilidad: El cajón «Todas las notificaciones»: lo que conserva la retención, por semana, una
+ *   fila por jornada + departamento con sus eventos (×N) y su estado, con filtros y de 50 en 50.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-19
  *
- * CICLO DE VIDA (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §6,
- * prototipo «Notificaciones · ciclo»). Lo abre «Ver todas →» del panel de la campana. Es una
- * consulta: `DrawerLateral` `md` (640, el 100 % en móvil) en modo lectura, con la cabecera en
- * degradado del cajón estándar, como el Historial. El velo, Escape y el aspa cierran; el foco va al
- * aspa y vuelve a la campana al cerrar (`usePanelAccesible`).
+ * CICLO DE VIDA (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §6).
+ * Lo abre «Ver todas →» del panel de la campana. Es una consulta: `DrawerLateral` `md` (640, el 100 %
+ * en móvil) en modo lectura, con la cabecera en degradado del cajón estándar y [Cerrar] en el pie. El
+ * velo, Escape y el aspa cierran; el foco va al aspa y vuelve a la campana al cerrar.
  *
- * Tabla: (icono) · Notificación (título y detalle) · Fecha (tiempo relativo y «fuera del panel» si
- * pasa de 7 días) · Estado (Sin leer, Leída, Resuelta u Obsoleta, de `estadoDelAviso`). Pide cada
- * página a `GET /campana/todas`; un fallo se dice dentro del cajón y no cierra nada. Aquí no se
- * marca nada como leído: el clic en el aviso sigue siendo del panel.
- *
- * PROTOTIPO «NOTIFICACIONES · OPERATIVOS» (2026-11-19, plan §3 A9): el subtítulo dice de quién son
- * («<nombre de la sesión> · se conservan 90 días»; sin nombre, «Se conservan 90 días») y el icono
- * es el círculo de 30 px del panel.
+ * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md`
+ * §2.4 y F12):
+ *   · el servidor entrega la página repartida en semanas ISO; la semana en curso abre desplegada y las
+ *     anteriores plegadas («Semana 47 · 16–22 nov», `tituloDeSemana`);
+ *   · una fila por jornada + departamento: círculo, título y detalle, «×N» si tuvo varios eventos,
+ *     tiempo relativo y el estado (Sin leer, Leída, Resuelta, Obsoleta);
+ *   · filtros: tipo, departamento, estado y fecha de la jornada. Cambiar uno vuelve a la página 1;
+ *   · el subtítulo dice cuántos días se conservan (`retencionDias` del servidor, siembra 30).
+ * Aquí no se marca nada como leído: el clic en el aviso sigue siendo del panel.
  */
 
 import { useEffect, useState, type FC } from "react";
@@ -31,18 +31,43 @@ import Boton from "../common/Boton.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import Insignia from "../common/Insignia.tsx";
 import CirculoAviso from "./CirculoAviso.tsx";
-import type { PaginaCampana } from "../../interfaces/Aprobacion.ts";
+import type { RolDepartamental } from "../../config/env.ts";
+import type {
+  EstadoCampana,
+  FiltrosCampana,
+  PaginaCampana,
+  TipoAviso,
+} from "../../interfaces/Aprobacion.ts";
 import { CampanaService } from "../../services/campana.service.ts";
 import {
   CHIP_ESTADO_AVISO,
   estadoDelAviso,
-  fueraDelPanel,
+  lunesDeLaSemana,
   tiempoRelativo,
+  tituloDeSemana,
 } from "../../utils/campana.util.ts";
 import { tipoDeAviso } from "../../utils/iconoEvento.util.ts";
 
 /** El texto para el funcionario si la página no llega (el detalle técnico no le sirve aquí). */
 const MENSAJE_ERROR_TODAS = "No se pudieron cargar las notificaciones. Intente de nuevo.";
+
+/** Los tipos por los que se filtra, en palabras. */
+const NOMBRE_TIPO: Record<TipoAviso, string> = {
+  ENVIO: "Envío o reenvío",
+  RETIRO: "Retiro del envío",
+  APROBADO: "Aprobada",
+  DEVUELTO: "Devuelta",
+  REABIERTO: "Reabierta",
+  PARCIAL: "Aprobación parcial",
+  CAMBIO: "Cambio posterior",
+};
+
+/** Los departamentos con avisos de la Jornada. */
+const DEPARTAMENTOS: { valor: RolDepartamental; nombre: string }[] = [
+  { valor: "DMIP_OPERATIVOS", nombre: "DMIP · Unidad de Operativos" },
+  { valor: "DMIP_INSPECCIONES", nombre: "DMIP · Inspecciones Técnicas y Generales" },
+  { valor: "DMIT_INSTRUCTOR", nombre: "DMIT · Instrucción" },
+];
 
 type TodasLasNotificacionesProps = {
   abierto: boolean;
@@ -53,8 +78,13 @@ type TodasLasNotificacionesProps = {
   ahora?: Date;
 };
 
-/** El resultado de pedir una página: la página o el fallo, con el número que se pidió. */
-type Carga = { pagina: number; datos: PaginaCampana | null; error: boolean };
+/** Lo que se pidió: la página y sus filtros (la clave de la respuesta). */
+type Pedido = { pagina: number; filtros: FiltrosCampana };
+
+/** El resultado de pedir una página: la página o el fallo, con lo que se pidió. */
+type Carga = { pedido: Pedido; datos: PaginaCampana | null; error: boolean };
+
+const CLASE_CAMPO = "select select-bordered select-sm w-full";
 
 const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
   abierto,
@@ -62,41 +92,59 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
   nombreUsuario,
   ahora: ahoraFijo,
 }) => {
-  const [pagina, setPagina] = useState(1);
+  const [pedido, setPedido] = useState<Pedido>({ pagina: 1, filtros: {} });
   const [carga, setCarga] = useState<Carga | null>(null);
+  /** Las semanas desplegadas; `null` = la de por omisión (la semana en curso). */
+  const [abiertas, setAbiertas] = useState<ReadonlySet<string> | null>(null);
   const [ahoraAlAbrir] = useState(() => new Date());
   const ahora = ahoraFijo ?? ahoraAlAbrir;
+  const semanaActual = lunesDeLaSemana(ahora);
 
   useEffect(() => {
     if (!abierto) return;
     // La barra lo monta en cada apertura: el estado nace vacío y no hay que reponerlo aquí.
     let vigente = true;
-    CampanaService.todas(pagina)
+    CampanaService.todas(pedido.pagina, pedido.filtros)
       .then((datos) => {
-        if (vigente) setCarga({ pagina, datos, error: false });
+        if (vigente) setCarga({ pedido, datos, error: false });
       })
       .catch(() => {
-        if (vigente) setCarga({ pagina, datos: null, error: true });
+        if (vigente) setCarga({ pedido, datos: null, error: true });
       });
     return () => {
       vigente = false;
     };
-  }, [abierto, pagina]);
+  }, [abierto, pedido]);
 
-  // Mientras llega la página pedida se dice «Cargando…»: no se muestra la anterior como si fuera esta.
-  const actual = carga?.pagina === pagina ? carga : null;
+  // Mientras llega lo pedido se dice «Cargando…»: no se muestra lo anterior como si fuera esto.
+  const actual = carga?.pedido === pedido ? carga : null;
   const datos = actual?.datos ?? null;
   const paginas = Math.max(1, datos?.paginas ?? 1);
+  const conFiltros = Object.values(pedido.filtros).some(Boolean);
+  const retencion = datos?.retencionDias ?? 30;
+
+  const filtrar = (cambio: FiltrosCampana) =>
+    setPedido((anterior) => ({ pagina: 1, filtros: { ...anterior.filtros, ...cambio } }));
+  const irAPagina = (pagina: number) => setPedido((anterior) => ({ ...anterior, pagina }));
+  const estaAbierta = (desde: string) => (abiertas ? abiertas.has(desde) : desde === semanaActual);
+  const alternar = (desde: string) =>
+    setAbiertas((anteriores) => {
+      const siguientes = new Set(anteriores ?? [semanaActual]);
+      if (siguientes.has(desde)) siguientes.delete(desde);
+      else siguientes.add(desde);
+      return siguientes;
+    });
 
   const resumen = datos
-    ? `${datos.total} ${datos.total === 1 ? "notificación" : "notificaciones"} · página ${datos.pagina} de ${paginas}`
+    ? `${datos.total} ${datos.total === 1 ? "jornada" : "jornadas"} · página ${datos.pagina} de ${paginas}`
     : null;
+  const conservan = `se conservan ${retencion} días`;
 
   return (
     <DrawerLateral
       abierto={abierto}
       titulo="Todas las notificaciones"
-      subtitulo={nombreUsuario ? `${nombreUsuario} · se conservan 90 días` : "Se conservan 90 días"}
+      subtitulo={nombreUsuario ? `${nombreUsuario} · ${conservan}` : `Se conservan ${retencion} días`}
       ancho="md"
       modo="lectura"
       onCerrar={onCerrar}
@@ -105,67 +153,157 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
         <>
           <Boton
             tamano="lg"
-            onClick={() => setPagina((anterior) => anterior - 1)}
-            motivoDeshabilitado={pagina <= 1 ? "Está en la primera página" : null}
+            onClick={() => irAPagina(pedido.pagina - 1)}
+            motivoDeshabilitado={pedido.pagina <= 1 ? "Está en la primera página" : null}
           >
             Anterior
           </Boton>
           <Boton
             tamano="lg"
-            onClick={() => setPagina((anterior) => anterior + 1)}
-            motivoDeshabilitado={!datos || pagina >= paginas ? "Está en la última página" : null}
+            onClick={() => irAPagina(pedido.pagina + 1)}
+            motivoDeshabilitado={!datos || pedido.pagina >= paginas ? "Está en la última página" : null}
           >
             Siguiente
           </Boton>
         </>
       }
     >
+      <div role="group" aria-label="Filtros" className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2" data-filtros-todas="">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
+          Tipo
+          <select
+            className={CLASE_CAMPO}
+            value={pedido.filtros.tipo ?? ""}
+            onChange={(evento) => filtrar({ tipo: (evento.target.value || undefined) as TipoAviso | undefined })}
+          >
+            <option value="">Todos</option>
+            {(Object.keys(NOMBRE_TIPO) as TipoAviso[]).map((tipo) => (
+              <option key={tipo} value={tipo}>
+                {NOMBRE_TIPO[tipo]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
+          Departamento
+          <select
+            className={CLASE_CAMPO}
+            value={pedido.filtros.departamento ?? ""}
+            onChange={(evento) =>
+              filtrar({ departamento: (evento.target.value || undefined) as RolDepartamental | undefined })
+            }
+          >
+            <option value="">Todos</option>
+            {DEPARTAMENTOS.map((departamento) => (
+              <option key={departamento.valor} value={departamento.valor}>
+                {departamento.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
+          Estado
+          <select
+            className={CLASE_CAMPO}
+            value={pedido.filtros.estado ?? ""}
+            onChange={(evento) =>
+              filtrar({ estado: (evento.target.value || undefined) as EstadoCampana | undefined })
+            }
+          >
+            <option value="">Todos</option>
+            {(Object.keys(CHIP_ESTADO_AVISO) as EstadoCampana[]).map((estado) => (
+              <option key={estado} value={estado}>
+                {CHIP_ESTADO_AVISO[estado].texto}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
+          Fecha de la jornada
+          <input
+            type="date"
+            className="input input-bordered input-sm w-full"
+            value={pedido.filtros.fechaJornada ?? ""}
+            onChange={(evento) => filtrar({ fechaJornada: evento.target.value || undefined })}
+          />
+        </label>
+      </div>
+
       {actual?.error && <AvisoEnLinea variante="error">{MENSAJE_ERROR_TODAS}</AvisoEnLinea>}
       {!actual && <p className="text-sm text-app-muted">Cargando las notificaciones…</p>}
-      {datos?.items.length === 0 && (
-        <p className="text-sm text-app-muted">No tiene notificaciones.</p>
+      {datos?.semanas.length === 0 && (
+        <p className="text-sm text-app-muted">
+          {conFiltros ? "No hay notificaciones con estos filtros." : "No tiene notificaciones."}
+        </p>
       )}
-      {datos && datos.items.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="table table-sm text-13" aria-label="Todas las notificaciones">
-            <thead>
-              <tr>
-                <th className="w-px">
-                  <span className="sr-only">Tipo</span>
-                </th>
-                <th>Notificación</th>
-                <th className="w-px">Fecha</th>
-                <th className="w-px">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {datos.items.map((aviso) => {
-                const chip = CHIP_ESTADO_AVISO[estadoDelAviso(aviso)];
-                return (
-                  <tr key={aviso.id} className="align-top" data-fila-aviso={aviso.id}>
-                    <td>
-                      <CirculoAviso tipo={tipoDeAviso(aviso)} />
-                    </td>
-                    <td>
-                      <strong className="text-app-strong">{aviso.texto}</strong>
-                      {aviso.detalle && <div className="text-xs text-app-muted">{aviso.detalle}</div>}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {tiempoRelativo(aviso.creadaEn, ahora)}
-                      {fueraDelPanel(aviso.creadaEn, ahora) && (
-                        <div className="text-xs text-app-muted">fuera del panel</div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <Insignia variante={chip.variante}>{chip.texto}</Insignia>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {datos?.semanas.map((semana) => {
+        const desplegada = estaAbierta(semana.desde);
+        const idLista = `semana-campana-${semana.desde}`;
+        return (
+          <section key={semana.desde} className="mb-2 rounded-card border border-base-200" data-semana={semana.numero}>
+            <button
+              type="button"
+              aria-expanded={desplegada}
+              aria-controls={desplegada ? idLista : undefined}
+              onClick={() => alternar(semana.desde)}
+              className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-13 font-bold text-app-strong hover:bg-primary/5"
+            >
+              <span className="flex-1">{tituloDeSemana(semana)}</span>
+              <span className="text-xs font-semibold text-ayuda">
+                {semana.items.length} {semana.items.length === 1 ? "jornada" : "jornadas"}
+              </span>
+              <span className="text-11 text-ayuda" aria-hidden="true">
+                {desplegada ? "▲" : "▼"}
+              </span>
+            </button>
+            {desplegada && (
+              <div className="overflow-x-auto border-t border-base-200" id={idLista}>
+                <table className="table table-sm text-13" aria-label={tituloDeSemana(semana)}>
+                  <thead>
+                    <tr>
+                      <th className="w-px">
+                        <span className="sr-only">Tipo</span>
+                      </th>
+                      <th>Notificación</th>
+                      <th className="w-px">Fecha</th>
+                      <th className="w-px">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {semana.items.map((aviso) => {
+                      const chip = CHIP_ESTADO_AVISO[estadoDelAviso(aviso)];
+                      return (
+                        <tr key={aviso.id} className="align-top" data-fila-aviso={aviso.id}>
+                          <td>
+                            <CirculoAviso tipo={tipoDeAviso(aviso)} />
+                          </td>
+                          <td>
+                            <strong className="text-app-strong">{aviso.texto}</strong>
+                            {aviso.eventos > 1 && (
+                              <span
+                                className="ml-1.5 rounded-badge border border-neutro-borde bg-neutro-fondo px-1.5 text-11 font-bold text-ayuda"
+                                title={`${aviso.eventos} eventos de esta jornada`}
+                                data-eventos=""
+                              >
+                                ×{aviso.eventos}
+                              </span>
+                            )}
+                            {aviso.detalle && <div className="text-xs text-app-muted">{aviso.detalle}</div>}
+                          </td>
+                          <td className="whitespace-nowrap">{tiempoRelativo(aviso.creadaEn, ahora)}</td>
+                          <td className="whitespace-nowrap">
+                            <Insignia variante={chip.variante}>{chip.texto}</Insignia>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })}
     </DrawerLateral>
   );
 };

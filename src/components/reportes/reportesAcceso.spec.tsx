@@ -40,13 +40,14 @@ import { CampanaService } from "../../services/campana.service.ts";
 
 vi.mock("../../services/campana.service.ts", () => ({
   CampanaService: {
-    listar: vi.fn().mockResolvedValue({ avisos: [], sinLeer: 0, masAntiguas: 0 }),
+    listar: vi.fn().mockResolvedValue({ atencion: [], hoy: [], anteriores: { total: 0, sinLeer: 0, items: [] }, masEnVerTodas: 0, sinLeer: 0 }),
+    marcarLeida: vi.fn(),
     marcarLeidas: vi.fn(),
     todas: vi.fn(),
   },
 }));
 
-const PANEL_VACIO = { avisos: [], sinLeer: 0, masAntiguas: 0 };
+const PANEL_VACIO = { atencion: [], hoy: [], anteriores: { total: 0, sinLeer: 0, items: [] }, masEnVerTodas: 0, sinLeer: 0 };
 
 const usuario = (rolCodes: RolDepartamental[], permisosExtra: string[] = []): User => ({
   userid: 1,
@@ -239,21 +240,29 @@ describe("la campana del centro de descargas", () => {
 
   it("la Dirección que además llena ve la devolución de su jornada en la campana", async () => {
     // Desde el 2026-11-19 `GET /campana` trae el panel y el número sale de `sinLeer`.
+    // Desde el 2026-11-23 la devolución sin resolver va en «Requiere su atención».
     vi.mocked(CampanaService.listar).mockResolvedValue({
-      avisos: [
+      ...PANEL_VACIO,
+      atencion: [
         {
           id: 6,
-          texto: "Navarrete Jungal Franklin Fernando devolvió la jornada 14/11/2026 con 3 observaciones",
+          texto: "Navarrete devolvió la jornada",
           enlace: "/cuadro/jornada",
           leida: false,
           leidaEn: null,
           motivoCierre: null,
           creadaEn: "2026-11-13T20:28:39.025Z",
+          tipo: "DEVUELTO",
+          detalle: "DMIP · Unidad de Operativos · jornada 14/11 · «3 observaciones»",
+          requiereAccion: true,
+          fechaJornada: "2026-11-14",
+          departamento: "DMIP_OPERATIVOS",
+          departamentoCorto: "Operativos",
+          eventos: 1,
           anteriores: [],
         },
       ],
       sinLeer: 1,
-      masAntiguas: 0,
     });
     barra(true, 0);
 
@@ -262,7 +271,7 @@ describe("la campana del centro de descargas", () => {
     expect(campana).toHaveClass("relative");
     expect(campana).toHaveTextContent("1");
     await userEvent.click(campana);
-    await userEvent.click(screen.getByRole("button", { name: /devolvió la jornada 14\/11\/2026/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Navarrete devolvió la jornada/ }));
     expect(screen.getByLabelText("URL actual")).toHaveTextContent("/home/cuadro/jornada");
   });
 

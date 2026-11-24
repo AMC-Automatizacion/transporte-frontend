@@ -3,52 +3,38 @@
  * Módulo: Cuadro de Colores
  * Feature: Campana de notificaciones
  * Archivo: campana.util.ts
- * Responsabilidad: Ordenar los avisos de la campana por día («Hoy», «Ayer», «Anteriores»), decir
- *   cuánto hace de cada uno y a dónde lleva.
+ * Responsabilidad: Los textos de la campana —tiempo relativo, hora corta, jornada corta, etiqueta de
+ *   lo que pide, resumen de «Anteriores», título de cada semana y estado de cada aviso— y el panel
+ *   tras marcar leídos.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-13
  *
- * ENTREGA UNIFICADA (2026-11-19, plan §7 y prototipo «flujo completo»): los avisos YA NO se agrupan
- * por enlace. El servidor deja un solo aviso de «parcial» o «aprobado por todos» por operativo y
- * persona (reemplaza el anterior por `clave`), así que cada aviso va en su línea, bajo el día en que
- * llegó (hora de Quito) y con el tiempo relativo. El número de la campana cuenta los avisos sin leer.
- *
  * CICLO DE VIDA (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §6):
- * el número sale del `sinLeer` del servidor (`descontarLeidos` lo ajusta al marcar), cada aviso dice
- * su estado (Sin leer, Leída, Resuelta u Obsoleta) y el panel cuenta los obsoletos plegados («N
- * anteriores de esta jornada»).
+ * el número sale del `sinLeer` del servidor y cada aviso dice su estado (Sin leer, Leída, Resuelta u
+ * Obsoleta).
  *
- * PROTOTIPO «NOTIFICACIONES · OPERATIVOS» (2026-11-19, plan
- * `transporte-backend/docs/PLAN-notificaciones-prototipo-operativos.md` §3, A5 y A9): cada aviso del
- * panel lleva, bajo el detalle, la etiqueta de lo que pide (`etiquetaDelAviso`: «Sin acción
- * pendiente», «Resuelta» o «Pendiente de su revisión»), y el pie ya no cuenta las más antiguas.
+ * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md`
+ * §3): el servidor ya entrega las secciones («Requiere su atención», «Hoy», «Anteriores») y el ×N de
+ * cada jornada, así que aquí no se agrupa nada. Se retiraron `avisosPorDia`, `diaDelAviso`,
+ * `textoAnteriores`, `etiquetaDelAviso` y `fueraDelPanel`: las reemplazan la fila compacta, el chip
+ * ×N y la etiqueta de «Requiere su atención» (`etiquetaDeAtencion`).
  */
 
-import type { AvisoCampana, PanelCampana } from "../interfaces/Aprobacion.ts";
+import type {
+  AvisoCampana,
+  EstadoCampana,
+  PanelCampana,
+  SemanaCampana,
+} from "../interfaces/Aprobacion.ts";
 import type { VarianteInsignia } from "../components/common/Insignia.tsx";
 
-export type DiaCampana = "Hoy" | "Ayer" | "Anteriores";
+/** Minutos desde que llegó el aviso (nunca negativo). */
+const minutosDesde = (creadaEn: string, ahora: Date): number =>
+  Math.max(0, Math.floor((ahora.getTime() - new Date(creadaEn).getTime()) / 60_000));
 
-/** «2026-11-19»: el día de un instante en Quito. */
-const diaEnQuito = (instante: Date): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Guayaquil",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(instante);
-
-/** El grupo de un aviso según el día de Quito en que llegó. */
-export function diaDelAviso(creadaEn: string, ahora: Date): DiaCampana {
-  const dia = diaEnQuito(new Date(creadaEn));
-  if (dia === diaEnQuito(ahora)) return "Hoy";
-  if (dia === diaEnQuito(new Date(ahora.getTime() - 86_400_000))) return "Ayer";
-  return "Anteriores";
-}
-
-/** «ahora», «hace 5 min», «hace 3 h», «ayer», «hace 4 días». */
+/** «ahora», «hace 5 min», «hace 3 h», «ayer», «hace 4 días»: la tarjeta completa y «Ver todas». */
 export function tiempoRelativo(creadaEn: string, ahora: Date): string {
-  const minutos = Math.max(0, Math.floor((ahora.getTime() - new Date(creadaEn).getTime()) / 60_000));
+  const minutos = minutosDesde(creadaEn, ahora);
   if (minutos < 1) return "ahora";
   if (minutos < 60) return `hace ${minutos} min`;
   if (minutos < 1440) return `hace ${Math.floor(minutos / 60)} h`;
@@ -56,91 +42,113 @@ export function tiempoRelativo(creadaEn: string, ahora: Date): string {
   return `hace ${Math.floor(minutos / 1440)} días`;
 }
 
-/** Los avisos, del más reciente al más antiguo, bajo «Hoy», «Ayer» y «Anteriores» (sin vacíos). */
-export function avisosPorDia(
-  avisos: readonly AvisoCampana[],
-  ahora: Date,
-): { dia: DiaCampana; avisos: AvisoCampana[] }[] {
-  const ordenados = [...avisos].sort((a, b) => b.creadaEn.localeCompare(a.creadaEn));
-  return (["Hoy", "Ayer", "Anteriores"] as const)
-    .map((dia) => ({
-      dia,
-      avisos: ordenados.filter((aviso) => diaDelAviso(aviso.creadaEn, ahora) === dia),
-    }))
-    .filter((grupo) => grupo.avisos.length > 0);
+/** «ahora», «40 min», «3 h», «ayer», «4 d»: la hora corta de la fila compacta. */
+export function tiempoCorto(creadaEn: string, ahora: Date): string {
+  const minutos = minutosDesde(creadaEn, ahora);
+  if (minutos < 1) return "ahora";
+  if (minutos < 60) return `${minutos} min`;
+  if (minutos < 1440) return `${Math.floor(minutos / 60)} h`;
+  if (minutos < 2880) return "ayer";
+  return `${Math.floor(minutos / 1440)} d`;
 }
+
+/** «2026-11-20» → «20/11». */
+export const jornadaCorta = (fecha: string | null): string | null =>
+  fecha ? `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}` : null;
+
+/** «20/11 · Operativos»: la segunda parte de la fila compacta (sin vacíos). */
+export const contextoDeFila = (
+  aviso: Pick<AvisoCampana, "fechaJornada" | "departamentoCorto">,
+): string => [jornadaCorta(aviso.fechaJornada), aviso.departamentoCorto].filter(Boolean).join(" · ");
 
 /** La ruta de la aplicación a la que lleva el aviso: el enlace del servidor bajo /home. */
-export const rutaDelAviso = (aviso: AvisoCampana): string | null =>
+export const rutaDelAviso = (aviso: Pick<AvisoCampana, "enlace">): string | null =>
   aviso.enlace ? `/home${aviso.enlace}` : null;
 
-/** Lo que abarca el panel de la campana: los últimos 7 días. */
-const SIETE_DIAS_MS = 7 * 86_400_000;
-
-/** Si el aviso ya no sale en el panel porque tiene más de 7 días («fuera del panel»). */
-export const fueraDelPanel = (creadaEn: string, ahora: Date): boolean =>
-  ahora.getTime() - new Date(creadaEn).getTime() > SIETE_DIAS_MS;
-
-/** «▸ 1 anterior de esta jornada», «▾ 3 anteriores de esta jornada». */
-export const textoAnteriores = (cantidad: number, desplegado: boolean): string =>
-  `${desplegado ? "▾" : "▸"} ${cantidad} ${cantidad === 1 ? "anterior" : "anteriores"} de esta jornada`;
-
-/** La etiqueta en línea de un aviso del panel: su texto y su familia tenue (el texto es la señal). */
-export type EtiquetaAviso = { texto: string; familia: "neutro" | "exito" | "info" };
-
 /**
- * Lo que pide el aviso, en este orden: un retiro no pide nada («Sin acción pendiente»); lo que el
- * servidor cerró como resuelto, «Resuelta»; un envío sin leer, «Pendiente de su revisión». El resto
- * no lleva etiqueta.
+ * Lo que pide una tarjeta de «Requiere su atención»: la devuelta o reabierta, «Corregir y
+ * reenviar»; el envío o el cambio posterior, «Pendiente de revisión».
  */
-export function etiquetaDelAviso(
-  aviso: Pick<AvisoCampana, "tipo" | "motivoCierre" | "leida">,
-): EtiquetaAviso | null {
-  if (aviso.tipo === "RETIRO") return { texto: "Sin acción pendiente", familia: "neutro" };
-  if (aviso.motivoCierre === "RESUELTA") return { texto: "Resuelta", familia: "exito" };
-  if (aviso.tipo === "ENVIO" && !aviso.leida) {
-    return { texto: "Pendiente de su revisión", familia: "info" };
-  }
-  return null;
+export const etiquetaDeAtencion = (aviso: Pick<AvisoCampana, "tipo">): string =>
+  aviso.tipo === "DEVUELTO" || aviso.tipo === "REABIERTO"
+    ? "Corregir y reenviar"
+    : "Pendiente de revisión";
+
+/** «· todas resueltas o leídas» o «· 2 sin leer», el resumen del acordeón «Anteriores». */
+export const resumenAnteriores = (sinLeer: number): string =>
+  sinLeer === 0 ? "todas resueltas o leídas" : `${sinLeer} sin leer`;
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** «Semana 47 · 16–22 nov» (o «Semana 1 · 29 dic – 4 ene» si cambia el mes). */
+export function tituloDeSemana(semana: Pick<SemanaCampana, "numero" | "desde" | "hasta">): string {
+  const dia = (fecha: string) => Number(fecha.slice(8, 10));
+  const mes = (fecha: string) => MESES[Number(fecha.slice(5, 7)) - 1];
+  const rango =
+    mes(semana.desde) === mes(semana.hasta)
+      ? `${dia(semana.desde)}–${dia(semana.hasta)} ${mes(semana.hasta)}`
+      : `${dia(semana.desde)} ${mes(semana.desde)} – ${dia(semana.hasta)} ${mes(semana.hasta)}`;
+  return `Semana ${semana.numero} · ${rango}`;
 }
 
-export type EstadoAviso = "sinLeer" | "leida" | "resuelta" | "obsoleta";
+/** El lunes de la semana de `ahora` en Quito, «2026-11-23»: «Ver todas» abre esa semana. */
+export function lunesDeLaSemana(ahora: Date): string {
+  const hoy = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Guayaquil",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ahora);
+  const fecha = new Date(`${hoy}T00:00:00.000Z`);
+  const desdeLunes = (fecha.getUTCDay() + 6) % 7;
+  return new Date(fecha.getTime() - desdeLunes * 86_400_000).toISOString().slice(0, 10);
+}
 
-/** El estado de un aviso en «Todas las notificaciones»: lo no leído manda sobre el motivo. */
-export const estadoDelAviso = (aviso: Pick<AvisoCampana, "leida" | "motivoCierre">): EstadoAviso => {
-  if (!aviso.leida) return "sinLeer";
-  if (aviso.motivoCierre === "OBSOLETA") return "obsoleta";
-  if (aviso.motivoCierre === "RESUELTA") return "resuelta";
-  return "leida";
+/** El estado de un aviso en «Ver todas»: lo no leído manda sobre el motivo. */
+export const estadoDelAviso = (aviso: Pick<AvisoCampana, "leida" | "motivoCierre">): EstadoCampana => {
+  if (!aviso.leida) return "SIN_LEER";
+  if (aviso.motivoCierre === "OBSOLETA") return "OBSOLETA";
+  if (aviso.motivoCierre === "RESUELTA") return "RESUELTA";
+  return "LEIDA";
 };
 
 /** El chip de cada estado: su palabra y su familia (el color acompaña, regla 6). */
-export const CHIP_ESTADO_AVISO: Record<EstadoAviso, { texto: string; variante: VarianteInsignia }> = {
-  sinLeer: { texto: "Sin leer", variante: "info" },
-  leida: { texto: "Leída", variante: "neutro" },
-  resuelta: { texto: "Resuelta", variante: "exito" },
-  obsoleta: { texto: "Obsoleta", variante: "aviso" },
+export const CHIP_ESTADO_AVISO: Record<EstadoCampana, { texto: string; variante: VarianteInsignia }> = {
+  SIN_LEER: { texto: "Sin leer", variante: "info" },
+  LEIDA: { texto: "Leída", variante: "neutro" },
+  RESUELTA: { texto: "Resuelta", variante: "exito" },
+  OBSOLETA: { texto: "Obsoleta", variante: "aviso" },
 };
 
 /**
- * El panel tras marcar leídos: sin `ids`, todos (y `sinLeer` queda en 0); con `ids`, esos, y
- * `sinLeer` baja por cada uno que estaba sin leer, sin pasar de 0. Lo ya cerrado no cambia.
+ * El panel tras marcar leídos, antes de volver a preguntar: sin `id`, todos (y `sinLeer` en 0); con
+ * `id`, ese, y `sinLeer` baja en uno si estaba sin leer. Una tarjeta de «Requiere su atención» que se
+ * lee sale de la sección y pasa a «Hoy» como fila: ya no pide nada a la vista.
  */
-export function descontarLeidos(
-  panel: PanelCampana,
-  ids: readonly number[] | undefined,
-  ahora: Date,
-): PanelCampana {
+export function descontarLeidos(panel: PanelCampana, id: number | undefined, ahora: Date): PanelCampana {
   const marca = ahora.toISOString();
   let marcados = 0;
-  const avisos = panel.avisos.map((aviso) => {
-    if (aviso.leida || (ids && !ids.includes(aviso.id))) return aviso;
+  const leer = (aviso: AvisoCampana): AvisoCampana => {
+    if (aviso.leida || (id !== undefined && aviso.id !== id)) return aviso;
     marcados += 1;
-    return { ...aviso, leida: true, leidaEn: marca, motivoCierre: "LEIDA" as const };
-  });
+    return { ...aviso, leida: true, leidaEn: marca, motivoCierre: "LEIDA" };
+  };
+  const atencion = panel.atencion.map(leer);
+  const hoy = panel.hoy.map(leer);
+  const items = panel.anteriores.items.map(leer);
+  const leidasDeAtencion = atencion.filter((aviso) => aviso.leida);
+  const marcadosAnteriores = items.filter(
+    (aviso, indice) => aviso.leida && !panel.anteriores.items[indice].leida,
+  ).length;
   return {
     ...panel,
-    avisos,
-    sinLeer: ids ? Math.max(0, panel.sinLeer - marcados) : 0,
+    atencion: atencion.filter((aviso) => !aviso.leida),
+    hoy: [...leidasDeAtencion, ...hoy],
+    anteriores: {
+      ...panel.anteriores,
+      items,
+      sinLeer: id === undefined ? 0 : Math.max(0, panel.anteriores.sinLeer - marcadosAnteriores),
+    },
+    sinLeer: id === undefined ? 0 : Math.max(0, panel.sinLeer - marcados),
   };
 }

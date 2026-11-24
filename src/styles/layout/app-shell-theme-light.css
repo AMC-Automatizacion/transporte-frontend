@@ -96,6 +96,18 @@
 
 [data-theme="light"] .app-alert-panel-body {
   background: #ffffff;
+  /* Panel compacto (2026-11-23): solo el cuerpo se desplaza, con un scrollbar fino. */
+  scrollbar-color: var(--app-alert-panel-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+[data-theme="light"] .app-alert-panel-body::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
+[data-theme="light"] .app-alert-panel-body::-webkit-scrollbar-thumb {
+  background: var(--app-alert-panel-scrollbar);
+  border-radius: 9999px;
 }
 
 [data-theme="light"] .app-alert-panel-empty-icon {

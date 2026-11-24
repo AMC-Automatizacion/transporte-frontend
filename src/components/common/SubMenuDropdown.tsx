@@ -64,6 +64,11 @@ type MenuDesplegableProps<T> = {
   menuClassName?: string;
   /** «menu» (por omisión): lista de opciones de daisyUI. «panel»: contenido propio (la campana). */
   variante?: "menu" | "panel";
+  /**
+   * Tope del alto según el alto de la ventana (2026-11-23, campana compacta: `min(520, alto − 120)`).
+   * El menú nunca pasa del espacio disponible; con esto, tampoco de este tope.
+   */
+  altoMaximo?: (altoVentana: number) => number;
   items: T[];
   renderItem: (items: T[]) => ReactNode;
 };
@@ -73,6 +78,7 @@ const SubMenuDropdown = <T,>({
   botonBarra,
   menuClassName,
   variante = "menu",
+  altoMaximo,
   items,
   renderItem,
 }: MenuDesplegableProps<T>) => {
@@ -134,12 +140,13 @@ const SubMenuDropdown = <T,>({
     const espacioAbajo = window.innerHeight - r.bottom - margen - 6;
     const espacioArriba = r.top - margen - 6;
     const abrirAbajo = alturaMenu <= espacioAbajo || espacioAbajo >= espacioArriba;
-    const maxHeight = Math.max(120, abrirAbajo ? espacioAbajo : espacioArriba);
+    const disponible = Math.max(120, abrirAbajo ? espacioAbajo : espacioArriba);
+    const maxHeight = altoMaximo ? Math.min(disponible, altoMaximo(window.innerHeight)) : disponible;
     const altoFinal = Math.min(alturaMenu, maxHeight);
     const top = abrirAbajo ? r.bottom + 6 : Math.max(margen, r.top - altoFinal - 6);
     const right = Math.max(margen, window.innerWidth - r.right);
     setPos({ top, right, maxHeight });
-  }, [abierto]);
+  }, [abierto, altoMaximo]);
 
   // Cierra al hacer clic fuera, al hacer scroll (el menú es fijo y no seguiría al botón) o al redimensionar.
   useEffect(() => {
