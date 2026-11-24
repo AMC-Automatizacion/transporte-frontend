@@ -13,6 +13,7 @@
  * justo lo que rompe el refresco rápido de Vite.
  */
 
+import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import type { Operativo, TipoTransporte } from "../interfaces/Operativo";
 import { macroSegunTipo } from "./tipoTransporte.util.ts";
 import type { ZonaCaptura } from "./registroPorZonas.util.ts";
@@ -120,6 +121,12 @@ export type ValoresOperativo = {
    * pisa («Elegido manualmente»), hasta «Volver a automático». Solo de la interfaz.
    */
   tipoCodigoManual?: boolean;
+  /**
+   * TIPO DE PERSONAL marcado antes de elegir a la persona (2026-11-24, registro horizontal): en
+   * selección única (el 8) la fila 1 lo pide junto al horario. Con alguien elegido manda su área.
+   * Solo de la interfaz; viaja en el borrador.
+   */
+  tipoPersonal?: AreaPersonal | null;
 };
 
 /** El horario del operativo de una captura; vacío si un borrador anterior no lo trae. */

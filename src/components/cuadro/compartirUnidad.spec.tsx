@@ -90,6 +90,7 @@ const montar = ({
 } = {}) =>
   render(
     <FormOperativo
+      variante="drawer"
       modo="alta"
       formularioCodigo="OCPMO"
       catalogos={catalogos}

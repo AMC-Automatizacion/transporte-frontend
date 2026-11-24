@@ -263,7 +263,7 @@ describe("caso 3 · el formulario sin carga deja constancia", () => {
       screen.getByText("La información de este formulario no fue ingresada."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Responsable: DMIT Instrucción · cierre 15H00/),
+      screen.getByText(/Responsable: DMIT Instrucción · cierre 3:00 PM/),
     ).toBeInTheDocument();
   });
 

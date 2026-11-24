@@ -153,7 +153,7 @@ describe("la cuenta atrás hasta el cierre", () => {
     expect(cuenta?.minutosRestantes).toBe(140);
     expect(cuenta?.tiempo).toBe("02:20");
     // La hora de cierre va en el aviso: sin ella, «quedan 2 h» obliga a calcular.
-    expect(cuenta?.texto).toContain("15H00");
+    expect(cuenta?.texto).toContain("3:00 PM");
   });
 
   it("entre media hora y una hora, amarillo", () => {
@@ -203,10 +203,10 @@ describe("la cuenta atrás hasta el cierre", () => {
    * las HH00». La hora va en notación institucional —`15H00`— y la cuenta en `hh:mm`, que
    * es lo que impide leer dos relojes con el mismo formato en la misma frase.
    */
-  it("la frase dice hasta cuándo está activa, con la hora institucional", () => {
+  it("la frase dice hasta cuándo está activa, en 12 horas (2026-11-24)", () => {
     const cuenta = cuentaAtrasDeVentana(abierta(), enQuito(14, 5));
 
-    expect(cuenta?.texto).toContain("para cerrar la ventana, está activa hasta las 15H00.");
+    expect(cuenta?.texto).toContain("para cerrar la ventana, está activa hasta las 3:00 PM.");
   });
 
   /**

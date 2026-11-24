@@ -141,6 +141,8 @@ type SelectorZonalPuntoProps = {
    * wrap; punto/tipo con la opción «Otro…» (en vez de «ADICIONALES…»). Por omisión, P-01 no cambia.
    */
   enCajon?: boolean;
+  /** Chips en una sola línea dentro del campo (registro horizontal, 2026-11-24). */
+  unaLinea?: boolean;
   /**
    * Solo los selectores flotantes (2026-10-01), sin el «Otro…» ni el resto del cajón: `zonalesFlotante`
    * activa la variante `flotante` de los chips de zonales; `tiposFlotante` la del tipo interno (cuando
@@ -177,6 +179,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   errores,
   renderTipo = true,
   enCajon = false,
+  unaLinea = false,
   zonalesFlotante = false,
   tiposFlotante = false,
 }) => {
@@ -238,6 +241,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       marcador="Buscar zonal…"
       flotante={zonalesFlotante || enCajon}
       cajaUnica={enCajon}
+      unaLinea={unaLinea}
       deshabilitado={deshabilitado}
       error={errores.zonal}
     />

@@ -67,6 +67,9 @@ export type ColumnaOperativo =
   | "transporte"
   | "conductor"
   | "estado"
+  // Estado de ASIGNACIÓN (2026-11-24, plan registro configurable F17): Pendiente / Asignado / No
+  // aplica. Solo en «Operativos de este formulario»: no repite el transporte.
+  | "asignacion"
   | "observaciones";
 
 /** Encabezado de cada columna. También es el nombre accesible de su filtro. */
@@ -82,6 +85,7 @@ export const TITULO_COLUMNA: Record<ColumnaOperativo, string> = {
   transporte: "Transporte",
   conductor: "Conductor",
   estado: "Estado",
+  asignacion: "Estado",
   observaciones: "Observaciones",
 };
 
@@ -103,7 +107,8 @@ export const COLUMNAS_SESION: ColumnaOperativo[] = [
   // operativos no piden vehículo.
   "transporte",
   "conductor",
-  "estado",
+  // Desde el 2026-11-24 el estado de ASIGNACIÓN: «Propios medios» ya lo dice «Transporte».
+  "asignacion",
   // Las notas de coordinación (bitácora, 2026-09-09): una tarjeta por nota desde el 2026-10-19
   // (`NotasObservacion`), con la de «Comparte con X».
   "observaciones",
@@ -156,6 +161,7 @@ export const COLUMNAS_FILTRABLES: ColumnaOperativo[] = [
   // (`textoFiltroConductor`).
   "conductor",
   "estado",
+  "asignacion",
   "observaciones",
 ];
 
@@ -235,6 +241,19 @@ export const nombreEstadoDeFila = (fila: {
         politicaVehiculo: fila.formulario?.politicaVehiculo,
       })
   ];
+
+/**
+ * EL ESTADO DE ASIGNACIÓN de «Operativos de este formulario» (2026-11-24, F17): «Asignado» con
+ * conductor de la DAF, «No aplica» si la DAF no tiene nada que asignar (tipo sin vehículo o
+ * formulario `NO_APLICA`) y «Pendiente» en lo demás. Jornada, Matriz y la DAF siguen con
+ * `nombreEstadoDeFila` (D8).
+ */
+export const nombreAsignacionDeFila = (fila: Parameters<typeof nombreEstadoDeFila>[0]): string => {
+  const visible = nombreEstadoDeFila(fila);
+  if (visible === nombreEstadoTransporte.ASIGNADO) return "Asignado";
+  if (visible === nombreEstadoTransporte.PENDIENTE) return "Pendiente";
+  return "No aplica";
+};
 
 /** Filtros activos, por columna. Ausente o vacío significa «sin filtrar». */
 export type FiltrosListado = Partial<Record<ColumnaOperativo, string>>;
@@ -395,6 +414,9 @@ export const valorDeColumna = (
     // Y su estado no es «Pendiente»: no hay nada que la DAF tenga que resolver.
     case "estado":
       return nombreEstadoDeFila(operativo);
+
+    case "asignacion":
+      return nombreAsignacionDeFila(operativo);
 
     // Bitácora (2026-09-09): cada nota es independiente. Desde el 2026-10-19 la celda las pinta
     // como tarjetas (`NotasObservacion`) y el filtro busca en todas, incluido «Comparte con X».

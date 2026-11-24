@@ -13,6 +13,7 @@
  */
 
 import type { FamiliaMensaje } from "../components/common/IconoMensaje.tsx";
+import { formatHora12 } from "./horario.util.ts";
 import type { VarianteInsignia } from "../components/common/Insignia.tsx";
 import type { RolDepartamental } from "../config/env.ts";
 import { nombreCortoDepartamento } from "../config/departamentos.ts";
@@ -96,7 +97,7 @@ export function detalleDeEstado(
   const nombre = aprobacion.departamentoNombre;
   switch (aprobacion.estado) {
     case "BORRADOR":
-      return `${nombre} · Complete los operativos y envíe${horaCierre ? ` antes de las ${horaCierre}` : ""}. ${textoSeEnviaraA(aprobacion.aprobadores)}.`;
+      return `${nombre} · Complete los operativos y envíe${horaCierre ? ` antes de las ${formatHora12(horaCierre)}` : ""}. ${textoSeEnviaraA(aprobacion.aprobadores)}.`;
     case "EN_REVISION":
       return `${nombre} · ${textoEnRevision(aprobacion.aprobadores, aprobacion.enviadoEn)}. La edición está bloqueada mientras se revisa.`;
     case "DEVUELTO":

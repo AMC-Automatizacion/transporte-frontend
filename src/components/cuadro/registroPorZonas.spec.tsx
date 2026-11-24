@@ -84,6 +84,7 @@ const Arnes = ({
   });
   return (
     <FormOperativo
+      variante="drawer"
       formularioCodigo="INSP"
       catalogos={catalogos}
       puntos={[]}

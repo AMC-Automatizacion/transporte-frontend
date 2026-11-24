@@ -770,7 +770,7 @@ const Celda: FC<{
 
   // El estado lleva color **y** palabra: el distintivo se resuelve por el mismo texto que
   // lee el funcionario, así que nunca pueden desalinearse (regla 6 de CLAUDE.md).
-  if (columna === "estado") {
+  if (columna === "estado" || columna === "asignacion") {
     return (
       <td
         className={`whitespace-nowrap px-2 py-1 ${alin}`}

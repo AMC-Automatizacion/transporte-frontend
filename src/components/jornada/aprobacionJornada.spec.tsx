@@ -192,7 +192,7 @@ describe("Jornada · quien llena", () => {
     const barra = await montar(aprobacion("BORRADOR"));
 
     expect(within(barra).getByText("✎ Borrador")).toBeInTheDocument();
-    expect(barra).toHaveTextContent("antes de las 14H21");
+    expect(barra).toHaveTextContent("antes de las 2:21 PM");
     expect(screen.getByText("Edición habilitada")).toBeInTheDocument();
 
     fireEvent.click(within(barra).getByRole("button", { name: /Enviar a aprobación/ }));

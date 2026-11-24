@@ -136,14 +136,15 @@ const proximoIdentificadorPorTipo = async (
   return data;
 };
 
+/** Sin área (2026-11-24, B7): el prefijo predeterminado o el de la primera área del formulario. */
 const proximoIdentificador = async (
   fecha: string,
   formulario: string,
-  area: string,
+  area?: string | null,
 ): Promise<ProximoIdentificador> => {
   const { data } = await httpClient.get<ProximoIdentificador>(
     "/operativos/proximo-identificador",
-    { params: { fecha, formulario, area } },
+    { params: area ? { fecha, formulario, area } : { fecha, formulario } },
   );
   return data;
 };

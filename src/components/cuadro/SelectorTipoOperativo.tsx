@@ -49,6 +49,16 @@ type SelectorTipoOperativoProps = {
   /** Cambia tras cada registro: la vista previa se vuelve a pedir con el contador nuevo. */
   refresco?: number;
   deshabilitado?: boolean;
+  /**
+   * «encabezado» (2026-11-24, registro horizontal): una línea para la cabecera de la fila 1 con el
+   * tipo, «automático» o «manual», el Id que se asignará y «Cambiar a IC». Por omisión, el bloque.
+   */
+  variante?: "bloque" | "encabezado";
+  /**
+   * El Id ya calculado por quien monta (el registro horizontal, que lo comparte con la barra de
+   * acciones, 2026-11-24): con él este componente no lo pide.
+   */
+  textoId?: string;
 };
 
 type EstadoVista =
@@ -64,6 +74,8 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
   fechaJornada,
   refresco = 0,
   deshabilitado = false,
+  variante = "bloque",
+  textoId,
 }) => {
   const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
   const enEdicion = modo === "edicion";
@@ -91,7 +103,7 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
   /* VISTA PREVIA DEL ID (solo en el alta). No reserva nada; si falla, se dice sin bloquear. */
   const [vista, setVista] = useState<EstadoVista | null>(null);
   useEffect(() => {
-    if (enEdicion || !tipo || !fechaJornada || !formularioCodigo) {
+    if (enEdicion || !tipo || !fechaJornada || !formularioCodigo || textoId !== undefined) {
       setVista(null);
       return;
     }
@@ -112,7 +124,7 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
     return () => {
       vigente = false;
     };
-  }, [enEdicion, tipo, fechaJornada, formularioCodigo, refresco]);
+  }, [enEdicion, tipo, fechaJornada, formularioCodigo, refresco, textoId]);
 
   // Al editar se muestran todos los tipos (también uno ya inactivo, si es el del operativo).
   const opciones = (enEdicion
@@ -124,6 +136,58 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
     motivoDeshabilitado: enEdicion ? MOTIVO_TIPO_FIJO : deshabilitado ? "" : null,
   }));
   const nombreDelTipo = configuracion.tipos.find((opcion) => opcion.codigo === tipo)?.nombre;
+  const textoVista =
+    textoId ??
+    (vista?.estado === "listo"
+      ? vista.identificador
+      : vista?.estado === "cargando"
+        ? "Calculando…"
+        : vista?.estado === "error"
+          ? "Se asignará al registrar"
+          : "Elija la fecha del cuadro");
+
+  if (variante === "encabezado" && !enEdicion) {
+    // El siguiente tipo activo: con OC e IC, «Cambiar a IC» desde OC y al revés.
+    const posicion = activos.findIndex((opcion) => opcion.codigo === tipo);
+    const otro = activos.length > 1 ? activos[(posicion + 1) % activos.length] : null;
+    return (
+      <span
+        className="inline-flex flex-wrap items-center gap-2 rounded-card border border-dashed border-info-borde bg-info-fondo px-2.5 py-1 text-xs"
+        data-celda="tipo-operativo"
+        aria-live="polite"
+      >
+        {tipo && (
+          <Insignia variante="info">
+            {tipo}
+            {nombreDelTipo ? ` · ${nombreDelTipo}` : ""}
+          </Insignia>
+        )}
+        <span className="text-ayuda" data-modo-tipo>
+          {manual ? "manual" : "automático"}
+        </span>
+        <span>
+          Id que se asignará:{" "}
+          <span className="font-mono font-bold" data-testid="vista-previa-id">
+            {textoVista}
+          </span>
+        </span>
+        {otro && (
+          <Boton
+            variante="enlace"
+            tamano="sm"
+            className="font-semibold text-primary no-underline hover:no-underline"
+            deshabilitado={deshabilitado}
+            onClick={() => {
+              void setFieldValue("tipoCodigo", otro.codigo);
+              void setFieldValue("tipoCodigoManual", otro.codigo !== propuesto);
+            }}
+          >
+            Cambiar a {otro.codigo}
+          </Boton>
+        )}
+      </span>
+    );
+  }
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2" data-celda="tipo-operativo">
@@ -172,13 +236,7 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
           >
             <span className="text-xs text-app-muted">Id Operativo que se asignará</span>
             <span className="font-mono text-lg font-bold" data-testid="vista-previa-id">
-              {vista?.estado === "listo"
-                ? vista.identificador
-                : vista?.estado === "cargando"
-                  ? "Calculando…"
-                  : vista?.estado === "error"
-                    ? "Se asignará al registrar"
-                    : "Elija la fecha del cuadro"}
+              {textoVista}
             </span>
             {nombreDelTipo && (
               <span className="text-xs text-app-muted">

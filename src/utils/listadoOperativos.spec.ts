@@ -19,6 +19,8 @@ import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_LISTADO,
   COLUMNAS_SESION,
+  nombreAsignacionDeFila,
+  TITULO_COLUMNA,
   cabeceraDeFecha,
   coincideConFiltros,
   textoFiltroConductor,
@@ -234,8 +236,21 @@ describe("columnas de P-01 (2026-10-13)", () => {
     expect(COLUMNAS_FILTRABLES).toContain("observaciones");
     expect(COLUMNAS_FILTRABLES).toContain("conductor");
     for (const columna of COLUMNAS_SESION) {
-      expect([...COLUMNAS_LISTADO, "transporte", "observaciones"]).toContain(columna);
+      expect([...COLUMNAS_LISTADO, "transporte", "observaciones", "asignacion"]).toContain(columna);
     }
+  });
+
+  it("2026-11-24 · la columna Estado de P-01 es la de asignación: Pendiente, Asignado o No aplica (F17)", () => {
+    expect(COLUMNAS_SESION).toContain("asignacion");
+    expect(COLUMNAS_SESION).not.toContain("estado");
+    expect(TITULO_COLUMNA.asignacion).toBe("Estado");
+    const fila = (datos: Partial<Parameters<typeof nombreAsignacionDeFila>[0]>) =>
+      nombreAsignacionDeFila({ estadoTransporte: "PENDIENTE", ...datos });
+    expect(fila({ tipoTransporte: "COMPLETO" })).toBe("Pendiente");
+    expect(fila({ estadoTransporte: "ASIGNADO" })).toBe("Asignado");
+    expect(fila({ tipoTransporte: "PROPIOS_MEDIOS" })).toBe("No aplica");
+    expect(fila({ tipoTransporte: "OTRA_INSTITUCION" })).toBe("No aplica");
+    expect(fila({ formulario: { politicaVehiculo: "NO_APLICA" } })).toBe("No aplica");
   });
 
   it("Observaciones es la última columna de P-01 y, desde el 2026-10-19, también de P-02", () => {

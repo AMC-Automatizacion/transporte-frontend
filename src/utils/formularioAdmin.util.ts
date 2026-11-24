@@ -63,6 +63,10 @@ export type ValoresFormularioAdmin = {
   rolDueno: string;
   politica: OpcionPolitica;
   tipoTransportePorDefecto: TipoTransporte;
+  /** Tipos que admite el formulario (2026-11-24, plan registro configurable B5). */
+  transportesPermitidos: TipoTransporte[];
+  /** Nombre de «Recientes» (2026-11-24); vacío usa el código. */
+  nombreCorto: string;
   /** Tope de personas por operativo como texto: «» es sin tope (2026-10-28). */
   maxPersonas: string;
 } & Record<BanderaFormulario, boolean>;
@@ -244,6 +248,8 @@ export const valoresIniciales = (
   rolDueno: fila?.rolDueno ?? "",
   politica: fila ? opcionDePolitica(fila.politicaVehiculo) : "NO_APLICA",
   tipoTransportePorDefecto: fila?.tipoTransportePorDefecto ?? "PROPIOS_MEDIOS",
+  transportesPermitidos: fila?.transportesPermitidos ?? [...TIPOS_ADMIN],
+  nombreCorto: fila?.nombreCorto ?? "",
   esPatrulla: fila?.esPatrulla ?? false,
   condicionanteNoct: fila?.condicionanteNoct ?? false,
   tipoControlMultiple: fila?.tipoControlMultiple ?? false,
@@ -286,6 +292,8 @@ export const cuerpoDeAlta = (valores: ValoresFormularioAdmin): CrearFormulario =
   prefijo: enMayusculas(valores.prefijo.trim()),
   politicaVehiculo: politicaAGuardar(valores.politica, null),
   tipoTransportePorDefecto: valores.tipoTransportePorDefecto,
+  transportesPermitidos: valores.transportesPermitidos,
+  nombreCorto: valores.nombreCorto.trim() || undefined,
   maxPersonas: maxPersonasAGuardar(valores.maxPersonas),
   ...Object.fromEntries(BANDERAS.map((bandera) => [bandera, valores[bandera]])),
 }) as CrearFormulario;
@@ -317,12 +325,56 @@ export const cambiosDeEdicion = (
   ) {
     cambios.tipoTransportePorDefecto = valores.tipoTransportePorDefecto;
   }
+  if (
+    fila.transportesPermitidos !== undefined &&
+    [...valores.transportesPermitidos].sort().join(",") !==
+      [...fila.transportesPermitidos].sort().join(",")
+  ) {
+    cambios.transportesPermitidos = valores.transportesPermitidos;
+  }
+  if (valores.nombreCorto.trim() !== (fila.nombreCorto ?? "")) {
+    cambios.nombreCorto = valores.nombreCorto.trim();
+  }
   for (const bandera of BANDERAS) {
     if (valores[bandera] !== Boolean(fila[bandera])) cambios[bandera] = valores[bandera];
   }
   const maxPersonas = maxPersonasAGuardar(valores.maxPersonas);
   if (maxPersonas !== (fila.maxPersonas ?? null)) cambios.maxPersonas = maxPersonas;
   return cambios;
+};
+
+/** Los siete tipos, en el orden en que se ofrecen. */
+const TIPOS_ADMIN: readonly TipoTransporte[] = [
+  "COMPLETO",
+  "SOLO_MOVILIZACION",
+  "SOLO_INICIO",
+  "SOLO_FIN",
+  "INICIO_Y_FIN",
+  "PROPIOS_MEDIOS",
+  "OTRA_INSTITUCION",
+];
+const SIN_VEHICULO: readonly TipoTransporte[] = ["PROPIOS_MEDIOS", "OTRA_INSTITUCION"];
+
+/**
+ * Espejo de la validación del servidor al guardar (B5): al menos un permitido; con «Siempre requiere
+ * vehículo», ni el sugerido ni los permitidos sin vehículo de la DAF; el sugerido entre los
+ * permitidos. `null` si la configuración es coherente. El servidor responde 400 igual.
+ */
+export const motivoTransporteAdmin = (valores: ValoresFormularioAdmin): string | null => {
+  const permitidos = valores.transportesPermitidos;
+  if (permitidos.length === 0) return "Elija al menos un tipo de transporte permitido.";
+  if (valores.politica === "SIEMPRE") {
+    if (SIN_VEHICULO.includes(valores.tipoTransportePorDefecto)) {
+      return "El formulario siempre requiere vehículo: el transporte sugerido no puede ser «Propios medios» ni «Vehículo de otra institución».";
+    }
+    if (permitidos.some((tipo) => SIN_VEHICULO.includes(tipo))) {
+      return "El formulario siempre requiere vehículo: «Propios medios» y «Vehículo de otra institución» no pueden estar entre los permitidos.";
+    }
+  }
+  if (!permitidos.includes(valores.tipoTransportePorDefecto)) {
+    return "El transporte sugerido debe estar entre los permitidos.";
+  }
+  return null;
 };
 
 /**

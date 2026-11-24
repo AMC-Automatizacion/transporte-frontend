@@ -33,6 +33,20 @@ import FormOperativo, {
   type ExtrasDelEnvio,
 } from "../components/cuadro/FormOperativo.tsx";
 import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
+import {
+  insigniasDelFormulario,
+  textoDeCierre,
+  tonoDeCierre,
+  type TonoCierre,
+} from "../utils/registroConfigurable.util.ts";
+import { formatHora12 } from "../utils/horario.util.ts";
+
+/** El chip de cierre en cada tono (plan F6). */
+const CLASE_CHIP_CIERRE: Record<TonoCierre, string> = {
+  info: "border-info-borde bg-info-fondo text-info-texto",
+  aviso: "border-aviso-borde bg-aviso-fondo text-aviso-texto",
+  error: "border-error-borde bg-error-fondo text-error-texto",
+};
 import { comoZonasDelRegistro } from "../utils/registroPorZonas.util.ts";
 import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import DetalleOperativoLectura from "../components/cuadro/DetalleOperativoLectura.tsx";
@@ -57,7 +71,6 @@ import AccionesOperativo, {
   type AccionPrincipal,
 } from "../components/cuadro/AccionesOperativo.tsx";
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import AvisoVentana from "../components/common/AvisoVentana.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
@@ -128,7 +141,6 @@ import {
   avisoDeOfrecidos,
   formulariosOfrecidos,
   leerRecientes,
-  lineaDeAyuda,
   mapaDeConteos,
   recientesVisibles,
 } from "../utils/selectorFormulario.util.ts";
@@ -2248,7 +2260,7 @@ const CuadroRegistroPage = () => {
       : false;
 
   return (
-    <section className="app-page-shell">
+    <section className="app-page-shell mx-auto w-full max-w-[1840px]">
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
         PLANTILLA VISUAL (2026-10-24): el encabezado es `EncabezadoPagina` —módulo, título,
@@ -2301,6 +2313,19 @@ const CuadroRegistroPage = () => {
               value={fecha}
               onChange={(evento) => cambiarJornada(evento.target.value)}
             />
+            {/*
+              EL CIERRE COMO CHIP BAJO LA FECHA (2026-11-24, plan registro configurable F6): azul con
+              más de 30 min, naranja hasta 30 y rojo hasta 10. La ventana se relee cada minuto.
+            */}
+            {!ventana.cargando && ventana.cuentaAtras && ventana.horaCierre && (
+              <span
+                role={tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"}
+                data-chip-cierre={tonoDeCierre(ventana.cuentaAtras.minutosRestantes)}
+                className={`mt-1.5 inline-flex h-[30px] items-center gap-1.5 self-start rounded-badge border px-3 text-xs font-semibold ${CLASE_CHIP_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}`}
+              >
+                {textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)}
+              </span>
+            )}
           </div>
         }
       />
@@ -2311,7 +2336,7 @@ const CuadroRegistroPage = () => {
       {!ventana.cargando && !ventana.puedeEscribir && (
         <AvisoVentanaCerrada>
           {ventana.mensaje}
-          {ventana.horaCierre && ` Su ventana cierra a las ${ventana.horaCierre}.`}
+          {ventana.horaCierre && ` Su ventana cierra a las ${formatHora12(ventana.horaCierre)}.`}
         </AvisoVentanaCerrada>
       )}
 
@@ -2320,7 +2345,6 @@ const CuadroRegistroPage = () => {
         captura un operativo entero, y empezarlo a las 14H55 termina en un `423` al
         guardar con todo escrito.
       */}
-      {!ventana.cargando && <AvisoVentana cuentaAtras={ventana.cuentaAtras} />}
 
       {/* Se dice ANTES de capturar, no al guardar: que la jornada nazca de un registro
           es un hecho con consecuencias —la matriz del día sale de ahí— y quien lo
@@ -2384,6 +2408,19 @@ const CuadroRegistroPage = () => {
               />
             )}
           </div>
+          {/* Lo que declara el formulario, de la matriz (2026-11-24): reemplaza la frase suelta. */}
+          {insigniasDelFormulario(catalogos.catalogos?.configuracion).length > 0 && (
+            <div className="flex flex-wrap gap-1.5" data-insignias-formulario>
+              {insigniasDelFormulario(catalogos.catalogos?.configuracion).map((insignia) => (
+                <span
+                  key={insignia}
+                  className="inline-flex h-6 items-center rounded-badge border border-white/30 bg-white/15 px-2.5 text-xs font-semibold text-white"
+                >
+                  {insignia}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/*
             LA FECHA DE LA JORNADA vivió en esta barra desde el 2026-09-25; desde el 2026-10-24
@@ -2424,11 +2461,7 @@ const CuadroRegistroPage = () => {
                 nocturno (caso 6 del plan) y suma lo que el formulario declara: vehículo siempre
                 requerido y transporte sugerido. Solo datos del servidor (`lineaDeAyuda`).
               */}
-              {lineaDeAyuda(formularioElegido).length > 0 && (
-                <p className="text-xs text-app-muted">
-                  {lineaDeAyuda(formularioElegido).join(" ")}
-                </p>
-              )}
+
 
               {/*
                 ═══════════════════════════════════════════════════════════════════

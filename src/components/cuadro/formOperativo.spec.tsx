@@ -93,24 +93,20 @@ const montar = ({
     />,
   );
 
-describe("FormOperativo · variante página (alta) y variante cajón", () => {
-  it("en la página solo «Personal y horario» es tarjeta: la columna derecha va sin recuadros ni títulos", () => {
+describe("FormOperativo · el alta en la página es horizontal (2026-11-24) y el cajón conserva sus tarjetas", () => {
+  it("en la página: fila 1 «Horario · Datos del operativo», Personal, Transporte, Observaciones y la barra fija", () => {
     montar();
 
-    expect(screen.getByRole("heading", { name: "Personal y horario" })).toBeInTheDocument();
-    for (const titulo of ["Lugar", "Control", "Transporte y observaciones", "Transporte"]) {
-      expect(screen.queryByRole("heading", { name: titulo })).toBeNull();
-      expect(screen.queryByRole("region", { name: titulo })).toBeNull();
-    }
-    // Los grupos siguen identificables, en su orden, y del segundo en adelante con su filete.
-    const grupos = ["Lugar", "Control", "Transporte", "Observaciones"].map((nombre) =>
-      screen.getByRole("group", { name: nombre }),
-    );
-    expect(grupos[0]).not.toHaveClass("border-t");
-    for (const grupo of grupos.slice(1)) {
-      expect(grupo).toHaveClass("border-t", "border-base-200", "pt-3.5");
-      expect(grupo).not.toHaveClass("rounded-xl");
-    }
+    expect(screen.getByRole("region", { name: "1 · Horario y 2 · Datos del operativo" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "3 · Personal" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "4 · Transporte" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "5 · Observaciones" })).toBeInTheDocument();
+    // Ya no hay tarjetas «Lugar» ni «Control», ni el pie «Falta: …».
+    expect(screen.queryByRole("region", { name: "Lugar" })).toBeNull();
+    expect(screen.queryByText(/^Falta:/)).toBeNull();
+    const barra = document.querySelector("[data-barra-acciones]") as HTMLElement;
+    expect(barra).toHaveClass("sticky", "bottom-0");
+    expect(within(barra).getByRole("button", { name: "Registrar operativo" })).toBeInTheDocument();
   });
 
   it("en el cajón se mantienen las cuatro tarjetas con sus títulos", () => {
@@ -128,58 +124,10 @@ describe("FormOperativo · variante página (alta) y variante cajón", () => {
     expect(screen.getByRole("region", { name: "Lugar" })).toBeInTheDocument();
   });
 
-  it("el pie de la página es blanco con filete, no la barra azul, y sus botones no van sobre azul", () => {
+  it("sin horario el personal queda bloqueado y lo dice", () => {
     montar();
 
-    const estado = screen.getByRole("status");
-    const barra = estado.closest("[data-tono]") as HTMLElement;
-    expect(barra).toHaveAttribute("data-tono", "claro");
-    expect(barra).toHaveClass("border-t", "border-base-200", "bg-base-100");
-    expect(barra).not.toHaveClass("app-cajon-barra");
-    expect(screen.getByRole("button", { name: "Registrar operativo" })).not.toHaveClass(
-      "app-boton-barra-primario",
-    );
-    // Incompleto desde el principio, en gris.
-    expect(estado.firstElementChild).toHaveClass("text-app-muted");
-  });
-
-  it("tras intentar registrar incompleto, el pie claro pasa al rojo de los mensajes", async () => {
-    montar();
-
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
-
-    expect(await screen.findByText(/^Falta:/)).toHaveClass("text-[var(--app-msg-error-fg)]");
-  });
-});
-
-describe("FormOperativo · cabecera de «Personal y horario»", () => {
-  it("«Ver reparto de carga» va en la línea del título de la tarjeta y abre el reparto", async () => {
-    const usuario = userEvent.setup();
-    montar({
-      candidatos: [
-        {
-          id: 1,
-          apellidos: "YUNDA",
-          nombres: "JESSICA",
-          area: "OPERATIVOS",
-          cargo: "Agente",
-          elegible: true,
-          motivo: null,
-          indiceCarga: 4,
-          nivelFatiga: "VERDE",
-        },
-      ],
-    });
-
-    const titulo = screen.getByRole("heading", { name: "Personal y horario" });
-    const cabecera = titulo.parentElement?.parentElement as HTMLElement;
-    const boton = within(cabecera).getByRole("button", { name: "Ver reparto de carga" });
-    // Uno solo: el selector no pinta el suyo cuando lo gobierna la tarjeta.
-    expect(screen.getAllByRole("button", { name: "Ver reparto de carga" })).toHaveLength(1);
-
-    await usuario.click(boton);
-    expect(screen.getByRole("dialog", { name: "Reparto de carga" })).toBeInTheDocument();
-    expect(boton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("🕘 Ingrese el horario para ver quién está disponible.")).toBeInTheDocument();
   });
 });
 
@@ -286,7 +234,7 @@ describe("FormOperativo · el punto de encuentro sigue a su zonal", () => {
 
 describe("FormOperativo · transporte y observaciones", () => {
   it("la opción que sugiere el formulario va marcada «(sugerido)» y preseleccionada", () => {
-    montar({ sugerido: "PROPIOS_MEDIOS" });
+    montar({ sugerido: "PROPIOS_MEDIOS", variante: "drawer" });
 
     const combo = screen.getByRole("combobox", { name: /Transporte requerido/ });
     expect(combo).toHaveTextContent("Propios medios(sugerido)");
@@ -313,6 +261,7 @@ describe("FormOperativo · transporte y observaciones", () => {
   it("al registrar, la nota escrita sin «Agregar» se suma sola y se avisa por extras", async () => {
     const onGuardar = vi.fn();
     montar({
+      variante: "drawer",
       onGuardar,
       personalAgregado: [{ funcionarioId: 3, nombre: "ANA PÉREZ", telefono: null }],
       valores: {
@@ -354,7 +303,7 @@ const resumenFormulario = (contenedor: HTMLElement) =>
 
 describe("FormOperativo · misma salida en el Registro y en el cajón", () => {
   it("el alta y la edición tienen los mismos campos en el mismo orden", () => {
-    const alta = resumenFormulario(montar().container);
+    const alta = resumenFormulario(montar({ variante: "drawer" }).container);
     const edicion = resumenFormulario(montar({ modo: "edicion" }).container);
 
     // Campo por campo y en el mismo orden, observaciones incluidas: desde el 2026-10-16 las dos
@@ -362,12 +311,12 @@ describe("FormOperativo · misma salida en el Registro y en el cajón", () => {
     const campos = (resumen: typeof alta) => resumen.flatMap((grupo) => grupo.campos);
 
     expect(campos(alta)).toEqual(campos(edicion));
+    // Desde el 2026-11-24 la página es horizontal: el alta se compara en su variante de cajón.
     expect(alta.map((grupo) => grupo.titulo)).toEqual([
       "Personal y horario*",
       "Lugar",
       "Control",
-      "Transporte",
-      "Observaciones",
+      "Transporte y observaciones",
     ]);
     expect(edicion.map((grupo) => grupo.titulo)).toEqual([
       "Personal y horario*",
@@ -388,6 +337,7 @@ describe("FormOperativo · vehículo de otra institución", () => {
   it("se elige como cualquier otro tipo, sin campos extra, y viaja con el registro", async () => {
     const onGuardar = vi.fn();
     montar({
+      variante: "drawer",
       onGuardar,
       personalAgregado: [{ funcionarioId: 3, nombre: "ANA PÉREZ", telefono: null }],
       valores: { zonalesIds: [1], punto: "4", institucionesIds: [7], tiposControlIds: [30] },

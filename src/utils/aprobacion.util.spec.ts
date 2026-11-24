@@ -59,7 +59,7 @@ const vista = (estado: EstadoAprobacion): EstadoAprobacionVista => ({
 describe("detalleDeEstado", () => {
   it("dice a quien llena qué hacer en cada estado", () => {
     expect(detalleDeEstado(vista("BORRADOR"), false, "14H21")).toBe(
-      "DMIP · Unidad de Operativos · Complete los operativos y envíe antes de las 14H21. Se enviará a Pablo Osorio.",
+      "DMIP · Unidad de Operativos · Complete los operativos y envíe antes de las 2:21 PM. Se enviará a Pablo Osorio.",
     );
     expect(detalleDeEstado(vista("EN_REVISION"), false, null)).toBe(
       "DMIP · Unidad de Operativos · En revisión con Pablo Osorio. La edición está bloqueada mientras se revisa.",

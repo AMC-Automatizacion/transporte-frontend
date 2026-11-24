@@ -89,6 +89,12 @@ export type SelectorTokensProps<T extends OpcionToken> = {
    */
   cajaUnica?: boolean;
   /**
+   * COMPACTA (2026-11-24, registro configurable; ajustada el mismo día): caja única con chips de 180 px
+   * como máximo, cada uno con «…» y el texto completo en el `title`; el texto baja a la línea
+   * siguiente si no cabe (mínimo 110 px), así el campo crece a dos líneas. Implica `cajaUnica`.
+   */
+  unaLinea?: boolean;
+  /**
    * «OTRO» LIBRE INTEGRADO EN EL COMBOBOX (2026-10-01). Cuando llega `onValorLibre`, si lo tecleado
    * no coincide exactamente con ninguna opción, al final del desplegable aparece «+ Agregar «texto»
    * como otro tipo» (o «Reemplazar…» si ya hay uno), y Enter hace lo mismo; el valor libre se pinta
@@ -124,10 +130,12 @@ const SelectorTokens = <T extends OpcionToken>({
   deshabilitado = false,
   error = null,
   flotante = false,
-  cajaUnica = false,
+  cajaUnica: cajaUnicaPedida = false,
+  unaLinea = false,
   valorLibre,
   onValorLibre,
 }: SelectorTokensProps<T>) => {
+  const cajaUnica = cajaUnicaPedida || unaLinea;
   // La caja única es siempre flotante (combobox que se abre al enfocar).
   const esFlotante = flotante || cajaUnica;
   const [busqueda, setBusqueda] = useState("");
@@ -316,8 +324,15 @@ const SelectorTokens = <T extends OpcionToken>({
   const chips = (
     <>
       {tieneLibre && onValorLibre && (
-        <span className="badge badge-warning badge-outline gap-2 h-auto whitespace-normal text-left">
-          <span>OTRO · {valorLibre}</span>
+        <span
+          className={
+            unaLinea
+              ? "badge badge-warning badge-outline gap-1 min-w-0 max-w-[180px]"
+              : "badge badge-warning badge-outline gap-2 h-auto whitespace-normal text-left"
+          }
+          title={unaLinea ? `OTRO · ${valorLibre}` : undefined}
+        >
+          <span className={unaLinea ? "min-w-0 truncate" : ""}>OTRO · {valorLibre}</span>
           <button
             type="button"
             aria-label={`Quitar ${valorLibre}`}
@@ -334,12 +349,15 @@ const SelectorTokens = <T extends OpcionToken>({
         <span
           key={opcion.id}
           className={
-            esFlotante
-              ? "badge badge-primary gap-2 h-auto whitespace-normal text-left"
-              : "badge badge-primary gap-2 min-w-0"
+            unaLinea
+              ? "badge badge-primary gap-1 min-w-0 max-w-[180px]"
+              : esFlotante
+                ? "badge badge-primary gap-2 h-auto whitespace-normal text-left"
+                : "badge badge-primary gap-2 min-w-0"
           }
+          title={unaLinea ? etiquetaLarga(opcion) : undefined}
         >
-          <span className={esFlotante ? "" : "min-w-0 truncate"}>
+          <span className={esFlotante && !unaLinea ? "" : "min-w-0 truncate"}>
             {etiquetaCorta(opcion)}
           </span>
           <button
@@ -388,7 +406,7 @@ const SelectorTokens = <T extends OpcionToken>({
       // `input input-bordered` de siempre.
       className={
         cajaUnica
-          ? "min-w-[6rem] grow bg-transparent outline-none"
+          ? `${unaLinea ? "min-w-[110px]" : "min-w-[6rem]"} grow bg-transparent outline-none`
           : "input input-bordered w-full"
       }
       placeholder={marcador}
@@ -496,7 +514,13 @@ const SelectorTokens = <T extends OpcionToken>({
       {cajaUnica ? (
         /* CAJA ÚNICA: chips y buscador dentro de la MISMA caja bordeada (un solo combobox). */
         <div ref={ancla}>
-          <div className="input input-bordered flex h-auto min-h-12 w-full flex-wrap items-center gap-2 py-2">
+          <div
+            className={
+              unaLinea
+                ? "input input-bordered flex h-auto min-h-[var(--altura-control-md)] w-full flex-wrap items-center gap-1 py-1"
+                : "input input-bordered flex h-auto min-h-12 w-full flex-wrap items-center gap-2 py-2"
+            }
+          >
             {hayChips && chips}
             {entradaBusqueda}
           </div>

@@ -51,6 +51,7 @@ import {
   textoEjemploIdentificador,
   enMayusculas,
   erroresDe,
+  motivoTransporteAdmin,
   repetidosDe,
   seccionesPendientes,
   valoresIniciales,
@@ -277,9 +278,11 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
 
   const repetidos = repetidosDe(valores, formularios, codigoPropio, prefijoEditable);
   const errores = erroresDe(valores, prefijoEditable);
+  const errorTransporte = motivoTransporteAdmin(valores);
   const pendientes = [
     ...seccionesPendientes(errores, repetidos),
     ...(errorIdOperativo ? ["Id Operativo"] : []),
+    ...(errorTransporte ? ["Transporte"] : []),
   ];
   const hayCambios = esAlta
   ? JSON.stringify(valores) !== JSON.stringify(base)
@@ -626,6 +629,52 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                 </option>
               ))}
           </select>
+        </Campo>
+        {/* Matriz del registro configurable (2026-11-24, B5): permitidos y nombre corto. */}
+        <fieldset className="flex min-w-0 flex-col gap-1.5" data-transportes-permitidos>
+          <legend className="text-sm font-semibold text-app-label">Transportes permitidos</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {OPCIONES_TRANSPORTE.map((opcion) => (
+              <label key={opcion.valor} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={valores.transportesPermitidos.includes(opcion.valor)}
+                  onChange={(evento) =>
+                    cambiar(
+                      "transportesPermitidos",
+                      evento.target.checked
+                        ? [...valores.transportesPermitidos, opcion.valor]
+                        : valores.transportesPermitidos.filter((tipo) => tipo !== opcion.valor),
+                    )
+                  }
+                />
+                {opcion.nombre}
+              </label>
+            ))}
+          </div>
+          {errorTransporte ? (
+            <span role="alert" className="text-xs text-error-texto">
+              {errorTransporte}
+            </span>
+          ) : (
+            <span className="text-xs text-ayuda">
+              Los demás se ven apagados en el registro y el servidor los rechaza.
+            </span>
+          )}
+        </fieldset>
+        <Campo
+          id={`${id}-nombre-corto`}
+          etiqueta="Nombre corto"
+          ayuda="Se ve en «Recientes» del registro. Vacío usa el código."
+        >
+          <input
+            id={`${id}-nombre-corto`}
+            className="input input-bordered w-full"
+            maxLength={30}
+            value={valores.nombreCorto}
+            onChange={(evento) => cambiar("nombreCorto", evento.target.value)}
+          />
         </Campo>
       </SeccionDrawer>
 

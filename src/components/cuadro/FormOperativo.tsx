@@ -32,6 +32,11 @@
  * por filetes (`SeccionDrawer abierta`), y el pie es BLANCO (`BarraPie tono="claro"`). En «drawer»,
  * las cuatro tarjetas con sus títulos; el cajón pinta su pie azul.
  *
+ * DESDE EL 2026-11-24 EL ALTA EN LA PÁGINA ES HORIZONTAL (`registro/RegistroHorizontal.tsx`, plan
+ * registro configurable): fila 1 Horario + Datos, fila 2 Personal | Transporte + Observaciones y la
+ * barra de acciones fija, todo según `catalogos.configuracion`. El alta con `variante="drawer"` y los
+ * cajones conservan la disposición de tarjetas que se describe arriba.
+ *
  * `idForm` Y `onEstadoEnvio` SIGUEN, y no son banderas de maquetación: el cajón lleva su pie fuera
  * del `<form>` —el botón lo envía con `form=`— y ese pie necesita saber qué falta.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -149,6 +154,7 @@ import SelectorTipoOperativo from "./SelectorTipoOperativo.tsx";
 import { esTipoElegible } from "../../utils/tipoOperativo.util.ts";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
+import RegistroHorizontal from "./registro/RegistroHorizontal.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 
@@ -962,11 +968,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
           </div>
         );
 
-        const tarjetaLugar = (
-          <SeccionDrawer titulo="Lugar" conFalta={secciones.has("lugar")} abierta={enPagina}>
+        const selectorLugar = (unaLinea: boolean) => (
             <SelectorZonalPunto
               renderTipo={false}
               enCajon={enCajon}
+              unaLinea={unaLinea}
               zonalesFlotante
               tiposFlotante
               zonales={catalogos?.zonales ?? []}
@@ -1044,6 +1050,10 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 tipoLibre: touched.tipoLibre ? errors.tipoLibre : undefined,
               }}
             />
+        );
+        const tarjetaLugar = (
+          <SeccionDrawer titulo="Lugar" conFalta={secciones.has("lugar")} abierta={enPagina}>
+            {selectorLugar(false)}
           </SeccionDrawer>
         );
 
@@ -1072,6 +1082,13 @@ const FormOperativo: FC<FormOperativoProps> = ({
                   deshabilitado={deshabilitadoGenerales}
                 />
               )}
+            {selectorInstituciones(false)}
+            {selectorTipoControl(false)}
+          </SeccionDrawer>
+        );
+
+        function selectorInstituciones(unaLinea: boolean) {
+          return (
             <div className="flex w-full min-w-0 flex-col gap-3" data-celda="instituciones">
               <SelectorTokens
                 id="instituciones"
@@ -1085,6 +1102,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 marcador="Agregar institución…"
                 flotante
                 cajaUnica={enCajon}
+                unaLinea={unaLinea}
                 deshabilitado={deshabilitadoGenerales}
                 error={
                   touched.institucionesIds && errors.institucionesIds
@@ -1093,8 +1111,14 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 }
               />
             </div>
+          );
+        }
+
+        function selectorTipoControl(unaLinea: boolean) {
+          return (
             <SelectorTipoControl
               enCajon={enCajon}
+              unaLinea={unaLinea}
               tiposFlotante
               tiposControl={catalogos?.tiposControl ?? []}
               tipoSeleccionado={values.tipoControl}
@@ -1114,8 +1138,8 @@ const FormOperativo: FC<FormOperativoProps> = ({
               errorTipoControl={touched.tipoControl ? errors.tipoControl : undefined}
               errorTipoLibre={touched.tipoLibre ? errors.tipoLibre : undefined}
             />
-          </SeccionDrawer>
-        );
+          );
+        }
 
         /*
           OBSERVACIONES (2026-10-16). Un solo componente en el alta y en el cajón: las notas se
@@ -1138,6 +1162,8 @@ const FormOperativo: FC<FormOperativoProps> = ({
             autor={autorDeLasNotas}
             deshabilitado={deshabilitadoGenerales}
             distinguirNuevas={enCajon}
+            // En el registro horizontal el paso «5 Observaciones» ya lo dice (ajustes F8).
+            sinEtiqueta={enPagina && !enCajon}
           />
         );
 
@@ -1242,6 +1268,83 @@ const FormOperativo: FC<FormOperativoProps> = ({
             {notas}
           </SeccionDrawer>
         );
+
+        /*
+          EL ALTA EN LA PÁGINA, HORIZONTAL (2026-11-24, plan registro configurable): fila 1 con el
+          horario y los datos, fila 2 con el personal y transporte + observaciones, y la barra fija.
+          Los cajones (edición y adicional) siguen con sus tarjetas apiladas (D5).
+        */
+        if (enPagina && !enCajon && !soloPersonal) {
+          return (
+            <Form id={idForm} className="app-form-operativo flex flex-col gap-4">
+              <RegistroHorizontal
+                catalogos={catalogos}
+                formularioCodigo={formularioCodigo}
+                fechaJornada={fechaJornada}
+                refrescoIdentificador={refrescoIdentificador}
+                camposLugar={selectorLugar(true)}
+                campoInstituciones={selectorInstituciones(true)}
+                campoTipoControl={selectorTipoControl(true)}
+                notas={notas}
+                sugerenciaCompartir={
+                  !porZonas && fechaJornada ? (
+                    <SugerenciaCompartirUnidad
+                      fecha={fechaJornada}
+                      personal={personalAgregado}
+                      zonalDelPunto={
+                        puntosVigentes.find((p) => String(p.id) === values.punto)?.zonalId ?? null
+                      }
+                      excluirOperativoId={operativoId}
+                      deshabilitado={deshabilitadoGenerales}
+                    />
+                  ) : null
+                }
+                candidatos={candidatos}
+                cargandoPersonal={cargandoPersonal}
+                personalAgregado={personalAgregado}
+                onAgregarPersona={agregarConZonal}
+                onRetirarPersona={onRetirarPersona}
+                onReemplazarPersona={
+                  porZonas && onReemplazarPersona
+                    ? (salienteId, entrante) => {
+                        onReemplazarPersona(salienteId, entrante);
+                        llenarZonaConElMaestro(entrante);
+                      }
+                    : onReemplazarPersona
+                }
+                onCambiarHorarioPersona={onCambiarHorarioPersona}
+                avisoPersonal={avisoPersonal ?? (hayErrorPersonal ? (errorPersonal ?? null) : null)}
+                idPersonaRechazada={idPersonaRechazada}
+                faltaPersonal={faltaPersonal}
+                faltaComposicion={(porArea?.faltan ?? []).map(
+                  (area) => NOMBRE_AREA[area].split(" - ")[0],
+                )}
+                onCrucesCambian={setCruces}
+                motivoCruce={motivoCruce}
+                bloqueado={bloqueado}
+                guardando={guardando}
+                onLimpiar={onLimpiar}
+                hayDatos={hayDatosCapturados(values, personalAgregado.length)}
+                textoAccion={textoAccion}
+                repartoSubtitulo={repartoSubtitulo ?? ""}
+                idCaptura={idCaptura}
+                fechaTramites={fechaTramites}
+                onCambiarTramitePersona={onCambiarTramitePersona}
+              />
+              <AplicarTransporteSugerido sugerido={tipoTransportePorDefecto} />
+              <FocoAlPrimerError personalPrimero={false} />
+              {onEstadoEnvio && (
+                <ReporteroDeEstado
+                  faltantes={faltantes}
+                  cruces={cruces}
+                  faltaComposicion={porArea?.faltan ?? []}
+                  onEstadoEnvio={onEstadoEnvio}
+                />
+              )}
+              {onValoresCambian && <ReporteroDeValores onValoresCambian={onValoresCambian} />}
+            </Form>
+          );
+        }
 
         return (
           <Form

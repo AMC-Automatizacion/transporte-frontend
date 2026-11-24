@@ -340,7 +340,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                 onClick={() => elegir(formulario)}
               >
                 <Punto color={formulario.colorFondo} />
-                {formulario.numero} · {formulario.codigo}
+                {formulario.numero} · {formulario.nombreCorto ?? formulario.codigo}
               </Boton>
             ))}
           </div>
