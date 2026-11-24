@@ -207,6 +207,18 @@
   --btn-border: var(--app-peligro-relleno-hover);
 }
 
+/* Botón de ÉXITO RELLENO (2026-11-23): «✍ Aprobar y firmar» el cuadro, verde del prototipo. */
+.btn.app-boton-exito-relleno {
+  --btn-color: var(--app-exito-relleno);
+  --btn-bg: var(--app-exito-relleno);
+  --btn-border: var(--app-exito-relleno);
+  --btn-fg: white;
+}
+.btn.app-boton-exito-relleno:hover {
+  --btn-bg: var(--app-exito-relleno-hover);
+  --btn-border: var(--app-exito-relleno-hover);
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    TOOLTIP ÚNICO Y NOTAS DEL OPERATIVO (2026-10-19, plan «acciones-icono-notas»).
    `common/Tooltip.tsx` lo sitúa con `position: fixed` (portal); aquí van el aspecto y

@@ -58,6 +58,7 @@ import StatusBadge from "../components/common/StatusBadge.tsx";
 import { rolUser } from "../config/env.ts";
 import { usePermiso, useTieneRol } from "../hooks/usePermiso.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
+import { useUser } from "../hooks/useUser.ts";
 import { ROLES_REQUERIDOS } from "../config/routes.tsx";
 import {
   nombreEstadoCuadro,
@@ -102,6 +103,7 @@ const MatrizConsolidadaPage = () => {
   const { rolDePantalla } = useRolesDeSesion();
   // «Ver órdenes» solo a quien abre esa pantalla: el permiso Y el rol que exige la ruta.
   const navegar = useNavigate();
+  const { user } = useUser();
   const conPermisoOrdenes = usePermiso("ordenes:gestionar");
   const conRolOrdenes = useTieneRol(ROLES_REQUERIDOS["cuadro/ordenes"]);
   const puedeVerOrdenes = conPermisoOrdenes && conRolOrdenes;
@@ -115,14 +117,15 @@ const MatrizConsolidadaPage = () => {
     setSinJornada(false);
 
     try {
+      // La firma vigente del cuadro (2026-11-14). Si no se puede leer, se trata como sin firma.
+      // Va ANTES que la matriz (2026-11-23): el resumen pone el estado al día con las ventanas, y
+      // así el encabezado ya no dice «Borrador» cuando las ventanas cerraron.
+      const firmaVigente = await CuadroDiarioService.resumenAprobacion(fecha)
+        .then((resumen) => resumen.firma)
+        .catch(() => null);
       setMatriz(await DocumentoService.consultarMatriz(fecha));
       setAviso(null);
-      // La firma vigente del cuadro (2026-11-14). Si no se puede leer, se trata como sin firma.
-      setFirma(
-        await CuadroDiarioService.resumenAprobacion(fecha)
-          .then((resumen) => resumen.firma)
-          .catch(() => null),
-      );
+      setFirma(firmaVigente);
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
       setMatriz(null);
@@ -171,25 +174,17 @@ const MatrizConsolidadaPage = () => {
     }
   }, [fecha, formulario, matriz]);
 
-  /** Aprobado y firmado: un HITO (M7), con el paso siguiente a mano si se puede dar. */
+  /**
+   * Aprobado y firmado (2026-11-23, prototipo «Aprobar cuadro»): el MISMO modal pasa a «firmado» con
+   * «Descargar PDF firmado» e «Ir a Órdenes de servicio →»; la página solo guarda la firma y relee la
+   * matriz detrás (el cuadro queda cerrado y la edición bloqueada).
+   */
   const alAprobar = useCallback(
-    async ({ cuadro, firma: firmaNueva }: CuadroAprobadoFirmado) => {
-      setAprobando(false);
+    async ({ firma: firmaNueva }: CuadroAprobadoFirmado) => {
       setFirma(firmaNueva);
-      void mensaje.exito({
-        titulo: `Cuadro ${cuadro.ordenTrabajo} aprobado y firmado`,
-        mensaje: "El PDF firmado queda guardado y ya se pueden emitir las órdenes de servicio.",
-        ...(puedeVerOrdenes
-          ? {
-              textoSecundario: "Cerrar",
-              textoPrincipal: "Ver órdenes",
-              onPrincipal: () => navegar(`/home/cuadro/ordenes?fecha=${fecha}`),
-            }
-          : { textoPrincipal: "Aceptar" }),
-      });
       await cargar();
     },
-    [fecha, cargar, puedeVerOrdenes, navegar],
+    [cargar],
   );
 
   const reabrir = useCallback(async () => {
@@ -423,8 +418,21 @@ const MatrizConsolidadaPage = () => {
         abierto={aprobando}
         fecha={fecha}
         ordenTrabajo={cabecera?.ordenTrabajo ?? fecha}
-        onCancelar={() => setAprobando(false)}
-        onAprobado={(resultado) => void alAprobar(resultado)}
+        firmante={{
+          nombre: user?.usuFullName ?? "",
+          rol: rolDePantalla(ROLES_DE_LA_MATRIZ),
+        }}
+        puedeIrAOrdenes={puedeVerOrdenes}
+        onCerrar={() => setAprobando(false)}
+        onFirmado={(resultado) => void alAprobar(resultado)}
+        onIrAOrdenes={() => {
+          setAprobando(false);
+          navegar(`/home/cuadro/ordenes?fecha=${fecha}`);
+        }}
+        onResumen={(resumen) => {
+          // El modal leyó el estado al día: si el encabezado dice otro, se relee la matriz.
+          if (cabecera && resumen.estadoCuadro !== cabecera.estado) void cargar();
+        }}
       />
 
       <MensajeModal

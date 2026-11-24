@@ -46,6 +46,8 @@
   --app-shell-overlay-middle: rgba(241, 243, 246, 0.62);
   --app-shell-overlay-end: rgba(241, 243, 246, 0.45);
   --app-alert-panel-border: rgba(90, 109, 153, 0.18);
+  /* Scrollbar fino del cuerpo de la campana (2026-11-23, panel compacto). */
+  --app-alert-panel-scrollbar: #d6deef;
   --app-alert-panel-shadow:
     0 24px 52px rgba(32, 52, 125, 0.16),
     0 8px 18px rgba(32, 52, 125, 0.08);
@@ -367,6 +369,9 @@
 [data-theme="dark"] {
   --app-peligro-relleno: #c2200f;
   --app-peligro-relleno-hover: #9b1a0c;
+  /* «✍ Aprobar y firmar» del cuadro (2026-11-23, prototipo «Aprobar cuadro»). */
+  --app-exito-relleno: #1f8f6e;
+  --app-exito-relleno-hover: #187257;
 }
 
 /*

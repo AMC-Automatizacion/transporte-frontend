@@ -156,6 +156,12 @@ const resumenAprobacion = (
       estado: opciones.enRevision ? "EN_REVISION" : "APROBADO",
       texto: opciones.enRevision ? "En revisión" : "Aprobado por Navarrete · 16:13",
       operativos: 4,
+      conAprobador: true,
+      aprobadores: ["Navarrete Jungal Franklin Fernando"],
+      aprobadoPor: opciones.enRevision ? null : "Navarrete Jungal Franklin Fernando",
+      aprobadoEn: opciones.enRevision ? null : "2026-11-13T21:13:00.000Z",
+      devueltoPor: null,
+      pendiente: !!opciones.enRevision,
     },
     {
       departamento: "DMIP_INSPECCIONES",
@@ -163,9 +169,18 @@ const resumenAprobacion = (
       estado: "SIN_INFORMACION",
       texto: "Sin información registrada",
       operativos: 0,
+      conAprobador: false,
+      aprobadores: [],
+      aprobadoPor: null,
+      aprobadoEn: null,
+      devueltoPor: null,
+      pendiente: false,
     },
   ],
   pendientes: opciones.pendientes ?? 0,
+  requeridos: 1,
+  aprobados: opciones.enRevision ? 0 : 1,
+  operativos: 4,
   formulariosSinInformacion: 6,
   operativosConAlerta: 2,
   firma: null,
@@ -967,7 +982,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
   });
 
-  it("con departamentos con operativos sin aprobar, no se firma: dice cuáles y apaga «Aprobar y firmar» (2026-11-17)", async () => {
+  it("con un departamento con Aprobador sin aprobar, no se firma: aviso, sin clave, «Esperando a …» y botón apagado (2026-11-23)", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
     vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(
       resumenAprobacion({ pendientes: 1, enRevision: true }),
@@ -976,25 +991,24 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    const modal = await screen.findByRole("alertdialog", {
-      name: "¿Aprobar y firmar el cuadro del día?",
-    });
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
     expect(await within(modal).findByText("⟳ En revisión")).toBeInTheDocument();
-    expect(within(modal).getByText(/6 formularios sin información · 2 operativos con alerta logística/)).toBeInTheDocument();
-    expect(
-      within(modal).getByText(/Un departamento con operativos no tiene la jornada aprobada/),
-    ).toBeInTheDocument();
-    // Sin motivo que escribir ni clave que pedir: no se puede firmar.
-    expect(within(modal).queryByLabelText(/Motivo para aprobar/)).toBeNull();
-    expect(within(modal).queryByLabelText("Clave de su firma electrónica")).toBeNull();
+    expect(within(modal).getByText("0 de 1 aprobados")).toBeInTheDocument();
+    expect(within(modal).getByText("Enviado a Navarrete · en revisión · 4 operativos")).toBeInTheDocument();
+    expect(modal.querySelector("[data-bloqueo-pendientes]")).toHaveTextContent(
+      "No se puede aprobar todavía. DMIP · Unidad de Operativos aún no aprueba su parte.",
+    );
+    // Sin clave que pedir, «Esperando a …» en el pie: no se puede firmar.
+    expect(within(modal).queryByLabelText(/Clave de su firma electrónica/)).toBeNull();
+    expect(modal.querySelector("[data-nota-modal]")).toHaveTextContent("Esperando a DMIP · Unidad de Operativos");
 
-    const aprobar = within(modal).getByRole("button", { name: "Aprobar y firmar" });
+    const aprobar = within(modal).getByRole("button", { name: /Aprobar y firmar/ });
     expect(aprobar).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(aprobar);
     expect(CuadroDiarioService.aprobarFirmar).not.toHaveBeenCalled();
   });
 
-  it("con todo aprobado no pide motivo: solo la clave", async () => {
+  it("listo: «1 de 1 aprobados», foco en la clave, apagado sin clave y Enter envía", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
     vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
     vi.mocked(CuadroDiarioService.aprobarFirmar).mockResolvedValue(aprobadoFirmado());
@@ -1002,16 +1016,22 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    const modal = await screen.findByRole("alertdialog", {
-      name: "¿Aprobar y firmar el cuadro del día?",
-    });
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
     expect(await within(modal).findByText("✓ Aprobado")).toBeInTheDocument();
-    expect(within(modal).queryByLabelText(/Motivo para aprobar/)).toBeNull();
-    const clave = within(modal).getByLabelText("Clave de su firma electrónica");
+    expect(within(modal).getByText("1 de 1 aprobados")).toBeInTheDocument();
+    expect(within(modal).getByText("Aprobado por Navarrete · 16:13 · 4 operativos")).toBeInTheDocument();
+    expect(within(modal).getByText("Sin Aprobador · no registró operativos")).toBeInTheDocument();
+    const clave = within(modal).getByLabelText(/Clave de su firma electrónica/);
     expect(clave).toHaveAttribute("type", "password");
     expect(clave).toHaveAttribute("autocomplete", "off");
-    await userEvent.type(clave, "secreta");
-    await userEvent.click(within(modal).getByRole("button", { name: "Aprobar y firmar" }));
+    expect(clave).toHaveFocus();
+    // Sin clave, apagado.
+    const aprobar = within(modal).getByRole("button", { name: /Aprobar y firmar/ });
+    expect(aprobar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(within(modal).getByRole("button", { name: "Mostrar" }));
+    expect(clave).toHaveAttribute("type", "text");
+    // Enter envía.
+    await userEvent.type(clave, "secreta{Enter}");
 
     await vi.waitFor(() =>
       expect(CuadroDiarioService.aprobarFirmar).toHaveBeenCalledWith(
@@ -1022,7 +1042,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
     );
   });
 
-  it("si la firma falla, el modal sigue abierto con el motivo y «Reintentar»; el cuadro no cambia", async () => {
+  it("409 al firmar (alguien devolvió mientras tanto): el motivo queda en el modal y se relee el resumen", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
     vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
     vi.mocked(CuadroDiarioService.aprobarFirmar).mockRejectedValueOnce({
@@ -1031,7 +1051,37 @@ describe("P-04 reabre un cuadro cerrado", () => {
         response: {
           data: {
             statusCode: 409,
-            codigo: "SERVICIO_FIRMA_NO_DISPONIBLE",
+            codigo: "CIERRE_CON_PENDIENTES",
+            mensaje: "No se puede aprobar y firmar el cuadro: un departamento con operativos no está aprobado.",
+          },
+        },
+      },
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    const llamadas = vi.mocked(CuadroDiarioService.resumenAprobacion).mock.calls.length;
+    await userEvent.type(await within(modal).findByLabelText(/Clave de su firma electrónica/), "secreta{Enter}");
+
+    expect(await within(modal).findByText(/un departamento con operativos no está aprobado/)).toBeInTheDocument();
+    expect(within(modal).getByText(/El cuadro no cambió de estado/)).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(vi.mocked(CuadroDiarioService.resumenAprobacion).mock.calls.length).toBeGreaterThan(llamadas),
+    );
+  });
+
+  it("clave incorrecta: el mensaje de Auth bajo el campo, con borde rojo; el cuadro no cambia", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(CuadroDiarioService.aprobarFirmar).mockRejectedValueOnce({
+      status: 400,
+      originalError: {
+        response: {
+          data: {
+            statusCode: 400,
+            codigo: "FIRMA_RECHAZADA",
             mensaje: "Contraseña incorrecta",
           },
         },
@@ -1041,18 +1091,16 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    const modal = await screen.findByRole("alertdialog", {
-      name: "¿Aprobar y firmar el cuadro del día?",
-    });
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
     await userEvent.type(
-      await within(modal).findByLabelText("Clave de su firma electrónica"),
+      await within(modal).findByLabelText(/Clave de su firma electrónica/),
       "mala",
     );
-    await userEvent.click(within(modal).getByRole("button", { name: "Aprobar y firmar" }));
+    await userEvent.click(within(modal).getByRole("button", { name: /Aprobar y firmar/ }));
 
     expect(await within(modal).findByText(/Contraseña incorrecta/)).toBeInTheDocument();
-    expect(within(modal).getByText(/El cuadro no cambió de estado/)).toBeInTheDocument();
-    expect(within(modal).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(modal.querySelector("[data-campo-clave]")).toHaveClass("border-error");
+    expect(within(modal).getByLabelText(/Clave de su firma electrónica/)).toHaveAttribute("aria-invalid", "true");
     // Sigue en «Listo para aprobar»: no hay chip de firmado.
     expect(document.querySelector("[data-cuadro-firmado]")).toBeNull();
   });
@@ -1117,7 +1165,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
     expect(screen.getByText(/Aprobado por Pablo Osorio · 09:40/)).toBeInTheDocument();
   });
 
-  it("aprobar y firmar es un hito: modal de éxito con «Ver órdenes», que lleva a Órdenes de esa fecha", async () => {
+  it("firmado: el mismo modal dice «AMC-… firmado», la página relee y «Ir a Órdenes de servicio →» lleva a Órdenes", async () => {
     vi.mocked(DocumentoService.consultarMatriz)
       .mockResolvedValueOnce(matrizEn("APROBADO"))
       .mockResolvedValueOnce(matrizEn("CERRADO"));
@@ -1134,14 +1182,16 @@ describe("P-04 reabre un cuadro cerrado", () => {
     );
 
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    await userEvent.type(await screen.findByLabelText("Clave de su firma electrónica"), "secreta");
-    await userEvent.click(screen.getByRole("button", { name: "Aprobar y firmar" }));
+    await userEvent.type(await screen.findByLabelText(/Clave de su firma electrónica/), "secreta");
+    await userEvent.click(screen.getByRole("button", { name: /Aprobar y firmar/ }));
 
-    const exito = await screen.findByRole("alertdialog", {
-      name: "Cuadro AMC-2026-10-09 aprobado y firmado",
-    });
-    expect(exito).toHaveTextContent("ya se pueden emitir las órdenes de servicio");
-    await userEvent.click(within(exito).getByRole("button", { name: "Ver órdenes" }));
+    const exito = await screen.findByRole("dialog", { name: "AMC-2026-10-09 firmado" });
+    expect(exito).toHaveTextContent("Edición bloqueada. Ya puede emitir las órdenes de servicio del día.");
+    expect(exito).toHaveTextContent("Firmado por LIDER FRANKLIN DE LA GUERRA PORTUGAL · 14/11/2026 08:05");
+    expect(within(exito).getByRole("button", { name: /Descargar PDF firmado/ })).toBeInTheDocument();
+    // La página releyó la matriz: el cuadro quedó cerrado (edición bloqueada).
+    await vi.waitFor(() => expect(DocumentoService.consultarMatriz).toHaveBeenCalledTimes(2));
+    await userEvent.click(within(exito).getByRole("button", { name: "Ir a Órdenes de servicio →" }));
 
     expect(await screen.findByTestId("destino")).toHaveTextContent(
       /^\/home\/cuadro\/ordenes\?fecha=\d{4}-\d{2}-\d{2}$/,
@@ -1588,10 +1638,10 @@ describe("aprobación por persona en la Matriz", () => {
     expect(within(franja).getByText(/En revisión/)).toBeInTheDocument();
 
     const etiquetas = document.querySelectorAll("[data-departamento-persona]");
-    expect([...etiquetas].map((e) => e.textContent)).toEqual([
-      "DMIT · Instrucción",
-      "DMIP · Unidad de Operativos",
-    ]);
+    // La Dirección: solo el departamento corto; el completo, en el tooltip (2026-11-19).
+    expect([...etiquetas].map((e) => e.querySelector("[data-chip-atribucion]")?.textContent)).toEqual(
+      ["DMIT", "Operativos"],
+    );
     expect(screen.getByText("◐ Aprobación parcial · 1 de 2")).toBeInTheDocument();
     expect(screen.getByText(/DMIP · Unidad de Operativos · aprobó 09:21/)).toBeInTheDocument();
     expect(screen.getByText(/DMIT · Instrucción · falta/)).toBeInTheDocument();
@@ -1654,9 +1704,9 @@ describe("aprobación por persona en la Matriz", () => {
     expect(celda).toHaveTextContent("◷ DMIT · Instrucción · en revisión");
     expect(celda).toHaveTextContent("— DMIP · Inspecciones Técnicas y Generales · no requiere aprobación");
     expect(celda).toHaveTextContent("Validación: pendiente");
-    expect(document.querySelector("[data-departamento-persona='noRequiere']")).toHaveTextContent(
-      "DMIP · Inspecciones Técnicas y Generales · no requiere aprobación",
-    );
+    const noRequiere = document.querySelector("[data-departamento-persona='noRequiere']");
+    expect(noRequiere?.querySelector("[data-chip-atribucion]")).toHaveTextContent("No requiere aprobación");
+    expect(noRequiere).toHaveTextContent("DMIP · Inspecciones Técnicas y Generales no tiene Aprobador");
   });
 
   it("un formulario no compartido no lleva etiquetas de departamento ni estado compartido", () => {
@@ -1698,9 +1748,7 @@ describe("aprobación por persona en la Matriz", () => {
 
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    const modal = await screen.findByRole("alertdialog", {
-      name: "¿Aprobar y firmar el cuadro del día?",
-    });
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
 
     expect(await within(modal).findByText("Operativos con aprobación parcial")).toBeInTheDocument();
     expect(
@@ -1730,9 +1778,7 @@ describe("aprobación por persona en la Matriz", () => {
 
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
-    const modal = await screen.findByRole("alertdialog", {
-      name: "¿Aprobar y firmar el cuadro del día?",
-    });
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
     expect(await within(modal).findByText(/6 formularios sin información/)).toBeInTheDocument();
     expect(within(modal).queryByText("Operativos con aprobación parcial")).toBeNull();
   });

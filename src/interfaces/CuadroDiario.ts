@@ -87,9 +87,24 @@ export interface ResumenAprobacionCuadro {
     estado: EstadoDepartamentoResumen;
     texto: string;
     operativos: number;
+    /** Tiene Aprobador; sin él no cuenta ni bloquea (2026-11-23). */
+    conAprobador: boolean;
+    /** Sus Aprobadores: «Enviado a Salazar». */
+    aprobadores: string[];
+    aprobadoPor: string | null;
+    aprobadoEn: string | null;
+    devueltoPor: string | null;
+    /** Impide firmar (la misma regla del 409 `CIERRE_CON_PENDIENTES`). */
+    pendiente: boolean;
   }[];
-  /** Departamentos sujetos a aprobación que no están aprobados: exigen el motivo. */
+  /** Departamentos que impiden firmar. */
   pendientes: number;
+  /** M de «N de M aprobados»: con Aprobador y con operativos (2026-11-23). */
+  requeridos: number;
+  /** N de «N de M aprobados». */
+  aprobados: number;
+  /** Operativos del cuadro. */
+  operativos: number;
   formulariosSinInformacion: number;
   operativosConAlerta: number;
   firma: FirmaDelCuadro | null;

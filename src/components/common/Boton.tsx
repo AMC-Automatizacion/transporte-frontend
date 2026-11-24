@@ -21,6 +21,8 @@
  *   · exito        borde y texto verde: volver a poner en uso (Activar, Reactivar).
  *   · advertenciaRelleno  relleno naranja: confirma Devolver y Reabrir en el modal de la aprobación
  *                  (2026-11-19, entrega unificada); el texto oscuro sobre el naranja es el del tema.
+ *   · exitoRelleno relleno verde (`--app-exito-relleno`, #1f8f6e): «✍ Aprobar y firmar» el cuadro
+ *                  (2026-11-23, prototipo «Aprobar cuadro»).
  *   · peligroTexto sin borde, texto rojo y papelera: el borrado definitivo.
  *   · enlace       texto azul sin borde: navegación o acciones menores.
  *   · peligroRelleno  relleno rojo (`--app-peligro-relleno`, #c2200f): el botón que confirma una
@@ -70,6 +72,8 @@ export type VarianteBoton =
   | "advertencia"
   /** Relleno naranja: el botón que confirma Devolver o Reabrir (2026-11-19). */
   | "advertenciaRelleno"
+  /** Relleno verde: «✍ Aprobar y firmar» el cuadro (2026-11-23). */
+  | "exitoRelleno"
   | "peligroTexto"
   | "enlace"
   | "peligroRelleno"
@@ -121,6 +125,7 @@ export const CLASES_VARIANTE: Record<VarianteBoton, string> = {
   advertencia:
     "btn-outline btn-warning text-[var(--app-msg-advertencia-fg)] hover:text-warning-content",
   advertenciaRelleno: "btn-warning",
+  exitoRelleno: "app-boton-exito-relleno",
   peligroTexto: "btn-ghost text-[var(--app-text-peligro)]",
   enlace: "btn-link",
   peligroRelleno: "btn-error app-boton-peligro-relleno",
