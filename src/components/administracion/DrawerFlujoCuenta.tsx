@@ -47,6 +47,8 @@ import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Insignia from "../common/Insignia.tsx";
+import { llenaYAprueba, textoLlenaYAprueba } from "../../utils/rolesAuth.util.ts";
 
 /** Lo que el pie envía al guardar; misma forma que consumía el modal anterior. */
 export type DatosCuenta = {
@@ -99,7 +101,10 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
   onGuardar,
   onCerrar,
 }) => {
-  const { asignables, nombreDe } = useCatalogoRoles();
+  const { asignables, aprobadores, departamentoQueAprueba, nombreDe } =
+    useCatalogoRoles();
+  // Dos grupos (2026-11-13): los de operación y los tres Aprobadores, cada uno con su departamento.
+  const deOperacion = asignables.filter((codigo) => !aprobadores.includes(codigo));
 
   const esAlta = modo === "alta";
 
@@ -165,6 +170,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
   const faltaCorreo = esAlta && correo.trim().length === 0;
   const faltaNombre = nombre.trim().length === 0;
   const faltaRol = roles.length === 0;
+  const enConflicto = llenaYAprueba(roles, departamentoQueAprueba);
   const faltan = [
     faltaCorreo ? "correo" : null,
     faltaNombre ? "nombre" : null,
@@ -208,7 +214,9 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
   return (
     <DrawerLateral
       abierto={abierto}
-      ancho="lg"
+      // Sistema de diseño (2026-11-14): buscar en Auth necesita la tabla ancha (lg); completar o
+      // editar la cuenta es un formulario corto (md).
+      ancho={enPaso1 ? "lg" : "md"}
       titulo={
         !esAlta
           ? `Editar cuenta${usuarioEdicion ? ` de ${usuarioEdicion.nombre}` : ""}`
@@ -332,12 +340,12 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
           {/* Casillas y no `<select multiple>`: la selección múltiple nativa pierde lo elegido. */}
           <SeccionDrawer
             titulo="Roles en el cuadro"
-            descripcion="Puede elegir varios: esta persona verá la unión de los formularios de todos ellos."
+            descripcion="Puede elegir varios: esta persona verá la unión de los formularios de todos ellos. Los de aprobación ya traen su departamento."
             rejilla={false}
           >
             <fieldset className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
-              <legend className="sr-only">Roles en el cuadro</legend>
-              {asignables.map((codigo) => (
+              <legend className="app-section-heading mb-1">Operación</legend>
+              {deOperacion.map((codigo) => (
                 <label
                   key={codigo}
                   className="label cursor-pointer justify-start gap-3 py-1"
@@ -353,10 +361,41 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
               ))}
             </fieldset>
 
+            {/* APROBADORES (2026-11-13): uno por departamento; se pueden marcar varios. */}
+            {aprobadores.length > 0 && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="app-section-heading mb-1">Aprobación</legend>
+              {aprobadores.map((codigo) => (
+                <label
+                  key={codigo}
+                  className="label cursor-pointer justify-start gap-3 py-1"
+                >
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm shrink-0"
+                    checked={roles.includes(codigo)}
+                    onChange={() => alternarRol(codigo)}
+                  />
+                  <span className="label-text min-w-0 whitespace-normal">{nombreDe(codigo)}</span>
+                  {rolesSinAcceso.includes(codigo) && (
+                    <Insignia variante="aviso">Sin rol en Auth</Insignia>
+                  )}
+                </label>
+              ))}
+              </fieldset>
+            )}
+
             {intentado && faltaRol && (
               <AvisoEnLinea variante="error">
                   Elija al menos uno. Sin ningún rol, esta persona entraría y no podría hacer nada.
                 </AvisoEnLinea>
+            )}
+
+            {/* Separación de funciones (2026-11-12): avisa, no impide; el servidor no deja aprobar lo propio. */}
+            {enConflicto.length > 0 && (
+              <AvisoEnLinea variante="advertencia" rol="alert">
+                {textoLlenaYAprueba(enConflicto.map(nombreDe).join(", "))}
+              </AvisoEnLinea>
             )}
 
             {elegidosSinAcceso.length > 0 && (

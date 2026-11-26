@@ -13,6 +13,7 @@
  * justo lo que rompe el refresco rápido de Vite.
  */
 
+import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import type { Operativo, TipoTransporte } from "../interfaces/Operativo";
 import { macroSegunTipo } from "./tipoTransporte.util.ts";
 import type { ZonaCaptura } from "./registroPorZonas.util.ts";
@@ -109,6 +110,23 @@ export type ValoresOperativo = {
    * se lee vacío. No es `horaInicio`/`horaFin`, que son el horario clásico del operativo.
    */
   horarioOperativo?: { horaInicio: string; horaFin: string };
+  /**
+   * TIPO DE OPERATIVO (2026-11-18), solo en un formulario de tipo elegible (OC/IC en el 7): decide el
+   * prefijo del Id. Viaja al servidor al registrar; al editar es el del registro y no viaja.
+   * Opcional: un borrador anterior no lo trae y la regla lo propone.
+   */
+  tipoCodigo?: string;
+  /**
+   * Verdadero si quien registra eligió el tipo A MANO: desde ahí la regla por instituciones ya no lo
+   * pisa («Elegido manualmente»), hasta «Volver a automático». Solo de la interfaz.
+   */
+  tipoCodigoManual?: boolean;
+  /**
+   * TIPO DE PERSONAL marcado antes de elegir a la persona (2026-11-24, registro horizontal): en
+   * selección única (el 8) la fila 1 lo pide junto al horario. Con alguien elegido manda su área.
+   * Solo de la interfaz; viaja en el borrador.
+   */
+  tipoPersonal?: AreaPersonal | null;
 };
 
 /** El horario del operativo de una captura; vacío si un borrador anterior no lo trae. */
@@ -142,6 +160,8 @@ export const VALORES_INICIALES: ValoresOperativo = {
   tipoTransporte: "COMPLETO",
   esMacrooperativo: false,
   horarioOperativo: { horaInicio: "", horaFin: "" },
+  tipoCodigo: "",
+  tipoCodigoManual: false,
 };
 
 /**
@@ -185,6 +205,8 @@ export const comoValoresDeFormulario = (
   eleccionCompartir: operativo.compartirCon ? "COMPARTIR" : undefined,
   compartirConOperativoId: operativo.compartirCon?.id ?? null,
   compartirConIdentificador: operativo.compartirCon?.identificador ?? null,
+  // El tipo del registro (2026-11-18): se muestra bloqueado; no se edita ni viaja.
+  tipoCodigo: operativo.tipoCodigo ?? "",
 });
 
 /**

@@ -239,3 +239,40 @@ export const seCruzan = (
     ),
   );
 };
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA HORA DE CIERRE EN 12 HORAS (2026-11-24, plan de ajustes del registro F9). «13:49» → «1:49 PM»,
+ * «08:30» → «8:30 AM», «12:00» → «12:00 PM», «00:15» → «12:15 AM»: la hora sin cero a la izquierda,
+ * los minutos siempre con dos cifras y «AM»/«PM» en mayúsculas tras un espacio.
+ *
+ * Acepta la hora de reloj del servidor («HH:MM», 24 h), la institucional («13H49») o un `Date`, que
+ * se lee en America/Guayaquil. Es SOLO presentación: lo guardado sigue en 24 h. Los horarios de
+ * operativos (08H00–16H30) no la usan. Un texto que no es una hora vuelve tal cual.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const formatHora12 = (valor: string | Date): string => {
+  let horas: number;
+  let minutos: number;
+  if (valor instanceof Date) {
+    const partes = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Guayaquil",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(valor);
+    horas = Number(partes.find((parte) => parte.type === "hour")?.value);
+    minutos = Number(partes.find((parte) => parte.type === "minute")?.value);
+  } else {
+    const coincidencia = /^\s*(\d{1,2})\s*[:Hh]\s*(\d{2})\s*$/.exec(valor);
+    if (!coincidencia) return valor;
+    horas = Number(coincidencia[1]);
+    minutos = Number(coincidencia[2]);
+  }
+  if (!Number.isInteger(horas) || horas > 23 || minutos > 59) {
+    return valor instanceof Date ? "" : valor;
+  }
+  const sufijo = horas < 12 ? "AM" : "PM";
+  const enDoce = horas % 12 === 0 ? 12 : horas % 12;
+  return `${enDoce}:${String(minutos).padStart(2, "0")} ${sufijo}`;
+};

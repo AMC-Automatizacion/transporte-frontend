@@ -143,8 +143,9 @@ describe("caso 6 · el estado de transporte lleva texto además de color", () =>
     const distintivo = screen.getByText("Pendiente");
 
     expect(distintivo).toBeInTheDocument();
-    // Regla 6 de CLAUDE.md: el color acompaña a la palabra, nunca la sustituye.
-    expect(distintivo.className).toContain("badge");
+    // Regla 6 de CLAUDE.md: el color acompaña a la palabra, nunca la sustituye. La insignia lleva
+    // además su icono (StatusBadge, 2026-11-14).
+    expect(distintivo.closest(".badge")).not.toBeNull();
   });
 
   it("cada estado tiene su palabra propia", () => {
@@ -164,8 +165,9 @@ describe("caso 6 · el estado de transporte lleva texto además de color", () =>
 });
 
 describe("la alerta de conductor se explica con texto (RN-40)", () => {
-  // Compacta desde el 2026-10-13: el distintivo «Sin conductor» (sin icono) y la explicación en el `title`.
-  it("sin conductor, un distintivo ámbar con su explicación, no el texto largo", () => {
+  // Sistema de diseño (2026-11-14): «Sin asignar» en la celda amarilla con borde, como la Jornada
+  // y la Matriz, con la explicación en el `title`.
+  it("sin conductor, la celda amarilla con borde dice «Sin asignar» y se explica", () => {
     const conAlerta = operativo({
       alertas: [
         {
@@ -184,17 +186,14 @@ describe("la alerta de conductor se explica con texto (RN-40)", () => {
       />,
     );
 
-    const distintivo = screen.getByText("Sin conductor");
-    expect(distintivo).toHaveClass("badge-warning");
-    // Sin icono de alarma (2026-10-13): solo la palabra.
-    expect(distintivo.textContent).toBe("Sin conductor");
-    expect(distintivo).toHaveAttribute(
+    const texto = screen.getByText("Sin asignar");
+    expect(texto).toHaveAttribute(
       "title",
       "La DAF todavía no ha asignado conductor a este operativo.",
     );
     expect(screen.queryByText("Falta asignar conductor. Lo hace la DAF.")).toBeNull();
-    // Sin fondo de celda: el color está en el distintivo.
-    expect(distintivo.closest("td")?.className).not.toContain("bg-warning");
+    // La señal es la celda: amarillo con borde, como en la Jornada y la Matriz.
+    expect(texto.closest("td")).toHaveClass("bg-alerta-fondo", "ring-alerta-borde");
   });
 
   it("con conductor asignado, nombre y placa en dos líneas", () => {
@@ -212,7 +211,7 @@ describe("la alerta de conductor se explica con texto (RN-40)", () => {
 
     expect(screen.getByText("PÉREZ JUAN")).toHaveClass("block");
     expect(screen.getByText("PEA-1234")).toHaveClass("block");
-    expect(screen.queryByText("Sin conductor")).toBeNull();
+    expect(screen.queryByText("Sin asignar")).toBeNull();
   });
 });
 
@@ -226,7 +225,7 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
     });
   };
 
-  it("«Sin conductor» va en una línea, con su relleno, y la columna tiene mínimo de 120 px", () => {
+  it("«Sin asignar» va en la celda amarilla y la columna tiene mínimo de 120 px", () => {
     render(
       <TablaOperativos
         operativos={[
@@ -240,8 +239,7 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    const distintivo = screen.getByText("Sin conductor");
-    expect(distintivo).toHaveClass("whitespace-nowrap", "px-2", "py-0.5");
+    expect(screen.getByText("Sin asignar").closest("td")).toHaveClass("bg-alerta-fondo");
     expect(screen.getByRole("columnheader", { name: "Conductor" })).toHaveClass(
       "min-w-[120px]",
     );
@@ -255,9 +253,9 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    const etiqueta = screen.getByText("Propios medios", { selector: ".badge" });
+    const etiqueta = screen.getByText("Propios medios").closest(".badge");
     expect(etiqueta).toHaveClass("badge", "whitespace-nowrap");
-    expect(etiqueta.closest("td")).toHaveClass("whitespace-nowrap");
+    expect(etiqueta?.closest("td")).toHaveClass("whitespace-nowrap");
     expect(screen.getByRole("columnheader", { name: "Estado" })).toHaveClass("min-w-[120px]");
   });
 
@@ -275,7 +273,8 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
     expect(celdas[encabezados.indexOf("Transporte")]).toHaveTextContent(
       "Vehículo de otra institución",
     );
-    expect(celdas[encabezados.indexOf("Estado")]).toHaveTextContent("Pendiente");
+    // La DAF no asigna nada: el estado lo dice, no «Pendiente» (2026-11-18).
+    expect(celdas[encabezados.indexOf("Estado")]).toHaveTextContent("Otra institución");
   });
 
   it("el identificador va en una línea y su columna tiene mínimo de 170 px", () => {
@@ -414,9 +413,13 @@ describe("los formularios que operan por propios medios lo dicen (RN-41, RN-42)"
       />,
     );
 
-    const propios = screen.getByText("Propios medios");
+    const encabezados = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
+    const celdas = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
+    const propios = within(celdas[encabezados.indexOf("Conductor")]).getByText("Propios medios");
     expect(propios).toHaveClass("text-app-muted");
     expect(propios).not.toHaveClass("badge");
+    // Y el estado tampoco es «Pendiente»: no espera nada de la DAF (OCF-001-18-NOV-2026).
+    expect(celdas[encabezados.indexOf("Estado")]).toHaveTextContent("Propios medios");
   });
 
   /*

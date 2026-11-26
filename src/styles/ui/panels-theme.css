@@ -21,10 +21,11 @@
   padding-top: 0.35rem !important;
 }
 
+/* Un solo contenedor por tabla (sistema de diseño, 2026-11-14): el panel. Dentro de él la tabla ya
+   no lleva su propio borde redondeado. */
 [data-theme="light"] .app-data-panel .app-data-table-shell {
-  /* padding-top: 0.4rem !important; */
-  border: 1px solid rgba(90, 109, 153, 0.12);
-  border-radius: 1.5rem;
+  border: 0;
+  border-radius: 0;
 }
 
 [data-theme="light"] .app-data-panel .app-data-table {
@@ -40,14 +41,6 @@
   ) !important;
   border-bottom: 1px solid rgba(90, 109, 153, 0.12);
   /* El color del encabezado lo fija ui/tipografia.plugin.js para todas las tablas (2026-10-08). */
-}
-
-[data-theme="light"] .app-data-panel .app-data-table thead th:first-child {
-  border-top-left-radius: 1.1rem;
-}
-
-[data-theme="light"] .app-data-panel .app-data-table thead th:last-child {
-  border-top-right-radius: 1.1rem;
 }
 
 [data-theme="dark"] .app-section-header {
@@ -73,10 +66,11 @@
   padding-top: 0.35rem !important;
 }
 
+/* Un solo contenedor por tabla (sistema de diseño, 2026-11-14): el panel. Dentro de él la tabla ya
+   no lleva su propio borde redondeado. */
 [data-theme="dark"] .app-data-panel .app-data-table-shell {
-  /* padding-top: 0.4rem !important; */
-  border: 1px solid rgba(143, 161, 255, 0.12);
-  border-radius: 1.5rem;
+  border: 0;
+  border-radius: 0;
 }
 
 [data-theme="dark"] .app-data-panel .app-data-table {
@@ -93,10 +87,4 @@
   border-bottom: 1px solid rgba(143, 161, 255, 0.14);
 }
 
-[data-theme="dark"] .app-data-panel .app-data-table thead th:first-child {
-  border-top-left-radius: 1.1rem;
-}
-
-[data-theme="dark"] .app-data-panel .app-data-table thead th:last-child {
-  border-top-right-radius: 1.1rem;
-}
+/* Sin esquinas redondeadas en la cabecera: el panel es el único contenedor (2026-11-14). */

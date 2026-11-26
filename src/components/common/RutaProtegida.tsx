@@ -22,8 +22,7 @@
  */
 
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
-
+import AvisoEnLinea from "./AvisoEnLinea.tsx";
 import AvisoSinPortal from "./AvisoSinPortal.tsx";
 import Loading from "./Loading";
 import { hayPortal } from "../../config/env.ts";
@@ -63,11 +62,22 @@ const RutaProtegida = ({
 
   // POR PERMISO (RBAC), no por rol: basta con tener UNO de los que abren la ruta. Así un
   // rol nuevo con el permiso otorgado entra sin tocar el frontend. El servidor reautoriza.
+  //
+  // SIN PERMISO SE DICE, NO SE REDIRIGE (2026-11-13). Quien entra por URL a una pantalla que su rol
+  // no abre ve esta tarjeta; antes volvía a /home sin explicación y parecía una avería. El servidor
+  // responde 403 igual en todos los endpoints de esa pantalla.
   if (
     !tienePermiso(user.permisos, permisosPermitidos) ||
     !tieneRol(user.rolCodes, rolesRequeridos)
   ) {
-    return <Navigate to="/home" replace />;
+    return (
+      <section className="app-page-shell">
+        <AvisoEnLinea variante="error" titulo="Sin permiso" rol="alert">
+          Su rol no tiene acceso a esta pantalla. Si lo necesita, pídalo al administrador del
+          módulo.
+        </AvisoEnLinea>
+      </section>
+    );
   }
 
   return <>{children}</>;

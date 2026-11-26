@@ -23,7 +23,15 @@
 import type { Alerta } from "./Alerta";
 import type { EstadoCuadro } from "./CuadroDiario";
 import type {
+  AprobacionCompartida,
+  AprobacionOperativo,
+  AprobacionPersona,
+  EstadoDepartamento,
+} from "./Aprobacion";
+import type { RolDepartamental } from "../config/env.ts";
+import type {
   EstadoTransporte,
+  EstadoTransporteVisible,
   NotaOperativo,
   TipoTransporte,
 } from "./Operativo";
@@ -41,6 +49,15 @@ export interface FilaMatriz {
   esLote: boolean;
   /** Registro por zonas del 8 (2026-10-28): de la zona principal. `null` en los demás. */
   esZonaPrincipal?: boolean | null;
+  /**
+   * EL BLOQUE AL QUE PERTENECE (2026-11-12). Las filas con el mismo `grupo` se pintan como UN
+   * operativo: la patrulla, el registro por zonas y las copias del 8. Lo decide el servidor
+   * (`agrupacion-matriz.ts`), con la misma función que combina las celdas del Excel y cuenta los
+   * operativos de la cabecera; la pantalla ya no calcula claves.
+   */
+  grupo: string;
+  /** Los identificadores del bloque, compactados («IGECU-001 a IGECU-003»). */
+  operativoGrupo: string;
   /**
    * Si nació como ADICIONAL, y de qué operativo. 2026-08-20.
    *
@@ -75,7 +92,16 @@ export interface FilaMatriz {
      */
     horaInicio: string;
     horaFin: string;
+    /** Aprobación por persona (2026-11-19). Opcionales: un servidor anterior no los manda. */
+    asignacionId?: number;
+    departamento?: RolDepartamental;
+    departamentoNombre?: string;
+    aprobacion?: AprobacionPersona;
   }[];
+  /** Operativo con personal de varios departamentos (2026-11-19); `null` si es de uno. */
+  aprobacionCompartida?: AprobacionCompartida | null;
+  /** El estado único de la aprobación (entrega unificada, 2026-11-19): la columna «Aprobación». */
+  aprobacionOperativo?: AprobacionOperativo;
   zonales: string[];
   puntoEncuentro: string;
   tipoControl: string;
@@ -92,6 +118,11 @@ export interface FilaMatriz {
    */
   notas?: NotaOperativo[];
   estadoTransporte: EstadoTransporte;
+  /**
+   * Lo que se lee en la columna Estado (2026-11-18): «Propios medios» u «Otra institución» cuando la
+   * DAF no tiene nada que asignar. Opcional: un servidor anterior no lo manda.
+   */
+  estadoVisible?: EstadoTransporteVisible;
   /**
    * Transporte pedido (2026-10-23). Con OTRA_INSTITUCION el distintivo no dice «Pendiente». Opcional:
    * un servidor anterior no lo manda.
@@ -128,6 +159,16 @@ export interface SeccionMatriz {
     responsable: string;
     horaCierre: string | null;
   } | null;
+  /**
+   * La aprobación del departamento dueño del formulario (2026-11-12): «Aprobado por Pablo Osorio
+   * · 09:40». `null` si ese departamento no tiene Aprobador.
+   */
+  aprobacion?: EstadoDepartamento | null;
+  /**
+   * La aprobación de CADA departamento que llena el formulario (2026-11-19): en el 4 y el 6 son
+   * dos. Opcional: un servidor anterior no la manda.
+   */
+  aprobaciones?: EstadoDepartamento[];
 }
 
 /** Respuesta de `GET /matriz/:fecha`. */
@@ -147,6 +188,8 @@ export interface Matriz {
       requeridos: number;
       hayAdvertencia: boolean;
     } | null;
+    /** La aprobación de cada departamento sujeto al flujo: «Cerrar cuadro» avisa las que faltan. */
+    aprobaciones?: EstadoDepartamento[];
   };
   secciones: SeccionMatriz[];
 }
@@ -229,12 +272,6 @@ export interface EstadoFirma {
   motivo: string | null;
 }
 
-/** `POST /ordenes-servicio/firmar`: qué se firmó y qué no, con su motivo. */
-export interface ResultadoFirma {
-  firmadas: { codigo: string; certificado: string }[];
-  fallidas: { codigo: string; motivo: string }[];
-}
-
 /**
  * Firma en lote (2026-11-11) · `GET /ordenes-servicio/firma/pendientes?fecha=`: una orden de la
  * jornada que el Director en sesión puede firmar ahora.
@@ -250,6 +287,12 @@ export interface OrdenPendienteDeFirma {
   formato: string;
   /** Con conductor y vehículo (o sin pedirlos a la DAF). Sin ellos sale «Por asignar». */
   conTransporte: boolean;
+  /** «OCPMO-001» (2026-11-23, modal «Firmar órdenes»). */
+  operativoCorto: string;
+  /** «08H00 a 16H30»: el turno de la persona. */
+  horario: string;
+  conductor: string | null;
+  placa: string | null;
 }
 
 export type EstadoItemLote = "EN_COLA" | "FIRMANDO" | "FIRMADA" | "FALLIDA" | "YA_FIRMADA";

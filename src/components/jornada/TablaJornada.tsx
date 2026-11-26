@@ -43,14 +43,20 @@ import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import { nombreConCargo } from "../cuadro/NombreConCargo.tsx";
 import NotasDeFila, { ProveedorNotas } from "../cuadro/NotasDeFila.tsx";
+import { AccionesRevision, ChipEditado, ObservacionesDeFila } from "./RevisionJornada.tsx";
+import { PorPersonaJornada, useHayEdicion, useHayRevision } from "./revisionJornada.ts";
+import { CeldaAprobacion, EtiquetaDepartamento } from "../cuadro/AprobacionPorPersona.tsx";
+import {
+  etiquetaDepartamentoPersona,
+  sinAporteDelDepartamento,
+} from "../../utils/aprobacion.util.ts";
+import type { RolDepartamental } from "../../config/env.ts";
 import GrupoPorZonas from "../cuadro/GrupoPorZonas.tsx";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinCarga from "./FilaSinCarga.tsx";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
-import { colorEstado } from "../../config/env.ts";
-import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
 import { comoHorario } from "../../utils/horario.util.ts";
 import {
   agruparPorClave,
@@ -147,11 +153,11 @@ const COLUMNAS = [
   "Teléfono",
   "Zonal",
   "Punto",
-  "Tipo",
-  "Instituciones",
+  "Tipo de control",
+  "Institución",
   "Conductor",
   "Placa",
-  "Estado",
+  "Aprobación",
   "Observaciones",
   "Acciones",
 ];
@@ -181,6 +187,16 @@ type TablaJornadaProps = {
   /** RN-58. Con el cuadro cerrado no se asigna personal, y el botón lo dice. */
   bloqueado: boolean;
   motivoBloqueo: string | null;
+  /**
+   * Los operativos recién editados (2026-11-16): sus filas se pintan con `app-fila-editada` un
+   * momento. Varios cuando el registro tiene varios códigos (patrulla, zonas).
+   */
+  editados?: readonly number[];
+  /**
+   * El departamento de la jornada (2026-11-18): un formulario al que APORTA sin personal dice
+   * «<departamento> no aportó personal en este formulario». Sin él, «Su departamento».
+   */
+  departamentoNombre?: string | null;
 };
 
 const TablaJornada: FC<TablaJornadaProps> = ({
@@ -189,9 +205,20 @@ const TablaJornada: FC<TablaJornadaProps> = ({
   onEditarPersonal,
   bloqueado,
   motivoBloqueo,
+  editados,
+  departamentoNombre,
 }) => {
-  // Sin ninguna sección donde se asigne personal desde aquí, la columna Acciones sobra.
-  const conAcciones = secciones.some((seccion) => seccion.puedeEditarPersonal);
+  // Sin ninguna sección donde se asigne personal desde aquí, la columna Acciones sobra. Con la
+  // aprobación de la jornada (2026-11-12) va siempre: lleva el ✎ y el 💬 de cada fila. Y desde el
+  // 2026-11-16 también si se mira un formulario propio (ESCRITURA): lleva su ✎ «Editar operativo».
+  const hayRevision = useHayRevision();
+  const hayEdicion = useHayEdicion();
+  const conAcciones =
+    hayRevision ||
+    secciones.some(
+      (seccion) =>
+        seccion.puedeEditarPersonal || (hayEdicion && seccion.acceso === "ESCRITURA"),
+    );
   const columnas = conAcciones
     ? COLUMNAS
     : COLUMNAS.filter((titulo) => titulo !== "Acciones");
@@ -205,7 +232,10 @@ const TablaJornada: FC<TablaJornadaProps> = ({
      * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
      */
     <ConAcciones.Provider value={conAcciones}>
-    <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
+    <ProveedorNotas
+      ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}
+      editados={editados}
+    >
     <div className="app-data-table-shell overflow-x-auto">
       {/*
         SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
@@ -247,6 +277,7 @@ const TablaJornada: FC<TablaJornadaProps> = ({
                 onEditarPersonal={onEditarPersonal}
                 bloqueado={bloqueado}
                 motivoBloqueo={motivoBloqueo}
+                departamentoNombre={departamentoNombre}
               />
             ))
           )}
@@ -272,6 +303,26 @@ const COLUMNAS_SIN_ACCIONES = COLUMNAS.length - 1;
  * El pendiente COLECTIVO de un registro: un área le falta solo si no la cubre NINGUNO de sus códigos
  * (la intersección), como en la patrulla (`GrupoForm6`).
  */
+/**
+ * La etiqueta de departamento bajo el nombre (2026-11-19), solo en un operativo con personal de
+ * varios departamentos (`aprobacionCompartida`). El Aprobador lee a quién aprueba él.
+ */
+const EtiquetaDePersona: FC<{
+  fila: Pick<FilaJornada, "aprobacionCompartida" | "aprobacionOperativo">;
+  persona?: {
+    departamento?: RolDepartamental;
+    departamentoNombre?: string;
+    aprobacion?: { estado: string };
+  };
+}> = ({ fila, persona }) => {
+  const vista = useContext(PorPersonaJornada);
+  const compartido = fila.aprobacionOperativo?.compartido ?? Boolean(fila.aprobacionCompartida);
+  if (!compartido || !persona) return null;
+  // Texto corto y tooltip con el nombre completo (2026-11-19); sin Aprobador, borde punteado.
+  const etiqueta = etiquetaDepartamentoPersona(persona, vista.departamento, vista.esAprobador);
+  return etiqueta ? <EtiquetaDepartamento {...etiqueta} /> : null;
+};
+
 const pendienteComun = (filas: readonly FilaJornada[]): AreaPersonal[] =>
   filas
     .map((fila) => fila.areasPendientesDelRol)
@@ -284,18 +335,33 @@ const Seccion: FC<{
   onEditarPersonal: (fila: FilaJornada, seccion: SeccionJornada) => void;
   bloqueado: boolean;
   motivoBloqueo: string | null;
-}> = ({ seccion, columnas, onEditarPersonal, bloqueado, motivoBloqueo }) => (
+  departamentoNombre?: string | null;
+}> = ({ seccion, columnas, onEditarPersonal, bloqueado, motivoBloqueo, departamentoNombre }) => (
   <>
     <BannerJornada
       seccion={seccion}
       columnas={columnas}
     />
 
-    {seccion.evidencia && (
-      <FilaSinCarga
-        evidencia={seccion.evidencia}
-        columnas={columnas}
-      />
+    {/*
+      APORTE SIN PERSONAL (2026-11-18): en un formulario de otro departamento al que este solo aporta
+      (el 4 y el 6 para Instrucción), estar vacío no es información faltante: se dice en neutro. El
+      rojo «no fue ingresada» queda para los formularios propios. Desde el 2026-11-19, solo si el
+      formulario es compartido y el departamento no tiene personas en él (`sinAporteDelDepartamento`).
+    */}
+    {sinAporteDelDepartamento(seccion) ? (
+      <tr className="text-sm italic text-app-muted" data-aporte-sin-personal="">
+        <td colSpan={columnas} className="px-3 py-2">
+          {departamentoNombre ?? "Su departamento"} no aportó personal en este formulario.
+        </td>
+      </tr>
+    ) : (
+      seccion.evidencia && (
+        <FilaSinCarga
+          evidencia={seccion.evidencia}
+          columnas={columnas}
+        />
+      )
     )}
 
     {/*
@@ -323,14 +389,17 @@ const Seccion: FC<{
           acciones={
             columnas > COLUMNAS_SIN_ACCIONES
               ? (cabeza, filas) => (
-                  <AccionDePersonal
-                    fila={cabeza}
-                    seccion={seccion}
-                    onEditarPersonal={onEditarPersonal}
-                    bloqueado={bloqueado}
-                    motivoBloqueo={motivoBloqueo}
-                    areasPendientes={pendienteComun(filas)}
-                  />
+                  <>
+                    <AccionesRevision fila={cabeza} seccion={seccion} />
+                    <AccionDePersonal
+                      fila={cabeza}
+                      seccion={seccion}
+                      onEditarPersonal={onEditarPersonal}
+                      bloqueado={bloqueado}
+                      motivoBloqueo={motivoBloqueo}
+                      areasPendientes={pendienteComun(filas)}
+                    />
+                  </>
                 )
               : undefined
           }
@@ -444,6 +513,7 @@ const Fila: FC<{
                 rowSpan={abarca}
               >
                 {fila.identificador}
+                <ChipEditado operativoId={fila.id} />
               </td>
             )}
             {horarioPorPersona ? (
@@ -483,10 +553,13 @@ const Fila: FC<{
           >
             {persona.nombre ? (
               // El cargo del Maestro bajo el nombre (2026-10-27), como en Mis operativos.
-              nombreConCargo(
-                persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre,
-                persona.cargo,
-              )
+              <>
+                {nombreConCargo(
+                  persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre,
+                  persona.cargo,
+                )}
+                <EtiquetaDePersona fila={fila} persona={persona} />
+              </>
             ) : seccion.acceso === "LECTURA" ? (
               /*
                 ═══════════════════════════════════════════════════════════════════
@@ -540,8 +613,6 @@ const RestoDeLaFila: FC<{
   bloqueado: boolean;
   motivoBloqueo: string | null;
   abarca?: number;
-  /** Centra las celdas: los grupos del 8 las fusionan y el dato va centrado en el bloque. */
-  centrado?: boolean;
   /**
    * Áreas pendientes a mostrar en «Falta …», si difieren de las de `fila`. En la PATRULLA es el
    * pendiente COLECTIVO del grupo (no el del código cabeza, que reclamaría áreas que otro código ya
@@ -560,7 +631,6 @@ const RestoDeLaFila: FC<{
   bloqueado,
   motivoBloqueo,
   abarca,
-  centrado,
   areasPendientes,
   zonas,
 }) => {
@@ -570,7 +640,7 @@ const RestoDeLaFila: FC<{
     <>
       {zonas ? (
         <td
-          className={`px-3 py-1 align-middle ${BORDE_OPERATIVO}`}
+          className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
           rowSpan={abarca}
           colSpan={3}
         >
@@ -583,7 +653,7 @@ const RestoDeLaFila: FC<{
       ) : (
         <>
           <td
-            className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+            className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
             rowSpan={abarca}
           >
             {fila.zonales.join(", ")}
@@ -594,7 +664,6 @@ const RestoDeLaFila: FC<{
             campo="puntoEncuentro"
             rowSpan={abarca}
             className={BORDE_OPERATIVO}
-            centrado={centrado}
           >
             {fila.puntoEncuentro || null}
           </CeldaAlerta>
@@ -604,7 +673,6 @@ const RestoDeLaFila: FC<{
             campo="tipoControl"
             rowSpan={abarca}
             className={BORDE_OPERATIVO}
-            centrado={centrado}
           >
             {fila.tipoControl || null}
           </CeldaAlerta>
@@ -612,7 +680,7 @@ const RestoDeLaFila: FC<{
       )}
 
       <td
-        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
       >
         {(zonas?.instituciones ?? fila.instituciones).join(", ")}
@@ -624,7 +692,6 @@ const RestoDeLaFila: FC<{
         textoCorto="Sin asignar"
         rowSpan={abarca}
         className={BORDE_OPERATIVO}
-        centrado={centrado}
       >
         {fila.conductor}
       </CeldaAlerta>
@@ -635,18 +702,16 @@ const RestoDeLaFila: FC<{
         textoCorto="Sin asignar"
         rowSpan={abarca}
         className={BORDE_OPERATIVO}
-        centrado={centrado}
       >
         {fila.placa}
       </CeldaAlerta>
 
       <td
-        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
       >
-        <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(fila))}`}>
-          {nombreEstadoDeFila(fila)}
-        </span>
+        {/* La columna «Aprobación» (entrega unificada, 2026-11-19): un solo distintivo y «Validación». */}
+        <CeldaAprobacion fila={fila} />
       </td>
 
       {/*
@@ -662,10 +727,11 @@ const RestoDeLaFila: FC<{
         el mismo componente de Mis operativos, con la nota «Comparte con X». Sin notas, «—».
       */}
       <td
-        className={`px-2 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        className={`px-2 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
       >
         <NotasDeFila fila={fila} />
+        <ObservacionesDeFila fila={fila} />
       </td>
 
       {/*
@@ -694,9 +760,10 @@ const RestoDeLaFila: FC<{
       */}
       {conAcciones && (
         <td
-          className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+          className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
           rowSpan={abarca}
         >
+          <AccionesRevision fila={fila} seccion={seccion} />
           <AccionDePersonal
             fila={fila}
             seccion={seccion}
@@ -796,6 +863,7 @@ const GrupoForm8: FC<{
             className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
+            <ChipEditado operativoId={fila.id} />
           </td>
 
           {/* Todo lo demás se fusiona en la primera fila, abarca el grupo y va CENTRADO. */}
@@ -834,7 +902,6 @@ const GrupoForm8: FC<{
                 bloqueado={bloqueado}
                 motivoBloqueo={motivoBloqueo}
                 abarca={total}
-                centrado
               />
             </>
           )}
@@ -947,6 +1014,7 @@ const GrupoForm6: FC<{
               className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
+              <ChipEditado operativoId={fila.id} />
             </td>
 
             {/* Horario: fusionado si las ventanas coinciden; POR PERSONA si difieren (RN-66),
@@ -992,6 +1060,7 @@ const GrupoForm6: FC<{
                 className={indice === 0 ? BORDE_OPERATIVO : undefined}
               >
                 {nombreConCargo(etiquetaPersonal, persona?.cargo)}
+                <EtiquetaDePersona fila={fila} persona={persona} />
               </CeldaAlerta>
             )}
 
@@ -1013,7 +1082,6 @@ const GrupoForm6: FC<{
                 bloqueado={bloqueado}
                 motivoBloqueo={motivoBloqueo}
                 abarca={total}
-                centrado
                 // «Falta …» muestra el pendiente COLECTIVO, no el del código cabeza.
                 areasPendientes={areasPendientes}
                 zonas={zonas}

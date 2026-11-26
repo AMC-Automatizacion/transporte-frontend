@@ -40,14 +40,16 @@ describe("AccionesFila", () => {
     );
   });
 
-  it("sacar de uso va en peligro; volver a ponerlo, en éxito", async () => {
+  // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+  it("sacar de uso va neutro (rojo al pasar); volver a ponerlo, en éxito", async () => {
     const usuario = userEvent.setup();
     const baja = vi.fn();
     const { rerender } = render(
       <AccionesFila nombre="PBA-1235" estado={{ tipo: "baja", onClick: baja }} />,
     );
     const boton = screen.getByRole("button", { name: "Dar de baja PBA-1235" });
-    expect(boton).toHaveClass("btn-outline", "btn-error", "whitespace-nowrap");
+    expect(boton).toHaveClass("app-accion-secundaria", "whitespace-nowrap");
+    expect(boton).not.toHaveClass("btn-error");
     await usuario.click(boton);
     expect(baja).toHaveBeenCalledTimes(1);
 
@@ -113,7 +115,7 @@ describe("AccionesFila", () => {
     const botones = screen.getAllByRole("button");
     expect(botones.map((b) => b.textContent)).toEqual(["Editar", "Desactivar", "Eliminar"]);
     const borrar = screen.getByRole("button", { name: "Eliminar Zonal Calderón" });
-    expect(borrar.className).toContain("btn-outline");
+    expect(borrar.className).toContain("app-accion-secundaria");
     expect(borrar).toHaveAttribute("aria-disabled", "true");
     expect(borrar).toHaveAccessibleDescription("Ya se usó en un cuadro: solo se puede desactivar.");
     await usuario.click(borrar);

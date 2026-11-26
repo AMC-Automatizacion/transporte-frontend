@@ -27,8 +27,12 @@
  * la confirmación de vehículos no dependen de la ventana.
  *
  * PLANTILLA VISUAL (2026-10-24). Encabezado con `EncabezadoPagina` (módulo «Transporte · DAF» y la
- * fecha de la jornada a la derecha); en el paso 1, el requisito de la ventana va como aviso justo
- * debajo (`AvisoVentanaJornada`), y cada paso se pinta con `PanelTabla` (ver `TarjetaPaso`).
+ * fecha de la jornada a la derecha); cada paso se pinta con `PanelTabla` (ver `TarjetaPaso`).
+ *
+ * LA VENTANA COMO CHIP (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` G1): bajo la fecha, el
+ * mismo chip que Registro («⏱ Abre 5:45 PM · quedan 29 min» / «✓ Asignación abierta desde 5:45 PM»,
+ * `ChipVentanaJornada`), en todos los pasos. Se retiró el banner `AvisoVentanaJornada`. El motivo de
+ * los botones apagados dice la hora en 12 horas: «Disponible a las 5:45 PM».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -40,7 +44,7 @@ import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import Stepper from "../components/common/Stepper.tsx";
-import AvisoVentanaJornada from "../components/transporte/planificar/AvisoVentanaJornada.tsx";
+import ChipVentanaJornada from "../components/transporte/planificar/ChipVentanaJornada.tsx";
 import PasoAsignar, {
   type VistaConductores,
 } from "../components/transporte/planificar/PasoAsignar.tsx";
@@ -53,7 +57,7 @@ import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import type { Paso, ResumenJornadaDaf } from "../interfaces/JornadaDaf.ts";
 import { JornadaDafService } from "../services/jornadaDaf.service.ts";
 import { presentarError } from "../utils/errorApi.util.ts";
-import { comoHoraInstitucional } from "../utils/horario.util.ts";
+import { comoHoraInstitucional, formatHora12 } from "../utils/horario.util.ts";
 import {
   datosDelPaso,
   derivarPaso,
@@ -105,8 +109,8 @@ const AsignacionTransportePage = () => {
   );
   /** El `title` de todo botón deshabilitado por la ventana: nunca un gris sin motivo. */
   const motivoBloqueo = soloLectura
-    ? momento === "ANTES" && horaApertura
-      ? `Disponible a las ${horaApertura}`
+    ? momento === "ANTES" && ventana.ventana?.horaApertura
+      ? `Disponible a las ${formatHora12(ventana.ventana.horaApertura)}`
       : estadoVentana.texto
     : null;
 
@@ -181,7 +185,7 @@ const AsignacionTransportePage = () => {
         titulo="Planificar el día"
         subtitulo="Prepare, asigne y emita el transporte de la jornada en cuatro pasos."
         contexto={
-          <div className="form-control">
+          <div className="form-control flex flex-col">
             <label className="label" htmlFor="fechaCuadro">
               <span className="text-app-label text-xs uppercase tracking-[0.12em]">
                 Fecha de la jornada
@@ -194,12 +198,10 @@ const AsignacionTransportePage = () => {
               value={fecha}
               onChange={(evento) => setFecha(evento.target.value)}
             />
+            {!cargando && resumen && <ChipVentanaJornada ventana={resumen.ventana} />}
           </div>
         }
       />
-
-      {/* El requisito de la ventana, bajo el encabezado (antes, renglón de la lista del paso 1). */}
-      {!cargando && resumen && paso === 1 && <AvisoVentanaJornada resumen={resumen} />}
 
       {derivado && (
         <div className="rounded-3xl border border-base-300 bg-base-100 px-6 py-4">

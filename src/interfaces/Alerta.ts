@@ -16,6 +16,11 @@
  * `mensaje`, que es el equivalente textual de la celda amarilla.
  */
 
+import {
+  CLASE_CELDA_SIN_ASIGNAR,
+  CLASE_CELDA_SIN_ASIGNAR_CRITICA,
+} from "../utils/estadoTransporte.util.ts";
+
 /** Celda del cuadro que la alerta marca. FASE2 §18.1. */
 export type CampoAlertado =
   | "personal"
@@ -51,9 +56,10 @@ export const claseDeAlerta = (alertas: Alerta[], campo: CampoAlertado): string =
 
   if (propias.length === 0) return "";
 
+  // Amarillo con borde (sistema de diseño, 2026-11-14; `utils/estadoTransporte.util.ts`).
   return propias.some((alerta) => alerta.critica)
-    ? "bg-warning/25 font-semibold ring-1 ring-error ring-inset"
-    : "bg-warning/25 font-semibold";
+    ? CLASE_CELDA_SIN_ASIGNAR_CRITICA
+    : CLASE_CELDA_SIN_ASIGNAR;
 };
 
 /** Texto acumulado de las alertas de una celda, para el atributo `title`. */

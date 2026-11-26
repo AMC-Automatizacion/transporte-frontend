@@ -26,6 +26,7 @@
  */
 
 import { useId, type FC } from "react";
+import { rotuloTramite } from "../../utils/tramiteInspeccion.util.ts";
 
 import type { TramiteInspeccion } from "../../interfaces/TramiteInspeccion.ts";
 
@@ -43,11 +44,6 @@ type ComboTramiteInspeccionProps = {
   onCambiar: (codigoTramite: string | null) => void;
 };
 
-/** «DENUNCIA-26-3415 · Espacio público · Los Chillos»: el código y lo que lo distingue. */
-const rotuloTramite = (tramite: TramiteInspeccion): string =>
-  [tramite.codigoTramite, tramite.materia ?? tramite.tipoTramite, tramite.zonal]
-    .filter((parte): parte is string => !!parte)
-    .join(" · ");
 
 const ComboTramiteInspeccion: FC<ComboTramiteInspeccionProps> = ({
   nombrePersona,

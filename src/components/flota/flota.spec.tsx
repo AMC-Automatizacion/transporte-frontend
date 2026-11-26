@@ -26,7 +26,11 @@
  *   · (2026-10-20, plan «flota-mantenimiento-baja») el orden de pestañas con Conductores por
  *     omisión, los cinco indicadores y «En taller hoy» con su ficha, las columnas separadas, la
  *     disponibilidad por fecha, el calendario semanal dentro de Vehículos y la baja que se confirma
- *     siempre, decide el servidor, se deshace y guarda quién y cuándo.
+ *     siempre, decide el servidor, se deshace y guarda quién y cuándo;
+ *   · (2026-11-24, prototipo de Flota) seis tarjetas con «Ver →» que ponen pestaña y filtro, «Por
+ *     vencer» separado de «Sin fechas» (vehículos y licencias), chips naranjas, contadores en las
+ *     pestañas, la columna «Hoy», «Revisar» con su motivo, la licencia, el uso reciente y la
+ *     capacidad del garaje, y la confirmación de un salto de kilometraje.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -35,6 +39,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import PanelAusenciasConductor from "./AusenciasConductor.tsx";
 import ConstructorPatron from "./ConstructorPatron.tsx";
 import Paginacion from "../common/Paginacion.tsx";
 import TablaConductores from "./TablaConductores.tsx";
@@ -67,6 +72,7 @@ vi.mock("../../services/flota.service.ts", () => ({
     actualizarUbicacion: vi.fn(),
     darDeBajaUbicacion: vi.fn(),
     reactivarUbicacion: vi.fn(),
+    eliminar: vi.fn(),
     ausenciasDeLaFlota: vi.fn(),
     ausenciasDeConductor: vi.fn(),
     registrarAusenciaConductor: vi.fn(),
@@ -116,6 +122,7 @@ const conductor = (parcial: Partial<Conductor> = {}): Conductor => ({
   jornadaLaboralId: 2,
   patronRotacion: "DDDDDLL",
   faltantes: [],
+  licenciaVencimiento: "2027-03-15",
   ...parcial,
 });
 
@@ -132,8 +139,15 @@ const garaje = (parcial: Partial<UbicacionFlota> = {}): UbicacionFlota => ({
 });
 
 const RESUMEN: ResumenFlota = {
-  vehiculos: { activos: 2, deBaja: 1, documentosPorVencer: 1, sinFechas: 0, sinConductorHabitual: 1 },
-  conductores: { activos: 2, deBaja: 0, incompletos: 1 },
+  vehiculos: {
+    activos: 2,
+    deBaja: 1,
+    documentosPorVencer: 1,
+    sinFechas: 0,
+    sinConductorHabitual: 1,
+    cubiertos: 1,
+  },
+  conductores: { activos: 2, deBaja: 0, incompletos: 1, licenciasPorVencer: 0, licenciasSinFecha: 1 },
   garajes: { vigentes: 1, deBaja: 1 },
   diasAviso: 30,
   kmMaximo: 999_999,
@@ -160,6 +174,7 @@ const PERSONAS: Conductor[] = [
     vehiculoHabitual: null,
     jornadaLaboralId: null,
     patronRotacion: null,
+    licenciaVencimiento: null,
     faltantes: ["VEHICULO_HABITUAL", "JORNADA_LABORAL", "PATRON_ROTACION"],
   }),
 ];
@@ -231,29 +246,155 @@ describe("indicadores", () => {
     montar();
     expect(
       await screen.findByRole("button", {
-        name: "Documentos por vencer: 1. Matrícula o SOAT en ≤ 30 días o vencidos. Requiere atención",
+        name: "Ver por vencer. Documentos por vencer: 1. Matrícula, SOAT o licencia en ≤ 30 días. Requiere atención",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Vehículos activos: 2\. 1 dado de baja$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ver vehículos\. Vehículos activos: 2\. 1 dado de baja$/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Ver conductores\. Conductores activos: 2\. cubren 1 de 2 vehículos$/ }),
+    ).toBeInTheDocument();
+    // Seis tarjetas con chevron (opción A, 2026-11-25): sin pie ni «Ver →»; la acción en title y
+    // al comienzo del aria-label, seguida del dato.
+    const grupo = screen.getByRole("group", { name: "Indicadores de la flota" });
+    const tarjetas = within(grupo).getAllByRole("button");
+    expect(tarjetas).toHaveLength(6);
+    expect(within(grupo).queryByText("Ver →")).toBeNull();
+    expect(grupo.querySelector("[data-pie-tarjeta]")).toBeNull();
+    expect(tarjetas.map((una) => una.getAttribute("title"))).toEqual([
+      "Ver conductores",
+      "Ver vehículos",
+      "Ver en taller",
+      "Ver por vencer",
+      "Completar fechas",
+      "Asignar conductor",
+    ]);
+    for (const una of tarjetas) {
+      expect(una.getAttribute("aria-label")).toMatch(new RegExp(`^${una.getAttribute("title")}\\. .+: `));
+      expect(una.querySelector("[data-chevron]")).toHaveTextContent(/^[›✓]$/);
+    }
   });
 
-  it("cada uno abre su pestaña con su filtro, y la ficha del filtro lo quita", async () => {
+  it("una sola tarjeta marcada, la de la pestaña y el filtro actuales; su chevron dice «✓»", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+    const grupo = screen.getByRole("group", { name: "Indicadores de la flota" });
+    const marcadas = () =>
+      within(grupo)
+        .getAllByRole("button", { pressed: true })
+        .map((una) => una.getAttribute("title"));
+
+    // Conductores en «Activos» y sin filtro de tarjeta: solo «Conductores activos», sin chip.
+    expect(marcadas()).toEqual(["Ver conductores"]);
+    expect(screen.getByRole("button", { name: /^Ver conductores\./ }).querySelector("[data-chevron]")).toHaveTextContent("✓");
+    expect(screen.getByRole("button", { name: /^Ver vehículos\./ })).toHaveAttribute("aria-pressed", "false");
+    expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
+
+    // Volver a pulsar la de navegación activa no cambia nada.
+    const antes = screen.getByTestId("url").textContent;
+    await usuario.click(screen.getByRole("button", { name: /^Ver conductores\./ }));
+    expect(screen.getByTestId("url").textContent).toBe(antes);
+    expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
+
+    // Con un filtro de tarjeta puesto, solo esa; la de navegación se desmarca.
+    await usuario.click(screen.getByRole("button", { name: /^Asignar conductor\./ }));
+    expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=sin-conductor");
+    expect(marcadas()).toEqual(["Asignar conductor"]);
+
+    // En Vehículos sin filtro: solo «Vehículos activos».
+    await usuario.click(screen.getByRole("button", { name: /^Quitar el filtro «Sin conductor habitual»/ }));
+    expect(marcadas()).toEqual(["Ver vehículos"]);
+  });
+
+  it("pulsar la tarjeta de filtro activa quita el filtro; el chip «Filtro: …» va debajo mientras está puesta", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+    const tarjeta = () => screen.getByRole("button", { name: /^Asignar conductor\./ });
+    expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
+
+    await usuario.click(tarjeta());
+    expect(screen.getByTestId("url")).toHaveTextContent("filtro=sin-conductor");
+    expect(tarjeta()).toHaveAttribute("aria-pressed", "true");
+    expect(tarjeta().querySelector("[data-chevron]")).toHaveTextContent("✓");
+    expect(document.querySelector("[data-chip-tarjeta]")).toHaveTextContent("Filtro: Sin conductor habitual");
+
+    await usuario.click(tarjeta());
+    expect(screen.getByTestId("url")).not.toHaveTextContent("filtro=");
+    expect(tarjeta()).toHaveAttribute("aria-pressed", "false");
+    expect(tarjeta().querySelector("[data-chevron]")).toHaveTextContent("›");
+    expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
+  });
+
+  it("«Sin fechas» cuenta vehículos y licencias; «Por vencer» solo vencimientos (2026-11-24)", async () => {
+    vi.mocked(FlotaService.resumen).mockResolvedValue({
+      ...RESUMEN,
+      vehiculos: { ...RESUMEN.vehiculos, documentosPorVencer: 2, sinFechas: 17 },
+      conductores: { ...RESUMEN.conductores, licenciasPorVencer: 1, licenciasSinFecha: 1 },
+    });
+    montar();
+    expect(
+      await screen.findByRole("button", {
+        name: "Completar fechas. Sin fechas de documentos: 18. 17 vehículos · 1 licencia. Requiere atención",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Ver por vencer. Documentos por vencer: 3. Matrícula, SOAT o licencia en ≤ 30 días. Requiere atención",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("cada tarjeta pone su pestaña y su filtro, y queda marcada mientras siga puesto", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    const tarjeta = () => screen.getByRole("button", { name: /^Ver por vencer\. Documentos por vencer/ });
+    expect(tarjeta()).toHaveAttribute("aria-pressed", "false");
+    await usuario.click(tarjeta());
+    expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=por-vencer");
+    expect(screen.getByRole("tab", { name: /Vehículos/ })).toHaveAttribute("aria-selected", "true");
+    expect(tarjeta()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("PMA-7056")).toBeNull();
+    expect(screen.getByText("PBA-1235")).toBeInTheDocument();
+    // Sin chip propio, el filtro de la tarjeta sale como chip con ✕ y lo quita.
+    await usuario.click(screen.getByRole("button", { name: /^Quitar el filtro «Documentos por vencer»/ }));
+    expect(screen.getByTestId("url")).not.toHaveTextContent("filtro=");
+    expect(tarjeta()).toHaveAttribute("aria-pressed", "false");
+
+    await usuario.click(screen.getByRole("button", { name: /^Completar fechas\. Sin fechas de documentos/ }));
+    expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=sin-fechas");
+    expect(screen.getByRole("button", { name: /^Quitar el filtro «Sin fechas»/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("con solo licencias por vencer, «Documentos por vencer» abre Conductores (D4)", async () => {
+    vi.mocked(FlotaService.resumen).mockResolvedValue({
+      ...RESUMEN,
+      vehiculos: { ...RESUMEN.vehiculos, documentosPorVencer: 0 },
+      conductores: { ...RESUMEN.conductores, licenciasPorVencer: 1 },
+    });
     const usuario = userEvent.setup();
     montar();
     await screen.findByText("PBA-1235");
+    await usuario.click(screen.getByRole("button", { name: /^Ver por vencer\. Documentos por vencer/ }));
+    expect(screen.getByTestId("url")).toHaveTextContent("tab=conductores&filtro=licencia-por-vencer");
+  });
 
-    await usuario.click(screen.getByRole("button", { name: /^Documentos por vencer/ }));
-    expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=alertas-documentos");
-    expect(screen.queryByText("PMA-7056")).toBeNull();
-    expect(screen.getByText("PBA-1235")).toBeInTheDocument();
+  it("el chip «Datos incompletos» cuenta faltantes o licencia sin vencimiento y se quita con otro clic", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+    expect(screen.queryByRole("button", { name: "Ver datos incompletos" })).toBeNull();
 
-    await usuario.click(screen.getByRole("tab", { name: /Conductores/ }));
-    await usuario.click(screen.getByRole("button", { name: "Ver datos incompletos" }));
-    expect(screen.getByRole("tab", { name: /Conductores/ })).toHaveAttribute("aria-selected", "true");
+    await usuario.click(screen.getByRole("button", { name: "Filtrar «Datos incompletos»: 1" }));
     expect(screen.getByText("QUISHPE JORGE")).toBeInTheDocument();
     expect(screen.queryByText("ESCALERAS KEVIN ANDRES")).toBeNull();
 
-    await usuario.click(screen.getByRole("button", { name: "Quitar el filtro «Datos incompletos»" }));
+    await usuario.click(screen.getByRole("button", { name: "Quitar el filtro «Datos incompletos»: 1" }));
     expect(screen.getByText("ESCALERAS KEVIN ANDRES")).toBeInTheDocument();
     expect(screen.getByTestId("url")).not.toHaveTextContent("filtro=");
   });
@@ -262,7 +403,7 @@ describe("indicadores", () => {
     vi.mocked(FlotaService.resumen).mockRejectedValue(new Error("caído"));
     montar();
     expect(await screen.findByText("PBA-1235")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Vehículos activos: sin dato/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ver vehículos\. Vehículos activos: sin dato/ })).toBeInTheDocument();
   });
 });
 
@@ -316,23 +457,21 @@ const propsTabla = {
   onEditar: vi.fn(),
   onDarDeBaja: vi.fn(),
   onReactivar: vi.fn(),
+  onAsignarZonal: vi.fn(),
 };
 
 describe("distintivos", () => {
-  it("vehículo sin conductor habitual, con el porqué; el de baja no cuenta como habitual", () => {
+  it("vehículo sin conductor habitual: «—» en la celda, sin distintivo repetido; el de baja no cuenta", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         vehiculos={[vehiculo({ id: 2, placa: "PMA7056" })]}
         conductores={[conductor({ activo: false, vehiculoHabitual: { id: 2, placa: "PMA7056" } })]}
       />,
     );
-    const distintivo = screen.getByText(/⚠ Sin conductor habitual/);
-    expect(distintivo).toHaveAttribute(
-      "title",
-      "Ningún conductor lo tiene como habitual: no se propondrá automáticamente al planificar el día.",
-    );
+    expect(screen.queryByText(/Sin conductor habitual/)).toBeNull();
+    expect(screen.queryByText("ESCALERAS KEVIN ANDRES")).toBeNull();
+    expect(screen.getByText("03/2027 · 11/2026")).toBeInTheDocument();
     expect(screen.getByText("SOAT vence en 19 d")).toBeInTheDocument();
     expect(screen.getByText("85.000 km")).toBeInTheDocument();
   });
@@ -355,7 +494,27 @@ describe("distintivos", () => {
       "title",
       "Sin jornada laboral no se le asigna transporte.",
     );
-    expect(screen.getByText("Sin patrón")).toBeInTheDocument();
+    // «Turno fijo»: sin patrón, «—».
+    expect(screen.queryByText("Sin patrón")).toBeNull();
+    const fila = screen.getAllByRole("row")[1];
+    expect(within(fila).getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("licencia: tipo y «vence mm/aaaa», o «Falta fecha de vencimiento»", () => {
+    render(
+      <TablaConductores
+        {...propsTabla}
+        conductores={[
+          conductor(),
+          conductor({ id: 12, cedula: "1700000000", nombreCompleto: "SIN FECHA", licenciaVencimiento: null }),
+        ]}
+      />,
+    );
+    expect(screen.getByRole("columnheader", { name: "Licencia" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Turno fijo" })).toBeInTheDocument();
+    expect(within(filaCon("ESCALERAS KEVIN ANDRES")).getByText("vence 03/2027")).toBeInTheDocument();
+    expect(within(filaCon("SIN FECHA")).getByText("Falta fecha de vencimiento")).toBeInTheDocument();
+    expect(within(filaCon("SIN FECHA")).getByText("Tipo C")).toBeInTheDocument();
   });
 
   it("el patrón se pinta en fichas por letra y se lee en palabras", () => {
@@ -373,8 +532,54 @@ describe("distintivos", () => {
         ]}
       />,
     );
-    expect(screen.getByText("⚠ Sin zonal: no se sugerirá")).toBeInTheDocument();
-    expect(screen.getByText("PBA-1235 (ayer)")).toBeInTheDocument();
+    expect(screen.getByText(/⚠ Sin zonal · no se sugerirá/)).toBeInTheDocument();
+    expect(screen.getByText("PBA-1235 · hace 1 d")).toBeInTheDocument();
+  });
+
+  it("«Asignar zonal» en la fila y «Parece un registro de prueba» (2026-11-24)", async () => {
+    const usuario = userEvent.setup();
+    const onAsignarZonal = vi.fn();
+    render(
+      <TablaGarajes
+        {...propsTabla}
+        onAsignarZonal={onAsignarZonal}
+        hoy="2026-10-14"
+        garajes={[garaje({ nombre: "PRUEBA", zonal: null, zonalId: null })]}
+      />,
+    );
+    expect(screen.getByText("Parece un registro de prueba")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Asignar zonal a PRUEBA" }));
+    expect(onAsignarZonal).toHaveBeenCalledTimes(1);
+  });
+
+  it("dirección, capacidad «X de N hoy» y uso reciente con «+N»", () => {
+    render(
+      <TablaGarajes
+        {...propsTabla}
+        hoy="2026-10-14"
+        garajes={[
+          garaje({
+            direccion: "Terminal Quitumbe",
+            capacidad: 6,
+            ocupadosHoy: 1,
+            usos: [
+              { vehiculoId: 1, placa: "PMA-3370", ultimaFecha: "2026-10-15" },
+              { vehiculoId: 2, placa: "PMA-7895", ultimaFecha: "2026-10-14" },
+              { vehiculoId: 3, placa: "PMA-7056", ultimaFecha: "2026-09-09" },
+              { vehiculoId: 4, placa: "PMA-7550", ultimaFecha: "2026-09-08" },
+              { vehiculoId: 5, placa: "PMA-7900", ultimaFecha: "2026-09-05" },
+            ],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Terminal Quitumbe")).toBeInTheDocument();
+    expect(screen.getByText("1 de 6 hoy")).toBeInTheDocument();
+    expect(screen.getByText("PMA-3370 · programado mañana")).toBeInTheDocument();
+    expect(screen.getByText("PMA-7895 · hoy")).toBeInTheDocument();
+    expect(screen.getByText("PMA-7056 · hace 35 d")).toBeInTheDocument();
+    expect(screen.queryByText(/PMA-7550/)).toBeNull();
+    expect(screen.getByText("+2")).toBeInTheDocument();
   });
 });
 
@@ -642,31 +847,23 @@ describe("baja y reactivación", () => {
   });
 });
 
-describe("documentos sin fechas (A5)", () => {
-  it("la tarjeta dice cuántos no tienen fechas; con solo eso, pide revisión con el borde suave", async () => {
+describe("documentos sin fechas (A5 → 2026-11-24)", () => {
+  it("«Sin fechas de documentos» es su propia tarjeta, naranja, y «Por vencer» no la cuenta", async () => {
     vi.mocked(FlotaService.resumen).mockResolvedValue({
       ...RESUMEN,
       vehiculos: { ...RESUMEN.vehiculos, documentosPorVencer: 0, sinFechas: 3 },
+      conductores: { ...RESUMEN.conductores, licenciasPorVencer: 0, licenciasSinFecha: 0 },
     });
     montar();
-    const tarjeta = await screen.findByRole("button", {
-      name: "Documentos por vencer: 0. Matrícula o SOAT en ≤ 30 días o vencidos. 3 con fechas faltantes. Requiere revisión",
+    const sinFechas = await screen.findByRole("button", {
+      name: "Completar fechas. Sin fechas de documentos: 3. 3 vehículos · 0 licencias. Requiere atención",
     });
-    expect(tarjeta).toHaveAttribute("data-atencion", "suave");
-    expect(within(tarjeta).getByText("3 con fechas faltantes")).toBeInTheDocument();
+    expect(sinFechas).toHaveAttribute("data-atencion", "fuerte");
+    const porVencer = screen.getByRole("button", { name: /^Ver por vencer\. Documentos por vencer: 0\./ });
+    expect(porVencer).toHaveAttribute("data-atencion", "ninguna");
   });
 
-  it("con vencidos o por vencer, la tarjeta es ámbar aunque también falten fechas", async () => {
-    vi.mocked(FlotaService.resumen).mockResolvedValue({
-      ...RESUMEN,
-      vehiculos: { ...RESUMEN.vehiculos, documentosPorVencer: 1, sinFechas: 2 },
-    });
-    montar();
-    const tarjeta = await screen.findByRole("button", { name: /^Documentos por vencer: 1\..*Requiere atención$/ });
-    expect(tarjeta).toHaveAttribute("data-atencion", "fuerte");
-  });
-
-  it("el clic abre «Con alertas de documentos» (también los sin fechas), como ficha junto al buscador", async () => {
+  it("el clic de «Sin fechas» deja solo los vehículos sin fechas; el chip queda puesto", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([
       ...FLOTA,
@@ -681,20 +878,20 @@ describe("documentos sin fechas (A5)", () => {
     montar();
     await screen.findByText("PBA-1235");
 
-    await usuario.click(screen.getByRole("button", { name: /^Documentos por vencer/ }));
-    const ficha = screen.getByRole("button", { name: "Quitar el filtro «Con alertas de documentos»" });
-    // La ficha va justo después del buscador.
-    expect(screen.getByRole("searchbox").nextElementSibling).toBe(ficha);
-    expect(screen.getByText("PBA-1235")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: /^Completar fechas\. Sin fechas de documentos/ }));
+    expect(screen.getByRole("button", { name: "Quitar el filtro «Sin fechas»: 1" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByText("GYE-233")).toBeInTheDocument();
+    expect(screen.queryByText("PBA-1235")).toBeNull();
     expect(screen.queryByText("PMA-7056")).toBeNull();
   });
 
-  it("«Sin fechas» es un distintivo ámbar suave, no gris", () => {
+  it("sin fechas, la celda dice «—» y no hay distintivo «Sin fechas» por fila", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         vehiculos={[
           vehiculo({
@@ -705,37 +902,55 @@ describe("documentos sin fechas (A5)", () => {
         ]}
       />,
     );
-    const distintivo = screen.getByText("Sin fechas");
-    expect(distintivo).toHaveClass("badge-warning", "badge-soft");
-    expect(distintivo).not.toHaveClass("badge-ghost");
+    expect(screen.queryByText("Sin fechas")).toBeNull();
+    expect(within(filaCon("PBA-1235")).getAllByRole("cell")[4]).toHaveTextContent(/^—$/);
+  });
+
+  it("un solo banner arriba de la lista resume los sin fechas y sin conductor", async () => {
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([
+      ...FLOTA,
+      vehiculo({
+        id: 4,
+        placa: "GYE-233",
+        documentos: { estado: "INCOMPLETO", documento: "SOAT", vence: null, dias: null },
+      }),
+    ]);
+    montar();
+    await screen.findByText("PBA-1235");
+    const banner = screen.getByText(/de matrícula y SOAT, y/);
+    expect(banner).toHaveTextContent("1 vehículo sin fechas de matrícula y SOAT, y 2 sin conductor habitual");
+    expect(screen.getByRole("button", { name: "Filtrar «Sin conductor»: 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtrar «Sin fechas»: 1" })).toBeInTheDocument();
   });
 });
 
 describe("descripción y placa en la tabla", () => {
-  it("«Descripción del vehículo» lleva el tipo y la descripción real; «Asientos», el número (2026-10-20)", () => {
+  it("«Vehículo» lleva tipo, marca, modelo y año (o la descripción); «Asientos», el número", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         vehiculos={[
           vehiculo({ id: 1, placa: "PMA3370", tipo: "Camioneta", descripcion: "Camioneta", asientos: 2 }),
           vehiculo({ id: 2, placa: "PMA-7056", tipo: "Camioneta", descripcion: "doble cabina blanca" }),
           vehiculo({ id: 3, placa: "PMA-7057", tipo: null, descripcion: null, asientos: null }),
+          vehiculo({ id: 4, placa: "PMA-7058", tipo: "Camioneta", marca: "Toyota", modelo: "Hilux", anio: 2021 }),
         ]}
       />,
     );
     expect(screen.getAllByRole("columnheader").map((celda) => celda.textContent)).toEqual([
       "Placa",
-      "Descripción del vehículo",
+      "Vehículo",
       "Asientos",
       "Kilometraje",
-      "Documentos",
-      "Conductores habituales",
-      "Disponibilidad",
-      "Estado",
+      "Matrícula · SOAT",
+      "Conductor habitual",
+      "Hoy",
       "Acciones",
     ]);
+    expect(within(filaCon("PMA-7058")).getByText("Camioneta Toyota Hilux 2021")).toBeInTheDocument();
+    expect(within(filaCon("PMA-7058")).queryByText("Falta año")).toBeNull();
+    expect(within(filaCon("PMA-3370")).getByText("Falta año")).toBeInTheDocument();
     // La descripción que repite el tipo no se repite; la real se suma.
     expect(within(filaCon("PMA-3370")).getByText("Camioneta")).toBeInTheDocument();
     expect(within(filaCon("PMA-3370")).getByText("2")).toBeInTheDocument();
@@ -744,11 +959,10 @@ describe("descripción y placa en la tabla", () => {
     expect(within(filaCon("PMA-7057")).getAllByText("—").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("«Disponibilidad»: Disponible en verde, «En taller hasta jue 22/10» en ámbar con su motivo, «—» de baja", () => {
+  it("«Hoy»: Asignado azul, Disponible verde, En taller ámbar con su motivo y De baja con cuándo y quién", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         disponibilidad={
           new Map([
@@ -765,11 +979,13 @@ describe("descripción y placa en la tabla", () => {
               },
             ],
             [3, { vehiculoId: 3, placa: "ABM-999", activo: false, disponibilidad: "DE_BAJA", enTaller: null, paradas: [] }],
+            [4, { vehiculoId: 4, placa: "PMA-7895", activo: true, disponibilidad: "ASIGNADO", enTaller: null, paradas: [] }],
           ] as const)
         }
         vehiculos={[
           vehiculo(),
           vehiculo({ id: 2, placa: "PMA-7056" }),
+          vehiculo({ id: 4, placa: "PMA-7895" }),
           vehiculo({
             id: 3,
             placa: "ABM-999",
@@ -784,22 +1000,21 @@ describe("descripción y placa en la tabla", () => {
     const taller = within(filaCon("PMA-7056")).getByText(/En taller hasta jue 22\/10/);
     expect(taller).toHaveClass("badge-warning");
     expect(taller).toHaveTextContent("Cambio de frenos");
-    // La séptima celda es «Disponibilidad».
-    expect(within(filaCon("ABM-999")).getAllByRole("cell")[6]).toHaveTextContent(/^—$/);
-    // «De baja» dice cuándo y quién, también para el lector de pantalla.
+    expect(within(filaCon("PMA-7895")).getByText("Asignado")).toHaveClass("badge-info");
+    // «De baja» va en «Hoy» y dice cuándo y quién, también para el lector de pantalla.
     expect(within(filaCon("ABM-999")).getByText(/De baja/)).toHaveTextContent(
       "Dado de baja el 14/10/2026 por Ana Pérez",
     );
-    // De baja: Editar y Reactivar; activo: Editar, Programar mantenimiento y Dar de baja.
-    expect(screen.queryByRole("button", { name: "Programar mantenimiento ABM-999" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Programar mantenimiento PBA-1235" })).toBeInTheDocument();
+    // De baja: Editar y Reactivar; activo: Editar, Enviar a taller y Dar de baja.
+    expect(screen.queryByRole("button", { name: "Enviar a taller ABM-999" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Enviar a taller PBA-1235" })).toBeInTheDocument();
   });
 
-  it("sin el permiso de mantenimiento, «Programar mantenimiento» se ve apagado con su motivo", () => {
+  it("sin el permiso de mantenimiento, «Enviar a taller» se ve apagado con su motivo", () => {
     render(
-      <TablaVehiculos {...propsTabla} puedeProgramar={false} kmMaximo={999_999} conductores={[]} vehiculos={[vehiculo()]} />,
+      <TablaVehiculos {...propsTabla} puedeProgramar={false} conductores={[]} vehiculos={[vehiculo()]} />,
     );
-    expect(screen.getByRole("button", { name: "Programar mantenimiento PBA-1235" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Enviar a taller PBA-1235" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -872,45 +1087,82 @@ const textoPaginador = async (): Promise<string> =>
 const filasDeDatos = () => screen.getAllByRole("row").length - 1;
 
 describe("paginado (A8)", () => {
-  it("con 19 registros: 10 por página, «Mostrando 1–10 de 19» (el total está en el paginador)", async () => {
-    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
+  it("con 30 registros: 10 por página por omisión, «Mostrando 1–10 de 30» (2026-11-25)", async () => {
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(30));
     montar();
-    expect(await textoPaginador()).toBe("Mostrando 1–10 de 19");
+    expect(await textoPaginador()).toBe("Mostrando 1–10 de 30");
     expect(filasDeDatos()).toBe(10);
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Página 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Página 3" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "‹ Anterior" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("pasar de página la escribe en la URL y muestra el resto", async () => {
     const usuario = userEvent.setup();
-    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(30));
     montar();
     await textoPaginador();
 
     await usuario.click(screen.getByRole("button", { name: "Siguiente ›" }));
-    expect(await textoPaginador()).toBe("Mostrando 11–19 de 19");
-    expect(filasDeDatos()).toBe(9);
+    expect(await textoPaginador()).toBe("Mostrando 11–20 de 30");
+    expect(filasDeDatos()).toBe(10);
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("page=2"));
   });
 
-  it("con 23 y 25 filas por página cabe en una: solo el texto, sin controles", async () => {
+  it("con 23 y 25 filas por página cabe en una: sin botones de página, pero con «Filas por página»", async () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
     montar("/?tab=vehiculos&size=25");
     expect(await textoPaginador()).toBe("Mostrando 1–23 de 23");
     expect(screen.queryByRole("button", { name: "Siguiente ›" })).toBeNull();
-    expect(screen.queryByLabelText("Filas por página")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Página 1" })).toBeNull();
+    expect(screen.getByLabelText("Filas por página")).toHaveValue("25");
+  });
+
+  it("19 vehículos con 10 por página: dos páginas, y la segunda dice «Mostrando 11–19 de 19»", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
+    montar("/?tab=vehiculos");
+    expect(await textoPaginador()).toBe("Mostrando 1–10 de 19");
+    expect(screen.getByRole("button", { name: "Página 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Página 3" })).toBeNull();
+
+    await usuario.click(screen.getByRole("button", { name: "Página 2" }));
+    expect(await textoPaginador()).toBe("Mostrando 11–19 de 19");
+    expect(filasDeDatos()).toBe(9);
+    expect(screen.getByRole("button", { name: "Siguiente ›" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("los contadores de pestañas, chips y tarjetas no cambian al pasar de página", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
+    montar("/?tab=vehiculos");
+    await textoPaginador();
+    const contadores = () => [
+      screen.getByRole("tab", { name: /Vehículos/ }).textContent,
+      ...within(screen.getByRole("group", { name: "Filtros de atención" }))
+        .getAllByRole("button")
+        .map((chip) => chip.getAttribute("aria-label")),
+      ...within(screen.getByRole("group", { name: "Indicadores de la flota" }))
+        .getAllByRole("button")
+        .map((tarjeta) => tarjeta.getAttribute("aria-label")),
+    ];
+    const antes = contadores();
+
+    await usuario.click(screen.getByRole("button", { name: "Página 2" }));
+    expect(await textoPaginador()).toBe("Mostrando 11–19 de 19");
+    expect(contadores()).toEqual(antes);
   });
 
   it("con 23 y 10 por página: tres páginas y el selector 10 / 25 / 50", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
-    montar();
+    montar("/?tab=vehiculos&size=10");
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
     expect(screen.getByRole("button", { name: "Página 3" })).toBeInTheDocument();
 
     await usuario.selectOptions(screen.getByLabelText("Filas por página"), "25");
     expect(await textoPaginador()).toBe("Mostrando 1–23 de 23");
+    // 10 es el de omisión desde el 2026-11-25: 25 sí va en la URL.
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("size=25"));
   });
 
@@ -931,7 +1183,7 @@ describe("paginado (A8)", () => {
   it("buscar o cambiar el segmentado vuelve a la página 1", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
-    montar("/?tab=vehiculos&page=2");
+    montar("/?tab=vehiculos&page=2&size=10");
     expect(await textoPaginador()).toBe("Mostrando 11–20 de 23");
 
     await usuario.type(screen.getByRole("searchbox"), "AAA");
@@ -944,17 +1196,27 @@ describe("paginado (A8)", () => {
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
   });
 
-  it("cada pestaña recuerda su página", async () => {
+  it("cambiar de pestaña vuelve a la página 1 (2026-11-25; antes cada pestaña recordaba la suya)", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
-    montar("/?tab=vehiculos&page=2");
+    montar("/?tab=vehiculos&page=2&size=10");
     expect(await textoPaginador()).toBe("Mostrando 11–20 de 23");
 
     await usuario.click(screen.getByRole("tab", { name: /Conductores/ }));
     await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("page="));
     await usuario.click(screen.getByRole("tab", { name: /Vehículos/ }));
-    expect(await textoPaginador()).toBe("Mostrando 11–20 de 23");
-    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("page=2"));
+    expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
+    await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("page="));
+  });
+
+  it("pulsar una tarjeta o un chip también vuelve a la página 1", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
+    montar("/?tab=vehiculos&page=3&size=10");
+    expect(await textoPaginador()).toBe("Mostrando 21–23 de 23");
+
+    await usuario.click(screen.getByRole("button", { name: /^Asignar conductor\./ }));
+    await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("page="));
   });
 
   it("dar de baja la única fila de la última página retrocede a la anterior", async () => {
@@ -972,7 +1234,7 @@ describe("paginado (A8)", () => {
       mensaje: "El vehículo de placa AAA-111 dejó de ofrecerse en la asignación de transporte.",
       conductoresSinVehiculo: [],
     });
-    montar("/?tab=vehiculos&page=2");
+    montar("/?tab=vehiculos&page=2&size=10");
     expect(await textoPaginador()).toBe("Mostrando 11–11 de 11");
 
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(
@@ -998,7 +1260,7 @@ describe("paginado (A8)", () => {
       documentos: { estado: "AL_DIA", documento: null, vence: null, dias: null },
     });
     vi.mocked(FlotaService.crearVehiculo).mockResolvedValue(nuevo);
-    montar();
+    montar("/?tab=vehiculos&size=10");
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 15");
 
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([...flota, nuevo]);
@@ -1027,14 +1289,16 @@ describe("ajustes finales (2026-10-15)", () => {
     const { unmount } = render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         vehiculos={[vehiculo(), vehiculo({ id: 3, placa: "ABM-999", activo: false })]}
       />,
     );
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");
     expect(screen.getByRole("button", { name: "Editar PBA-1235" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass("btn-error");
+    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass(
+      "app-accion-secundaria",
+    );
     expect(screen.queryByRole("button", { name: "Reactivar PBA-1235" })).toBeNull();
     expect(screen.getByRole("button", { name: "Reactivar ABM-999" })).toHaveClass("btn-success");
     expect(screen.queryByRole("button", { name: "Dar de baja ABM-999" })).toBeNull();
@@ -1076,23 +1340,41 @@ describe("ajustes finales (2026-10-15)", () => {
     expect(await screen.findByText("Garaje Calderón vuelve a estar vigente")).toBeInTheDocument();
   });
 
-  it("conductores: orden de columnas, la cédula en «Identificación» y solo «Licencia X» bajo el nombre", () => {
+  it("conductores: orden de columnas, la cédula en «Identificación» y la licencia en su columna", () => {
     render(<TablaConductores {...propsTabla} conductores={[conductor()]} />);
     expect(screen.getAllByRole("columnheader").map((celda) => celda.textContent)).toEqual([
       "Conductor",
       "Identificación",
       "Teléfono",
+      "Licencia",
       "Vehículo habitual",
-      "Sector · jornada",
-      "Patrón",
+      "Sector · turno",
+      "Turno fijo",
       "Estado",
       "Acciones",
     ]);
     const celdas = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell");
-    expect(within(celdas[0]).getByText("Licencia C")).toBeInTheDocument();
+    expect(celdas[0]).not.toHaveTextContent("Licencia");
+    expect(within(celdas[3]).getByText("Tipo C")).toBeInTheDocument();
     expect(celdas[0]).not.toHaveTextContent("C.I.");
     expect(within(celdas[1]).getByText("1720476900")).toHaveClass("font-mono");
     expect(within(celdas[2]).getByText("0989801469")).toHaveClass("font-mono");
+  });
+
+  it("«Sector · turno»: el turno base del conductor en lugar de la jornada, o «—»; «⚠ Sin jornada» se conserva", () => {
+    render(
+      <TablaConductores
+        {...propsTabla}
+        conductores={[conductor(), conductor({ id: 11, nombreCompleto: "SOSA JOSE", jornadaLaboralId: null })]}
+        turnosBase={new Map([[10, "Día"]])}
+      />,
+    );
+    const kevin = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell")[5];
+    expect(kevin).toHaveTextContent("Sur");
+    expect(kevin).toHaveTextContent("Turno base: Día");
+    const jose = within(filaCon("SOSA JOSE")).getAllByRole("cell")[5];
+    expect(jose).toHaveTextContent("—");
+    expect(jose).toHaveTextContent("⚠ Sin jornada");
   });
 
   it("el buscador sigue encontrando por cédula", async () => {
@@ -1114,8 +1396,8 @@ describe("ajustes finales (2026-10-15)", () => {
     expect(screen.getByRole("button", { name: "Siguiente ›" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Página 1" })).toHaveClass("btn-primary", "min-w-8");
     expect(screen.getByRole("button", { name: "Página 2" })).not.toHaveClass("btn-primary");
-    expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-[0.8125rem]");
-    expect(screen.getByText(/Mostrando/)).toHaveClass("text-[0.8125rem]");
+    expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-13");
+    expect(screen.getByText(/Mostrando/)).toHaveClass("text-13");
 
     rerender(
       <Paginacion page={1} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
@@ -1124,11 +1406,10 @@ describe("ajustes finales (2026-10-15)", () => {
     expect(screen.getByRole("button", { name: "Siguiente ›" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("documentos: sin fechas o con una que falta en ámbar suave; vencido en rojo; por vencer en ámbar", () => {
+  it("matrícula · SOAT: vencido en rojo y por vencer en ámbar; sin fechas o con una que falta, sin distintivo", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         vehiculos={[
           vehiculo({ id: 1, placa: "AAA-001", documentos: { estado: "SIN_FECHAS", documento: null, vence: null, dias: null } }),
@@ -1140,29 +1421,91 @@ describe("ajustes finales (2026-10-15)", () => {
       />,
     );
     for (const texto of ["Sin fechas", "Falta SOAT", "Falta matrícula"]) {
-      expect(screen.getByText(texto)).toHaveClass("badge-soft", "badge-warning");
+      expect(screen.queryByText(texto)).toBeNull();
     }
     expect(screen.getByText("SOAT vencido")).toHaveClass("badge-error");
     expect(screen.getByText("SOAT vence en 19 d")).toHaveClass("badge-warning");
     expect(screen.getByText("SOAT vence en 19 d")).not.toHaveClass("badge-soft");
   });
 
-  it("un kilometraje inusual lleva «Revisar» con su porqué; uno normal, no", () => {
+  it("«Revisar» sale del motivo del servidor, con su porqué; sin motivo, no (2026-11-24)", () => {
     render(
       <TablaVehiculos
         {...propsTabla}
-        kmMaximo={999_999}
         conductores={[]}
         vehiculos={[
-          vehiculo({ id: 1, placa: "AAA-001", kilometraje: 10000 }),
-          vehiculo({ id: 2, placa: "AAA-002", kilometraje: 545555 }),
+          vehiculo({ id: 1, placa: "AAA-001", kilometraje: 900_000, revisionKm: null }),
+          vehiculo({
+            id: 2,
+            placa: "AAA-002",
+            kilometraje: 545555,
+            revisionKm: { motivo: "UMBRAL_MANTENIMIENTO", umbral: 250_000 },
+          }),
+          vehiculo({
+            id: 3,
+            placa: "AAA-003",
+            kilometraje: 1_000_000,
+            revisionKm: { motivo: "SALTO_INUSUAL", salto: 900_000 },
+          }),
         ]}
       />,
     );
     expect(within(filaCon("AAA-001")).queryByText("Revisar")).toBeNull();
-    const marca = within(filaCon("AAA-002")).getByText("Revisar");
-    expect(marca).toHaveAttribute("title", "Kilometraje inusual: confirme el dato.");
-    expect(marca).toHaveClass("badge-warning");
+    const umbral = within(filaCon("AAA-002")).getByText("Revisar");
+    expect(umbral).toHaveClass("badge-warning");
+    expect(umbral).toHaveTextContent("Supera el umbral de mantenimiento (250.000 km)");
+    expect(within(filaCon("AAA-003")).getByText("Revisar")).toHaveTextContent(
+      "Salto inusual: subió 900.000 km en la última edición, verifique el dato",
+    );
+  });
+
+  it("subir el kilometraje más que el salto pide confirmación y la envía (D3)", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.resumen).mockResolvedValue({ ...RESUMEN, kmSaltoConfirmar: 100_000 });
+    vi.mocked(FlotaService.actualizarVehiculo).mockResolvedValue(FLOTA[0]);
+    montar();
+    await screen.findByText("PBA-1235");
+    await waitFor(() => expect(FlotaService.resumen).toHaveBeenCalled());
+
+    await usuario.click(within(filaCon("PBA-1235")).getByRole("button", { name: "Editar PBA-1235" }));
+    const cajon = screen.getByRole("dialog", { name: "Editar vehículo" });
+    const km = within(cajon).getByLabelText("Kilometraje");
+    await usuario.clear(km);
+    await usuario.type(km, "985000");
+    expect(within(cajon).getByText(/Al guardar se le pedirá confirmar el dato/)).toBeInTheDocument();
+    await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
+
+    const modal = await screen.findByRole("alertdialog", { name: "¿Confirma el kilometraje?" });
+    expect(FlotaService.actualizarVehiculo).not.toHaveBeenCalled();
+    await usuario.click(within(modal).getByRole("button", { name: "Guardar igual" }));
+    await waitFor(() =>
+      expect(FlotaService.actualizarVehiculo).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ kilometraje: 985_000, confirmarSaltoKm: true }),
+      ),
+    );
+  });
+
+  it("una subida dentro del salto se guarda sin preguntar", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.actualizarVehiculo).mockResolvedValue(FLOTA[0]);
+    montar();
+    await screen.findByText("PBA-1235");
+
+    await usuario.click(within(filaCon("PBA-1235")).getByRole("button", { name: "Editar PBA-1235" }));
+    const cajon = screen.getByRole("dialog", { name: "Editar vehículo" });
+    const km = within(cajon).getByLabelText("Kilometraje");
+    await usuario.clear(km);
+    await usuario.type(km, "90000");
+    await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(FlotaService.actualizarVehiculo).toHaveBeenCalledWith(
+        1,
+        expect.not.objectContaining({ confirmarSaltoKm: true }),
+      ),
+    );
+    expect(screen.queryByRole("alertdialog", { name: "¿Confirma el kilometraje?" })).toBeNull();
   });
 });
 
@@ -1186,13 +1529,22 @@ describe("ausencias de los conductores", () => {
     expect(FlotaService.ausenciasDeLaFlota).toHaveBeenCalledTimes(1);
   });
 
-  it("sin el permiso `flota:ausencias` no se ofrece la acción ni se pregunta nada", async () => {
+  it("sin el permiso `flota:ausencias` no se consultan las ausencias; «Turnos» sigue (2026-11-26)", async () => {
     const sinPermiso = permisosDeRoles(["ADMINISTRADOR_DAF"]).filter((p) => p !== "flota:ausencias");
     montar("/?tab=conductores", usuario(sinPermiso));
     await screen.findByText("ESCALERAS KEVIN ANDRES");
 
-    expect(screen.queryByRole("button", { name: /^Ausencias de/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turnos de ESCALERAS KEVIN ANDRES" })).toBeInTheDocument();
     expect(FlotaService.ausenciasDeLaFlota).not.toHaveBeenCalled();
+  });
+
+  it("«Turnos» abre Turnos de conductores filtrado por ese conductor (D2)", async () => {
+    const persona = userEvent.setup();
+    montar("/?tab=conductores");
+    await persona.click(await screen.findByRole("button", { name: "Turnos de ESCALERAS KEVIN ANDRES" }));
+
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("?conductor=10"));
+    expect(screen.queryByRole("dialog", { name: "Ausencias" })).not.toBeInTheDocument();
   });
 
   it("registra con lo capturado, avisa los tramos que no retira y refresca el distintivo", async () => {
@@ -1210,8 +1562,9 @@ describe("ausencias de los conductores", () => {
         { operativoId: 5, identificador: "OCF-001-10-MAR-2099", fecha: "2099-03-10", horaInicio: "08:00", horaFin: "08:30" },
       ],
     });
-    montar("/?tab=conductores");
-    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+    const onCambio = vi.fn();
+    // 2026-11-26 (D2): el cajón se abre desde Turnos de conductores; se prueba solo.
+    render(<PanelAusenciasConductor conductor={conductor()} hoy="2026-11-26" onCambio={onCambio} onCerrar={vi.fn()} />);
 
     const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
     expect(within(cajon).getByText("1720476900")).toBeInTheDocument();
@@ -1233,8 +1586,8 @@ describe("ausencias de los conductores", () => {
     expect(
       await within(cajon).findByText(/Tiene un tramo asignado .*OCF-001-10-MAR-2099.*La ausencia no lo retira; reasígnelo en Planificar el día\./),
     ).toBeInTheDocument();
-    // Una al cargar la pestaña y otra tras registrar.
-    await waitFor(() => expect(FlotaService.ausenciasDeLaFlota).toHaveBeenCalledTimes(2));
+    // Tras registrar, la pantalla que lo abrió refresca lo suyo.
+    await waitFor(() => expect(onCambio).toHaveBeenCalled());
   });
 
   it("un 409 de ausencia solapada queda en el cajón, tal cual", async () => {
@@ -1244,8 +1597,7 @@ describe("ausencias de los conductores", () => {
       status: 409,
       originalError: { response: { data: { codigo: "AUSENCIA_SOLAPADA", mensaje: delServidor } } },
     });
-    montar("/?tab=conductores");
-    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+    render(<PanelAusenciasConductor conductor={conductor()} hoy="2026-11-26" onCambio={vi.fn()} onCerrar={vi.fn()} />);
     const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
 
     const [desde, hasta] = within(cajon).getAllByLabelText(/^(Desde|Hasta)/);
@@ -1262,8 +1614,7 @@ describe("ausencias de los conductores", () => {
       { id: 9, conductorId: 10, estado: "PERMISO", desde: "2099-01-01", hasta: "2099-01-05", motivo: null, registradoPor: 1, momento: "PROXIMA" },
     ]);
     vi.mocked(FlotaService.retirarAusenciaConductor).mockResolvedValue();
-    montar("/?tab=conductores");
-    await persona.click(await screen.findByRole("button", { name: "Ausencias de ESCALERAS KEVIN ANDRES" }));
+    render(<PanelAusenciasConductor conductor={conductor()} hoy="2026-11-26" onCambio={vi.fn()} onCerrar={vi.fn()} />);
     const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
 
     await persona.click(await within(cajon).findByRole("button", { name: "Quitar" }));
@@ -1313,7 +1664,7 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     expect(await screen.findByText("ESCALERAS KEVIN ANDRES")).toBeInTheDocument();
   });
 
-  it("cinco indicadores en su orden; «En taller hoy» abre la Lista con la ficha «Solo en taller ese día»", async () => {
+  it("seis indicadores en su orden; «En taller hoy» abre la Lista con el chip «Solo en taller ese día»", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.resumen).mockResolvedValue({
       ...RESUMEN,
@@ -1324,27 +1675,28 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     await screen.findByText("ESCALERAS KEVIN ANDRES");
 
     const tarjetas = within(screen.getByRole("group", { name: "Indicadores de la flota" })).getAllByRole("button");
-    expect(tarjetas.map((una) => una.getAttribute("aria-label")?.split(":")[0])).toEqual([
+    expect(tarjetas.map((una) => una.getAttribute("aria-label")?.replace(/^[^.]+\. /, "").split(":")[0])).toEqual([
       "Conductores activos",
       "Vehículos activos",
       "En taller hoy",
       "Documentos por vencer",
+      "Sin fechas de documentos",
       "Sin conductor habitual",
     ]);
-    const enTaller = screen.getByRole("button", { name: /^En taller hoy: 1..*Requiere atención$/ });
+    const enTaller = screen.getByRole("button", { name: /^Ver en taller\. En taller hoy: 1..*Requiere atención$/ });
 
     await usuario.click(enTaller);
     expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=en-taller");
-    expect(screen.getByRole("button", { name: "Quitar el filtro «Solo en taller ese día»" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Quitar el filtro «En taller hoy»/ })).toBeInTheDocument();
     expect(await screen.findByText("PMA-7056")).toBeInTheDocument();
     expect(screen.queryByText("PBA-1235")).toBeNull();
   });
 
-  it("«Estado el día» pide la disponibilidad de esa fecha", async () => {
+  it("«Disponibilidad del» pide la disponibilidad de esa fecha", async () => {
     montar();
     await screen.findByText("PBA-1235");
 
-    fireEvent.change(screen.getByLabelText("Estado el día"), { target: { value: "2026-10-23" } });
+    fireEvent.change(screen.getByLabelText("Disponibilidad del"), { target: { value: "2026-10-23" } });
     await waitFor(() => expect(FlotaService.disponibilidad).toHaveBeenCalledWith("2026-10-23"));
   });
 
@@ -1399,12 +1751,12 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     expect(screen.getByTestId("url")).not.toHaveTextContent("vista=");
   });
 
-  it("«Programar mantenimiento» de la fila abre su cajón con la placa", async () => {
+  it("«Enviar a taller» de la fila abre el cajón de mantenimiento con la placa", async () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText("PBA-1235");
 
-    await usuario.click(screen.getByRole("button", { name: "Programar mantenimiento PBA-1235" }));
+    await usuario.click(screen.getByRole("button", { name: "Enviar a taller PBA-1235" }));
     const cajon = await screen.findByRole("dialog", { name: "Programar mantenimiento" });
     expect(cajon).toHaveTextContent("PBA-1235 · Camioneta");
   });
@@ -1414,7 +1766,7 @@ describe("plantilla visual (2026-10-24)", () => {
   /** La cabecera azul de `PanelTabla` que contiene a un elemento. */
   const cabeceraDe = (elemento: HTMLElement) => elemento.closest(".app-section-header");
 
-  it("las pestañas van en la cabecera azul, sin números, y «+ Nuevo …» a su derecha", async () => {
+  it("las pestañas van en la cabecera azul, con su número (2026-11-24), y «+ Nuevo …» a su derecha", async () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText("PBA-1235");
@@ -1422,14 +1774,17 @@ describe("plantilla visual (2026-10-24)", () => {
     const pestanas = screen.getByRole("tablist", { name: "Maestro" });
     const cabecera = cabeceraDe(pestanas);
     expect(cabecera).not.toBeNull();
-    for (const pestana of within(pestanas).getAllByRole("tab")) {
-      expect(pestana.textContent).not.toMatch(/\d/);
-    }
+    expect(within(pestanas).getAllByRole("tab").map((una) => una.textContent)).toEqual([
+      "Conductores2",
+      "Vehículos2",
+      "Garajes autorizados1",
+    ]);
+    expect(within(pestanas).getByLabelText("1 vigentes")).toBeInTheDocument();
     expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo vehículo" })).toBeInTheDocument();
 
-    await usuario.click(screen.getByRole("tab", { name: "Conductores" }));
+    await usuario.click(screen.getByRole("tab", { name: /^Conductores/ }));
     expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo conductor" })).toBeInTheDocument();
-    await usuario.click(screen.getByRole("tab", { name: "Garajes autorizados" }));
+    await usuario.click(screen.getByRole("tab", { name: /^Garajes autorizados/ }));
     expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo garaje" })).toBeInTheDocument();
   });
 
@@ -1442,5 +1797,137 @@ describe("plantilla visual (2026-10-24)", () => {
       "Un vehículo sin conductor habitual no se propone automáticamente al planificar el día.",
     );
     expect(nota.closest("[data-nota-panel]")).not.toBeNull();
+  });
+});
+
+describe("acciones con texto y «Eliminar» (2026-11-25, plan PLAN-flota-acciones-eliminar.md)", () => {
+  const MOTIVO = "Tiene historial de asignaciones: use «Dar de baja»";
+
+  it("las tres tablas: botones con texto en el orden pedido y sus colores de Flota", async () => {
+    montar("/?tab=vehiculos");
+    await screen.findByText("PBA-1235");
+    const fila = within(filaCon("PBA-1235"));
+    expect(fila.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Editar",
+      "Taller",
+      "Dar de baja",
+      "Eliminar",
+    ]);
+    expect(fila.getByRole("button", { name: "Editar PBA-1235" }).className).toMatch(/--color-primary/);
+    expect(fila.getByRole("button", { name: "Dar de baja PBA-1235" }).className).toMatch(/--color-aviso-texto/);
+    expect(fila.getByRole("button", { name: "Eliminar PBA-1235" }).className).toMatch(/--color-error-texto/);
+  });
+
+  it("Conductores dice «Turnos» y Garajes no tiene acción propia", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+    expect(
+      within(filaCon("ESCALERAS KEVIN ANDRES"))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Editar", "Turnos", "Dar de baja", "Eliminar"]);
+
+    await usuario.click(screen.getByRole("tab", { name: /Garajes/ }));
+    await screen.findByText("Garaje Eloy Alfaro");
+    expect(
+      within(filaCon("Garaje Eloy Alfaro"))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Editar", "Dar de baja", "Eliminar"]);
+  });
+
+  it("con historial, «Eliminar» se ve apagado con el motivo y no abre el modal", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([
+      vehiculo({ eliminable: false, motivoNoEliminable: "Tiene 3 traslados. Use «Dar de baja»." }),
+    ]);
+    montar("/?tab=vehiculos");
+    const boton = await screen.findByRole("button", { name: "Eliminar PBA-1235" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+
+    await usuario.hover(boton);
+    expect(await screen.findByText(MOTIVO)).toBeInTheDocument();
+    await usuario.click(boton);
+    expect(screen.queryByRole("dialog", { name: /Eliminar PBA-1235/ })).toBeNull();
+  });
+
+  it("sin historial: el botón rojo se habilita solo con la placa escrita; al eliminar, aviso y la tabla se relee", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValueOnce([
+      vehiculo({ eliminable: true }),
+      ...FLOTA.slice(1),
+    ]);
+    vi.mocked(FlotaService.eliminar).mockResolvedValue({ id: 1, nombre: "PBA-1235" });
+    montar("/?tab=vehiculos");
+    await usuario.click(await screen.findByRole("button", { name: "Eliminar PBA-1235" }));
+
+    const modal = screen.getByRole("dialog", { name: "Eliminar PBA-1235" });
+    expect(within(modal).getByText("ELIMINAR VEHÍCULO")).toBeInTheDocument();
+    const confirmar = within(modal).getByRole("button", { name: "Eliminar" });
+    const campo = within(modal).getByLabelText(/Escriba PBA-1235 para confirmar/);
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
+
+    await usuario.type(campo, "PBA-123");
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
+    await usuario.type(campo, "5");
+    expect(confirmar).not.toHaveAttribute("aria-disabled", "true");
+
+    // Tras borrar, el servidor ya no la trae: la fila y el contador de la pestaña se actualizan.
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(FLOTA.slice(1));
+    const resumenesAntes = vi.mocked(FlotaService.resumen).mock.calls.length;
+    await usuario.click(confirmar);
+
+    expect(FlotaService.eliminar).toHaveBeenCalledWith("vehiculo", vehiculo().id);
+    await waitFor(() => expect(screen.queryByText("PBA-1235")).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Eliminar PBA-1235" })).toBeNull();
+    // Se relee el resumen: los contadores de las tarjetas.
+    expect(vi.mocked(FlotaService.resumen).mock.calls.length).toBeGreaterThan(resumenesAntes);
+  });
+
+  it("la confirmación no distingue mayúsculas y normaliza la placa (D5)", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([vehiculo({ eliminable: true })]);
+    montar("/?tab=vehiculos");
+    await usuario.click(await screen.findByRole("button", { name: "Eliminar PBA-1235" }));
+    const modal = screen.getByRole("dialog", { name: "Eliminar PBA-1235" });
+    await usuario.type(within(modal).getByRole("textbox"), "pba1235");
+    expect(within(modal).getByRole("button", { name: "Eliminar" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("un 409 del servidor (se asignó mientras tanto) queda en el mismo modal, tal cual", async () => {
+    const usuario = userEvent.setup();
+    const delServidor = "Tiene 1 traslado. Use «Dar de baja».";
+    vi.mocked(FlotaService.listarConductores).mockResolvedValue([conductor({ eliminable: true })]);
+    vi.mocked(FlotaService.eliminar).mockRejectedValue({
+      status: 409,
+      originalError: {
+        response: { data: { codigo: "FLOTA_CON_HISTORIAL", mensaje: delServidor } },
+      },
+    });
+    montar("/?tab=conductores");
+    await usuario.click(
+      await screen.findByRole("button", { name: "Eliminar ESCALERAS KEVIN ANDRES" }),
+    );
+    const modal = screen.getByRole("dialog", { name: "Eliminar ESCALERAS KEVIN ANDRES" });
+    await usuario.type(within(modal).getByRole("textbox"), "escaleras kevin andres");
+    await usuario.click(within(modal).getByRole("button", { name: "Eliminar" }));
+
+    expect(await within(modal).findByText(delServidor)).toBeInTheDocument();
+    expect(screen.getByText("ESCALERAS KEVIN ANDRES", { selector: "td *, td" })).toBeInTheDocument();
+  });
+
+  it("la dirección del garaje se muestra sin «, Quito», como en Traslados", () => {
+    render(
+      <TablaGarajes
+        {...propsTabla}
+        hoy="2026-11-25"
+        garajes={[garaje({ direccion: "Alpallana y Francisco Flor, Quito" })]}
+      />,
+    );
+    expect(screen.getByText("Alpallana y Francisco Flor")).toBeInTheDocument();
   });
 });

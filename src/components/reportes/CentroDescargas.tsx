@@ -217,7 +217,7 @@ const CentroDescargas: FC<Props> = ({ filtro, onFiltro }) => {
                     data-estado={e.estado}
                     className={`transition-colors hover:bg-base-200/60 ${e.estado === "CADUCADO" ? "text-app-muted" : ""}`}
                   >
-                    <td className="text-[13px]">
+                    <td className="text-13">
                       <strong className="break-words">{nombre}</strong>
                       <div className="text-xs text-app-muted">
                         {e.columnas.length} {e.columnas.length === 1 ? "columna" : "columnas"}
@@ -245,16 +245,16 @@ const CentroDescargas: FC<Props> = ({ filtro, onFiltro }) => {
                         <div className="mt-1 text-xs text-error">{e.motivoFallo}</div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-[13px]">
+                    <td className="whitespace-nowrap text-13">
                       {periodoCorto(e.periodo.desde, e.periodo.hasta)}
                     </td>
-                    <td className="whitespace-nowrap text-right text-[13px] tabular-nums">
+                    <td className="whitespace-nowrap text-right text-13 tabular-nums">
                       {tamanoLegible(e.tamanoBytes)}
                     </td>
-                    <td className="whitespace-nowrap text-[13px]">
+                    <td className="whitespace-nowrap text-13">
                       {momentoCorto(e.solicitadoEn)}
                       <div
-                        className={`text-[11px] ${e.estado === "CADUCADO" ? "text-error" : "text-app-muted"}`}
+                        className={`text-11 ${e.estado === "CADUCADO" ? "text-error" : "text-app-muted"}`}
                         data-caduca
                       >
                         {textoCaducidad(e)}

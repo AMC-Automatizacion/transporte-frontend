@@ -43,7 +43,7 @@ import {
   textoNoCompartible,
 } from "../../utils/compartirUnidad.util.ts";
 import { envolventeDeHorarios } from "../../utils/horario.util.ts";
-import { pideVehiculo } from "../../utils/tipoTransporte.util.ts";
+import { esExclusivoPorTipo, pideVehiculo } from "../../utils/tipoTransporte.util.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 
 type SugerenciaCompartirUnidadProps = {
@@ -83,7 +83,8 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
   const filtro = useMemo<FiltroCoincidencias | null>(() => {
     if (!fecha || punto === null || zonalId === null || !ventanaInicio || !ventanaFin) return null;
     // Propios medios y vehículo de otra institución (2026-10-23): no hay unidad de la DAF que compartir.
-    if (!pideVehiculo(tipo)) return null;
+    // Solo movilización (2026-11-18): la unidad es exclusiva y no se comparte.
+    if (!pideVehiculo(tipo) || esExclusivoPorTipo(tipo)) return null;
     return {
       fecha,
       puntoEncuentroId: punto,

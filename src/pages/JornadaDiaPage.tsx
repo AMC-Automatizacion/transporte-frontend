@@ -12,7 +12,11 @@
  *
  * P-04 es de la Dirección: los nueve formularios, exportable a PDF y con el cierre de la
  * jornada. Esto es de **DMIT Instrucción**: los nueve en pantalla, el personal editable
- * solo donde su rol participa, y **ni exportación ni cierre**.
+ * solo donde su rol participa, y **ni PDF ni cierre**.
+ *
+ * EXCEL SÍ, DESDE EL 2026-11-12 (decisión del usuario): «Exportar Excel» descarga el libro de la
+ * Matriz —Resumen, Jornada y Datos— con SOLO los formularios del rol y el filtro activo. Lo arma
+ * el servidor; aquí solo se pide y se descarga.
  *
  * El PDF no está por decisión, no por olvido: es el artefacto que circulaba por WhatsApp
  * y que RN-44 retiró de los canales informales. Que el DMIT vea la jornada en pantalla se
@@ -46,6 +50,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import AvisoVentana from "../components/common/AvisoVentana.tsx";
@@ -57,10 +62,19 @@ import FiltroJornada, {
 } from "../components/jornada/FiltroJornada.tsx";
 import PanelPersonalJornada from "../components/jornada/PanelPersonalJornada.tsx";
 import TablaJornada from "../components/jornada/TablaJornada.tsx";
-import { colorEstado, ROLES_DE_CARGA, rolUser } from "../config/env.ts";
+import EditarOperativoDrawer from "../components/cuadro/EditarOperativoDrawer.tsx";
+import type { Operativo } from "../interfaces/Operativo.ts";
+import { ATRIBUTO_FILA } from "../hooks/useDestelloDeFila.ts";
+import StatusBadge from "../components/common/StatusBadge.tsx";
+import {
+  ROLES_DE_CARGA,
+  rolUser,
+  type RolDepartamental,
+} from "../config/env.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { usePermiso } from "../hooks/usePermiso.ts";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   FilaJornada,
@@ -69,9 +83,53 @@ import type {
 } from "../interfaces/Jornada.ts";
 import { JornadaService } from "../services/jornada.service.ts";
 import { NOMBRE_AREA } from "../utils/personal.util.ts";
+import { descargarArchivo } from "../utils/banner.util.ts";
 import { presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { esperaDeLaJornada, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { mensaje, toast } from "../utils/mensaje.ts";
+import {
+  avisoObservacionesAbiertas,
+  avisoTrasAprobarParte,
+  chipModoAprobador,
+  chipPersonasDelDepartamento,
+  distintivoDe,
+  esReabierta,
+  listaDeNombres,
+  modoDelPanel,
+  MOTIVO_EDICION_BLOQUEADA,
+  sinAporteDelDepartamento,
+  subtituloAprobador,
+} from "../utils/aprobacion.util.ts";
+import { AprobacionService } from "../services/aprobacion.service.ts";
+import type { AccionAprobacion, ObservacionRevision } from "../interfaces/Aprobacion.ts";
+import Insignia from "../components/common/Insignia.tsx";
+import BarraAprobacion from "../components/jornada/BarraAprobacion.tsx";
+import HistorialAprobacion from "../components/jornada/HistorialAprobacion.tsx";
+import ModalFlujoAprobacion, {
+  type OtraJornada,
+} from "../components/jornada/ModalFlujoAprobacion.tsx";
+import ModalObservacion from "../components/jornada/ModalObservacion.tsx";
+import SelectorDepartamentoJornada from "../components/jornada/SelectorDepartamentoJornada.tsx";
+import TarjetasJornadasDelDia from "../components/jornada/TarjetasJornadasDelDia.tsx";
+import BotonEnlace from "../components/common/BotonEnlace.tsx";
+import {
+  EdicionJornada,
+  PorPersonaJornada,
+  RevisionJornada,
+  type Edicion,
+  type FilaObservable,
+  type Revision,
+  type VistaPorPersona,
+} from "../components/jornada/revisionJornada.ts";
 import { fechaEnPalabras } from "../utils/texto.util.ts";
+
+/** Cuánto dura el resaltado de la fila recién editada: el de la animación de `app-fila-editada`. */
+const MS_FILA_EDITADA = 2000;
+
+/** Por qué no se edita un operativo de otro departamento (decisión del 2026-11-16). */
+const MOTIVO_NO_ES_DUENO = "Solo el departamento dueño del formulario edita el operativo";
+/** Por qué no se edita con la ventana de carga cerrada (decisión del 2026-11-16). */
+const MOTIVO_VENTANA_CERRADA = "La ventana de carga está cerrada";
 
 /** Los roles bajo los que opera esta pantalla. Hoy es uno. */
 const ROLES_DE_LA_PANTALLA = [rolUser.rolDmitInstructor] as const;
@@ -90,6 +148,96 @@ const JornadaDiaPage = () => {
   const [cargando, setCargando] = useState(true);
   const [sinJornada, setSinJornada] = useState(false);
   const [formulario, setFormulario] = useState(TODOS_LOS_FORMULARIOS);
+  const [exportando, setExportando] = useState(false);
+  // APROBACIÓN DE LA JORNADA (2026-11-12): el modal abierto (con su fila, al observar), el
+  // historial y la acción en curso.
+  const [modalAprobacion, setModalAprobacion] = useState<{
+    /**
+     * Desde el 2026-11-19 (entrega unificada) Enviar/Reenviar, Aprobar, Devolver y Reabrir abren
+     * `ModalFlujoAprobacion`; «observar», `ModalObservacion`.
+     */
+    modo: "enviar" | "aprobar" | "devolver" | "reabrir" | "observar";
+    fila?: FilaJornada;
+  } | null>(null);
+  const [historialAbierto, setHistorialAbierto] = useState(false);
+
+  /*
+    LA DIRECCIÓN MANDA (2026-11-13). Un aviso de la campana trae
+    `?fecha=AAAA-MM-DD&departamento=…&historial=1`: la jornada de esa fecha y ese departamento,
+    con el Historial abierto. Se aplica al cambiar la consulta —también si ya se está en la
+    pantalla— durante el render (el patrón de «ajustar el estado cuando cambia una entrada»), sin
+    un efecto que escriba estado.
+  */
+  /** El departamento elegido en «Jornada de» (2026-11-13). Vacío: el que decida el servidor. */
+  const [departamento, setDepartamento] = useState<RolDepartamental | "">("");
+  const [consulta, setConsulta] = useSearchParams();
+  // `editar` no cuenta (2026-11-16): abrir o cerrar el cajón no debe reabrir el Historial ni
+  // devolver la fecha a la del enlace.
+  const textoConsulta = useMemo(() => {
+    const sinEditar = new URLSearchParams(consulta);
+    sinEditar.delete("editar");
+    return sinEditar.toString();
+  }, [consulta]);
+  const [consultaAplicada, setConsultaAplicada] = useState<string | null>(null);
+  if (textoConsulta !== consultaAplicada) {
+    setConsultaAplicada(textoConsulta);
+    const fechaPedida = consulta.get("fecha");
+    if (fechaPedida && /^\d{4}-\d{2}-\d{2}$/.test(fechaPedida)) setFecha(fechaPedida);
+    // `?dpto=` lo escriben las pestañas (2026-11-18); `?departamento=`, los avisos de la campana.
+    const departamentoPedido = consulta.get("dpto") ?? consulta.get("departamento");
+    if (departamentoPedido) setDepartamento(departamentoPedido as RolDepartamental);
+    if (consulta.get("historial") === "1") setHistorialAbierto(true);
+  }
+  const [procesandoAprobacion, setProcesandoAprobacion] = useState(false);
+
+  /*
+    EDITAR SIN SALIR DE LA JORNADA (2026-11-16). El ✎ navegaba a Mis operativos con `?editar=<id>`;
+    ahora el cajón se abre aquí y la URL lleva `?editar=<id>` mientras está abierto, para que el
+    enlace se pueda compartir y recargar. Se escribe con `replace`: abrir y cerrar el cajón no deja
+    entradas en el historial del navegador.
+  */
+  const textoEditar = consulta.get("editar");
+  const editarId = textoEditar && /^\d+$/.test(textoEditar) ? Number(textoEditar) : null;
+  const abrirEdicion = useCallback(
+    (id: number) =>
+      setConsulta(
+        (actual) => {
+          const siguiente = new URLSearchParams(actual);
+          siguiente.set("editar", String(id));
+          return siguiente;
+        },
+        { replace: true },
+      ),
+    [setConsulta],
+  );
+  const cerrarEdicion = useCallback(
+    () =>
+      setConsulta(
+        (actual) => {
+          const siguiente = new URLSearchParams(actual);
+          siguiente.delete("editar");
+          return siguiente;
+        },
+        { replace: true },
+      ),
+    [setConsulta],
+  );
+  /** Las filas recién guardadas: `app-fila-editada` 2 s. `vez` repite el resaltado. */
+  const [editados, setEditados] = useState<{ ids: number[]; vez: number } | null>(null);
+  useEffect(() => {
+    if (editados === null) return undefined;
+    const fila = document.querySelector<HTMLElement>(`[${ATRIBUTO_FILA}="${editados.ids[0]}"]`);
+    fila?.scrollIntoView?.({
+      block: "center",
+      behavior:
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+    });
+    const apagar = window.setTimeout(() => setEditados(null), MS_FILA_EDITADA);
+    return () => window.clearTimeout(apagar);
+  }, [editados]);
   const [aviso, setAviso] = useState<AvisoTexto | null>(
     null,
   );
@@ -100,17 +248,29 @@ const JornadaDiaPage = () => {
     seccion: SeccionJornada;
   } | null>(null);
 
-  const ventana = useVentanaCarga(ROLES_DE_LA_PANTALLA);
+  /*
+    EL DEPARTAMENTO ACTIVO (2026-11-18) es el que el servidor usó para componer la jornada: con
+    varios roles, el perfil, los formularios, los conteos, la ventana y la barra lo siguen.
+  */
+  const departamentoActivo: RolDepartamental | null =
+    jornada?.departamento ?? jornada?.aprobacion?.departamento ?? null;
+  const rolesDeLaVentana = useMemo<readonly RolDepartamental[]>(
+    () => (departamentoActivo ? [departamentoActivo] : ROLES_DE_LA_PANTALLA),
+    [departamentoActivo],
+  );
+  const ventana = useVentanaCarga(rolesDeLaVentana);
   const { user } = useUser();
   const { rolDePantalla } = useRolesDeSesion();
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (): Promise<Jornada | null> => {
     setCargando(true);
     setSinJornada(false);
 
     try {
-      setJornada(await JornadaService.consultarJornada(fecha));
+      const leida = await JornadaService.consultarJornada(fecha, departamento);
+      setJornada(leida);
       setAviso(null);
+      return leida;
     } catch (fallo: unknown) {
       const error = presentarError(fallo);
       setJornada(null);
@@ -122,10 +282,11 @@ const JornadaDiaPage = () => {
         // Que la jornada no cargue es un ERROR (no una advertencia): no hay nada que corregir aquí.
         setAviso({ texto: error.mensaje, variante: "error" });
       }
+      return null;
     } finally {
       setCargando(false);
     }
-  }, [fecha]);
+  }, [fecha, departamento]);
 
   useEffect(() => {
     void cargar();
@@ -139,6 +300,239 @@ const JornadaDiaPage = () => {
   }, [jornada, formulario]);
 
   const cabecera = jornada?.cabecera;
+
+  /*
+    APROBACIÓN DE LA JORNADA (2026-11-12). La barra existe solo si el departamento de quien mira
+    tiene Aprobador (`jornada.aprobacion`). Quién actúa y qué admite el estado lo decide el
+    servidor; aquí solo se ofrece lo que no daría 403 ni 409.
+  */
+  const aprobacion = jornada?.aprobacion ?? null;
+  // Aprueba la jornada del departamento que se mira (2026-11-13: el departamento sale del rol).
+  const esAprobador = Boolean(
+    aprobacion &&
+      user?.apruebaDepartamentos?.includes(aprobacion.departamento),
+  );
+  const departamentos = useMemo(() => jornada?.departamentos ?? [], [jornada]);
+  /** Los tres departamentos que llenan, con su estado (2026-11-19): tarjetas y «NO SE ENVÍA». */
+  const jornadasDelDia = useMemo(() => jornada?.jornadasDelDia ?? [], [jornada]);
+  /** Con dos o más departamentos hay pestañas, y todo se rotula con el elegido. */
+  const multirol = departamentos.length > 1;
+  /** «Asignar Aprobador» lleva a Cuentas del cuadro: el mismo permiso que esa pantalla (regla 4). */
+  const puedeAsignarAprobador = usePermiso("usuarios:administrar");
+
+  /*
+    LO QUE FALTA, SEPARADO (2026-11-18). Un formulario PROPIO sin operativos es información que el
+    departamento no cargó; un APORTE vacío solo dice que no aportó personal, y no se reclama. Los
+    formularios que se leen (la Dirección) siguen con el aviso de siempre (RN-53).
+  */
+  // APROBACIÓN POR PERSONA (2026-11-19): un formulario COMPARTIDO sin personas del departamento es
+  // un aporte sin personal, también para quien lo registra; la misma regla que la tabla.
+  const propiosVacios = useMemo(
+    () =>
+      (jornada?.secciones ?? []).filter(
+        (s) => s.acceso === "ESCRITURA" && s.totalOperativos === 0 && !s.compartido,
+      ),
+    [jornada],
+  );
+  const aportesVacios = useMemo(
+    () => (jornada?.secciones ?? []).filter(sinAporteDelDepartamento),
+    [jornada],
+  );
+  const leidosSinCarga = useMemo(
+    () => (jornada?.secciones ?? []).filter((s) => s.acceso === "LECTURA" && s.evidencia),
+    [jornada],
+  );
+  const nombreActivo =
+    departamentos.find((d) => d.departamento === departamentoActivo)?.nombre ??
+    aprobacion?.departamentoNombre ??
+    null;
+
+  /** Elegir una pestaña: queda en la URL (`?dpto=`) para recargar y compartir el enlace. */
+  const elegirDepartamento = useCallback(
+    (elegido: RolDepartamental) => {
+      setFormulario(TODOS_LOS_FORMULARIOS);
+      setConsulta(
+        (actual) => {
+          const siguiente = new URLSearchParams(actual);
+          siguiente.delete("departamento");
+          siguiente.delete("historial");
+          siguiente.set("fecha", fecha);
+          siguiente.set("dpto", elegido);
+          return siguiente;
+        },
+        { replace: true },
+      );
+    },
+    [fecha, setConsulta],
+  );
+  // La mira COMO Aprobador: la aprueba y no la llena (2026-11-13). Cambian los textos.
+  const vistaAprobador = Boolean(
+    esAprobador && aprobacion && !user?.rolCodes.includes(aprobacion.departamento),
+  );
+  const filasDeLaJornada = useMemo(
+    () => (jornada?.secciones ?? []).flatMap((seccion) => seccion.filas),
+    [jornada],
+  );
+  /** Quién mira, para las etiquetas por persona de los operativos compartidos (2026-11-19). */
+  const vistaPorPersona = useMemo<VistaPorPersona>(
+    () => ({ departamento: departamentoActivo, esAprobador }),
+    [departamentoActivo, esAprobador],
+  );
+
+  /** Las observaciones del bloque: la patrulla y el registro por zonas juntan las de sus códigos. */
+  const observacionesDe = useCallback(
+    (fila: FilaObservable): ObservacionRevision[] => {
+      if (!aprobacion) return [];
+      const ids =
+        fila.esLote && fila.grupoRegistro
+          ? filasDeLaJornada
+              .filter((otra) => otra.grupoRegistro === fila.grupoRegistro)
+              .map((otra) => otra.id)
+          : [fila.id];
+      return aprobacion.observaciones.filter(
+        (o) => o.operativoId !== null && ids.includes(o.operativoId),
+      );
+    },
+    [aprobacion, filasDeLaJornada],
+  );
+
+  /** Una acción de la barra: la pide, avisa y relee (lo editable cambia con el estado). */
+  const ejecutarAprobacion = useCallback(
+    async (accion: AccionAprobacion, comentario: string) => {
+      if (!aprobacion) return;
+      setProcesandoAprobacion(true);
+      /*
+        APROBACIÓN POR PERSONA (2026-11-19): aprobar o devolver envía la lista que el Aprobador vio en
+        el modal. Si alguien la cambió mientras tanto, el servidor responde 409 `PARTE_CAMBIO`: se
+        relee la jornada y el modal muestra el mensaje tal cual.
+      */
+      const parte = aprobacion.parte;
+      const porPersona = Boolean(parte) && (accion === "aprobar" || accion === "devolver");
+      try {
+        if (porPersona && parte) {
+          await AprobacionService.ejecutar(
+            fecha,
+            aprobacion.departamento,
+            accion,
+            comentario || null,
+            parte.asignaciones.map((a) => a.asignacionId),
+          );
+        } else {
+          await AprobacionService.ejecutar(
+            fecha,
+            aprobacion.departamento,
+            accion,
+            comentario || null,
+          );
+        }
+        const textoDeSiempre = {
+          enviar: `Jornada de ${aprobacion.departamentoNombre} enviada a ${listaDeNombres(aprobacion.aprobadores)}`,
+          retirar: "Envío retirado. Puede editar de nuevo.",
+          aprobar: "Jornada aprobada",
+          devolver: porPersona
+            ? `↩ Parte de ${aprobacion.departamentoNombre} devuelta`
+            : `Jornada devuelta a ${aprobacion.departamentoNombre}`,
+          reabrir: `Jornada reabierta: ${aprobacion.departamentoNombre} ya puede agregar operativos`,
+        }[accion];
+        if (porPersona && accion === "aprobar" && parte && parte.compartidos.length > 0) {
+          // El aviso depende de cómo quedaron los compartidos: se dice con la jornada ya releída.
+          const releida = await cargar();
+          const ids = new Set(parte.compartidos.map((c) => c.operativoId));
+          const filas = (releida?.secciones ?? [])
+            .flatMap((seccion) => seccion.filas)
+            .filter((fila) => ids.has(fila.id));
+          toast.exito(avisoTrasAprobarParte(filas) ?? textoDeSiempre);
+          return;
+        }
+        toast.exito(textoDeSiempre);
+        await cargar();
+      } catch (fallo: unknown) {
+        if (presentarError(fallo).codigo === "PARTE_CAMBIO") void cargar();
+        throw fallo;
+      } finally {
+        setProcesandoAprobacion(false);
+      }
+    },
+    [aprobacion, fecha, cargar],
+  );
+
+  const retirarEnvio = useCallback(async () => {
+    try {
+      await ejecutarAprobacion("retirar", "");
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudo retirar el envío" });
+    }
+  }, [ejecutarAprobacion]);
+
+  /** Reenviar con observaciones abiertas no se ofrece: se dice cuántas faltan (como el servidor). */
+  const abrirEnvio = useCallback(() => {
+    if (aprobacion?.estado === "DEVUELTO" && aprobacion.abiertas > 0) {
+      toast.advertencia(avisoObservacionesAbiertas(aprobacion.abiertas));
+      return;
+    }
+    setModalAprobacion({ modo: "enviar" });
+  }, [aprobacion]);
+
+  const revision = useMemo<Revision | null>(
+    () =>
+      aprobacion
+        ? {
+            estado: aprobacion.estado,
+            esAprobador,
+            observacionesDe,
+            editados: aprobacion.editados
+              ? new Set(aprobacion.editados.map((editado) => editado.operativoId))
+              : undefined,
+            onObservar: (fila) => setModalAprobacion({ modo: "observar", fila }),
+            onResolver: (observacion) => {
+              AprobacionService.resolver(observacion.id)
+                .then(() => cargar())
+                .catch((fallo: unknown) =>
+                  mensaje.errorDe(fallo, { titulo: "No se pudo marcar resuelta" }),
+                );
+            },
+          }
+        : null,
+    [aprobacion, esAprobador, observacionesDe, cargar],
+  );
+
+  /** Lo que confirma cada modal. Si el servidor rechaza, el modal pasa a error con su texto. */
+  const confirmarModal = async (texto: string): Promise<void> => {
+    if (!modalAprobacion || !aprobacion) return;
+    if (modalAprobacion.modo === "observar" && modalAprobacion.fila) {
+      await AprobacionService.observar(
+        fecha,
+        aprobacion.departamento,
+        modalAprobacion.fila.id,
+        texto,
+      );
+      toast.exito("Observación agregada");
+      await cargar();
+    } else if (modalAprobacion.modo !== "observar") {
+      await ejecutarAprobacion(modalAprobacion.modo, texto);
+    }
+    setModalAprobacion(null);
+  };
+
+  /** El Excel del rol, con el filtro de formulario activo. Lo nombra como el servidor. */
+  const exportar = useCallback(async () => {
+    setExportando(true);
+    try {
+      const libro = await JornadaService.exportarJornada(
+        fecha,
+        formulario,
+        departamento,
+      );
+      descargarArchivo(
+        libro,
+        `Jornada_del_Dia_${jornada?.cabecera.ordenTrabajo ?? fecha}.xlsx`,
+      );
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudo exportar la jornada" });
+    } finally {
+      setExportando(false);
+    }
+  }, [fecha, formulario, departamento, jornada]);
   const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
   const cerrado = cabecera?.estado === "CERRADO";
 
@@ -156,6 +550,65 @@ const JornadaDiaPage = () => {
       ? ventana.mensaje ||
         "La ventana de carga de su departamento está cerrada."
       : null;
+
+  /**
+   * ¿Por qué no se edita este operativo desde aquí? En este orden: no es del departamento, el cuadro
+   * cerrado, la ventana cerrada, la jornada en revisión o aprobada. `null`: se edita.
+   *
+   * «Dueño» es `acceso === "ESCRITURA"`: el formulario es de su departamento. El cajón comprueba
+   * además que el operativo lo haya registrado el suyo (`PROPIO`), y el servidor manda.
+   */
+  const motivoNoEdita = useCallback(
+    (seccion: Pick<SeccionJornada, "acceso">): string | null => {
+      if (seccion.acceso !== "ESCRITURA") return MOTIVO_NO_ES_DUENO;
+      if (cerrado) return "El cuadro del día ya fue cerrado: solo la Dirección puede modificarlo.";
+      if (!ventana.puedeEscribir) return MOTIVO_VENTANA_CERRADA;
+      // Lo bloquea la aprobación (en revisión o aprobada): «Edición bloqueada» (2026-11-19).
+      if (aprobacion && aprobacion.estado !== "BORRADOR" && aprobacion.estado !== "DEVUELTO") {
+        return MOTIVO_EDICION_BLOQUEADA;
+      }
+      return null;
+    },
+    [cerrado, ventana.puedeEscribir, aprobacion],
+  );
+
+  const edicion = useMemo<Edicion>(
+    () => ({
+      motivoDe: (_fila, seccion) => motivoNoEdita(seccion),
+      onEditar: (fila) => abrirEdicion(fila.id),
+    }),
+    [motivoNoEdita, abrirEdicion],
+  );
+
+  /** La fila y la sección del operativo del cajón, si están en la jornada cargada. */
+  const enEdicion = useMemo(() => {
+    if (editarId === null || !jornada) return null;
+    for (const seccion of jornada.secciones) {
+      const fila = seccion.filas.find((otra) => otra.id === editarId);
+      if (fila) return { fila, seccion };
+    }
+    return null;
+  }, [editarId, jornada]);
+  // Fuera de la jornada que se muestra (otra fecha, otro departamento) se ve, pero no se guarda.
+  const motivoEnEdicion = enEdicion
+    ? motivoNoEdita(enEdicion.seccion)
+    : "El operativo no pertenece a la jornada que se muestra";
+
+  /** Se guardó: cierra, relee esta jornada y resalta su fila (o las de su registro). */
+  const alGuardarEdicion = useCallback(
+    async (operativo: Operativo) => {
+      const delRegistro = operativo.esLote
+        ? filasDeLaJornada
+            .filter((fila) => fila.grupoRegistro === operativo.grupoRegistro)
+            .map((fila) => fila.id)
+        : [];
+      const ids = delRegistro.length > 0 ? delRegistro : [operativo.id];
+      cerrarEdicion();
+      await cargar();
+      setEditados((actual) => ({ ids, vez: (actual?.vez ?? 0) + 1 }));
+    },
+    [filasDeLaJornada, cerrarEdicion, cargar],
+  );
 
   const editables = useMemo(
     () =>
@@ -194,6 +647,41 @@ const JornadaDiaPage = () => {
     [jornada],
   );
 
+  /*
+    «FORMULARIOS PROPIOS SIN OPERATIVOS» SOLO ADVIERTE A QUIEN PUEDE ACTUAR (2026-11-19): quien llena
+    con la jornada editable, o el Aprobador con la jornada en revisión. A los demás se les informa en
+    neutro (ⓘ): no tienen nada que hacer al respecto.
+  */
+  const puedeActuarSobreVacios = vistaAprobador
+    ? aprobacion?.estado === "EN_REVISION"
+    : !cerrado &&
+      (!aprobacion || aprobacion.estado === "BORRADOR" || aprobacion.estado === "DEVUELTO");
+  /** Para la Dirección: los departamentos sin Aprobador del día (no bloquean, 2026-11-19). */
+  const sinAprobadorDelDia =
+    departamentoActivo === null ? jornadasDelDia.filter((j) => !j.conAprobador) : [];
+  /** Las otras jornadas del día, para «NO SE ENVÍA» del modal de envío. */
+  const otrasJornadas: OtraJornada[] =
+    jornadasDelDia.length > 0
+      ? jornadasDelDia
+          .filter((otra) => otra.departamento !== departamentoActivo)
+          .map((otra) => ({
+            departamento: otra.departamento,
+            nombre: otra.departamentoNombre,
+            conAprobador: otra.conAprobador,
+            estado: otra.estado,
+            situacion: otra.situacion,
+          }))
+      : departamentos
+          .filter((otra) => otra.departamento !== departamentoActivo && otra.papel === "LLENA")
+          .map((otra) => ({
+            departamento: otra.departamento,
+            nombre: otra.nombre,
+            conAprobador: otra.conAprobador ?? Boolean(otra.estado),
+            estado: otra.estado ?? null,
+            situacion: otra.situacion,
+          }));
+  const fechaCorta = fecha.split("-").reverse().join("/");
+
   return (
     <section className="app-page-shell">
       {/* El chip «Perfil» dice quién mira. En un sistema cuyo encargo nació del aislamiento
@@ -201,8 +689,12 @@ const JornadaDiaPage = () => {
       <EncabezadoPagina
         modulo="Cuadro de Colores"
         titulo="Jornada del Día"
-        subtitulo="La jornada completa. Puede asignar personal en los formularios en los que su departamento participa; el resto se muestra en lectura."
-        perfil={rolDePantalla(ROLES_DE_CARGA)}
+        subtitulo={
+          vistaAprobador && aprobacion
+            ? subtituloAprobador(aprobacion.estado)
+            : "La jornada completa. Puede asignar personal en los formularios en los que su departamento participa; el resto se muestra en lectura."
+        }
+        perfil={multirol && nombreActivo ? nombreActivo : rolDePantalla(ROLES_DE_CARGA)}
         chips={
           cabecera && (
             <>
@@ -215,13 +707,41 @@ const JornadaDiaPage = () => {
               <span className="badge badge-ghost badge-sm">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
               </span>
-              {/* El estado lleva color **y** palabra (regla 6). */}
-              <span className={`badge badge-sm ${colorEstado(estado ?? "")}`}>
-                {estado}
-              </span>
-              <span className="badge badge-ghost badge-sm">
-                {cabecera.totalOperativos} operativos
-              </span>
+              {/*
+                EL ESTADO ES EL DEL DEPARTAMENTO, NUNCA EL DE OTRO (2026-11-18). El estado general
+                del cuadro («Listo para aprobar») se leía como el del departamento elegido. Con un
+                departamento, su estado de aprobación (o nada si no tiene Aprobador); el cuadro solo
+                se nombra cerrado, porque entonces bloquea a todos. La Dirección pura sigue viendo
+                el estado del cuadro. Color **y** palabra (regla 6).
+              */}
+              {departamentoActivo === null || cabecera.estado === "CERRADO" ? (
+                <StatusBadge estado={estado ?? ""} />
+              ) : (
+                aprobacion &&
+                !vistaAprobador && (
+                  <span data-estado-departamento>
+                    <Insignia variante={distintivoDe(aprobacion.estado, aprobacion.situacion).variante}>
+                      {distintivoDe(aprobacion.estado, aprobacion.situacion).simbolo}{" "}
+                      {distintivoDe(aprobacion.estado, aprobacion.situacion).texto}
+                    </Insignia>
+                  </span>
+                )
+              )}
+              {/* El Aprobador cuenta a SU gente (2026-11-19): «1 operativo · 1 persona de su departamento». */}
+              {esAprobador &&
+              cabecera.personasDelDepartamento !== undefined &&
+              cabecera.personasDelDepartamento !== null ? (
+                <span className="badge badge-ghost badge-sm" data-chip-personas="">
+                  {chipPersonasDelDepartamento(
+                    cabecera.totalOperativos,
+                    cabecera.personasDelDepartamento,
+                  )}
+                </span>
+              ) : (
+                <span className="badge badge-ghost badge-sm">
+                  {cabecera.totalOperativos} operativos
+                </span>
+              )}
               <span
                 className={`badge badge-sm ${
                   cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
@@ -229,15 +749,46 @@ const JornadaDiaPage = () => {
               >
                 {cabecera.totalAlertas} alertas
               </span>
-              {/* Cuántos puede tocar, dicho con número y palabra. */}
-              <span className="badge badge-ghost badge-sm">
-                {editables} de {jornada?.secciones.length ?? 0} formularios
-                editables
-              </span>
+              {/* El Aprobador no edita: su chip dice el modo (2026-11-13). Los demás, cuántos tocan. */}
+              {vistaAprobador && aprobacion ? (
+                <span data-modo-aprobador>
+                  <Insignia variante={aprobacion.estado === "EN_REVISION" ? "info" : "exito"}>
+                    {chipModoAprobador(aprobacion.estado)}
+                  </Insignia>
+                </span>
+              ) : (
+                <span className="badge badge-ghost badge-sm">
+                  {editables} de {jornada?.secciones.length ?? 0} formularios
+                  editables
+                </span>
+              )}
             </>
           )
         }
+        debajo={
+          /*
+            Quien aprueba o llena más de un departamento elige en pestañas (2026-11-18). Quien llena
+            uno solo y la Dirección ven las tarjetas de las tres jornadas, de solo lectura
+            (2026-11-19); el Aprobador puro, ninguna.
+          */
+          multirol ? (
+            <SelectorDepartamentoJornada
+              departamentos={departamentos}
+              activo={departamentoActivo}
+              onElegir={elegirDepartamento}
+              enlaceAsignarAprobador={
+                puedeAsignarAprobador ? "/home/administracion/usuarios" : null
+              }
+            />
+          ) : (
+            jornadasDelDia.length > 0 &&
+            !vistaAprobador && (
+              <TarjetasJornadasDelDia jornadas={jornadasDelDia} activo={departamentoActivo} />
+            )
+          )
+        }
         contexto={
+          <div className="flex flex-wrap items-end gap-3">
           <div className="form-control">
             <label
               className="label"
@@ -257,6 +808,7 @@ const JornadaDiaPage = () => {
                 setFormulario(TODOS_LOS_FORMULARIOS);
               }}
             />
+          </div>
           </div>
         }
       />
@@ -291,11 +843,54 @@ const JornadaDiaPage = () => {
         </AvisoEnLinea>
       )}
 
+      {/*
+        DEPARTAMENTO SIN APROBADOR (2026-11-19): para la Dirección, en neutro. Su personal en los
+        formularios compartidos se marca «no requiere aprobación» y no bloquea a nadie.
+      */}
+      {sinAprobadorDelDia.map((sinAprobador) => (
+        <AvisoEnLinea
+          key={sinAprobador.departamento}
+          variante="neutro"
+          accion={
+            puedeAsignarAprobador ? (
+              <BotonEnlace
+                to="/home/administracion/usuarios"
+                variante="enlace"
+                tamano="sm"
+                title={`Asignar el rol de Aprobador de ${sinAprobador.departamentoNombre} en Cuentas del cuadro`}
+              >
+                Asignar Aprobador
+              </BotonEnlace>
+            ) : undefined
+          }
+        >
+          <strong>{sinAprobador.departamentoNombre}</strong> no tiene Aprobador: su personal en
+          formularios compartidos se marca «no requiere aprobación» y no bloquea.
+        </AvisoEnLinea>
+      ))}
+
       {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
-      {cabecera && cabecera.formulariosSinCarga > 0 && (
+      {cabecera && propiosVacios.length > 0 && (
+        <AvisoEnLinea variante={puedeActuarSobreVacios ? "advertencia" : "neutro"}>
+          {propiosVacios.length}{" "}
+          {propiosVacios.length === 1
+            ? "formulario propio sin operativos"
+            : "formularios propios sin operativos"}
+          : {propiosVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}.
+        </AvisoEnLinea>
+      )}
+      {cabecera && aportesVacios.length > 0 && (
+        <AvisoEnLinea variante="neutro">
+          {aportesVacios.length}{" "}
+          {aportesVacios.length === 1 ? "aporte sin personal" : "aportes sin personal"}:{" "}
+          {aportesVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}. No se reclama:
+          aportar personal a un formulario de otro departamento no es obligatorio.
+        </AvisoEnLinea>
+      )}
+      {cabecera && leidosSinCarga.length > 0 && (
         <AvisoEnLinea variante="advertencia">
-          {cabecera.formulariosSinCarga}{" "}
-          {cabecera.formulariosSinCarga === 1
+          {leidosSinCarga.length}{" "}
+          {leidosSinCarga.length === 1
             ? "formulario no fue ingresado"
             : "formularios no fueron ingresados"}
           . Cada uno deja constancia en su sección, con el departamento
@@ -317,8 +912,77 @@ const JornadaDiaPage = () => {
         </AvisoEnLinea>
       )}
 
+      {aprobacion && (
+        <BarraAprobacion
+          aprobacion={aprobacion}
+          esAprobador={esAprobador}
+          horaCierre={ventana.horaCierre}
+          procesando={procesandoAprobacion}
+          onEnviar={abrirEnvio}
+          onRetirar={() => void retirarEnvio()}
+          onDevolver={() => setModalAprobacion({ modo: "devolver" })}
+          onAprobar={() => setModalAprobacion({ modo: "aprobar" })}
+          onReabrir={() => setModalAprobacion({ modo: "reabrir" })}
+          onHistorial={() => setHistorialAbierto(true)}
+        />
+      )}
+      {/*
+        APORTE COMPARTIDO PENDIENTE (2026-11-16): lo que el cierre del cuadro reclamaría. Con él no
+        se aprueba; el Aprobador devuelve la jornada con esta observación.
+      */}
+      {aprobacion?.aporteFaltante && aprobacion.estado !== "APROBADO" && (
+        <AvisoEnLinea variante="advertencia" titulo="Falta el aporte de otro departamento">
+          {aprobacion.aporteFaltante.texto}
+          {esAprobador && aprobacion.estado === "EN_REVISION" &&
+            " No se puede aprobar: devuelva la jornada con esta observación para que se complete."}
+        </AvisoEnLinea>
+      )}
+      {/*
+        REABIERTA FRENTE A DEVUELTA (2026-11-19): la reapertura dice su motivo como tal; la
+        devolución conserva «Observación general».
+      */}
+      {aprobacion && esReabierta(aprobacion) && (aprobacion.motivo || aprobacion.general) ? (
+        <AvisoEnLinea variante="advertencia">
+          <strong>
+            Motivo de reapertura · {aprobacion.motivo?.autor ?? aprobacion.general?.autor}:
+          </strong>{" "}
+          {aprobacion.motivo?.texto ?? aprobacion.general?.texto}
+        </AvisoEnLinea>
+      ) : (
+        aprobacion?.estado === "DEVUELTO" &&
+        aprobacion.general && (
+          <AvisoEnLinea variante="advertencia" titulo={`Observación general de ${aprobacion.general.autor}`}>
+            {aprobacion.general.texto}
+          </AvisoEnLinea>
+        )
+      )}
+
       <PanelTabla
-        titulo="Jornada del día"
+        titulo={multirol && nombreActivo ? `Jornada del día · ${nombreActivo}` : "Jornada del día"}
+        acciones={
+          <>
+            {aprobacion && (
+              <span className="text-xs font-medium">
+                {modoDelPanel(aprobacion.estado, esAprobador)}
+              </span>
+            )}
+            <Boton
+              variante="secundario"
+              tamano="md"
+              onClick={() => void exportar()}
+              cargando={exportando}
+              deshabilitado={!jornada || exportando}
+              motivoDeshabilitado={!jornada ? "No hay jornada que exportar en esta fecha." : null}
+              title={
+                vistaAprobador && aprobacion
+                  ? `Solo los operativos de ${aprobacion.departamentoNombre}; respeta el formulario filtrado.`
+                  : "Resumen, jornada y datos de sus formularios; respeta el formulario filtrado."
+              }
+            >
+              {exportando ? "Exportando…" : "Exportar Excel"}
+            </Boton>
+          </>
+        }
         filtros={
           jornada && (
             <FiltroJornada
@@ -331,6 +995,9 @@ const JornadaDiaPage = () => {
         /* Regla 6: la leyenda traduce a palabras lo que el color señala. */
         nota="Las celdas en Amarillo de Alerta indican asignación logística pendiente; el borde marcado señala un vehículo obligatorio sin conductor. Todas llevan el motivo en el texto emergente. Aquí solo aparecen los formularios en los que su departamento participa."
       >
+        <RevisionJornada.Provider value={revision}>
+        <PorPersonaJornada.Provider value={vistaPorPersona}>
+        <EdicionJornada.Provider value={edicion}>
         <TablaJornada
           secciones={secciones}
           mensajeVacio={
@@ -343,8 +1010,77 @@ const JornadaDiaPage = () => {
           onEditarPersonal={(fila, seccion) => setEnPanel({ fila, seccion })}
           bloqueado={Boolean(motivoBloqueo)}
           motivoBloqueo={motivoBloqueo}
+          editados={editados?.ids}
+          departamentoNombre={nombreActivo}
         />
+        </EdicionJornada.Provider>
+        </PorPersonaJornada.Provider>
+        </RevisionJornada.Provider>
       </PanelTabla>
+
+      {/* EL MODAL ÚNICO DEL FLUJO (2026-11-19): Enviar/Reenviar, Aprobar, Devolver y Reabrir. */}
+      {modalAprobacion && modalAprobacion.modo !== "observar" && aprobacion && (
+        <ModalFlujoAprobacion
+          accion={
+            modalAprobacion.modo === "enviar"
+              ? aprobacion.estado === "DEVUELTO"
+                ? "reenviar"
+                : "enviar"
+              : modalAprobacion.modo
+          }
+          fecha={fechaCorta}
+          aprobacion={aprobacion}
+          propiosVacios={propiosVacios.map((s) => ({ numero: s.numero, nombre: s.nombre }))}
+          otras={otrasJornadas}
+          textoInicial={
+            modalAprobacion.modo === "devolver" ? aprobacion.aporteFaltante?.texto : undefined
+          }
+          onConfirmar={confirmarModal}
+          onCancelar={() => setModalAprobacion(null)}
+        />
+      )}
+      {modalAprobacion?.modo === "observar" && modalAprobacion.fila && aprobacion && (
+        <ModalObservacion
+          operativo={{
+            identificador: modalAprobacion.fila.identificador,
+            persona:
+              modalAprobacion.fila.personal.map((p) => p.nombre).join(", ") || "Sin personal",
+            punto: modalAprobacion.fila.puntoEncuentro,
+          }}
+          onConfirmar={confirmarModal}
+          onCancelar={() => setModalAprobacion(null)}
+        />
+      )}
+      {aprobacion && historialAbierto && (
+        <HistorialAprobacion
+          abierto
+          fecha={fecha}
+          departamento={aprobacion.departamento}
+          onCerrar={() => setHistorialAbierto(false)}
+        />
+      )}
+
+      {/*
+        «EDITAR OPERATIVO» (2026-11-16): el mismo cajón de Mis operativos, sobre la Jornada. Espera a
+        la jornada para saber si se puede guardar; si no, se abre en lectura con el porqué.
+      */}
+      {editarId !== null && jornada && (
+        <EditarOperativoDrawer
+          key={editarId}
+          operativoId={editarId}
+          abierto
+          bloqueado={motivoEnEdicion ? true : undefined}
+          avisoContexto={
+            motivoEnEdicion ? (
+              <AvisoEnLinea variante="advertencia">
+                {motivoEnEdicion}. Puede consultar el operativo, pero no guardar cambios.
+              </AvisoEnLinea>
+            ) : undefined
+          }
+          onClose={cerrarEdicion}
+          onGuardado={alGuardarEdicion}
+        />
+      )}
 
       {enPanel && (
         <PanelPersonalJornada

@@ -9,21 +9,34 @@
  * Fecha: 2026-08-04
  * Modificado: 2026-11-06 — nombre y rol junto al avatar (`UserProfileButton`), cabecera del panel con
  *   `UserInfoPerfil` e interruptor de tema restaurado.
+ * Modificado: 2026-11-19 — ciclo de vida de la campana: el panel recibe `sinLeer` y `masAntiguas`
+ *   del servidor y «Ver todas →» abre el cajón `TodasLasNotificaciones`.
+ * Modificado: 2026-11-19 — prototipo «Notificaciones · operativos»: la campana usa la variante
+ *   `panel` de `SubMenuDropdown` (sin la clase `menu` de daisyUI, que apilaba el encabezado y las
+ *   pestañas), el panel ya no recibe `masAntiguas` y el cajón dice el nombre de la sesión.
+ * Modificado: 2026-11-23 — panel compacto de la campana: 400 px de ancho, alto máximo
+ *   `min(520px, 100vh − 120px)` (`altoMaximo`) y el panel del servidor en tres secciones.
  */
-import { useContext, useRef } from "react";
+import { useContext, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import MenuDropdown from "./MenuDropdown";
 import SubMenuDropdown from "../common/SubMenuDropdown";
 import Iconos from "../common/Iconos";
 import UserInfoPerfil from "../common/UserInfoPerfil.tsx";
-import AlertList from "./AlertList";
-import type { Alert } from "../../interfaces/Alert";
+import ListaCampana from "./ListaCampana.tsx";
+import TodasLasNotificaciones from "./TodasLasNotificaciones.tsx";
+import type { PanelCampana } from "../../interfaces/Aprobacion.ts";
+import { useCampana } from "../../hooks/useCampana.ts";
 import { useTheme } from "../../hooks/useTheme";
 import { useUser } from "../../hooks/useUser";
 import { RutaActualContext } from "../../context/RutaActualContext.tsx";
 import { useCentroDescargas } from "../../hooks/useCentroDescargas.ts";
 import { RUTA_CENTRO_LISTOS } from "../../utils/reportes.util.ts";
+import { rutaDelAviso } from "../../utils/campana.util.ts";
+
+/** El panel de la campana no crece con la cantidad: como mucho 520 px o el alto de la ventana − 120. */
+const ALTO_MAXIMO_CAMPANA = (altoVentana: number): number => Math.min(520, altoVentana - 120);
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -37,12 +50,6 @@ export default function Navbar({
   onToggleSidebar,
   menuPlegado = false,
 }: NavbarProps) {
-  // Los canales de notificación (NOT-01 a NOT-07) están pendientes de definición del
-  // negocio, así que la campana no consulta nada todavía y la lista llega vacía.
-  // Ver docs/implementacion/PENDIENTES-VALIDACION.md y
-  // docs/FASE2-documentacion-funcional.md §18.
-  const alerts: Alert[] = [];
-  const totalAlerts = 0;
   const { theme, setTheme } = useTheme();
   /**
    * REPORTES LISTOS (2026-11-10). Para quien tiene reportes (por ahora, la Dirección), la campana
@@ -50,9 +57,24 @@ export default function Navbar({
    * filtrado en «Listos». Para los demás roles sigue como estaba.
    */
   const reportes = useCentroDescargas();
+  /**
+   * LA CAMPANA DEJA DE ESTAR VACÍA (2026-11-12). Los canales NOT-01 a NOT-07 siguen pendientes; el
+   * primero que llega es la aprobación de la Jornada del Día (`GET /campana`): al Aprobador, los
+   * envíos y retiros; a quien llena, las devoluciones y aprobaciones.
+   *
+   * UNA SOLA CAMPANA PARA TODOS (2026-11-13). Hasta hoy, quien tenía reportes (la Dirección) veía en
+   * su lugar el botón del centro de descargas: no consultaba `GET /campana` y una cuenta con
+   * DIRECTOR y DMIP Operativos nunca se enteraba de que le devolvieron la jornada. Ahora la campana
+   * consulta siempre, y para quien tiene reportes suma «Reportes listos» como primera línea.
+   */
+  const campana = useCampana(true);
+  /** «Todas las notificaciones» (2026-11-19): se monta en cada apertura, con la página 1. */
+  const [todasAbierto, setTodasAbierto] = useState(false);
+  const reportesSinVer = reportes.habilitado ? reportes.centro.noVistos : 0;
+  const pendientes = campana.noLeidos + reportesSinVer;
   const { ruta } = useContext(RutaActualContext);
   const navegar = useNavigate();
-  const { cerrarSesion } = useUser();
+  const { user, cerrarSesion } = useUser();
   /**
    * Evita el doble cierre, que pide el contrato compartido.
    *
@@ -70,18 +92,35 @@ export default function Navbar({
   const isDarkTheme = theme === "dark";
 
   const alertProps = {
+    variante: "panel" as const,
     botonBarra: {
-      label: "Alertas",
+      label:
+        pendientes > 0 ? `Notificaciones: ${pendientes} sin leer` : "Notificaciones",
       // excepción D6: botón redondo del armazón (barra superior), con su estilo propio.
       estilos:
         "app-topbar-icon-button btn btn-ghost btn-circle text-primary hover:bg-primary/10 hover:text-primary focus:bg-primary/10 focus:text-primary focus-visible:outline-none active:bg-primary/10 active:text-primary",
       // `as const` para que no se ensanche a `string` al pasar por la variable.
       icono: "notificaciones" as const,
-      indicativo: { activo: true, cantidad: totalAlerts },
+      indicativo: { activo: pendientes > 0, cantidad: pendientes },
     },
     menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
-    renderItem: (items: Alert[]) => <AlertList items={items} />,
+      "app-shell-overlay-panel app-alert-panel mt-4 w-[25rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-card",
+    altoMaximo: ALTO_MAXIMO_CAMPANA,
+    renderItem: ([panel]: PanelCampana[]) => (
+      <ListaCampana
+        panel={panel}
+        onVerTodas={() => setTodasAbierto(true)}
+        reportesListos={reportes.habilitado ? reportesSinVer : null}
+        onIrReportes={() => navegar(RUTA_CENTRO_LISTOS)}
+        onIr={(aviso) => {
+          // Marca leído el aviso y abre el Historial de su jornada (el enlace trae `historial=1`).
+          void campana.marcarLeida(aviso.id);
+          const ruta = rutaDelAviso(aviso);
+          if (ruta) navegar(ruta);
+        }}
+        onMarcarLeidos={() => void campana.marcarTodas()}
+      />
+    ),
   };
 
   // Opciones del submenú de perfil.
@@ -202,7 +241,7 @@ export default function Navbar({
 
   return (
     <>
-      <div className="app-topbar navbar sticky top-0 z-30 min-h-16 border-b border-base-300 bg-base-100 px-4 text-base-content shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur md:px-6">
+      <div className="app-topbar navbar sticky top-0 z-30 min-h-16 border-b border-base-300 bg-base-100 px-4 text-base-content shadow-lg backdrop-blur md:px-6">
         {/* Botón del menú desplegable */}
         <div className="navbar-start gap-2">
           <MenuDropdown
@@ -237,37 +276,19 @@ export default function Navbar({
         {/* Campana · nombre y rol · avatar. El bloque nombre/rol + avatar abre el panel de perfil. */}
         <div className="navbar-end gap-1">
           {/* Botón para visualización rápida de alertas del usuario */}
-          {reportes.habilitado ? (
-            <button
-              type="button"
-              className={`${alertProps.botonBarra.estilos} relative`}
-              title="Reportes listos"
-              aria-label={
-                reportes.centro.noVistos > 0
-                  ? `Reportes listos: ${reportes.centro.noVistos} sin ver`
-                  : "Reportes listos"
-              }
-              onClick={() => navegar(RUTA_CENTRO_LISTOS)}
-              data-campana-reportes
-            >
-              <Iconos nombre="notificaciones" />
-              {reportes.centro.noVistos > 0 && (
-                <span
-                  className="badge badge-warning badge-xs absolute top-0 right-0"
-                  aria-hidden="true"
-                >
-                  {reportes.centro.noVistos > 9 ? "+9" : reportes.centro.noVistos}
-                </span>
-              )}
-            </button>
-          ) : (
-            <SubMenuDropdown {...alertProps} items={alerts} />
-          )}
+          <SubMenuDropdown {...alertProps} items={[campana.panel]} />
 
           {/* Botón para visualización del estado del perfil de usuario que está logeado */}
           <SubMenuDropdown {...propsPerfil} />
         </div>
       </div>
+      {todasAbierto && (
+        <TodasLasNotificaciones
+          abierto
+          nombreUsuario={user?.usuFullName}
+          onCerrar={() => setTodasAbierto(false)}
+        />
+      )}
     </>
   );
 }

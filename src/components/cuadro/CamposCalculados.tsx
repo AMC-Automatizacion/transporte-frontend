@@ -29,7 +29,7 @@
 
 import type { FC } from "react";
 
-import { colorEstado } from "../../config/env.ts";
+import StatusBadge from "../common/StatusBadge.tsx";
 import {
   nombreEstadoCuadro,
   type CuadroDiario,
@@ -60,7 +60,7 @@ const CamposCalculados: FC<CamposCalculadosProps> = ({ cuadro, cargando }) => {
         Semana {cuadro.nroSemana} de {cuadro.anioSemana}
       </span>
       {/* El estado lleva color y **también** texto: ninguna señal depende solo del color. */}
-      <span className={`badge badge-sm ${colorEstado(estado)}`}>{estado}</span>
+      <StatusBadge estado={estado} />
     </>
   );
 };

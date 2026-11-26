@@ -382,7 +382,7 @@ const ReportesPage: FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               <select
                 id="reporte-plantilla"
-                className="select select-bordered select-sm h-9 min-h-9 w-72 max-w-full text-[13px]"
+                className="select select-bordered select-sm h-9 min-h-9 w-72 max-w-full text-13"
                 value={plantillaId ?? ""}
                 onChange={(evento) =>
                   aplicarPlantilla(evento.target.value ? Number(evento.target.value) : null)

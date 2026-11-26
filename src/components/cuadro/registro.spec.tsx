@@ -1403,6 +1403,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
 
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="PMO"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -1449,7 +1450,8 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
 
     await registrar();
     await vi.waitFor(() =>
-      expect(estadoDelPie().className).toContain("--app-msg-error-fg"),
+      // Montado en su variante de cajón (2026-11-24): el rojo es el del pie azul.
+      expect(estadoDelPie().className).toContain("--app-cajon-estado-error"),
     );
     expect(estadoDelPie()).toHaveTextContent("Falta: zonal, punto de encuentro");
   });
@@ -1468,12 +1470,12 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     // falta lo dice el campo (`aria-invalid`, borde rojo por `app-form-operativo`) y el grupo
     // queda marcado para el pie. El personal sí conserva su tarjeta.
     montar(EN_BLANCO);
-    const lugar = screen.getByRole("group", { name: "Lugar" });
+    const lugar = screen.getByRole("region", { name: "Lugar" });
     expect(lugar).not.toHaveAttribute("data-con-falta");
 
     await registrar();
     await vi.waitFor(() => expect(lugar).toHaveAttribute("data-con-falta", "true"));
-    expect(screen.getByRole("group", { name: "Control" })).toHaveAttribute(
+    expect(screen.getByRole("region", { name: "Control" })).toHaveAttribute(
       "data-con-falta",
       "true",
     );
@@ -1482,7 +1484,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
       "true",
     );
     // El transporte siempre tiene valor: su grupo no se marca.
-    expect(screen.getByRole("group", { name: "Transporte" })).not.toHaveAttribute(
+    expect(screen.getByRole("region", { name: "Transporte y observaciones" })).not.toHaveAttribute(
       "data-con-falta",
     );
   });
@@ -1652,7 +1654,7 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
     expect(screen.queryByText("2026-07-31")).not.toBeInTheDocument();
     expect(screen.getByText("Semana 31 de 2026")).toBeInTheDocument();
     // El estado lleva color y **también** texto.
-    expect(screen.getByText("Aprobado")).toBeInTheDocument();
+    expect(screen.getByText("Listo para aprobar")).toBeInTheDocument();
   });
 
   it("los chips van en el orden de todas las pantallas: código · fecha · semana · estado", () => {
@@ -1667,7 +1669,8 @@ describe("caso 12 · los campos calculados son distintivos, no campos", () => {
       "AMC-2026-JUL-31",
       "Viernes 31 de julio de 2026",
       "Semana 31 de 2026",
-      "Aprobado",
+      // StatusBadge (2026-11-14): el icono del estado delante de su palabra.
+      "⟳Listo para aprobar",
     ]);
   });
 
@@ -1716,6 +1719,7 @@ describe("onValoresCambian conserva la captura de P-01", () => {
   ) =>
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="PMO"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -1851,6 +1855,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     const onCambiarCantidadPersona = vi.fn();
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="INSP"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -1891,6 +1896,7 @@ describe("cantidad de operativos por persona (formulario 8)", () => {
     // generados. La «×» de retirar queda deshabilitada; el resto del formulario no.
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="INSP"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -1989,6 +1995,7 @@ describe("editar el horario por persona (corrección)", () => {
   ) => void) => {
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="PMO"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -2075,6 +2082,7 @@ describe("la zonal de la persona se propone al asignarla en el alta", () => {
     render(
       // SIN `valoresIniciales`: es el alta pura (P-01), que es donde se propone la zonal.
       <FormOperativo
+        variante="drawer"
         formularioCodigo="PMO"
         catalogos={catalogos}
         puntos={[]}
@@ -2231,7 +2239,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   it.each(["OCFIJ", "OCPMO", "LIMPIA", "ECU"])(
     "el formulario %s (1–4) abre en «Propios medios», sugerido y editable",
     (codigo) => {
-      render(<FormOperativo {...props(codigo, "PROPIOS_MEDIOS")} />);
+      render(<FormOperativo variante="drawer" {...props(codigo, "PROPIOS_MEDIOS")} />);
 
       expect(combo()).toHaveTextContent("Propios medios");
       expect(combo()).toBeEnabled();
@@ -2240,7 +2248,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   );
 
   it("si se elige otro, la etiqueta dice cuál era el sugerido", async () => {
-    render(<FormOperativo {...props("OCFIJ", "PROPIOS_MEDIOS")} />);
+    render(<FormOperativo variante="drawer" {...props("OCFIJ", "PROPIOS_MEDIOS")} />);
 
     await elegir("Completo");
 
@@ -2256,6 +2264,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   it("la sugerencia del formulario no pisa una elección hecha a mano", () => {
     render(
       <FormOperativo
+        variante="drawer"
         {...props("OCFIJ", "PROPIOS_MEDIOS")}
         valoresIniciales={{
           ...VALORES_INICIALES,
@@ -2273,6 +2282,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   it("una captura que no eligió el transporte toma la sugerencia del formulario", async () => {
     render(
       <FormOperativo
+        variante="drawer"
         {...props("OCFIJ", "PROPIOS_MEDIOS")}
         valoresIniciales={{
           ...VALORES_INICIALES,
@@ -2287,7 +2297,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   });
 
   it("«Propios medios» oculta y limpia el macrooperativo", async () => {
-    render(<FormOperativo {...props("INSP", "COMPLETO")} />);
+    render(<FormOperativo variante="drawer" {...props("INSP", "COMPLETO")} />);
 
     const casilla = screen.getByRole("checkbox", {
       name: /Requiere vehículo exclusivo \(macrooperativo\)/,
@@ -2307,6 +2317,27 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
     ).not.toBeChecked();
   });
 
+  it("«Solo movilización» es exclusivo por sí mismo: nota en lugar de la casilla (2026-11-18)", async () => {
+    render(<FormOperativo variante="drawer" {...props("INSP", "COMPLETO")} />);
+
+    await elegir("Solo movilización");
+
+    expect(
+      screen.queryByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Vehículo exclusivo: no deja ni retira personal y no se comparte con otros operativos.",
+      ),
+    ).toBeInTheDocument();
+
+    // Al volver a Completo, la casilla reaparece y la decide quien registra.
+    await elegir("Completo");
+    expect(
+      screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ }),
+    ).toBeInTheDocument();
+  });
+
   /*
    * MAQUETACIÓN (2026-10-07; tarjetas desde el 2026-10-16). En jsdom no hay diseño: se fija la
    * ESTRUCTURA. «Transporte requerido» tiene su propia celda dentro de la tarjeta «Transporte y
@@ -2314,15 +2345,15 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
    */
   it("«Transporte requerido» es una celda propia, en su grupo y fuera del de Instituciones", () => {
     const { container } = render(
-      <FormOperativo {...props("INSP", "COMPLETO")} />,
+      <FormOperativo variante="drawer" {...props("INSP", "COMPLETO")} />,
     );
 
     const transporte = container.querySelector('[data-celda="transporte"]');
     const instituciones = container.querySelector('[data-celda="instituciones"]');
     expect(transporte).not.toBeNull();
     expect(instituciones).not.toBeNull();
-    expect(screen.getByRole("group", { name: "Transporte" }).contains(transporte)).toBe(true);
-    expect(screen.getByRole("group", { name: "Control" }).contains(instituciones)).toBe(true);
+    expect(screen.getByRole("region", { name: "Transporte y observaciones" }).contains(transporte)).toBe(true);
+    expect(screen.getByRole("region", { name: "Control" }).contains(instituciones)).toBe(true);
     expect(instituciones?.contains(transporte ?? null)).toBe(false);
     for (const celda of [transporte, instituciones]) {
       expect(celda).toHaveClass("w-full");
@@ -2331,7 +2362,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   });
 
   it("la casilla del macrooperativo no está en la fila de la etiqueta y explica por «title»", () => {
-    render(<FormOperativo {...props("INSP", "COMPLETO")} />);
+    render(<FormOperativo variante="drawer" {...props("INSP", "COMPLETO")} />);
 
     const casilla = screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ });
     const etiqueta = screen.getByText(/^Transporte requerido/).closest(".label");
@@ -2345,7 +2376,7 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
   });
 
   it("sin sugerencia del formulario, «Completo» y sin rótulo de sugerido", () => {
-    render(<FormOperativo {...props("INSP", undefined)} />);
+    render(<FormOperativo variante="drawer" {...props("INSP", undefined)} />);
 
     expect(combo()).toHaveTextContent("Completo");
     // Con límites de palabra y no /sugerido/ a secas: «Disponibles · sugeridos primero…» es del personal.

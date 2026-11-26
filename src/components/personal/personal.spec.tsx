@@ -287,7 +287,9 @@ describe("la tabla del maestro distingue quién administra", () => {
     botones.forEach((boton) => expect(boton.textContent).toBe(""));
     expect(botones[0].className).toContain("app-accion-secundaria");
     expect(botones[1].className).toContain("btn-outline btn-primary");
-    expect(botones[2].className).toContain("btn-error");
+    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+    expect(botones[2].className).toContain("app-accion-secundaria");
+    expect(botones[3].className).toContain("app-accion-secundaria");
     botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
 
     await userEvent.click(botones[0]);
@@ -331,7 +333,8 @@ describe("la tabla del maestro · eliminar una ficha sin relaciones", () => {
 
     const boton = screen.getByRole("button", { name: "Eliminar YUNDA JESSICA" });
     expect(boton).not.toHaveAttribute("aria-disabled");
-    expect(boton.className).toContain("btn-error");
+    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+    expect(boton.className).not.toContain("btn-error");
     await userEvent.click(boton);
     expect(eliminar).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
   });

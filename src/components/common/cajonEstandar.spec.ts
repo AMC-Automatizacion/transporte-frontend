@@ -90,10 +90,18 @@ describe("Cajón lateral estándar", () => {
     expect(cajones.length).toBeGreaterThan(10);
   });
 
-  it("todo cajón es lg o md", () => {
+  // Tres anchos desde el sistema de diseño (2026-11-14): sm, md y lg. `{…}` se admite solo si
+  // elige entre ellos (la cuenta: lg al buscar en Auth, md al completar).
+  it("todo cajón es sm, md o lg", () => {
     const fuera = cajones
-      .map(({ ruta, etiqueta }) => ({ ruta, ancho: /\bancho=(?:"([^"]*)"|\{)/.exec(etiqueta) }))
-      .filter(({ ancho }) => ancho && ancho[1] !== "lg" && ancho[1] !== "md")
+      .map(({ ruta, etiqueta }) => ({ ruta, ancho: /\bancho=(?:"([^"]*)"|\{([^}]*)\})/.exec(etiqueta) }))
+      .filter(({ ancho }) => {
+        if (!ancho) return false;
+        if (ancho[1] !== undefined) return !["sm", "md", "lg"].includes(ancho[1]);
+        return [...(ancho[2] ?? "").matchAll(/"([^"]*)"/g)].some(
+          ([, valor]) => !["sm", "md", "lg"].includes(valor),
+        );
+      })
       .map(({ ruta, ancho }) => `${ruta}: ancho=${ancho?.[1] ?? "{…}"}`);
     expect(fuera).toEqual([]);
   });

@@ -27,13 +27,18 @@ import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { notaDeComposicion, notasDeFila } from "../../utils/notasDeTabla.util.ts";
 
 /** Provee la navegación de las notas a una tabla que muestra los operativos `ids`. */
-export const ProveedorNotas: FC<{ ids: number[]; children: ReactNode }> = ({ ids, children }) => {
+export const ProveedorNotas: FC<{
+  ids: number[];
+  /** Solo la Jornada (2026-11-16): las filas recién editadas, para `app-fila-editada`. */
+  editados?: readonly number[];
+  children: ReactNode;
+}> = ({ ids, editados, children }) => {
   const { destacadoId, destacar } = useDestelloDeFila();
   const clave = ids.join(",");
   const valor = useMemo<NavegacionDeNotas>(() => {
     const visibles = new Set(clave ? clave.split(",").map(Number) : []);
-    return { destacadoId, irA: destacar, esVisible: (id) => visibles.has(id) };
-  }, [clave, destacadoId, destacar]);
+    return { destacadoId, editados, irA: destacar, esVisible: (id) => visibles.has(id) };
+  }, [clave, destacadoId, destacar, editados]);
   return <NavegacionNotas.Provider value={valor}>{children}</NavegacionNotas.Provider>;
 };
 

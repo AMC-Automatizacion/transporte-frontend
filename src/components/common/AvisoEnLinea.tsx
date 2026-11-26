@@ -16,9 +16,11 @@
  * anuncia con `role="alert"`; los demás, con `role="status"`, salvo que `rol` pida otra cosa (una
  * advertencia que debe interrumpir: «queda constancia en la auditoría», «no se pudo heredar»).
  *
- * LA ADVERTENCIA VA SOBRE EL NARANJA (2026-11-06, aspecto corporativo de Ejecución, su `Alert`
- * `alert-warning`): fondo y borde `warning` (#f48a42), y texto e icono `warning-content` (#2d1605,
- * 7,0:1). Error, éxito e info siguen con su fondo suave.
+ * TODAS LAS FAMILIAS VAN TENUES (sistema de diseño, 2026-11-14): fondo suave, borde fino y el
+ * icono en el color de la familia; el texto, en el color fuerte de siempre. La advertencia sobre el
+ * naranja sólido (2026-11-06, Ejecución) se retiró: competía con las acciones de la pantalla.
+ * `neutro` es para lo que no es bueno ni malo, solo un estado (la ventana cerrada): gris con el
+ * icono de información.
  */
 
 import type { FC, ReactNode } from "react";
@@ -26,8 +28,17 @@ import type { FC, ReactNode } from "react";
 import IconoMensaje, { type FamiliaMensaje } from "./IconoMensaje.tsx";
 import { CLASES_FAMILIA } from "./familiasMensaje.ts";
 
+/** Las cuatro familias de los mensajes y el neutro, que solo existe en línea. */
+export type VarianteAviso = FamiliaMensaje | "neutro";
+
+const CLASES_NEUTRO = {
+  fondo: "bg-neutro-fondo",
+  borde: "border-neutro-borde",
+  color: "text-neutro-texto",
+};
+
 type AvisoEnLineaProps = {
-  variante: FamiliaMensaje;
+  variante: VarianteAviso;
   /** Una primera línea en negrita, opcional. */
   titulo?: string;
   children?: ReactNode;
@@ -47,11 +58,8 @@ const AvisoEnLinea: FC<AvisoEnLineaProps> = ({
   rol,
   className,
 }) => {
-  const clases = CLASES_FAMILIA[variante];
-  const naranja = variante === "advertencia";
-  const aspecto = naranja
-    ? "border-warning bg-warning text-warning-content"
-    : `${clases.fondo} ${clases.borde} text-app-strong`;
+  const clases = variante === "neutro" ? CLASES_NEUTRO : CLASES_FAMILIA[variante];
+  const aspecto = `${clases.fondo} ${clases.borde} text-app-strong`;
 
   return (
     <div
@@ -59,8 +67,8 @@ const AvisoEnLinea: FC<AvisoEnLineaProps> = ({
       data-variante={variante}
       className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${aspecto} ${className ?? ""}`}
     >
-      <span className={`mt-0.5 shrink-0 ${naranja ? "text-warning-content" : clases.color}`}>
-        <IconoMensaje familia={variante} tamano={18} />
+      <span className={`mt-0.5 shrink-0 ${clases.color}`}>
+        <IconoMensaje familia={variante === "neutro" ? "info" : variante} tamano={18} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {titulo && <p className="font-semibold">{titulo}</p>}

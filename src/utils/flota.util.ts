@@ -27,6 +27,10 @@
  * MANTENIMIENTO EN LA PESTAÑA VEHÍCULOS (2026-10-20): la disponibilidad de la fecha elegida, el
  * filtro «Solo en taller ese día», los motivos de una parada, su cruce con otra (espejo del 409
  * `VEHICULO_OCUPADO`, para avisar antes de guardar) y el texto «Dado de baja el … por …».
+ *
+ * PROTOTIPO DE FLOTA (2026-11-24): «Por vencer» y «Sin fechas» separados, la licencia del
+ * conductor, «Datos incompletos» con la licencia (D2), el motivo de «Revisar», el salto de km, el
+ * uso reciente de un garaje, la celda «Vehículo» y la columna «Hoy».
  */
 
 import type { DisponibilidadDeVehiculo, EstadoParada } from "../interfaces/Flota.ts";
@@ -35,6 +39,7 @@ import type {
   DatosDeBaja,
   EstadoDocumentos,
   FaltanteConductor,
+  RevisionKm,
   UbicacionFlota,
   Vehiculo,
 } from "../interfaces/Transporte.ts";
@@ -76,14 +81,17 @@ export const diasEntre = (desde: string, hasta: string): number => {
 export type FiltroEstado = "activos" | "inactivos" | "todos";
 
 /**
- * El filtro que pone un indicador al pulsarlo; se ve como ficha y se quita aparte.
- * `alertas-documentos` (2026-10-15) = vencidos, por vencer **y sin fechas**: un vehículo sin
- * matrícula ni SOAT registrados también hay que revisarlo.
+ * El filtro que pone una tarjeta o un chip naranja (2026-11-24, prototipo de Flota). «Por vencer»
+ * y «Sin fechas» van separados: `por-vencer` = vencido o por vencer; `sin-fechas` = sin una de
+ * las dos fechas o sin ninguna. `licencia-por-vencer` es el mismo «Por vencer» en Conductores.
  */
 export type FiltroIndicador =
-  | "alertas-documentos"
+  | "por-vencer"
+  | "sin-fechas"
   | "sin-conductor"
   | "incompletos"
+  | "licencia-por-vencer"
+  | "sin-zonal"
   /** «Solo en taller ese día» (2026-10-20): la tarjeta «En taller hoy». */
   | "en-taller";
 
@@ -91,6 +99,8 @@ export interface FiltrosFlota {
   busqueda: string;
   estado: FiltroEstado;
   indicador?: FiltroIndicador | null;
+  /** `DAF_DIAS_AVISO_VENCIMIENTO`, para la licencia (el vehículo lo trae calculado). */
+  diasAviso?: number;
 }
 
 const pasaEstado = (activo: boolean, estado: FiltroEstado): boolean =>
@@ -105,9 +115,33 @@ export const conductoresHabitualesDe = (
     (conductor) => conductor.activo && conductor.vehiculoHabitual?.id === vehiculoId,
   );
 
-/** Vencidos, por vencer, sin fechas o con una que falta: todo lo que no está «Al día». */
-export const documentosEnAlerta = (vehiculo: Vehiculo): boolean =>
-  vehiculo.documentos !== undefined && vehiculo.documentos.estado !== "AL_DIA";
+/** Matrícula o SOAT vencidos o por vencer (2026-11-24): la tarjeta «Documentos por vencer». */
+export const documentosPorVencer = (vehiculo: Vehiculo): boolean =>
+  vehiculo.documentos?.estado === "VENCIDO" || vehiculo.documentos?.estado === "POR_VENCER";
+
+/** Sin matrícula ni SOAT, o sin una de las dos (2026-11-24): «Sin fechas de documentos». */
+export const sinFechasDeDocumentos = (vehiculo: Vehiculo): boolean =>
+  vehiculo.documentos?.estado === "SIN_FECHAS" || vehiculo.documentos?.estado === "INCOMPLETO";
+
+/** El estado de la licencia, espejo de `estadoLicencia` del servidor (2026-11-24). */
+export const estadoLicencia = (
+  vencimiento: string | null | undefined,
+  diasAviso: number,
+  hoy: string = hoyEnGuayaquil(),
+): "VENCIDO" | "POR_VENCER" | "AL_DIA" | "SIN_FECHA" => {
+  if (!vencimiento) return "SIN_FECHA";
+  const dias = diasEntre(hoy, vencimiento);
+  if (dias < 0) return "VENCIDO";
+  return dias <= diasAviso ? "POR_VENCER" : "AL_DIA";
+};
+
+/**
+ * «Datos incompletos» del conductor (D2 del 2026-11-24): lo que el servidor señala (vehículo,
+ * jornada, patrón) o la licencia sin vencimiento. Solo pantalla: los faltantes del servidor y la
+ * planificación no cambian.
+ */
+export const conductorIncompleto = (conductor: Conductor): boolean =>
+  (conductor.faltantes ?? []).length > 0 || !conductor.licenciaVencimiento;
 
 /**
  * Vehículos que satisfacen los filtros. Se busca por placa (con o sin guion) y descripción.
@@ -124,7 +158,8 @@ export const filtrarVehiculos = (
   return vehiculos.filter((vehiculo) => {
     if (!pasaEstado(vehiculo.activo, filtros.estado)) return false;
     if (filtros.indicador === "en-taller" && !enTaller.has(vehiculo.id)) return false;
-    if (filtros.indicador === "alertas-documentos" && !documentosEnAlerta(vehiculo)) return false;
+    if (filtros.indicador === "por-vencer" && !documentosPorVencer(vehiculo)) return false;
+    if (filtros.indicador === "sin-fechas" && !sinFechasDeDocumentos(vehiculo)) return false;
     if (
       filtros.indicador === "sin-conductor" &&
       conductoresHabitualesDe(vehiculo.id, conductores).length > 0
@@ -135,7 +170,8 @@ export const filtrarVehiculos = (
     const clave = clavePlaca(filtros.busqueda);
     if (clave && clavePlaca(vehiculo.placa).includes(clave)) return true;
     return normalizar(
-      `${vehiculo.placa} ${vehiculo.descripcion ?? ""} ${vehiculo.tipo ?? ""}`,
+      `${vehiculo.placa} ${vehiculo.descripcion ?? ""} ${vehiculo.tipo ?? ""} ` +
+        `${vehiculo.marca ?? ""} ${vehiculo.modelo ?? ""} ${vehiculo.anio ?? ""}`,
     ).includes(buscado);
   });
 };
@@ -148,8 +184,10 @@ export const filtrarConductores = (
   const buscado = normalizar(filtros.busqueda.trim());
   return conductores.filter((conductor) => {
     if (!pasaEstado(conductor.activo, filtros.estado)) return false;
-    if (filtros.indicador === "incompletos" && (conductor.faltantes ?? []).length === 0) {
-      return false;
+    if (filtros.indicador === "incompletos" && !conductorIncompleto(conductor)) return false;
+    if (filtros.indicador === "licencia-por-vencer") {
+      const estado = estadoLicencia(conductor.licenciaVencimiento, filtros.diasAviso ?? 30);
+      if (estado !== "VENCIDO" && estado !== "POR_VENCER") return false;
     }
     if (!buscado) return true;
     const clave = clavePlaca(filtros.busqueda);
@@ -176,8 +214,11 @@ export const filtrarGarajes = (
   const buscado = normalizar(filtros.busqueda.trim());
   return garajes.filter((garaje) => {
     if (!pasaEstado(esGarajeVigente(garaje), filtros.estado)) return false;
+    if (filtros.indicador === "sin-zonal" && garaje.zonalId != null) return false;
     if (!buscado) return true;
-    return normalizar(`${garaje.nombre} ${garaje.zonal?.nombre ?? ""}`).includes(buscado);
+    return normalizar(
+      `${garaje.nombre} ${garaje.zonal?.nombre ?? ""} ${garaje.direccion ?? ""}`,
+    ).includes(buscado);
   });
 };
 
@@ -295,6 +336,27 @@ export const normalizarPlaca = (placa: string): string => {
     : limpia;
 };
 
+/** Lo que se puede ELIMINAR de la flota (2026-11-25, plan `PLAN-flota-acciones-eliminar.md`). */
+export type TipoEliminable = "conductor" | "vehiculo" | "garaje";
+
+/** El tooltip de «Eliminar» apagado: el registro tiene historial (D2). El detalle lo da el 409. */
+export const MOTIVO_NO_ELIMINABLE = "Tiene historial de asignaciones: use «Dar de baja»";
+
+/**
+ * ¿Lo escrito confirma el borrado? (D5) Sin mayúsculas, tildes ni espacios de los extremos; la placa
+ * se normaliza (`pma3370` vale por `PMA-3370`). Vacío nunca confirma.
+ */
+export const coincideConfirmacion = (
+  tipo: TipoEliminable,
+  escrito: string,
+  nombre: string,
+): boolean => {
+  if (escrito.trim() === "") return false;
+  return tipo === "vehiculo"
+    ? normalizarPlaca(escrito.trim()) === normalizarPlaca(nombre)
+    : normalizar(escrito) === normalizar(nombre);
+};
+
 /** AAA-999 o AAA-9999, una vez normalizada. */
 export const esPlacaValida = (placa: string): boolean =>
   PLACA_VALIDA.test(normalizarPlaca(placa));
@@ -365,22 +427,70 @@ export const faltantesDeConductor = (
 export const formatoKilometraje = (kilometraje: number): string =>
   `${String(kilometraje).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km`;
 
-/** Desde aquí un kilometraje se marca «Revisar» en la tabla, aunque no pase el tope (2026-10-15). */
-export const KM_A_REVISAR = 500_000;
+/** Separa los miles con punto, sin `Intl` (el separador de es-EC cambia entre motores). */
+const miles = (numero: number): string => String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /**
- * Un kilometraje inusual, que conviene confirmar: sobre el tope (`DAF_KM_MAXIMO`) o desde
- * `KM_A_REVISAR`. Solo marca la fila; el cajón sigue bloqueando lo que pase el tope.
+ * El tooltip de «Revisar» (2026-11-24) con el motivo que decide el servidor:
+ * «Supera el umbral de mantenimiento (250.000 km)» o «Salto inusual: subió 900.000 km en la
+ * última edición, verifique el dato».
  */
-export const kmSospechoso = (km: number, max: number): boolean =>
-  km > max || km >= KM_A_REVISAR;
+export const textoRevisionKm = (revision: RevisionKm): string =>
+  revision.motivo === "UMBRAL_MANTENIMIENTO"
+    ? `Supera el umbral de mantenimiento (${miles(revision.umbral)} km)`
+    : `Salto inusual: subió ${miles(revision.salto)} km en la última edición, verifique el dato`;
 
-/** La última vez que un vehículo quedó en un garaje: «hoy», «ayer» o dd/mm/aaaa. */
-export const ultimaVez = (fecha: string, hoy: string): string => {
+/**
+ * El kilometraje sube más que el salto que pide confirmación (2026-11-24, espejo del 409
+ * `KM_SALTO_SIN_CONFIRMAR`). Bajar, o un vehículo sin kilometraje previo, nunca lo pide.
+ */
+export const saltoDeKmSinConfirmar = (
+  actual: number | null | undefined,
+  nuevo: number | null | undefined,
+  saltoConfirmar: number,
+): boolean =>
+  actual != null && nuevo != null && nuevo - actual > saltoConfirmar;
+
+/**
+ * Uso reciente de un garaje (2026-11-24): «hoy», «programado mañana» (o «programado dd/mm») si
+ * es futuro, o «hace N d».
+ */
+export const textoUsoGaraje = (fecha: string, hoy: string): string => {
   const dias = diasEntre(fecha, hoy);
   if (dias === 0) return "hoy";
-  if (dias === 1) return "ayer";
-  return fechaLarga(fecha);
+  if (dias === -1) return "programado mañana";
+  if (dias < 0) return `programado ${diaCorto(fecha).slice(4)}`;
+  return `hace ${dias} d`;
+};
+
+/** Los usos visibles en la celda; el resto va en «+N». */
+export const USOS_VISIBLES = 3;
+
+/** Un garaje que parece de prueba (2026-11-24, D6): «prueba» o «test» como palabra en el nombre. */
+export const pareceDePrueba = (nombre: string): boolean =>
+  /(^|[^a-z])(prueba|pruebas|test)([^a-z]|$)/.test(normalizar(nombre));
+
+/** «2027-03-15» → «03/2027»: matrícula, SOAT y licencia en la tabla. */
+export const mesAnio = (fecha: string): string => `${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`;
+
+/**
+ * La celda «Vehículo» (2026-11-24): tipo, marca, modelo y año («Camioneta Toyota Hilux 2021»).
+ * Sin marca ni modelo, la descripción en su lugar (D5). `faltaAnio` pide «Falta año».
+ */
+export const textoVehiculo = (vehiculo: {
+  tipo?: string | null;
+  marca?: string | null;
+  modelo?: string | null;
+  anio?: number | null;
+  descripcion?: string | null;
+}): { texto: string; faltaAnio: boolean } => {
+  const marcaModelo = [vehiculo.marca, vehiculo.modelo].map((x) => x?.trim()).filter(Boolean);
+  const partes =
+    marcaModelo.length > 0
+      ? [vehiculo.tipo?.trim(), ...marcaModelo, vehiculo.anio ? String(vehiculo.anio) : null]
+      : [descripcionDelVehiculo(vehiculo), vehiculo.anio ? String(vehiculo.anio) : null];
+  const texto = partes.filter((x) => x && x !== "—").join(" ") || "—";
+  return { texto, faltaAnio: !vehiculo.anio };
 };
 
 // ─────────── Mantenimiento en la pestaña Vehículos (2026-10-20) ───────────
@@ -423,13 +533,20 @@ export const descripcionDelVehiculo = (vehiculo: {
   return tipo ?? descripcion ?? "—";
 };
 
-/** La celda «Disponibilidad»: «Disponible», «En taller hasta jue 23/10» o «—» (de baja). */
-export const textoDisponibilidad = (fila: DisponibilidadDeVehiculo | undefined): string => {
-  if (!fila || fila.disponibilidad === "DE_BAJA") return "—";
+/**
+ * La columna «Hoy» (2026-11-24): «Asignado», «Disponible», «En taller hasta jue 23/10» o
+ * «De baja», según la fecha del selector «Disponibilidad del».
+ */
+export const textoDisponibilidad = (
+  fila: DisponibilidadDeVehiculo | undefined,
+  activo = true,
+): string => {
+  if (!activo || fila?.disponibilidad === "DE_BAJA") return "De baja";
+  if (!fila) return "—";
   if (fila.disponibilidad === "EN_TALLER" && fila.enTaller) {
     return `En taller hasta ${diaCorto(fila.enTaller.hasta)}`;
   }
-  return "Disponible";
+  return fila.disponibilidad === "ASIGNADO" ? "Asignado" : "Disponible";
 };
 
 /**

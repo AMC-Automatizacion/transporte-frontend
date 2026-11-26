@@ -27,7 +27,11 @@
  * nombre del color y ahora también el acceso, todo en texto.
  */
 
-import type { FC } from "react";
+import { useContext, type FC } from "react";
+
+import { RevisionJornada } from "./revisionJornada.ts";
+import Insignia from "../common/Insignia.tsx";
+import { rotuloFranjaAprobador } from "../../utils/aprobacion.util.ts";
 
 import type { AccesoSeccion, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
@@ -51,7 +55,13 @@ type BannerJornadaProps = {
   columnas: number;
 };
 
-const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => (
+const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => {
+  // El Aprobador no edita nada: la franja dice «revisión» o «solo lectura» (2026-11-13).
+  const revision = useContext(RevisionJornada);
+  const acceso = revision?.esAprobador
+    ? rotuloFranjaAprobador(revision.estado)
+    : TEXTO_DE_ACCESO[seccion.acceso];
+  return (
   <tr>
     <td
       colSpan={columnas}
@@ -62,18 +72,29 @@ const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => (
       }}
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          {seccion.numero}. {seccion.nombre}
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            {seccion.numero}. {seccion.nombre}
+          </span>
+          {/*
+            APROBACIÓN POR PERSONA (2026-11-19): el formulario lo llenan varios departamentos y cada
+            uno aprueba a su gente. Si el departamento activo solo aporta, se dice también.
+          */}
+          {seccion.compartido && seccion.acceso === "APORTA" && (
+            <Insignia variante="info">APORTE DE PERSONAL</Insignia>
+          )}
+          {seccion.compartido && <Insignia variante="neutro">COMPARTIDO</Insignia>}
         </span>
         <span className="font-medium normal-case tracking-normal">
           {seccion.responsable} · {seccion.totalOperativos}{" "}
           {seccion.totalOperativos === 1 ? "operativo" : "operativos"}
           {seccion.colorNombre ? ` · ${seccion.colorNombre}` : ""} ·{" "}
-          {TEXTO_DE_ACCESO[seccion.acceso]}
+          {acceso}
         </span>
       </span>
     </td>
   </tr>
-);
+  );
+};
 
 export default BannerJornada;

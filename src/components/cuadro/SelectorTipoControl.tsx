@@ -44,6 +44,8 @@ type SelectorTipoControlProps = {
   errorTipoLibre?: string;
   /** Variante en el cajón de edición (2026-09-30): desplegable flotante y opción «Otro…». */
   enCajon?: boolean;
+  /** Chips en una sola línea dentro del campo (registro horizontal, 2026-11-24). */
+  unaLinea?: boolean;
   /**
    * Solo el desplegable flotante de los chips, sin la opción «Otro…» ni el resto de la
    * variante de cajón. Lo usa la ventana principal de registro (P-01) para heredar el
@@ -66,6 +68,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   errorTipoControl,
   errorTipoLibre,
   enCajon = false,
+  unaLinea = false,
   tiposFlotante = false,
 }) => (
   <div className="form-control w-full">
@@ -90,6 +93,7 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
           marcador="Escriba para buscar un tipo de control…"
           flotante={tiposFlotante || enCajon}
           cajaUnica={enCajon}
+          unaLinea={unaLinea}
           /*
             EL «OTRO» LIBRE SE INTEGRA EN EL COMBOBOX, en el cajón (2026-10-01) y desde el 2026-10-16
             también en el alta de P-01: si lo tecleado no coincide con un tipo del catálogo, el

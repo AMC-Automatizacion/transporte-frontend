@@ -37,8 +37,7 @@ import NotasDeFila, { ProveedorNotas } from "../cuadro/NotasDeFila.tsx";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinInformacion from "./FilaSinInformacion.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
-import { colorEstado } from "../../config/env.ts";
-import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
+import { CeldaAprobacion, EtiquetaPersonaMatriz } from "../cuadro/AprobacionPorPersona.tsx";
 import { comoHorario } from "../../utils/horario.util.ts";
 import {
   agruparPorClave,
@@ -54,76 +53,6 @@ import {
 import GrupoPorZonas from "../cuadro/GrupoPorZonas.tsx";
 import { horarioLegible } from "../../utils/texto.util.ts";
 
-/**
- * Clave de fusión de las copias del formulario 8: los operativos de UNA sola persona que son
- * idénticos salvo el identificador se agrupan. `null` = no se agrupa (más de una persona).
- * Se comparan TODOS los campos que se fusionan, para que la celda combinada nunca mienta.
- */
-const claveDeFusion = (fila: FilaMatriz): string | null => {
-  // PATRULLA (Form 5/6): los operativos de un mismo registro-lote (`grupoRegistro`) se agrupan como
-  // «una sola patrulla» —cada persona con su código por área en su fila—. Se incluyen las columnas
-  // fusionadas para que la celda combinada nunca mienta: si un conductor u horario difiere, se
-  // separan; el UUID evita fusionar patrullas distintas del mismo horario. Van SIN persona ni
-  // identificador (esos bajan por fila).
-  //
-  // Y SIN observaciones (2026-09-17): la bitácora es por operativo y la persona que APORTA el DMIT
-  // (INECU) nace sin notas propias, mientras el registrante (IGNECU/ITNECU) sí las tiene. Si
-  // entrara en la clave, el aportado quedaría SIEMPRE en un grupo aparte en cuanto la patrulla
-  // tuviera una nota. La celda fusionada muestra las notas de coordinación del registrante, que
-  // describen a toda la patrulla.
-  // REGISTRO POR ZONAS DEL 8 (2026-10-28): UN bloque por registro. Zonal, punto, tipo e
-  // instituciones cambian por zona y NO parten el bloque: se dicen en una línea por zona.
-  if (esRegistroPorZonas(fila)) {
-    return JSON.stringify([
-      "ZONAS",
-      fila.grupoRegistro,
-      fila.esNocturno,
-      fila.esAdicional,
-      fila.conductor,
-      fila.placa,
-      fila.estadoTransporte,
-    ]);
-  }
-  if (fila.esLote) {
-    // SIN `horario` (2026-09-21): el `grupoRegistro` YA identifica a la patrulla, y cada persona
-    // lleva su ventana EFECTIVA (RN-66), que puede diferir (el aporte del DMIT a otra hora). Con el
-    // horario en la clave ese código se saldría de la patrulla y se pintaría aparte. Baja POR
-    // PERSONA cuando difiere (ver `GrupoForm6`).
-    return JSON.stringify([
-      "F6",
-      fila.grupoRegistro,
-      fila.esNocturno,
-      fila.esAdicional,
-      fila.zonales,
-      fila.puntoEncuentro,
-      fila.tipoControl,
-      fila.instituciones,
-      fila.conductor,
-      fila.placa,
-      fila.estadoTransporte,
-    ]);
-  }
-  if (fila.personal.length !== 1) return null;
-  const persona = fila.personal[0];
-  return JSON.stringify([
-    "F8",
-    persona.funcionarioId,
-    persona.horaInicio,
-    persona.horaFin,
-    fila.horario,
-    fila.esNocturno,
-    fila.esAdicional,
-    fila.zonales,
-    fila.puntoEncuentro,
-    fila.tipoControl,
-    fila.instituciones,
-    fila.conductor,
-    fila.placa,
-    fila.estadoTransporte,
-    fila.observaciones,
-  ]);
-};
-
 /** Las once columnas de FASE5 §4.3, en su orden. */
 const COLUMNAS = [
   "Identificador",
@@ -132,11 +61,11 @@ const COLUMNAS = [
   "Teléfono",
   "Zonal",
   "Punto",
-  "Tipo",
-  "Instituciones",
+  "Tipo de control",
+  "Institución",
   "Conductor",
   "Placa",
-  "Estado",
+  "Aprobación",
   "Observaciones",
 ];
 
@@ -236,11 +165,13 @@ const Seccion: FC<{ seccion: SeccionMatriz }> = ({ seccion }) => (
     )}
 
     {/*
-      AGRUPACIÓN DEL FORMULARIO 8 + BANDA POR OPERATIVO. Las copias del 8 (varios operativos
-      idénticos de una persona) se juntan en un grupo; los demás operativos quedan en grupos de
-      uno. La banda alterna por GRUPO —el grupo entero es un bloque—, reiniciando en cada sección.
+      AGRUPACIÓN + BANDA POR OPERATIVO. Las filas con el mismo `grupo` son UN operativo: la
+      patrulla, el registro por zonas y las copias del 8. EL GRUPO LO DECIDE EL SERVIDOR desde el
+      2026-11-12 (`agrupacion-matriz.ts`, la misma función que combina las celdas del Excel y cuenta
+      los operativos de la cabecera); aquí solo se junta por ese campo. La banda alterna por GRUPO
+      —el grupo entero es un bloque—, reiniciando en cada sección.
     */}
-    {agruparPorClave(seccion.filas, claveDeFusion).map((grupo, indiceGrupo) =>
+    {agruparPorClave(seccion.filas, (fila) => fila.grupo).map((grupo, indiceGrupo) =>
       grupo.length === 1 ? (
         <Fila
           key={grupo[0].id}
@@ -385,6 +316,8 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
                   ? `${persona.nombre} (R)`
                   : persona.nombre
                 : null}
+              {/* Aprobación por persona (2026-11-19): en un operativo compartido, el departamento. */}
+              <EtiquetaPersonaMatriz fila={fila} persona={persona} />
             </CeldaAlerta>
 
             {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
@@ -496,9 +429,8 @@ const RestoDeLaFila: FC<{
       className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
       rowSpan={abarca}
     >
-      <span className={`badge badge-sm ${colorEstado(nombreEstadoDeFila(fila))}`}>
-        {nombreEstadoDeFila(fila)}
-      </span>
+      {/* La columna «Aprobación» (entrega unificada, 2026-11-19): la misma celda de la Jornada. */}
+      <CeldaAprobacion fila={fila} />
     </td>
 
     {/*
@@ -733,6 +665,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
                 className={indice === 0 ? BORDE_OPERATIVO : undefined}
               >
                 {etiquetaPersonal}
+                <EtiquetaPersonaMatriz fila={fila} persona={persona} />
               </CeldaAlerta>
             )}
 

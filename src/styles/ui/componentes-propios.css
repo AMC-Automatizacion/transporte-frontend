@@ -207,6 +207,18 @@
   --btn-border: var(--app-peligro-relleno-hover);
 }
 
+/* Botón de ÉXITO RELLENO (2026-11-23): «✍ Aprobar y firmar» el cuadro, verde del prototipo. */
+.btn.app-boton-exito-relleno {
+  --btn-color: var(--app-exito-relleno);
+  --btn-bg: var(--app-exito-relleno);
+  --btn-border: var(--app-exito-relleno);
+  --btn-fg: white;
+}
+.btn.app-boton-exito-relleno:hover {
+  --btn-bg: var(--app-exito-relleno-hover);
+  --btn-border: var(--app-exito-relleno-hover);
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    TOOLTIP ÚNICO Y NOTAS DEL OPERATIVO (2026-10-19, plan «acciones-icono-notas»).
    `common/Tooltip.tsx` lo sitúa con `position: fixed` (portal); aquí van el aspecto y
@@ -218,7 +230,7 @@
   z-index: 10004;
   max-width: 16rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: var(--app-tooltip-bg);
   color: var(--app-tooltip-fg);
   font-size: 0.75rem;
@@ -255,7 +267,7 @@
   padding: 5px 8px;
   border: 1px solid var(--app-nota-borde);
   border-left: 3px solid var(--app-nota-filete);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: var(--app-nota-bg);
   font-size: 0.75rem;
   line-height: 1.35;
@@ -329,6 +341,31 @@ button.app-nota-compartida:focus-visible {
   }
 }
 
+/*
+  La fila recién editada desde la Jornada del Día (2026-11-16): el azul de los avisos informativos
+  (`--app-msg-info-bg`) que se desvanece en 2 s. Es otro color que `app-fila-destello` a propósito:
+  aquel dice «esta es la fila que pidió», este dice «esto es lo que acaba de guardar».
+*/
+.app-fila-editada > td {
+  animation: app-fila-editada 2000ms ease-out;
+}
+
+@keyframes app-fila-editada {
+  from {
+    background-color: var(--app-msg-info-bg);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-fila-editada > td {
+    animation: none;
+    background-color: var(--app-msg-info-bg);
+  }
+}
+
 /* La columna Observaciones de las tablas de operativos, jornada y matriz: ~220 px. */
 .app-columna-notas {
   width: 220px;
@@ -338,7 +375,7 @@ button.app-nota-compartida:focus-visible {
 .app-nota-pie {
   display: block;
   margin-top: 2px;
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
 }
 
 /* Las 4 acciones con icono de la fila de un operativo: 4 × 32 px + 3 × 4 px. */
@@ -377,7 +414,7 @@ button.app-nota-compartida:focus-visible {
   color: var(--color-secondary);
   background: #ffffff;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-lg);
 }
 
 .tabs .tab.app-pestana-barra:focus-visible,

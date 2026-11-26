@@ -27,7 +27,7 @@
 
 import type { FC } from "react";
 
-import { comoHoraInstitucional } from "../../utils/horario.util.ts";
+import { formatHora12 } from "../../utils/horario.util.ts";
 import type { SeccionJornada } from "../../interfaces/Jornada.ts";
 
 type FilaSinCargaProps = {
@@ -45,7 +45,7 @@ const FilaSinCarga: FC<FilaSinCargaProps> = ({ evidencia, columnas }) => (
       <span className="block not-italic">
         Responsable: {evidencia.responsable}
         {evidencia.horaCierre
-          ? ` · cierre ${comoHoraInstitucional(evidencia.horaCierre)}`
+          ? ` · cierre ${formatHora12(evidencia.horaCierre)}`
           : ""}
       </span>
     </td>

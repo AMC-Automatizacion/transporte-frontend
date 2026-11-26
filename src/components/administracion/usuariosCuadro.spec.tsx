@@ -63,6 +63,29 @@ vi.mock("../../services/catalogoRoles.service.ts", () => ({
         nombre: "Administración del sistema (rol retirado)",
         asignable: false,
       },
+      // 2026-11-13: un Aprobador por departamento, con el departamento fijo. El genérico, retirado.
+      { codigo: "APROBADOR", nombre: "Aprobador (rol retirado)", asignable: false, tipo: "APROBADOR", departamento: null },
+      {
+        codigo: "APROBADOR_DMIP_OPERATIVOS",
+        nombre: "Aprobador · DMIP · Unidad de Operativos",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIP_OPERATIVOS",
+      },
+      {
+        codigo: "APROBADOR_DMIP_INSPECCIONES",
+        nombre: "Aprobador · DMIP · Inspecciones Técnicas y Generales",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIP_INSPECCIONES",
+      },
+      {
+        codigo: "APROBADOR_DMIT_INSTRUCCION",
+        nombre: "Aprobador · DMIT · Instrucción",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIT_INSTRUCTOR",
+      },
     ]),
   },
 }));
@@ -229,7 +252,8 @@ describe("Cuentas del cuadro", () => {
       );
 
       const desactivar = screen.getByRole("button", { name: `Desactivar ${COMPLETA.nombre}` });
-      expect(desactivar.className).toContain("btn-error");
+      // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+      expect(desactivar.className).toContain("app-accion-secundaria");
       expect(desactivar.className).toContain("btn-sm");
       expect(desactivar.textContent).toBe("Desactivar");
       const boton = screen.getByRole("button", { name: "Reactivar CUENTA APAGADA" });
@@ -409,6 +433,89 @@ describe("Cuentas del cuadro", () => {
           roles: expect.arrayContaining(["DAF", "DMIP_OPERATIVOS", "DIRECTOR"]),
         }),
       );
+    });
+
+    /*
+      APROBADORES POR DEPARTAMENTO (2026-11-13): tres casillas en «Aprobación», cada una con su
+      departamento en el nombre; se marcan varias y no hay combo de departamento.
+    */
+    it("los tres Aprobadores son casillas propias; se marcan dos y no hay combo de departamento", async () => {
+      const alGuardar = vi.fn();
+      render(
+        <DrawerFlujoCuenta
+          abierto
+          modo="edicion"
+          usuarioEdicion={DOS_ROLES}
+          filas={[]}
+          disponible
+          motivo={null}
+          cargando={false}
+          onActualizar={vi.fn()}
+          guardando={false}
+          aviso={null}
+          onCerrar={vi.fn()}
+          rolesSinAcceso={["APROBADOR_DMIT_INSTRUCCION"]}
+          onGuardar={alGuardar}
+        />,
+      );
+
+      const aprobacion = await screen.findByRole("group", { name: "Aprobación" });
+      expect(
+        within(aprobacion).getAllByRole("checkbox").map((casilla) =>
+          casilla.closest("label")?.textContent,
+        ),
+      ).toEqual([
+        "Aprobador · DMIP · Unidad de Operativos",
+        "Aprobador · DMIP · Inspecciones Técnicas y Generales",
+        "Aprobador · DMIT · InstrucciónSin rol en Auth",
+      ]);
+      expect(screen.queryByLabelText(/Departamento que aprueba/)).toBeNull();
+      expect(screen.queryByLabelText(/^Aprobador$/)).toBeNull();
+
+      await userEvent.click(screen.getByLabelText("Aprobador · DMIP · Inspecciones Técnicas y Generales"));
+      await userEvent.click(screen.getByLabelText(/Aprobador · DMIT · Instrucción/));
+      await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+      expect(alGuardar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roles: expect.arrayContaining([
+            "APROBADOR_DMIP_INSPECCIONES",
+            "APROBADOR_DMIT_INSTRUCCION",
+          ]),
+        }),
+      );
+      expect(alGuardar.mock.calls[0][0]).not.toHaveProperty("aprobadorDe");
+    });
+
+    it("llena y aprueba el mismo departamento: el cajón lo advierte", async () => {
+      render(
+        <DrawerFlujoCuenta
+          abierto
+          modo="edicion"
+          usuarioEdicion={DOS_ROLES}
+          filas={[]}
+          disponible
+          motivo={null}
+          cargando={false}
+          onActualizar={vi.fn()}
+          guardando={false}
+          aviso={null}
+          onCerrar={vi.fn()}
+          rolesSinAcceso={[]}
+          onGuardar={vi.fn()}
+        />,
+      );
+
+      // DOS_ROLES ya tiene DMIP · Unidad de Operativos: aprobar Inspecciones no choca.
+      await userEvent.click(
+        await screen.findByLabelText("Aprobador · DMIP · Inspecciones Técnicas y Generales"),
+      );
+      expect(screen.queryByText(/Llena y aprueba/)).toBeNull();
+
+      await userEvent.click(screen.getByLabelText("Aprobador · DMIP · Unidad de Operativos"));
+      expect(
+        screen.getByText(/Llena y aprueba: la cuenta tiene el rol de DMIP · Unidad de Operativos/),
+      ).toBeInTheDocument();
     });
 
     /** SIN NINGUNO NO SE GUARDA, y se dice por qué antes de intentarlo. */

@@ -58,7 +58,7 @@ type Flujo =
 
 const AdminUsuariosPage = () => {
   /** El catálogo de roles sale del servidor: aquí no hay ninguno escrito. */
-  const { nombreDe } = useCatalogoRoles();
+  const { nombreDe, departamentoQueAprueba } = useCatalogoRoles();
 
   const [usuarios, setUsuarios] = useState<UsuarioCuadro[]>([]);
   const [rolesSinAcceso, setRolesSinAcceso] = useState<RolDepartamental[]>([]);
@@ -288,6 +288,7 @@ const AdminUsuariosPage = () => {
       >
         <TablaUsuarios
           nombreDe={nombreDe}
+          departamentoQueAprueba={departamentoQueAprueba}
           usuarios={usuarios}
           cargando={cargando}
           procesando={guardando}

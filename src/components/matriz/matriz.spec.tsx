@@ -26,8 +26,17 @@ vi.mock("../../hooks/useUser.ts", () => ({
 vi.mock("../../services/documento.service.ts", () => ({
   DocumentoService: { consultarMatriz: vi.fn(), exportarMatriz: vi.fn() },
 }));
+// La descarga crea un enlace con `URL.createObjectURL`, que jsdom no trae.
+vi.mock("../../utils/banner.util.ts", async (original) => ({
+  ...(await original<typeof import("../../utils/banner.util.ts")>()),
+  descargarArchivo: vi.fn(),
+}));
 vi.mock("../../services/cuadroDiario.service.ts", () => ({
-  CuadroDiarioService: { cerrar: vi.fn(), reabrir: vi.fn() },
+  CuadroDiarioService: {
+    resumenAprobacion: vi.fn().mockRejectedValue(new Error("sin resumen")),
+    aprobarFirmar: vi.fn(),
+    reabrir: vi.fn(),
+  },
 }));
 // Por defecto, la Dirección: tiene `cuadro:cerrar-reabrir`. Cada prueba puede quitárselo.
 const permiso = vi.hoisted(() => ({ reabrir: true }));
@@ -46,16 +55,25 @@ import {
 } from "vitest";
 
 import { CuadroDiarioService } from "../../services/cuadroDiario.service.ts";
+import { descargarArchivo } from "../../utils/banner.util.ts";
 import FiltroFormulario from "./FiltroFormulario.tsx";
 import TablaMatriz from "./TablaMatriz.tsx";
 import { columnasDeCabecera, ocupacionPorFila } from "../../pruebas/rejillaTabla.ts";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
+import type {
+  CuadroAprobadoFirmado,
+  ResumenAprobacionCuadro,
+} from "../../interfaces/CuadroDiario.ts";
 
 const fila = (parcial: Partial<FilaMatriz> = {}): FilaMatriz => ({
   id: 1,
   identificador: "ICNECU-001-31-JUL-2026",
   grupoRegistro: `registro-${parcial.id ?? 1}`,
   esLote: false,
+  // El bloque lo decide el servidor (2026-11-12): por omisión, cada operativo el suyo. Las pruebas
+  // de agrupación ponen el mismo `grupo` a las filas que el servidor juntaría.
+  grupo: `op-${parcial.id ?? 1}`,
+  operativoGrupo: parcial.identificador ?? "ICNECU-001",
   // Adicional del día · 2026-08-20. La fila ordinaria no nace de ninguno.
   esAdicional: false,
   origen: null,
@@ -116,6 +134,62 @@ const DestinoOrdenes = () => {
   const { pathname, search } = useLocation();
   return <p data-testid="destino">{pathname + search}</p>;
 };
+
+
+/** La firma vigente de un cuadro aprobado y firmado (2026-11-14). */
+const FIRMA = {
+  firmadoEn: "2026-11-14T13:05:00.000Z",
+  titular: "LIDER FRANKLIN DE LA GUERRA PORTUGAL",
+  sha256: "a".repeat(64),
+};
+
+/** El resumen de «Aprobar cuadro»: listo, sin firma; con `pendientes`, un departamento en revisión. */
+const resumenAprobacion = (
+  opciones: { pendientes?: number; enRevision?: boolean } = {},
+): ResumenAprobacionCuadro => ({
+  estadoCuadro: "APROBADO",
+  listo: true,
+  departamentos: [
+    {
+      departamento: "DMIP_OPERATIVOS",
+      nombre: "DMIP · Unidad de Operativos",
+      estado: opciones.enRevision ? "EN_REVISION" : "APROBADO",
+      texto: opciones.enRevision ? "En revisión" : "Aprobado por Navarrete · 16:13",
+      operativos: 4,
+      conAprobador: true,
+      aprobadores: ["Navarrete Jungal Franklin Fernando"],
+      aprobadoPor: opciones.enRevision ? null : "Navarrete Jungal Franklin Fernando",
+      aprobadoEn: opciones.enRevision ? null : "2026-11-13T21:13:00.000Z",
+      devueltoPor: null,
+      pendiente: !!opciones.enRevision,
+    },
+    {
+      departamento: "DMIP_INSPECCIONES",
+      nombre: "DMIP · Inspecciones Técnicas y Generales",
+      estado: "SIN_INFORMACION",
+      texto: "Sin información registrada",
+      operativos: 0,
+      conAprobador: false,
+      aprobadores: [],
+      aprobadoPor: null,
+      aprobadoEn: null,
+      devueltoPor: null,
+      pendiente: false,
+    },
+  ],
+  pendientes: opciones.pendientes ?? 0,
+  requeridos: 1,
+  aprobados: opciones.enRevision ? 0 : 1,
+  operativos: 4,
+  formulariosSinInformacion: 6,
+  operativosConAlerta: 2,
+  firma: null,
+});
+
+const aprobadoFirmado = (): CuadroAprobadoFirmado => ({
+  cuadro: { ordenTrabajo: "AMC-2026-10-09" } as CuadroAprobadoFirmado["cuadro"],
+  firma: FIRMA,
+});
 
 describe("caso 2 · el banner no es solo color", () => {
   it("lleva número y nombre en el texto", () => {
@@ -189,7 +263,7 @@ describe("caso 3 · el formulario sin carga deja constancia", () => {
       screen.getByText("La información de este formulario no fue ingresada."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Responsable: DMIT Instrucción · cierre 15H00/),
+      screen.getByText(/Responsable: DMIT Instrucción · cierre 3:00 PM/),
     ).toBeInTheDocument();
   });
 
@@ -232,7 +306,8 @@ describe("casos 4 y 5 · la celda alertada lleva siempre su motivo", () => {
       />,
     );
 
-    const celda = container.querySelector<HTMLElement>("td.bg-warning\\/25");
+    // Amarillo con borde (sistema de diseño, 2026-11-14).
+    const celda = container.querySelector<HTMLElement>("td.bg-alerta-fondo");
 
     expect(celda).not.toBeNull();
     expect(celda).toHaveAttribute(
@@ -258,7 +333,8 @@ describe("casos 4 y 5 · la celda alertada lleva siempre su motivo", () => {
     // desplazaría el contenido y desalinearía la fila. El `border-t` que la celda pueda
     // llevar es el SEPARADOR DE OPERATIVO (`BORDE_OPERATIVO` de TablaMatriz): va en todas las
     // celdas del renglón por igual y no desalinea, así que se excluye solo el borde de color.
-    expect(celda?.className).toContain("ring-1");
+    expect(celda?.className).toContain("ring-2");
+    expect(celda?.className).toContain("ring-error");
     expect(celda?.className).toContain("ring-inset");
     expect(celda?.className).not.toMatch(/border-(error|warning)/);
     expect(celda).toHaveAttribute(
@@ -278,8 +354,10 @@ describe("agrupación de las copias del formulario 8", () => {
       horaInicio: "08:00",
       horaFin: "12:00",
     };
-    // Tres operativos idénticos salvo el identificador: las copias que genera el 8.
+    // Tres operativos idénticos salvo el identificador: las copias que genera el 8. El servidor
+    // las pone en el mismo bloque (`grupo`).
     const comun = {
+      grupo: "8-1",
       horario: "08H00 A 12H00",
       personal: [persona],
       zonales: ["DMQ"],
@@ -337,6 +415,7 @@ describe("agrupación de la patrulla (formulario 6)", () => {
       horaFin: "02:00",
     });
     const comun = {
+      grupo: "6-1",
       grupoRegistro: "lote-1",
       esLote: true,
       horario: "20H00 A 02H00",
@@ -411,6 +490,7 @@ describe("agrupación de la patrulla (formulario 6)", () => {
       horaFin: "12:30",
     });
     const comun = {
+      grupo: "8-1",
       grupoRegistro: "lote-8",
       esLote: true,
       horario: "08H00 A 12H30",
@@ -591,7 +671,7 @@ describe("la fila de datos", () => {
 
     const distintivo = screen.getByText("Pendiente");
 
-    expect(distintivo.className).toContain("badge");
+    expect(distintivo.closest(".badge")).not.toBeNull();
   });
 
   it("las doce columnas están, y en el orden del esquema", () => {
@@ -613,11 +693,11 @@ describe("la fila de datos", () => {
       "Teléfono",
       "Zonal",
       "Punto",
-      "Tipo",
-      "Instituciones",
+      "Tipo de control",
+      "Institución",
       "Conductor",
       "Placa",
-      "Estado",
+      "Aprobación",
       "Observaciones",
     ]);
   });
@@ -809,13 +889,13 @@ describe("P-04 reabre un cuadro cerrado", () => {
     expect(
       await screen.findByText(/Cuadro AMC-2026-10-09 reabierto/),
     ).toBeInTheDocument();
-    // Vuelto a aprobado, el botón vuelve a ser el de cerrar.
+    // Reabierto, el botón vuelve a ser «Aprobar cuadro».
     expect(
-      await screen.findByRole("button", { name: "Cerrar cuadro" }),
-    ).toBeEnabled();
+      await screen.findByRole("button", { name: "Aprobar cuadro" }),
+    ).toBeInTheDocument();
   });
 
-  it("sin el permiso, el cuadro cerrado solo muestra el botón apagado", async () => {
+  it("sin el permiso, el cuadro cerrado no ofrece reabrir y «Aprobar cuadro» va apagado", async () => {
     permiso.reabrir = false;
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
       matrizEn("CERRADO"),
@@ -824,12 +904,72 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     expect(
-      await screen.findByRole("button", { name: "Cuadro cerrado" }),
+      await screen.findByRole("button", { name: "Aprobar cuadro" }),
     ).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
   });
 
-  it("con el cuadro sin cerrar no ofrece reabrir", async () => {
+  it("«Exportar Excel» pide el libro con todos los formularios y lo nombra por el cuadro (2026-11-12)", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
+      matrizEn("APROBADO"),
+    );
+    const libro = new Blob(["xlsx"]);
+    vi.mocked(DocumentoService.exportarMatriz).mockResolvedValue(libro);
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Exportar Excel" }),
+    );
+
+    expect(DocumentoService.exportarMatriz).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      "xlsx",
+      "",
+    );
+    expect(descargarArchivo).toHaveBeenCalledWith(
+      libro,
+      "Matriz_Consolidada_AMC-2026-10-09.xlsx",
+    );
+  });
+
+  it("con un formulario filtrado, el Excel lleva su código", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
+      ...matrizEn("APROBADO"),
+      secciones: [
+        seccion({ numero: 2, codigo: "PMO", nombre: "PMO", filas: [fila({ id: 5 })] }),
+        seccion({ numero: 6, codigo: "ICNECU", filas: [fila({ id: 6 })] }),
+      ],
+    });
+    vi.mocked(DocumentoService.exportarMatriz).mockResolvedValue(new Blob(["xlsx"]));
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "Filtrar por formulario" }),
+      "PMO",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Exportar Excel" }));
+
+    expect(DocumentoService.exportarMatriz).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      "xlsx",
+      "PMO",
+    );
+  });
+
+  it("la cabecera cuenta las alertas logísticas con palabras, el criterio del Excel", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
+      ...matrizEn("APROBADO"),
+      cabecera: { ...matrizEn("APROBADO").cabecera, totalAlertas: 2 },
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByText("2 con alerta logística")).toBeInTheDocument();
+  });
+
+  it("con el cuadro sin firmar no ofrece reabrir: ofrece «Aprobar cuadro»", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
       matrizEn("APROBADO"),
     );
@@ -837,18 +977,200 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     expect(
-      await screen.findByRole("button", { name: "Cerrar cuadro" }),
+      await screen.findByRole("button", { name: "Aprobar cuadro" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reabrir cuadro" })).toBeNull();
   });
 
-  it("cerrar el cuadro es un hito: modal de éxito con «Ver órdenes», que lleva a Órdenes de esa fecha", async () => {
+  it("con un departamento con Aprobador sin aprobar, no se firma: aviso, sin clave, «Esperando a …» y botón apagado (2026-11-23)", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(
+      resumenAprobacion({ pendientes: 1, enRevision: true }),
+    );
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    expect(await within(modal).findByText("⟳ En revisión")).toBeInTheDocument();
+    expect(within(modal).getByText("0 de 1 aprobados")).toBeInTheDocument();
+    expect(within(modal).getByText("Enviado a Navarrete · en revisión · 4 operativos")).toBeInTheDocument();
+    expect(modal.querySelector("[data-bloqueo-pendientes]")).toHaveTextContent(
+      "No se puede aprobar todavía. DMIP · Unidad de Operativos aún no aprueba su parte.",
+    );
+    // Sin clave que pedir, «Esperando a …» en el pie: no se puede firmar.
+    expect(within(modal).queryByLabelText(/Clave de su firma electrónica/)).toBeNull();
+    expect(modal.querySelector("[data-nota-modal]")).toHaveTextContent("Esperando a DMIP · Unidad de Operativos");
+
+    const aprobar = within(modal).getByRole("button", { name: /Aprobar y firmar/ });
+    expect(aprobar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(aprobar);
+    expect(CuadroDiarioService.aprobarFirmar).not.toHaveBeenCalled();
+  });
+
+  it("listo: «1 de 1 aprobados», foco en la clave, apagado sin clave y Enter envía", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(CuadroDiarioService.aprobarFirmar).mockResolvedValue(aprobadoFirmado());
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    expect(await within(modal).findByText("✓ Aprobado")).toBeInTheDocument();
+    expect(within(modal).getByText("1 de 1 aprobados")).toBeInTheDocument();
+    expect(within(modal).getByText("Aprobado por Navarrete · 16:13 · 4 operativos")).toBeInTheDocument();
+    expect(within(modal).getByText("Sin Aprobador · no registró operativos")).toBeInTheDocument();
+    const clave = within(modal).getByLabelText(/Clave de su firma electrónica/);
+    expect(clave).toHaveAttribute("type", "password");
+    expect(clave).toHaveAttribute("autocomplete", "off");
+    expect(clave).toHaveFocus();
+    // Sin clave, apagado.
+    const aprobar = within(modal).getByRole("button", { name: /Aprobar y firmar/ });
+    expect(aprobar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(within(modal).getByRole("button", { name: "Mostrar" }));
+    expect(clave).toHaveAttribute("type", "text");
+    // Enter envía.
+    await userEvent.type(clave, "secreta{Enter}");
+
+    await vi.waitFor(() =>
+      expect(CuadroDiarioService.aprobarFirmar).toHaveBeenCalledWith(
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        "secreta",
+        null,
+      ),
+    );
+  });
+
+  it("409 al firmar (alguien devolvió mientras tanto): el motivo queda en el modal y se relee el resumen", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(CuadroDiarioService.aprobarFirmar).mockRejectedValueOnce({
+      status: 409,
+      originalError: {
+        response: {
+          data: {
+            statusCode: 409,
+            codigo: "CIERRE_CON_PENDIENTES",
+            mensaje: "No se puede aprobar y firmar el cuadro: un departamento con operativos no está aprobado.",
+          },
+        },
+      },
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    const llamadas = vi.mocked(CuadroDiarioService.resumenAprobacion).mock.calls.length;
+    await userEvent.type(await within(modal).findByLabelText(/Clave de su firma electrónica/), "secreta{Enter}");
+
+    expect(await within(modal).findByText(/un departamento con operativos no está aprobado/)).toBeInTheDocument();
+    expect(within(modal).getByText(/El cuadro no cambió de estado/)).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(vi.mocked(CuadroDiarioService.resumenAprobacion).mock.calls.length).toBeGreaterThan(llamadas),
+    );
+  });
+
+  it("clave incorrecta: el mensaje de Auth bajo el campo, con borde rojo; el cuadro no cambia", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("APROBADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(CuadroDiarioService.aprobarFirmar).mockRejectedValueOnce({
+      status: 400,
+      originalError: {
+        response: {
+          data: {
+            statusCode: 400,
+            codigo: "FIRMA_RECHAZADA",
+            mensaje: "Contraseña incorrecta",
+          },
+        },
+      },
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    await userEvent.type(
+      await within(modal).findByLabelText(/Clave de su firma electrónica/),
+      "mala",
+    );
+    await userEvent.click(within(modal).getByRole("button", { name: /Aprobar y firmar/ }));
+
+    expect(await within(modal).findByText(/Contraseña incorrecta/)).toBeInTheDocument();
+    expect(modal.querySelector("[data-campo-clave]")).toHaveClass("border-error");
+    expect(within(modal).getByLabelText(/Clave de su firma electrónica/)).toHaveAttribute("aria-invalid", "true");
+    // Sigue en «Listo para aprobar»: no hay chip de firmado.
+    expect(document.querySelector("[data-cuadro-firmado]")).toBeNull();
+  });
+
+  it("firmado: chip «Aprobado y firmado · fecha» y «Descargar PDF firmado»", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("CERRADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue({
+      ...resumenAprobacion(),
+      estadoCuadro: "CERRADO",
+      listo: false,
+      firma: FIRMA,
+    });
+    vi.mocked(DocumentoService.exportarMatriz).mockResolvedValue(new Blob(["%PDF"]));
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    expect(
+      await screen.findByText("✓ Aprobado y firmado · 14/11/2026 08:05"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Descargar PDF firmado" }));
+    expect(DocumentoService.exportarMatriz).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      "pdf",
+      "",
+    );
+    expect(screen.queryByRole("button", { name: "Aprobar cuadro" })).toBeNull();
+  });
+
+  it("un cuadro cerrado antes de la firma se dice «Cerrado (sin firma)»", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(matrizEn("CERRADO"));
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue({
+      ...resumenAprobacion(),
+      estadoCuadro: "CERRADO",
+      listo: false,
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByText("Cerrado (sin firma)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exportar PDF" })).toBeInTheDocument();
+  });
+
+  it("la franja dice la aprobación del departamento dueño", () => {
+    render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            aprobacion: {
+              departamento: "DMIP_OPERATIVOS",
+              departamentoNombre: "DMIP · Unidad de Operativos",
+              estado: "APROBADO",
+              aprobadoPor: "Pablo Osorio",
+              aprobadoEn: "2026-11-13T14:40:00.000Z",
+              texto: "Aprobado por Pablo Osorio · 09:40",
+            },
+          }),
+        ]}
+        mensajeVacio=""
+      />,
+    );
+
+    expect(screen.getByText(/Aprobado por Pablo Osorio · 09:40/)).toBeInTheDocument();
+  });
+
+  it("firmado: el mismo modal dice «AMC-… firmado», la página relee y «Ir a Órdenes de servicio →» lleva a Órdenes", async () => {
     vi.mocked(DocumentoService.consultarMatriz)
       .mockResolvedValueOnce(matrizEn("APROBADO"))
       .mockResolvedValueOnce(matrizEn("CERRADO"));
-    vi.mocked(CuadroDiarioService.cerrar).mockResolvedValue({
-      ordenTrabajo: "AMC-2026-10-09",
-    } as Awaited<ReturnType<typeof CuadroDiarioService.cerrar>>);
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(CuadroDiarioService.aprobarFirmar).mockResolvedValue(aprobadoFirmado());
 
     render(
       <MemoryRouter initialEntries={["/home/cuadro/matriz"]}>
@@ -859,15 +1181,17 @@ describe("P-04 reabre un cuadro cerrado", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(await screen.findByRole("button", { name: "Cerrar cuadro" }));
-    await userEvent.click(screen.getByRole("button", { name: "Sí, cerrar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    await userEvent.type(await screen.findByLabelText(/Clave de su firma electrónica/), "secreta");
+    await userEvent.click(screen.getByRole("button", { name: /Aprobar y firmar/ }));
 
-    const exito = await screen.findByRole("alertdialog", {
-      name: "Cuadro AMC-2026-10-09 cerrado",
-    });
-    expect(exito).toHaveTextContent("Ya se pueden emitir las órdenes de servicio.");
-    expect(within(exito).getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
-    await userEvent.click(within(exito).getByRole("button", { name: "Ver órdenes" }));
+    const exito = await screen.findByRole("dialog", { name: "AMC-2026-10-09 firmado" });
+    expect(exito).toHaveTextContent("Edición bloqueada. Ya puede emitir las órdenes de servicio del día.");
+    expect(exito).toHaveTextContent("Firmado por LIDER FRANKLIN DE LA GUERRA PORTUGAL · 14/11/2026 08:05");
+    expect(within(exito).getByRole("button", { name: /Descargar PDF firmado/ })).toBeInTheDocument();
+    // La página releyó la matriz: el cuadro quedó cerrado (edición bloqueada).
+    await vi.waitFor(() => expect(DocumentoService.consultarMatriz).toHaveBeenCalledTimes(2));
+    await userEvent.click(within(exito).getByRole("button", { name: "Ir a Órdenes de servicio →" }));
 
     expect(await screen.findByTestId("destino")).toHaveTextContent(
       /^\/home\/cuadro\/ordenes\?fecha=\d{4}-\d{2}-\d{2}$/,
@@ -992,6 +1316,7 @@ describe("patrulla con los códigos de una persona intercalados", () => {
     fila({
       id,
       identificador,
+      grupo: "5-1",
       grupoRegistro: "lote-mezclado",
       esLote: true,
       horario: "08H00 A 12H30",
@@ -1107,6 +1432,7 @@ describe("registro por zonas del formulario 8", () => {
     fila({
       id: n,
       identificador: numero(n),
+      grupo: "8-1",
       grupoRegistro: "registro-vizcaino",
       esLote: true,
       esZonaPrincipal,
@@ -1212,5 +1538,248 @@ describe("registro por zonas del formulario 8", () => {
     const delGrupo = ocupacionPorFila(tablaHtml).filter((f) => /IG-0\d\d/.test(f.texto));
     expect(delGrupo).toHaveLength(5);
     for (const f of delGrupo) expect(f.columnas).toBe(columnasDeCabecera(tablaHtml));
+  });
+});
+
+/*
+  APROBACIÓN POR PERSONA EN LOS FORMULARIOS COMPARTIDOS (2026-11-19). La Matriz dice el departamento
+  de cada persona, el estado del operativo compartido y la aprobación de cada departamento en la
+  franja; la Dirección ve en «Aprobar cuadro» los operativos de aprobación parcial.
+*/
+describe("aprobación por persona en la Matriz", () => {
+  const compartida = () =>
+    seccion({
+      numero: 4,
+      codigo: "OCECU",
+      nombre: "PATRULLA ECU DIURNA",
+      responsable: "DMIP · Unidad de Operativos + DMIT · Instrucción",
+      esPatrulla: false,
+      aprobacion: {
+        departamento: "DMIP_OPERATIVOS",
+        departamentoNombre: "DMIP · Unidad de Operativos",
+        estado: "APROBADO",
+        aprobadoPor: "Navarrete Jungal",
+        aprobadoEn: "2026-11-19T14:21:00.000Z",
+        texto: "Aprobado por Navarrete Jungal · 09:21",
+      },
+      aprobaciones: [
+        {
+          departamento: "DMIP_OPERATIVOS",
+          departamentoNombre: "DMIP · Unidad de Operativos",
+          estado: "APROBADO",
+          aprobadoPor: "Navarrete Jungal",
+          aprobadoEn: "2026-11-19T14:21:00.000Z",
+          texto: "Aprobado por Navarrete Jungal · 09:21",
+        },
+        {
+          departamento: "DMIT_INSTRUCTOR",
+          departamentoNombre: "DMIT · Instrucción",
+          estado: "EN_REVISION",
+          aprobadoPor: null,
+          aprobadoEn: null,
+          texto: "En revisión",
+        },
+      ],
+      filas: [
+        fila({
+          id: 320,
+          identificador: "OCECU-001-20-NOV-2026",
+          esNocturno: false,
+          personal: [
+            {
+              funcionarioId: 154,
+              nombre: "CAMILA NICOLLE AYALA GALÁRRAGA",
+              telefono: null,
+              esResponsable: false,
+              horaInicio: "08:00",
+              horaFin: "16:30",
+              asignacionId: 501,
+              departamento: "DMIT_INSTRUCTOR",
+              departamentoNombre: "DMIT · Instrucción",
+              aprobacion: { estado: "PENDIENTE", en: null },
+            },
+            {
+              funcionarioId: 162,
+              nombre: "BOLANOS YUNDA JHON JAIRO",
+              telefono: null,
+              esResponsable: false,
+              horaInicio: "08:00",
+              horaFin: "16:30",
+              asignacionId: 502,
+              departamento: "DMIP_OPERATIVOS",
+              departamentoNombre: "DMIP · Unidad de Operativos",
+              aprobacion: { estado: "APROBADA", en: "2026-11-19T14:21:00.000Z" },
+            },
+          ],
+          aprobacionCompartida: {
+            aprobados: 1,
+            total: 2,
+            estado: "PARCIAL",
+            texto: "Aprobación parcial · 1 de 2",
+            detalle: [
+              {
+                departamento: "DMIP_OPERATIVOS",
+                nombre: "DMIP · Unidad de Operativos",
+                aprobadoEn: "2026-11-19T14:21:00.000Z",
+              },
+              { departamento: "DMIT_INSTRUCTOR", nombre: "DMIT · Instrucción", aprobadoEn: null },
+            ],
+          },
+        }),
+      ],
+    });
+
+  it("dice el departamento de cada persona, el estado parcial con su detalle y la franja por departamento", () => {
+    render(<TablaMatriz secciones={[compartida()]} mensajeVacio="Sin datos" />);
+
+    const franja = screen.getByLabelText("Aprobación por departamento", { selector: "span" });
+    expect(franja).toHaveTextContent("DMIP · Unidad de Operativos");
+    expect(within(franja).getByText(/Aprobado por Navarrete Jungal · 09:21/)).toBeInTheDocument();
+    expect(within(franja).getByText(/En revisión/)).toBeInTheDocument();
+
+    const etiquetas = document.querySelectorAll("[data-departamento-persona]");
+    // La Dirección: solo el departamento corto; el completo, en el tooltip (2026-11-19).
+    expect([...etiquetas].map((e) => e.querySelector("[data-chip-atribucion]")?.textContent)).toEqual(
+      ["DMIT", "Operativos"],
+    );
+    expect(screen.getByText("◐ Aprobación parcial · 1 de 2")).toBeInTheDocument();
+    expect(screen.getByText(/DMIP · Unidad de Operativos · aprobó 09:21/)).toBeInTheDocument();
+    expect(screen.getByText(/DMIT · Instrucción · falta/)).toBeInTheDocument();
+  });
+
+  it("con `aprobacionOperativo` (2026-11-19): un solo distintivo, el detalle y «Validación»; «no requiere aprobación»", () => {
+    const base = compartida();
+    const [filaBase] = base.filas;
+    render(
+      <TablaMatriz
+        secciones={[
+          {
+            ...base,
+            filas: [
+              {
+                ...filaBase,
+                personal: [
+                  filaBase.personal[0],
+                  {
+                    ...filaBase.personal[1],
+                    departamentoNombre: "DMIP · Inspecciones Técnicas y Generales",
+                    aprobacion: { estado: "NO_REQUIERE", en: null },
+                  },
+                ],
+                aprobacionOperativo: {
+                  compartido: true,
+                  aprobados: 0,
+                  total: 1,
+                  estado: "PENDIENTE",
+                  texto: "Pendiente de aprobación",
+                  detalle: [
+                    {
+                      departamento: "DMIT_INSTRUCTOR",
+                      nombre: "DMIT · Instrucción",
+                      estado: "EN_REVISION",
+                      aprobadoEn: null,
+                    },
+                    {
+                      departamento: "DMIP_INSPECCIONES",
+                      nombre: "DMIP · Inspecciones Técnicas y Generales",
+                      estado: "NO_REQUIERE",
+                      aprobadoEn: null,
+                    },
+                  ],
+                  faltan: ["DMIT · Instrucción"],
+                  noRequieren: ["DMIP · Inspecciones Técnicas y Generales"],
+                },
+              },
+            ],
+          },
+        ]}
+        mensajeVacio="Sin datos"
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Aprobación" })).toBeInTheDocument();
+    const celda = document.querySelector("[data-aprobacion-operativo]") as HTMLElement;
+    expect(celda.querySelectorAll(".badge")).toHaveLength(1);
+    expect(celda).toHaveTextContent("◷ Pendiente de aprobación");
+    expect(celda).toHaveTextContent("◷ DMIT · Instrucción · en revisión");
+    expect(celda).toHaveTextContent("— DMIP · Inspecciones Técnicas y Generales · no requiere aprobación");
+    expect(celda).toHaveTextContent("Validación: pendiente");
+    const noRequiere = document.querySelector("[data-departamento-persona='noRequiere']");
+    expect(noRequiere?.querySelector("[data-chip-atribucion]")).toHaveTextContent("No requiere aprobación");
+    expect(noRequiere).toHaveTextContent("DMIP · Inspecciones Técnicas y Generales no tiene Aprobador");
+  });
+
+  it("un formulario no compartido no lleva etiquetas de departamento ni estado compartido", () => {
+    render(<TablaMatriz secciones={[seccion()]} mensajeVacio="Sin datos" />);
+
+    expect(document.querySelector("[data-departamento-persona]")).toBeNull();
+    expect(document.querySelector("[data-aprobacion-compartida]")).toBeNull();
+    expect(screen.queryByLabelText("Aprobación por departamento", { selector: "span" })).toBeNull();
+  });
+
+  it("«Aprobar cuadro» advierte los operativos de aprobación parcial", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
+      cabecera: {
+        ordenTrabajo: "AMC-2026-11-20",
+        fecha: "2026-11-20",
+        fechaNatural: "viernes 20 de noviembre de 2026",
+        nroSemana: 47,
+        anioSemana: 2026,
+        estado: "APROBADO",
+        totalOperativos: 1,
+        totalAlertas: 0,
+        formulariosSinCarga: 0,
+        flota: null,
+      },
+      secciones: [],
+    } as unknown as Awaited<ReturnType<typeof DocumentoService.consultarMatriz>>);
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue({
+      ...resumenAprobacion({ pendientes: 1, enRevision: true }),
+      operativosParciales: [
+        {
+          identificador: "OCECU-001-20-NOV-2026",
+          aprobados: 1,
+          total: 2,
+          texto: "Aprobación parcial · 1 de 2",
+          faltan: ["DMIT · Instrucción"],
+        },
+      ],
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+
+    expect(await within(modal).findByText("Operativos con aprobación parcial")).toBeInTheDocument();
+    expect(
+      within(modal).getByText(
+        "OCECU-001-20-NOV-2026 · Aprobación parcial · 1 de 2 · falta DMIT · Instrucción",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sin operativos parciales no hay advertencia", async () => {
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumenAprobacion());
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
+      cabecera: {
+        ordenTrabajo: "AMC-2026-11-20",
+        fecha: "2026-11-20",
+        fechaNatural: "viernes 20 de noviembre de 2026",
+        nroSemana: 47,
+        anioSemana: 2026,
+        estado: "APROBADO",
+        totalOperativos: 1,
+        totalAlertas: 0,
+        formulariosSinCarga: 0,
+        flota: null,
+      },
+      secciones: [],
+    } as unknown as Awaited<ReturnType<typeof DocumentoService.consultarMatriz>>);
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuadro" }));
+    const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
+    expect(await within(modal).findByText(/6 formularios sin información/)).toBeInTheDocument();
+    expect(within(modal).queryByText("Operativos con aprobación parcial")).toBeNull();
   });
 });

@@ -19,6 +19,8 @@ import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_LISTADO,
   COLUMNAS_SESION,
+  nombreAsignacionDeFila,
+  TITULO_COLUMNA,
   cabeceraDeFecha,
   coincideConFiltros,
   textoFiltroConductor,
@@ -212,7 +214,7 @@ describe("columna «Transporte» (2026-10-07)", () => {
         operativo({ tipoTransporte: "INICIO_Y_FIN", esMacrooperativo: true }),
         "transporte",
       ),
-    ).toBe("Dejar y retirar · Exclusivo");
+    ).toBe("Solo traslado · Exclusivo");
     expect(valorDeColumna(operativo({ tipoTransporte: "PROPIOS_MEDIOS" }), "transporte")).toBe(
       "Propios medios",
     );
@@ -234,8 +236,21 @@ describe("columnas de P-01 (2026-10-13)", () => {
     expect(COLUMNAS_FILTRABLES).toContain("observaciones");
     expect(COLUMNAS_FILTRABLES).toContain("conductor");
     for (const columna of COLUMNAS_SESION) {
-      expect([...COLUMNAS_LISTADO, "transporte", "observaciones"]).toContain(columna);
+      expect([...COLUMNAS_LISTADO, "transporte", "observaciones", "asignacion"]).toContain(columna);
     }
+  });
+
+  it("2026-11-24 · la columna Estado de P-01 es la de asignación: Pendiente, Asignado o No aplica (F17)", () => {
+    expect(COLUMNAS_SESION).toContain("asignacion");
+    expect(COLUMNAS_SESION).not.toContain("estado");
+    expect(TITULO_COLUMNA.asignacion).toBe("Estado");
+    const fila = (datos: Partial<Parameters<typeof nombreAsignacionDeFila>[0]>) =>
+      nombreAsignacionDeFila({ estadoTransporte: "PENDIENTE", ...datos });
+    expect(fila({ tipoTransporte: "COMPLETO" })).toBe("Pendiente");
+    expect(fila({ estadoTransporte: "ASIGNADO" })).toBe("Asignado");
+    expect(fila({ tipoTransporte: "PROPIOS_MEDIOS" })).toBe("No aplica");
+    expect(fila({ tipoTransporte: "OTRA_INSTITUCION" })).toBe("No aplica");
+    expect(fila({ formulario: { politicaVehiculo: "NO_APLICA" } })).toBe("No aplica");
   });
 
   it("Observaciones es la última columna de P-01 y, desde el 2026-10-19, también de P-02", () => {
@@ -292,6 +307,30 @@ describe("filtro de Conductor", () => {
 });
 
 /** VEHÍCULO DE OTRA INSTITUCIÓN (2026-10-23): la DAF no asigna, y las celdas lo dicen. */
+describe("estado · sin vehículo de la DAF no es «Pendiente» (OCF-001-18-NOV-2026)", () => {
+  it("un formulario NO_APLICA dice «Propios medios» aunque lo guardado siga PENDIENTE", () => {
+    const fijo = operativo({});
+    fijo.formulario = { ...fijo.formulario, politicaVehiculo: "NO_APLICA" };
+    expect(valorDeColumna(fijo, "estado")).toBe("Propios medios");
+  });
+
+  it("el tipo «Propios medios» también, en cualquier formulario", () => {
+    expect(valorDeColumna(operativo({ tipoTransporte: "PROPIOS_MEDIOS" }), "estado")).toBe(
+      "Propios medios",
+    );
+  });
+
+  it("la Jornada y la Matriz usan el estado que manda el servidor", () => {
+    expect(
+      nombreEstadoDeFila({ estadoTransporte: "PENDIENTE", estadoVisible: "PROPIOS_MEDIOS" }),
+    ).toBe("Propios medios");
+  });
+
+  it("con vehículo pedido y sin asignar, sigue «Pendiente»", () => {
+    expect(valorDeColumna(operativo({}), "estado")).toBe("Pendiente");
+  });
+});
+
 describe("columnas · vehículo de otra institución", () => {
   const enOtra = operativo({ tipoTransporte: "OTRA_INSTITUCION" });
 
@@ -300,17 +339,17 @@ describe("columnas · vehículo de otra institución", () => {
     expect(valorDeColumna(enOtra, "transporte")).toBe("Vehículo de otra institución");
   });
 
-  // Estado = el estado GUARDADO (2026-10-26): «Otra institución» ya no se pinta como estado.
-  it("su estado es el que se guardó, no «Otra institución»", () => {
-    expect(valorDeColumna(enOtra, "estado")).toBe("Pendiente");
+  // Estado = el que se LEE (2026-11-18): la DAF no tiene nada que asignar, así que no es «Pendiente».
+  it("su estado es «Otra institución», no «Pendiente»", () => {
+    expect(valorDeColumna(enOtra, "estado")).toBe("Otra institución");
     expect(nombreEstadoDeFila({ estadoTransporte: "PENDIENTE" })).toBe("Pendiente");
     expect(nombreEstadoDeFila({ estadoTransporte: "ASIGNADO" })).toBe("Asignado");
     expect(nombreEstadoDeFila({ estadoTransporte: "PROPIOS_MEDIOS" })).toBe("Propios medios");
   });
 
-  it("el filtro de Estado no encuentra «Otra institución»: se filtra como cualquier pendiente", () => {
-    expect(coincideConFiltros(enOtra, { estado: "otra" })).toBe(false);
-    expect(coincideConFiltros(enOtra, { estado: "pendiente" })).toBe(true);
+  it("el filtro de Estado la encuentra por lo que dice, no como pendiente", () => {
+    expect(coincideConFiltros(enOtra, { estado: "otra" })).toBe(true);
+    expect(coincideConFiltros(enOtra, { estado: "pendiente" })).toBe(false);
     // El tipo sigue encontrándose donde se informa: en Transporte.
     expect(coincideConFiltros(enOtra, { transporte: "otra institución" })).toBe(true);
   });

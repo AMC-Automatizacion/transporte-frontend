@@ -27,6 +27,8 @@
 import { type FieldProps } from "formik";
 import React from "react";
 
+import Iconos from "../common/Iconos.tsx";
+
 interface BaseFieldProps extends FieldProps {
   label: string;
   placeholder?: string;
@@ -161,12 +163,16 @@ export const CampoEnvoltura: React.FC<EnvolturaProps> = ({
       // `min-w-0` en el hijo lo devuelven al flujo (§2.2, mismo remedio que las casillas de
       // rol del formulario de cuenta).
       <div className="label whitespace-normal">
+        {/* Con icono, como el error de `CampoDrawer` (sistema de diseño, 2026-11-14). */}
         <span
           id={`${id}-error`}
           role="alert"
-          className="label-text-alt text-error min-w-0"
+          className="label-text-alt flex min-w-0 items-start gap-1 text-error"
         >
-          {error}
+          <span className="mt-px shrink-0">
+            <Iconos nombre="alerta" />
+          </span>
+          <span className="min-w-0">{error}</span>
         </span>
       </div>
     )}

@@ -42,12 +42,21 @@ export interface OpcionTransporte {
 /** La etiqueta de los tipos que piden vehículo a la DAF. */
 const CLASE_PIDE_VEHICULO = "app-etiqueta-transporte";
 
-/** Las seis opciones, en el orden en que se ofrecen. */
+/** Las siete opciones, en el orden en que se ofrecen. */
 export const OPCIONES_TRANSPORTE: readonly OpcionTransporte[] = [
   {
     valor: "COMPLETO",
     nombre: "Completo",
     descripcion: "El vehículo se queda con el equipo durante todo el operativo.",
+    claseEtiqueta: CLASE_PIDE_VEHICULO,
+  },
+  // 2026-11-18: el mismo horario que Completo, pero la unidad no deja ni retira a nadie y nunca se
+  // comparte (siempre exclusiva). Espejo de `esExclusivoPorTipo` del servidor.
+  {
+    valor: "SOLO_MOVILIZACION",
+    nombre: "Solo movilización",
+    descripcion:
+      "El conductor y el vehículo acompañan al equipo durante todo el operativo solo para movilizarse; no dejan ni retiran personal.",
     claseEtiqueta: CLASE_PIDE_VEHICULO,
   },
   {
@@ -65,7 +74,7 @@ export const OPCIONES_TRANSPORTE: readonly OpcionTransporte[] = [
   },
   {
     valor: "INICIO_Y_FIN",
-    nombre: "Dejar y retirar",
+    nombre: "Solo traslado",
     descripcion:
       "Se deja al equipo al inicio y se recoge al terminar; entre medio el conductor queda libre.",
     claseEtiqueta: CLASE_PIDE_VEHICULO,
@@ -124,11 +133,25 @@ export const pideVehiculo = (valor: string | undefined | null): boolean =>
 export const admiteMacrooperativo = (valor: string | undefined | null): boolean =>
   valor === "COMPLETO";
 
-/** El macrooperativo que se envía: solo vale con COMPLETO (espejo del servidor). */
+/**
+ * ¿El tipo ya es exclusivo por sí mismo? Solo movilización (2026-11-18): no deja ni retira a nadie,
+ * así que su unidad nunca se comparte. Espejo de `esExclusivoPorTipo` del servidor.
+ */
+export const esExclusivoPorTipo = (valor: string | undefined | null): boolean =>
+  valor === "SOLO_MOVILIZACION";
+
+/** La nota que reemplaza a la casilla del macrooperativo cuando el tipo ya es exclusivo. */
+export const NOTA_EXCLUSIVO_POR_TIPO =
+  "Vehículo exclusivo: no deja ni retira personal y no se comparte con otros operativos.";
+
+/**
+ * El macrooperativo que se envía (espejo del servidor): con Solo movilización siempre; con
+ * COMPLETO, la marca; en los demás, nunca.
+ */
 export const macroSegunTipo = (
   tipo: string | undefined | null,
   macro: boolean | undefined,
-): boolean => admiteMacrooperativo(tipo) && macro === true;
+): boolean => esExclusivoPorTipo(tipo) || (admiteMacrooperativo(tipo) && macro === true);
 
 /**
  * Texto de la sugerencia junto a la etiqueta: «· sugerido para este formulario» si el valor actual

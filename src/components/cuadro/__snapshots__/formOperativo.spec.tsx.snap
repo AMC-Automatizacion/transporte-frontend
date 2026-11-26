@@ -23,14 +23,9 @@ exports[`FormOperativo · misma salida en el Registro y en el cajón > el alta y
   {
     "campos": [
       "Requiere vehículo exclusivo (macrooperativo)No comparte vehículo con otros operativos aunque coincidan en hora y zona.",
-    ],
-    "titulo": "Transporte",
-  },
-  {
-    "campos": [
       "Observaciones",
     ],
-    "titulo": "Observaciones",
+    "titulo": "Transporte y observaciones",
   },
 ]
 `;

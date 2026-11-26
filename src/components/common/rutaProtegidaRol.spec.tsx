@@ -10,7 +10,7 @@
  *
  * EXCEPCIÓN DELIBERADA A LA REGLA 4: el permiso `ordenes:gestionar` solo no basta; el documento lo
  * firma el Director y el servidor responde 403 a cualquier otro rol. Si alguien concediera el permiso
- * a otro rol, la pantalla no debe abrirse: redirige al inicio.
+ * a otro rol, la pantalla no debe abrirse: muestra «Sin permiso» (antes del 2026-11-13, redirigía al inicio).
  */
 
 import { render, screen } from "@testing-library/react";
@@ -54,12 +54,13 @@ describe("RutaProtegida con rol exigido (Órdenes de servicio)", () => {
     expect(ROLES_REQUERIDOS["cuadro/ordenes"]).toEqual(["DIRECTOR"]);
   });
 
-  it("con el permiso pero SIN el rol DIRECTOR no se monta: redirige al inicio", () => {
+  it("con el permiso pero SIN el rol DIRECTOR no se monta: dice «Sin permiso»", () => {
     usuario.rolCodes = ["DAF"];
     usuario.permisos = ["ordenes:gestionar"];
     pintar();
     expect(screen.queryByText("Órdenes de servicio")).toBeNull();
-    expect(screen.getByText("Inicio")).toBeInTheDocument();
+    expect(screen.getByText("Sin permiso")).toBeInTheDocument();
+    expect(screen.queryByText("Inicio")).toBeNull();
   });
 
   it("con el permiso Y el rol DIRECTOR se monta", () => {

@@ -763,7 +763,7 @@ describe("la celda Personal muestra el cargo del Maestro bajo el nombre", () => 
     );
 
     const cargo = within(celdaDe("ULLOA JOSSUE")).getByText("Agente de control");
-    expect(cargo).toHaveClass("block", "text-[0.6875rem]", "font-normal", "text-app-muted");
+    expect(cargo).toHaveClass("block", "text-11", "font-normal", "text-app-muted");
     expect(screen.getByText("ULLOA JOSSUE")).toHaveClass("block");
   });
 

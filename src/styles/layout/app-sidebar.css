@@ -62,7 +62,7 @@
 }
 
 .app-sidebar-brand-acronym {
-  font-size: 1.22rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.068em;
@@ -71,7 +71,7 @@
 
 .app-sidebar-brand-name {
   margin-top: 0.35rem;
-  font-size: 1.03rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.14;
   letter-spacing: 0.012em;
@@ -94,7 +94,7 @@
 .app-sidebar-group {
   background: transparent !important;
   border-color: transparent !important;
-  border-radius: 0.7rem;
+  border-radius: 0.625rem;
   box-shadow: none;
   padding: 0;
 }

@@ -55,6 +55,35 @@ export interface ActualizarRolAuth {
   activo?: boolean;
 }
 
+/** Un rol de Transporte en Auth central que aún no tiene correspondencia (2026-11-12). */
+export interface RolDisponibleAuth {
+  id: number;
+  nombre: string;
+}
+
+/**
+ * `GET /administracion/roles-auth/disponibles`. Si Auth no se pudo leer, `disponible: false`
+ * con el motivo redactado por el servidor, y la pantalla ofrece el ingreso manual del id.
+ */
+export interface RolesDisponiblesAuth {
+  disponible: boolean;
+  motivo: string | null;
+  roles: RolDisponibleAuth[];
+}
+
+/** `GET /administracion/roles-auth/verificar/:idAuth`: el veredicto sobre un id escrito a mano. */
+export type VerificacionIdAuth =
+  | { estado: "disponible"; nombre: string }
+  | {
+      estado: "registrado";
+      nombre: string;
+      rol: RolDepartamental;
+    }
+  | { estado: "inexistente" }
+  | { estado: "otro-modulo"; nombre: string }
+  | { estado: "sin-prefijo"; nombre: string }
+  | { estado: "sin-auth"; motivo: string };
+
 /** Resultado de una baja lógica, con el aviso del servidor. */
 export interface BajaRolAuth {
   idAuth: number;

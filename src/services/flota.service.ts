@@ -258,6 +258,27 @@ const darDeBajaUbicacion = async (id: number): Promise<UbicacionFlota> => {
   return data;
 };
 
+/**
+ * Borrado definitivo (2026-11-25): `DELETE /administracion/<recurso>/:id/permanente`. Solo sin
+ * historial; con alguno, 409 `FLOTA_CON_HISTORIAL` con el motivo. No es la baja.
+ */
+const RUTA_ELIMINAR = {
+  conductor: "conductores",
+  vehiculo: "vehiculos",
+  garaje: "ubicaciones-flota",
+} as const;
+
+const eliminar = async (
+  tipo: keyof typeof RUTA_ELIMINAR,
+  id: number,
+): Promise<{ id: number; nombre: string }> => {
+  const { data } = await httpClient.delete<{ id: number; nombre: string }>(
+    `/administracion/${RUTA_ELIMINAR[tipo]}/${id}/permanente`,
+    ESPERA_BAJA,
+  );
+  return data;
+};
+
 /** `PATCH /administracion/ubicaciones-flota/:id/reactivar`: vuelve vigente (activo y autorizado). */
 const reactivarUbicacion = async (id: number): Promise<UbicacionFlota> => {
   const { data } = await httpClient.patch<UbicacionFlota>(
@@ -328,6 +349,7 @@ export const FlotaService = {
   reactivarVehiculo,
   darDeBajaUbicacion,
   reactivarUbicacion,
+  eliminar,
   listarConductores,
   listarUbicaciones,
   crearUbicacion,

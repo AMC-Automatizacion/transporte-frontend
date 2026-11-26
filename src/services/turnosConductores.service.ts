@@ -68,6 +68,10 @@ interface MatrizConductoresApi {
   estadoMes: EstadoMesCobertura;
   /** Mínimos por día de la semana (L…D), o `null` sin configurar. */
   minimos?: { dia: number[] | null; noche: number[] | null };
+  /** Solicitudes de transporte por día (2026-11-24). */
+  requeridos?: Record<string, number>;
+  /** `DAF_MAX_DIAS_SIN_LIBRE` (2026-11-24). */
+  maxDiasSinLibre?: number | null;
 }
 
 const SECTOR: Record<string, string> = {
@@ -115,6 +119,8 @@ export const aMatrizComun = (api: MatrizConductoresApi): MatrizCobertura => ({
   ),
   // Los turnos de conductores no tienen avisos entre días (los da la asignación por tramos).
   avisosConfigurados: false,
+  requeridos: api.requeridos ?? {},
+  maxDiasSinLibre: api.maxDiasSinLibre ?? null,
 });
 
 /** `GET /transporte/turnos-conductores?mes=AAAA-MM`. */

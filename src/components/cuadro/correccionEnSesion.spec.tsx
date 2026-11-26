@@ -1582,3 +1582,48 @@ describe("P-01 · el rechazo de una persona va a esa persona (R2)", () => {
     expect(await screen.findByText("rechazo en el cajón: 41")).toBeInTheDocument();
   });
 });
+
+/**
+ * ID OPERATIVO CON TIPO ELEGIBLE (2026-11-18). El tipo viaja al registrar SOLO si el formulario es
+ * de tipo elegible (lo dice `catalogos.idOperativo`); en uno de prefijo fijo el servidor lo
+ * rechazaría con 400, así que no se manda aunque la captura lo traiga.
+ */
+describe("P-01 · tipo de operativo al registrar (2026-11-18)", () => {
+  const catalogosOriginales = CATALOGOS.catalogos;
+
+  afterEach(() => {
+    CATALOGOS.catalogos = catalogosOriginales;
+    delete VALORES.tipoCodigo;
+  });
+
+  it("en un formulario de tipo elegible viaja el tipo elegido", async () => {
+    CATALOGOS.catalogos = {
+      ...catalogosOriginales,
+      idOperativo: {
+        modo: "TIPO_ELEGIBLE",
+        tipos: [
+          { codigo: "OC", nombre: "Operativo de Control", orden: 1, activo: true },
+          { codigo: "IC", nombre: "Intervención de Control", orden: 2, activo: true },
+        ],
+        regla: null,
+      },
+    } as typeof catalogosOriginales;
+    Object.assign(VALORES, { tipoCodigo: "IC" });
+
+    await registrarUno(operativo({ identificador: "IC-001-02-SEP-2026" }));
+
+    expect(OperativoService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoCodigo: "IC" }),
+    );
+  });
+
+  it("en uno de prefijo fijo no viaja, aunque la captura lo traiga", async () => {
+    Object.assign(VALORES, { tipoCodigo: "IC" });
+
+    await registrarUno();
+
+    expect(OperativoService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoCodigo: undefined }),
+    );
+  });
+});

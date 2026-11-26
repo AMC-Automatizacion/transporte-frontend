@@ -24,6 +24,12 @@
  *
  * El cajón no escribe: entrega los cambios y la matriz los envía en UN lote, con su «Deshacer».
  * Estados, letras y horarios salen de la configuración, así que en la DAF son los suyos.
+ *
+ * CONDUCTORES (2026-11-24, `config.modoConductores`; Instrucción no cambia): «Escalonar descansos»
+ * (activo por omisión: el ciclo de cada conductor se desfasa para que no libren el mismo día),
+ * rango Del/Al (mes completo), vista previa por conductor con la fila de cobertura del rango y su
+ * aviso, «Generar propuesta del mes…» en el paso del horario y el pie «N días de N conductores ·
+ * del X al Y · reemplaza N días ya cargados».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -53,6 +59,12 @@ import {
 } from "../../../utils/cobertura.util.ts";
 import { expandirPatronCon } from "../../../utils/matrizTurnos.util.ts";
 import { fechaEnPalabras } from "../../../utils/texto.util.ts";
+import {
+  desfaseDeArranque,
+  desfaseEscalonado,
+  diasSeguidosAntes,
+  rotarCiclo,
+} from "../../../utils/turnosConductores.util.ts";
 import type { ConfigMatriz } from "./configMatriz.ts";
 
 type DrawerAsignarTurnosProps = {
@@ -71,6 +83,19 @@ type DrawerAsignarTurnosProps = {
   /** Los cambios y el aviso que se dirá tras escribirlos («Turnos asignados a …»). */
   onAplicar: (cambios: CambioCelda[], aviso: string) => void;
   onCerrar: () => void;
+  /** Conductores: solicitudes de transporte por día, para la cobertura de la vista previa. */
+  requeridos?: Record<string, number>;
+  /** Conductores: «Generar propuesta del mes…» (cierra el cajón y abre la propuesta). */
+  onGenerarPropuesta?: () => void;
+  /**
+   * Conductores (2026-11-26): el primer día que se puede asignar (hoy). Los anteriores van apagados en
+   * «Desde» y nunca se escriben. Por omisión, el día 1.
+   */
+  primerDiaEditable?: number;
+  /** Conductores: el máximo de días seguidos sin libre (la regla del día libre al arrancar). */
+  maximoSinLibre?: number | null;
+  /** «Corregir descansos»: abre con este patrón rápido y «Escalonar» ya elegidos. */
+  patronInicial?: number;
 };
 
 /** La opción de horario elegida: una tarjeta. */
@@ -110,8 +135,14 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
   config,
   onAplicar,
   onCerrar,
+  requeridos = {},
+  onGenerarPropuesta,
+  primerDiaEditable = 0,
+  maximoSinLibre = null,
+  patronInicial,
 }) => {
   const { estados } = config;
+  const dc = config.modoConductores ?? null;
   // Sin «¿A quién?» (una persona) los pasos empiezan en 1; con la lista, en 2.
   const paso = (numero: number): number => (unaPersona ? numero : numero + 1);
   const porValor = useMemo(
@@ -122,13 +153,23 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
   const [marcadas, setMarcadas] = useState<Set<number>>(
     () => new Set(marcadasIniciales),
   );
-  const [opcion, setOpcion] = useState<Opcion>({ tipo: "semana" });
+  const opcionInicial: Opcion =
+    patronInicial !== undefined && config.patronesRapidos[patronInicial]
+      ? { tipo: "patron", indice: patronInicial }
+      : { tipo: "semana" };
+  const [opcion, setOpcion] = useState<Opcion>(opcionInicial);
   const [personalizado, setPersonalizado] = useState<string[]>(
     () =>
       expandirPatronCon(config.patronesRapidos[0]?.patron ?? "", estados) ??
       estados.slice(0, 2).map((estado) => estado.valor),
   );
-  const [desde, setDesde] = useState(0);
+  // Conductores: los días pasados no se asignan (D1, solo en la pantalla).
+  const desdeInicial = dc ? Math.min(primerDiaEditable, Math.max(dias.length - 1, 0)) : 0;
+  const [desde, setDesde] = useState(desdeInicial);
+  // Conductores: hasta qué día (el mes completo) y si se escalonan los descansos.
+  const [hasta, setHasta] = useState(Math.max(dias.length - 1, 0));
+  const [escalonar, setEscalonar] = useState(true);
+  const hastaEfectivo = dc ? Math.max(hasta, desde) : dias.length - 1;
 
   // «Seguir el ciclo»: una sola consulta al abrir, para todas; luego se filtra por las marcadas.
   const [ciclo, setCiclo] = useState<{
@@ -164,6 +205,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
           ? `${mesAnterior.charAt(0).toUpperCase()}${mesAnterior.slice(1)} no tiene turnos cargados`
           : null;
 
+  const conTurnoDc = useMemo(() => new Set(dc?.conTurno ?? []), [dc]);
   const listaMarcadas = useMemo(
     () => personas.filter((persona) => marcadas.has(persona.funcionarioId)),
     [personas, marcadas],
@@ -193,23 +235,56 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
     ciclo del servidor, en cambio, solo propone días vacíos.
   */
   const cambios = useMemo((): CambioCelda[] => {
-    if (esCiclo) return cambiosDelCiclo(ciclo.propuestas, listaMarcadas, desdeFecha);
+    const hastaFecha = dias[hastaEfectivo] ?? "";
+    if (esCiclo) {
+      return cambiosDelCiclo(ciclo.propuestas, listaMarcadas, desdeFecha).filter(
+        (cambio) => !dc || cambio.fecha <= hastaFecha,
+      );
+    }
     if (!patron) return [];
     const actual = new Map(
       listaMarcadas.flatMap((persona) =>
         persona.celdas.map((celda) => [`${persona.funcionarioId}|${celda.fecha}`, celda.estado]),
       ),
     );
-    return planificarPatron({
-      personas: listaMarcadas,
-      indicesDias: dias.map((_, i) => i),
-      desdeIndice: desde,
-      patron,
-      soloVacias: false,
-    }).cambios.filter(
+    const indicesDias = dias.map((_, i) => i).filter((i) => i <= hastaEfectivo);
+    // Escalonar (conductores): cada uno arranca su ciclo desfasado. «Lunes a viernes» va alineado
+    // al calendario, así que no se desfasa. Quien ya llegó al máximo de días seguidos antes de «Desde»
+    // arranca en su día libre (2026-11-26, D4), con o sin escalonar.
+    const porPersona = !!dc && opcion.tipo !== "semana";
+    let ordenAfectado = 0;
+    const desplegados = porPersona
+      ? listaMarcadas.flatMap((persona, indice) => {
+          const arranque = desfaseDeArranque({
+            previos: diasSeguidosAntes(persona.celdas, desde, conTurnoDc),
+            maximo: maximoSinLibre,
+            ciclo: patron,
+            descanso: config.estadoDescanso,
+            ordenEntreAfectados: ordenAfectado,
+            escalonar,
+          });
+          if (arranque !== null) ordenAfectado += 1;
+          const desfase =
+            arranque ?? (escalonar ? desfaseEscalonado(indice, listaMarcadas.length, patron.length) : 0);
+          return planificarPatron({
+            personas: [persona],
+            indicesDias,
+            desdeIndice: desde,
+            patron: rotarCiclo(patron, desfase),
+            soloVacias: false,
+          }).cambios;
+        })
+      : planificarPatron({
+          personas: listaMarcadas,
+          indicesDias,
+          desdeIndice: desde,
+          patron,
+          soloVacias: false,
+        }).cambios;
+    return desplegados.filter(
       (cambio) => actual.get(`${cambio.funcionarioId}|${cambio.fecha}`) !== cambio.estado,
     );
-  }, [esCiclo, ciclo.propuestas, listaMarcadas, desdeFecha, patron, dias, desde]);
+  }, [esCiclo, ciclo.propuestas, listaMarcadas, desdeFecha, patron, dias, desde, hastaEfectivo, dc, escalonar, opcion.tipo, conTurnoDc, maximoSinLibre, config.estadoDescanso]);
 
   const resumen = resumenAsignacion(cambios, listaMarcadas, desde);
   const primera = listaMarcadas[0] ?? null;
@@ -232,11 +307,45 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
       : resumen.reemplazos === 1
         ? "1 día que ya tenía otro turno se reemplaza."
         : `${resumen.reemplazos} días que ya tenían otro turno se reemplazan.`;
+  // Conductores (2026-11-26): «Cambia N días (del X al Y) · N pasan a libre · N conductores», con
+  // solo las celdas que de verdad cambian.
+  const aLibre = cambios.filter((cambio) => cambio.estado === config.estadoDescanso).length;
+  const textoListoConductores = `Cambia ${cambios.length} ${cambios.length === 1 ? "día" : "días"} (del ${Number(
+    desdeFecha.slice(8, 10),
+  )} al ${Number((dias[hastaEfectivo] ?? "").slice(8, 10))}) · ${aLibre} ${aLibre === 1 ? "pasa" : "pasan"} a libre · ${
+    listaMarcadas.length
+  } ${listaMarcadas.length === 1 ? config.sujeto.singular : config.sujeto.plural}`;
+  const TEXTO_SIN_CAMBIOS_DC = "Sin cambios: el patrón ya coincide con lo cargado";
   const estadoPie: EstadoPie = sinPersonas
-    ? { tono: "pendiente", texto: `Elija al menos una ${config.sujeto.singular}` }
+    ? {
+        tono: "pendiente",
+        texto: dc ? "Elija al menos un conductor" : `Elija al menos una ${config.sujeto.singular}`,
+      }
     : sinCambios
-      ? { tono: "pendiente", texto: "Ya tiene ese horario" }
-      : { tono: "listo", texto: textoListo };
+      ? { tono: "pendiente", texto: dc ? TEXTO_SIN_CAMBIOS_DC : "Ya tiene ese horario" }
+      : { tono: "listo", texto: dc ? textoListoConductores : textoListo };
+
+  /*
+    VISTA PREVIA DE CONDUCTORES: cada marcado con su resultado en el rango y, abajo, la cobertura
+    de cada día (todos los conductores, con lo que se asignaría) frente a los requeridos.
+  */
+  const indicesRango = dias.map((_, i) => i).filter((i) => i >= desde && i <= hastaEfectivo);
+  const nuevoEstado = new Map(cambios.map((cambio) => [`${cambio.funcionarioId}|${cambio.fecha}`, cambio.estado]));
+  const estadoTras = (persona: PersonaCobertura, i: number): { estado: string | null; esAusencia: boolean } => {
+    const celda = persona.celdas[i];
+    if (!celda) return { estado: null, esAusencia: false };
+    const clave = `${persona.funcionarioId}|${celda.fecha}`;
+    return { estado: nuevoEstado.has(clave) ? (nuevoEstado.get(clave) ?? null) : celda.estado, esAusencia: celda.esAusencia };
+  };
+  const conTurno = new Set(dc?.conTurno ?? []);
+  const coberturaRango = indicesRango.map((i) => {
+    const con = personas.filter((persona) => {
+      const tras = estadoTras(persona, i);
+      return !tras.esAusencia && tras.estado !== null && conTurno.has(tras.estado);
+    }).length;
+    return { fecha: dias[i], con, requeridos: requeridos[dias[i]] ?? 0 };
+  });
+  const diasBajos = coberturaRango.filter((dia) => dia.con < dia.requeridos).length;
   // El aviso tras asignar: con el nombre si fue una sola persona.
   const unicaAfectada =
     resumen.personas === 1
@@ -247,8 +356,9 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
     : `Turnos asignados a ${resumen.personas} ${config.sujeto.plural}`;
 
   const sucio =
-    !mismaOpcion(opcion, { tipo: "semana" }) ||
-    desde !== 0 ||
+    !mismaOpcion(opcion, opcionInicial) ||
+    desde !== desdeInicial ||
+    (!!dc && (hasta !== dias.length - 1 || !escalonar)) ||
     marcadas.size !== marcadasIniciales.length ||
     marcadasIniciales.some((id) => !marcadas.has(id));
 
@@ -334,9 +444,13 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
       estadoPie={estadoPie}
       motivoGuardar={
         sinPersonas
-          ? `Elija al menos una ${config.sujeto.singular}.`
+          ? dc
+            ? "Elija al menos un conductor."
+            : `Elija al menos una ${config.sujeto.singular}.`
           : sinCambios
-            ? "Ya tiene ese horario."
+            ? dc
+              ? `${TEXTO_SIN_CAMBIOS_DC}.`
+              : "Ya tiene ese horario."
             : null
       }
     >
@@ -435,6 +549,39 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
             personalizado,
           )}
         </div>
+        {dc && (
+          <label className="flex cursor-pointer items-start gap-2 text-13">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm mt-0.5"
+              checked={escalonar}
+              onChange={(evento) => setEscalonar(evento.target.checked)}
+            />
+            <span>
+              <strong>Escalonar descansos</strong> · desfasa el ciclo de cada conductor para que no
+              libren el mismo día
+            </span>
+          </label>
+        )}
+        {dc && maximoSinLibre ? (
+          <span className="text-12 text-ayuda" data-nota-arranque>
+            Si un conductor ya supera {maximoSinLibre} días seguidos, el ciclo empieza con su día libre.
+          </span>
+        ) : null}
+        {/* 2026-11-26 (D3): la propuesta del mes es una opción más de «¿Qué horario?», no un enlace. */}
+        {dc && onGenerarPropuesta && (
+          <button
+            type="button"
+            onClick={onGenerarPropuesta}
+            className="flex cursor-pointer flex-col items-start gap-1 rounded-card border border-dashed border-base-300 p-3 text-left hover:bg-base-200"
+            data-propuesta-mes
+          >
+            <span className="text-sm font-semibold text-app-strong">Propuesta del mes</span>
+            <span className="text-xs text-app-muted">
+              El sistema arma el mes completo según la cobertura; la revisa antes de aplicarla.
+            </span>
+          </button>
+        )}
 
         {opcion.tipo === "personalizado" && (
           <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
@@ -505,17 +652,103 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
             onChange={(evento) => setDesde(Number(evento.target.value))}
           >
             {dias.map((fecha, indice) => (
-              <option key={fecha} value={indice}>
+              <option key={fecha} value={indice} disabled={!!dc && indice < primerDiaEditable}>
                 {fechaSinAnio(fecha)}
               </option>
             ))}
           </select>
-          {dias.length > 0 && (
+          {dias.length > 0 && !dc && (
             <span className="text-app-muted">hasta el {diaYMes(dias[dias.length - 1])}</span>
+          )}
+          {dc && dias.length > 0 && (
+            <>
+              <span className="text-app-muted">al</span>
+              <select
+                className="select select-bordered select-sm"
+                aria-label="Hasta el día"
+                value={hastaEfectivo}
+                onChange={(evento) => setHasta(Number(evento.target.value))}
+              >
+                {dias.map((fecha, indice) =>
+                  indice < desde ? null : (
+                    <option key={fecha} value={indice}>
+                      {fechaSinAnio(fecha)}
+                    </option>
+                  ),
+                )}
+              </select>
+              <span className="text-xs text-app-muted" data-nota-desde>
+                {primerDiaEditable > 0 && primerDiaEditable < dias.length
+                  ? `· desde hoy (${Number(dias[primerDiaEditable].slice(8, 10))}); los días pasados no se modifican · las ausencias se respetan`
+                  : "· las ausencias se respetan"}
+              </span>
+            </>
           )}
         </div>
 
-        {primera && (
+        {dc && listaMarcadas.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
+            <span className="text-sm font-semibold text-app-strong">Vista previa</span>
+            <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5">
+              {listaMarcadas.map((persona) => (
+                <div key={persona.funcionarioId} className="contents">
+                  <span className="truncate text-xs font-semibold text-app-strong" title={persona.nombre}>
+                    {persona.nombre.split(/\s+/).slice(0, 2).join(" ")}
+                  </span>
+                  <span
+                    className="flex flex-wrap gap-0.5"
+                    aria-label={`Vista previa de ${persona.nombre}`}
+                  >
+                    {indicesRango.map((i) => {
+                      const tras = estadoTras(persona, i);
+                      const ausencia = tras.esAusencia
+                        ? config.ausencias.find((x) => x.valor === tras.estado)
+                        : undefined;
+                      const estado = tras.estado ? porValor.get(tras.estado) : undefined;
+                      return (
+                        <span
+                          key={i}
+                          className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
+                            ausencia?.clase ?? estado?.clase ?? "border border-dashed border-base-300"
+                          }`}
+                          title={`${fechaSinAnio(dias[i])} · ${ausencia?.nombre ?? estado?.nombre ?? "sin turno"}`}
+                        >
+                          {ausencia?.letra ?? estado?.letra ?? "·"}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </div>
+              ))}
+              <span className="text-xs text-app-muted">Cobertura</span>
+              <span className="flex flex-wrap gap-0.5" aria-label="Cobertura del rango">
+                {coberturaRango.map((dia) => (
+                  <span
+                    key={dia.fecha}
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
+                      dia.con >= dia.requeridos
+                        ? "bg-exito-fondo text-exito-texto"
+                        : "bg-error-fondo text-error-texto"
+                    }`}
+                    title={`${fechaSinAnio(dia.fecha)} · ${dia.con} con turno · ${dia.requeridos} requeridos`}
+                  >
+                    {dia.con}
+                  </span>
+                ))}
+              </span>
+            </div>
+            <p
+              className={`text-xs ${diasBajos > 0 ? "text-error-texto" : "text-exito-texto"}`}
+              role="status"
+            >
+              {diasBajos > 0
+                ? `⚠ ${diasBajos} ${diasBajos === 1 ? "día" : "días"} con menos conductores que operativos con transporte.`
+                : "✓ Cobertura suficiente todos los días del rango."}
+            </p>
+          </div>
+        )}
+
+        {primera && !dc && (
           <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
             <span className="text-sm font-semibold text-app-strong">
               Así quedará {primera.nombre} (primeras dos semanas)
@@ -559,6 +792,8 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
           </div>
         )}
       </SeccionDrawer>
+      {/* Que el pie fijo no tape la vista previa ni la Cobertura. */}
+      <div aria-hidden="true" className="h-16 shrink-0" />
     </DrawerLateral>
   );
 };

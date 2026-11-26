@@ -212,7 +212,7 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
   return (
     <DrawerLateral
       abierto
-      ancho="lg"
+      ancho="sm"
       modo="lectura"
       titulo="Ausencias"
       subtitulo={

@@ -64,6 +64,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { MenuFila, type OpcionMenu } from "./AccionesFila.tsx";
 import AvisoEnLinea from "./AvisoEnLinea.tsx";
 import BarraPie, { type EstadoPie } from "./BarraPie.tsx";
 import { BarraOscuraContexto } from "./barraOscura.ts";
@@ -74,7 +75,8 @@ import { enfocarPrimerError } from "../../utils/enfocarPrimerError.util.ts";
 import type { VarianteAviso } from "../../utils/errorApi.util.ts";
 
 /** Los dos anchos del estándar: `lg` para formularios con varias secciones, `md` para los cortos. */
-export type AnchoDrawer = "lg" | "md";
+/** sm 480 · md 640 · lg 880 (sistema de diseño, 2026-11-14); 100 % por debajo de `md`. */
+export type AnchoDrawer = "lg" | "md" | "sm";
 
 /** La barra del pie vive en `BarraPie` (2026-10-16); los tipos se siguen ofreciendo desde aquí. */
 export type { EstadoPie, TonoEstadoPie } from "./BarraPie.tsx";
@@ -117,6 +119,11 @@ type DrawerLateralProps = {
   extraPie?: ReactNode;
   /** Antes de Cancelar/Cerrar, a la derecha: «← Atrás», «Imprimir». */
   accionesPie?: ReactNode;
+  /**
+   * Las acciones secundarias del pie, en un menú «Más acciones» (sistema de diseño, 2026-11-14):
+   * el pie lleva como mucho UN primario y lo demás va aquí, con su motivo si no aplica.
+   */
+  masAcciones?: OpcionMenu[];
   /** El mensaje del servidor, tal cual (regla 7), sobre el pie. */
   errorServidor?: ReactNode;
   /** La familia del mensaje del servidor según su trato (`varianteDeAviso`); «error» por omisión. */
@@ -133,8 +140,9 @@ type DrawerLateralProps = {
 
 /** Clase de ancho del panel por variante. */
 const ANCHO: Record<AnchoDrawer, string> = {
-  lg: "md:max-w-[clamp(45rem,50vw,53.75rem)]",
-  md: "md:max-w-[37.5rem]",
+  lg: "md:max-w-(--ancho-cajon-lg)",
+  md: "md:max-w-(--ancho-cajon-md)",
+  sm: "md:max-w-(--ancho-cajon-sm)",
 };
 
 /** El primer campo que se puede escribir: ni botones, ni casillas, ni apagados, ni de solo lectura. */
@@ -160,6 +168,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   guardarPendiente = false,
   extraPie,
   accionesPie,
+  masAcciones = [],
   errorServidor,
   varianteErrorServidor = "error",
   mensajeDescarte = "Los cambios que no se guardaron se perderán.",
@@ -272,6 +281,16 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
   /** Las acciones del pie; la barra (estado, `extraPie`, azul) la pinta `BarraPie`. */
   const acciones = conPie && (
     <>
+      {masAcciones.length > 0 && (
+        <MenuFila
+          nombre={titulo}
+          etiqueta="Más acciones"
+          texto="Más acciones"
+          tamano="lg"
+          opciones={masAcciones}
+          procesando={guardando}
+        />
+      )}
       {accionesPie}
       {modo === "lectura" ? (
         <>
@@ -344,7 +363,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
                 {titulo}
               </h2>
               {subtitulo && (
-                <div className="text-[0.8125rem] text-app-muted">{subtitulo}</div>
+                <div className="text-13 text-app-muted">{subtitulo}</div>
               )}
             </div>
 
@@ -375,7 +394,7 @@ const DrawerLateral: FC<DrawerLateralProps> = ({
             claseCuerpo ? ` ${claseCuerpo}` : ""
           }`}
         >
-          {ayuda && <p className="text-xs text-app-muted">{ayuda}</p>}
+          {ayuda && <p className="text-xs text-ayuda">{ayuda}</p>}
           {children}
         </div>
 

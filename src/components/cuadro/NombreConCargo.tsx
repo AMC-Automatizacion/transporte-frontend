@@ -28,7 +28,7 @@ export const nombreConCargo = (
     <>
       <span className="block">{nombre}</span>
       {cargoVisible && (
-        <span className="block text-[0.6875rem] font-normal text-app-muted">{cargoVisible}</span>
+        <span className="block text-11 font-normal text-app-muted">{cargoVisible}</span>
       )}
     </>
   );

@@ -22,6 +22,13 @@ import { TurnosConductoresService } from "../../services/turnosConductores.servi
 /** El color de cada letra sale de la paleta compartida con «Flota y garajes». */
 const claseDe = (letra: LetraTurno): string => turnoDeLetra(letra)?.clase ?? "";
 
+/**
+ * La regla única de oferta (2026-11-24): la asignación de transporte solo ofrece al conductor en un
+ * día con turno. La dicen la leyenda y la nota con el mismo texto.
+ */
+const OFERTA =
+  "La asignación de transporte solo ofrece al conductor en un día con turno (D, N, E o A). Sin turno, libre o ausencia: no se ofrece.";
+
 export const CONFIG_CONDUCTORES: ConfigMatriz = {
   contexto: "Turnos de conductores",
   sujeto: {
@@ -36,8 +43,7 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
     sinGrupo: "Sin sector",
     filtro: "Sector",
   },
-  explicacion:
-    "La asignación de transporte solo ofrece al conductor en el turno que tenga ese día; vacía, sin turno cargado.",
+  explicacion: OFERTA,
   nota: "La carga el jefe de la DAF antes de fin de mes.",
   consecuenciaVacias: "esos días el conductor queda sin turno cargado",
   vacio:
@@ -110,4 +116,8 @@ export const CONFIG_CONDUCTORES: ConfigMatriz = {
   copiarMesAnterior: true,
   exportarPublicado: true,
   rutaParametros: "/home/administracion/ventanas",
+  modoConductores: {
+    conTurno: ["DIA", "NOCHE", "ECU_NOCHE", "ADMINISTRATIVO"],
+    oferta: OFERTA,
+  },
 };

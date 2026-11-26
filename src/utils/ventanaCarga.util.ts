@@ -32,6 +32,7 @@
  */
 
 import type { EstadoVentana } from "../interfaces/Formulario";
+import { formatHora12 } from "./horario.util.ts";
 
 export type MomentoDeVentana =
   /** La ventana no restringe: no hay horario configurado o está desactivado. */
@@ -217,12 +218,12 @@ export const cuentaAtrasDeVentana = (
   if (restantes <= 0) return null;
 
   /*
-    LA HORA VA EN NOTACIÓN INSTITUCIONAL —`15H00`—, no `15:00`. Es la que usan la matriz,
-    la orden de servicio, los avisos y los manuales; escribirla aquí de otro modo haría de
-    este el único sitio del sistema que la dice distinto. Y separarla en el texto de la
-    cuenta atrás, que sí va en `hh:mm`, evita leer dos relojes con el mismo formato.
+    LA HORA DE CIERRE VA EN 12 HORAS desde el 2026-11-24 («3:00 PM», plan de ajustes del registro
+    F9-F11): la misma lectura que el chip del registro. Antes iba en notación institucional
+    (`15H00`), que sigue siendo la de los horarios de operativos. Separarla de la cuenta atrás, que
+    va en `hh:mm`, evita leer dos relojes con el mismo formato.
   */
-  const hora = ventana.horaCierre.replace(":", "H");
+  const hora = formatHora12(ventana.horaCierre);
   const tiempo = comoTiempoRestante(restantes);
   const comun = `para cerrar la ventana, está activa hasta las ${hora}.`;
 

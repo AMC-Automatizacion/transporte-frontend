@@ -221,6 +221,19 @@ const CamposConductor: FC<CamposConductorProps> = ({
               ))}
             </select>
           </CampoCajon>
+          <CampoCajon
+            id={id("licenciaVencimiento")}
+            etiqueta="Licencia vence"
+            ayuda="Sin fecha cuenta en «Sin fechas de documentos»."
+          >
+            <input
+              id={id("licenciaVencimiento")}
+              type="date"
+              className="input input-bordered w-full"
+              value={valores.licenciaVencimiento}
+              onChange={(evento) => cambiar("licenciaVencimiento", evento.target.value)}
+            />
+          </CampoCajon>
         </div>
       </SeccionDrawer>
 

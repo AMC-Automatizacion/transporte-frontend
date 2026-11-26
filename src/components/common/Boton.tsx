@@ -19,6 +19,10 @@
  *   · acento       borde y texto azul: crear o agregar DENTRO de una fila, tarjeta o sección.
  *   · peligro      borde y texto rojo: sacar de uso, reversible (Desactivar, Dar de baja).
  *   · exito        borde y texto verde: volver a poner en uso (Activar, Reactivar).
+ *   · advertenciaRelleno  relleno naranja: confirma Devolver y Reabrir en el modal de la aprobación
+ *                  (2026-11-19, entrega unificada); el texto oscuro sobre el naranja es el del tema.
+ *   · exitoRelleno relleno verde (`--app-exito-relleno`, #1f8f6e): «✍ Aprobar y firmar» el cuadro
+ *                  (2026-11-23, prototipo «Aprobar cuadro»).
  *   · peligroTexto sin borde, texto rojo y papelera: el borrado definitivo.
  *   · enlace       texto azul sin borde: navegación o acciones menores.
  *   · peligroRelleno  relleno rojo (`--app-peligro-relleno`, #c2200f): el botón que confirma una
@@ -59,15 +63,34 @@ import { BarraOscuraContexto } from "./barraOscura.ts";
 import Iconos, { type NombreIcono } from "./Iconos.tsx";
 
 export type VarianteBoton =
+  /**
+   * Acciones de fila de Flota y garajes (2026-11-25, D3): neutro con hover azul (Editar, Turnos,
+   * Taller), texto naranja con fondo naranja tenue al pasar (Dar de baja) y texto rojo con fondo rojo
+   * tenue al pasar (Eliminar). Colores de la paleta: `--color-aviso-*` y `--color-error-*`.
+   */
+  | "neutroAzul"
+  | "bajaSuave"
+  | "eliminarSuave"
   | "primario"
   | "secundario"
   | "acento"
   | "peligro"
   | "exito"
+  /** Contorno naranja: «Devolver con observaciones» de la aprobación (2026-11-12). */
+  | "advertencia"
+  /** Relleno naranja: el botón que confirma Devolver o Reabrir (2026-11-19). */
+  | "advertenciaRelleno"
+  /** Relleno verde: «✍ Aprobar y firmar» el cuadro (2026-11-23). */
+  | "exitoRelleno"
   | "peligroTexto"
   | "enlace"
   | "peligroRelleno"
-  | "fantasma";
+  | "fantasma"
+  /**
+   * La acción destructiva de una FILA (sistema de diseño, 2026-11-14): neutra como `secundario`
+   * y roja solo al pasar el ratón o con el foco. Muchas filas con botones rojos gritaban.
+   */
+  | "destructiva";
 
 export type TamanoBoton = "sm" | "md" | "lg";
 
@@ -102,15 +125,27 @@ export type BotonProps = Nativos & {
 /** El aspecto de cada variante. Único sitio donde se escribe. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const CLASES_VARIANTE: Record<VarianteBoton, string> = {
+  neutroAzul:
+    "app-accion-secundaria hover:[--btn-fg:var(--color-primary)] hover:[--btn-border:var(--color-primary)] focus-visible:[--btn-fg:var(--color-primary)] focus-visible:[--btn-border:var(--color-primary)]",
+  bajaSuave:
+    "app-accion-secundaria [--btn-fg:var(--color-aviso-texto)] hover:[--btn-color:var(--color-aviso-fondo)] hover:[--btn-border:var(--color-aviso-borde)] focus-visible:[--btn-border:var(--color-aviso-borde)]",
+  eliminarSuave:
+    "app-accion-secundaria [--btn-fg:var(--color-error-texto)] hover:[--btn-color:var(--color-error-fondo)] hover:[--btn-border:var(--color-error-borde)] focus-visible:[--btn-border:var(--color-error-borde)]",
   primario: "btn-primary",
   secundario: "app-accion-secundaria",
   acento: "btn-outline btn-primary",
   peligro: "btn-outline btn-error text-[var(--app-text-peligro)] hover:text-error-content",
   exito: "btn-outline btn-success text-[var(--app-text-exito)] hover:text-success-content",
+  advertencia:
+    "btn-outline btn-warning text-[var(--app-msg-advertencia-fg)] hover:text-warning-content",
+  advertenciaRelleno: "btn-warning",
+  exitoRelleno: "app-boton-exito-relleno",
   peligroTexto: "btn-ghost text-[var(--app-text-peligro)]",
   enlace: "btn-link",
   peligroRelleno: "btn-error app-boton-peligro-relleno",
   fantasma: "btn-ghost",
+  destructiva:
+    "app-accion-secundaria hover:[--btn-fg:var(--app-text-peligro)] hover:[--btn-border:var(--color-error)] focus-visible:[--btn-fg:var(--app-text-peligro)] focus-visible:[--btn-border:var(--color-error)]",
 };
 
 /** El aspecto de cada variante SOBRE UNA BARRA AZUL (`ui/componentes-propios.css`). */
@@ -124,9 +159,11 @@ const CLASES_EN_BARRA: Partial<Record<VarianteBoton, string>> = {
 /** La altura y el texto de cada tamaño. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const CLASES_TAMANO: Record<TamanoBoton, string> = {
-  sm: "btn-sm [--fontsize:0.8125rem]",
-  md: "[--size:2.25rem] [--fontsize:0.875rem]",
-  lg: "[--fontsize:0.875rem]",
+  // Sistema de diseño (2026-11-14): md 36 y lg 44 (solo en el pie del cajón). El sm de los
+  // BOTONES se queda en 32 px por el área táctil (regla 16); los campos sm sí miden 28.
+  sm: "btn-sm [--size:2rem] [--fontsize:0.8125rem]",
+  md: "[--size:var(--altura-control-md)] [--fontsize:0.875rem]",
+  lg: "[--size:var(--altura-control-lg)] [--fontsize:0.875rem]",
 };
 
 /**

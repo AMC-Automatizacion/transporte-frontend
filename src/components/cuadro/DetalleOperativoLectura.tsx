@@ -49,13 +49,15 @@
 import type { FC, ReactNode } from "react";
 
 import Boton from "../common/Boton.tsx";
+import EstadoTransporte from "../common/EstadoTransporte.tsx";
+import { transporteVisible } from "../../utils/estadoTransporte.util.ts";
 import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
 import Iconos, { type NombreIcono } from "../common/Iconos.tsx";
 import Insignia from "../common/Insignia.tsx";
 import NotasObservacion from "../common/NotasObservacion.tsx";
 import ChipFormulario from "./ChipFormulario.tsx";
-import { colorEstado } from "../../config/env.ts";
+import StatusBadge from "../common/StatusBadge.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { comoHorario, envolventeDeHorarios } from "../../utils/horario.util.ts";
 import {
@@ -114,7 +116,7 @@ const Seccion: FC<{
 }> = ({ titulo, icono, accion, children }) => (
   <section aria-label={titulo} className={`flex flex-col gap-3 ${TARJETA}`}>
     <div className="flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-[0.8125rem] font-bold text-[var(--app-detalle-titulo)]">
+      <h3 className="flex items-center gap-2 text-13 font-bold text-[var(--app-detalle-titulo)]">
         <Iconos nombre={icono} />
         {titulo}
       </h3>
@@ -127,10 +129,10 @@ const Seccion: FC<{
 /** Un par rótulo/valor: rótulo de 11 px gris en mayúsculas, valor de 13 px. */
 const Par: FC<{ rotulo: string; children: ReactNode }> = ({ rotulo, children }) => (
   <div className="flex min-w-0 flex-col gap-0.5">
-    <dt className="text-[0.6875rem] font-semibold uppercase tracking-wide text-app-muted">
+    <dt className="text-11 font-semibold uppercase tracking-wide text-app-muted">
       {rotulo}
     </dt>
-    <dd className="min-w-0 break-words text-[0.8125rem] text-app-strong">{children}</dd>
+    <dd className="min-w-0 break-words text-13 text-app-strong">{children}</dd>
   </div>
 );
 
@@ -142,11 +144,11 @@ const TarjetaResumen: FC<{
   detalle?: string;
 }> = ({ rotulo, icono, valor, detalle }) => (
   <div className={`flex min-w-0 flex-col gap-0.5 ${TARJETA}`} data-tarjeta-resumen>
-    <span className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-app-muted">
+    <span className="flex items-center gap-1.5 text-11 font-semibold text-app-muted">
       <Iconos nombre={icono} />
       {rotulo}
     </span>
-    <span className="truncate text-[0.8125rem] font-bold text-app-strong" title={valor}>
+    <span className="truncate text-13 font-bold text-app-strong" title={valor}>
       {valor}
     </span>
     {detalle && (
@@ -247,16 +249,26 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
         </span>
       ));
     }
-    if (sinVehiculo) return VACIO;
+    // Tarjeta (sistema de diseño, 2026-11-14): «Propios medios» / «No se activa» neutros y
+    // «Sin asignar» como insignia de advertencia, con el criterio único de `transporteVisible`.
+    const visible = transporteVisible({
+      tipoTransporte: operativo.tipoTransporte,
+      estadoTransporte: operativo.estadoTransporte,
+    });
+    if (sinVehiculo && visible.tono !== "neutro") return VACIO;
     return (
-      <span className="font-semibold text-[var(--app-detalle-pendiente)]">Sin asignar</span>
+      <EstadoTransporte
+        texto={mono ? visible.placa : visible.conductor}
+        tono={visible.tono}
+        mono={mono}
+      />
     );
   };
 
   return (
     <DrawerLateral
       abierto
-      ancho="md"
+      ancho="sm"
       modo="lectura"
       titulo="Detalle del operativo"
       subtitulo={
@@ -311,9 +323,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
             detalle={
               porZonas
                 ? `${textoCodigos} · ${textoZonas}`
-                : esPatrulla
-                  ? `${codigos.length} códigos`
-                  : "1 código"
+                : textoCodigos
             }
           />
         </div>
@@ -326,7 +336,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
 
         <Seccion titulo="Personal asignado" icono="personaAsignada">
           {personas.length === 0 ? (
-            <p className="text-[0.8125rem] text-app-muted">Sin personal asignado.</p>
+            <p className="text-13 text-app-muted">Sin personal asignado.</p>
           ) : (
             <ul
               className="flex flex-col border-t border-[var(--app-detalle-borde)] pt-2.5"
@@ -351,11 +361,11 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       {esPatrulla && (
-                        <span className="font-mono text-[0.625rem] text-app-muted">
+                        <span className="font-mono text-11 text-app-muted">
                           {fila.identificador}
                         </span>
                       )}
-                      <span className="truncate text-[0.8125rem] font-bold text-app-strong">
+                      <span className="truncate text-13 font-bold text-app-strong">
                         {persona.nombre}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2 text-xs text-app-muted">
@@ -409,7 +419,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
                 <Par rotulo="Punto de encuentro">{zona.punto}</Par>
                 <Par rotulo="Tipo de control">{zona.tipo}</Par>
-                <Par rotulo="Instituciones">{zona.instituciones}</Par>
+                <Par rotulo="Institución">{zona.instituciones}</Par>
                 <Par rotulo="Códigos">
                   {`${compactarIdentificadores(zona.filas.map((codigo) => codigo.identificador))} · ${zona.filas.length} ${zona.filas.length === 1 ? "código" : "códigos"}`}
                 </Par>
@@ -421,7 +431,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
             <Par rotulo="Zonal">{zonales}</Par>
             <Par rotulo="Punto de encuentro">{punto}</Par>
-            <Par rotulo="Instituciones">
+            <Par rotulo="Institución">
               {lista(operativo.instituciones.map((institucion) => institucion.sigla))}
             </Par>
             <Par rotulo="Tipo de control">
@@ -435,11 +445,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           titulo="Transporte"
           icono="transporte"
           accion={
-            <span
-              className={`badge badge-sm whitespace-nowrap rounded-full ${colorEstado(estado)}`}
-            >
-              {estado}
-            </span>
+            <StatusBadge estado={estado} />
           }
         >
           <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
@@ -471,7 +477,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
               etiqueta={`Observaciones de ${operativo.identificador}`}
             />
           ) : (
-            <p className="text-[0.8125rem] text-app-muted">Sin observaciones</p>
+            <p className="text-13 text-app-muted">Sin observaciones</p>
           )}
         </Seccion>
       </div>

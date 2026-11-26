@@ -18,6 +18,10 @@
  *
  * El error se muestra cuando se le pasa; decidir CUÁNDO (tras el primer intento de guardar) es del
  * formulario. `aria-invalid` es lo que busca `enfocarPrimerError`.
+ *
+ * AYUDA O ERROR, NUNCA LOS DOS (sistema de diseño, 2026-11-14). Debajo del control va una sola
+ * línea: la ayuda en gris (`text-ayuda`) o, si hay error, el error en rojo con su icono, que lo
+ * reemplaza. Dos líneas apiladas empujaban el formulario y el error se perdía bajo la ayuda.
  */
 
 import {
@@ -28,6 +32,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+
+import Iconos from "./Iconos.tsx";
 
 /** Lo que el campo entrega a su control. */
 export type PropsControlCampo = {
@@ -63,9 +69,7 @@ const CampoDrawer: FC<CampoDrawerProps> = ({
   const idAyuda = `${idControl}-ayuda`;
   const idError = `${idControl}-error`;
 
-  const describe = [error ? idError : null, ayuda ? idAyuda : null]
-    .filter(Boolean)
-    .join(" ");
+  const describe = error ? idError : ayuda ? idAyuda : "";
 
   const props: PropsControlCampo = {
     id: idControl,
@@ -101,15 +105,19 @@ const CampoDrawer: FC<CampoDrawerProps> = ({
         )}
       </label>
       {control}
-      {ayuda && (
-        <p id={idAyuda} className="text-xs text-app-muted">
-          {ayuda}
+      {error ? (
+        <p id={idError} className="flex items-start gap-1 text-xs text-error">
+          <span className="mt-px shrink-0">
+            <Iconos nombre="alerta" />
+          </span>
+          <span className="min-w-0">{error}</span>
         </p>
-      )}
-      {error && (
-        <p id={idError} className="text-xs text-error">
-          {error}
-        </p>
+      ) : (
+        ayuda && (
+          <p id={idAyuda} className="text-xs text-ayuda">
+            {ayuda}
+          </p>
+        )
       )}
     </div>
   );

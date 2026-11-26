@@ -758,7 +758,9 @@ describe("fila tipo · estándar de botones", () => {
       "Eliminar CONTROL LIBADORES",
     ]);
     expect(within(fila).getByText("Activo")).toHaveClass("badge-success", "rounded-full");
-    expect(botones[1].className).toContain("btn-error");
+    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
+    expect(botones[1].className).toContain("app-accion-secundaria");
+    expect(botones[1].className).toContain("hover:[--btn-fg:var(--app-text-peligro)]");
     expect(botones[1].className).not.toContain("btn-warning");
     botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");

@@ -22,6 +22,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../hooks/useCatalogoRoles.ts", () => ({
   useCatalogoRoles: () => ({
     asignables: ["DMIP_OPERATIVOS", "DAF"],
+    aprobadores: [],
+    departamentoQueAprueba: () => null,
     nombreDe: (rol: string) =>
       rol === "DMIP_OPERATIVOS" ? "DMIP · Unidad de Operativos" : rol === "DAF" ? "DAF · Transportes" : rol,
   }),
@@ -175,7 +177,18 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
   });
 
   it("Nuevo rol de Auth", () => {
-    render(<ModalRolAuth rolAuth={null} guardando={false} aviso={null} onGuardar={nada} onCancelar={nada} />);
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={{ disponible: false, motivo: null, roles: [] }}
+        onActualizar={nada}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={nada}
+        onCancelar={nada}
+      />,
+    );
     expect(resumen()).toMatchSnapshot();
   });
 
@@ -426,6 +439,21 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
             admiteAdicionales: false,
           }}
           ordenes={[hoja("OS-1", "YUNDA JESSICA"), hoja("OS-2", "CAMPAÑA JUAN")]}
+          // Las firmables salen de las pendientes del servidor (2026-11-23, modal «Firmar órdenes»).
+          pendientesFirma={["OS-1", "OS-2"].map((codigo, i) => ({
+            ordenId: i + 1,
+            codigo,
+            numeroOrden: null,
+            funcionario: "",
+            operativoId: 1,
+            operativo: "ICNECU-001-31-JUL-2026",
+            operativoCorto: "ICNECU-001",
+            formato: "DMIT · Instrucción",
+            conTransporte: true,
+            horario: "18H00 a 23H30",
+            conductor: null,
+            placa: null,
+          }))}
           cargando={false}
           textoAccion="Reemitir órdenes"
           motivoAccion={null}

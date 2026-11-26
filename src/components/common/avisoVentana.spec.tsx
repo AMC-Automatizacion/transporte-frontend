@@ -55,39 +55,38 @@ const recuadro = (): HTMLElement => {
   return elemento;
 };
 
-describe("el semáforo de la ventana", () => {
-  it("con holgura, verde", () => {
+// Sistema de diseño (2026-11-14): informativo con tiempo, advertencia en los últimos 15 minutos.
+describe("el aviso de la ventana", () => {
+  it("con tiempo, informativo", () => {
     const { container } = render(
       <AvisoVentana cuentaAtras={cuenta("HOLGADA", "02:20", 140)} />,
     );
 
-    expect(container.firstChild).toHaveAttribute("data-variante", "exito");
+    expect(container.firstChild).toHaveAttribute("data-variante", "info");
   });
 
-  it("entre media hora y una hora, amarillo", () => {
+  it("a media hora sigue informativo", () => {
     const { container } = render(
-      <AvisoVentana cuentaAtras={cuenta("PROXIMA", "00:55", 55)} />,
+      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:28", 28)} />,
+    );
+
+    expect(container.firstChild).toHaveAttribute("data-variante", "info");
+  });
+
+  it("a 15 minutos o menos, advertencia", () => {
+    const { container } = render(
+      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:15", 15)} />,
     );
 
     expect(container.firstChild).toHaveAttribute("data-variante", "advertencia");
   });
 
-  it("a media hora o menos, rojo", () => {
+  it("la advertencia es tenue: sin el naranja sólido", () => {
     const { container } = render(
-      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:28", 28)} />,
+      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:10", 10)} />,
     );
 
-    expect(container.firstChild).toHaveAttribute("data-variante", "error");
-  });
-
-  it("los tres son distintos: el semáforo no repite color", () => {
-    const clases = (["HOLGADA", "PROXIMA", "INMINENTE"] as const).map(
-      (urgencia) =>
-        render(<AvisoVentana cuentaAtras={cuenta(urgencia, "01:00", 60)} />)
-          .container.firstElementChild?.className,
-    );
-
-    expect(new Set(clases).size).toBe(3);
+    expect((container.firstChild as HTMLElement).className).not.toMatch(/\bbg-warning\b/);
   });
 });
 
@@ -116,9 +115,9 @@ describe("el color acompaña, no informa por su cuenta (regla 6)", () => {
    * `alert` es asertivo: interrumpe al lector de pantalla. A dos horas del cierre eso
    * sería una grosería; a media hora es lo que hace falta.
    */
-  it("solo el rojo interrumpe al lector de pantalla", () => {
+  it("solo la advertencia final interrumpe al lector de pantalla", () => {
     const { unmount } = render(
-      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:28", 28)} />,
+      <AvisoVentana cuentaAtras={cuenta("INMINENTE", "00:12", 12)} />,
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
     unmount();

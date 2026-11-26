@@ -31,23 +31,17 @@
 import type { FC } from "react";
 
 import AvisoEnLinea from "./AvisoEnLinea.tsx";
-import type { FamiliaMensaje } from "./IconoMensaje.tsx";
 import type { CuentaAtrasDeVentana } from "../../utils/ventanaCarga.util.ts";
 
 /**
- * VERDE, AMARILLO Y ROJO. Un semáforo, y se lee como tal.
+ * INFORMATIVO MIENTRAS HAY TIEMPO, ADVERTENCIA AL FINAL (sistema de diseño, 2026-11-14).
  *
- * Desde el 2026-10-16 son las familias de los mensajes estándar (`AvisoEnLinea`): éxito,
- * advertencia y error, con su icono. El semáforo no introduce ni un color nuevo, y el rol sigue
- * la regla de abajo: solo el error (lo inminente) va con `role="alert"`.
- *
- * El verde no es decorativo: dice **«tiene tiempo»**, y su ausencia es lo que se nota.
+ * Antes era un semáforo verde · amarillo · rojo desde una hora antes. Ahora el aviso es tenue e
+ * informativo mientras la ventana está abierta y pasa a advertencia (con `role="alert"`, que
+ * interrumpe al lector de pantalla) en los últimos 15 minutos. Cerrada, la dice
+ * `AvisoVentanaCerrada`, en neutro. El texto de la cuenta atrás no cambia.
  */
-const FAMILIA: Record<CuentaAtrasDeVentana["urgencia"], FamiliaMensaje> = {
-  HOLGADA: "exito",
-  PROXIMA: "advertencia",
-  INMINENTE: "error",
-};
+export const MINUTOS_DE_ADVERTENCIA = 15;
 
 type AvisoVentanaProps = {
   cuentaAtras: CuentaAtrasDeVentana | null;
@@ -55,9 +49,13 @@ type AvisoVentanaProps = {
 
 const AvisoVentana: FC<AvisoVentanaProps> = ({ cuentaAtras }) => {
   if (!cuentaAtras) return null;
+  const alFinal = cuentaAtras.minutosRestantes <= MINUTOS_DE_ADVERTENCIA;
 
   return (
-    <AvisoEnLinea variante={FAMILIA[cuentaAtras.urgencia]}>
+    <AvisoEnLinea
+      variante={alFinal ? "advertencia" : "info"}
+      rol={alFinal ? "alert" : "status"}
+    >
       {/*
         «FALTA 00:28 PARA CERRAR LA VENTANA, ESTÁ ACTIVA HASTA LAS 15H00.»
 

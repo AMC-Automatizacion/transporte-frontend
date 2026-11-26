@@ -149,6 +149,10 @@ export interface Formulario {
    * retirar». Editable al registrar. Opcional: un servidor anterior no lo envía.
    */
   tipoTransportePorDefecto?: TipoTransporte;
+  /** Nombre de «Recientes» (2026-11-24). Sin él, el código. */
+  nombreCorto?: string;
+  /** Tipos que admite el formulario (2026-11-24, plan registro configurable D2). */
+  transportesPermitidos?: TipoTransporte[];
 }
 
 export interface Zonal {
@@ -241,6 +245,40 @@ export interface ZonalAdmin {
   motivoNoEliminar: string | null;
 }
 
+// ─────────────────── Id Operativo por formulario (2026-11-18) ───────────────────
+
+/**
+ * Cómo arma el formulario el prefijo de su Id Operativo. PREFIJO_FIJO: siempre el mismo (OCF,
+ * OCPMO…). TIPO_ELEGIBLE: quien registra elige un tipo (OC/IC en el 7) y su código es el prefijo.
+ */
+export type ModoIdOperativo = "PREFIJO_FIJO" | "TIPO_ELEGIBLE";
+
+/** Criterio de la regla del tipo por defecto. Hoy uno: las instituciones son exactamente estas. */
+export type CriterioTipoDefecto = "INSTITUCIONES_EXACTAS";
+
+/** Un tipo elegible: su código es el prefijo del Id. */
+export interface TipoOperativo {
+  codigo: string;
+  nombre: string;
+  orden: number;
+  activo: boolean;
+}
+
+/** La regla que PROPONE el tipo (no lo impone): «solo AMC → IC; si no → OC» en el 7. */
+export interface ReglaTipoDefecto {
+  criterio: CriterioTipoDefecto;
+  institucionIds: number[];
+  tipoSiCumple: string;
+  tipoEnOtroCaso: string;
+}
+
+/** La configuración del Id Operativo de un formulario. */
+export interface ConfiguracionIdOperativo {
+  modo: ModoIdOperativo;
+  tipos: TipoOperativo[];
+  regla: ReglaTipoDefecto | null;
+}
+
 /** Respuesta de `GET /formularios/:codigo/catalogos`. */
 export interface CatalogosFormulario {
   zonales: Zonal[];
@@ -292,6 +330,43 @@ export interface CatalogosFormulario {
    */
   areasAdmitidas?: AreaPersonal[];
   esPatrulla?: boolean;
+  /**
+   * El Id Operativo del formulario (2026-11-18). Opcional: un servidor anterior no lo manda y el
+   * registro sigue como siempre (prefijo fijo).
+   */
+  idOperativo?: ConfiguracionIdOperativo;
+  /**
+   * La matriz del registro configurable (2026-11-24): la pantalla de registro se arma solo con esto.
+   * Opcional: un servidor anterior no la manda.
+   */
+  configuracion?: ConfiguracionDelRegistro;
+}
+
+/** Un grupo de personal del formulario (uo, pi, ig, it), por el área de la persona. */
+export interface GrupoPersonal {
+  area: AreaPersonal;
+  codigo: string;
+  etiqueta: string;
+  compartido: boolean;
+}
+
+/** Matriz de configuración del registro (`GET /formularios/:codigo/catalogos`, 2026-11-24). */
+export interface ConfiguracionDelRegistro {
+  nombreCorto: string;
+  color: string;
+  grupos: GrupoPersonal[];
+  vehiculoObligatorio: boolean;
+  conductorNocturno: boolean;
+  transporteSugerido: TipoTransporte;
+  transportesPermitidos: TipoTransporte[];
+  usaTipoOcIc: boolean;
+  multiZona: boolean;
+  seleccionUnica: boolean;
+  /** Ofrece el trámite de Inspección a los inspectores (2026-11-24): admite Inspector General o Técnico. */
+  requiereTramiteInspeccion?: boolean;
+  prefijos: { prefijo: string; area: AreaPersonal | null; predeterminado: boolean }[];
+  franjaNocturna: { inicio: string; fin: string };
+  horariosFrecuentes: { inicio: string; fin: string }[];
 }
 
 // ─────────────────── Administración de catálogos (P-08) ───────────────────
@@ -367,6 +442,12 @@ export interface FormularioAdmin {
   prefijos: PrefijoFormulario[];
   /** Lo que el registro propone en «Transporte» (2026-10-06). Sin él, el servidor no lo tiene. */
   tipoTransportePorDefecto?: TipoTransporte;
+  /** Tipos que admite (2026-11-24). Sin ellos, el servidor anterior admitía los siete. */
+  transportesPermitidos?: TipoTransporte[];
+  /** Nombre de «Recientes» (2026-11-24). */
+  nombreCorto?: string | null;
+  /** Id Operativo (2026-11-18): prefijo fijo o tipo elegible, con todos sus tipos y la regla. */
+  idOperativo?: ConfiguracionIdOperativo;
 }
 
 /** Un prefijo del identificador de operativos de un formulario (`t_formulario_prefijo`). */
@@ -405,6 +486,9 @@ export interface CrearFormulario {
   cantidadPorZona?: boolean;
   orden?: number;
   tipoTransportePorDefecto?: TipoTransporte;
+  /** Tipos que admite (2026-11-24): con vehículo obligatorio, sin los que no piden vehículo. */
+  transportesPermitidos?: TipoTransporte[];
+  nombreCorto?: string;
 }
 
 /**

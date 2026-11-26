@@ -326,7 +326,7 @@ describe("reglas puras del selector (selectorFormulario.util)", () => {
     ).toEqual([
       "Este formulario exige conductor si el horario entra en la franja nocturna. La DAF lo asignará antes del cierre.",
       "Este formulario siempre requiere vehículo.",
-      "Transporte sugerido: Dejar y retirar.",
+      "Transporte sugerido: Solo traslado.",
     ]);
   });
 });

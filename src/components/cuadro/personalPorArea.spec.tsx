@@ -304,6 +304,7 @@ describe("el alta de la patrulla: el pie nombra el área que falta sin apagar «
   it("con un General agregado y todo lo demás completo: «Falta: Inspector Técnico · puede registrar igual»", () => {
     render(
       <FormOperativo
+        variante="drawer"
         modo="alta"
         formularioCodigo="REACD"
         catalogos={catalogos}

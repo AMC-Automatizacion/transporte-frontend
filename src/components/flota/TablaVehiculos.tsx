@@ -4,42 +4,27 @@
  * Feature: Administración de flota
  * Archivo: TablaVehiculos.tsx
  * Responsabilidad: La vista «Lista» de la pestaña «Vehículos» de «Flota y garajes»: placa,
- *                  descripción, asientos, kilometraje, documentos, conductores habituales,
- *                  disponibilidad, estado y acciones.
+ *                  vehículo, asientos, kilometraje, matrícula y SOAT, conductor habitual, «Hoy» y
+ *                  acciones.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-20
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * REDISEÑO DEL 2026-10-14. Las filas llegan filtradas por la página; aquí solo se pintan. Los
- * distintivos salen todos de `Insignia`.
+ * PROTOTIPO DE FLOTA (2026-11-24, docs/PLAN-flota-garajes-prototipo.md, V1–V9). Las filas llegan
+ * filtradas y paginadas por la página; aquí solo se pintan.
+ *   · Sin distintivos repetidos por fila: un vehículo sin fechas o sin conductor habitual dice «—»
+ *     en su celda; el banner de la página y los chips naranjas lo resumen.
+ *   · «Vehículo»: tipo, marca, modelo y año (`textoVehiculo`); «Falta año» en naranja.
+ *   · «Matrícula · SOAT»: «08/2027 · 01/2027» o «—». Vencido o por vencer suma su distintivo con
+ *     el texto del servidor (regla 6).
+ *   · «Hoy»: UNA columna con Asignado (azul), Disponible (verde), En taller (naranja, motivo en el
+ *     tooltip) o De baja, según el selector «Disponibilidad del». Activo / De baja solo en los chips.
+ *   · «Revisar» en el kilometraje con el motivo del servidor (`revisionKm`) en el tooltip.
+ *   · Acciones con icono: Editar · 🔧 Enviar a taller (apagada sin `flota:mantenimiento`) · Dar de
+ *     baja; de baja: Editar · Reactivar.
  *
- * DOCUMENTOS: el estado MÁS CRÍTICO de matrícula y SOAT, que calcula el servidor (`documentos`),
- * con las dos fechas debajo. Rojo solo vencido, ámbar «vence en N d», verde al día y ámbar SUAVE
- * sin fechas o con una que falta («Falta SOAT», 2026-10-15: es un dato que falta), y siempre con
- * su texto (regla 6).
- *
- * KILOMETRAJE A REVISAR (2026-10-15): sobre el tope o desde 500.000 (`kmSospechoso`) lleva un
- * «Revisar» ámbar con el porqué en el `title` y para el lector de pantalla. Las acciones van como
- * acciones de la fila van bajo el encabezado «Acciones» (con icono desde el 2026-10-20, abajo).
- *
- * AJUSTES DEL 2026-10-15: la placa se pinta normalizada (`PMA-3370`), bajo ella solo la
- * descripción real —nada si está vacía o repite el tipo— y las celdas de dos líneas van
- * `leading-tight`, para que la fila no crezca. Las filas llegan ya paginadas.
- *
- * UN VEHÍCULO SIN CONDUCTOR HABITUAL NO SE PROPONE AUTOMÁTICAMENTE al planificar el día: desde
- * PV-33 (2026-08-31) se puede asignar, pero la placa propuesta sale del conductor y el optimizador
- * lo deja de último. El alta no da ningún error, así que se señala en la fila, con el porqué en el `title` y para el lector de pantalla. Solo cuentan
- * los conductores activos, como en el indicador del servidor.
- *
- * MANTENIMIENTO INTEGRADO (2026-10-20, plan «flota-mantenimiento-baja»):
- *   · «Tipo · asientos» se partió en «Descripción del vehículo» (tipo + descripción real) y
- *     «Asientos» (número o «—»). Orden: Placa · Descripción · Asientos · Kilometraje · Documentos ·
- *     Conductores habituales · Disponibilidad · Estado · Acciones.
- *   · «Disponibilidad» en la fecha de «Estado el día»: «Disponible» (verde), «En taller hasta jue
- *     23/10» (ámbar, el motivo en el tooltip) o «—» si está de baja.
- *   · Nueve columnas: acciones con icono (`AccionesFila modo="icono"`, regla 17). Activo: Editar ·
- *     Programar mantenimiento · Dar de baja; de baja: Editar · Reactivar. «De baja» lleva en su
- *     tooltip cuándo y quién (`textoDeBaja`).
+ * UN VEHÍCULO SIN CONDUCTOR HABITUAL NO SE PROPONE AUTOMÁTICAMENTE al planificar el día; la regla
+ * no cambia, solo cómo se señala.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -51,60 +36,81 @@ import Tooltip from "../common/Tooltip.tsx";
 import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
 import type { DisponibilidadDeVehiculo } from "../../interfaces/Flota.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
-import { fechaLarga } from "../../utils/ausencias.util.ts";
 import {
   conductoresHabitualesDe,
-  descripcionDelVehiculo,
+  documentosPorVencer,
   formatoKilometraje,
-  kmSospechoso,
+  mesAnio,
   normalizarPlaca,
   textoDisponibilidad,
   textoDocumentos,
+  MOTIVO_NO_ELIMINABLE,
+  textoRevisionKm,
+  textoVehiculo,
   varianteDocumentos,
 } from "../../utils/flota.util.ts";
 
-/** El motivo de «Programar mantenimiento» apagado, sin el permiso `flota:mantenimiento`. */
+/** El motivo de «Enviar a taller» apagado, sin el permiso `flota:mantenimiento`. */
 export const SIN_PERMISO_MANTENIMIENTO = "No tiene permiso para programar mantenimiento.";
-
-const AYUDA_KM = "Kilometraje inusual: confirme el dato.";
-
-const AYUDA_SIN_CONDUCTOR =
-  "Ningún conductor lo tiene como habitual: no se propondrá automáticamente al planificar el día.";
 
 type TablaVehiculosProps = {
   vehiculos: Vehiculo[];
   /** El maestro entero de conductores, para saber quién lleva cada placa. */
   conductores: Conductor[];
   procesando: boolean;
-  /** `DAF_KM_MAXIMO` del resumen: sobre él (o desde 500.000) el kilometraje se marca «Revisar». */
-  kmMaximo: number;
   /** El id de la fila recién guardada (se resalta durante `MS_RESALTADO`). */
   resaltado: number | null;
   mensajeVacio: string;
   /** La disponibilidad de cada vehículo en la fecha elegida; sin dato, la celda dice «—». */
   disponibilidad: ReadonlyMap<number, DisponibilidadDeVehiculo>;
-  /** Con `flota:mantenimiento`; sin él, «Programar mantenimiento» se ve apagado con su motivo. */
+  /** Con `flota:mantenimiento`; sin él, «Enviar a taller» se ve apagado con su motivo. */
   puedeProgramar: boolean;
   onProgramar: (vehiculo: Vehiculo) => void;
   onEditar: (vehiculo: Vehiculo) => void;
   onDarDeBaja: (vehiculo: Vehiculo) => void;
+  /** Borrado definitivo (2026-11-25); apagado si el vehículo tiene historial. */
+  onEliminar?: (vehiculo: Vehiculo) => void;
   onReactivar: (vehiculo: Vehiculo) => void;
 };
 
-/** «Matrícula 10/03/2027 · SOAT 02/11/2026», con lo que haya. */
-const fechasDocumentos = (vehiculo: Vehiculo): string =>
-  [
-    vehiculo.matriculaVencimiento ? `Matrícula ${fechaLarga(vehiculo.matriculaVencimiento)}` : null,
-    vehiculo.soatVencimiento ? `SOAT ${fechaLarga(vehiculo.soatVencimiento)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const Vacio: FC = () => <span className="text-app-muted">—</span>;
+
+/** «08/2027 · 01/2027», «08/2027 · —» o `null` si no tiene ninguna. */
+const fechasDocumentos = (vehiculo: Vehiculo): string | null => {
+  const { matriculaVencimiento: matricula, soatVencimiento: soat } = vehiculo;
+  if (!matricula && !soat) return null;
+  return `${matricula ? mesAnio(matricula) : "—"} · ${soat ? mesAnio(soat) : "—"}`;
+};
+
+/** La celda «Hoy»: un distintivo con palabra (regla 6). */
+const CeldaHoy: FC<{ vehiculo: Vehiculo; fila: DisponibilidadDeVehiculo | undefined }> = ({
+  vehiculo,
+  fila,
+}) => {
+  const texto = textoDisponibilidad(fila, vehiculo.activo);
+  if (texto === "—") return <Vacio />;
+  // De baja: con cuándo y quién en el tooltip (`textoDeBaja`), como la antigua columna Estado.
+  if (texto === "De baja") return <EstadoRegistroFlota enUso={false} textoEnUso="Activo" registro={vehiculo} />;
+  if (fila?.disponibilidad === "EN_TALLER") {
+    const motivo = fila.enTaller?.motivo ?? "Sin motivo registrado";
+    return (
+      <Tooltip texto={motivo}>
+        <span tabIndex={0} className="inline-flex">
+          <Insignia variante="aviso">
+            {texto}
+            <span className="sr-only">: {motivo}</span>
+          </Insignia>
+        </span>
+      </Tooltip>
+    );
+  }
+  return <Insignia variante={texto === "Asignado" ? "info" : "exito"}>{texto}</Insignia>;
+};
 
 const TablaVehiculos: FC<TablaVehiculosProps> = ({
   vehiculos,
   conductores,
   procesando,
-  kmMaximo,
   resaltado,
   mensajeVacio,
   disponibilidad,
@@ -112,28 +118,25 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
   onProgramar,
   onEditar,
   onDarDeBaja,
+  onEliminar,
   onReactivar,
 }) => {
   if (vehiculos.length === 0) {
-    return <p className="px-2 py-6 text-center text-sm text-app-muted">{mensajeVacio}</p>;
+    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
   }
 
   return (
     <div className="app-data-table-shell overflow-x-auto">
-      <table
-        className="app-data-table table table-sm table-zebra w-full text-sm"
-        aria-label="Vehículos"
-      >
+      <table className="app-data-table table table-sm table-zebra w-full text-13" aria-label="Vehículos">
         <thead>
           <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             <th scope="col">Placa</th>
-            <th scope="col">Descripción del vehículo</th>
+            <th scope="col">Vehículo</th>
             <th scope="col">Asientos</th>
             <th scope="col">Kilometraje</th>
-            <th scope="col">Documentos</th>
-            <th scope="col">Conductores habituales</th>
-            <th scope="col">Disponibilidad</th>
-            <th scope="col">Estado</th>
+            <th scope="col">Matrícula · SOAT</th>
+            <th scope="col">Conductor habitual</th>
+            <th scope="col">Hoy</th>
             <th scope="col" className="w-[9.5rem] text-right">
               Acciones
             </th>
@@ -144,7 +147,8 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
             const habituales = conductoresHabitualesDe(vehiculo.id, conductores);
             const resaltada = vehiculo.id === resaltado;
             const fechas = fechasDocumentos(vehiculo);
-            const disponible = disponibilidad.get(vehiculo.id);
+            const { texto, faltaAnio } = textoVehiculo(vehiculo);
+            const revision = vehiculo.revisionKm ?? null;
             return (
               <tr
                 key={vehiculo.id}
@@ -158,32 +162,45 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                     {normalizarPlaca(vehiculo.placa)}
                   </span>
                 </td>
-                <td>{descripcionDelVehiculo(vehiculo)}</td>
+                <td>
+                  <div className="flex flex-col leading-tight">
+                    <span>{texto}</span>
+                    {faltaAnio && <span className="text-xs text-aviso-texto">Falta año</span>}
+                  </div>
+                </td>
                 <td>{vehiculo.asientos ?? "—"}</td>
                 <td>
                   {vehiculo.kilometraje != null ? (
                     <span className="flex items-center gap-1.5 whitespace-nowrap">
                       {formatoKilometraje(vehiculo.kilometraje)}
-                      {kmSospechoso(vehiculo.kilometraje, kmMaximo) && (
-                        <Insignia variante="aviso" title={AYUDA_KM}>
-                          Revisar
-                          <span className="sr-only">: {AYUDA_KM}</span>
-                        </Insignia>
+                      {revision && (
+                        <Tooltip texto={textoRevisionKm(revision)}>
+                          <span tabIndex={0} className="inline-flex">
+                            <Insignia variante="aviso">
+                              Revisar
+                              <span className="sr-only">: {textoRevisionKm(revision)}</span>
+                            </Insignia>
+                          </span>
+                        </Tooltip>
                       )}
                     </span>
                   ) : (
-                    "—"
+                    <Vacio />
                   )}
                 </td>
                 <td>
-                  <div className="flex flex-col items-start gap-0.5 leading-tight">
-                    {fechas && <span className="text-xs leading-tight text-app-muted">{fechas}</span>}
-                    {vehiculo.documentos && (
-                      <Insignia variante={varianteDocumentos(vehiculo.documentos.estado)}>
-                        {textoDocumentos(vehiculo.documentos)}
-                      </Insignia>
-                    )}
-                  </div>
+                  {fechas ? (
+                    <div className="flex flex-col items-start gap-0.5 leading-tight">
+                      <span className="whitespace-nowrap">{fechas}</span>
+                      {vehiculo.documentos && documentosPorVencer(vehiculo) && (
+                        <Insignia variante={varianteDocumentos(vehiculo.documentos.estado)}>
+                          {textoDocumentos(vehiculo.documentos)}
+                        </Insignia>
+                      )}
+                    </div>
+                  ) : (
+                    <Vacio />
+                  )}
                 </td>
                 <td>
                   {habituales.length > 0 ? (
@@ -192,50 +209,25 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                         <li key={conductor.id}>{conductor.nombreCompleto}</li>
                       ))}
                     </ul>
-                  ) : vehiculo.activo ? (
-                    <Insignia
-                      variante="aviso"
-                      title={AYUDA_SIN_CONDUCTOR}
-                    >
-                      ⚠ Sin conductor habitual
-                      <span className="sr-only">: {AYUDA_SIN_CONDUCTOR}</span>
-                    </Insignia>
                   ) : (
-                    <span className="text-app-muted">—</span>
+                    <Vacio />
                   )}
                 </td>
                 <td>
-                  {disponible?.disponibilidad === "EN_TALLER" ? (
-                    <Tooltip texto={disponible.enTaller?.motivo ?? "Sin motivo registrado"}>
-                      <span tabIndex={0} className="inline-flex">
-                        <Insignia variante="aviso">
-                          {textoDisponibilidad(disponible)}
-                          {disponible.enTaller?.motivo && (
-                            <span className="sr-only">: {disponible.enTaller.motivo}</span>
-                          )}
-                        </Insignia>
-                      </span>
-                    </Tooltip>
-                  ) : disponible?.disponibilidad === "DISPONIBLE" ? (
-                    <Insignia variante="exito">Disponible</Insignia>
-                  ) : (
-                    <span className="text-app-muted">—</span>
-                  )}
-                </td>
-                <td>
-                  <EstadoRegistroFlota enUso={vehiculo.activo} textoEnUso="Activo" registro={vehiculo} />
+                  <CeldaHoy vehiculo={vehiculo} fila={disponibilidad.get(vehiculo.id)} />
                 </td>
                 <td className="whitespace-nowrap text-right">
                   <AccionesFila
-                    modo="icono"
+                    tonos="flota"
                     nombre={normalizarPlaca(vehiculo.placa)}
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(vehiculo) }}
                     propia={
                       vehiculo.activo
                         ? {
-                            texto: "Programar mantenimiento",
+                            texto: "Taller",
                             icono: "mantenimiento",
+                            etiqueta: "Enviar a taller",
                             variante: "secundario",
                             motivo: puedeProgramar ? null : SIN_PERMISO_MANTENIMIENTO,
                             onClick: () => onProgramar(vehiculo),
@@ -246,6 +238,14 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
                       vehiculo.activo
                         ? { tipo: "baja", onClick: () => onDarDeBaja(vehiculo) }
                         : { tipo: "reactivar", onClick: () => onReactivar(vehiculo) }
+                    }
+                    eliminar={
+                      onEliminar
+                        ? {
+                            onClick: () => onEliminar(vehiculo),
+                            motivo: vehiculo.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+                          }
+                        : null
                     }
                   />
                 </td>

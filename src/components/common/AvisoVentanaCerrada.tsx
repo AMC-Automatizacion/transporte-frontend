@@ -11,9 +11,8 @@
  * carga» muestra «Así lo verá el funcionario», y esa promesa solo se cumple si las dos cosas son la
  * misma pieza: el registro (P-01), Mis operativos (P-02) y el modal lo pintan desde aquí.
  *
- * Desde el 2026-10-16 (mensajes estándar) es un `AvisoEnLinea` informativo: la misma paleta e
- * icono que el resto de los mensajes. La ventana cerrada no es un error de quien lo lee: es una
- * explicación sin riesgo (variante info).
+ * Es un `AvisoEnLinea` NEUTRO desde el 2026-11-14 (sistema de diseño; antes info): la ventana
+ * cerrada no es un error de quien lo lee ni algo que hacer, es un estado.
  */
 
 import type { FC, ReactNode } from "react";
@@ -25,7 +24,7 @@ type AvisoVentanaCerradaProps = {
 };
 
 const AvisoVentanaCerrada: FC<AvisoVentanaCerradaProps> = ({ children }) => (
-  <AvisoEnLinea variante="info">
+  <AvisoEnLinea variante="neutro">
     <span className="leading-normal">{children}</span>
   </AvisoEnLinea>
 );

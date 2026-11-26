@@ -33,9 +33,9 @@ describe("Boton · variantes y tamaños", () => {
   });
 
   it.each<[TamanoBoton, string]>([
-    ["sm", "btn-sm"],
-    ["md", "[--size:2.25rem]"],
-    ["lg", "[--fontsize:0.875rem]"],
+    ["sm", "[--size:2rem]"],
+    ["md", "[--size:var(--altura-control-md)]"],
+    ["lg", "[--size:var(--altura-control-lg)]"],
   ])("el tamaño %s fija su alto y su texto", (tamano, clase) => {
     render(<Boton tamano={tamano}>Acción</Boton>);
     expect(screen.getByRole("button")).toHaveClass(clase);

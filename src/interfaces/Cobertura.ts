@@ -28,6 +28,11 @@ export interface CeldaCobertura {
   esAusencia: boolean;
   /** Aviso entre días (racha sin descanso, nocturno→diurno). Solo avisa, no bloquea. */
   aviso?: string;
+  /**
+   * El turno PUBLICADO ese día (solo conductores, 2026-11-24): la celda cuyo `estado` difiere es un
+   * cambio sin publicar. Ausente en Instrucción.
+   */
+  publicado?: string | null;
 }
 
 export interface PersonaCobertura {
@@ -67,6 +72,10 @@ export interface MatrizCobertura {
    * servidor con `DAF_MIN_CONDUCTORES_DIA/NOCHE`; sin esos parámetros no viaja.
    */
   bajoMinimo?: Record<string, { dia: boolean; noche: boolean }>;
+  /** Solicitudes de transporte de la DAF por día (solo conductores, 2026-11-24): los «requeridos». */
+  requeridos?: Record<string, number>;
+  /** `DAF_MAX_DIAS_SIN_LIBRE` (solo conductores, 2026-11-24); `null` = no se evalúa. */
+  maxDiasSinLibre?: number | null;
 }
 
 /**

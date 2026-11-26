@@ -78,7 +78,7 @@ describe("«Operativos de este formulario» · columna Transporte", () => {
       />,
     );
 
-    for (const nombre of ["Completo", "Solo dejar", "Solo retirar", "Dejar y retirar"]) {
+    for (const nombre of ["Completo", "Solo dejar", "Solo retirar", "Solo traslado"]) {
       const etiqueta = screen.getByText(nombre);
       expect(etiqueta).toHaveClass("badge", "app-etiqueta-transporte");
       expect(etiqueta.className).not.toMatch(/badge-(primary|info|accent|ghost|outline)/);
@@ -93,7 +93,7 @@ describe("«Operativos de este formulario» · columna Transporte", () => {
     );
 
     expect(screen.getByRole("columnheader", { name: "Transporte" })).toBeInTheDocument();
-    const etiqueta = screen.getByText("Dejar y retirar · Exclusivo");
+    const etiqueta = screen.getByText("Solo traslado · Exclusivo");
     expect(etiqueta).toHaveClass("badge");
     expect(etiqueta).toHaveAttribute(
       "title",

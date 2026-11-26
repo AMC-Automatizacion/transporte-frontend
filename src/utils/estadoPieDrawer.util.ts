@@ -49,6 +49,11 @@ export type EntradaEstadoPie = {
    * abre y la lista de lo pendiente es la guía del registro. Los cajones siguen contando.
    */
   nombrarFaltantes?: boolean;
+  /**
+   * Errores que hay que corregir y que no son obligatorios vacíos (un id de Auth ya registrado,
+   * 2026-11-12): «N errores por corregir» en rojo, aun antes del intento.
+   */
+  errores?: number;
 };
 
 /** «1 campo por completar» / «3 campos por completar». */
@@ -65,10 +70,17 @@ export const estadoPieDrawer = ({
   textoListo = "Listo para guardar",
   contexto,
   nombrarFaltantes = false,
+  errores = 0,
 }: EntradaEstadoPie): EstadoPie => {
   const con = (texto: string) => (contexto ? `${contexto} · ${texto}` : texto);
 
   if (esEdicion && !hayCambios) return { tono: "sinCambios", texto: con("Sin cambios pendientes") };
+  if (errores > 0) {
+    return {
+      tono: "error",
+      texto: con(`${errores} ${errores === 1 ? "error" : "errores"} por corregir`),
+    };
+  }
   if (intentado && faltan.length > 0) {
     return { tono: "error", texto: con(`Falta: ${faltan.join(", ")}`) };
   }

@@ -67,6 +67,7 @@ const TITULOS: Record<string, string> = {
   CONDUCTOR_PATRULLA_CONSECUTIVA: "El conductor condujo en patrulla ayer",
   CONDICIONANTE_NOCTURNO: "Falta el conductor del operativo nocturno",
   APORTE_COMPARTIDO_PENDIENTE: "Falta el aporte de personal",
+  PARTE_CAMBIO: "El personal cambió mientras revisaba",
   CUADRO_CERRADO: "El cuadro está cerrado",
   ADICIONAL_NO_ENCADENABLE: "No se pudo registrar el adicional",
   OPERATIVO_CON_ADICIONALES: "No se pudo retirar el operativo",

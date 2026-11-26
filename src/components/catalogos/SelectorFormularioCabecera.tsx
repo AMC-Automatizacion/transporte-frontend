@@ -150,7 +150,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
           ref={boton}
           type="button"
           // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-          className="btn h-11 w-full justify-between gap-3 rounded-lg border-2 border-[color:var(--app-msg-info-fg)] bg-base-100 text-left text-[0.9375rem] font-bold text-secondary shadow-sm md:w-[420px]"
+          className="btn h-11 w-full justify-between gap-3 rounded-lg border-2 border-[color:var(--app-msg-info-fg)] bg-base-100 text-left text-sm font-bold text-secondary shadow-sm md:w-[420px]"
           aria-haspopup="listbox"
           aria-expanded={abierto}
           aria-labelledby={`${idEtiqueta} ${idLista}-valor`}
@@ -175,7 +175,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
           id={idLista}
           role="listbox"
           aria-labelledby={idEtiqueta}
-          className="app-shell-surface absolute top-full left-0 z-30 mt-1 w-full rounded-2xl border border-base-300 bg-base-100 p-1 text-sm shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+          className="app-shell-surface absolute top-full left-0 z-30 mt-1 w-full rounded-2xl border border-base-300 bg-base-100 p-1 text-sm shadow-lg"
         >
           {formularios.map((formulario, indice) => {
             const esElegido = formulario.codigo === seleccionado;

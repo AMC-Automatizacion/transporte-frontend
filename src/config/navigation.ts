@@ -14,6 +14,7 @@
 
 import type { NombreIcono } from "../components/common/Iconos.tsx";
 import { ROLES_QUE_EMITEN_ORDENES } from "./ordenesServicio.ts";
+import { ROLES_DE_MATRIZ } from "./matriz.ts";
 import { ROLES_DE_REPORTES } from "./reportes.ts";
 
 export type NavigationItem = {
@@ -86,6 +87,7 @@ export const shellNavigationItems: NavigationItem[] = [
         path: "cuadro/matriz",
         icon: "matriz",
         requiredPermissions: ["matriz:ver"],
+        requiredRoles: [...ROLES_DE_MATRIZ],
       },
       {
         id: "cuadro-ordenes",

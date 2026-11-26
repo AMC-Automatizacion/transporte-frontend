@@ -358,6 +358,7 @@ describe("Ocupación del día · pie del alta", () => {
   it("una persona que se cruza apaga «Registrar operativo» con el motivo", () => {
     render(
       <FormOperativo
+        variante="drawer"
         formularioCodigo="OCFIJ"
         catalogos={catalogos}
         puntos={catalogos.puntos}
@@ -394,6 +395,7 @@ describe("Ocupación del día · pie del alta", () => {
   it("al cambiar de captura sin remontar, el horario del operativo sigue a los valores", () => {
     const alta = (codigo: string, horario: { horaInicio: string; horaFin: string } | undefined) => (
       <FormOperativo
+        variante="drawer"
         modo="alta"
         formularioCodigo={codigo}
         idCaptura={`${codigo}·2026-11-05`}

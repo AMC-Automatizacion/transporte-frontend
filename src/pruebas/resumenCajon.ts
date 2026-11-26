@@ -22,7 +22,7 @@ const texto = (nodo: Element | null | undefined): string =>
   (nodo?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 export type ResumenCajon = {
-  ancho: "lg" | "md" | "otro";
+  ancho: "lg" | "md" | "sm" | "otro";
   titulo: string;
   subtitulo: string;
   secciones: { titulo: string; campos: string[] }[];
@@ -33,7 +33,13 @@ export type ResumenCajon = {
 /** El resumen del cajón (`role="dialog"` de `DrawerLateral`). */
 export const resumenCajon = (dialogo: HTMLElement): ResumenCajon => {
   const clases = dialogo.className;
-  const ancho = clases.includes("clamp(") ? "lg" : clases.includes("37.5rem") ? "md" : "otro";
+  const ancho = clases.includes("ancho-cajon-lg")
+    ? "lg"
+    : clases.includes("ancho-cajon-md")
+      ? "md"
+      : clases.includes("ancho-cajon-sm")
+        ? "sm"
+        : "otro";
 
   const [cabecera, cuerpo, pie] = Array.from(dialogo.children);
 

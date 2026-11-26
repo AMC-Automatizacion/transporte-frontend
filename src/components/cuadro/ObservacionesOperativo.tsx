@@ -64,6 +64,8 @@ type Props = {
    * bitácora de arriba, que ya está guardada. En el alta todo es nuevo y el rótulo sobraría.
    */
   distinguirNuevas?: boolean;
+  /** Sin la etiqueta «Observaciones»: el paso ya la dice en su encabezado (registro horizontal). */
+  sinEtiqueta?: boolean;
   /** Para las pruebas: el reloj con que se fecha cada nota agregada. */
   ahora?: () => Date;
 };
@@ -78,6 +80,7 @@ const ObservacionesOperativo: FC<Props> = ({
   autor,
   deshabilitado = false,
   distinguirNuevas = false,
+  sinEtiqueta = false,
   ahora = () => new Date(),
 }) => {
   // La nota que se está corrigiendo (una a la vez) y su texto en curso.
@@ -129,9 +132,15 @@ const ObservacionesOperativo: FC<Props> = ({
 
   return (
     <div className="form-control w-full">
-      <label className="label" htmlFor="observacion-nueva">
-        <span className="label-text">Observaciones</span>
-      </label>
+      {sinEtiqueta ? (
+        <label className="sr-only" htmlFor="observacion-nueva">
+          Observaciones
+        </label>
+      ) : (
+        <label className="label" htmlFor="observacion-nueva">
+          <span className="label-text">Observaciones</span>
+        </label>
+      )}
 
       {/* Las ya guardadas: bitácora en solo lectura, con quién y cuándo. */}
       {guardadas.length > 0 && (

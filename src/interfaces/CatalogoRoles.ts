@@ -26,4 +26,11 @@ export interface RolDelCatalogo {
    * y no puede hacer nada.
    */
   asignable: boolean;
+  /**
+   * `APROBADOR` para los tres Aprobadores, cada uno con su departamento fijo (2026-11-13);
+   * `OPERACION` los demás. Cuentas del cuadro los agrupa por esto.
+   */
+  tipo?: "OPERACION" | "APROBADOR";
+  /** Solo un Aprobador: el departamento cuya jornada aprueba. */
+  departamento?: RolDepartamental | null;
 }

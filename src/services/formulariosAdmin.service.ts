@@ -16,6 +16,7 @@ import httpClient from "../api/httpClient";
 import type {
   ActualizarFormulario,
   ColorPaleta,
+  ConfiguracionIdOperativo,
   CrearFormulario,
   FormularioAdmin,
 } from "../interfaces/Formulario";
@@ -63,6 +64,21 @@ const actualizar = async (
   return data;
 };
 
+/**
+ * `PUT /administracion/formularios/:codigo/id-operativo` (2026-11-18): «Prefijo fijo» o «Tipo
+ * elegible» con sus tipos y la regla del tipo por defecto. Aplica a los operativos nuevos.
+ */
+const actualizarIdOperativo = async (
+  codigo: string,
+  configuracion: ConfiguracionIdOperativo,
+): Promise<FormularioAdmin> => {
+  const { data } = await httpClient.put<FormularioAdmin>(
+    `/administracion/formularios/${codigo}/id-operativo`,
+    configuracion,
+  );
+  return data;
+};
+
 /** `DELETE /administracion/formularios/:codigo`. Baja lógica (nunca borra). */
 const darDeBaja = async (codigo: string): Promise<ResultadoBajaFormulario> => {
   const { data } = await httpClient.delete<ResultadoBajaFormulario>(
@@ -76,5 +92,6 @@ export const FormulariosAdminService = {
   obtenerPaleta,
   crear,
   actualizar,
+  actualizarIdOperativo,
   darDeBaja,
 };

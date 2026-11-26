@@ -158,6 +158,16 @@ export interface PropuestaOptimizacion {
     vehiculoId: number | null;
     placa: string | null;
     avisos: string[];
+    /**
+     * Desde dónde sale, cuánto tarda y por qué se eligió (2026-11-25, lectura; B4). No cambia lo que
+     * propone el optimizador: solo lo explica.
+     */
+    llegada?: {
+      desde: string | null;
+      minutos: number | null;
+      estimadoDmq: boolean;
+      motivo: "HABITUAL" | "CONTINUIDAD" | "MENOR_COSTO";
+    };
   }[];
   activaciones: { conductorId: number; motivo: string; conductor: string }[];
   compartidos: { tramoId: number; compartidoConTramoId: number }[];

@@ -12,7 +12,7 @@
   height: 2.5rem;
   width: 2.5rem;
   border: 1px solid transparent;
-  border-radius: 0.95rem;
+  border-radius: 0.625rem;
 }
 
 .app-alert-panel-trash {
@@ -20,7 +20,7 @@
   width: 2.5rem;
   flex-shrink: 0;
   border: 1px solid transparent;
-  border-radius: 0.9rem;
+  border-radius: 0.625rem;
   background: transparent;
   transition:
     background-color 180ms ease,
@@ -52,7 +52,7 @@
   height: 4rem;
   width: 4rem;
   border: 1px solid transparent;
-  border-radius: 1.25rem;
+  border-radius: 1.5rem;
   font-size: 1.25rem;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .app-profile-panel-theme-label {
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.14em;
@@ -89,7 +89,7 @@
 
 .app-profile-panel-theme-value {
   margin-top: 0.32rem;
-  font-size: 0.825rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -130,7 +130,7 @@
 }
 
 .app-profile-panel-switch-mark-icon {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   line-height: 1;
 }
 
@@ -157,7 +157,7 @@
 }
 
 .app-profile-panel-switch-thumb-icon {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1;
 }
 
@@ -192,10 +192,10 @@
   width: 100%;
   align-items: center;
   justify-content: flex-start;
-  border-radius: 0.8rem;
+  border-radius: 0.625rem;
   padding: 0.72rem 0.88rem;
   text-align: left;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.35;
   transition:

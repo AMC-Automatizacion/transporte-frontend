@@ -34,6 +34,11 @@ import type { FormularioAdmin } from "../../interfaces/Formulario.ts";
 import { etiquetasComportamiento } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
 import { nombreTipoTransporte } from "../../utils/tipoTransporte.util.ts";
+import {
+  describirIdOperativo,
+  ejemplosDeId,
+  esTipoElegible,
+} from "../../utils/tipoOperativo.util.ts";
 
 type TablaFormulariosProps = {
   filas: FormularioAdmin[];
@@ -45,6 +50,26 @@ type TablaFormulariosProps = {
   onDesactivar: (fila: FormularioAdmin) => void;
   onReactivar: (fila: FormularioAdmin) => void;
 };
+
+/**
+ * La celda «Id Operativo» (2026-11-18): «Prefijo fijo: OCF» o «Tipo elegible: OC / IC», con un Id de
+ * ejemplo por prefijo. Los cambios aplican a los operativos nuevos.
+ */
+const CeldaIdOperativo: FC<{ fila: FormularioAdmin }> = ({ fila }) => (
+  <div className="flex flex-col gap-1">
+    <Insignia variante={esTipoElegible(fila.idOperativo) ? "info" : "neutro"}>
+      {describirIdOperativo(fila)}
+    </Insignia>
+    {ejemplosDeId(fila).map((ejemplo) => (
+      <span
+        key={ejemplo}
+        className="font-mono text-xs text-app-muted"
+      >
+        {ejemplo}
+      </span>
+    ))}
+  </div>
+);
 
 /** La celda de áreas: nombre, «N áreas» con la lista, o el aviso de que no tiene ninguna. */
 const CeldaAreas: FC<{ fila: FormularioAdmin }> = ({ fila }) => {
@@ -82,6 +107,7 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
           <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             <th scope="col">Formulario</th>
             <th scope="col">Dueño</th>
+            <th scope="col">Id Operativo</th>
             <th scope="col">Áreas de personal</th>
             <th scope="col">Comportamiento</th>
             <th scope="col">Transporte por defecto</th>
@@ -120,6 +146,9 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
                   </div>
                 </td>
                 <td>{NOMBRE_DIRECCION[fila.rolDueno]}</td>
+                <td>
+                  <CeldaIdOperativo fila={fila} />
+                </td>
                 <td>
                   <CeldaAreas fila={fila} />
                 </td>

@@ -11,7 +11,7 @@
  * UN COMBO PROPIO, NO UN `<select>`, PORQUE CADA OPCIÓN TIENE QUE EXPLICARSE (2026-10-07).
  *
  * Un `<select>` nativo no puede mostrar la explicación de la opción que se recorre con el ratón o con
- * ↑/↓, y quien registra no sabía qué distinguía «Solo dejar» de «Dejar y retirar». Este combo sigue el
+ * ↑/↓, y quien registra no sabía qué distinguía «Solo dejar» de «Dejar y retirar» (hoy «Solo traslado»). Este combo sigue el
  * patrón ARIA de lista desplegable: el foco se queda en el botón (`role="combobox"`) y la opción
  * activa se anuncia con `aria-activedescendant`; cada opción (`role="option"`) se describe con su
  * texto (`aria-describedby`), que además se VE bajo su nombre mientras está activa.
@@ -63,9 +63,19 @@ type SelectorTipoTransporteProps = {
   deshabilitado?: boolean;
   /** Lo que va al lado del combo, en su misma fila (la casilla del macrooperativo). */
   junto?: ReactNode;
+  /**
+   * Tipos que no se pueden elegir y por qué (2026-11-24, registro configurable): los que el
+   * formulario no permite y, de noche con conductor obligatorio, los que no llevan conductor. Se
+   * ven apagados con su motivo; el servidor rechaza los no permitidos con 400.
+   */
+  noPermitidos?: ReadonlyMap<TipoTransporte, string>;
+  /** Texto propio bajo el combo (el registro horizontal); sin él, la descripción del tipo. */
+  explicacion?: string;
+  /** Solo «Transporte requerido *», sin «sugerido…» ni el ⓘ (registro horizontal: lo dice el chip). */
+  etiquetaSimple?: boolean;
 };
 
-/** Ancho mínimo del combo: muestra entero el nombre más largo («Dejar y retirar»). */
+/** Ancho mínimo del combo: muestra entero el nombre más largo («Solo traslado»). */
 export const ANCHO_MINIMO_COMBO = 220;
 /** Ancho mínimo de la lista: no hereda el del combo y cada opción cabe en una línea. */
 export const ANCHO_MINIMO_LISTA = 260;
@@ -85,7 +95,7 @@ const ESTILO_EXPLICACION: CSSProperties = {
 };
 
 const CLASE_PANEL =
-  "app-shell-surface app-dropdown-surface rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)]";
+  "app-shell-surface app-dropdown-surface rounded-2xl border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-lg";
 
 const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
   valor,
@@ -93,6 +103,9 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
   sugerido,
   deshabilitado = false,
   junto,
+  noPermitidos,
+  explicacion,
+  etiquetaSimple = false,
 }) => {
   const base = useId();
   const idEtiqueta = `${base}-etiqueta`;
@@ -150,6 +163,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
   };
 
   const elegir = (indice: number) => {
+    if (noPermitidos?.has(OPCIONES_TRANSPORTE[indice].valor)) return;
     onCambiar(OPCIONES_TRANSPORTE[indice].valor);
     setAbierto(false);
     botonRef.current?.focus();
@@ -201,7 +215,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
     }
   };
 
-  const sugerencia = textoSugerencia(valor, sugerido);
+  const sugerencia = etiquetaSimple ? null : textoSugerencia(valor, sugerido);
   // Propios medios y vehículo de otra institución (2026-10-23): no piden vehículo, en neutro.
   const sinVehiculoDaf =
     elegida.valor === "PROPIOS_MEDIOS" || elegida.valor === "OTRA_INSTITUCION";
@@ -215,17 +229,19 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
             <span className="ml-1 text-xs font-normal text-app-muted">{sugerencia}</span>
           )}
         </span>
-        <Boton
-          ref={botonAyudaRef}
-          variante="enlace"
-          tamano="sm"
-          icono="informacion"
-          aria-label="Qué significa cada opción de transporte"
-          aria-haspopup="dialog"
-          aria-expanded={ayudaAbierta}
-          aria-controls={ayudaAbierta ? idAyuda : undefined}
-          onClick={() => setAyudaAbierta((v) => !v)}
-        />
+        {!etiquetaSimple && (
+          <Boton
+            ref={botonAyudaRef}
+            variante="enlace"
+            tamano="sm"
+            icono="informacion"
+            aria-label="Qué significa cada opción de transporte"
+            aria-haspopup="dialog"
+            aria-expanded={ayudaAbierta}
+            aria-controls={ayudaAbierta ? idAyuda : undefined}
+            onClick={() => setAyudaAbierta((v) => !v)}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -262,7 +278,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
         id={idLinea}
         className={`mt-1 text-xs ${sinVehiculoDaf ? "text-app-muted" : "text-base-content"}`}
       >
-        {elegida.descripcion}
+        {explicacion ?? elegida.descripcion}
       </p>
 
       {abierto &&
@@ -278,6 +294,7 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
             {OPCIONES_TRANSPORTE.map((opcion, indice) => {
               const esActiva = indice === activo;
               const esElegida = opcion.valor === elegida.valor;
+              const motivoApagada = noPermitidos?.get(opcion.valor);
               return (
                 <li
                   key={opcion.valor}
@@ -285,8 +302,9 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
                   data-indice={indice}
                   role="option"
                   aria-selected={esElegida}
+                  aria-disabled={motivoApagada ? true : undefined}
                   aria-describedby={idDescripcion(indice)}
-                  className={`cursor-pointer rounded-md px-2 py-1 ${esActiva ? "bg-primary/10" : ""}`}
+                  className={`rounded-md px-2 py-1 ${motivoApagada ? "cursor-not-allowed text-app-disabled" : "cursor-pointer"} ${esActiva ? "bg-primary/10" : ""}`}
                   onMouseEnter={() => setActivo(indice)}
                   onMouseDown={(evento) => evento.preventDefault()}
                   onClick={() => elegir(indice)}
@@ -295,6 +313,9 @@ const SelectorTipoTransporte: FC<SelectorTipoTransporteProps> = ({
                     {opcion.nombre}
                     {opcion.valor === sugerido && (
                       <span className="ml-1 text-xs font-normal text-app-muted">(sugerido)</span>
+                    )}
+                    {motivoApagada && (
+                      <span className="ml-1 text-xs font-normal">· {motivoApagada}</span>
                     )}
                   </span>
                   {/* Para el lector de pantalla; la que se VE va al lado de la lista. */}

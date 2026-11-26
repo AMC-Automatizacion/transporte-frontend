@@ -1,0 +1,100 @@
+/**
+ * App: Cuadro de Colores
+ * Módulo: Cuadro de Colores
+ * Feature: Registro de operativo configurable
+ * Archivo: listaPersonal.util.spec.ts
+ * Responsabilidad: Fijar las reglas puras del aviso de carga alta: cuándo sale, a quién propone,
+ *   los términos «Carga baja · media · alta» y la nota que deja «Agregar igual».
+ * Desarrollador: Jose Sosa
+ * Fecha: 2026-11-25
+ *
+ * Plan: `transporte-backend/docs/PLAN-aviso-carga-alta.md` (D2 opción A, D3, D5).
+ */
+
+import { describe, expect, it } from "vitest";
+
+import type { AreaPersonal } from "../interfaces/Formulario.ts";
+import type { PersonaElegible } from "../interfaces/Personal.ts";
+import {
+  alternativasDeCarga,
+  esNotaCargaAltaDe,
+  notaCargaAlta,
+  pideAvisoCargaAlta,
+  textoDesviacion,
+  TEXTO_CLASE,
+  vecesLaCuota,
+} from "./listaPersonal.util.ts";
+
+const persona = (
+  id: number,
+  apellidos: string,
+  area: AreaPersonal,
+  extra: Partial<PersonaElegible> = {},
+): PersonaElegible => ({
+  id,
+  apellidos,
+  nombres: "PRUEBA",
+  area,
+  cargo: "Agente",
+  elegible: true,
+  motivo: null,
+  ...extra,
+});
+
+const horario = { horaInicio: "08:00", horaFin: "16:00" };
+
+describe("términos «Carga baja · media · alta» (D5)", () => {
+  it("la clase se lee con los términos de antes; el cálculo no cambia", () => {
+    expect(TEXTO_CLASE).toEqual({ bajo: "Carga baja", en: "Carga media", sobre: "Carga alta" });
+    expect(textoDesviacion(persona(1, "A", "OPERATIVOS", { indiceCarga: 9, cuotaJusta: 6 }))).toBe(
+      "Carga alta · +3 sobre la cuota",
+    );
+    expect(textoDesviacion(persona(1, "A", "OPERATIVOS", { indiceCarga: 2, cuotaJusta: 6 }))).toBe(
+      "Carga baja · 4 bajo la cuota",
+    );
+    expect(textoDesviacion(persona(1, "A", "OPERATIVOS", { indiceCarga: 6, cuotaJusta: 6 }))).toBe("Carga media");
+  });
+});
+
+describe("aviso de carga alta", () => {
+  it("sale solo con «Carga alta» (equidad), no con media ni baja", () => {
+    expect(pideAvisoCargaAlta(persona(1, "A", "OPERATIVOS", { nivelEquidad: "ENCIMA" }))).toBe(true);
+    expect(pideAvisoCargaAlta(persona(1, "A", "OPERATIVOS", { nivelEquidad: "EQUILIBRADO" }))).toBe(false);
+    expect(pideAvisoCargaAlta(persona(1, "A", "OPERATIVOS", { nivelEquidad: "DEBAJO" }))).toBe(false);
+    // Sin nivel del servidor: más del 120 % de la cuota.
+    expect(pideAvisoCargaAlta(persona(1, "A", "OPERATIVOS", { indiceCarga: 7.3, cuotaJusta: 6 }))).toBe(true);
+    expect(pideAvisoCargaAlta(persona(1, "A", "OPERATIVOS", { indiceCarga: 7.2, cuotaJusta: 6 }))).toBe(false);
+  });
+
+  it("alternativas: mismo puesto, disponibles, no elegidas, con menos índice y de menor a mayor", () => {
+    const alta = persona(1, "ALTA", "OPERATIVOS", { indiceCarga: 9 });
+    const candidatos = [
+      alta,
+      persona(2, "B", "OPERATIVOS", { indiceCarga: 3 }),
+      persona(3, "C", "OPERATIVOS", { indiceCarga: 1 }),
+      persona(4, "ELEGIDA", "OPERATIVOS", { indiceCarga: 0 }),
+      persona(5, "OTRO PUESTO", "INSTRUCCION", { indiceCarga: 0 }),
+      persona(6, "MAS", "OPERATIVOS", { indiceCarga: 12 }),
+      persona(7, "NO ELEGIBLE", "OPERATIVOS", { indiceCarga: 0, elegible: false, motivo: "Ausente" }),
+      persona(8, "OCUPADA", "OPERATIVOS", {
+        indiceCarga: 0,
+        operativosDelDia: [
+          { ajeno: false, identificador: "OCF-001", formulario: { numero: 1, codigo: "FIJOS" }, horaInicio: "10:00", horaFin: "12:00", zonal: null, punto: null },
+        ],
+      }),
+    ];
+    expect(alternativasDeCarga(alta, candidatos, new Set([4]), horario).map((p) => p.id)).toEqual([3, 2]);
+  });
+
+  it("la nota de «Agregar igual»: persona, índice, cuota y motivo si lo hay", () => {
+    const alta = persona(1, "VELASQUEZ ARIAS", "OPERATIVOS", { nombres: "CHRISTIAN GUSTAVO", indiceCarga: 9.24, cuotaJusta: 6 });
+    expect(notaCargaAlta(alta, "  conoce el sector ")).toBe(
+      "Agregado con carga alta: VELASQUEZ ARIAS CHRISTIAN GUSTAVO · índice 9,2 · cuota 6 · Motivo: conoce el sector",
+    );
+    const sinMotivo = notaCargaAlta(alta, "");
+    expect(sinMotivo).toBe("Agregado con carga alta: VELASQUEZ ARIAS CHRISTIAN GUSTAVO · índice 9,2 · cuota 6");
+    expect(esNotaCargaAltaDe(sinMotivo, "VELASQUEZ ARIAS CHRISTIAN GUSTAVO")).toBe(true);
+    expect(esNotaCargaAltaDe(sinMotivo, "VELASQUEZ ARIAS")).toBe(false);
+    expect(vecesLaCuota(alta)).toBe("1,5× la cuota justa");
+  });
+});

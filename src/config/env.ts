@@ -97,7 +97,13 @@ export type RolDepartamental =
   | "FUNCIONARIO"
   | "ADMINISTRADOR_DMIP"
   | "ADMINISTRADOR_DMIT"
-  | "ADMINISTRADOR_DAF";
+  | "ADMINISTRADOR_DAF"
+  /** Retirado el 2026-11-13: el Aprobador genérico. Se conserva para nombrar el historial. */
+  | "APROBADOR"
+  /** Un Aprobador por departamento, con el departamento fijo (2026-11-13). Ver `user.apruebaDepartamentos`. */
+  | "APROBADOR_DMIP_OPERATIVOS"
+  | "APROBADOR_DMIP_INSPECCIONES"
+  | "APROBADOR_DMIT_INSTRUCCION";
 
 /**
  * Los roles del módulo. Son los seis de `FASE2` §4.1 más el funcionario de campo,
@@ -134,6 +140,9 @@ export const rolUser = {
   rolAdministradorDmip: "ADMINISTRADOR_DMIP",
   rolAdministradorDmit: "ADMINISTRADOR_DMIT",
   rolAdministradorDaf: "ADMINISTRADOR_DAF",
+  rolAprobadorDmipOperativos: "APROBADOR_DMIP_OPERATIVOS",
+  rolAprobadorDmipInspecciones: "APROBADOR_DMIP_INSPECCIONES",
+  rolAprobadorDmitInstruccion: "APROBADOR_DMIT_INSTRUCCION",
 } as const satisfies Record<string, RolDepartamental>;
 
 /**
@@ -162,25 +171,3 @@ export const ROLES_DE_TRANSPORTE = [
   rolUser.rolDaf,
 ] as const satisfies readonly RolDepartamental[];
 
-/**
- * Color del distintivo por estado. Ver docs/FASE5-diseno-interfaz.md §5.4.
- * Toda señal cromática lleva además su texto: el distintivo muestra el estado.
- */
-export const estadoBadgeMap: Record<string, string> = {
-  // Estado del cuadro diario
-  Borrador: "badge-neutral",
-  "En transporte": "badge-warning",
-  Aprobado: "badge-info",
-  Cerrado: "badge-success",
-  // Estado del transporte del operativo
-  Pendiente: "badge-warning",
-  Asignado: "badge-success",
-  "Propios medios": "badge-ghost",
-  // Estado de la ventana de carga
-  "Ventana abierta": "badge-success",
-  "Ventana cerrada": "badge-error",
-};
-
-/** Devuelve la clase de distintivo de un estado, tolerante a espacios sobrantes. */
-export const colorEstado = (nombre?: string): string =>
-  estadoBadgeMap[String(nombre ?? "").trim()] ?? "badge-ghost";

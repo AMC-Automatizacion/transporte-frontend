@@ -176,7 +176,7 @@ const TablaVentanas: FC<TablaVentanasProps> = ({
           <th scope="col">Tipo</th>
           <th scope="col">Franja permitida (00H00 – 24H00)</th>
           <th scope="col">Estado ahora</th>
-          <th scope="col">Mensaje</th>
+          <th scope="col">Mensaje al cerrar</th>
           <th scope="col" className="text-right">
             Acciones
           </th>

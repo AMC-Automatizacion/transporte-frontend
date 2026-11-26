@@ -20,7 +20,13 @@ import {
   derivarPaso,
   detalleOperativo,
   faltaActa,
-  faltaParaAbrir,
+  minutosParaAbrir,
+  propuestaDeUna,
+  sugerenciasPorOperativo,
+  textoLlegada,
+  textoSoloLectura,
+  textoAbierta,
+  textoDeApertura,
   guardasCompletas,
   lineaDeDetalle,
   nombreDeGaraje,
@@ -31,6 +37,7 @@ import {
   textoOpcionVehiculo,
   type DatosDelPaso,
 } from "./planificarDia.util.ts";
+import { carrilesSinConductor } from "./lineaTiempo.util.ts";
 
 const datos = (parcial: Partial<DatosDelPaso> = {}): DatosDelPaso => ({
   requisitosListos: true,
@@ -141,17 +148,23 @@ describe("pasoAlcanzable · el stepper no salta pasos", () => {
   });
 });
 
-describe("faltaParaAbrir · cuenta regresiva de la ventana", () => {
+describe("chip de la ventana (2026-11-25, como en Registro)", () => {
   // 14H07 en Quito (UTC−5) = 19:07 UTC.
   const ahora = new Date("2026-10-08T19:07:00Z");
 
-  it("dice cuánto falta en HH:MM, en la hora de Quito", () => {
-    expect(faltaParaAbrir("15:55", "America/Guayaquil", ahora)).toBe("01:48");
+  it("cuenta los minutos que faltan en la hora de Quito", () => {
+    expect(minutosParaAbrir("15:55", "America/Guayaquil", ahora)).toBe(108);
   });
 
   it("sin hora de apertura o ya pasada, no hay cuenta", () => {
-    expect(faltaParaAbrir(null, "America/Guayaquil", ahora)).toBeNull();
-    expect(faltaParaAbrir("13:00", "America/Guayaquil", ahora)).toBeNull();
+    expect(minutosParaAbrir(null, "America/Guayaquil", ahora)).toBeNull();
+    expect(minutosParaAbrir("13:00", "America/Guayaquil", ahora)).toBeNull();
+  });
+
+  it("dice «Abre 5:45 PM · quedan …» y, abierta, «Asignación abierta desde …»", () => {
+    expect(textoDeApertura("17:45", 29)).toBe("⏱ Abre 5:45 PM · quedan 29 min");
+    expect(textoDeApertura("17:45", 108)).toBe("⏱ Abre 5:45 PM · quedan 1 h 48 min");
+    expect(textoAbierta("17:45")).toBe("✓ Asignación abierta desde 5:45 PM");
   });
 });
 
@@ -269,5 +282,63 @@ describe("sustitución de flota · opción del desplegable de placas", () => {
         motivos: [{ codigo: "ASIENTOS", mensaje: "Son 6 personas y el vehículo tiene 4 asientos.", tipo: "DURO" }],
       }),
     ).toBe("Son 6 personas y el vehículo tiene 4 asientos.");
+  });
+});
+
+
+describe("pasos 1 y 2 según el prototipo (2026-11-25)", () => {
+  const asignacion = (conductorId: number, tramoIds: number[], operativoIds: number[]) => ({
+    tramoIds,
+    operativoIds,
+    identificadores: [],
+    conductorId,
+    conductor: `C${conductorId}`,
+    vehiculoId: null,
+    placa: null,
+    avisos: [],
+  });
+
+  it("propuestaDeUna deja solo esa asignación, su activación y lo que comparte con sus tramos", () => {
+    const propuesta = {
+      estrategia: "X",
+      cubiertos: 2,
+      total: 2,
+      avisos: 0,
+      asignaciones: [asignacion(10, [1], [1]), asignacion(11, [2], [2])],
+      activaciones: [
+        { conductorId: 10, motivo: "m", conductor: "C10" },
+        { conductorId: 11, motivo: "m", conductor: "C11" },
+      ],
+      compartidos: [
+        { tramoId: 5, compartidoConTramoId: 1 },
+        { tramoId: 6, compartidoConTramoId: 2 },
+      ],
+      sinRecurso: [{ operativoId: 3, identificador: "X", tramoIds: [3], motivo: "m" }],
+    };
+    const una = propuestaDeUna(propuesta, propuesta.asignaciones[0]);
+    expect(una.asignaciones).toHaveLength(1);
+    expect(una.activaciones.map((a) => a.conductorId)).toEqual([10]);
+    expect(una.compartidos).toEqual([{ tramoId: 5, compartidoConTramoId: 1 }]);
+    expect(una.sinRecurso).toEqual([]);
+    expect(sugerenciasPorOperativo(propuesta).get(2)?.conductorId).toBe(11);
+  });
+
+  it("textos de la sugerencia, del modo lectura y de la llegada", () => {
+    expect(textoLlegada({ desde: "Garaje Centro", minutos: 25, estimadoDmq: false, motivo: "HABITUAL" })).toBe(
+      "Desde Garaje Centro llega en 25 min",
+    );
+    expect(textoLlegada({ desde: null, minutos: null, estimadoDmq: false, motivo: "MENOR_COSTO" })).toBeNull();
+    expect(textoSoloLectura("Disponible a las 5:45 PM")).toBe("🔒 Solo lectura hasta las 5:45 PM");
+    expect(textoSoloLectura("Cerrada")).toBe("🔒 Solo lectura");
+  });
+
+  it("los pendientes que se cruzan van en carriles distintos", () => {
+    const item = (id: number, inicio: number, fin: number) => ({ id, franja: { inicio, fin } });
+    const carriles = carrilesSinConductor([item(1, 0, 100), item(2, 50, 150), item(3, 100, 200)]);
+    expect(carriles.map((c) => [c.item.id, c.carril])).toEqual([
+      [1, 0],
+      [2, 1],
+      [3, 0],
+    ]);
   });
 });

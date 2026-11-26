@@ -25,6 +25,7 @@
 import type { FC } from "react";
 
 import type { SeccionMatriz } from "../../interfaces/Documento.ts";
+import Insignia from "../common/Insignia.tsx";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 
 type BannerFormularioProps = {
@@ -33,7 +34,10 @@ type BannerFormularioProps = {
   columnas: number;
 };
 
-const BannerFormulario: FC<BannerFormularioProps> = ({ seccion, columnas }) => (
+const BannerFormulario: FC<BannerFormularioProps> = ({ seccion, columnas }) => {
+  /** Formulario compartido (4 y 6, 2026-11-19): la franja dice el estado de cada departamento. */
+  const conVarias = (seccion.aprobaciones?.length ?? 0) > 1;
+  return (
   <tr>
     <td
       colSpan={columnas}
@@ -51,10 +55,32 @@ const BannerFormulario: FC<BannerFormularioProps> = ({ seccion, columnas }) => (
           {seccion.responsable} · {seccion.totalOperativos}{" "}
           {seccion.totalOperativos === 1 ? "operativo" : "operativos"}
           {seccion.colorNombre ? ` · ${seccion.colorNombre}` : ""}
+          {/*
+            La aprobación del departamento dueño (2026-11-12): «Aprobado por Pablo Osorio · 09:40». En
+            un formulario compartido (2026-11-19) va la de cada departamento, debajo.
+          */}
+          {seccion.aprobacion && !conVarias ? ` · ${seccion.aprobacion.texto}` : ""}
         </span>
       </span>
+      {conVarias && (
+        <span
+          className="mt-1 flex flex-wrap items-center gap-2 font-medium normal-case tracking-normal"
+          aria-label="Aprobación por departamento"
+        >
+          {seccion.aprobaciones?.map((aprobacion) => (
+            <span key={aprobacion.departamento} className="flex items-center gap-1">
+              {aprobacion.departamentoNombre}
+              <Insignia variante={aprobacion.estado === "APROBADO" ? "exito" : "info"}>
+                {aprobacion.estado === "APROBADO" ? "✓ " : "⟳ "}
+                {aprobacion.texto}
+              </Insignia>
+            </span>
+          ))}
+        </span>
+      )}
     </td>
   </tr>
-);
+  );
+};
 
 export default BannerFormulario;

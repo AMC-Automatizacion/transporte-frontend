@@ -89,9 +89,16 @@ export type ValoresVehiculo = {
   kilometraje: string;
   matriculaVencimiento: string;
   soatVencimiento: string;
+  /** Marca, modelo y año (2026-11-24). */
+  marca: string;
+  modelo: string;
+  anio: string;
 };
 
 const NOMBRES_VEHICULO: Record<keyof ValoresVehiculo, string> = {
+  marca: "marca",
+  modelo: "modelo",
+  anio: "año",
   placa: "placa",
   tipo: "tipo",
   descripcion: "descripción",
@@ -109,6 +116,9 @@ export const valoresVehiculo = (vehiculo: Vehiculo | null): ValoresVehiculo => (
   kilometraje: vehiculo?.kilometraje != null ? String(vehiculo.kilometraje) : "",
   matriculaVencimiento: vehiculo?.matriculaVencimiento ?? "",
   soatVencimiento: vehiculo?.soatVencimiento ?? "",
+  marca: vehiculo?.marca ?? "",
+  modelo: vehiculo?.modelo ?? "",
+  anio: vehiculo?.anio != null ? String(vehiculo.anio) : "",
 });
 
 /**
@@ -139,6 +149,12 @@ export const textoPlacaRepetida = (otro: Vehiculo): string =>
 /** `DAF_KM_MAXIMO` si el resumen no llegó: el mismo valor con que lo siembra la migración. */
 export const KM_MAXIMO_POR_DEFECTO = 999_999;
 
+/** `DAF_KM_SALTO_CONFIRMAR` si el resumen no llegó (2026-11-24): el valor de la siembra. */
+export const KM_SALTO_POR_DEFECTO = 100_000;
+
+/** El año más antiguo que se acepta (el mismo CHECK del servidor). */
+const ANIO_MINIMO = 1980;
+
 /** Si el kilometraje cambió respecto del guardado. En un alta, siempre. */
 const kilometrajeCambio = (kilometraje: string, original: Vehiculo | null): boolean =>
   original === null ||
@@ -166,6 +182,15 @@ export const erroresVehiculo = (
 
   if (valores.descripcion.trim().length > 160) {
     errores.descripcion = "La descripción no supera los 160 caracteres.";
+  }
+  if (valores.marca.trim().length > 60) errores.marca = "La marca no supera los 60 caracteres.";
+  if (valores.modelo.trim().length > 60) errores.modelo = "El modelo no supera los 60 caracteres.";
+  if (valores.anio) {
+    const anio = Number(valores.anio);
+    const maximo = new Date().getFullYear() + 1;
+    if (!/^\d{4}$/.test(valores.anio) || anio < ANIO_MINIMO || anio > maximo) {
+      errores.anio = `El año es un número de ${ANIO_MINIMO} a ${maximo}.`;
+    }
   }
   if (valores.asientos && !/^([1-9]|[1-5]\d|60)$/.test(valores.asientos)) {
     errores.asientos = "Los asientos son un número entero de 1 a 60.";
@@ -204,6 +229,9 @@ export const cuerpoVehiculo = (valores: ValoresVehiculo): CrearVehiculo & Actual
     kilometraje: valores.kilometraje ? Number(valores.kilometraje) : null,
     matriculaVencimiento: valores.matriculaVencimiento || null,
     soatVencimiento: valores.soatVencimiento || null,
+    marca: valores.marca.trim() || null,
+    modelo: valores.modelo.trim() || null,
+    anio: valores.anio ? Number(valores.anio) : null,
   };
 };
 
@@ -222,6 +250,8 @@ export type ValoresConductor = {
   nombreCompleto: string;
   telefono: string;
   licenciaTipo: string;
+  /** AAAA-MM-DD o "" (2026-11-24). */
+  licenciaVencimiento: string;
   vehiculoHabitualId: string;
   sector: "" | "NORTE" | "SUR" | "CENTRO" | "VALLE";
   parqueaderoAutorizado: boolean;
@@ -239,6 +269,7 @@ const NOMBRES_CONDUCTOR: Record<keyof ValoresConductor, string> = {
   nombreCompleto: "apellidos y nombres",
   vehiculoHabitualId: "vehículo habitual",
   licenciaTipo: "licencia",
+  licenciaVencimiento: "vencimiento de la licencia",
   sector: "sector",
   jornadaLaboralId: "jornada laboral",
   patronRotacion: "patrón",
@@ -253,6 +284,7 @@ export const valoresConductor = (conductor: Conductor | null): ValoresConductor 
   nombreCompleto: conductor?.nombreCompleto ?? "",
   telefono: conductor?.telefono ?? "",
   licenciaTipo: conductor?.licenciaTipo ?? "",
+  licenciaVencimiento: conductor?.licenciaVencimiento ?? "",
   vehiculoHabitualId: conductor?.vehiculoHabitual ? String(conductor.vehiculoHabitual.id) : "",
   sector: conductor?.sector ?? "",
   parqueaderoAutorizado: conductor?.parqueaderoAutorizado ?? false,
@@ -357,6 +389,8 @@ export const cambiosDeConductor = (valores: ValoresConductor): ActualizarConduct
     nombreCompleto: valores.nombreCompleto.trim(),
     telefono: telefono || undefined,
     licenciaTipo: valores.licenciaTipo.trim() || undefined,
+    // Vacía: `null`, que al editar la borra (cuenta en «Sin fechas de documentos»).
+    licenciaVencimiento: valores.licenciaVencimiento || null,
     vehiculoHabitualId: valores.vehiculoHabitualId
       ? Number(valores.vehiculoHabitualId)
       : undefined,
@@ -381,6 +415,7 @@ export const cuerpoAltaConductor = (valores: ValoresConductor): CrearConductor =
     actaParqueaderoDesde: cambios.actaParqueaderoDesde ?? undefined,
     actaParqueaderoHasta: cambios.actaParqueaderoHasta ?? undefined,
     patronRotacion: cambios.patronRotacion ?? undefined,
+    licenciaVencimiento: cambios.licenciaVencimiento ?? undefined,
   };
 };
 
@@ -390,16 +425,23 @@ export type ValoresGaraje = {
   nombre: string;
   /** El `<select>` entrega texto; vacío es «Sin zonal». */
   zonalId: string;
+  /** Dirección y capacidad (2026-11-24); opcionales. */
+  direccion: string;
+  capacidad: string;
 };
 
 const NOMBRES_GARAJE: Record<keyof ValoresGaraje, string> = {
   nombre: "nombre",
   zonalId: "zonal",
+  direccion: "dirección",
+  capacidad: "capacidad",
 };
 
 export const valoresGaraje = (garaje: UbicacionFlota | null): ValoresGaraje => ({
   nombre: garaje?.nombre ?? "",
   zonalId: garaje?.zonalId != null ? String(garaje.zonalId) : "",
+  direccion: garaje?.direccion ?? "",
+  capacidad: garaje?.capacidad != null ? String(garaje.capacidad) : "",
 });
 
 /**
@@ -428,6 +470,12 @@ export const erroresGaraje = (
   else if (repetido) {
     errores.nombre = `Ya existe un garaje con ese nombre${repetido.activo ? "" : " (dado de baja: reactívelo)"}.`;
   } else if (nombre.length > 120) errores.nombre = "El nombre no supera los 120 caracteres.";
+  if (valores.direccion.trim().length > 200) {
+    errores.direccion = "La dirección no supera los 200 caracteres.";
+  }
+  if (valores.capacidad && !/^([1-9]\d{0,2})$/.test(valores.capacidad)) {
+    errores.capacidad = "La capacidad es un número entero de 1 a 999.";
+  }
   return errores;
 };
 
@@ -440,4 +488,6 @@ export const obligatoriosVaciosGaraje = (valores: ValoresGaraje): number =>
 export const cuerpoGaraje = (valores: ValoresGaraje): CrearUbicacion & ActualizarUbicacion => ({
   nombre: valores.nombre.trim(),
   zonalId: valores.zonalId ? Number(valores.zonalId) : null,
+  direccion: valores.direccion.trim() || null,
+  capacidad: valores.capacidad ? Number(valores.capacidad) : null,
 });

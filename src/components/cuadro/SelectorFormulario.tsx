@@ -238,7 +238,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
             <div
               ref={panel}
               style={estiloPanel}
-              className="app-dropdown-surface flex flex-col gap-2 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-[0_20px_45px_rgba(15,23,42,0.20)]"
+              className="app-dropdown-surface flex flex-col gap-2 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-lg"
             >
               <input
                 ref={buscador}
@@ -340,7 +340,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                 onClick={() => elegir(formulario)}
               >
                 <Punto color={formulario.colorFondo} />
-                {formulario.numero} · {formulario.codigo}
+                {formulario.numero} · {formulario.nombreCorto ?? formulario.codigo}
               </Boton>
             ))}
           </div>

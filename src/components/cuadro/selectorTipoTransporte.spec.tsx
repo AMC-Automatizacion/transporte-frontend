@@ -46,7 +46,7 @@ describe("SelectorTipoTransporte · el combo", () => {
     expect(combo()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
     const opciones = screen.getAllByRole("option");
-    expect(opciones).toHaveLength(6);
+    expect(opciones).toHaveLength(OPCIONES_TRANSPORTE.length);
     OPCIONES_TRANSPORTE.forEach((opcion, indice) => {
       expect(opciones[indice]).toHaveAccessibleDescription(opcion.descripcion);
     });
@@ -71,7 +71,8 @@ describe("SelectorTipoTransporte · el combo", () => {
     combo().focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(combo()).toHaveAttribute("aria-expanded", "true");
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    // Solo movilización (2026-11-18) va después de Completo: una flecha más hasta Solo retirar.
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
 
     const activa = document.getElementById(combo().getAttribute("aria-activedescendant") ?? "");
     expect(activa).toHaveTextContent("Solo retirar");
@@ -107,7 +108,7 @@ describe("SelectorTipoTransporte · el combo", () => {
   it("el combo muestra el nombre completo, no se encoge y tiene ancho mínimo", () => {
     render(<ConEstado inicial="INICIO_Y_FIN" />);
 
-    expect(combo()).toHaveTextContent("Dejar y retirar");
+    expect(combo()).toHaveTextContent("Solo traslado");
     expect(combo()).toHaveClass("shrink-0");
     expect(combo()).not.toHaveClass("w-full");
     expect(combo().style.minWidth).toBe("220px");
@@ -175,7 +176,7 @@ describe("SelectorTipoTransporte · la ayuda ⓘ", () => {
       expect(panel).toHaveTextContent(opcion.descripcion),
     );
     const actual = panel.querySelector('[aria-current="true"]');
-    expect(actual).toHaveTextContent("Dejar y retirar");
+    expect(actual).toHaveTextContent("Solo traslado");
     expect(actual).toHaveTextContent("· opción actual");
   });
 

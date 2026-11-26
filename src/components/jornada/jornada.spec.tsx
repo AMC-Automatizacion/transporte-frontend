@@ -22,6 +22,7 @@
  */
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import JornadaDiaPage from "../../pages/JornadaDiaPage.tsx";
@@ -29,13 +30,18 @@ import TablaJornada from "./TablaJornada.tsx";
 import { columnasDeCabecera, ocupacionPorFila } from "../../pruebas/rejillaTabla.ts";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
+import { descargarArchivo } from "../../utils/banner.util.ts";
 
 // La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
 vi.mock("../../hooks/useUser.ts", () => ({
-  useUser: () => ({ user: { rolCodes: ["DMIT_INSTRUCTOR"], rolName: "DMIT Instrucción", displayName: "Prueba" } }),
+  useUser: () => ({ user: { rolCodes: ["DMIT_INSTRUCTOR"], rolName: "DMIT Instrucción", displayName: "Prueba", permisos: [] } }),
 }));
 vi.mock("../../services/jornada.service.ts", () => ({
-  JornadaService: { consultarJornada: vi.fn() },
+  JornadaService: { consultarJornada: vi.fn(), exportarJornada: vi.fn() },
+}));
+vi.mock("../../utils/banner.util.ts", async (original) => ({
+  ...(await original<typeof import("../../utils/banner.util.ts")>()),
+  descargarArchivo: vi.fn(),
 }));
 vi.mock("../../hooks/useVentanaCarga.ts", () => ({
   useVentanaCarga: () => ({
@@ -574,14 +580,31 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
 
   const montar = async () => {
     vi.mocked(JornadaService.consultarJornada).mockResolvedValue(jornada);
-    render(<JornadaDiaPage />);
+    render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByText("AMC-2026-AGO-26");
   };
 
   it("no ofrece exportar el PDF: es RN-44 y es de la Dirección", async () => {
     await montar();
 
-    expect(screen.queryByRole("button", { name: /Exportar/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /PDF/i })).toBeNull();
+  });
+
+  it("«Exportar Excel» (2026-11-12) pide el libro del rol con el filtro activo y lo nombra por el cuadro", async () => {
+    const libro = new Blob(["xlsx"]);
+    vi.mocked(JornadaService.exportarJornada).mockResolvedValue(libro);
+    await montar();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar Excel" }));
+
+    expect(JornadaService.exportarJornada).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      "",
+      "",
+    );
+    await vi.waitFor(() =>
+      expect(descargarArchivo).toHaveBeenCalledWith(libro, "Jornada_del_Dia_AMC-2026-AGO-26.xlsx"),
+    );
   });
 
   it("no ofrece cerrar el cuadro", async () => {
@@ -616,7 +639,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
         }),
       ],
     });
-    render(<JornadaDiaPage />);
+    render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByText("AMC-2026-AGO-26");
 
     const resumen = screen.getByRole("status");
@@ -639,7 +662,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
         }),
       ],
     });
-    render(<JornadaDiaPage />);
+    render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findAllByText("AMC-2026-AGO-26");
 
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -656,7 +679,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
         }),
       ],
     });
-    render(<JornadaDiaPage />);
+    render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findAllByText("AMC-2026-AGO-26");
 
     expect(
@@ -1045,7 +1068,7 @@ describe("la celda Personal de la Jornada muestra el cargo del Maestro", () => {
     expect(screen.getByText("ABAD VERONICA (R)")).toHaveClass("block");
     expect(within(celdaDe("ABAD VERONICA (R)")).getByText("Agente de control")).toHaveClass(
       "block",
-      "text-[0.6875rem]",
+      "text-11",
       "font-normal",
       "text-app-muted",
     );

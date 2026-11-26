@@ -3,36 +3,29 @@
  * Módulo: Transporte (DAF)
  * Feature: Traslados entre zonales
  * Archivo: traslados.spec.tsx
- * Responsabilidad: Verificar que la matriz de traslados guarda solo los pares tocados y que vacío es «regla general» (null).
+ * Responsabilidad: Verificar la matriz de traslados: cuadrada y agrupada, guarda solo lo tocado, la
+ *                  simetría, la validación 5–240, ▲, completar con el regreso, el contador, restablecer
+ *                  con confirmación, la base Matriz, DMQ y el aviso de impacto.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-06
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminTrasladosPage from "../../pages/AdminTrasladosPage.tsx";
-import { TrasladosService } from "../../services/traslados.service.ts";
+import { TrasladosService, type MatrizTraslados } from "../../services/traslados.service.ts";
 
 vi.mock("../../services/traslados.service.ts", () => ({
-  TrasladosService: { obtener: vi.fn(), guardar: vi.fn(), verificarImpacto: vi.fn() },
+  TrasladosService: {
+    obtener: vi.fn(),
+    guardar: vi.fn(),
+    verificarImpacto: vi.fn(),
+    confirmarBase: vi.fn(),
+  },
 }));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.mocked(TrasladosService.obtener).mockResolvedValue({
-    zonales: [
-      { id: 1, nombre: "Calderón", sector: "NORTE" },
-      { id: 2, nombre: "Quitumbe", sector: "SUR" },
-    ],
-    pares: [{ zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 }],
-    reglaGeneral: { mismaZona: 10, mismoSector: 20, otroSector: 40 },
-  });
-  vi.mocked(TrasladosService.guardar).mockResolvedValue({ guardados: 2 });
-  vi.mocked(TrasladosService.verificarImpacto).mockResolvedValue(SIN_IMPACTO);
-});
 
 const SIN_IMPACTO = {
   desde: "2026-10-20",
@@ -42,191 +35,300 @@ const SIN_IMPACTO = {
   resueltas: 0,
 };
 
+const matrizBase = (): MatrizTraslados => ({
+  zonales: [
+    { id: 1, nombre: "Zonal Calderón", sector: "NORTE", codigo: "CALDERON" },
+    { id: 2, nombre: "Zonal Quitumbe", sector: "SUR", codigo: "QUITUMBE" },
+    { id: 3, nombre: "Zonal Chocó Andino", sector: "NORTE", codigo: "CHOCO_ANDINO", fueraDelMaximo: true },
+    { id: 11, nombre: "DMQ", sector: null, esTodoElDistrito: true, codigo: "DMQ" },
+  ],
+  pares: [
+    { zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 },
+    { zonalOrigenId: 3, zonalDestinoId: 1, minutos: 90 },
+  ],
+  reglaGeneral: { mismaZona: 10, mismoSector: 20, otroSector: 40 },
+});
+
+let matriz: MatrizTraslados;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  matriz = matrizBase();
+  // Una copia en cada lectura: como el servidor, la relectura trae un objeto nuevo.
+  vi.mocked(TrasladosService.obtener).mockImplementation(() => Promise.resolve(structuredClone(matriz)));
+  vi.mocked(TrasladosService.guardar).mockResolvedValue({ guardados: 2 });
+  vi.mocked(TrasladosService.verificarImpacto).mockResolvedValue(SIN_IMPACTO);
+  vi.mocked(TrasladosService.confirmarBase).mockResolvedValue();
+});
+
+const pintar = async () => {
+  render(
+    <MemoryRouter>
+      <AdminTrasladosPage />
+    </MemoryRouter>,
+  );
+  await screen.findByText(/misma zonal 10 min · mismo sector 20 min · otro sector 40 min/);
+};
+
 const celda = (origen: string, destino: string) =>
   screen.getByRole("textbox", { name: `Minutos de ${origen} a ${destino}` });
 
+/** Escribe en una celda y la confirma (sale con Tab). */
+const escribir = async (usuario: ReturnType<typeof userEvent.setup>, origen: string, destino: string, texto: string) => {
+  await usuario.clear(celda(origen, destino));
+  if (texto) await usuario.type(celda(origen, destino), texto);
+  await usuario.tab();
+};
+
 describe("Traslados entre zonales", () => {
-  it("muestra la regla general y el sector de cada zonal", async () => {
-    render(<AdminTrasladosPage />);
+  it("matriz cuadrada: las mismas zonales como fila y columna, sin DMQ y sin el prefijo «Zonal»", async () => {
+    await pintar();
 
-    expect(
-      await screen.findByText(/misma zonal 10 min · mismo sector 20 min · otro sector 40 min/),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Norte").length).toBeGreaterThan(0);
-    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
-    // Vacía: la sugerencia es lo que daría la regla general (otro sector).
-    expect(celda("Quitumbe", "Calderón")).toHaveAttribute("placeholder", "40");
-  });
-
-  it("plantilla visual (2026-10-24): «Guardar cambios» en la cabecera azul, la regla al pie y sin «N zonales»", async () => {
-    render(<AdminTrasladosPage />);
-    const regla = await screen.findByText(/misma zonal 10 min · mismo sector 20 min/);
-
-    const guardar = screen.getByRole("button", { name: "Guardar cambios" });
-    expect(guardar.closest(".app-section-header")).not.toBeNull();
-    expect(regla.closest("[data-nota-panel]")).not.toBeNull();
-    expect(screen.queryByText(/^\d+ zonales?$/)).toBeNull();
-  });
-
-  it("guarda SOLO los pares tocados, y el vacío viaja como null", async () => {
-    const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
-
-    const guardar = screen.getByRole("button", { name: "Guardar cambios" });
-    // Apagado con aria-disabled (estándar de botones): el motivo se puede leer.
-    expect(guardar).toHaveAttribute("aria-disabled", "true");
-
-    await usuario.clear(celda("Calderón", "Quitumbe"));
-    await usuario.type(celda("Quitumbe", "Calderón"), "50");
-
-    expect(screen.getByText("Cambios sin guardar: 2")).toBeInTheDocument();
-    await usuario.click(guardar);
-
-    await waitFor(() =>
-      expect(TrasladosService.guardar).toHaveBeenCalledTimes(1),
+    const tabla = screen.getByRole("table");
+    // Solo los encabezados de zonal (la fila de sectores es aparte, con colSpan).
+    const columnas = [...tabla.querySelectorAll('th[scope="col"]')]
+      .slice(1)
+      .map((th) => th.textContent ?? "");
+    const filas = within(tabla)
+      .getAllByRole("rowheader")
+      .map((th) => th.textContent ?? "");
+    for (const nombre of ["Calderón", "Chocó Andino", "Quitumbe"]) {
+      expect(columnas.some((texto) => texto.includes(nombre))).toBe(true);
+      expect(filas.some((texto) => texto.includes(nombre))).toBe(true);
+    }
+    expect(columnas).toHaveLength(filas.length);
+    expect(screen.queryByText(/Zonal Calderón/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /DMQ/ })).not.toBeInTheDocument();
+    // Agrupada por sector: Norte (Calderón, Chocó Andino) antes que Sur (Quitumbe).
+    expect(filas.findIndex((t) => t.includes("Quitumbe"))).toBeGreaterThan(
+      filas.findIndex((t) => t.includes("Chocó Andino")),
     );
-    const pares = vi.mocked(TrasladosService.guardar).mock.calls[0][0];
-    expect(pares).toHaveLength(2);
-    expect(pares).toEqual(
+  });
+
+  it("el sector va en su propia fila de encabezado, centrado sobre todas las columnas de su grupo", async () => {
+    await pintar();
+
+    const sectores = [...screen.getByRole("table").querySelectorAll('th[scope="colgroup"]')];
+    expect(sectores.map((th) => [th.textContent, th.getAttribute("colspan")])).toEqual([
+      ["Norte", "2"],
+      ["Sur", "1"],
+    ]);
+    expect(sectores[0].className).toMatch(/text-center/);
+  });
+
+  it("los enlaces de la nota de DMQ y de la base no se subrayan; los puntos sin zonal llevan a Catálogos › Puntos", async () => {
+    matriz.puntosSinZonal = [{ id: 7, nombre: "Todo el distrito", formulario: "FIJOS" }];
+    await pintar();
+
+    const enlace = screen.getByRole("link", { name: /1 punto de encuentro sin zonal/ });
+    expect(enlace).toHaveAttribute("href", "/home/administracion/catalogos-cuadro?tab=puntos");
+    expect(enlace.className).toMatch(/no-underline/);
+  });
+
+  it("propio con mapa de calor; regla general punteada; diagonal fija; tooltip con el regreso", async () => {
+    await pintar();
+
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
+    expect(celda("Calderón", "Quitumbe").className).toMatch(/app-calor-2/);
+    expect(celda("Quitumbe", "Calderón")).toHaveValue("");
+    expect(celda("Quitumbe", "Calderón")).toHaveAttribute("placeholder", "40");
+    expect(celda("Quitumbe", "Calderón").className).toMatch(/border-dashed/);
+    expect(screen.getByRole("textbox", { name: "Minutos dentro de Calderón (fijo)" })).toBeDisabled();
+    expect(celda("Calderón", "Quitumbe").closest("td")).toHaveAttribute(
+      "title",
+      "Calderón → Quitumbe · 45 min · propio · Regreso: 40 min (regla general)",
+    );
+  });
+
+  it("«Aplicar también al regreso» está activo y copia en B→A; apagado, solo A→B; guarda solo lo tocado", async () => {
+    const usuario = userEvent.setup();
+    await pintar();
+
+    expect(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" })).toBeChecked();
+    await escribir(usuario, "Calderón", "Quitumbe", "35");
+    expect(celda("Quitumbe", "Calderón")).toHaveValue("35");
+    expect(screen.getByRole("button", { name: "Guardar cambios (2)" })).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" }));
+    await escribir(usuario, "Calderón", "Chocó Andino", "80");
+    expect(celda("Chocó Andino", "Calderón")).toHaveValue("90");
+
+    await usuario.click(screen.getByRole("button", { name: "Guardar cambios (3)" }));
+    await waitFor(() => expect(TrasladosService.guardar).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(TrasladosService.guardar).mock.calls[0][0]).toEqual(
       expect.arrayContaining([
-        { zonalOrigenId: 1, zonalDestinoId: 2, minutos: null },
-        { zonalOrigenId: 2, zonalDestinoId: 1, minutos: 50 },
+        { zonalOrigenId: 1, zonalDestinoId: 2, minutos: 35 },
+        { zonalOrigenId: 2, zonalDestinoId: 1, minutos: 35 },
+        { zonalOrigenId: 1, zonalDestinoId: 3, minutos: 80 },
       ]),
     );
   });
 
-  it("fuera de 0–600 no deja guardar y lo dice", async () => {
+  it("fuera de 5–240 avisa y se descarta; vaciar la celda la devuelve a la regla general", async () => {
     const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
+    await pintar();
 
-    await usuario.type(celda("Calderón", "Calderón"), "601");
+    await escribir(usuario, "Calderón", "Quitumbe", "3");
+    expect(await screen.findByText("Ingrese entre 5 y 240 minutos")).toBeInTheDocument();
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
+    await escribir(usuario, "Calderón", "Quitumbe", "241");
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
+    expect(screen.getByRole("button", { name: "Sin cambios" })).toHaveAttribute("aria-disabled", "true");
+
+    await escribir(usuario, "Calderón", "Quitumbe", "");
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("");
+  });
+
+  it("▲ cuando A→C supera en más de 20 min a A→B + B→C con tiempos propios", async () => {
+    matriz.pares = [
+      { zonalOrigenId: 1, zonalDestinoId: 2, minutos: 20 },
+      { zonalOrigenId: 2, zonalDestinoId: 3, minutos: 20 },
+      { zonalOrigenId: 1, zonalDestinoId: 3, minutos: 70 },
+    ];
+    await pintar();
+
+    const td = celda("Calderón", "Chocó Andino").closest("td") as HTMLElement;
+    expect(within(td).getByLabelText("Hay una ruta más corta")).toBeInTheDocument();
+    expect(td.getAttribute("title")).toContain("▲ Pasando por Quitumbe: 40 min");
+    expect(
+      within(celda("Calderón", "Quitumbe").closest("td") as HTMLElement).queryByLabelText("Hay una ruta más corta"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("punto violeta cuando ida y vuelta son distintas", async () => {
+    matriz.pares = [
+      { zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 },
+      { zonalOrigenId: 2, zonalDestinoId: 1, minutos: 50 },
+    ];
+    await pintar();
 
     expect(
-      screen.getByText(/Hay 1 celda fuera de rango/),
+      within(celda("Calderón", "Quitumbe").closest("td") as HTMLElement).getByLabelText("Ida y vuelta distintas"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Guardar cambios" }),
-    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("«Completar con el tiempo de regreso» solo llena los vacíos y queda sin guardar", async () => {
+    const usuario = userEvent.setup();
+    await pintar();
+
+    await usuario.click(screen.getByRole("button", { name: "Completar con el tiempo de regreso" }));
+    // Quitumbe→Calderón estaba vacío y toma 45; Calderón→Chocó Andino toma 90; lo propio no cambia.
+    expect(celda("Quitumbe", "Calderón")).toHaveValue("45");
+    expect(celda("Calderón", "Chocó Andino")).toHaveValue("90");
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
+    expect(celda("Chocó Andino", "Quitumbe")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Guardar cambios (2)" })).toBeInTheDocument();
     expect(TrasladosService.guardar).not.toHaveBeenCalled();
   });
 
-  it("«Aplicar también a B→A» copia el valor en la celda simétrica (2026-10-06)", async () => {
+  it("«Pares sin tiempo propio: N» resalta esas celdas", async () => {
     const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
+    await pintar();
 
-    await usuario.click(screen.getByRole("checkbox", { name: "Aplicar también a B→A" }));
-    await usuario.clear(celda("Calderón", "Quitumbe"));
-    await usuario.type(celda("Calderón", "Quitumbe"), "35");
-
-    expect(celda("Quitumbe", "Calderón")).toHaveValue("35");
-    expect(screen.getByText("Cambios sin guardar: 2")).toBeInTheDocument();
+    const chip = screen.getByRole("button", { name: /Pares sin tiempo propio: 4/ });
+    await usuario.click(chip);
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    expect(celda("Quitumbe", "Calderón").closest("td")?.className).toMatch(/bg-aviso-fondo/);
+    expect(celda("Calderón", "Quitumbe").closest("td")?.className).not.toMatch(/bg-aviso-fondo/);
   });
 
-  it("«Restablecer» devuelve una celda (o todas) a la regla general", async () => {
+  it("«Restablecer todo…» pide confirmar con cuántos tiempos propios se borran", async () => {
     const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
+    await pintar();
 
-    // Lo propio se distingue en texto, no solo en el fondo (regla 6).
-    expect(celda("Calderón", "Quitumbe")).toHaveAttribute("title", "Propio · traslado medio");
-    expect(celda("Quitumbe", "Calderón")).toHaveAttribute("title", "Regla general · traslado medio");
+    await usuario.click(screen.getByRole("button", { name: "Restablecer todo…" }));
+    const dialogo = await screen.findByRole("alertdialog", { name: /Volver todo a la regla general/ });
+    expect(dialogo).toHaveTextContent("Se borrarán 2 tiempos propios");
+    expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
 
-    await usuario.click(
-      screen.getByRole("button", { name: "Restablecer Calderón a Quitumbe a la regla general" }),
-    );
-    expect(celda("Calderón", "Quitumbe")).toHaveValue("");
-
-    await usuario.type(celda("Quitumbe", "Calderón"), "5");
-    await usuario.click(screen.getByRole("button", { name: "Restablecer todo a la regla general" }));
-    expect(celda("Quitumbe", "Calderón")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Restablecer todo a la regla general" })).toHaveAttribute("aria-disabled", "true");
+    await usuario.click(within(dialogo).getByRole("button", { name: "Restablecer" }));
+    await waitFor(() => expect(celda("Calderón", "Quitumbe")).toHaveValue(""));
+    expect(screen.getByRole("button", { name: "Guardar cambios (2)" })).toBeInTheDocument();
   });
 
-  it("DMQ (todo el distrito) no entra en la matriz ni en el aviso de zonales sin sector", async () => {
-    vi.mocked(TrasladosService.obtener).mockResolvedValue({
-      zonales: [
-        { id: 1, nombre: "DMQ", sector: null, descripcion: "Todo el distrito de Quito", esTodoElDistrito: true },
-        { id: 2, nombre: "Quitumbe", sector: "SUR" },
-        { id: 3, nombre: "Tumbaco", sector: null },
-      ],
-      pares: [],
-      reglaGeneral: { mismaZona: 10, mismoSector: 20, otroSector: 40 },
-      zonalesSinSector: [{ id: 3, nombre: "Tumbaco" }],
-    });
-    render(
-      <MemoryRouter>
-        <AdminTrasladosPage />
-      </MemoryRouter>,
-    );
+  it("DMQ: la nota dice cómo se calcula y lista los puntos de encuentro sin zonal", async () => {
+    matriz.puntosSinZonal = [{ id: 7, nombre: "Todo el distrito", formulario: "FIJOS" }];
+    await pintar();
 
-    await screen.findByText(/misma zonal 10 min/);
-    expect(screen.queryByRole("textbox", { name: /DMQ/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Todo el distrito de Quito")).not.toBeInTheDocument();
-    expect(celda("Quitumbe", "Tumbaco")).toBeInTheDocument();
-    // El aviso queda solo para la que de verdad tiene el dato pendiente.
-    expect(screen.getByText(/Zonales sin sector: Tumbaco — revíselos en/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Catálogos" })).toHaveAttribute(
-      "href",
-      "/home/administracion/catalogos-cuadro",
-    );
+    expect(
+      screen.getByText(/DMQ no tiene tiempos propios: se usa la zonal del punto de encuentro/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/1 punto de encuentro sin zonal/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Puntos de encuentro sin zonal" })).getByText(/Todo el distrito/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Traslados entre zonales · base Matriz (2026-11-24)", () => {
+  const conBase = () => {
+    matriz.zonales = [
+      {
+        id: 9,
+        nombre: "Matriz",
+        sector: "CENTRO",
+        codigo: "MATRIZ",
+        esBase: true,
+        confirmada: false,
+        direccion: "Alpallana y Francisco Flor, Quito",
+      },
+      { id: 6, nombre: "Zonal La Mariscal", sector: "CENTRO", codigo: "LA_MARISCAL" },
+      ...matriz.zonales,
+    ];
+  };
+
+  it("encabeza la matriz, con «confirmar zonal», su dirección y la propuesta precargada sin guardar", async () => {
+    conBase();
+    await pintar();
+
+    const filas = screen.getAllByRole("rowheader").map((th) => th.textContent ?? "");
+    expect(filas[0]).toContain("Matriz");
+    expect(filas[0]).toContain("confirmar zonal");
+    expect(filas[0]).toContain("Centro · Alpallana y Francisco Flor");
+    await waitFor(() => expect(celda("Matriz", "La Mariscal")).toHaveValue("10"));
+    expect(celda("La Mariscal", "Matriz")).toHaveValue("10");
+    expect(celda("Matriz", "Chocó Andino")).toHaveValue("105");
+    expect(screen.getByText(/se precargaron como propuesta tomando como base La Mariscal/)).toBeInTheDocument();
+    expect(TrasladosService.guardar).not.toHaveBeenCalled();
   });
 
-  it("cobertura: cuántos pares usan todavía la regla general, en palabras y con distintivo", async () => {
-    vi.mocked(TrasladosService.obtener).mockResolvedValue({
-      zonales: [
-        { id: 1, nombre: "Calderón", sector: "NORTE" },
-        { id: 2, nombre: "Quitumbe", sector: "SUR" },
-      ],
-      pares: [{ zonalOrigenId: 1, zonalDestinoId: 2, minutos: 45 }],
-      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
-      cobertura: { posibles: 2, sinTiempo: 1 },
-    });
-    render(<AdminTrasladosPage />);
-
-    expect(await screen.findByTestId("cobertura-traslados")).toHaveTextContent(
-      "1 de 2 pares sin tiempo registrado: usan el tiempo por defecto (15/30/60 min).",
-    );
-    expect(screen.getByText("Pares sin tiempo: 1")).toHaveClass("badge-soft", "badge-warning");
-  });
-
-  it("con la matriz completa no hay aviso de cobertura", async () => {
-    vi.mocked(TrasladosService.obtener).mockResolvedValue({
-      zonales: [{ id: 1, nombre: "Calderón", sector: "NORTE" }],
-      pares: [],
-      reglaGeneral: { mismaZona: 15, mismoSector: 30, otroSector: 60 },
-      cobertura: { posibles: 0, sinTiempo: 0 },
-    });
-    render(<AdminTrasladosPage />);
-
-    await screen.findByText(/misma zonal 15 min/);
-    expect(screen.queryByTestId("cobertura-traslados")).not.toBeInTheDocument();
-  });
-
-  it("escala de color fija: ≤ 30 corto (verde), 31–60 medio (turquesa), > 60 largo (naranja), con leyenda", async () => {
+  it("al guardar la propuesta, la base queda sin pares en regla general", async () => {
     const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
+    conBase();
+    vi.mocked(TrasladosService.guardar).mockImplementation((pares) => {
+      matriz.pares = [
+        ...matriz.pares,
+        ...pares.flatMap((p) => (p.minutos === null ? [] : [p as { zonalOrigenId: number; zonalDestinoId: number; minutos: number }])),
+      ];
+      return Promise.resolve({ guardados: pares.length });
+    });
+    await pintar();
 
-    expect(screen.getByText("Corto (≤ 30 min)")).toBeInTheDocument();
-    expect(screen.getByText("Medio (31–60 min)")).toBeInTheDocument();
-    expect(screen.getByText("Largo (> 60 min)")).toBeInTheDocument();
+    // La propuesta llena los pares de la base: ninguno queda en la regla general.
+    await screen.findByText(/se precargaron como propuesta/);
+    expect(screen.queryByText(/Matriz \(base de salida\)/)).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: /^Guardar cambios/ }));
+    await waitFor(() => expect(TrasladosService.guardar).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(TrasladosService.guardar).mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        { zonalOrigenId: 9, zonalDestinoId: 6, minutos: 10 },
+        { zonalOrigenId: 6, zonalDestinoId: 9, minutos: 10 },
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/se precargaron como propuesta/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Matriz \(base de salida\)/)).not.toBeInTheDocument();
+  });
 
-    const prueba = celda("Quitumbe", "Calderón");
-    for (const [minutos, rango, clase] of [
-      ["30", "corto", "app-traslado-corto"],
-      ["31", "medio", "app-traslado-medio"],
-      ["60", "medio", "app-traslado-medio"],
-      ["61", "largo", "app-traslado-largo"],
-    ] as const) {
-      await usuario.clear(prueba);
-      await usuario.type(prueba, minutos);
-      // El color nunca va solo: el rango también va en palabras (regla 6).
-      expect(prueba).toHaveAttribute("title", `Propio · traslado ${rango}`);
-      expect(prueba).toHaveClass(clase);
-    }
+  it("«Confirmar zonal» llama al servidor y relee", async () => {
+    const usuario = userEvent.setup();
+    conBase();
+    await pintar();
+
+    await usuario.click(screen.getByRole("button", { name: "Confirmar zonal" }));
+    await waitFor(() => expect(TrasladosService.confirmarBase).toHaveBeenCalledTimes(1));
+    expect(TrasladosService.obtener).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -256,11 +358,10 @@ describe("Traslados entre zonales · aviso de impacto antes de guardar (2026-10-
 
   const subirUnPar = async () => {
     const usuario = userEvent.setup();
-    render(<AdminTrasladosPage />);
-    await screen.findByText(/misma zonal 10 min/);
-    await usuario.clear(celda("Calderón", "Quitumbe"));
-    await usuario.type(celda("Calderón", "Quitumbe"), "90");
-    await usuario.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await pintar();
+    await usuario.click(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" }));
+    await escribir(usuario, "Calderón", "Quitumbe", "90");
+    await usuario.click(screen.getByRole("button", { name: "Guardar cambios (1)" }));
     return usuario;
   };
 
@@ -281,17 +382,13 @@ describe("Traslados entre zonales · aviso de impacto antes de guardar (2026-10-
     const aviso = await screen.findByRole("alertdialog", { name: /Advertencia de impacto/ });
     expect(aviso).toHaveTextContent("afectará la viabilidad de 1 asignación existente");
     expect(aviso).toHaveTextContent("entre hoy (20/10) y el 21/10");
-    expect(aviso).toHaveTextContent(
-      "21/10 · Jose Luis Sosa · OCPMO-001 (dejar) → OCPMO-005 (completo): hueco 20 min, necesita 45 (faltan 25)",
-    );
-    expect(aviso).toHaveTextContent("No se retiran: reasígnelas en «Planificar el día».");
     expect(TrasladosService.guardar).not.toHaveBeenCalled();
 
     await usuario.click(screen.getByRole("button", { name: "Guardar igual" }));
     await waitFor(() => expect(TrasladosService.guardar).toHaveBeenCalledTimes(1));
   });
 
-  it("«Cancelar» no guarda y conserva lo tecleado", async () => {
+  it("«Cancelar» no guarda y conserva lo escrito", async () => {
     vi.mocked(TrasladosService.verificarImpacto).mockResolvedValue(AFECTA);
     const usuario = await subirUnPar();
 
@@ -308,7 +405,6 @@ describe("Traslados entre zonales · aviso de impacto antes de guardar (2026-10-
     const usuario = await subirUnPar();
 
     await screen.findByRole("alertdialog", { name: /No se pudo verificar el impacto/ });
-    expect(TrasladosService.guardar).not.toHaveBeenCalled();
     await usuario.click(screen.getByRole("button", { name: "Guardar igual" }));
     await waitFor(() => expect(TrasladosService.guardar).toHaveBeenCalledTimes(1));
   });

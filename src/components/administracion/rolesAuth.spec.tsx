@@ -32,9 +32,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 import TablaRolesAuth from "./TablaRolesAuth.tsx";
+import type { RolDepartamental } from "../../config/env.ts";
 import ModalRolAuth from "./ModalRolAuth.tsx";
 import AdminRolesAuthPage from "../../pages/AdminRolesAuthPage.tsx";
-import type { RolAuth } from "../../interfaces/RolAuth.ts";
+import type {
+  RolAuth,
+  RolesDisponiblesAuth,
+} from "../../interfaces/RolAuth.ts";
+import { estadoPieDrawer } from "../../utils/estadoPieDrawer.util.ts";
+import {
+  llenaYAprueba,
+  MOTIVO_SIN_AUTH,
+  sugerirRolDelCuadro,
+} from "../../utils/rolesAuth.util.ts";
+import TablaUsuarios from "./TablaUsuarios.tsx";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -61,6 +72,29 @@ vi.mock("../../services/catalogoRoles.service.ts", () => ({
       { codigo: "DMIT_INSTRUCTOR", nombre: "DMIT · Instrucción", asignable: true },
       { codigo: "DAF", nombre: "DAF · Transportes", asignable: true },
       { codigo: "DIRECTOR", nombre: "Dirección", asignable: true },
+      // 2026-11-13: un Aprobador por departamento, con el departamento fijo. El genérico, retirado.
+      { codigo: "APROBADOR", nombre: "Aprobador (rol retirado)", asignable: false, tipo: "APROBADOR", departamento: null },
+      {
+        codigo: "APROBADOR_DMIP_OPERATIVOS",
+        nombre: "Aprobador · DMIP · Unidad de Operativos",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIP_OPERATIVOS",
+      },
+      {
+        codigo: "APROBADOR_DMIP_INSPECCIONES",
+        nombre: "Aprobador · DMIP · Inspecciones Técnicas y Generales",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIP_INSPECCIONES",
+      },
+      {
+        codigo: "APROBADOR_DMIT_INSTRUCCION",
+        nombre: "Aprobador · DMIT · Instrucción",
+        asignable: true,
+        tipo: "APROBADOR",
+        departamento: "DMIT_INSTRUCTOR",
+      },
       { codigo: "FUNCIONARIO", nombre: "Funcionario", asignable: true },
       {
         codigo: "ADMINISTRADOR_DMIP",
@@ -79,6 +113,8 @@ vi.mock("../../services/catalogoRoles.service.ts", () => ({
 vi.mock("../../services/rolesAuth.service.ts", () => ({
   RolesAuthService: {
     consultar: vi.fn(),
+    disponibles: vi.fn(),
+    verificar: vi.fn(),
     crear: vi.fn(),
     actualizar: vi.fn(),
     desactivar: vi.fn(),
@@ -95,6 +131,22 @@ const OPERATIVOS: RolAuth = {
   activo: true,
 };
 
+/** Auth sin leer (no respondió o rechazó el token): el alta queda con el id manual. */
+const SIN_AUTH: RolesDisponiblesAuth = {
+  disponible: false,
+  motivo: MOTIVO_SIN_AUTH,
+  roles: [],
+};
+
+const CON_NUEVO: RolesDisponiblesAuth = {
+  disponible: true,
+  motivo: null,
+  roles: [
+    { id: 126, nombre: "Transporte - Aprobador Operativos" },
+    { id: 122, nombre: "Transporte - Operativos Conductor" },
+  ],
+};
+
 const RETIRADA: RolAuth = {
   idAuth: 99,
   nombreAuth: "Transporte - DAF Valles",
@@ -106,6 +158,7 @@ const RETIRADA: RolAuth = {
 describe("Roles de Auth central", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(RolesAuthService.disponibles).mockResolvedValue(SIN_AUTH);
   });
 
   describe("la tabla", () => {
@@ -187,6 +240,9 @@ describe("Roles de Auth central", () => {
       render(
         <ModalRolAuth
           rolAuth={OPERATIVOS}
+          disponibles={SIN_AUTH}
+          onActualizar={vi.fn()}
+          actualizando={false}
           guardando={false}
           aviso={null}
           onGuardar={vi.fn()}
@@ -198,10 +254,13 @@ describe("Roles de Auth central", () => {
       expect(screen.getByText("53")).toBeInTheDocument();
     });
 
-    it("al dar de alta, el identificador sí se escribe", () => {
+    it("sin Auth legible, el identificador se escribe y se dice por qué", () => {
       render(
         <ModalRolAuth
           rolAuth={null}
+          disponibles={SIN_AUTH}
+          onActualizar={vi.fn()}
+          actualizando={false}
           guardando={false}
           aviso={null}
           onGuardar={vi.fn()}
@@ -209,7 +268,152 @@ describe("Roles de Auth central", () => {
         />,
       );
 
-      expect(screen.getByLabelText(/^Identificador en Auth/)).toBeInTheDocument();
+      expect(
+        screen.getByLabelText(/^Identificador en Auth/),
+      ).toBeInTheDocument();
+      expect(screen.getByText(MOTIVO_SIN_AUTH)).toBeInTheDocument();
+    });
+
+    it("al elegir el rol de Auth, el nombre se llena solo y se sugiere el Aprobador del departamento", async () => {
+      const onGuardar = vi.fn();
+      render(
+        <ModalRolAuth
+          rolAuth={null}
+          disponibles={CON_NUEVO}
+          onActualizar={vi.fn()}
+          actualizando={false}
+          guardando={false}
+          aviso={null}
+          onGuardar={onGuardar}
+          onCancelar={vi.fn()}
+        />,
+      );
+
+      const combo = screen.getByRole("combobox", { name: /^Rol de Auth/ });
+      expect(
+        within(combo).getByRole("option", {
+          name: "126 · Transporte - Aprobador Operativos",
+        }),
+      ).toBeInTheDocument();
+      await userEvent.selectOptions(combo, "126");
+      expect(screen.getByTestId("nombre-auth")).toHaveTextContent(
+        "Transporte - Aprobador Operativos",
+      );
+      expect(screen.queryByLabelText(/^Nombre en Auth/)).toBeNull();
+
+      // El nombre sugiere el rol del cuadro: no hace falta elegirlo.
+      const rol = await screen.findByLabelText(/^Rol del Cuadro de Colores/);
+      await waitFor(() => expect(rol).toHaveValue("APROBADOR_DMIP_OPERATIVOS"));
+      // El departamento viene con el rol: el cajón lo dice y no pide elegirlo.
+      expect(
+        screen.getByText(/verá y aprobará solo la jornada de DMIP · Unidad de Operativos/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Sugerido por el nombre en Auth/),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+      expect(onGuardar).toHaveBeenCalledWith({
+        idAuth: 126,
+        nombreAuth: "Transporte - Aprobador Operativos",
+        rol: "APROBADOR_DMIP_OPERATIVOS",
+        activo: true,
+      });
+    });
+
+    it("sin roles nuevos en Auth, pide crearlo allí primero", () => {
+      render(
+        <ModalRolAuth
+          rolAuth={null}
+          disponibles={{ disponible: true, motivo: null, roles: [] }}
+          onActualizar={vi.fn()}
+          actualizando={false}
+          guardando={false}
+          aviso={null}
+          onGuardar={vi.fn()}
+          onCancelar={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByText("No hay roles nuevos de Transporte en Auth"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Créelo primero en Auth central."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Ingresar id manualmente" }),
+      ).toBeInTheDocument();
+    });
+
+    it("un id manual ya registrado se dice bajo el campo y apaga Guardar", async () => {
+      vi.mocked(RolesAuthService.verificar).mockResolvedValue({
+        estado: "registrado",
+        nombre: "Transporte - Operativos",
+        rol: "DMIP_OPERATIVOS",
+      });
+      const onGuardar = vi.fn();
+      render(
+        <ModalRolAuth
+          rolAuth={null}
+          disponibles={CON_NUEVO}
+          onActualizar={vi.fn()}
+          actualizando={false}
+          guardando={false}
+          aviso={null}
+          onGuardar={onGuardar}
+          onCancelar={vi.fn()}
+        />,
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Ingresar id manualmente" }),
+      );
+      await userEvent.type(
+        screen.getByLabelText(/^Identificador en Auth/),
+        "53",
+      );
+
+      expect(
+        await screen.findByText(
+          /Este id ya está registrado como DMIP · Unidad de Operativos/,
+        ),
+      ).toBeInTheDocument();
+      expect(RolesAuthService.verificar).toHaveBeenCalledWith(53);
+      expect(screen.getByText("1 error por corregir")).toBeInTheDocument();
+      const guardar = screen.getByRole("button", { name: "Guardar" });
+      expect(guardar).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(guardar);
+      expect(onGuardar).not.toHaveBeenCalled();
+    });
+
+    it("un id de otro módulo de Auth no se acepta", async () => {
+      vi.mocked(RolesAuthService.verificar).mockResolvedValue({
+        estado: "otro-modulo",
+        nombre: "Inspección - Inspector",
+      });
+      render(
+        <ModalRolAuth
+          rolAuth={null}
+          disponibles={SIN_AUTH}
+          onActualizar={vi.fn()}
+          actualizando={false}
+          guardando={false}
+          aviso={null}
+          onGuardar={vi.fn()}
+          onCancelar={vi.fn()}
+        />,
+      );
+
+      await userEvent.type(
+        screen.getByLabelText(/^Identificador en Auth/),
+        "7",
+      );
+      expect(
+        await screen.findByText(
+          /de otro subsistema de Auth: no es un rol de SIGOC/,
+        ),
+      ).toBeInTheDocument();
     });
 
     it("muestra el rechazo del servidor tal cual", () => {
@@ -219,6 +423,9 @@ describe("Roles de Auth central", () => {
       render(
         <ModalRolAuth
           rolAuth={null}
+          disponibles={SIN_AUTH}
+          onActualizar={vi.fn()}
+          actualizando={false}
           guardando={false}
           aviso={delServidor}
           onGuardar={vi.fn()}
@@ -247,6 +454,24 @@ describe("Roles de Auth central", () => {
       expect(
         await screen.findByText(/Sin rol en Auth central: Funcionario/),
       ).toBeInTheDocument();
+    });
+
+    it("avisa de los roles de Transporte en Auth que aún no tienen correspondencia", async () => {
+      vi.mocked(RolesAuthService.consultar).mockResolvedValue({
+        correspondencias: [OPERATIVOS],
+        sinCorrespondencia: [],
+      });
+      vi.mocked(RolesAuthService.disponibles).mockResolvedValue(CON_NUEVO);
+
+      render(<AdminRolesAuthPage />);
+
+      expect(
+        await screen.findByText(
+          "Hay 2 roles de Transporte en Auth sin correspondencia",
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Revisar" }));
+      expect(await screen.findByText("Nuevo rol de Auth")).toBeInTheDocument();
     });
 
     it("no muestra el aviso cuando no falta ninguno", async () => {
@@ -310,5 +535,298 @@ describe("Roles de Auth central", () => {
         ),
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe("Separación de funciones y pie del cajón (2026-11-12)", () => {
+  // El departamento sale del rol (2026-11-13); con dos Aprobadores, dos conflictos posibles.
+  const DEPARTAMENTO_DE: Partial<Record<RolDepartamental, RolDepartamental>> = {
+    APROBADOR_DMIP_OPERATIVOS: "DMIP_OPERATIVOS",
+    APROBADOR_DMIP_INSPECCIONES: "DMIP_INSPECCIONES",
+    APROBADOR_DMIT_INSTRUCCION: "DMIT_INSTRUCTOR",
+  };
+  const departamentoDe = (rol: RolDepartamental) => DEPARTAMENTO_DE[rol] ?? null;
+
+  it("«Llena y aprueba»: el rol de un departamento y el Aprobador de ese mismo", () => {
+    expect(
+      llenaYAprueba(["DMIP_OPERATIVOS", "APROBADOR_DMIP_OPERATIVOS"], departamentoDe),
+    ).toEqual(["DMIP_OPERATIVOS"]);
+    expect(
+      llenaYAprueba(["DMIP_INSPECCIONES", "APROBADOR_DMIP_OPERATIVOS"], departamentoDe),
+    ).toEqual([]);
+    expect(
+      llenaYAprueba(
+        [
+          "DMIP_OPERATIVOS",
+          "DMIT_INSTRUCTOR",
+          "APROBADOR_DMIP_OPERATIVOS",
+          "APROBADOR_DMIT_INSTRUCCION",
+        ],
+        departamentoDe,
+      ),
+    ).toEqual(["DMIP_OPERATIVOS", "DMIT_INSTRUCTOR"]);
+    expect(llenaYAprueba(["DMIP_OPERATIVOS"], departamentoDe)).toEqual([]);
+  });
+
+  it("Cuentas marca la cuenta que llena y aprueba, con el motivo en el título", () => {
+    render(
+      <TablaUsuarios
+        nombreDe={(rol) => rol}
+        departamentoQueAprueba={departamentoDe}
+        usuarios={[
+          {
+            id: 1,
+            correo: "cuenta@quito.gob.ec",
+            nombre: "Cuenta de prueba",
+            roles: ["DMIP_OPERATIVOS", "APROBADOR_DMIP_OPERATIVOS"],
+            identificadorAd: "cprueba",
+            funcionario: null,
+            activo: true,
+          },
+        ]}
+        cargando={false}
+        procesando={false}
+        onEditar={vi.fn()}
+        onDesactivar={vi.fn()}
+        onActivar={vi.fn()}
+      />,
+    );
+
+    const marca = screen.getByText("⚠ Llena y aprueba DMIP_OPERATIVOS");
+    expect(marca.getAttribute("title")).toMatch(
+      /la debe aprobar otro Aprobador del departamento/,
+    );
+    // El chip es el nombre del rol, que ya lleva el departamento.
+    expect(screen.getByText("APROBADOR_DMIP_OPERATIVOS")).toBeInTheDocument();
+  });
+
+  it("el pie dice los errores por corregir aun antes de intentar", () => {
+    expect(
+      estadoPieDrawer({
+        esEdicion: false,
+        hayCambios: true,
+        intentado: false,
+        faltan: [],
+        errores: 1,
+      }),
+    ).toEqual({ tono: "error", texto: "1 error por corregir" });
+    expect(
+      estadoPieDrawer({
+        esEdicion: false,
+        hayCambios: true,
+        intentado: false,
+        faltan: ["rol"],
+        errores: 2,
+      }),
+    ).toEqual({ tono: "error", texto: "2 errores por corregir" });
+    expect(
+      estadoPieDrawer({
+        esEdicion: true,
+        hayCambios: false,
+        intentado: false,
+        faltan: [],
+        errores: 1,
+      }).tono,
+    ).toBe("sinCambios");
+  });
+});
+
+describe("Roles de Auth leídos del API de Auth (2026-11-13)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("el nombre sugiere el rol del cuadro; uno que no encaja no sugiere nada", () => {
+    expect(sugerirRolDelCuadro("Transporte - Aprobador Operativos")).toBe(
+      "APROBADOR_DMIP_OPERATIVOS",
+    );
+    expect(sugerirRolDelCuadro("Transporte - Aprobador Inspeccion")).toBe(
+      "APROBADOR_DMIP_INSPECCIONES",
+    );
+    expect(sugerirRolDelCuadro("Transporte - Aprobador Instruccion")).toBe(
+      "APROBADOR_DMIT_INSTRUCCION",
+    );
+    expect(sugerirRolDelCuadro("Transporte - DMIP Inspeccion")).toBe(
+      "DMIP_INSPECCIONES",
+    );
+    expect(sugerirRolDelCuadro("Transporte - Aprobador DMIT Instructor")).toBe(
+      "APROBADOR_DMIT_INSTRUCCION",
+    );
+    expect(sugerirRolDelCuadro("Transporte - Operativos Conductor")).toBeNull();
+    // DAF no llena el cuadro: no tiene Aprobador.
+    expect(sugerirRolDelCuadro("Transporte - Aprobador DAF")).toBeNull();
+  });
+
+  it("al elegir el 122 el nombre se llena y el rol del cuadro queda por elegir", async () => {
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={CON_NUEVO}
+        onActualizar={vi.fn()}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: /^Rol de Auth/ }),
+      "122",
+    );
+
+    expect(screen.getByTestId("nombre-auth")).toHaveTextContent(
+      "Transporte - Operativos Conductor",
+    );
+    expect(screen.getByLabelText(/^Rol del Cuadro de Colores/)).toHaveValue("");
+    expect(screen.queryByText(/Sugerido por el nombre en Auth/)).toBeNull();
+  });
+
+  it("la búsqueda filtra por id o nombre y «Actualizar» pide la lista otra vez", async () => {
+    const onActualizar = vi.fn();
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={CON_NUEVO}
+        onActualizar={onActualizar}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    await userEvent.type(
+      screen.getByLabelText(/^Buscar rol de Auth/),
+      "conductor",
+    );
+    const combo = screen.getByRole("combobox", { name: /^Rol de Auth/ });
+    expect(within(combo).queryByRole("option", { name: /^126 ·/ })).toBeNull();
+    expect(
+      within(combo).getByRole("option", { name: /^122 ·/ }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+    expect(onActualizar).toHaveBeenCalledTimes(1);
+  });
+
+  it("la página: «Actualizar» salta la caché del servidor", async () => {
+    vi.mocked(RolesAuthService.consultar).mockResolvedValue({
+      correspondencias: [OPERATIVOS],
+      sinCorrespondencia: [],
+    });
+    vi.mocked(RolesAuthService.disponibles).mockResolvedValue(CON_NUEVO);
+
+    render(<AdminRolesAuthPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Revisar" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actualizar" }),
+    );
+
+    await waitFor(() =>
+      expect(RolesAuthService.disponibles).toHaveBeenLastCalledWith(true),
+    );
+    expect(RolesAuthService.disponibles).toHaveBeenCalledWith(false);
+  });
+
+  it("si la lista falla, la página da el mensaje para el usuario y el alta queda manual", async () => {
+    vi.mocked(RolesAuthService.consultar).mockResolvedValue({
+      correspondencias: [OPERATIVOS],
+      sinCorrespondencia: [],
+    });
+    vi.mocked(RolesAuthService.disponibles).mockRejectedValue(
+      new Error("Network Error"),
+    );
+
+    render(<AdminRolesAuthPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "+ Nuevo rol" }),
+    );
+
+    expect(await screen.findByText(MOTIVO_SIN_AUTH)).toBeInTheDocument();
+    expect(screen.queryByText(/Network Error/)).toBeNull();
+    expect(screen.getByLabelText(/^Identificador en Auth/)).toBeInTheDocument();
+  });
+
+  it("un id manual sin el prefijo de Transporte no se acepta", async () => {
+    vi.mocked(RolesAuthService.verificar).mockResolvedValue({
+      estado: "sin-prefijo",
+      nombre: "Administrador SIGOC",
+    });
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={SIN_AUTH}
+        onActualizar={vi.fn()}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    await userEvent.type(screen.getByLabelText(/^Identificador en Auth/), "40");
+    expect(
+      await screen.findByText(/no lleva el prefijo de los roles de Transporte/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 error por corregir")).toBeInTheDocument();
+  });
+});
+
+describe("Aprobadores por departamento en Roles de Auth (2026-11-13)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("el combo del rol del cuadro ofrece los tres Aprobadores y no el genérico", async () => {
+    render(
+      <ModalRolAuth
+        rolAuth={null}
+        disponibles={CON_NUEVO}
+        onActualizar={vi.fn()}
+        actualizando={false}
+        guardando={false}
+        aviso={null}
+        onGuardar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const rol = await screen.findByLabelText(/^Rol del Cuadro de Colores/);
+    await within(rol).findByRole("option", { name: "Aprobador · DMIT · Instrucción" });
+    const opciones = within(rol)
+      .getAllByRole("option")
+      .map((opcion) => opcion.textContent);
+
+    expect(opciones).toEqual(
+      expect.arrayContaining([
+        "Aprobador · DMIP · Unidad de Operativos",
+        "Aprobador · DMIP · Inspecciones Técnicas y Generales",
+        "Aprobador · DMIT · Instrucción",
+      ]),
+    );
+    expect(opciones).not.toContain("Aprobador (rol retirado)");
+    expect(screen.queryByLabelText(/departamento/i)).toBeNull();
+  });
+
+  it("«Sin rol en Auth central» nombra cada Aprobador sin correspondencia por separado", async () => {
+    vi.mocked(RolesAuthService.consultar).mockResolvedValue({
+      correspondencias: [OPERATIVOS],
+      sinCorrespondencia: ["APROBADOR_DMIP_INSPECCIONES", "APROBADOR_DMIT_INSTRUCCION"],
+    });
+    vi.mocked(RolesAuthService.disponibles).mockResolvedValue(CON_NUEVO);
+
+    render(<AdminRolesAuthPage />);
+
+    expect(
+      await screen.findByText(
+        "Sin rol en Auth central: Aprobador · DMIP · Inspecciones Técnicas y Generales, Aprobador · DMIT · Instrucción",
+      ),
+    ).toBeInTheDocument();
   });
 });
