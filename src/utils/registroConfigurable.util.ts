@@ -4,7 +4,8 @@
  * Feature: Registro de operativo configurable
  * Archivo: registroConfigurable.util.ts
  * Responsabilidad: Las reglas puras del registro horizontal: franja nocturna, transportes que no se
- *   pueden elegir, insignias del formulario, estado de los cuatro pasos, chip de cierre y cargo.
+ *   pueden elegir, insignias del formulario, estado de los cuatro pasos, chip de cierre, cargo y
+ *   horario por persona (excepciones y validación del popover).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
@@ -14,7 +15,7 @@
 
 import type { ConfiguracionDelRegistro } from "../interfaces/Formulario.ts";
 import type { TipoTransporte } from "../interfaces/Operativo.ts";
-import { esHoraValida, formatHora12, seCruzan } from "./horario.util.ts";
+import { comoHoraInstitucional, esHoraValida, formatHora12, seCruzan } from "./horario.util.ts";
 import type { HorarioDelOperativo } from "./personal.util.ts";
 
 /** Los cuatro pasos que cuentan para registrar, en el orden en que se recorren. */
@@ -212,3 +213,55 @@ export const AYUDA_TRANSPORTE: Record<TipoTransporte, string> = {
   PROPIOS_MEDIOS: "No se solicita vehículo a la DAF.",
   OTRA_INSTITUCION: "No se solicita vehículo a la DAF: va en el vehículo de otra institución.",
 };
+
+/*
+ * HORARIO POR PERSONA EN «SELECCIONADOS» (2026-11-25, plan `PLAN-registro-horario-por-persona.md`).
+ * La excepción no se guarda aparte (D1): una persona la tiene si su horario está completo y es
+ * distinto del horario del operativo. Quitarla o igualar su horario la borra sola.
+ */
+
+/** ¿Esta persona lleva un horario distinto del operativo? Sin base completa, nadie lo es. */
+export const esExcepcionDeHorario = (
+  persona: { horaInicio?: string | null; horaFin?: string | null },
+  base: HorarioDelOperativo | null,
+): boolean =>
+  Boolean(
+    base &&
+      horarioListo(base) &&
+      horarioListo({ horaInicio: persona.horaInicio ?? "", horaFin: persona.horaFin ?? "" }) &&
+      (persona.horaInicio !== base.horaInicio || persona.horaFin !== base.horaFin),
+  );
+
+/** Cuántas de las elegidas llevan horario distinto del operativo. */
+export const cuantasExcepciones = (
+  personas: readonly { horaInicio?: string | null; horaFin?: string | null }[],
+  base: HorarioDelOperativo | null,
+): number => personas.filter((persona) => esExcepcionDeHorario(persona, base)).length;
+
+/**
+ * Por qué no se aplica el horario del popover, o `null` si se puede. Solo experiencia de usuario:
+ * el servidor revalida el formato (RN-07) y el cruce (RN-28) al registrar.
+ */
+export const motivoHorarioDePersona = (
+  nuevo: HorarioDelOperativo,
+  operativosDelDia: readonly { horaInicio: string; horaFin: string }[] = [],
+): string | null => {
+  if (!horarioListo(nuevo)) return "Ingrese el inicio y el fin (en punto o y media).";
+  if (nuevo.horaInicio === nuevo.horaFin) return "El fin debe ser distinto al inicio.";
+  const choque = operativosDelDia.find((operativo) => seCruzan(operativo, nuevo));
+  return choque
+    ? `Tiene otro operativo de ${comoHoraInstitucional(choque.horaInicio)} a ${comoHoraInstitucional(choque.horaFin)}`
+    : null;
+};
+
+/** «Horario de SOSA actualizado»: el apellido es la primera palabra del nombre. */
+export const textoHorarioActualizado = (nombre: string): string =>
+  `🕘 Horario de ${nombre.trim().split(/\s+/)[0] ?? nombre} actualizado`;
+
+/** El aviso al cambiar el horario del operativo con excepciones, o `null` sin ninguna. */
+export const textoExcepcionesMantenidas = (cuantas: number): string | null =>
+  cuantas === 0
+    ? null
+    : cuantas === 1
+      ? "1 persona mantiene su horario distinto"
+      : `${cuantas} personas mantienen su horario distinto`;

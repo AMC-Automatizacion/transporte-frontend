@@ -106,7 +106,7 @@ describe("estadoPieAlta", () => {
       }),
     ).toEqual({ tono: "listo", texto: "Listo para registrar · 2 efectivos · Propios medios" });
     expect(textoListoParaRegistrar(1, "INICIO_Y_FIN")).toBe(
-      "Listo para registrar · 1 efectivo · Dejar y retirar",
+      "Listo para registrar · 1 efectivo · Solo traslado",
     );
   });
 });

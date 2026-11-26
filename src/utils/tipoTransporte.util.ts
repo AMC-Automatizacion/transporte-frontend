@@ -74,7 +74,7 @@ export const OPCIONES_TRANSPORTE: readonly OpcionTransporte[] = [
   },
   {
     valor: "INICIO_Y_FIN",
-    nombre: "Dejar y retirar",
+    nombre: "Solo traslado",
     descripcion:
       "Se deja al equipo al inicio y se recoge al terminar; entre medio el conductor queda libre.",
     claseEtiqueta: CLASE_PIDE_VEHICULO,

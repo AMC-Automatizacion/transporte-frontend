@@ -159,7 +159,7 @@ export const escalaDeIndice = (candidatos: readonly PersonaElegible[]): number =
     ),
   );
 
-/** Banda de «en su parte» si el servidor no manda el nivel: ±20 % de la cuota del puesto. */
+/** Banda de «Carga media» (en su parte) si el servidor no manda el nivel: ±20 % de la cuota del puesto. */
 const MARGEN_SIN_NIVEL = 0.2;
 
 /**
@@ -176,7 +176,7 @@ export const claseDePersona = (persona: PersonaElegible): ClaseReparto => {
   return "en";
 };
 
-/** Conteo para «N bajo · N en su parte · N sobre»: cada persona contra la cuota de su puesto. */
+/** Conteo para «N baja · N media · N alta»: cada persona contra la cuota de su puesto. */
 export const conteoDeReparto = (
   candidatos: readonly PersonaElegible[],
 ): Record<ClaseReparto, number> =>
@@ -192,14 +192,17 @@ export const conteoDeReparto = (
 export const conUnDecimal = (valor: number): string =>
   (Math.round(valor * 10) / 10).toLocaleString("es-EC", { maximumFractionDigits: 1 });
 
-/** «bajo su parte», «en su parte» o «sobre su parte». */
+/**
+ * «Carga baja · media · alta» (2026-11-25, plan `PLAN-aviso-carga-alta.md` §6, D5): vuelven los
+ * términos de antes, que se entienden mejor; el cálculo (contra la cuota del puesto) no cambia.
+ */
 export const TEXTO_CLASE: Record<ClaseReparto, string> = {
-  bajo: "bajo su parte",
-  en: "en su parte",
-  sobre: "sobre su parte",
+  bajo: "Carga baja",
+  en: "Carga media",
+  sobre: "Carga alta",
 };
 
-/** En el cajón: «2,5 bajo su parte», «en su parte» o «+3 sobre su parte». */
+/** En el cajón: «Carga baja · 2,5 bajo la cuota», «Carga media» o «Carga alta · +3 sobre la cuota». */
 export const textoDesviacion = (persona: PersonaElegible): string => {
   const cuota = persona.cuotaJusta;
   const clase = claseDePersona(persona);
@@ -208,8 +211,8 @@ export const textoDesviacion = (persona: PersonaElegible): string => {
   }
   const diferencia = persona.desviacionCarga ?? persona.indiceCarga - cuota;
   return clase === "bajo"
-    ? `${conUnDecimal(Math.abs(diferencia))} bajo su parte`
-    : `+${conUnDecimal(diferencia)} sobre su parte`;
+    ? `${TEXTO_CLASE.bajo} · ${conUnDecimal(Math.abs(diferencia))} bajo la cuota`
+    : `${TEXTO_CLASE.sobre} · +${conUnDecimal(diferencia)} sobre la cuota`;
 };
 
 /** «BENAVIDES FERNANDO» de «BENAVIDES LOPEZ FERNANDO JOSE»: primer apellido y primer nombre. */
@@ -220,3 +223,67 @@ export const nombreCortoDePersona = (nombre: string): string => {
 
 /** El cargo de la tarjeta: «Sin cargo» si falta o no es válido. */
 export const cargoDeTarjeta = (persona: PersonaElegible): string => cargoVisible(persona.cargo);
+
+/*
+ * AVISO DE CARGA ALTA (2026-11-25, plan `PLAN-aviso-carga-alta.md`). Solo experiencia de usuario: el
+ * servidor no bloquea por carga. Sale para quien la lista marca «Carga alta» (clase `sobre`, D3).
+ */
+
+/** ¿Al agregarla se pregunta antes? Solo con «Carga alta», la misma vara de la lista. */
+export const pideAvisoCargaAlta = (persona: PersonaElegible): boolean =>
+  claseDePersona(persona) === "sobre";
+
+/** Cuántas alternativas muestra el modal; con más, ofrece «Ver reparto de carga». */
+export const MAXIMO_ALTERNATIVAS = 3;
+
+/**
+ * A quién proponer en su lugar: mismo puesto, disponible en el horario del operativo, no elegida y
+ * con MENOS índice que la persona; de menor a mayor índice. Devuelve todas: el modal corta.
+ */
+export const alternativasDeCarga = (
+  elegida: PersonaElegible,
+  candidatos: readonly PersonaElegible[],
+  idsAgregados: ReadonlySet<number>,
+  horario: HorarioDelOperativo | null,
+): PersonaElegible[] =>
+  candidatos
+    .filter(
+      (persona) =>
+        persona.id !== elegida.id &&
+        persona.area === elegida.area &&
+        !idsAgregados.has(persona.id) &&
+        estaDisponible(persona, horario) &&
+        persona.indiceCarga !== undefined &&
+        (elegida.indiceCarga === undefined || persona.indiceCarga < elegida.indiceCarga),
+    )
+    .sort((a, b) => (a.indiceCarga ?? 0) - (b.indiceCarga ?? 0));
+
+/** «1,5× la cuota justa», o `null` sin índice o sin cuota. */
+export const vecesLaCuota = (persona: PersonaElegible): string | null =>
+  persona.indiceCarga === undefined || !persona.cuotaJusta
+    ? null
+    : `${conUnDecimal(persona.indiceCarga / persona.cuotaJusta)}× la cuota justa`;
+
+/** El apellido de los avisos: la primera palabra del nombre. */
+export const apellidoDe = (nombre: string): string => nombre.trim().split(/\s+/)[0] ?? nombre;
+
+/** Así empieza la nota que deja «Agregar igual» (D2, opción A). */
+export const PREFIJO_NOTA_CARGA_ALTA = "Agregado con carga alta: ";
+
+/**
+ * La nota del operativo que deja «Agregar igual»: persona, índice, cuota y el motivo si lo hay. Viaja
+ * en `observaciones`, la bitácora que el servidor ya guarda con autor y fecha.
+ */
+export const notaCargaAlta = (persona: PersonaElegible, motivo: string): string => {
+  const partes = [
+    `${PREFIJO_NOTA_CARGA_ALTA}${nombreDePersona(persona)}`,
+    persona.indiceCarga === undefined ? null : `índice ${conUnDecimal(persona.indiceCarga)}`,
+    persona.cuotaJusta === undefined ? null : `cuota ${conUnDecimal(persona.cuotaJusta)}`,
+    motivo.trim() ? `Motivo: ${motivo.trim()}` : null,
+  ];
+  return partes.filter(Boolean).join(" · ");
+};
+
+/** ¿Esta nota es la de carga alta de esa persona? Para quitarla si se la retira antes de registrar. */
+export const esNotaCargaAltaDe = (nota: string, nombre: string): boolean =>
+  nota === `${PREFIJO_NOTA_CARGA_ALTA}${nombre}` || nota.startsWith(`${PREFIJO_NOTA_CARGA_ALTA}${nombre} · `);

@@ -214,7 +214,7 @@ describe("columna «Transporte» (2026-10-07)", () => {
         operativo({ tipoTransporte: "INICIO_Y_FIN", esMacrooperativo: true }),
         "transporte",
       ),
-    ).toBe("Dejar y retirar · Exclusivo");
+    ).toBe("Solo traslado · Exclusivo");
     expect(valorDeColumna(operativo({ tipoTransporte: "PROPIOS_MEDIOS" }), "transporte")).toBe(
       "Propios medios",
     );

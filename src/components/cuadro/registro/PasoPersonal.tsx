@@ -14,14 +14,20 @@
  *
  *   · Bloqueado hasta tener horario (y, en selección única, el tipo de personal).
  *   · Cada persona: nombre, cargo («Sin cargo» si falta), barra de índice con la marca de la cuota
- *     justa, «índice · bajo/en/sobre su parte», estado y botón. Quien choca con el horario va
+ *     justa, «índice · Carga baja/media/alta», estado y botón. Quien choca con el horario va
  *     atenuado con «Ocupado HHHMM–HHHMM»; quien no es convocable, con su motivo (D6).
  *   · «★ Sugerido» solo para los que agregó «Completar».
- *   · La hora de cada persona se corrige desde su chip (D4); quien se cruza lo dice debajo.
- *   · «Carga alta» sigue preguntando antes de agregar.
+ *   · La hora de cada persona se corrige desde su chip: el botón «🕘 08H00–16H30 ▾» abre
+ *     `PopoverHorarioPersona` (2026-11-25, `PLAN-registro-horario-por-persona.md`). Sobre los chips,
+ *     «Horario del operativo: …»; quien lleva otro horario (excepción derivada, D1) va en naranja.
+ *     Un solo popover a la vez: el del horario y el del trámite comparten `abierto`.
+ *     Quien se cruza lo dice debajo.
+ *   · «Carga alta» pregunta antes de agregar con `ModalCargaAlta` (2026-11-25, plan
+ *     `PLAN-aviso-carga-alta.md`): alternativas del mismo puesto o «Agregar igual» con motivo, que
+ *     queda como nota del operativo (`onNotaCargaAlta`). «Completar» nunca pregunta.
  */
 
-import { useEffect, useMemo, useState, type FC } from "react";
+import { useEffect, useMemo, useRef, useState, type FC } from "react";
 
 import type { AreaPersonal, GrupoPersonal } from "../../../interfaces/Formulario.ts";
 import { nombreDePersona, type PersonaElegible } from "../../../interfaces/Personal.ts";
@@ -32,6 +38,8 @@ import {
 } from "../../../utils/horario.util.ts";
 import {
   agruparPorPuesto,
+  alternativasDeCarga,
+  apellidoDe,
   cargoDeTarjeta,
   claseDePersona,
   conUnDecimal,
@@ -43,6 +51,8 @@ import {
   estaDisponible,
   etiquetaDePuesto,
   nombreCortoDePersona,
+  notaCargaAlta,
+  pideAvisoCargaAlta,
   TEXTO_CLASE,
 } from "../../../utils/listaPersonal.util.ts";
 import {
@@ -51,18 +61,21 @@ import {
   horarioCompleto,
   MAXIMO_COMPLETAR,
   ocupacionDe,
-  pideConfirmarCarga,
-  sugerenciasDeMenorCarga,
-  textoModalCargaAlta,
   type HorarioDelOperativo,
 } from "../../../utils/personal.util.ts";
 import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 import Boton from "../../common/Boton.tsx";
-import MensajeModal from "../../common/MensajeModal.tsx";
+import { toast } from "../../../utils/mensaje.ts";
+import {
+  esExcepcionDeHorario,
+  textoHorarioActualizado,
+} from "../../../utils/registroConfigurable.util.ts";
 import { rotuloTramite } from "../../../utils/tramiteInspeccion.util.ts";
 import type { PersonaAgregada } from "../SelectorPersonal.tsx";
 import DrawerRepartoCarga from "./DrawerRepartoCarga.tsx";
 import EncabezadoPaso from "./EncabezadoPaso.tsx";
+import ModalCargaAlta from "./ModalCargaAlta.tsx";
+import PopoverHorarioPersona from "./PopoverHorarioPersona.tsx";
 
 const HORAS = horasSeleccionables();
 const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
@@ -80,6 +93,8 @@ export type PasoPersonalProps = {
   onCambiarHorario?: (funcionarioId: number, horaInicio: string, horaFin: string) => void;
   /** El horario del paso 1: lo hereda quien se agrega y decide quién está ocupado. */
   horario: HorarioDelOperativo;
+  /** Los horarios frecuentes de la matriz: atajos del popover de horario de cada chip. */
+  atajosHorario?: readonly { inicio: string; fin: string }[];
   grupos: readonly GrupoPersonal[];
   seleccionUnica: boolean;
   /** Selección única: el tipo de personal elegido en la fila 1 (`null` = bloqueado). */
@@ -97,6 +112,11 @@ export type PasoPersonalProps = {
   onCambiarTramite?: (funcionarioId: number, codigoTramite: string | null) => void;
   /** La matriz pide el trámite de Inspección (`requiereTramiteInspeccion`, ajustes D1). */
   requiereTramite?: boolean;
+  /**
+   * «Agregar igual» a alguien con carga alta: la nota que deja en el operativo (plan
+   * `PLAN-aviso-carga-alta.md`, D2 opción A). La página la suma a las observaciones de la captura.
+   */
+  onNotaCargaAlta?: (nota: string) => void;
   /** `id` del bloque: destino del «ir al paso» y del foco al primer error. */
   id: string;
   resaltado?: boolean;
@@ -113,6 +133,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   onReemplazar,
   onCambiarHorario,
   horario,
+  atajosHorario = [],
   grupos,
   seleccionUnica,
   tipoPersonal,
@@ -125,15 +146,21 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   fechaTramites = null,
   onCambiarTramite,
   requiereTramite = false,
+  onNotaCargaAlta,
   id,
   resaltado = false,
 }) => {
   const [busqueda, setBusqueda] = useState("");
   const [verSolo, setVerSolo] = useState<AreaPersonal | null>(null);
-  const [editandoHora, setEditandoHora] = useState<number | null>(null);
   const [pendienteCarga, setPendienteCarga] = useState<PersonaElegible | null>(null);
   const [repartoAbierto, setRepartoAbierto] = useState(false);
-  const [tramiteAbierto, setTramiteAbierto] = useState<number | null>(null);
+  /** UN popover a la vez en los chips: el horario o el trámite de una persona. */
+  const [abierto, setAbierto] = useState<{ tipo: "horario" | "tramite"; id: number } | null>(null);
+  const alternar = (tipo: "horario" | "tramite", id: number) =>
+    setAbierto((actual) => (actual?.tipo === tipo && actual.id === id ? null : { tipo, id }));
+  const cerrarPopover = () => setAbierto(null);
+  /** El botón de horario del chip abierto: ancla del popover y destino del foco al cerrar. */
+  const botonHorarioAbierto = useRef<HTMLButtonElement | null>(null);
   /** Ids que agregó «Completar»: «★ Sugerido». La página remonta el paso al cambiar de captura. */
   const [sugeridos, setSugeridos] = useState<ReadonlySet<number>>(new Set());
   const onSugeridos = setSugeridos;
@@ -210,7 +237,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
     }
   };
   const elegir = (persona: PersonaElegible) => {
-    if (pideConfirmarCarga(persona)) setPendienteCarga(persona);
+    if (pideAvisoCargaAlta(persona)) setPendienteCarga(persona);
     else aplicar(persona);
   };
   const retirar = (funcionarioId: number) => {
@@ -234,13 +261,22 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
     onSugeridos(new Set([...sugeridos, ...nuevos.map((persona) => persona.id)]));
   };
 
-  const textoCarga = pendienteCarga ? textoModalCargaAlta(pendienteCarga) : null;
+  /* AVISO DE CARGA ALTA (plan `PLAN-aviso-carga-alta.md`): alternativas del mismo puesto. */
   const alternativas = pendienteCarga
-    ? sugerenciasDeMenorCarga(pendienteCarga, candidatos, [...idsAgregados], horarioValido)
+    ? alternativasDeCarga(pendienteCarga, candidatos, idsAgregados, horarioValido)
     : [];
-  const resolverCarga = (persona: PersonaElegible | null) => {
-    if (persona) aplicar(persona);
+  const agregarEnSuLugar = (original: PersonaElegible, alternativa: PersonaElegible) => {
+    aplicar(alternativa);
     setPendienteCarga(null);
+    toast.exito(
+      `✓ ${apellidoDe(nombreDePersona(alternativa))} agregado en lugar de ${apellidoDe(nombreDePersona(original))}`,
+    );
+  };
+  const agregarIgual = (persona: PersonaElegible, motivo: string) => {
+    aplicar(persona);
+    onNotaCargaAlta?.(notaCargaAlta(persona, motivo));
+    setPendienteCarga(null);
+    toast.advertencia(`⚠ ${apellidoDe(nombreDePersona(persona))} agregado con carga alta`);
   };
 
   const encabezado = (
@@ -267,9 +303,9 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           onClick={() => setRepartoAbierto(true)}
         >
           📊 Ver reparto de carga
-          <span className="text-exito-texto">· {conteo.bajo} bajo</span>
-          <span>· {conteo.en} en su parte</span>
-          <span className="text-aviso-texto">· {conteo.sobre} sobre</span>
+          <span className="text-exito-texto">· {conteo.bajo} baja</span>
+          <span>· {conteo.en} media</span>
+          <span className="text-aviso-texto">· {conteo.sobre} alta</span>
         </button>
       )}
     </EncabezadoPaso>
@@ -301,7 +337,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             {persona.indiceCarga !== undefined && (
               <span
                 className="inline-flex items-center gap-1.5"
-                title={`Índice ${conUnDecimal(persona.indiceCarga)} · cuota justa del puesto ${cuota === undefined ? "—" : conUnDecimal(cuota)} (±20 % = en su parte)`}
+                title={`Índice ${conUnDecimal(persona.indiceCarga)} · cuota justa del puesto ${cuota === undefined ? "—" : conUnDecimal(cuota)} (±20 % = carga media)`}
               >
                 <span className="relative h-1.5 w-[70px] rounded-full bg-base-200" aria-hidden="true">
                   <i
@@ -369,65 +405,55 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
       onCambiarTramite &&
       idsInspectores.includes(persona.funcionarioId) &&
       !(suyos && !suyos.esInspector);
+    const excepcion = esExcepcionDeHorario(persona, horarioValido);
+    const horarioAbierto = abierto?.tipo === "horario" && abierto.id === persona.funcionarioId;
+    const tramiteAbierto = abierto?.tipo === "tramite" && abierto.id === persona.funcionarioId;
     return (
       <li key={persona.funcionarioId} className="relative flex flex-col gap-1" data-seleccionado={persona.funcionarioId}>
-        <span className="inline-flex h-7 items-center gap-1.5 rounded-badge border border-info-borde bg-base-100 pl-2.5 pr-1 text-xs font-semibold">
+        <span
+          data-excepcion-horario={excepcion || undefined}
+          className={`inline-flex h-7 items-center gap-1.5 rounded-badge border pl-2.5 pr-1 text-xs font-semibold ${
+            excepcion ? "border-aviso-borde bg-aviso-fondo" : "border-info-borde bg-base-100"
+          }`}
+        >
           <span title={persona.nombre}>
             {seleccionUnica ? persona.nombre : nombreCortoDePersona(persona.nombre)}
           </span>
-          {editandoHora === persona.funcionarioId && onCambiarHorario ? (
-            <span className="inline-flex items-center gap-1">
-              <input
-                className="input input-bordered input-xs w-16"
-                aria-label={`Inicio de ${persona.nombre}`}
-                list="horas-persona-registro"
-                defaultValue={persona.horaInicio ?? ""}
-                onBlur={(evento) =>
-                  onCambiarHorario(persona.funcionarioId, evento.target.value.trim(), persona.horaFin ?? "")
-                }
-              />
-              <input
-                className="input input-bordered input-xs w-16"
-                aria-label={`Fin de ${persona.nombre}`}
-                list="horas-persona-registro"
-                defaultValue={persona.horaFin ?? ""}
-                onBlur={(evento) =>
-                  onCambiarHorario(persona.funcionarioId, persona.horaInicio ?? "", evento.target.value.trim())
-                }
-              />
-              <Boton variante="enlace" tamano="sm" onClick={() => setEditandoHora(null)}>
-                Listo
-              </Boton>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="font-medium text-ayuda underline-offset-2 hover:underline"
-              title="Cambiar el horario de esta persona"
-              disabled={deshabilitado || !onCambiarHorario}
-              onClick={() => setEditandoHora(persona.funcionarioId)}
-            >
-              {horaTexto}
-            </button>
-          )}
+          {/* HORARIO DE LA PERSONA (2026-11-25): botón que abre el popover; naranja si es excepción. */}
+          <button
+            type="button"
+            ref={horarioAbierto ? botonHorarioAbierto : undefined}
+            data-horario-persona={persona.funcionarioId}
+            aria-haspopup="dialog"
+            aria-expanded={horarioAbierto}
+            title="Cambiar el horario de esta persona"
+            aria-label={`Cambiar el horario de esta persona: ${persona.nombre}, ${horaTexto}`}
+            disabled={deshabilitado || !onCambiarHorario || persona.editable === false}
+            className={`inline-flex h-[22px] items-center gap-1 rounded-badge border px-2 text-12 font-semibold disabled:cursor-not-allowed ${
+              excepcion
+                ? "border-aviso-borde bg-base-100 text-aviso-texto hover:border-primary"
+                : "border-neutro-borde bg-base-200 text-neutro-texto hover:border-primary hover:text-info-texto"
+            }`}
+            onClick={() => alternar("horario", persona.funcionarioId)}
+          >
+            <span aria-hidden="true">🕘</span>
+            <span>{horaTexto}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
           {conTramite && (
             /* TRÁMITE DENTRO DEL CHIP (ajustes F4): «Sin trámite ▾» o el código, que abre el popover. */
             <button
               type="button"
               data-tramite={persona.funcionarioId}
               aria-haspopup="dialog"
-              aria-expanded={tramiteAbierto === persona.funcionarioId}
+              aria-expanded={tramiteAbierto}
               title="Trámite de Inspección"
               className={`ml-0.5 inline-flex h-5 items-center gap-1 rounded-badge border px-1.5 text-11 font-semibold ${
                 persona.tramiteCodigo
                   ? "border-exito-borde bg-exito-fondo text-exito-texto"
                   : "border-dashed border-aviso-borde bg-aviso-fondo text-aviso-texto"
               }`}
-              onClick={() =>
-                setTramiteAbierto((abierto) =>
-                  abierto === persona.funcionarioId ? null : persona.funcionarioId,
-                )
-              }
+              onClick={() => alternar("tramite", persona.funcionarioId)}
             >
               {persona.tramiteCodigo ?? "Sin trámite"} ▾
             </button>
@@ -444,13 +470,33 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             </button>
           )}
         </span>
-        {conTramite && tramiteAbierto === persona.funcionarioId && (
+        {horarioAbierto && onCambiarHorario && horarioValido && (
+          <PopoverHorarioPersona
+            nombre={persona.nombre}
+            actual={{ horaInicio: persona.horaInicio ?? "", horaFin: persona.horaFin ?? "" }}
+            base={horarioValido}
+            excepcion={excepcion}
+            ancla={botonHorarioAbierto}
+            atajos={atajosHorario}
+            operativosDelDia={
+              candidatos.find((candidato) => candidato.id === persona.funcionarioId)?.operativosDelDia
+            }
+            idHoras="horas-persona-registro"
+            onCerrar={cerrarPopover}
+            onAplicar={(nuevo) => {
+              onCambiarHorario(persona.funcionarioId, nuevo.horaInicio, nuevo.horaFin);
+              setAbierto(null);
+              toast.exito(textoHorarioActualizado(persona.nombre));
+            }}
+          />
+        )}
+        {conTramite && tramiteAbierto && (
           <div
             role="dialog"
             aria-label={`Trámite de Inspección de ${persona.nombre}`}
             className="absolute left-0 top-full z-[15] mt-1.5 w-[260px] rounded-card border border-base-300 bg-base-100 p-2.5 shadow-lg"
             onKeyDown={(evento) => {
-              if (evento.key === "Escape") setTramiteAbierto(null);
+              if (evento.key === "Escape") setAbierto(null);
             }}
           >
             <label
@@ -468,7 +514,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
               }
               onChange={(evento) => {
                 onCambiarTramite(persona.funcionarioId, evento.target.value || null);
-                setTramiteAbierto(null);
+                setAbierto(null);
               }}
             >
               <option value="">Sin trámite de Inspección</option>
@@ -527,6 +573,15 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             className="mb-2.5 flex flex-wrap items-start gap-1.5 rounded-card border border-info-borde bg-info-fondo px-2.5 py-2"
             data-bloque-seleccionados
           >
+            {onCambiarHorario && (
+              <p className="basis-full text-xs" data-horario-base>
+                <b>
+                  Horario del operativo: {comoHoraInstitucional(horarioValido.horaInicio)}–
+                  {comoHoraInstitucional(horarioValido.horaFin)}
+                </b>{" "}
+                <span className="text-ayuda">· se aplica a todos; las excepciones van en naranja</span>
+              </p>
+            )}
             <b className="self-center text-xs">
               {seleccionUnica ? "Persona elegida:" : `Seleccionados (${agregadas.length})`}
             </b>
@@ -666,46 +721,25 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
         onRetirar={retirar}
         deshabilitado={deshabilitado || bloqueoTipo}
       />
-      {pendienteCarga && textoCarga && (
-        <MensajeModal
-          variante="advertencia"
-          titulo={textoCarga.titulo}
-          mensaje={textoCarga.mensaje}
-          onSecundario={() => resolverCarga(null)}
-          pie={
-            <>
-              <Boton
-                variante="secundario"
-                tamano="lg"
-                className="w-full"
-                onClick={() => resolverCarga(pendienteCarga)}
-              >
-                Agregar igual
-              </Boton>
-              <Boton variante="enlace" tamano="sm" onClick={() => resolverCarga(null)}>
-                Cancelar
-              </Boton>
-            </>
+      {pendienteCarga && (
+        <ModalCargaAlta
+          persona={pendienteCarga}
+          puesto={etiquetaDePuesto(pendienteCarga.area, grupos)}
+          alternativas={alternativas}
+          escala={escala}
+          horarioTexto={
+            horarioValido
+              ? `${comoHoraInstitucional(horarioValido.horaInicio)}–${comoHoraInstitucional(horarioValido.horaFin)}`
+              : "el horario del operativo"
           }
-        >
-          {alternativas.length > 0 && (
-            <ul aria-label="Con menos carga" className="flex flex-col divide-y divide-base-200 rounded-card border border-base-300">
-              {alternativas.map((alternativa) => (
-                <li key={alternativa.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <span className="truncate text-sm">{nombreDePersona(alternativa)}</span>
-                  <Boton
-                    variante="acento"
-                    tamano="sm"
-                    aria-label={`Elegir a ${nombreDePersona(alternativa)}`}
-                    onClick={() => resolverCarga(alternativa)}
-                  >
-                    Elegir
-                  </Boton>
-                </li>
-              ))}
-            </ul>
-          )}
-        </MensajeModal>
+          onAgregarEnSuLugar={(alternativa) => agregarEnSuLugar(pendienteCarga, alternativa)}
+          onAgregarIgual={(motivo) => agregarIgual(pendienteCarga, motivo)}
+          onVerReparto={() => {
+            setPendienteCarga(null);
+            setRepartoAbierto(true);
+          }}
+          onCancelar={() => setPendienteCarga(null)}
+        />
       )}
     </section>
   );

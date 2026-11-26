@@ -250,7 +250,7 @@ describe("Compartir unidad · la sugerencia del registro", () => {
     const exclusivo = () => screen.queryByRole("checkbox", { name: /Requiere vehículo exclusivo/ });
     expect(exclusivo()).toBeNull();
 
-    for (const otro of [/^Solo retirar/, /^Dejar y retirar/, /^Solo dejar/]) {
+    for (const otro of [/^Solo retirar/, /^Solo traslado/, /^Solo dejar/]) {
       await usuario.click(screen.getByRole("combobox", { name: /Transporte requerido/ }));
       await usuario.click(screen.getByRole("option", { name: otro }));
       expect(exclusivo()).toBeNull();

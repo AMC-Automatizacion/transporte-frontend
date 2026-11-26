@@ -195,29 +195,29 @@ const DrawerRepartoCarga: FC<DrawerRepartoCargaProps> = ({
           </div>
           <div className="rounded-card border border-exito-borde bg-exito-fondo px-2.5 py-2">
             <b className="block text-xl leading-tight text-exito-texto">{conteo.bajo}</b>
-            <span className="text-11 text-exito-texto">bajo su parte · pueden recibir más</span>
+            <span className="text-11 text-exito-texto">carga baja · pueden recibir más</span>
           </div>
           <div className="rounded-card border border-base-200 px-2.5 py-2">
             <b className="block text-xl leading-tight text-secondary">{conteo.en}</b>
-            <span className="text-11 text-ayuda">en su parte</span>
+            <span className="text-11 text-ayuda">carga media</span>
           </div>
           <div className="rounded-card border border-aviso-borde bg-aviso-fondo px-2.5 py-2">
             <b className="block text-xl leading-tight text-aviso-texto">{conteo.sobre}</b>
-            <span className="text-11 text-aviso-texto">sobre su parte · ya con carga de más</span>
+            <span className="text-11 text-aviso-texto">carga alta · ya con carga de más</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3.5 text-11 text-ayuda">
           <span className="inline-flex items-center gap-1">
             <i className="inline-block h-1.5 w-3.5 rounded-full bg-[var(--app-exito-relleno)]" aria-hidden="true" />
-            bajo o en su parte
+            carga baja o media
           </span>
           <span className="inline-flex items-center gap-1">
             <i className="inline-block h-1.5 w-3.5 rounded-full bg-warning" aria-hidden="true" />
-            sobre su parte
+            carga alta
           </span>
           <span className="inline-flex items-center gap-1">
             <i className="inline-block h-3 w-0.5 bg-neutro-texto" aria-hidden="true" />
-            cuota justa del puesto · ±20 % = en su parte
+            cuota justa del puesto · ±20 % = carga media
           </span>
           <span className="ml-auto">Índice = carga acumulada de la semana</span>
         </div>

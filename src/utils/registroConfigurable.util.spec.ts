@@ -27,6 +27,13 @@ import {
   tonoDeCierre,
   transportesNoPermitidos,
 } from "./registroConfigurable.util.ts";
+import {
+  cuantasExcepciones,
+  esExcepcionDeHorario,
+  motivoHorarioDePersona,
+  textoExcepcionesMantenidas,
+  textoHorarioActualizado,
+} from "./registroConfigurable.util.ts";
 
 const TODOS: TipoTransporte[] = [
   "COMPLETO",
@@ -170,5 +177,38 @@ describe("chip de cierre y cargo", () => {
     expect(cargoVisible("ok")).toBe("Sin cargo");
     expect(cargoVisible("  ")).toBe("Sin cargo");
     expect(cargoVisible("Agente AMC")).toBe("Agente AMC");
+  });
+});
+
+describe("horario por persona (2026-11-25, PLAN-registro-horario-por-persona)", () => {
+  const base = { horaInicio: "08:00", horaFin: "16:30" };
+
+  it("es excepción solo un horario completo y distinto del operativo", () => {
+    expect(esExcepcionDeHorario({ horaInicio: "10:00", horaFin: "18:00" }, base)).toBe(true);
+    expect(esExcepcionDeHorario({ horaInicio: "08:00", horaFin: "16:30" }, base)).toBe(false);
+    expect(esExcepcionDeHorario({ horaInicio: "10:00", horaFin: "" }, base)).toBe(false);
+    expect(esExcepcionDeHorario({}, base)).toBe(false);
+    expect(esExcepcionDeHorario({ horaInicio: "10:00", horaFin: "18:00" }, null)).toBe(false);
+    expect(
+      cuantasExcepciones([{ horaInicio: "10:00", horaFin: "18:00" }, { horaInicio: "08:00", horaFin: "16:30" }], base),
+    ).toBe(1);
+  });
+
+  it("valida formato, fin distinto del inicio y el cruce con otro operativo del día", () => {
+    expect(motivoHorarioDePersona({ horaInicio: "08:15", horaFin: "16:00" })).toBe(
+      "Ingrese el inicio y el fin (en punto o y media).",
+    );
+    expect(motivoHorarioDePersona({ horaInicio: "10:00", horaFin: "10:00" })).toBe("El fin debe ser distinto al inicio.");
+    expect(
+      motivoHorarioDePersona({ horaInicio: "14:00", horaFin: "20:00" }, [{ horaInicio: "18:00", horaFin: "22:00" }]),
+    ).toBe("Tiene otro operativo de 18H00 a 22H00");
+    expect(motivoHorarioDePersona({ horaInicio: "20:00", horaFin: "04:00" })).toBeNull();
+  });
+
+  it("textos del aviso", () => {
+    expect(textoHorarioActualizado("SOSA PEREZ JOSE")).toBe("🕘 Horario de SOSA actualizado");
+    expect(textoExcepcionesMantenidas(0)).toBeNull();
+    expect(textoExcepcionesMantenidas(1)).toBe("1 persona mantiene su horario distinto");
+    expect(textoExcepcionesMantenidas(3)).toBe("3 personas mantienen su horario distinto");
   });
 });

@@ -16,7 +16,7 @@
  */
 
 import { useFormikContext } from "formik";
-import { useState, type FC, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 
 import type { AreaPersonal, CatalogosFormulario } from "../../../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../../../interfaces/Personal.ts";
@@ -25,12 +25,20 @@ import {
   useIdQueSeAsignara,
 } from "../../../hooks/useIdQueSeAsignara.ts";
 import { comoHoraInstitucional } from "../../../utils/horario.util.ts";
-import { estaDisponible } from "../../../utils/listaPersonal.util.ts";
+import {
+  esNotaCargaAltaDe,
+  estaDisponible,
+  PREFIJO_NOTA_CARGA_ALTA,
+} from "../../../utils/listaPersonal.util.ts";
+import { agregarNota, horasAlineadas } from "../../../utils/notasOperativo.util.ts";
 import { horarioCompleto, type HorarioDelOperativo } from "../../../utils/personal.util.ts";
 import {
   conductorObligatorio,
+  cuantasExcepciones,
+  esExcepcionDeHorario,
   estadoDePasos,
   horarioListo,
+  textoExcepcionesMantenidas,
   type PasoRegistro,
 } from "../../../utils/registroConfigurable.util.ts";
 import {
@@ -40,6 +48,7 @@ import {
   type ZonaCaptura,
 } from "../../../utils/registroPorZonas.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
+import { toast } from "../../../utils/mensaje.ts";
 import {
   horarioDeLaCaptura,
   type ValoresOperativo,
@@ -167,20 +176,73 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
   const idsDeMas = catalogos?.variosPorPersona ? Math.max(0, personalAgregado.length - 1) : 0;
   const textoId = `${textoIdQueSeAsignara(vistaId)}${idsDeMas > 0 && vistaId.estado === "listo" ? ` … +${idsDeMas}` : ""}`;
 
-  /* El horario del paso 1: quien tenía el anterior (o nada) toma el nuevo. */
+  /*
+    El horario del paso 1: quien tenía el anterior (o nada) toma el nuevo; las excepciones se
+    mantienen. «El anterior» es el ÚLTIMO HORARIO COMPLETO (2026-11-25, `PLAN-registro-horario-por-
+    persona.md` §5), no el valor a medio escribir: con «16:3» en el campo, la tecla siguiente ya no
+    encontraba a nadie con ese horario y las personas se quedaban con el viejo.
+  */
+  const ultimoCompleto = useRef<HorarioDelOperativo | null>(horarioCompleto(horario) ? horario : null);
+  useEffect(() => {
+    if (horarioCompleto(horario)) ultimoCompleto.current = horario;
+  }, [horario]);
   const cambiarHorario = (nuevo: HorarioDelOperativo) => {
-    const anterior = horario;
+    const anterior = ultimoCompleto.current;
     void setFieldValue("horarioOperativo", nuevo);
     if (!horarioCompleto(nuevo) || !onCambiarHorarioPersona) return;
+    if (anterior && anterior.horaInicio === nuevo.horaInicio && anterior.horaFin === nuevo.horaFin) return;
+    let mantienen = 0;
     for (const persona of personalAgregado) {
       const teniaElAnterior =
         (!persona.horaInicio && !persona.horaFin) ||
-        (persona.horaInicio === anterior.horaInicio && persona.horaFin === anterior.horaFin);
+        (anterior !== null &&
+          persona.horaInicio === anterior.horaInicio &&
+          persona.horaFin === anterior.horaFin);
       if (teniaElAnterior && persona.editable !== false) {
         onCambiarHorarioPersona(persona.funcionarioId, nuevo.horaInicio, nuevo.horaFin);
+      } else if (esExcepcionDeHorario(persona, nuevo)) {
+        mantienen += 1;
       }
     }
+    ultimoCompleto.current = nuevo;
+    const aviso = textoExcepcionesMantenidas(mantienen);
+    if (aviso) toast.info(aviso);
   };
+
+  /*
+    LA NOTA DE «AGREGAR IGUAL» (2026-11-25, plan `PLAN-aviso-carga-alta.md`, D2 opción A). Entra en
+    las observaciones de la captura, como cualquier nota de la sesión (se ve, se corrige o se quita
+    en «Observaciones») y viaja al registrar. Si se retira a la persona antes —sola, con «Quitar
+    todos» o al cambiar el tipo—, su nota sale con ella: se sincroniza con quienes siguen elegidos.
+  */
+  const agregarNotaCargaAlta = (nota: string) => {
+    const resultado = agregarNota(
+      { notas: values.observaciones ?? [], horas: values.observacionesHoras ?? [] },
+      nota,
+      new Date(),
+    );
+    void setFieldValue("observaciones", resultado.notas);
+    void setFieldValue("observacionesHoras", resultado.horas);
+  };
+  const notasHuerfanas = (values.observaciones ?? []).some(
+    (nota) =>
+      nota.startsWith(PREFIJO_NOTA_CARGA_ALTA) &&
+      !personalAgregado.some((persona) => esNotaCargaAltaDe(nota, persona.nombre)),
+  );
+  useEffect(() => {
+    if (!notasHuerfanas) return;
+    const notas = values.observaciones ?? [];
+    const horas = horasAlineadas(notas, values.observacionesHoras);
+    const quedan = notas
+      .map((nota, indice) => ({ nota, hora: horas[indice] }))
+      .filter(
+        ({ nota }) =>
+          !nota.startsWith(PREFIJO_NOTA_CARGA_ALTA) ||
+          personalAgregado.some((persona) => esNotaCargaAltaDe(nota, persona.nombre)),
+      );
+    void setFieldValue("observaciones", quedan.map(({ nota }) => nota));
+    void setFieldValue("observacionesHoras", quedan.map(({ hora }) => hora));
+  }, [notasHuerfanas, values.observaciones, values.observacionesHoras, personalAgregado, setFieldValue]);
 
   /* Los pasos: Horario, Datos, Personal, Transporte. */
   const faltaDatos = multiZona
@@ -259,6 +321,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     </span>
   );
 
+  const excepciones = cuantasExcepciones(personalAgregado, horarioListo(horario) ? horario : null);
   const resumen = [
     {
       etiqueta: "Id",
@@ -276,6 +339,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
       valor: horarioListo(horario)
         ? `${comoHoraInstitucional(horario.horaInicio)}–${comoHoraInstitucional(horario.horaFin)}`
         : "—",
+      distintivo: excepciones > 0 ? `${excepciones} distinto` : undefined,
     },
     {
       etiqueta: seleccionUnica ? "Persona" : "Personal",
@@ -412,6 +476,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
           onReemplazar={onReemplazarPersona}
           onCambiarHorario={onCambiarHorarioPersona}
           horario={horario}
+          atajosHorario={configuracion?.horariosFrecuentes ?? []}
           grupos={grupos}
           seleccionUnica={seleccionUnica}
           tipoPersonal={tipoPersonal}
@@ -424,6 +489,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
           fechaTramites={fechaTramites}
           onCambiarTramite={onCambiarTramitePersona}
           requiereTramite={Boolean(configuracion?.requiereTramiteInspeccion)}
+          onNotaCargaAlta={agregarNotaCargaAlta}
           resaltado={resaltado === "personal"}
         />
         <div className="flex min-w-0 flex-col gap-3">

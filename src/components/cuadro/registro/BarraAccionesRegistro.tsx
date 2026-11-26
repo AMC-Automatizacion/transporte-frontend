@@ -25,10 +25,12 @@ import {
 } from "../../../utils/registroConfigurable.util.ts";
 import { MENSAJE_PERDER_CAPTURA } from "../../../utils/politicasOperativo.util.ts";
 import Boton from "../../common/Boton.tsx";
+import Insignia from "../../common/Insignia.tsx";
 import MensajeModal from "../../common/MensajeModal.tsx";
 
 type BarraAccionesRegistroProps = {
-  resumen: { etiqueta: string; valor: string; mono?: boolean }[];
+  /** `distintivo`: un aviso naranja junto al valor («2 distinto» en el horario, 2026-11-25). */
+  resumen: { etiqueta: string; valor: string; mono?: boolean; distintivo?: string }[];
   pasos: EstadoPaso[];
   seleccionUnica: boolean;
   onIrAPaso: (paso: PasoRegistro) => void;
@@ -72,7 +74,14 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
         {resumen.map((dato) => (
           <div key={dato.etiqueta} className="flex gap-1">
             <dt className="text-ayuda">{dato.etiqueta}</dt>
-            <dd className={`font-semibold ${dato.mono ? "font-mono" : ""}`}>{dato.valor}</dd>
+            <dd className={`font-semibold ${dato.mono ? "font-mono" : ""}`}>
+              {dato.valor}
+              {dato.distintivo && (
+                <Insignia variante="aviso" className="ml-1.5">
+                  {dato.distintivo}
+                </Insignia>
+              )}
+            </dd>
           </div>
         ))}
       </dl>

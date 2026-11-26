@@ -11,7 +11,7 @@
  * UN COMBO PROPIO, NO UN `<select>`, PORQUE CADA OPCIÓN TIENE QUE EXPLICARSE (2026-10-07).
  *
  * Un `<select>` nativo no puede mostrar la explicación de la opción que se recorre con el ratón o con
- * ↑/↓, y quien registra no sabía qué distinguía «Solo dejar» de «Dejar y retirar». Este combo sigue el
+ * ↑/↓, y quien registra no sabía qué distinguía «Solo dejar» de «Dejar y retirar» (hoy «Solo traslado»). Este combo sigue el
  * patrón ARIA de lista desplegable: el foco se queda en el botón (`role="combobox"`) y la opción
  * activa se anuncia con `aria-activedescendant`; cada opción (`role="option"`) se describe con su
  * texto (`aria-describedby`), que además se VE bajo su nombre mientras está activa.
@@ -75,7 +75,7 @@ type SelectorTipoTransporteProps = {
   etiquetaSimple?: boolean;
 };
 
-/** Ancho mínimo del combo: muestra entero el nombre más largo («Dejar y retirar»). */
+/** Ancho mínimo del combo: muestra entero el nombre más largo («Solo traslado»). */
 export const ANCHO_MINIMO_COMBO = 220;
 /** Ancho mínimo de la lista: no hereda el del combo y cada opción cabe en una línea. */
 export const ANCHO_MINIMO_LISTA = 260;

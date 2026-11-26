@@ -108,7 +108,7 @@ describe("SelectorTipoTransporte · el combo", () => {
   it("el combo muestra el nombre completo, no se encoge y tiene ancho mínimo", () => {
     render(<ConEstado inicial="INICIO_Y_FIN" />);
 
-    expect(combo()).toHaveTextContent("Dejar y retirar");
+    expect(combo()).toHaveTextContent("Solo traslado");
     expect(combo()).toHaveClass("shrink-0");
     expect(combo()).not.toHaveClass("w-full");
     expect(combo().style.minWidth).toBe("220px");
@@ -176,7 +176,7 @@ describe("SelectorTipoTransporte · la ayuda ⓘ", () => {
       expect(panel).toHaveTextContent(opcion.descripcion),
     );
     const actual = panel.querySelector('[aria-current="true"]');
-    expect(actual).toHaveTextContent("Dejar y retirar");
+    expect(actual).toHaveTextContent("Solo traslado");
     expect(actual).toHaveTextContent("· opción actual");
   });
 

@@ -14,7 +14,7 @@
  * pregunta por el número del formulario: cada caso es una matriz.
  */
 
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type FC } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,6 +42,7 @@ import type {
 import type { PersonaElegible } from "../../../interfaces/Personal.ts";
 import type { TipoTransporte } from "../../../interfaces/Operativo.ts";
 import { OperativoService } from "../../../services/operativo.service.ts";
+import { toast } from "../../../utils/mensaje.ts";
 import { VALORES_INICIALES, type ValoresOperativo } from "../../../utils/valoresOperativo.util.ts";
 import type { PersonaAgregada } from "../SelectorPersonal.tsx";
 
@@ -168,7 +169,9 @@ const Arnes: FC<{
   clave?: string;
   /** Con fecha, se consultan los trámites de los inspectores elegidos. */
   conTramites?: boolean;
-}> = ({ configuracion, valores, candidatos = [], clave = "FORM", conTramites = false }) => {
+  /** Recibe el personal (con el horario de cada persona) que la página enviaría al registrar. */
+  alGuardar?: (personal: PersonaAgregada[], valores?: ValoresOperativo) => void;
+}> = ({ configuracion, valores, candidatos = [], clave = "FORM", conTramites = false, alGuardar }) => {
   const [personal, setPersonal] = useState<PersonaAgregada[]>([]);
   const catalogos = catalogosDe(configuracion);
   return (
@@ -214,7 +217,7 @@ const Arnes: FC<{
       }}
       bloqueado={false}
       guardando={false}
-      onGuardar={vi.fn()}
+      onGuardar={(valoresEnviados) => alGuardar?.(personal, valoresEnviados)}
       onLimpiar={vi.fn()}
       fechaJornada="2026-11-25"
       repartoSubtitulo="FORMULARIO · semana 48"
@@ -223,6 +226,8 @@ const Arnes: FC<{
 };
 
 const registrar = () => screen.getByRole("button", { name: /Registrar operativo/ });
+const botonDeHorarioDe = (apellido: string) =>
+  screen.getByRole("button", { name: new RegExp(`Cambiar el horario de esta persona: ${apellido}`) });
 
 beforeEach(() => {
   vi.mocked(OperativoService.proximoIdentificador).mockResolvedValue({
@@ -427,6 +432,19 @@ describe("Trámite de Inspección en los seleccionados (ajustes F4)", () => {
     expect(screen.getByTitle("Trámite de Inspección")).toHaveTextContent("TR-2026-1184 ▾");
     expect(screen.queryByRole("dialog", { name: /Trámite de Inspección de CAIZA/ })).toBeNull();
   });
+
+  it("solo un popover a la vez: abrir el horario cierra el del trámite (2026-11-25)", async () => {
+    vi.mocked(TramitesInspeccionService.consultar).mockResolvedValue({ disponible: true, motivo: null, personas: [] });
+    montar();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agregar a CAIZA PRUEBA UNO" }));
+    await userEvent.click(await screen.findByTitle("Trámite de Inspección"));
+    expect(screen.getByRole("dialog", { name: /Trámite de Inspección de CAIZA/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Cambiar el horario de esta persona: CAIZA/ }));
+    expect(screen.queryByRole("dialog", { name: /Trámite de Inspección de CAIZA/ })).toBeNull();
+    expect(screen.getByRole("dialog", { name: /Horario de CAIZA/ })).toBeInTheDocument();
+  });
 });
 
 describe("Transporte según la matriz", () => {
@@ -489,7 +507,7 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     expect(operativos.slice(1)).toEqual(["3", "2", "4"]);
     expect(within(lista).getByText("Ocupado 08H00–16H00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agregar a BOLANOS PRUEBA UNO" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(lista).getByText("sobre su parte")).toBeInTheDocument();
+    expect(within(lista).getByText("Carga alta")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Todos/ })).toBeNull();
   });
 
@@ -511,9 +529,9 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     expect(within(lista).getByText(/disponibles · cuota justa 2/)).toBeInTheDocument();
     expect(within(lista).getByText(/disponibles · cuota justa 10/)).toBeInTheDocument();
     const escobar = lista.querySelector('[data-persona="1"]') as HTMLElement;
-    expect(escobar).toHaveTextContent("sobre su parte");
+    expect(escobar).toHaveTextContent("Carga alta");
     expect(screen.getByRole("button", { name: /Ver reparto de carga/ })).toHaveTextContent(
-      "· 0 bajo· 1 en su parte· 1 sobre",
+      "· 0 baja· 1 media· 1 alta",
     );
   });
 
@@ -570,7 +588,7 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     await userEvent.click(within(cajon).getByRole("button", { name: /Unidad de Operativos 3/ }));
     const indicadores = within(cajon).getByText("cuota justa del puesto").parentElement as HTMLElement;
     expect(indicadores).toHaveTextContent("6");
-    expect(within(cajon).getByText("+3 sobre su parte")).toBeInTheDocument();
+    expect(within(cajon).getByText("Carga alta · +3 sobre la cuota")).toBeInTheDocument();
     await userEvent.click(within(cajon).getByRole("button", { name: /Unidad de Operativos 3/ }));
 
     await userEvent.click(within(cajon).getByRole("button", { name: "Agregar a YUNDA PRUEBA UNO" }));
@@ -596,5 +614,428 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     const cajon = screen.getByRole("dialog", { name: "Reparto de carga" });
     expect(within(cajon).getByText("Ingrese el horario para poder agregar personas desde aquí.")).toBeInTheDocument();
     expect(within(cajon).queryByRole("button", { name: /Agregar a/ })).toBeNull();
+  });
+});
+
+
+describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-horario-por-persona)", () => {
+  const candidatos = [
+    persona(1, "YUNDA", "OPERATIVOS"),
+    persona(2, "AGUIRRE", "OPERATIVOS", {
+      operativosDelDia: [
+        { ajeno: false, identificador: "OCF-001-25-NOV-2026", formulario: { numero: 1, codigo: "FIJOS" }, horaInicio: "18:00", horaFin: "22:00", zonal: null, punto: null },
+      ],
+    }),
+  ];
+  const montar = (extra: { alGuardar?: (personal: PersonaAgregada[]) => void; valores?: Partial<ValoresOperativo> } = {}) =>
+    render(
+      <Arnes
+        configuracion={OCHO[0].configuracion}
+        candidatos={candidatos}
+        alGuardar={extra.alGuardar}
+        valores={{ horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" }, ...extra.valores }}
+      />,
+    );
+  const agregar = async (apellido: string) =>
+    userEvent.click(screen.getByRole("button", { name: `Agregar a ${apellido} PRUEBA UNO` }));
+  const botonHorario = (apellido: string) =>
+    screen.getByRole("button", { name: new RegExp(`Cambiar el horario de esta persona: ${apellido}`) });
+  const chip = (id: number) =>
+    document.querySelector(`[data-seleccionado="${id}"] > span`) as HTMLElement;
+  const barra = () => document.querySelector("[data-barra-acciones]") as HTMLElement;
+  /** Abre el popover de la persona y escribe un horario. */
+  const escribir = async (apellido: string, inicio: string, fin: string) => {
+    await userEvent.click(botonHorario(apellido));
+    const popover = screen.getByRole("dialog", { name: new RegExp(`Horario de ${apellido}`) });
+    const campoInicio = within(popover).getByLabelText(/Inicio de/);
+    const campoFin = within(popover).getByLabelText(/Fin de/);
+    await userEvent.clear(campoInicio);
+    await userEvent.type(campoInicio, inicio);
+    await userEvent.clear(campoFin);
+    await userEvent.type(campoFin, fin);
+    return popover;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(toast, "exito").mockReturnValue(undefined);
+    vi.spyOn(toast, "info").mockReturnValue(0);
+  });
+
+  it("muestra el horario del operativo sobre los chips y el botón sin subrayado", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    expect(document.querySelector("[data-horario-base]")).toHaveTextContent(
+      "Horario del operativo: 08H00–16H00 · se aplica a todos; las excepciones van en naranja",
+    );
+    const boton = botonHorario("YUNDA");
+    expect(boton).toHaveTextContent("🕘08H00–16H00▾");
+    expect(boton).toHaveAttribute("title", "Cambiar el horario de esta persona");
+    expect(boton.className).not.toMatch(/underline/);
+  });
+
+  it("aplicar un horario distinto marca el chip en naranja, suma «1 distinto» y avisa", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    const popover = await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+
+    expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
+    expect(chip(1)).toHaveAttribute("data-excepcion-horario", "true");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+    expect(barra()).toHaveTextContent("1 distinto");
+    expect(toast.exito).toHaveBeenCalledWith("🕘 Horario de YUNDA actualizado");
+  });
+
+  it("los atajos llenan los campos sin aplicar; Escape y el clic afuera no guardan", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    await userEvent.click(botonHorario("YUNDA"));
+    let popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
+    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    expect(within(popover).getByLabelText(/Inicio de/)).toHaveValue("20:00");
+    expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("04:00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
+
+    await userEvent.click(botonHorario("YUNDA"));
+    popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
+    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
+    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+    expect(chip(1)).not.toHaveAttribute("data-excepcion-horario");
+  });
+
+  it("Enter aplica desde los campos", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.keyboard("{Enter}");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+  });
+
+  it("«Usar horario del operativo» y aplicar el mismo horario quitan la excepción", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    let popover = await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    expect(chip(1)).toHaveAttribute("data-excepcion-horario", "true");
+
+    await userEvent.click(botonHorario("YUNDA"));
+    popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
+    await userEvent.click(within(popover).getByRole("button", { name: "Usar horario del operativo" }));
+    expect(chip(1)).not.toHaveAttribute("data-excepcion-horario");
+    expect(barra()).not.toHaveTextContent("distinto");
+
+    // Con el horario del operativo, el enlace no se muestra (ni apagado).
+    await userEvent.click(botonHorario("YUNDA"));
+    popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
+    expect(within(popover).queryByRole("button", { name: "Usar horario del operativo" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+
+    popover = await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    popover = await escribir("YUNDA", "08:00", "16:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    expect(chip(1)).not.toHaveAttribute("data-excepcion-horario");
+  });
+
+  it("cambiar el horario del operativo no pisa las excepciones, aunque se escriba tecla a tecla", async () => {
+    montar();
+    await agregar("YUNDA");
+    await agregar("AGUIRRE");
+    const popover = await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+
+    const fin = screen.getByLabelText("Hora de fin");
+    await userEvent.clear(fin);
+    await userEvent.type(fin, "16:30");
+
+    expect(botonHorario("AGUIRRE")).toHaveTextContent("08H00–16H30");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+    expect(chip(1)).toHaveAttribute("data-excepcion-horario", "true");
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith("1 persona mantiene su horario distinto");
+  });
+
+  it("fin igual al inicio no aplica y lo dice en rojo", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    const popover = await escribir("YUNDA", "10:00", "10:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    expect(within(popover).getByRole("alert")).toHaveTextContent("El fin debe ser distinto al inicio.");
+    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+  });
+
+  it("un horario que choca con otro operativo de ese día no aplica", async () => {
+    montar();
+    await agregar("AGUIRRE");
+
+    const popover = await escribir("AGUIRRE", "14:00", "20:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    expect(within(popover).getByRole("alert")).toHaveTextContent("Tiene otro operativo de 18H00 a 22H00");
+    expect(botonHorario("AGUIRRE")).toHaveTextContent("08H00–16H00");
+    expect(toast.exito).not.toHaveBeenCalled();
+  });
+
+  it("sin desborde: título corto con el nombre completo en el title y pie en dos filas", async () => {
+    render(
+      <Arnes
+        configuracion={OCHO[0].configuracion}
+        candidatos={[{ ...persona(7, "VELASQUEZ ARIAS", "OPERATIVOS"), nombres: "CHRISTIAN GUSTAVO" }]}
+        valores={{ horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" } }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Agregar a VELASQUEZ ARIAS CHRISTIAN GUSTAVO" }));
+    await userEvent.click(botonHorario("VELASQUEZ"));
+
+    const titulo = screen.getByText("Horario de VELASQUEZ CHRISTIAN");
+    expect(titulo).toHaveAttribute("title", "VELASQUEZ ARIAS CHRISTIAN GUSTAVO");
+    expect(titulo).toHaveClass("truncate");
+    const popover = screen.getByRole("dialog", { name: "Horario de VELASQUEZ CHRISTIAN" });
+    expect(popover).toHaveClass("w-[340px]", "overflow-hidden", "box-border");
+    const botones = popover.querySelector("[data-fila-botones]") as HTMLElement;
+    expect(botones).toHaveClass("justify-end", "border-t");
+    expect(within(botones).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancelar", "Aplicar"]);
+    expect(popover.querySelector("[data-fila-usar-base]")).toBeNull();
+
+    // Con excepción, el enlace va en su propia fila, encima de los botones.
+    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    await userEvent.click(botonHorario("VELASQUEZ"));
+    const fila = screen.getByRole("dialog", { name: /Horario de VELASQUEZ/ }).querySelector("[data-fila-usar-base]") as HTMLElement;
+    expect(within(fila).getByRole("button", { name: "Usar horario del operativo" })).toBeInTheDocument();
+  });
+
+  it("el popover flota en un portal fijo y, con el chip al borde derecho, queda dentro de la ventana", async () => {
+    montar();
+    await agregar("YUNDA");
+    const boton = botonHorario("YUNDA");
+    const ancho = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(340);
+    vi.spyOn(boton, "getBoundingClientRect").mockReturnValue({
+      left: 1250, right: 1350, top: 400, bottom: 422, width: 100, height: 22, x: 1250, y: 400, toJSON: () => ({}),
+    } as DOMRect);
+    const anchoVentana = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1366 });
+    try {
+      await userEvent.click(boton);
+      const marco = document.querySelector("[data-popover-horario]") as HTMLElement;
+      expect(marco.parentElement).toBe(document.body);
+      expect(marco.style.position).toBe("fixed");
+      expect(parseFloat(marco.style.left) + 340).toBeLessThanOrEqual(1366 - 8);
+      expect(parseFloat(marco.style.top)).toBe(426);
+    } finally {
+      ancho.mockRestore();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: anchoVentana });
+    }
+  });
+
+  it("Escape y Cancelar devuelven el foco al botón de horario del chip", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    await userEvent.click(botonHorario("YUNDA"));
+    expect(screen.getByLabelText(/Inicio de YUNDA/)).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(botonHorario("YUNDA")).toHaveFocus();
+
+    await userEvent.click(botonHorario("YUNDA"));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
+    expect(botonHorario("YUNDA")).toHaveFocus();
+  });
+
+  it("solo un popover a la vez: abrir otro horario cierra el anterior", async () => {
+    montar();
+    await agregar("YUNDA");
+    await agregar("AGUIRRE");
+
+    await userEvent.click(botonHorario("YUNDA"));
+    await userEvent.click(botonHorario("AGUIRRE"));
+    expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
+    expect(screen.getByRole("dialog", { name: /Horario de AGUIRRE/ })).toBeInTheDocument();
+  });
+
+  it("al registrar viaja el horario de cada persona: el del operativo y la excepción", async () => {
+    const alGuardar = vi.fn();
+    montar({
+      alGuardar,
+      valores: { zonalesIds: [1], punto: "4", tiposControlIds: [30], institucionesIds: [374], tipoTransporte: "PROPIOS_MEDIOS" },
+    });
+    await agregar("YUNDA");
+    await agregar("AGUIRRE");
+    const popover = await escribir("YUNDA", "10:00", "18:00");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+
+    await userEvent.click(registrar());
+    await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
+    const enviado = alGuardar.mock.calls[0][0] as PersonaAgregada[];
+    expect(enviado.map(({ funcionarioId, horaInicio, horaFin }) => ({ funcionarioId, horaInicio, horaFin }))).toEqual([
+      { funcionarioId: 1, horaInicio: "10:00", horaFin: "18:00" },
+      { funcionarioId: 2, horaInicio: "08:00", horaFin: "16:00" },
+    ]);
+  });
+});
+
+
+describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
+  const ocupadoMañana = [
+    { ajeno: false as const, identificador: "OCF-001-25-NOV-2026", formulario: { numero: 1, codigo: "FIJOS" }, horaInicio: "08:00", horaFin: "16:00", zonal: null, punto: null },
+  ];
+  const candidatos = [
+    persona(10, "ALTO", "OPERATIVOS", { indiceCarga: 9, cuotaJusta: 6, nivelEquidad: "ENCIMA", operativosAsignados: 5 }),
+    persona(11, "UNO", "OPERATIVOS", { indiceCarga: 2, operativosAsignados: 1 }),
+    persona(12, "DOS", "OPERATIVOS", { indiceCarga: 3 }),
+    persona(13, "TRES", "OPERATIVOS", { indiceCarga: 1 }),
+    persona(14, "CUATRO", "OPERATIVOS", { indiceCarga: 4 }),
+    persona(15, "OCUPADO", "OPERATIVOS", { indiceCarga: 0.5, operativosDelDia: ocupadoMañana }),
+    persona(16, "OTRA", "INSTRUCCION", { indiceCarga: 0.2 }),
+    persona(17, "MAYOR", "OPERATIVOS", { indiceCarga: 10, nivelEquidad: "ENCIMA" }),
+    persona(18, "MEDIO", "OPERATIVOS", { indiceCarga: 6, nivelEquidad: "EQUILIBRADO" }),
+  ];
+  const montar = (
+    lista: PersonaElegible[] = candidatos,
+    alGuardar?: (personal: PersonaAgregada[], valores?: ValoresOperativo) => void,
+    valores: Partial<ValoresOperativo> = {},
+  ) =>
+    render(
+      <Arnes
+        configuracion={OCHO[3].configuracion}
+        candidatos={lista}
+        alGuardar={alGuardar}
+        valores={{ horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" }, ...valores }}
+      />,
+    );
+  const agregar = (apellido: string) =>
+    userEvent.click(screen.getByRole("button", { name: `Agregar a ${apellido} PRUEBA UNO` }));
+  const modal = () => screen.getByRole("dialog", { name: "ALTO PRUEBA UNO tiene carga alta" });
+  const alternativas = () =>
+    [...modal().querySelectorAll("[data-alternativa]")].map((fila) => fila.getAttribute("data-alternativa"));
+  const seleccionados = () =>
+    [...document.querySelectorAll("[data-seleccionado]")].map((chip) => chip.getAttribute("data-seleccionado"));
+
+  beforeEach(() => {
+    vi.spyOn(toast, "exito").mockReturnValue(undefined);
+    vi.spyOn(toast, "advertencia").mockReturnValue(0);
+  });
+
+  it("la lista y el botón dicen «Carga baja · media · alta»", () => {
+    montar();
+    const lista = document.querySelector("[data-lista-personal]") as HTMLElement;
+    expect(lista.querySelector('[data-persona="10"]')).toHaveTextContent("Carga alta");
+    expect(lista.querySelector('[data-persona="18"]')).toHaveTextContent("Carga media");
+    expect(lista.querySelector('[data-persona="11"]')).toHaveTextContent("Carga baja");
+    expect(screen.getByRole("button", { name: /Ver reparto de carga/ })).toHaveTextContent(/baja.*media.*alta/);
+  });
+
+  it("el modal: cabecera, tarjeta de la persona y alternativas del mismo puesto, disponibles y por índice", async () => {
+    montar();
+    await agregar("ALTO");
+
+    expect(within(modal()).getByText("CARGA ALTA · UNIDAD DE OPERATIVOS")).toBeInTheDocument();
+    const tarjeta = modal().querySelector("[data-tarjeta-carga]") as HTMLElement;
+    expect(tarjeta).toHaveTextContent("Índice 9 · cuota justa del puesto 6");
+    expect(tarjeta).toHaveTextContent("5 operativos esta semana");
+    expect(tarjeta).toHaveTextContent("1,5× la cuota justa");
+    expect(tarjeta).toHaveTextContent("Carga alta");
+    expect(within(modal()).getByText("Con menos carga y disponibles en 08H00–16H00")).toBeInTheDocument();
+    // Sin OCUPADO (se cruza), OTRA (otro puesto) ni MAYOR (más índice); de menor a mayor, tres.
+    expect(alternativas()).toEqual(["13", "11", "12"]);
+    const primera = modal().querySelector('[data-alternativa="13"]') as HTMLElement;
+    expect(primera).toHaveTextContent("Sugerido");
+    expect(within(modal()).getByRole("button", { name: /Ver reparto de carga \(2 más\)/ })).toBeInTheDocument();
+    expect(seleccionados()).toEqual([]);
+  });
+
+  it("las alternativas no repiten a quien ya está seleccionado", async () => {
+    montar();
+    await agregar("UNO");
+    await agregar("ALTO");
+    expect(alternativas()).toEqual(["13", "12", "14"]);
+  });
+
+  it("«Agregar en su lugar» agrega a la alternativa y no a la persona de carga alta", async () => {
+    montar();
+    await agregar("ALTO");
+    await userEvent.click(within(modal()).getByRole("button", { name: "Agregar a TRES PRUEBA UNO en lugar de ALTO PRUEBA UNO" }));
+
+    expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
+    expect(seleccionados()).toEqual(["13"]);
+    expect(botonDeHorarioDe("TRES")).toHaveTextContent("08H00–16H00");
+    expect(toast.exito).toHaveBeenCalledWith("✓ TRES agregado en lugar de ALTO");
+  });
+
+  it("«Agregar igual» agrega a la persona y deja la nota con el motivo, que viaja al registrar", async () => {
+    const alGuardar = vi.fn();
+    montar(candidatos, alGuardar, {
+      zonalesIds: [1], punto: "4", tiposControlIds: [30], institucionesIds: [374], tipoTransporte: "COMPLETO",
+    });
+    await agregar("ALTO");
+    await userEvent.type(within(modal()).getByLabelText(/Si lo agrega igual, motivo/), "conoce el sector");
+    await userEvent.click(within(modal()).getByRole("button", { name: "Agregar a ALTO igual" }));
+
+    expect(seleccionados()).toEqual(["10"]);
+    expect(toast.advertencia).toHaveBeenCalledWith("⚠ ALTO agregado con carga alta");
+    const nota = "Agregado con carga alta: ALTO PRUEBA UNO · índice 9 · cuota 6 · Motivo: conoce el sector";
+    expect(screen.getByText(nota)).toBeInTheDocument();
+
+    await userEvent.click(registrar());
+    await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
+    expect((alGuardar.mock.calls[0][1] as ValoresOperativo).observaciones).toContain(nota);
+  });
+
+  it("sin motivo la nota lleva igual la persona, el índice y la cuota; al quitarla sale la nota", async () => {
+    montar();
+    await agregar("ALTO");
+    await userEvent.click(within(modal()).getByRole("button", { name: "Agregar a ALTO igual" }));
+    const nota = "Agregado con carga alta: ALTO PRUEBA UNO · índice 9 · cuota 6";
+    expect(screen.getByText(nota)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Quitar a ALTO PRUEBA UNO de los seleccionados" }));
+    expect(screen.queryByText(nota)).toBeNull();
+  });
+
+  it("no aparece con «Carga media» ni «Carga baja», ni con «Completar»", async () => {
+    montar();
+    await agregar("MEDIO");
+    await agregar("UNO");
+    expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
+    expect(seleccionados()).toEqual(["18", "11"]);
+
+    cleanup();
+    montar([candidatos[0], candidatos[1]]);
+    await userEvent.click(screen.getByRole("button", { name: /Completar con 2 de menor carga/ }));
+    expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
+    expect(seleccionados()).toEqual(["11", "10"]);
+  });
+
+  it("sin alternativas lo dice; Escape cancela sin agregar a nadie", async () => {
+    montar([candidatos[0], candidatos[5], candidatos[6]]);
+    await agregar("ALTO");
+    expect(within(modal()).getByText("No hay otras personas disponibles del mismo puesto en ese horario")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
+    expect(seleccionados()).toEqual([]);
+  });
+
+  it("el mismo modal desde el cajón «Reparto de carga», y «Ver reparto de carga» abre el cajón", async () => {
+    montar();
+    await agregar("ALTO");
+    await userEvent.click(within(modal()).getByRole("button", { name: /Ver reparto de carga \(2 más\)/ }));
+    const cajon = screen.getByRole("dialog", { name: "Reparto de carga" });
+    expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
+    expect(within(cajon).getByText(/Carga alta · \+3 sobre la cuota/)).toBeInTheDocument();
+
+    await userEvent.click(within(cajon).getByRole("button", { name: "Agregar a ALTO PRUEBA UNO" }));
+    expect(modal()).toBeInTheDocument();
   });
 });
