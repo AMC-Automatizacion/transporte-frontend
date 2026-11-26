@@ -24,12 +24,19 @@ export interface ZonalTraslado {
   esTodoElDistrito?: boolean;
   /** Qué abarca la zonal (2026-10-06): «DMQ» = todo el distrito de Quito. */
   descripcion?: string | null;
+  /** Prototipo de Traslados (2026-11-24): código, la base Matriz y si ya se confirmó su zonal. */
+  codigo?: string;
+  esBase?: boolean;
+  confirmada?: boolean;
+  direccion?: string | null;
+  /** No cuenta para el máximo estimado de DMQ (el Chocó Andino). */
+  fueraDelMaximo?: boolean;
 }
 
 export interface ParTraslado {
   zonalOrigenId: number;
   zonalDestinoId: number;
-  /** 0–600. `null` = se aplica la regla general. */
+  /** 5–240 (2026-11-24). `null` = se aplica la regla general. */
   minutos: number | null;
 }
 
@@ -50,7 +57,14 @@ export interface MatrizTraslados {
    * cuántos usan todavía la regla general. Es un dato pendiente de la DAF, no un error.
    */
   cobertura?: { posibles: number; sinTiempo: number };
+  /** Puntos de encuentro activos con zonal DMQ (2026-11-24): para completarles la zonal. */
+  puntosSinZonal?: { id: number; nombre: string; formulario: string }[];
 }
+
+/** `PATCH /administracion/traslados/base/confirmar` (2026-11-24): la DAF confirma la zonal de la base. */
+const confirmarBase = async (): Promise<void> => {
+  await httpClient.patch(`${BASE}/base/confirmar`);
+};
 
 /** `GET /administracion/traslados`. */
 const obtener = async (): Promise<MatrizTraslados> => {
@@ -101,4 +115,4 @@ const verificarImpacto = async (pares: ParTraslado[]): Promise<ImpactoTraslados>
   return data;
 };
 
-export const TrasladosService = { obtener, guardar, verificarImpacto };
+export const TrasladosService = { obtener, guardar, verificarImpacto, confirmarBase };
