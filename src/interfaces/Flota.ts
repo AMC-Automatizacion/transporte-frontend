@@ -29,6 +29,8 @@ export interface CrearConductor {
   nombreCompleto: string;
   telefono?: string;
   licenciaTipo?: string;
+  /** Vencimiento de la licencia, AAAA-MM-DD (2026-11-24). `null` lo borra. */
+  licenciaVencimiento?: string | null;
   /**
    * El vehículo que este conductor lleva habitualmente. De aquí sale la placa que P-03 propone al
    * elegirlo (RF-032). Un vehículo que no sea habitual de nadie sí se puede asignar desde PV-33,
@@ -69,10 +71,19 @@ export interface CrearVehiculo {
   kilometraje?: number | null;
   matriculaVencimiento?: string | null;
   soatVencimiento?: string | null;
+  /** Marca, modelo y año (2026-11-24). */
+  marca?: string | null;
+  modelo?: string | null;
+  anio?: number | null;
 }
 
-/** Cuerpo de `PATCH /administracion/vehiculos/:id`. La placa sí se corrige. */
-export type ActualizarVehiculo = Partial<CrearVehiculo>;
+/**
+ * Cuerpo de `PATCH /administracion/vehiculos/:id`. La placa sí se corrige. `confirmarSaltoKm`
+ * (2026-11-24) confirma un kilometraje que sube más que `resumen.kmSaltoConfirmar`.
+ */
+export type ActualizarVehiculo = Partial<CrearVehiculo> & {
+  confirmarSaltoKm?: boolean;
+};
 
 /** Un conductor nombrado en la baja o en su aviso previo. */
 export interface ConductorNombrado {
@@ -132,25 +143,44 @@ export interface ResumenFlota {
     sinConductorHabitual: number;
     /** Activos con una cita de taller que los cubre hoy y no está LISTO (2026-10-20). */
     enTallerHoy?: number;
+    /** Activos con un conductor habitual activo: la barra de cobertura (2026-11-24). */
+    cubiertos?: number;
   };
-  conductores: { activos: number; deBaja: number; incompletos: number };
+  conductores: {
+    activos: number;
+    deBaja: number;
+    incompletos: number;
+    /** Activos con la licencia vencida o por vencer (2026-11-24). */
+    licenciasPorVencer?: number;
+    /** Activos sin fecha de vencimiento de la licencia (2026-11-24). */
+    licenciasSinFecha?: number;
+  };
   garajes: { vigentes: number; deBaja: number };
   /** `DAF_DIAS_AVISO_VENCIMIENTO`. */
   diasAviso: number;
   /** `DAF_KM_MAXIMO`: el tope del kilometraje, para avisar antes de guardar. */
   kmMaximo: number;
+  /** `DAF_KM_UMBRAL_MANTENIMIENTO` (2026-11-24). */
+  kmUmbralMantenimiento?: number;
+  /** `DAF_KM_SALTO_CONFIRMAR` (2026-11-24): una subida mayor se confirma antes de guardar. */
+  kmSaltoConfirmar?: number;
 }
 
 /** Cuerpo de `POST /administracion/ubicaciones-flota`. El garaje nace autorizado. */
 export interface CrearUbicacion {
   nombre: string;
   zonalId?: number | null;
+  /** Dirección y capacidad (2026-11-24). */
+  direccion?: string | null;
+  capacidad?: number | null;
 }
 
 /** Cuerpo de `PATCH /administracion/ubicaciones-flota/:id`. La baja tiene su propia ruta. */
 export interface ActualizarUbicacion {
   nombre?: string;
   zonalId?: number | null;
+  direccion?: string | null;
+  capacidad?: number | null;
 }
 
 // ─────────────── Ausencias de los conductores (2026-10-16) ───────────────
@@ -213,7 +243,8 @@ export interface ParadaDeLaSemana {
   hora: string | null;
 }
 
-export type Disponibilidad = "DISPONIBLE" | "EN_TALLER" | "DE_BAJA";
+/** ASIGNADO (2026-11-24): tiene tramos ese día. En taller gana. */
+export type Disponibilidad = "DISPONIBLE" | "ASIGNADO" | "EN_TALLER" | "DE_BAJA";
 
 /** Un vehículo en `GET /administracion/flota/vehiculos/disponibilidad?fecha=`. */
 export interface DisponibilidadDeVehiculo {

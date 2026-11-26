@@ -20,7 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useId, useMemo, useState, type FC } from "react";
+import { useEffect, useId, useMemo, useState, type FC } from "react";
 
 import { CampoCajon } from "./PiezasCajonFlota.tsx";
 import DrawerLateral from "../common/DrawerLateral.tsx";
@@ -38,6 +38,8 @@ import {
 
 type DrawerGarajeProps = {
   garaje: UbicacionFlota | null;
+  /** «Asignar zonal» (2026-11-24): abre con el selector de zonal enfocado. */
+  enfocarZonal?: boolean;
   /** Todos los garajes (con los de baja), para el nombre repetido. */
   garajes: UbicacionFlota[];
   zonales: { id: number; nombre: string }[];
@@ -49,6 +51,7 @@ type DrawerGarajeProps = {
 
 const DrawerGaraje: FC<DrawerGarajeProps> = ({
   garaje,
+  enfocarZonal = false,
   garajes,
   zonales,
   guardando,
@@ -66,6 +69,13 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
   const pendientes = pendientesGaraje(errores);
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(iniciales);
   const repetido = nombreGarajeRepetido(valores.nombre, garajes, garaje?.id ?? null);
+
+  // «Asignar zonal»: el foco va al selector cuando el cajón ya se pintó.
+  useEffect(() => {
+    if (!enfocarZonal) return;
+    const espera = window.setTimeout(() => document.getElementById(`${idBase}-zonal`)?.focus(), 50);
+    return () => window.clearTimeout(espera);
+  }, [enfocarZonal, idBase]);
 
   const errorNombre = repetido ? (errores.nombre ?? null) : intentado ? (errores.nombre ?? null) : null;
 
@@ -140,6 +150,40 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
               </option>
             ))}
           </select>
+        </CampoCajon>
+        <CampoCajon
+          id={`${idBase}-direccion`}
+          etiqueta="Dirección"
+          error={intentado ? (errores.direccion ?? null) : null}
+        >
+          <input
+            id={`${idBase}-direccion`}
+            className="input input-bordered w-full"
+            placeholder="Av. Maldonado y Ajaví"
+            maxLength={200}
+            value={valores.direccion}
+            onChange={(evento) =>
+              setValores((antes) => ({ ...antes, direccion: evento.target.value }))
+            }
+          />
+        </CampoCajon>
+        <CampoCajon
+          id={`${idBase}-capacidad`}
+          etiqueta="Capacidad"
+          ayuda="Cuántos vehículos caben. La tabla dice «X de N hoy»."
+          error={intentado ? (errores.capacidad ?? null) : null}
+        >
+          <input
+            id={`${idBase}-capacidad`}
+            className="input input-bordered w-full"
+            inputMode="numeric"
+            placeholder="8"
+            maxLength={3}
+            value={valores.capacidad}
+            onChange={(evento) =>
+              setValores((antes) => ({ ...antes, capacidad: evento.target.value.replace(/\D/g, "") }))
+            }
+          />
         </CampoCajon>
       </SeccionDrawer>
     </DrawerLateral>

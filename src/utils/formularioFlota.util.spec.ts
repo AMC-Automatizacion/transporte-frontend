@@ -155,10 +155,10 @@ describe("cajón de conductor", () => {
 describe("cajón de garaje", () => {
   it("el nombre repetido se compara sin tildes ni mayúsculas", () => {
     const garajes: UbicacionFlota[] = [{ id: 3, nombre: "CALDERÓN", activo: true }];
-    expect(erroresGaraje({ nombre: " calderon ", zonalId: "" }, null, garajes).nombre).toBe(
+    expect(erroresGaraje({ nombre: " calderon ", zonalId: "", direccion: "", capacidad: "" }, null, garajes).nombre).toBe(
       "Ya existe un garaje con ese nombre.",
     );
-    expect(erroresGaraje({ nombre: "CALDERÓN", zonalId: "4" }, garajes[0], garajes)).toEqual({});
+    expect(erroresGaraje({ nombre: "CALDERÓN", zonalId: "4", direccion: "", capacidad: "" }, garajes[0], garajes)).toEqual({});
   });
 });
 
@@ -178,17 +178,44 @@ describe("nombre del garaje (A3, 2026-10-15)", () => {
   const garajes: UbicacionFlota[] = [{ id: 2, nombre: "Eloy Alfaro", activo: true }];
 
   it("se guarda tal cual, sin los espacios de los bordes", () => {
-    expect(cuerpoGaraje({ nombre: "  Garaje Eloy Alfaro Norte ", zonalId: "" }).nombre).toBe(
+    expect(cuerpoGaraje({ nombre: "  Garaje Eloy Alfaro Norte ", zonalId: "", direccion: "", capacidad: "" }).nombre).toBe(
       "Garaje Eloy Alfaro Norte",
     );
   });
 
   it("la unicidad no distingue mayúsculas ni tildes", () => {
     for (const nombre of ["eloy alfaro", "ELOY ALFARO", "Elóy Álfaro"]) {
-      expect(erroresGaraje({ nombre, zonalId: "" }, null, garajes).nombre).toBe(
+      expect(erroresGaraje({ nombre, zonalId: "", direccion: "", capacidad: "" }, null, garajes).nombre).toBe(
         "Ya existe un garaje con ese nombre.",
       );
     }
-    expect(erroresGaraje({ nombre: "Eloy Alfaro Sur", zonalId: "" }, null, garajes)).toEqual({});
+    expect(erroresGaraje({ nombre: "Eloy Alfaro Sur", zonalId: "", direccion: "", capacidad: "" }, null, garajes)).toEqual({});
+  });
+});
+
+describe("datos del prototipo de Flota (2026-11-24)", () => {
+  it("marca, modelo y año: el año va de 1980 al próximo y viaja como número", () => {
+    const base = { ...valoresVehiculo(null), placa: "PMA-9999" };
+    expect(erroresVehiculo({ ...base, anio: "1979" }, null, FLOTA).anio).toMatch(/^El año es un número de 1980/);
+    expect(erroresVehiculo({ ...base, anio: "21" }, null, FLOTA).anio).toBeDefined();
+    expect(erroresVehiculo({ ...base, marca: "Toyota", modelo: "Hilux", anio: "2021" }, null, FLOTA)).toEqual({});
+    expect(cuerpoVehiculo({ ...base, marca: " Toyota ", modelo: "", anio: "2021" })).toMatchObject({
+      marca: "Toyota",
+      modelo: null,
+      anio: 2021,
+    });
+  });
+
+  it("garaje: capacidad de 1 a 999 y dirección sin espacios de los bordes", () => {
+    const valores = { nombre: "Quitumbe", zonalId: "", direccion: "  Terminal Quitumbe ", capacidad: "6" };
+    expect(erroresGaraje(valores, null, [])).toEqual({});
+    expect(erroresGaraje({ ...valores, capacidad: "0" }, null, []).capacidad).toBe(
+      "La capacidad es un número entero de 1 a 999.",
+    );
+    expect(cuerpoGaraje(valores)).toMatchObject({ direccion: "Terminal Quitumbe", capacidad: 6 });
+    expect(cuerpoGaraje({ ...valores, direccion: "", capacidad: "" })).toMatchObject({
+      direccion: null,
+      capacidad: null,
+    });
   });
 });

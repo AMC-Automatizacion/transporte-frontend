@@ -4,7 +4,8 @@
  * Feature: Administración de flota
  * Archivo: TablaConductores.tsx
  * Responsabilidad: La pestaña «Conductores» de «Flota y garajes»: conductor, identificación,
- *                  teléfono, vehículo habitual, sector y contrato, patrón, estado y acciones.
+ *                  teléfono, licencia, vehículo habitual, sector y jornada, turno fijo, estado y
+ *                  acciones.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-20
  *
@@ -26,6 +27,14 @@
  *
  * AUSENCIAS (2026-10-16): «📅 Ausencias» en la fila (con `flota:ausencias`) y, en «Estado», el
  * distintivo «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima).
+ *
+ * PROTOTIPO DE FLOTA (2026-11-24, F1–F4): columna «Licencia» con el tipo y «vence mm/aaaa», o
+ * «Falta fecha de vencimiento» en naranja; «Patrón» pasa a «Turno fijo» (D1: el mismo patrón, «—»
+ * si no tiene); la acción de ausencias se llama «Disponibilidad y turnos».
+ *
+ * TURNO BASE (2026-11-25, solo presentación): la columna pasa a «Sector · turno» y, en lugar de la
+ * jornada laboral, dice «Turno base: Día» —el mismo término de Turnos de conductores, que la página
+ * lee de la matriz del mes— o «—». «⚠ Sin jornada» se conserva cuando falta la jornada.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -40,7 +49,13 @@ import type { AusenciaDeLaFlota } from "../../interfaces/Flota.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
 import { fechaCorta } from "../../utils/ausencias.util.ts";
 import { NOMBRE_ESTADO_DISPONIBILIDAD } from "../../utils/personal.util.ts";
-import { descripcionVisible, normalizarPlaca, tieneVehiculoUtil } from "../../utils/flota.util.ts";
+import {
+  descripcionVisible,
+  mesAnio,
+  MOTIVO_NO_ELIMINABLE,
+  normalizarPlaca,
+  tieneVehiculoUtil,
+} from "../../utils/flota.util.ts";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
@@ -63,14 +78,21 @@ type TablaConductoresProps = {
   mensajeVacio: string;
   onEditar: (conductor: Conductor) => void;
   onDarDeBaja: (conductor: Conductor) => void;
+  /** Borrado definitivo (2026-11-25); apagado si el conductor tiene historial. */
+  onEliminar?: (conductor: Conductor) => void;
   onReactivar: (conductor: Conductor) => void;
   /**
    * La ausencia a mostrar de cada conductor (en curso o próxima), por `conductorId` (2026-10-16).
    * Sale de UNA consulta de la flota; sin ella no hay distintivo.
    */
   ausencias?: Record<number, AusenciaDeLaFlota>;
-  /** Abre el cajón de ausencias. Sin él (sin `flota:ausencias`), la acción no se ofrece. */
-  onAusencias?: (conductor: Conductor) => void;
+  /**
+   * «Turnos» (2026-11-26, D2): abre Turnos de conductores filtrado por ese conductor. Sin él (sin
+   * `flota:administrar`), la acción no se ofrece.
+   */
+  onTurnos?: (conductor: Conductor) => void;
+  /** El turno base de cada conductor en el mes («Día»), por id; sin dato, «—». */
+  turnosBase?: ReadonlyMap<number, string>;
 };
 
 const TablaConductores: FC<TablaConductoresProps> = ({
@@ -81,20 +103,22 @@ const TablaConductores: FC<TablaConductoresProps> = ({
   mensajeVacio,
   onEditar,
   onDarDeBaja,
+  onEliminar,
   onReactivar,
   ausencias = {},
-  onAusencias,
+  onTurnos,
+  turnosBase,
 }) => {
   // La jornada laboral (2026-10-23): el conductor guarda el id y aquí se pinta el nombre.
   const { jornadas } = useJornadasLaborales();
   if (conductores.length === 0) {
-    return <p className="px-2 py-6 text-center text-sm text-app-muted">{mensajeVacio}</p>;
+    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
   }
 
   return (
     <div className="app-data-table-shell overflow-x-auto">
       <table
-        className="app-data-table table table-sm table-zebra w-full text-sm"
+        className="app-data-table table table-sm table-zebra w-full text-13"
         aria-label="Conductores"
       >
         <thead>
@@ -102,9 +126,10 @@ const TablaConductores: FC<TablaConductoresProps> = ({
             <th scope="col">Conductor</th>
             <th scope="col">Identificación</th>
             <th scope="col">Teléfono</th>
+            <th scope="col">Licencia</th>
             <th scope="col">Vehículo habitual</th>
-            <th scope="col">Sector · jornada</th>
-            <th scope="col">Patrón</th>
+            <th scope="col">Sector · turno</th>
+            <th scope="col">Turno fijo</th>
             <th scope="col">Estado</th>
             <th scope="col" className="w-[9.5rem] text-right">
               Acciones
@@ -135,9 +160,6 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                     >
                       {conductor.nombreCompleto}
                     </span>
-                    <span className="text-xs leading-tight text-app-muted">
-                      {conductor.licenciaTipo ? `Licencia ${conductor.licenciaTipo}` : "Sin licencia"}
-                    </span>
                   </div>
                 </td>
                 <td>
@@ -149,6 +171,18 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   ) : (
                     <span className="text-app-muted">—</span>
                   )}
+                </td>
+                <td>
+                  <div className="flex flex-col leading-tight">
+                    <span>{conductor.licenciaTipo ? `Tipo ${conductor.licenciaTipo}` : "Sin licencia"}</span>
+                    {conductor.licenciaVencimiento ? (
+                      <span className="text-xs text-app-muted">
+                        vence {mesAnio(conductor.licenciaVencimiento)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-aviso-texto">Falta fecha de vencimiento</span>
+                    )}
+                  </div>
                 </td>
                 <td>
                   <div className="flex flex-col items-start gap-0.5 leading-tight">
@@ -178,11 +212,10 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 <td>
                   <div className="flex flex-col items-start gap-0.5 leading-tight">
                     <span>{conductor.sector ? NOMBRE_SECTOR[conductor.sector] : "Sin sector"}</span>
-                    {nombreDeJornada(conductor.jornadaLaboralId, jornadas) ? (
-                      <span className="text-xs leading-tight text-app-muted">
-                        {nombreDeJornada(conductor.jornadaLaboralId, jornadas)}
-                      </span>
-                    ) : (
+                    <span className="text-xs leading-tight text-app-muted">
+                      {turnosBase?.get(conductor.id) ? `Turno base: ${turnosBase.get(conductor.id)}` : "—"}
+                    </span>
+                    {!nombreDeJornada(conductor.jornadaLaboralId, jornadas) && (
                       <Insignia
                         variante="aviso"
                         title={AYUDA_SIN_JORNADA}
@@ -194,7 +227,11 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   </div>
                 </td>
                 <td>
-                  <FichasPatron patron={conductor.patronRotacion} />
+                  {conductor.patronRotacion?.trim() ? (
+                    <FichasPatron patron={conductor.patronRotacion} />
+                  ) : (
+                    <span className="text-app-muted">—</span>
+                  )}
                 </td>
                 <td>
                   <EstadoRegistroFlota enUso={conductor.activo} textoEnUso="Activo" registro={conductor} />
@@ -212,21 +249,21 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                 </td>
                 <td className="whitespace-nowrap text-right">
                   <AccionesFila
-                    modo="icono"
+                    tonos="flota"
                     nombre={conductor.nombreCompleto}
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(conductor) }}
                     propia={
-                      onAusencias
+                      onTurnos
                         ? {
-                            texto: "Ausencias",
+                            texto: "Turnos",
                             icono: "ausencias",
-                            etiqueta: "Ausencias de",
+                            etiqueta: "Turnos de",
                             variante: "secundario",
-                            onClick: () => onAusencias(conductor),
+                            onClick: () => onTurnos(conductor),
                             motivo: conductor.activo
                               ? null
-                              : "Un conductor de baja no registra ausencias: reactívelo primero.",
+                              : "Un conductor de baja no tiene turnos: reactívelo primero.",
                           }
                         : undefined
                     }
@@ -234,6 +271,14 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                       conductor.activo
                         ? { tipo: "baja", onClick: () => onDarDeBaja(conductor) }
                         : { tipo: "reactivar", onClick: () => onReactivar(conductor) }
+                    }
+                    eliminar={
+                      onEliminar
+                        ? {
+                            onClick: () => onEliminar(conductor),
+                            motivo: conductor.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+                          }
+                        : null
                     }
                   />
                 </td>

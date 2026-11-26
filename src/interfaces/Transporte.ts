@@ -69,6 +69,8 @@ export interface Conductor extends DatosDeBaja {
   nombreCompleto: string;
   telefono: string | null;
   licenciaTipo: string | null;
+  /** Vencimiento de la licencia, AAAA-MM-DD (2026-11-24). Opcional en contratos viejos. */
+  licenciaVencimiento?: string | null;
   /**
    * `descripcion` y `activo` llegan desde el 2026-10-14 (Flota y garajes): la tabla pone la
    * descripción bajo la placa, y un habitual dado de baja cuenta como «Sin vehículo».
@@ -125,8 +127,16 @@ export interface UbicacionFlota extends DatosDeBaja {
   zonal?: { id: number; nombre: string } | null;
   /** `activo && garajeAutorizado` (2026-10-14): lo único que la pantalla llama «Vigente». */
   vigente?: boolean;
-  /** Última vez que cada vehículo quedó aquí, de la más reciente a la más antigua. */
+  /**
+   * «Uso reciente» (2026-11-24): el destino más reciente de cada vehículo entre hoy − 45 días y
+   * mañana, del más reciente al más antiguo.
+   */
   usos?: UsoDeGaraje[];
+  /** Dirección y capacidad (2026-11-24). */
+  direccion?: string | null;
+  capacidad?: number | null;
+  /** Vehículos con destino aquí HOY: «X de N hoy». */
+  ocupadosHoy?: number;
 }
 
 /** Lo que el servidor señala como faltante en la ficha de un conductor (2026-10-14). */
@@ -163,6 +173,12 @@ export interface DatosDeBaja {
   estado?: "ACTIVO" | "DE_BAJA";
   bajaEn?: string | null;
   bajaPorNombre?: string | null;
+  /**
+   * Solo en el listado (2026-11-25): si se puede ELIMINAR (sin historial) y, si no, por qué. Es la
+   * regla del 409 `FLOTA_CON_HISTORIAL` del servidor. Sin el campo, no se apaga: decide el servidor.
+   */
+  eliminable?: boolean;
+  motivoNoEliminable?: string | null;
 }
 
 export interface Vehiculo extends DatosDeBaja {
@@ -183,9 +199,20 @@ export interface Vehiculo extends DatosDeBaja {
    * `DAF_DIAS_AVISO_VENCIMIENTO`. El navegador ya no cuenta días contra un 30 fijo (regla 2).
    */
   alertasVencimiento?: AlertaVencimiento[];
-  /** El más crítico de los dos documentos (2026-10-14). Lo pinta la columna «Documentos». */
+  /** El más crítico de los dos documentos (2026-10-14). */
   documentos?: EstadoDocumentos;
+  /** Marca, modelo y año (2026-11-24). */
+  marca?: string | null;
+  modelo?: string | null;
+  anio?: number | null;
+  /** Por qué el kilometraje pide «Revisar» (2026-11-24), o `null`. Lo decide el servidor. */
+  revisionKm?: RevisionKm | null;
 }
+
+/** El motivo de «Revisar» en el kilometraje (2026-11-24). */
+export type RevisionKm =
+  | { motivo: "UMBRAL_MANTENIMIENTO"; umbral: number }
+  | { motivo: "SALTO_INUSUAL"; salto: number };
 
 /** Un documento del vehículo vencido o por vencer. `vence` es AAAA-MM-DD (regla 12). */
 export interface AlertaVencimiento {

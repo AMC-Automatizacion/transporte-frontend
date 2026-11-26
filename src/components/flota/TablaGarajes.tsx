@@ -3,49 +3,64 @@
  * Módulo: Transporte (DAF)
  * Feature: Flota y garajes
  * Archivo: TablaGarajes.tsx
- * Responsabilidad: La pestaña «Garajes autorizados»: garaje, zonal, vehículos que lo usan,
- *                  estado y acciones.
+ * Responsabilidad: La pestaña «Garajes autorizados»: garaje, dirección, zonal, capacidad, uso
+ *                  reciente, estado y acciones.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-14
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * REEMPLAZA A `PanelUbicaciones` (2026-10-14). Lo que se retiró, y por qué:
- *   · el combo de zonal editable dentro de la fila: cambiaba el dato al elegir, sin «Guardar» ni
- *     confirmación. La zonal se edita en el cajón;
- *   · el alta en línea: el alta va por el cajón, con su aviso de repetido;
- *   · la doble acción «Quitar autorización» / «Dar de baja»: hacían cosas distintas (sin
- *     autorización el garaje dejaba de sugerirse pero seguía admitiendo destinos), y el negocio la
- *     unificó (D2). Queda una sola, «Dar de baja», que apaga las dos.
+ * REEMPLAZA A `PanelUbicaciones` (2026-10-14): sin combo de zonal en la fila ni alta en línea, y
+ * una sola baja (D2: «vigente» = activo y autorizado).
  *
- * «Vigente» = activo y autorizado. Un garaje sin zonal no se sugiere al planificar el día, y se
- * dice en la celda. «Vehículos que lo usan» es la última vez que cada uno quedó ahí. Las acciones
- * van con icono y tooltip bajo «Acciones» (`AccionesFila modo="icono"`, 2026-10-20); «De baja» dice en su
- * tooltip cuándo y quién (`EstadoRegistroFlota`).
+ * PROTOTIPO DE FLOTA (2026-11-24, G1–G5):
+ *   · «Dirección» y «Capacidad» («X de N hoy»: X = vehículos con destino aquí HOY, del servidor).
+ *   · «Uso reciente»: chips «PMA-7895 · hoy» (azul), «· programado mañana» (verde) y «· hace N d»
+ *     (gris), del más reciente, como mucho tres y «+N». La ventana (45 días) la aplica el servidor.
+ *   · Sin zonal: «⚠ Sin zonal · no se sugerirá» y el botón «Asignar zonal», que abre el cajón con
+ *     la zonal enfocada. La regla no cambia: solo los garajes con zonal se sugieren.
+ *   · Un nombre que parece de prueba (D6) dice «Parece un registro de prueba» en naranja.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import type { FC } from "react";
 
 import AccionesFila from "../common/AccionesFila.tsx";
+import Boton from "../common/Boton.tsx";
 import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
 import Insignia from "../common/Insignia.tsx";
 import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
-import { esGarajeVigente, normalizarPlaca, ultimaVez } from "../../utils/flota.util.ts";
+import {
+  esGarajeVigente,
+  normalizarPlaca,
+  MOTIVO_NO_ELIMINABLE,
+  pareceDePrueba,
+  textoUsoGaraje,
+  USOS_VISIBLES,
+} from "../../utils/flota.util.ts";
 
-/** Cuántos vehículos se nombran en la celda; el resto se resume. */
-const USOS_VISIBLES = 3;
+const AYUDA_SIN_ZONAL = "Al planificar el día solo se sugieren los garajes con zonal.";
 
 type TablaGarajesProps = {
   garajes: UbicacionFlota[];
-  /** Hoy en Quito, para «hoy» / «ayer». */
+  /** Hoy en Quito, para «hoy», «programado mañana» y «hace N d». */
   hoy: string;
   procesando: boolean;
   resaltado: number | null;
   mensajeVacio: string;
   onEditar: (garaje: UbicacionFlota) => void;
+  /** «Asignar zonal»: el mismo cajón, con el selector de zonal enfocado. */
+  onAsignarZonal: (garaje: UbicacionFlota) => void;
   onDarDeBaja: (garaje: UbicacionFlota) => void;
+  /** Borrado definitivo (2026-11-25); apagado si el garaje tiene usos registrados. */
+  onEliminar?: (garaje: UbicacionFlota) => void;
   onReactivar: (garaje: UbicacionFlota) => void;
 };
+
+const Vacio: FC = () => <span className="text-app-muted">—</span>;
+
+/** La familia del chip de uso: hoy azul, programado verde, pasado gris (con palabra, regla 6). */
+const varianteUso = (fecha: string, hoy: string) =>
+  fecha === hoy ? "info" : fecha > hoy ? "exito" : "neutro";
 
 const TablaGarajes: FC<TablaGarajesProps> = ({
   garajes,
@@ -54,26 +69,30 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
   resaltado,
   mensajeVacio,
   onEditar,
+  onAsignarZonal,
   onDarDeBaja,
+  onEliminar,
   onReactivar,
 }) => {
   if (garajes.length === 0) {
-    return <p className="px-2 py-6 text-center text-sm text-app-muted">{mensajeVacio}</p>;
+    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
   }
 
   return (
     <div className="app-data-table-shell overflow-x-auto">
       <table
-        className="app-data-table table table-sm table-zebra w-full text-sm"
+        className="app-data-table table table-sm table-zebra w-full text-13"
         aria-label="Garajes autorizados"
       >
         <thead>
           <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
             <th scope="col">Garaje</th>
+            <th scope="col">Dirección</th>
             <th scope="col">Zonal</th>
-            <th scope="col">Vehículos que lo usan</th>
+            <th scope="col">Capacidad</th>
+            <th scope="col">Uso reciente</th>
             <th scope="col">Estado</th>
-            <th scope="col" className="w-[9.5rem] text-right">
+            <th scope="col" className="w-[7rem] text-right">
               Acciones
             </th>
           </tr>
@@ -90,35 +109,67 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
                 className={`transition-colors hover:bg-primary/5 ${resaltada ? "bg-success/10" : ""}`}
               >
                 <td>
-                  <span className={`font-semibold ${vigente ? "text-app-strong" : "text-app-muted"}`}>
-                    {garaje.nombre}
-                  </span>
+                  <div className="flex flex-col leading-tight">
+                    <span className={`font-semibold ${vigente ? "text-app-strong" : "text-app-muted"}`}>
+                      {garaje.nombre}
+                    </span>
+                    {pareceDePrueba(garaje.nombre) && (
+                      <span className="text-xs text-aviso-texto">Parece un registro de prueba</span>
+                    )}
+                  </div>
                 </td>
+                <td>{garaje.direccion?.trim().replace(/,\s*Quito$/i, "") || <Vacio />}</td>
                 <td>
                   {garaje.zonal ? (
                     garaje.zonal.nombre
                   ) : (
-                    <Insignia
-                      variante="aviso"
-                      title="Al planificar el día solo se sugieren los garajes con zonal."
-                    >
-                      ⚠ Sin zonal: no se sugerirá
-                    </Insignia>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Insignia variante="aviso" title={AYUDA_SIN_ZONAL}>
+                        ⚠ Sin zonal · no se sugerirá
+                        <span className="sr-only">: {AYUDA_SIN_ZONAL}</span>
+                      </Insignia>
+                      {vigente && (
+                        <Boton
+                          variante="enlace"
+                          tamano="sm"
+                          onClick={() => onAsignarZonal(garaje)}
+                          aria-label={`Asignar zonal a ${garaje.nombre}`}
+                        >
+                          Asignar zonal
+                        </Boton>
+                      )}
+                    </div>
                   )}
+                </td>
+                <td className="whitespace-nowrap">
+                  {garaje.capacidad ? `${garaje.ocupadosHoy ?? 0} de ${garaje.capacidad} hoy` : <Vacio />}
                 </td>
                 <td>
                   {usos.length === 0 ? (
-                    <span className="text-app-muted">—</span>
+                    <span className="text-app-muted">Sin uso reciente</span>
                   ) : (
-                    <span>
-                      {usos
-                        .slice(0, USOS_VISIBLES)
-                        .map((uso) => `${normalizarPlaca(uso.placa)} (${ultimaVez(uso.ultimaFecha, hoy)})`)
-                        .join(", ")}
+                    <ul className="flex flex-wrap gap-1" aria-label={`Uso reciente de ${garaje.nombre}`}>
+                      {usos.slice(0, USOS_VISIBLES).map((uso) => (
+                        <li key={uso.vehiculoId}>
+                          <Insignia variante={varianteUso(uso.ultimaFecha, hoy)}>
+                            {`${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`}
+                          </Insignia>
+                        </li>
+                      ))}
                       {usos.length > USOS_VISIBLES && (
-                        <span className="text-app-muted"> y {usos.length - USOS_VISIBLES} más</span>
+                        <li>
+                          <Insignia
+                            variante="neutro"
+                            title={usos
+                              .slice(USOS_VISIBLES)
+                              .map((uso) => `${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`)
+                              .join(", ")}
+                          >
+                            +{usos.length - USOS_VISIBLES}
+                          </Insignia>
+                        </li>
                       )}
-                    </span>
+                    </ul>
                   )}
                 </td>
                 <td>
@@ -126,7 +177,7 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
                 </td>
                 <td className="whitespace-nowrap text-right">
                   <AccionesFila
-                    modo="icono"
+                    tonos="flota"
                     nombre={garaje.nombre}
                     procesando={procesando}
                     editar={{ onClick: () => onEditar(garaje) }}
@@ -134,6 +185,14 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
                       vigente
                         ? { tipo: "baja", onClick: () => onDarDeBaja(garaje) }
                         : { tipo: "reactivar", onClick: () => onReactivar(garaje) }
+                    }
+                    eliminar={
+                      onEliminar
+                        ? {
+                            onClick: () => onEliminar(garaje),
+                            motivo: garaje.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+                          }
+                        : null
                     }
                   />
                 </td>

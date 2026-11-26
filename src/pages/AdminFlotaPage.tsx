@@ -36,7 +36,9 @@
  *   · «Documentos por vencer» dice cuántos no tienen fechas y abre «Con alertas de documentos»
  *     (vencidos, por vencer y sin fechas), ficha junto al buscador.
  *   · PAGINADO en el navegador, igual en las tres pestañas: 10 filas por omisión (10/25/50),
- *     `?page=&size=` en la URL y cada pestaña recuerda su página. Buscar, cambiar el segmentado o
+ *     `?page=&size=` en la URL. Desde el 2026-11-25 cambiar de pestaña vuelve a la página 1 (D4;
+ *     antes cada pestaña recordaba la suya) y «Filas por página» se ve aunque todo quepa en una
+ *     (D3, `selectorSiempre`). Buscar, cambiar el segmentado o
  *     la ficha vuelve a la primera; guardar lleva a la página de la fila; una baja que vacía la
  *     página retrocede. El contador de la barra cuenta lo filtrado, no la página.
  *   · Sin `?fecha=`: el menú ya no la pone en este enlace y, si llega, se quita.
@@ -62,6 +64,24 @@
  * incompletos»; el contador «X de Y» se retiró (el total está en el paginador). La ayuda de cada
  * pestaña pasó a la nota del pie.
  *
+ * PROTOTIPO DE FLOTA (2026-11-24, `transporte-backend/docs/PLAN-flota-garajes-prototipo.md`):
+ *   · Seis tarjetas con chevron a la derecha (2026-11-25, opción A; la acción, «Ver conductores»,
+ *     va en el title). Una sola marcada a la vez: las de navegación (Conductores / Vehículos activos)
+ *     con su pestaña en «Activos» y sin filtro de tarjeta, y entonces un segundo clic no hace nada;
+ *     las de filtro con su filtro puesto en la pestaña actual, y un segundo clic lo quita. Bajo la
+ *     fila, el chip «Filtro: <tarjeta> ✕». Antes, con «Ver →» (la marcada lleva el anillo azul):
+ *     Conductores activos (con «cubren X de Y vehículos» y la barra de cobertura), Vehículos
+ *     activos, En taller hoy, Documentos por vencer (matrícula, SOAT o licencia; D4: abre Vehículos
+ *     o, si solo hay licencias, Conductores), Sin fechas de documentos y Sin conductor habitual.
+ *   · Chips naranjas con su número junto a Activos / De baja / Todos (`ChipFiltroFlota`): Datos
+ *     incompletos (D2: faltantes o licencia sin vencimiento), Sin conductor, Sin fechas y Sin zonal.
+ *     Los filtros que solo pone una tarjeta salen como chip con «✕» mientras están puestos. Se
+ *     retiraron la ficha y el enlace «Ver datos incompletos».
+ *   · Pestañas con su número (activos o vigentes), 25 filas por omisión y, en Vehículos, un solo
+ *     banner con los que no tienen fechas o conductor y «Disponibilidad del» en una línea.
+ *   · Un kilometraje que sube más que `kmSaltoConfirmar` se confirma antes de guardar (D3).
+ *   · «Asignar zonal» abre el cajón del garaje con la zonal enfocada.
+ *
  * Contrato: `transporte-backend/docs/CONTRATO-flota-y-garajes.md`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
@@ -73,18 +93,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
 import Boton from "../components/common/Boton.tsx";
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import Insignia from "../components/common/Insignia.tsx";
 import MensajeModal from "../components/common/MensajeModal.tsx";
 import Paginacion from "../components/common/Paginacion.tsx";
 import PanelTabla from "../components/common/PanelTabla.tsx";
 import Pestanas from "../components/common/Pestanas.tsx";
 import TarjetaIndicador from "../components/common/TarjetaIndicador.tsx";
-import PanelAusenciasConductor from "../components/flota/AusenciasConductor.tsx";
 import CalendarioTaller from "../components/flota/CalendarioTaller.tsx";
 import DrawerConductor from "../components/flota/DrawerConductor.tsx";
 import DrawerMantenimiento from "../components/flota/DrawerMantenimiento.tsx";
@@ -92,7 +110,12 @@ import DrawerGaraje from "../components/flota/DrawerGaraje.tsx";
 import DrawerVehiculo from "../components/flota/DrawerVehiculo.tsx";
 import TablaConductores from "../components/flota/TablaConductores.tsx";
 import TablaGarajes from "../components/flota/TablaGarajes.tsx";
+import ModalEliminarFlota from "../components/flota/ModalEliminarFlota.tsx";
 import TablaVehiculos from "../components/flota/TablaVehiculos.tsx";
+import ChipFiltroFlota from "../components/flota/ChipFiltroFlota.tsx";
+import { CONFIG_CONDUCTORES } from "../components/flota/configTurnosConductores.ts";
+import { TurnosConductoresService } from "../services/turnosConductores.service.ts";
+import { turnoBase } from "../utils/turnosConductores.util.ts";
 import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
 import type {
   DisponibilidadDeVehiculo,
@@ -107,16 +130,23 @@ import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FlotaService } from "../services/flota.service.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import {
+  conductorIncompleto,
+  conductoresHabitualesDe,
+  esGarajeVigente,
   filtrarConductores,
   filtrarGarajes,
   filtrarVehiculos,
+  formatoKilometraje,
   hoyEnGuayaquil,
   normalizarPlaca,
+  saltoDeKmSinConfirmar,
+  sinFechasDeDocumentos,
   type FiltroEstado,
   type FiltroIndicador,
 } from "../utils/flota.util.ts";
 import {
   KM_MAXIMO_POR_DEFECTO,
+  KM_SALTO_POR_DEFECTO,
   cambiosDeConductor,
   cuerpoAltaConductor,
   cuerpoGaraje,
@@ -149,15 +179,15 @@ const PESTANAS: {
     id: "vehiculos",
     titulo: "Vehículos",
     ayuda: "Un vehículo sin conductor habitual no se propone automáticamente al planificar el día.",
-    marcador: "Buscar placa o descripción…",
+    marcador: "Buscar placa, marca o modelo…",
     nuevo: "+ Nuevo vehículo",
   },
   {
     id: "garajes",
     titulo: "Garajes autorizados",
     ayuda:
-      "Destinos posibles de la flota al terminar la jornada. Con zonal, se sugieren automáticamente.",
-    marcador: "Buscar garaje…",
+      "Destinos posibles de la flota al terminar la jornada. Los garajes con zonal se sugieren automáticamente. «Uso reciente» muestra los últimos 45 días, del más reciente al más antiguo.",
+    marcador: "Buscar garaje o dirección…",
     nuevo: "+ Nuevo garaje",
   },
 ];
@@ -167,15 +197,25 @@ const esPestana = (valor: string | null): valor is Pestana =>
 
 /** Qué filtro de indicador vale en cada pestaña. Uno ajeno en la URL se ignora. */
 const INDICADORES_DE: Record<Pestana, FiltroIndicador[]> = {
-  vehiculos: ["alertas-documentos", "sin-conductor", "en-taller"],
+  vehiculos: ["sin-conductor", "sin-fechas", "por-vencer", "en-taller"],
+  conductores: ["incompletos", "licencia-por-vencer"],
+  garajes: ["sin-zonal"],
+};
+
+/** Los chips de cada pestaña que se ven siempre, con su número (2026-11-24). */
+const CHIPS_DE: Record<Pestana, FiltroIndicador[]> = {
+  vehiculos: ["sin-conductor", "sin-fechas"],
   conductores: ["incompletos"],
-  garajes: [],
+  garajes: ["sin-zonal"],
 };
 
 const NOMBRE_INDICADOR: Record<FiltroIndicador, string> = {
-  "alertas-documentos": "Con alertas de documentos",
-  "sin-conductor": "Sin conductor habitual",
+  "por-vencer": "Documentos por vencer",
+  "sin-fechas": "Sin fechas",
+  "sin-conductor": "Sin conductor",
   incompletos: "Datos incompletos",
+  "licencia-por-vencer": "Licencia por vencer",
+  "sin-zonal": "Sin zonal",
   "en-taller": "Solo en taller ese día",
 };
 
@@ -196,7 +236,7 @@ const opcionesEstado = (pestana: Pestana): { valor: FiltroEstado; nombre: string
 type Edicion =
   | { tipo: "vehiculo"; registro: Vehiculo | null }
   | { tipo: "conductor"; registro: Conductor | null }
-  | { tipo: "garaje"; registro: UbicacionFlota | null };
+  | { tipo: "garaje"; registro: UbicacionFlota | null; enfocarZonal?: boolean };
 
 type PorDarDeBaja =
   | { tipo: "vehiculo"; registro: Vehiculo; impacto: ImpactoBaja | null }
@@ -224,6 +264,10 @@ const PESTANA_DE: Record<PorDarDeBaja["tipo"], Pestana> = {
 
 /** Filas por página que se ofrecen; la primera es la de omisión. */
 const TAMANOS = [10, 25, 50] as const;
+/**
+ * 10 por omisión (2026-11-25, plan `PLAN-flota-paginacion.md`, D2). Del 2026-11-24 a esta fecha fueron
+ * 25: con los 19 vehículos todo cabía en una página y el paginador no se veía.
+ */
 const TAMANO_POR_DEFECTO = TAMANOS[0];
 
 /** `?size=` válido, o el de omisión. */
@@ -294,18 +338,28 @@ const AdminFlotaPage = () => {
   const [apertura, setApertura] = useState(0);
   const [errorCajon, setErrorCajon] = useState<string | null>(null);
   const [baja, setBaja] = useState<PorDarDeBaja | null>(null);
+  /** El registro que se va a ELIMINAR (2026-11-25); `null` = modal cerrado. */
+  const [eliminacion, setEliminacion] = useState<
+    { tipo: "vehiculo" | "conductor" | "garaje"; id: number; nombre: string } | null
+  >(null);
   const [aviso, setAviso] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<Resaltado>(null);
+  /** Un kilometraje que sube más que `kmSaltoConfirmar`, a la espera de la confirmación (D3). */
+  const [saltoKm, setSaltoKm] = useState<{ original: Vehiculo; valores: ValoresVehiculo } | null>(
+    null,
+  );
+  const saltoConfirmar = resumen?.kmSaltoConfirmar ?? KM_SALTO_POR_DEFECTO;
 
   /**
-   * Ausencias de los conductores (2026-10-16, permiso `flota:ausencias`): el cajón abierto y el
-   * distintivo de la tabla. El cajón de ausencias y el de edición nunca están abiertos a la vez.
+   * Ausencias de los conductores (2026-10-16, permiso `flota:ausencias`): el distintivo de la tabla.
+   * Desde el 2026-11-26 (D2) «Turnos» lleva a Turnos de conductores filtrado por ese conductor, y las
+   * ausencias se registran allí con un clic en su nombre (el mismo cajón).
    */
   const puedeAusencias = usePermiso("flota:ausencias");
-  const [enAusencias, setEnAusencias] = useState<Conductor | null>(null);
+  const verTurnos = usePermiso("flota:administrar");
+  const navegar = useNavigate();
   const hoyFlota = hoyEnGuayaquil();
-  const { porConductor: ausenciasPorConductor, refrescar: refrescarAusencias } =
-    useAusenciasDeLaFlota(puedeAusencias, hoyFlota);
+  const { porConductor: ausenciasPorConductor } = useAusenciasDeLaFlota(puedeAusencias, hoyFlota);
 
   /**
    * Mantenimiento en la pestaña Vehículos (2026-10-20): «Estado el día» (hoy por omisión), la semana
@@ -322,12 +376,38 @@ const AdminFlotaPage = () => {
   });
   const [enMantenimiento, setEnMantenimiento] = useState<Vehiculo | null>(null);
 
+  /*
+    TURNO BASE (2026-11-25, solo presentación): la matriz del mes de Turnos de conductores, en
+    lectura, para decir «Turno base: Día» en la tabla. Si falla, la columna dice «—».
+  */
+  const [turnosBase, setTurnosBase] = useState<ReadonlyMap<number, string>>(new Map());
+  useEffect(() => {
+    let vigente = true;
+    const conTurno = CONFIG_CONDUCTORES.modoConductores?.conTurno ?? [];
+    const nombres = new Map(CONFIG_CONDUCTORES.estados.map((e) => [e.valor, e.nombre]));
+    TurnosConductoresService.obtenerMatriz(hoyFlota.slice(0, 7))
+      .then((matrizMes) => {
+        if (!vigente) return;
+        const mapa = new Map<number, string>();
+        for (const persona of matrizMes.personas) {
+          const base = turnoBase(persona.celdas, conTurno);
+          if (base) mapa.set(persona.funcionarioId, nombres.get(base) ?? base);
+        }
+        setTurnosBase(mapa);
+      })
+      .catch(() => {
+        // Sin la matriz, la columna dice «—»: la flota se administra igual.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [hoyFlota]);
+
   /** `?conductor=<id>` se lee UNA vez: abre su ficha y la URL se limpia. */
   const conductorDeUrl = useRef(params.get("conductor"));
 
   const abrir = useCallback((nueva: Edicion) => {
     setErrorCajon(null);
-    setEnAusencias(null);
     setEnMantenimiento(null);
     setApertura((antes) => antes + 1);
     setEdicion(nueva);
@@ -338,6 +418,14 @@ const AdminFlotaPage = () => {
    * de alta y choca con la unicidad), y el resumen aparte: si los indicadores fallan, la flota se
    * administra igual.
    */
+  /*
+    `setParams` cambia de identidad con cada cambio de la URL (react-router 7). Si `cargar` dependiera
+    de él, cada paso de página volvería a pedir las tres listas y el resumen (2026-11-25). Se lee de
+    una referencia.
+  */
+  const setParamsRef = useRef(setParams);
+  setParamsRef.current = setParams;
+
   const cargar = useCallback(async () => {
     try {
       const [flota, personas, ubicaciones] = await Promise.all([
@@ -354,7 +442,7 @@ const AdminFlotaPage = () => {
         const pedido = personas.find((persona) => String(persona.id) === conductorDeUrl.current);
         conductorDeUrl.current = null;
         if (pedido) abrir({ tipo: "conductor", registro: pedido });
-        setParams(
+        setParamsRef.current(
           (actuales) => {
             const siguiente = new URLSearchParams(actuales);
             siguiente.delete("conductor");
@@ -378,7 +466,7 @@ const AdminFlotaPage = () => {
     } catch {
       setResumen(null);
     }
-  }, [abrir, setParams]);
+  }, [abrir]);
 
   useEffect(() => {
     void cargar();
@@ -582,12 +670,18 @@ const AdminFlotaPage = () => {
         busqueda: busquedas.conductores,
         estado: estados.conductores,
         indicador: pestana === "conductores" ? indicador : null,
+        diasAviso: resumen?.diasAviso,
       }),
-    [conductores, busquedas.conductores, estados.conductores, pestana, indicador],
+    [conductores, busquedas.conductores, estados.conductores, pestana, indicador, resumen?.diasAviso],
   );
   const garajesVisibles = useMemo(
-    () => filtrarGarajes(garajes, { busqueda: busquedas.garajes, estado: estados.garajes }),
-    [garajes, busquedas.garajes, estados.garajes],
+    () =>
+      filtrarGarajes(garajes, {
+        busqueda: busquedas.garajes,
+        estado: estados.garajes,
+        indicador: pestana === "garajes" ? indicador : null,
+      }),
+    [garajes, busquedas.garajes, estados.garajes, pestana, indicador],
   );
 
   /** Los ids visibles de cada pestaña, en orden: para saber en qué página quedó una fila. */
@@ -682,9 +776,21 @@ const AdminFlotaPage = () => {
     }
   };
 
-  const guardarVehiculo = (original: Vehiculo | null, valores: ValoresVehiculo) =>
+  const guardarVehiculo = (
+    original: Vehiculo | null,
+    valores: ValoresVehiculo,
+    confirmarSaltoKm = false,
+  ) => {
+    const cuerpo = cuerpoVehiculo(valores);
+    if (
+      original !== null &&
+      !confirmarSaltoKm &&
+      saltoDeKmSinConfirmar(original.kilometraje, cuerpo.kilometraje, saltoConfirmar)
+    ) {
+      setSaltoKm({ original, valores });
+      return;
+    }
     void guardar(async () => {
-      const cuerpo = cuerpoVehiculo(valores);
       if (original === null) {
         const creado = await FlotaService.crearVehiculo(cuerpo);
         return {
@@ -694,9 +800,13 @@ const AdminFlotaPage = () => {
           texto: `El vehículo ${normalizarPlaca(creado.placa)} quedó registrado. Asígnelo como habitual a un conductor para que la DAF pueda usarlo.`,
         };
       }
-      const guardado = await FlotaService.actualizarVehiculo(original.id, cuerpo);
+      const guardado = await FlotaService.actualizarVehiculo(
+        original.id,
+        confirmarSaltoKm ? { ...cuerpo, confirmarSaltoKm: true } : cuerpo,
+      );
       return { id: guardado.id, tipo: "vehiculos", alta: false, texto: `El vehículo ${normalizarPlaca(guardado.placa)} quedó guardado.` };
     });
+  };
 
   const guardarConductor = (original: Conductor | null, valores: ValoresConductor) =>
     void guardar(async () => {
@@ -826,6 +936,21 @@ const AdminFlotaPage = () => {
     return quienes.length > 0 ? `${base} Quedarán sin vehículo habitual: ${quienes.join(", ")}.` : base;
   };
 
+  /**
+   * ELIMINAR (2026-11-25, plan `PLAN-flota-acciones-eliminar.md`): el modal pide escribir el nombre o
+   * la placa. Si el servidor lo rechaza (409 `FLOTA_CON_HISTORIAL`), lanza y el texto queda en el
+   * modal. Hecho: aviso, se releen las listas y el resumen (pestañas, chips y tarjetas) y la página
+   * se corrige sola si quedó vacía (`paginar`).
+   */
+  const confirmarEliminacion = async () => {
+    if (!eliminacion) return;
+    await FlotaService.eliminar(eliminacion.tipo, eliminacion.id);
+    toast.exito(`${eliminacion.nombre} eliminado`);
+    setEliminacion(null);
+    await cargar();
+    refrescarTaller();
+  };
+
   const nombreDe = (objetivo: PorDarDeBaja): string =>
     objetivo.tipo === "vehiculo"
       ? normalizarPlaca(objetivo.registro.placa)
@@ -840,13 +965,63 @@ const AdminFlotaPage = () => {
     pestana === destino && indicador === filtro;
 
   const deBaja = resumen?.vehiculos.deBaja ?? 0;
-  /**
-   * Documentos (A5): ámbar si hay vencidos o por vencer; borde ámbar suave si solo faltan fechas
-   * (las dos o una: `sinFechas` = SIN_FECHAS + INCOMPLETO, F1). La tarjeta abre «Con alertas de
-   * documentos», que los reúne a todos.
-   */
-  const porVencer = resumen?.vehiculos.documentosPorVencer ?? 0;
-  const sinFechas = resumen?.vehiculos.sinFechas ?? 0;
+  /** «Documentos por vencer» y «Sin fechas» separados (2026-11-24): vehículos y licencias. */
+  const porVencerVehiculos = resumen?.vehiculos.documentosPorVencer ?? 0;
+  const porVencerLicencias = resumen?.conductores.licenciasPorVencer ?? 0;
+  const sinFechasVehiculos = resumen?.vehiculos.sinFechas ?? 0;
+  const sinFechasLicencias = resumen?.conductores.licenciasSinFecha ?? 0;
+  const cubiertos = resumen?.vehiculos.cubiertos ?? 0;
+  const activosVehiculos = resumen?.vehiculos.activos ?? 0;
+  /** D4: «Por vencer» abre Vehículos; si solo vencen licencias, Conductores. */
+  /** La tarjeta cuyo filtro está puesto, por su título (el chip «Filtro: …» bajo la fila). */
+  const tarjetaActiva = kpiActiva("vehiculos", "en-taller")
+    ? "En taller hoy"
+    : kpiActiva("vehiculos", "por-vencer") || kpiActiva("conductores", "licencia-por-vencer")
+      ? "Documentos por vencer"
+      : kpiActiva("vehiculos", "sin-fechas")
+        ? "Sin fechas de documentos"
+        : kpiActiva("vehiculos", "sin-conductor")
+          ? "Sin conductor habitual"
+          : null;
+  /** Las de navegación: su pestaña abierta en «Activos» y sin filtro de tarjeta. */
+  const navegacionActiva = (destino: Pestana) =>
+    pestana === destino && estados[destino] === "activos" && indicador === null;
+  const conductoresMarcada = navegacionActiva("conductores");
+  const vehiculosMarcada = navegacionActiva("vehiculos");
+  /** Pulsar la tarjeta activa quita su filtro; si no, va a lo suyo. */
+  const alternarTarjeta = (activa: boolean, ir: () => void) => (activa ? quitarIndicador() : ir());
+
+  const irAPorVencer = () =>
+    porVencerVehiculos === 0 && porVencerLicencias > 0
+      ? irAIndicador("conductores", "licencia-por-vencer")
+      : irAIndicador("vehiculos", "por-vencer");
+
+  /** Los números de los chips, sobre lo que ya llegó (activos y vigentes). */
+  const vehiculosActivos = vehiculos.filter((uno) => uno.activo);
+  const cuentaChip: Record<FiltroIndicador, number> = {
+    "sin-conductor": vehiculosActivos.filter(
+      (uno) => conductoresHabitualesDe(uno.id, conductores).length === 0,
+    ).length,
+    "sin-fechas": vehiculosActivos.filter(sinFechasDeDocumentos).length,
+    incompletos: conductores.filter((uno) => uno.activo && conductorIncompleto(uno)).length,
+    "sin-zonal": garajes.filter((uno) => esGarajeVigente(uno) && uno.zonalId == null).length,
+    "por-vencer": porVencerVehiculos,
+    "licencia-por-vencer": porVencerLicencias,
+    "en-taller": resumen?.vehiculos.enTallerHoy ?? 0,
+  };
+  const conductoresActivos = conductores.filter((uno) => uno.activo).length;
+  const vehiculosCubiertos = vehiculosActivos.filter(
+    (uno) => conductoresHabitualesDe(uno.id, conductores).length > 0,
+  ).length;
+  /** Un chip: lo pone, o lo quita si ya estaba puesto. */
+  const alternarChip = (filtro: FiltroIndicador) =>
+    indicador === filtro ? quitarIndicador() : irAIndicador(pestana, filtro);
+
+  /** La nota del pie: en Conductores, cuántos vehículos cubren. */
+  const notaPestana =
+    pestana === "conductores"
+      ? `Los conductores viven en su propio maestro: no se les asignan operativos, solo el transporte de ellos. ${conductoresActivos} ${conductoresActivos === 1 ? "conductor cubre" : "conductores cubren"} ${vehiculosCubiertos} de ${vehiculosActivos.length} vehículos; los demás no se proponen automáticamente al planificar.`
+      : null;
   const pagina = {
     vehiculos: paginaVehiculos,
     conductores: paginaConductores,
@@ -866,23 +1041,38 @@ const AdminFlotaPage = () => {
       <div
         role="group"
         aria-label="Indicadores de la flota"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
       >
         <TarjetaIndicador
           titulo="Conductores activos"
           valor={resumen?.conductores.activos ?? null}
           detalle={
-            resumen
-              ? `${resumen.conductores.deBaja} ${resumen.conductores.deBaja === 1 ? "dado de baja" : "dados de baja"}`
-              : "Sin datos del resumen"
+            resumen ? `cubren ${cubiertos} de ${activosVehiculos} vehículos` : "Sin datos del resumen"
           }
-          onClick={() => irAIndicador("conductores", null)}
+          accion="Ver conductores"
+          activa={conductoresMarcada}
+          extra={
+            resumen && activosVehiculos > 0 ? (
+              <progress
+                className="progress progress-primary h-1.5 w-full"
+                value={cubiertos}
+                max={activosVehiculos}
+              />
+            ) : null
+          }
+          onClick={() => {
+            if (!conductoresMarcada) irAIndicador("conductores", null);
+          }}
         />
         <TarjetaIndicador
           titulo="Vehículos activos"
           valor={resumen?.vehiculos.activos ?? null}
           detalle={resumen ? `${deBaja} ${deBaja === 1 ? "dado de baja" : "dados de baja"}` : "Sin datos del resumen"}
-          onClick={() => irAIndicador("vehiculos", null)}
+          accion="Ver vehículos"
+          activa={vehiculosMarcada}
+          onClick={() => {
+            if (!vehiculosMarcada) irAIndicador("vehiculos", null);
+          }}
         />
         <TarjetaIndicador
           titulo="En taller hoy"
@@ -890,30 +1080,70 @@ const AdminFlotaPage = () => {
           detalle="No se ofrecen en Planificar el día"
           atencion={(resumen?.vehiculos.enTallerHoy ?? 0) > 0}
           activa={kpiActiva("vehiculos", "en-taller")}
-          onClick={irAEnTaller}
+          accion="Ver en taller"
+          onClick={() => alternarTarjeta(kpiActiva("vehiculos", "en-taller"), irAEnTaller)}
         />
         <TarjetaIndicador
           titulo="Documentos por vencer"
-          valor={resumen?.vehiculos.documentosPorVencer ?? null}
-          detalle={
-            resumen
-              ? `Matrícula o SOAT en ≤ ${resumen.diasAviso} días o vencidos`
-              : "Matrícula o SOAT vencidos o por vencer"
+          valor={resumen ? porVencerVehiculos + porVencerLicencias : null}
+          detalle={`Matrícula, SOAT o licencia en ≤ ${resumen?.diasAviso ?? 30} días`}
+          atencion={porVencerVehiculos + porVencerLicencias > 0}
+          activa={
+            kpiActiva("vehiculos", "por-vencer") || kpiActiva("conductores", "licencia-por-vencer")
           }
-          nota={sinFechas > 0 ? `${sinFechas} con fechas faltantes` : null}
-          atencion={porVencer > 0 ? true : sinFechas > 0 ? "suave" : false}
-          activa={kpiActiva("vehiculos", "alertas-documentos")}
-          onClick={() => irAIndicador("vehiculos", "alertas-documentos")}
+          accion="Ver por vencer"
+          onClick={() =>
+            alternarTarjeta(
+              kpiActiva("vehiculos", "por-vencer") || kpiActiva("conductores", "licencia-por-vencer"),
+              irAPorVencer,
+            )
+          }
+        />
+        <TarjetaIndicador
+          titulo="Sin fechas de documentos"
+          valor={resumen ? sinFechasVehiculos + sinFechasLicencias : null}
+          detalle={`${sinFechasVehiculos} ${sinFechasVehiculos === 1 ? "vehículo" : "vehículos"} · ${sinFechasLicencias} ${sinFechasLicencias === 1 ? "licencia" : "licencias"}`}
+          atencion={sinFechasVehiculos + sinFechasLicencias > 0}
+          activa={kpiActiva("vehiculos", "sin-fechas")}
+          accion="Completar fechas"
+          onClick={() =>
+            alternarTarjeta(kpiActiva("vehiculos", "sin-fechas"), () =>
+              irAIndicador("vehiculos", "sin-fechas"),
+            )
+          }
         />
         <TarjetaIndicador
           titulo="Sin conductor habitual"
           valor={resumen?.vehiculos.sinConductorHabitual ?? null}
-          detalle="Vehículos que no se proponen automáticamente"
+          detalle="No se proponen automáticamente"
           atencion={(resumen?.vehiculos.sinConductorHabitual ?? 0) > 0}
           activa={kpiActiva("vehiculos", "sin-conductor")}
-          onClick={() => irAIndicador("vehiculos", "sin-conductor")}
+          accion="Asignar conductor"
+          onClick={() =>
+            alternarTarjeta(kpiActiva("vehiculos", "sin-conductor"), () =>
+              irAIndicador("vehiculos", "sin-conductor"),
+            )
+          }
         />
       </div>
+      {tarjetaActiva && (
+        <div>
+          <span
+            data-chip-tarjeta
+            className="inline-flex h-8 items-center gap-2 rounded-badge border border-info-borde bg-info-fondo pl-3 pr-1.5 text-13 font-semibold text-info-texto"
+          >
+            Filtro: {tarjetaActiva}
+            <button
+              type="button"
+              onClick={quitarIndicador}
+              aria-label={`Quitar el filtro «${tarjetaActiva}»`}
+              className="flex h-5 w-5 items-center justify-center rounded-full bg-base-100 text-info-texto hover:bg-base-200"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+      )}
 
       {aviso && (
         <AvisoEnLinea
@@ -935,9 +1165,18 @@ const AdminFlotaPage = () => {
           <Pestanas
             etiqueta="Maestro"
             sobreBarra
-            pestanas={PESTANAS.map((una) => ({ id: una.id, titulo: una.titulo }))}
+            pestanas={PESTANAS.map((una) => ({
+              id: una.id,
+              titulo: una.titulo,
+              cuenta: { conductores: conductoresActivos, vehiculos: vehiculosActivos.length, garajes: garajes.filter(esGarajeVigente).length }[una.id],
+              etiquetaCuenta: una.id === "garajes" ? "vigentes" : "activos",
+            }))}
             activa={pestana}
-            onElegir={(id) => irA(id)}
+            onElegir={(id) => {
+              // Cambiar de pestaña vuelve a su primera página (D4, 2026-11-25).
+              aPrimeraPagina(id);
+              irA(id);
+            }}
           />
         }
         acciones={
@@ -971,17 +1210,6 @@ const AdminFlotaPage = () => {
                 aPrimeraPagina(pestana);
               }}
             />
-            {indicador && (
-              <Boton
-                variante="enlace"
-                tamano="sm"
-                onClick={quitarIndicador}
-                aria-label={`Quitar el filtro «${NOMBRE_INDICADOR[indicador]}»`}
-              >
-                <Insignia variante="aviso">{NOMBRE_INDICADOR[indicador]}</Insignia>
-                <span aria-hidden="true">✕</span>
-              </Boton>
-            )}
             <SelectorSegmentado
               id={`estado-${pestana}`}
               etiqueta="Estado"
@@ -993,10 +1221,24 @@ const AdminFlotaPage = () => {
                 aPrimeraPagina(pestana);
               }}
             />
+            <div role="group" aria-label="Filtros de atención" className="flex flex-wrap items-center gap-2">
+              {CHIPS_DE[pestana].map((filtro) => (
+                <ChipFiltroFlota
+                  key={filtro}
+                  texto={NOMBRE_INDICADOR[filtro]}
+                  cuenta={cuentaChip[filtro]}
+                  activo={indicador === filtro}
+                  onClick={() => alternarChip(filtro)}
+                />
+              ))}
+            </div>
             {pestana === "vehiculos" && (
               <>
-                <label className="flex items-center gap-2 text-sm text-app-label" htmlFor="fecha-estado">
-                  Estado el día
+                <label
+                  className="ml-auto flex items-center gap-2 whitespace-nowrap text-13 text-app-label"
+                  htmlFor="fecha-estado"
+                >
+                  Disponibilidad del
                   <input
                     id="fecha-estado"
                     type="date"
@@ -1020,19 +1262,9 @@ const AdminFlotaPage = () => {
                 />
               </>
             )}
-            {pestana === "conductores" && !indicador && (resumen?.conductores.incompletos ?? 0) > 0 && (
-              <Boton
-                variante="enlace"
-                tamano="sm"
-                className="ml-auto"
-                onClick={() => irAIndicador("conductores", "incompletos")}
-              >
-                Ver datos incompletos
-              </Boton>
-            )}
           </>
         }
-        nota={configuracion.ayuda}
+        nota={notaPestana ?? configuracion.ayuda}
         cuerpo={{
           id: `panel-${pestana}`,
           role: "tabpanel",
@@ -1053,28 +1285,46 @@ const AdminFlotaPage = () => {
             onHoy={() => setDesdeSemana(hoyFlota)}
           />
         )}
+        {pestana === "vehiculos" &&
+          vista === "lista" &&
+          !indicador &&
+          estados.vehiculos !== "inactivos" &&
+          (cuentaChip["sin-fechas"] > 0 || cuentaChip["sin-conductor"] > 0) && (
+            <div className="mb-2">
+              <AvisoEnLinea variante="info">
+                <strong>
+                  {cuentaChip["sin-fechas"]} {cuentaChip["sin-fechas"] === 1 ? "vehículo" : "vehículos"} sin fechas
+                </strong>{" "}
+                de matrícula y SOAT, y{" "}
+                <strong>{cuentaChip["sin-conductor"]} sin conductor habitual</strong> (no se proponen al
+                planificar). Use los filtros naranjas para verlos.
+              </AvisoEnLinea>
+            </div>
+          )}
         {pestana === "vehiculos" && vista === "lista" && (
           <TablaVehiculos
             vehiculos={paginaVehiculos.filas}
             conductores={conductores}
             procesando={procesando}
-            kmMaximo={resumen?.kmMaximo ?? KM_MAXIMO_POR_DEFECTO}
             resaltado={resaltadoAqui}
             mensajeVacio={mensajeVacio()}
             disponibilidad={disponibilidadPorVehiculo}
             puedeProgramar={puedeProgramar}
             onProgramar={(registro) => {
               setEdicion(null);
-              setEnAusencias(null);
               setEnMantenimiento(registro);
             }}
             onEditar={(registro) => abrir({ tipo: "vehiculo", registro })}
             onDarDeBaja={(registro) => void pedirBaja({ tipo: "vehiculo", registro })}
+            onEliminar={(registro) =>
+              setEliminacion({ tipo: "vehiculo", id: registro.id, nombre: normalizarPlaca(registro.placa) })
+            }
             onReactivar={(registro) => void reactivar("vehiculos", registro.id, normalizarPlaca(registro.placa))}
           />
         )}
         {pestana === "conductores" && (
           <TablaConductores
+            turnosBase={turnosBase}
             conductores={paginaConductores.filas}
             vehiculos={vehiculos}
             procesando={procesando}
@@ -1082,17 +1332,16 @@ const AdminFlotaPage = () => {
             mensajeVacio={mensajeVacio()}
             onEditar={(registro) => abrir({ tipo: "conductor", registro })}
             onDarDeBaja={(registro) => void pedirBaja({ tipo: "conductor", registro })}
+            onEliminar={(registro) =>
+              setEliminacion({ tipo: "conductor", id: registro.id, nombre: registro.nombreCompleto })
+            }
             onReactivar={(registro) =>
               void reactivar("conductores", registro.id, registro.nombreCompleto)
             }
             ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
-            onAusencias={
-              puedeAusencias
-                ? (registro) => {
-                    setEdicion(null);
-                    setEnMantenimiento(null);
-                    setEnAusencias(registro);
-                  }
+            onTurnos={
+              verTurnos
+                ? (registro) => navegar(`/home/administracion/turnos-conductores?conductor=${registro.id}`)
                 : undefined
             }
           />
@@ -1105,7 +1354,11 @@ const AdminFlotaPage = () => {
             resaltado={resaltadoAqui}
             mensajeVacio={mensajeVacio()}
             onEditar={(registro) => abrir({ tipo: "garaje", registro })}
+            onAsignarZonal={(registro) => abrir({ tipo: "garaje", registro, enfocarZonal: true })}
             onDarDeBaja={(registro) => setBaja({ tipo: "garaje", registro })}
+            onEliminar={(registro) =>
+              setEliminacion({ tipo: "garaje", id: registro.id, nombre: registro.nombre })
+            }
             onReactivar={(registro) => void reactivar("garajes", registro.id, registro.nombre)}
           />
         )}
@@ -1118,6 +1371,7 @@ const AdminFlotaPage = () => {
             total={pagina.total}
             etiqueta=""
             opciones={[...TAMANOS]}
+            selectorSiempre
             onPage={cambiarPagina}
             onPageSize={cambiarTamano}
           />
@@ -1131,6 +1385,7 @@ const AdminFlotaPage = () => {
           vehiculos={vehiculos}
           diasAviso={resumen?.diasAviso ?? null}
           kmMaximo={resumen?.kmMaximo ?? KM_MAXIMO_POR_DEFECTO}
+          kmSaltoConfirmar={saltoConfirmar}
           guardando={procesando}
           errorServidor={errorCajon}
           onGuardar={(valores) => guardarVehiculo(edicion.registro, valores)}
@@ -1149,15 +1404,6 @@ const AdminFlotaPage = () => {
           onCerrar={cerrarCajon}
         />
       )}
-      {enAusencias && (
-        <PanelAusenciasConductor
-          key={enAusencias.id}
-          conductor={enAusencias}
-          hoy={hoyFlota}
-          onCambio={refrescarAusencias}
-          onCerrar={() => setEnAusencias(null)}
-        />
-      )}
       {enMantenimiento && (
         <DrawerMantenimiento
           key={enMantenimiento.id}
@@ -1172,6 +1418,7 @@ const AdminFlotaPage = () => {
         <DrawerGaraje
           key={apertura}
           garaje={edicion.registro}
+          enfocarZonal={edicion.enfocarZonal}
           garajes={garajes}
           zonales={zonales}
           guardando={procesando}
@@ -1190,6 +1437,32 @@ const AdminFlotaPage = () => {
         tituloError="No se pudo dar de baja"
         onPrincipal={confirmarBaja}
         onSecundario={() => setBaja(null)}
+      />
+
+      <ModalEliminarFlota
+        key={eliminacion ? `${eliminacion.tipo}-${eliminacion.id}` : "cerrado"}
+        objetivo={eliminacion}
+        onEliminar={confirmarEliminacion}
+        onCerrar={() => setEliminacion(null)}
+      />
+
+      <MensajeModal
+        abierto={saltoKm !== null}
+        variante="advertencia"
+        titulo="¿Confirma el kilometraje?"
+        mensaje={
+          saltoKm
+            ? `El kilometraje de ${normalizarPlaca(saltoKm.original.placa)} sube de ${formatoKilometraje(saltoKm.original.kilometraje ?? 0)} a ${formatoKilometraje(cuerpoVehiculo(saltoKm.valores).kilometraje ?? 0)}: más de ${formatoKilometraje(saltoConfirmar)} en una edición. Verifique el dato antes de guardarlo.`
+            : ""
+        }
+        textoPrincipal="Guardar igual"
+        textoSecundario="Revisar el dato"
+        onPrincipal={() => {
+          const pendiente = saltoKm;
+          setSaltoKm(null);
+          if (pendiente) guardarVehiculo(pendiente.original, pendiente.valores, true);
+        }}
+        onSecundario={() => setSaltoKm(null)}
       />
     </section>
   );

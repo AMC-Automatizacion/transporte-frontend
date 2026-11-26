@@ -23,13 +23,20 @@ import {
   filtrarGarajes,
   filtrarVehiculos,
   formatoKilometraje,
+  conductorIncompleto,
+  estadoLicencia,
   hoyEnGuayaquil,
-  kmSospechoso,
+  mesAnio,
   normalizarPlaca,
+  pareceDePrueba,
+  saltoDeKmSinConfirmar,
   secuenciaPatron,
+  textoDisponibilidad,
   textoDocumentos,
   textoFaltantes,
-  ultimaVez,
+  textoRevisionKm,
+  textoUsoGaraje,
+  textoVehiculo,
   varianteDocumentos,
 } from "./flota.util.ts";
 
@@ -161,10 +168,11 @@ describe("celdas", () => {
     expect(formatoKilometraje(900)).toBe("900 km");
   });
 
-  it("la última vez en un garaje: hoy, ayer o la fecha", () => {
-    expect(ultimaVez(HOY, HOY)).toBe("hoy");
-    expect(ultimaVez("2026-10-13", HOY)).toBe("ayer");
-    expect(ultimaVez("2026-10-09", HOY)).toBe("09/10/2026");
+  it("uso reciente de un garaje: hoy, programado mañana o hace N d (2026-11-24)", () => {
+    expect(textoUsoGaraje(HOY, HOY)).toBe("hoy");
+    expect(textoUsoGaraje("2026-10-15", HOY)).toBe("programado mañana");
+    expect(textoUsoGaraje("2026-10-13", HOY)).toBe("hace 1 d");
+    expect(textoUsoGaraje("2026-09-09", HOY)).toBe("hace 35 d");
   });
 
   it("hoy es el día de Quito, no el de Greenwich", () => {
@@ -212,8 +220,8 @@ describe("filtros", () => {
     expect(filtrarVehiculos(flota, { busqueda: "", estado: "todos" }, personas)).toHaveLength(3);
   });
 
-  it("los filtros de indicador: documentos y sin conductor habitual (solo cuentan los activos)", () => {
-    const docs = filtrarVehiculos(flota, { busqueda: "", estado: "activos", indicador: "alertas-documentos" }, personas);
+  it("los filtros de indicador: por vencer y sin conductor habitual (solo cuentan los activos)", () => {
+    const docs = filtrarVehiculos(flota, { busqueda: "", estado: "activos", indicador: "por-vencer" }, personas);
     expect(docs.map((uno) => uno.id)).toEqual([1]);
     const sin = filtrarVehiculos(flota, { busqueda: "", estado: "activos", indicador: "sin-conductor" }, personas);
     expect(sin.map((uno) => uno.id)).toEqual([2]);
@@ -223,11 +231,49 @@ describe("filtros", () => {
     expect(filtrarVehiculos(flota, { busqueda: "pma-7056", estado: "todos" }, personas)).toHaveLength(1);
   });
 
-  it("conductores incompletos: los que el servidor marca con faltantes", () => {
-    const lista = [conductor({ id: 1, faltantes: ["JORNADA_LABORAL"] }), conductor({ id: 2, faltantes: [] })];
+  it("conductores incompletos: faltantes del servidor o licencia sin vencimiento (D2)", () => {
+    const lista = [
+      conductor({ id: 1, faltantes: ["JORNADA_LABORAL"], licenciaVencimiento: "2027-03-01" }),
+      conductor({ id: 2, faltantes: [], licenciaVencimiento: "2027-03-01" }),
+      conductor({ id: 3, faltantes: [], licenciaVencimiento: null }),
+    ];
     expect(
       filtrarConductores(lista, { busqueda: "", estado: "activos", indicador: "incompletos" }).map((uno) => uno.id),
-    ).toEqual([1]);
+    ).toEqual([1, 3]);
+    expect(conductorIncompleto(lista[1])).toBe(false);
+  });
+
+  it("licencia por vencer: vencida o dentro del aviso; sin fecha no cuenta", () => {
+    const lista = [
+      conductor({ id: 1, licenciaVencimiento: "2026-10-01" }),
+      conductor({ id: 2, licenciaVencimiento: "2026-10-30" }),
+      conductor({ id: 3, licenciaVencimiento: "2027-06-01" }),
+      conductor({ id: 4, licenciaVencimiento: null }),
+    ];
+    expect(estadoLicencia("2026-10-01", 30, HOY)).toBe("VENCIDO");
+    expect(estadoLicencia("2026-10-30", 30, HOY)).toBe("POR_VENCER");
+    expect(estadoLicencia("2027-06-01", 30, HOY)).toBe("AL_DIA");
+    expect(estadoLicencia(null, 30, HOY)).toBe("SIN_FECHA");
+    // El filtro usa el día real; con un aviso enorme todo lo que tiene fecha futura cuenta.
+    const ids = filtrarConductores(lista, {
+      busqueda: "",
+      estado: "activos",
+      indicador: "licencia-por-vencer",
+      diasAviso: 100_000,
+    }).map((uno) => uno.id);
+    expect(ids).not.toContain(4);
+    expect(ids).toContain(1);
+  });
+
+  it("garajes sin zonal y búsqueda por dirección (2026-11-24)", () => {
+    const garajes: UbicacionFlota[] = [
+      { id: 1, nombre: "Eloy Alfaro", activo: true, garajeAutorizado: true, zonalId: 4, direccion: "Av. Maldonado" },
+      { id: 2, nombre: "Matriz", activo: true, garajeAutorizado: true, zonalId: null },
+    ];
+    expect(
+      filtrarGarajes(garajes, { busqueda: "", estado: "activos", indicador: "sin-zonal" }).map((uno) => uno.id),
+    ).toEqual([2]);
+    expect(filtrarGarajes(garajes, { busqueda: "maldonado", estado: "activos" }).map((uno) => uno.id)).toEqual([1]);
   });
 
   it("un garaje activo pero no autorizado cuenta como de baja (D2)", () => {
@@ -257,7 +303,7 @@ describe("ajustes del 2026-10-15", () => {
     }
   });
 
-  it("«Con alertas de documentos» reúne vencidos, por vencer, sin fechas y con una que falta; no los al día", () => {
+  it("«Por vencer» solo vencimientos; «Sin fechas» sin las dos o con una que falta (2026-11-24)", () => {
     const flota = [
       base({ id: 1, documentos: { estado: "VENCIDO", documento: "SOAT", vence: "2026-09-30", dias: -14 } }),
       base({ id: 2, documentos: { estado: "POR_VENCER", documento: "SOAT", vence: "2026-11-02", dias: 19 } }),
@@ -265,12 +311,10 @@ describe("ajustes del 2026-10-15", () => {
       base({ id: 4, documentos: { estado: "AL_DIA", documento: null, vence: null, dias: null } }),
       base({ id: 5, documentos: { estado: "INCOMPLETO", documento: "SOAT", vence: null, dias: null } }),
     ];
-    const conAlertas = filtrarVehiculos(
-      flota,
-      { busqueda: "", estado: "activos", indicador: "alertas-documentos" },
-      [],
-    );
-    expect(conAlertas.map((uno) => uno.id)).toEqual([1, 2, 3, 5]);
+    const porVencer = filtrarVehiculos(flota, { busqueda: "", estado: "activos", indicador: "por-vencer" }, []);
+    expect(porVencer.map((uno) => uno.id)).toEqual([1, 2]);
+    const sinFechas = filtrarVehiculos(flota, { busqueda: "", estado: "activos", indicador: "sin-fechas" }, []);
+    expect(sinFechas.map((uno) => uno.id)).toEqual([3, 5]);
   });
 
   it("la descripción vacía o igual al tipo no se pinta: no se repite el tipo", () => {
@@ -311,19 +355,51 @@ describe("documentos con una fecha que falta (F1, 2026-10-15)", () => {
   });
 });
 
-describe("kmSospechoso", () => {
-  it.each([
-    [10_000, false],
-    [545_555, true],
-    [1_000_000, true],
-    [999_999, true],
-    [499_999, false],
-    [500_000, true],
-  ])("%i km con tope 999.999 → %s", (km, esperado) => {
-    expect(kmSospechoso(km, 999_999)).toBe(esperado);
+describe("kilometraje · «Revisar» y salto (2026-11-24)", () => {
+  it("el tooltip dice el motivo del servidor", () => {
+    expect(textoRevisionKm({ motivo: "UMBRAL_MANTENIMIENTO", umbral: 250_000 })).toBe(
+      "Supera el umbral de mantenimiento (250.000 km)",
+    );
+    expect(textoRevisionKm({ motivo: "SALTO_INUSUAL", salto: 900_000 })).toBe(
+      "Salto inusual: subió 900.000 km en la última edición, verifique el dato",
+    );
   });
 
-  it("sobre un tope menor también se marca", () => {
-    expect(kmSospechoso(300_000, 250_000)).toBe(true);
+  it("solo una subida mayor que el salto pide confirmación", () => {
+    expect(saltoDeKmSinConfirmar(100_000, 200_001, 100_000)).toBe(true);
+    expect(saltoDeKmSinConfirmar(100_000, 200_000, 100_000)).toBe(false);
+    expect(saltoDeKmSinConfirmar(100_000, 5_000, 100_000)).toBe(false);
+    expect(saltoDeKmSinConfirmar(null, 900_000, 100_000)).toBe(false);
+    expect(saltoDeKmSinConfirmar(100_000, null, 100_000)).toBe(false);
+  });
+});
+
+describe("celdas del prototipo (2026-11-24)", () => {
+  it("vehículo: tipo, marca, modelo y año; sin marca ni modelo, la descripción", () => {
+    expect(textoVehiculo({ tipo: "Camioneta", marca: "Toyota", modelo: "Hilux", anio: 2021 })).toEqual({
+      texto: "Camioneta Toyota Hilux 2021",
+      faltaAnio: false,
+    });
+    expect(textoVehiculo({ tipo: "Camioneta", marca: "Mazda", modelo: null, anio: null })).toEqual({
+      texto: "Camioneta Mazda",
+      faltaAnio: true,
+    });
+    expect(textoVehiculo({ tipo: "Camioneta", descripcion: "doble cabina" }).texto).toBe(
+      "Camioneta · doble cabina",
+    );
+  });
+
+  it("mes y año, la columna «Hoy» y los garajes de prueba", () => {
+    expect(mesAnio("2027-03-15")).toBe("03/2027");
+    const fila = { vehiculoId: 1, placa: "X", activo: true, enTaller: null, paradas: [] };
+    expect(textoDisponibilidad({ ...fila, disponibilidad: "ASIGNADO" })).toBe("Asignado");
+    expect(textoDisponibilidad({ ...fila, disponibilidad: "DISPONIBLE" })).toBe("Disponible");
+    expect(textoDisponibilidad({ ...fila, disponibilidad: "DISPONIBLE" }, false)).toBe("De baja");
+    expect(
+      textoDisponibilidad({ ...fila, disponibilidad: "EN_TALLER", enTaller: { hasta: "2026-10-22", motivo: null } }),
+    ).toBe("En taller hasta jue 22/10");
+    expect(pareceDePrueba("PRUEBA")).toBe(true);
+    expect(pareceDePrueba("Garaje de pruebas")).toBe(true);
+    expect(pareceDePrueba("Quitumbe")).toBe(false);
   });
 });

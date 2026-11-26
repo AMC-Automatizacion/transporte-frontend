@@ -33,11 +33,14 @@ import { fechaLarga } from "../../utils/ausencias.util.ts";
 import {
   descripcionVisible,
   estadoDocumentos,
+  formatoKilometraje,
   hoyEnGuayaquil,
   normalizarPlaca,
+  saltoDeKmSinConfirmar,
   textoDocumentos,
 } from "../../utils/flota.util.ts";
 import {
+  KM_SALTO_POR_DEFECTO,
   TIPOS_VEHICULO,
   erroresVehiculo,
   estadoDelPie,
@@ -58,6 +61,8 @@ type DrawerVehiculoProps = {
   diasAviso: number | null;
   /** `DAF_KM_MAXIMO` del resumen (o su valor por omisión si no llegó). */
   kmMaximo: number;
+  /** `DAF_KM_SALTO_CONFIRMAR` (2026-11-24): una subida mayor se avisa aquí y se confirma al guardar. */
+  kmSaltoConfirmar?: number;
   guardando: boolean;
   errorServidor: string | null;
   onGuardar: (valores: ValoresVehiculo) => void;
@@ -69,6 +74,7 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
   vehiculos,
   diasAviso,
   kmMaximo,
+  kmSaltoConfirmar = KM_SALTO_POR_DEFECTO,
   guardando,
   errorServidor,
   onGuardar,
@@ -115,6 +121,11 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
           diasAviso,
         );
   const enAlerta = documentos?.estado === "VENCIDO" || documentos?.estado === "POR_VENCER";
+  // El salto de kilometraje (2026-11-24): se avisa en vivo; al guardar, la página pide confirmarlo.
+  const saltoKm =
+    !esAlta &&
+    /^\d+$/.test(valores.kilometraje) &&
+    saltoDeKmSinConfirmar(vehiculo.kilometraje, Number(valores.kilometraje), kmSaltoConfirmar);
 
   const sinCambios = !esAlta && !hayCambios;
 
@@ -193,6 +204,42 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
             onChange={(evento) => cambiar("descripcion", evento.target.value)}
           />
         </CampoCajon>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <CampoCajon id={id("marca")} etiqueta="Marca" error={errorDe("marca")}>
+            <input
+              id={id("marca")}
+              className="input input-bordered w-full"
+              placeholder="Toyota"
+              maxLength={60}
+              value={valores.marca}
+              aria-invalid={Boolean(errorDe("marca"))}
+              onChange={(evento) => cambiar("marca", evento.target.value)}
+            />
+          </CampoCajon>
+          <CampoCajon id={id("modelo")} etiqueta="Modelo" error={errorDe("modelo")}>
+            <input
+              id={id("modelo")}
+              className="input input-bordered w-full"
+              placeholder="Hilux"
+              maxLength={60}
+              value={valores.modelo}
+              aria-invalid={Boolean(errorDe("modelo"))}
+              onChange={(evento) => cambiar("modelo", evento.target.value)}
+            />
+          </CampoCajon>
+          <CampoCajon id={id("anio")} etiqueta="Año" error={errorDe("anio")}>
+            <input
+              id={id("anio")}
+              className="input input-bordered w-full"
+              inputMode="numeric"
+              placeholder="2021"
+              maxLength={4}
+              value={valores.anio}
+              aria-invalid={Boolean(errorDe("anio"))}
+              onChange={(evento) => cambiar("anio", evento.target.value.replace(/\D/g, ""))}
+            />
+          </CampoCajon>
+        </div>
       </SeccionDrawer>
 
       <SeccionDrawer titulo="Capacidad y uso" rejilla={false}>
@@ -232,6 +279,12 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
             />
           </CampoCajon>
         </div>
+        {saltoKm && vehiculo && (
+          <AvisoEnLinea variante="advertencia">
+            Sube más de {formatoKilometraje(kmSaltoConfirmar)} desde{" "}
+            {formatoKilometraje(vehiculo.kilometraje ?? 0)}. Al guardar se le pedirá confirmar el dato.
+          </AvisoEnLinea>
+        )}
       </SeccionDrawer>
 
       <SeccionDrawer titulo="Documentos" rejilla={false}>
