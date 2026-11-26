@@ -198,6 +198,11 @@ export const operativosExclusivos = (plan: Planificacion): Set<number> =>
 export interface TablaTraslados {
   pares: { zonalOrigenId: number; zonalDestinoId: number; minutos: number }[];
   reglaGeneral: { mismaZona: number; mismoSector: number; otroSector: number };
+  /**
+   * Las zonales DMQ (2026-11-24, plan de Traslados D3). Sus pares en `pares` son ESTIMADOS (el mayor
+   * tiempo desde la otra zonal): el traslado que las toca se marca «tiempo estimado (DMQ)».
+   */
+  estimadosDmq?: ReadonlySet<number>;
 }
 
 /** Minutos de traslado entre dos zonales: par explícito > misma zona > mismo sector > otro sector. */
@@ -223,6 +228,8 @@ export interface SegmentoTraslado {
   hueco: number;
   requerido: number | null;
   noLlega: boolean;
+  /** El traslado toca una zonal DMQ: su tiempo es estimado (2026-11-24). */
+  estimado?: boolean;
 }
 
 /**
@@ -249,19 +256,22 @@ export const trasladosDe = (
     const hueco = siguiente.f.inicio - anterior.f.fin;
     const mismoOperativo =
       anterior.t.operativoId !== null && anterior.t.operativoId === siguiente.t.operativoId;
-    const requerido = mismoOperativo
-      ? null
-      : minutosTraslado(
-          anterior.t.zonalDestino ?? anterior.t.zonalOrigen,
-          siguiente.t.zonalOrigen,
-          tabla,
-        );
+    const origen = anterior.t.zonalDestino ?? anterior.t.zonalOrigen;
+    const destino = siguiente.t.zonalOrigen;
+    const requerido = mismoOperativo ? null : minutosTraslado(origen, destino, tabla);
+    const dmq = tabla?.estimadosDmq;
+    const estimado =
+      requerido !== null &&
+      !!dmq &&
+      ((origen !== null && origen !== undefined && dmq.has(origen.id)) ||
+        (destino !== null && destino !== undefined && dmq.has(destino.id)));
     segmentos.push({
       desde: anterior.f.fin,
       hasta: Math.max(siguiente.f.inicio, anterior.f.fin),
       hueco,
       requerido,
       noLlega: hueco < 0 || (requerido !== null && hueco < requerido),
+      ...(estimado ? { estimado: true } : {}),
     });
   }
   return segmentos;
@@ -431,4 +441,23 @@ const abarcarUnidad = <T extends { tipo?: string; horaInicio?: string; horaFin?:
     horaFin: horaDeMinuto(fin, inicioJornada).replace("H", ":"),
     marcas,
   };
+};
+
+/**
+ * LA FILA «SIN CONDUCTOR» (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` §10): reparte los
+ * pendientes en carriles para que dos que se cruzan no se tapen. Cada uno va al primer carril
+ * libre, por hora de inicio.
+ */
+export const carrilesSinConductor = <T extends { franja: FranjaLinea }>(
+  items: readonly T[],
+): { item: T; carril: number }[] => {
+  const finDeCarril: number[] = [];
+  return [...items]
+    .sort((a, b) => a.franja.inicio - b.franja.inicio)
+    .map((item) => {
+      let carril = finDeCarril.findIndex((fin) => fin <= item.franja.inicio);
+      if (carril < 0) carril = finDeCarril.length;
+      finDeCarril[carril] = item.franja.fin;
+      return { item, carril };
+    });
 };

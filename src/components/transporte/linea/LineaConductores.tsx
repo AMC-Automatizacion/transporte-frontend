@@ -23,6 +23,11 @@
  *
  * LAS HORAS LIBRES LLEGAN HECHAS (2026-10-14): `GET /transporte/huecos/:fecha`. Si esa consulta no
  * responde, la línea se dibuja igual, sin ellas.
+ *
+ * FILA «SIN CONDUCTOR» (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` §10): arriba, los
+ * operativos pendientes como barras rayadas naranjas (en carriles si se cruzan, `carrilesSinConductor`);
+ * al pulsar una se abre «Elegir conductor». Leyenda: Turno del conductor · Operativo asignado · Sin
+ * conductor (y Macrooperativo solo si hay alguno).
  */
 
 import { useEffect, useRef, useState, type FC } from "react";
@@ -33,12 +38,14 @@ import type { ConductorJornada, RespuestaHuecos } from "../../../interfaces/Jorn
 import type { Planificacion, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import {
   anchoDeLinea,
+  carrilesSinConductor,
   desplazamientoDeRotulo,
   ejeDeLinea,
   franjaEnLinea,
   fundirCompartidos,
   marcasHorarias,
   porcentajeEnEje,
+  posicion,
   visibleEnLinea,
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
@@ -55,6 +62,9 @@ type LineaConductoresProps = {
   incluirLibres: boolean;
   exclusivos: ReadonlySet<number>;
   soloLectura: boolean;
+  /** Los operativos sin conductor: la fila superior. */
+  pendientes?: { id: number; identificador: string; horaInicio: string; horaFin: string }[];
+  onPendiente?: (operativoId: number) => void;
   onTramo: (tramo: TramoPlanificado) => void;
   onHojaRuta: (vehiculoId: number) => void;
   onOperacion: (vehiculoId: number, conductorId: number) => void;
@@ -70,6 +80,8 @@ const LineaConductores: FC<LineaConductoresProps> = ({
   incluirLibres,
   exclusivos,
   soloLectura,
+  pendientes = [],
+  onPendiente,
   onTramo,
   onHojaRuta,
   onOperacion,
@@ -104,6 +116,11 @@ const LineaConductores: FC<LineaConductoresProps> = ({
     return () => observador.disconnect();
   }, []);
   const ancho = anchoDeLinea(anchoContenedor, eje);
+  const carriles = carrilesSinConductor(
+    pendientes.map((p) => ({ ...p, franja: franjaEnLinea(p.horaInicio, p.horaFin, plan.inicioJornada) })),
+  );
+  const totalCarriles = Math.max(1, ...carriles.map((c) => c.carril + 1));
+  const hayMacro = plan.tramos.some((t) => t.operativoId !== null && exclusivos.has(t.operativoId));
 
   return (
     <div className="flex flex-col gap-2">
@@ -138,6 +155,39 @@ const LineaConductores: FC<LineaConductoresProps> = ({
             </div>
           </div>
           <ul className="flex flex-col">
+            {pendientes.length > 0 && (
+              <li
+                className="grid grid-cols-1 gap-2 border-b border-base-300 py-2"
+                style={ancho.columnas ? { gridTemplateColumns: ancho.columnas } : undefined}
+                data-testid="fila-sin-conductor"
+              >
+                <div className="flex flex-col text-sm">
+                  <span className="font-semibold text-aviso-texto">Sin conductor</span>
+                  <span className="text-xs text-app-muted">
+                    {pendientes.length} {pendientes.length === 1 ? "operativo" : "operativos"}
+                  </span>
+                </div>
+                <div
+                  className="relative overflow-hidden rounded-md bg-base-200"
+                  style={{ height: `${totalCarriles * 32 + 8}px` }}
+                  aria-label="Operativos sin conductor en la línea de tiempo"
+                >
+                  {carriles.map(({ item, carril }) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onPendiente?.(item.id)}
+                      className="absolute h-7 overflow-hidden whitespace-nowrap rounded border border-dashed border-warning bg-[repeating-linear-gradient(135deg,var(--color-aviso-fondo)_0_6px,var(--color-aviso-borde)_6px_8px)] px-1 text-left text-xs font-semibold text-aviso-texto"
+                      style={{ ...posicion(item.franja, eje), top: `${4 + carril * 32}px` }}
+                      title={`${item.identificador} · ${item.horaInicio}–${item.horaFin} · sin conductor. Clic para elegir conductor.`}
+                      data-pendiente={item.id}
+                    >
+                      {item.identificador}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            )}
             {visibles.length === 0 && (
               <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-app-muted">
                 <span>Ningún conductor tiene turno en esta jornada.</span>
@@ -187,19 +237,21 @@ const LineaConductores: FC<LineaConductoresProps> = ({
       {/* Leyenda: el color acompaña a un texto (regla 6). */}
       <ul className="flex flex-wrap gap-4 text-xs text-app-muted" aria-label="Leyenda">
         <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded bg-primary/10" aria-hidden="true" /> Horario de turno
+          <span className="h-3 w-5 rounded bg-primary/10" aria-hidden="true" /> Turno del conductor
         </li>
         <li className="flex items-center gap-2">
           <span className="h-3 w-5 rounded bg-primary" aria-hidden="true" /> Operativo asignado
-          (clic para cambiar)
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded bg-accent" aria-hidden="true" /> Macrooperativo
+          <span
+            className="h-3 w-5 rounded border border-dashed border-warning bg-[repeating-linear-gradient(135deg,var(--color-aviso-fondo)_0_4px,var(--color-aviso-borde)_4px_6px)]"
+            aria-hidden="true"
+          />{" "}
+          Sin conductor
         </li>
-        {huecos && (
+        {hayMacro && (
           <li className="flex items-center gap-2">
-            <span className="h-3 w-5 rounded bg-success/10" aria-hidden="true" /> Hora libre (desde{" "}
-            {huecos.minimoMin} min útiles; borde discontinuo: horas extra)
+            <span className="h-3 w-5 rounded bg-accent" aria-hidden="true" /> Macrooperativo
           </li>
         )}
       </ul>

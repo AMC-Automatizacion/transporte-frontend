@@ -24,6 +24,19 @@
  * de taller pendientes, con su propio botón y su cajón (`DrawerTareaTaller`, 2026-10-16).
  * UN CAJÓN A LA VEZ: abrir candidatos, tarea u operación cierra los otros dos. Se retiraron los KPIs, «Por cubrir» con arrastre y
  * «Libres del día»: la columna «Sin conductor» y la barra de progreso dicen lo mismo con menos.
+ *
+ * SEGÚN EL PROTOTIPO (2026-11-25, plan `transporte-backend/docs/PLAN-planificar-dia-pasos-1-2.md`;
+ * cómo se asigna no cambia):
+ *   · Un solo indicador de lectura en el encabezado («🔒 Solo lectura hasta las 5:45 PM»); se retiró
+ *     el banner. Los botones apagados dicen «Disponible a las 5:45 PM».
+ *   · «⚙ Reglas de asignación» (antes «Opciones (n)», mismas dos opciones; el tooltip lista las
+ *     reglas) y «✨ Asignar sugeridos (N)» (antes «Asignar automáticamente»: el mismo optimizar +
+ *     confirmar). N sale de la propuesta que se pide en vista previa (no escribe).
+ *   · «Sin conductor» en lista compacta (`FilaSinConductor`): la sugerencia de la propuesta con
+ *     «Desde <base> llega en N min», «estimado (DMQ)» y su motivo; «Asignar» confirma solo esa
+ *     asignación (`propuestaDeUna`); «Elegir otro ▾» asigna con `tramos/asignar`, como el cajón.
+ *   · Tabla: Operativo · Horario · Punto · zona · Transporte · Conductor · Vehículo · acción.
+ *   · Pie: «Continuar a fin del día →», que deja continuar con pendientes y lo dice (D5).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -31,20 +44,27 @@ import { useCallback, useEffect, useMemo, useState, type FC } from "react";
 
 import DrawerCandidatos from "./DrawerCandidatos.tsx";
 import DrawerTareaTaller from "./DrawerTareaTaller.tsx";
+import FilaSinConductor from "./FilaSinConductor.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import DrawerOperacionVehiculo from "../linea/DrawerOperacionVehiculo.tsx";
 import LineaConductores from "../linea/LineaConductores.tsx";
 import Boton, { clasesBoton } from "../../common/Boton.tsx";
 import type {
+  Candidato,
   OperativoJornada,
   RespuestaHuecos,
   ResumenJornadaDaf,
   Simulacion,
 } from "../../../interfaces/JornadaDaf.ts";
-import type { Planificacion, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
+import type {
+  Planificacion,
+  PropuestaOptimizacion,
+  TramoPlanificado,
+} from "../../../interfaces/Planificacion.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { TrasladosService } from "../../../services/traslados.service.ts";
+import { paresEstimadosDmq } from "../../../utils/matrizTraslados.util.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 import { mensaje, toast } from "../../../utils/mensaje.ts";
@@ -60,15 +80,16 @@ import {
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
 import {
-  detalleOperativo,
   franja,
   lineaDeDetalle,
+  lugarDelOperativo,
+  propuestaDeUna,
+  sugerenciasPorOperativo,
+  textoReglasActivas,
+  textoSoloLectura,
+  type AsignacionPropuesta,
 } from "../../../utils/planificarDia.util.ts";
-import {
-  DESCRIPCION_MACROOPERATIVO,
-  nombreTipoTransporte,
-  TEXTO_PRIORITARIO,
-} from "../../../utils/tipoTransporte.util.ts";
+import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 import Insignia from "../../common/Insignia.tsx";
 import {
@@ -117,6 +138,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const [compartir, setCompartir] = useState(true);
   const [asignando, setAsignando] = useState(false);
   const [simulacion, setSimulacion] = useState<Simulacion | null>(null);
+  /** La propuesta en vista previa (no escribe): la sugerencia de cada fila y la N del botón. */
+  const [propuesta, setPropuesta] = useState<PropuestaOptimizacion | null>(null);
+  const [asignandoFila, setAsignandoFila] = useState<number | null>(null);
 
   const [eligiendo, setEligiendo] = useState<OperativoJornada | null>(null);
   const [tarea, setTarea] = useState<TramoPlanificado | null>(null);
@@ -169,11 +193,16 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     TrasladosService.obtener()
       .then((traslados) => {
         if (!vigente) return;
+        const pares = traslados.pares.filter(
+          (p): p is typeof p & { minutos: number } => p.minutos !== null,
+        );
+        // DMQ sin otra zonal (2026-11-24): el mayor tiempo desde la otra zonal, marcado estimado.
         setTabla({
-          pares: traslados.pares.filter(
-            (p): p is typeof p & { minutos: number } => p.minutos !== null,
-          ),
+          pares: [...pares, ...paresEstimadosDmq(traslados.zonales, pares)],
           reglaGeneral: traslados.reglaGeneral,
+          estimadosDmq: new Set(
+            traslados.zonales.filter((z) => z.esTodoElDistrito).map((z) => z.id),
+          ),
         });
       })
       .catch(() => {
@@ -204,7 +233,29 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     };
   }, [fecha, resumen, soloLectura, usarLibres, compartir, totales.sinConductor]);
 
+  /*
+   * LA SUGERENCIA DE CADA PENDIENTE: la propuesta del optimizador de siempre, en vista previa (no
+   * escribe). Con la ventana cerrada responde 423: no hay sugerencias y las filas lo dicen.
+   */
+  useEffect(() => {
+    let vigente = true;
+    setPropuesta(null);
+    if (soloLectura || totales.sinConductor === 0) return undefined;
+    PlanificacionService.optimizar(fecha, usarLibres, compartir)
+      .then((resultado) => {
+        if (vigente) setPropuesta(resultado);
+      })
+      .catch(() => {
+        if (vigente) setPropuesta(null);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, resumen, soloLectura, usarLibres, compartir, totales.sinConductor]);
+
   const sinConductor = resumen.operativos.filter((o) => !o.cubierto);
+  const sugerencias = useMemo(() => sugerenciasPorOperativo(propuesta), [propuesta]);
+  const sugeribles = sinConductor.filter((o) => sugerencias.has(o.id)).length;
   const tareasPendientes = useMemo(
     () => plan?.tramos.filter((t) => t.tipo === "TAREA" && t.conductorId === null) ?? [],
     [plan],
@@ -213,7 +264,6 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     () => (plan ? operativosExclusivos(plan) : new Set<number>()),
     [plan],
   );
-  const opcionesActivas = Number(usarLibres) + Number(compartir);
   const porcentaje =
     totales.operativos === 0 ? 0 : Math.round((totales.cubiertos / totales.operativos) * 100);
   const bloqueo = soloLectura
@@ -243,6 +293,44 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       void mensaje.errorDe(fallo, { titulo: "No se pudo asignar automáticamente" });
     } finally {
       setAsignando(false);
+    }
+  };
+
+  /** «Asignar» de una fila: confirma solo la asignación que la propuesta da para ese operativo. */
+  const asignarSugerencia = async (operativo: OperativoJornada, sugerencia: AsignacionPropuesta) => {
+    if (!propuesta) return;
+    setAsignandoFila(operativo.id);
+    try {
+      const resultado = await PlanificacionService.confirmar(fecha, propuestaDeUna(propuesta, sugerencia));
+      if (resultado.aplicadas === 0 && resultado.omitidas.length > 0) {
+        void mensaje.error({ titulo: "No se pudo asignar", mensaje: resultado.omitidas[0].motivo });
+      } else {
+        onAviso(`${identificadorParaDaf(operativo)} asignado a ${sugerencia.conductor}.`);
+      }
+      await onRecargar();
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudo asignar" });
+    } finally {
+      setAsignandoFila(null);
+    }
+  };
+
+  /** «Elegir otro ▾»: la misma asignación que hace el cajón de candidatos. */
+  const asignarElegido = async (operativo: OperativoJornada, candidato: Candidato) => {
+    setAsignandoFila(operativo.id);
+    try {
+      await PlanificacionService.asignar({
+        fecha,
+        operativoIds: [operativo.id],
+        conductorId: candidato.conductorId,
+        vehiculoId: candidato.vehiculoId,
+      });
+      onAviso(`${identificadorParaDaf(operativo)} asignado a ${candidato.nombre}.`);
+      await onRecargar();
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudo asignar" });
+    } finally {
+      setAsignandoFila(null);
     }
   };
 
@@ -305,8 +393,22 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       descripcion="El sistema reparte los operativos y usted ajusta lo que haga falta."
       extremo={
         <>
+          {soloLectura && (
+            <span
+              role="status"
+              data-solo-lectura
+              className="inline-flex h-[30px] items-center rounded-badge border border-neutro-borde bg-neutro-fondo px-3 text-xs font-semibold text-neutro-texto"
+            >
+              {textoSoloLectura(motivoBloqueo)}
+            </span>
+          )}
           <details className="dropdown dropdown-end">
-            <summary className={clasesBoton("secundario", "md", true)}>Opciones ({opcionesActivas})</summary>
+            <summary
+              className={clasesBoton("secundario", "md", true)}
+              title={textoReglasActivas(usarLibres, compartir)}
+            >
+              ⚙ Reglas de asignación
+            </summary>
             <div className="dropdown-content z-10 mt-2 flex w-80 flex-col gap-3 rounded-md border border-base-300 bg-base-100 p-4 shadow-lg">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
@@ -344,7 +446,6 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           <Boton
             variante="primario"
             tamano="md"
-            icono="optimizar"
             cargando={asignando}
             motivoDeshabilitado={
               bloqueo ??
@@ -352,7 +453,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
             }
             onClick={() => void asignarAutomaticamente(usarLibres)}
           >
-            {asignando ? "Asignando…" : "Asignar automáticamente"}
+            {asignando ? "Asignando…" : `✨ Asignar sugeridos${propuesta ? ` (${sugeribles})` : ""}`}
           </Boton>
         </>
       }
@@ -363,9 +464,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           </Boton>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {totales.sinConductor > 0 && (
-              <span className="text-sm text-app-strong" role="status">
-                ⚠ Quedan {totales.sinConductor}{" "}
-                {totales.sinConductor === 1 ? "operativo" : "operativos"} sin conductor.
+              <span className="text-sm text-aviso-texto" role="status">
+                ⚠ {totales.sinConductor === 1 ? "Queda 1 operativo" : `Quedan ${totales.sinConductor} operativos`}{" "}
+                sin conductor.
               </span>
             )}
             <Boton
@@ -377,8 +478,8 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               onClick={onContinuar}
             >
               {totales.sinConductor > 0
-                ? `Continuar con ${totales.sinConductor} sin cubrir →`
-                : "Continuar →"}
+                ? `Continuar a fin del día con ${totales.sinConductor} sin cubrir →`
+                : "Continuar a fin del día →"}
             </Boton>
           </div>
         </>
@@ -401,17 +502,10 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         />
         <span className="text-xs text-app-muted">
           {totales.cubiertos === 0 && totales.operativos > 0
-            ? "Empiece con «Asignar automáticamente»."
+            ? "Empiece con «Asignar sugeridos»."
             : lineaDeDetalle(totales)}
         </span>
       </div>
-
-      {soloLectura && (
-        <AvisoEnLinea variante="info">
-            Modo lectura: {motivoBloqueo ?? "la ventana de asignación no está abierta"}. Puede
-            revisar todo; asignar se habilita cuando abra la ventana.
-          </AvisoEnLinea>
-      )}
 
       {simulacion?.sugerencia.aplica && (
         <AvisoEnLinea
@@ -452,96 +546,40 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               ✓ Todos los operativos tienen conductor.
             </p>
           )}
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {sinConductor.map((operativo) => (
-              <li
-                key={operativo.id}
-                className="flex flex-col gap-1 rounded-md border border-warning border-l-4 bg-warning/10 p-3"
-                data-testid={`sin-conductor-${operativo.id}`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-app-strong">
-                    {identificadorParaDaf(operativo)}
-                  </span>
-                  {operativo.esMacrooperativo && (
-                    <span
-                      className="badge badge-sm badge-accent"
-                      title={`${TEXTO_PRIORITARIO}. ${DESCRIPCION_MACROOPERATIVO}`}
-                    >
-                      MACRO
+          {(sinConductor.length > 0 || tareasPendientes.length > 0) && (
+            <ul className="flex flex-col rounded-card border border-aviso-borde bg-base-100" data-lista-sin-conductor>
+              {sinConductor.map((operativo) => (
+                <FilaSinConductor
+                  key={operativo.id}
+                  fecha={fecha}
+                  operativo={operativo}
+                  sugerencia={sugerencias.get(operativo.id)}
+                  bloqueo={bloqueo}
+                  procesando={asignandoFila === operativo.id}
+                  onAsignarSugerencia={(sugerencia) => void asignarSugerencia(operativo, sugerencia)}
+                  onElegir={(candidato) => void asignarElegido(operativo, candidato)}
+                  onMasOpciones={() => elegirConductor(operativo)}
+                />
+              ))}
+              {tareasPendientes.map((pendiente) => (
+                <li
+                  key={`tarea-${pendiente.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 px-3 py-2 last:border-b-0"
+                >
+                  <span className="text-xs">
+                    <b className="text-13 text-app-strong">{pendiente.descripcion ?? "Llevar a taller"}</b>
+                    <span className="text-ayuda">
+                      {" "}
+                      · Tarea de taller · {franja(pendiente.horaInicio, pendiente.horaFin)}
                     </span>
-                  )}
-                  {operativo.transporteLiberado && (
-                    <span className="badge badge-sm badge-warning">Transporte liberado</span>
-                  )}
-                </div>
-                <span className="text-xs text-app-strong">{operativo.formulario}</span>
-                <span className="text-xs text-app-muted">{detalleOperativo(operativo)}</span>
-                {/* Registro agrupado (2026-11-04): las personas de TODOS sus códigos y sus avisos. */}
-                {personasDelRegistro(operativo.registro) && (
-                  <span className="text-xs text-app-strong">
-                    {personasDelRegistro(operativo.registro)}
                   </span>
-                )}
-                {avisosDelRegistro(operativo.registro).map((aviso) => (
-                  <span key={aviso} className="text-xs font-semibold text-app-strong">
-                    Aviso: {aviso}
-                  </span>
-                ))}
-                {/* Registro por zonas (2026-10-28): las demás zonas, dentro de la misma solicitud. */}
-                {tambienAtiende(operativo.registro) && (
-                  <span className="text-xs text-app-strong">{tambienAtiende(operativo.registro)}</span>
-                )}
-                {/* Compartir unidad (2026-10-19): lo que pidió quien registró, en palabras. */}
-                {intencionParaLaDaf(operativo) && (
-                  <span className="text-xs text-app-strong" data-testid={`intencion-${operativo.id}`}>
-                    {intencionParaLaDaf(operativo)}
-                  </span>
-                )}
-                {estadoMismaUnidad(operativo) ? (
-                  <span
-                    className="text-xs text-app-strong"
-                    data-testid={`misma-unidad-${operativo.id}`}
-                  >
-                    {estadoMismaUnidad(operativo)}
-                  </span>
-                ) : (
-                  operativo.parcial && (
-                    <span className="text-xs text-app-muted">Algún tramo ya tiene conductor.</span>
-                  )
-                )}
-                <Boton
-                  variante="acento"
-                  tamano="sm"
-                  className="mt-1"
-                  onClick={() => elegirConductor(operativo)}
-                >
-                  Asignar conductor
-                </Boton>
-              </li>
-            ))}
-            {tareasPendientes.map((pendiente) => (
-              <li
-                key={`tarea-${pendiente.id}`}
-                className="flex flex-col gap-1 rounded-md border border-warning border-l-4 bg-warning/10 p-3"
-              >
-                <span className="text-sm font-semibold text-app-strong">
-                  {pendiente.descripcion ?? "Llevar a taller"}
-                </span>
-                <span className="text-xs text-app-muted">
-                  Tarea de taller · {franja(pendiente.horaInicio, pendiente.horaFin)}
-                </span>
-                <Boton
-                  variante="acento"
-                  tamano="sm"
-                  className="mt-1"
-                  onClick={() => alTramo(pendiente)}
-                >
-                  Asignar conductor
-                </Boton>
-              </li>
-            ))}
-          </ul>
+                  <Boton tamano="sm" onClick={() => alTramo(pendiente)}>
+                    Asignar conductor
+                  </Boton>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="conductores-dia-titulo">
@@ -589,6 +627,16 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
               incluirLibres={usarLibres}
               exclusivos={exclusivos}
               soloLectura={soloLectura}
+              pendientes={sinConductor.map((o) => ({
+                id: o.id,
+                identificador: identificadorParaDaf(o),
+                horaInicio: o.horaInicio,
+                horaFin: o.horaFin,
+              }))}
+              onPendiente={(id) => {
+                const operativo = sinConductor.find((o) => o.id === id);
+                if (operativo) elegirConductor(operativo);
+              }}
               onTramo={alTramo}
               onHojaRuta={(id) => void hojaDeRuta(id)}
               onOperacion={(vehiculoId, conductorId) => {
@@ -607,7 +655,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                   <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
                     <th>Operativo</th>
                     <th>Horario</th>
-                    <th>Zona</th>
+                    <th>Punto · zona</th>
                     <th>Transporte</th>
                     <th>Conductor</th>
                     <th>Vehículo</th>
@@ -643,7 +691,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       <td>{franja(operativo.horaInicio, operativo.horaFin)}</td>
                       <td>
                         <span className="flex flex-col gap-0.5">
-                          <span>{operativo.zonal ?? "—"}</span>
+                          <span>{lugarDelOperativo(operativo)}</span>
                           {tambienAtiende(operativo.registro) && (
                             <span className="text-xs text-app-muted">
                               {tambienAtiende(operativo.registro)}
@@ -676,14 +724,33 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                         )}
                       </td>
                       <td className="font-mono">{operativo.placas.join(", ") || "—"}</td>
-                      <td>
-                        <Boton
-                          variante={operativo.cubierto ? "enlace" : "acento"}
-                          tamano="sm"
-                          onClick={() => elegirConductor(operativo)}
-                        >
-                          {operativo.cubierto ? "Cambiar" : "Asignar"}
-                        </Boton>
+                      <td className="whitespace-nowrap">
+                        {operativo.cubierto ? (
+                          <Boton
+                            variante="destructiva"
+                            tamano="sm"
+                            title="Abre la asignación para quitarla (con su confirmación)"
+                            onClick={() => elegirConductor(operativo)}
+                          >
+                            Quitar
+                          </Boton>
+                        ) : sugerencias.get(operativo.id) ? (
+                          <Boton
+                            variante="acento"
+                            tamano="sm"
+                            cargando={asignandoFila === operativo.id}
+                            motivoDeshabilitado={bloqueo ?? null}
+                            onClick={() =>
+                              void asignarSugerencia(operativo, sugerencias.get(operativo.id) as AsignacionPropuesta)
+                            }
+                          >
+                            Asignar sugerido
+                          </Boton>
+                        ) : (
+                          <Boton variante="acento" tamano="sm" onClick={() => elegirConductor(operativo)}>
+                            Asignar
+                          </Boton>
+                        )}
                       </td>
                     </tr>
                   ))}

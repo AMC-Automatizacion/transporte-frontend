@@ -3,42 +3,72 @@
  * Módulo: Transporte
  * Feature: Planificar el día (flujo guiado en 4 pasos)
  * Archivo: PasoPreparar.tsx
- * Responsabilidad: Paso 1. Revisar que la jornada esté lista para asignar; cada requisito
- *                  pendiente lleva su acción al lado.
+ * Responsabilidad: Paso 1. Los requisitos con su estado y su acción, y los vehículos que salen (fila
+ *                  «Vehículos de hoy» y su modal).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * REEMPLAZA «ANTES DE ASIGNAR» Y LA «CAPACIDAD CONFIRMADA». Los cinco requisitos, sus títulos y
- * detalles los redacta el servidor (resumen de la jornada): aquí se pintan tal cual (regla 7), con
- * su estado en símbolo Y en texto (regla 6) —✓ listo, ! pendiente, ⏱ en espera—.
- *
- * VEHÍCULOS QUE SALEN. «Confirmar» acepta la flota hábil tal como está; «Corregir» abre una grilla
- * con una casilla por vehículo (los del taller, deshabilitados y con su motivo). Ya confirmados, solo
- * queda «Cambiar», que abre la misma grilla y vuelve a pedir confirmación. Guardar declara la
- * capacidad del día en el servidor (RN-46): ya no es un conteo escrito a mano.
+ * REEMPLAZA «ANTES DE ASIGNAR» Y LA «CAPACIDAD CONFIRMADA». Los requisitos, sus títulos y detalles
+ * los redacta el servidor (resumen de la jornada): aquí se pintan tal cual (regla 7), con su estado
+ * en símbolo Y en texto (regla 6).
  *
  * «Ver Matriz Consolidada» solo se ofrece a quien tiene `matriz:ver` (la DAF no lo tiene): para ella
  * el requisito dice que la aprobación es de la Dirección, sin un enlace que daría 403.
  *
  * LA VENTANA NO BLOQUEA ESTE PASO. Con la asignación aún cerrada, «Continuar» lleva al paso 2 en
- * solo lectura: se puede revisar todo mientras llega la hora.
+ * solo lectura. La ventana se ve en el chip bajo la fecha (`ChipVentanaJornada`).
  *
- * PLANTILLA VISUAL (2026-10-24). El requisito de la ventana (`VENTANA`) ya no va en la lista: la
- * página lo muestra como aviso bajo su encabezado (`AvisoVentanaJornada`, con la cuenta regresiva).
- * La cabecera ya no lleva el distintivo «N pendientes» / «Listo para asignar»: el pie lo dice.
+ * SEGÚN EL PROTOTIPO (2026-11-25, plan `transporte-backend/docs/PLAN-planificar-dia-pasos-1-2.md`;
+ * sin cambiar qué bloquea: sigue siendo `preparacion.listos`): avisos de días seguidos sin libre
+ * (`conductoresConRachaLarga` sobre la matriz del mes de Turnos) y de licencias sin fecha o vencidas
+ * (`preparacion.licencias`, la vencida en rojo sin bloquear, D2). Con licencias que revisar, «Datos de
+ * conductores completos» no se muestra como completo.
+ *
+ * «VEHÍCULOS DE HOY» (2026-11-26, plan `PLAN-planificar-vehiculos-de-hoy.md`, D1 = A): «Confirmar»
+ * guarda primero las paradas —«En taller» crea una de UN día con el endpoint de Flota
+ * (`flota:mantenimiento`), avisando antes si la placa ya tiene traslados; sacar del taller solo borra
+ * una parada de un día de esa fecha— y después el mismo `PUT` de los que salen.
+ *
+ * MODAL DE VEHÍCULOS (2026-11-26, plan `PLAN-planificar-paso1-modal-y-turnos-descansos.md`; reemplaza
+ * lo anterior donde choca):
+ *   · Sin las tarjetas de capacidad ni el bloque de vehículos dentro de la lista.
+ *   · Cada requisito con su distintivo: «bloquea» (rojo) o «no bloquea» (gris). El cuadro en
+ *     preparación, que el servidor ya no hace bloquear, dice «Pendiente de aprobación de Dirección».
+ *     Días seguidos sin libre: «Corregir descansos» lleva a Turnos con el panel ya armado.
+ *   · La fila «Vehículos de hoy» reemplaza a «¿Salen hoy estos N vehículos?»: resumen en una línea,
+ *     «Gestionar vehículos» (abre `ModalVehiculosDelDia`) y «Confirmar · N salen» sin abrir nada.
+ *     Confirmados, «Vehículos confirmados» con «Ver o corregir», que vuelve la fila a pendiente.
+ *   · El pie dice qué falta («Falta: confirmar los vehículos de hoy») o «✓ Listo para asignar · quedan
+ *     N avisos que no bloquean».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, type FC, type ReactNode } from "react";
+import { useEffect, useState, type FC, type ReactNode } from "react";
 import Boton from "../../common/Boton.tsx";
 import BotonEnlace from "../../common/BotonEnlace.tsx";
 import CompletarConductor from "./CompletarConductor.tsx";
+import ModalVehiculosDelDia from "./ModalVehiculosDelDia.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
-import type { Requisito, ResumenJornadaDaf } from "../../../interfaces/JornadaDaf.ts";
+import { CONFIG_CONDUCTORES } from "../../flota/configTurnosConductores.ts";
+import type { Requisito, ResumenJornadaDaf, VehiculoDelDia } from "../../../interfaces/JornadaDaf.ts";
+import type { TramoAfectadoPorParada } from "../../../interfaces/Flota.ts";
 import { usePermiso } from "../../../hooks/usePermiso.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
+import { TransporteService } from "../../../services/transporte.service.ts";
+import { TurnosConductoresService } from "../../../services/turnosConductores.service.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
+import {
+  borradorRestablecido,
+  borradorVacio,
+  conductoresConRachaLarga,
+  listaDeNombres,
+  paradaDeUnDia,
+  resumenVehiculos,
+  textoTallerEnFlota,
+  type BorradorVehiculos,
+} from "../../../utils/planificarDia.util.ts";
+import { indiceDesdeHoy } from "../../../utils/turnosConductores.util.ts";
 
 type PasoPrepararProps = {
   fecha: string;
@@ -48,78 +78,159 @@ type PasoPrepararProps = {
   onAviso: (mensaje: string) => void;
 };
 
-/** Símbolo y texto del estado (regla 6): el color acompaña. */
-const ESTADO: Record<Requisito["estado"], { simbolo: string; texto: string; clase: string }> = {
-  OK: { simbolo: "✓", texto: "Listo", clase: "bg-success/15 text-success" },
-  PENDIENTE: { simbolo: "!", texto: "Pendiente", clase: "bg-warning/15 text-warning" },
-  ESPERA: { simbolo: "⏱", texto: "En espera", clase: "bg-info/15 text-info" },
+/** Los tres estados de un renglón (regla 6: símbolo y palabra; el color acompaña). */
+type NivelRenglon = "ok" | "bloquea" | "aviso";
+
+const NIVEL: Record<NivelRenglon, { simbolo: string; texto: string; clase: string }> = {
+  ok: { simbolo: "✓", texto: "Listo", clase: "border-exito-borde bg-exito-fondo text-exito-texto" },
+  bloquea: { simbolo: "!", texto: "Bloquea", clase: "border-error-borde bg-error-fondo text-error-texto" },
+  aviso: { simbolo: "⚠", texto: "Aviso, no bloquea", clase: "border-aviso-borde bg-aviso-fondo text-aviso-texto" },
 };
 
-const PasoPreparar: FC<PasoPrepararProps> = ({
-  fecha,
-  resumen,
-  onRecargar,
-  onContinuar,
-  onAviso,
-}) => {
+/** El distintivo junto al título: «bloquea» en rojo; «no bloquea» y lo informativo en gris. */
+type Distintivo = { texto: string; tono: "bloquea" | "neutro" };
+
+const CLASE_DISTINTIVO: Record<Distintivo["tono"], string> = {
+  bloquea: "border-error-borde bg-error-fondo text-error-texto",
+  neutro: "border-neutro-borde bg-neutro-fondo text-neutro-texto",
+};
+
+type Renglon = {
+  clave: string;
+  nivel: NivelRenglon;
+  titulo: string;
+  detalle: ReactNode;
+  accion: ReactNode;
+  distintivo?: Distintivo | null;
+};
+
+const MOTIVO_SIN_MANTENIMIENTO = "Requiere el permiso de mantenimiento de Flota.";
+
+/** Lo que falta, en palabras, por cada requisito que bloquea (el pie del paso). */
+const TEXTO_FALTA: Record<string, string> = {
+  CUADRO: "operativos que pidan transporte en el cuadro",
+  TURNOS: "cargar y publicar los turnos del mes",
+  CONDUCTORES: "completar los datos de conductores",
+  VEHICULOS: "confirmar los vehículos de hoy",
+};
+
+const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onContinuar, onAviso }) => {
   const verMatriz = usePermiso("matriz:ver");
   const puedeDeclarar = usePermiso("flota:capacidad:declarar");
+  const verFlota = usePermiso("flota:administrar");
+  const puedeMantenimiento = usePermiso("flota:mantenimiento");
   const { preparacion, ventana, vehiculos } = resumen;
 
   const [completando, setCompletando] = useState<number | null>(null);
   const [corrigiendo, setCorrigiendo] = useState(false);
-  const [salen, setSalen] = useState<Set<number>>(new Set());
   const [guardando, setGuardando] = useState(false);
+  const [modalAbierto, setModalAbierto] = useState(false);
 
-  /** Lo que la grilla propone: lo ya confirmado o, sin confirmar, todo lo que no está en taller. */
+  /** Lo que se propone: lo ya confirmado o, sin confirmar, todo lo que no está en taller. */
   const salenPorDefecto = () =>
-    new Set(
-      vehiculos.lista
-        .filter((v) => !v.enTaller && (v.sale ?? true))
-        .map((v) => v.id),
-    );
+    new Set(vehiculos.lista.filter((v) => !v.enTaller && (v.sale ?? true)).map((v) => v.id));
+  const [borrador, setBorrador] = useState<BorradorVehiculos>(() => borradorVacio(salenPorDefecto()));
 
-  const abrirCorreccion = () => {
-    setSalen(salenPorDefecto());
-    setCorrigiendo(true);
+  /* DÍAS SEGUIDOS SIN LIBRE: la matriz del mes de Turnos, en lectura. Si falla, no hay aviso. Cuenta
+     desde la fecha de la jornada (D5): un tramo que ya terminó no se avisa. */
+  const [conRacha, setConRacha] = useState<string[]>([]);
+  const [maximoRacha, setMaximoRacha] = useState<number | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    const conTurno = new Set(CONFIG_CONDUCTORES.modoConductores?.conTurno ?? []);
+    TurnosConductoresService.obtenerMatriz(fecha.slice(0, 7))
+      .then((matriz) => {
+        if (!vigente) return;
+        setMaximoRacha(matriz.maxDiasSinLibre ?? null);
+        const desde = matriz.dias ? indiceDesdeHoy(matriz.dias, fecha) : 0;
+        setConRacha(conductoresConRachaLarga(matriz.personas, matriz.maxDiasSinLibre, conTurno, desde));
+      })
+      .catch(() => {
+        // Sin la matriz no hay aviso: la jornada se prepara igual.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha]);
+
+  /** Antes de crear paradas: ¿alguna placa ya tiene traslados ese día? La parada no los retira. */
+  const aceptaImpacto = async (nuevas: VehiculoDelDia[]): Promise<boolean> => {
+    const afectados: { placa: string; tramos: TramoAfectadoPorParada[] }[] = [];
+    for (const vehiculo of nuevas) {
+      const tramos = await TransporteService.impactoMantenimiento(vehiculo.id, fecha, fecha);
+      if (tramos.length > 0) afectados.push({ placa: vehiculo.placa, tramos });
+    }
+    if (afectados.length === 0) return true;
+    return mensaje.confirmar({
+      titulo: "Vehículos con traslados asignados",
+      mensaje: (
+        <div className="flex flex-col gap-2">
+          <p>La parada no retira estos traslados: reasígnelos en el paso 2.</p>
+          <ul className="list-disc pl-5">
+            {afectados.flatMap(({ placa, tramos }) =>
+              tramos.map((tramo) => (
+                <li key={`${placa}-${tramo.operativoId}-${tramo.horaInicio}`}>
+                  {placa} · {tramo.identificador} ({tramo.horaInicio}–{tramo.horaFin})
+                </li>
+              )),
+            )}
+          </ul>
+        </div>
+      ),
+      textoPrincipal: "Enviar a taller igual",
+    });
   };
 
-  const confirmar = async (ids: number[]) => {
+  /**
+   * «Confirmar»: primero las paradas y después el mismo `PUT` de los que salen. Si una parada falla,
+   * no se envía el `PUT` y el error del servidor se muestra tal cual (regla 7).
+   */
+  const confirmar = async () => {
+    const nuevas = vehiculos.lista.filter((v) => borrador.taller.has(v.id));
+    const aQuitar = vehiculos.lista.flatMap((v) =>
+      borrador.quitar.has(v.id) && v.parada ? [{ vehiculoId: v.id, paradaId: v.parada.id }] : [],
+    );
+    const ids = [...borrador.salen];
+    let huboParadas = false;
     setGuardando(true);
     try {
+      if (nuevas.length > 0 && !(await aceptaImpacto(nuevas))) return;
+      for (const vehiculo of nuevas) {
+        await TransporteService.registrarMantenimiento(vehiculo.id, {
+          desde: fecha,
+          hasta: fecha,
+          motivo: borrador.taller.get(vehiculo.id),
+        });
+        huboParadas = true;
+      }
+      for (const { vehiculoId, paradaId } of aQuitar) {
+        await TransporteService.retirarMantenimiento(vehiculoId, paradaId);
+        huboParadas = true;
+      }
       await JornadaDafService.confirmarVehiculos(fecha, ids);
       setCorrigiendo(false);
-      onAviso(
-        `Vehículos confirmados: ${ids.length} ${ids.length === 1 ? "sale" : "salen"} hoy.`,
-      );
+      setModalAbierto(false);
+      const taller = nuevas.length > 0 ? ` · ${nuevas.length} en taller` : "";
+      onAviso(`Vehículos confirmados: ${ids.length} ${ids.length === 1 ? "sale" : "salen"} hoy${taller}.`);
       await onRecargar();
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudieron confirmar los vehículos" });
+      // Lo que ya se guardó en Flota se ve al releer.
+      if (huboParadas) await onRecargar();
     } finally {
       setGuardando(false);
     }
   };
 
-  const alternar = (id: number) =>
-    setSalen((previo) => {
-      const siguiente = new Set(previo);
-      if (siguiente.has(id)) siguiente.delete(id);
-      else siguiente.add(id);
-      return siguiente;
-    });
+  /** Por qué un vehículo en taller no sale del taller desde aquí; `null` = sí puede. */
+  const motivoFijo = (vehiculo: VehiculoDelDia): string | null => {
+    if (!vehiculo.enTaller) return null;
+    if (!paradaDeUnDia(vehiculo, fecha)) return textoTallerEnFlota(vehiculo);
+    return puedeMantenimiento ? null : MOTIVO_SIN_MANTENIMIENTO;
+  };
 
   const accionDe = (requisito: Requisito): ReactNode => {
     const accion = requisito.accion;
-    // Vehículos YA confirmados (2026-10-08): no se vuelve a ofrecer «Confirmar», solo «Cambiar»,
-    // que abre la grilla; lo que se modifique ahí pide confirmar de nuevo con su propio botón.
-    if (requisito.clave === "VEHICULOS" && requisito.estado === "OK") {
-      if (!puedeDeclarar || corrigiendo) return null;
-      return (
-        <Boton variante="enlace" tamano="sm" onClick={abrirCorreccion}>
-          Cambiar
-        </Boton>
-      );
-    }
     if (!accion) return null;
     switch (accion.tipo) {
       case "VER_MATRIZ":
@@ -127,13 +238,13 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
           <BotonEnlace to={`/home/cuadro/matriz?fecha=${fecha}`} tamano="sm">
             Ver Matriz Consolidada
           </BotonEnlace>
-        ) : (
+        ) : requisito.estado === "OK" ? null : (
           <span className="text-xs text-app-muted">Pendiente de aprobación por la Dirección</span>
         );
       case "IR_TURNOS":
         return (
           <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
-            Ir a Turnos del mes
+            Ir a Turnos
           </BotonEnlace>
         );
       case "COMPLETAR_CONDUCTOR":
@@ -142,33 +253,164 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
             Completar
           </Boton>
         );
-      case "CONFIRMAR_VEHICULOS":
-      case "CORREGIR_VEHICULOS":
-        if (!puedeDeclarar) return null;
-        // Secundario: el único primario de la tarjeta es «Continuar a asignar».
-        return (
-          <div className="flex flex-wrap gap-2">
-            <Boton
-              tamano="sm"
-              cargando={guardando}
-              onClick={() => void confirmar([...salenPorDefecto()])}
-            >
-              Confirmar
-            </Boton>
-            <Boton tamano="sm" onClick={abrirCorreccion}>
-              Corregir
-            </Boton>
-          </div>
-        );
       default:
         return null;
     }
   };
 
-  // La ventana va en el aviso bajo el encabezado de la página (`AvisoVentanaJornada`).
-  const requisitos = preparacion.requisitos.filter((requisito) => requisito.clave !== "VENTANA");
+  const enlaceFlota = verFlota ? (
+    <BotonEnlace to="/home/administracion/flota?tab=conductores&filtro=incompletos" tamano="sm">
+      Completar en Flota
+    </BotonEnlace>
+  ) : null;
 
-  const listos = preparacion.listos;
+  const sinFecha = preparacion.licencias?.sinFecha ?? [];
+  const vencidas = preparacion.licencias?.vencidas ?? [];
+  const licenciasPorRevisar = sinFecha.length + vencidas.length > 0;
+
+  /* VEHÍCULOS: pendiente sin confirmar o corrigiendo. Si no se edita, se lee lo del servidor. */
+  const vehiculosOk = preparacion.requisitos.some((r) => r.clave === "VEHICULOS" && r.estado === "OK");
+  const pendienteVehiculos = !vehiculosOk || corrigiendo;
+  const editable = puedeDeclarar && pendienteVehiculos;
+  const vista: BorradorVehiculos = editable ? borrador : borradorVacio(salenPorDefecto());
+  const cuenta = resumenVehiculos(vehiculos.lista, vista);
+  const conDatoHabitual = vehiculos.lista.some((v) => v.conConductorHabitual !== undefined);
+  const salen = vista.salen.size;
+  const textoConfirmar = guardando ? "Guardando…" : `Confirmar · ${salen} ${salen === 1 ? "sale" : "salen"}`;
+
+  const lineaVehiculos = (
+    <span data-resumen-vehiculos>
+      <b className="text-exito-texto">
+        {cuenta.sale} {cuenta.sale === 1 ? "sale" : "salen"}
+      </b>{" "}
+      · {cuenta["no-sale"]} no {cuenta["no-sale"] === 1 ? "sale" : "salen"} · {cuenta.taller} en taller
+      {conDatoHabitual && ` · ${cuenta.conHabitual} con conductor habitual`}
+    </span>
+  );
+
+  const accionVehiculos = !puedeDeclarar ? null : pendienteVehiculos ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {corrigiendo && (
+        <Boton
+          variante="enlace"
+          tamano="sm"
+          className="no-underline hover:no-underline"
+          onClick={() => setCorrigiendo(false)}
+        >
+          Cancelar
+        </Boton>
+      )}
+      <Boton variante="secundario" tamano="sm" onClick={() => setModalAbierto(true)}>
+        Gestionar vehículos
+      </Boton>
+      <Boton variante="primario" tamano="sm" cargando={guardando && !modalAbierto} onClick={() => void confirmar()}>
+        {textoConfirmar}
+      </Boton>
+    </div>
+  ) : (
+    <Boton
+      variante="secundario"
+      tamano="sm"
+      onClick={() => {
+        setBorrador(borradorVacio(salenPorDefecto()));
+        setCorrigiendo(true);
+        setModalAbierto(true);
+      }}
+    >
+      Ver o corregir
+    </Boton>
+  );
+
+  /* Los renglones: los del servidor (sin la ventana) y los avisos nuevos, que no bloquean. */
+  const renglones: Renglon[] = [];
+  for (const requisito of preparacion.requisitos) {
+    if (requisito.clave === "VENTANA") continue;
+    if (requisito.clave === "VEHICULOS") {
+      renglones.push({
+        clave: "VEHICULOS",
+        nivel: pendienteVehiculos ? "bloquea" : "ok",
+        titulo: pendienteVehiculos ? "Vehículos de hoy" : "Vehículos confirmados",
+        distintivo: pendienteVehiculos ? { texto: "pendiente · bloquea", tono: "bloquea" } : null,
+        detalle: lineaVehiculos,
+        accion: accionVehiculos,
+      });
+      continue;
+    }
+    // El cuadro aún sin aprobar no bloquea (el servidor ya lo da por listo): se dice quién aprueba.
+    const cuadroPorAprobar =
+      requisito.clave === "CUADRO" && requisito.estado === "OK" && requisito.accion?.tipo === "VER_MATRIZ";
+    // Con licencias que revisar, «Datos de conductores completos» no se muestra como completo (sus
+    // avisos de licencias, debajo, sí).
+    const ocultar = requisito.clave === "CONDUCTORES" && requisito.estado === "OK" && licenciasPorRevisar;
+    if (!ocultar)
+      renglones.push({
+        clave: requisito.clave,
+        nivel: requisito.estado === "OK" ? "ok" : "bloquea",
+        titulo: requisito.titulo,
+        detalle: cuadroPorAprobar ? (
+          <>
+            {requisito.detalle}{" "}
+            <span className="block text-12 text-ayuda" data-ayuda-cuadro>
+              Puede planificar ahora; las hojas de ruta se emiten cuando la Dirección apruebe.
+            </span>
+          </>
+        ) : (
+          requisito.detalle
+        ),
+        accion: accionDe(requisito),
+        distintivo: cuadroPorAprobar
+          ? { texto: "Pendiente de aprobación de Dirección", tono: "neutro" }
+          : requisito.estado === "OK"
+            ? null
+            : { texto: "bloquea", tono: "bloquea" },
+      });
+    if (requisito.clave === "TURNOS" && conRacha.length > 0) {
+      renglones.push({
+        clave: "RACHA",
+        nivel: "aviso",
+        distintivo: { texto: "no bloquea", tono: "neutro" },
+        titulo: `${conRacha.length} ${conRacha.length === 1 ? "conductor supera" : "conductores superan"} ${maximoRacha ? `${maximoRacha} días seguidos` : "el máximo de días seguidos"} sin libre`,
+        detalle: listaDeNombres(conRacha),
+        accion: (
+          <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}&corregir=descansos`} tamano="sm">
+            Corregir descansos
+          </BotonEnlace>
+        ),
+      });
+    }
+    if (requisito.clave === "CONDUCTORES") {
+      if (vencidas.length > 0) {
+        renglones.push({
+          clave: "LICENCIAS_VENCIDAS",
+          nivel: "bloquea",
+          distintivo: { texto: "no bloquea", tono: "neutro" },
+          titulo: `Licencias vencidas (${vencidas.length})`,
+          detalle: listaDeNombres(vencidas.map((c) => c.nombre)),
+          accion: enlaceFlota,
+        });
+      }
+      if (sinFecha.length > 0) {
+        renglones.push({
+          clave: "LICENCIAS_SIN_FECHA",
+          nivel: "aviso",
+          distintivo: { texto: "no bloquea", tono: "neutro" },
+          titulo: `Licencias sin fecha de vencimiento (${sinFecha.length})`,
+          detalle: listaDeNombres(sinFecha.map((c) => c.nombre)),
+          accion: enlaceFlota,
+        });
+      }
+    }
+  }
+
+  /* EL PIE: qué falta, o listo con los avisos que quedan. Corregir los vehículos cuenta como pendiente. */
+  const faltan = [
+    ...preparacion.requisitos
+      .filter((r) => r.clave !== "VENTANA" && r.estado !== "OK")
+      .map((r) => TEXTO_FALTA[r.clave] ?? r.titulo.toLowerCase()),
+    ...(corrigiendo && vehiculosOk ? [TEXTO_FALTA.VEHICULOS] : []),
+  ];
+  const listos = preparacion.listos && !corrigiendo;
+  const avisos = renglones.filter((r) => r.distintivo?.tono === "neutro").length;
   const enLectura = !ventana.abierta;
 
   return (
@@ -178,17 +420,24 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
       descripcion="Revise que todo esté listo. Cada punto pendiente tiene su acción al lado."
       pie={
         <>
-          <p className="text-sm text-app-muted" role="status">
-            {!listos
-              ? "Resuelva los puntos pendientes para continuar."
-              : enLectura
-                ? "Todo listo. La asignación todavía no abre: puede revisar en modo lectura."
-                : "Todo listo. Puede continuar."}
+          <p className="text-sm text-app-muted" role="status" data-pie-paso>
+            {!listos ? (
+              <>
+                <b className="text-error-texto">Falta:</b> {faltan.join(" · ")}
+              </>
+            ) : (
+              <>
+                <b className="text-exito-texto">✓ Listo para asignar</b>
+                {avisos > 0 &&
+                  ` · quedan ${avisos} ${avisos === 1 ? "aviso que no bloquea" : "avisos que no bloquean"}`}
+                {enLectura && ". La asignación todavía no abre: puede revisar en modo lectura."}
+              </>
+            )}
           </p>
           <Boton
             variante="primario"
             tamano="lg"
-            motivoDeshabilitado={!listos ? "Resuelva los puntos pendientes para continuar." : null}
+            motivoDeshabilitado={!listos ? "Resuelva los puntos que bloquean para continuar." : null}
             onClick={onContinuar}
           >
             Continuar a asignar →
@@ -197,83 +446,67 @@ const PasoPreparar: FC<PasoPrepararProps> = ({
       }
     >
       <ul className="flex flex-col divide-y divide-base-300">
-        {requisitos.map((requisito) => {
-          const estado = ESTADO[requisito.estado];
+        {renglones.map((renglon) => {
+          const nivel = NIVEL[renglon.nivel];
+          const distintivo = renglon.distintivo;
           return (
-            <li key={requisito.clave} className="flex flex-col gap-3 py-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-semibold ${estado.clase}`}
-                    aria-hidden="true"
-                  >
-                    {estado.simbolo}
-                  </span>
-                  <div className="flex flex-col">
-                    <span className="font-semibold text-app-strong">
-                      <span className="sr-only">{estado.texto}: </span>
-                      {requisito.titulo}
-                    </span>
-                    <span className="text-sm text-app-muted">{requisito.detalle}</span>
-                  </div>
-                </div>
-                {accionDe(requisito)}
-              </div>
-
-              {requisito.clave === "VEHICULOS" && corrigiendo && (
-                <div className="flex flex-col gap-3 rounded-md border border-base-300 bg-base-200 p-3">
-                  <p className="text-sm text-app-label">
-                    Marque los vehículos que salen hoy ({salen.size} de {vehiculos.flota}).
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {vehiculos.lista.map((vehiculo) => (
-                      <label
-                        key={vehiculo.id}
-                        className="flex items-center gap-2 rounded-md border border-base-300 bg-base-100 p-2"
+            <li
+              key={renglon.clave}
+              className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              data-requisito={renglon.clave}
+              data-nivel={renglon.nivel}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-semibold ${nivel.clase}`}
+                  aria-hidden="true"
+                >
+                  {nivel.simbolo}
+                </span>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-app-strong">
+                    <span className="sr-only">{distintivo?.tono === "neutro" ? "Aviso, no bloquea" : nivel.texto}: </span>
+                    {renglon.titulo}
+                    {distintivo && (
+                      <span
+                        className={`ml-2 rounded-badge border px-2 text-11 font-semibold ${CLASE_DISTINTIVO[distintivo.tono]}`}
+                        data-distintivo={distintivo.tono}
                       >
-                        <input
-                          type="checkbox"
-                          className="checkbox checkbox-sm"
-                          checked={salen.has(vehiculo.id)}
-                          disabled={vehiculo.enTaller}
-                          onChange={() => alternar(vehiculo.id)}
-                        />
-                        <span className="flex flex-col">
-                          <span className="font-mono text-sm font-semibold">{vehiculo.placa}</span>
-                          <span className="text-xs text-app-muted">
-                            {vehiculo.enTaller ? "En taller: no sale" : (vehiculo.tipo ?? "Vehículo")}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Boton tamano="sm" onClick={() => setCorrigiendo(false)}>
-                      Cancelar
-                    </Boton>
-                    <Boton
-                      variante="primario"
-                      tamano="sm"
-                      cargando={guardando}
-                      onClick={() => void confirmar([...salen])}
-                    >
-                      {guardando ? "Guardando…" : `Confirmar ${salen.size} vehículos`}
-                    </Boton>
-                  </div>
+                        {distintivo.texto}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-sm text-app-muted">{renglon.detalle}</span>
                 </div>
-              )}
+              </div>
+              {renglon.accion}
             </li>
           );
         })}
       </ul>
 
+      {modalAbierto && editable && (
+        <ModalVehiculosDelDia
+          fecha={fecha}
+          lista={vehiculos.lista}
+          borrador={borrador}
+          onBorrador={setBorrador}
+          motivoSinTaller={puedeMantenimiento ? null : MOTIVO_SIN_MANTENIMIENTO}
+          motivoFijo={motivoFijo}
+          restablecido={borradorRestablecido(vehiculos.lista)}
+          guardando={guardando}
+          onConfirmar={() => void confirmar()}
+          onCerrar={() => setModalAbierto(false)}
+        />
+      )}
+
       {completando !== null && (
         <CompletarConductor
           conductorId={completando}
           onCerrar={() => setCompletando(null)}
-          onGuardado={(mensaje) => {
+          onGuardado={(texto) => {
             setCompletando(null);
-            onAviso(mensaje);
+            onAviso(texto);
             void onRecargar();
           }}
         />

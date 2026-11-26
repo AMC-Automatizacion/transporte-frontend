@@ -22,8 +22,9 @@
  * acento = macrooperativo; un conductor de libre lleva la banda con borde discontinuo.
  *
  * LAS HORAS LIBRES LAS DICE EL SERVIDOR (2026-10-14, `GET /transporte/huecos/:fecha`). Se dibujan
- * como banda verde clara en la pista y, en palabras, bajo el nombre: «Libre 08H30 a 14H30 (útil
- * 5 h)». Las de horas extra llevan además borde discontinuo y lo dicen en el texto (regla 6).
+ * como banda verde clara en la pista. Desde el 2026-11-25 (plan `PLAN-planificar-dia-pasos-1-2.md`
+ * §10) las palabras («Libre 08H30 a 14H30 (útil 5 h)») van en el `title` del conductor y de cada
+ * banda, no como chips bajo el nombre. Las de horas extra llevan borde discontinuo y lo dicen.
  *
  * SIN VEHÍCULO (2026-10-15). Un tramo asignado sin placa ocupa al conductor pero no completa el
  * operativo (sigue PENDIENTE hasta tener placa). Se dice con el distintivo «Sin vehículo» junto al
@@ -123,7 +124,12 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
     >
       <div className="flex min-w-0 flex-col gap-1 text-sm">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="font-semibold text-app-strong">{conductor.nombre}</span>
+          <span
+            className="font-semibold text-app-strong"
+            title={huecos.length > 0 ? huecos.map(textoHueco).join(" · ") : undefined}
+          >
+            {conductor.nombre}
+          </span>
           {vinoDeNoche && (
             <span
               className="badge badge-ghost badge-xs gap-1 whitespace-nowrap"
@@ -166,20 +172,6 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
                 title={aviso.mensaje}
               >
                 <span className="min-w-0 truncate">⚠ {aviso.mensaje}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {huecos.length > 0 && (
-          <ul className="flex flex-wrap gap-1" aria-label={`Horas libres de ${conductor.nombre}`}>
-            {huecos.map((hueco) => (
-              <li
-                key={`${hueco.franja.inicio}-${hueco.franja.fin}`}
-                className="badge badge-ghost badge-sm min-w-0 max-w-full"
-                title={textoHueco(hueco)}
-              >
-                <span className="min-w-0 truncate">{textoHueco(hueco)}</span>
               </li>
             ))}
           </ul>
@@ -232,7 +224,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
           <div
             className="absolute inset-y-0 rounded-md bg-primary/10"
             style={posicion(ventanaTurno, eje)}
-            title={`Horario de turno · ${horaDeMinuto(ventanaTurno.inicio, inicioJornada)}–${horaDeMinuto(ventanaTurno.fin, inicioJornada)}`}
+            title={`Turno ${horaDeMinuto(ventanaTurno.inicio, inicioJornada)}–${horaDeMinuto(ventanaTurno.fin, inicioJornada)} · libre fuera de operativos`}
           />
         )}
         {/* Banda verde clara: hora libre aprovechable; con borde discontinuo, en horas extra. */}
@@ -263,11 +255,11 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               segmento.noLlega ? "bg-error" : "bg-base-300"
             }`}
             style={posicion({ inicio: segmento.desde, fin: segmento.hasta }, eje)}
-            title={
+            title={`${
               segmento.noLlega
                 ? `No llega: ${segmento.hueco < 0 ? "los tramos se cruzan" : `hay ${segmento.hueco} min y el traslado toma ${segmento.requerido} min`}`
                 : `Traslado: ${segmento.hueco} min`
-            }
+            }${segmento.estimado ? " · ⚠ tiempo estimado (DMQ)" : ""}`}
           >
             {segmento.noLlega && <span className="sr-only">No llega</span>}
           </div>

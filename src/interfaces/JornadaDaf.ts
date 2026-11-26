@@ -132,6 +132,20 @@ export interface VehiculoDelDia {
   /** `null` = todavía sin confirmar. */
   sale: boolean | null;
   enUso?: boolean;
+  /** Algún conductor activo lo tiene como vehículo habitual (2026-11-25, lectura; B2). */
+  conConductorHabitual?: boolean;
+  /** El conductor activo que lo tiene como habitual (2026-11-26, lectura; B1). */
+  conductorHabitual?: { id: number; nombre: string } | null;
+  /** La parada de mantenimiento que lo deja en taller esa fecha (2026-11-26, lectura; B2). */
+  parada?: ParadaDelDia | null;
+}
+
+/** Una parada de mantenimiento vista desde «Vehículos de hoy». Fechas `AAAA-MM-DD`. */
+export interface ParadaDelDia {
+  id: number;
+  desde: string;
+  hasta: string;
+  motivo: string | null;
 }
 
 export interface SugerenciaGuarda {
@@ -165,6 +179,14 @@ export interface ResumenJornadaDaf {
     listos: boolean;
     pendientes: number;
     conductoresIncompletos: { id: number; nombre: string; faltan: FaltaConductor[] }[];
+    /**
+     * Licencias sin fecha de vencimiento o vencidas (2026-11-25, lectura; B3). NO cuentan para
+     * `listos`: son avisos (D2: la vencida va en rojo sin bloquear).
+     */
+    licencias?: {
+      sinFecha: { id: number; nombre: string }[];
+      vencidas: { id: number; nombre: string }[];
+    };
   };
   ventana: {
     abierta: boolean;
@@ -186,6 +208,12 @@ export interface ResumenJornadaDaf {
     vehiculosEnUso: number;
     enTaller: number;
     avisos: number;
+    /** Conductores con turno de día o de noche hoy (2026-11-25, lectura; B1). */
+    conductoresConTurno?: number;
+    /** Los conductores que pide la demanda del día (capacidad calculada); `null` sin dato. */
+    conductoresDemanda?: number | null;
+    /** De los vehículos que salen, cuántos tienen conductor habitual (B2). */
+    vehiculosConHabitual?: number;
   };
   operativos: OperativoJornada[];
   conductores: ConductorJornada[];
