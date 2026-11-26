@@ -15,37 +15,81 @@
  * PLANTILLA VISUAL (2026-10-24): el encabezado es `EncabezadoPagina`. El estado del mes y el
  * selector ‹ mes › los tiene la matriz, así que ella entrega sus piezas (`marco`) y la página las
  * coloca: chips y contexto a la derecha, y debajo el panel de siempre.
+ *
+ * 2026-11-26 (plan `PLAN-planificar-paso1-modal-y-turnos-descansos.md`):
+ *   · `?corregir=descansos` (desde «Corregir descansos» de Planificar el día) abre «Asignar turnos»
+ *     ya armado para quienes superan el máximo de días seguidos.
+ *   · `?conductor=<id>` (desde «Turnos» de Flota) muestra solo ese conductor con su fila resaltada.
+ *   · Con `flota:ausencias`, el nombre del conductor abre sus ausencias (el mismo cajón de Flota, D2).
  */
 
-import type { FC } from "react";
+import { useState, type FC } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
+import PanelAusenciasConductor from "../components/flota/AusenciasConductor.tsx";
 import MatrizCobertura from "../components/personal/MatrizCobertura.tsx";
 import { CONFIG_CONDUCTORES } from "../components/flota/configTurnosConductores.ts";
 import { useFechaDaf } from "../context/FechaDafContext.tsx";
+import { usePermiso } from "../hooks/usePermiso.ts";
+import type { Conductor } from "../interfaces/Transporte.ts";
+import { FlotaService } from "../services/flota.service.ts";
+import { hoyEnGuayaquil } from "../utils/flota.util.ts";
+import { mensaje } from "../utils/mensaje.ts";
 
 const TurnosConductoresPage: FC = () => {
   // Abre en el mes de la fecha de trabajo de la DAF (2026-10-06): viene de «Planificar el día».
   const { fecha } = useFechaDaf();
+  const [params] = useSearchParams();
+  const corregir = params.get("corregir") === "descansos";
+  const idConductor = Number(params.get("conductor"));
+  const conductorEnfocado = Number.isInteger(idConductor) && idConductor > 0 ? idConductor : null;
+
+  const puedeAusencias = usePermiso("flota:ausencias");
+  const [enAusencias, setEnAusencias] = useState<Conductor | null>(null);
+  const [recarga, setRecarga] = useState(0);
+
+  const verAusencias = async (id: number) => {
+    try {
+      const conductor = (await FlotaService.listarConductores()).find((c) => c.id === id);
+      if (conductor) setEnAusencias(conductor);
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudieron abrir las ausencias" });
+    }
+  };
+
   return (
-  <section className="app-page-shell">
-    <MatrizCobertura
-      config={CONFIG_CONDUCTORES}
-      mesInicial={fecha.slice(0, 7)}
-      marco={({ estadoMes, selectorMes, panel }) => (
-        <>
-          <EncabezadoPagina
-            modulo="Transporte · DAF"
-            titulo="Turnos de conductores"
-            subtitulo="Turno de cada conductor, día por día. La asignación de transporte lo lee."
-            chips={estadoMes}
-            contexto={selectorMes}
-          />
-          {panel}
-        </>
+    <section className="app-page-shell">
+      <MatrizCobertura
+        config={CONFIG_CONDUCTORES}
+        mesInicial={fecha.slice(0, 7)}
+        corregirDescansosAlAbrir={corregir}
+        conductorEnfocado={conductorEnfocado}
+        onVerAusencias={puedeAusencias ? (id) => void verAusencias(id) : undefined}
+        recarga={recarga}
+        marco={({ estadoMes, selectorMes, panel }) => (
+          <>
+            <EncabezadoPagina
+              modulo="Transporte · DAF"
+              titulo="Turnos de conductores"
+              subtitulo="Turno de cada conductor, día por día. La asignación de transporte lo lee."
+              chips={estadoMes}
+              contexto={selectorMes}
+            />
+            {panel}
+          </>
+        )}
+      />
+      {enAusencias && (
+        <PanelAusenciasConductor
+          key={enAusencias.id}
+          conductor={enAusencias}
+          hoy={hoyEnGuayaquil()}
+          onCambio={() => setRecarga((n) => n + 1)}
+          onCerrar={() => setEnAusencias(null)}
+        />
       )}
-    />
-  </section>
+    </section>
   );
 };
 

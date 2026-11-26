@@ -138,6 +138,15 @@ export interface ConfigMatriz {
   copiarMesAnterior?: boolean;
   exportarPublicado?: boolean;
   rutaParametros?: string;
+  /**
+   * Los turnos de conductores según el prototipo (2026-11-24, plan de Turnos), APAGADO en
+   * Instrucción. Con él: popover en la celda, ausencias rayadas, rachas sin libre, fila de
+   * cobertura, «Turno base», «Publicar cambios (N)», «Exportar ▾», la propuesta dentro del cajón y
+   * el cajón con escalonado, rango Del/Al y vista previa por persona.
+   *   · `conTurno`: los estados con los que la asignación ofrece al conductor (D, N, E, A).
+   *   · `oferta`: la regla en una frase, para la leyenda y la nota.
+   */
+  modoConductores?: { conTurno: string[]; oferta: string };
 }
 
 /** La configuración de la cobertura de Instrucción. */
