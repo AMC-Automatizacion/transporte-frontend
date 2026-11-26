@@ -96,7 +96,7 @@ import {
   faRightLeft,
   faRoute,
   faTruck,
-  faScrewdriverWrench,
+  faWrench,
   faSquarePlus,
   faSun,
   faTableCells,
@@ -164,7 +164,7 @@ const NAVEGACION = {
   permisos: faKey,
   cuentas: faUserGear,
   flota: faCarSide,
-  mantenimiento: faScrewdriverWrench,
+  mantenimiento: faWrench,
   /** Traslados entre zonales (2026-10-06): la ruta de un punto a otro, en minutos. */
   traslados: faRoute,
   /** Turnos de conductores (2026-10-06): la planificación de la semana/mes, en calendario. */

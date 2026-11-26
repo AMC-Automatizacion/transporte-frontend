@@ -197,6 +197,11 @@ type AccionesFilaProps = {
   nombre: string;
   /** `texto` (por omisión) o `icono` en tablas densas. */
   modo?: ModoAcciones;
+  /**
+   * `flota` (2026-11-25, Flota y garajes, D3): Editar y las propias neutras con hover azul, «Dar de
+   * baja» naranja y «Eliminar» rojo. Solo en modo texto; las demás tablas no cambian.
+   */
+  tonos?: "normal" | "flota";
   procesando?: boolean;
   editar?: AccionEditar | null;
   /** Una acción propia o varias, en su orden (2026-10-24: «Ver turnos» · «Ausencias» en Personal). */
@@ -237,7 +242,9 @@ const AccionesFila: FC<AccionesFilaProps> = ({
   eliminar,
   menu = [],
   modo = "texto",
+  tonos = "normal",
 }) => {
+  const flota = tonos === "flota";
   const rotuloEstado = estado ? ESTADO[estado.tipo] : null;
   const propias = propia ? (Array.isArray(propia) ? propia : [propia]) : [];
   if (modo === "icono") {
@@ -311,6 +318,7 @@ const AccionesFila: FC<AccionesFilaProps> = ({
       {editar && (
         <ConMotivo motivo={editar.motivo}>
           <Boton
+            variante={flota ? "neutroAzul" : undefined}
             tamano="sm"
             icono={editar.icono ?? "editar"}
             deshabilitado={procesando || Boolean(editar.motivo)}
@@ -324,7 +332,7 @@ const AccionesFila: FC<AccionesFilaProps> = ({
       {propias.map((accion) => (
         <ConMotivo key={accion.texto} motivo={accion.motivo}>
           <Boton
-            variante={accion.variante ?? "acento"}
+            variante={flota ? "neutroAzul" : (accion.variante ?? "acento")}
             tamano="sm"
             icono={accion.icono}
             deshabilitado={procesando || Boolean(accion.motivo)}
@@ -338,7 +346,9 @@ const AccionesFila: FC<AccionesFilaProps> = ({
       {estado && rotuloEstado && (
         <ConMotivo motivo={estado.motivo}>
           <Boton
-            variante={rotuloEstado.variante}
+            variante={
+              flota && rotuloEstado.variante === "destructiva" ? "bajaSuave" : rotuloEstado.variante
+            }
             tamano="sm"
             icono={rotuloEstado.icono}
             deshabilitado={procesando || Boolean(estado.motivo)}
@@ -352,7 +362,7 @@ const AccionesFila: FC<AccionesFilaProps> = ({
       {eliminar && (
         <ConMotivo motivo={eliminar.motivo} alinear="fin">
           <Boton
-            variante="destructiva"
+            variante={flota ? "eliminarSuave" : "destructiva"}
             tamano="sm"
             icono="eliminar"
             deshabilitado={procesando || Boolean(eliminar.motivo)}

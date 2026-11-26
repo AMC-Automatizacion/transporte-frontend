@@ -16,6 +16,10 @@
  * de Ejecución (2026-11-06), que no es numerada. Si todo cabe en una
  * página, solo queda el texto «Mostrando…»; sin registros no se pinta nada (la tabla ya dice que
  * está vacía). El paginador viejo («« ‹ Pág. 1 / 4 › »» y «10 / pág.») se retiró.
+ *
+ * `selectorSiempre` (2026-11-25, Flota y garajes): «Filas por página» se ve aunque todo quepa en una
+ * página, para poder elegir otra; los botones siguen saliendo solo con más de una. Las demás
+ * pantallas no lo usan y no cambian.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -32,6 +36,7 @@ interface PaginacionProps {
   onPageSize?: (n: number) => void;
   opciones?: number[];          // opciones de tamaño de página
   etiqueta?: string;            // "funcionarios", "operativos"… (para el texto)
+  selectorSiempre?: boolean;    // «Filas por página» aunque haya una sola página
 }
 
 /** 13 px: el texto del paginador. */
@@ -42,6 +47,7 @@ const NAVEGAR = "bg-primary/10 text-primary";
 
 const Paginacion: FC<PaginacionProps> = ({
   page, pageSize, total, onPage, onPageSize, opciones = [10, 25, 50], etiqueta = "registros",
+  selectorSiempre = false,
 }) => {
   const idTamano = useId();
   const totalPaginas = Math.max(1, Math.ceil(total / pageSize));
@@ -58,7 +64,7 @@ const Paginacion: FC<PaginacionProps> = ({
       <span className={`min-w-0 text-app-muted ${TEXTO_13}`}>
         Mostrando <b>{desde}–{hasta}</b> de <b>{total}</b>{etiqueta ? ` ${etiqueta}` : ""}
       </span>
-      {totalPaginas > 1 && (
+      {(totalPaginas > 1 || (selectorSiempre && onPageSize)) && (
         <div className="flex max-w-full flex-wrap items-center justify-end gap-3">
           {onPageSize && (
             <span className="flex items-center gap-2">
@@ -75,6 +81,7 @@ const Paginacion: FC<PaginacionProps> = ({
               </select>
             </span>
           )}
+          {totalPaginas > 1 && (
           <div className="flex flex-wrap items-center gap-1">
             <Boton variante="fantasma" tamano="sm" className={NAVEGAR} deshabilitado={page <= 0} onClick={() => onPage(page - 1)}>
               ‹ Anterior
@@ -106,6 +113,7 @@ const Paginacion: FC<PaginacionProps> = ({
               Siguiente ›
             </Boton>
           </div>
+          )}
         </div>
       )}
     </nav>

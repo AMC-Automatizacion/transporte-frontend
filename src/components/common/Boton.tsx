@@ -63,6 +63,14 @@ import { BarraOscuraContexto } from "./barraOscura.ts";
 import Iconos, { type NombreIcono } from "./Iconos.tsx";
 
 export type VarianteBoton =
+  /**
+   * Acciones de fila de Flota y garajes (2026-11-25, D3): neutro con hover azul (Editar, Turnos,
+   * Taller), texto naranja con fondo naranja tenue al pasar (Dar de baja) y texto rojo con fondo rojo
+   * tenue al pasar (Eliminar). Colores de la paleta: `--color-aviso-*` y `--color-error-*`.
+   */
+  | "neutroAzul"
+  | "bajaSuave"
+  | "eliminarSuave"
   | "primario"
   | "secundario"
   | "acento"
@@ -117,6 +125,12 @@ export type BotonProps = Nativos & {
 /** El aspecto de cada variante. Único sitio donde se escribe. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const CLASES_VARIANTE: Record<VarianteBoton, string> = {
+  neutroAzul:
+    "app-accion-secundaria hover:[--btn-fg:var(--color-primary)] hover:[--btn-border:var(--color-primary)] focus-visible:[--btn-fg:var(--color-primary)] focus-visible:[--btn-border:var(--color-primary)]",
+  bajaSuave:
+    "app-accion-secundaria [--btn-fg:var(--color-aviso-texto)] hover:[--btn-color:var(--color-aviso-fondo)] hover:[--btn-border:var(--color-aviso-borde)] focus-visible:[--btn-border:var(--color-aviso-borde)]",
+  eliminarSuave:
+    "app-accion-secundaria [--btn-fg:var(--color-error-texto)] hover:[--btn-color:var(--color-error-fondo)] hover:[--btn-border:var(--color-error-borde)] focus-visible:[--btn-border:var(--color-error-borde)]",
   primario: "btn-primary",
   secundario: "app-accion-secundaria",
   acento: "btn-outline btn-primary",

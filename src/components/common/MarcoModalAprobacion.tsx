@@ -28,7 +28,7 @@ import { BarraOscuraContexto } from "./barraOscura.ts";
 import { usePanelAccesible } from "../../hooks/usePanelAccesible.ts";
 
 /** Las clases de cada ancho, escritas enteras para que Tailwind las vea. */
-const ANCHO = { 540: "w-[540px]", 600: "w-[600px]", 620: "w-[620px]" } as const;
+const ANCHO = { 540: "w-[540px]", 600: "w-[600px]", 620: "w-[620px]", 820: "w-[820px]" } as const;
 
 type MarcoModalAprobacionProps = {
   abierto: boolean;
@@ -45,8 +45,8 @@ type MarcoModalAprobacionProps = {
   nota?: ReactNode;
   /** Los botones del pie, a la derecha (el principal al final). */
   acciones: ReactNode;
-  /** 600 por omisión; 620 la firma en lote y 540 la de una orden (2026-11-23). */
-  ancho?: 540 | 600 | 620;
+  /** 600 por omisión; 620 la firma en lote, 540 la de una orden y 820 los vehículos del día. */
+  ancho?: 540 | 600 | 620 | 820;
   children: ReactNode;
 };
 
