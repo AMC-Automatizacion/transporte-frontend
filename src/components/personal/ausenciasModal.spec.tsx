@@ -99,12 +99,10 @@ describe("Ausencias · cabecera y vacío", () => {
 });
 
 describe("Ausencias · el pie y los errores en línea", () => {
-  it("«Registrar ausencia» va en el pie, junto a «Cerrar», y no dentro del formulario", () => {
+  it("«Registrar ausencia» va en el pie, junto a «Cancelar», y no dentro del formulario", () => {
     montar();
-    // El «Cerrar» del pie (el aspa de la cabecera se llama igual, sin texto visible).
-    const cerrar = screen
-      .getAllByRole("button", { name: "Cerrar" })
-      .find((boton) => boton.textContent === "Cerrar") as HTMLElement;
+    // Con una acción principal, salir del cajón en lectura es «Cancelar» (ajustes 2026-11-27).
+    const cerrar = screen.getByRole("button", { name: "Cancelar" });
     const pie = cerrar.parentElement as HTMLElement;
     expect(within(pie).getByRole("button", { name: "Registrar ausencia" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Registrar ausencia" })).toHaveLength(1);
@@ -203,7 +201,8 @@ describe("Ausencias · registradas", () => {
     const fila = screen.getByText("En curso").closest("tr")!;
     await userEvent.click(within(fila).getByRole("button", { name: "Quitar" }));
     expect(onRetirar).not.toHaveBeenCalled();
-    await userEvent.click(within(fila).getByRole("button", { name: "Sí, quitar" }));
+    // DS de Ejecución: la confirmación es el mensaje estándar (`mensaje.confirmar`), no la fila.
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sí, quitar" }));
     expect(onRetirar).toHaveBeenCalledWith(1);
   });
 

@@ -5,7 +5,8 @@
  * Archivo: listaPersonal.util.ts
  * Responsabilidad: Reglas puras de la lista de personal del registro y del cajón «Reparto de carga»:
  *   agrupar por puesto, buscar en todos los grupos, ordenar, el estado de cada persona y la escala de
- *   la barra de índice. Las dos vistas usan esto, así nunca discrepan.
+ *   la barra de índice. Las dos vistas usan esto, así nunca discrepan. Desde el 2026-11-26, también
+ *   la página de la lista (`paginaDePersonal`, plan `PLAN-registro-paginacion-personal.md`).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
@@ -17,8 +18,9 @@
 import type { AreaPersonal, GrupoPersonal } from "../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../interfaces/Personal.ts";
 import { nombreDePersona } from "../interfaces/Personal.ts";
-import { comoHoraInstitucional } from "./horario.util.ts";
+import { rangoHora12 } from "./horario.util.ts";
 import {
+  claseDeNivelCarga,
   clasificarReparto,
   NOMBRE_AREA,
   ocupacionDe,
@@ -41,7 +43,7 @@ export type EstadoPersona =
   | { tipo: "ocupado"; texto: string }
   | { tipo: "noDisponible"; texto: string };
 
-/** «Ocupado 08H00–16H00» si choca con el horario; el motivo del servidor si no es elegible (D6). */
+/** «Ocupado 8:00 AM – 4:00 PM» si choca con el horario; el motivo del servidor si no es elegible (D6). */
 export const estadoDePersona = (
   persona: PersonaElegible,
   horario: HorarioDelOperativo | null,
@@ -52,7 +54,7 @@ export const estadoDePersona = (
     const mas = ocupacion.cruces.length > 1 ? ` +${ocupacion.cruces.length - 1}` : "";
     return {
       tipo: "ocupado",
-      texto: `Ocupado ${comoHoraInstitucional(choque.horaInicio)}–${comoHoraInstitucional(choque.horaFin)}${mas}`,
+      texto: `Ocupado ${rangoHora12(choque.horaInicio, choque.horaFin)}${mas}`,
     };
   }
   if (!persona.elegible) {
@@ -132,6 +134,59 @@ export const agruparPorPuesto = (
     .filter((grupo) => grupo.personas.length > 0);
 };
 
+/** Filas de la lista por página (2026-11-26): con 2 columnas son 6 personas; con 1, 3. */
+export const FILAS_POR_PAGINA = 3;
+
+/** Un grupo dentro de una página: el grupo ENTERO (su encabezado) y las personas que caen en ella. */
+export interface GrupoDePagina extends GrupoDeLista {
+  /** Las personas del grupo que se ven en esta página, en el mismo orden. */
+  visibles: PersonaElegible[];
+  /** La página empieza a mitad del grupo: el encabezado dice «(cont.)». */
+  continuacion: boolean;
+}
+
+export interface PaginaDePersonal {
+  /** La página efectiva (0 = primera): si la pedida queda fuera de rango, la última válida. */
+  pagina: number;
+  totalPaginas: number;
+  /** Personas que pasan el filtro, sin contar encabezados (D4). */
+  total: number;
+  grupos: GrupoDePagina[];
+}
+
+/**
+ * LA PÁGINA DE LA LISTA (2026-11-26). Corta por PERSONAS la lista ya ordenada de `agruparPorPuesto`
+ * (puesto, luego disponibles y menor carga) y vuelve a armar los grupos de esa página. No ordena ni
+ * filtra: solo recorta lo que ya se decidió.
+ */
+export const paginaDePersonal = (
+  lista: readonly GrupoDeLista[],
+  pagina: number,
+  porPagina: number,
+): PaginaDePersonal => {
+  const total = lista.reduce((suma, grupo) => suma + grupo.personas.length, 0);
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+  const efectiva = Math.min(Math.max(0, pagina), totalPaginas - 1);
+  const desde = efectiva * porPagina;
+  const hasta = desde + porPagina;
+  const grupos: GrupoDePagina[] = [];
+  let inicioDelGrupo = 0;
+  for (const grupo of lista) {
+    const finDelGrupo = inicioDelGrupo + grupo.personas.length;
+    const corteInicio = Math.max(desde, inicioDelGrupo);
+    const corteFin = Math.min(hasta, finDelGrupo);
+    if (corteInicio < corteFin) {
+      grupos.push({
+        ...grupo,
+        visibles: grupo.personas.slice(corteInicio - inicioDelGrupo, corteFin - inicioDelGrupo),
+        continuacion: corteInicio > inicioDelGrupo,
+      });
+    }
+    inicioDelGrupo = finDelGrupo;
+  }
+  return { pagina: efectiva, totalPaginas, total, grupos };
+};
+
 /** Cuántas personas hay de cada área (los conteos de «Ver solo»). */
 export const cuantosPorArea = (
   candidatos: readonly PersonaElegible[],
@@ -163,10 +218,13 @@ export const escalaDeIndice = (candidatos: readonly PersonaElegible[]): number =
 const MARGEN_SIN_NIVEL = 0.2;
 
 /**
- * Clase de reparto de la persona frente a la cuota de SU puesto: el nivel del servidor y, solo si no
- * llega (un servidor anterior), la misma banda de ±20 % con la cuota que trae la persona.
+ * Carga baja · media · alta de la persona: la que decide la API por los operativos de la semana
+ * (`nivelCarga`, 2026-11-30). Sin ese dato (un servidor anterior), su equidad frente a la cuota de su
+ * puesto y, si tampoco llega, la banda de ±20 % con la cuota que trae la persona.
  */
 export const claseDePersona = (persona: PersonaElegible): ClaseReparto => {
+  const porOperativos = claseDeNivelCarga(persona.nivelCarga);
+  if (porOperativos) return porOperativos;
   if (persona.nivelEquidad) return clasificarReparto(undefined, undefined, persona.nivelEquidad);
   const cuota = persona.cuotaJusta;
   if (persona.indiceCarga === undefined || cuota === undefined || cuota <= 0) return "en";
@@ -210,9 +268,14 @@ export const textoDesviacion = (persona: PersonaElegible): string => {
     return TEXTO_CLASE[clase];
   }
   const diferencia = persona.desviacionCarga ?? persona.indiceCarga - cuota;
-  return clase === "bajo"
-    ? `${TEXTO_CLASE.bajo} · ${conUnDecimal(Math.abs(diferencia))} bajo la cuota`
-    : `${TEXTO_CLASE.sobre} · +${conUnDecimal(diferencia)} sobre la cuota`;
+  // El nivel es por operativos: la distancia a la cuota se dice solo si va en el mismo sentido.
+  if (clase === "bajo" && diferencia < 0) {
+    return `${TEXTO_CLASE.bajo} · ${conUnDecimal(Math.abs(diferencia))} bajo la cuota`;
+  }
+  if (clase === "sobre" && diferencia > 0) {
+    return `${TEXTO_CLASE.sobre} · +${conUnDecimal(diferencia)} sobre la cuota`;
+  }
+  return TEXTO_CLASE[clase];
 };
 
 /** «BENAVIDES FERNANDO» de «BENAVIDES LOPEZ FERNANDO JOSE»: primer apellido y primer nombre. */

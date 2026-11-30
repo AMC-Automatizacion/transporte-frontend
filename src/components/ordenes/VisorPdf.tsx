@@ -27,6 +27,10 @@
  * librería nueva: el zoom re-pinta la página a otra escala; las miniaturas son un segundo
  * documento con páginas pequeñas que desplazan a la elegida; la pantalla completa usa la
  * Fullscreen API del navegador sobre el propio visor. No hay marca de agua ni dependencias.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): botonera con `ui/Button` (outline, sm), número de página
+ * con `ui/Input` compacto, carga con `Skeleton` y errores con `Alert`. El alto máximo de la caja es
+ * geometría calculada (D8) y por eso sigue en `style`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -38,13 +42,15 @@ import {
   useState,
   type FC,
 } from "react";
-import Boton from "../common/Boton.tsx";
 import { Document as DocumentoPdf, Page as PaginaPdf, pdfjs } from "react-pdf";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 // La capa de texto hace el PDF SELECCIONABLE, como el visor de resolución. Su hoja usa estilos
 // en línea, que la CSP admite (`style-src 'unsafe-inline'`).
 import "react-pdf/dist/Page/TextLayer.css";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
+import Input from "../ui/Input.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
 
 // El worker vive en el propio origen (Vite lo emite como asset); sin CDN, la CSP lo admite.
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -322,35 +328,29 @@ const VisorPdf: FC<VisorPdfProps> = ({
   }, [paginas, capaVisible]);
 
   if (error) {
-    return <AvisoEnLinea variante="error">{error}</AvisoEnLinea>;
+    return <Alert variante="error">{error}</Alert>;
   }
 
   if (errorRender) {
     return (
-      <AvisoEnLinea
+      <Alert
         variante="error"
         titulo="No se pudo mostrar el PDF"
-        accion={
-          <Boton variante="enlace" tamano="sm" onClick={() => setVerDetalle((antes) => !antes)}>
-            {verDetalle ? "Ocultar detalle" : "Ver detalle"}
-          </Boton>
-        }
+        accion={{
+          texto: verDetalle ? "Ocultar detalle" : "Ver detalle",
+          onClick: () => setVerDetalle((antes) => !antes),
+        }}
       >
         <span className="flex flex-col gap-1">
           <span>Intente descargarlo; si persiste, avise al administrador.</span>
           {verDetalle && <span className="font-mono text-xs">{errorRender}</span>}
         </span>
-      </AvisoEnLinea>
+      </Alert>
     );
   }
 
-  if (cargando || !pdf) {
-    return (
-      <p className="py-8 text-center text-sm text-app-muted">
-        {cargando ? "Cargando el documento…" : (vacio ?? "Sin documento.")}
-      </p>
-    );
-  }
+  if (cargando) return <Skeleton filas={6} etiqueta="Cargando el documento…" />;
+  if (!pdf) return <p className="py-8 text-center text-sm text-app-muted">{vacio ?? "Sin documento."}</p>;
 
   const totalMiniaturas = Math.max(paginas, 1);
 
@@ -367,8 +367,8 @@ const VisorPdf: FC<VisorPdfProps> = ({
       <div className="flex flex-wrap items-center gap-2">
         {paginas > 1 && (
           <div className="flex items-center gap-1">
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={pagina <= 1}
               onClick={() => irAPagina(1)}
@@ -376,9 +376,9 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Primera página"
             >
               «
-            </Boton>
-            <Boton
-              variante="secundario"
+            </Button>
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={pagina <= 1}
               onClick={() => irAPagina(pagina - 1)}
@@ -386,10 +386,12 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Página anterior"
             >
               ‹
-            </Boton>
+            </Button>
 
             <div className="flex items-center gap-1">
-              <input
+              <span className="w-16">
+              <Input
+                compacto
                 type="number"
                 min={1}
                 max={paginas}
@@ -401,14 +403,15 @@ const VisorPdf: FC<VisorPdfProps> = ({
                   }
                 }}
                 onBlur={aplicarEntradaPagina}
-                className="input input-bordered input-xs w-12 text-center"
+                className="text-center"
                 aria-label={`Página ${pagina} de ${paginas}`}
               />
+              </span>
               <span className="text-xs text-app-muted">/ {paginas}</span>
             </div>
 
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={pagina >= paginas}
               onClick={() => irAPagina(pagina + 1)}
@@ -416,9 +419,9 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Página siguiente"
             >
               ›
-            </Boton>
-            <Boton
-              variante="secundario"
+            </Button>
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={pagina >= paginas}
               onClick={() => irAPagina(paginas)}
@@ -426,7 +429,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Última página"
             >
               »
-            </Boton>
+            </Button>
           </div>
         )}
 
@@ -440,8 +443,8 @@ const VisorPdf: FC<VisorPdfProps> = ({
         {/* Zoom · miniaturas · pantalla completa, pegados a la derecha. */}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={escala <= ZOOM_MIN}
               onClick={alejar}
@@ -449,18 +452,18 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Alejar"
             >
               −
-            </Boton>
-            <Boton
-              variante="secundario"
+            </Button>
+            <Button
+              variante="outline"
               tamano="sm"
               onClick={() => setEscala(1)}
               aria-label="Ajustar el zoom al 100 %"
               title="Ajustar (100 %)"
             >
               {Math.round(escala * 100)}%
-            </Boton>
-            <Boton
-              variante="secundario"
+            </Button>
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={escala >= ZOOM_MAX}
               onClick={acercar}
@@ -468,11 +471,11 @@ const VisorPdf: FC<VisorPdfProps> = ({
               title="Acercar"
             >
               +
-            </Boton>
+            </Button>
           </div>
 
-          <Boton
-            variante="secundario"
+          <Button
+            variante="outline"
             tamano="sm"
             onClick={() => setMiniaturas((valor) => !valor)}
             aria-pressed={miniaturas}
@@ -480,10 +483,10 @@ const VisorPdf: FC<VisorPdfProps> = ({
             title={miniaturas ? "Ocultar miniaturas" : "Ver miniaturas"}
           >
             ▤ Miniaturas
-          </Boton>
+          </Button>
 
-          <Boton
-            variante="secundario"
+          <Button
+            variante="outline"
             tamano="sm"
             onClick={alternarPantallaCompleta}
             aria-label={
@@ -498,7 +501,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
             }
           >
             {enPantallaCompleta ? "⛶ Salir" : "⛶ Pantalla completa"}
-          </Boton>
+          </Button>
         </div>
       </div>
 
@@ -509,8 +512,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
       >
         {miniaturas && (
           <aside
-            className="shrink-0 overflow-auto rounded-md bg-base-200/40 p-1"
-            style={{ width: 108 }}
+            className="w-28 shrink-0 overflow-auto rounded-field bg-base-200 p-1"
             aria-label="Miniaturas de las páginas"
           >
             <DocumentoPdf
@@ -524,7 +526,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
                   key={indice}
                   type="button"
                   onClick={() => irAPagina(indice + 1)}
-                  className={`mb-2 block w-full rounded-md border p-1 ${
+                  className={`mb-2 block w-full rounded-field border p-1 ${
                     pagina === indice + 1
                       ? "border-primary"
                       : "border-base-300"
@@ -550,7 +552,7 @@ const VisorPdf: FC<VisorPdfProps> = ({
         {/* LA ÚNICA caja de scroll del documento: desplaza a lo largo y a lo ancho. */}
         <div
           ref={cajaRef}
-          className="min-w-0 flex-1 overflow-auto rounded-md bg-base-200/40"
+          className="min-w-0 flex-1 overflow-auto rounded-field bg-base-200"
         >
           <div className="mx-auto w-fit p-2">
             {capas.map((capa) => {
@@ -572,15 +574,11 @@ const VisorPdf: FC<VisorPdfProps> = ({
                     }}
                     onLoadError={(fallo) => setErrorRender(fallo.message)}
                     loading={
-                      visible ? (
-                        <p className="py-8 text-center text-sm text-app-muted">
-                          Cargando el documento…
-                        </p>
-                      ) : null
+                      visible ? <Skeleton filas={6} etiqueta="Cargando el documento…" /> : null
                     }
                     error={
                       visible ? (
-                        <AvisoEnLinea variante="error">No se pudo mostrar el PDF.</AvisoEnLinea>
+                        <Alert variante="error">No se pudo mostrar el PDF.</Alert>
                       ) : null
                     }
                   >

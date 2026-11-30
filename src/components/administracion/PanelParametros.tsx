@@ -13,12 +13,18 @@
  *
  *   · Las secciones salen de `config/catalogoParametros.ts`; lo que no está catalogado, en «Otros».
  *   · Con búsqueda o filtro, las secciones con resultados se abren solas y las vacías no se pintan.
+ *   · Cada sección es una tabla de filas editables: `ui/TableShell` (el marco de tabla del DS para
+ *     lo que no es una lista paginada), con `EmptyState` sin resultados y `Skeleton` mientras carga.
  */
 
 import { useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
+import Button from "../ui/Button.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Input from "../ui/Input.tsx";
+import SegmentedControl from "../ui/SegmentedControl.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { TableShell } from "../ui/Table.tsx";
 import BarraCambiosParametros from "./BarraCambiosParametros.tsx";
 import FilaParametro from "./FilaParametro.tsx";
 import GrupoParametros from "./GrupoParametros.tsx";
@@ -85,20 +91,30 @@ const PanelParametros: FC<PanelParametrosProps> = ({
       return siguiente;
     });
 
+  /** Sin secciones que pintar: cargando, nada que administrar o nada que coincida. */
+  const sinGrupos = (() => {
+    if (cargando) return <Skeleton filas={4} etiqueta="Cargando los parámetros…" />;
+    if (parametros.length === 0) {
+      return <EmptyState titulo="No hay parámetros que su rol administre." />;
+    }
+    return <EmptyState titulo="Ningún parámetro coincide con la búsqueda." />;
+  })();
+
   return (
     <div className="flex flex-col gap-3">
-      {/* Sin contador «N de M» (2026-10-24) y con `flex-wrap`: el segmentado ya no se encima. */}
+      {/* Sin contador «N de M» (2026-10-24) y con `flex-wrap`: el segmentado no se encima. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
-            className="input input-bordered input-sm w-full min-w-[320px] sm:max-w-md"
+            compacto
+            className="sm:w-96"
             placeholder="Buscar por nombre, código o descripción"
             aria-label="Buscar parámetros"
             value={texto}
             onChange={(evento) => setTexto(evento.target.value)}
           />
-          <SelectorSegmentado
+          <SegmentedControl
             id="filtro-parametros"
             etiqueta="Filtrar parámetros"
             etiquetaOculta
@@ -111,67 +127,61 @@ const PanelParametros: FC<PanelParametrosProps> = ({
           />
         </div>
         <div className="flex gap-2">
-          <Boton
-            variante="enlace"
+          <Button
+            variante="ghost"
             tamano="sm"
             onClick={() =>
               setAbiertos(new Set(grupos.map((uno) => uno.grupo.id)))
             }
           >
             Expandir todo
-          </Boton>
-          <Boton
-            variante="enlace"
+          </Button>
+          <Button
+            variante="ghost"
             tamano="sm"
             onClick={() => setAbiertos(new Set())}
           >
             Contraer todo
-          </Boton>
+          </Button>
         </div>
       </div>
 
-      {grupos.length === 0 ? (
-        <p className="py-6 text-center text-sm text-app-muted">
-          {cargando
-            ? "Cargando los parámetros…"
-            : parametros.length === 0
-              ? "No hay parámetros que su rol administre."
-              : "Ningún parámetro coincide con la búsqueda."}
-        </p>
-      ) : (
-        grupos.map(({ grupo, parametros: delGrupo }) => (
-          <GrupoParametros
-            key={grupo.id}
-            grupo={grupo}
-            abierto={forzado || abiertos.has(grupo.id)}
-            onAlternar={() => alternar(grupo.id)}
-          >
-            <table className="app-data-table table table-sm w-full text-sm">
-              <thead>
-                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-                  <th scope="col">Parámetro</th>
-                  <th scope="col">Valor</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Última modificación</th>
-                </tr>
-              </thead>
-              <tbody>
-                {delGrupo.map((parametro) => (
-                  <FilaParametro
-                    key={parametro.clave}
-                    parametro={parametro}
-                    valor={borrador[parametro.clave] ?? parametro.valor}
-                    onCambiar={(valor) => onCambiar(parametro.clave, valor)}
-                    errorServidor={erroresServidor[parametro.clave]}
-                    deshabilitado={guardando}
-                    resaltada={resaltadas.has(parametro.clave)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </GrupoParametros>
-        ))
-      )}
+      {grupos.length === 0
+        ? sinGrupos
+        : grupos.map(({ grupo, parametros: delGrupo }) => (
+            <GrupoParametros
+              key={grupo.id}
+              grupo={grupo}
+              abierto={forzado || abiertos.has(grupo.id)}
+              onAlternar={() => alternar(grupo.id)}
+            >
+              <TableShell
+                etiqueta={grupo.titulo}
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Parámetro</th>
+                    <th scope="col">Valor</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Última modificación</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {delGrupo.map((parametro) => (
+                    <FilaParametro
+                      key={parametro.clave}
+                      parametro={parametro}
+                      valor={borrador[parametro.clave] ?? parametro.valor}
+                      onCambiar={(valor) => onCambiar(parametro.clave, valor)}
+                      errorServidor={erroresServidor[parametro.clave]}
+                      deshabilitado={guardando}
+                      resaltada={resaltadas.has(parametro.clave)}
+                    />
+                  ))}
+                </tbody>
+              </TableShell>
+            </GrupoParametros>
+          ))}
 
       <BarraCambiosParametros
         cambios={cambios}

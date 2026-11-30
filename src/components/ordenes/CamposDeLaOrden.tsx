@@ -28,6 +28,7 @@
 import type { FC } from "react";
 
 import type { DatoAislado } from "../../interfaces/Documento.ts";
+import { horarioEn12 } from "../../utils/ordenes.util.ts";
 
 /** Los cuatro rótulos, en el orden en que los lee quien recibe la orden. */
 const ROTULOS = {
@@ -53,7 +54,8 @@ const CamposDeLaOrden: FC<CamposDeLaOrdenProps> = ({
   <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <Campo
       rotulo={ROTULOS.horario}
-      valor={dato.horario}
+      // En pantalla, en 12 h (Design System de Ejecución); el documento del servidor no cambia.
+      valor={horarioEn12(dato.horario)}
     />
     <Campo
       rotulo={ROTULOS.funcionario}
@@ -86,7 +88,7 @@ const Campo: FC<{
 }> = ({ rotulo, valor, complemento, vacio = "—", resaltarVacio = false }) => (
   <div>
     <dt className="text-xs uppercase tracking-wider text-app-label">{rotulo}</dt>
-    <dd className={`font-medium ${!valor && resaltarVacio ? "text-warning" : ""}`}>
+    <dd className={`font-medium ${!valor && resaltarVacio ? "text-aviso-texto" : ""}`}>
       {valor || vacio}
     </dd>
     {complemento && <dd className="text-sm text-app-muted">{complemento}</dd>}

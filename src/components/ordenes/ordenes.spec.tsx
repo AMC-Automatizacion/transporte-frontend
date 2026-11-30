@@ -103,7 +103,6 @@ import {
 } from "vitest";
 
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
-import TarjetaOrden from "./TarjetaOrden.tsx";
 import CajonOrdenesOperativo from "./CajonOrdenesOperativo.tsx";
 import {
   motivoParaNoEmitir,
@@ -652,40 +651,6 @@ describe("la lista de operativos sale de la matriz", () => {
   });
 });
 
-describe("caso 6 · P-06 entrega la orden en el teléfono", () => {
-  it("la tarjeta lleva sus cuatro campos y el botón de descarga", async () => {
-    const descargar = vi.fn();
-
-    render(
-      <TarjetaOrden
-        orden={LAS_TRES[0]}
-        descargando={false}
-        onDescargar={descargar}
-      />,
-    );
-
-    expect(screen.getByText("18H00 A 23H30")).toBeInTheDocument();
-    expect(screen.getByText("PMA7892")).toBeInTheDocument();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Descargar PDF" }),
-    );
-    expect(descargar).toHaveBeenCalledWith("OS-ICNECU-001-1-1");
-  });
-
-  it("mientras descarga, el botón lo dice y no se puede repetir", () => {
-    render(
-      <TarjetaOrden
-        orden={LAS_TRES[0]}
-        descargando
-        onDescargar={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Descargando…" })).toHaveAttribute("aria-disabled", "true");
-  });
-});
-
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * EL ADICIONAL EN LA MATRIZ Y EN P-05 · 2026-08-20
@@ -1044,7 +1009,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     expect(within(exito).getByRole("button", { name: "Aceptar" })).toBeInTheDocument();
   });
 
-  it("fila tipo (estándar de botones): «Revisar y emitir» primario sm con su motivo y «+ Adicional» acento", async () => {
+  it("fila tipo (estándar de botones): «Revisar y emitir» y «+ Adicional» son acciones de fila cuadradas (DS §13) con su motivo", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue(
       matrizDeLaJornada(
         [fila(1, "OCPMO-001-22-AGO-2026", ["YUNDA JESSICA"])],
@@ -1059,7 +1024,8 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     const revisar = await screen.findByRole("button", {
       name: "Revisar y emitir OCPMO-001-22-AGO-2026",
     });
-    expect(revisar).toHaveClass("btn", "btn-primary", "btn-sm");
+    // Design System de Ejecución (2026-11-26): acción de fila = botón suave cuadrado con tooltip.
+    expect(revisar).toHaveClass("btn", "btn-square");
     // Apagado con aria-disabled, para que el motivo se vea al pasar el mouse (en el tooltip).
     expect(revisar).toHaveAttribute("aria-disabled", "true");
     expect(revisar).toHaveAccessibleDescription(/Disponible cuando el cuadro esté cerrado/);
@@ -1067,7 +1033,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     const adicional = screen.getByRole("button", {
       name: "Agregar adicional OCPMO-001-22-AGO-2026",
     });
-    expect(adicional).toHaveClass("btn", "btn-outline", "btn-primary", "btn-sm");
+    expect(adicional).toHaveClass("btn", "btn-square");
     // El orden: la acción propia de la pantalla y después el «+ Adicional».
     expect(
       revisar.compareDocumentPosition(adicional) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1085,7 +1051,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     render(<OrdenesServicioPage />, { wrapper: MemoryRouter });
 
     const identificador = await screen.findByText("OCPMO-001-22-AGO-2026");
-    expect(identificador).toHaveClass("font-mono", "font-semibold");
+    expect(identificador).toHaveClass("app-id");
     // Plantilla visual (2026-10-24): ya no se empuja a la derecha.
     expect(identificador.parentElement).not.toHaveClass("justify-end");
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeInTheDocument();
@@ -1312,9 +1278,9 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     expect(
       within(cajon).getByText(/Aún no se emiten las órdenes de este operativo/),
     ).toBeInTheDocument();
-    // Pie: [Cerrar] + la emisión, con las reglas de siempre (cuadro cerrado: se puede).
-    // El pie lleva «Cerrar» con texto (el aspa de la cabecera se llama igual, sin texto).
-    expect(within(cajon).getByText("Cerrar", { selector: "button" })).toBeInTheDocument();
+    // Pie: [Cancelar] + la emisión, con las reglas de siempre (cuadro cerrado: se puede).
+    // Con una acción principal, salir es «Cancelar» en rojo (ajustes 2026-11-27).
+    expect(within(cajon).getByText("Cancelar", { selector: "button" })).toBeInTheDocument();
     expect(
       within(cajon).getByRole("button", { name: "Emitir órdenes (1)" }),
     ).not.toHaveAttribute("aria-disabled");
@@ -1384,7 +1350,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
     // ← Órdenes vuelve a la lista; Cerrar cierra el cajón y el foco vuelve a la fila.
     await userEvent.click(screen.getByRole("button", { name: "Órdenes" }));
     const deVuelta = screen.getByRole("dialog", { name: "Órdenes de OCPMO-001" });
-    await userEvent.click(within(deVuelta).getByText("Cerrar", { selector: "button" }));
+    await userEvent.click(within(deVuelta).getByText("Cancelar", { selector: "button" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(ver).toHaveFocus();
     expect(screen.getByText("OCPMO-001-22-AGO-2026").closest("tr")).not.toHaveClass(
@@ -1862,7 +1828,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
           await userEvent.click(
             await screen.findByRole("button", { name: "Enviar por correo (2)" }),
           );
-          const modal = await screen.findByRole("alertdialog", {
+          const modal = await screen.findByRole("dialog", {
             name: "Enviar 2 órdenes por correo",
           });
           expect(within(modal).getByText(/Modo de prueba/)).toBeInTheDocument();
@@ -1878,7 +1844,7 @@ describe("la columna «Órdenes» y el panel de emisión", () => {
             { ordenId: 1, correos: ["p1@quito.gob.ec", "p1@correo.com"] },
             { ordenId: 2, correos: ["p2@quito.gob.ec"] },
           ]);
-          const resultado = await screen.findByRole("alertdialog", {
+          const resultado = await screen.findByRole("dialog", {
             name: "Envío por correo terminado",
           });
           expect(within(resultado).getByText("1 en cola de envío · 1 sin enviar")).toBeInTheDocument();

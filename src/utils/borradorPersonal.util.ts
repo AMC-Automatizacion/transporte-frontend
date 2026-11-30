@@ -20,7 +20,7 @@
  * guardar»). Lo usan `useBorradorAporte` y, a través de él, todas las variantes del cajón.
  */
 
-import type { EstadoPie } from "../components/common/DrawerLateral.tsx";
+import type { EstadoPie } from "../components/ui/Drawer.tsx";
 import type { Operativo, PersonaAsignada } from "../interfaces/Operativo.ts";
 import { motivoHorarioPersona } from "./politicasOperativo.util.ts";
 import { identificadorCorto } from "./rangoIdentificadores.util.ts";

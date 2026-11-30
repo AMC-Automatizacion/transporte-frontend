@@ -25,7 +25,11 @@
  *     recién creada o editada se resalta en verde `MS_RESALTADO` ms en su página.
  *   · Baja con su modal centrado (motivo obligatorio) y REACTIVAR también con confirmación.
  *
- * PLANTILLA VISUAL (2026-10-24): encabezado `EncabezadoPagina` y la tabla en `PanelTabla`, con
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, `DataPanel` con `Tabs` en la cabecera,
+ * filtros con `Input`, `Select` y `SegmentedControl`, `Pagination` bajo la tabla, `Alert` para el
+ * fallo de carga y `ConfirmDialog` para reactivar y eliminar.
+ *
+ * PLANTILLA VISUAL (2026-10-24): encabezado y la tabla en el panel de datos, con
  * cabecera azul «Maestro de personal», «+ Nuevo funcionario» en ella y los filtros en la barra
  * blanca. El contador «N funcionarios · X activos de Y» se retiró: el total lo dice el paginador.
  *
@@ -45,17 +49,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import ModalBajaConMotivo from "../components/personal/ModalBajaConMotivo.tsx";
-import MensajeModal from "../components/common/MensajeModal.tsx";
 import PanelAusencias, {
   type ValoresAusencia,
 } from "../components/personal/PanelAusencias.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import Paginacion from "../components/common/Paginacion.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
-import Pestanas, { type DefinicionPestana } from "../components/common/Pestanas.tsx";
-import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel, { type BuscadorPanel } from "../components/ui/DataPanel.tsx";
+import FilterBar, { FiltroSelect } from "../components/ui/FilterBar.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Pagination from "../components/ui/Pagination.tsx";
+import SegmentedControl from "../components/ui/SegmentedControl.tsx";
+import Tabs, { type DefinicionPestana } from "../components/ui/Tabs.tsx";
 import DrawerFlujoAlta, {
   type OrigenAlta,
   type ResultadoGuardado,
@@ -556,20 +561,35 @@ const AdminPersonalPage = () => {
     ausencia: AusenciaDelMaestro,
   ) => verEnCobertura(funcionario, (ausencia.desde > hoy ? ausencia.desde : hoy).slice(0, 7));
 
+  // El buscador va en la cabecera del panel; segmentado y selects, en UNA fila (2026-11-27).
+  const buscadorMaestro: BuscadorPanel = {
+    valor: filtros.busqueda ?? "",
+    onCambio: (valor) => cambiarFiltro({ busqueda: valor }),
+    placeholder: "Buscar por cédula, nombre o cargo…",
+    etiqueta: "Buscar en el maestro",
+  };
+
   const filtrosMaestro = (
-    <>
-      <input
-        type="search"
-        className="input input-bordered input-sm min-w-[320px]"
-        placeholder="Buscar por cédula, nombre o cargo…"
-        aria-label="Buscar en el maestro"
-        value={filtros.busqueda ?? ""}
-        onChange={(evento) => cambiarFiltro({ busqueda: evento.target.value })}
+    <FilterBar
+      hayFiltros={filtrando}
+      onLimpiar={() => {
+        setFiltros(FILTROS_INICIALES);
+        setPagina(0);
+      }}
+    >
+      <SegmentedControl
+        id="filtro-estado"
+        etiqueta="Estado"
+        etiquetaOculta
+        opciones={OPCIONES_ESTADO}
+        valor={filtros.estado ?? ""}
+        onCambiar={(valor) =>
+          cambiarFiltro({ estado: valor as "" | "activos" | "inactivos" })
+        }
       />
 
-      <select
-        className="select select-bordered select-sm"
-        aria-label="Filtrar por área"
+      <FiltroSelect
+        etiqueta="Filtrar por área"
         value={filtros.area ?? ""}
         onChange={(evento) =>
           cambiarFiltro({ area: evento.target.value as AreaPersonal | "" })
@@ -584,11 +604,10 @@ const AdminPersonalPage = () => {
             {NOMBRE_AREA[area]}
           </option>
         ))}
-      </select>
+      </FiltroSelect>
 
-      <select
-        className="select select-bordered select-sm"
-        aria-label="Filtrar por jornada laboral"
+      <FiltroSelect
+        etiqueta="Filtrar por jornada laboral"
         value={filtros.jornada ?? ""}
         onChange={(evento) => cambiarFiltro({ jornada: evento.target.value })}
       >
@@ -602,33 +621,8 @@ const AdminPersonalPage = () => {
             {jornada.nombre}
           </option>
         ))}
-      </select>
-
-      <SelectorSegmentado
-        id="filtro-estado"
-        etiqueta="Estado"
-        etiquetaOculta
-        opciones={OPCIONES_ESTADO}
-        valor={filtros.estado ?? ""}
-        onCambiar={(valor) =>
-          cambiarFiltro({ estado: valor as "" | "activos" | "inactivos" })
-        }
-      />
-
-      {/* «Limpiar filtros» solo con filtros distintos de los iniciales. */}
-      {filtrando && (
-        <Boton
-          variante="enlace"
-          tamano="sm"
-          onClick={() => {
-            setFiltros(FILTROS_INICIALES);
-            setPagina(0);
-          }}
-        >
-          Limpiar filtros
-        </Boton>
-      )}
-    </>
+      </FiltroSelect>
+    </FilterBar>
   );
 
   const contenidoMaestro = (
@@ -645,12 +639,11 @@ const AdminPersonalPage = () => {
         onReactivar={setPorReactivar}
         onEliminar={setPorEliminar}
         puedeAdministrar={puedeAdministrar}
+        cargando={cargando}
         mensajeVacio={
-          cargando
-            ? "Cargando el maestro…"
-            : filtrando
-              ? "Ningún funcionario coincide con el filtro."
-              : "No hay funcionarios activos. Registre el primero."
+          filtrando
+            ? "Ningún funcionario coincide con el filtro."
+            : "No hay funcionarios activos. Registre el primero."
         }
         // Los enlaces a la cobertura, solo con su pestaña.
         onVerTurnos={gestionaInstruccion ? (funcionario) => verEnCobertura(funcionario) : undefined}
@@ -658,12 +651,15 @@ const AdminPersonalPage = () => {
       />
 
       {coincidentes.length > 0 && (
-        <Paginacion
-          page={pagina0.pagina}
-          pageSize={tamanio}
+        <Pagination
+          pagina={pagina0.pagina}
+          tamano={tamanio}
           total={pagina0.total}
-          onPage={setPagina}
-          onPageSize={setTamanio}
+          onPagina={setPagina}
+          onTamano={(tamano) => {
+            setTamanio(tamano);
+            setPagina(0);
+          }}
           etiqueta="funcionarios"
         />
       )}
@@ -683,33 +679,29 @@ const AdminPersonalPage = () => {
 
     return (
       <section className="app-page-shell">
-        <EncabezadoPagina
-          modulo="Administración"
+        <HeaderPage
+          kicker="Administración"
           titulo="Personal y disponibilidad"
           subtitulo={SUBTITULO[activa]}
           chips={enCobertura ? partes.estadoMes : undefined}
-          contexto={enCobertura ? partes.selectorMes : undefined}
+          acciones={enCobertura ? partes.selectorMes : undefined}
         />
 
         {aviso && (
-          <AvisoEnLinea
+          <Alert
             variante={aviso.variante}
             titulo="No se pudo cargar el maestro"
-            accion={
-              <Boton tamano="sm" onClick={() => void cargar()}>
-                Reintentar
-              </Boton>
-            }
+            accion={{ texto: "Reintentar", onClick: () => void cargar() }}
           >
             {aviso.texto}
-          </AvisoEnLinea>
+          </Alert>
         )}
 
-        <PanelTabla
+        <DataPanel
           titulo={conCobertura ? undefined : "Maestro de personal"}
           cabecera={
             conCobertura ? (
-              <Pestanas
+              <Tabs
                 etiqueta="Personal y disponibilidad"
                 pestanas={PESTANAS}
                 activa={activa}
@@ -722,14 +714,12 @@ const AdminPersonalPage = () => {
             enCobertura
               ? partes.acciones
               : puedeAdministrar && (
-                  <Boton
-                    variante="primario"
-                    onClick={abrirDirectorio}
-                  >
+                  <Button variante="primary" onClick={abrirDirectorio}>
                     + Nuevo funcionario
-                  </Boton>
+                  </Button>
                 )
           }
+          buscador={enCobertura ? partes.buscador : buscadorMaestro}
           filtros={enCobertura ? partes.filtros : filtrosMaestro}
           nota={enCobertura ? partes.nota : undefined}
           cuerpo={
@@ -739,7 +729,7 @@ const AdminPersonalPage = () => {
           }
         >
           {enCobertura ? partes.contenido : contenidoMaestro}
-        </PanelTabla>
+        </DataPanel>
 
         {/* EL CAJÓN, compartido por el ALTA (dos pasos) y la EDICIÓN (directo en la ficha). */}
         <DrawerFlujoAlta
@@ -788,7 +778,7 @@ const AdminPersonalPage = () => {
           Reactivar vuelve a ofrecer a la persona en los desplegables de TODOS los formularios: un
           clic suelto en la fila no debería bastar para eso (2026-10-08). Advertencia, no peligro.
         */}
-        <MensajeModal
+        <ConfirmDialog
           abierto={porReactivar !== null}
           variante="advertencia"
           titulo={porReactivar ? `¿Reactivar a ${nombreCompleto(porReactivar)}?` : ""}
@@ -800,7 +790,7 @@ const AdminPersonalPage = () => {
         />
 
         {/* Borrado definitivo (2026-11-06): peligro, rojo relleno; un 409 queda en este modal. */}
-        <MensajeModal
+        <ConfirmDialog
           abierto={porEliminar !== null}
           variante="peligro"
           titulo={porEliminar ? `¿Eliminar a ${nombreCompleto(porEliminar)}?` : ""}

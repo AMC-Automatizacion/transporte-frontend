@@ -22,12 +22,16 @@
  * completa —funcionario, datos generales de la plantilla (con la tabla de control), firmante y
  * configuración— y cada grupo ofrece su acción: «Completar en la plantilla» abre el editor de la
  * plantilla del Director, solo si la orden es propia (la ajena dice de quién es la plantilla).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): el aviso de borrador es un `Alert` de advertencia y su
+ * acción un `ui/Button`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 
-import Boton from "../common/Boton.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import type {
   Faltante,
@@ -78,9 +82,9 @@ const DocumentoOrden: FC<DocumentoOrdenProps> = ({
    */
   const accionPlantilla: ReactNode = esPropia ? (
     onEditarPlantilla ? (
-      <Boton variante="secundario" tamano="sm" icono="editar" onClick={onEditarPlantilla}>
+      <Button variante="outline" tamano="sm" icono="editar" onClick={onEditarPlantilla}>
         Completar en la plantilla
-      </Boton>
+      </Button>
     ) : null
   ) : (
     <span className="text-xs text-app-muted">
@@ -107,7 +111,7 @@ const DocumentoOrden: FC<DocumentoOrdenProps> = ({
       {/* Al completar los datos, la orden pasa a Vigente y toma su número oficial AMC-OS. */}
       {estado === "VIGENTE" && numeroOrden && (
         <p
-          className="text-sm text-[var(--app-text-exito)]"
+          className="text-sm text-exito-texto"
           role="status"
         >
           Orden vigente con el número {numeroOrden}
@@ -116,10 +120,8 @@ const DocumentoOrden: FC<DocumentoOrdenProps> = ({
 
       {/* E21 · aviso de borrador AGRUPADO: un renglón por origen, cada uno con su acción. */}
       {estado === "BORRADOR" && faltantes.length > 0 && (
-        <div
-          className="flex flex-col gap-3 rounded-md bg-warning/10 p-3"
-          role="alert"
-        >
+        <Alert variante="warning" rol="alert">
+          <div className="flex flex-col gap-3">
           <p className="text-sm font-semibold">
             Borrador: faltan {faltantes.length}{" "}
             {faltantes.length === 1 ? "dato" : "datos"} · aparecen
@@ -150,7 +152,8 @@ const DocumentoOrden: FC<DocumentoOrdenProps> = ({
                 Se configura en «Ventanas y parámetros».
               </span>,
             )}
-        </div>
+          </div>
+        </Alert>
       )}
 
       <VisorPdf

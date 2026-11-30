@@ -584,7 +584,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
         "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveClass("btn-error");
+    expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveAttribute("data-accion", "eliminar");
     expect(OperativoService.retirar).not.toHaveBeenCalled();
   });
 
@@ -1335,22 +1335,18 @@ describe("P-01 · la tabla única de operativos", () => {
       "Identificador",
       "Horario",
       "Personal",
-      "Teléfono",
-      "Zonal",
-      "Punto",
+      "Lugar",
       "Tipo de control",
       "Transporte",
-      "Conductor",
       "Estado",
       "Observaciones",
       "Acciones",
     ]);
-    expect(screen.getByLabelText("Filtrar por punto")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filtrar por lugar")).toBeInTheDocument();
     expect(screen.getByLabelText("Filtrar por observaciones")).toBeInTheDocument();
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–1 de 1 operativos");
-    // El grupo de acciones con icono, con su ancho fijo (2026-10-19).
-    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("app-acciones-icono");
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("w-[9.5rem]");
+    // El grupo de acciones con icono, en su grilla de 2 × 2 (2026-11-27).
+    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("ds-acciones-fila");
   });
 
   it("el filtro de una columna recorta la tabla, sin distinguir tildes ni mayúsculas", async () => {
@@ -1363,7 +1359,8 @@ describe("P-01 · la tabla única de operativos", () => {
       } as Partial<Operativo>),
     ]);
 
-    await userEvent.type(screen.getByLabelText("Filtrar por punto"), "ejido");
+    // Lugar busca en la zonal y el punto (D4).
+    await userEvent.type(screen.getByLabelText("Filtrar por lugar"), "ejido");
 
     expect(screen.queryByText("OCF-001-02-SEP-2026")).toBeNull();
     expect(screen.getByText("OCF-002-02-SEP-2026")).toBeInTheDocument();
@@ -1378,7 +1375,7 @@ describe("P-01 · la tabla única de operativos", () => {
       }),
     );
     await abrirCon(previos);
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 11–12 de 12 operativos");
 
     vi.mocked(OperativoService.registrar).mockResolvedValue(

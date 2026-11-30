@@ -81,17 +81,17 @@ const montar = (accion: AccionFlujo, vista: EstadoAprobacionVista = VISTA) => {
 
 describe("ModalFlujoAprobacion · las cuatro acciones", () => {
   it.each([
-    ["enviar", "Enviar a aprobación · 20/11/2026", `Enviar la jornada de ${DMIT}`, "➤ Enviar a Salazar Villavicencio", "btn-primary"],
-    ["aprobar", "Aprobar · 20/11/2026", `Aprobar la parte de ${DMIT}`, "✓ Aprobar mi parte", "btn-success"],
-    ["devolver", "Devolver · 20/11/2026", `Devolver la parte de ${DMIT}`, "↩ Devolver", "btn-warning"],
-    ["reabrir", "Reabrir · 20/11/2026", `Reabrir la parte de ${DMIT}`, "↺ Reabrir", "btn-warning"],
-  ] as const)("%s: antetítulo, título y botón principal con su color", (accion, antetitulo, titulo, boton, clase) => {
+    ["enviar", "Enviar a aprobación · 20/11/2026", `Enviar la jornada de ${DMIT}`, "➤ Enviar a Salazar Villavicencio", "guardar"],
+    ["aprobar", "Aprobar · 20/11/2026", `Aprobar la parte de ${DMIT}`, "✓ Aprobar mi parte", "firmar"],
+    ["devolver", "Devolver · 20/11/2026", `Devolver la parte de ${DMIT}`, "↩ Devolver", "advertencia"],
+    ["reabrir", "Reabrir · 20/11/2026", `Reabrir la parte de ${DMIT}`, "↺ Reabrir", "advertencia"],
+  ] as const)("%s: antetítulo, título y botón principal con su color", (accion, antetitulo, titulo, boton, color) => {
     const { modal } = montar(accion);
 
     expect(modal).toHaveAccessibleName(titulo);
     expect(within(modal).getByText(antetitulo)).toBeInTheDocument();
     const principal = within(modal).getByRole("button", { name: boton });
-    expect(principal.className).toContain(clase);
+    expect(principal).toHaveAttribute("data-accion", color);
     // Cancelar y el principal, en ese orden.
     const botones = within(modal.querySelector("footer") as HTMLElement).getAllByRole("button");
     expect(botones.map((b) => b.textContent)).toEqual(["Cancelar", boton]);

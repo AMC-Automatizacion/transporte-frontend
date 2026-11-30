@@ -22,22 +22,28 @@
  *
  * SIN JORNADA LABORAL NO SE LE ASIGNA TRANSPORTE (2026-10-23, reemplaza al tipo de contrato), y se dice
  * en ámbar (regla 6): no es un error —se puede guardar sin ella—, es una consecuencia que conviene leer.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `Card` por sección, `Field` con `Input` y `Select` del DS
+ * (el error y la señal de «Planificar el día» ponen el borde rojo), y el parqueadero en `Toggle`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import type { FC, ReactNode } from "react";
 
 import ConstructorPatron from "./ConstructorPatron.tsx";
-import { CampoCajon } from "./PiezasCajonFlota.tsx";
+import Field from "../ui/Field.tsx";
 import Iconos from "../common/Iconos.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Card from "../ui/Card.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Toggle from "../ui/Toggle.tsx";
 import type { Vehiculo } from "../../interfaces/Transporte.ts";
 import { descripcionVisible, normalizarPlaca } from "../../utils/flota.util.ts";
 import {
   TIPOS_LICENCIA,
   type ValoresConductor,
 } from "../../utils/formularioFlota.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { jornadasElegibles, textoJornada } from "../../utils/jornadaLaboral.util.ts";
 
@@ -106,9 +112,10 @@ const CamposConductor: FC<CamposConductorProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <SeccionDrawer titulo="Datos personales" rejilla={false}>
+      <Card titulo="Datos personales">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("cedula")}
             etiqueta="Cédula"
             obligatorio={esAlta}
@@ -119,9 +126,9 @@ const CamposConductor: FC<CamposConductorProps> = ({
               </>
             )}
           >
-            <input
+            <Input
               id={id("cedula")}
-              className={`input input-bordered w-full font-mono ${esAlta ? "" : CAMPO_FIJO}`}
+              className={`font-mono ${esAlta ? "" : CAMPO_FIJO}`}
               inputMode="numeric"
               placeholder="1712345678"
               maxLength={10}
@@ -131,45 +138,47 @@ const CamposConductor: FC<CamposConductorProps> = ({
               aria-invalid={esAlta && invalido("cedula")}
               onChange={(evento) => cambiar("cedula", evento.target.value.replace(/\D/g, ""))}
             />
-          </CampoCajon>
-          <CampoCajon
+          </Field>
+          <Field
+            vincular={false}
             id={id("telefono")}
             etiqueta="Teléfono"
             error={errorDe("telefono")}
             ayuda="Celular: 09 y ocho dígitos."
           >
-            <input
+            <Input
               id={id("telefono")}
               type="tel"
-              className="input input-bordered w-full font-mono"
+              className="font-mono"
               placeholder="0991234567"
               value={valores.telefono}
               aria-invalid={invalido("telefono")}
               onChange={(evento) => cambiar("telefono", evento.target.value)}
             />
-          </CampoCajon>
+          </Field>
         </div>
-        <CampoCajon
+        <Field
+          vincular={false}
           id={id("nombreCompleto")}
           etiqueta="Apellidos y nombres"
           obligatorio
           error={errorDe("nombreCompleto")}
           ayuda="Se guarda en mayúsculas."
         >
-          <input
+          <Input
             id={id("nombreCompleto")}
-            className="input input-bordered w-full"
             placeholder="APELLIDOS NOMBRES"
             value={valores.nombreCompleto}
             aria-invalid={invalido("nombreCompleto")}
             onChange={(evento) => cambiar("nombreCompleto", evento.target.value.toUpperCase())}
           />
-        </CampoCajon>
-      </SeccionDrawer>
+        </Field>
+      </Card>
 
-      <SeccionDrawer titulo="Vehículo y licencia" rejilla={false}>
+      <Card titulo="Vehículo y licencia">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("vehiculoHabitualId")}
             etiqueta="Vehículo habitual"
             error={errorDe("vehiculoHabitualId")}
@@ -179,9 +188,8 @@ const CamposConductor: FC<CamposConductorProps> = ({
                 : "Sin él, la DAF no podrá proponerle placa."
             }
           >
-            <select
+            <Select
               id={id("vehiculoHabitualId")}
-              className="select select-bordered w-full"
               value={valores.vehiculoHabitualId}
               onChange={(evento) => cambiar("vehiculoHabitualId", evento.target.value)}
             >
@@ -197,16 +205,16 @@ const CamposConductor: FC<CamposConductorProps> = ({
                   {vehiculo.activo ? "" : " (dado de baja)"}
                 </option>
               ))}
-            </select>
-          </CampoCajon>
-          <CampoCajon
+            </Select>
+          </Field>
+          <Field
+            vincular={false}
             id={id("licenciaTipo")}
             etiqueta="Tipo de licencia"
             error={errorDe("licenciaTipo")}
           >
-            <select
+            <Select
               id={id("licenciaTipo")}
-              className="select select-bordered w-full"
               value={valores.licenciaTipo}
               onChange={(evento) => cambiar("licenciaTipo", evento.target.value)}
             >
@@ -219,34 +227,35 @@ const CamposConductor: FC<CamposConductorProps> = ({
                   Licencia {licencia}
                 </option>
               ))}
-            </select>
-          </CampoCajon>
-          <CampoCajon
+            </Select>
+          </Field>
+          <Field
+            vincular={false}
             id={id("licenciaVencimiento")}
             etiqueta="Licencia vence"
             ayuda="Sin fecha cuenta en «Sin fechas de documentos»."
           >
-            <input
+            <Input
               id={id("licenciaVencimiento")}
               type="date"
-              className="input input-bordered w-full"
               value={valores.licenciaVencimiento}
               onChange={(evento) => cambiar("licenciaVencimiento", evento.target.value)}
             />
-          </CampoCajon>
+          </Field>
         </div>
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Asignación" rejilla={false}>
+      <Card titulo="Asignación">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("sector")}
             etiqueta="Sector donde vive"
             senal={senal("sector")}
           >
-            <select
+            <Select
               id={id("sector")}
-              className={`select select-bordered w-full ${senalado("sector") ? "select-error" : ""}`}
+              error={senalado("sector")}
               value={valores.sector}
               onChange={(evento) =>
                 cambiar("sector", evento.target.value as ValoresConductor["sector"])
@@ -261,17 +270,18 @@ const CamposConductor: FC<CamposConductorProps> = ({
                   {sector.nombre}
                 </option>
               ))}
-            </select>
-          </CampoCajon>
-          <CampoCajon
+            </Select>
+          </Field>
+          <Field
+            vincular={false}
             id={id("jornadaLaboralId")}
             etiqueta="Jornada laboral"
             senal={senal("jornadaLaboralId")}
             ayuda={elegida ? textoJornada(elegida) : undefined}
           >
-            <select
+            <Select
               id={id("jornadaLaboralId")}
-              className={`select select-bordered w-full ${senalado("jornadaLaboralId") ? "select-error" : ""}`}
+              error={senalado("jornadaLaboralId")}
               value={valores.jornadaLaboralId}
               onChange={(evento) => cambiar("jornadaLaboralId", evento.target.value)}
             >
@@ -284,101 +294,88 @@ const CamposConductor: FC<CamposConductorProps> = ({
                   {jornada.activo ? jornada.nombre : `${jornada.nombre} (desactivada)`}
                 </option>
               ))}
-            </select>
-          </CampoCajon>
+            </Select>
+          </Field>
         </div>
         {!valores.jornadaLaboralId && (
-          <AvisoEnLinea variante="advertencia">{AVISO_SIN_JORNADA}</AvisoEnLinea>
+          <Alert variante="advertencia">{AVISO_SIN_JORNADA}</Alert>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Patrón de rotación" rejilla={false}>
+      <Card titulo="Patrón de rotación">
         <ConstructorPatron
           id={id("patronRotacion")}
           patron={valores.patronRotacion}
           onCambiar={(patron) => cambiar("patronRotacion", patron)}
           error={errorDe("patronRotacion")}
         />
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Parqueadero" rejilla={false}>
-        <label
-          htmlFor={id("parqueaderoAutorizado")}
-          className="app-interruptor-fila flex items-start justify-between gap-4 rounded-lg border border-base-300 px-3 py-2"
-        >
-          <span className="flex min-w-0 flex-col">
-            <span className="text-sm font-semibold text-app-strong">
-              Tiene parqueadero autorizado
-            </span>
-            <span className="text-xs text-app-muted">
-              Art. 8: puede llevarse el vehículo a casa al terminar la jornada, con acta vigente, y
-              al día siguiente le corresponde el mismo. Sin él, el vehículo queda en un garaje
-              autorizado.
-            </span>
-          </span>
-          <input
-            id={id("parqueaderoAutorizado")}
-            type="checkbox"
-            role="switch"
-            className="app-interruptor mt-0.5"
-            checked={valores.parqueaderoAutorizado}
-            onChange={(evento) => cambiar("parqueaderoAutorizado", evento.target.checked)}
-          />
-        </label>
+      <Card titulo="Parqueadero">
+        <Toggle
+          id={id("parqueaderoAutorizado")}
+          etiqueta={<span className="font-semibold text-app-strong">Tiene parqueadero autorizado</span>}
+          descripcion="Art. 8: puede llevarse el vehículo a casa al terminar la jornada, con acta vigente, y al día siguiente le corresponde el mismo. Sin él, el vehículo queda en un garaje autorizado."
+          checked={valores.parqueaderoAutorizado}
+          onChange={(evento) => cambiar("parqueaderoAutorizado", evento.target.checked)}
+        />
 
         {valores.parqueaderoAutorizado && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <CampoCajon
+            <Field
+              vincular={false}
               id={id("actaParqueaderoNumero")}
               etiqueta="N.º de acta"
               obligatorio
               error={errorDe("actaParqueaderoNumero")}
               senal={senal("actaParqueaderoNumero")}
             >
-              <input
+              <Input
                 id={id("actaParqueaderoNumero")}
-                className={`input input-bordered w-full ${senalado("actaParqueaderoNumero") ? "input-error" : ""}`}
+                error={senalado("actaParqueaderoNumero")}
                 placeholder="ACTA-2026-001"
                 value={valores.actaParqueaderoNumero}
                 aria-invalid={invalido("actaParqueaderoNumero")}
                 onChange={(evento) => cambiar("actaParqueaderoNumero", evento.target.value)}
               />
-            </CampoCajon>
-            <CampoCajon
+            </Field>
+            <Field
+              vincular={false}
               id={id("actaParqueaderoDesde")}
               etiqueta="Vigente desde"
               obligatorio
               error={errorDe("actaParqueaderoDesde")}
               senal={senal("actaParqueaderoDesde")}
             >
-              <input
+              <Input
                 id={id("actaParqueaderoDesde")}
                 type="date"
-                className={`input input-bordered w-full ${senalado("actaParqueaderoDesde") ? "input-error" : ""}`}
+                error={senalado("actaParqueaderoDesde")}
                 value={valores.actaParqueaderoDesde}
                 aria-invalid={invalido("actaParqueaderoDesde")}
                 onChange={(evento) => cambiar("actaParqueaderoDesde", evento.target.value)}
               />
-            </CampoCajon>
-            <CampoCajon
+            </Field>
+            <Field
+              vincular={false}
               id={id("actaParqueaderoHasta")}
               etiqueta="Vigente hasta"
               obligatorio
               error={errorDe("actaParqueaderoHasta")}
               senal={senal("actaParqueaderoHasta")}
             >
-              <input
+              <Input
                 id={id("actaParqueaderoHasta")}
                 type="date"
-                className={`input input-bordered w-full ${senalado("actaParqueaderoHasta") ? "input-error" : ""}`}
+                error={senalado("actaParqueaderoHasta")}
                 value={valores.actaParqueaderoHasta}
                 aria-invalid={invalido("actaParqueaderoHasta")}
                 onChange={(evento) => cambiar("actaParqueaderoHasta", evento.target.value)}
               />
-            </CampoCajon>
+            </Field>
           </div>
         )}
-      </SeccionDrawer>
+      </Card>
     </div>
   );
 };

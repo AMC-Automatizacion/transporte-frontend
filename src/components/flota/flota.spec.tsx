@@ -41,7 +41,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PanelAusenciasConductor from "./AusenciasConductor.tsx";
 import ConstructorPatron from "./ConstructorPatron.tsx";
-import Paginacion from "../common/Paginacion.tsx";
+import Pagination from "../ui/Pagination.tsx";
 import TablaConductores from "./TablaConductores.tsx";
 import TablaGarajes from "./TablaGarajes.tsx";
 import TablaVehiculos from "./TablaVehiculos.tsx";
@@ -222,6 +222,12 @@ const montar = (ruta = "/?tab=vehiculos", sesion: User = usuario()) =>
 const confirmarBaja = (): HTMLElement =>
   within(screen.getByRole("alertdialog")).getByRole("button", { name: "Dar de baja" });
 
+/** Los títulos de la tabla: la primera fila del encabezado (la segunda es la de filtros del DS). */
+const titulosDeColumna = () =>
+  within(screen.getAllByRole("row")[0])
+    .getAllByRole("columnheader")
+    .map((celda) => celda.textContent);
+
 const filaCon = (texto: string): HTMLElement => {
   const fila = screen.getAllByRole("row").find((una) => within(una).queryByText(texto));
   if (!fila) throw new Error(`No hay fila con ${texto}`);
@@ -274,7 +280,7 @@ describe("indicadores", () => {
     }
   });
 
-  it("una sola tarjeta marcada, la de la pestaña y el filtro actuales; su chevron dice «✓»", async () => {
+  it("una sola tarjeta marcada, la de la pestaña y el filtro actuales (pulsada, con el mismo «›»)", async () => {
     const usuario = userEvent.setup();
     montar("/?tab=conductores");
     await screen.findByText("ESCALERAS KEVIN ANDRES");
@@ -286,7 +292,7 @@ describe("indicadores", () => {
 
     // Conductores en «Activos» y sin filtro de tarjeta: solo «Conductores activos», sin chip.
     expect(marcadas()).toEqual(["Ver conductores"]);
-    expect(screen.getByRole("button", { name: /^Ver conductores\./ }).querySelector("[data-chevron]")).toHaveTextContent("✓");
+    expect(screen.getByRole("button", { name: /^Ver conductores\./ }).querySelector("[data-chevron]")).toHaveTextContent("›");
     expect(screen.getByRole("button", { name: /^Ver vehículos\./ })).toHaveAttribute("aria-pressed", "false");
     expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
 
@@ -316,7 +322,7 @@ describe("indicadores", () => {
     await usuario.click(tarjeta());
     expect(screen.getByTestId("url")).toHaveTextContent("filtro=sin-conductor");
     expect(tarjeta()).toHaveAttribute("aria-pressed", "true");
-    expect(tarjeta().querySelector("[data-chevron]")).toHaveTextContent("✓");
+    expect(tarjeta().querySelector("[data-chevron]")).toHaveTextContent("›");
     expect(document.querySelector("[data-chip-tarjeta]")).toHaveTextContent("Filtro: Sin conductor habitual");
 
     await usuario.click(tarjeta());
@@ -496,7 +502,8 @@ describe("distintivos", () => {
     );
     // «Turno fijo»: sin patrón, «—».
     expect(screen.queryByText("Sin patrón")).toBeNull();
-    const fila = screen.getAllByRole("row")[1];
+    // [0] títulos, [1] fila de filtros del DS.
+    const fila = screen.getAllByRole("row")[2];
     expect(within(fila).getAllByText("—").length).toBeGreaterThan(0);
   });
 
@@ -618,7 +625,7 @@ describe("cajones", () => {
     montar();
     await screen.findByText("PBA-1235");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo vehículo" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo vehículo" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo vehículo" });
     await usuario.type(within(cajon).getByLabelText(/Placa/), "pma-7056");
     expect(within(cajon).getByText("Ya existe un vehículo con esa placa.")).toBeInTheDocument();
@@ -650,7 +657,7 @@ describe("cajones", () => {
     montar("/?tab=conductores");
     await screen.findByText("ESCALERAS KEVIN ANDRES");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo conductor" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo conductor" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo conductor" });
     await usuario.type(within(cajon).getByLabelText(/Cédula/), "1712345678");
     await usuario.type(within(cajon).getByLabelText(/Apellidos y nombres/), "otro");
@@ -666,7 +673,7 @@ describe("cajones", () => {
     montar("/?tab=garajes");
     await screen.findByText("Garaje Eloy Alfaro");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
     expect(within(cajon).getByText("1 campo por completar")).toBeInTheDocument();
     expect(within(cajon).queryByText("Indique el nombre del garaje.")).toBeNull();
@@ -682,7 +689,7 @@ describe("cajones", () => {
     montar("/?tab=garajes");
     await screen.findByText("Garaje Eloy Alfaro");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
     await usuario.type(within(cajon).getByLabelText(/Nombre del garaje/), "Quitumbe");
     await usuario.click(within(cajon).getByRole("button", { name: "Cancelar" }));
@@ -720,7 +727,12 @@ describe("constructor del patrón", () => {
         onCambiar={onCambiar}
       />,
     );
-    expect(screen.getByRole("button", { name: "Agregar Día" })).toBeDisabled();
+    // Lleno (14): el botón del DS se apaga con `aria-disabled` y el clic no agrega nada.
+    const agregarDia = screen.getByRole("button", { name: "Agregar Día" });
+    expect(agregarDia).toHaveAttribute("aria-disabled", "true");
+    onCambiar.mockClear();
+    await usuario.click(agregarDia);
+    expect(onCambiar).not.toHaveBeenCalled();
   });
 });
 
@@ -938,7 +950,7 @@ describe("descripción y placa en la tabla", () => {
         ]}
       />,
     );
-    expect(screen.getAllByRole("columnheader").map((celda) => celda.textContent)).toEqual([
+    expect(titulosDeColumna()).toEqual([
       "Placa",
       "Vehículo",
       "Asientos",
@@ -1002,7 +1014,7 @@ describe("descripción y placa en la tabla", () => {
     expect(taller).toHaveTextContent("Cambio de frenos");
     expect(within(filaCon("PMA-7895")).getByText("Asignado")).toHaveClass("badge-info");
     // «De baja» va en «Hoy» y dice cuándo y quién, también para el lector de pantalla.
-    expect(within(filaCon("ABM-999")).getByText(/De baja/)).toHaveTextContent(
+    expect(within(filaCon("ABM-999")).getByText(/De baja/).closest("[tabindex]")).toHaveTextContent(
       "Dado de baja el 14/10/2026 por Ana Pérez",
     );
     // De baja: Editar y Reactivar; activo: Editar, Enviar a taller y Dar de baja.
@@ -1027,7 +1039,7 @@ describe("cajones (ajustes del 2026-10-15)", () => {
     montar();
     await screen.findByText("PBA-1235");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo vehículo" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo vehículo" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo vehículo" });
     await usuario.type(within(cajon).getByLabelText(/Placa/), "gye233");
     await usuario.type(within(cajon).getByLabelText("Kilometraje"), "1000000");
@@ -1042,16 +1054,16 @@ describe("cajones (ajustes del 2026-10-15)", () => {
     montar("/?tab=garajes");
     await screen.findByText("Garaje Eloy Alfaro");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
     expect(within(cajon).getByText("1 campo por completar")).toHaveClass("text-app-muted");
     expect(within(cajon).getByText("1 campo por completar")).not.toHaveClass("text-warning");
 
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
-    expect(within(cajon).getByText("Falta: nombre")).toHaveClass("text-[var(--app-cajon-estado-error)]");
+    expect(within(cajon).getByText("Falta: nombre")).toHaveClass("text-[var(--app-msg-error-fg)]");
 
     await usuario.type(within(cajon).getByLabelText(/Nombre del garaje/), "Quitumbe");
-    expect(within(cajon).getByText("Listo para guardar")).toHaveClass("text-[var(--app-cajon-estado-listo)]");
+    expect(within(cajon).getByText("Listo para guardar")).toHaveClass("text-[var(--app-msg-exito-fg)]");
   });
 
   it("el nombre del garaje: sin «Se guarda en mayúsculas», y el repetido sin distinguir mayúsculas", async () => {
@@ -1059,7 +1071,7 @@ describe("cajones (ajustes del 2026-10-15)", () => {
     montar("/?tab=garajes");
     await screen.findByText("Garaje Eloy Alfaro");
 
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo garaje" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo garaje" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo garaje autorizado" });
     expect(within(cajon).queryByText("Se guarda en mayúsculas.")).toBeNull();
     expect(within(cajon).getByLabelText(/Nombre del garaje/)).toHaveAttribute("placeholder", "Eloy Alfaro");
@@ -1084,7 +1096,8 @@ const flotaDe = (n: number): Vehiculo[] =>
 const textoPaginador = async (): Promise<string> =>
   (await screen.findByText(/^Mostrando/)).textContent ?? "";
 
-const filasDeDatos = () => screen.getAllByRole("row").length - 1;
+/** Sin la fila de títulos ni la de filtros (DS de Ejecución). */
+const filasDeDatos = () => screen.getAllByRole("row").length - 2;
 
 describe("paginado (A8)", () => {
   it("con 30 registros: 10 por página por omisión, «Mostrando 1–10 de 30» (2026-11-25)", async () => {
@@ -1092,9 +1105,9 @@ describe("paginado (A8)", () => {
     montar();
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 30");
     expect(filasDeDatos()).toBe(10);
-    expect(screen.getByRole("button", { name: "Página 1" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Página 3" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "‹ Anterior" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Página")).toHaveValue(1);
+    expect(Number(screen.getByLabelText("Página").getAttribute("max"))).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole("button", { name: "Página anterior" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("pasar de página la escribe en la URL y muestra el resto", async () => {
@@ -1103,18 +1116,18 @@ describe("paginado (A8)", () => {
     montar();
     await textoPaginador();
 
-    await usuario.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await usuario.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(await textoPaginador()).toBe("Mostrando 11–20 de 30");
     expect(filasDeDatos()).toBe(10);
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("page=2"));
   });
 
-  it("con 23 y 25 filas por página cabe en una: sin botones de página, pero con «Filas por página»", async () => {
+  it("con 23 y 25 filas por página cabe en una: paginador completo con los botones apagados", async () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
     montar("/?tab=vehiculos&size=25");
     expect(await textoPaginador()).toBe("Mostrando 1–23 de 23");
-    expect(screen.queryByRole("button", { name: "Siguiente ›" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Página 1" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Página siguiente" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Página")).toHaveValue(1);
     expect(screen.getByLabelText("Filas por página")).toHaveValue("25");
   });
 
@@ -1123,13 +1136,14 @@ describe("paginado (A8)", () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(19));
     montar("/?tab=vehiculos");
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 19");
-    expect(screen.getByRole("button", { name: "Página 2" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Página 3" })).toBeNull();
+    expect(Number(screen.getByLabelText("Página").getAttribute("max"))).toBeGreaterThanOrEqual(2);
+    expect(Number(screen.getByLabelText("Página").getAttribute("max"))).toBeLessThan(3);
 
-    await usuario.click(screen.getByRole("button", { name: "Página 2" }));
+    await usuario.clear(screen.getByLabelText("Página"));
+    await usuario.type(screen.getByLabelText("Página"), "2");
     expect(await textoPaginador()).toBe("Mostrando 11–19 de 19");
     expect(filasDeDatos()).toBe(9);
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Página siguiente" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("los contadores de pestañas, chips y tarjetas no cambian al pasar de página", async () => {
@@ -1148,7 +1162,8 @@ describe("paginado (A8)", () => {
     ];
     const antes = contadores();
 
-    await usuario.click(screen.getByRole("button", { name: "Página 2" }));
+    await usuario.clear(screen.getByLabelText("Página"));
+    await usuario.type(screen.getByLabelText("Página"), "2");
     expect(await textoPaginador()).toBe("Mostrando 11–19 de 19");
     expect(contadores()).toEqual(antes);
   });
@@ -1158,7 +1173,7 @@ describe("paginado (A8)", () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
     montar("/?tab=vehiculos&size=10");
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
-    expect(screen.getByRole("button", { name: "Página 3" })).toBeInTheDocument();
+    expect(Number(screen.getByLabelText("Página").getAttribute("max"))).toBeGreaterThanOrEqual(3);
 
     await usuario.selectOptions(screen.getByLabelText("Filas por página"), "25");
     expect(await textoPaginador()).toBe("Mostrando 1–23 de 23");
@@ -1177,7 +1192,7 @@ describe("paginado (A8)", () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(flotaDe(23));
     montar("/?tab=vehiculos&page=3&size=10");
     expect(await textoPaginador()).toBe("Mostrando 21–23 de 23");
-    expect(screen.getByRole("button", { name: "Página 3" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByLabelText("Página")).toHaveValue(3);
   });
 
   it("buscar o cambiar el segmentado vuelve a la página 1", async () => {
@@ -1186,11 +1201,12 @@ describe("paginado (A8)", () => {
     montar("/?tab=vehiculos&page=2&size=10");
     expect(await textoPaginador()).toBe("Mostrando 11–20 de 23");
 
-    await usuario.type(screen.getByRole("searchbox"), "AAA");
+    await usuario.type(screen.getByRole("searchbox", { name: /^Buscar/ }), "AAA");
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
     await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("page="));
 
-    await usuario.click(screen.getByRole("button", { name: "Página 2" }));
+    await usuario.clear(screen.getByLabelText("Página"));
+    await usuario.type(screen.getByLabelText("Página"), "2");
     expect(await textoPaginador()).toBe("Mostrando 11–20 de 23");
     await usuario.click(screen.getByRole("button", { name: "Todos" }));
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 23");
@@ -1264,7 +1280,7 @@ describe("paginado (A8)", () => {
     expect(await textoPaginador()).toBe("Mostrando 1–10 de 15");
 
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([...flota, nuevo]);
-    await usuario.click(screen.getByRole("button", { name: "+ Nuevo vehículo" }));
+    await usuario.click(screen.getByRole("button", { name: "Nuevo vehículo" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo vehículo" });
     await usuario.type(within(cajon).getByLabelText(/Placa/), "zzz999");
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
@@ -1295,12 +1311,10 @@ describe("ajustes finales (2026-10-15)", () => {
     );
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");
     expect(screen.getByRole("button", { name: "Editar PBA-1235" })).toBeInTheDocument();
-    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
-    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass(
-      "app-accion-secundaria",
-    );
+    // Sacar de uso en soft de error (Design System de Ejecución, 2026-11-26).
+    expect(screen.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass("ds-btn-soft-error");
     expect(screen.queryByRole("button", { name: "Reactivar PBA-1235" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Reactivar ABM-999" })).toHaveClass("btn-success");
+    expect(screen.getByRole("button", { name: "Reactivar ABM-999" })).toHaveClass("ds-btn-success");
     expect(screen.queryByRole("button", { name: "Dar de baja ABM-999" })).toBeNull();
     expect(screen.queryByTitle(/Más acciones/)).toBeNull();
     unmount();
@@ -1342,7 +1356,7 @@ describe("ajustes finales (2026-10-15)", () => {
 
   it("conductores: orden de columnas, la cédula en «Identificación» y la licencia en su columna", () => {
     render(<TablaConductores {...propsTabla} conductores={[conductor()]} />);
-    expect(screen.getAllByRole("columnheader").map((celda) => celda.textContent)).toEqual([
+    expect(titulosDeColumna()).toEqual([
       "Conductor",
       "Identificación",
       "Teléfono",
@@ -1357,8 +1371,9 @@ describe("ajustes finales (2026-10-15)", () => {
     expect(celdas[0]).not.toHaveTextContent("Licencia");
     expect(within(celdas[3]).getByText("Tipo C")).toBeInTheDocument();
     expect(celdas[0]).not.toHaveTextContent("C.I.");
-    expect(within(celdas[1]).getByText("1720476900")).toHaveClass("font-mono");
-    expect(within(celdas[2]).getByText("0989801469")).toHaveClass("font-mono");
+    expect(within(celdas[1]).getByText("1720476900")).toHaveClass("app-id");
+    // El teléfono, en cifras tabulares del tamaño de las demás celdas, sin el chip (2026-11-27).
+    expect(within(celdas[2]).getByText("0989801469")).toHaveClass("ds-celda-num");
   });
 
   it("«Sector · turno»: el turno base del conductor en lugar de la jornada, o «—»; «⚠ Sin jornada» se conserva", () => {
@@ -1381,29 +1396,29 @@ describe("ajustes finales (2026-10-15)", () => {
     const usuario = userEvent.setup();
     montar("/?tab=conductores");
     await screen.findByText("ESCALERAS KEVIN ANDRES");
-    await usuario.type(screen.getByRole("searchbox"), "1712345");
+    await usuario.type(screen.getByRole("searchbox", { name: /^Buscar/ }), "1712345");
     expect(screen.getByText("QUISHPE JORGE")).toBeInTheDocument();
     expect(screen.queryByText("ESCALERAS KEVIN ANDRES")).toBeNull();
   });
 
-  it("paginador numerado: 32 px y 13 px, y apagados en la primera y la última página", () => {
+  // Design System de Ejecución (D4, 2026-11-26): « ‹ › » en un join soft, «Página [n] de N» y el tamaño.
+  it("paginador del DS: apagados en la primera y la última página", () => {
     const { rerender } = render(
-      <Paginacion page={0} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
+      <Pagination pagina={0} tamano={10} total={19} onPagina={vi.fn()} onTamano={vi.fn()} />,
     );
-    const anterior = screen.getByRole("button", { name: "‹ Anterior" });
-    expect(anterior).toHaveClass("btn-sm", "[--fontsize:0.8125rem]");
+    const anterior = screen.getByRole("button", { name: "Página anterior" });
+    expect(anterior).toHaveClass("join-item", "ds-btn-soft");
     expect(anterior).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("button", { name: "Página 1" })).toHaveClass("btn-primary", "min-w-8");
-    expect(screen.getByRole("button", { name: "Página 2" })).not.toHaveClass("btn-primary");
-    expect(screen.getByLabelText("Filas por página")).toHaveClass("select-sm", "text-13");
-    expect(screen.getByText(/Mostrando/)).toHaveClass("text-13");
+    expect(screen.getByRole("button", { name: "Página siguiente" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByLabelText("Página")).toHaveValue(1);
+    expect(screen.getByLabelText("Página")).toHaveAttribute("max", "2");
+    expect(screen.getByLabelText("Filas por página")).toHaveValue("10");
 
     rerender(
-      <Paginacion page={1} pageSize={10} total={19} onPage={vi.fn()} onPageSize={vi.fn()} />,
+      <Pagination pagina={1} tamano={10} total={19} onPagina={vi.fn()} onTamano={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: "‹ Anterior" })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Página anterior" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: "Página siguiente" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("matrícula · SOAT: vencido en rojo y por vencer en ámbar; sin fechas o con una que falta, sin distintivo", () => {
@@ -1618,7 +1633,8 @@ describe("ausencias de los conductores", () => {
     const cajon = await screen.findByRole("dialog", { name: "Ausencias" });
 
     await persona.click(await within(cajon).findByRole("button", { name: "Quitar" }));
-    await persona.click(within(cajon).getByRole("button", { name: "Sí, quitar" }));
+    // DS de Ejecución: «Quitar» confirma con el mensaje estándar (`mensaje.confirmar`).
+    await persona.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sí, quitar" }));
 
     await waitFor(() => expect(FlotaService.retirarAusenciaConductor).toHaveBeenCalledWith(10, 9));
   });
@@ -1736,7 +1752,7 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     montar("/?tab=vehiculos&vista=calendario");
     await screen.findByText("Cambio de frenos");
 
-    await usuario.type(screen.getByRole("searchbox"), "PBA");
+    await usuario.type(screen.getByRole("searchbox", { name: /^Buscar/ }), "PBA");
     expect(await screen.findByText("Ningún vehículo en taller esta semana.")).toBeInTheDocument();
   });
 
@@ -1766,7 +1782,7 @@ describe("plantilla visual (2026-10-24)", () => {
   /** La cabecera azul de `PanelTabla` que contiene a un elemento. */
   const cabeceraDe = (elemento: HTMLElement) => elemento.closest(".app-section-header");
 
-  it("las pestañas van en la cabecera azul, con su número (2026-11-24), y «+ Nuevo …» a su derecha", async () => {
+  it("las pestañas van en la cabecera azul, con su número (2026-11-24), y «Nuevo …» en las acciones del encabezado", async () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText("PBA-1235");
@@ -1780,12 +1796,13 @@ describe("plantilla visual (2026-10-24)", () => {
       "Garajes autorizados1",
     ]);
     expect(within(pestanas).getByLabelText("1 vigentes")).toBeInTheDocument();
-    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo vehículo" })).toBeInTheDocument();
+    // DS de Ejecución (2026-11-26): el alta va en las acciones de `HeaderPage`, como la pantalla de ejemplo.
+    expect(screen.getByRole("button", { name: "Nuevo vehículo" })).toBeInTheDocument();
 
     await usuario.click(screen.getByRole("tab", { name: /^Conductores/ }));
-    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo conductor" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuevo conductor" })).toBeInTheDocument();
     await usuario.click(screen.getByRole("tab", { name: /^Garajes autorizados/ }));
-    expect(within(cabecera as HTMLElement).getByRole("button", { name: "+ Nuevo garaje" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuevo garaje" })).toBeInTheDocument();
   });
 
   it("sin el contador «X de Y» en la barra, y la ayuda de la pestaña como nota del pie", async () => {
@@ -1803,19 +1820,20 @@ describe("plantilla visual (2026-10-24)", () => {
 describe("acciones con texto y «Eliminar» (2026-11-25, plan PLAN-flota-acciones-eliminar.md)", () => {
   const MOTIVO = "Tiene historial de asignaciones: use «Dar de baja»";
 
-  it("las tres tablas: botones con texto en el orden pedido y sus colores de Flota", async () => {
+  it("las tres tablas: acciones cuadradas en el orden pedido y sus tonos del DS", async () => {
     montar("/?tab=vehiculos");
     await screen.findByText("PBA-1235");
     const fila = within(filaCon("PBA-1235"));
-    expect(fila.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Editar",
-      "Taller",
-      "Dar de baja",
-      "Eliminar",
+    expect(fila.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Editar PBA-1235",
+      "Enviar a taller PBA-1235",
+      "Dar de baja PBA-1235",
+      "Eliminar PBA-1235",
     ]);
-    expect(fila.getByRole("button", { name: "Editar PBA-1235" }).className).toMatch(/--color-primary/);
-    expect(fila.getByRole("button", { name: "Dar de baja PBA-1235" }).className).toMatch(/--color-aviso-texto/);
-    expect(fila.getByRole("button", { name: "Eliminar PBA-1235" }).className).toMatch(/--color-error-texto/);
+    // Design System de Ejecución (2026-11-26): los tonos de Flota son los de todas las tablas.
+    expect(fila.getByRole("button", { name: "Editar PBA-1235" })).toHaveClass("ds-btn-soft");
+    expect(fila.getByRole("button", { name: "Dar de baja PBA-1235" })).toHaveClass("ds-btn-soft-error");
+    expect(fila.getByRole("button", { name: "Eliminar PBA-1235" })).toHaveClass("ds-btn-soft-error");
   });
 
   it("Conductores dice «Turnos» y Garajes no tiene acción propia", async () => {
@@ -1825,16 +1843,21 @@ describe("acciones con texto y «Eliminar» (2026-11-25, plan PLAN-flota-accione
     expect(
       within(filaCon("ESCALERAS KEVIN ANDRES"))
         .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Editar", "Turnos", "Dar de baja", "Eliminar"]);
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual([
+      "Editar ESCALERAS KEVIN ANDRES",
+      "Turnos de ESCALERAS KEVIN ANDRES",
+      "Dar de baja ESCALERAS KEVIN ANDRES",
+      "Eliminar ESCALERAS KEVIN ANDRES",
+    ]);
 
     await usuario.click(screen.getByRole("tab", { name: /Garajes/ }));
     await screen.findByText("Garaje Eloy Alfaro");
     expect(
       within(filaCon("Garaje Eloy Alfaro"))
         .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Editar", "Dar de baja", "Eliminar"]);
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Editar Garaje Eloy Alfaro", "Dar de baja Garaje Eloy Alfaro", "Eliminar Garaje Eloy Alfaro"]);
   });
 
   it("con historial, «Eliminar» se ve apagado con el motivo y no abre el modal", async () => {

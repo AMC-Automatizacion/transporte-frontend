@@ -113,7 +113,7 @@ describe("FirmarOrdenesModal · lote", () => {
 
     const grupo = within(modal).getByRole("button", { name: /DMIP · Unidad de Operativos · 2 órdenes/ });
     const fila1 = modal.querySelector("[data-orden='1']") as HTMLElement;
-    expect(fila1).toHaveTextContent("PERSONA 1AMC-OS-00005631-2026 · OCPMO-001 · 08H00 a 16H30");
+    expect(fila1).toHaveTextContent("PERSONA 1AMC-OS-00005631-2026 · OCPMO-001 · 8:00 AM – 4:30 PM");
     expect(within(fila1).getByText("⚠ Sin transporte")).toBeInTheDocument();
     expect(modal.querySelector("[data-orden='2'] [data-distintivo]")).toBeNull();
     await userEvent.click(grupo);

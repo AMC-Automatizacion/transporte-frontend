@@ -9,8 +9,8 @@
  * Fecha: 2026-11-19
  *
  * CICLO DE VIDA (2026-11-19, plan `transporte-backend/docs/PLAN-notificaciones-ciclo-de-vida.md` §6).
- * Lo abre «Ver todas →» del panel de la campana. Es una consulta: `DrawerLateral` `md` (640, el 100 %
- * en móvil) en modo lectura, con la cabecera en degradado del cajón estándar y [Cerrar] en el pie. El
+ * Lo abre «Ver todas →» del panel de la campana. Es una consulta: `Drawer` `md` (640, el 100 %
+ * en móvil) en modo lectura, con la cabecera blanca del cajón del DS y [Cerrar] en el pie. El
  * velo, Escape y el aspa cierran; el foco va al aspa y vuelve a la campana al cerrar.
  *
  * PANEL COMPACTO (2026-11-23, plan `transporte-backend/docs/PLAN-notificaciones-panel-compacto.md`
@@ -22,15 +22,25 @@
  *   · filtros: tipo, departamento, estado y fecha de la jornada. Cambiar uno vuelve a la página 1;
  *   · el subtítulo dice cuántos días se conservan (`retencionDias` del servidor, siembra 30).
  * Aquí no se marca nada como leído: el clic en el aviso sigue siendo del panel.
+ *
+ * ENTREGA 3a DEL DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer`, filtros con `Field` +
+ * `Select`/`Input`, cada semana plegable con su tabla en `TableShell`, `Skeleton` mientras carga,
+ * `EmptyState` sin avisos y `Badge` para el estado. Los textos y la conducta no cambian.
  */
 
 import { useEffect, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import Insignia from "../common/Insignia.tsx";
 import CirculoAviso from "./CirculoAviso.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { TableShell } from "../ui/Table.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type {
   EstadoCampana,
@@ -83,8 +93,6 @@ type Pedido = { pagina: number; filtros: FiltrosCampana };
 
 /** El resultado de pedir una página: la página o el fallo, con lo que se pidió. */
 type Carga = { pedido: Pedido; datos: PaginaCampana | null; error: boolean };
-
-const CLASE_CAMPO = "select select-bordered select-sm w-full";
 
 const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
   abierto,
@@ -141,7 +149,7 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
   const conservan = `se conservan ${retencion} días`;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto={abierto}
       titulo="Todas las notificaciones"
       subtitulo={nombreUsuario ? `${nombreUsuario} · ${conservan}` : `Se conservan ${retencion} días`}
@@ -151,28 +159,27 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
       extraPie={resumen && <span className="text-13" data-resumen-todas="">{resumen}</span>}
       accionesPie={
         <>
-          <Boton
-            tamano="lg"
+          <Button
+            variante="outline"
             onClick={() => irAPagina(pedido.pagina - 1)}
             motivoDeshabilitado={pedido.pagina <= 1 ? "Está en la primera página" : null}
           >
             Anterior
-          </Boton>
-          <Boton
-            tamano="lg"
+          </Button>
+          <Button
+            variante="outline"
             onClick={() => irAPagina(pedido.pagina + 1)}
             motivoDeshabilitado={!datos || pedido.pagina >= paginas ? "Está en la última página" : null}
           >
             Siguiente
-          </Boton>
+          </Button>
         </>
       }
     >
       <div role="group" aria-label="Filtros" className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2" data-filtros-todas="">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
-          Tipo
-          <select
-            className={CLASE_CAMPO}
+        <Field etiqueta="Tipo">
+          <Select
+            compacto
             value={pedido.filtros.tipo ?? ""}
             onChange={(evento) => filtrar({ tipo: (evento.target.value || undefined) as TipoAviso | undefined })}
           >
@@ -182,12 +189,11 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
                 {NOMBRE_TIPO[tipo]}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
-          Departamento
-          <select
-            className={CLASE_CAMPO}
+          </Select>
+        </Field>
+        <Field etiqueta="Departamento">
+          <Select
+            compacto
             value={pedido.filtros.departamento ?? ""}
             onChange={(evento) =>
               filtrar({ departamento: (evento.target.value || undefined) as RolDepartamental | undefined })
@@ -199,12 +205,11 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
                 {departamento.nombre}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
-          Estado
-          <select
-            className={CLASE_CAMPO}
+          </Select>
+        </Field>
+        <Field etiqueta="Estado">
+          <Select
+            compacto
             value={pedido.filtros.estado ?? ""}
             onChange={(evento) =>
               filtrar({ estado: (evento.target.value || undefined) as EstadoCampana | undefined })
@@ -216,31 +221,31 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
                 {CHIP_ESTADO_AVISO[estado].texto}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-app-label">
-          Fecha de la jornada
-          <input
+          </Select>
+        </Field>
+        <Field etiqueta="Fecha de la jornada">
+          <Input
+            compacto
             type="date"
-            className="input input-bordered input-sm w-full"
             value={pedido.filtros.fechaJornada ?? ""}
             onChange={(evento) => filtrar({ fechaJornada: evento.target.value || undefined })}
           />
-        </label>
+        </Field>
       </div>
 
-      {actual?.error && <AvisoEnLinea variante="error">{MENSAJE_ERROR_TODAS}</AvisoEnLinea>}
-      {!actual && <p className="text-sm text-app-muted">Cargando las notificaciones…</p>}
+      {actual?.error && <Alert variante="error">{MENSAJE_ERROR_TODAS}</Alert>}
+      {!actual && <Skeleton filas={4} etiqueta="Cargando las notificaciones…" />}
       {datos?.semanas.length === 0 && (
-        <p className="text-sm text-app-muted">
-          {conFiltros ? "No hay notificaciones con estos filtros." : "No tiene notificaciones."}
-        </p>
+        <EmptyState
+          icono="notificaciones"
+          titulo={conFiltros ? "No hay notificaciones con estos filtros." : "No tiene notificaciones."}
+        />
       )}
       {datos?.semanas.map((semana) => {
         const desplegada = estaAbierta(semana.desde);
         const idLista = `semana-campana-${semana.desde}`;
         return (
-          <section key={semana.desde} className="mb-2 rounded-card border border-base-200" data-semana={semana.numero}>
+          <section key={semana.desde} className="mb-2 overflow-hidden rounded-card border border-base-300" data-semana={semana.numero}>
             <button
               type="button"
               aria-expanded={desplegada}
@@ -252,13 +257,15 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
               <span className="text-xs font-semibold text-ayuda">
                 {semana.items.length} {semana.items.length === 1 ? "jornada" : "jornadas"}
               </span>
-              <span className="text-11 text-ayuda" aria-hidden="true">
+              <span className="text-xs text-ayuda" aria-hidden="true">
                 {desplegada ? "▲" : "▼"}
               </span>
             </button>
             {desplegada && (
-              <div className="overflow-x-auto border-t border-base-200" id={idLista}>
-                <table className="table table-sm text-13" aria-label={tituloDeSemana(semana)}>
+              <div className="border-t border-base-300" id={idLista}>
+                <TableShell
+                  etiqueta={tituloDeSemana(semana)}
+                >
                   <thead>
                     <tr>
                       <th className="w-px">
@@ -277,34 +284,34 @@ const TodasLasNotificaciones: FC<TodasLasNotificacionesProps> = ({
                           <td>
                             <CirculoAviso tipo={tipoDeAviso(aviso)} />
                           </td>
-                          <td>
+                          <td className="whitespace-normal">
                             <strong className="text-app-strong">{aviso.texto}</strong>
                             {aviso.eventos > 1 && (
                               <span
-                                className="ml-1.5 rounded-badge border border-neutro-borde bg-neutro-fondo px-1.5 text-11 font-bold text-ayuda"
+                                className="ml-1.5 rounded-badge border border-neutro-borde bg-neutro-fondo px-1.5 text-xs font-bold text-ayuda"
                                 title={`${aviso.eventos} eventos de esta jornada`}
                                 data-eventos=""
                               >
                                 ×{aviso.eventos}
                               </span>
                             )}
-                            {aviso.detalle && <div className="text-xs text-app-muted">{aviso.detalle}</div>}
+                            {aviso.detalle && <div className="text-xs text-ayuda">{aviso.detalle}</div>}
                           </td>
                           <td className="whitespace-nowrap">{tiempoRelativo(aviso.creadaEn, ahora)}</td>
                           <td className="whitespace-nowrap">
-                            <Insignia variante={chip.variante}>{chip.texto}</Insignia>
+                            <Badge variante={chip.variante}>{chip.texto}</Badge>
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
-                </table>
+                </TableShell>
               </div>
             )}
           </section>
         );
       })}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

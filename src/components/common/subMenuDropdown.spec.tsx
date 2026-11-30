@@ -18,7 +18,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import SubMenuDropdown from "./SubMenuDropdown.tsx";
+import SubMenuDropdown from "../ui/Dropdown.tsx";
 
 const BARRA = { estilos: "", icono: "notificaciones" as const, label: "Abrir" };
 

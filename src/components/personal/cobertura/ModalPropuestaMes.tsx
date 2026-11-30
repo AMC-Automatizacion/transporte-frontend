@@ -15,6 +15,8 @@
  * «Rehacer todo» vuelve a pedir la propuesta pisando también lo ya cargado; las AUSENCIAS nunca se
  * tocan, y el cliente las descarta además como red (igual que «Continuar rotación»).
  *
+ * DS DE EJECUCIÓN (2026-11-26): `Drawer` con `Card`, `Checkbox` y `Alert`.
+ *
  * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con la versalita del instrumento («Cobertura por
  * turnos» / «Turnos de conductores»); ahora es `DrawerLateral` `ancho="md"`, y ese contexto va en el
  * subtítulo. El pie es el del estándar: [Cancelar] [acción], con su estado a la izquierda.
@@ -23,15 +25,17 @@
 import { useEffect, useMemo, useState, type FC } from "react";
 import { Link } from "react-router-dom";
 
-import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Card from "../../ui/Card.tsx";
+import Checkbox from "../../ui/Checkbox.tsx";
+import Drawer, { type EstadoPie } from "../../ui/Drawer.tsx";
+import Skeleton from "../../ui/Skeleton.tsx";
 import type {
   CambioCelda,
   PersonaCobertura,
   PropuestaMes,
 } from "../../../interfaces/Cobertura.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalPropuestaMesProps = {
   mes: string;
@@ -107,7 +111,7 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
         : { tono: "listo", texto: `Listo para aplicar ${cambios.length} celdas` };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo="Generar propuesta del mes"
@@ -119,36 +123,26 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
       estadoPie={estadoPie}
       motivoGuardar={cambios.length === 0 ? "La propuesta no cambia ninguna celda." : null}
     >
-      <SeccionDrawer titulo="Propuesta" rejilla={false}>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm"
-            checked={rehacerTodo}
-            onChange={(evento) => {
-              // La propuesta anterior ya no vale: se vacía y el efecto pide la nueva.
-              setPropuesta(null);
-              setError(null);
-              setRehacerTodo(evento.target.checked);
-            }}
-          />
-          Rehacer todo (no toca ausencias)
-        </label>
+      <Card titulo="Propuesta">
+        <Checkbox
+          etiqueta="Rehacer todo (no toca ausencias)"
+          checked={rehacerTodo}
+          onChange={(evento) => {
+            // La propuesta anterior ya no vale: se vacía y el efecto pide la nueva.
+            setPropuesta(null);
+            setError(null);
+            setRehacerTodo(evento.target.checked);
+          }}
+        />
 
-        {error && (
-          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
-        )}
-        {!error && !resumen && (
-          <p className="text-xs text-app-muted" role="status">
-            Calculando la propuesta…
-          </p>
-        )}
+        {error && <Alert variante="error">{error}</Alert>}
+        {!error && !resumen && <Skeleton filas={3} etiqueta="Calculando la propuesta…" />}
 
         {resumen && (
           <div className="flex flex-col gap-2" role="status">
-            <AvisoEnLinea variante="info">
+            <Alert variante="info">
               Celdas a llenar: {resumen.celdasALlenar}
-            </AvisoEnLinea>
+            </Alert>
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="font-semibold">
@@ -183,20 +177,23 @@ const ModalPropuestaMes: FC<ModalPropuestaMesProps> = ({
             </div>
 
             {resumen.parametrosSinConfigurar.length > 0 && (
-              <AvisoEnLinea variante="advertencia">
-                  Parámetros sin configurar:{" "}
-                  {resumen.parametrosSinConfigurar.join(", ")}.{" "}
-                  {rutaParametros && (
-                    <Link className="link link-hover" to={rutaParametros}>
+              <Alert
+                variante="warning"
+                accion={
+                  rutaParametros ? (
+                    <Link className="link link-hover font-semibold" to={rutaParametros}>
                       Ir a Ventanas y parámetros
                     </Link>
-                  )}
-                </AvisoEnLinea>
+                  ) : undefined
+                }
+              >
+                Parámetros sin configurar: {resumen.parametrosSinConfigurar.join(", ")}.
+              </Alert>
             )}
           </div>
         )}
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

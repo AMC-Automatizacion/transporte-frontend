@@ -37,18 +37,65 @@
  *     asignación (`propuestaDeUna`); «Elegir otro ▾» asigna con `tramos/asignar`, como el cajón.
  *   · Tabla: Operativo · Horario · Punto · zona · Transporte · Conductor · Vehículo · acción.
  *   · Pie: «Continuar a fin del día →», que deja continuar con pendientes y lo dice (D5).
+ *
+ * DESIGN SYSTEM (2026-11-26): «⚙ Reglas» abre un `ui/Popover` con dos `Toggle`; «Línea de tiempo ·
+ * Tabla» es un `SegmentedControl`; la tabla es `ui/Table` con fila de filtros; avisos en `Alert` y
+ * horarios en 12 horas.
+ *
+ * VISTA DIVIDIDA (2026-11-27, plan `transporte-backend/docs/PLAN-planificar-paso2-vista-dividida.md`;
+ * reemplaza la lista apilada «Sin conductor» y `FilaSinConductor`). Todo el paso cabe en una pantalla:
+ *   · Franja de resumen en una línea: «N de M operativos cubiertos» con su barra, Sin conductor,
+ *     Conductores con turno, Vehículos disponibles y «Ver turnos del mes».
+ *   · Izquierda, «Por asignar» (`ListaPorAsignar`): tarjetas seleccionables por horario, zona o más
+ *     personas; por omisión queda elegido el primer pendiente.
+ *   · Derecha, «Conductores del día»: la barra «Asignando: …» (sugerencia de la propuesta, «Asignar
+ *     sugerido», «Más opciones…» al cajón y «Dejar sin conductor») y la línea de tiempo con la
+ *     columna Acción: «Libre» + «Asignar» u «Ocupado» con el motivo bajo el carril.
+ *   · Pie fijo (`pieFijo`, D4) con «Quedan N sin conductor» y «Continuar…».
+ * CÓMO SE ASIGNA NO CAMBIÓ (D1, D2). «Libre / Ocupado» se calcula con el turno y los tramos
+ * (`estadoConductorPara`) y además se piden los candidatos del operativo elegido (la consulta de
+ * siempre): sin candidato DISPONIBLE del servidor, la fila no ofrece «Asignar» y dice su motivo; los
+ * casos especiales (fuera de turno, de libre, compartir unidad) siguen en el cajón. «Asignar» en la
+ * fila del conductor sugerido confirma la sugerencia (`propuestaDeUna`); en otra fila, `tramos/asignar`
+ * con el vehículo del candidato, como «Elegir otro». «Dejar sin conductor» es solo de la pantalla
+ * (D3): el operativo sigue pendiente en el servidor.
+ *
+ * AJUSTES (2026-11-30, plan `transporte-backend/docs/PLAN-planificar-paso2-ajustes.md`; solo vista):
+ *   · «Tabla» oculta «Por asignar» y ocupa todo el ancho (`ds-vista-completa`); `?vista=tabla` sigue.
+ *   · Bajo la barra «Asignando», «N conductores libres en ese horario» o el aviso «Ningún conductor
+ *     libre de … a …» con «Ver turnos del mes» y «Dejar sin conductor». Los libres se cuentan con la
+ *     misma regla que la columna Acción (`motivoDe`), así el número y las filas dicen lo mismo.
+ *   · «Asignar sugeridos (0)» va en outline apagado (no primario) con el tooltip del motivo.
+ *   · Franja de resumen: número grande con su etiqueta debajo, separados por un filete.
+ *   · «Más opciones…» se llama «Elegir otro conductor» (el mismo cajón de candidatos).
+ *   · Según `Prototipo_Planificar_Ajustes.html`: horario y personas de la barra como chips; el aviso
+ *     sin libres dice cuántos conductores hay en el día; en la tabla, lo dejado sin conductor se
+ *     lee «Sin cubrir» (gris) y lo pendiente «Sin conductor» (naranja).
+ *   · Según `Prototipo_Planificar_Ajustes_v2.html` (plan `PLAN-planificar-paso2-tabla.md`): la tabla
+ *     con «Acción» visible y el filtro de Conductor «Todos · Sin conductor · Con conductor», sin
+ *     scroll interno y paginada de 25 en 25 (paginación siempre, DS v3). «Dejar sin conductor» sale
+ *     una sola vez: en el aviso si no hay libres; en la barra si los hay (o mientras se calcula).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useCallback, useEffect, useMemo, useState, type FC } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
 import DrawerCandidatos from "./DrawerCandidatos.tsx";
 import DrawerTareaTaller from "./DrawerTareaTaller.tsx";
-import FilaSinConductor from "./FilaSinConductor.tsx";
+import ListaPorAsignar, { Chip } from "./ListaPorAsignar.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import DrawerOperacionVehiculo from "../linea/DrawerOperacionVehiculo.tsx";
-import LineaConductores from "../linea/LineaConductores.tsx";
-import Boton, { clasesBoton } from "../../common/Boton.tsx";
+import LineaConductores, { type AccionConductor } from "../linea/LineaConductores.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import ButtonLink from "../../ui/ButtonLink.tsx";
+import Popover from "../../ui/Popover.tsx";
+import SegmentedControl from "../../ui/SegmentedControl.tsx";
+import Skeleton from "../../ui/Skeleton.tsx";
+import Table from "../../ui/Table.tsx";
+import Toggle from "../../ui/Toggle.tsx";
 import type {
   Candidato,
   OperativoJornada,
@@ -57,6 +104,7 @@ import type {
   Simulacion,
 } from "../../../interfaces/JornadaDaf.ts";
 import type {
+  ConductorPlanificado,
   Planificacion,
   PropuestaOptimizacion,
   TramoPlanificado,
@@ -67,6 +115,7 @@ import { TrasladosService } from "../../../services/traslados.service.ts";
 import { paresEstimadosDmq } from "../../../utils/matrizTraslados.util.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
+import { formatHora12, rangoHora12 } from "../../../utils/horario.util.ts";
 import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
   avisosDelRegistro,
@@ -80,18 +129,24 @@ import {
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
 import {
-  franja,
+  estadoConductorPara,
+  gruposPorAsignar,
+  libresEnFranja,
   lineaDeDetalle,
   lugarDelOperativo,
+  ordenDePendientes,
+  pendientesConSugerencia,
   propuestaDeUna,
+  siguientePendiente,
   sugerenciasPorOperativo,
+  textoLlegada,
+  TEXTO_MOTIVO_SUGERENCIA,
   textoReglasActivas,
   textoSoloLectura,
   type AsignacionPropuesta,
+  type OrdenPorAsignar,
 } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
-import Insignia from "../../common/Insignia.tsx";
 import {
   compartidoConDe,
   estadoMismaUnidad,
@@ -101,6 +156,26 @@ import {
 } from "../../../utils/compartirUnidad.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
+
+/** Las dos opciones del filtro de Conductor de la tabla (2026-11-30). */
+const SIN_CONDUCTOR = "Sin conductor";
+const CON_CONDUCTOR = "Con conductor";
+
+/** El motivo de «Asignar sugeridos (0)» (2026-11-30). */
+const MOTIVO_SIN_SUGERENCIAS = "No hay sugerencias: ningún conductor libre en esos horarios";
+
+/** Un dato de la franja de resumen: número grande y su etiqueta debajo (2026-11-30). */
+const DatoResumen: FC<{ dato: string; valor: number; etiqueta: string; aviso?: boolean }> = ({
+  dato,
+  valor,
+  etiqueta,
+  aviso = false,
+}) => (
+  <span className="flex flex-col border-l border-base-300 pl-4 leading-tight" data-dato={dato}>
+    <b className={`text-xl font-bold ${aviso ? "text-aviso-texto" : "text-secondary"}`}>{valor}</b>
+    <span className="text-xs text-app-muted">{etiqueta}</span>
+  </span>
+);
 
 type PasoAsignarProps = {
   fecha: string;
@@ -142,6 +217,17 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const [propuesta, setPropuesta] = useState<PropuestaOptimizacion | null>(null);
   const [asignandoFila, setAsignandoFila] = useState<number | null>(null);
 
+  // Vista dividida (2026-11-27): orden de «Por asignar», el operativo elegido, los que se dejan sin
+  // conductor (solo en la pantalla, D3) y los candidatos del elegido (la consulta de «Elegir otro»).
+  const [orden, setOrden] = useState<OrdenPorAsignar>("horario");
+  const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null);
+  const [dejados, setDejados] = useState<ReadonlySet<number>>(() => new Set());
+  const [candidatos, setCandidatos] = useState<{
+    operativoId: number;
+    porConductor: Map<number, Candidato>;
+  } | null>(null);
+  const [asignandoConductor, setAsignandoConductor] = useState<number | null>(null);
+
   const [eligiendo, setEligiendo] = useState<OperativoJornada | null>(null);
   const [tarea, setTarea] = useState<TramoPlanificado | null>(null);
   const [operacion, setOperacion] = useState<{ vehiculoId: number; conductorId: number } | null>(
@@ -152,6 +238,11 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const cerrarCandidatos = useCallback(() => setEligiendo(null), []);
   const cerrarTarea = useCallback(() => setTarea(null), []);
   const cerrarOperacion = useCallback(() => setOperacion(null), []);
+
+  // «⚙ Reglas de asignación»: un popover con sus dos interruptores.
+  const botonReglas = useRef<HTMLButtonElement>(null);
+  const [reglasAbiertas, setReglasAbiertas] = useState(false);
+  const cerrarReglas = useCallback(() => setReglasAbiertas(false), []);
 
   // La planificación (tramos por conductor) se relee con cada resumen nuevo: es lo que dibuja la línea.
   useEffect(() => {
@@ -255,7 +346,6 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
 
   const sinConductor = resumen.operativos.filter((o) => !o.cubierto);
   const sugerencias = useMemo(() => sugerenciasPorOperativo(propuesta), [propuesta]);
-  const sugeribles = sinConductor.filter((o) => sugerencias.has(o.id)).length;
   const tareasPendientes = useMemo(
     () => plan?.tramos.filter((t) => t.tipo === "TAREA" && t.conductorId === null) ?? [],
     [plan],
@@ -269,6 +359,54 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const bloqueo = soloLectura
     ? (motivoBloqueo ?? "La ventana de asignación no está abierta")
     : undefined;
+
+  const pendientes = sinConductor.filter((o) => !dejados.has(o.id));
+  const dejadosSinConductor = sinConductor.filter((o) => dejados.has(o.id));
+  const grupos = gruposPorAsignar(pendientes, orden);
+  const ordenIds = ordenDePendientes(grupos);
+  const seleccionado =
+    pendientes.find((o) => o.id === seleccionadoId) ??
+    pendientes.find((o) => o.id === ordenIds[0]) ??
+    null;
+  const conductoresVisibles = plan
+    ? plan.conductores.filter((c) => visibleEnLinea(c, plan.tramos, usarLibres))
+    : [];
+  const conductoresConTurno =
+    totales.conductoresConTurno ??
+    (plan?.conductores.filter(
+      (c) => !c.ausente && (c.turno === "DIA" || c.turno === "NOCHE" || c.turno === "ECU_NOCHE"),
+    ).length ?? 0);
+  const conSugerencia = pendientesConSugerencia(sinConductor, propuesta);
+  /** Al salir un operativo de la lista, queda elegido el siguiente. */
+  const seleccionarSiguiente = (operativoId: number) =>
+    setSeleccionadoId(siguientePendiente(ordenIds, operativoId));
+
+  /*
+   * LOS CANDIDATOS DEL OPERATIVO ELEGIDO (2026-11-27): la misma consulta que hacía «Elegir otro ▾»
+   * (`GET /transporte/candidatos/:id`). Dicen quién es DISPONIBLE y con qué vehículo; si fallan, las
+   * filas no ofrecen «Asignar» y queda «Más opciones…».
+   */
+  const idElegido = seleccionado?.id ?? null;
+  useEffect(() => {
+    let vigente = true;
+    setCandidatos(null);
+    if (idElegido === null || soloLectura) return undefined;
+    Promise.resolve()
+      .then(() => JornadaDafService.candidatos(fecha, idElegido))
+      .then((respuesta) => {
+        if (!vigente) return;
+        setCandidatos({
+          operativoId: idElegido,
+          porConductor: new Map((respuesta?.candidatos ?? []).map((c) => [c.conductorId, c])),
+        });
+      })
+      .catch(() => {
+        if (vigente) setCandidatos({ operativoId: idElegido, porConductor: new Map() });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, resumen, idElegido, soloLectura]);
 
   const asignarAutomaticamente = async (conLibres: boolean) => {
     setAsignando(true);
@@ -300,24 +438,28 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const asignarSugerencia = async (operativo: OperativoJornada, sugerencia: AsignacionPropuesta) => {
     if (!propuesta) return;
     setAsignandoFila(operativo.id);
+    setAsignandoConductor(sugerencia.conductorId);
     try {
       const resultado = await PlanificacionService.confirmar(fecha, propuestaDeUna(propuesta, sugerencia));
       if (resultado.aplicadas === 0 && resultado.omitidas.length > 0) {
         void mensaje.error({ titulo: "No se pudo asignar", mensaje: resultado.omitidas[0].motivo });
       } else {
         onAviso(`${identificadorParaDaf(operativo)} asignado a ${sugerencia.conductor}.`);
+        seleccionarSiguiente(operativo.id);
       }
       await onRecargar();
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudo asignar" });
     } finally {
       setAsignandoFila(null);
+      setAsignandoConductor(null);
     }
   };
 
   /** «Elegir otro ▾»: la misma asignación que hace el cajón de candidatos. */
   const asignarElegido = async (operativo: OperativoJornada, candidato: Candidato) => {
     setAsignandoFila(operativo.id);
+    setAsignandoConductor(candidato.conductorId);
     try {
       await PlanificacionService.asignar({
         fecha,
@@ -326,11 +468,13 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
         vehiculoId: candidato.vehiculoId,
       });
       onAviso(`${identificadorParaDaf(operativo)} asignado a ${candidato.nombre}.`);
+      seleccionarSiguiente(operativo.id);
       await onRecargar();
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudo asignar" });
     } finally {
       setAsignandoFila(null);
+      setAsignandoConductor(null);
     }
   };
 
@@ -384,136 +528,361 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     ? plan?.vehiculos.find((v) => v.id === operacion.vehiculoId)
     : undefined;
 
+  /** «Dejar sin conductor»: solo en la pantalla (D3). Sigue pendiente y pasa a Fin del día así. */
+  const dejarSinConductor = (operativo: OperativoJornada) => {
+    setDejados((actual) => new Set(actual).add(operativo.id));
+    seleccionarSiguiente(operativo.id);
+    toast.info("Sin conductor: pasa a Fin del día", {
+      texto: `${identificadorParaDaf(operativo)} queda pendiente. Puede devolverlo a la lista desde «Sin conductor al cierre».`,
+    });
+  };
+
+  const volverALista = (operativoId: number) => {
+    setDejados((actual) => {
+      const nuevo = new Set(actual);
+      nuevo.delete(operativoId);
+      return nuevo;
+    });
+    setSeleccionadoId(operativoId);
+  };
+
+  /**
+   * La columna «Acción» de un conductor para el operativo elegido: «Libre» + «Asignar», u «Ocupado»
+   * con «Asignar» apagado y el motivo bajo el carril. El motivo sale del turno y los tramos y, si eso
+   * no lo ocupa, del candidato del servidor (que puede decir «Fuera de su turno», «De libre»…).
+   */
+  const consultados =
+    seleccionado && candidatos?.operativoId === seleccionado.id ? candidatos.porConductor : null;
+
+  /** Por qué un conductor no está libre para el operativo elegido; `null` si lo está. */
+  const motivoDe = (operativo: OperativoJornada, conductor: ConductorPlanificado): string | null => {
+    if (!plan) return null;
+    const sugerido = sugerencias.get(operativo.id)?.conductorId === conductor.id;
+    const local = estadoConductorPara(operativo, conductor, plan.tramos, plan);
+    if (!local.libre) return local.motivo;
+    if (sugerido || !consultados) return null;
+    const candidato = consultados.get(conductor.id);
+    if (!candidato) return "No está disponible para este operativo.";
+    if (candidato.categoria !== "DISPONIBLE" || !candidato.asignable) return candidato.motivo;
+    return null;
+  };
+
+  /** Cuántos conductores de la línea están libres para el elegido (`null` sin plan o sin elegido). */
+  const libresDelElegido =
+    seleccionado && plan
+      ? conductoresVisibles.filter((c) => motivoDe(seleccionado, c) === null).length
+      : null;
+
+  const accionDe = (conductor: ConductorPlanificado): AccionConductor | null => {
+    if (!seleccionado || !plan) return null;
+    const sugerencia = sugerencias.get(seleccionado.id);
+    const sugerido = sugerencia?.conductorId === conductor.id;
+    const candidato = consultados?.get(conductor.id);
+    const motivo = motivoDe(seleccionado, conductor);
+    const libre = motivo === null;
+    const nombre = identificadorParaDaf(seleccionado);
+    return {
+      sugerido,
+      motivo,
+      accion: (
+        <>
+          {libre ? (
+            <Badge variante="success">Libre</Badge>
+          ) : (
+            <Badge variante="error">Ocupado</Badge>
+          )}
+          <Button
+            variante="primary"
+            tamano="sm"
+            cargando={asignandoFila === seleccionado.id && asignandoConductor === conductor.id}
+            motivoDeshabilitado={
+              bloqueo ??
+              motivo ??
+              (sugerido || candidato ? null : "Consultando la disponibilidad del conductor…")
+            }
+            aria-label={`Asignar ${nombre} a ${conductor.nombre}`}
+            onClick={() => {
+              if (sugerido && sugerencia) void asignarSugerencia(seleccionado, sugerencia);
+              else if (candidato) void asignarElegido(seleccionado, candidato);
+            }}
+          >
+            Asignar
+          </Button>
+        </>
+      ),
+    };
+  };
+
+  /** La acción de una fila de la tabla según su estado. */
+  const accionDeFila = (operativo: OperativoJornada) => {
+    const sugerencia = sugerencias.get(operativo.id);
+    if (operativo.cubierto)
+      return (
+        <Button
+          variante="softError"
+          tamano="sm"
+          title="Abre la asignación para quitarla (con su confirmación)"
+          onClick={() => elegirConductor(operativo)}
+        >
+          Quitar
+        </Button>
+      );
+    if (sugerencia)
+      return (
+        <Button
+          variante="soft"
+          tamano="sm"
+          cargando={asignandoFila === operativo.id}
+          motivoDeshabilitado={bloqueo ?? null}
+          onClick={() => void asignarSugerencia(operativo, sugerencia)}
+        >
+          Asignar sugerido
+        </Button>
+      );
+    return (
+      <Button variante="soft" tamano="sm" onClick={() => elegirConductor(operativo)}>
+        Asignar
+      </Button>
+    );
+  };
+
+  /** Las columnas de la tabla de operativos (la vista «Tabla»). */
+  const columnas: ColumnDef<OperativoJornada>[] = [
+    {
+      id: "operativo",
+      header: "Operativo",
+      accessorFn: (operativo) => identificadorParaDaf(operativo),
+      meta: { filtro: { tipo: "texto" } },
+      cell: ({ row: { original: operativo } }) => (
+        <span className="flex flex-col gap-0.5">
+          <span className="app-id">{identificadorParaDaf(operativo)}</span>
+          {personasDelRegistro(operativo.registro) && (
+            <span className="text-xs text-ayuda">{personasDelRegistro(operativo.registro)}</span>
+          )}
+          {avisosDelRegistro(operativo.registro).map((aviso) => (
+            <span
+              key={aviso}
+              className="text-xs font-semibold text-app-strong"
+              data-testid={`aviso-registro-${operativo.id}`}
+            >
+              Aviso: {aviso}
+            </span>
+          ))}
+        </span>
+      ),
+    },
+    {
+      id: "horario",
+      header: "Horario",
+      meta: { claseCelda: "whitespace-nowrap" },
+      cell: ({ row: { original: operativo } }) => rangoHora12(operativo.horaInicio, operativo.horaFin),
+    },
+    {
+      id: "lugar",
+      header: "Punto · zona",
+      accessorFn: (operativo) => lugarDelOperativo(operativo),
+      meta: { filtro: { tipo: "texto" } },
+      cell: ({ row: { original: operativo } }) => (
+        <span className="flex flex-col gap-0.5">
+          <span>{lugarDelOperativo(operativo)}</span>
+          {tambienAtiende(operativo.registro) && (
+            <span className="text-xs text-ayuda">{tambienAtiende(operativo.registro)}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: "transporte",
+      header: "Transporte",
+      accessorFn: (operativo) => nombreTipoTransporte(operativo.tipoTransporte),
+      meta: { filtro: { tipo: "opciones" } },
+      cell: ({ row: { original: operativo } }) => (
+        <span className="flex flex-col items-start gap-0.5">
+          <span>{nombreTipoTransporte(operativo.tipoTransporte)}</span>
+          {compartidoConDe(operativo) ? (
+            <Badge variante="outline">
+              {estadoMismaUnidad(operativo) ?? `Compartido con ${compartidoConDe(operativo)}`}
+            </Badge>
+          ) : (
+            intencionParaLaDaf(operativo) && (
+              <span className="text-xs text-ayuda">{intencionParaLaDaf(operativo)}</span>
+            )
+          )}
+        </span>
+      ),
+    },
+    {
+      id: "conductor",
+      header: "Conductor",
+      accessorFn: (operativo) => operativo.conductores.map((c) => c.nombre).join(", "),
+      meta: { filtro: { tipo: "opciones", opciones: [SIN_CONDUCTOR, CON_CONDUCTOR] } },
+      filterFn: (fila, _columna, valor) =>
+        valor === SIN_CONDUCTOR
+          ? fila.original.conductores.length === 0
+          : fila.original.conductores.length > 0,
+      cell: ({ row: { original: operativo } }) =>
+        operativo.conductores.length > 0 ? (
+          operativo.conductores.map((c) => c.nombre).join(", ")
+        ) : dejados.has(operativo.id) ? (
+          <Badge variante="ghost" title="Se dejó sin conductor: pasa así a Fin del día.">
+            Sin cubrir
+          </Badge>
+        ) : (
+          <Badge variante="warning">Sin conductor</Badge>
+        ),
+    },
+    {
+      id: "vehiculo",
+      header: "Vehículo",
+      cell: ({ row: { original: operativo } }) =>
+        operativo.placas.length > 0 ? <span className="app-id">{operativo.placas.join(", ")}</span> : "—",
+    },
+    {
+      id: "accion",
+      header: "Acción",
+      meta: { claseCelda: "whitespace-nowrap text-right" },
+      cell: ({ row: { original: operativo } }) => accionDeFila(operativo),
+    },
+  ];
+
+  const sinSugerencias = Boolean(propuesta) && conSugerencia === 0;
+  const sugerenciaElegida = seleccionado ? sugerencias.get(seleccionado.id) : undefined;
+  const llegada = sugerenciaElegida?.llegada;
+
   return (
     <TarjetaPaso
       numero={2}
       titulo="Asignar conductores"
-      // Descripción FIJA del paso (2026-10-08): el detalle de conductores, vehículos y avisos va
-      // SOLO bajo la barra de progreso; antes se repetía aquí.
+      // Descripción FIJA del paso (2026-10-08): el detalle de conductores, vehículos y avisos va en
+      // la franja de resumen.
       descripcion="El sistema reparte los operativos y usted ajusta lo que haga falta."
+      pieFijo
       extremo={
         <>
           {soloLectura && (
-            <span
-              role="status"
-              data-solo-lectura
-              className="inline-flex h-[30px] items-center rounded-badge border border-neutro-borde bg-neutro-fondo px-3 text-xs font-semibold text-neutro-texto"
-            >
-              {textoSoloLectura(motivoBloqueo)}
+            <span role="status">
+              <Badge variante="ghost" data-solo-lectura="">
+                {textoSoloLectura(motivoBloqueo)}
+              </Badge>
             </span>
           )}
-          <details className="dropdown dropdown-end">
-            <summary
-              className={clasesBoton("secundario", "md", true)}
-              title={textoReglasActivas(usarLibres, compartir)}
-            >
-              ⚙ Reglas de asignación
-            </summary>
-            <div className="dropdown-content z-10 mt-2 flex w-80 flex-col gap-3 rounded-md border border-base-300 bg-base-100 p-4 shadow-lg">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  className="toggle toggle-sm mt-1"
-                  checked={usarLibres}
-                  onChange={(e) => setUsarLibres(e.target.checked)}
-                />
-                <span className="flex flex-col">
-                  <span className="text-sm font-semibold text-app-label">
-                    Usar conductores de libre
-                  </span>
-                  <span className="text-xs text-app-muted">
-                    Incluye a quienes hoy tienen día libre. Úselo solo si faltan conductores.
-                  </span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  className="toggle toggle-sm mt-1"
-                  checked={compartir}
-                  onChange={(e) => setCompartir(e.target.checked)}
-                />
-                <span className="flex flex-col">
-                  <span className="text-sm font-semibold text-app-label">Compartir vehículo</span>
-                  <span className="text-xs text-app-muted">
-                    Un vehículo puede atender operativos de la misma zona que coinciden en hora.
-                    Nunca un macrooperativo.
-                  </span>
-                </span>
-              </label>
+          <Button
+            ref={botonReglas}
+            variante="outline"
+            title={textoReglasActivas(usarLibres, compartir)}
+            aria-haspopup="dialog"
+            aria-expanded={reglasAbiertas}
+            onClick={() => setReglasAbiertas((actual) => !actual)}
+          >
+            ⚙ Reglas de asignación
+          </Button>
+          <Popover
+            ancla={botonReglas}
+            abierto={reglasAbiertas}
+            onCerrar={cerrarReglas}
+            kicker="Asignar conductores"
+            titulo="Reglas de asignación"
+          >
+            <div className="flex flex-col gap-3">
+              <Toggle
+                etiqueta="Usar conductores de libre"
+                descripcion="Incluye a quienes hoy tienen día libre. Úselo solo si faltan conductores."
+                checked={usarLibres}
+                onChange={(e) => setUsarLibres(e.target.checked)}
+              />
+              <Toggle
+                etiqueta="Compartir vehículo"
+                descripcion="Un vehículo puede atender operativos de la misma zona que coinciden en hora. Nunca un macrooperativo."
+                checked={compartir}
+                onChange={(e) => setCompartir(e.target.checked)}
+              />
             </div>
-          </details>
-          <Boton
-            variante="primario"
-            tamano="md"
+          </Popover>
+          <Button
+            variante={sinSugerencias ? "outline" : "primary"}
             cargando={asignando}
+            tooltip={sinSugerencias ? MOTIVO_SIN_SUGERENCIAS : undefined}
             motivoDeshabilitado={
               bloqueo ??
-              (totales.sinConductor === 0 ? "No quedan operativos sin conductor." : null)
+              (totales.sinConductor === 0
+                ? "No quedan operativos sin conductor."
+                : sinSugerencias
+                  ? MOTIVO_SIN_SUGERENCIAS
+                  : null)
             }
             onClick={() => void asignarAutomaticamente(usarLibres)}
           >
-            {asignando ? "Asignando…" : `✨ Asignar sugeridos${propuesta ? ` (${sugeribles})` : ""}`}
-          </Boton>
+            {asignando ? "Asignando…" : `✨ Asignar sugeridos${propuesta ? ` (${conSugerencia})` : ""}`}
+          </Button>
         </>
       }
       pie={
         <>
-          <Boton tamano="lg" onClick={onVolver}>
+          <Button variante="outline" onClick={onVolver}>
             ← Volver
-          </Boton>
+          </Button>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {totales.sinConductor > 0 && (
-              <span className="text-sm text-aviso-texto" role="status">
-                ⚠ {totales.sinConductor === 1 ? "Queda 1 operativo" : `Quedan ${totales.sinConductor} operativos`}{" "}
-                sin conductor.
+              <span className="text-13 font-semibold text-aviso-texto" role="status">
+                ⚠ Quedan {totales.sinConductor} sin conductor
               </span>
             )}
-            <Boton
-              variante="primario"
-              tamano="lg"
+            <Button
+              variante="primary"
               motivoDeshabilitado={
                 totales.cubiertos === 0 ? "Cubra al menos un operativo para continuar." : null
               }
               onClick={onContinuar}
             >
               {totales.sinConductor > 0
-                ? `Continuar a fin del día con ${totales.sinConductor} sin cubrir →`
-                : "Continuar a fin del día →"}
-            </Boton>
+                ? `Continuar con ${totales.sinConductor} sin cubrir →`
+                : "Continuar a Fin del día →"}
+            </Button>
           </div>
         </>
       }
     >
-      {/* Una sola barra: azul mientras falta, verde al 100 %. El número va en texto (regla 6). */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm text-app-label">Progreso de la asignación</span>
-          <span className="text-sm text-app-strong">
-            <span className="text-2xl font-semibold">{totales.cubiertos}</span> de{" "}
+      {/* Franja de resumen en una línea. El número va en texto (regla 6); el detalle, en el title. */}
+      <div
+        className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-card border border-base-300 bg-base-100 px-4 py-2"
+        data-franja-resumen
+      >
+        <div className="flex min-w-60 flex-1 items-center gap-3" title={lineaDeDetalle(totales)}>
+          <span className="whitespace-nowrap text-13 text-app-strong">
+            <span className="text-lg font-semibold text-secondary">{totales.cubiertos}</span> de{" "}
             {totales.operativos} operativos cubiertos
           </span>
+          <progress
+            className={`progress w-full max-w-72 ${porcentaje === 100 ? "progress-success" : "progress-primary"}`}
+            value={totales.cubiertos}
+            max={Math.max(totales.operativos, 1)}
+            aria-label={`${totales.cubiertos} de ${totales.operativos} operativos cubiertos`}
+          />
         </div>
-        <progress
-          className={`progress w-full ${porcentaje === 100 ? "progress-success" : "progress-primary"}`}
-          value={totales.cubiertos}
-          max={Math.max(totales.operativos, 1)}
-          aria-label={`${totales.cubiertos} de ${totales.operativos} operativos cubiertos`}
+        <DatoResumen
+          dato="sin-conductor"
+          valor={totales.sinConductor}
+          etiqueta="Sin conductor"
+          aviso={totales.sinConductor > 0}
         />
-        <span className="text-xs text-app-muted">
-          {totales.cubiertos === 0 && totales.operativos > 0
-            ? "Empiece con «Asignar sugeridos»."
-            : lineaDeDetalle(totales)}
-        </span>
+        <DatoResumen dato="con-turno" valor={conductoresConTurno} etiqueta="Conductores con turno" />
+        <DatoResumen dato="vehiculos" valor={totales.vehiculosDisponibles} etiqueta="Vehículos disponibles" />
+        <ButtonLink
+          to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
+          variante="outline"
+          tamano="sm"
+        >
+          Ver turnos del mes
+        </ButtonLink>
       </div>
 
       {simulacion?.sugerencia.aplica && (
-        <AvisoEnLinea
-          variante="advertencia"
+        <Alert
+          variante="warning"
           accion={
-            <Boton tamano="sm" cargando={asignando} onClick={usarLibresSugeridos}>
+            <Button variante="outline" tamano="sm" cargando={asignando} onClick={usarLibresSugeridos}>
               Usar conductor de libre
-            </Boton>
+            </Button>
           }
         >
           No alcanzan los conductores de turno para {simulacion.sugerencia.pendientesSinLibres}{" "}
@@ -521,243 +890,208 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           {simulacion.sugerencia.libres.length}{" "}
           {simulacion.sugerencia.libres.length === 1 ? "conductor" : "conductores"} de libre (
           {simulacion.sugerencia.libres.map((l) => l.nombre).join(", ")}) que podrían cubrirlos.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {error && (
-        <AvisoEnLinea variante="error" titulo="No se pudo cargar el plan del día">
+        <Alert variante="error" titulo="No se pudo cargar el plan del día">
           {error}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      {/*
-        «SIN CONDUCTOR» ARRIBA, LA LÍNEA DE TIEMPO A TODO EL ANCHO (2026-10-08). En dos columnas, a
-        1280 px la línea se quedaba con ~585 px: 06H00–02H00 cabía apenas a 20 px por hora, con las
-        horas encimadas. Apiladas, la línea recibe todo el ancho de la tarjeta (~890 px a 1280) y las
-        tarjetas pendientes se reparten en la rejilla de tarjetas del inventario.
-      */}
-      <div className="flex min-w-0 flex-col gap-4">
-        <section className="flex flex-col gap-2" aria-labelledby="sin-conductor-titulo">
-          <h3 id="sin-conductor-titulo" className="text-sm font-semibold text-app-strong">
-            Sin conductor ({sinConductor.length})
-          </h3>
-          {sinConductor.length === 0 && tareasPendientes.length === 0 && (
-            <p className="rounded-md border border-base-300 p-3 text-sm text-app-strong">
-              ✓ Todos los operativos tienen conductor.
-            </p>
-          )}
-          {(sinConductor.length > 0 || tareasPendientes.length > 0) && (
-            <ul className="flex flex-col rounded-card border border-aviso-borde bg-base-100" data-lista-sin-conductor>
-              {sinConductor.map((operativo) => (
-                <FilaSinConductor
-                  key={operativo.id}
-                  fecha={fecha}
-                  operativo={operativo}
-                  sugerencia={sugerencias.get(operativo.id)}
-                  bloqueo={bloqueo}
-                  procesando={asignandoFila === operativo.id}
-                  onAsignarSugerencia={(sugerencia) => void asignarSugerencia(operativo, sugerencia)}
-                  onElegir={(candidato) => void asignarElegido(operativo, candidato)}
-                  onMasOpciones={() => elegirConductor(operativo)}
-                />
-              ))}
-              {tareasPendientes.map((pendiente) => (
-                <li
-                  key={`tarea-${pendiente.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 px-3 py-2 last:border-b-0"
-                >
-                  <span className="text-xs">
-                    <b className="text-13 text-app-strong">{pendiente.descripcion ?? "Llevar a taller"}</b>
-                    <span className="text-ayuda">
-                      {" "}
-                      · Tarea de taller · {franja(pendiente.horaInicio, pendiente.horaFin)}
-                    </span>
-                  </span>
-                  <Boton tamano="sm" onClick={() => alTramo(pendiente)}>
-                    Asignar conductor
-                  </Boton>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div
+        className={`ds-vista-dividida ${vista === "tabla" ? "ds-vista-completa" : ""}`}
+        data-vista-dividida
+      >
+        {vista === "linea" && (
+          <ListaPorAsignar
+            grupos={grupos}
+          total={pendientes.length}
+          orden={orden}
+          onOrden={setOrden}
+          seleccionadoId={seleccionado?.id ?? null}
+          onSeleccionar={setSeleccionadoId}
+          libresEnGrupo={(grupo) =>
+            orden === "horario" && plan && grupo.operativos[0]
+              ? libresEnFranja(grupo.operativos[0], conductoresVisibles, plan.tramos, plan)
+              : null
+          }
+          tareasPendientes={tareasPendientes}
+          onTarea={alTramo}
+          dejados={dejadosSinConductor}
+          onVolverALista={volverALista}
+            todoCubierto={sinConductor.length === 0}
+          />
+        )}
 
-        <section className="flex min-w-0 flex-col gap-3" aria-labelledby="conductores-dia-titulo">
+        <section className="ds-columna-dividida" aria-labelledby="conductores-dia-titulo">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="conductores-dia-titulo" className="text-sm font-semibold text-app-strong">
+            <h3 id="conductores-dia-titulo" className="text-sm font-semibold text-secondary">
               Conductores del día
             </h3>
-            <div role="tablist" aria-label="Vista de los conductores" className="join">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vista === "linea"}
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`join-item btn btn-sm ${vista === "linea" ? "btn-primary" : ""}`}
-                onClick={() => onVista("linea")}
-              >
-                Línea de tiempo
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vista === "tabla"}
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`join-item btn btn-sm ${vista === "tabla" ? "btn-primary" : ""}`}
-                onClick={() => onVista("tabla")}
-              >
-                Tabla
-              </button>
-            </div>
+            <SegmentedControl
+              id="vista-conductores"
+              etiqueta="Vista de los conductores"
+              etiquetaOculta
+              opciones={[
+                { valor: "linea", nombre: "Línea de tiempo" },
+                { valor: "tabla", nombre: "Tabla" },
+              ]}
+              valor={vista}
+              onCambiar={(valor) => onVista(valor === "tabla" ? "tabla" : "linea")}
+            />
           </div>
 
-          {!plan && !error && (
-            <p className="py-6 text-center text-sm text-app-muted" role="status">
-              Cargando los conductores…
-            </p>
-          )}
-
-          {plan && vista === "linea" && (
-            <LineaConductores
-              fecha={fecha}
-              plan={plan}
-              conductores={resumen.conductores}
-              huecos={huecos}
-              tabla={tabla}
-              incluirLibres={usarLibres}
-              exclusivos={exclusivos}
-              soloLectura={soloLectura}
-              pendientes={sinConductor.map((o) => ({
-                id: o.id,
-                identificador: identificadorParaDaf(o),
-                horaInicio: o.horaInicio,
-                horaFin: o.horaFin,
-              }))}
-              onPendiente={(id) => {
-                const operativo = sinConductor.find((o) => o.id === id);
-                if (operativo) elegirConductor(operativo);
-              }}
-              onTramo={alTramo}
-              onHojaRuta={(id) => void hojaDeRuta(id)}
-              onOperacion={(vehiculoId, conductorId) => {
-                setEligiendo(null);
-                setTarea(null);
-                setOperacion({ vehiculoId, conductorId });
-              }}
-              onQuitarActivacion={(id) => void quitarActivacion(id)}
-            />
-          )}
-
-          {vista === "tabla" && (
-            <div className="app-data-table-shell overflow-x-auto">
-              <table className="app-data-table table table-sm table-zebra w-full text-sm">
-                <thead>
-                  <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
-                    <th>Operativo</th>
-                    <th>Horario</th>
-                    <th>Punto · zona</th>
-                    <th>Transporte</th>
-                    <th>Conductor</th>
-                    <th>Vehículo</th>
-                    <th>
-                      <span className="sr-only">Acción</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {resumen.operativos.map((operativo) => (
-                    <tr key={operativo.id} className="hover:bg-primary/5">
-                      <td>
-                        <span className="flex flex-col gap-0.5">
-                          <span className="font-mono font-semibold">
-                            {identificadorParaDaf(operativo)}
-                          </span>
-                          {personasDelRegistro(operativo.registro) && (
-                            <span className="text-xs text-app-muted">
-                              {personasDelRegistro(operativo.registro)}
-                            </span>
-                          )}
-                          {avisosDelRegistro(operativo.registro).map((aviso) => (
-                            <span
-                              key={aviso}
-                              className="text-xs font-semibold text-app-strong"
-                              data-testid={`aviso-registro-${operativo.id}`}
-                            >
-                              Aviso: {aviso}
-                            </span>
-                          ))}
-                        </span>
-                      </td>
-                      <td>{franja(operativo.horaInicio, operativo.horaFin)}</td>
-                      <td>
-                        <span className="flex flex-col gap-0.5">
-                          <span>{lugarDelOperativo(operativo)}</span>
-                          {tambienAtiende(operativo.registro) && (
-                            <span className="text-xs text-app-muted">
-                              {tambienAtiende(operativo.registro)}
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="flex flex-col gap-0.5">
-                          <span>{nombreTipoTransporte(operativo.tipoTransporte)}</span>
-                          {compartidoConDe(operativo) ? (
-                            <Insignia variante="suave">
-                              {estadoMismaUnidad(operativo) ??
-                                `Compartido con ${compartidoConDe(operativo)}`}
-                            </Insignia>
+          {vista === "linea" && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-card border px-3 py-2 ${
+                seleccionado ? "border-primary/40 bg-info-fondo" : "border-base-300 bg-base-100"
+              }`}
+              data-barra-asignando
+            >
+              {seleccionado ? (
+                <>
+                  <div className="flex min-w-0 flex-col gap-0.5 text-13">
+                    <span className="text-app-strong">
+                      <span className="font-semibold">Asignando:</span>{" "}
+                      <span className="app-id font-semibold">{identificadorParaDaf(seleccionado)}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5" data-chips-asignando>
+                      <Chip>{rangoHora12(seleccionado.horaInicio, seleccionado.horaFin)}</Chip>
+                      {seleccionado.personas > 0 && <Chip>{`${seleccionado.personas} pers.`}</Chip>}
+                      <span className="text-xs text-app-muted">{lugarDelOperativo(seleccionado)}</span>
+                    </span>
+                    {sugerenciaElegida && (
+                      <span className="flex flex-wrap items-center gap-x-2 text-xs text-app-strong" data-sugerencia>
+                        <span>
+                          Sugerido: <b>{sugerenciaElegida.conductor}</b>
+                          {sugerenciaElegida.placa ? (
+                            <>
+                              {" · "}
+                              <span className="app-id">{sugerenciaElegida.placa}</span>
+                            </>
                           ) : (
-                            intencionParaLaDaf(operativo) && (
-                              <span className="text-xs text-app-muted">
-                                {intencionParaLaDaf(operativo)}
-                              </span>
-                            )
+                            " · sin vehículo"
                           )}
                         </span>
-                      </td>
-                      <td>
-                        {operativo.conductores.length > 0 ? (
-                          operativo.conductores.map((c) => c.nombre).join(", ")
-                        ) : (
-                          <span className="badge badge-warning badge-sm">Sin conductor</span>
+                        {textoLlegada(llegada) && <span className="text-app-muted">· {textoLlegada(llegada)}</span>}
+                        {llegada?.estimadoDmq && (
+                          <Badge variante="warning" title="El tiempo con DMQ es el mayor desde la otra zonal (Traslados).">
+                            estimado (DMQ)
+                          </Badge>
                         )}
-                      </td>
-                      <td className="font-mono">{operativo.placas.join(", ") || "—"}</td>
-                      <td className="whitespace-nowrap">
-                        {operativo.cubierto ? (
-                          <Boton
-                            variante="destructiva"
-                            tamano="sm"
-                            title="Abre la asignación para quitarla (con su confirmación)"
-                            onClick={() => elegirConductor(operativo)}
-                          >
-                            Quitar
-                          </Boton>
-                        ) : sugerencias.get(operativo.id) ? (
-                          <Boton
-                            variante="acento"
-                            tamano="sm"
-                            cargando={asignandoFila === operativo.id}
-                            motivoDeshabilitado={bloqueo ?? null}
-                            onClick={() =>
-                              void asignarSugerencia(operativo, sugerencias.get(operativo.id) as AsignacionPropuesta)
-                            }
-                          >
-                            Asignar sugerido
-                          </Boton>
-                        ) : (
-                          <Boton variante="acento" tamano="sm" onClick={() => elegirConductor(operativo)}>
-                            Asignar
-                          </Boton>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {llegada && <span className="text-app-muted">· {TEXTO_MOTIVO_SUGERENCIA[llegada.motivo]}</span>}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sugerenciaElegida && (
+                      <Button
+                        variante="primary"
+                        tamano="sm"
+                        cargando={asignandoFila === seleccionado.id}
+                        motivoDeshabilitado={bloqueo ?? null}
+                        aria-label={`Asignar la sugerencia a ${identificadorParaDaf(seleccionado)}`}
+                        onClick={() => void asignarSugerencia(seleccionado, sugerenciaElegida)}
+                      >
+                        Asignar sugerido
+                      </Button>
+                    )}
+                    <Button variante="outline" tamano="sm" onClick={() => elegirConductor(seleccionado)}>
+                      Elegir otro conductor
+                    </Button>
+                    {libresDelElegido !== 0 && (
+                      <Button variante="softError" tamano="sm" onClick={() => dejarSinConductor(seleccionado)}>
+                        Dejar sin conductor
+                      </Button>
+                    )}
+                  </div>
+                  {libresDelElegido !== null &&
+                    (libresDelElegido > 0 ? (
+                      <span
+                        className="basis-full text-13 font-semibold text-exito-texto"
+                        role="status"
+                        data-libres-elegido
+                      >
+                        ✓ {libresDelElegido}{" "}
+                        {libresDelElegido === 1 ? "conductor libre" : "conductores libres"} en ese horario
+                      </span>
+                    ) : (
+                      <Alert
+                        variante="warning"
+                        compacto
+                        className="basis-full"
+                        accion={
+                          <span className="flex flex-wrap gap-1.5">
+                            <ButtonLink
+                              to={`/home/administracion/turnos-conductores?fecha=${fecha}`}
+                              variante="outline"
+                              tamano="sm"
+                            >
+                              Ver turnos del mes
+                            </ButtonLink>
+                            <Button variante="softError" tamano="sm" onClick={() => dejarSinConductor(seleccionado)}>
+                              Dejar sin conductor
+                            </Button>
+                          </span>
+                        }
+                      >
+                        <span data-sin-libres>
+                          <b>
+                            Ningún conductor libre de {formatHora12(seleccionado.horaInicio)} a{" "}
+                            {formatHora12(seleccionado.horaFin)}.
+                          </b>{" "}
+                          {conductoresVisibles.length === 1
+                            ? "El conductor del día no está disponible a esa hora."
+                            : `Los ${conductoresVisibles.length} conductores del día no están disponibles a esa hora.`}
+                        </span>
+                      </Alert>
+                    ))}
+                </>
+              ) : (
+                <span className="text-13 text-app-muted">No hay operativos pendientes.</span>
+              )}
             </div>
           )}
+
+          <div className="ds-columna-scroll pr-1" data-columna-conductores>
+            {!plan && !error && <Skeleton filas={4} etiqueta="Cargando los conductores…" />}
+
+            {plan && vista === "linea" && (
+              <LineaConductores
+                fecha={fecha}
+                plan={plan}
+                conductores={resumen.conductores}
+                huecos={huecos}
+                tabla={tabla}
+                incluirLibres={usarLibres}
+                exclusivos={exclusivos}
+                soloLectura={soloLectura}
+                seleccion={seleccionado}
+                accionDe={accionDe}
+                onTramo={alTramo}
+                onHojaRuta={(id) => void hojaDeRuta(id)}
+                onOperacion={(vehiculoId, conductorId) => {
+                  setEligiendo(null);
+                  setTarea(null);
+                  setOperacion({ vehiculoId, conductorId });
+                }}
+                onQuitarActivacion={(id) => void quitarActivacion(id)}
+              />
+            )}
+
+            {vista === "tabla" && (
+              <Table
+                etiqueta="Operativos del día"
+                columnas={columnas}
+                datos={resumen.operativos}
+                idFila={(operativo) => String(operativo.id)}
+                filtros
+                paginacion={{ tamano: 25, etiqueta: "operativos" }}
+                vacio={{ titulo: "No hay operativos que pidan transporte en esta jornada." }}
+              />
+            )}
+          </div>
         </section>
       </div>
 
@@ -771,6 +1105,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           invitados={invitadosDe(eligiendo.identificador, resumen.operativos)}
           onCerrar={cerrarCandidatos}
           onHecho={(mensaje) => {
+            seleccionarSiguiente(eligiendo.id);
             setEligiendo(null);
             onAviso(mensaje);
             void onRecargar();

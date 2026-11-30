@@ -19,15 +19,20 @@
  * EL AVISO DE DOCUMENTOS ES EN VIVO, sobre fechas que todavía no se guardaron: `estadoDocumentos`
  * es el espejo de la regla del servidor, con su anticipación (`DAF_DIAS_AVISO_VENCIMIENTO`, que
  * llega en el resumen). Sin ese dato no se adivina: no se avisa.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con una `Card` por sección y `Field` con
+ * `Input` y `Select` del DS; `CampoCajon` se retiró.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useId, useMemo, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import { CampoCajon } from "./PiezasCajonFlota.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Card from "../ui/Card.tsx";
 import type { Vehiculo } from "../../interfaces/Transporte.ts";
 import { fechaLarga } from "../../utils/ausencias.util.ts";
 import {
@@ -130,7 +135,7 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
   const sinCambios = !esAlta && !hayCambios;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo={esAlta ? "Nuevo vehículo" : "Editar vehículo"}
@@ -148,32 +153,33 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
       guardarPendiente={pendientes.length > 0}
       errorServidor={errorServidor}
     >
-      <SeccionDrawer titulo="Identificación" rejilla={false}>
+      <Card titulo="Identificación">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("placa")}
             etiqueta="Placa"
             obligatorio
             error={errorDe("placa")}
             ayuda="AAA-999 o AAA-9999. El guion se agrega solo."
           >
-            <input
+            <Input
               id={id("placa")}
-              className="input input-bordered w-full font-mono"
+              className="font-mono"
               placeholder="PBA-1234"
               maxLength={10}
               value={valores.placa}
               aria-invalid={Boolean(errorDe("placa"))}
               onChange={(evento) => cambiar("placa", evento.target.value.toUpperCase())}
             />
-          </CampoCajon>
-          <CampoCajon
+          </Field>
+          <Field
+            vincular={false}
             id={id("tipo")}
             etiqueta="Tipo"
           >
-            <select
+            <Select
               id={id("tipo")}
-              className="select select-bordered w-full"
               value={valores.tipo}
               onChange={(evento) => cambiar("tipo", evento.target.value)}
             >
@@ -186,51 +192,48 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
                   {tipo}
                 </option>
               ))}
-            </select>
-          </CampoCajon>
+            </Select>
+          </Field>
         </div>
-        <CampoCajon
+        <Field
+          vincular={false}
           id={id("descripcion")}
           etiqueta="Descripción"
           error={errorDe("descripcion")}
           ayuda="Distingue placas parecidas cuando la DAF asigna con prisa."
         >
-          <input
+          <Input
             id={id("descripcion")}
-            className="input input-bordered w-full"
             placeholder="Camioneta doble cabina blanca"
             value={valores.descripcion}
             aria-invalid={Boolean(errorDe("descripcion"))}
             onChange={(evento) => cambiar("descripcion", evento.target.value)}
           />
-        </CampoCajon>
+        </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <CampoCajon id={id("marca")} etiqueta="Marca" error={errorDe("marca")}>
-            <input
+          <Field vincular={false} id={id("marca")} etiqueta="Marca" error={errorDe("marca")}>
+            <Input
               id={id("marca")}
-              className="input input-bordered w-full"
               placeholder="Toyota"
               maxLength={60}
               value={valores.marca}
               aria-invalid={Boolean(errorDe("marca"))}
               onChange={(evento) => cambiar("marca", evento.target.value)}
             />
-          </CampoCajon>
-          <CampoCajon id={id("modelo")} etiqueta="Modelo" error={errorDe("modelo")}>
-            <input
+          </Field>
+          <Field vincular={false} id={id("modelo")} etiqueta="Modelo" error={errorDe("modelo")}>
+            <Input
               id={id("modelo")}
-              className="input input-bordered w-full"
               placeholder="Hilux"
               maxLength={60}
               value={valores.modelo}
               aria-invalid={Boolean(errorDe("modelo"))}
               onChange={(evento) => cambiar("modelo", evento.target.value)}
             />
-          </CampoCajon>
-          <CampoCajon id={id("anio")} etiqueta="Año" error={errorDe("anio")}>
-            <input
+          </Field>
+          <Field vincular={false} id={id("anio")} etiqueta="Año" error={errorDe("anio")}>
+            <Input
               id={id("anio")}
-              className="input input-bordered w-full"
               inputMode="numeric"
               placeholder="2021"
               maxLength={4}
@@ -238,37 +241,37 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
               aria-invalid={Boolean(errorDe("anio"))}
               onChange={(evento) => cambiar("anio", evento.target.value.replace(/\D/g, ""))}
             />
-          </CampoCajon>
+          </Field>
         </div>
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Capacidad y uso" rejilla={false}>
+      <Card titulo="Capacidad y uso">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("asientos")}
             etiqueta="Asientos"
             error={errorDe("asientos")}
             ayuda="Plazas de pasajeros: decide si cabe el personal de un operativo."
           >
-            <input
+            <Input
               id={id("asientos")}
-              className="input input-bordered w-full"
               inputMode="numeric"
               placeholder="4"
               value={valores.asientos}
               aria-invalid={Boolean(errorDe("asientos"))}
               onChange={(evento) => cambiar("asientos", evento.target.value.replace(/\D/g, ""))}
             />
-          </CampoCajon>
-          <CampoCajon
+          </Field>
+          <Field
+            vincular={false}
             id={id("kilometraje")}
             etiqueta="Kilometraje"
             error={errorDe("kilometraje")}
             ayuda="En kilómetros, sin puntos."
           >
-            <input
+            <Input
               id={id("kilometraje")}
-              className="input input-bordered w-full"
               inputMode="numeric"
               placeholder="85000"
               value={valores.kilometraje}
@@ -277,53 +280,53 @@ const DrawerVehiculo: FC<DrawerVehiculoProps> = ({
                 cambiar("kilometraje", evento.target.value.replace(/\D/g, ""))
               }
             />
-          </CampoCajon>
+          </Field>
         </div>
         {saltoKm && vehiculo && (
-          <AvisoEnLinea variante="advertencia">
+          <Alert variante="advertencia">
             Sube más de {formatoKilometraje(kmSaltoConfirmar)} desde{" "}
             {formatoKilometraje(vehiculo.kilometraje ?? 0)}. Al guardar se le pedirá confirmar el dato.
-          </AvisoEnLinea>
+          </Alert>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Documentos" rejilla={false}>
+      <Card titulo="Documentos">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CampoCajon
+          <Field
+            vincular={false}
             id={id("matriculaVencimiento")}
             etiqueta="Matrícula vence"
           >
-            <input
+            <Input
               id={id("matriculaVencimiento")}
               type="date"
-              className="input input-bordered w-full"
               value={valores.matriculaVencimiento}
               onChange={(evento) => cambiar("matriculaVencimiento", evento.target.value)}
             />
-          </CampoCajon>
-          <CampoCajon
+          </Field>
+          <Field
+            vincular={false}
             id={id("soatVencimiento")}
             etiqueta="SOAT vence"
           >
-            <input
+            <Input
               id={id("soatVencimiento")}
               type="date"
-              className="input input-bordered w-full"
               value={valores.soatVencimiento}
               onChange={(evento) => cambiar("soatVencimiento", evento.target.value)}
             />
-          </CampoCajon>
+          </Field>
         </div>
         {documentos && enAlerta && documentos.vence && (
-          <AvisoEnLinea variante={documentos.estado === "VENCIDO" ? "error" : "advertencia"}>
+          <Alert variante={documentos.estado === "VENCIDO" ? "error" : "advertencia"}>
             {textoDocumentos(documentos)} ({fechaLarga(documentos.vence)}).
             {documentos.estado === "VENCIDO"
               ? " Renuévelo antes de que salga a un operativo."
               : ` Se avisa con ${diasAviso} días de anticipación.`}
-          </AvisoEnLinea>
+          </Alert>
         )}
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

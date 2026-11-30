@@ -15,21 +15,21 @@ exports[`el cuerpo va por secciones y sin listas abiertas > rotula las cuatro se
     },
     {
       "campos": [
-        "Zonales*",
-        "Punto de encuentro*",
+        "Zonales *",
+        "Punto de encuentro *",
       ],
       "titulo": "Lugar",
     },
     {
       "campos": [
-        "Instituciones*",
-        "Tipo de control*",
+        "Instituciones *",
+        "Tipo de control *",
       ],
       "titulo": "Control",
     },
     {
       "campos": [
-        "Requiere vehículo exclusivo (macrooperativo)No comparte vehículo con otros operativos aunque coincidan en hora y zona.",
+        "Requiere vehículo exclusivo (macrooperativo)",
         "Observaciones",
       ],
       "titulo": "Transporte y observaciones",
@@ -55,21 +55,21 @@ exports[`el modo «editar» del cajón único > es el mismo cajón: título, ide
     },
     {
       "campos": [
-        "Zonales*",
-        "Punto de encuentro*",
+        "Zonales *",
+        "Punto de encuentro *",
       ],
       "titulo": "Lugar",
     },
     {
       "campos": [
-        "Instituciones*",
-        "Tipo de control*",
+        "Instituciones *",
+        "Tipo de control *",
       ],
       "titulo": "Control",
     },
     {
       "campos": [
-        "Requiere vehículo exclusivo (macrooperativo)No comparte vehículo con otros operativos aunque coincidan en hora y zona.",
+        "Requiere vehículo exclusivo (macrooperativo)",
         "Observaciones",
       ],
       "titulo": "Transporte y observaciones",

@@ -191,7 +191,6 @@ describe("caso 3 · la ausencia se lee, no solo se ve", () => {
     const distintivo = screen.getByText("Ausente 12/10–23/10");
     // Plantilla visual (2026-10-24): `EtiquetaEstado` tono «aviso».
     expect(distintivo.className).toContain("badge-warning");
-    expect(distintivo.className).toContain("rounded-full");
     expect(distintivo).toHaveAttribute(
       "title",
       NOMBRE_ESTADO_DISPONIBILIDAD.REPOSO_MEDICO,
@@ -220,8 +219,9 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
         personal={[funcionario(), funcionario({ id: 2, activo: false })]}
       />,
     );
-    const activo = screen.getByText("Activo");
-    const inactivo = screen.getByText("Inactivo");
+    // Design System (2026-11-26): `StatusBadge` pinta el símbolo y el texto dentro del distintivo.
+    const activo = screen.getByText("Activo").closest(".badge") as HTMLElement;
+    const inactivo = screen.getByText("Inactivo").closest(".badge") as HTMLElement;
     // Plantilla visual (2026-10-24): los dos son `EtiquetaEstado` (verde / gris). Desde el 2026-11-06
     // el verde es relleno tenue con borde (tonos corporativos), ya no contorno.
     const sinVariante = (clase: string) =>
@@ -229,7 +229,6 @@ describe("caso 4 · el funcionario inactivo se rotula, sin depender de la opacid
     expect(sinVariante(activo.className)).toBe(sinVariante(inactivo.className));
     expect(activo.className).toContain("badge-success");
     expect(inactivo.className).toContain("badge-ghost");
-    expect(activo.className).toContain("rounded-full");
     // La fila no se atenúa: el estado lo dice el chip.
     expect(screen.getAllByRole("row")[2].className).not.toMatch(/opacity-/);
   });
@@ -285,11 +284,11 @@ describe("la tabla del maestro distingue quién administra", () => {
       "Eliminar YUNDA JESSICA",
     ]);
     botones.forEach((boton) => expect(boton.textContent).toBe(""));
-    expect(botones[0].className).toContain("app-accion-secundaria");
-    expect(botones[1].className).toContain("btn-outline btn-primary");
-    // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
-    expect(botones[2].className).toContain("app-accion-secundaria");
-    expect(botones[3].className).toContain("app-accion-secundaria");
+    // Design System de Ejecución (2026-11-26): soft; sacar de uso y eliminar en soft de error.
+    expect(botones[0].className).toContain("ds-btn-soft");
+    expect(botones[1].className).toContain("ds-btn-soft");
+    expect(botones[2].className).toContain("ds-btn-soft-error");
+    expect(botones[3].className).toContain("ds-btn-soft-error");
     botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
 
     await userEvent.click(botones[0]);
@@ -385,8 +384,8 @@ describe("la fila recién guardada se resalta", () => {
         resaltadoId={1}
       />,
     );
-    expect(filaDeDatos().className).toContain("bg-success/10");
-    expect(filaDeDatos()).toHaveAttribute("data-resaltado");
+    // Design System (2026-11-26): el resalte es la familia tenue de éxito.
+    expect(filaDeDatos().className).toContain("bg-exito-fondo");
   });
 });
 

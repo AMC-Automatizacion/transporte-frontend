@@ -22,7 +22,7 @@
  *
  * CERRAR EL CUADRO ES IRREVERSIBLE EN LA PRÁCTICA, aunque exista `reabrir`: el cierre
  * habilita la emisión de órdenes de servicio, y una orden emitida ya salió del sistema.
- * Por eso pasa por una confirmación (`MensajeModal`) y por eso el aviso enumera lo que la Dirección está
+ * Por eso pasa por una confirmación (`ConfirmDialog`) y por eso el aviso enumera lo que la Dirección está
  * firmando: cuántos operativos, cuántas alertas y cuántos formularios quedaron sin cargar.
  *
  * REABRIR (2026-10-08). El endpoint existía desde el inicio y ninguna pantalla lo llamaba: la
@@ -38,6 +38,11 @@
  * «Fecha del cuadro» a la derecha. La tabla va en `PanelTabla`: «Exportar PDF», «Exportar Excel» y «Cerrar /
  * Reabrir cuadro» siguen en la cabecera azul (las variantes de barra las pone el panel), el filtro
  * de formulario baja a la barra blanca y la leyenda, a la nota del pie.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage` (chips con `Badge`, el estado con
+ * `StatusBadge`, la fecha en `Field` + `Input`), `DataPanel` con la tabla en `TableShell`, avisos en
+ * `Alert`, botones del DS (un solo `primary`: «Aprobar cuadro», o el PDF firmado) y la reapertura en
+ * `ConfirmDialog`. La hora de la firma se muestra en 12 horas («14/11/2026 8:05 AM»).
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -46,15 +51,18 @@ import { useNavigate } from "react-router-dom";
 import FiltroFormulario, {
   TODOS_LOS_FORMULARIOS,
 } from "../components/matriz/FiltroFormulario.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import Insignia from "../components/common/Insignia.tsx";
-import MensajeModal from "../components/common/MensajeModal.tsx";
 import ModalAprobarCuadro from "../components/matriz/ModalAprobarCuadro.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
 import TablaMatriz from "../components/matriz/TablaMatriz.tsx";
-import StatusBadge from "../components/common/StatusBadge.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import FilterBar from "../components/ui/FilterBar.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import StatusBadge from "../components/ui/StatusBadge.tsx";
 import { rolUser } from "../config/env.ts";
 import { usePermiso, useTieneRol } from "../hooks/usePermiso.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
@@ -68,6 +76,7 @@ import {
 import type { Matriz } from "../interfaces/Documento.ts";
 import { CuadroDiarioService } from "../services/cuadroDiario.service.ts";
 import { DocumentoService } from "../services/documento.service.ts";
+import { fechaHoraCorta } from "../utils/aprobacionCuadro.util.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
 import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
@@ -217,120 +226,92 @@ const MatrizConsolidadaPage = () => {
     <section className="app-page-shell">
       {/* El chip «Perfil» dice quién mira. En un sistema cuyo encargo nació del aislamiento
           de la información, esa línea no es adorno. */}
-      <EncabezadoPagina
-        modulo="Cuadro de Colores"
+      <HeaderPage
+        kicker="Cuadro de Colores"
         titulo="Matriz Consolidada del Día"
         subtitulo="El compilado de los nueve formularios. Solo Dirección ve el compilado completo."
         perfil={rolDePantalla(ROLES_DE_LA_MATRIZ)}
         chips={
           cabecera && (
             <>
-              <span className="badge badge-ghost badge-sm">
-                {cabecera.ordenTrabajo}
-              </span>
-              <span className="badge badge-ghost badge-sm">
-                {fechaEnPalabras(cabecera.fecha)}
-              </span>
-              <span className="badge badge-ghost badge-sm">
+              <Badge variante="ghost">{cabecera.ordenTrabajo}</Badge>
+              <Badge variante="ghost">{fechaEnPalabras(cabecera.fecha)}</Badge>
+              <Badge variante="ghost">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
-              </span>
+              </Badge>
               {/* El estado lleva color **y** palabra (regla 6). Firmado: con la fecha de la firma. */}
               {firma ? (
                 <span data-cuadro-firmado>
-                  <Insignia variante="exito">
-                    ✓ Aprobado y firmado · {fechaHoraDeFirma(firma.firmadoEn)}
-                  </Insignia>
+                  <Badge variante="success">
+                    ✓ Aprobado y firmado · {fechaHoraCorta(firma.firmadoEn)}
+                  </Badge>
                 </span>
               ) : (
                 <StatusBadge estado={estado ?? ""} />
               )}
-              <span className="badge badge-ghost badge-sm">
-                {cabecera.totalOperativos} operativos
-              </span>
-              <span
-                className={`badge badge-sm ${
-                  cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
-                }`}
-              >
+              <Badge variante="ghost">{cabecera.totalOperativos} operativos</Badge>
+              <Badge variante={cabecera.totalAlertas > 0 ? "warning" : "ghost"}>
                 {cabecera.totalAlertas} con alerta logística
-              </span>
+              </Badge>
               {cabecera.flota && (
-                <span
-                  className={`badge badge-sm ${
-                    cabecera.flota.hayAdvertencia ? "badge-error" : "badge-ghost"
-                  }`}
-                >
+                <Badge variante={cabecera.flota.hayAdvertencia ? "error" : "ghost"}>
                   Flota {cabecera.flota.requeridos}/{cabecera.flota.declarados}
-                </span>
+                </Badge>
               )}
             </>
           )
         }
-        contexto={
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaMatriz"
-            >
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Fecha del cuadro
-              </span>
-            </label>
-            <input
-              id="fechaMatriz"
+        acciones={
+          <Field etiqueta="Fecha del cuadro" htmlFor="fechaMatriz">
+            <Input
               type="date"
-              className="input input-bordered input-sm"
+              compacto
               value={fecha}
               onChange={(evento) => {
                 setFecha(evento.target.value);
                 setFormulario(TODOS_LOS_FORMULARIOS);
               }}
             />
-          </div>
+          </Field>
         }
       />
 
       {sinJornada && (
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
           No hay una jornada abierta para el {fecha}. El administrador debe
           abrir el cuadro del día.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
       {cabecera && cabecera.formulariosSinCarga > 0 && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           {cabecera.formulariosSinCarga}{" "}
           {cabecera.formulariosSinCarga === 1
             ? "formulario no fue ingresado"
             : "formularios no fueron ingresados"}
           . Cada uno deja constancia en su sección, con el departamento
           responsable y la hora de cierre de su ventana.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudo cargar la matriz"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargar() }}
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelTabla
+      <DataPanel
         titulo="Matriz consolidada"
         acciones={
           <>
             {/* Firmado, el PDF es el guardado (el servidor no lo regenera); antes, la vista previa. */}
-            <Boton
-              variante={firma ? "primario" : "secundario"}
-              tamano="md"
+            <Button
+              variante={firma ? "primary" : "outline"}
               onClick={() => void exportar("pdf")}
               cargando={exportando === "pdf"}
               deshabilitado={!matriz || exportando !== null}
@@ -348,11 +329,10 @@ const MatrizConsolidadaPage = () => {
                 : firma
                   ? "Descargar PDF firmado"
                   : "Exportar PDF"}
-            </Boton>
+            </Button>
 
-            <Boton
-              variante="secundario"
-              tamano="md"
+            <Button
+              variante="outline"
               onClick={() => void exportar("xlsx")}
               cargando={exportando === "xlsx"}
               deshabilitado={!matriz || exportando !== null}
@@ -362,22 +342,21 @@ const MatrizConsolidadaPage = () => {
               title="Resumen, matriz y datos para filtrar; respeta el formulario filtrado."
             >
               {exportando === "xlsx" ? "Exportando…" : "Exportar Excel"}
-            </Boton>
+            </Button>
 
             {cerrado && puedeReabrir ? (
-              <Boton
-                variante="secundario"
-                tamano="md"
+              <Button
+                variante="outline"
                 onClick={() => setConfirmandoReapertura(true)}
                 cargando={reabriendo}
                 title="Devuelve el cuadro a «Listo para aprobar» y anula la firma."
               >
                 {reabriendo ? "Reabriendo…" : "Reabrir cuadro"}
-              </Boton>
+              </Button>
             ) : (
-              <Boton
-                variante="primario"
-                tamano="md"
+              /* Un solo primario: con el cuadro firmado, el principal es el PDF firmado. */
+              <Button
+                variante={firma ? "outline" : "primary"}
                 onClick={() => setAprobando(true)}
                 deshabilitado={!matriz || !puedeReabrir}
                 motivoDeshabilitado={
@@ -386,17 +365,22 @@ const MatrizConsolidadaPage = () => {
                 title="Aprueba el cuadro con su firma electrónica y habilita la emisión de órdenes de servicio."
               >
                 Aprobar cuadro
-              </Boton>
+              </Button>
             )}
           </>
         }
         filtros={
           matriz && (
-            <FiltroFormulario
-              secciones={matriz.secciones}
-              seleccionado={formulario}
-              onSeleccionar={setFormulario}
-            />
+            <FilterBar
+              hayFiltros={formulario !== TODOS_LOS_FORMULARIOS}
+              onLimpiar={() => setFormulario(TODOS_LOS_FORMULARIOS)}
+            >
+              <FiltroFormulario
+                secciones={matriz.secciones}
+                seleccionado={formulario}
+                onSeleccionar={setFormulario}
+              />
+            </FilterBar>
           )
         }
         /* Regla 6: la leyenda traduce a palabras lo que el color señala. */
@@ -404,6 +388,7 @@ const MatrizConsolidadaPage = () => {
       >
         <TablaMatriz
           secciones={secciones}
+          cargando={cargando}
           mensajeVacio={
             cargando
               ? "Cargando la matriz…"
@@ -412,7 +397,7 @@ const MatrizConsolidadaPage = () => {
                 : "No hay formularios que mostrar con el filtro aplicado."
           }
         />
-      </PanelTabla>
+      </DataPanel>
 
       <ModalAprobarCuadro
         abierto={aprobando}
@@ -435,7 +420,7 @@ const MatrizConsolidadaPage = () => {
         }}
       />
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoReapertura}
         variante="advertencia"
         titulo="¿Reabrir el cuadro del día?"
@@ -451,24 +436,6 @@ const MatrizConsolidadaPage = () => {
       />
     </section>
   );
-};
-
-/** «14/11/2026 08:05», en la hora de Quito: la fecha de la firma del cuadro. */
-const fechaHoraDeFirma = (instante: string): string => {
-  const partes = Object.fromEntries(
-    new Intl.DateTimeFormat("es-EC", {
-      timeZone: "America/Guayaquil",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .formatToParts(new Date(instante))
-      .map((parte) => [parte.type, parte.value]),
-  );
-  return `${partes.day}/${partes.month}/${partes.year} ${partes.hour}:${partes.minute}`;
 };
 
 export default MatrizConsolidadaPage;

@@ -12,8 +12,8 @@
  * UNA PARTE QUE FALLA NO TUMBA LA PÁGINA. Sin este límite, una excepción al pintar (un `.map`
  * sobre un campo que no llegó, por ejemplo) desmonta todo el árbol de React y la pantalla queda en
  * blanco, sin menú. Desde el generador (2026-11-10) envuelve por separado el generador y el centro
- * de descargas: si uno falla, en su lugar va el `AvisoEnLinea` de error con [Reintentar] y el otro
- * sigue disponible.
+ * de descargas: si uno falla, en su lugar va la `Alert` de error con [Reintentar] y el otro sigue
+ * disponible.
  *
  * Es una CLASE porque React solo atrapa errores de pintado con `getDerivedStateFromError`; no hay
  * gancho equivalente. Se reinicia cambiando su `key` (otro reporte, otros filtros) o con [Reintentar],
@@ -26,8 +26,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
+import Alert from "../ui/Alert.tsx";
 
 type Props = {
   /** Lo que se intentó mostrar, como lo dice el aviso: «el generador de reportes». */
@@ -60,17 +59,13 @@ class LimiteErrorReporte extends Component<Props, Estado> {
   render(): ReactNode {
     if (!this.state.fallo) return this.props.children;
     return (
-      <AvisoEnLinea
+      <Alert
         variante="error"
         titulo={`No se pudo mostrar ${this.props.titulo}`}
-        accion={
-          <Boton variante="secundario" tamano="sm" onClick={this.reintentar}>
-            Reintentar
-          </Boton>
-        }
+        accion={{ texto: "Reintentar", onClick: this.reintentar }}
       >
         Esta parte de la pantalla falló al mostrarse. Lo demás sigue disponible.
-      </AvisoEnLinea>
+      </Alert>
     );
   }
 }

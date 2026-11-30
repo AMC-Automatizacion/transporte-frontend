@@ -19,15 +19,21 @@
  *   · Sin zonal: «⚠ Sin zonal · no se sugerirá» y el botón «Asignar zonal», que abre el cajón con
  *     la zonal enfocada. La regla no cambia: solo los garajes con zonal se sugieren.
  *   · Un nombre que parece de prueba (D6) dice «Parece un registro de prueba» en naranja.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` con la fila de filtros de texto (garaje,
+ * dirección y zonal: ningún combo en la tabla, D2), la paginación de la página y las acciones
+ * cuadradas de `ui/RowActions`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import { useMemo, type FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import Boton from "../common/Boton.tsx";
 import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import RowActions, { type AccionFila } from "../ui/RowActions.tsx";
+import Table, { type PaginacionControlada } from "../ui/Table.tsx";
 import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
 import {
   esGarajeVigente,
@@ -45,8 +51,12 @@ type TablaGarajesProps = {
   /** Hoy en Quito, para «hoy», «programado mañana» y «hace N d». */
   hoy: string;
   procesando: boolean;
+  /** Barras de carga en lugar de las filas. */
+  cargando?: boolean;
   resaltado: number | null;
   mensajeVacio: string;
+  /** La página y el tamaño, que la página lleva en la URL; sin ella, todas las filas. */
+  paginacion?: PaginacionControlada;
   onEditar: (garaje: UbicacionFlota) => void;
   /** «Asignar zonal»: el mismo cajón, con el selector de zonal enfocado. */
   onAsignarZonal: (garaje: UbicacionFlota) => void;
@@ -60,148 +70,186 @@ const Vacio: FC = () => <span className="text-app-muted">—</span>;
 
 /** La familia del chip de uso: hoy azul, programado verde, pasado gris (con palabra, regla 6). */
 const varianteUso = (fecha: string, hoy: string) =>
-  fecha === hoy ? "info" : fecha > hoy ? "exito" : "neutro";
+  fecha === hoy ? "info" : fecha > hoy ? "success" : "ghost";
+
+/** La dirección sin «, Quito» al final. */
+const direccionVisible = (garaje: UbicacionFlota): string =>
+  garaje.direccion?.trim().replace(/,\s*Quito$/i, "") ?? "";
 
 const TablaGarajes: FC<TablaGarajesProps> = ({
   garajes,
   hoy,
   procesando,
+  cargando = false,
   resaltado,
   mensajeVacio,
+  paginacion,
   onEditar,
   onAsignarZonal,
   onDarDeBaja,
   onEliminar,
   onReactivar,
 }) => {
-  if (garajes.length === 0) {
-    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
-  }
+  const columnas = useMemo((): ColumnDef<UbicacionFlota>[] => {
+    const accionesDe = (garaje: UbicacionFlota): AccionFila[] => {
+      const nombre = garaje.nombre;
+      const acciones: AccionFila[] = [
+        { icono: "editar", etiqueta: "Editar", nombreAccesible: `Editar ${nombre}`, onClick: () => onEditar(garaje) },
+        esGarajeVigente(garaje)
+          ? {
+              icono: "desactivar",
+              etiqueta: "Dar de baja",
+              nombreAccesible: `Dar de baja ${nombre}`,
+              tono: "peligro",
+              onClick: () => onDarDeBaja(garaje),
+            }
+          : {
+              icono: "activar",
+              etiqueta: "Reactivar",
+              nombreAccesible: `Reactivar ${nombre}`,
+              tono: "exito",
+              onClick: () => onReactivar(garaje),
+            },
+      ];
+      if (onEliminar) {
+        acciones.push({
+          icono: "eliminar",
+          etiqueta: "Eliminar",
+          nombreAccesible: `Eliminar ${nombre}`,
+          peligro: true,
+          motivo: garaje.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          onClick: () => onEliminar(garaje),
+        });
+      }
+      return acciones;
+    };
+
+    return [
+      {
+        id: "garaje",
+        header: "Garaje",
+        accessorFn: (garaje) => garaje.nombre,
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => {
+          const garaje = row.original;
+          return (
+            <div className="flex flex-col leading-tight">
+              <span className={`font-semibold ${esGarajeVigente(garaje) ? "text-app-strong" : "text-app-muted"}`}>
+                {garaje.nombre}
+              </span>
+              {pareceDePrueba(garaje.nombre) && (
+                <span className="text-xs text-aviso-texto">Parece un registro de prueba</span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "direccion",
+        header: "Dirección",
+        accessorFn: direccionVisible,
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => direccionVisible(row.original) || <Vacio />,
+      },
+      {
+        id: "zonal",
+        header: "Zonal",
+        accessorFn: (garaje) => garaje.zonal?.nombre ?? "Sin zonal",
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => {
+          const garaje = row.original;
+          if (garaje.zonal) return garaje.zonal.nombre;
+          return (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variante="warning" title={AYUDA_SIN_ZONAL}>
+                ⚠ Sin zonal · no se sugerirá
+                <span className="sr-only">: {AYUDA_SIN_ZONAL}</span>
+              </Badge>
+              {esGarajeVigente(garaje) && (
+                <Button
+                  variante="ghost"
+                  tamano="sm"
+                  onClick={() => onAsignarZonal(garaje)}
+                  aria-label={`Asignar zonal a ${garaje.nombre}`}
+                >
+                  Asignar zonal
+                </Button>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "capacidad",
+        header: "Capacidad",
+        meta: { tipoCelda: "numero", claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) =>
+          row.original.capacidad ? `${row.original.ocupadosHoy ?? 0} de ${row.original.capacidad} hoy` : <Vacio />,
+      },
+      {
+        id: "uso",
+        header: "Uso reciente",
+        cell: ({ row }) => {
+          const garaje = row.original;
+          const usos = garaje.usos ?? [];
+          if (usos.length === 0) return <span className="text-app-muted">Sin uso reciente</span>;
+          return (
+            <ul className="flex flex-wrap gap-1" aria-label={`Uso reciente de ${garaje.nombre}`}>
+              {usos.slice(0, USOS_VISIBLES).map((uso) => (
+                <li key={uso.vehiculoId}>
+                  <Badge variante={varianteUso(uso.ultimaFecha, hoy)}>
+                    {`${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`}
+                  </Badge>
+                </li>
+              ))}
+              {usos.length > USOS_VISIBLES && (
+                <li>
+                  <Badge
+                    variante="ghost"
+                    title={usos
+                      .slice(USOS_VISIBLES)
+                      .map((uso) => `${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`)
+                      .join(", ")}
+                  >
+                    +{usos.length - USOS_VISIBLES}
+                  </Badge>
+                </li>
+              )}
+            </ul>
+          );
+        },
+      },
+      {
+        id: "estado",
+        header: "Estado",
+        cell: ({ row }) => (
+          <EstadoRegistroFlota enUso={esGarajeVigente(row.original)} textoEnUso="Vigente" registro={row.original} />
+        ),
+      },
+      {
+        id: "acciones",
+        header: "Acciones",
+        meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
+        cell: ({ row }) => (
+          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+        ),
+      },
+    ];
+  }, [hoy, procesando, onEditar, onAsignarZonal, onDarDeBaja, onEliminar, onReactivar]);
 
   return (
-    <div className="app-data-table-shell overflow-x-auto">
-      <table
-        className="app-data-table table table-sm table-zebra w-full text-13"
-        aria-label="Garajes autorizados"
-      >
-        <thead>
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            <th scope="col">Garaje</th>
-            <th scope="col">Dirección</th>
-            <th scope="col">Zonal</th>
-            <th scope="col">Capacidad</th>
-            <th scope="col">Uso reciente</th>
-            <th scope="col">Estado</th>
-            <th scope="col" className="w-[7rem] text-right">
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {garajes.map((garaje) => {
-            const vigente = esGarajeVigente(garaje);
-            const usos = garaje.usos ?? [];
-            const resaltada = garaje.id === resaltado;
-            return (
-              <tr
-                key={garaje.id}
-                data-resaltado={resaltada || undefined}
-                className={`transition-colors hover:bg-primary/5 ${resaltada ? "bg-success/10" : ""}`}
-              >
-                <td>
-                  <div className="flex flex-col leading-tight">
-                    <span className={`font-semibold ${vigente ? "text-app-strong" : "text-app-muted"}`}>
-                      {garaje.nombre}
-                    </span>
-                    {pareceDePrueba(garaje.nombre) && (
-                      <span className="text-xs text-aviso-texto">Parece un registro de prueba</span>
-                    )}
-                  </div>
-                </td>
-                <td>{garaje.direccion?.trim().replace(/,\s*Quito$/i, "") || <Vacio />}</td>
-                <td>
-                  {garaje.zonal ? (
-                    garaje.zonal.nombre
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Insignia variante="aviso" title={AYUDA_SIN_ZONAL}>
-                        ⚠ Sin zonal · no se sugerirá
-                        <span className="sr-only">: {AYUDA_SIN_ZONAL}</span>
-                      </Insignia>
-                      {vigente && (
-                        <Boton
-                          variante="enlace"
-                          tamano="sm"
-                          onClick={() => onAsignarZonal(garaje)}
-                          aria-label={`Asignar zonal a ${garaje.nombre}`}
-                        >
-                          Asignar zonal
-                        </Boton>
-                      )}
-                    </div>
-                  )}
-                </td>
-                <td className="whitespace-nowrap">
-                  {garaje.capacidad ? `${garaje.ocupadosHoy ?? 0} de ${garaje.capacidad} hoy` : <Vacio />}
-                </td>
-                <td>
-                  {usos.length === 0 ? (
-                    <span className="text-app-muted">Sin uso reciente</span>
-                  ) : (
-                    <ul className="flex flex-wrap gap-1" aria-label={`Uso reciente de ${garaje.nombre}`}>
-                      {usos.slice(0, USOS_VISIBLES).map((uso) => (
-                        <li key={uso.vehiculoId}>
-                          <Insignia variante={varianteUso(uso.ultimaFecha, hoy)}>
-                            {`${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`}
-                          </Insignia>
-                        </li>
-                      ))}
-                      {usos.length > USOS_VISIBLES && (
-                        <li>
-                          <Insignia
-                            variante="neutro"
-                            title={usos
-                              .slice(USOS_VISIBLES)
-                              .map((uso) => `${normalizarPlaca(uso.placa)} · ${textoUsoGaraje(uso.ultimaFecha, hoy)}`)
-                              .join(", ")}
-                          >
-                            +{usos.length - USOS_VISIBLES}
-                          </Insignia>
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                </td>
-                <td>
-                  <EstadoRegistroFlota enUso={vigente} textoEnUso="Vigente" registro={garaje} />
-                </td>
-                <td className="whitespace-nowrap text-right">
-                  <AccionesFila
-                    tonos="flota"
-                    nombre={garaje.nombre}
-                    procesando={procesando}
-                    editar={{ onClick: () => onEditar(garaje) }}
-                    estado={
-                      vigente
-                        ? { tipo: "baja", onClick: () => onDarDeBaja(garaje) }
-                        : { tipo: "reactivar", onClick: () => onReactivar(garaje) }
-                    }
-                    eliminar={
-                      onEliminar
-                        ? {
-                            onClick: () => onEliminar(garaje),
-                            motivo: garaje.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
-                          }
-                        : null
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      etiqueta="Garajes autorizados"
+      columnas={columnas}
+      datos={garajes}
+      idFila={(garaje) => String(garaje.id)}
+      filtros
+      cargando={cargando}
+      vacio={{ icono: "parqueadero", titulo: mensajeVacio }}
+      paginacionControlada={paginacion}
+      atributosFila={(garaje) => ({ "data-resaltado": garaje.id === resaltado || undefined })}
+      claseFila={(garaje) => (garaje.id === resaltado ? "bg-exito-fondo" : undefined)}
+    />
   );
 };
 

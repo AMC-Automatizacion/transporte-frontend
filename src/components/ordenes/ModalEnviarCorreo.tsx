@@ -14,14 +14,19 @@
  * SE ENVÍA EN TANDAS DE 10 («Enviando 10 de 23…») para no pasar el minuto del proxy. Si el servicio no
  * responde, el servidor detiene la tanda y las que faltan vuelven «No enviada»: no se manda la tanda
  * siguiente. Al terminar, el mismo modal muestra el resultado de cada una y [Reintentar las no enviadas].
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Modal` estándar (ya no la caja de mensaje con los botones
+ * apilados), la lista en una `Card`, casillas `Checkbox`, estados con `Badge`, avisos con `Alert` y el
+ * pie con los botones de capa: Cancelar en rojo a la izquierda y «Enviar (N)» en azul.
  */
 
 import { useMemo, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Modal, { BotonCapa } from "../ui/Modal.tsx";
 import type {
   OrdenFirmadaParaCorreo,
   ResultadoEnvioOrden,
@@ -140,156 +145,152 @@ const ModalEnviarCorreo: FC<Props> = ({ ordenes, simulado, onEnviado, onCerrar }
 
   if (resultados) {
     return (
-      <MensajeModal
+      <Modal
         abierto
-        variante={noEnviadas.length === 0 ? "exito" : "advertencia"}
+        kicker="ENVÍO POR CORREO"
         titulo="Envío por correo terminado"
-        mensaje={resumenEnvio(resultados)}
-        onSecundario={onCerrar}
+        onCerrar={onCerrar}
         pie={
           <>
             {noEnviadas.length > 0 && (
-              <Boton
-                variante="secundario"
-                tamano="lg"
-                className="w-full"
-                icono="actualizar"
-                onClick={reintentar}
-              >
+              <BotonCapa accion="advertencia" icono="actualizar" onClick={reintentar}>
                 {`Reintentar las no enviadas (${noEnviadas.length})`}
-              </Boton>
+              </BotonCapa>
             )}
-            <Boton variante="primario" tamano="lg" className="w-full" onClick={onCerrar}>
+            <BotonCapa accion="guardar" onClick={onCerrar}>
               Cerrar
-            </Boton>
+            </BotonCapa>
           </>
         }
       >
-        <div className="flex w-full flex-col gap-3 text-left">
+        <div className="flex flex-col gap-3">
+          <Alert variante={noEnviadas.length === 0 ? "success" : "warning"}>{resumenEnvio(resultados)}</Alert>
           {fallo && (
-            <AvisoEnLinea variante="error" titulo="El envío se detuvo">
+            <Alert variante="error" titulo="El envío se detuvo">
               {fallo}
-            </AvisoEnLinea>
+            </Alert>
           )}
-          <ul
-            className="max-h-72 divide-y divide-base-200 overflow-y-auto rounded-box border border-base-300"
-            aria-label="Resultado del envío"
-          >
-            {resultados.map((resultado) => {
-              const estado = ESTADO_ENVIO[resultado.estado];
-              return (
-                <li key={resultado.ordenId} className="flex items-start justify-between gap-2 px-3 py-2 text-xs">
-                  <div className="min-w-0">
-                    <div className="font-semibold">{resultado.funcionario ?? resultado.codigo}</div>
-                    {resultado.aceptados.length > 0 && <div>{resultado.aceptados.join(", ")}</div>}
-                    {resultado.motivo && <div className="text-error">{resultado.motivo}</div>}
-                  </div>
-                  <Insignia variante={estado.variante}>{estado.texto}</Insignia>
-                </li>
-              );
-            })}
-          </ul>
+          <Card titulo="Resultado por orden">
+            <ul className="max-h-72 divide-y divide-base-200 overflow-y-auto" aria-label="Resultado del envío">
+              {resultados.map((resultado) => {
+                const estado = ESTADO_ENVIO[resultado.estado];
+                return (
+                  <li key={resultado.ordenId} className="flex items-start justify-between gap-2 py-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold">{resultado.funcionario ?? resultado.codigo}</div>
+                      {resultado.aceptados.length > 0 && <div>{resultado.aceptados.join(", ")}</div>}
+                      {resultado.motivo && <div className="text-error-texto">{resultado.motivo}</div>}
+                    </div>
+                    <Badge variante={estado.variante}>{estado.texto}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         </div>
-      </MensajeModal>
+      </Modal>
     );
   }
 
   return (
-    <MensajeModal
+    <Modal
       abierto
-      variante="info"
+      kicker="ENVÍO POR CORREO"
       titulo={`Enviar ${cantidadDeOrdenes(ordenes.length)} por correo`}
-      mensaje="Cada orden firmada va solo a su funcionario, con el PDF firmado adjunto. Elija a qué correos de su ficha. El servicio de correo de la AMC las deja en cola y las envía en unos minutos."
-      onSecundario={enviando ? () => undefined : onCerrar}
+      onCerrar={onCerrar}
+      bloqueado={enviando}
+      notaPie={
+        avance && (
+          <span role="status" aria-live="polite" className="font-semibold">
+            {`Enviando ${avance.hechas} de ${avance.total}…`}
+          </span>
+        )
+      }
       pie={
         <>
-          <Boton
-            variante="primario"
-            tamano="lg"
-            className="w-full"
+          <BotonCapa accion="cancelar" deshabilitado={enviando} onClick={onCerrar}>
+            Cancelar
+          </BotonCapa>
+          <BotonCapa
+            accion="guardar"
             icono="correo"
             cargando={enviando}
             motivoDeshabilitado={envios.length === 0 ? "Marque al menos un correo." : null}
             onClick={() => void enviar()}
           >
             {`Enviar (${envios.length})`}
-          </Boton>
-          <Boton variante="enlace" tamano="sm" deshabilitado={enviando} onClick={onCerrar}>
-            Cancelar
-          </Boton>
+          </BotonCapa>
         </>
       }
     >
-      <div className="flex w-full flex-col gap-3 text-left">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-app-muted">
+          Cada orden firmada va solo a su funcionario, con el PDF firmado adjunto. Elija a qué correos de su
+          ficha. El servicio de correo de la AMC las deja en cola y las envía en unos minutos.
+        </p>
         {simulado && (
-          <AvisoEnLinea variante="info" rol="status">
+          <Alert variante="info" rol="status">
             Modo de prueba: el servidor simula el envío y no sale ningún correo real.
-          </AvisoEnLinea>
+          </Alert>
         )}
 
-        <label className="flex items-center gap-2 text-xs font-semibold">
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm"
-            checked={todasMarcadas}
-            disabled={enviando || conCorreo.length === 0}
-            onChange={marcarTodas}
-          />
-          Marcar o desmarcar todas
-        </label>
-
-        <ul
-          className="max-h-72 divide-y divide-base-200 overflow-y-auto rounded-box border border-base-300"
-          aria-label="Órdenes y correos"
+        <Card
+          titulo="Órdenes y correos"
+          accion={
+            <Checkbox
+              etiqueta="Marcar o desmarcar todas"
+              checked={todasMarcadas}
+              deshabilitado={enviando || conCorreo.length === 0}
+              onChange={marcarTodas}
+            />
+          }
         >
-          {ordenes.map((orden) => (
-            <li key={orden.ordenId} className="flex flex-col gap-1 px-3 py-2 text-xs">
-              <div>
-                <span className="font-semibold">{orden.funcionario}</span>
-                {" · "}
-                <span className="font-mono">{orden.numeroOrden ?? orden.codigo}</span>
-                {" · "}
-                <span className="font-mono">{orden.operativo}</span>
-              </div>
-              {orden.correos.length === 0 ? (
-                <span className="text-app-muted">
-                  Sin correo en su ficha: regístrelo en Personal y disponibilidad.
-                </span>
-              ) : (
-                <div className="flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label={`Correos de ${orden.funcionario}`}>
-                  {orden.correos.map((correo) => (
-                    <label key={correo.direccion} className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        className="checkbox checkbox-sm"
-                        checked={(seleccion[orden.ordenId] ?? []).includes(correo.direccion)}
-                        disabled={enviando}
-                        onChange={(evento) =>
-                          alternar(orden.ordenId, correo.direccion, evento.target.checked)
-                        }
-                      />
-                      {correo.direccion}
-                      <span className="text-app-muted">
-                        · {correo.tipo === "INSTITUCIONAL" ? "Institucional" : "Personal"}
-                      </span>
-                    </label>
-                  ))}
+          <ul className="max-h-72 divide-y divide-base-200 overflow-y-auto" aria-label="Órdenes y correos">
+            {ordenes.map((orden) => (
+              <li key={orden.ordenId} className="flex flex-col gap-1 py-2 text-xs">
+                <div>
+                  <span className="font-semibold">{orden.funcionario}</span>
+                  {" · "}
+                  <span className="app-id">{orden.numeroOrden ?? orden.codigo}</span>
+                  {" · "}
+                  <span className="app-id">{orden.operativo}</span>
                 </div>
-              )}
-              {orden.ultimoEnvio && (
-                <span className="text-app-muted">{textoUltimoEnvio(orden.ultimoEnvio)}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-
-        {avance && (
-          <p role="status" aria-live="polite" className="text-xs font-semibold">
-            {`Enviando ${avance.hechas} de ${avance.total}…`}
-          </p>
-        )}
+                {orden.correos.length === 0 ? (
+                  <span className="text-app-muted">
+                    Sin correo en su ficha: regístrelo en Personal y disponibilidad.
+                  </span>
+                ) : (
+                  <div
+                    className="flex flex-wrap gap-x-4 gap-y-1"
+                    role="group"
+                    aria-label={`Correos de ${orden.funcionario}`}
+                  >
+                    {orden.correos.map((correo) => (
+                      <Checkbox
+                        key={correo.direccion}
+                        etiqueta={
+                          <>
+                            {correo.direccion}
+                            <span className="text-app-muted">
+                              {" "}
+                              · {correo.tipo === "INSTITUCIONAL" ? "Institucional" : "Personal"}
+                            </span>
+                          </>
+                        }
+                        checked={(seleccion[orden.ordenId] ?? []).includes(correo.direccion)}
+                        deshabilitado={enviando}
+                        onChange={(evento) => alternar(orden.ordenId, correo.direccion, evento.target.checked)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {orden.ultimoEnvio && <span className="text-app-muted">{textoUltimoEnvio(orden.ultimoEnvio)}</span>}
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
-    </MensajeModal>
+    </Modal>
   );
 };
 

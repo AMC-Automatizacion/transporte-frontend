@@ -32,8 +32,8 @@
 
 import type { FC, ReactNode } from "react";
 
-import { BotonIcono } from "../common/AccionesFila.tsx";
 import type { NombreIcono } from "../common/Iconos.tsx";
+import { BotonAccionFila } from "../ui/RowActions.tsx";
 
 /** El botón principal de la fila. */
 export type AccionPrincipal = {
@@ -116,25 +116,24 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
       : null;
 
   const botones = (
-    <div className="app-acciones-icono" data-acciones-operativo>
+    <div className="ds-acciones-fila" data-acciones-operativo>
       <Casillero>
-        <BotonIcono
+        <BotonAccionFila
           icono="ver"
-          rotulo="Ver detalle"
-          nombre={identificador}
+          etiqueta="Ver detalle"
+          nombreAccesible={`Ver detalle ${identificador}`}
           onClick={onVerDetalle}
-          alinear={consulta && !adicional ? "fin" : undefined}
         />
       </Casillero>
 
       <Casillero>
         {editar && rotulo && (
-          <BotonIcono
+          <BotonAccionFila
             icono={rotulo.icono}
-            rotulo={rotulo.rotulo}
-            nombre={identificador}
+            etiqueta={rotulo.rotulo}
+            nombreAccesible={`${rotulo.rotulo} ${identificador}`}
             motivo={motivoEditar}
-            procesando={procesando}
+            deshabilitado={procesando}
             onClick={editar.onClick}
           />
         )}
@@ -142,14 +141,12 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
 
       <Casillero>
         {adicional && (
-          <BotonIcono
+          <BotonAccionFila
             icono="agregar"
-            rotulo="Agregar adicional"
-            nombre={identificador}
-            variante="acento"
+            etiqueta="Agregar adicional"
+            nombreAccesible={`Agregar adicional ${identificador}`}
             motivo={adicional.motivo}
-            procesando={procesando}
-            alinear={consulta ? "fin" : undefined}
+            deshabilitado={procesando}
             onClick={adicional.onClick}
           />
         )}
@@ -158,11 +155,11 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
       {!consulta &&
         masAcciones.map((accion) => (
           <Casillero key={accion.etiqueta}>
-            <BotonIcono
+            <BotonAccionFila
               icono="personal"
-              rotulo={accion.etiqueta}
-              nombre={identificador}
-              procesando={procesando}
+              etiqueta={accion.etiqueta}
+              nombreAccesible={`${accion.etiqueta} ${identificador}`}
+              deshabilitado={procesando}
               onClick={accion.onClick}
             />
           </Casillero>
@@ -170,14 +167,13 @@ const AccionesOperativo: FC<AccionesOperativoProps> = ({
 
       <Casillero>
         {!consulta && eliminar && (
-          <BotonIcono
+          <BotonAccionFila
             icono="eliminar"
-            rotulo="Eliminar"
-            nombre={identificador}
-            variante="destructiva"
+            etiqueta="Eliminar"
+            nombreAccesible={`Eliminar ${identificador}`}
+            peligro
             motivo={eliminar.motivo}
-            procesando={procesando}
-            alinear="fin"
+            deshabilitado={procesando}
             onClick={eliminar.onClick}
           />
         )}

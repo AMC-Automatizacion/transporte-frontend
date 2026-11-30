@@ -25,8 +25,15 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+/*
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): la lista ya no es un panel absoluto hecho a mano. Va en
+ * un `ui/Popover` (portal fijo, 330 px; Escape y el clic afuera lo cierran) anclado al botón, que
+ * tiene el aspecto de un `select` del DS. Al abrir, el foco pasa a la LISTA (un `listbox` enfocable
+ * con `aria-activedescendant`), que se recorre con las mismas teclas; al elegir vuelve al botón.
+ * El rótulo es la etiqueta de campo del DS (`ds-field-label`).
+ */
+
 import {
-  useEffect,
   useId,
   useRef,
   useState,
@@ -36,6 +43,7 @@ import {
 
 import Iconos from "../common/Iconos.tsx";
 import CuadroFormulario from "../formularios/CuadroFormulario.tsx";
+import Popover from "../ui/Popover.tsx";
 import type { Formulario } from "../../interfaces/Formulario.ts";
 
 type SelectorFormularioCabeceraProps = {
@@ -56,23 +64,12 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
   const boton = useRef<HTMLButtonElement>(null);
-  const contenedor = useRef<HTMLDivElement>(null);
 
   const indiceElegido = Math.max(
     0,
     formularios.findIndex((f) => f.codigo === seleccionado),
   );
   const elegido = formularios[indiceElegido];
-
-  // Clic fuera cierra, sin devolver el foco: quien hizo clic fuera ya eligió dónde está.
-  useEffect(() => {
-    if (!abierto) return;
-    const fuera = (evento: MouseEvent) => {
-      if (!contenedor.current?.contains(evento.target as Node)) setAbierto(false);
-    };
-    document.addEventListener("mousedown", fuera);
-    return () => document.removeEventListener("mousedown", fuera);
-  }, [abierto]);
 
   const abrir = (indice = indiceElegido) => {
     setActivo(indice);
@@ -88,15 +85,18 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
     }
   };
 
-  const alTeclear = (evento: KeyboardEvent<HTMLButtonElement>) => {
-    const ultimo = formularios.length - 1;
-    if (!abierto) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(evento.key)) {
-        evento.preventDefault();
-        abrir();
-      }
-      return;
+  /** Cerrado, ↓/↑/Enter/Espacio sobre el botón abren la lista. */
+  const alTeclearBoton = (evento: KeyboardEvent<HTMLButtonElement>) => {
+    if (abierto) return;
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(evento.key)) {
+      evento.preventDefault();
+      abrir();
     }
+  };
+
+  /** Abierta, la lista se recorre con ↓/↑/Inicio/Fin y se elige con Enter o Espacio. */
+  const alTeclearLista = (evento: KeyboardEvent<HTMLUListElement>) => {
+    const ultimo = formularios.length - 1;
     switch (evento.key) {
       case "ArrowDown":
         evento.preventDefault();
@@ -119,10 +119,6 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
         evento.preventDefault();
         elegir(activo);
         break;
-      case "Escape":
-        evento.preventDefault();
-        setAbierto(false);
-        break;
       case "Tab":
         setAbierto(false);
         break;
@@ -132,14 +128,8 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
   const idOpcion = (indice: number) => `${idLista}-${indice}`;
 
   return (
-    <div
-      ref={contenedor}
-      className="relative flex w-full flex-col gap-1.5 md:w-auto"
-    >
-      <span
-        id={idEtiqueta}
-        className="text-xs font-bold uppercase tracking-wide text-[var(--app-msg-info-fg)]"
-      >
+    <div className="flex w-full flex-col gap-1.5 md:w-auto">
+      <span id={idEtiqueta} className="ds-field-label">
         Formulario que está configurando
       </span>
       <span className="flex items-center gap-2">
@@ -149,33 +139,36 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
         <button
           ref={boton}
           type="button"
-          // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-          className="btn h-11 w-full justify-between gap-3 rounded-lg border-2 border-[color:var(--app-msg-info-fg)] bg-base-100 text-left text-sm font-bold text-secondary shadow-sm md:w-[420px]"
+          className="select w-full text-left font-bold text-secondary md:w-96"
           aria-haspopup="listbox"
           aria-expanded={abierto}
           aria-labelledby={`${idEtiqueta} ${idLista}-valor`}
           aria-controls={abierto ? idLista : undefined}
-          aria-activedescendant={abierto ? idOpcion(activo) : undefined}
           disabled={deshabilitado || formularios.length === 0}
           onClick={() => (abierto ? setAbierto(false) : abrir())}
-          onKeyDown={alTeclear}
+          onKeyDown={alTeclearBoton}
         >
-          <span
-            id={`${idLista}-valor`}
-            className="min-w-0 truncate"
-          >
+          <span id={`${idLista}-valor`} className="min-w-0 truncate">
             {elegido ? `${elegido.numero}. ${elegido.nombre}` : "Cargando formularios…"}
           </span>
-          <Iconos nombre="desplegar" />
         </button>
       </span>
 
-      {abierto && (
+      <Popover
+        ancla={boton}
+        abierto={abierto}
+        onCerrar={() => setAbierto(false)}
+        titulo="Elegir formulario"
+        conAspa={false}
+      >
         <ul
           id={idLista}
           role="listbox"
+          tabIndex={0}
           aria-labelledby={idEtiqueta}
-          className="app-shell-surface absolute top-full left-0 z-30 mt-1 w-full rounded-2xl border border-base-300 bg-base-100 p-1 text-sm shadow-lg"
+          aria-activedescendant={idOpcion(activo)}
+          className="flex flex-col gap-0.5 text-sm outline-none"
+          onKeyDown={alTeclearLista}
         >
           {formularios.map((formulario, indice) => {
             const esElegido = formulario.codigo === seleccionado;
@@ -185,11 +178,11 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
                 id={idOpcion(indice)}
                 role="option"
                 aria-selected={esElegido}
-                className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 ${
-                  indice === activo ? "bg-primary/10" : ""
+                className={`flex cursor-pointer items-center gap-3 rounded-field px-2 py-1.5 ${
+                  indice === activo ? "bg-info-fondo" : ""
                 } ${esElegido ? "font-semibold text-primary" : ""}`}
                 onMouseEnter={() => setActivo(indice)}
-                // `mousedown` + `preventDefault` evita que el botón pierda el foco antes de elegir.
+                // `mousedown` + `preventDefault` evita que la lista pierda el foco antes de elegir.
                 onMouseDown={(evento) => evento.preventDefault()}
                 onClick={() => elegir(indice)}
               >
@@ -202,7 +195,7 @@ const SelectorFormularioCabecera: FC<SelectorFormularioCabeceraProps> = ({
             );
           })}
         </ul>
-      )}
+      </Popover>
     </div>
   );
 };

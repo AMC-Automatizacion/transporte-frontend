@@ -51,7 +51,7 @@ import type { RolDepartamental } from "../config/env";
 import type { EstadoVentana } from "../interfaces/Formulario";
 import { useConsulta } from "./useConsulta";
 import { useUser } from "./useUser";
-import { comoHoraInstitucional } from "../utils/horario.util";
+import { formatHora12 } from "../utils/horario.util";
 import {
   cuentaAtrasDeVentana,
   type CuentaAtrasDeVentana,
@@ -69,7 +69,7 @@ export interface UsoVentanaCarga {
   puedeEscribir: boolean;
   /** El texto del servidor, redactado para el funcionario. */
   mensaje: string;
-  /** `15H00`, para el aviso de bloqueo. Nulo si la ventana no tiene cierre. */
+  /** «3:00 PM» (12 h, D2), para el aviso de bloqueo. Nulo si la ventana no tiene cierre. */
   horaCierre: string | null;
   /**
    * Cuánto falta para el cierre, con su tono. Nulo si no hay nada que contar.
@@ -141,7 +141,7 @@ export const useVentanaCarga = (
     puedeEscribir: datos?.abierta ?? false,
     mensaje: datos?.mensaje ?? "",
     horaCierre: datos?.horaCierre
-      ? comoHoraInstitucional(datos.horaCierre)
+      ? formatHora12(datos.horaCierre)
       : null,
     cuentaAtras: cuentaAtrasDeVentana(datos),
     recargar,

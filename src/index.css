@@ -3,192 +3,128 @@
 @import "./styles/layout/app-shell-layout.css";
 @import "./styles/layout/app-shell-panels.css";
 @import "./styles/layout/app-sidebar.css";
+@import "./styles/layout/app-shell-theme-light.css";
 @import "./styles/ui/page-header.css";
 @import "./styles/ui/tables.css";
-@import "./styles/ui/componentes-propios.css";
-@import "./styles/administration/administration-feedback.css";
-@import "./styles/administration/administration-table.css";
-@import "./styles/administration/administration-modal-shared.css";
-@import "./styles/administration/administration-modal-tabs.css";
-@import "./styles/auth/auth.css";
-@import "./styles/layout/app-shell-theme-light.css";
-@import "./styles/layout/app-shell-theme-dark.css";
 @import "./styles/ui/panels-theme.css";
+@import "./styles/ui/componentes-propios.css";
 @import "./styles/ui/tipografia.css";
-@import "./styles/administration/administration-theme-light.css";
-@import "./styles/administration/administration-theme-dark.css";
+@import "./styles/ui/ds-controles.css";
+@import "./styles/ui/ds-capas.css";
+@import "./styles/ui/ds-datos.css";
+@import "./styles/ui/ds-transporte.css";
+@import "./styles/auth/auth.css";
 
 @plugin "daisyui";
 @plugin "./styles/ui/tipografia.plugin.js";
 
-@plugin "daisyui/theme" {
-  name: "light";
-  default: true;
-  color-scheme: light;
-  --color-base-100: #ffffff;
-  --color-base-200: #f1f3f6;
-  --color-base-300: #d6deef;
-  --color-base-content: #26365f;
-  --color-primary: #1b77bb;
-  --color-primary-content: #ffffff;
-  --color-secondary: #20347d;
-  --color-secondary-content: #ffffff;
-  --color-accent: #3744d0;
-  --color-accent-content: #ffffff;
-  --color-neutral: #72b9e7;
-  --color-neutral-content: #16355c;
-  --color-success: #6ed0bd;
-  --color-success-content: #143a34;
-  --color-info: #8fa1ff;
-  --color-info-content: #1f2b63;
-  --color-warning: #f48a42;
-  /* Texto sobre el naranja como Ejecución (2026-11-06): #ffffff daba 2,5:1; #2d1605 da 7,0:1. */
-  --color-warning-content: #2d1605;
-  --color-error: #cb1f03;
-  --color-error-content: #fff;
-  /* Escala del sistema de diseño (2026-11-14): control 6 px, tarjeta 10 px; campos md 36 px. */
-  --radius-selector: 0.375rem;
-  --radius-field: 0.375rem;
-  --radius-box: 0.625rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.225rem;
-}
+/*
+  ═══════════════════════════════════════════════════════════════════════════════
+  DESIGN SYSTEM DE EJECUCIÓN (2026-11-26, `transporte-backend/docs/PLAN-design-system-ejecucion.md`).
+  El tema es el de la sección 21 de `docs/SIGOC_Design_System_Ejecucion.html`, TAL CUAL. Solo tema
+  claro (D1): el tema oscuro, su interruptor y sus hojas se retiraron. El contrato de uso está en
+  `transporte-frontend/docs/design-system-ejecucion.md`.
 
+  Los radios y tamaños de daisyUI siguen la sección 04: campo y botón .5rem, caja 1rem; los campos
+  y botones md miden 2.5rem y los sm 2rem (`--size-field` × 10 / × 8).
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
 @plugin "daisyui/theme" {
-  name: "dark";
-  prefersdark: false;
-  color-scheme: dark;
-  --color-base-100: #0d1630;
-  --color-base-200: #121f40;
-  --color-base-300: #233766;
-  --color-base-content: #edf4ff;
-  --color-primary: #1b77bb;
-  --color-primary-content: #ffffff;
-  --color-secondary: #20347d;
-  --color-secondary-content: #ffffff;
-  --color-accent: #3744d0;
-  --color-accent-content: #ffffff;
-  --color-neutral: #72b9e7;
-  --color-neutral-content: #0f2340;
-  --color-success: #6ed0bd;
-  --color-success-content: #0d2924;
-  --color-info: #8fa1ff;
-  --color-info-content: #121c46;
-  --color-warning: #f48a42;
-  --color-warning-content: #2d1605;
-  --color-error: #cb1f03;
-  --color-error-content: #ffffff;
-  /* Escala del sistema de diseño (2026-11-14): control 6 px, tarjeta 10 px; campos md 36 px. */
-  --radius-selector: 0.375rem;
-  --radius-field: 0.375rem;
-  --radius-box: 0.625rem;
+  name: "light"; default: true; color-scheme: light;
+  --color-base-100: #ffffff;  --color-base-200: #f1f3f6;  --color-base-300: #d6deef;  --color-base-content: #26365f;
+  --color-primary: #1b77bb;   --color-primary-content: #ffffff;
+  --color-secondary: #20347d; --color-secondary-content: #ffffff;
+  --color-accent: #3744d0;    --color-neutral: #72b9e7;
+  --color-info: #8fa1ff;      --color-info-content: #1f2b63;
+  --color-success: #6ed0bd;   --color-success-content: #143a34;
+  --color-warning: #f48a42;   --color-warning-content: #2d1605;
+  --color-error: #cb1f03;     --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
   --size-selector: 0.25rem;
-  --size-field: 0.225rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
 /*
-  ═══════════════════════════════════════════════════════════════════════════════
-  SISTEMA DE DISEÑO SIGOC (2026-11-14, «SIGOC_Design_System.html»). LA ESCALA ES ÉSTA Y NO OTRA.
+  LA ESCALA (secciones 03 y 04 del DS). Las clases de Tailwind que ya se usaban se REDEFINEN para
+  caer en ella: `rounded-xl` es una tarjeta (1rem), `rounded-3xl` un panel (1.5rem), `shadow-lg` la
+  sombra de capa. Ningún texto baja de 12 px: la utilidad de 11 px se retiró. Lo vigila `styles/escalaDiseno.spec.ts`.
 
-  Reemplaza como fuente del aspecto a la alineación con Ejecución del 2026-11-06. Las clases de
-  Tailwind que ya se usaban se REDEFINEN para caer en la escala, así no queda un radio, una sombra
-  o un tamaño de letra fuera de ella aunque el componente siga escribiendo «rounded-xl»:
-
-    radios       control 6 px (sm, md) · tarjeta 10 px (lg, xl) · panel 24 px (2xl, 3xl) · insignia 999 px
-    sombras      solo sm (0 2 6) y lg (0 24 50); xs y md caen en sm, xl y 2xl en lg
-    tipografía   12 (xs) · 13 (text-13) · 14 (sm) · 16 (base, lg) · 20 (xl, 2xl) · 30 (3xl); mínimo 11 (text-11)
-    controles    sm 28 · md 36 · lg 44 (lg solo en el pie del cajón); los botones sm siguen en 32 (área táctil)
-    cajones      sm 480 · md 640 · lg 880
-    espaciado    el de Tailwind, de 4 px
-
-  Los colores semánticos tenues (fondo, borde y texto) se usan como `bg-exito-fondo`,
-  `border-exito-borde`, `text-exito-texto` (y aviso, error, info, neutro). Lo vigila
-  `styles/escalaDiseno.spec.ts`.
-  ═══════════════════════════════════════════════════════════════════════════════
+    radios     field .5 · control .85 · card 1 · modal 1.05 · kpi 1.25 · panel 1.5 (rem) · badge 999px
+    sombras    card · pop · panel (los tokens --app-*-shadow de la sección 21)
+    alturas    ctl-sm 2 · ctl-md 2.5 · ctl-modal 2.6875 · ctl-filter 1.85 (rem)
 */
 @theme {
-  --radius-sm: 0.375rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.625rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: 1.5rem;
-  --radius-control: 0.375rem;
-  --radius-card: 0.625rem;
-  --radius-panel: 1.5rem;
+  --radius-sm: var(--app-radius-field);
+  --radius-md: var(--app-radius-field);
+  --radius-lg: var(--app-radius-card);
+  --radius-xl: var(--app-radius-card);
+  --radius-2xl: var(--app-radius-panel);
+  --radius-3xl: var(--app-radius-panel);
+  --radius-field: var(--app-radius-field);
+  --radius-control: var(--app-radius-control);
+  --radius-card: var(--app-radius-card);
+  --radius-kpi: var(--app-radius-kpi);
+  --radius-modal: var(--app-radius-modal);
+  --radius-panel: var(--app-radius-panel);
   --radius-badge: 999px;
 
-  --shadow-xs: 0 2px 6px rgb(32 52 125 / 0.08);
-  --shadow-sm: 0 2px 6px rgb(32 52 125 / 0.08);
-  --shadow-md: 0 2px 6px rgb(32 52 125 / 0.08);
-  --shadow-lg: 0 24px 50px rgb(32 52 125 / 0.12);
-  --shadow-xl: 0 24px 50px rgb(32 52 125 / 0.12);
-  --shadow-2xl: 0 24px 50px rgb(32 52 125 / 0.12);
+  --shadow-xs: var(--app-card-shadow);
+  --shadow-sm: var(--app-card-shadow);
+  --shadow-md: var(--app-card-shadow);
+  --shadow-lg: var(--app-pop-shadow);
+  --shadow-xl: var(--app-data-panel-shadow);
+  --shadow-2xl: var(--app-data-panel-shadow);
+  --shadow-card: var(--app-card-shadow);
+  --shadow-pop: var(--app-pop-shadow);
+  --shadow-panel: var(--app-data-panel-shadow);
 
-  --text-11: 0.6875rem;
-  --text-11--line-height: 1rem;
   --text-13: 0.8125rem;
   --text-13--line-height: 1.25rem;
-  --text-lg: 1rem;
-  --text-lg--line-height: 1.5rem;
-  --text-2xl: 1.25rem;
-  --text-2xl--line-height: 1.75rem;
 
   --font-weight-medium: 600;
 
-  --color-exito-fondo: #e9f8f5;
-  --color-exito-borde: #6ed0bd;
-  --color-exito-texto: #143a34;
-  --color-aviso-fondo: #fff4ea;
-  --color-aviso-borde: #f6b98a;
+  --spacing-ctl-sm: var(--app-h-sm);
+  --spacing-ctl-md: var(--app-h-md);
+  --spacing-ctl-modal: var(--app-h-modal-btn);
+  --spacing-ctl-filter: var(--app-h-filter);
+  --spacing-sidebar: var(--app-sidebar-width);
+
+  /* Familias tenues: fondos de tarjetas y celdas, derivadas de la paleta (no son estados). */
+  --color-exito-fondo: color-mix(in srgb, #6ed0bd 18%, #ffffff);
+  --color-exito-borde: color-mix(in srgb, #6ed0bd 70%, #ffffff);
+  --color-exito-texto: #0f6b52;
+  --color-aviso-fondo: color-mix(in srgb, #f48a42 12%, #ffffff);
+  --color-aviso-borde: color-mix(in srgb, #f48a42 45%, #ffffff);
   --color-aviso-texto: #8c3f06;
-  --color-error-fondo: #fbe9e6;
-  --color-error-borde: #e8a99c;
+  --color-error-fondo: color-mix(in srgb, #cb1f03 6%, #ffffff);
+  --color-error-borde: color-mix(in srgb, #cb1f03 25%, #ffffff);
   --color-error-texto: #a51a02;
-  --color-info-fondo: #eaf4fc;
-  --color-info-borde: #7fb6e0;
+  --color-info-fondo: color-mix(in srgb, #1b77bb 8%, #ffffff);
+  --color-info-borde: color-mix(in srgb, #1b77bb 30%, #ffffff);
   --color-info-texto: #11507e;
+  /* Semáforo de carga del personal (2026-11-27, plan `PLAN-carga-circular.md`): baja · media · alta,
+     el anillo y su texto. Un solo diccionario: `utils/cargaPersonal.util.ts`. */
+  --color-carga-baja: #6ed0bd;
+  --color-carga-baja-texto: #0f6b52;
+  --color-carga-media: #f48a42;
+  --color-carga-media-texto: #b5560f;
+  --color-carga-alta: #cb1f03;
+  --color-carga-alta-texto: #cb1f03;
+  --color-carga-pista: #e6ebf5;
   --color-neutro-fondo: #f1f3f6;
-  --color-neutro-borde: #c9d0de;
+  --color-neutro-borde: #d6deef;
   --color-neutro-texto: #26365f;
-  /* Ayudas y subtítulos: gris, nunca azul (el azul es de los enlaces). */
   --color-ayuda: #5a6d99;
   /* La celda «Sin asignar» de la logística: amarillo con borde. */
   --color-alerta-fondo: #fff2b3;
   --color-alerta-borde: #e0a100;
 
-  --altura-control-sm: 1.75rem;
-  --altura-control-md: 2.25rem;
-  --altura-control-lg: 2.75rem;
   --ancho-cajon-sm: 30rem;
   --ancho-cajon-md: 40rem;
   --ancho-cajon-lg: 55rem;
-}
-
-/*
-  LOS COLORES SEMÁNTICOS EN OSCURO (2026-11-14). Las utilidades de Tailwind leen la variable
-  (`bg-neutro-fondo` = `var(--color-neutro-fondo)`), así que basta redefinirlas aquí: fondo oscuro
-  teñido, texto claro y borde al 35 %. Son los mismos valores que `--app-msg-*` en oscuro
-  (`foundation/design-tokens.css`). Sin esto, el aviso neutro y la celda «Sin asignar» quedaban
-  claros con texto claro encima.
-*/
-[data-theme="dark"] {
-  --color-exito-fondo: color-mix(in srgb, #0f7b4a 30%, var(--color-base-100));
-  --color-exito-borde: color-mix(in srgb, #86efac 35%, transparent);
-  --color-exito-texto: #86efac;
-  --color-aviso-fondo: color-mix(in srgb, #e8702a 22%, var(--color-base-100));
-  --color-aviso-borde: color-mix(in srgb, #fdba8c 35%, transparent);
-  --color-aviso-texto: #fdba8c;
-  --color-error-fondo: color-mix(in srgb, #b42318 30%, var(--color-base-100));
-  --color-error-borde: color-mix(in srgb, #fca5a5 35%, transparent);
-  --color-error-texto: #fca5a5;
-  --color-info-fondo: color-mix(in srgb, #2458d6 30%, var(--color-base-100));
-  --color-info-borde: color-mix(in srgb, #a5b8ff 35%, transparent);
-  --color-info-texto: #a5b8ff;
-  --color-neutro-fondo: color-mix(in srgb, #c9d0de 12%, var(--color-base-100));
-  --color-neutro-borde: color-mix(in srgb, #d6deef 35%, transparent);
-  --color-neutro-texto: #d6deef;
-  --color-ayuda: #a9b6d6;
-  --color-alerta-fondo: color-mix(in srgb, #e0a100 28%, var(--color-base-100));
-  --color-alerta-borde: #e0a100;
 }

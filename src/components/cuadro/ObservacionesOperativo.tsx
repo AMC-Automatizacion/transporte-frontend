@@ -22,13 +22,16 @@
  *     guardar se suma solo (`conNotaPendiente`), para que una nota tecleada no se pierda.
  *
  * Solo clases del inventario (regla 1): `input input-bordered`, `textarea textarea-bordered`,
- * `border-primary`, `border-base-300`, `bg-base-200/40`, `<Boton>`.
+ * `border-primary`, `border-base-300`, `bg-base-200/40`, `<Button>`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC, type KeyboardEvent } from "react";
 
-import Boton from "../common/Boton.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Input from "../ui/Input.tsx";
+import Textarea from "../ui/Textarea.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { ObservacionOperativo } from "../../interfaces/Operativo.ts";
 import {
@@ -131,14 +134,14 @@ const ObservacionesOperativo: FC<Props> = ({
   };
 
   return (
-    <div className="form-control w-full">
+    <div className="flex w-full flex-col gap-1.5">
       {sinEtiqueta ? (
         <label className="sr-only" htmlFor="observacion-nueva">
           Observaciones
         </label>
       ) : (
-        <label className="label" htmlFor="observacion-nueva">
-          <span className="label-text">Observaciones</span>
+        <label className="ds-field-label" htmlFor="observacion-nueva">
+          Observaciones
         </label>
       )}
 
@@ -151,7 +154,7 @@ const ObservacionesOperativo: FC<Props> = ({
           {guardadas.map((nota, indice) => (
             <li
               key={indice}
-              className="rounded-md border border-base-300 bg-base-200/40 px-3 py-1"
+              className="rounded-field border border-base-300 bg-base-200 px-3 py-1"
             >
               <span className="whitespace-pre-line text-sm">{nota.texto}</span>
               <span className="block text-xs text-app-muted">
@@ -173,11 +176,10 @@ const ObservacionesOperativo: FC<Props> = ({
               return (
                 <li
                   key={indice}
-                  className="flex flex-col gap-2 rounded-md border border-base-300 px-3 py-2"
+                  className="flex flex-col gap-2 rounded-field border border-base-300 px-3 py-2"
                 >
-                  <textarea
+                  <Textarea
                     aria-label={`Corregir la nota: ${texto}`}
-                    className="textarea textarea-bordered w-full border-primary"
                     rows={2}
                     maxLength={2000}
                     // Se abre para corregir: el foco va al texto, que es lo que se va a tocar.
@@ -187,11 +189,11 @@ const ObservacionesOperativo: FC<Props> = ({
                     onKeyDown={teclaEdicion}
                   />
                   <div className="flex justify-end gap-2">
-                    <Boton tamano="sm" onClick={cancelarEdicion}>
+                    <Button tamano="sm" onClick={cancelarEdicion}>
                       Cancelar
-                    </Boton>
-                    <Boton
-                      variante="primario"
+                    </Button>
+                    <Button
+                      variante="primary"
                       tamano="sm"
                       deshabilitado={textoEdicion.trim() === ""}
                       motivoDeshabilitado={
@@ -200,7 +202,7 @@ const ObservacionesOperativo: FC<Props> = ({
                       onClick={guardarEdicion}
                     >
                       Guardar
-                    </Boton>
+                    </Button>
                   </div>
                 </li>
               );
@@ -209,18 +211,18 @@ const ObservacionesOperativo: FC<Props> = ({
             return (
               <li
                 key={indice}
-                className="flex items-start gap-2 rounded-md border border-base-300 px-3 py-1"
+                className="flex items-start gap-2 rounded-field border border-base-300 px-3 py-1"
               >
                 <div className="min-w-0 flex-1">
                   <span className="whitespace-pre-line text-sm">{texto}</span>
                   <span className="block text-xs text-app-muted">{pie}</span>
                 </div>
                 {distinguirNuevas && (
-                  <span className="badge badge-warning badge-sm shrink-0">
+                  <Badge variante="warning" className="shrink-0">
                     nueva, sin guardar
-                  </span>
+                  </Badge>
                 )}
-                <Boton
+                <Button
                   tamano="sm"
                   icono="editar"
                   aria-label={`Editar la nota: ${texto}`}
@@ -231,9 +233,9 @@ const ObservacionesOperativo: FC<Props> = ({
                   onClick={() => empezarEdicion(indice)}
                 >
                   Editar
-                </Boton>
-                <Boton
-                  variante="peligro"
+                </Button>
+                <Button
+                  variante="softError"
                   tamano="sm"
                   icono="cerrar"
                   aria-label={`Quitar la nota: ${texto}`}
@@ -247,10 +249,10 @@ const ObservacionesOperativo: FC<Props> = ({
       )}
 
       <div className="flex items-center gap-2">
-        <input
+        <Input
           id="observacion-nueva"
           aria-label="Observaciones"
-          className="input input-bordered w-full min-w-0"
+          className="min-w-0"
           placeholder="Escriba una nota y pulse Agregar"
           maxLength={2000}
           value={pendiente}
@@ -264,13 +266,13 @@ const ObservacionesOperativo: FC<Props> = ({
             }
           }}
         />
-        <Boton
+        <Button
           tamano="sm"
           deshabilitado={deshabilitado || pendiente.trim() === ""}
           onClick={agregar}
         >
           Agregar
-        </Boton>
+        </Button>
       </div>
     </div>
   );

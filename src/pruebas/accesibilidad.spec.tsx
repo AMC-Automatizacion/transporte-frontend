@@ -36,13 +36,15 @@ const violaciones = async (contenedor: Element) => {
 describe("accesibilidad del sistema de diseño (axe)", () => {
   it("el catálogo de piezas comunes no tiene violaciones", async () => {
     const { container } = render(<DesignSystemPage />);
-    expect(await violaciones(container)).toEqual([]);
+    const lista = await violaciones(container);
+    if (lista.length) console.error(lista);
+    expect(lista).toEqual([]);
   });
 
   it("el cajón abierto, con su pie y «Más acciones», no tiene violaciones", async () => {
     render(<DesignSystemPage />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Abrir cajón md" }),
+      screen.getByRole("button", { name: "Abrir cajón (640 px)" }),
     );
     const dialogo = await screen.findByRole("dialog");
     expect(await violaciones(dialogo)).toEqual([]);

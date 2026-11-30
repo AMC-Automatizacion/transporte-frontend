@@ -184,8 +184,8 @@ describe("Formularios del cuadro · Id Operativo (2026-11-18)", () => {
     expect(within(cajon).getByRole("checkbox", { name: /Regla por defecto/ })).toBeChecked();
 
     // Apagar los dos tipos deja la configuración inválida: el pie lo dice y no se envía.
-    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Tipo OC activo" }));
-    await userEvent.click(within(cajon).getByRole("checkbox", { name: "Tipo IC activo" }));
+    await userEvent.click(within(cajon).getByRole("switch", { name: "Tipo OC activo" }));
+    await userEvent.click(within(cajon).getByRole("switch", { name: "Tipo IC activo" }));
     expect(within(cajon).getByRole("alert")).toHaveTextContent("Debe quedar al menos un tipo activo.");
     await userEvent.click(within(cajon).getByRole("button", { name: "Guardar cambios" }));
     expect(servicio.actualizarIdOperativo).not.toHaveBeenCalled();

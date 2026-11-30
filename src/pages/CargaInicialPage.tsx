@@ -18,14 +18,25 @@
  *
  * Permiso `carga-inicial:administrar` (hoy solo ADMINISTRADOR), el mismo en la ruta y en el menú
  * (regla 4). La importación del HORARIO salió de «Turnos del mes»: vive aquí, como «Turnos del mes».
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, dos `DataPanel` (archivo y previsualización)
+ * y la previsualización en `Table`, con una columna por dato del archivo.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FC } from "react";
 
-import Boton from "../components/common/Boton.tsx";
-
+import Button from "../components/ui/Button.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import Select from "../components/ui/Select.tsx";
+import StatusBadge from "../components/ui/StatusBadge.tsx";
+import Table from "../components/ui/Table.tsx";
 import type {
+  FilaCargaInicial,
   PreviaCargaInicial,
   ResultadoCargaInicial,
   TipoCargaInicial,
@@ -118,32 +129,64 @@ const CargaInicialPage: FC = () => {
     }
   };
 
-  const columnas = previa
+  const columnasDatos = previa
     ? [...new Set(previa.filas.flatMap((fila) => Object.keys(fila.datos)))]
     : [];
 
+  const columnas: ColumnDef<FilaCargaInicial>[] = [
+    {
+      id: "fila",
+      header: "Fila",
+      meta: { tipoCelda: "numero" },
+      cell: ({ row }) => row.original.fila,
+    },
+    {
+      id: "estado",
+      header: "Estado",
+      // Regla 6: el estado en palabras; el color acompaña.
+      cell: ({ row }) => <StatusBadge estado={row.original.valido ? "Válida" : "Con errores"} />,
+    },
+    ...columnasDatos.map(
+      (columna): ColumnDef<FilaCargaInicial> => ({
+        id: `dato-${columna}`,
+        header: columna,
+        cell: ({ row }) => texto(row.original.datos[columna]),
+        meta: { claseCelda: "align-top" },
+      }),
+    ),
+    {
+      id: "errores",
+      header: "Errores",
+      cell: ({ row }) =>
+        row.original.errores.length === 0 ? (
+          "—"
+        ) : (
+          <ul className="flex flex-col gap-0.5 text-error">
+            {row.original.errores.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        ),
+      meta: { claseCelda: "align-top" },
+    },
+  ];
+
   return (
     <section className="app-page-shell">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-1">
-          <p className="page-heading-kicker font-semibold uppercase">Administración</p>
-          <h1 className="page-heading-title">Carga inicial</h1>
-          <p className="page-heading-subtitle text-sm">
-            Se usa una sola vez para cargar los datos iniciales de la DAF.
-          </p>
-        </div>
-      </header>
+      <HeaderPage
+        kicker="Administración"
+        titulo="Carga inicial"
+        subtitulo="Se usa una sola vez para cargar los datos iniciales de la DAF."
+      />
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
-        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">Archivo de carga</h2>
-        </div>
-        <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3 px-1 pt-1">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Qué se carga</span>
-            <select
-              className="select select-bordered select-sm"
+      <DataPanel
+        titulo="Archivo de carga"
+        nota="Previsualizar no escribe nada: el servidor revisa cada fila y dice cuáles son válidas. Solo se aplican esas."
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <Field etiqueta="Qué se carga" htmlFor="carga-tipo">
+            <Select
+              id="carga-tipo"
               value={tipo}
               disabled={procesando !== null}
               onChange={(evento) => {
@@ -156,14 +199,13 @@ const CargaInicialPage: FC = () => {
                   {opcion.nombre}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           {conMes && (
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium">Mes</span>
-              <input
+            <Field etiqueta="Mes" htmlFor="carga-mes">
+              <Input
+                id="carga-mes"
                 type="month"
-                className="input input-bordered input-sm"
                 value={mes}
                 disabled={procesando !== null}
                 onChange={(evento) => {
@@ -171,24 +213,24 @@ const CargaInicialPage: FC = () => {
                   reiniciar();
                 }}
               />
-            </label>
+            </Field>
           )}
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Archivo (.xlsx)</span>
+          <Field etiqueta="Archivo (.xlsx)" htmlFor="carga-archivo">
             <input
+              id="carga-archivo"
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="file-input file-input-sm"
+              className="file-input"
               disabled={procesando !== null}
               onChange={(evento) => {
                 setArchivo(evento.target.files?.[0] ?? null);
                 reiniciar();
               }}
             />
-          </label>
+          </Field>
           {/* Con una vista previa a la vista, la acción principal pasa a «Aplicar». */}
-          <Boton
-            variante={previa ? "secundario" : "primario"}
+          <Button
+            variante={previa ? "outline" : "primary"}
             cargando={procesando === "previa"}
             deshabilitado={procesando !== null}
             motivoDeshabilitado={
@@ -201,30 +243,24 @@ const CargaInicialPage: FC = () => {
             onClick={() => void previsualizar()}
           >
             {procesando === "previa" ? "Leyendo el archivo…" : "Previsualizar"}
-          </Boton>
+          </Button>
         </div>
-        <p className="px-1 text-xs text-app-muted">
-          Previsualizar no escribe nada: el servidor revisa cada fila y dice cuáles son
-          válidas. Solo se aplican esas.
-        </p>
-        </div>
-      </div>
+      </DataPanel>
 
       {previa && (
-        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
-          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">Previsualización</h2>
-            <span className="badge badge-ghost badge-sm whitespace-nowrap" role="status">
+        <DataPanel
+          titulo="Previsualización"
+          contador={
+            <span role="status">
               {previa.resumen.validas}{" "}
               {previa.resumen.validas === 1 ? "fila válida" : "filas válidas"} ·{" "}
               {previa.resumen.invalidas}{" "}
               {previa.resumen.invalidas === 1 ? "fila con errores" : "filas con errores"}
             </span>
-            </div>
-            <Boton
-              variante="primario"
-              enBarraOscura
+          }
+          acciones={
+            <Button
+              variante="primary"
               cargando={procesando === "aplicar"}
               deshabilitado={procesando !== null}
               motivoDeshabilitado={validas.length === 0 ? "No hay filas válidas que aplicar." : null}
@@ -233,70 +269,28 @@ const CargaInicialPage: FC = () => {
               {procesando === "aplicar"
                 ? "Aplicando…"
                 : `Aplicar ${validas.length} ${validas.length === 1 ? "fila válida" : "filas válidas"}`}
-            </Boton>
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1 text-sm">
+              <span className="font-semibold">Formato esperado</span>
+              <span className="text-xs text-ayuda">
+                {Array.isArray(previa.formatoEsperado)
+                  ? `Columnas: ${previa.formatoEsperado.join(", ")}`
+                  : previa.formatoEsperado}
+              </span>
+            </div>
+            <Table
+              etiqueta="Previsualización de la carga"
+              columnas={columnas}
+              datos={previa.filas}
+              idFila={(fila) => String(fila.fila)}
+              vacio={{ titulo: "El archivo no tiene filas" }}
+              acotada
+            />
           </div>
-
-          <div className="app-data-panel-body px-2 pb-4 pt-2 md:px-4 flex flex-col gap-3">
-          <div className="flex flex-col gap-1 px-1 pt-1 text-sm">
-            <span className="font-semibold">Formato esperado</span>
-            <span className="text-xs text-app-muted">
-              {Array.isArray(previa.formatoEsperado)
-                ? `Columnas: ${previa.formatoEsperado.join(", ")}`
-                : previa.formatoEsperado}
-            </span>
-          </div>
-
-          <div className="app-data-table-shell overflow-x-auto">
-            <table className="app-data-table table table-sm table-zebra">
-              <thead>
-                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-                  <th scope="col">Fila</th>
-                  <th scope="col">Estado</th>
-                  {columnas.map((columna) => (
-                    <th key={columna} scope="col">
-                      {columna}
-                    </th>
-                  ))}
-                  <th scope="col">Errores</th>
-                </tr>
-              </thead>
-              <tbody>
-                {previa.filas.map((fila) => (
-                  <tr key={fila.fila} className="hover:bg-primary/5">
-                    <td className="px-3 py-1 align-top">{fila.fila}</td>
-                    <td className="px-3 py-1 align-top">
-                      {/* Regla 6: el estado en palabras; el color acompaña. */}
-                      <span
-                        className={`badge badge-sm whitespace-nowrap ${
-                          fila.valido ? "badge-success" : "badge-error"
-                        }`}
-                      >
-                        {fila.valido ? "Válida" : "Con errores"}
-                      </span>
-                    </td>
-                    {columnas.map((columna) => (
-                      <td key={columna} className="px-3 py-1 align-top">
-                        {texto(fila.datos[columna])}
-                      </td>
-                    ))}
-                    <td className="px-3 py-1 align-top">
-                      {fila.errores.length === 0 ? (
-                        "—"
-                      ) : (
-                        <ul className="flex flex-col gap-0.5 text-error">
-                          {fila.errores.map((mensaje) => (
-                            <li key={mensaje}>{mensaje}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </div>
-        </div>
+        </DataPanel>
       )}
     </section>
   );

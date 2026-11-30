@@ -205,22 +205,19 @@ describe("el selector de formulario de P-01", () => {
     expect(caja).toHaveFocus();
   });
 
-  it("la lista va en un portal fijo, fuera del panel, con el ancho de la caja", async () => {
-    // El panel del formulario lleva `backdrop-blur`: dentro de él, la cabecera de la tabla de abajo
-    // se pintaba encima de la lista (2026-11-04).
+  it("la lista va en el popover del DS, en un portal fijo fuera del panel", async () => {
+    // Dentro del panel, la cabecera de la tabla de abajo se pintaba encima de la lista (2026-11-04).
+    // Desde el 2026-11-26 es `ui/Popover`.
     const { container } = render(
       <SelectorFormulario formularios={LISTA} seleccionado="OCF" onSeleccionar={vi.fn()} />,
     );
     const lista = await abrir();
-    const panel = lista.parentElement as HTMLElement;
+    const panel = lista.closest(".ds-popover") as HTMLElement;
 
     expect(container.contains(lista)).toBe(false);
     expect(panel.parentElement).toBe(document.body);
     expect(panel.style.position).toBe("fixed");
     expect(panel.style.zIndex).toBe("9999");
-    expect(panel).toHaveClass("bg-base-100");
-    // Sin `app-shell-surface`: en el tema oscuro su degradado translúcido dejaba ver la tabla.
-    expect(panel).not.toHaveClass("app-shell-surface");
   });
 
   it("un clic dentro del portal no la cierra; uno fuera, sí", async () => {

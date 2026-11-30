@@ -10,19 +10,27 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * ELIMINAR NO ES DAR DE BAJA (plan `transporte-backend/docs/PLAN-flota-acciones-eliminar.md`).
- * Sobre `MarcoModalAprobacion` (cabecera en degradado): «ELIMINAR CONDUCTOR · Eliminar <nombre>»,
- * «Se eliminará definitivamente…» y «Escriba <nombre> para confirmar». El botón rojo se habilita
- * solo cuando lo escrito coincide (`coincideConfirmacion`, D5: sin mayúsculas, tildes ni espacios
- * de los extremos; la placa, normalizada). Mientras borra no se cierra. Un rechazo del servidor
- * (409 `FLOTA_CON_HISTORIAL`: se asignó mientras tanto) queda en el mismo modal, tal cual (regla 7).
+ * «ELIMINAR CONDUCTOR · Eliminar <nombre>», «Se eliminará definitivamente…» y «Escriba <nombre>
+ * para confirmar». El botón rojo se habilita solo cuando lo escrito coincide (`coincideConfirmacion`,
+ * D5: sin mayúsculas, tildes ni espacios de los extremos; la placa, normalizada). Mientras borra no
+ * se cierra. Un rechazo del servidor (409 `FLOTA_CON_HISTORIAL`: se asignó mientras tanto) queda en
+ * el mismo modal, tal cual (regla 7).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Modal` de confirmación (30rem), cabecera blanca con
+ * el kicker, cuerpo en `Card`, el campo en `Field` + `Input` y el pie con `ModalButton` (cancelar a la
+ * izquierda, eliminar en rojo), como el modal de eliminación de la pantalla de ejemplo. No se usa el
+ * `confirmarEscribiendo` de `mensaje.confirmar` porque la placa se compara normalizada (D5).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useId, useRef, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import MarcoModalAprobacion from "../common/MarcoModalAprobacion.tsx";
+import Alert from "../ui/Alert.tsx";
+import Card from "../ui/Card.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Modal from "../ui/Modal.tsx";
+import ModalButton from "../ui/ModalButton.tsx";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { coincideConfirmacion, type TipoEliminable } from "../../utils/flota.util.ts";
 
@@ -76,62 +84,67 @@ const ModalEliminarFlota: FC<ModalEliminarFlotaProps> = ({ objetivo, onEliminar,
   };
 
   return (
-    <MarcoModalAprobacion
+    <Modal
       abierto
-      ancho={540}
-      icono="🗑"
-      antetitulo={`ELIMINAR ${NOMBRE_TIPO[objetivo.tipo]}`}
+      ancho="confirmacion"
+      kicker={`ELIMINAR ${NOMBRE_TIPO[objetivo.tipo]}`}
       titulo={`Eliminar ${objetivo.nombre}`}
       onCerrar={onCerrar}
       bloqueado={eliminando}
-      nota="Esta acción no se puede deshacer"
-      acciones={
+      notaPie="Esta acción no se puede deshacer"
+      pie={
         <>
-          <Boton deshabilitado={eliminando} onClick={onCerrar}>
+          <ModalButton accion="cancelar" deshabilitado={eliminando} onClick={onCerrar}>
             Cancelar
-          </Boton>
-          <Boton
-            variante="peligroRelleno"
+          </ModalButton>
+          <ModalButton
+            accion="eliminar"
             icono="eliminar"
             deshabilitado={!coincide}
+            motivoDeshabilitado={coincide ? null : `Escriba ${objetivo.nombre} para confirmar`}
             cargando={eliminando}
             onClick={() => void eliminar()}
           >
             Eliminar
-          </Boton>
+          </ModalButton>
         </>
       }
     >
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-app-strong">
-          Se eliminará definitivamente. No se puede deshacer. {QUE_SE_BORRA[objetivo.tipo]} Si solo
-          quiere que deje de ofrecerse, use «Dar de baja».
-        </p>
-        <label htmlFor={idCampo} className="flex flex-col gap-1">
-          <span className="text-13 font-semibold text-app-label">
-            Escriba <b className="font-mono text-app-strong">{objetivo.nombre}</b> para confirmar
-          </span>
-          <input
-            id={idCampo}
-            ref={campo}
-            type="text"
-            autoComplete="off"
-            className="input input-bordered w-full"
-            value={escrito}
-            disabled={eliminando}
-            onChange={(evento) => setEscrito(evento.target.value)}
-            onKeyDown={(evento) => {
-              if (evento.key === "Enter") void eliminar();
-            }}
-          />
-        </label>
-        {error && (
-          <AvisoEnLinea variante="error" titulo="No se pudo eliminar">
-            {error}
-          </AvisoEnLinea>
-        )}
-      </div>
-    </MarcoModalAprobacion>
+      <Card>
+        <div className="flex flex-col gap-3 text-sm">
+          <p className="text-app-strong">
+            Se eliminará definitivamente. No se puede deshacer. {QUE_SE_BORRA[objetivo.tipo]} Si solo
+            quiere que deje de ofrecerse, use «Dar de baja».
+          </p>
+          <Field
+            htmlFor={idCampo}
+            etiqueta={
+              <>
+                Escriba <b className="app-id">{objetivo.nombre}</b> para confirmar
+              </>
+            }
+          >
+            <Input
+              id={idCampo}
+              ref={campo}
+              type="text"
+              autoComplete="off"
+              value={escrito}
+              disabled={eliminando}
+              onChange={(evento) => setEscrito(evento.target.value)}
+              onKeyDown={(evento) => {
+                if (evento.key === "Enter") void eliminar();
+              }}
+            />
+          </Field>
+          {error && (
+            <Alert variante="error" titulo="No se pudo eliminar">
+              {error}
+            </Alert>
+          )}
+        </div>
+      </Card>
+    </Modal>
   );
 };
 

@@ -29,6 +29,10 @@
  * CAJÓN ESTÁNDAR (2026-10-15): `DrawerLateral` `ancho="md"` pone el pie, el foco inicial y la
  * confirmación «¿Descartar cambios?» al cerrar con cambios (aspa, Escape, velo o Cancelar). Los
  * campos son `CampoDrawer` dentro de una `SeccionDrawer`.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con una `ui/Card`, campos `ui/Field` con
+ * `ui/Input` y `ui/Select`, «Agregar otro después» como `ui/Checkbox` y el duplicado en vivo en
+ * un `ui/Alert` de advertencia.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -36,9 +40,13 @@ import { useId, useRef, useState, type FC } from "react";
 
 import { ValidationError } from "yup";
 
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import type {
   Formulario,
   Institucion,
@@ -57,7 +65,6 @@ import {
   type PropuestaCatalogo,
 } from "../../utils/catalogos.util.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 export type TipoCatalogo = "zonal" | "punto" | "tipoControl" | "institucion";
 
@@ -274,7 +281,7 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
   const errorNombre = intentado ? (errores.nombre ?? null) : null;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo={esAlta ? TITULOS[tipo].nuevo : TITULOS[tipo].editar}
@@ -289,34 +296,29 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
       errorServidor={errorServidor ?? (intentado && duplicado ? duplicado : null)}
       extraPie={
         esAlta && (
-          <label className="label cursor-pointer gap-2">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={agregarOtro}
-              onChange={(evento) => setAgregarOtro(evento.target.checked)}
-            />
-            <span className="label-text">Agregar otro después</span>
-          </label>
+          <Checkbox
+            etiqueta="Agregar otro después"
+            checked={agregarOtro}
+            onChange={(evento) => setAgregarOtro(evento.target.checked)}
+          />
         )
       }
     >
-      <SeccionDrawer titulo={SUJETOS[tipo]} rejilla={false}>
+      <Card titulo={SUJETOS[tipo]}>
         <div
           ref={cuerpo}
           className="flex flex-col gap-4"
         >
           {tipo === "institucion" && (
-            <CampoDrawer
+            <Field
               id={`${id}-sigla`}
               etiqueta="Sigla"
               requerido
               ayuda="Es lo que se imprime en la orden de servicio."
               error={intentado ? (errores.sigla ?? null) : null}
             >
-              <input
+              <Input
                 id={`${id}-sigla`}
-                className="input input-bordered w-full"
                 placeholder="Ej. AMT"
                 value={valores.sigla}
                 aria-invalid={intentado && Boolean(errores.sigla)}
@@ -324,10 +326,10 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                   setValores((antes) => ({ ...antes, sigla: evento.target.value }))
                 }
               />
-            </CampoDrawer>
+            </Field>
           )}
 
-          <CampoDrawer
+          <Field
             id={`${id}-nombre`}
             etiqueta={
               tipo === "punto"
@@ -346,9 +348,9 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
             }
             error={errorNombre}
           >
-            <input
+            <Input
               id={`${id}-nombre`}
-              className={`input input-bordered w-full ${tipo === "tipoControl" ? "uppercase" : ""}`}
+              className={tipo === "tipoControl" ? "uppercase" : undefined}
               placeholder={
                 tipo === "punto"
                   ? "Ej. AMC Matriz"
@@ -362,18 +364,17 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                 setValores((antes) => ({ ...antes, nombre: evento.target.value }))
               }
             />
-          </CampoDrawer>
+          </Field>
 
           {tipo === "punto" && (
-            <CampoDrawer
+            <Field
               id={`${id}-zonal`}
               etiqueta="Zonal"
               requerido
               error={intentado ? (errores.zonalId ?? null) : null}
             >
-              <select
+              <Select
                 id={`${id}-zonal`}
-                className="select select-bordered w-full"
                 value={valores.zonalId ?? ""}
                 onChange={(evento) =>
                   setValores((antes) => ({
@@ -392,18 +393,18 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
                     {zonal.activo ? "" : " (desactivada)"}
                   </option>
                 ))}
-              </select>
-            </CampoDrawer>
+              </Select>
+            </Field>
           )}
 
           {/* El duplicado se avisa en vivo, en ámbar, sin esperar a guardar. */}
           {duplicado && !intentado && (
-            <AvisoEnLinea variante="advertencia">{duplicado}</AvisoEnLinea>
+            <Alert variante="warning">{duplicado}</Alert>
           )}
 
         </div>
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

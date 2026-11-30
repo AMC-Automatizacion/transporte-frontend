@@ -36,6 +36,12 @@
  * LA LETRA ES LA INFORMACIÓN (regla 6): D, N, —, V, RM, C, P. El color —tokens del tema, sin
  * hexadecimales (regla 2)— solo acompaña. LAS AUSENCIAS NO SE EDITAN AQUÍ (🔒): salen de
  * «Ausencias», su fuente única de verdad, y el cliente tampoco las envía nunca.
+ *
+ * DS DE EJECUCIÓN (2026-11-26, fase 3): panel `DataPanel`, grilla en `TableShell`, popover del turno
+ * con `Popover`, «Exportar» con `Dropdown`, avisos con `Alert` (el de días seguidos lleva «Corregir
+ * descansos» como acción), vacío con `EmptyState` y carga con `Skeleton`. La ausencia rayada y el
+ * día pasado atenuado son clases de `styles/ui/ds-transporte.css` (`ds-turno-ausencia`,
+ * `ds-turno-pasado`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -51,13 +57,22 @@ import {
   type ReactNode,
 } from "react";
 
-import { BotonIcono } from "../common/AccionesFila.tsx";
-import Boton from "../common/Boton.tsx";
-import Tooltip from "../common/Tooltip.tsx";
-import EtiquetaEstado, { type TonoEstado } from "../common/EtiquetaEstado.tsx";
 import Iconos from "../common/Iconos.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import PanelTabla from "../common/PanelTabla.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import DataPanel, { type BuscadorPanel } from "../ui/DataPanel.tsx";
+import Dropdown from "../ui/Dropdown.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import FilterBar, { FiltroSelect } from "../ui/FilterBar.tsx";
+import Popover from "../ui/Popover.tsx";
+import { BotonAccionFila } from "../ui/RowActions.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { TableShell } from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
+import type { VarianteBadge } from "../ui/estados.ts";
 import DrawerAsignarTurnos from "./cobertura/DrawerAsignarTurnos.tsx";
 import ModalCambiarZona from "./cobertura/ModalCambiarZona.tsx";
 import ModalPropuestaMes from "./cobertura/ModalPropuestaMes.tsx";
@@ -104,7 +119,6 @@ import {
   rachasSinLibre,
   turnoBase,
 } from "../../utils/turnosConductores.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 type MatrizCoberturaProps = {
   /** Tras cambiar la zona de alguien: la página refresca la tabla del Maestro de personal. */
@@ -154,16 +168,22 @@ export interface PartesCobertura {
   selectorMes: ReactNode;
   titulo: string;
   acciones: ReactNode;
+  /** El buscador, para la cabecera del panel (`DataPanel buscador`, 2026-11-27). */
+  buscador?: BuscadorPanel;
   filtros: ReactNode;
   contenido: ReactNode;
   nota?: string;
   panel: ReactNode;
 }
 
-const ESTADO_MES: Record<EstadoMesCobertura, { texto: string; tono: TonoEstado }> = {
-  BORRADOR: { texto: "Borrador", tono: "borrador" },
-  PUBLICADO: { texto: "Publicado", tono: "activo" },
-  PUBLICADO_CON_CAMBIOS: { texto: "Publicado · con cambios", tono: "aviso" },
+/**
+ * El estado del mes con la variante del diccionario del DS (borrador neutro, publicado verde, con
+ * cambios en aviso). Es compuesto («Publicado · con cambios»), por eso va en `Badge` con su variante.
+ */
+const ESTADO_MES: Record<EstadoMesCobertura, { texto: string; tono: VarianteBadge }> = {
+  BORRADOR: { texto: "Borrador", tono: "ghost" },
+  PUBLICADO: { texto: "Publicado", tono: "success" },
+  PUBLICADO_CON_CAMBIOS: { texto: "Publicado · con cambios", tono: "warning" },
 };
 
 /** Una celda de la grilla: fila visible × columna de día. */
@@ -295,11 +315,9 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     f: number;
     c1: number;
     c2: number;
-    x: number;
-    y: number;
   } | null>(null);
-  const [menuExportar, setMenuExportar] = useState(false);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  /** La celda pulsada: el ancla del popover del turno (y adonde vuelve el foco). */
+  const anclaPopover = useRef<HTMLElement | null>(null);
   const [publicando, setPublicando] = useState(false);
   const [exportando, setExportando] = useState<FormatoReporte | null>(null);
 
@@ -403,24 +421,6 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       window.clearTimeout(recargaRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (!popover) return;
-    const fuera = (evento: globalThis.MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(evento.target as Node)) {
-        setPopover(null);
-      }
-    };
-    const escape = (evento: globalThis.KeyboardEvent) => {
-      if (evento.key === "Escape") setPopover(null);
-    };
-    document.addEventListener("mousedown", fuera);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("mousedown", fuera);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [popover]);
 
   /** Relee en silencio cuando la cola queda vacía: reconcilia avisos, totales y estado del mes. */
   const programarRecarga = useCallback(() => {
@@ -816,14 +816,8 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     const ancla = extiende ? seleccion.ancla : { f, c };
     setSeleccion({ ancla, foco: { f, c } });
     setCursor({ f, c });
-    const caja = evento.currentTarget.getBoundingClientRect?.();
-    setPopover({
-      f,
-      c1: Math.min(ancla.c, c),
-      c2: Math.max(ancla.c, c),
-      x: caja?.left ?? 0,
-      y: (caja?.bottom ?? 0) + 4,
-    });
+    anclaPopover.current = evento.currentTarget;
+    setPopover({ f, c1: Math.min(ancla.c, c), c2: Math.max(ancla.c, c) });
   };
 
   const aplicarPopover = (estado: string | null): void => {
@@ -1021,13 +1015,11 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     c: number,
     enRacha = false,
   ): string => {
-    const partes = ["p-0.5 text-center text-xs font-semibold"];
+    const partes = ["px-0.5 py-0.5 text-center text-xs font-semibold"];
     const color = estado ? COLOR[estado] : "";
-    if (dc && esAusencia) {
-      partes.push(
-        "bg-[repeating-linear-gradient(135deg,var(--color-base-200)_0_4px,var(--color-base-100)_4px_8px)] text-app-muted",
-      );
-    } else if (color) partes.push(color);
+    // Conductores: la ausencia rayada y el día pasado atenuado, con las clases del DS de Transporte.
+    if (dc && esAusencia) partes.push("ds-turno-ausencia");
+    else if (color) partes.push(color);
     else if (esFinDeSemana(fecha)) partes.push("bg-base-200");
     if (dc) {
       // Sábado y domingo sombreados también con turno; la racha, una raya roja abajo.
@@ -1036,14 +1028,13 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       if (fecha === hoy) partes.push("border-x-2 border-primary");
     }
     if (diaSemana(fecha) === 1) partes.push("border-l border-base-content/40");
+    if (esPasado(fecha)) partes.push("ds-turno-pasado");
     partes.push(esAusencia || esPasado(fecha) ? "cursor-not-allowed" : "cursor-pointer");
     if (enSeleccion(f, c)) partes.push("ring-1 ring-inset ring-primary brightness-90");
     else if (cursor && cursor.f === f && cursor.c === c)
       partes.push("ring-1 ring-inset ring-base-content");
     return partes.join(" ");
   };
-
-  const rotuloCabecera = "text-xs uppercase tracking-wider";
 
   let indiceFila = -1;
 
@@ -1052,23 +1043,25 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   /** ‹ mes ›: a la derecha del encabezado. */
   const selectorMes = (
     <div className="flex items-center gap-1.5">
-      <Boton
+      <Button
+        variante="outline"
         tamano="sm"
         onClick={() => setMes((m) => desplazarMes(m, -1))}
         aria-label="Mes anterior"
       >
         ‹
-      </Boton>
+      </Button>
       <span className="min-w-32 text-center text-sm font-semibold text-app-strong">
         {nombreMes(mes)}
       </span>
-      <Boton
+      <Button
+        variante="outline"
         tamano="sm"
         onClick={() => setMes((m) => desplazarMes(m, 1))}
         aria-label="Mes siguiente"
       >
         ›
-      </Boton>
+      </Button>
     </div>
   );
 
@@ -1082,86 +1075,68 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     </span>
   );
 
-  /** El estado del mes y, a su lado en texto pequeño, el guardado. */
   /**
-   * Conductores (2026-11-24): «Publicado · N cambios sin publicar» (naranja) o «Publicado · sin
+   * Conductores (2026-11-24): «Publicado · N cambios sin publicar» (aviso) o «Publicado · sin
    * cambios pendientes» (verde); en borrador, cuántos días faltan por publicar.
    */
-  const estadoConductores = (() => {
+  const estadoConductores = ((): { tono: VarianteBadge; texto: string } | null => {
     if (!matriz) return null;
     const plural = cambiosPendientes === 1 ? "cambio" : "cambios";
     if (matriz.estadoMes === "BORRADOR") {
       return cambiosPendientes > 0
-        ? { tono: "aviso" as const, texto: `Borrador · ${cambiosPendientes} ${plural} sin publicar` }
-        : { tono: "borrador" as const, texto: "Borrador" };
+        ? { tono: "warning", texto: `Borrador · ${cambiosPendientes} ${plural} sin publicar` }
+        : { tono: "ghost", texto: "Borrador" };
     }
     return cambiosPendientes > 0
-      ? { tono: "aviso" as const, texto: `Publicado · ${cambiosPendientes} ${plural} sin publicar` }
-      : { tono: "activo" as const, texto: "✓ Publicado · sin cambios pendientes" };
+      ? { tono: "warning", texto: `Publicado · ${cambiosPendientes} ${plural} sin publicar` }
+      : { tono: "success", texto: "✓ Publicado · sin cambios pendientes" };
   })();
   const estadoVisible = dc ? estadoConductores : estadoMes;
 
+  /** El estado del mes y, a su lado en texto pequeño, el guardado. */
   const estadoYGuardado = (
     <>
-      {estadoVisible && (
-        <EtiquetaEstado tono={estadoVisible.tono}>{estadoVisible.texto}</EtiquetaEstado>
-      )}
+      {estadoVisible && <Badge variante={estadoVisible.tono}>{estadoVisible.texto}</Badge>}
       {indicadorGuardado}
     </>
   );
 
   const botonPropuesta = proponerMes && !dc && (
-    <Boton
-      tamano="md"
+    <Button
+      variante="outline"
       onClick={() => setPropuestaAbierta(true)}
       motivoDeshabilitado={!matriz ? "Espere a que cargue la matriz del mes." : null}
     >
       Generar propuesta del mes
-    </Boton>
+    </Button>
   );
 
   // Con `exportarPublicado` (DAF): Excel y PDF, apagados con su motivo mientras el mes es borrador.
-  // Conductores (2026-11-24): un solo «Exportar ▾» con los dos formatos.
+  // Conductores (2026-11-24): un solo «Exportar» con los dos formatos, en el menú del DS.
+  const formatosExportar = [
+    { formato: "xlsx", texto: "Excel (.xlsx)" },
+    { formato: "pdf", texto: "PDF" },
+  ] as const;
   const botonesExportar = dc ? (
-    <div className={`dropdown dropdown-end ${menuExportar ? "dropdown-open" : ""}`}>
-      <Boton
-        tamano="md"
-        expandido={menuExportar}
-        onClick={() => setMenuExportar((abierto) => !abierto)}
-        cargando={exportando !== null}
-        deshabilitado={!matriz || exportando !== null}
-        motivoDeshabilitado={exportarBloqueado ? "Publique el mes para exportar el reporte" : null}
-      >
-        Exportar ▾
-      </Boton>
-      {menuExportar && (
-        <ul
-          role="menu"
-          aria-label="Exportar"
-          className="menu dropdown-content z-30 mt-1 w-44 rounded-card border border-base-300 bg-base-100 p-1 text-13 text-base-content shadow-lg"
-        >
-          {(
-            [
-              { formato: "xlsx", texto: "Excel (.xlsx)" },
-              { formato: "pdf", texto: "PDF" },
-            ] as const
-          ).map(({ formato, texto }) => (
-            <li key={formato} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuExportar(false);
-                  void exportar(formato);
-                }}
-              >
-                {texto}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Dropdown
+      disparador={{
+        etiqueta: "Exportar",
+        texto: exportando !== null ? "Exportando…" : "Exportar",
+        deshabilitado: !matriz || exportando !== null,
+        motivo: exportarBloqueado ? "Publique el mes para exportar el reporte" : null,
+      }}
+      menuClassName="w-44"
+      items={[...formatosExportar]}
+      renderItem={(opciones) =>
+        opciones.map(({ formato, texto }) => (
+          <li key={formato} role="none">
+            <button type="button" role="menuitem" onClick={() => void exportar(formato)}>
+              {texto}
+            </button>
+          </li>
+        ))
+      }
+    />
   ) : config.exportarPublicado ? (
     (
       [
@@ -1169,9 +1144,9 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         { formato: "pdf", texto: "Exportar PDF" },
       ] as const
     ).map(({ formato, texto }) => (
-      <Boton
+      <Button
         key={formato}
-        tamano="md"
+        variante="outline"
         onClick={() => void exportar(formato)}
         cargando={exportando === formato}
         deshabilitado={!matriz || exportando !== null}
@@ -1180,34 +1155,32 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         }
       >
         {texto}
-      </Boton>
+      </Button>
     ))
   ) : (
-    <Boton
-      tamano="md"
+    <Button
+      variante="outline"
       onClick={() => void exportar("xlsx")}
       cargando={exportando !== null}
       deshabilitado={!matriz}
     >
       {exportando ? "Exportando…" : "Exportar Excel"}
-    </Boton>
+    </Button>
   );
 
   const botonPublicar = dc ? (
-    <Boton
-      variante="primario"
-      tamano="md"
+    <Button
+      variante="primary"
       onClick={() => (excedidos.length > 0 ? setConfirmandoRacha(true) : void publicar())}
       cargando={publicando}
       deshabilitado={!matriz}
       motivoDeshabilitado={cambiosPendientes === 0 ? "No hay cambios sin publicar." : null}
     >
       {cambiosPendientes > 0 ? `Publicar cambios (${cambiosPendientes})` : "Publicado"}
-    </Boton>
+    </Button>
   ) : (
-    <Boton
-      variante="primario"
-      tamano="md"
+    <Button
+      variante="primary"
       onClick={() =>
         celdasVacias > 0
           ? setConfirmandoPublicar(true)
@@ -1217,144 +1190,131 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       deshabilitado={!matriz}
     >
       Publicar mes
-    </Boton>
+    </Button>
   );
 
-  /** Conductores: los dos avisos de arriba (rachas en rojo, cobertura en naranja). */
+  /** Conductores: los dos avisos de arriba (rachas en rojo con su acción, cobertura en aviso). */
   const maximo = matriz?.maxDiasSinLibre ?? null;
   const avisosConductores = dc && matriz && (
     <>
       {excedidos.length > 0 && (
-        <AvisoEnLinea variante="error">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="flex-1">
-              <strong>Supera el máximo de {maximo} días seguidos:</strong>{" "}
-              {excedidos.map((uno) => `${uno.persona.nombre}: ${uno.dias} días seguidos sin libre`).join(" · ")}.
-            </span>
-            <Boton
-              variante="primario"
-              tamano="sm"
-              onClick={() =>
-                setAsignarA({
-                  ids: excedidos.map((uno) => uno.persona.funcionarioId),
-                  unaPersona: false,
-                  corregir: true,
-                })
-              }
-            >
-              Corregir descansos
-            </Boton>
-          </span>
-        </AvisoEnLinea>
+        <Alert
+          variante="error"
+          accion={{
+            texto: "Corregir descansos",
+            onClick: () =>
+              setAsignarA({
+                ids: excedidos.map((uno) => uno.persona.funcionarioId),
+                unaPersona: false,
+                corregir: true,
+              }),
+          }}
+        >
+          <strong>Supera el máximo de {maximo} días seguidos:</strong>{" "}
+          {excedidos.map((uno) => `${uno.persona.nombre}: ${uno.dias} días seguidos sin libre`).join(" · ")}.
+        </Alert>
       )}
       {diasInsuficientes.length > 0 && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           <strong>
             Cobertura insuficiente {diasInsuficientes.length}{" "}
             {diasInsuficientes.length === 1 ? "día" : "días"}:
           </strong>{" "}
           {diasInsuficientes.map(diaConSemana).join(", ")}. Hay menos conductores con turno que
           operativos con transporte.
-        </AvisoEnLinea>
+        </Alert>
       )}
     </>
   );
 
-  /** Conductores: el popover del turno, sobre la celda pulsada. */
+  /** Conductores: el popover del turno, junto a la celda pulsada (Escape y el clic afuera lo cierran). */
   const personaPopover = popover ? filas[popover.f] : undefined;
+  const diaDe = (c: number): number => Number(dias[c]?.slice(8, 10));
   const popoverTurno = dc && popover && personaPopover && (
-    <div
-      ref={popoverRef}
-      role="dialog"
-      aria-label={`Turno de ${personaPopover.nombre}`}
-      className="fixed z-50 flex w-48 flex-col gap-0.5 rounded-card border border-base-300 bg-base-100 p-1.5 shadow-lg"
-      style={{
-        left: Math.max(8, Math.min(popover.x, (globalThis.innerWidth || 1024) - 208)),
-        top: popover.y,
-      }}
+    <Popover
+      ancla={anclaPopover}
+      abierto
+      onCerrar={() => setPopover(null)}
+      titulo={`Turno de ${personaPopover.nombre}`}
+      kicker={
+        popover.c1 === popover.c2
+          ? `Día ${diaDe(popover.c1)}`
+          : `Días del ${diaDe(popover.c1)} al ${diaDe(popover.c2)}`
+      }
     >
-      <p className="px-2 py-1 text-11 font-semibold uppercase tracking-wider text-app-label">
-        {personaPopover.nombre.split(" ")[0]} ·{" "}
-        {popover.c1 === popover.c2
-          ? `día ${Number(dias[popover.c1]?.slice(8, 10))}`
-          : `del ${Number(dias[popover.c1]?.slice(8, 10))} al ${Number(dias[popover.c2]?.slice(8, 10))}`}
-      </p>
-      {[...config.estados.map((e) => ({ valor: e.valor as string | null, letra: e.letra, nombre: e.nombre, clase: e.clase })), { valor: null, letra: "·", nombre: "Sin turno", clase: "border border-dashed border-base-300" }].map(
-        (opcion) => (
-          <button
+      <div className="flex flex-col gap-0.5">
+        {[
+          ...config.estados.map((e) => ({
+            valor: e.valor as string | null,
+            letra: e.letra,
+            nombre: e.nombre,
+            clase: e.clase,
+          })),
+          { valor: null, letra: "·", nombre: "Sin turno", clase: "border border-dashed border-base-300" },
+        ].map((opcion) => (
+          <Button
             key={opcion.nombre}
-            type="button"
-            className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1 text-left text-13 hover:bg-base-200"
+            variante="ghost"
+            tamano="sm"
+            className="w-full justify-start"
             onClick={() => aplicarPopover(opcion.valor)}
           >
             <span
-              className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${opcion.clase}`}
+              className={`inline-flex h-5 w-5 items-center justify-center rounded-field text-xs font-semibold ${opcion.clase}`}
               aria-hidden="true"
             >
               {opcion.letra}
             </span>
             {opcion.nombre}
-          </button>
-        ),
-      )}
-    </div>
+          </Button>
+        ))}
+      </div>
+    </Popover>
   );
 
   /*
-    MES SIN TURNOS (2026-10-24): una tarjeta de estado vacío con UNA salida, «Asignar turnos del
-    mes». La DAF suma la suya de siempre, «Copiar mes anterior».
+    MES SIN TURNOS (2026-10-24): el estado vacío del DS con UNA salida, «Asignar turnos del mes». La
+    DAF suma la suya de siempre, «Copiar mes anterior».
   */
   const estadoVacio = mesSinCargar && (
-    <div className="flex flex-col gap-3 rounded-box border border-dashed border-base-300 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Iconos nombre="asignarTurnos" />
-        </span>
-        <div className="flex flex-col gap-0.5">
-          <p className="font-semibold text-app-strong">
-            {conMayuscula(mesSinAnio(mes))} todavía no tiene turnos
-          </p>
-          <p className="text-sm text-app-muted">
-            Elija un horario tipo y se llena el mes para {config.sujeto.plural === "personas" ? "todas las" : "todos los"}{" "}
-            {config.sujeto.plural} en un paso. Después puede ajustar días sueltos.
-          </p>
+    <EmptyState
+      icono="asignarTurnos"
+      titulo={`${conMayuscula(mesSinAnio(mes))} todavía no tiene turnos`}
+      texto={`Elija un horario tipo y se llena el mes para ${
+        config.sujeto.plural === "personas" ? "todas las" : "todos los"
+      } ${config.sujeto.plural} en un paso. Después puede ajustar días sueltos.`}
+      accion={
+        <div className="flex flex-wrap justify-center gap-2">
+          {config.copiarMesAnterior && (
+            <Button variante="outline" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
+              {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
+            </Button>
+          )}
+          <Button
+            variante="primary"
+            onClick={() => abrirAsignar((matriz?.personas ?? []).map((p) => p.funcionarioId))}
+          >
+            Asignar turnos del mes
+          </Button>
         </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {config.copiarMesAnterior && (
-          <Boton tamano="md" cargando={preparandoCopia} onClick={() => void prepararCopia()}>
-            {preparandoCopia ? "Leyendo el mes anterior…" : "Copiar mes anterior"}
-          </Boton>
-        )}
-        <Boton
-          variante="primario"
-          tamano="md"
-          onClick={() => abrirAsignar((matriz?.personas ?? []).map((p) => p.funcionarioId))}
-        >
-          Asignar turnos del mes
-        </Boton>
-      </div>
-    </div>
+      }
+    />
   );
 
   const avisoFaltantes = sinNingunTurno.length > 0 && (
-    <AvisoEnLinea
-      variante="advertencia"
-      accion={
-        <Boton
-          tamano="sm"
-          onClick={() => abrirAsignar(sinNingunTurno.map((p) => p.funcionarioId))}
-        >
-          Asignar turnos a quienes faltan
-        </Boton>
-      }
+    <Alert
+      variante="warning"
+      accion={{
+        texto: "Asignar turnos a quienes faltan",
+        onClick: () => abrirAsignar(sinNingunTurno.map((p) => p.funcionarioId)),
+      }}
     >
       {sinNingunTurno.length}{" "}
       {sinNingunTurno.length === 1
         ? `${config.sujeto.singular} no tiene`
         : `${config.sujeto.plural} no tienen`}{" "}
       ningún turno en {mesSinAnio(mes)}
-    </AvisoEnLinea>
+    </Alert>
   );
 
   /** «Ayala Camila · del 3 al 7 (5 días)», o «3 personas · …» si abarca varias filas. */
@@ -1375,28 +1335,29 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   const tamanoSeleccion = rect ? (rect.f2 - rect.f1 + 1) * (rect.c2 - rect.c1 + 1) : 0;
   const barraSeleccion = !dc && tamanoSeleccion >= 2 && (
     <div
-      className="flex flex-wrap items-center gap-2 rounded-md bg-primary/10 p-2 text-xs"
+      className="flex flex-wrap items-center gap-2 rounded-card border border-info-borde bg-info-fondo px-3 py-2 text-xs text-info-texto"
       role="toolbar"
       aria-label="Acciones sobre la selección"
     >
-      <span className="font-semibold text-app-strong">{textoSeleccion}</span>
-      <span className="text-app-label">· Poner:</span>
+      <span className="font-semibold">{textoSeleccion}</span>
+      <span>· Poner:</span>
       {config.estados.map((estado) => (
-        <Boton
+        <Button
           key={estado.valor}
+          variante="outline"
           tamano="sm"
           onClick={() => fijarEn(posicionesSeleccion(), estado.valor)}
         >
           {estado.letra} · {estado.nombre}
-        </Boton>
+        </Button>
       ))}
-      <Boton tamano="sm" onClick={() => fijarEn(posicionesSeleccion(), null)}>
+      <Button variante="outline" tamano="sm" onClick={() => fijarEn(posicionesSeleccion(), null)}>
         Limpiar
-      </Boton>
-      <Boton variante="enlace" tamano="sm" onClick={() => setSeleccion(null)}>
+      </Button>
+      <Button variante="ghost" tamano="sm" onClick={() => setSeleccion(null)}>
         Cancelar
-      </Boton>
-      <span className="text-app-muted">
+      </Button>
+      <span>
         Teclas: {config.estados.map((estado) => estado.teclas[0]).join(", ")} · Supr limpia ·
         Ctrl+Z deshace
       </span>
@@ -1427,34 +1388,36 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
     { rotulo: "Sin turno", clave: "sinTurno", valor: (t) => t.sinTurno },
   ];
 
+  /*
+    LA GRILLA: el marco de tabla del DS para lo que no es una lista (`TableShell` con alto acotado:
+    cabecera, nombres y pie fijos). El contenedor con `role="grid"` recibe el foco y el teclado.
+  */
   const grilla = (
-    // La grilla: una sola caja de desplazamiento con cabecera, nombres y pie fijos.
     <div
       ref={grillaRef}
-      className="max-h-[70vh] overflow-auto rounded-md border border-base-300 focus:outline-none"
+      className="rounded-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       tabIndex={0}
       onKeyDown={alTeclear}
       role="grid"
       aria-label={`${config.nombreGrilla} de ${nombreMes(mes)}`}
       aria-multiselectable
     >
-      <table className="table table-xs">
+      <TableShell acotada matriz>
         <thead>
           <tr>
-            <th
-              scope="col"
-              className={`sticky left-0 top-0 z-30 bg-base-100 text-left text-app-label ${rotuloCabecera}`}
-            >
+            <th scope="col" className="sticky top-0 z-30 px-3 py-2 uppercase">
               {config.sujeto.columna}
             </th>
             {dias.map((fecha) => (
               <th
                 key={fecha}
                 scope="col"
-                className={`sticky top-0 z-10 text-center ${rotuloCabecera} ${
+                className={`sticky top-0 z-10 px-1 py-2 text-center tracking-normal ${
                   fecha === hoy
                     ? "bg-primary text-primary-content"
-                    : `${esFinDeSemana(fecha) ? "bg-base-200" : "bg-base-100"} text-app-label`
+                    : esFinDeSemana(fecha)
+                      ? "bg-base-200"
+                      : ""
                 } ${diaSemana(fecha) === 1 ? "border-l border-base-content/40" : ""}`}
                 title={`${nombreDiaSemana(fecha)} ${fecha.slice(8, 10)}${fecha === hoy ? " · hoy" : ""}`}
               >
@@ -1470,7 +1433,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             <tr>
               <th
                 scope="rowgroup"
-                className="sticky left-0 z-10 bg-base-100 pt-3 text-left text-xs font-semibold uppercase tracking-wider text-app-label"
+                className="bg-base-100 px-3 pb-1 pt-3 text-left text-xs font-semibold uppercase tracking-wider text-app-label"
               >
                 {grupo.zona}
               </th>
@@ -1496,29 +1459,26 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                 <tr key={persona.funcionarioId} data-resaltada={persona.funcionarioId === conductorEnfocado || undefined}>
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 text-left font-normal ${
+                    className={`px-3 py-1.5 text-left font-normal ${
                       persona.funcionarioId === conductorEnfocado
                         ? "border-l-4 border-l-primary bg-info-fondo"
                         : "bg-base-100"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex flex-col">
+                      <div className="flex min-w-0 flex-1 flex-col items-start">
                         {onVerAusencias ? (
-                          <Tooltip texto="Ver ausencias de esta persona">
-                            <Boton
-                              variante="enlace"
-                              tamano="sm"
-                              className="h-auto whitespace-nowrap px-0 py-0.5 font-semibold"
-                              onClick={() => onVerAusencias(persona.funcionarioId)}
-                            >
-                              {persona.nombre}
-                            </Boton>
-                          </Tooltip>
-                        ) : (
-                          <span className="whitespace-nowrap font-semibold text-app-strong">
+                          <Button
+                            variante="ghost"
+                            tamano="sm"
+                            tooltip="Ver ausencias de esta persona"
+                            className="h-auto whitespace-nowrap px-0 py-0.5 font-semibold"
+                            onClick={() => onVerAusencias(persona.funcionarioId)}
+                          >
                             {persona.nombre}
-                          </span>
+                          </Button>
+                        ) : (
+                          <span className="font-semibold text-app-strong">{persona.nombre}</span>
                         )}
                         {detalle && (
                           <span className="text-xs text-app-muted">{detalle}</span>
@@ -1529,30 +1489,31 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1">
                         {persona.avisos > 0 && (
-                          <span className="badge badge-warning badge-xs whitespace-nowrap">
+                          <Badge variante="warning" className="whitespace-nowrap">
                             {persona.avisos} {persona.avisos === 1 ? "aviso" : "avisos"}
-                          </span>
+                          </Badge>
                         )}
-                        <BotonIcono
+                        <BotonAccionFila
                           icono={dc ? "agregar" : "asignarTurnos"}
-                          rotulo={dc ? "Asignar turnos solo a" : "Asignar turnos a"}
-                          nombre={persona.nombre}
-                          tooltip={
+                          etiqueta={
                             dc
                               ? `Asignar turnos solo a ${persona.nombre}`
                               : `Asignar turnos a esta ${config.sujeto.singular}`
                           }
+                          nombreAccesible={
+                            dc
+                              ? `Asignar turnos solo a ${persona.nombre}`
+                              : `Asignar turnos a ${persona.nombre}`
+                          }
                           onClick={() => abrirAsignar([persona.funcionarioId], true)}
                         />
                         {config.conCambiarGrupo && (
-                          <BotonIcono
+                          <BotonAccionFila
                             icono="cambiarZona"
-                            rotulo="Cambiar zona de"
-                            nombre={persona.nombre}
-                            tooltip="Cambiar zona"
-                            alinear="fin"
+                            etiqueta="Cambiar zona"
+                            nombreAccesible={`Cambiar zona de ${persona.nombre}`}
                             onClick={() => setZonaDe(persona)}
                           />
                         )}
@@ -1586,14 +1547,13 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                         aria-readonly={celda.esAusencia}
                         title={esPasado(celda.fecha) ? `${estadoTexto} · día pasado: no se puede modificar` : ayuda}
                         data-pasado={esPasado(celda.fecha) || undefined}
-                        style={esPasado(celda.fecha) ? { opacity: 0.45 } : undefined}
                         className={claseCelda(celda.estado, celda.esAusencia, celda.fecha, f, c, enRacha(c))}
                         onMouseDown={(evento) => alPresionarCelda(evento, f, c)}
                         onMouseEnter={() => alArrastrarSobre(f, c)}
                         onClick={(evento) => alPulsarCelda(evento, f, c)}
                       >
                         <span
-                          className={`inline-flex h-6 w-full items-center justify-center gap-0.5 rounded-sm ${
+                          className={`inline-flex h-6 w-full items-center justify-center gap-0.5 rounded-field ${
                             vacia ? "border border-dashed border-base-300" : ""
                           }`}
                         >
@@ -1619,7 +1579,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             <tr key={clave}>
               <th
                 scope="row"
-                className={`sticky bottom-0 left-0 z-30 bg-base-200 text-left ${
+                className={`sticky bottom-0 left-0 z-30 bg-base-200 px-3 py-1 text-left text-xs ${
                   clave === "sinTurno" && !dc ? "text-warning" : ""
                 }`}
               >
@@ -1632,7 +1592,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                 return (
                   <td
                     key={dias[c]}
-                    className={`sticky bottom-0 z-10 bg-base-200 text-center text-xs ${
+                    className={`sticky bottom-0 z-10 bg-base-200 px-0.5 py-1 text-center text-xs ${
                       (clave === "sinTurno" && total.sinTurno > 0) || bajo
                         ? "text-warning font-semibold"
                         : valor(total) === 0
@@ -1653,7 +1613,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             <tr>
               <th
                 scope="row"
-                className="sticky bottom-0 left-0 z-30 bg-base-200 text-left"
+                className="sticky bottom-0 left-0 z-30 bg-base-200 px-3 py-1 text-left text-xs"
                 title="Conductores con turno / operativos que piden transporte ese día"
               >
                 Cobertura · con turno / requeridos
@@ -1669,7 +1629,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
                 return (
                   <td
                     key={fecha}
-                    className="sticky bottom-0 z-10 bg-base-200 text-center text-xs"
+                    className="sticky bottom-0 z-10 bg-base-200 px-0.5 py-1 text-center text-xs"
                     data-total={`cobertura-${fecha}`}
                     data-pasado={pasado || undefined}
                     title={
@@ -1699,7 +1659,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             </tr>
           )}
         </tfoot>
-      </table>
+      </TableShell>
     </div>
   );
 
@@ -1709,7 +1669,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       {config.estados.map((estado) => (
         <span key={estado.valor} className="flex items-center gap-1.5">
           <span
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${estado.clase}`}
+            className={`inline-flex h-5 w-5 items-center justify-center rounded-field text-xs font-semibold ${estado.clase}`}
             aria-hidden="true"
           >
             {estado.letra}
@@ -1719,7 +1679,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       ))}
       <span className="flex items-center gap-1.5">
         <span
-          className="inline-block h-5 w-5 rounded-sm border border-dashed border-base-300"
+          className="inline-block h-5 w-5 rounded-field border border-dashed border-base-300"
           aria-hidden="true"
         />
         {dc ? "Sin turno" : "Vacío: sin restricción"}
@@ -1751,27 +1711,26 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         </p>
       )}
       {barraSeleccion}
-      {errorEscritura && <AvisoEnLinea variante="error">{errorEscritura}</AvisoEnLinea>}
-      {errorCarga && <AvisoEnLinea variante="error">{errorCarga}</AvisoEnLinea>}
+      {errorEscritura && <Alert variante="error">{errorEscritura}</Alert>}
+      {errorCarga && <Alert variante="error">{errorCarga}</Alert>}
       {cargando ? (
-        <p className="py-6 text-center text-sm text-app-muted">{config.cargando}</p>
+        <Skeleton filas={6} columnas={4} etiqueta={config.cargando} />
       ) : !matriz || personas === 0 ? (
-        <p className="py-6 text-center text-sm text-app-muted">{config.vacio}</p>
+        <EmptyState icono="turnosConductores" titulo={config.vacio} />
       ) : (
         <>
           {grilla}
           {popoverTurno}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {leyenda}
-            <Boton
-              variante="enlace"
+            <Button
+              variante="ghost"
               tamano="sm"
-              className={dc ? "font-semibold text-primary no-underline hover:no-underline" : undefined}
               aria-expanded={verTodosTotales}
               onClick={() => setVerTodosTotales((ver) => !ver)}
             >
               {verTodosTotales ? "Ver solo los totales principales" : "Ver todos los totales"}
-            </Boton>
+            </Button>
           </div>
         </>
       )}
@@ -1837,7 +1796,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       )}
 
       {/* Con celdas vacías se pregunta; si la publicación falla, el error queda en este modal. */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoPublicar}
         variante="advertencia"
         titulo={`¿Publicar ${nombreMes(mes)} con celdas vacías?`}
@@ -1850,7 +1809,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       />
 
       {/* Conductores: con alguien sobre el máximo de días seguidos, se confirma (no bloquea). */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoRacha}
         variante="advertencia"
         titulo="¿Publicar con días seguidos sin libre?"
@@ -1863,7 +1822,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
       />
 
       {/* Vista previa de «Copiar mes anterior»: cuántas celdas, antes de escribir ninguna. */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={copia !== null}
         variante="info"
         titulo="¿Copiar el mes anterior?"
@@ -1898,36 +1857,44 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   );
 
   const enfocado = soloConductor !== null ? matriz?.personas.find((p) => p.funcionarioId === soloConductor) : undefined;
+  // El buscador va en la cabecera del panel; la barra, en una fila (plan de ajustes, 2026-11-27).
+  const buscador: BuscadorPanel = {
+    valor: busqueda,
+    onCambio: setBusqueda,
+    placeholder: config.sujeto.buscar,
+    etiqueta: config.sujeto.buscar,
+  };
+  const hayFiltros =
+    busqueda !== "" || zonaFiltro !== "" || denominacionFiltro !== "" || soloAvisos || soloConductor !== null;
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setZonaFiltro("");
+    setDenominacionFiltro("");
+    setSoloAvisos(false);
+    setSoloConductor(null);
+  };
   const filtros = (
     <>
+      <FilterBar onLimpiar={limpiarFiltros} hayFiltros={hayFiltros}>
       {enfocado && (
-        <span
-          className="inline-flex h-7 items-center gap-1.5 rounded-badge border border-info-borde bg-info-fondo px-2.5 text-12 font-semibold text-info-texto"
-          data-chip-conductor
-        >
-          Solo {enfocado.nombre}
-          <button
-            type="button"
-            className="cursor-pointer"
-            aria-label="Ver todos los conductores"
-            title="Ver todos los conductores"
-            onClick={() => setSoloConductor(null)}
-          >
-            ✕
-          </button>
+        <span data-chip-conductor>
+          <Badge variante="info">
+            Solo {enfocado.nombre}
+            <Tooltip texto="Ver todos los conductores">
+              <button
+                type="button"
+                className="ml-1 cursor-pointer"
+                aria-label="Ver todos los conductores"
+                onClick={() => setSoloConductor(null)}
+              >
+                ✕
+              </button>
+            </Tooltip>
+          </Badge>
         </span>
       )}
-      <input
-        type="search"
-        className="input input-bordered input-sm min-w-[320px]"
-        aria-label={config.sujeto.buscar}
-        placeholder={config.sujeto.buscar}
-        value={busqueda}
-        onChange={(evento) => setBusqueda(evento.target.value)}
-      />
-      <select
-        className="select select-bordered select-sm"
-        aria-label={config.grupo.filtro}
+      <FiltroSelect
+        etiqueta={config.grupo.filtro}
         value={zonaFiltro}
         onChange={(evento) => setZonaFiltro(evento.target.value)}
       >
@@ -1939,11 +1906,10 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
             {zona}
           </option>
         ))}
-      </select>
+      </FiltroSelect>
       {config.conDenominacion && (
-        <select
-          className="select select-bordered select-sm"
-          aria-label="Denominación"
+        <FiltroSelect
+          etiqueta="Denominación"
           value={denominacionFiltro}
           onChange={(evento) => setDenominacionFiltro(evento.target.value)}
         >
@@ -1953,23 +1919,19 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
               {d.nombre}
             </option>
           ))}
-        </select>
+        </FiltroSelect>
       )}
       {/* Sin reglas de aviso configuradas no hay avisos que filtrar ni contar. */}
       {matriz?.avisosConfigurados && (
         <>
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={soloAvisos}
-              onChange={(evento) => setSoloAvisos(evento.target.checked)}
-            />
-            Solo con avisos
-          </label>
-          <span className="badge badge-warning badge-sm whitespace-nowrap">
+          <Checkbox
+            etiqueta="Solo con avisos"
+            checked={soloAvisos}
+            onChange={(evento) => setSoloAvisos(evento.target.checked)}
+          />
+          <Badge variante="warning" className="whitespace-nowrap">
             Avisos de descanso: {totalAvisos}
-          </span>
+          </Badge>
         </>
       )}
       {exportarBloqueado && (
@@ -1977,25 +1939,26 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
           Publique el mes para exportar el reporte
         </span>
       )}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Boton
-          tamano="md"
-          title={deshacer.length > 0 ? `${deshacer.length} cambios para deshacer` : undefined}
+      </FilterBar>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variante="outline"
+          tooltip={deshacer.length > 0 ? `${deshacer.length} cambios para deshacer` : null}
           onClick={deshacerUltimo}
           motivoDeshabilitado={deshacer.length === 0 ? "No hay cambios que deshacer." : null}
         >
           ↶ Deshacer
-        </Boton>
-        <Boton
-          variante="primario"
-          tamano="md"
+        </Button>
+        <Button
+          variante="soft"
+          icono="asignarTurnos"
           motivoDeshabilitado={
             !matriz || personas === 0 ? `No hay ${config.sujeto.plural} a quienes asignar.` : null
           }
           onClick={() => abrirAsignar(personasFiltradas.map((p) => p.funcionarioId))}
         >
           Asignar turnos
-        </Boton>
+        </Button>
       </div>
     </>
   );
@@ -2008,9 +1971,9 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
   );
 
   const panel = (
-    <PanelTabla titulo={titulo} acciones={acciones} filtros={filtros} nota={notaPie || undefined}>
+    <DataPanel titulo={titulo} acciones={acciones} buscador={buscador} filtros={filtros} nota={notaPie || undefined}>
       {contenido}
-    </PanelTabla>
+    </DataPanel>
   );
 
   return marco
@@ -2020,6 +1983,7 @@ const MatrizCobertura: FC<MatrizCoberturaProps> = ({
         selectorMes,
         titulo,
         acciones,
+        buscador,
         filtros,
         contenido,
         nota: notaPie || undefined,

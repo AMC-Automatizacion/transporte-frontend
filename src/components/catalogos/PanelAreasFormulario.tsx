@@ -29,12 +29,20 @@
  * título de la página, a la derecha del selector, va el rótulo «ÁREAS DE PERSONAL ADMITIDAS», las
  * áreas y el enlace «Cambiar», que despliega el MISMO cuerpo de siempre (chips y «Guardar áreas»)
  * bajo la fila. La lógica no cambia: mismo guardado del conjunto y mismo aviso de cambios pendientes.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): el cuerpo desplegado ya no es un panel absoluto hecho a
+ * mano: es un `ui/Popover` anclado a «Cambiar» (portal fijo; Escape y el clic afuera lo cierran),
+ * con los chips como `ui/Button` con `aria-pressed` y «Guardar áreas» como botón de capa en su pie.
+ * El rótulo es la etiqueta de campo del DS y los distintivos son `ui/Badge`.
  */
 
-import { useEffect, useId, useMemo, useState, type FC } from "react";
+import { useEffect, useMemo, useRef, useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
 import Iconos from "../common/Iconos.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import { BotonCapa } from "../ui/Modal.tsx";
+import Popover from "../ui/Popover.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 
@@ -66,7 +74,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   onCambiosPendientes,
   desplegadoInicial = false,
 }) => {
-  const idCuerpo = useId();
+  const disparador = useRef<HTMLButtonElement>(null);
   const [desplegado, setDesplegado] = useState(desplegadoInicial);
 
   /*
@@ -109,30 +117,26 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
     <div
       role="group"
       aria-label="Áreas de personal admitidas"
-      className="relative flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-1.5"
     >
-      <span className="text-11 font-semibold uppercase tracking-wide text-app-muted">
-        Áreas de personal admitidas
-      </span>
-      <div className="flex min-h-11 flex-wrap items-center gap-2">
+      <span className="ds-field-label">Áreas de personal admitidas</span>
+      <div className="flex min-h-ctl-md flex-wrap items-center gap-2">
         <span className="text-13 text-app-strong">
           {marcadas.length === 0
             ? "Ninguna área: el formulario no ofrecerá personal"
             : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
         </span>
         {hayCambios && (
-          <span
-            className="badge badge-warning badge-sm"
-            role="status"
-          >
-            Cambios sin guardar
+          <span role="status">
+            <Badge variante="warning">Cambios sin guardar</Badge>
           </span>
         )}
-        <Boton
-          variante="enlace"
+        <Button
+          ref={disparador}
+          variante="ghost"
           tamano="sm"
-          expandido={desplegado}
-          aria-controls={idCuerpo}
+          aria-haspopup="dialog"
+          aria-expanded={desplegado}
           onClick={() => setDesplegado((antes) => !antes)}
         >
           {desplegado ? "Ocultar" : "Cambiar"}
@@ -141,15 +145,35 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
           >
             <Iconos nombre="desplegar" />
           </span>
-        </Boton>
+        </Button>
       </div>
 
-      {desplegado && (
-        <div
-          id={idCuerpo}
-          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-lg"
-        >
-          <p className="text-app-muted text-sm">
+      <Popover
+        ancla={disparador}
+        abierto={desplegado}
+        onCerrar={() => setDesplegado(false)}
+        titulo="Áreas de personal admitidas"
+        seguir
+        pie={
+          <BotonCapa
+            accion="guardar"
+            cargando={procesando}
+            deshabilitado={ocupado}
+            motivoDeshabilitado={
+              elegidas.length === 0
+                ? "Elija al menos un área."
+                : !hayCambios
+                  ? "Sin cambios."
+                  : null
+            }
+            onClick={() => onGuardar(elegidas)}
+          >
+            {procesando ? "Guardando…" : "Guardar áreas"}
+          </BotonCapa>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-ayuda text-sm">
             Al registrar un operativo de este formulario solo se ofrece personal de
             las áreas marcadas.
           </p>
@@ -158,59 +182,33 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
             {TODAS.map((area) => {
               const marcada = elegidas.includes(area);
               return (
-                <button
+                <Button
                   key={area}
-                  type="button"
+                  variante={marcada ? "soft" : "outline"}
+                  tamano="sm"
                   aria-pressed={marcada}
-                  disabled={ocupado}
+                  deshabilitado={ocupado}
                   onClick={() => alternar(area)}
-                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                  className={`btn btn-sm rounded-full ${
-                    marcada ? "btn-outline btn-primary" : "btn-ghost border-dashed border-base-300"
-                  }`}
                 >
                   <span aria-hidden="true">{marcada ? "✓" : "+"}</span>
                   {NOMBRE_AREA[area]}
                   {compartidas.includes(area) && (
-                    <span className="badge badge-ghost badge-xs">
-                      Aporta el departamento invitado
-                    </span>
+                    <Badge variante="ghost">Aporta el departamento invitado</Badge>
                   )}
-                </button>
+                </Button>
               );
             })}
-
-            <Boton
-              variante="primario"
-              tamano="sm"
-              className="ml-auto"
-              cargando={procesando}
-              deshabilitado={ocupado}
-              motivoDeshabilitado={
-                elegidas.length === 0
-                  ? "Elija al menos un área."
-                  : !hayCambios
-                    ? "Sin cambios."
-                    : null
-              }
-              onClick={() => onGuardar(elegidas)}
-            >
-              {procesando ? "Guardando…" : "Guardar áreas"}
-            </Boton>
           </div>
 
           {/* El estado se lee sin color: un botón apagado sin explicación es lo que se evita. */}
           {elegidas.length === 0 && (
-            <p
-              className="text-sm text-error"
-              role="status"
-            >
+            <p className="ds-field-error" role="status">
               Marque al menos un área: sin ninguna, el selector de personal de este
               formulario queda vacío y no lo explica.
             </p>
           )}
         </div>
-      )}
+      </Popover>
     </div>
   );
 };

@@ -33,7 +33,10 @@
 import { useEffect, useMemo, useState, type FC } from "react";
 import { useFormikContext } from "formik";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Field from "../ui/Field.tsx";
+import Select from "../ui/Select.tsx";
 import { useCoincidenciasTransporte } from "../../hooks/useCoincidenciasTransporte.ts";
 import type { FiltroCoincidencias } from "../../interfaces/Operativo.ts";
 import {
@@ -42,7 +45,7 @@ import {
   rotuloCompartir,
   textoNoCompartible,
 } from "../../utils/compartirUnidad.util.ts";
-import { envolventeDeHorarios } from "../../utils/horario.util.ts";
+import { envolventeDeHorarios, rangoHora12 } from "../../utils/horario.util.ts";
 import { esExclusivoPorTipo, pideVehiculo } from "../../utils/tipoTransporte.util.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
 
@@ -143,9 +146,9 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
 
   if (coincidencias.length === 0 || !elegida) {
     return avisoRetirada ? (
-      <AvisoEnLinea variante="advertencia" className="mt-2">
+      <Alert variante="warning" className="mt-2">
         {avisoRetirada}
-      </AvisoEnLinea>
+      </Alert>
     ) : null;
   }
 
@@ -166,17 +169,16 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
 
   return (
     <div className="mt-2 flex flex-col gap-2" data-celda="compartir-unidad">
-      <AvisoEnLinea variante="info" titulo="Misma movilización">
+      <Alert variante="info" titulo="Misma movilización">
         Se detectó la solicitud <strong>{elegida.identificador}</strong>
         {personas ? ` (${personas})` : ""} registrada para el mismo punto y horario. ¿Desea
         solicitar esta movilización en la misma unidad?
-      </AvisoEnLinea>
+      </Alert>
 
       {coincidencias.length > 1 && (
-        <label className="flex flex-col gap-1">
-          <span className="label-text">Coincidencias en el mismo punto y horario</span>
-          <select
-            className="select select-bordered select-sm w-full"
+        <Field etiqueta="Coincidencias en el mismo punto y horario">
+          <Select
+            compacto
             value={elegida.operativoId}
             disabled={deshabilitado}
             onChange={(evento) => {
@@ -197,30 +199,26 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
           >
             {coincidencias.map((c) => (
               <option key={c.operativoId} value={c.operativoId}>
-                {c.identificador} · {c.horaInicio}–{c.horaFin}
+                {c.identificador} · {rangoHora12(c.horaInicio, c.horaFin)}
                 {c.compatible ? "" : " · no puede compartir"}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
 
       <div className="flex flex-col gap-1">
-        <label
-          className={`label justify-start gap-2 whitespace-normal ${apagado ? "cursor-not-allowed" : "cursor-pointer"}`}
-          title={motivo ?? undefined}
-        >
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm"
+        {/* El motivo también va escrito debajo; aquí, en el `title` del check apagado. */}
+        <span title={motivo ?? undefined}>
+          <Checkbox
+            etiqueta={rotulo}
             name="solicitarMismaUnidad"
             checked={solicitada && !apagado}
-            disabled={apagado}
+            deshabilitado={apagado}
             aria-describedby="solicitarMismaUnidad-nota"
             onChange={(evento) => solicitar(evento.target.checked)}
           />
-          <span className="label-text min-w-0">{rotulo}</span>
-        </label>
+        </span>
         {motivo === null && (
           <span id="solicitarMismaUnidad-nota" className="text-xs text-app-muted">
             {notaMismaUnidad(elegida.comparte, elegida.propios, {
@@ -236,14 +234,14 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
 
       {/* El motivo ESCRITO, no solo en el title del check apagado (2026-10-19). */}
       {motivo !== null && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           <span id="solicitarMismaUnidad-nota">
             {textoNoCompartible(elegida.identificador, motivo)}
           </span>
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      {avisoRetirada && <AvisoEnLinea variante="advertencia">{avisoRetirada}</AvisoEnLinea>}
+      {avisoRetirada && <Alert variante="warning">{avisoRetirada}</Alert>}
     </div>
   );
 };

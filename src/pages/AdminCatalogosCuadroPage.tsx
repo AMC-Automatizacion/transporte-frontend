@@ -55,6 +55,13 @@
  * cabecera azul (`Pestanas sobreBarra`, sin el número de activos), las altas de la pestaña a su
  * derecha («+ Nuevo punto de encuentro» pasa de `acento` a `secundario`), la barra blanca de
  * filtros (`BarraCatalogo`) y la nota de eliminar al pie. Se retiraron los contadores («N zonales con puntos · X de Y puntos activos», «X de Y»).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/HeaderPage` (el selector y las áreas en `debajo`),
+ * `ui/DataPanel` con las pestañas (`ui/Tabs`) en la cabecera, el buscador de la pestaña en su
+ * `buscador` y las altas en sus `acciones` (una sola primaria; el resto en contorno). La barra
+ * blanca de filtros lleva el estado (`ui/SegmentedControl`), el interruptor de zonales (`ui/Toggle`)
+ * y «Expandir / Contraer todo». Los avisos son `ui/Alert` con su acción, la carga `ui/Skeleton` y
+ * las confirmaciones `ui/ConfirmDialog`. `BarraCatalogo` se retiró (era esa barra).
  */
 
 import {
@@ -70,7 +77,6 @@ import PanelZonasCiudad from "../components/administracion/PanelZonasCiudad.tsx"
 import AcordeonZonales, {
   type Resaltado,
 } from "../components/catalogos/AcordeonZonales.tsx";
-import BarraCatalogo from "../components/catalogos/BarraCatalogo.tsx";
 import DrawerAgregarZonales from "../components/catalogos/DrawerAgregarZonales.tsx";
 import DrawerValorCatalogo, {
   type EdicionCatalogo,
@@ -80,12 +86,16 @@ import DrawerValorCatalogo, {
 import PanelAreasFormulario from "../components/catalogos/PanelAreasFormulario.tsx";
 import SelectorFormularioCabecera from "../components/catalogos/SelectorFormularioCabecera.tsx";
 import TablaValoresCatalogo from "../components/catalogos/TablaValoresCatalogo.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import MensajeModal from "../components/common/MensajeModal.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
-import Pestanas from "../components/common/Pestanas.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import FilterBar from "../components/ui/FilterBar.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import SegmentedControl from "../components/ui/SegmentedControl.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
+import Tabs from "../components/ui/Tabs.tsx";
+import Toggle from "../components/ui/Toggle.tsx";
 import { useCatalogosFormulario } from "../hooks/useCatalogosFormulario.ts";
 import { useFormulariosPermitidos } from "../hooks/useFormulariosPermitidos.ts";
 import { useZonasCiudad } from "../hooks/useZonasCiudad.ts";
@@ -107,6 +117,7 @@ import {
   leerPedidoCatalogos,
   pestanaInicial,
   pasaEstado,
+  OPCIONES_ESTADO,
   textoSinPuntos,
   tienePuntos,
   zonalesQueCoinciden,
@@ -607,8 +618,8 @@ const AdminCatalogosCuadroPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Administración"
+      <HeaderPage
+        kicker="Administración"
         titulo="Catálogos del cuadro"
         subtitulo={
           esZonas
@@ -641,51 +652,39 @@ const AdminCatalogosCuadroPage = () => {
       />
 
       {catalogos.error && (
-        <AvisoEnLinea
+        <Alert
           variante={varianteDeAviso(catalogos.error.trato)}
           titulo="No se pudieron cargar los catálogos"
-          accion={
-            <Boton tamano="sm" onClick={recargar}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: recargar }}
         >
           {catalogos.error.mensaje}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {esZonas && zonasCiudad.aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={zonasCiudad.aviso.variante}
           titulo="No se pudieron cargar las zonas"
-          accion={
-            <Boton tamano="sm" onClick={() => void zonasCiudad.cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void zonasCiudad.cargar() }}
         >
           {zonasCiudad.aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudieron cargar las zonales"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargarZonales()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargarZonales() }}
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelTabla
+      <DataPanel
         etiqueta="Catálogos del formulario"
         cabecera={
-          <Pestanas
+          <Tabs
             etiqueta="Catálogo"
             sobreBarra
             pestanas={PESTANAS.map((p) => ({ id: p.id, titulo: p.titulo }))}
@@ -693,92 +692,109 @@ const AdminCatalogosCuadroPage = () => {
             onElegir={(nueva) => elegirPestana(nueva)}
           />
         }
+        buscador={
+          esZonas
+            ? undefined
+            : {
+                valor: busqueda,
+                onCambio: (texto) => setBusquedas((antes) => ({ ...antes, [pestana]: texto })),
+                placeholder: MARCADORES[pestana],
+                etiqueta: MARCADORES[pestana].replace(/…$/, ""),
+              }
+        }
         acciones={
           <>
             {esZonas && (
-              <Boton
-                variante="primario"
+              <Button
+                variante="primary"
                 deshabilitado={zonasCiudad.cargando || zonasCiudad.guardando}
                 onClick={() => zonasCiudad.abrir(null)}
               >
                 + Nueva zona
-              </Boton>
+              </Button>
             )}
             {pestana === "puntos" && (
               <>
-                <Boton
-                  variante="secundario"
+                <Button
+                  variante="outline"
                   deshabilitado={procesando || !formulario}
                   onClick={() => abrir({ tipo: "punto", fila: null })}
                 >
                   + Nuevo punto de encuentro
-                </Boton>
-                <Boton
-                  variante="primario"
+                </Button>
+                <Button
+                  variante="primary"
                   deshabilitado={procesando || !formulario}
                   onClick={abrirAgregarZonales}
                 >
                   + Agregar zonales
-                </Boton>
+                </Button>
               </>
             )}
             {pestana === "tipos" && (
-              <Boton
-                variante="primario"
+              <Button
+                variante="primary"
                 deshabilitado={procesando || !formulario}
                 onClick={() => abrir({ tipo: "tipoControl", fila: null })}
               >
                 + Nuevo tipo de control
-              </Boton>
+              </Button>
             )}
             {pestana === "instituciones" && (
-              <Boton
-                variante="primario"
+              <Button
+                variante="primary"
                 deshabilitado={procesando || !formulario}
                 onClick={() => abrir({ tipo: "institucion", fila: null })}
               >
                 + Nueva institución
-              </Boton>
+              </Button>
             )}
           </>
         }
         filtros={
-          pestana === "zonas" ? undefined : (
-          <BarraCatalogo
-            id={pestana}
-            marcador={MARCADORES[pestana]}
-            busqueda={busqueda}
-            onBuscar={(texto) => setBusquedas((antes) => ({ ...antes, [pestana]: texto }))}
-            filtro={filtro}
-            onFiltro={(valor) => setFiltros((antes) => ({ ...antes, [pestana]: valor }))}
-          >
-            {pestana === "puntos" && (
-              <>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="toggle toggle-sm"
+          esZonas ? undefined : (
+            <>
+              <FilterBar
+                hayFiltros={filtro !== "activos" || busquedas[pestana] !== "" || (pestana === "puntos" && !soloConPuntos)}
+                onLimpiar={() => {
+                  setFiltros((antes) => ({ ...antes, [pestana]: "activos" }));
+                  setBusquedas((antes) => ({ ...antes, [pestana]: "" }));
+                  if (pestana === "puntos") setSoloConPuntos(true);
+                }}
+              >
+                <SegmentedControl
+                  id={`${pestana}-estado`}
+                  etiqueta="Estado"
+                  etiquetaOculta
+                  opciones={OPCIONES_ESTADO}
+                  valor={filtro}
+                  onCambiar={(valor) =>
+                    setFiltros((antes) => ({ ...antes, [pestana]: valor as FiltroEstado }))
+                  }
+                />
+              </FilterBar>
+              {pestana === "puntos" && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Toggle
+                    etiqueta="Solo zonales con puntos en este formulario"
                     checked={soloConPuntos}
                     onChange={(evento) => setSoloConPuntos(evento.target.checked)}
                   />
-                  <span className="text-app-label max-w-56 text-sm leading-tight">
-                    Solo zonales con puntos en este formulario
-                  </span>
-                </label>
-                <Boton
-                  onClick={() =>
-                    setAbiertas(
-                      todasAbiertas
-                        ? new Set()
-                        : new Set(zonalesListadas.map((zonal) => zonal.id)),
-                    )
-                  }
-                >
-                  {todasAbiertas ? "Contraer todo" : "Expandir todo"}
-                </Boton>
-              </>
-            )}
-          </BarraCatalogo>
+                  <Button
+                    variante="outline"
+                    onClick={() =>
+                      setAbiertas(
+                        todasAbiertas
+                          ? new Set()
+                          : new Set(zonalesListadas.map((zonal) => zonal.id)),
+                      )
+                    }
+                  >
+                    {todasAbiertas ? "Contraer todo" : "Expandir todo"}
+                  </Button>
+                </div>
+              )}
+            </>
           )
         }
         nota={esZonas ? NOTA_ZONAS : NOTA_ELIMINAR}
@@ -800,32 +816,19 @@ const AdminCatalogosCuadroPage = () => {
             onEliminar={(zona) => void zonasCiudad.eliminar(zona)}
           />
         ) : cargando && !catalogos.catalogos ? (
-          <div
-            className="flex justify-center py-8"
-            role="status"
-          >
-            <span
-              className="loading loading-spinner loading-md"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Cargando catálogos…</span>
-          </div>
+          <Skeleton filas={5} etiqueta="Cargando catálogos…" />
         ) : pestana === "puntos" ? (
           <div className="flex flex-col gap-2">
             {cuantasSinPuntos > 0 && (
-              <AvisoEnLinea variante="info">
-                <span>
-                  {textoSinPuntos(cuantasSinPuntos, soloConPuntos)}
-                  {" · "}
-                  <Boton
-                    variante="enlace"
-                    tamano="sm"
-                    onClick={() => setSoloConPuntos(!soloConPuntos)}
-                  >
-                    {soloConPuntos ? "Ver todas" : "Ocultarlas"}
-                  </Boton>
-                </span>
-              </AvisoEnLinea>
+              <Alert
+                variante="info"
+                accion={{
+                  texto: soloConPuntos ? "Ver todas" : "Ocultarlas",
+                  onClick: () => setSoloConPuntos(!soloConPuntos),
+                }}
+              >
+                {textoSinPuntos(cuantasSinPuntos, soloConPuntos)}
+              </Alert>
             )}
             <AcordeonZonales
               zonales={zonalesListadas}
@@ -913,7 +916,7 @@ const AdminCatalogosCuadroPage = () => {
             }
           />
         )}
-      </PanelTabla>
+      </DataPanel>
 
       <DrawerValorCatalogo
         edicion={edicion}
@@ -953,7 +956,7 @@ const AdminCatalogosCuadroPage = () => {
         />
       )}
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={codigoPendiente !== null}
         variante="peligro"
         titulo="¿Cambiar de formulario?"
@@ -969,7 +972,7 @@ const AdminCatalogosCuadroPage = () => {
       />
 
       {/* La confirmación dice qué pasa de verdad, no «¿está seguro?». */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={baja !== null}
         variante="peligro"
         titulo={baja?.tipo === "zonal" ? `¿Desactivar ${baja.nombre}?` : "¿Desactivar este valor?"}
@@ -986,7 +989,7 @@ const AdminCatalogosCuadroPage = () => {
         onSecundario={() => setBaja(null)}
       />
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={eliminacion !== null}
         variante="peligro"
         titulo={eliminacion ? `¿Eliminar «${eliminacion.nombre}»?` : "¿Eliminar?"}

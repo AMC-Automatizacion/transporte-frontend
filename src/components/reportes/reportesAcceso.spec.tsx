@@ -35,7 +35,6 @@ import { CENTRO_VACIO, CentroDescargasContext } from "../../context/CentroDescar
 import { UserContext } from "../../context/UserContext.tsx";
 import type { User } from "../../interfaces/User.ts";
 import { permisosDeRoles } from "../../pruebas/permisos.ts";
-import { ThemeProvider } from "../../providers/ThemeProvider.tsx";
 import { CampanaService } from "../../services/campana.service.ts";
 
 vi.mock("../../services/campana.service.ts", () => ({
@@ -196,7 +195,6 @@ describe("la campana del centro de descargas", () => {
     render(
       conSesion(
         usuario(["DIRECTOR"]),
-        <ThemeProvider>
           <CentroDescargasContext.Provider
             value={{
               habilitado,
@@ -219,8 +217,7 @@ describe("la campana del centro de descargas", () => {
                 />
               </Routes>
             </MemoryRouter>
-          </CentroDescargasContext.Provider>
-        </ThemeProvider>,
+          </CentroDescargasContext.Provider>,
       ),
     );
 

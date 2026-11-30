@@ -12,9 +12,10 @@
  * deshacer, publicar y exportar se comportan igual que en Instrucción. Permiso
  * `flota:administrar`, el mismo en la ruta y en el menú (regla 4).
  *
- * PLANTILLA VISUAL (2026-10-24): el encabezado es `EncabezadoPagina`. El estado del mes y el
- * selector ‹ mes › los tiene la matriz, así que ella entrega sus piezas (`marco`) y la página las
- * coloca: chips y contexto a la derecha, y debajo el panel de siempre.
+ * PLANTILLA VISUAL (2026-10-24; DS de Ejecución desde el 2026-11-26): el encabezado es
+ * `HeaderPage`. El estado del mes y el selector ‹ mes › los tiene la matriz, así que ella entrega
+ * sus piezas (`marco`) y la página las coloca: el estado en los chips, ‹ mes › en las acciones y,
+ * debajo, el panel de datos.
  *
  * 2026-11-26 (plan `PLAN-planificar-paso1-modal-y-turnos-descansos.md`):
  *   · `?corregir=descansos` (desde «Corregir descansos» de Planificar el día) abre «Asignar turnos»
@@ -26,9 +27,9 @@
 import { useState, type FC } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import PanelAusenciasConductor from "../components/flota/AusenciasConductor.tsx";
 import MatrizCobertura from "../components/personal/MatrizCobertura.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
 import { CONFIG_CONDUCTORES } from "../components/flota/configTurnosConductores.ts";
 import { useFechaDaf } from "../context/FechaDafContext.tsx";
 import { usePermiso } from "../hooks/usePermiso.ts";
@@ -69,12 +70,12 @@ const TurnosConductoresPage: FC = () => {
         recarga={recarga}
         marco={({ estadoMes, selectorMes, panel }) => (
           <>
-            <EncabezadoPagina
-              modulo="Transporte · DAF"
+            <HeaderPage
+              kicker="Transporte · DAF"
               titulo="Turnos de conductores"
               subtitulo="Turno de cada conductor, día por día. La asignación de transporte lo lee."
               chips={estadoMes}
-              contexto={selectorMes}
+              acciones={selectorMes}
             />
             {panel}
           </>

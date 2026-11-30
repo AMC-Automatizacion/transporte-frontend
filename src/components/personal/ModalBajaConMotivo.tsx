@@ -14,9 +14,9 @@
  *
  * El texto recuerda que la baja es LÓGICA —la ficha no se borra, su histórico sobrevive—. Los
  * errores van por campo y en palabras (regla 6), y solo tras el primer intento; nada depende solo
- * del color.
+ * del color. Los campos son `ui/Field` con `Select` y `Textarea` (Design System, 2026-11-26).
  *
- * MENSAJES ESTÁNDAR (2026-10-16). Es un `MensajeModal` de PELIGRO con el motivo en su espacio
+ * MENSAJES ESTÁNDAR (2026-10-16). Es un `ConfirmDialog` de PELIGRO con el motivo en su espacio
  * corto (`children`): es el único mensaje con campos, porque el motivo es parte de la decisión.
  * `validar` detiene el envío sin cerrar mientras falte el motivo; si el servidor rechaza la baja,
  * el MISMO modal pasa a error con su mensaje.
@@ -25,7 +25,10 @@
 
 import { useState, type FC } from "react";
 
-import MensajeModal from "../common/MensajeModal.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Field from "../ui/Field.tsx";
+import Select from "../ui/Select.tsx";
+import Textarea from "../ui/Textarea.tsx";
 import type {
   BajaFuncionario,
   Funcionario,
@@ -69,7 +72,7 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
   };
 
   return (
-    <MensajeModal
+    <ConfirmDialog
       variante="peligro"
       titulo={`¿Desactivar a ${nombreCompleto(funcionario)}?`}
       mensaje="Dejará de aparecer para asignar a operativos. Su historial se conserva y puede activarse después."
@@ -85,14 +88,9 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
       onSecundario={onCancelar}
     >
       <div className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          <span className="label-text">
-            Motivo de la baja<span className="text-error ml-1">*</span>
-          </span>
-          <select
-            className="select select-bordered select-sm w-full"
+        <Field etiqueta="Motivo de la baja" obligatorio error={errorMotivo || null} anunciarError>
+          <Select
             aria-label="Motivo de la baja"
-            aria-invalid={Boolean(errorMotivo) || undefined}
             value={motivo}
             onChange={(evento) => setMotivo(evento.target.value as MotivoBaja | "")}
           >
@@ -102,37 +100,22 @@ const ModalBajaConMotivo: FC<ModalBajaConMotivoProps> = ({
                 {NOMBRE_MOTIVO_BAJA[codigo]}
               </option>
             ))}
-          </select>
-          {errorMotivo && (
-            <span className="text-xs text-error" role="alert">
-              {errorMotivo}
-            </span>
-          )}
-        </label>
+          </Select>
+        </Field>
 
         {/* El detalle solo aparece —y solo es obligatorio— con «Otro». */}
         {motivo === "OTRO" && (
-          <label className="flex flex-col gap-1">
-            <span className="label-text">
-              Detalle<span className="text-error ml-1">*</span>
-            </span>
-            <textarea
-              className="textarea textarea-bordered w-full"
+          <Field etiqueta="Detalle" obligatorio error={errorDetalle || null} anunciarError>
+            <Textarea
               aria-label="Detalle del motivo de la baja"
-              aria-invalid={Boolean(errorDetalle) || undefined}
               rows={2}
               value={detalle}
               onChange={(evento) => setDetalle(evento.target.value)}
             />
-            {errorDetalle && (
-              <span className="text-xs text-error" role="alert">
-                {errorDetalle}
-              </span>
-            )}
-          </label>
+          </Field>
         )}
       </div>
-    </MensajeModal>
+    </ConfirmDialog>
   );
 };
 

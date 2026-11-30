@@ -167,11 +167,10 @@ describe("columna «Tipo de control»", () => {
     expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument();
   });
 
-  it("con más de dos, agrega «+N» y el tooltip los lista todos", () => {
+  it("con más de dos, los muestra todos, sin «+N» (tablas completas, 2026-11-27)", () => {
     pintar(operativo({ tiposControl: tipos("A1", "B2", "C3", "D4") }));
-    const mas = screen.getByText("+2");
-    expect(mas).toHaveAttribute("title", "A1, B2, C3, D4");
-    expect(screen.getByText(/A1, B2/)).toBeInTheDocument();
+    expect(screen.getByText("A1, B2, C3, D4")).toBeInTheDocument();
+    expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument();
   });
 
   it("el texto libre va en una segunda línea marcada «(libre)»", () => {
@@ -243,7 +242,7 @@ describe("P-02 · filtro Desde–Hasta", () => {
     render(<MisOperativosPage />);
 
     const atajos = await screen.findByRole("group", { name: "Atajos de fechas" });
-    expect(atajos).toHaveClass("join");
+    expect(atajos).toHaveClass("ds-seg");
     expect(within(atajos).getByRole("button", { name: "Hoy" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -293,9 +292,12 @@ describe("P-02 · filtro Desde–Hasta", () => {
     );
     // Sin columna «Fecha» (2026-10-13): una fila de cabecera por día, en el orden del servidor.
     const encabezados = await screen.findAllByRole("columnheader");
-    expect(encabezados[0]).toHaveTextContent("Identificador");
+    // «Operativo»: el identificador con el formulario debajo (2026-11-27).
+    expect(encabezados[0]).toHaveTextContent("Operativo");
     expect(encabezados.map((th) => th.textContent)).not.toContain("Fecha");
-    const cabecerasDeDia = await screen.findAllByRole("columnheader", { name: /operativo$/ });
+    const cabecerasDeDia = (await screen.findAllByRole("columnheader", { name: /operativo$/ })).filter(
+      (th) => th.closest("tr")?.hasAttribute("data-cabecera-fecha"),
+    );
     expect(cabecerasDeDia.map((th) => th.closest("tr")?.getAttribute("data-cabecera-fecha"))).toEqual([
       VIGENTE,
       ayer,

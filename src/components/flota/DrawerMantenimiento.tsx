@@ -27,6 +27,10 @@
  *     `MensajeModal` de advertencia los nombra: la parada NO los retira y se reasignan en «Planificar
  *     el día» (el mismo criterio que la ausencia de un conductor). «Programar igual» la guarda.
  *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con una `Card` por sección, el motivo y la zonal
+ * en `Select` del DS dentro de `Field`, botones `ui/Button` y las dos confirmaciones (traslados
+ * asignados y eliminar la parada) con `mensaje.confirmar`. La hora del traslado se lee «8:00 AM».
+ *
  * LAS FECHAS SON `DateTextInput` (cadena AAAA-MM-DD), NO `DateInput`: aquél convierte a `Date` y en
  * Quito —UTC−5— eso desplaza la fecha un día. Regla 12 de CLAUDE.md.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -35,14 +39,16 @@
 import { Field, Formik } from "formik";
 import { useCallback, useEffect, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
-import Insignia from "../common/Insignia.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
-import { DateTextInput, TextInput } from "../forms/FormikField.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
+import CampoDs from "../ui/Field.tsx";
+import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import TimeField from "../ui/TimeField.tsx";
+import Card from "../ui/Card.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaMantenimiento } from "../../config/validationSchemas.ts";
 import type { TramoAfectadoPorParada } from "../../interfaces/Flota.ts";
@@ -54,6 +60,7 @@ import type {
 import { PlanificacionService } from "../../services/planificacion.service.ts";
 import { TransporteService } from "../../services/transporte.service.ts";
 import { fechaLarga } from "../../utils/ausencias.util.ts";
+import { formatHora12 } from "../../utils/horario.util.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { textoPorCompletar } from "../../utils/estadoPieDrawer.util.ts";
 import {
@@ -100,9 +107,9 @@ const TRANSICIONES: Record<EstadoMantenimiento, { a: EstadoMantenimiento; texto:
   LISTO: [],
 };
 
-/** «OCPMO-001-21-OCT-2026 · 21/10/2026 de 08H00 a 16H30». */
+/** «OCPMO-001-21-OCT-2026 · 21/10/2026 de 8:00 AM a 4:30 PM». */
 const textoTramo = (tramo: TramoAfectadoPorParada): string =>
-  `${tramo.identificador} · ${fechaLarga(tramo.fecha)} de ${tramo.horaInicio.replace(":", "H")} a ${tramo.horaFin.replace(":", "H")}`;
+  `${tramo.identificador} · ${fechaLarga(tramo.fecha)} de ${formatHora12(tramo.horaInicio)} a ${formatHora12(tramo.horaFin)}`;
 
 type DrawerMantenimientoProps = {
   vehiculo: Vehiculo;
@@ -126,12 +133,6 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
   const [guardando, setGuardando] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
   const [conCita, setConCita] = useState(false);
-  /** La parada pendiente de confirmar porque choca con traslados ya asignados. */
-  const [porConfirmar, setPorConfirmar] = useState<{
-    valores: ValoresMantenimiento;
-    tramos: TramoAfectadoPorParada[];
-  } | null>(null);
-  const [porEliminar, setPorEliminar] = useState<MantenimientoVehiculo | null>(null);
 
   const cargarParadas = useCallback(async () => {
     try {
@@ -158,12 +159,10 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
         hora: valores.hora.trim() || undefined,
         zonalTallerId: valores.zonalTallerId === "" ? undefined : Number(valores.zonalTallerId),
       });
-      setPorConfirmar(null);
       toast.exito(`Mantenimiento de ${placa} programado`);
       onCambio();
       onCerrar();
     } catch (fallo: unknown) {
-      setPorConfirmar(null);
       setErrorServidor(presentarError(fallo).mensaje);
     } finally {
       setGuardando(false);
@@ -184,7 +183,29 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
     }
     setGuardando(false);
     if (tramos.length > 0) {
-      setPorConfirmar({ valores, tramos });
+      // La parada no retira los traslados: se pregunta antes y «Programar igual» la guarda.
+      void mensaje.confirmar({
+        variante: "advertencia",
+        titulo: `¿Programar la parada de ${placa}?`,
+        mensaje: (
+          <div className="flex flex-col gap-2">
+            <p>
+              {tramos.length === 1
+                ? "Tiene 1 traslado asignado en esas fechas."
+                : `Tiene ${tramos.length} traslados asignados en esas fechas.`}{" "}
+              La parada no los retira: reasígnelos en «Planificar el día».
+            </p>
+            <ul className="list-disc pl-5 text-sm">
+              {tramos.map((tramo) => (
+                <li key={`${tramo.operativoId}-${tramo.fecha}-${tramo.horaInicio}`}>{textoTramo(tramo)}</li>
+              ))}
+            </ul>
+          </div>
+        ),
+        textoPrincipal: "Programar igual",
+        tituloError: "No se pudo programar el mantenimiento",
+        onPrincipal: () => guardar(valores),
+      });
       return;
     }
     await guardar(valores);
@@ -204,13 +225,23 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
   };
 
   /** Si el servidor lo rechaza, lanza: el error queda en el modal de la confirmación. */
-  const eliminar = async () => {
-    if (!porEliminar) return;
-    await TransporteService.retirarMantenimiento(vehiculo.id, porEliminar.id);
-    setPorEliminar(null);
+  const eliminar = async (parada: MantenimientoVehiculo) => {
+    await TransporteService.retirarMantenimiento(vehiculo.id, parada.id);
     toast.exito(`La parada de ${placa} se eliminó.`);
     await cargarParadas();
     onCambio();
+  };
+
+  /** «¿Eliminar la parada?» con `mensaje.confirmar`: el rechazo del servidor queda en el modal. */
+  const pedirEliminar = (parada: MantenimientoVehiculo) => {
+    void mensaje.confirmar({
+      variante: "peligro",
+      titulo: "¿Eliminar la parada?",
+      mensaje: `La parada del ${fechaLarga(parada.desde)} al ${fechaLarga(parada.hasta)} se eliminará y el vehículo volverá a ofrecerse en esas fechas.`,
+      textoPrincipal: "Sí, eliminar",
+      tituloError: "No se pudo eliminar la parada",
+      onPrincipal: () => eliminar(parada),
+    });
   };
 
   const iniciales: ValoresMantenimiento = {
@@ -229,7 +260,7 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
         validationSchema={esquemaMantenimiento}
         onSubmit={(valores) => void revisarYGuardar(valores)}
       >
-        {({ values, errors, dirty, submitCount, handleSubmit }) => {
+        {({ values, errors, touched, dirty, submitCount, handleSubmit, setFieldValue }) => {
           const faltan = [
             values.desde ? null : "desde",
             values.hasta ? null : "hasta",
@@ -254,13 +285,13 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                   : { tono: "listo", texto: "Listo para programar" };
 
           return (
-            <DrawerLateral
+            <Drawer
               abierto
               ancho="md"
               titulo="Programar mantenimiento"
               subtitulo={
                 <>
-                  <span className="font-mono font-semibold">{placa}</span>
+                  <span className="app-id">{placa}</span>
                   {vehiculo.tipo ? ` · ${vehiculo.tipo}` : ""}
                 </>
               }
@@ -285,29 +316,28 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                 }}
               >
                 <EnfocarPrimerError />
-                <SeccionDrawer titulo="Parada" descripcion={AYUDA_PARADA} obligatoria>
-                  <Field name="desde" component={DateTextInput} label="Desde" required />
-                  <Field name="hasta" component={DateTextInput} label="Hasta" required />
+                <Card rejilla titulo="Parada" descripcion={AYUDA_PARADA} obligatoria>
+                  <CampoDs etiqueta="Desde" obligatorio error={touched.desde ? (errors.desde ?? null) : null}>
+                    <Field as={Input} type="date" name="desde" />
+                  </CampoDs>
+                  <CampoDs etiqueta="Hasta" obligatorio error={touched.hasta ? (errors.hasta ?? null) : null}>
+                    <Field as={Input} type="date" name="hasta" />
+                  </CampoDs>
                   {textoCruce && (
                     <p
                       role="alert"
-                      className="text-sm text-[var(--app-msg-error-fg)] md:col-span-2"
+                      className="text-sm text-error-texto md:col-span-2"
                     >
                       {textoCruce}
                     </p>
                   )}
-                  <CampoDrawer
+                  <CampoDs
                     etiqueta="Motivo"
                     requerido
                     ancha
                     error={submitCount > 0 ? (errors.motivo ?? null) : null}
                   >
-                    <Field
-                      as="select"
-                      name="motivo"
-                      aria-label="Motivo"
-                      className="select select-bordered select-sm w-full"
-                    >
+                    <Field as={Select} compacto name="motivo" aria-label="Motivo">
                       <option value="">Elija el motivo…</option>
                       {MOTIVOS_PARADA.map((motivo) => (
                         <option key={motivo} value={motivo}>
@@ -315,38 +345,42 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                         </option>
                       ))}
                     </Field>
-                  </CampoDrawer>
-                </SeccionDrawer>
+                  </CampoDs>
+                </Card>
 
-                <SeccionDrawer
+                <Card rejilla
                   titulo="Cita en el taller (opcional)"
                   descripcion="El taller, la hora y su zonal se pueden completar después."
                   accion={
-                    <Boton
-                      variante="enlace"
+                    <Button
+                      variante="ghost"
                       tamano="sm"
                       aria-expanded={conCita}
                       onClick={() => setConCita((antes) => !antes)}
                     >
                       {conCita ? "Ocultar" : "Agregar cita"}
-                    </Boton>
+                    </Button>
                   }
                 >
                   {conCita && (
                     <>
-                      <Field name="taller" component={TextInput} label="Taller" placeholder="AMBACAR" />
-                      <Field name="hora" component={TextInput} label="Hora de la cita" placeholder="08:00" />
-                      <CampoDrawer
+                      <CampoDs etiqueta="Taller" error={touched.taller ? (errors.taller ?? null) : null}>
+                        <Field as={Input} name="taller" placeholder="AMBACAR" />
+                      </CampoDs>
+                      <TimeField
+                        etiqueta="Hora de la cita"
+                        valor={values.hora}
+                        onCambio={(hora) => void setFieldValue("hora", hora)}
+                        placeholder="08:00"
+                        lista
+                        error={touched.hora ? (errors.hora ?? null) : null}
+                      />
+                      <CampoDs
                         etiqueta="Zonal del taller"
                         ancha
                         ayuda="Con hora de la cita, se crea la tarea «Llevar a taller» para asignarla a un conductor."
                       >
-                        <Field
-                          as="select"
-                          name="zonalTallerId"
-                          aria-label="Zonal del taller"
-                          className="select select-bordered select-sm w-full"
-                        >
+                        <Field as={Select} compacto name="zonalTallerId" aria-label="Zonal del taller">
                           <option value="">Sin zonal</option>
                           {zonales.map((zonal) => (
                             <option key={zonal.id} value={zonal.id}>
@@ -354,19 +388,19 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                             </option>
                           ))}
                         </Field>
-                      </CampoDrawer>
+                      </CampoDs>
                       {values.hora.trim() !== "" && (
-                        <AvisoEnLinea variante="info" className="md:col-span-2">
+                        <Alert variante="info" className="md:col-span-2">
                           {AVISO_TAREA_TALLER}
-                        </AvisoEnLinea>
+                        </Alert>
                       )}
                     </>
                   )}
-                </SeccionDrawer>
+                </Card>
 
-                <SeccionDrawer titulo="Paradas programadas" rejilla={false}>
+                <Card titulo="Paradas programadas">
                   {paradas === null ? (
-                    <p className="text-sm text-app-muted">Cargando…</p>
+                    <Skeleton filas={2} />
                   ) : paradas.length === 0 ? (
                     <p className="text-sm text-app-muted">Este vehículo no tiene paradas registradas.</p>
                   ) : (
@@ -376,15 +410,13 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                         return (
                           <li
                             key={parada.id}
-                            className="flex flex-col gap-1.5 rounded-md border border-base-300 px-3 py-2"
+                            className="flex flex-col gap-1.5 rounded-field border border-base-300 px-3 py-2"
                           >
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-semibold text-app-strong">
                                 {fechaLarga(parada.desde)} al {fechaLarga(parada.hasta)}
                               </span>
-                              <Insignia variante={estado === "LISTO" ? "neutro" : "aviso"}>
-                                {NOMBRE_ESTADO_PARADA[estado]}
-                              </Insignia>
+                              <StatusBadge estado={NOMBRE_ESTADO_PARADA[estado]} />
                             </div>
                             <span className="text-xs text-app-muted">
                               {[parada.motivo, parada.taller, parada.hora].filter(Boolean).join(" · ") ||
@@ -392,79 +424,39 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                             </span>
                             <div className="flex flex-wrap justify-end gap-1.5">
                               {TRANSICIONES[estado].map((t) => (
-                                <Boton
+                                <Button
                                   key={t.a}
+                                  variante="outline"
                                   tamano="sm"
                                   deshabilitado={guardando}
                                   onClick={() => void cambiarEstado(parada, t.a)}
                                 >
                                   {t.texto}
-                                </Boton>
+                                </Button>
                               ))}
-                              <Boton
-                                variante="peligroTexto"
+                              <Button
+                                variante="softError"
                                 tamano="sm"
                                 icono="eliminar"
                                 deshabilitado={guardando}
                                 aria-label={`Eliminar la parada del ${parada.desde} al ${parada.hasta}`}
-                                onClick={() => setPorEliminar(parada)}
+                                onClick={() => pedirEliminar(parada)}
                               >
                                 Eliminar
-                              </Boton>
+                              </Button>
                             </div>
                           </li>
                         );
                       })}
                     </ul>
                   )}
-                </SeccionDrawer>
+                </Card>
               </form>
-            </DrawerLateral>
+            </Drawer>
           );
         }}
       </Formik>
 
-      <MensajeModal
-        abierto={porConfirmar !== null}
-        variante="advertencia"
-        titulo={`¿Programar la parada de ${placa}?`}
-        mensaje={
-          porConfirmar && (
-            <div className="flex flex-col gap-2">
-              <p>
-                {porConfirmar.tramos.length === 1
-                  ? "Tiene 1 traslado asignado en esas fechas."
-                  : `Tiene ${porConfirmar.tramos.length} traslados asignados en esas fechas.`}{" "}
-                La parada no los retira: reasígnelos en «Planificar el día».
-              </p>
-              <ul className="list-disc pl-5 text-sm">
-                {porConfirmar.tramos.map((tramo) => (
-                  <li key={`${tramo.operativoId}-${tramo.fecha}-${tramo.horaInicio}`}>{textoTramo(tramo)}</li>
-                ))}
-              </ul>
-            </div>
-          )
-        }
-        textoPrincipal="Programar igual"
-        tituloError="No se pudo programar el mantenimiento"
-        onPrincipal={() => (porConfirmar ? guardar(porConfirmar.valores) : undefined)}
-        onSecundario={() => setPorConfirmar(null)}
-      />
-
-      <MensajeModal
-        abierto={porEliminar !== null}
-        variante="peligro"
-        titulo="¿Eliminar la parada?"
-        mensaje={
-          porEliminar
-            ? `La parada del ${fechaLarga(porEliminar.desde)} al ${fechaLarga(porEliminar.hasta)} se eliminará y el vehículo volverá a ofrecerse en esas fechas.`
-            : ""
-        }
-        textoPrincipal="Sí, eliminar"
-        tituloError="No se pudo eliminar la parada"
-        onPrincipal={eliminar}
-        onSecundario={() => setPorEliminar(null)}
-      />
     </>
   );
 };

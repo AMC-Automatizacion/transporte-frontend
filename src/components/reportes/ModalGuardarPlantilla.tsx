@@ -12,13 +12,16 @@
  * semana, mes o últimos 90 días), las columnas en orden y el formato. Si el periodo actual es uno
  * de los atajos, viene elegido; si es personalizado, propone «Este mes» y se puede cambiar.
  *
- * Es un `MensajeModal` con su campo: guardar es asíncrono y, si el servidor lo rechaza (un nombre
+ * Es un `ConfirmDialog` con sus campos: guardar es asíncrono y, si el servidor lo rechaza (un nombre
  * repetido es 409), el mismo modal lo dice.
  */
 
 import { useId, useState, type FC } from "react";
 
-import MensajeModal from "../common/MensajeModal.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import type {
   FormatoExportacion,
   PeriodoPlantilla,
@@ -68,7 +71,7 @@ const ModalGuardarPlantilla: FC<Props> = ({
   } (${columnas.slice(0, 3).join(", ")}${columnas.length > 3 ? "…" : ""}) · ${SIGLA_FORMATO[formato]}`;
 
   return (
-    <MensajeModal
+    <ConfirmDialog
       abierto={abierto}
       variante="info"
       titulo="Guardar como plantilla"
@@ -88,34 +91,22 @@ const ModalGuardarPlantilla: FC<Props> = ({
       onSecundario={onCerrar}
     >
       <div className="flex w-full flex-col gap-3 text-left">
-        <label className="flex flex-col gap-1" htmlFor={`${id}-nombre`}>
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-app-label">
-            Nombre de la plantilla <span className="text-error">*</span>
-          </span>
-          <input
-            id={`${id}-nombre`}
-            className={`input input-bordered input-sm w-full${intentado && errorNombre ? " input-error" : ""}`}
+        <Field
+          etiqueta="Nombre de la plantilla"
+          obligatorio
+          htmlFor={`${id}-nombre`}
+          error={intentado ? errorNombre : null}
+        >
+          <Input
             value={nombre}
             maxLength={MAX_NOMBRE}
             placeholder="Ej. Operativos del mes por zonal"
-            aria-required="true"
-            aria-invalid={intentado && errorNombre ? true : undefined}
-            aria-describedby={intentado && errorNombre ? `${id}-error` : undefined}
+            error={Boolean(intentado && errorNombre)}
             onChange={(evento) => setNombre(evento.target.value)}
           />
-          {intentado && errorNombre && (
-            <span id={`${id}-error`} className="text-xs text-error">
-              {errorNombre}
-            </span>
-          )}
-        </label>
-        <label className="flex flex-col gap-1" htmlFor={`${id}-periodo`}>
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-app-label">
-            Período relativo
-          </span>
-          <select
-            id={`${id}-periodo`}
-            className="select select-bordered select-sm w-full"
+        </Field>
+        <Field etiqueta="Período relativo" htmlFor={`${id}-periodo`}>
+          <Select
             value={periodo}
             onChange={(evento) => setPeriodo(evento.target.value as PeriodoPlantilla)}
           >
@@ -124,16 +115,16 @@ const ModalGuardarPlantilla: FC<Props> = ({
                 {a.nombre}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         <p
-          className="rounded-box border border-base-200 bg-base-200/40 p-2.5 text-xs"
+          className="rounded-card border border-neutro-borde bg-neutro-fondo p-2.5 text-xs text-neutro-texto"
           data-resumen-plantilla
         >
           {resumen}
         </p>
       </div>
-    </MensajeModal>
+    </ConfirmDialog>
   );
 };
 

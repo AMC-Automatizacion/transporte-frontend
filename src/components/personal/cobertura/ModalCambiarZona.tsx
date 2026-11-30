@@ -14,6 +14,9 @@
  * La denominación (Líder zonal, Instructor…) se edita en la misma ventana: antes la fila tenía sus
  * dos desplegables en línea, y sacarlos de la grilla sin un sitio nuevo habría sido perderla.
  *
+ * DS DE EJECUCIÓN (2026-11-26): `Drawer` con `Card`, `Field` y `Select`; la confirmación es
+ * `ConfirmDialog` (lo que pinta `mensaje.*`).
+ *
  * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con el nombre en versalita; ahora es
  * `DrawerLateral` `ancho="md"` con el nombre en el subtítulo. La confirmación es un `MensajeModal`
  * (mensajes estándar, 2026-10-16) y se abre ENCIMA del cajón: la pila de capas hace que Escape
@@ -22,16 +25,17 @@
 
 import { useState, type FC } from "react";
 
-import CampoDrawer from "../../common/CampoDrawer.tsx";
-import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
-import MensajeModal from "../../common/MensajeModal.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Card from "../../ui/Card.tsx";
+import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
+import Drawer, { type EstadoPie } from "../../ui/Drawer.tsx";
+import Field from "../../ui/Field.tsx";
+import Select from "../../ui/Select.tsx";
 import { CoberturaService } from "../../../services/cobertura.service.ts";
 import type { PersonaCobertura } from "../../../interfaces/Cobertura.ts";
 import type { Zonal } from "../../../interfaces/Formulario.ts";
 import type { DenominacionInstruccion } from "../../../interfaces/Personal.ts";
 import { DENOMINACIONES } from "../../../utils/cobertura.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type ModalCambiarZonaProps = {
   /** La persona a la que se cambia la zona. El padre lo monta con `key` por persona. */
@@ -81,7 +85,7 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
 
   return (
     <>
-      <DrawerLateral
+      <Drawer
         abierto
         ancho="md"
         titulo="Cambiar zona"
@@ -92,10 +96,9 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
         onGuardar={() => setConfirmando(true)}
         estadoPie={estadoPie}
       >
-        <SeccionDrawer titulo="Zona y denominación" rejilla={false}>
-          <CampoDrawer etiqueta="Zona">
-            <select
-              className="select select-bordered select-sm w-full"
+        <Card titulo="Zona y denominación">
+          <Field etiqueta="Zona">
+            <Select
               value={zonalId ?? ""}
               onChange={(evento) =>
                 setZonalId(
@@ -109,11 +112,10 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                   {zonal.nombre}
                 </option>
               ))}
-            </select>
-          </CampoDrawer>
-          <CampoDrawer etiqueta="Denominación">
-            <select
-              className="select select-bordered select-sm w-full"
+            </Select>
+          </Field>
+          <Field etiqueta="Denominación">
+            <Select
               value={denominacion ?? ""}
               onChange={(evento) =>
                 setDenominacion(
@@ -128,16 +130,16 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
                   {d.nombre}
                 </option>
               ))}
-            </select>
-          </CampoDrawer>
-          <AvisoEnLinea variante="advertencia">
+            </Select>
+          </Field>
+          <Alert variante="warning">
             También cambia en el Maestro de personal y en los operativos que se
             registren desde ahora.
-          </AvisoEnLinea>
-        </SeccionDrawer>
-      </DrawerLateral>
+          </Alert>
+        </Card>
+      </Drawer>
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmando}
         variante="advertencia"
         titulo="¿Cambiar la zona?"

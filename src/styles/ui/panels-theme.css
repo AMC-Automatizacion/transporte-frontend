@@ -1,90 +1,192 @@
-[data-theme="light"] .app-section-header {
-  background: linear-gradient(135deg, var(--color-secondary), var(--color-primary)) !important;
-  border-color: transparent !important;
+/*
+  App: Cuadro de Colores
+  Módulo: Compartido
+  Feature: Design System de Ejecución · panel de datos
+  Archivo: panels-theme.css
+  Responsabilidad: El aspecto de `ui/DataPanel.tsx` (sección 13 del DS): caja blanca de radio
+    1.5rem, cabecera con el degradado secondary → primary, contador, buscador y cuerpo.
+
+  Conserva los nombres de siempre (`app-data-panel`, `app-section-header`, `app-section-heading`,
+  `app-data-panel-body`): los usan las pruebas y las pantallas que todavía arman su panel a mano.
+  Va en `@layer utilities` con `:where()` (ver `ds-datos.css`): las utilidades de acomodo mandan.
+*/
+
+@layer utilities {
+  :where(.app-data-panel) {
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius-panel);
+    background-color: var(--color-base-100);
+    box-shadow: var(--app-data-panel-shadow);
+  }
+
+  :where(.app-section-header) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.875rem 1.375rem;
+    background: linear-gradient(135deg, var(--color-secondary), var(--color-primary));
+    color: var(--app-shell-chrome-fg);
+  }
+
+  :where(.app-data-panel > .app-section-header) {
+    border-top-left-radius: calc(var(--app-radius-panel) - 1px);
+    border-top-right-radius: calc(var(--app-radius-panel) - 1px);
+  }
+
+  :where(.app-section-heading) {
+    margin: 0;
+    color: var(--app-shell-chrome-fg);
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  :where(.ds-panel-contador) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--app-shell-chrome-fg) 18%, transparent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+  }
+
+  /* Lo que va a la derecha de la cabecera: buscador y botones. */
+  :where(.ds-panel-extremo) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  :where(.ds-panel-buscador) {
+    width: 13.75rem;
+    max-width: 100%;
+    height: 2.1rem;
+    padding: 0 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--app-shell-chrome-fg) 35%, transparent);
+    border-radius: var(--app-radius-control);
+    background-color: color-mix(in srgb, var(--app-shell-chrome-fg) 14%, transparent);
+    color: var(--app-shell-chrome-fg);
+    font-size: 0.875rem;
+  }
+
+  :where(.ds-panel-buscador)::placeholder {
+    color: color-mix(in srgb, var(--app-shell-chrome-fg) 75%, transparent);
+  }
+
+  :where(.ds-panel-buscador:focus-visible) {
+    outline: 2px solid color-mix(in srgb, var(--app-shell-chrome-fg) 60%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* Barra blanca de filtros, bajo la cabecera. */
+  :where(.ds-panel-filtros) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--app-line);
+  }
+
+  /* La barra de filtros única (`ui/FilterBar`): una fila de ancho automático (2026-11-27). */
+  :where(.ds-filtros) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  :where(.ds-filtros-select) {
+    width: auto;
+    min-width: 200px;
+    max-width: 260px;
+    height: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  :where(.ds-filtros-limpiar) {
+    margin-left: auto;
+    border: none;
+    background: none;
+    color: var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  :where(.ds-filtros-limpiar:hover:not(:disabled)) {
+    text-decoration: underline;
+  }
+
+  :where(.ds-filtros-limpiar:disabled) {
+    color: var(--app-muted);
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  :where(.ds-filtros-limpiar:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  :where(.app-data-panel-body) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.35rem 1rem 1rem;
+  }
+
+  /* La primera pieza del cuerpo respira bajo la cabecera. */
+  :where(.app-data-panel-body > :first-child) {
+    margin-top: 0.65rem;
+  }
+
+  :where(.ds-panel-pie) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.375rem;
+    border-top: 1px solid var(--app-line);
+    border-bottom-left-radius: calc(var(--app-radius-panel) - 1px);
+    border-bottom-right-radius: calc(var(--app-radius-panel) - 1px);
+    background-color: var(--color-base-200);
+  }
+
+  /*
+    PIE FIJO (2026-11-27, plan `PLAN-planificar-paso2-vista-dividida.md` D4): el pie queda pegado al
+    borde inferior de la zona que desplaza mientras el panel está a la vista. Solo lo pide quien lo
+    necesita (`DataPanel pieFijo`); es la segunda excepción a «el pie va al final del panel».
+  */
+  :where(.ds-panel-pie-fijo) {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -8px 18px color-mix(in srgb, var(--color-secondary) 10%, transparent);
+  }
+
+  /* La nota de ayuda al pie del cuerpo (`NotaPanel`). */
+  :where(.ds-panel-nota) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    color: var(--app-muted);
+    font-size: 0.75rem;
+    line-height: 1.1rem;
+  }
 }
 
-[data-theme="light"] .app-section-heading {
-  color: var(--app-shell-chrome-fg) !important;
-}
-
-[data-theme="light"] .app-data-panel.app-shell-surface {
+/* Paneles que una pantalla todavía arma a mano (`app-modules-panel` + `app-shell-surface`): la
+   sombra de panel aunque traigan `shadow-lg`. Se va con la fase 3. */
+.app-data-panel.app-shell-surface {
   box-shadow: var(--app-data-panel-shadow) !important;
 }
-
-[data-theme="light"] .app-data-panel > .app-section-header {
-  border-top-left-radius: calc(1.5rem - 1px);
-  border-top-right-radius: calc(1.5rem - 1px);
-  box-shadow: inset 0 -1px 0 rgba(90, 109, 153, 0.1);
-}
-
-[data-theme="light"] .app-data-panel > .app-data-panel-body {
-  padding-top: 0.35rem !important;
-}
-
-/* Un solo contenedor por tabla (sistema de diseño, 2026-11-14): el panel. Dentro de él la tabla ya
-   no lleva su propio borde redondeado. */
-[data-theme="light"] .app-data-panel .app-data-table-shell {
-  border: 0;
-  border-radius: 0;
-}
-
-[data-theme="light"] .app-data-panel .app-data-table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-[data-theme="light"] .app-data-panel .app-data-table thead th {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(241, 243, 246, 0.98) 100%
-  ) !important;
-  border-bottom: 1px solid rgba(90, 109, 153, 0.12);
-  /* El color del encabezado lo fija ui/tipografia.plugin.js para todas las tablas (2026-10-08). */
-}
-
-[data-theme="dark"] .app-section-header {
-  background: linear-gradient(
-    135deg,
-    rgba(32, 52, 125, 0.96) 0%,
-    rgba(55, 68, 208, 0.92) 100%
-  ) !important;
-  border-color: rgba(143, 161, 255, 0.16) !important;
-}
-
-[data-theme="dark"] .app-section-heading {
-  color: var(--app-shell-chrome-fg) !important;
-}
-
-[data-theme="dark"] .app-data-panel > .app-section-header {
-  border-top-left-radius: calc(1.5rem - 1px);
-  border-top-right-radius: calc(1.5rem - 1px);
-  box-shadow: inset 0 -1px 0 rgba(143, 161, 255, 0.12);
-}
-
-[data-theme="dark"] .app-data-panel > .app-data-panel-body {
-  padding-top: 0.35rem !important;
-}
-
-/* Un solo contenedor por tabla (sistema de diseño, 2026-11-14): el panel. Dentro de él la tabla ya
-   no lleva su propio borde redondeado. */
-[data-theme="dark"] .app-data-panel .app-data-table-shell {
-  border: 0;
-  border-radius: 0;
-}
-
-[data-theme="dark"] .app-data-panel .app-data-table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-[data-theme="dark"] .app-data-panel .app-data-table thead th {
-  background: linear-gradient(
-    180deg,
-    rgba(19, 34, 71, 0.98) 0%,
-    rgba(13, 25, 52, 1) 100%
-  ) !important;
-  border-bottom: 1px solid rgba(143, 161, 255, 0.14);
-}
-
-/* Sin esquinas redondeadas en la cabecera: el panel es el único contenedor (2026-11-14). */

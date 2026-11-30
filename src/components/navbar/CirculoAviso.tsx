@@ -33,7 +33,7 @@ type CirculoAvisoProps = {
 
 const TAMANOS = {
   md: "size-7.5 text-13",
-  sm: "size-5.5 text-11",
+  sm: "size-5.5 text-xs",
 } as const;
 
 const CirculoAviso: FC<CirculoAvisoProps> = ({ tipo, tamano = "md", className = "" }) => {

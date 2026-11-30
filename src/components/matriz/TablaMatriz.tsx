@@ -25,8 +25,12 @@
  * Amarillo de Alerta lleva **siempre** el mensaje del servidor, en el `title` y como texto
  * visible cuando la celda está vacía (regla 6).
  *
- * PLANTILLA VISUAL (2026-10-24): el horario va en una línea que no se parte, con la «a» en
- * minúscula (`horarioLegible`), como en la Jornada, Registro, Mis operativos y Órdenes.
+ * PLANTILLA VISUAL (2026-10-24): el horario va en una línea que no se parte.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): la tabla va en `TableShell` (el marco de las tablas
+ * que no son listas: filas agrupadas y fusionadas), el vacío es `EmptyState` con el mismo texto y
+ * la carga, `Skeleton`. El horario se muestra en 12 horas («6:00 PM – 11:30 PM», `rangoHora12`),
+ * los identificadores con `app-id` y «Nocturno» es un `Badge`.
  */
 
 import type { FC } from "react";
@@ -38,7 +42,8 @@ import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinInformacion from "./FilaSinInformacion.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { CeldaAprobacion, EtiquetaPersonaMatriz } from "../cuadro/AprobacionPorPersona.tsx";
-import { comoHorario } from "../../utils/horario.util.ts";
+import { rangoHora12 } from "../../utils/horario.util.ts";
+import { horarioEn12 } from "../../utils/horario.util.ts";
 import {
   agruparPorClave,
   ordenarPorPersona,
@@ -51,20 +56,25 @@ import {
   type LineaDeZona,
 } from "../../utils/zonasDelBloque.util.ts";
 import GrupoPorZonas from "../cuadro/GrupoPorZonas.tsx";
-import { horarioLegible } from "../../utils/texto.util.ts";
+import Badge from "../ui/Badge.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { CeldaHorario, CeldaNumero, LineaSecundaria } from "../ui/Celda.tsx";
+import { TableShell } from "../ui/Table.tsx";
 
-/** Las once columnas de FASE5 §4.3, en su orden. */
+/**
+ * Las columnas de FASE5 §4.3, agrupadas (2026-11-27, plan `PLAN-tablas-completas.md`, D3): la tabla
+ * va al ancho del panel, sin scroll ni columnas fijas. El teléfono va bajo cada persona, el punto
+ * bajo la zonal («Lugar»), la institución bajo el tipo de control y la placa bajo el conductor
+ * («Transporte»). El PDF y el Excel conservan sus columnas (D11).
+ */
 const COLUMNAS = [
   "Identificador",
   "Horario",
   "Personal",
-  "Teléfono",
-  "Zonal",
-  "Punto",
+  "Lugar",
   "Tipo de control",
-  "Institución",
-  "Conductor",
-  "Placa",
+  "Transporte",
   "Aprobación",
   "Observaciones",
 ];
@@ -82,12 +92,24 @@ const COLUMNAS = [
 */
 const BORDE_OPERATIVO = "border-t border-base-300";
 
+/** La celda del identificador: código del operativo (`app-id`), en una línea. */
+const CLASE_IDENTIFICADOR = "app-id ds-sin-salto px-3 py-1 align-top";
+
+/** «Nocturno» junto al horario: un distintivo, no un estado. */
+const DistintivoNocturno: FC = () => (
+  <Badge variante="ghost" className="mt-1">
+    Nocturno
+  </Badge>
+);
+
 type TablaMatrizProps = {
   secciones: SeccionMatriz[];
   mensajeVacio: string;
+  /** Mientras se lee la matriz: barras de carga en lugar del vacío. */
+  cargando?: boolean;
 };
 
-const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
+const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio, cargando = false }) => (
   /*
    * El desplazamiento vive **dentro** del contenedor, no en la página. Es el caso 8 del
    * plan: a 375 px las once columnas no caben de ninguna manera, y lo que no puede pasar
@@ -96,7 +118,6 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
    * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
    */
   <ProveedorNotas ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}>
-  <div className="app-data-table-shell overflow-x-auto">
     {/*
       SIN `table-zebra`: esa clase alterna el fondo por `<tr>`, y aquí un operativo ocupa
       VARIOS `<tr>` (uno por persona), así que rayaba a las personas, no a los operativos —dos
@@ -104,15 +125,11 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
       `Fila` (2026-09-14, a petición del negocio): gris y blanco alternos por operativo, para
       que cada uno se lea como un bloque distinto. Ver la banda en `Seccion`/`Fila`.
     */}
-    <table className="app-data-table table table-sm">
+    <TableShell etiqueta="Matriz consolidada">
       <thead>
-        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
+        <tr>
           {COLUMNAS.map((titulo) => (
-            <th
-              key={titulo}
-              scope="col"
-              className={titulo === "Observaciones" ? "app-columna-notas" : undefined}
-            >
+            <th key={titulo} scope="col">
               {titulo}
             </th>
           ))}
@@ -120,13 +137,16 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
       </thead>
 
       <tbody>
-        {secciones.length === 0 ? (
-          <tr>
-            <td
-              colSpan={COLUMNAS.length}
-              className="px-3 py-6 text-center text-sm text-app-muted"
-            >
-              {mensajeVacio}
+        {cargando && secciones.length === 0 ? (
+          <tr className="ds-tabla-estado">
+            <td colSpan={COLUMNAS.length}>
+              <Skeleton filas={5} etiqueta={mensajeVacio} />
+            </td>
+          </tr>
+        ) : secciones.length === 0 ? (
+          <tr className="ds-tabla-estado">
+            <td colSpan={COLUMNAS.length}>
+              <EmptyState titulo={mensajeVacio} />
             </td>
           </tr>
         ) : (
@@ -138,8 +158,7 @@ const TablaMatriz: FC<TablaMatrizProps> = ({ secciones, mensajeVacio }) => (
           ))
         )}
       </tbody>
-    </table>
-  </div>
+    </TableShell>
   </ProveedorNotas>
 );
 
@@ -237,16 +256,10 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
           },
         ];
 
-  const abarca = personas.length > 1 ? personas.length : undefined;
   const anclaDeFila = useAnclaDeFila();
   const { ancla, destello } = anclaDeFila(fila.id);
 
-  /*
-    HORARIO POR PERSONA CUANDO LOS TURNOS DIFIEREN. 2026-09-08. Si el operativo reúne
-    personas con ventanas distintas —una de 07H00 a 16H00 y otra de 09H00 a 18H00—, el
-    horario baja a la fila de cada quien en vez de una sola celda del operativo. En el caso
-    normal —todas heredan el horario del operativo— el marcado queda idéntico al de antes.
-  */
+  // HORARIO POR PERSONA cuando los turnos difieren (2026-09-08): va bajo el nombre de cada una.
   const horarioPorPersona =
     fila.personal.length > 1 &&
     fila.personal.some(
@@ -254,89 +267,49 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
         p.horaInicio !== fila.personal[0].horaInicio ||
         p.horaFin !== fila.personal[0].horaFin,
     );
+  const conNombre = personas.filter((persona) => persona.nombre);
 
   return (
-    <>
-      {personas.map((persona, indice) => {
-        // Solo la primera fila del operativo lleva el borde de separación (regla arriba).
-        const borde = indice === 0 ? ` ${BORDE_OPERATIVO}` : "";
+    <tr
+      // La fila es el ancla del operativo: la busca la nota «Comparte con X».
+      {...ancla}
+      className={`${destello}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
+    >
+      <td className={`${CLASE_IDENTIFICADOR} ${BORDE_OPERATIVO}`}>{fila.identificador}</td>
+      <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}>
+        <CeldaHorario horario={horarioEn12(fila.horario)} />
+        {fila.esNocturno && <DistintivoNocturno />}
+      </td>
 
-        return (
-          <tr
-            key={persona.funcionarioId || "sin-personal"}
-            // La primera fila es el ancla del operativo: la busca la nota «Comparte con X».
-            {...(indice === 0 ? ancla : {})}
-            className={`${indice === 0 ? destello : ""}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
-          >
-            {indice === 0 && (
-              <td
-                className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${borde}`}
-                rowSpan={abarca}
-              >
-                {fila.identificador}
-              </td>
-            )}
-            {horarioPorPersona ? (
-              <td className={`px-3 py-1 align-top whitespace-nowrap${borde}`}>
-                {horarioLegible(comoHorario(persona.horaInicio, persona.horaFin))}
-                {indice === 0 && fila.esNocturno && (
-                  <span className="badge badge-ghost badge-xs ml-2">
-                    Nocturno
-                  </span>
+      {/*
+        TODAS LAS PERSONAS EN UNA CELDA (2026-11-27, D1 y D2): cada una con su teléfono (RN-34; que
+        falte se dice con palabras), su horario si los turnos difieren y, en un compartido, su
+        departamento. Conserva su `CeldaAlerta`: ALV-01 se emite cuando NO hay nadie.
+      */}
+      <CeldaAlerta alertas={fila.alertas} campo="personal" className={BORDE_OPERATIVO}>
+        {conNombre.length > 0 ? (
+          <ul className="ds-celda-personas">
+            {conNombre.map((persona) => (
+              <li key={persona.funcionarioId}>
+                {persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre}
+                {horarioPorPersona && (
+                  <LineaSecundaria>
+                    <CeldaNumero>{rangoHora12(persona.horaInicio, persona.horaFin)}</CeldaNumero>
+                  </LineaSecundaria>
                 )}
-              </td>
-            ) : (
-              indice === 0 && (
-                <td
-                  className={`px-3 py-1 align-top whitespace-nowrap${borde}`}
-                  rowSpan={abarca}
-                >
-                  {horarioLegible(fila.horario)}
-                  {fila.esNocturno && (
-                    <span className="badge badge-ghost badge-xs ml-2">
-                      Nocturno
-                    </span>
-                  )}
-                </td>
-              )
-            )}
+                <LineaSecundaria rotulo="Tel.">
+                  <CeldaNumero>{persona.telefono ?? "Sin teléfono"}</CeldaNumero>
+                </LineaSecundaria>
+                {/* Aprobación por persona (2026-11-19): en un operativo compartido, el departamento. */}
+                <EtiquetaPersonaMatriz fila={fila} persona={persona} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </CeldaAlerta>
 
-            {/*
-              LA CELDA DE PERSONAL NO LLEVA `rowSpan`: es la que se parte.
-              Conserva su `CeldaAlerta` porque ALV-01 se emite cuando NO hay nadie, y
-              entonces hay un solo renglón. El responsable se sigue distinguiendo.
-            */}
-            <CeldaAlerta
-              alertas={fila.alertas}
-              campo="personal"
-              className={indice === 0 ? BORDE_OPERATIVO : undefined}
-            >
-              {persona.nombre
-                ? persona.esResponsable
-                  ? `${persona.nombre} (R)`
-                  : persona.nombre
-                : null}
-              {/* Aprobación por persona (2026-11-19): en un operativo compartido, el departamento. */}
-              <EtiquetaPersonaMatriz fila={fila} persona={persona} />
-            </CeldaAlerta>
-
-            {/* RN-34. Sale del maestro; que falte es un caso real y se dice con palabras. */}
-            <td
-              className={`px-3 py-1 align-top whitespace-nowrap font-mono${borde}`}
-            >
-              {persona.nombre ? (persona.telefono ?? "Sin teléfono") : ""}
-            </td>
-
-            {indice === 0 && (
-              <RestoDeLaFila
-                fila={fila}
-                abarca={abarca}
-              />
-            )}
-          </tr>
-        );
-      })}
-    </>
+      <RestoDeLaFila fila={fila} />
+    </tr>
   );
 };
 
@@ -358,22 +331,20 @@ const RestoDeLaFila: FC<{
 }> = ({ fila, abarca, centrado, zonas }) => (
   <>
     {zonas ? (
-      <td className={`px-3 py-1 align-middle ${BORDE_OPERATIVO}`} rowSpan={abarca} colSpan={3}>
+      // Registro por zonas: una línea por zona en Lugar y Tipo de control; debajo, las instituciones.
+      <td className={`px-3 py-1 align-middle ${BORDE_OPERATIVO}`} rowSpan={abarca} colSpan={2}>
         <ul aria-label="Zonas del registro">
           {zonas.lineas.map((linea) => (
             <li key={linea.clave}>{linea.texto}</li>
           ))}
         </ul>
+        {zonas.instituciones.length > 0 && (
+          <LineaSecundaria>{zonas.instituciones.join(", ")}</LineaSecundaria>
+        )}
       </td>
     ) : (
       <>
-        <td
-          className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-          rowSpan={abarca}
-        >
-          {fila.zonales.join(", ")}
-        </td>
-
+        {/* Lugar: la zonal y, debajo, el punto; la celda lleva la alerta del punto. */}
         <CeldaAlerta
           alertas={fila.alertas}
           campo="puntoEncuentro"
@@ -381,9 +352,15 @@ const RestoDeLaFila: FC<{
           className={BORDE_OPERATIVO}
           centrado={centrado}
         >
-          {fila.puntoEncuentro || null}
+          {fila.zonales.length > 0 || fila.puntoEncuentro ? (
+            <>
+              {fila.zonales.join(", ")}
+              {fila.puntoEncuentro && <LineaSecundaria>{fila.puntoEncuentro}</LineaSecundaria>}
+            </>
+          ) : null}
         </CeldaAlerta>
 
+        {/* Tipo de control y, debajo, la institución (D3). */}
         <CeldaAlerta
           alertas={fila.alertas}
           campo="tipoControl"
@@ -391,18 +368,19 @@ const RestoDeLaFila: FC<{
           className={BORDE_OPERATIVO}
           centrado={centrado}
         >
-          {fila.tipoControl || null}
+          {fila.tipoControl || fila.instituciones.length > 0 ? (
+            <>
+              {fila.tipoControl}
+              {fila.instituciones.length > 0 && (
+                <LineaSecundaria>{fila.instituciones.join(", ")}</LineaSecundaria>
+              )}
+            </>
+          ) : null}
         </CeldaAlerta>
       </>
     )}
 
-    <td
-      className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
-      rowSpan={abarca}
-    >
-      {(zonas?.instituciones ?? fila.instituciones).join(", ")}
-    </td>
-
+    {/* Transporte: el conductor y, debajo, la placa. */}
     <CeldaAlerta
       alertas={fila.alertas}
       campo="conductor"
@@ -411,18 +389,14 @@ const RestoDeLaFila: FC<{
       className={BORDE_OPERATIVO}
       centrado={centrado}
     >
-      {fila.conductor}
-    </CeldaAlerta>
-
-    <CeldaAlerta
-      alertas={fila.alertas}
-      campo="placa"
-      textoCorto="Sin asignar"
-      rowSpan={abarca}
-      className={BORDE_OPERATIVO}
-      centrado={centrado}
-    >
-      {fila.placa}
+      {fila.conductor ? (
+        <>
+          {fila.conductor}
+          <LineaSecundaria>
+            <CeldaNumero>{fila.placa || "Sin asignar"}</CeldaNumero>
+          </LineaSecundaria>
+        </>
+      ) : null}
     </CeldaAlerta>
 
     <td
@@ -481,7 +455,7 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
         >
           {/* El identificador NO se fusiona: una fila por operativo. Borde solo en la primera. */}
           <td
-            className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+            className={`${CLASE_IDENTIFICADOR}${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
           </td>
@@ -489,14 +463,9 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           {/* Todo lo demás se fusiona en la primera fila, abarca el grupo y va CENTRADO. */}
           {indice === 0 && (
             <>
-              <td
-                className={`px-3 py-1 align-top whitespace-nowrap ${BORDE_OPERATIVO}`}
-                rowSpan={total}
-              >
-                {horarioLegible(cabeza.horario)}
-                {cabeza.esNocturno && (
-                  <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
-                )}
+              <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
+                <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                {cabeza.esNocturno && <DistintivoNocturno />}
               </td>
 
               <CeldaAlerta
@@ -506,14 +475,10 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
                 className={BORDE_OPERATIVO}
               >
                 {nombreConConteo}
+                <LineaSecundaria rotulo="Tel.">
+                  <CeldaNumero>{persona.telefono ?? "Sin teléfono"}</CeldaNumero>
+                </LineaSecundaria>
               </CeldaAlerta>
-
-              <td
-                className={`px-3 py-1 align-top whitespace-nowrap font-mono ${BORDE_OPERATIVO}`}
-                rowSpan={total}
-              >
-                {persona.telefono ?? "Sin teléfono"}
-              </td>
 
               <RestoDeLaFila
                 fila={cabeza}
@@ -617,7 +582,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
           >
             {/* Identificador POR FILA: cada persona lleva su propio código por área. */}
             <td
-              className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+              className={`${CLASE_IDENTIFICADOR}${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
             </td>
@@ -627,28 +592,21 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
             {horarioPorPersona ? (
               esPrimeraDeLaPersona && (
                 <td
-                  className={`px-3 py-1 align-top whitespace-nowrap${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
+                  className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                   rowSpan={abarcaPersona}
                 >
-                  {horarioLegible(fila.horario)}
+                  <CeldaHorario horario={horarioEn12(fila.horario)} />
                   {indice === 0 && fila.esNocturno && (
-                    <span className="badge badge-ghost badge-xs ml-2">
-                      Nocturno
-                    </span>
+                    <DistintivoNocturno />
                   )}
                 </td>
               )
             ) : (
               indice === 0 && (
-                <td
-                  className={`px-3 py-1 align-top whitespace-nowrap ${BORDE_OPERATIVO}`}
-                  rowSpan={total}
-                >
-                  {horarioLegible(cabeza.horario)}
+                <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
+                  <CeldaHorario horario={horarioEn12(cabeza.horario)} />
                   {cabeza.esNocturno && (
-                    <span className="badge badge-ghost badge-xs ml-2">
-                      Nocturno
-                    </span>
+                    <DistintivoNocturno />
                   )}
                 </td>
               )
@@ -665,17 +623,11 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
                 className={indice === 0 ? BORDE_OPERATIVO : undefined}
               >
                 {etiquetaPersonal}
+                <LineaSecundaria rotulo="Tel.">
+                  <CeldaNumero>{persona?.telefono ?? "Sin teléfono"}</CeldaNumero>
+                </LineaSecundaria>
                 <EtiquetaPersonaMatriz fila={fila} persona={persona} />
               </CeldaAlerta>
-            )}
-
-            {esPrimeraDeLaPersona && (
-              <td
-                className={`px-3 py-1 align-top whitespace-nowrap font-mono${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
-                rowSpan={abarcaPersona}
-              >
-                {persona?.telefono ?? "Sin teléfono"}
-              </td>
             )}
 
             {/* El resto del operativo, fusionado para toda la patrulla. */}

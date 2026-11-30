@@ -31,9 +31,9 @@ import {
   tiposActivos,
 } from "../../utils/tipoOperativo.util.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
+import Button from "../ui/Button.tsx";
+import Badge from "../ui/Badge.tsx";
+import SegmentedControl from "../ui/SegmentedControl.tsx";
 
 /** El tooltip del tipo bloqueado al editar. */
 export const MOTIVO_TIPO_FIJO = "El identificador no cambia al editar";
@@ -157,25 +157,24 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
         aria-live="polite"
       >
         {tipo && (
-          <Insignia variante="info">
+          <Badge variante="info">
             {tipo}
             {nombreDelTipo ? ` · ${nombreDelTipo}` : ""}
-          </Insignia>
+          </Badge>
         )}
         <span className="text-ayuda" data-modo-tipo>
           {manual ? "manual" : "automático"}
         </span>
         <span>
           Id que se asignará:{" "}
-          <span className="font-mono font-bold" data-testid="vista-previa-id">
+          <span className="app-id" data-testid="vista-previa-id">
             {textoVista}
           </span>
         </span>
         {otro && (
-          <Boton
-            variante="enlace"
+          <Button
+            variante="ghost"
             tamano="sm"
-            className="font-semibold text-primary no-underline hover:no-underline"
             deshabilitado={deshabilitado}
             onClick={() => {
               void setFieldValue("tipoCodigo", otro.codigo);
@@ -183,7 +182,7 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
             }}
           >
             Cambiar a {otro.codigo}
-          </Boton>
+          </Button>
         )}
       </span>
     );
@@ -191,7 +190,7 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2" data-celda="tipo-operativo">
-      <SelectorSegmentado
+      <SegmentedControl
         id="tipo-operativo"
         etiqueta="Tipo de operativo"
         obligatorio={!enEdicion}
@@ -214,28 +213,28 @@ const SelectorTipoOperativo: FC<SelectorTipoOperativoProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {manual ? (
               <>
-                <Insignia variante="aviso">Elegido manualmente</Insignia>
-                <Boton
+                <Badge variante="warning">Elegido manualmente</Badge>
+                <Button
                   tamano="sm"
                   deshabilitado={deshabilitado}
                   onClick={() => void setFieldValue("tipoCodigoManual", false)}
                 >
                   Volver a automático
-                </Boton>
+                </Button>
               </>
             ) : (
-              <Insignia variante="exito">Automático por instituciones</Insignia>
+              <Badge variante="success">Automático por instituciones</Badge>
             )}
           </div>
           <p className="text-xs text-app-muted">
             {textoDeLaRegla(configuracion.regla, instituciones)} Puede cambiarlo.
           </p>
           <div
-            className="flex flex-col gap-0.5 rounded-field border border-dashed border-info/60 bg-info/5 px-3 py-2"
+            className="flex flex-col gap-0.5 rounded-field border border-dashed border-info-borde bg-info-fondo px-3 py-2"
             aria-live="polite"
           >
             <span className="text-xs text-app-muted">Id Operativo que se asignará</span>
-            <span className="font-mono text-lg font-bold" data-testid="vista-previa-id">
+            <span className="app-id text-lg" data-testid="vista-previa-id">
               {textoVista}
             </span>
             {nombreDelTipo && (

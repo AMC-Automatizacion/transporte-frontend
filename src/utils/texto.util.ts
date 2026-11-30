@@ -3,14 +3,15 @@
  * Módulo: Cuadro de Colores
  * Feature: Transversal
  * Archivo: texto.util.ts
- * Responsabilidad: Utilidades de texto — comparar sin tildes ni mayúsculas, la fecha del cuadro
- *   en palabras y el horario legible de las cabeceras y las tablas.
+ * Responsabilidad: Utilidades de texto — comparar sin tildes ni mayúsculas y la fecha del cuadro
+ *   en palabras.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-07
  *
  * PLANTILLA VISUAL (2026-10-24): `conDiaYMesEnMayuscula` se retiró. Capitalizaba la `fechaNatural`
  * del servidor para los chips de la Jornada, la Matriz y Órdenes; ahora las cinco pantallas del
- * cuadro dicen la fecha con `fechaEnPalabras`, a partir de la fecha `AAAA-MM-DD`.
+ * cuadro dicen la fecha con `fechaEnPalabras`, a partir de la fecha `AAAA-MM-DD`. `horarioLegible`
+ * se retiró el 2026-11-26: los horarios se leen en 12 h (`horarioEn12`, `rangoHora12`).
  *
  * ESTABA REPETIDA EN DOS SITIOS, Y AL ESCRIBIR EL TERCERO SE EXTRAJO. `personal.util.ts`
  * y `listadoOperativos.util.ts` declaraban cada uno su `normalizar` idéntica. Tres copias
@@ -49,6 +50,3 @@ export const fechaEnPalabras = (fecha: string): string => {
     .replace(",", "");
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
-
-/** «08H00 A 16H30» → «08H00 a 16H30»: la «a» siempre en minúscula (plantilla visual, 2026-10-24). */
-export const horarioLegible = (horario: string): string => horario.replace(/\s+A\s+/g, " a ");

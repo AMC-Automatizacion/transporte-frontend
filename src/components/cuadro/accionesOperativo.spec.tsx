@@ -19,7 +19,7 @@ import MisOperativosPage from "../../pages/MisOperativosPage.tsx";
 import { OperativoService } from "../../services/operativo.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import { fechaDeJornadaPorDefecto, sumarDias } from "../../utils/jornada.util.ts";
-import { RETRASO_TOOLTIP_MS } from "../common/Tooltip.tsx";
+import { RETRASO_TOOLTIP_MS } from "../ui/Tooltip.tsx";
 
 vi.mock("../../services/operativo.service.ts", () => ({
   OperativoService: {
@@ -194,11 +194,11 @@ describe("Mis operativos · acciones con icono (2026-10-19)", () => {
     const ver = boton(fila, "Ver detalle", "OCPMO-001");
     const eliminar = boton(fila, "Eliminar", "OCPMO-001");
 
-    expect(editar).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
-    expect(adicional).toHaveClass("btn", "btn-sm", "btn-square", "btn-outline", "btn-primary");
-    expect(ver).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
-    expect(eliminar).toHaveClass("btn", "btn-sm", "btn-square", "app-accion-secundaria");
-    expect(eliminar).not.toHaveClass("btn-error");
+    // Design System de Ejecución (2026-11-26): `BotonIcono` es la acción de fila soft de 2rem.
+    expect(editar).toHaveClass("btn", "btn-sm", "btn-square", "ds-btn-soft");
+    expect(adicional).toHaveClass("btn", "btn-sm", "btn-square", "ds-btn-soft");
+    expect(ver).toHaveClass("btn", "btn-sm", "btn-square", "ds-btn-soft");
+    expect(eliminar).toHaveClass("btn", "btn-sm", "btn-square", "ds-btn-soft-error");
     // Solo icono: el nombre lo dan el tooltip y el aria-label, no un texto visible.
     expect(editar).toHaveTextContent("");
     const orden = [ver, editar, adicional, eliminar] as HTMLElement[];
@@ -208,12 +208,10 @@ describe("Mis operativos · acciones con icono (2026-10-19)", () => {
       ).toBeTruthy();
     }
     expect(within(fila).queryByRole("button", { name: /Más acciones/ })).toBeNull();
-    // La columna mide lo mismo en todas las filas y va a la derecha.
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass(
-      "w-[9.5rem]",
-      "text-right",
-    );
-    expect(fila.querySelector("[data-acciones-operativo]")).toHaveClass("app-acciones-icono");
+    // Grilla 2 × 2 de botones de 2rem que no salta de línea (2026-11-27, plan `PLAN-tablas-completas.md`).
+    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("ds-acciones-fila");
+    expect(screen.getByRole("columnheader", { name: "Acciones" })).not.toHaveClass("ds-col-fija-der");
+    expect(fila.querySelector("[data-acciones-operativo]")).toHaveClass("ds-acciones-fila");
   });
 
   it("el tooltip aparece a los 300 ms con el ratón, al instante con el foco, y Escape lo cierra", async () => {
@@ -357,7 +355,7 @@ describe("Mis operativos · acciones con icono (2026-10-19)", () => {
       ),
     ).toBeInTheDocument();
     const confirmar = within(modal).getByRole("button", { name: "Eliminar" });
-    expect(confirmar).toHaveClass("btn-error");
+    expect(confirmar).toHaveAttribute("data-accion", "eliminar");
     expect(OperativoService.retirar).not.toHaveBeenCalled();
 
     await usuario.click(confirmar);
@@ -507,7 +505,7 @@ describe("Mis operativos · acciones del registro por zonas (2026-10-31)", () =>
     expect(within(cajon).queryByText("registro-salazar")).toBeNull();
     const zonas = within(cajon)
       .getAllByRole("region", { name: /^Zona \d · / })
-      .map((seccion) => seccion.getAttribute("aria-label"));
+      .map((seccion) => seccion.querySelector(".ds-card-titulo")?.textContent);
     expect(zonas).toEqual(["Zona 1 · Zonal La Mariscal", "Zona 2 · Zonal Manuela Sáenz"]);
     expect(within(cajon).getByText("IG-005 a IG-011 · 7 códigos")).toBeInTheDocument();
     expect(within(cajon).getByText("11 códigos · 2 zonas")).toBeInTheDocument();

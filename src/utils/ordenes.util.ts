@@ -29,6 +29,16 @@ import type {
   SinFormatoOrden,
 } from "../interfaces/Documento";
 
+/** Las variantes de `ui/Badge` que usan los resúmenes de órdenes. */
+export type VarianteResumen = "ghost" | "success" | "warning";
+
+/**
+ * EL HORARIO DE UNA ORDEN EN 12 HORAS (Design System de Ejecución, 2026-11-26). El servidor lo
+ * entrega como texto institucional («08H00 A 16H30», «08H00 a 16H30»); en pantalla se lee
+ * «8:00 AM – 4:30 PM». Si no tiene esa forma vuelve tal cual. El documento del servidor no cambia.
+ */
+export { horarioEn12 } from "./horario.util.ts";
+
 /** Las que se pueden firmar ahora: vigentes y completas, propias y sin firmar. */
 export const ordenesPorFirmar = (ordenes: OrdenServicio[]): OrdenServicio[] =>
   ordenes.filter((o) => o.vigente && o.estado === "VIGENTE" && o.esPropia && !o.firma);
@@ -137,9 +147,9 @@ export const motivoParaNoEmitir = (
   return null;
 };
 
-/** Resumen de estado de un operativo: la clase de distintivo y su texto. */
+/** Resumen de estado de un operativo: la variante de su `Badge` y su texto. */
 export interface ResumenEstadoOrdenes {
-  clase: string;
+  variante: VarianteResumen;
   texto: string;
 }
 
@@ -152,7 +162,8 @@ export interface ResumenEstadoOrdenes {
  * descartan. `total` es cuántas hojas debería tener el operativo (una por persona). Sobre las
  * hojas vigentes —vig = en firme, bor = en borrador—:
  *
- *   · vig = 0 y bor = 0  → «Pendiente · N hoja(s)» (gris): aún no se emite.
+ *   · vig = 0 y bor = 0  → «Pendiente · N hoja(s)» (naranja, warning desde el 2026-11-27): aún no
+ *     se emite.
  *   · bor = 0            → «Vigentes vig/total» (verde): todas en firme.
  *   · vig = 0            → «Borrador bor/total» (naranja): todas a medias.
  *   · vig > 0 y bor > 0  → «vig vigente(s) · bor borrador(es)» (naranja): mixto, con plural correcto.
@@ -165,7 +176,7 @@ export const resumenEstado = (
   total: number,
 ): ResumenEstadoOrdenes => {
   if (total === 0) {
-    return { clase: "badge-ghost", texto: "Sin personal" };
+    return { variante: "ghost", texto: "Sin personal" };
   }
 
   const vigentes = hojas.filter((hoja) => hoja.vigente);
@@ -174,18 +185,18 @@ export const resumenEstado = (
 
   if (vig === 0 && bor === 0) {
     return {
-      clase: "badge-ghost",
+      variante: "warning",
       texto: `Pendiente · ${total} ${total === 1 ? "hoja" : "hojas"}`,
     };
   }
   if (bor === 0) {
-    return { clase: "badge-success", texto: `Vigentes ${vig}/${total}` };
+    return { variante: "success", texto: `Vigentes ${vig}/${total}` };
   }
   if (vig === 0) {
-    return { clase: "badge-warning", texto: `Borrador ${bor}/${total}` };
+    return { variante: "warning", texto: `Borrador ${bor}/${total}` };
   }
   return {
-    clase: "badge-warning",
+    variante: "warning",
     texto: `${vig} ${vig === 1 ? "vigente" : "vigentes"} · ${bor} ${
       bor === 1 ? "borrador" : "borradores"
     }`,
@@ -227,27 +238,27 @@ export const contarEstados = (
 
 /**
  * Las partes del resumen de cabecera, OMITIENDO los estados en 0 (nunca «0 vigente») y con plural
- * correcto. Cada parte lleva la clase de distintivo de su estado.
+ * correcto. Cada parte lleva la variante de `Badge` de su estado.
  */
 export const partesResumenCabecera = (
   conteo: ConteoEstados,
-): { clave: keyof ConteoEstados; texto: string; clase: string }[] => {
+): { clave: keyof ConteoEstados; texto: string; variante: VarianteResumen }[] => {
   const definicion: {
     clave: keyof ConteoEstados;
     singular: string;
     plural: string;
-    clase: string;
+    variante: VarianteResumen;
   }[] = [
-    { clave: "pendiente", singular: "pendiente", plural: "pendientes", clase: "badge-ghost" },
-    { clave: "borrador", singular: "borrador", plural: "borradores", clase: "badge-warning" },
-    { clave: "vigente", singular: "vigente", plural: "vigentes", clase: "badge-success" },
-    { clave: "reemplazada", singular: "reemplazada", plural: "reemplazadas", clase: "badge-ghost" },
+    { clave: "pendiente", singular: "pendiente", plural: "pendientes", variante: "ghost" },
+    { clave: "borrador", singular: "borrador", plural: "borradores", variante: "warning" },
+    { clave: "vigente", singular: "vigente", plural: "vigentes", variante: "success" },
+    { clave: "reemplazada", singular: "reemplazada", plural: "reemplazadas", variante: "ghost" },
   ];
   return definicion
     .filter(({ clave }) => conteo[clave] > 0)
-    .map(({ clave, singular, plural, clase }) => ({
+    .map(({ clave, singular, plural, variante }) => ({
       clave,
-      clase,
+      variante,
       texto: `${conteo[clave]} ${conteo[clave] === 1 ? singular : plural}`,
     }));
 };

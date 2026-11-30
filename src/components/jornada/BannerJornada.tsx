@@ -30,7 +30,7 @@
 import { useContext, type FC } from "react";
 
 import { RevisionJornada } from "./revisionJornada.ts";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
 import { rotuloFranjaAprobador } from "../../utils/aprobacion.util.ts";
 
 import type { AccesoSeccion, SeccionJornada } from "../../interfaces/Jornada.ts";
@@ -65,7 +65,7 @@ const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => {
   <tr>
     <td
       colSpan={columnas}
-      className="px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em]"
+      className="px-3 py-2 text-xs font-semibold uppercase tracking-wider"
       style={{
         backgroundColor: seccion.colorFondo,
         color: colorDeTextoSobre(seccion.colorFondo),
@@ -81,9 +81,9 @@ const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => {
             uno aprueba a su gente. Si el departamento activo solo aporta, se dice también.
           */}
           {seccion.compartido && seccion.acceso === "APORTA" && (
-            <Insignia variante="info">APORTE DE PERSONAL</Insignia>
+            <Badge variante="info">APORTE DE PERSONAL</Badge>
           )}
-          {seccion.compartido && <Insignia variante="neutro">COMPARTIDO</Insignia>}
+          {seccion.compartido && <Badge variante="ghost">COMPARTIDO</Badge>}
         </span>
         <span className="font-medium normal-case tracking-normal">
           {seccion.responsable} · {seccion.totalOperativos}{" "}

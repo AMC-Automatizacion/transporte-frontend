@@ -6,6 +6,8 @@
  * Responsabilidad: Canjear el código con el que Auth central devuelve al usuario.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-18
+ * Modificado: 2026-11-26 — entrega 3a del Design System de Ejecución: el aviso de error es una
+ *   tarjeta con `Alert` y el enlace al portal toma el aspecto del botón principal del DS.
  *
  * RUTA PÚBLICA `/auth/callback`. Es el único sitio de la aplicación al que se llega sin
  * sesión y que no es el portal: Auth central navega aquí con `?code=` después de que el
@@ -24,31 +26,32 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { clasesBoton } from "../components/common/Boton.tsx";
-import Loading from "../components/common/Loading";
-import { canjearCodigo } from "../services/sesion.service";
-import { useUser } from "../hooks/useUser";
-import { urlDelPortal } from "../services/sesion.service";
+import Loading from "../components/common/Loading.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import { clasesBoton } from "../components/ui/clasesBoton.ts";
 import { hayPortal } from "../config/env.ts";
+import { useUser } from "../hooks/useUser.ts";
+import { canjearCodigo, urlDelPortal } from "../services/sesion.service.ts";
 import { traducirError } from "../utils/traductorErrores.ts";
 
 /** Aviso con el marco institucional, para los dos motivos por los que no se entra. */
 const NoSePudo = ({ motivo, detalle }: { motivo: string; detalle?: string }) => (
   <div className="flex min-h-screen items-center justify-center bg-base-200 p-6">
-    <div className="app-modules-panel app-shell-surface max-w-md rounded-3xl border border-base-300 bg-base-100 p-6">
-      <h1 className="page-heading-title">
-        No se pudo iniciar sesión
-      </h1>
-      <p className="page-heading-subtitle mt-2 text-sm">{motivo}</p>
+    <div className="flex w-full max-w-md flex-col gap-4 rounded-panel border border-base-300 bg-base-100 p-6 shadow-card">
+      <h1 className="page-heading-title">No se pudo iniciar sesión</h1>
+      <Alert variante="error" rol="alert">
+        {motivo}
+      </Alert>
       {/* Lo técnico (estado HTTP, código, seguimiento), nunca como mensaje principal. */}
       {detalle && (
-        <details className="mt-3 text-xs text-app-muted">
+        <details className="text-xs text-ayuda">
           <summary className="cursor-pointer">Ver detalle</summary>
-          <p className="mt-1 font-mono">{detalle}</p>
+          <p className="app-id mt-1">{detalle}</p>
         </details>
       )}
       {hayPortal() && (
-        <a className={`${clasesBoton("primario", "sm")} mt-4`} href={urlDelPortal()}>
+        // Enlace externo (`<a href>`): solo comparte el aspecto del botón principal.
+        <a className={`${clasesBoton("primary", "sm")} self-start`} href={urlDelPortal()}>
           Volver al portal institucional
         </a>
       )}

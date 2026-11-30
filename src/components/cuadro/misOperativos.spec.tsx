@@ -64,6 +64,7 @@ vi.mock("../../hooks/useVentanaCarga.ts", () => ({
 }));
 import {
   COLUMNAS_FILTRABLES,
+  columnasVisibles,
   COLUMNAS_LISTADO,
   COLUMNAS_SESION,
   MENSAJE_DEL_RETIRO,
@@ -216,7 +217,19 @@ describe("la alerta de conductor se explica con texto (RN-40)", () => {
 });
 
 /** Ajustes menores de anchos (2026-10-13): nada se parte ni desborda su cápsula. */
-describe("anchos de Mis operativos · una sola línea donde corresponde", () => {
+/** La celda de la columna `titulo` en la primera fila del cuerpo. */
+const celdaDeColumna = (titulo: string): HTMLElement => {
+  const titulos = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
+  const fila = screen.getAllByRole("row")[1];
+  return within(fila).getAllByRole("cell")[titulos.indexOf(titulo)];
+};
+
+/*
+  TABLAS COMPLETAS (2026-11-27, plan `PLAN-tablas-completas.md`): la tabla va al ancho del panel,
+  sin anchos ni columnas fijas, y agrupa: el formulario bajo el identificador («Operativo»), el
+  teléfono bajo cada persona, el punto bajo la zonal («Lugar») y el conductor bajo el transporte.
+*/
+describe("columnas agrupadas de Mis operativos", () => {
   const conPersona = (telefono: string | null): Operativo => {
     const base = operativo();
     const [persona] = base.personal;
@@ -225,7 +238,7 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
     });
   };
 
-  it("«Sin asignar» va en la celda amarilla y la columna tiene mínimo de 120 px", () => {
+  it("«Sin asignar» va bajo el transporte, con la celda amarilla", () => {
     render(
       <TablaOperativos
         operativos={[
@@ -239,13 +252,12 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    expect(screen.getByText("Sin asignar").closest("td")).toHaveClass("bg-alerta-fondo");
-    expect(screen.getByRole("columnheader", { name: "Conductor" })).toHaveClass(
-      "min-w-[120px]",
-    );
+    const sinAsignar = screen.getByText("Sin asignar");
+    expect(sinAsignar.closest("td")).toHaveClass("bg-alerta-fondo");
+    expect(sinAsignar.closest("td")).toBe(celdaDeColumna("Transporte"));
   });
 
-  it("la etiqueta de Estado va en una línea y su columna tiene mínimo de 120 px (2026-10-26)", () => {
+  it("la etiqueta de Estado puede bajar de línea (sin `nowrap` en su celda)", () => {
     render(
       <TablaOperativos
         operativos={[operativo({ estadoTransporte: "PROPIOS_MEDIOS" })]}
@@ -253,13 +265,12 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    const etiqueta = screen.getByText("Propios medios").closest(".badge");
-    expect(etiqueta).toHaveClass("badge", "whitespace-nowrap");
-    expect(etiqueta?.closest("td")).toHaveClass("whitespace-nowrap");
-    expect(screen.getByRole("columnheader", { name: "Estado" })).toHaveClass("min-w-[120px]");
+    const etiqueta = within(celdaDeColumna("Estado")).getByText("Propios medios").closest(".badge");
+    expect(etiqueta).toHaveClass("badge");
+    expect(etiqueta?.closest("td")).not.toHaveClass("whitespace-nowrap");
   });
 
-  it("con vehículo de otra institución, Conductor dice «—» y solo Transporte lo nombra", () => {
+  it("con vehículo de otra institución, el conductor dice «—» bajo el Transporte, que lo nombra", () => {
     render(
       <TablaOperativos
         operativos={[operativo({ tipoTransporte: "OTRA_INSTITUCION" })]}
@@ -267,17 +278,14 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    const encabezados = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
-    const celdas = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
-    expect(celdas[encabezados.indexOf("Conductor")]).toHaveTextContent(/^—$/);
-    expect(celdas[encabezados.indexOf("Transporte")]).toHaveTextContent(
-      "Vehículo de otra institución",
-    );
+    const transporte = celdaDeColumna("Transporte");
+    expect(transporte).toHaveTextContent("Vehículo de otra institución");
+    expect(within(transporte).getByText("—")).toBeInTheDocument();
     // La DAF no asigna nada: el estado lo dice, no «Pendiente» (2026-11-18).
-    expect(celdas[encabezados.indexOf("Estado")]).toHaveTextContent("Otra institución");
+    expect(celdaDeColumna("Estado")).toHaveTextContent("Otra institución");
   });
 
-  it("el identificador va en una línea y su columna tiene mínimo de 170 px", () => {
+  it("el identificador va en una línea y, debajo, el formulario («Operativo»)", () => {
     render(
       <TablaOperativos
         operativos={[operativo({ identificador: "OCPMO-002-13-OCT-2026" })]}
@@ -285,66 +293,45 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    expect(screen.getByText("OCPMO-002-13-OCT-2026")).toHaveClass("whitespace-nowrap");
-    expect(screen.getByRole("columnheader", { name: "Identificador" })).toHaveClass(
-      "min-w-[170px]",
-    );
+    expect(screen.getByText("OCPMO-002-13-OCT-2026")).toHaveClass("ds-sin-salto");
+    expect(celdaDeColumna("Operativo")).toHaveTextContent("8 · IG");
+    expect(document.querySelector(".ds-col-fija-izq, .ds-col-fija-der")).toBeNull();
   });
 
-  /** Teléfono en su columna (2026-10-13): debajo del nombre no se distinguía. */
-  it("P-02 lleva la columna Teléfono, justo después de Personal", () => {
+  /** El teléfono bajo la persona (D2): cada una tiene el suyo. */
+  it("P-02 no lleva columna Teléfono: el teléfono va bajo la persona, con «Tel.»", () => {
     render(
       <TablaOperativos operativos={[conPersona("0991234567")]} columnas={COLUMNAS_LISTADO} />,
     );
 
-    const encabezados = screen
-      .getAllByRole("columnheader")
-      .map((th) => th.textContent?.trim());
-    expect(encabezados[encabezados.indexOf("Personal") + 1]).toBe("Teléfono");
-    expect(screen.getByRole("columnheader", { name: "Teléfono" })).toHaveClass("w-24");
-  });
-
-  it("el teléfono va en su celda, no debajo del nombre, a 12 px y monoespaciado", () => {
-    render(
-      <TablaOperativos operativos={[conPersona("0991234567")]} columnas={COLUMNAS_LISTADO} />,
-    );
-
+    const encabezados = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
+    expect(encabezados).not.toContain("Teléfono");
     const numero = screen.getByText("0991234567");
-    expect(screen.getAllByText("0991234567")).toHaveLength(1);
-    expect(numero).toHaveClass("font-mono");
-    expect(numero.closest("td")).toHaveClass("text-xs", "whitespace-nowrap");
-    expect(numero.closest("td")).not.toBe(
-      screen.getByText("AGUIRRE NOVILLO FLAVIO").closest("td"),
-    );
+    expect(numero).toHaveClass("ds-celda-num");
+    expect(numero.closest("td")).toBe(screen.getByText("AGUIRRE NOVILLO FLAVIO").closest("td"));
+    expect(within(celdaDeColumna("Personal")).getByText("Tel.")).toHaveClass("ds-celda-rotulo");
   });
 
-  it("sin teléfono dice «Sin teléfono» en gris, en la columna Teléfono", () => {
+  it("sin teléfono dice «Sin teléfono» bajo la persona", () => {
     render(
       <TablaOperativos operativos={[conPersona(null)]} columnas={COLUMNAS_LISTADO} />,
     );
 
-    const falta = screen.getByText("Sin teléfono");
-    expect(falta).toHaveClass("text-app-muted");
-    expect(falta).not.toHaveClass("font-mono");
-    expect(falta.closest("td")).toHaveClass("text-xs");
-    expect(falta.closest("td")).not.toBe(
-      screen.getByText("AGUIRRE NOVILLO FLAVIO").closest("td"),
-    );
+    expect(within(celdaDeColumna("Personal")).getByText("Sin teléfono")).toBeInTheDocument();
   });
 
-  it("el teléfono se filtra en su columna; Personal filtra solo por el nombre", () => {
+  it("el filtro de Personal busca también en el teléfono (D4)", () => {
     expect(COLUMNAS_FILTRABLES).toContain("telefono");
     expect(
       filtrarOperativos([conPersona("0991234567")], { telefono: "0991234" }),
     ).toHaveLength(1);
     expect(
       filtrarOperativos([conPersona("0991234567")], { personal: "0991234" }),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
     expect(filtrarOperativos([conPersona(null)], { personal: "aguirre" })).toHaveLength(1);
   });
 
-  // Plantilla visual (2026-10-24): el horario ya no se parte en dos líneas.
-  it("el horario va en una sola línea que no se parte, con la «a» en minúscula", () => {
+  it("el horario va en dos líneas fijas: «8:00 AM –» / «3:00 PM»", () => {
     render(
       <TablaOperativos
         operativos={[operativo({ horario: "08H00 A 15H00" })]}
@@ -352,35 +339,28 @@ describe("anchos de Mis operativos · una sola línea donde corresponde", () => 
       />,
     );
 
-    const horario = screen.getByText("08H00 a 15H00");
-    expect(horario).toHaveClass("whitespace-nowrap");
-    expect(horario).toHaveAttribute("data-horario", "08H00 A 15H00");
-    // El filtro sigue usando el texto de una línea.
+    expect(screen.getByText("8:00 AM –")).toBeInTheDocument();
+    expect(screen.getByText("3:00 PM")).toBeInTheDocument();
+    expect(document.querySelector('[data-horario="08H00 A 15H00"]')).not.toBeNull();
+    // El filtro encuentra el texto del servidor y también el que se lee en 12 h.
     expect(
       filtrarOperativos([operativo({ horario: "08H00 a 15H00" })], { horario: "08h00 a 15" }),
     ).toHaveLength(1);
+    expect(
+      filtrarOperativos([operativo({ horario: "08H00 a 15H00" })], { horario: "8:00 am – 3" }),
+    ).toHaveLength(1);
   });
 
-  it("la columna Formulario se parte con un ancho menor", () => {
-    render(<TablaOperativos operativos={[operativo()]} columnas={COLUMNAS_LISTADO} />);
-
-    expect(screen.getByRole("columnheader", { name: "Formulario" })).toHaveClass(
-      "w-28",
-      "min-w-24",
+  it("la tabla no es fija: sin <colgroup>", () => {
+    render(
+      <TablaOperativos operativos={[operativo()]} columnas={COLUMNAS_LISTADO} acciones={() => null} />,
     );
+
+    expect(document.querySelector("table")).not.toHaveClass("ds-tabla-fija");
+    expect(document.querySelector("colgroup")).toBeNull();
   });
 });
 
-/**
- * ═══════════════════════════════════════════════════════════════════════════════
- * EL FORMULARIO QUE NO HABILITA VEHÍCULO LO DICE. RN-41 y RN-42, 2026-08-24.
- *
- * Lo que se prueba es una **distinción**, no un texto: «pendiente de asignar» y «no se
- * va a asignar nunca» eran la misma celda vacía. El servidor no emite alerta sobre estos
- * operativos —y hace bien: nadie podría resolverla—, así que si la pantalla no lo dice,
- * no lo dice nadie.
- * ═══════════════════════════════════════════════════════════════════════════════
- */
 describe("los formularios que operan por propios medios lo dicen (RN-41, RN-42)", () => {
   const fijos = (): Operativo =>
     operativo({
@@ -427,7 +407,7 @@ describe("los formularios que operan por propios medios lo dicen (RN-41, RN-42)"
     conductor pone «—», y que el formulario no pide vehículo va en el `title` de la etiqueta. La
     columna «Vehículo · No se activa» se retiró.
   */
-  it("con la columna Transporte, el conductor dice «—» y Transporte explica que no pide vehículo", () => {
+  it("con la columna Transporte, el conductor dice «—» bajo ella y explica que no pide vehículo", () => {
     render(
       <TablaOperativos
         operativos={[fijos()]}
@@ -435,12 +415,9 @@ describe("los formularios que operan por propios medios lo dicen (RN-41, RN-42)"
       />,
     );
 
-    const encabezados = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
-    const fila = screen.getAllByRole("row")[1];
-    const conductor = within(fila).getAllByRole("cell")[encabezados.indexOf("Conductor")];
-    expect(conductor).toHaveTextContent(/^—$/);
+    const transporte = celdaDeColumna("Transporte");
+    expect(within(transporte).getByText("—")).toBeInTheDocument();
 
-    const transporte = within(fila).getAllByRole("cell")[encabezados.indexOf("Transporte")];
     expect(within(transporte).getByTitle("Este formulario no pide vehículo a la DAF.")).toHaveClass(
       "badge",
     );
@@ -471,12 +448,9 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
       "Identificador",
       "Horario",
       "Personal",
-      "Teléfono",
-      "Zonal",
-      "Punto",
+      "Lugar",
       "Tipo de control",
       "Transporte",
-      "Conductor",
       "Estado",
       "Observaciones",
     ]);
@@ -488,16 +462,12 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
     expect(
       screen.getAllByRole("columnheader").map((th) => th.textContent?.trim()),
     ).toEqual([
-      "Identificador",
-      "Formulario",
+      "Operativo",
       "Horario",
       "Personal",
-      "Teléfono",
-      "Zonal",
-      "Punto",
+      "Lugar",
       "Tipo de control",
       "Transporte",
-      "Conductor",
       "Estado",
       "Observaciones",
     ]);
@@ -546,11 +516,10 @@ describe("P-01 · la tabla de Mis operativos, con sus columnas (2026-10-13)", ()
       />,
     );
 
+    // Cada observación es su propia tarjeta, completa (2026-11-27): nunca texto pegado.
     const celda = screen.getByText("Llevar chalecos").closest("td") as HTMLElement;
-    // Cada observación es su propia tarjeta: nunca texto pegado.
     expect(celda.querySelectorAll(".app-nota")).toHaveLength(2);
     expect(within(celda).getByText("Coordinar con la zonal")).toBeInTheDocument();
-    expect(celda).not.toHaveTextContent("·  Coordinar");
     expect(celda).not.toHaveTextContent("IG-002-31-JUL-2026");
     const identificador = screen.getByText("IG-002-31-JUL-2026").closest("td") as HTMLElement;
     expect(identificador).not.toHaveTextContent(/Notas|Llevar chalecos/);
@@ -622,9 +591,10 @@ describe("casos 4 y 5 · los dos vacíos no dicen lo mismo", () => {
     );
 
     const celda = container.querySelector("tbody td");
+    // Las columnas que se pintan (sin las que van dentro de otra) más Acciones.
     expect(celda).toHaveAttribute(
       "colspan",
-      String(COLUMNAS_LISTADO.length + 1),
+      String(columnasVisibles(COLUMNAS_LISTADO).length + 1),
     );
   });
 });
@@ -648,12 +618,11 @@ describe("la fila de filtros solo aparece cuando la pantalla la maneja", () => {
       />,
     );
 
-    await userEvent.type(screen.getByLabelText("Filtrar por punto"), "m");
-    expect(cambiar).toHaveBeenCalledWith("punto", "m");
-
-    // El conductor también desde el 2026-10-26 (filtra por nombre y placa, no por la alerta).
-    await userEvent.type(screen.getByLabelText("Filtrar por conductor"), "p");
-    expect(cambiar).toHaveBeenCalledWith("conductor", "p");
+    // Lugar filtra por la zonal y el punto (D4); Transporte, por el tipo, el conductor y la placa.
+    await userEvent.type(screen.getByLabelText("Filtrar por lugar"), "m");
+    expect(cambiar).toHaveBeenCalledWith("zonal", "m");
+    await userEvent.type(screen.getByLabelText("Filtrar por transporte"), "p");
+    expect(cambiar).toHaveBeenCalledWith("transporte", "p");
   });
 });
 
@@ -664,7 +633,7 @@ describe("columna Zonal · lo que el usuario eligió en «Zonales»", () => {
     { id: 3, codigo: "Z3", nombre: "Zonal Calderón" },
   ];
 
-  it("va entre Teléfono y Punto", () => {
+  it("va como «Lugar», entre Personal y Tipo de control, con el punto debajo", () => {
     render(
       <TablaOperativos
         operativos={[operativo()]}
@@ -675,10 +644,10 @@ describe("columna Zonal · lo que el usuario eligió en «Zonales»", () => {
     const encabezados = screen
       .getAllByRole("columnheader")
       .map((th) => th.textContent?.trim());
-    const posicion = encabezados.indexOf("Zonal");
+    const posicion = encabezados.indexOf("Lugar");
     expect(posicion).toBeGreaterThan(-1);
-    expect(encabezados[posicion - 1]).toBe("Teléfono");
-    expect(encabezados[posicion + 1]).toBe("Punto");
+    expect(encabezados[posicion - 1]).toBe("Personal");
+    expect(encabezados[posicion + 1]).toBe("Tipo de control");
   });
 
   it("muestra TODAS las zonales elegidas, con su nombre tal cual", () => {
@@ -715,7 +684,7 @@ describe("columna Zonal · lo que el usuario eligió en «Zonales»", () => {
         onFiltroChange={cambiar}
       />,
     );
-    await userEvent.type(screen.getByLabelText("Filtrar por zonal"), "q");
+    await userEvent.type(screen.getByLabelText("Filtrar por lugar"), "q");
     expect(cambiar).toHaveBeenCalledWith("zonal", "q");
 
     const conVarias = operativo({ zonales: varias });

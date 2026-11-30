@@ -439,10 +439,10 @@ describe("pestañas en la cabecera azul, sin contadores (plantilla visual, 2026-
     const punto = within(cabecera).getByRole("button", { name: "+ Nuevo punto de encuentro" });
     expect(zonal.className).toContain("app-boton-barra-primario");
     expect(punto.className).toContain("app-boton-barra-secundario");
-    expect(punto.className).not.toContain("btn-outline");
-    // El buscador, ancho, en la barra blanca; la nota de eliminar, al pie del panel.
+    expect(punto.className).not.toContain("ds-btn-soft");
+    // El buscador, en la cabecera del panel (DS de Ejecución); la nota de eliminar, al pie del panel.
     expect(screen.getByRole("searchbox", { name: /Buscar zonal o punto/ }).className).toContain(
-      "min-w-[320px]",
+      "ds-panel-buscador",
     );
     expect(
       screen.getByText(/Solo se puede eliminar un valor que nunca se usó/).closest("[data-nota-panel]"),
@@ -650,7 +650,7 @@ describe("interruptor «Solo zonales con puntos en este formulario»", () => {
     await screen.findByText("Zonal Calderón");
 
     expect(
-      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+      screen.getByRole("switch", { name: "Solo zonales con puntos en este formulario" }),
     ).toBeChecked();
     expect(screen.queryByText("Zonal Tumbaco")).toBeNull();
     expect(
@@ -665,14 +665,14 @@ describe("interruptor «Solo zonales con puntos en este formulario»", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ver todas" }));
     expect(await screen.findByText("Zonal Tumbaco")).toBeInTheDocument();
     expect(
-      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+      screen.getByRole("switch", { name: "Solo zonales con puntos en este formulario" }),
     ).not.toBeChecked();
     expect(screen.getByText(/1 zonal no tiene puntos en este formulario/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Ocultarlas" }));
     await waitFor(() => expect(screen.queryByText("Zonal Tumbaco")).toBeNull());
     expect(
-      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+      screen.getByRole("switch", { name: "Solo zonales con puntos en este formulario" }),
     ).toBeChecked();
   });
 
@@ -684,14 +684,14 @@ describe("interruptor «Solo zonales con puntos en este formulario»", () => {
     expect(screen.queryByText("Zonal Tumbaco")).toBeNull();
 
     await userEvent.click(
-      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+      screen.getByRole("switch", { name: "Solo zonales con puntos en este formulario" }),
     );
     expect(await screen.findByText("Zonal Tumbaco")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: /Tipos de control/ }));
     await userEvent.click(screen.getByRole("tab", { name: /Puntos de encuentro y zonales/ }));
     expect(
-      screen.getByRole("checkbox", { name: "Solo zonales con puntos en este formulario" }),
+      screen.getByRole("switch", { name: "Solo zonales con puntos en este formulario" }),
     ).not.toBeChecked();
   });
 
@@ -750,17 +750,17 @@ describe("fila tipo · estándar de botones", () => {
 
     const fila = screen.getByText("CONTROL LIBADORES").closest("tr") as HTMLElement;
     const botones = within(fila).getAllByRole("button");
-    // Modo texto (2026-10-24): se lee el rótulo; el nombre accesible lleva el registro.
-    expect(botones.map((boton) => boton.textContent)).toEqual(["Editar", "Desactivar", "Eliminar"]);
+    // Iconos de 2rem en la grilla (2026-11-27, D5): el nombre accesible lleva la acción y el registro.
+    expect(botones.map((boton) => boton.textContent)).toEqual(["", "", ""]);
     expect(botones.map((boton) => boton.getAttribute("aria-label"))).toEqual([
       "Editar CONTROL LIBADORES",
       "Desactivar CONTROL LIBADORES",
       "Eliminar CONTROL LIBADORES",
     ]);
-    expect(within(fila).getByText("Activo")).toHaveClass("badge-success", "rounded-full");
+    expect(within(fila).getByText("Activo").closest(".badge")).toHaveClass("badge-success");
     // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
-    expect(botones[1].className).toContain("app-accion-secundaria");
-    expect(botones[1].className).toContain("hover:[--btn-fg:var(--app-text-peligro)]");
+    // Design System de Ejecución (2026-11-26): sacar de uso es soft de error.
+    expect(botones[1].className).toContain("ds-btn-soft-error");
     expect(botones[1].className).not.toContain("btn-warning");
     botones.forEach((boton) => expect(boton.className).toContain("btn-sm"));
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("text-right");

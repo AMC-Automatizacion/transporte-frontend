@@ -51,6 +51,10 @@
  * formulario— sí la importaba; aquí no, y eran dos controles contiguos con dos
  * comportamientos de búsqueda distintos.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las pestañas de área y de unidad son `ui/Tabs` (apagadas
+ * con `deshabilitada`, «Falta» con `marcaVisible`), las horas son `ui/TimeField` con `tecleoLibre`
+ * y el `<datalist>` compartido, y la cantidad por persona es `ui/NumberStepper` con `soloBotones`.
  */
 
 import {
@@ -65,35 +69,43 @@ import {
   type RefObject,
 } from "react";
 
+import LeyendaCarga from "./LeyendaCarga.tsx";
+import PersonaConCarga from "./PersonaConCarga.tsx";
+import {
+  CLASE_TEXTO_CARGA,
+  conteoPorNivel,
+  nivelDeCarga,
+  TEXTO_NIVEL_CARGA,
+} from "../../utils/cargaPersonal.util.ts";
 import BotonRepartoCarga from "./BotonRepartoCarga.tsx";
 import RepartoCarga, { type ModoReparto } from "./RepartoCarga.tsx";
 import ComboTramiteInspeccion from "./ComboTramiteInspeccion.tsx";
+import DrawerRepartoCarga from "./registro/DrawerRepartoCarga.tsx";
 import { useTramitesInspeccion } from "../../hooks/useTramitesInspeccion.ts";
-import Boton from "../common/Boton.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
 import Iconos from "../common/Iconos.tsx";
-import Insignia from "../common/Insignia.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import Paginacion from "../common/Paginacion.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Input from "../ui/Input.tsx";
+import NumberStepper from "../ui/NumberStepper.tsx";
+import Pagination from "../ui/Pagination.tsx";
+import Radio from "../ui/Radio.tsx";
+import Tabs from "../ui/Tabs.tsx";
+import TimeField from "../ui/TimeField.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import {
   nombreDePersona,
   type PersonaElegible,
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
+import { cruzaMedianoche, formatHora12, rangoHora12 } from "../../utils/horario.util.ts";
 import {
-  comoHoraConMeridiano,
-  comoHoraInstitucional,
-  cruzaMedianoche,
-} from "../../utils/horario.util.ts";
-import {
-  nivelDeCargaPersonal,
   operativosDeLaSemana,
   pideConfirmarCarga,
   sugerenciasDeMenorCarga,
   textoModalCargaAlta,
   compararPorCarga,
-  conteoSemaforo as contarSemaforo,
   filaDePersona,
   cuantosCompletar,
   hayCargaCalculada,
@@ -116,8 +128,6 @@ import {
   type PersonalPorArea,
 } from "../../utils/personalPorArea.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
-import EtiquetaCarga from "../common/EtiquetaCarga.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -157,6 +167,9 @@ export type PersonaAgregada = {
 
 /** Áreas de inspector: solo a ellas se les consulta el trámite (el servidor lo reafirma). */
 const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
+
+/** El id de la pestaña «Todas» de las unidades (no es un área). */
+const PESTANA_TODAS = "TODAS";
 
 type SelectorPersonalProps = {
   candidatos: PersonaElegible[];
@@ -251,10 +264,10 @@ type SelectorPersonalProps = {
   /**
    * REPARTO DE CARGA — CONTENEDOR (2026-10-01). Si el selector vive DENTRO de un cajón de edición
    * (`enCajon`), el reparto se abre como una VISTA del mismo cajón con «← Volver al operativo»; fuera
-   * (alta de P-01), como un `DrawerLateral` aparte con «Listo». El contenido es el mismo (`RepartoCarga`).
+   * (alta de P-01), en el cajón `DrawerRepartoCarga` con «Listo» (el mismo del registro horizontal). El contenido es el mismo (`RepartoCarga`).
    */
   repartoEnCajon?: boolean;
-  /** Subtítulo del `DrawerLateral` del reparto en el alta (p. ej. «<formulario> · semana N»). */
+  /** Subtítulo del cajón del reparto en el alta (p. ej. «<formulario> · semana N»). */
   repartoSubtitulo?: string;
   /**
    * ALTA EN UNA COLUMNA CON HORARIO INLINE (2026-10-01). En el ALTA de P-01 la lista pasa a una
@@ -516,10 +529,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * (2026-10-05) son los MISMOS datos que pinta el reparto, contados por nivel.
    */
   const hayCarga = useMemo(() => hayCargaCalculada(candidatos), [candidatos]);
-  const conteoSemaforo = useMemo(
-    () => contarSemaforo(candidatos, nivelDeCargaPersonal),
-    [candidatos],
-  );
+  // El semáforo de carga contra la cuota del puesto (2026-11-27, plan `PLAN-carga-circular.md`, D1).
+  const conteoSemaforo = useMemo(() => conteoPorNivel(candidatos), [candidatos]);
+
 
   // ── Reparto de carga (2026-10-01) ────────────────────────────────────────────────
   // El modo solo cambia los TEXTOS del reparto; las acciones reusan onAgregar/onRetirar del selector.
@@ -533,6 +545,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     (persona) => persona.cuotaJusta !== undefined,
   )?.cuotaJusta;
   const filasReparto = useMemo(() => candidatos.map(filaDePersona), [candidatos]);
+  // La cuota de la leyenda: la del puesto si todos son del mismo; si no, la de cada uno.
+  const cuotaLeyenda =
+    new Set(candidatos.map((persona) => persona.area)).size === 1 ? cuotaReparto : undefined;
 
   /*
     ═══════════════════════════════════════════════════════════════════════════════
@@ -729,7 +744,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   /**
    * CARGA ALTA ANTES DE AGREGAR (2026-10-30; reemplaza al aviso breve, que tapaba el pie del alta).
    * «+ Agregar» o «Reemplazar» sobre alguien con «Carga Alta» NO agrega todavía: deja la elección
-   * pendiente y abre un `MensajeModal` advertencia: hasta tres personas con menos operativos, cada
+   * pendiente y abre un `ConfirmDialog` advertencia: hasta tres personas con menos operativos, cada
    * una con su etiqueta y [Elegir], y abajo [Agregar igual] y «Cancelar». Es solo un aviso: «Agregar
    * igual» siempre está y ninguna regla de elegibilidad cambia. «Completar con N de menor carga» y
    * «Asignar visibles» no pasan por aquí. «Carga Alta» es por OPERATIVOS (`nivelCarga`, 2026-10-30).
@@ -782,24 +797,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     setPendienteCarga(null);
   };
   const modalCarga = pendienteCarga && textosCarga && (
-    <MensajeModal
+    <ConfirmDialog
       variante="advertencia"
       titulo={textosCarga.titulo}
       mensaje={textosCarga.mensaje}
       onSecundario={() => resolverCarga(null)}
       pie={
         <>
-          <Boton
-            variante="secundario"
-            tamano="lg"
+          <Button
+            variante="outline"
+            tamano="md"
             className="w-full"
             onClick={() => resolverCarga(pendienteCarga.persona)}
           >
             Agregar igual
-          </Boton>
-          <Boton variante="enlace" tamano="sm" onClick={() => resolverCarga(null)}>
+          </Button>
+          <Button variante="ghost" tamano="sm" onClick={() => resolverCarga(null)}>
             Cancelar
-          </Boton>
+          </Button>
         </>
       }
     >
@@ -822,25 +837,29 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       {nombre}
                     </p>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-app-muted">
-                      {sugerida.nivelCarga && <EtiquetaCarga nivel={sugerida.nivelCarga} />}
+                      {sugerida.indiceCarga !== undefined && (
+                        <b className={CLASE_TEXTO_CARGA[nivelDeCarga(sugerida)]}>
+                          {TEXTO_NIVEL_CARGA[nivelDeCarga(sugerida)]}
+                        </b>
+                      )}
                       {operativosDeLaSemana(sugerida.operativosAsignados, true)}
                     </span>
                   </div>
-                  <Boton
-                    variante="acento"
+                  <Button
+                    variante="soft"
                     tamano="sm"
                     aria-label={`Elegir a ${nombre}`}
                     onClick={() => resolverCarga(sugerida)}
                   >
                     Elegir
-                  </Boton>
+                  </Button>
                 </li>
               );
             })}
           </ul>
         </div>
       )}
-    </MensajeModal>
+    </ConfirmDialog>
   );
   const elegir = (persona: PersonaElegible) => conAvisoDeCarga(persona, "elegir");
 
@@ -1071,19 +1090,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    */
   const detalleCandidato = (persona: PersonaElegible) => (
     <>
-      <span className="text-sm font-medium">{nombreDePersona(persona)}</span>
-      <span className="text-xs text-app-muted">
-        {NOMBRE_AREA[persona.area]}
-        {persona.cargo ? ` · ${persona.cargo}` : ""}
-      </span>
-      {persona.nivelCarga && (
-        <span className="mt-0.5 flex flex-wrap gap-1">
-          <EtiquetaCarga nivel={persona.nivelCarga} />
-          {persona.sugerido && !seCruza(persona) && (
-            <span className="badge badge-primary badge-sm">Sugerido</span>
-          )}
-        </span>
-      )}
+      <PersonaConCarga
+        persona={persona}
+        cargo={[NOMBRE_AREA[persona.area], persona.cargo].filter(Boolean).join(" · ")}
+        extras={
+          persona.sugerido && !seCruza(persona) ? <Badge variante="primary">Sugerido</Badge> : null
+        }
+      />
       {!persona.elegible && persona.motivo && (
         <span className="text-xs text-warning">{persona.motivo}</span>
       )}
@@ -1094,15 +1107,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   if (verReparto && repartoEnCajon) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <Boton
-          variante="enlace"
+        <Button
+          variante="ghost"
           tamano="sm"
           icono="atras"
           className="self-start"
           onClick={volverDelReparto}
         >
           Volver al operativo
-        </Boton>
+        </Button>
         <RepartoCarga
           personas={filasReparto}
           cuota={cuotaReparto}
@@ -1110,6 +1123,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           onAgregar={agregarDesdeReparto}
           onQuitar={onRetirar}
           modo={modoReparto}
+          semaforo="personal"
         />
         {modalCarga}
       </div>
@@ -1121,21 +1135,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     VISTA (arriba), no aquí, para no anidar dos drawers.
   */
   const repartoAparte = !repartoEnCajon && (
-    <DrawerLateral
+    <DrawerRepartoCarga
       abierto={verReparto}
-      ancho="md"
-      modo="lectura"
-      titulo="Reparto de carga"
       subtitulo={repartoSubtitulo ?? "Personal del formulario"}
       onCerrar={cerrarReparto}
-      estadoPie={{
-        tono: "pendiente",
-        texto:
-          idsAgregados.length > 0
-            ? `${idsAgregados.length} agregados al formulario · sin registrar`
-            : "Aún no agrega personal",
-      }}
-      onAccionLectura={cerrarReparto}
+      estado={
+        idsAgregados.length > 0
+          ? `${idsAgregados.length} agregados al formulario · sin registrar`
+          : "Aún no agrega personal"
+      }
     >
       <RepartoCarga
         personas={filasReparto}
@@ -1144,14 +1152,16 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         onAgregar={agregarDesdeReparto}
         onQuitar={onRetirar}
         modo={modoReparto}
+        semaforo="personal"
       />
-    </DrawerLateral>
+    </DrawerRepartoCarga>
   );
 
   /** El botón del reparto, solo si nadie más lo pinta (la cabecera de la tarjeta) y hay carga. */
   const botonRepartoPropioVisible = hayCarga && !repartoControlado && (
     <BotonRepartoCarga
       ref={botonRepartoRef}
+      semaforo="personal"
       onClick={() => setVerReparto(true)}
       expandido={verReparto}
       conteo={conteoSemaforo}
@@ -1166,7 +1176,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           key={hora}
           value={hora}
         >
-          {comoHoraConMeridiano(hora)}
+          {formatHora12(hora)}
         </option>
       ))}
     </datalist>
@@ -1180,8 +1190,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
   /** El «+ Agregar» de un disponible: apagado con su motivo si no puede salir o el cupo está lleno. */
   const botonAgregar = (persona: PersonaElegible) => (
-    <Boton
-      variante="acento"
+    <Button
+      variante="soft"
       tamano="sm"
       className="shrink-0"
       deshabilitado={deshabilitado}
@@ -1195,13 +1205,13 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       onClick={() => agregarUna(persona)}
     >
       + {verboAsignar}
-    </Boton>
+    </Button>
   );
 
   /** «Reemplazar» (2026-10-28): con una persona elegida en el modo de un solo tipo. */
   const botonReemplazar = (persona: PersonaElegible) => (
-    <Boton
-      variante="secundario"
+    <Button
+      variante="outline"
       tamano="sm"
       icono="cambiarZona"
       className="shrink-0"
@@ -1211,7 +1221,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       onClick={() => elegir(persona)}
     >
       Reemplazar
-    </Boton>
+    </Button>
   );
 
   /**
@@ -1221,7 +1231,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * lo redacta el servidor (PV-37).
    */
   /**
-   * «Ocupado 08H00–16H30» (neutro con un punto) o «Se cruza 18H00–22H00» (rojo), con el globito «Ese día ya
+   * «Ocupado 8:00 AM – 4:30 PM» (neutro con un punto) o «Se cruza 6:00 PM – 10:00 PM» (rojo), con el globito «Ese día ya
    * está en:» —una línea por operativo y, al final, si choca o no con el horario—. Enfocable, para
    * que el globito se abra con el teclado y al tocar en el móvil. El texto es la señal (regla 6).
    * El icono de información al final y el cursor de clic dicen que abre el globito (2026-10-31).
@@ -1241,28 +1251,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         <span tabIndex={0} className="inline-flex cursor-pointer rounded-full">
           {/* «Ocupado» es neutro con un punto (sistema de diseño, 2026-11-14): no es un problema,
               solo un dato. «Se cruza» sí es un error. */}
-          <Insignia
-            variante={ocupacion.estado === "CRUCE" ? "error" : "neutro"}
+          <Badge
+            variante={ocupacion.estado === "CRUCE" ? "error" : "ghost"}
             className="gap-1 whitespace-nowrap"
           >
             {ocupacion.estado !== "CRUCE" && <span aria-hidden="true">•</span>}
             {texto}
             <Iconos nombre="informacion" />
-          </Insignia>
+          </Badge>
         </span>
       </Tooltip>
     );
   };
 
   const tarjetaCandidato = (persona: PersonaElegible) => {
-    const nombre = nombreDePersona(persona);
-    const detalle = [
-      unaSolaUnidad ? null : NOMBRE_AREA[persona.area],
-      persona.cargo,
-      persona.operativosAsignados !== undefined
-        ? `${persona.operativosAsignados} op. esta semana`
-        : null,
-    ]
+    // La unidad (si hay varias) y el cargo; el nivel y «N op. esta semana» los pone `PersonaConCarga`.
+    const cargo = [unaSolaUnidad ? null : NOMBRE_AREA[persona.area], persona.cargo]
       .filter(Boolean)
       .join(" · ");
 
@@ -1280,37 +1284,30 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           !persona.elegible
             ? "border-base-300 bg-base-200"
             : cruza
-              ? "border-[color:color-mix(in_srgb,var(--app-msg-error-fg)_35%,transparent)] bg-base-100"
+              ? "border-error-borde bg-base-100"
               : "border-base-300"
         }`}
       >
         <div className="min-w-0 flex-1">
-          <p
-            className="truncate text-sm font-medium"
-            title={nombre}
-          >
-            {nombre}
-          </p>
-          {detalle && (
-            <p
-              className="truncate text-xs text-app-muted"
-              title={detalle}
-            >
-              {detalle}
-            </p>
-          )}
-          {(persona.nivelCarga || persona.sugerido || ocupacion.estado !== "LIBRE") && (
-            <span className="mt-1 flex flex-wrap items-center gap-1">
-              {persona.nivelCarga && <EtiquetaCarga nivel={persona.nivelCarga} />}
-              {/* «Sugerido» nunca marca a quien se cruza con el horario (2026-10-31). */}
-              {persona.sugerido && !cruza && (
-                <span className="badge badge-primary badge-sm whitespace-nowrap">
-                  Sugerido
-                </span>
-              )}
-              {etiquetaDeOcupacion(ocupacion)}
-            </span>
-          )}
+          {/*
+            CARGA CIRCULAR (2026-11-27, plan `PLAN-carga-circular.md`): el anillo, el nombre y, debajo,
+            cargo · nivel en color · «N op. esta semana». «Sugerido» nunca marca a quien se cruza
+            con el horario (2026-10-31); «Ocupado…» va en gris.
+          */}
+          <PersonaConCarga
+            persona={persona}
+            cargo={cargo}
+            extras={
+              persona.sugerido && !cruza ? (
+                <>
+                  <Badge variante="primary">Sugerido</Badge>
+                  {etiquetaDeOcupacion(ocupacion)}
+                </>
+              ) : (
+                etiquetaDeOcupacion(ocupacion)
+              )
+            }
+          />
           {!persona.elegible && persona.motivo && (
             <p className="mt-0.5 text-xs text-warning">{persona.motivo}</p>
           )}
@@ -1399,7 +1396,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             <p className="text-sm text-app-strong">
               <span className="font-semibold">Horario del operativo:</span>{" "}
               {horarioValido
-                ? `${comoHoraInstitucional(horarioValido.horaInicio)} a ${comoHoraInstitucional(horarioValido.horaFin)}`
+                ? rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)
                 : "sin horario"}
             </p>
           ) : (
@@ -1421,29 +1418,33 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               <span className="text-sm font-semibold text-app-label">
                 Horario del operativo <span aria-hidden="true">*</span>
               </span>
-              <input
-                type="text"
-                list={idHoras}
-                aria-label="Hora de inicio del operativo"
-                className="input input-bordered input-sm w-28"
-                placeholder="Inicio…"
-                value={horario.horaInicio}
-                disabled={deshabilitado}
-                onChange={(evento) => cambiarHorarioOperativo({ horaInicio: evento.target.value })}
-              />
+              <div className="w-28">
+                <TimeField
+                  aria-label="Hora de inicio del operativo"
+                  tecleoLibre
+                  compacto
+                  idLista={idHoras}
+                  placeholder="Inicio…"
+                  valor={horario.horaInicio}
+                  deshabilitado={deshabilitado}
+                  onCambio={(hora) => cambiarHorarioOperativo({ horaInicio: hora })}
+                />
+              </div>
               <span aria-hidden="true" className="text-sm text-app-muted">
                 a
               </span>
-              <input
-                type="text"
-                list={idHoras}
-                aria-label="Hora de fin del operativo"
-                className="input input-bordered input-sm w-28"
-                placeholder="Fin…"
-                value={horario.horaFin}
-                disabled={deshabilitado}
-                onChange={(evento) => cambiarHorarioOperativo({ horaFin: evento.target.value })}
-              />
+              <div className="w-28">
+                <TimeField
+                  aria-label="Hora de fin del operativo"
+                  tecleoLibre
+                  compacto
+                  idLista={idHoras}
+                  placeholder="Fin…"
+                  valor={horario.horaFin}
+                  deshabilitado={deshabilitado}
+                  onCambio={(hora) => cambiarHorarioOperativo({ horaFin: hora })}
+                />
+              </div>
               <span className="text-xs text-app-muted">
                 Se copia a cada persona que agregue; puede cambiarlo en cada una.
               </span>
@@ -1451,17 +1452,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           ))}
 
         {/* ¿Aplicar el nuevo horario a quienes tenían el anterior? */}
-        <MensajeModal
+        <ConfirmDialog
           abierto={porAplicar !== null}
           variante="advertencia"
           titulo="¿Aplicar el nuevo horario?"
           mensaje={
             porAplicar
-              ? `¿Aplicar ${comoHoraInstitucional(porAplicar.nuevo.horaInicio)} a ${comoHoraInstitucional(porAplicar.nuevo.horaFin)} también a ${
+              ? `¿Aplicar ${rangoHora12(porAplicar.nuevo.horaInicio, porAplicar.nuevo.horaFin)} también a ${
                   porAplicar.ids.length === 1
                     ? "la persona que tenía"
                     : `las ${porAplicar.ids.length} personas que tenían`
-                } ${comoHoraInstitucional(porAplicar.anterior.horaInicio)} a ${comoHoraInstitucional(porAplicar.anterior.horaFin)}?`
+                } ${rangoHora12(porAplicar.anterior.horaInicio, porAplicar.anterior.horaFin)}?`
               : ""
           }
           textoPrincipal="Aplicar"
@@ -1502,25 +1503,22 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   .filter(Boolean)
                   .join(" · ");
                 return (
-                  <label
+                  <Radio
                     key={codigo}
-                    className={`flex items-start gap-2 rounded-box border p-3 ${
-                      marcado ? "border-primary bg-base-200" : "border-base-300"
-                    } ${tipoBloqueado ? "cursor-not-allowed" : "cursor-pointer"}`}
-                  >
-                    <input
-                      type="radio"
-                      name={idTipo}
-                      className="radio radio-primary radio-sm mt-0.5"
-                      checked={marcado}
-                      disabled={tipoBloqueado}
-                      onChange={() => elegirTipo(codigo)}
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-semibold">{nombreTipo}</span>
-                      <span className="text-xs text-app-muted">{detalleTipo}</span>
-                    </span>
-                  </label>
+                    name={idTipo}
+                    checked={marcado}
+                    deshabilitado={tipoBloqueado}
+                    onChange={() => elegirTipo(codigo)}
+                    className={`w-full items-start rounded-card border p-3 ${
+                      marcado ? "border-primary bg-info-fondo" : "border-base-300"
+                    }`}
+                    etiqueta={
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-semibold">{nombreTipo}</span>
+                        <span className="text-xs text-app-muted">{detalleTipo}</span>
+                      </span>
+                    }
+                  />
                 );
               })}
             </div>
@@ -1552,14 +1550,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               Seleccionados ({agregadas.length})
             </p>
             {retirables.length > 1 && (
-              <Boton
-                variante="enlace"
+              <Button
+                variante="ghost"
                 tamano="sm"
                 deshabilitado={deshabilitado}
                 onClick={() => setConfirmandoQuitarTodos(true)}
               >
                 Quitar todos ({retirables.length})
-              </Boton>
+              </Button>
             )}
           </div>
 
@@ -1592,8 +1590,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     ? avisoRechazo
                     : null;
                 const retirar = persona.editable !== false && (
-                  <Boton
-                    variante="peligroTexto"
+                  <Button
+                    variante="softError"
                     tamano="sm"
                     icono="cerrar"
                     aria-label={`Retirar a ${persona.nombre}`}
@@ -1611,8 +1609,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span
-                          className="badge badge-primary min-w-0 max-w-full"
+                        <Badge
+                          variante="primary"
+                          className="min-w-0 max-w-full"
                           title={
                             persona.telefono
                               ? `${persona.nombre} · ${persona.telefono}`
@@ -1620,11 +1619,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           }
                         >
                           <span className="min-w-0 truncate">{persona.nombre}</span>
-                        </span>
+                        </Badge>
                         {idsNuevos?.has(persona.funcionarioId) && (
-                          <Insignia variante="info" className="shrink-0">
+                          <Badge variante="info" className="shrink-0">
                             {rotulosNuevos?.get(persona.funcionarioId) ?? "Nuevo"}
-                          </Insignia>
+                          </Badge>
                         )}
                         {rotuloLectura && persona.editable === false && (
                           <span className="shrink-0 text-xs text-app-muted">
@@ -1642,44 +1641,50 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       <div className="flex min-w-0 items-center gap-2">
                         {onCambiarHorario ? (
                           <>
-                            <input
-                              type="text"
-                              list={idHoras}
-                              aria-label={`Hora de inicio de ${persona.nombre}`}
-                              aria-invalid={Boolean(motivoHorario) || undefined}
-                              className="input input-bordered input-sm min-w-0"
-                              placeholder="Inicio…"
-                              value={inicio}
-                              disabled={deshabilitado}
-                              onChange={(evento) =>
-                                onCambiarHorario(persona.funcionarioId, evento.target.value, fin)
-                              }
-                            />
+                            <div className="min-w-0 flex-1">
+                              <TimeField
+                                aria-label={`Hora de inicio de ${persona.nombre}`}
+                                tecleoLibre
+                                compacto
+                                sinHora12
+                                idLista={idHoras}
+                                error={Boolean(motivoHorario)}
+                                placeholder="Inicio…"
+                                valor={inicio}
+                                deshabilitado={deshabilitado}
+                                onCambio={(hora) =>
+                                  onCambiarHorario(persona.funcionarioId, hora, fin)
+                                }
+                              />
+                            </div>
                             <span
                               aria-hidden="true"
                               className="text-sm text-app-muted"
                             >
                               a
                             </span>
-                            <input
-                              type="text"
-                              list={idHoras}
-                              aria-label={`Hora de fin de ${persona.nombre}`}
-                              aria-invalid={Boolean(motivoHorario) || undefined}
-                              className="input input-bordered input-sm min-w-0"
-                              placeholder="Fin…"
-                              value={fin}
-                              disabled={deshabilitado}
-                              onChange={(evento) =>
-                                onCambiarHorario(persona.funcionarioId, inicio, evento.target.value)
-                              }
-                            />
+                            <div className="min-w-0 flex-1">
+                              <TimeField
+                                aria-label={`Hora de fin de ${persona.nombre}`}
+                                tecleoLibre
+                                compacto
+                                sinHora12
+                                idLista={idHoras}
+                                error={Boolean(motivoHorario)}
+                                placeholder="Fin…"
+                                valor={fin}
+                                deshabilitado={deshabilitado}
+                                onCambio={(hora) =>
+                                  onCambiarHorario(persona.funcionarioId, inicio, hora)
+                                }
+                              />
+                            </div>
                           </>
                         ) : (
                           inicio &&
                           fin && (
                             <span className="text-xs text-app-muted">
-                              Turno {inicio} a {fin}
+                              Turno {rangoHora12(inicio, fin)}
                             </span>
                           )
                         )}
@@ -1688,45 +1693,20 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
                       {conCantidad && (
                         <div className="flex min-w-0 items-center gap-2">
-                          <div className="join">
-                            <button
-                              type="button"
-                              aria-label={`Un operativo menos para ${persona.nombre}`}
-                              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                              className="join-item btn btn-sm"
-                              disabled={deshabilitado || (persona.cantidad ?? 1) <= 1}
-                              onClick={() =>
-                                onCambiarCantidad?.(
-                                  persona.funcionarioId,
-                                  acotarCantidad(String((persona.cantidad ?? 1) - 1)),
-                                )
-                              }
-                            >
-                              −
-                            </button>
-                            <span
-                              aria-label={`Cantidad de operativos de ${persona.nombre}`}
-                              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                              className="join-item btn btn-sm pointer-events-none w-16 text-center"
-                            >
-                              {persona.cantidad ?? 1}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Un operativo más para ${persona.nombre}`}
-                              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                              className="join-item btn btn-sm"
-                              disabled={deshabilitado || (persona.cantidad ?? 1) >= 50}
-                              onClick={() =>
-                                onCambiarCantidad?.(
-                                  persona.funcionarioId,
-                                  acotarCantidad(String((persona.cantidad ?? 1) + 1)),
-                                )
-                              }
-                            >
-                              +
-                            </button>
-                          </div>
+                          <NumberStepper
+                            id={`${idHoras}-cantidad-${persona.funcionarioId}`}
+                            etiqueta={`Cantidad de operativos de ${persona.nombre}`}
+                            etiquetaRestar={`Un operativo menos para ${persona.nombre}`}
+                            etiquetaSumar={`Un operativo más para ${persona.nombre}`}
+                            valor={persona.cantidad ?? 1}
+                            minimo={1}
+                            maximo={50}
+                            soloBotones
+                            deshabilitado={deshabilitado}
+                            onCambio={(cantidad) =>
+                              onCambiarCantidad?.(persona.funcionarioId, acotarCantidad(String(cantidad)))
+                            }
+                          />
                           {retirar}
                         </div>
                       )}
@@ -1753,7 +1733,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         Termina al día siguiente (cruza la medianoche).
                       </p>
                     )}
-                    {rechazo && <AvisoEnLinea variante="error">{rechazo}</AvisoEnLinea>}
+                    {rechazo && <Alert variante="error">{rechazo}</Alert>}
                     {combosTramite.get(persona.funcionarioId)}
                   </li>
                 );
@@ -1765,18 +1745,17 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
         {/* El rechazo que no es de una persona de la franja, y la confirmación, encima de la lista. */}
         {avisoRechazo && !rechazoEnPersona && (
-          <AvisoEnLinea variante="error">{avisoRechazo}</AvisoEnLinea>
+          <Alert variante="error">{avisoRechazo}</Alert>
         )}
-        {confirmacion && <AvisoEnLinea variante="exito">{confirmacion}</AvisoEnLinea>}
+        {confirmacion && <Alert variante="success">{confirmacion}</Alert>}
 
         {/* El buscador y «Completar con N de menor carga» (este, no en el modo de un solo tipo). */}
         {!ocultarLista && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <input
+          <Input
             id="busquedaPersonal"
             type="search"
             aria-label="Buscar personal"
-            className="input input-bordered w-full"
             placeholder={
               tipo && tipoUnico
                 ? `Buscar ${partesDeArea(tipo)[0].toLocaleLowerCase("es")} por apellido o cargo…`
@@ -1790,8 +1769,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             onKeyDown={alTeclear}
           />
           {!tipoUnico && (
-          <Boton
-            variante="secundario"
+          <Button
+            variante="outline"
             tamano="sm"
             className="shrink-0"
             deshabilitado={deshabilitado}
@@ -1800,7 +1779,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             onClick={completar}
           >
             Completar con {nCompletar} de menor carga
-          </Boton>
+          </Button>
           )}
         </div>
         )}
@@ -1811,75 +1790,47 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           (regla 6: el color nunca va solo).
         */}
         {porAreaActivo && !cargando && (
-          <div
-            role="tablist"
-            aria-label="Personal por área"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {porAreaActivo.areas.map((codigo) => {
-              const activa = areaPestana === codigo;
-              const cuantos = areas.find(([conteo]) => conteo === codigo)?.[1] ?? 0;
-              const falta = porAreaActivo.faltan.includes(codigo);
-              return (
-                <button
-                  key={codigo}
-                  type="button"
-                  role="tab"
-                  aria-selected={activa}
-                  disabled={deshabilitado}
-                  onClick={() => filtrarPorArea(codigo)}
-                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                  className={`btn btn-sm gap-1.5 ${activa ? "btn-primary" : "btn-ghost"}`}
-                >
-                  {NOMBRE_AREA[codigo]} ({cuantos})
-                  {falta && (
-                    <span className="inline-flex items-center gap-1">
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-2 w-2 rounded-full bg-warning"
-                      />
-                      Falta
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <Tabs<AreaPersonal>
+            etiqueta="Personal por área"
+            prefijoId={`${idHoras}-area-`}
+            sinPaneles
+            activa={areaPestana ?? porAreaActivo.areas[0]}
+            onElegir={(codigo) => filtrarPorArea(codigo)}
+            pestanas={porAreaActivo.areas.map((codigo) => ({
+              id: codigo,
+              titulo: `${NOMBRE_AREA[codigo]} (${areas.find(([conteo]) => conteo === codigo)?.[1] ?? 0})`,
+              // «Falta» con su punto ámbar, escrito: el color nunca va solo (regla 6).
+              marca: porAreaActivo.faltan.includes(codigo) ? "Falta" : undefined,
+              marcaVisible: true,
+              deshabilitada: deshabilitado,
+            }))}
+          />
         )}
 
         {/* PESTAÑAS DE UNIDAD solo si hay MÁS de una unidad; con una sola, filtrarían por nada. */}
         {!tipoUnico && !porAreaActivo && !cargando && areas.length > 1 && (
-          <div
-            role="tablist"
-            aria-label="Filtrar disponibles por unidad"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={area === null}
-              disabled={deshabilitado}
-              onClick={() => filtrarPorArea(null)}
-              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-              className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
-            >
-              Todas ({disponibles.length})
-            </button>
-            {areas.map(([codigo, cuantos]) => (
-              <button
-                key={codigo}
-                type="button"
-                role="tab"
-                aria-selected={area === codigo}
-                disabled={deshabilitado}
-                onClick={() => filtrarPorArea(area === codigo ? null : codigo)}
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
-              >
-                {NOMBRE_AREA[codigo]} ({cuantos})
-              </button>
-            ))}
-          </div>
+          <Tabs<AreaPersonal | typeof PESTANA_TODAS>
+            etiqueta="Filtrar disponibles por unidad"
+            prefijoId={`${idHoras}-unidad-`}
+            sinPaneles
+            activa={area ?? PESTANA_TODAS}
+            // Pulsar la unidad ya elegida vuelve a «Todas», como antes.
+            onElegir={(codigo) =>
+              filtrarPorArea(codigo === PESTANA_TODAS || codigo === area ? null : codigo)
+            }
+            pestanas={[
+              {
+                id: PESTANA_TODAS,
+                titulo: `Todas (${disponibles.length})`,
+                deshabilitada: deshabilitado,
+              },
+              ...areas.map(([codigo, cuantos]) => ({
+                id: codigo,
+                titulo: `${NOMBRE_AREA[codigo]} (${cuantos})`,
+                deshabilitada: deshabilitado,
+              })),
+            ]}
+          />
         )}
 
         {/* DISPONIBLES. */}
@@ -1909,12 +1860,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               aria-label="Leyenda de ocupación"
               className="flex flex-wrap items-center gap-1 text-xs text-app-muted"
             >
-              <Insignia variante="neutro" className="gap-1">
+              <Badge variante="ghost" className="gap-1">
                 <span aria-hidden="true">•</span>
                 Ocupado
-              </Insignia>
+              </Badge>
               <span>= tiene otro operativo ese día ·</span>
-              <Insignia variante="error">Se cruza</Insignia>
+              <Badge variante="error">Se cruza</Badge>
               <span>= choca con este horario</span>
             </p>
           )}
@@ -1945,22 +1896,24 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             </div>
           )}
           {!cargando && asignables.length > POR_PAGINA && (
-            <Paginacion
-              page={paginaCandidatosValida}
-              pageSize={POR_PAGINA}
+            <Pagination
+              pagina={paginaCandidatosValida}
+              tamano={POR_PAGINA}
               total={asignables.length}
-              onPage={setPaginaCandidatos}
+              onPagina={setPaginaCandidatos}
+              sinTamano
               etiqueta="efectivos"
             />
           )}
+          {!cargando && hayCarga && asignables.length > 0 && <LeyendaCarga cuota={cuotaLeyenda} />}
         </div>
         )}
 
         {/* NO DISPONIBLES, plegado al final. */}
         {!ocultarLista && !cargando && noDisponibles.length > 0 && (
           <div className="flex flex-col gap-2">
-            <Boton
-              variante="enlace"
+            <Button
+              variante="ghost"
               tamano="sm"
               icono={verNoDisponibles ? "desplegar" : "acordeon"}
               className="self-start"
@@ -1968,7 +1921,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               onClick={() => setVerNoDisponibles((antes) => !antes)}
             >
               No disponibles ({noDisponibles.length})
-            </Boton>
+            </Button>
             {verNoDisponibles && (
               <>
                 <div
@@ -1978,11 +1931,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   {noDisponiblesVisibles.map(tarjetaCandidato)}
                 </div>
                 {noDisponibles.length > POR_PAGINA && (
-                  <Paginacion
-                    page={paginaNoDisponiblesValida}
-                    pageSize={POR_PAGINA}
+                  <Pagination
+                    pagina={paginaNoDisponiblesValida}
+                    tamano={POR_PAGINA}
                     total={noDisponibles.length}
-                    onPage={setPaginaNoDisponibles}
+                    onPagina={setPaginaNoDisponibles}
+                    sinTamano
                     etiqueta="efectivos"
                   />
                 )}
@@ -1991,7 +1945,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           </div>
         )}
 
-        <MensajeModal
+        <ConfirmDialog
           abierto={confirmandoQuitarTodos}
           variante="peligro"
           titulo={`¿Quitar a los ${retirables.length} asignados?`}
@@ -2005,7 +1959,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         />
 
         {/* Cambiar el tipo con alguien elegido (2026-10-28): se pregunta y se la quita. */}
-        <MensajeModal
+        <ConfirmDialog
           abierto={tipoPorConfirmar !== null}
           variante="advertencia"
           titulo={tipoPorConfirmar ? `¿Cambiar a ${partesDeArea(tipoPorConfirmar)[0]}?` : ""}
@@ -2080,11 +2034,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         <div className="flex items-center gap-2">
           {botonRepartoPropioVisible}
           {agregadas.length > 0 && (
-            <span
-              aria-live="polite"
-              className="badge badge-primary badge-sm"
-            >
-              {agregadas.length} asignados
+            <span aria-live="polite">
+              <Badge variante="primary">{agregadas.length} asignados</Badge>
             </span>
           )}
         </div>
@@ -2122,14 +2073,15 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               por sí mismo al leerlo.
             */
             <span key={persona.funcionarioId} className="flex min-w-0 items-center gap-1">
-            <span
+            <Badge
+              variante="primary"
               /*
                 `min-w-0` deja que el distintivo se encoja por debajo de su contenido
                 cuando un nombre largo excede la fila; sin él, el distintivo se saldría
                 del contenedor `flex-wrap` en vez de recortarse. El nombre va en su propia
                 caja `min-w-0 truncate` para que el recorte lo sufra el texto, no la «×».
               */
-              className="badge badge-primary gap-2 min-w-0"
+              className="gap-2 min-w-0"
               title={
                 persona.telefono
                   ? `${persona.nombre} · ${persona.telefono}`
@@ -2147,8 +2099,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   32 px (sm) y no 24 (D-9, 2026-08-26): la skill `pantallas-cuadro` pide evitar
                   objetivos pequeños en móvil, y aquí son treinta.
                 */
-                <Boton
-                  variante="peligroTexto"
+                <Button
+                  variante="softError"
                   tamano="sm"
                   icono="cerrar"
                   aria-label={`Retirar a ${persona.nombre}`}
@@ -2156,11 +2108,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   {...propsRetirar(persona.funcionarioId)}
                 />
               )}
-            </span>
+            </Badge>
             {idsNuevos?.has(persona.funcionarioId) && (
-              <Insignia variante="info" className="shrink-0">
+              <Badge variante="info" className="shrink-0">
                 {rotulosNuevos?.get(persona.funcionarioId) ?? "Nuevo"}
-              </Insignia>
+              </Badge>
             )}
             {rotuloLectura && persona.editable === false && (
               <span className="shrink-0 text-xs text-app-muted">{rotuloLectura}</span>
@@ -2226,7 +2178,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 key={hora}
                 value={hora}
               >
-                {comoHoraConMeridiano(hora)}
+                {formatHora12(hora)}
               </option>
             ))}
           </datalist>
@@ -2240,8 +2192,9 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 className={`grid ${conCantidad ? "grid-cols-3" : "grid-cols-2"} items-center gap-2`}
               >
                 {/* Columna 1: la persona. */}
-              <span
-                className="badge badge-primary min-w-0 max-w-full"
+              <Badge
+                variante="primary"
+                className="min-w-0 max-w-full"
                 title={
                   persona.telefono
                     ? `${persona.nombre} · ${persona.telefono}`
@@ -2249,58 +2202,56 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 }
               >
                 <span className="min-w-0 truncate">{persona.nombre}</span>
-              </span>
+              </Badge>
 
               {/* Columna 2: el horario a elegir, y la «×» para retirar. */}
               <div className="flex min-w-0 items-center gap-2">
                 {/*
                   ENTRADA DE HORA ESCRIBIBLE (2026-09-21). Antes eran dos `<select>` de 48 opciones
                   cada uno; ahora se teclea la hora («14» sugiere 14:00/14:30) o se elige de la
-                  lista (`<datalist>`). Reutiliza `input input-bordered input-sm` (inventario, sin
-                  clase nueva — regla 1). El formato `:00/:30` lo garantiza la lista y lo revalida
-                  el servidor (RN-07).
+                  lista (`<datalist>` compartido). Es el `TimeField` compacto del DS con `tecleoLibre`
+                  (2026-11-26): lo tecleado llega tal cual. El formato `:00/:30` lo garantiza la lista y
+                  lo revalida el servidor (RN-07).
                 */}
-                <input
-                  type="text"
-                  list={idHoras}
-                  aria-label={`Hora de inicio de ${persona.nombre}`}
-                  className="input input-bordered input-sm min-w-0"
-                  placeholder="Inicio…"
-                  value={persona.horaInicio ?? ""}
-                  disabled={deshabilitado}
-                  onChange={(evento) =>
-                    onCambiarHorario(
-                      persona.funcionarioId,
-                      evento.target.value,
-                      persona.horaFin ?? "",
-                    )
-                  }
-                />
+                <div className="min-w-0 flex-1">
+                  <TimeField
+                    aria-label={`Hora de inicio de ${persona.nombre}`}
+                    tecleoLibre
+                    compacto
+                    sinHora12
+                    idLista={idHoras}
+                    placeholder="Inicio…"
+                    valor={persona.horaInicio ?? ""}
+                    deshabilitado={deshabilitado}
+                    onCambio={(hora) =>
+                      onCambiarHorario(persona.funcionarioId, hora, persona.horaFin ?? "")
+                    }
+                  />
+                </div>
                 <span
                   aria-hidden="true"
                   className="text-sm text-app-muted"
                 >
                   a
                 </span>
-                <input
-                  type="text"
-                  list={idHoras}
-                  aria-label={`Hora de fin de ${persona.nombre}`}
-                  className="input input-bordered input-sm min-w-0"
-                  placeholder="Fin…"
-                  value={persona.horaFin ?? ""}
-                  disabled={deshabilitado}
-                  onChange={(evento) =>
-                    onCambiarHorario(
-                      persona.funcionarioId,
-                      persona.horaInicio ?? "",
-                      evento.target.value,
-                    )
-                  }
-                />
+                <div className="min-w-0 flex-1">
+                  <TimeField
+                    aria-label={`Hora de fin de ${persona.nombre}`}
+                    tecleoLibre
+                    compacto
+                    sinHora12
+                    idLista={idHoras}
+                    placeholder="Fin…"
+                    valor={persona.horaFin ?? ""}
+                    deshabilitado={deshabilitado}
+                    onCambio={(hora) =>
+                      onCambiarHorario(persona.funcionarioId, persona.horaInicio ?? "", hora)
+                    }
+                  />
+                </div>
                 {!conCantidad && persona.editable !== false && (
-                  <Boton
-                    variante="peligroTexto"
+                  <Button
+                    variante="softError"
                     tamano="sm"
                     icono="cerrar"
                     aria-label={`Retirar a ${persona.nombre}`}
@@ -2313,61 +2264,34 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               {/*
                 Columna 3: la cantidad de operativos de ESTA persona (solo form 8). Cada
                 persona genera sus propios N operativos independientes. La «×» de retirar baja
-                aquí, para que quede al final de la fila. `w-16` e `input-sm` son del inventario.
+                aquí, para que quede al final de la fila.
               */}
               {conCantidad && (
                 <div className="flex min-w-0 items-center gap-2">
                   {/*
                     CONTADOR «[−] n [+]» (2026-09-14). Sustituye al `<input type="number">` por
-                    un stepper, a petición del negocio. Es el MISMO patrón que `Paginacion`:
-                    un `join` con tres `join-item btn` y el valor de lectura en medio
-                    (`pointer-events-none`). Son clases del inventario —`join`, `join-item`,
-                    `btn`, `btn-sm`, `w-16`, `text-center`—, no una clase nueva (Regla 1).
+                    un stepper, a petición del negocio. Desde el 2026-11-26 es el `NumberStepper`
+                    del DS con `soloBotones`: la cifra se lee y no se escribe, como antes.
                     `acotarCantidad` mantiene el rango [1, 50]; en cada extremo se deshabilita
                     su botón para no salirse.
                   */}
-                  <div className="join">
-                    <button
-                      type="button"
-                      aria-label={`Un operativo menos para ${persona.nombre}`}
-                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                      className="join-item btn btn-sm"
-                      disabled={deshabilitado || (persona.cantidad ?? 1) <= 1}
-                      onClick={() =>
-                        onCambiarCantidad?.(
-                          persona.funcionarioId,
-                          acotarCantidad(String((persona.cantidad ?? 1) - 1)),
-                        )
-                      }
-                    >
-                      −
-                    </button>
-                    <span
-                      aria-label={`Cantidad de operativos de ${persona.nombre}`}
-                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                      className="join-item btn btn-sm pointer-events-none w-16 text-center"
-                    >
-                      {persona.cantidad ?? 1}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Un operativo más para ${persona.nombre}`}
-                      // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                      className="join-item btn btn-sm"
-                      disabled={deshabilitado || (persona.cantidad ?? 1) >= 50}
-                      onClick={() =>
-                        onCambiarCantidad?.(
-                          persona.funcionarioId,
-                          acotarCantidad(String((persona.cantidad ?? 1) + 1)),
-                        )
-                      }
-                    >
-                      +
-                    </button>
-                  </div>
+                  <NumberStepper
+                    id={`${idHoras}-cantidad-${persona.funcionarioId}`}
+                    etiqueta={`Cantidad de operativos de ${persona.nombre}`}
+                    etiquetaRestar={`Un operativo menos para ${persona.nombre}`}
+                    etiquetaSumar={`Un operativo más para ${persona.nombre}`}
+                    valor={persona.cantidad ?? 1}
+                    minimo={1}
+                    maximo={50}
+                    soloBotones
+                    deshabilitado={deshabilitado}
+                    onCambio={(cantidad) =>
+                      onCambiarCantidad?.(persona.funcionarioId, acotarCantidad(String(cantidad)))
+                    }
+                  />
                   {persona.editable !== false && (
-                    <Boton
-                      variante="peligroTexto"
+                    <Button
+                      variante="softError"
                       tamano="sm"
                       icono="cerrar"
                       aria-label={`Retirar a ${persona.nombre}`}
@@ -2393,7 +2317,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       {/* Caso 7 del plan: el motivo del servidor se muestra tal cual, y lo capturado en
           el resto del formulario **no se pierde**. */}
       {avisoRechazo && (
-        <AvisoEnLinea variante="error">{avisoRechazo}</AvisoEnLinea>
+        <Alert variante="error">{avisoRechazo}</Alert>
       )}
 
       {/*
@@ -2406,13 +2330,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         llamado «cuadro de colores» eso exige atención deliberada.
       */}
       {confirmacion && (
-        <AvisoEnLinea variante="exito">{confirmacion}</AvisoEnLinea>
+        <Alert variante="success">{confirmacion}</Alert>
       )}
 
-      <input
+      <Input
         id="busquedaPersonal"
         type="search"
-        className="input input-bordered w-full"
         /*
           EL MARCADOR DICE LO QUE EL FILTRO HACE. Decía «Buscar por apellido…» mientras
           buscaba solo por nombre y la fila enseñaba área y cargo: era cierto y por eso
@@ -2459,41 +2382,39 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
       {!cargando && (areas.length > 0 || agregadas.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           {areas.length > 0 && (
-            <button
-              type="button"
+            <Button
               aria-pressed={area === null}
-              disabled={deshabilitado}
+              deshabilitado={deshabilitado}
               onClick={() => filtrarPorArea(null)}
-              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-              className={`btn btn-sm ${area === null ? "btn-primary" : "btn-ghost"}`}
+              tamano="sm"
+              variante={area === null ? "primary" : "ghost"}
             >
               Todas ({disponibles.length})
-            </button>
+            </Button>
           )}
 
           {areas.map(([codigo, cuantos]) => (
-            <button
+            <Button
               key={codigo}
-              type="button"
               aria-pressed={area === codigo}
-              disabled={deshabilitado}
+              deshabilitado={deshabilitado}
               onClick={() => filtrarPorArea(area === codigo ? null : codigo)}
-              // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-              className={`btn btn-sm ${area === codigo ? "btn-primary" : "btn-ghost"}`}
+              tamano="sm"
+              variante={area === codigo ? "primary" : "ghost"}
             >
               {NOMBRE_AREA[codigo]} ({cuantos})
-            </button>
+            </Button>
           ))}
 
           {areas.length > 0 && (
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               deshabilitado={deshabilitado || asignables.length === 0}
               onClick={asignarVisibles}
             >
               Asignar visibles ({asignables.length})
-            </Boton>
+            </Button>
           )}
 
           {/*
@@ -2508,19 +2429,19 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             (30)» dice de un vistazo qué pasa si se pulsa cada uno.
           */}
           {retirables.length > 0 && (
-            <Boton
-              variante="peligro"
+            <Button
+              variante="softError"
               tamano="sm"
               deshabilitado={deshabilitado}
               onClick={() => setConfirmandoQuitarTodos(true)}
             >
               Quitar todos ({retirables.length})
-            </Boton>
+            </Button>
           )}
         </div>
       )}
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoQuitarTodos}
         variante="peligro"
         titulo={`¿Quitar a los ${retirables.length} asignados?`}
@@ -2612,11 +2533,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
 
       {/* El paginador solo aparece cuando hay más de una página de candidatos. */}
       {!cargando && visibles.length > POR_PAGINA && (
-        <Paginacion
-          page={paginaCandidatosValida}
-          pageSize={POR_PAGINA}
+        <Pagination
+          pagina={paginaCandidatosValida}
+          tamano={POR_PAGINA}
           total={visibles.length}
-          onPage={setPaginaCandidatos}
+          onPagina={setPaginaCandidatos}
+          sinTamano
           etiqueta="efectivos"
         />
       )}

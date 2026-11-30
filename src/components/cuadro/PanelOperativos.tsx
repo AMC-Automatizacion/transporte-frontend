@@ -25,13 +25,17 @@
  * PLANTILLA VISUAL (2026-10-24). El panel es `PanelTabla`: cabecera azul `rounded-2xl` con el
  * título en mayúsculas y, a la derecha, solo los botones de la pantalla (sin contadores: el total se
  * lee en el pie «Mostrando X–Y de Z»). La ayuda de la pantalla va al pie, en `nota`.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/DataPanel` con la tabla en `ui/TableShell` (filas
+ * agrupadas, ver `TablaOperativos`), `ui/Pagination` y la confirmación en `ui/ConfirmDialog`.
  */
 
 import type { FC, ReactNode } from "react";
 
-import MensajeModal from "../common/MensajeModal.tsx";
-import Paginacion from "../common/Paginacion.tsx";
-import PanelTabla from "../common/PanelTabla.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import DataPanel from "../ui/DataPanel.tsx";
+import Pagination from "../ui/Pagination.tsx";
+import type { VacioTabla } from "../ui/Table.tsx";
 import TablaOperativos from "./TablaOperativos.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { TablaDeOperativos } from "../../hooks/useTablaOperativos.ts";
@@ -42,7 +46,7 @@ import {
 } from "../../utils/listadoOperativos.util.ts";
 
 /** La columna de acciones: el ancho de `AccionesOperativo`, alineada a la derecha. */
-const COLUMNA_ACCIONES = { th: "w-[9.5rem] text-right", td: "text-right whitespace-nowrap" };
+const COLUMNA_ACCIONES = { th: "", td: "" };
 
 type PanelOperativosProps = {
   /** El rótulo de la cabecera azul. */
@@ -52,7 +56,10 @@ type PanelOperativosProps = {
   /** El estado de la tabla (filtros, página, resaltado): `useTablaOperativos`. */
   tabla: TablaDeOperativos;
   columnas: ColumnaOperativo[];
-  mensajeVacio: ReactNode;
+  /** Sin filas: un texto (título de `EmptyState`) o el vacío armado con su acción. */
+  mensajeVacio: ReactNode | VacioTabla;
+  /** Mientras carga: `Skeleton` en lugar del vacío. */
+  cargando?: boolean;
   acciones: (operativo: Operativo) => ReactNode;
   accionesFilaPatrulla: (
     operativo: Operativo,
@@ -82,6 +89,7 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
   tabla,
   columnas,
   mensajeVacio,
+  cargando = false,
   acciones,
   accionesFilaPatrulla,
   accionesRegistro,
@@ -113,7 +121,7 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
 
   return (
     <>
-      <PanelTabla titulo={titulo} acciones={cabecera} nota={nota}>
+      <DataPanel titulo={titulo} acciones={cabecera} nota={nota}>
         <TablaOperativos
           operativos={tabla.paginaActual.filas}
           columnas={columnas}
@@ -121,6 +129,7 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
           filtros={tabla.filtros}
           onFiltroChange={tabla.cambiarFiltro}
           mensajeVacio={mensajeVacio}
+          cargando={cargando}
           acciones={acciones}
           // La patrulla (Form 5/6): su acción principal en la cabeza y el menú en cada fila.
           accionesFilaPatrulla={accionesFilaPatrulla}
@@ -134,24 +143,24 @@ const PanelOperativos: FC<PanelOperativosProps> = ({
         />
 
         {tabla.coincidentes.length > 0 && (
-          <Paginacion
-            page={tabla.paginaActual.pagina}
-            pageSize={tabla.tamanio}
+          <Pagination
+            pagina={tabla.paginaActual.pagina}
+            tamano={tabla.tamanio}
             total={tabla.paginaActual.total}
-            onPage={tabla.setPagina}
-            onPageSize={tabla.cambiarTamanio}
+            onPagina={tabla.setPagina}
+            onTamano={tabla.cambiarTamanio}
             etiqueta="operativos"
           />
         )}
         {tabla.coincidentes.length > 0 && pie}
-      </PanelTabla>
+      </DataPanel>
 
       {/*
         Caso 2 del plan: la confirmación nombra el operativo, no pregunta en abstracto. Siempre se
         pide, en un modal centrado, y el botón que borra va en rojo (2026-10-13). Si el servidor lo
         rechaza, el MISMO modal pasa a error (mensajes estándar, 2026-10-16).
       */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={porRetirar !== null}
         variante="peligro"
         titulo={porRetirar ? tituloDelRetiro(porRetirar) : ""}

@@ -13,7 +13,7 @@
  * OTRA persona se reemplaza SOLO la identidad (cédula/apellidos/nombres/correo institucional)
  * conservando el resto.
  *
- * ETAPA 4 · TAMBIÉN LA EDICIÓN. Con `edicion`, el cajón abre directo en la ficha (sin stepper ni
+ * ETAPA 4 · TAMBIÉN LA EDICIÓN. Con `edicion`, el cajón abre directo en la ficha (sin puntos de paso ni
  * paso 1), con la cédula en solo lectura y el pie reducido a Cancelar / Guardar cambios.
  *
  * REDISEÑO DEL 2026-10-08:
@@ -30,6 +30,9 @@
  * con «¿No aparece? Registro manual»; paso 2 «← Atrás» antes de Cancelar y la casilla «Agregar otro
  * después» (D4, como Catálogos) en lugar de «Guardar y crear otro». La confirmación de descarte la
  * pone el cajón; aquí solo se dice si hay algo capturado (`sucio`).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con los puntos de paso del DS (`PasosCapa`)
+ * al principio del cuerpo, `Alert` con «Registro manual» como acción y `Checkbox` en el pie.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -42,10 +45,11 @@ import {
   type FormikProps,
 } from "formik";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import Stepper from "../common/Stepper.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import { PasosCapa } from "../ui/Modal.tsx";
 import PasoBuscarPersona from "./PasoBuscarPersona.tsx";
 import PasoFichaFuncionario, {
   type ResumenAuth,
@@ -92,15 +96,13 @@ type DrawerFlujoAltaProps = {
     valores: ValoresFichaAlta,
     opciones: { crearOtro: boolean; origen: OrigenAlta },
   ) => Promise<ResultadoGuardado>;
-  /** EDICIÓN: abre directo en la ficha, sin stepper ni paso 1, con la cédula en solo lectura. */
+  /** EDICIÓN: abre directo en la ficha, sin puntos de paso ni paso 1, con la cédula en solo lectura. */
   edicion?: boolean;
   valoresEdicion?: ValoresFichaAlta | null;
 };
 
-const PASOS = [
-  { numero: 1, titulo: "Buscar persona" },
-  { numero: 2, titulo: "Completar ficha" },
-];
+/** Los rótulos de los puntos de paso del alta (`PasosCapa`). */
+const PASOS = ["Buscar persona", "Completar ficha"];
 
 const FICHA_VACIA: ValoresFichaAlta = {
   cedula: "",
@@ -367,18 +369,12 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
           onEstado={alEstado}
         />
         {aviso && (
-          <AvisoEnLinea
+          <Alert
             variante="error"
-            accion={
-              aviso.manual && (
-                <Boton variante="enlace" tamano="sm" onClick={registroManual}>
-                  Registro manual
-                </Boton>
-              )
-            }
+            accion={aviso.manual ? { texto: "Registro manual", onClick: registroManual } : undefined}
           >
             {aviso.texto}
-          </AvisoEnLinea>
+          </Alert>
         )}
         <PasoFichaFuncionario
           modo={edicion ? "edicion" : modo}
@@ -398,7 +394,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
       : "Complete los datos del cuadro";
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto={abierto}
       ancho="lg"
       titulo={edicion ? "Editar funcionario" : proposito.antetitulo}
@@ -421,46 +417,30 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
       }
       extraPie={
         enPaso1 ? (
-          <Boton
-            variante="enlace"
-            tamano="sm"
-            onClick={registroManual}
-          >
+          <Button variante="ghost" tamano="sm" onClick={registroManual}>
             ¿No aparece? Registro manual
-          </Boton>
+          </Button>
         ) : (
           !edicion && (
-            <label className="label cursor-pointer gap-2">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm"
-                checked={agregarOtro}
-                onChange={(evento) => setAgregarOtro(evento.target.checked)}
-              />
-              <span className="label-text">Agregar otro después</span>
-            </label>
+            <Checkbox
+              etiqueta="Agregar otro después"
+              checked={agregarOtro}
+              onChange={(evento) => setAgregarOtro(evento.target.checked)}
+            />
           )
         )
       }
       accionesPie={
         !edicion &&
         paso === 2 && (
-          <Boton
-            tamano="lg"
-            onClick={volverAlPaso1}
-            deshabilitado={guardando}
-          >
+          <Button variante="outline" onClick={volverAlPaso1} deshabilitado={guardando}>
             ← Atrás
-          </Boton>
+          </Button>
         )
       }
     >
       {!edicion && (
-        <Stepper
-          pasos={PASOS}
-          actual={paso}
-          completados={paso === 2 ? [1] : []}
-        />
+        <PasosCapa etiquetas={PASOS} actual={paso - 1} />
       )}
 
       {edicion ? (
@@ -485,7 +465,7 @@ const DrawerFlujoAlta: FC<DrawerFlujoAltaProps> = ({
       ) : (
         formularioFicha
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

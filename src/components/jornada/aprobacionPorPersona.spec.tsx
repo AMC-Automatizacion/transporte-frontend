@@ -289,11 +289,11 @@ describe("Jornada · aprobación por persona (Aprobador de Instrucción)", () =>
     expect(etiquetas.map(textoDelChip)).toEqual(["Usted aprueba", "Lo aprueba Operativos"]);
     expect(screen.getByText(`Usted aprueba · ${DMIT}`)).toHaveClass("sr-only");
     expect(screen.getByText(`Lo aprueba ${DMIP}`)).toHaveClass("sr-only");
-    const chip = etiquetas[0].querySelector("[data-chip-atribucion]");
-    expect(chip?.className).toContain("whitespace-nowrap");
-    expect(chip?.className).toContain("text-ellipsis");
+    const chip = etiquetas[0].querySelector("[data-chip-atribucion] .badge");
+    // Sin «…» (tablas completas, 2026-11-27): el chip se lee entero.
+    expect(chip?.className).not.toContain("text-ellipsis");
     expect(screen.getByText("◐ Aprobación parcial · 1 de 2")).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`${DMIP} · aprobó 09:21`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${DMIP} · aprobó 9:21 AM`))).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`${DMIT} · falta`))).toBeInTheDocument();
   });
 
@@ -540,7 +540,7 @@ describe("Jornada · columna «Aprobación» y modal con el contrato unificado",
     // Un solo distintivo: ya no está el «Pendiente» de transporte arriba.
     expect(celda.querySelectorAll(".badge")).toHaveLength(1);
     expect(celda).toHaveTextContent("✓ Aprobado");
-    expect(celda).toHaveTextContent(`✓ ${DMIT} · aprobó 10:05`);
+    expect(celda).toHaveTextContent(`✓ ${DMIT} · aprobó 10:05 AM`);
     expect(celda).toHaveTextContent(`— ${INSPECCIONES} · no requiere aprobación`);
     expect(celda).toHaveTextContent("Validación: pendiente");
     expect(document.querySelector("[data-aprobacion-compartida]")).toBeNull();
@@ -553,7 +553,7 @@ describe("Jornada · columna «Aprobación» y modal con el contrato unificado",
     const etiqueta = document.querySelector("[data-departamento-persona='noRequiere']");
     expect(etiqueta && textoDelChip(etiqueta)).toBe("No requiere aprobación");
     expect(etiqueta).toHaveTextContent(`${INSPECCIONES} no tiene Aprobador`);
-    expect(etiqueta?.querySelector("[data-chip-atribucion]")?.className).toContain("border-dashed");
+    expect(etiqueta?.querySelector("[data-chip-atribucion] .badge")?.className).toContain("badge-outline");
   });
 
   it("en un operativo no compartido no hay detalle por departamento", async () => {

@@ -111,7 +111,7 @@ describe("SelectorTipoTransporte · el combo", () => {
     expect(combo()).toHaveTextContent("Solo traslado");
     expect(combo()).toHaveClass("shrink-0");
     expect(combo()).not.toHaveClass("w-full");
-    expect(combo().style.minWidth).toBe("220px");
+    expect(combo()).toHaveClass("min-w-56");
   });
 
   it("lo que llega en «junto» va en la fila del combo, no en la de la etiqueta", () => {
@@ -127,7 +127,7 @@ describe("SelectorTipoTransporte · el combo", () => {
     // Hermana del combo, en su misma fila…
     expect(casilla.parentElement).toBe(combo().parentElement);
     // …y fuera de la fila de la etiqueta.
-    const etiqueta = screen.getByText(/^Transporte requerido/).closest(".label");
+    const etiqueta = screen.getByText(/^Transporte requerido/).parentElement;
     expect(etiqueta).not.toBeNull();
     expect(etiqueta?.contains(casilla)).toBe(false);
   });

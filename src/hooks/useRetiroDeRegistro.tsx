@@ -16,7 +16,7 @@
 
 import { useCallback, useState } from "react";
 
-import MensajeModal from "../components/common/MensajeModal.tsx";
+import MensajeModal from "../components/ui/ConfirmDialog.tsx";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import { OperativoService } from "../services/operativo.service.ts";
 import { toast } from "../utils/mensaje.ts";

@@ -12,22 +12,27 @@
  * otros. Los montos del vale son los dos que existen ($10 y $20); el servidor también los limita.
  * Los mensajes del servidor se muestran tal cual (regla 7): p. ej. un kilometraje menor al último.
  *
- * CAJÓN ESTÁNDAR (2026-10-15): `ancho="md"` en modo LECTURA —el pie solo tiene [Cerrar]: cada
- * registro guarda con su propio botón—, una `SeccionDrawer` por registro y la placa en el
- * subtítulo. Cerrar con algo escrito y sin registrar pregunta «¿Descartar cambios?» (antes se perdía
- * sin aviso).
+ * CAJÓN EN LECTURA (2026-10-15; Design System desde el 2026-11-26): `ui/Drawer` `md` en modo
+ * LECTURA —el pie solo tiene [Cerrar]: cada registro guarda con su propio botón—, una `Card` por
+ * registro y la placa en el subtítulo. Un cajón de lectura no pregunta «¿Descartar cambios?» al
+ * cerrar: cada registro se guarda por separado y lo que no se registró no es un cambio pendiente
+ * del cajón. El monto del vale es un `SegmentedControl`.
  */
 
 import { useState, type FC, type FormEvent } from "react";
 
-import Boton from "../../common/Boton.tsx";
-import CampoDrawer from "../../common/CampoDrawer.tsx";
-import DrawerLateral from "../../common/DrawerLateral.tsx";
 import Iconos from "../../common/Iconos.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Button from "../../ui/Button.tsx";
+import Card from "../../ui/Card.tsx";
+import Checkbox from "../../ui/Checkbox.tsx";
+import Drawer from "../../ui/Drawer.tsx";
+import Field from "../../ui/Field.tsx";
+import Input from "../../ui/Input.tsx";
+import SegmentedControl from "../../ui/SegmentedControl.tsx";
+import Textarea from "../../ui/Textarea.tsx";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type DrawerOperacionVehiculoProps = {
   fecha: string;
@@ -72,16 +77,6 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
   const [numeroVale, setNumeroVale] = useState("");
   const [estados, setEstados] = useState<Partial<Record<Registro, Estado>>>({});
   const [enviando, setEnviando] = useState<Registro | null>(null);
-  // Los registros con algo escrito que todavía no se registró: cerrar entonces pregunta.
-  const [sinRegistrar, setSinRegistrar] = useState<Set<Registro>>(() => new Set());
-
-  const marcar = (clave: Registro, escrito: boolean) =>
-    setSinRegistrar((antes) => {
-      const nuevo = new Set(antes);
-      if (escrito) nuevo.add(clave);
-      else nuevo.delete(clave);
-      return nuevo;
-    });
 
   const ejecutar = async (clave: Registro, accion: () => Promise<void>, ok: string) => {
     setEnviando(clave);
@@ -89,7 +84,6 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
     try {
       await accion();
       setEstados((p) => ({ ...p, [clave]: { texto: ok, error: false } }));
-      marcar(clave, false);
     } catch (fallo: unknown) {
       setEstados((p) => ({
         ...p,
@@ -154,7 +148,7 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
     if (!estado) return null;
     return (
       <p
-        className={`text-xs ${estado.error ? "text-error" : "text-[var(--app-text-exito)]"}`}
+        className={`text-xs ${estado.error ? "text-error-texto" : "text-exito-texto"}`}
         role={estado.error ? "alert" : "status"}
       >
         {estado.texto}
@@ -163,172 +157,106 @@ const DrawerOperacionVehiculo: FC<DrawerOperacionVehiculoProps> = ({
   };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       modo="lectura"
       titulo="Operación del vehículo"
       subtitulo={
         <>
-          <span className="font-mono">{placa}</span> · {conductor} · {fecha}
+          <span className="app-id">{placa}</span> · {conductor} · {fecha}
         </>
       }
       onCerrar={onCerrar}
-      sucio={sinRegistrar.size > 0}
     >
       {avisoCombustible && (
-        <AvisoEnLinea variante="advertencia">
-            <Iconos nombre="combustible" /> Dejar con combustible para el siguiente turno.
-          </AvisoEnLinea>
+        <Alert variante="warning">
+          <Iconos nombre="combustible" /> Dejar con combustible para el siguiente turno.
+        </Alert>
       )}
 
-      <SeccionDrawer
+      <Card
         titulo="Checklist diario"
         descripcion="Art. 9 del Reglamento de Control de Vehículos."
         rejilla={false}
       >
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={enviarChecklist}
-        >
-          <div className="flex flex-col">
+        <form className="flex flex-col gap-3" onSubmit={enviarChecklist}>
+          <div className="flex flex-col gap-2">
             {RUBROS_CHECKLIST.map((r) => (
-              <label
+              <Checkbox
                 key={r.clave}
-                className="label cursor-pointer justify-start gap-2"
-              >
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={items[r.clave]}
-                  onChange={(e) => {
-                    setItems((p) => ({ ...p, [r.clave]: e.target.checked }));
-                    marcar("checklist", true);
-                  }}
-                />
-                <span className="text-sm text-app-label">{r.nombre}</span>
-              </label>
+                etiqueta={r.nombre}
+                checked={items[r.clave]}
+                onChange={(e) => setItems((p) => ({ ...p, [r.clave]: e.target.checked }))}
+              />
             ))}
           </div>
-          <CampoDrawer etiqueta="Kilometraje de salida">
-            <input
-              type="number"
-              min={0}
-              className="input input-bordered w-full"
-              value={kmSalida}
-              onChange={(e) => {
-                setKmSalida(e.target.value);
-                marcar("checklist", true);
-              }}
-            />
-          </CampoDrawer>
-          <CampoDrawer etiqueta="Observación">
-            <textarea
-              className="textarea textarea-bordered w-full"
-              value={observacion}
-              onChange={(e) => {
-                setObservacion(e.target.value);
-                marcar("checklist", true);
-              }}
-            />
-          </CampoDrawer>
-          <Boton
+          <Field etiqueta="Kilometraje de salida">
+            <Input type="number" min={0} value={kmSalida} onChange={(e) => setKmSalida(e.target.value)} />
+          </Field>
+          <Field etiqueta="Observación">
+            <Textarea value={observacion} onChange={(e) => setObservacion(e.target.value)} />
+          </Field>
+          <Button
             type="submit"
-            variante="acento"
+            variante="soft"
             className="self-start"
             cargando={enviando === "checklist"}
             deshabilitado={enviando !== null}
           >
             Registrar checklist
-          </Boton>
+          </Button>
           {mensaje("checklist")}
         </form>
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
-        titulo="Kilometraje"
-        rejilla={false}
-      >
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={enviarKm}
-        >
-          <CampoDrawer etiqueta="Lectura del odómetro">
-            <input
-              type="number"
-              min={0}
-              className="input input-bordered w-full"
-              value={km}
-              onChange={(e) => {
-                setKm(e.target.value);
-                marcar("km", e.target.value !== "");
-              }}
-            />
-          </CampoDrawer>
-          <Boton
+      <Card titulo="Kilometraje" rejilla={false}>
+        <form className="flex flex-col gap-3" onSubmit={enviarKm}>
+          <Field etiqueta="Lectura del odómetro">
+            <Input type="number" min={0} value={km} onChange={(e) => setKm(e.target.value)} />
+          </Field>
+          <Button
             type="submit"
-            variante="acento"
+            variante="soft"
             className="self-start"
             cargando={enviando === "km"}
             deshabilitado={enviando !== null}
             motivoDeshabilitado={km === "" ? "Escriba la lectura del odómetro." : null}
           >
             Registrar kilometraje
-          </Boton>
+          </Button>
           {mensaje("km")}
         </form>
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
-        titulo="Vale de combustible"
-        rejilla={false}
-      >
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={enviarVale}
-        >
-          <div
-            className="join"
-            role="group"
-            aria-label="Monto del vale"
-          >
-            {([10, 20] as const).map((valor) => (
-              <button
-                key={valor}
-                type="button"
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className={`btn btn-sm join-item ${monto === valor ? "btn-primary" : ""}`}
-                aria-pressed={monto === valor}
-                onClick={() => setMonto(valor)}
-              >
-                ${valor}
-              </button>
-            ))}
-          </div>
-          <CampoDrawer etiqueta="Número del vale (opcional)">
-            <input
-              type="text"
-              className="input input-bordered w-full"
-              value={numeroVale}
-              onChange={(e) => {
-                setNumeroVale(e.target.value);
-                marcar("vale", e.target.value.trim() !== "");
-              }}
-            />
-          </CampoDrawer>
-          <Boton
+      <Card titulo="Vale de combustible" rejilla={false}>
+        <form className="flex flex-col gap-3" onSubmit={enviarVale}>
+          <SegmentedControl
+            id={`monto-vale-${vehiculoId}`}
+            etiqueta="Monto del vale"
+            opciones={[
+              { valor: "10", nombre: "$10" },
+              { valor: "20", nombre: "$20" },
+            ]}
+            valor={String(monto)}
+            onCambiar={(valor) => setMonto(valor === "20" ? 20 : 10)}
+          />
+          <Field etiqueta="Número del vale (opcional)">
+            <Input type="text" value={numeroVale} onChange={(e) => setNumeroVale(e.target.value)} />
+          </Field>
+          <Button
             type="submit"
-            variante="acento"
+            variante="soft"
             className="self-start"
             cargando={enviando === "vale"}
             deshabilitado={enviando !== null}
           >
             Registrar vale
-          </Boton>
+          </Button>
           {mensaje("vale")}
         </form>
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

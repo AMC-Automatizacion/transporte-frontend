@@ -15,14 +15,21 @@
  * la página recarga las zonas disponibles y la pasa en `zonaNuevaId`, que llega ya marcada.
  *
  * CAJÓN ESTÁNDAR (regla 18): `DrawerLateral` `ancho="md"`, pie con su estado y descarte con aviso.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con una `ui/Card`; las zonas son
+ * `ui/Checkbox`, el buscador un `ui/Input`, «+ Crear zona nueva» un `ui/Button` fantasma, el aviso
+ * sin zonas un `ui/Alert` con esa acción y la búsqueda sin resultados un `ui/EmptyState`.
  */
 
 import { useId, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Input from "../ui/Input.tsx";
 import type { Formulario, Zonal } from "../../interfaces/Formulario.ts";
 import { normalizar } from "../../utils/texto.util.ts";
 import { etiquetaZona, textoPorAgregar } from "../../utils/zonaCiudad.util.ts";
@@ -85,7 +92,7 @@ const DrawerAgregarZonales: FC<DrawerAgregarZonalesProps> = ({
     onAgregar(zonasDisponibles.filter((zona) => marcadas.has(zona.id)).map((zona) => zona.id));
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo="Agregar zonales"
@@ -106,31 +113,18 @@ const DrawerAgregarZonales: FC<DrawerAgregarZonalesProps> = ({
       errorServidor={errorServidor}
     >
       {sinZonas ? (
-        <AvisoEnLinea variante="info">
-          <span>
-            Este formulario ya tiene todas las zonas activas del maestro.{" "}
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              onClick={onCrearZona}
-            >
-              + Crear zona nueva
-            </Boton>
-          </span>
-        </AvisoEnLinea>
+        <Alert variante="info" accion={{ texto: "+ Crear zona nueva", onClick: onCrearZona }}>
+          Este formulario ya tiene todas las zonas activas del maestro.
+        </Alert>
       ) : (
-        <SeccionDrawer titulo="Zonas de la ciudad" rejilla={false}>
+        <Card titulo="Zonas de la ciudad">
           <div className="flex flex-col gap-3">
-            <p className="text-app-muted text-sm">
+            <p className="text-ayuda text-sm">
               La zonal toma el nombre de «Zonas de la ciudad»; ahí se cambia y se ve en todos los
               formularios. ¿Falta una?{" "}
-              <Boton
-                variante="enlace"
-                tamano="sm"
-                onClick={onCrearZona}
-              >
+              <Button variante="ghost" tamano="sm" onClick={onCrearZona}>
                 + Crear zona nueva
-              </Boton>
+              </Button>
             </p>
             <label
               className="sr-only"
@@ -138,18 +132,16 @@ const DrawerAgregarZonales: FC<DrawerAgregarZonalesProps> = ({
             >
               Buscar zona
             </label>
-            <input
+            <Input
               id={`${id}-buscar`}
               type="search"
-              className="input input-bordered input-sm w-full"
+              compacto
               placeholder="Buscar zona o sector…"
               value={busqueda}
               onChange={(evento) => setBusqueda(evento.target.value)}
             />
             {visibles.length === 0 ? (
-              <p className="text-app-muted py-3 text-center text-sm">
-                Ninguna zona coincide con «{busqueda.trim()}».
-              </p>
+              <EmptyState titulo={`Ninguna zona coincide con «${busqueda.trim()}».`} />
             ) : (
               <ul
                 className="flex flex-col gap-1"
@@ -157,23 +149,20 @@ const DrawerAgregarZonales: FC<DrawerAgregarZonalesProps> = ({
               >
                 {visibles.map((zona) => (
                   <li key={zona.id}>
-                    <label className="label cursor-pointer justify-start gap-3 rounded-lg px-2 hover:bg-primary/5">
-                      <input
-                        type="checkbox"
-                        className="checkbox checkbox-sm"
-                        checked={marcadas.has(zona.id)}
-                        onChange={() => alternar(zona.id)}
-                      />
-                      <span className="label-text">{etiquetaZona(zona)}</span>
-                    </label>
+                    <Checkbox
+                      etiqueta={etiquetaZona(zona)}
+                      className="px-2"
+                      checked={marcadas.has(zona.id)}
+                      onChange={() => alternar(zona.id)}
+                    />
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        </SeccionDrawer>
+        </Card>
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

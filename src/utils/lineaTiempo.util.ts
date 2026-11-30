@@ -31,6 +31,7 @@ import type {
   TramoPlanificado,
   ZonalCorta,
 } from "../interfaces/Planificacion.ts";
+import { formatHora12, horaRegla12 } from "./horario.util.ts";
 
 export const MINUTOS_LINEA = 1440;
 
@@ -133,23 +134,31 @@ export const posicion = (
 };
 
 /**
- * «05H00» … las marcas de la regla horaria, cada `cada` horas. Con `eje`, solo las que caen en
- * él, y `cada` se elige solo (1 h si el eje cabe en 12 h, 2 h si no) para no amontonarlas.
+ * «5 AM» … las marcas de la regla horaria (12 h, `horaRegla12`, D2), cada `cada` horas. Con `eje`,
+ * solo las que caen en él. Sin `cada`, con eje se elige solo (1 h si el eje cabe en 12 h, 2 h si no);
+ * sin eje, 3 h.
  */
 export const marcasHorarias = (
   inicioJornada: string,
-  cada = 3,
+  cada?: number,
   eje?: EjeLinea,
 ): { minuto: number; texto: string }[] => {
   const marcas: { minuto: number; texto: string }[] = [];
-  const paso = eje ? (eje.hasta - eje.desde <= 12 * 60 ? 1 : 2) : cada;
+  const paso = cada ?? (eje ? (eje.hasta - eje.desde <= 12 * 60 ? 1 : 2) : 3);
   const desde = eje ? eje.desde : 0;
   const hasta = eje ? eje.hasta : MINUTOS_LINEA;
   for (let m = desde; m <= hasta; m += paso * 60) {
-    marcas.push({ minuto: m, texto: horaDeMinuto(m, inicioJornada) });
+    marcas.push({ minuto: m, texto: horaRegla12(horaDeMinuto(m, inicioJornada)) });
   }
   return marcas;
 };
+
+/** Ancho de la línea por debajo del cual el eje va cada 6 h en vez de cada 2 (2026-11-27). */
+export const ANCHO_EJE_ESTRECHO = 900;
+
+/** Cada cuántas horas va una marca del eje según el ancho de la línea (0 = aún sin medir). */
+export const horasPorMarca = (anchoLinea: number): number =>
+  anchoLinea > 0 && anchoLinea < ANCHO_EJE_ESTRECHO ? 6 : 2;
 
 export const NOMBRE_TIPO_TRAMO: Record<TramoPlanificado["tipo"], string> = {
   DEJAR: "Dejar",
@@ -277,9 +286,6 @@ export const trasladosDe = (
   return segmentos;
 };
 
-/** «HH:MM» → «HHHMM», la notación institucional de los textos del cuadro. */
-const institucional = (hora: string): string => hora.replace(":", "H");
-
 /** Minutos en palabras: «45 min», «5 h», «5 h 30 min». */
 export const textoDuracion = (minutos: number): string => {
   const horas = Math.floor(minutos / 60);
@@ -289,23 +295,14 @@ export const textoDuracion = (minutos: number): string => {
 };
 
 /**
- * El texto de una hora libre que calcula el servidor (2026-10-14): «Libre 08H30 a 14H30 (útil 5 h)».
+ * El texto de una hora libre que calcula el servidor (2026-10-14): «Libre 8:30 AM a 2:30 PM (útil 5 h)»,
+ * con las horas en 12 h desde el 2026-11-26 (D2).
  * Las horas extra lo dicen en palabras (regla 6): el borde discontinuo de la línea solo acompaña.
  */
 export const textoHueco = (hueco: HuecoLibre): string =>
-  `Libre ${institucional(hueco.horaInicio)} a ${institucional(hueco.horaFin)} (útil ${textoDuracion(
+  `Libre ${formatHora12(hueco.horaInicio)} a ${formatHora12(hueco.horaFin)} (útil ${textoDuracion(
     hueco.utilMinimoMin,
   )})${hueco.horasExtra ? " · horas extra" : ""}`;
-
-/** Ancho de la columna del nombre del conductor, en px (2026-10-08). */
-export const COLUMNA_NOMBRE_PX = 160;
-/** Separación entre el nombre y la pista (`gap-2`). */
-const SEPARACION_PX = 8;
-/**
- * Mínimo legible por hora. Con un eje de más de 12 h las marcas van cada 2 h, así que cada rótulo
- * («06H00», `text-xs`) dispone de 40 px: por debajo se amontonan y se prefiere el scroll.
- */
-export const MIN_PX_POR_HORA = 20;
 
 /**
  * Desplazamiento del rótulo horario número `indice` de `total` (2026-10-08): el primero se apoya a
@@ -314,35 +311,6 @@ export const MIN_PX_POR_HORA = 20;
  */
 export const desplazamientoDeRotulo = (indice: number, total: number): string =>
   indice === 0 ? "none" : indice === total - 1 ? "translateX(-100%)" : "translateX(-50%)";
-
-export interface AnchoDeLinea {
-  pxPorHora: number;
-  /** Ancho de la pista horaria, en px. */
-  anchoPista: number;
-  /** `grid-template-columns` de cada fila: nombre | pista. */
-  columnas: string;
-  /** ¿Hace falta desplazar a lo ancho? Solo cuando el contenedor no da el mínimo legible. */
-  conScroll: boolean;
-}
-
-/**
- * El ancho por hora SALE DEL CONTENEDOR (2026-10-08): la jornada entera —06H00 a 02H00— cabe sin
- * desplazamiento horizontal en pantallas de 1280 px o más, y solo en las angostas, donde cada hora
- * quedaría por debajo de `MIN_PX_POR_HORA`, la pista se fija al mínimo y aparece el scroll.
- * Con ancho 0 (aún sin medir, o en pruebas sin `ResizeObserver`) usa el mínimo.
- */
-export const anchoDeLinea = (anchoContenedor: number, eje: EjeLinea): AnchoDeLinea => {
-  const horas = Math.max(1, (eje.hasta - eje.desde) / 60);
-  const disponible = Math.max(0, anchoContenedor - COLUMNA_NOMBRE_PX - SEPARACION_PX);
-  const pxPorHora = Math.max(MIN_PX_POR_HORA, disponible / horas);
-  const anchoPista = Math.floor(pxPorHora * horas);
-  return {
-    pxPorHora,
-    anchoPista,
-    columnas: `${COLUMNA_NOMBRE_PX}px ${anchoPista}px`,
-    conScroll: COLUMNA_NOMBRE_PX + SEPARACION_PX + anchoPista > anchoContenedor,
-  };
-};
 
 /**
  * UNA UNIDAD COMPARTIDA ES UN VIAJE (2026-10-19, compartir unidad). Los tramos que viajan en la
@@ -441,23 +409,4 @@ const abarcarUnidad = <T extends { tipo?: string; horaInicio?: string; horaFin?:
     horaFin: horaDeMinuto(fin, inicioJornada).replace("H", ":"),
     marcas,
   };
-};
-
-/**
- * LA FILA «SIN CONDUCTOR» (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` §10): reparte los
- * pendientes en carriles para que dos que se cruzan no se tapen. Cada uno va al primer carril
- * libre, por hora de inicio.
- */
-export const carrilesSinConductor = <T extends { franja: FranjaLinea }>(
-  items: readonly T[],
-): { item: T; carril: number }[] => {
-  const finDeCarril: number[] = [];
-  return [...items]
-    .sort((a, b) => a.franja.inicio - b.franja.inicio)
-    .map((item) => {
-      let carril = finDeCarril.findIndex((fin) => fin <= item.franja.inicio);
-      if (carril < 0) carril = finDeCarril.length;
-      finDeCarril[carril] = item.franja.fin;
-      return { item, carril };
-    });
 };

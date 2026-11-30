@@ -46,3 +46,13 @@
 @utility text-app-disabled {
   color: var(--app-text-disabled);
 }
+
+/*
+  Códigos, placas y números de orden (Design System de Ejecución, 2026-11-26, regla 9 de
+  `docs/design-system-ejecucion.md`): monoespaciada, 700 y `secondary`.
+*/
+@utility app-id {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: var(--color-secondary);
+}

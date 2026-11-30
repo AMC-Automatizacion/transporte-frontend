@@ -31,14 +31,23 @@
  * nombre —con los tramos en el `title`— y en el `title` de cada barra; el aviso del servidor
  * (`SIN_VEHICULO`) va además como chip, igual que los demás. Las tareas de taller no cuentan: su
  * vehículo es el de la tarea.
+ *
+ * DESIGN SYSTEM (2026-11-26): distintivos y avisos en `Badge`, acciones en `Button` y horarios de los
+ * `title` en 12 horas (`rangoHora12`); la geometría de la pista sigue en `style` (D8).
+ *
+ * VISTA DIVIDIDA (2026-11-27, plan `PLAN-planificar-paso2-vista-dividida.md`): tres columnas
+ * (`ds-fila-linea`): el conductor con «Hoja de ruta» y el icono de operación del vehículo; el carril,
+ * con el turno en gris azulado, lo asignado en azul con texto blanco y el horario del operativo
+ * elegido en un recuadro discontinuo; y la acción que le pasa `PasoAsignar` («Libre» + «Asignar» u
+ * «Ocupado»). El motivo de «Ocupado» va bajo el carril, en texto de error.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 
-import Boton from "../../common/Boton.tsx";
 import Iconos from "../../common/Iconos.tsx";
-import Insignia from "../../common/Insignia.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
 import type { AvisoCarril, HuecoLibre } from "../../../interfaces/JornadaDaf.ts";
 import type {
   ConductorPlanificado,
@@ -57,6 +66,7 @@ import {
   type EjeLinea,
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
+import { formatHora12, rangoHora12 } from "../../../utils/horario.util.ts";
 import { textoConductor } from "../../../utils/planificarDia.util.ts";
 import { DISTINTIVO_EXCLUSIVO } from "../../../utils/tipoTransporte.util.ts";
 
@@ -83,11 +93,14 @@ type FilaConductorLineaProps = {
   eje?: EjeLinea;
   /** Minutos de la línea con marca horaria: se dibujan como líneas de grilla. */
   marcas?: number[];
-  /**
-   * Columnas de la fila (nombre | pista), calculadas por `LineaConductores` a partir del ancho del
-   * contenedor. Sin ellas, la fila apila nombre y pista.
-   */
-  columnas?: string;
+  /** El horario del operativo seleccionado, sobre la línea: recuadro discontinuo en el carril. */
+  seleccion?: FranjaLinea | null;
+  /** La columna «Acción» (estado y «Asignar»), la arma quien sabe qué operativo se asigna. */
+  accion?: ReactNode;
+  /** Por qué no se le puede asignar el operativo seleccionado (bajo el carril). */
+  motivo?: string | null;
+  /** Es el conductor que sugiere la propuesta para el operativo seleccionado. */
+  sugerido?: boolean;
 };
 
 const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
@@ -107,7 +120,10 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
   onQuitarActivacion,
   eje = EJE_COMPLETO,
   marcas = [],
-  columnas,
+  seleccion = null,
+  accion,
+  motivo = null,
+  sugerido = false,
 }) => {
   const traslados = trasladosDe(tramos, inicioJornada, tabla);
   const vehiculoId = tramos.find((t) => t.vehiculoId !== null)?.vehiculoId ?? null;
@@ -118,8 +134,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
 
   return (
     <li
-      className="grid grid-cols-1 gap-2 border-b border-base-300 py-2"
-      style={columnas ? { gridTemplateColumns: columnas } : undefined}
+      className="ds-fila-linea border-b border-base-300 py-2 last:border-b-0"
       data-testid={`fila-conductor-${conductor.id}`}
     >
       <div className="flex min-w-0 flex-col gap-1 text-sm">
@@ -130,35 +145,37 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
           >
             {conductor.nombre}
           </span>
+          {sugerido && (
+            <Badge variante="info" title="La propuesta del sistema sugiere a este conductor para el operativo seleccionado.">
+              Sugerido
+            </Badge>
+          )}
           {vinoDeNoche && (
-            <span
-              className="badge badge-ghost badge-xs gap-1 whitespace-nowrap"
-              title="Terminó tarde ayer: revise su descanso."
-            >
+            <Badge variante="ghost" className="gap-1" title="Terminó tarde ayer: revise su descanso.">
               <Iconos nombre="vinoDeNoche" /> Vino de noche
-            </span>
+            </Badge>
           )}
           {sinVehiculo.length > 0 && (
-            <Insignia
-              variante="aviso"
-              className="whitespace-nowrap"
+            <Badge
+              variante="warning"
               title={`Asignado sin vehículo: falta la placa (${sinVehiculo
-                .map((t) => `${t.identificador ?? "tramo"} ${t.horaInicio}–${t.horaFin}`)
+                .map((t) => `${t.identificador ?? "tramo"} ${rangoHora12(t.horaInicio, t.horaFin)}`)
                 .join(", ")}).`}
             >
               Sin vehículo
-            </Insignia>
+            </Badge>
           )}
           {conParqueadero && (
-            <span
-              className="badge badge-ghost badge-xs gap-1 whitespace-nowrap"
+            <Badge
+              variante="ghost"
+              className="gap-1"
               title="Parqueadero autorizado con acta vigente: puede llevarse el vehículo."
             >
               <Iconos nombre="parqueadero" /> Parqueadero
-            </span>
+            </Badge>
           )}
         </div>
-        <span className="text-xs text-app-muted">
+        <span className="text-xs text-ayuda">
           {textoConductor({ turno: conductor.turno, placa })}
           {conductor.activado ? " · activado (horas extra)" : ""}
         </span>
@@ -166,12 +183,10 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
         {avisos.length > 0 && (
           <ul className="flex flex-wrap gap-1" aria-label={`Avisos de ${conductor.nombre}`}>
             {avisos.map((aviso) => (
-              <li
-                key={aviso.codigo}
-                className="badge badge-warning badge-sm min-w-0 max-w-full"
-                title={aviso.mensaje}
-              >
-                <span className="min-w-0 truncate">⚠ {aviso.mensaje}</span>
+              <li key={aviso.codigo} className="min-w-0 max-w-full">
+                <Badge variante="warning" className="max-w-full" title={aviso.mensaje}>
+                  <span className="min-w-0 truncate">⚠ {aviso.mensaje}</span>
+                </Badge>
               </li>
             ))}
           </ul>
@@ -180,33 +195,35 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
         <div className="flex flex-wrap gap-1.5">
           {vehiculoId !== null && (
             <>
-              <Boton tamano="sm" onClick={() => onHojaRuta(vehiculoId)}>
+              <Button variante="outline" tamano="sm" onClick={() => onHojaRuta(vehiculoId)}>
                 Hoja de ruta
-              </Boton>
-              <Boton
+              </Button>
+              <Button
+                variante="outline"
                 tamano="sm"
                 icono="checklist"
+                cuadrado
+                etiqueta="Operación del vehículo"
                 onClick={() => onOperacion(vehiculoId, conductor.id)}
-              >
-                Operación del vehículo
-              </Boton>
+              />
             </>
           )}
           {conductor.activado && tramos.length === 0 && !soloLectura && (
-            <Boton
-              variante="peligro"
+            <Button
+              variante="softError"
               tamano="sm"
               icono="desactivar"
               onClick={() => onQuitarActivacion(conductor.id)}
             >
               Quitar activación
-            </Boton>
+            </Button>
           )}
         </div>
       </div>
 
+      <div className="flex min-w-0 flex-col gap-1">
       <div
-        className={`relative h-10 overflow-hidden rounded-md bg-base-200 ${deLibre ? "border border-dashed border-base-300" : ""}`}
+        className={`relative h-10 overflow-hidden rounded-field border border-base-300 bg-base-100 ${deLibre ? "border-dashed" : ""}`}
         aria-label={`Línea de tiempo de ${conductor.nombre}`}
       >
         {/* `overflow-hidden`: la última guía cae en el 100 % y su borde de 1 px asomaba fuera de la
@@ -222,16 +239,16 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
         {/* Banda azul clara: cuándo trabaja de plan. */}
         {ventanaTurno && (
           <div
-            className="absolute inset-y-0 rounded-md bg-primary/10"
+            className="ds-linea-turno absolute inset-y-0 rounded-field"
             style={posicion(ventanaTurno, eje)}
-            title={`Turno ${horaDeMinuto(ventanaTurno.inicio, inicioJornada)}–${horaDeMinuto(ventanaTurno.fin, inicioJornada)} · libre fuera de operativos`}
+            title={`Turno ${rangoHora12(horaDeMinuto(ventanaTurno.inicio, inicioJornada), horaDeMinuto(ventanaTurno.fin, inicioJornada))} · libre fuera de operativos`}
           />
         )}
         {/* Banda verde clara: hora libre aprovechable; con borde discontinuo, en horas extra. */}
         {huecos.map((hueco) => (
           <div
             key={`h-${hueco.franja.inicio}-${hueco.franja.fin}`}
-            className={`absolute inset-y-0 rounded-md bg-success/10 ${
+            className={`absolute inset-y-1 rounded-field bg-success/15 ${
               hueco.horasExtra ? "border border-dashed border-base-300" : ""
             }`}
             style={posicion(hueco.franja, eje)}
@@ -244,14 +261,14 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
           <div
             className="absolute inset-y-0 border-l border-warning"
             style={{ left: `${porcentajeEnEje(conductor.jornada.ventana.fin, eje)}%` }}
-            title={`Límite de la jornada «${conductor.jornada.nombre}» · ${horaDeMinuto(conductor.jornada.ventana.fin, inicioJornada)}`}
+            title={`Límite de la jornada «${conductor.jornada.nombre}» · ${formatHora12(horaDeMinuto(conductor.jornada.ventana.fin, inicioJornada))}`}
           />
         )}
 
         {traslados.map((segmento) => (
           <div
             key={`tr-${segmento.desde}-${segmento.hasta}`}
-            className={`absolute top-4 h-2 rounded ${
+            className={`absolute top-4 h-2 rounded-field ${
               segmento.noLlega ? "bg-error" : "bg-base-300"
             }`}
             style={posicion({ inicio: segmento.desde, fin: segmento.hasta }, eje)}
@@ -290,12 +307,12 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             franja: franjaEnLinea(marca.horaInicio, marca.horaFin, inicioJornada),
             texto: `${NOMBRE_TIPO_TRAMO[marca.tipo as TramoPlanificado["tipo"]] ?? marca.tipo} ${
               marca.identificador ?? ""
-            } ${marca.horaInicio}–${marca.horaFin}`,
+            } ${rangoHora12(marca.horaInicio, marca.horaFin)}`,
           }));
           const textoMarcas = marcas.map((m) => ` · ${m.texto}`).join("");
           const clase =
             tramo.tipo === "TAREA"
-              ? "bg-warning text-base-content"
+              ? "bg-warning text-warning-content"
               : exclusivo
                 ? "bg-accent text-accent-content"
                 : "bg-primary text-primary-content";
@@ -304,9 +321,9 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               key={tramo.id}
               type="button"
               onClick={() => onTramo(tramo)}
-              className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 text-left text-xs font-semibold ${clase}`}
+              className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded-field px-1 text-left text-xs font-semibold ${clase}`}
               style={posicion(franja, eje)}
-              title={`${texto} · ${tramo.horaInicio}–${tramo.horaFin}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}${textoMarcas}`}
+              title={`${texto} · ${rangoHora12(tramo.horaInicio, tramo.horaFin)}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}${textoMarcas}`}
             >
               {texto}
               {textoMarcas && <span className="sr-only">{textoMarcas}</span>}
@@ -314,7 +331,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
                 <span
                   key={`${m.marca.tipo}-${m.marca.horaInicio}-${m.marca.identificador ?? ""}`}
                   aria-hidden="true"
-                  className="absolute bottom-0 h-1 rounded bg-base-100"
+                  className="absolute bottom-0 h-1 rounded-field bg-base-100"
                   style={{
                     left: `${((m.franja.inicio - franja.inicio) / ancho) * 100}%`,
                     width: `${((m.franja.fin - m.franja.inicio) / ancho) * 100}%`,
@@ -325,7 +342,24 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             </button>
           );
         })}
+
+        {seleccion && (
+          <div
+            className="ds-linea-seleccion absolute inset-y-0 rounded-field"
+            style={posicion(seleccion, eje)}
+            aria-hidden="true"
+            data-testid="marca-seleccion"
+          />
+        )}
       </div>
+      {motivo && (
+        <p className="text-xs font-semibold text-error-texto" data-testid={`motivo-conductor-${conductor.id}`}>
+          {motivo}
+        </p>
+      )}
+      </div>
+
+      <div className="flex flex-col items-start gap-1">{accion}</div>
     </li>
   );
 };

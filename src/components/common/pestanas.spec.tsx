@@ -13,7 +13,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import Pestanas from "./Pestanas.tsx";
+import Pestanas from "../ui/Tabs.tsx";
 
 type Id = "uno" | "dos" | "tres";
 
@@ -35,16 +35,16 @@ function Prueba({ sobreBarra = false }: { sobreBarra?: boolean }) {
 }
 
 describe("Pestanas", () => {
-  it("la elegida va sombreada, en negrita y marcada; las demás, sin fondo y con hover", () => {
+  it("la elegida va en azul con el borde inferior (DS); las demás, en muted", () => {
     render(<Prueba />);
     const elegida = screen.getByRole("tab", { name: /Vehículos/ });
     const otra = screen.getByRole("tab", { name: /Conductores/ });
 
     expect(elegida).toHaveAttribute("aria-selected", "true");
-    expect(elegida).toHaveClass("tab-active", "bg-primary/10", "font-bold", "rounded-t-lg");
+    expect(elegida).toHaveClass("ds-tab");
     expect(otra).toHaveAttribute("aria-selected", "false");
-    expect(otra).toHaveClass("bg-transparent", "hover:bg-base-200", "cursor-pointer");
-    expect(otra).not.toHaveClass("tab-active");
+    expect(otra).toHaveClass("ds-tab");
+    expect(screen.getByRole("tablist")).toHaveClass("ds-tabs");
     expect(screen.getByLabelText("6 vigentes")).toBeInTheDocument();
   });
 

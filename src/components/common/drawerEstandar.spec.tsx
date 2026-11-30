@@ -15,13 +15,10 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import BarraPie from "./BarraPie.tsx";
-import Boton from "./Boton.tsx";
-import CampoDrawer from "./CampoDrawer.tsx";
-import DrawerLateral from "./DrawerLateral.tsx";
-import Insignia from "./Insignia.tsx";
-import MensajeModal from "./MensajeModal.tsx";
-import SeccionDrawer from "./SeccionDrawer.tsx";
+import CampoDrawer from "../ui/Field.tsx";
+import DrawerLateral from "../ui/Drawer.tsx";
+import Insignia from "../ui/Badge.tsx";
+import MensajeModal from "../ui/ConfirmDialog.tsx";
 import { enfocarPrimerError } from "../../utils/enfocarPrimerError.util.ts";
 
 const dialogo = (nombre: string) => screen.getByRole("dialog", { name: nombre });
@@ -37,7 +34,8 @@ describe("DrawerLateral · ancho", () => {
       </DrawerLateral>,
     );
     const clases = dialogo("A").className;
-    expect(clases).toContain("w-full");
+    // El 100 % por debajo de md lo da `ds-cajon` (inline-size: 100 %).
+    expect(clases).toContain("ds-cajon");
     expect(clases).toContain("md:max-w-(--ancho-cajon-lg)");
   });
 
@@ -59,38 +57,35 @@ describe("DrawerLateral · panel", () => {
       </DrawerLateral>,
     );
 
-  it("esquinas izquierdas de 16 px que recortan cabecera, cuerpo y pie; sin borde lateral", () => {
+  // Design System de Ejecución (2026-11-26, §19): panel blanco pegado a la derecha, sin radio,
+  // con la sombra lateral y la entrada de .22 s de `ds-cajon`.
+  it("panel del DS: blanco a toda la altura, sin borde lateral", () => {
     conPie();
     const panel = dialogo("P");
-    expect(panel).toHaveClass("rounded-l-2xl", "overflow-hidden", "flex-col", "h-full", "app-cajon-amplio");
+    expect(panel).toHaveClass("ds-cajon");
     expect(panel.className).not.toContain("border-l");
   });
 
   it("el cuerpo es el único que se desplaza; cabecera y pie quedan fijos", () => {
     conPie();
     const panel = dialogo("P");
-    const desplazables = panel.querySelectorAll(".overflow-y-auto");
+    const desplazables = panel.querySelectorAll(".ds-capa-cuerpo");
     expect(desplazables).toHaveLength(1);
-    expect(desplazables[0]).toHaveClass("flex-1", "min-h-0");
-    expect(panel.className).not.toContain("overflow-y-auto");
-    const barras = panel.querySelectorAll(".app-cajon-barra");
-    expect(barras).toHaveLength(2);
-    barras.forEach((barra) => expect(barra).toHaveClass("shrink-0"));
+    expect(desplazables[0]).toHaveClass("flex-1");
+    expect(panel.querySelectorAll(".ds-capa-cabecera")).toHaveLength(1);
+    expect(panel.querySelectorAll(".ds-capa-pie")).toHaveLength(1);
   });
 
-  it("cabecera y pie azules: aspa fantasma, Cancelar blanco y Guardar con borde blanco", () => {
+  it("cabecera y pie blancos (DS): aspa cuadrada, Cancelar rojo y Guardar azul de capa", () => {
     conPie();
-    expect(aspa("P")).toHaveClass("btn-ghost", "app-boton-barra-fantasma", "btn-square");
-    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveClass("app-boton-barra-secundario");
-    expect(screen.getByRole("button", { name: "Guardar" })).toHaveClass(
-      "btn-primary",
-      "app-boton-barra-primario",
-    );
+    expect(aspa("P")).toHaveClass("ds-capa-cerrar");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAttribute("data-accion", "cancelar");
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveAttribute("data-accion", "guardar");
   });
 });
 
 describe("DrawerLateral · cabecera", () => {
-  it("la insignia del subtítulo es translúcida y la ayuda abre el cuerpo", () => {
+  it("la insignia del subtítulo conserva su variante (cabecera blanca) y la ayuda abre el cuerpo", () => {
     render(
       <DrawerLateral
         abierto
@@ -108,12 +103,11 @@ describe("DrawerLateral · cabecera", () => {
       </DrawerLateral>,
     );
     const insignia = screen.getByText("Activa");
-    expect(insignia).toHaveClass("badge", "app-insignia-barra");
-    expect(insignia).not.toHaveClass("badge-success");
-    expect(insignia.closest(".app-cajon-barra")).not.toBeNull();
+    expect(insignia.className).not.toContain("app-insignia-barra");
+    expect(insignia.closest(".ds-capa-cabecera")).not.toBeNull();
     const ayuda = screen.getByText("El identificador no cambia al editar.");
     expect(ayuda).toHaveClass("text-xs", "text-ayuda");
-    expect(ayuda.parentElement).toHaveClass("overflow-y-auto");
+    expect(ayuda.parentElement).toHaveClass("ds-capa-cuerpo");
     expect(ayuda.parentElement?.firstElementChild).toBe(ayuda);
   });
 
@@ -136,7 +130,7 @@ describe("DrawerLateral · cabecera", () => {
         <p>c</p>
       </DrawerLateral>,
     );
-    expect(screen.getByRole("heading", { name: "Editar operativo" })).toHaveClass("text-xl");
+    expect(screen.getByRole("heading", { name: "Editar operativo" })).toHaveClass("ds-capa-titulo");
     expect(screen.getByText("OCPMO-0012 · 08:00–16:00")).toBeInTheDocument();
     expect(screen.getByText("Los cambios se aplican al guardar.")).toBeInTheDocument();
     expect(dialogo("Editar operativo").querySelector(".uppercase")).toBeNull();
@@ -158,14 +152,14 @@ describe("DrawerLateral · pie del formulario", () => {
       </DrawerLateral>,
     );
 
-  it("Cancelar secundario y Guardar primario, los dos de 40 px", () => {
+  it("Cancelar rojo y Guardar azul, los dos botones de capa (DS §08)", () => {
     conEstado(null);
     const cancelar = screen.getByRole("button", { name: "Cancelar" });
     const guardar = screen.getByRole("button", { name: "Guardar" });
-    expect(cancelar).toHaveClass("app-accion-secundaria");
-    expect(guardar).toHaveClass("btn-primary");
-    expect(cancelar.className).toContain("[--fontsize:0.875rem]");
-    expect(guardar.className).not.toContain("btn-sm");
+    expect(cancelar).toHaveClass("ds-btn-modal");
+    expect(cancelar).toHaveAttribute("data-accion", "cancelar");
+    expect(guardar).toHaveClass("ds-btn-modal");
+    expect(guardar).toHaveAttribute("data-accion", "guardar");
   });
 
   it("sin cambios: lo dice y Guardar queda apagado con el motivo", async () => {
@@ -190,37 +184,37 @@ describe("DrawerLateral · pie del formulario", () => {
     expect(guardar).not.toHaveBeenCalled();
   });
 
-  it("pendiente va en el claro suave de la barra, sin icono", () => {
+  it("pendiente va en gris en el pie, sin icono", () => {
     conEstado({ tono: "pendiente", texto: "3 campos por completar" });
     const texto = screen.getByText("3 campos por completar");
     expect(texto).toHaveClass("text-app-muted");
-    expect(texto.closest(".app-cajon-barra")).not.toBeNull();
+    expect(texto.closest(".ds-capa-pie")).not.toBeNull();
     expect(texto.querySelector("svg")).toBeNull();
   });
 
-  it("cambios sin guardar va en ámbar claro", () => {
+  it("cambios sin guardar va en ámbar", () => {
     conEstado({ tono: "cambios", texto: "Cambios sin guardar" });
     expect(screen.getByText("Cambios sin guardar")).toHaveClass(
-      "text-[var(--app-cajon-estado-cambios)]",
+      "text-[var(--app-msg-advertencia-fg)]",
     );
     expect(screen.getByRole("button", { name: "Guardar" })).not.toHaveAttribute("aria-disabled");
   });
 
-  it("error va en rojo claro y con icono (no solo color)", () => {
+  it("error va en rojo y con icono (no solo color)", () => {
     conEstado({ tono: "error", texto: "Falta: zonal, punto" });
     const texto = screen.getByText("Falta: zonal, punto");
-    expect(texto).toHaveClass("text-[var(--app-cajon-estado-error)]");
+    expect(texto).toHaveClass("text-[var(--app-msg-error-fg)]");
     expect(texto.querySelector("svg")).not.toBeNull();
   });
 
-  it("listo va en verde claro y con el check", () => {
+  it("listo va en verde y con el check", () => {
     conEstado({ tono: "listo", texto: "Listo para guardar" });
     const texto = screen.getByText("Listo para guardar");
-    expect(texto).toHaveClass("text-[var(--app-cajon-estado-listo)]");
+    expect(texto).toHaveClass("text-[var(--app-msg-exito-fg)]");
     expect(texto.querySelector("svg")).not.toBeNull();
   });
 
-  it("Guardar apagado sobre el azul lleva el motivo y el aspecto de barra (sin opacidad, por CSS)", () => {
+  it("Guardar apagado lleva el motivo y sigue siendo el botón de capa azul", () => {
     render(
       <DrawerLateral
         abierto
@@ -236,7 +230,7 @@ describe("DrawerLateral · pie del formulario", () => {
     const boton = screen.getByRole("button", { name: "Guardar" });
     expect(boton).toHaveAttribute("aria-disabled", "true");
     expect(boton).toHaveAttribute("title", "Complete el nombre");
-    expect(boton).toHaveClass("app-boton-barra-primario");
+    expect(boton).toHaveAttribute("data-accion", "guardar");
   });
 
   it("guardarPendiente: se ve apagado, pero al pulsarlo valida igual", async () => {
@@ -369,12 +363,12 @@ describe("DrawerLateral · descarte", () => {
     expect(cerrar).not.toHaveBeenCalled();
   });
 
-  it("«Descartar» va relleno en rojo y cierra", async () => {
+  it("«Descartar» va en rojo y cierra", async () => {
     const cerrar = vi.fn();
     render(<Sucio cerrar={cerrar} />);
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     const descartar = screen.getByRole("button", { name: "Descartar" });
-    expect(descartar).toHaveClass("btn-error");
+    expect(descartar).toHaveAttribute("data-accion", "eliminar");
     await userEvent.click(descartar);
     expect(cerrar).toHaveBeenCalledTimes(1);
   });
@@ -388,7 +382,7 @@ describe("DrawerLateral · descarte", () => {
 
     const velo = screen
       .getAllByRole("button", { name: "Cerrar" })
-      .find((b) => b.classList.contains("inset-0"))!;
+      .find((b) => b.classList.contains("ds-capa-velo-cajon"))!;
     await userEvent.click(velo);
     expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
     expect(cerrar).not.toHaveBeenCalled();
@@ -424,7 +418,7 @@ describe("DrawerLateral · alEscape (un cajón con dos vistas)", () => {
 
     const velo = screen
       .getAllByRole("button", { name: "Cerrar" })
-      .find((b) => b.classList.contains("inset-0"))!;
+      .find((b) => b.classList.contains("ds-capa-velo-cajon"))!;
     await userEvent.click(velo);
     expect(cerrar).toHaveBeenCalledTimes(2);
     expect(alEscape).toHaveBeenCalledTimes(1);
@@ -497,7 +491,7 @@ describe("DrawerLateral · modo lectura", () => {
     expect(cerrar).toHaveBeenCalledTimes(1);
   });
 
-  it("con acción, suma [Listo] primario", async () => {
+  it("con acción, suma [Listo] azul de capa", async () => {
     const listo = vi.fn();
     render(
       <DrawerLateral
@@ -512,7 +506,7 @@ describe("DrawerLateral · modo lectura", () => {
       </DrawerLateral>,
     );
     const boton = screen.getByRole("button", { name: "Listo" });
-    expect(boton).toHaveClass("btn-primary");
+    expect(boton).toHaveAttribute("data-accion", "guardar");
     await userEvent.click(boton);
     expect(listo).toHaveBeenCalledTimes(1);
   });
@@ -564,7 +558,7 @@ describe("Pila de capas (D7)", () => {
     );
     const velos = screen
       .getAllByRole("button", { name: "Cerrar" })
-      .filter((b) => b.classList.contains("inset-0"));
+      .filter((b) => b.classList.contains("ds-capa-velo-cajon"));
     await userEvent.click(velos[0]);
     expect(cerrarAbajo).not.toHaveBeenCalled();
     await userEvent.click(velos[1]);
@@ -616,90 +610,7 @@ describe("Pila de capas (D7)", () => {
   });
 });
 
-describe("SeccionDrawer", () => {
-  it("es una sección con su título legible y sin número", () => {
-    render(
-      <SeccionDrawer titulo="Identificación">
-        <p>campos</p>
-      </SeccionDrawer>,
-    );
-    const titulo = screen.getByRole("heading", { level: 3, name: "Identificación" });
-    expect(titulo).toHaveClass("text-app-strong");
-    expect(titulo).not.toHaveClass("app-section-heading");
-    expect(screen.getByRole("region", { name: "Identificación" })).toHaveClass("rounded-xl");
-  });
-
-  it("rejilla de dos columnas desde md; sin rejilla, columna", () => {
-    const { rerender } = render(
-      <SeccionDrawer titulo="S">
-        <p>x</p>
-      </SeccionDrawer>,
-    );
-    expect(screen.getByText("x").parentElement).toHaveClass("md:grid-cols-2");
-    rerender(
-      <SeccionDrawer titulo="S" rejilla={false}>
-        <p>x</p>
-      </SeccionDrawer>,
-    );
-    expect(screen.getByText("x").parentElement).not.toHaveClass("grid");
-  });
-});
-
-describe("SeccionDrawer abierta (columna derecha del registro)", () => {
-  it("sin recuadro ni título: un grupo con nombre, su rejilla y, si va separada, el filete", () => {
-    render(
-      <SeccionDrawer titulo="Control" abierta separada conFalta>
-        <p>x</p>
-      </SeccionDrawer>,
-    );
-    const grupo = screen.getByRole("group", { name: "Control" });
-    expect(screen.queryByRole("heading", { name: "Control" })).toBeNull();
-    expect(grupo).not.toHaveClass("rounded-xl");
-    expect(grupo).not.toHaveClass("border");
-    expect(grupo).toHaveClass("border-t", "border-base-200", "pt-3.5");
-    expect(grupo).toHaveAttribute("data-con-falta", "true");
-    expect(screen.getByText("x").parentElement).toHaveClass("md:grid-cols-2");
-  });
-});
-
-describe("BarraPie · tono azul (cajón) y claro (página de registro)", () => {
-  const conTono = (tono: "azul" | "claro" | undefined, estado: "pendiente" | "error" | "listo") =>
-    render(
-      <BarraPie tono={tono} estadoPie={{ tono: estado, texto: "Estado" }}>
-        <Boton variante="primario" tamano="lg">
-          Registrar operativo
-        </Boton>
-      </BarraPie>,
-    );
-  const barra = () => screen.getByRole("status").closest("[data-tono]") as HTMLElement;
-
-  it("por omisión es la barra azul y sus botones van sobre azul", () => {
-    conTono(undefined, "pendiente");
-    expect(barra()).toHaveClass("app-cajon-barra");
-    expect(screen.getByRole("button", { name: "Registrar operativo" })).toHaveClass(
-      "app-boton-barra-primario",
-    );
-  });
-
-  it("claro: blanco con filete arriba, botones normales y los colores de los mensajes", () => {
-    const { unmount } = conTono("claro", "pendiente");
-    expect(barra()).not.toHaveClass("app-cajon-barra");
-    expect(barra()).toHaveClass("border-t", "border-base-200", "bg-base-100");
-    expect(screen.getByRole("button", { name: "Registrar operativo" })).not.toHaveClass(
-      "app-boton-barra-primario",
-    );
-    expect(screen.getByText("Estado")).toHaveClass("text-app-muted");
-    unmount();
-
-    const error = conTono("claro", "error");
-    expect(screen.getByText("Estado")).toHaveClass("text-[var(--app-msg-error-fg)]");
-    error.unmount();
-
-    conTono("claro", "listo");
-    expect(screen.getByText("Estado")).toHaveClass("text-[var(--app-msg-exito-fg)]");
-  });
-});
-
+// Design System de Ejecución (2026-11-26): los dos tonos son blancos con filete; solo cambia el relleno.
 describe("CampoDrawer", () => {
   it("etiqueta enlazada, «*» si es obligatorio y aria-required en el control", () => {
     render(
@@ -709,7 +620,7 @@ describe("CampoDrawer", () => {
     );
     const control = screen.getByLabelText(/Placa/);
     expect(control).toHaveAttribute("aria-required", "true");
-    expect(screen.getByText("*")).toHaveClass("text-error");
+    expect(screen.getByText("*")).toHaveClass("ds-field-obligatorio");
   });
 
   // Ayuda O error, nunca los dos (sistema de diseño, 2026-11-14).
@@ -724,7 +635,7 @@ describe("CampoDrawer", () => {
     expect(control).toHaveAccessibleDescription("La placa ya existe");
     expect(screen.queryByText("Formato AAA-9999")).toBeNull();
     const error = screen.getByText("La placa ya existe").closest("p");
-    expect(error).toHaveClass("text-error");
+    expect(error).toHaveClass("ds-field-error");
     expect(error?.querySelector("svg")).not.toBeNull();
   });
 
@@ -735,7 +646,7 @@ describe("CampoDrawer", () => {
       </CampoDrawer>,
     );
     expect(screen.getByLabelText("Placa")).toHaveAccessibleDescription("Formato AAA-9999");
-    expect(screen.getByText("Formato AAA-9999")).toHaveClass("text-ayuda");
+    expect(screen.getByText("Formato AAA-9999")).toHaveClass("ds-field-ayuda");
   });
 
   it("con función, entrega las propiedades al control que elija", () => {

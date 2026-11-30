@@ -26,12 +26,14 @@ import { describe, expect, it } from "vitest";
 // Vitest corre desde la raíz del proyecto (`import.meta.url` no es `file:` en jsdom).
 const RAIZ = join(process.cwd(), "src") + sep;
 const COMUNES = join(RAIZ, "components", "common");
+// Desde el Design System de Ejecución (2026-11-26) el aspecto vive en `components/ui/`.
+const UI = join(RAIZ, "components", "ui");
 
-/** Todos los `.tsx` de `src/` salvo los comunes y las pruebas. */
+/** Todos los `.tsx` de `src/` salvo los comunes, los de `ui/` y las pruebas. */
 const archivos = (carpeta: string): string[] =>
   readdirSync(carpeta).flatMap((nombre) => {
     const ruta = join(carpeta, nombre);
-    if (statSync(ruta).isDirectory()) return ruta === COMUNES ? [] : archivos(ruta);
+    if (statSync(ruta).isDirectory()) return ruta === COMUNES || ruta === UI ? [] : archivos(ruta);
     return ruta.endsWith(".tsx") && !ruta.includes(".spec.") ? [ruta] : [];
   });
 

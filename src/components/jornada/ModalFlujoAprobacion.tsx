@@ -12,9 +12,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * REEMPLAZA A TRES (plan `PLAN-aprobacion-jornada-unificada.md` §5, prototipo «Aprobación de
  * jornada — flujo completo»): `ModalEnviarJornada`, `ModalParte` y `ModalClasico`. Va sobre
- * `MensajeModal` con `antetitulo` (560 px, encabezado azul en degradado), así que conserva el foco,
- * Escape, «Procesando…» y el error del servidor en el MISMO modal, tal cual (regla 7). El radio es
- * el del panel (24): el sistema de diseño no admite el 18 del prototipo (`escalaDiseno.spec.ts`).
+ * `ui/ConfirmDialog` con `antetitulo` (modal estándar de 36rem con kicker), así que conserva el foco,
+ * Escape, «Procesando…» y el error del servidor en el MISMO modal, tal cual (regla 7).
+ *
+ * DESIGN SYSTEM (2026-11-26): cada caja es una `ui/Card`, el aviso un `ui/Alert`, el motivo un
+ * `ui/Field` con `ui/Textarea` y el pie los botones de capa: Enviar en azul (`guardar`), Aprobar en
+ * verde (`firmar`) y Devolver o Reabrir en naranja (`advertencia`), con «Cancelar» en rojo.
  *
  * El MOTIVO es obligatorio al devolver y al reabrir: la acción va con `aria-disabled` hasta que haya
  * texto y, si se pulsa vacía, el campo se pone en rojo con «Escriba el motivo.». El servidor
@@ -27,10 +30,13 @@
 
 import { useState, type FC, type ReactNode } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Insignia from "../common/Insignia.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import type { VarianteBoton } from "../common/Boton.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Card from "../ui/Card.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Field from "../ui/Field.tsx";
+import type { AccionBotonCapa } from "../ui/Modal.tsx";
+import Textarea from "../ui/Textarea.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type {
   AprobacionOperativo,
@@ -84,7 +90,7 @@ const CONFIG: Record<
     antetitulo: string;
     verbo: string;
     sujeto: "jornada" | "parte";
-    variante: VarianteBoton;
+    accion: AccionBotonCapa;
     obligatorio: boolean;
     etiqueta: string;
     ejemplo: string;
@@ -94,7 +100,7 @@ const CONFIG: Record<
     antetitulo: "Enviar a aprobación",
     verbo: "Enviar",
     sujeto: "jornada",
-    variante: "primario",
+    accion: "guardar",
     obligatorio: false,
     etiqueta: "Comentario (opcional)",
     ejemplo: "Ej.: Se agregó el IC del Calderón por pedido del área",
@@ -103,7 +109,7 @@ const CONFIG: Record<
     antetitulo: "Reenviar a aprobación",
     verbo: "Reenviar",
     sujeto: "jornada",
-    variante: "primario",
+    accion: "guardar",
     obligatorio: false,
     etiqueta: "Comentario (opcional)",
     ejemplo: "Ej.: Se corrigió el punto del OCF-001",
@@ -112,7 +118,7 @@ const CONFIG: Record<
     antetitulo: "Aprobar",
     verbo: "Aprobar",
     sujeto: "parte",
-    variante: "exito",
+    accion: "firmar",
     obligatorio: false,
     etiqueta: "Comentario (opcional)",
     ejemplo: "Ej.: Conforme",
@@ -121,7 +127,7 @@ const CONFIG: Record<
     antetitulo: "Devolver",
     verbo: "Devolver",
     sujeto: "parte",
-    variante: "advertenciaRelleno",
+    accion: "advertencia",
     obligatorio: true,
     etiqueta: "Motivo de la devolución",
     ejemplo: "Explique qué debe corregirse",
@@ -130,34 +136,18 @@ const CONFIG: Record<
     antetitulo: "Reabrir",
     verbo: "Reabrir",
     sujeto: "parte",
-    variante: "advertenciaRelleno",
+    accion: "advertencia",
     obligatorio: true,
     etiqueta: "Motivo de reapertura",
     ejemplo: "Ej.: Agregar operativos de urgencia por el evento en el Centro Histórico",
   },
 };
 
-/** Una caja del cuerpo con su rótulo en versalitas. */
-const Caja: FC<{ rotulo: string; tono?: "neutro" | "aviso"; children: ReactNode }> = ({
-  rotulo,
-  tono,
-  children,
-}) => (
-  <section
-    aria-label={rotulo}
-    className={`rounded-card border p-3 text-sm ${
-      tono === "aviso"
-        ? "border-aviso-borde bg-aviso-fondo"
-        : tono === "neutro"
-          ? "border-base-300 bg-base-200"
-          : "border-base-300"
-    }`}
-  >
-    <p className="mb-1.5 text-11 font-semibold uppercase tracking-[0.12em] text-app-label">
-      {rotulo}
-    </p>
-    {children}
-  </section>
+/** Una caja del cuerpo: la tarjeta del DS con su rótulo en versalitas (es una región con nombre). */
+const Caja: FC<{ rotulo: string; children: ReactNode }> = ({ rotulo, children }) => (
+  <Card titulo={rotulo}>
+    <div className="text-sm">{children}</div>
+  </Card>
 );
 
 /** El estado simulado de un operativo compartido: distintivo y la nota de lo que falta. */
@@ -166,9 +156,9 @@ const Resultado: FC<{ operativo: AprobacionOperativo }> = ({ operativo }) => {
   const nota = notaDeResultado(operativo);
   return (
     <span className="flex flex-col items-start gap-0.5">
-      <Insignia variante={distintivo.variante}>
+      <Badge variante={distintivo.variante}>
         {distintivo.simbolo} {operativo.texto}
-      </Insignia>
+      </Badge>
       {nota && <span className="text-xs text-app-muted">{nota}</span>}
     </span>
   );
@@ -207,7 +197,7 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
   // DESDE LA REAPERTURA / DEVOLUCIÓN: solo al reenviar, con lo que trae el servidor.
   const desde =
     accion === "reenviar" && (aprobacion.motivo || aprobacion.editados) ? (
-      <Caja rotulo={reabierta ? "Desde la reapertura" : "Desde la devolución"} tono="aviso">
+      <Caja rotulo={reabierta ? "Desde la reapertura" : "Desde la devolución"}>
         {aprobacion.motivo && (
           <p>
             {reabierta ? "Motivo de reapertura" : "Observación"}: «{aprobacion.motivo.texto}»
@@ -249,7 +239,7 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
               <li key={compartido.operativoId} className="flex items-start gap-3">
                 {simulado ? (
                   <>
-                    <span className="w-28 shrink-0 font-mono text-xs font-semibold">{id}</span>
+                    <span className="app-id w-28 shrink-0 text-xs">{id}</span>
                     <Resultado operativo={simulado} />
                   </>
                 ) : (
@@ -268,13 +258,13 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
     ) : null;
 
   return (
-    <MensajeModal
+    <ConfirmDialog
       variante={devolucion ? "advertencia" : "info"}
       antetitulo={`${config.antetitulo} · ${fecha}`}
       titulo={`${config.verbo} la ${config.sujeto} de ${departamento}`}
       textoPrincipal={textoPrincipal}
       textoSecundario="Cancelar"
-      variantePrincipal={config.variante}
+      accionPrincipal={config.accion}
       notaPie={envio ? "Mientras se revisa, la edición queda bloqueada." : undefined}
       motivoPrincipal={falta ? "Escriba el motivo" : null}
       onPrincipalApagado={() => setIntento(true)}
@@ -291,10 +281,10 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
         )}
 
         {envio && propiosVacios.length > 0 && (
-          <AvisoEnLinea variante="advertencia">
+          <Alert variante="warning">
             No tiene operativos: {propiosVacios.map((f) => `${f.numero}. ${f.nombre}`).join(" · ")}.
             Puede enviar igual.
-          </AvisoEnLinea>
+          </Alert>
         )}
 
         {envio && (
@@ -320,7 +310,7 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
         {cajaCompartidos}
 
         {envio && otras.length > 0 && (
-          <Caja rotulo="No se envía" tono="neutro">
+          <Caja rotulo="No se envía">
             <ul className="flex flex-col gap-1">
               {otras.map((otra) => {
                 const distintivo =
@@ -331,9 +321,9 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
                       Jornada de <strong className="text-app-strong">{otra.nombre}</strong>
                     </span>
                     {distintivo ? (
-                      <Insignia variante={distintivo.variante}>
+                      <Badge variante={distintivo.variante}>
                         {distintivo.simbolo} {distintivo.texto}
-                      </Insignia>
+                      </Badge>
                     ) : (
                       <span className="text-xs text-app-muted">
                         · sin Aprobador, no pasa por aprobación
@@ -346,16 +336,10 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
           </Caja>
         )}
 
-        <label className="flex flex-col gap-1">
-          <span className="text-11 font-semibold uppercase tracking-[0.12em] text-app-label">
-            {config.etiqueta}
-            {config.obligatorio && <span className="ml-1 text-error">*</span>}
-          </span>
-          <textarea
-            className={`textarea textarea-bordered w-full ${error ? "textarea-error" : ""}`}
+        <Field etiqueta={config.etiqueta} obligatorio={config.obligatorio} error={error || null} anunciarError>
+          <Textarea
             aria-label={config.etiqueta}
-            aria-invalid={Boolean(error) || undefined}
-            aria-required={config.obligatorio || undefined}
+            error={Boolean(error)}
             placeholder={config.ejemplo}
             value={texto}
             maxLength={1000}
@@ -364,14 +348,9 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
               setIntento(false);
             }}
           />
-          {error && (
-            <span className="text-xs text-error" role="alert">
-              ⚠ {error}
-            </span>
-          )}
-        </label>
+        </Field>
       </div>
-    </MensajeModal>
+    </ConfirmDialog>
   );
 };
 

@@ -47,7 +47,7 @@ import type {
 import type { Operativo, PersonaAsignada } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 
 export type PanelEdicionOperativoProps = {
   operativo: Operativo;
@@ -218,7 +218,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
           También en el 8, que no es patrulla.
         */}
         {operativo.composicion.areasPendientes.length > 0 && (
-            <AvisoEnLinea variante="info">
+            <Alert variante="info">
                 Este registro no tiene{" "}
                 <strong>
                   {operativo.composicion.areasPendientes
@@ -228,7 +228,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
                 . Puede agregar{" "}
                 {operativo.composicion.areasPendientes.length === 1 ? "a esa persona" : "a esas personas"}{" "}
                 si corresponde.
-              </AvisoEnLinea>
+              </Alert>
           )}
 
         <FormOperativo

@@ -106,68 +106,58 @@ const pintarListado = (personal: ReturnType<typeof persona>[]) =>
     />,
   );
 
-describe("un operativo con varias personas ocupa un renglón por cada una", () => {
-  it("dos asignados producen dos renglones de datos", () => {
+/*
+  UNA FILA POR OPERATIVO (2026-11-27, plan `PLAN-tablas-completas.md`, D1): todas las personas en
+  su celda Personal, cada una con su cargo, su teléfono y, si los turnos difieren, su horario.
+  Antes cada persona tenía su renglón y el resto del operativo lo abarcaba con `rowSpan`.
+*/
+describe("un operativo con varias personas va en una fila, con todas en su celda", () => {
+  it("dos asignados, una fila de datos con las dos personas en la misma celda", () => {
     pintarListado([ULLOA, MEJIA]);
 
-    // Cabecera más dos renglones.
-    expect(screen.getAllByRole("row")).toHaveLength(3);
+    // Cabecera más una fila.
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByText("ULLOA JOSSUE").closest("td")).toBe(
+      screen.getByText("MEJÍA ARIEL").closest("td"),
+    );
   });
 
-  /**
-   * ES LA QUE DISCRIMINA. Sin agrupar, el identificador se repetiría en cada renglón y
-   * la tabla diría que hay dos operativos donde hay uno.
-   */
-  it("y lo que es del operativo se dice una sola vez, abarcando los dos", () => {
+  it("lo que es del operativo se dice una sola vez, sin rowSpan", () => {
     pintarListado([ULLOA, MEJIA]);
-
-    const identificador = screen.getByText("OCF-002-27-AGO-2026");
-    const celda = identificador.closest("td");
 
     expect(screen.getAllByText("OCF-002-27-AGO-2026")).toHaveLength(1);
-    expect(celda).toHaveAttribute("rowspan", "2");
+    expect(screen.getByText("OCF-002-27-AGO-2026").closest("td")).not.toHaveAttribute("rowspan");
   });
 
-  /**
-   * RN-66 (2026-09-08). Cuando el operativo reúne turnos DISTINTOS —07H00 a 16H00 y 09H00 a
-   * 18H00—, el horario baja a la fila de cada persona: la envolvente del operativo no
-   * representa a nadie. Es el defecto que reportó el usuario: se veía «08H00 A 17H30» para
-   * todo el grupo en vez de la hora de cada quien.
-   */
-  it("cuando los turnos difieren, el horario baja a la fila de cada persona", () => {
+  it("cuando los turnos difieren, cada persona lleva su horario bajo su nombre", () => {
     pintarListado([
       { ...ULLOA, horaInicio: "07:00", horaFin: "16:00" },
       { ...MEJIA, horaInicio: "09:00", horaFin: "18:00" },
     ]);
 
-    const filas = screen.getAllByRole("row");
-    expect(within(filas[1]).getByText(porHorario("07H00 A 16H00"))).toBeInTheDocument();
-    expect(within(filas[2]).getByText(porHorario("09H00 A 18H00"))).toBeInTheDocument();
-    // La envolvente del operativo (fixture: 08H00 A 12H30) ya no se pinta.
-    expect(screen.queryByText(porHorario("08H00 A 12H30"))).toBeNull();
+    const ulloa = screen.getByText("ULLOA JOSSUE").closest("li") as HTMLElement;
+    const mejia = screen.getByText("MEJÍA ARIEL").closest("li") as HTMLElement;
+    expect(within(ulloa).getByText(/7:00 AM – 4:00 PM/)).toBeInTheDocument();
+    expect(within(mejia).getByText(/9:00 AM – 6:00 PM/)).toBeInTheDocument();
   });
 
-  /** Con turnos IGUALES el horario se dice una sola vez, abarcando los renglones. */
-  it("cuando los turnos coinciden, el horario se dice una vez con rowSpan", () => {
+  it("cuando los turnos coinciden, el horario se dice una vez, en su columna", () => {
     pintarListado([
       { ...ULLOA, horaInicio: "08:00", horaFin: "12:30" },
       { ...MEJIA, horaInicio: "08:00", horaFin: "12:30" },
     ]);
 
-    const celdas = screen.getAllByText(porHorario("08H00 A 12H30"));
-    expect(celdas).toHaveLength(1);
-    expect(celdas[0].closest("td")).toHaveAttribute("rowspan", "2");
+    expect(screen.getAllByText(porHorario("08H00 A 12H30"))).toHaveLength(1);
+    expect(screen.queryByText(/8:00 AM – 12:30 PM/)).toBeNull();
   });
 
-  it("cada persona lleva su teléfono en su propio renglón", () => {
+  it("cada persona lleva su teléfono debajo de su nombre", () => {
     pintarListado([ULLOA, MEJIA]);
 
-    const filas = screen.getAllByRole("row");
-
-    expect(within(filas[1]).getByText("ULLOA JOSSUE")).toBeInTheDocument();
-    expect(within(filas[1]).getByText("97 969 0786")).toBeInTheDocument();
-    expect(within(filas[2]).getByText("MEJÍA ARIEL")).toBeInTheDocument();
-    expect(within(filas[2]).getByText("98 342 9026")).toBeInTheDocument();
+    const ulloa = screen.getByText("ULLOA JOSSUE").closest("li") as HTMLElement;
+    const mejia = screen.getByText("MEJÍA ARIEL").closest("li") as HTMLElement;
+    expect(within(ulloa).getByText("97 969 0786")).toBeInTheDocument();
+    expect(within(mejia).getByText("98 342 9026")).toBeInTheDocument();
   });
 
   it("sin teléfono se dice con palabras, no se deja el hueco", () => {
@@ -283,17 +273,14 @@ describe("la matriz consolidada agrupa igual", () => {
       />,
     );
 
-  it("dos asignados producen dos renglones, y el punto se dice una vez", () => {
+  it("dos asignados en una fila, y el punto se dice una vez", () => {
     pintar([
       { funcionarioId: 1, nombre: "ULLOA JOSSUE", telefono: "97 969 0786" },
       { funcionarioId: 2, nombre: "MEJÍA ARIEL", telefono: "98 342 9026" },
     ]);
 
     expect(screen.getAllByText("HCAM")).toHaveLength(1);
-    expect(screen.getByText("HCAM").closest("td")).toHaveAttribute(
-      "rowspan",
-      "2",
-    );
+    expect(screen.getByText("HCAM").closest("td")).not.toHaveAttribute("rowspan");
     expect(screen.getByText("97 969 0786")).toBeInTheDocument();
     expect(screen.getByText("98 342 9026")).toBeInTheDocument();
   });
@@ -762,8 +749,9 @@ describe("la celda Personal muestra el cargo del Maestro bajo el nombre", () => 
       />,
     );
 
+    // `CeldaPersona` (2026-11-27): el nombre y, debajo, el cargo, sin recortes.
     const cargo = within(celdaDe("ULLOA JOSSUE")).getByText("Agente de control");
-    expect(cargo).toHaveClass("block", "text-11", "font-normal", "text-app-muted");
+    expect(cargo).toHaveClass("ds-celda-sub");
     expect(screen.getByText("ULLOA JOSSUE")).toHaveClass("block");
   });
 
@@ -775,8 +763,9 @@ describe("la celda Personal muestra el cargo del Maestro bajo el nombre", () => 
       />,
     );
 
-    expect(celdaDe("ULLOA JOSSUE").textContent).toBe("ULLOA JOSSUE");
-    expect(celdaDe("MEJÍA ARIEL").textContent).toBe("MEJÍA ARIEL");
+    // El bloque de la persona (nombre y cargo): sin cargo, solo el nombre; el teléfono va aparte.
+    expect(screen.getByText("ULLOA JOSSUE").parentElement?.textContent).toBe("ULLOA JOSSUE");
+    expect(screen.getByText("MEJÍA ARIEL").parentElement?.textContent).toBe("MEJÍA ARIEL");
   });
 
   it("con varias personas, cada nombre lleva su cargo y su teléfono en su renglón", () => {
@@ -942,7 +931,7 @@ describe("registro por zonas del formulario 8", () => {
     }
   });
 
-  it("el separador abre cada zona en Identificador, Zonal, Punto y Tipo; el rango en una línea", () => {
+  it("el separador abre cada zona en Identificador, Lugar y Tipo; el rango bajo la zonal", () => {
     pintar(registro);
 
     const abre = (texto: string) =>
@@ -951,10 +940,10 @@ describe("registro por zonas del formulario 8", () => {
     expect(abre(numero(12)).contains("border-t")).toBe(false);
     expect(abre("Zonal Manuela Sáenz").contains("border-t")).toBe(true);
     expect(abre("AMC Manuela Sáenz").contains("border-t")).toBe(true);
-    // La primera fila de Z2 abre con borde en sus cuatro celdas: identificador, zonal, punto y tipo.
+    // La primera fila de Z2 abre con borde en sus tres celdas: identificador, lugar y tipo.
     const filaZ2 = screen.getByText(numero(11), { exact: false }).closest("tr") as HTMLElement;
-    expect(filaZ2.querySelectorAll("td.border-t")).toHaveLength(4);
-    expect(screen.getByText("IG-011 a IG-016 · 6 controles").classList).toContain("whitespace-nowrap");
+    expect(filaZ2.querySelectorAll("td.border-t")).toHaveLength(3);
+    expect(screen.getByText("IG-011 a IG-016 · 6 controles").classList).toContain("ds-celda-sub");
   });
 
   it("las acciones van UNA vez por operativo, en una celda que abarca las 16 filas", () => {

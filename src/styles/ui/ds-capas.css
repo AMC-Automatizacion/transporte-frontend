@@ -1,0 +1,652 @@
+/* App: Cuadro de Colores
+   Módulo: Compartido
+   Feature: Design System de Ejecución · capas
+   Archivo: ds-capas.css
+   Responsabilidad: El aspecto de las capas del DS (secciones 08 y 16-20 de
+     `docs/SIGOC_Design_System_Ejecucion.html`): velo, modal, cajón, popover, tarjeta
+     interna, botones de capa, pasos, avisos breves, panel de notificaciones y barra
+     de pasos. Lo usan solo los componentes de `components/ui/`.
+   Desarrollador: Jose Sosa
+   Fecha: 2026-11-26
+
+   Todo sale de los tokens `--app-*` (`foundation/design-tokens.css`) y de los colores
+   del tema: aquí no hay hexadecimales. Ningún texto baja de 12 px (el kicker del DS,
+   .68rem, sube a .75rem). Ver `docs/design-system-ejecucion.md`. */
+
+/* En la capa «components»: las utilidades de Tailwind (acomodo, márgenes) ganan sobre estas reglas. */
+@layer components {
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   VELO Y CONTENEDORES. Las capas viven en un portal; el z-index sigue la pila de
+   siempre: menús 9999 < avisos breves 10001 < modales 10003 < tooltip 10004. El
+   cajón queda bajo los menús (hay listas que se abren dentro de él).
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-capa-raiz {
+  position: fixed;
+  inset: 0;
+  z-index: 10003;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.ds-capa-raiz-cajon {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ds-capa-velo {
+  position: absolute;
+  inset: 0;
+  background: var(--app-overlay);
+  animation: ds-capa-aparecer 150ms ease-out;
+}
+
+.ds-capa-velo-cajon {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  border: 0;
+  background: var(--app-overlay-drawer);
+  animation: ds-capa-aparecer 150ms ease-out;
+  cursor: default;
+}
+
+@keyframes ds-capa-aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   MODAL (sección 18). Blanco, radio 1.05rem, sombra de modal, alto máximo de la
+   ventana menos 32 px y entrada «pop» de .18 s. Tres anchos.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, 36rem);
+  max-block-size: calc(100vh - 32px);
+  overflow: hidden;
+  background: var(--color-base-100);
+  border-radius: var(--app-radius-modal);
+  box-shadow: var(--app-modal-shadow);
+  text-align: left;
+  animation: ds-modal-entrar 180ms ease;
+}
+
+.ds-modal:focus {
+  outline: none;
+}
+
+.ds-modal[data-ancho="confirmacion"] {
+  inline-size: min(100%, 30rem);
+}
+
+.ds-modal[data-ancho="amplio"] {
+  inline-size: min(100%, 56rem);
+}
+
+@keyframes ds-modal-entrar {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   CABECERA, CUERPO Y PIE COMUNES (modal, cajón y popover). Cabecera blanca con
+   filete abajo; kicker en versalitas; título de 1.4rem en secondary; aspa cuadrada
+   de 2.45rem. Cuerpo con su propio desplazamiento y separación de 12 px. Pie a la
+   derecha con .9rem entre botones.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-capa-cabecera {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 1.1rem 1.4rem;
+  background: var(--color-base-100);
+  border-bottom: 1px solid var(--app-line);
+}
+
+.ds-capa-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+.ds-capa-titulo {
+  margin-top: 0.2rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* La descripción o los chips (identificador, formulario) en una línea bajo el título. */
+.ds-capa-subtitulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--app-muted);
+}
+
+/* El icono opcional de la cabecera (los modales de aprobación): caja tenue primaria. */
+.ds-capa-icono {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.45rem;
+  block-size: 2.45rem;
+  border-radius: 0.8rem;
+  font-size: 1.125rem;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
+}
+
+.ds-capa-cerrar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  inline-size: 2.45rem;
+  block-size: 2.45rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--app-close-border);
+  background: var(--app-close-bg);
+  color: var(--app-muted);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.ds-capa-cerrar:hover {
+  color: var(--color-secondary);
+  border-color: color-mix(in srgb, var(--color-secondary) 25%, transparent);
+}
+
+.ds-capa-cerrar:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ds-capa-cerrar[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ds-capa-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: 0;
+  padding: 1.1rem 1.4rem;
+  overflow-y: auto;
+}
+
+.ds-capa-pie {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  padding: 1rem 1.4rem;
+  background: var(--color-base-100);
+  border-top: 1px solid var(--app-line);
+}
+
+.ds-capa-nota-pie {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  margin-right: auto;
+  font-size: 0.75rem;
+  color: var(--app-muted);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   PASOS EN LA CABECERA (sección 18). Puntos de 2rem: hecho = primario con ✓,
+   actual = degradado tenue primario, pendiente = gris. Línea primario → neutral.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-pasos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ds-paso-punto {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--app-close-border);
+  background: var(--app-close-bg);
+  color: var(--app-chevron);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ds-paso-punto[data-estado="actual"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary) 20%, transparent),
+    color-mix(in srgb, var(--color-neutral) 10%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-primary);
+}
+
+.ds-paso-punto[data-estado="hecho"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.ds-paso-punto-chico {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  font-size: 0.75rem;
+}
+
+.ds-paso-etiqueta {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--app-chevron);
+}
+
+.ds-paso-etiqueta[data-estado="actual"] {
+  color: var(--color-primary);
+}
+
+.ds-paso-linea {
+  flex: 1;
+  max-inline-size: 60px;
+  min-inline-size: 16px;
+  block-size: 2px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-neutral));
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   TARJETA INTERNA (`Card`): la de los cuerpos de modal y cajón. Radio 1rem, filete
+   de la línea, fondo casi blanco y etiqueta en versalitas.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-card);
+  background: color-mix(in srgb, var(--color-base-200) 25%, var(--color-base-100));
+}
+
+.ds-card[data-con-falta="true"] {
+  border-color: var(--color-error);
+}
+
+.ds-card-titulo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   CAJÓN (sección 19). Pegado a la derecha, alto completo, blanco, sombra lateral y
+   entrada de .22 s. Los anchos son los de siempre (`--ancho-cajon-*`).
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-cajon {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  background: var(--color-base-100);
+  box-shadow: var(--app-drawer-shadow);
+  animation: ds-cajon-entrar 220ms ease;
+}
+
+.ds-cajon:focus {
+  outline: none;
+}
+
+@keyframes ds-cajon-entrar {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   POPOVER (sección 19). 330 px (sin pasar del ancho de la ventana menos 32 px),
+   radio 1rem, borde de la línea y sombra de capa. Cabecera y pie más compactos;
+   los botones del pie se reparten la fila y nunca desbordan.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-popover {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  inline-size: 330px;
+  max-inline-size: calc(100vw - 32px);
+  overflow: hidden;
+  background: var(--color-base-100);
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-card);
+  box-shadow: var(--app-pop-shadow);
+}
+
+.ds-popover .ds-capa-cabecera {
+  padding: 0.8rem 1rem;
+}
+
+.ds-popover .ds-capa-titulo {
+  font-size: 1.05rem;
+}
+
+.ds-popover .ds-capa-cerrar {
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.6rem;
+}
+
+.ds-popover .ds-capa-cuerpo {
+  padding: 0.8rem 1rem;
+}
+
+.ds-popover .ds-capa-pie {
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+}
+
+.ds-popover .ds-capa-pie > * {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   BOTÓN DE CAPA «ADVERTENCIA» (sección 08). Los cinco colores del DS los pinta
+   `ModalButton` (`ds-btn-modal`, en `ds-controles.css`); la aprobación necesita además el
+   naranja de «↩ Devolver» y «↺ Reabrir», con las mismas medidas. Apagado al 45 %.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-boton-capa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-inline-size: 8.5rem;
+  min-block-size: var(--app-h-modal-btn);
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius-control);
+  font-size: 0.93rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--color-warning);
+  color: var(--color-warning-content);
+  cursor: pointer;
+}
+
+.ds-boton-capa:hover {
+  background: color-mix(in srgb, var(--color-warning) 88%, black);
+}
+
+.ds-boton-capa:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ds-boton-capa[aria-disabled="true"],
+.ds-boton-capa[aria-disabled="true"]:hover {
+  background: var(--color-warning);
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   AVISOS BREVES (sección 16). Arriba a la derecha (`--app-toast-top`), tarjeta
+   blanca de radio .85rem con borde izquierdo de 4 px del color de su familia,
+   sombra de capa y entrada desde la derecha en .25 s.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-toasts {
+  position: fixed;
+  top: var(--app-toast-top);
+  right: 18px;
+  z-index: 10001;
+  display: grid;
+  gap: 8px;
+  inline-size: 380px;
+  max-inline-size: calc(100vw - 36px);
+  pointer-events: none;
+}
+
+.ds-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 12px 14px;
+  background: var(--color-base-100);
+  border: 1px solid var(--app-close-border);
+  border-left: 4px solid var(--color-success);
+  border-radius: var(--app-radius-control);
+  box-shadow: var(--app-pop-shadow);
+  pointer-events: auto;
+  animation: ds-toast-entrar 250ms ease;
+}
+
+.ds-toast[data-familia="exito"] { border-left-color: var(--color-success); }
+.ds-toast[data-familia="error"] { border-left-color: var(--color-error); }
+.ds-toast[data-familia="advertencia"] { border-left-color: var(--color-warning); }
+.ds-toast[data-familia="info"] { border-left-color: var(--color-info); }
+
+.ds-toast-icono { color: var(--app-icon-success); }
+.ds-toast[data-familia="error"] .ds-toast-icono { color: var(--color-error); }
+.ds-toast[data-familia="advertencia"] .ds-toast-icono { color: var(--app-toast-icon-warning); }
+.ds-toast[data-familia="info"] .ds-toast-icono { color: var(--app-toast-icon-info); }
+
+.ds-toast-cerrar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: var(--app-radius-field);
+  color: var(--app-muted);
+  cursor: pointer;
+}
+
+.ds-toast-cerrar:hover {
+  background: var(--app-close-bg);
+  color: var(--color-secondary);
+}
+
+@keyframes ds-toast-entrar {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   PANEL DE NOTIFICACIONES (sección 17). El contenedor lo da `Dropdown` en su
+   variante «panel»; aquí, los grupos en versalitas, el punto de lo no leído y el
+   fondo tenue de lo nuevo.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-notif-grupo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 10px 14px 4px;
+  background: var(--color-base-100);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+.ds-notif-item {
+  border-top: 1px solid var(--app-cell-line);
+}
+
+.ds-notif-item-nuevo {
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100));
+}
+
+.ds-notif-punto {
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+/* Cuerpo con su propio desplazamiento y un scrollbar fino. */
+.ds-notif-cuerpo {
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   BARRA DE PASOS (sección 20). Fija abajo en formularios largos: blanca, filete,
+   radio .85rem, sombra de capa y 10 px × 14 px de relleno.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-stepbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  padding: 10px 14px;
+  background: var(--color-base-100);
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-control);
+  box-shadow: var(--app-pop-shadow);
+}
+
+.ds-stepbar-paso {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--app-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+button.ds-stepbar-paso {
+  cursor: pointer;
+}
+
+button.ds-stepbar-paso:hover {
+  color: var(--color-primary);
+}
+
+.ds-stepbar-paso[aria-current="step"] {
+  font-weight: 700;
+  color: var(--color-secondary);
+}
+
+.ds-stepbar-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-capa-velo,
+  .ds-capa-velo-cajon,
+  .ds-modal,
+  .ds-cajon,
+  .ds-toast {
+    animation: none;
+  }
+}
+
+} /* @layer components */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   FUERA DE CAPA, A PROPÓSITO: estas reglas corrigen clases de daisyUI (`.input`,
+   `.btn`), que salen en `@layer utilities` (y `ds-btn-modal` va sin capa).
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Campo inválido dentro del cajón (`CampoDrawer` marca `aria-invalid` tras el primer intento). */
+.ds-cajon :is(.input, .select, .textarea)[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+/* En el pie del popover los botones de capa se reparten la fila y nunca desbordan. */
+.ds-popover .ds-capa-pie > .btn,
+.ds-popover .ds-capa-pie > .ds-boton-capa {
+  --size: 2.4rem;
+  min-width: 0;
+  min-block-size: 2.4rem;
+}
+
+/* ── Fuera de las tablas, sin desbordes (2026-11-27) ──────────────────────────
+   En cajones, modales y popovers los textos largos de la cabecera (antetítulo, identificadores,
+   formularios del subtítulo) se acortan con «…», y el pie reparte su fila sin salirse: cada botón
+   puede encoger (`min-width: 0`) y su texto se acorta. */
+.ds-capa-kicker {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-capa-subtitulo > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-capa-pie > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ds-capa-pie .btn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

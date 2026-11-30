@@ -18,7 +18,8 @@
  * Los tres caminos que acababan ahí:
  *
  *   1. `RutaProtegida` cuando el rol no abre la pantalla pedida.
- *   2. La ruta comodín `*` de cualquier dirección desconocida bajo `/home`.
+ *   2. La ruta comodín `*` de cualquier dirección desconocida bajo `/home` (hasta el 2026-11-26:
+ *      desde entonces el comodín muestra la página 404, `pages/errores/NoEncontradaPage.tsx`).
  *   3. El propio `/home`, escrito a mano o guardado como marcador.
  *
  * El comentario del comodín decía que volvía «al inicio del área, no a una página en
@@ -44,7 +45,7 @@ import { Navigate } from "react-router-dom";
 import { useUser } from "../../hooks/useUser.ts";
 import { pantallas, ROLES_REQUERIDOS } from "../../config/routes.tsx";
 import { tieneRol } from "../../hooks/usePermiso.ts";
-import AvisoEnLinea from "./AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 
 const InicioSegunRol = () => {
   const { user } = useUser();
@@ -72,10 +73,10 @@ const InicioSegunRol = () => {
    * útil que se puede hacer desde aquí (regla 6).
    */
   return (
-    <AvisoEnLinea variante="info">
-        Su perfil no tiene todavía ninguna pantalla asignada en el Cuadro de
-        Colores. Solicite a la Administración que le asigne un rol del módulo.
-      </AvisoEnLinea>
+    <Alert variante="info">
+      Su perfil no tiene todavía ninguna pantalla asignada en el Cuadro de
+      Colores. Solicite a la Administración que le asigne un rol del módulo.
+    </Alert>
   );
 };
 

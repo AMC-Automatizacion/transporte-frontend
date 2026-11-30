@@ -14,13 +14,22 @@
  *
  * La hoja de ruta es el INSUMO: la orden de movilización oficial y su número se emiten en el sistema
  * de órdenes de movilización. La emisión no depende de la ventana de la DAF.
+ *
+ * DESIGN SYSTEM (2026-11-26): estado de cada hoja en `StatusBadge`, tramos en `Badge` recortados con
+ * su `title`, horarios en 12 horas y el vacío en `EmptyState`. El resumen son cuatro `KpiCard`
+ * informativas (sin `onClick`), cada una con su icono y su tono.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC } from "react";
 
 import TarjetaPaso from "./TarjetaPaso.tsx";
-import Boton from "../../common/Boton.tsx";
+import type { NombreIcono } from "../../common/Iconos.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import EmptyState from "../../ui/EmptyState.tsx";
+import KpiCard, { type TonoKpi } from "../../ui/KpiCard.tsx";
+import StatusBadge from "../../ui/StatusBadge.tsx";
 import type {
   ConductorJornada,
   EstadoHojaRuta,
@@ -30,7 +39,8 @@ import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
-import { franja, nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
+import { nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 
 type PasoEmitirProps = {
@@ -41,10 +51,11 @@ type PasoEmitirProps = {
   onAviso: (mensaje: string) => void;
 };
 
-const ESTADO_HOJA: Record<EstadoHojaRuta, { texto: string; clase: string }> = {
-  PENDIENTE: { texto: "Pendiente", clase: "badge-ghost" },
-  EMITIDA: { texto: "Emitida", clase: "badge-success" },
-  PENDIENTE_CAMBIO: { texto: "Pendiente (cambio posterior)", clase: "badge-warning" },
+/** El estado de la hoja en palabras: `StatusBadge` decide su variante por el diccionario único. */
+const ESTADO_HOJA: Record<EstadoHojaRuta, string> = {
+  PENDIENTE: "Pendiente",
+  EMITIDA: "Emitida",
+  PENDIENTE_CAMBIO: "Pendiente (cambio posterior)",
 };
 
 const NOTA_MOVILIZACION =
@@ -85,7 +96,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
     }
   };
 
-  /** Los tramos del conductor, como chips: «08H00–16H30 · OCPMO-001 · Calderón · Completo». */
+  /** Los tramos del conductor, como chips: «8:00 AM – 4:30 PM · OCPMO-001 · Calderón · Completo». */
   const tramosDe = (conductorId: number) =>
     resumen.operativos.flatMap((operativo) =>
       operativo.tramos
@@ -93,7 +104,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
         .map((t) => ({
           id: t.id,
           texto: [
-            franja(t.horaInicio, t.horaFin),
+            rangoHora12(t.horaInicio, t.horaFin),
             operativo.identificador,
             operativo.zonal,
             nombreTipoTransporte(operativo.tipoTransporte),
@@ -124,15 +135,26 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
     return [conductor.placa, donde ? `guarda en ${donde}` : null].filter(Boolean).join(" · ");
   };
 
-  const tarjetas = [
+  // Resumen informativo: `KpiCard` sin `onClick` (no filtra nada). El tono acompaña al texto.
+  const tarjetas: {
+    titulo: string;
+    valor: string;
+    detalle: string;
+    icono: NombreIcono;
+    tono: TonoKpi;
+  }[] = [
     {
       titulo: "Operativos cubiertos",
+      icono: "checklist",
+      tono: totales.sinConductor > 0 ? "warning" : "success",
       valor: `${totales.cubiertos} de ${totales.operativos}`,
       detalle:
         totales.sinConductor > 0 ? `${totales.sinConductor} sin conductor` : "Todos cubiertos",
     },
     {
       titulo: "Conductores en uso",
+      icono: "jornadaConductores",
+      tono: "primary",
       valor: String(totales.conductoresEnUso),
       detalle:
         totales.libresEnUso > 0
@@ -141,11 +163,15 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
     },
     {
       titulo: "Vehículos en uso",
+      icono: "flota",
+      tono: "info",
       valor: `${totales.vehiculosEnUso} de ${totales.vehiculosDisponibles}`,
       detalle: totales.enTaller > 0 ? `${totales.enTaller} en taller` : "Ninguno en taller",
     },
     {
       titulo: "Avisos",
+      icono: "alerta",
+      tono: totales.avisos > 0 ? "warning" : "success",
       valor: String(totales.avisos),
       detalle: totales.avisos === 0 ? "Sin avisos" : "En los carriles de los conductores",
     },
@@ -157,9 +183,8 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
       titulo="Emitir hojas de ruta"
       descripcion="Revise el resumen y emita una hoja por conductor. Es el insumo de la orden de movilización."
       extremo={
-        <Boton
-          variante="primario"
-          tamano="md"
+        <Button
+          variante="primary"
           cargando={emitiendo === "todas"}
           deshabilitado={emitiendo !== null}
           motivoDeshabilitado={
@@ -176,31 +201,35 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
             : emitiendo === "todas"
               ? "Emitiendo…"
               : "Emitir todas las hojas de ruta"}
-        </Boton>
+        </Button>
       }
       pie={
         <>
-          <Boton tamano="lg" onClick={onVolver}>
+          <Button variante="outline" onClick={onVolver}>
             ← Volver
-          </Boton>
-          <p className="text-sm text-app-muted">{NOTA_MOVILIZACION}</p>
+          </Button>
+          <p className="text-13 text-ayuda">{NOTA_MOVILIZACION}</p>
         </>
       }
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tarjetas.map((tarjeta) => (
-          <div key={tarjeta.titulo} className="rounded-md border border-base-300 bg-base-100 p-3">
-            <p className="text-sm text-app-label">{tarjeta.titulo}</p>
-            <p className="text-2xl font-semibold text-app-strong">{tarjeta.valor}</p>
-            <p className="text-xs text-app-muted">{tarjeta.detalle}</p>
-          </div>
+          <KpiCard
+            key={tarjeta.titulo}
+            etiqueta={tarjeta.titulo}
+            valor={tarjeta.valor}
+            detalle={tarjeta.detalle}
+            icono={tarjeta.icono}
+            tono={tarjeta.tono}
+          />
         ))}
       </div>
 
       {conHoja.length === 0 ? (
-        <p className="py-6 text-center text-sm text-app-muted">
-          Ningún conductor tiene tramos asignados: no hay hojas de ruta que emitir.
-        </p>
+        <EmptyState
+          icono="transporte"
+          titulo="Ningún conductor tiene tramos asignados: no hay hojas de ruta que emitir."
+        />
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Hojas de ruta por conductor">
           {conHoja.map((conductor) => {
@@ -209,43 +238,44 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
             return (
               <li
                 key={conductor.id}
-                className="flex flex-col gap-3 rounded-md border border-base-300 p-3 lg:flex-row lg:items-center"
+                className="flex flex-col gap-3 rounded-card border border-base-300 p-3 lg:flex-row lg:items-center"
                 data-testid={`hoja-${conductor.id}`}
               >
                 <div className="flex min-w-0 flex-col lg:w-60">
                   <span className="font-semibold text-app-strong">{conductor.nombre}</span>
-                  <span className="text-xs text-app-muted">{guardaDe(conductor)}</span>
+                  <span className="text-xs text-ayuda">{guardaDe(conductor)}</span>
                 </div>
                 <ul className="flex flex-1 flex-wrap gap-1">
                   {tramosDe(conductor.id).map((tramo) => (
-                    <li key={tramo.id} className="badge badge-ghost badge-sm min-w-0 max-w-full">
-                      <span className="min-w-0 truncate" title={tramo.texto}>
-                        {tramo.texto}
-                      </span>
+                    <li key={tramo.id} className="min-w-0 max-w-full">
+                      <Badge variante="ghost" className="max-w-full" title={tramo.texto}>
+                        <span className="min-w-0 truncate">{tramo.texto}</span>
+                      </Badge>
                     </li>
                   ))}
                 </ul>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`badge badge-sm ${estado.clase}`}>{estado.texto}</span>
+                  <StatusBadge estado={estado} />
                   {emitida ? (
                     conductor.vehiculoIds.map((vehiculoId) => {
                       const placa =
                         resumen.vehiculos.lista.find((v) => v.id === vehiculoId)?.placa ??
                         String(vehiculoId);
                       return (
-                        <Boton
+                        <Button
                           key={vehiculoId}
+                          variante="outline"
                           tamano="sm"
                           onClick={() => void verHoja(vehiculoId, placa)}
                           aria-label={`Ver hoja de ${conductor.nombre} · ${placa}`}
                         >
                           Ver hoja
-                        </Boton>
+                        </Button>
                       );
                     })
                   ) : (
-                    <Boton
-                      variante="acento"
+                    <Button
+                      variante="soft"
                       tamano="sm"
                       cargando={emitiendo === conductor.id}
                       deshabilitado={emitiendo !== null}
@@ -253,7 +283,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
                       aria-label={`Emitir la hoja de ${conductor.nombre}`}
                     >
                       {emitiendo === conductor.id ? "Emitiendo…" : "Emitir"}
-                    </Boton>
+                    </Button>
                   )}
                 </div>
               </li>

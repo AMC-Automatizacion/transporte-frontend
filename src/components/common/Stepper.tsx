@@ -41,6 +41,11 @@ type StepperProps = {
   onIr?: (numero: number) => void;
   /** Nombre accesible de la lista de pasos. */
   etiqueta?: string;
+  /**
+   * En una línea (2026-11-27, Planificar el día): círculo de 24 px y el subtítulo a continuación del
+   * título («Asignar · 2 de 8 cubiertos»), sin partir en dos filas desde `md`.
+   */
+  compacto?: boolean;
 };
 
 const Stepper: FC<StepperProps> = ({
@@ -51,6 +56,7 @@ const Stepper: FC<StepperProps> = ({
   alcanzables,
   onIr,
   etiqueta,
+  compacto = false,
 }) => {
   const refLista = useRef<HTMLOListElement>(null);
 
@@ -74,7 +80,7 @@ const Stepper: FC<StepperProps> = ({
   return (
     <ol
       ref={refLista}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+      className={`flex flex-wrap items-center gap-y-2 ${compacto ? "gap-x-2 md:flex-nowrap" : "gap-x-3"}`}
       aria-label={etiqueta}
       onKeyDown={onIr ? alTeclear : undefined}
     >
@@ -100,12 +106,16 @@ const Stepper: FC<StepperProps> = ({
           <>
             {/* Círculo de 32 px (2026-10-08): `rounded-full h-8 w-8`, no el distintivo rectangular. */}
             <span
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${clase}`}
+              className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${
+                compacto ? "h-6 w-6 text-xs" : "h-8 w-8 text-sm"
+              } ${clase}`}
             >
               {hecho ? <Iconos nombre="check" /> : paso.numero}
               {hecho && <span className="sr-only">completado</span>}
             </span>
-            <span className="flex flex-col text-left">
+            <span
+              className={`flex text-left ${compacto ? "flex-row flex-wrap items-baseline gap-x-1.5 whitespace-nowrap" : "flex-col"}`}
+            >
               <span
                 className={`text-sm ${
                   bloqueado
@@ -117,6 +127,9 @@ const Stepper: FC<StepperProps> = ({
               >
                 {paso.titulo}
               </span>
+              {subtitulo && compacto && (
+                <span aria-hidden="true" className="text-xs text-app-muted">·</span>
+              )}
               {subtitulo && (
                 <span
                   className={`text-xs ${
@@ -135,7 +148,7 @@ const Stepper: FC<StepperProps> = ({
             {indice > 0 && (
               <li
                 aria-hidden="true"
-                className={`min-w-8 flex-1 border-t-2 ${conectorAzul ? "border-primary" : "border-base-300"}`}
+                className={`${compacto ? "min-w-4" : "min-w-8"} flex-1 border-t-2 ${conectorAzul ? "border-primary" : "border-base-300"}`}
               />
             )}
             <li

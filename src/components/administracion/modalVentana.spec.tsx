@@ -142,7 +142,7 @@ describe("«Editar ventana de carga» · lo que verá el funcionario", () => {
     expect(screen.getByText(/Dice «18H25»/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Usar mensaje sugerido" }));
 
-    expect(screen.getByRole("textbox")).toHaveValue(
+    expect(screen.getByLabelText("Mensaje al cerrar")).toHaveValue(
       "La ventana de carga de su departamento cerró a las {cierre}. Vuelve a abrirse mañana a las {apertura}.",
     );
     expect(screen.queryByText(/El mensaje no coincide con el horario/)).toBeNull();
@@ -160,7 +160,7 @@ describe("«Editar ventana de carga» · lo que verá el funcionario", () => {
       { mensajeCierre: "La carga cerró a las 18H25." },
       "Cerró a las {cierre}. Vuelve a abrirse mañana a las {apertura}.",
     );
-    expect(await screen.findByRole("textbox")).toHaveValue(
+    expect(await screen.findByLabelText("Mensaje al cerrar")).toHaveValue(
       "Cerró a las {cierre}. Vuelve a abrirse mañana a las {apertura}.",
     );
     expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
@@ -169,11 +169,11 @@ describe("«Editar ventana de carga» · lo que verá el funcionario", () => {
   it("la ayuda de las horas dice el horario real, o qué significa la apertura vacía", async () => {
     pintar();
     expect(
-      screen.getByText("Apertura vacía = puede cargar desde las 00H00 hasta el cierre."),
+      screen.getByText("Apertura vacía = puede cargar desde las 12:00 AM hasta el cierre."),
     ).toBeInTheDocument();
 
     await escribir("Hora de apertura", "07:00");
-    expect(screen.getByText("Se puede cargar de 07H00 a 19H25.")).toBeInTheDocument();
+    expect(screen.getByText("Se puede cargar de 7:00 AM a 7:25 PM.")).toBeInTheDocument();
   });
 });
 
@@ -220,10 +220,10 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
     «VENTANA VIGENTE» VOLVIÓ EL 2026-10-07, pero es otra forma de decir el tipo: desmarcarla pone
     «Sin restricción» y marcarla devuelve el tipo que había. Al servidor viaja lo mismo que antes.
   */
-  it("«Ventana vigente» va debajo de la vista previa, marcada si la ventana rige", () => {
+  it("«Ventana vigente» va debajo de la vista previa, encendida si la ventana rige", () => {
     pintar();
 
-    const casilla = screen.getByRole("checkbox", { name: /Ventana vigente/ });
+    const casilla = screen.getByRole("switch", { name: /Ventana vigente/ });
     expect(casilla).toBeChecked();
     expect(casilla).toHaveAccessibleDescription(
       "Si la desactiva, el rol queda sin restricción horaria y puede cargar a cualquier hora.",
@@ -238,7 +238,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
   it("desmarcarla deja al rol sin restricción y guarda «Sin restricción»", async () => {
     const { onGuardar } = pintar();
 
-    await userEvent.click(screen.getByRole("checkbox", { name: /Ventana vigente/ }));
+    await userEvent.click(screen.getByRole("switch", { name: /Ventana vigente/ }));
 
     expect(screen.getByLabelText("Tipo de ventana")).toHaveValue("SIN_RESTRICCION");
     expect(screen.getByLabelText("Hora de cierre")).toBeDisabled();
@@ -248,7 +248,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
 
   it("volver a marcarla devuelve el tipo que había", async () => {
     pintar({ tipo: "LABORABLE" });
-    const casilla = screen.getByRole("checkbox", { name: /Ventana vigente/ });
+    const casilla = screen.getByRole("switch", { name: /Ventana vigente/ });
 
     await userEvent.click(casilla);
     await userEvent.click(casilla);
@@ -260,7 +260,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
   it("una ventana sin restricción abre con la casilla desmarcada", () => {
     pintar({ tipo: "SIN_RESTRICCION", activo: false });
 
-    expect(screen.getByRole("checkbox", { name: /Ventana vigente/ })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: /Ventana vigente/ })).not.toBeChecked();
   });
 
   it("guardar envía el tipo, las horas y el mensaje", async () => {
@@ -315,27 +315,21 @@ describe("«Editar ventana de carga» · presentación", () => {
     pintar();
 
     const texto = screen.getByText("La carga cerró a las 19H25. Vuelve a abrirse mañana.");
-    // El aviso en línea estándar, variante neutro desde el 2026-11-14 (sistema de diseño).
+    // La alerta info del DS (sin alertas grises, 2026-11-27): el mismo aviso que ve el funcionario.
     const tarjeta = texto.closest("[data-variante]");
-    expect(tarjeta).toHaveAttribute("data-variante", "neutro");
+    expect(tarjeta).toHaveAttribute("data-variante", "info");
     expect(tarjeta?.parentElement).toHaveClass("border-dashed", "bg-base-200");
   });
 
-  it("las etiquetas van en 14 px, semibold y del color de etiqueta", () => {
+  it("todas las etiquetas son la del campo del Design System, y las horas se leen en 12 h", () => {
     pintar();
 
-    for (const etiqueta of [
-      "Tipo de ventana",
-      "Hora de apertura",
-      "Hora de cierre",
-      "Mensaje al cerrar",
-    ]) {
-      expect(screen.getByText(etiqueta)).toHaveClass(
-        "text-sm",
-        "font-semibold",
-        "text-app-label",
-      );
+    for (const etiqueta of ["Tipo de ventana", "Hora de apertura", "Hora de cierre", "Mensaje al cerrar"]) {
+      expect(screen.getByText(etiqueta)).toHaveClass("ds-field-label");
     }
+    // Se escribe en «HH:mm» (lo que viaja) y debajo se lee en 12 h.
+    expect(screen.getByLabelText("Hora de cierre")).toHaveValue("19:25");
+    expect(screen.getByText("7:25 PM")).toBeInTheDocument();
   });
 
   it("los botones del pie tienen el alto normal (btn, no btn-sm)", () => {
@@ -346,6 +340,6 @@ describe("«Editar ventana de carga» · presentación", () => {
       expect(boton).toHaveClass("btn");
       expect(boton).not.toHaveClass("btn-sm");
     }
-    expect(screen.getByRole("button", { name: "Guardar" })).toHaveClass("btn-primary");
+    expect(screen.getByRole("button", { name: "Guardar" })).toHaveClass("ds-btn-modal-guardar");
   });
 });

@@ -26,7 +26,7 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import MensajeModal from "../components/common/MensajeModal.tsx";
+import MensajeModal from "../components/ui/ConfirmDialog.tsx";
 import { presentarError } from "../utils/errorApi.util.ts";
 
 export const CODIGO_CAMBIO_TIPO_CON_TRANSPORTE = "CAMBIO_TIPO_CON_TRANSPORTE";

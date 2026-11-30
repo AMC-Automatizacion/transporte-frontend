@@ -38,23 +38,36 @@
  * (dd/mm al dd/mm)» con un rango válido, o «Revise las fechas» —y el botón apagado— con uno que no
  * lo es. El porqué va EN LÍNEA bajo el formulario, con los textos del servidor (`textoSolape`). Una
  * ausencia «Pasada» ya no ofrece «Quitar» apagado: dice «Historial».
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con dos `Card`; los campos en `Field` con
+ * `Select` e `Input` del DS; las registradas en `TableShell` (vacío en `EmptyState`, carga en
+ * `Skeleton`), el momento en `Badge` y «Quitar» con `mensaje.confirmar` (antes, «¿Quitar? Sí/No»
+ * en la misma fila).
  */
 
 import { useEffect, useMemo, useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
-import Tooltip from "../common/Tooltip.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { TableShell } from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
+import type { VarianteBadge } from "../ui/estados.ts";
 import type {
   EstadoDisponibilidad,
   MomentoAusencia,
 } from "../../interfaces/Personal.ts";
 import { NOMBRE_ESTADO_DISPONIBILIDAD } from "../../utils/personal.util.ts";
+import { mensaje } from "../../utils/mensaje.ts";
 import {
   NOMBRE_MOMENTO,
-  VARIANTE_MOMENTO,
   diagnosticarRango,
   estadoDeAusencia,
   fechaCorta,
@@ -106,6 +119,13 @@ export type PanelAusenciasBaseProps = {
   onCerrar: () => void;
 };
 
+/** El momento de la ausencia en su badge: en curso naranja, próxima azul, pasada gris (con palabra). */
+const VARIANTE_MOMENTO: Record<MomentoAusencia, VarianteBadge> = {
+  EN_CURSO: "warning",
+  PROXIMA: "info",
+  PASADA: "ghost",
+};
+
 const VACIO: ValoresAusencia = {
   estado: "VACACIONES",
   desde: "",
@@ -133,7 +153,6 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
 }) => {
   const [valores, setValores] = useState<ValoresAusencia>(VACIO);
   const [intento, setIntento] = useState(false);
-  const [porQuitar, setPorQuitar] = useState<number | null>(null);
   const [impacto, setImpacto] = useState<string | null>(null);
 
   const diagnostico = useMemo(
@@ -202,6 +221,18 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
         ? "Indique desde y hasta."
         : "Revise las fechas.";
 
+  /** «Quitar» pide confirmación con el mensaje estándar; confirmado, lo quita quien monta. */
+  const pedirQuitar = (periodo: PeriodoDeAusencia) => {
+    void mensaje.confirmar({
+      variante: "peligro",
+      titulo: "¿Quitar la ausencia?",
+      mensaje: `${NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ?? periodo.estado} del ${fechaLarga(periodo.desde)} al ${fechaLarga(periodo.hasta)}.`,
+      textoPrincipal: "Sí, quitar",
+      textoSecundario: "No",
+      onPrincipal: () => onRetirar(periodo.id),
+    });
+  };
+
   /** Hay algo escrito sin registrar: cerrar pregunta antes. */
   const sucio =
     valores.desde !== "" ||
@@ -210,14 +241,14 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
     valores.estado !== VACIO.estado;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="sm"
       modo="lectura"
       titulo="Ausencias"
       subtitulo={
         <span className="block truncate">
-          {nombre} · <span className="font-mono">{identificacion}</span>
+          {nombre} · <span className="app-id">{identificacion}</span>
         </span>
       }
       /* Mientras se guarda no cierra nada: no se interrumpe la escritura. */
@@ -231,7 +262,7 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
       onAccionLectura={() => void registrar()}
       motivoGuardar={motivoRegistrar}
     >
-      <SeccionDrawer titulo="Registrar ausencia" rejilla={false}>
+      <Card titulo="Registrar ausencia">
         <form
           className="flex flex-col gap-3"
           noValidate
@@ -241,53 +272,27 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
           }}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="form-control w-full">
-              <span className="label-text mb-1">
-                Situación
-                <span
-                  className="text-error ml-1"
-                  aria-hidden="true"
-                >
-                  *
-                </span>
-              </span>
-              <select
-                className="select select-bordered w-full"
+            <Field etiqueta="Situación" obligatorio>
+              <Select
                 aria-required
                 value={valores.estado}
                 onChange={(evento) => cambiar("estado", evento.target.value)}
               >
                 {situaciones.map((estado) => (
-                  <option
-                    key={estado}
-                    value={estado}
-                  >
+                  <option key={estado} value={estado}>
                     {NOMBRE_ESTADO_DISPONIBILIDAD[estado]}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
             {(["desde", "hasta"] as const).map((campo) => (
-              <label
-                key={campo}
-                className="form-control w-full"
-              >
-                <span className="label-text mb-1">
-                  {campo === "desde" ? "Desde" : "Hasta"}
-                  <span
-                    className="text-error ml-1"
-                    aria-hidden="true"
-                  >
-                    *
-                  </span>
-                </span>
+              <Field key={campo} etiqueta={campo === "desde" ? "Desde" : "Hasta"} obligatorio>
                 {/*
                   Fecha nativa con su texto `AAAA-MM-DD`. No usa `DateInput` de `FormikField`, que
                   convierte a `Date` y en Quito (UTC−5) movería el día (regla 12).
                 */}
-                <input
+                <Input
                   type="date"
-                  className="input input-bordered w-full"
                   aria-required
                   aria-invalid={
                     diagnostico.tipo === "invertido" ||
@@ -299,150 +304,103 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
                   value={valores[campo]}
                   onChange={(evento) => cambiar(campo, evento.target.value)}
                 />
-              </label>
+              </Field>
             ))}
           </div>
           <p className="text-xs text-app-muted">{ayudaFechas}</p>
-          <label className="form-control w-full">
-            <span className="label-text mb-1">Motivo (opcional)</span>
-            <input
+          <Field etiqueta="Motivo (opcional)">
+            <Input
               type="text"
-              className="input input-bordered w-full"
               maxLength={220}
               placeholder="Ej. Memorando GADDMQ-AMC-2026-0123"
               value={valores.motivo}
               onChange={(evento) => cambiar("motivo", evento.target.value)}
             />
-          </label>
+          </Field>
 
           {errorRango && (
-            <p className="text-sm text-error" role="alert">
+            <p className="text-sm text-error-texto" role="alert">
               {errorRango}
             </p>
           )}
 
           {valido && impacto && (
-            <AvisoEnLinea variante="advertencia">{impacto}</AvisoEnLinea>
+            <Alert variante="advertencia">{impacto}</Alert>
           )}
           {avisoImpacto && (
-            <AvisoEnLinea variante="advertencia">{avisoImpacto}</AvisoEnLinea>
+            <Alert variante="advertencia">{avisoImpacto}</Alert>
           )}
         </form>
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
+      <Card
         titulo={`Registradas (${ausencias.length})`}
         descripcion={descripcionRegistradas}
-        rejilla={false}
       >
         {cargando ? (
-          <p className="py-4 text-center text-sm text-app-muted">
-            Consultando sus ausencias…
-          </p>
+          <Skeleton filas={2} etiqueta="Consultando sus ausencias…" />
         ) : ausencias.length === 0 ? (
-          <p className="rounded-md border border-dashed border-base-300 py-4 text-center text-sm text-app-muted">
-            No tiene ausencias registradas.
-          </p>
+          <EmptyState icono="ausencias" titulo="No tiene ausencias registradas." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table table-sm table-zebra">
-              <thead>
-                <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
-                  <th scope="col">Situación</th>
-                  <th scope="col">Desde</th>
-                  <th scope="col">Hasta</th>
-                  <th scope="col">Motivo</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">
-                    <span className="sr-only">Acción</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {ausencias.map((periodo) => {
-                  const momento =
-                    periodo.momento ?? estadoDeAusencia(periodo, hoy);
-                  const pasada = momento === "PASADA";
-                  return (
-                    <tr key={periodo.id}>
-                      <td className="px-3 py-1 align-top">
-                        {NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ??
-                          periodo.estado}
-                      </td>
-                      <td className="px-3 py-1 align-top whitespace-nowrap">
-                        {fechaLarga(periodo.desde)}
-                      </td>
-                      <td className="px-3 py-1 align-top whitespace-nowrap">
-                        {fechaLarga(periodo.hasta)}
-                      </td>
-                      {/* El motivo puede describir una condición de salud: no sale de aquí. */}
-                      <td className="px-3 py-1 align-top">
-                        {periodo.motivo ?? "—"}
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        <span
-                          className={`badge badge-sm whitespace-nowrap ${VARIANTE_MOMENTO[momento]}`}
+          <TableShell
+            etiqueta="Ausencias registradas"
+          >
+            <thead>
+              <tr>
+                <th scope="col">Situación</th>
+                <th scope="col">Desde</th>
+                <th scope="col">Hasta</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Estado</th>
+                <th scope="col">
+                  <span className="sr-only">Acción</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {ausencias.map((periodo) => {
+                const momento = periodo.momento ?? estadoDeAusencia(periodo, hoy);
+                const pasada = momento === "PASADA";
+                return (
+                  <tr key={periodo.id}>
+                    <td className="align-top">
+                      {NOMBRE_ESTADO_DISPONIBILIDAD[periodo.estado] ?? periodo.estado}
+                    </td>
+                    <td className="align-top whitespace-nowrap">{fechaLarga(periodo.desde)}</td>
+                    <td className="align-top whitespace-nowrap">{fechaLarga(periodo.hasta)}</td>
+                    {/* El motivo puede describir una condición de salud: no sale de aquí. */}
+                    <td className="align-top">{periodo.motivo ?? "—"}</td>
+                    <td className="align-top whitespace-nowrap">
+                      <Badge variante={VARIANTE_MOMENTO[momento]}>{NOMBRE_MOMENTO[momento]}</Badge>
+                    </td>
+                    <td className="align-top">
+                      {pasada ? (
+                        // Ya terminó: es historial y el servidor no la deja quitar (409).
+                        <Tooltip texto="Ya terminó: forma parte del historial y no se puede quitar">
+                          <span className="text-xs text-app-muted" tabIndex={0}>
+                            Historial
+                          </span>
+                        </Tooltip>
+                      ) : (
+                        <Button
+                          variante="softError"
+                          tamano="sm"
+                          icono="eliminar"
+                          onClick={() => pedirQuitar(periodo)}
+                          deshabilitado={guardando}
                         >
-                          {NOMBRE_MOMENTO[momento]}
-                        </span>
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {porQuitar === periodo.id ? (
-                          <div
-                            className="flex flex-wrap items-center gap-1"
-                            role="group"
-                            aria-label="Confirmar quitar la ausencia"
-                          >
-                            <span className="text-xs font-semibold">
-                              ¿Quitar?
-                            </span>
-                            <Boton
-                              variante="peligro"
-                              tamano="sm"
-                              onClick={() => {
-                                setPorQuitar(null);
-                                onRetirar(periodo.id);
-                              }}
-                              deshabilitado={guardando}
-                              autoFocus
-                            >
-                              Sí, quitar
-                            </Boton>
-                            <Boton
-                              tamano="sm"
-                              onClick={() => setPorQuitar(null)}
-                            >
-                              No
-                            </Boton>
-                          </div>
-                        ) : pasada ? (
-                          // Ya terminó: es historial y el servidor no la deja quitar (409).
-                          <Tooltip texto="Ya terminó: forma parte del historial y no se puede quitar">
-                            <span className="text-xs text-app-muted" tabIndex={0}>
-                              Historial
-                            </span>
-                          </Tooltip>
-                        ) : (
-                          <Boton
-                            variante="peligroTexto"
-                            tamano="sm"
-                            icono="eliminar"
-                            onClick={() => setPorQuitar(periodo.id)}
-                            deshabilitado={guardando}
-                          >
-                            Quitar
-                          </Boton>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          Quitar
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </TableShell>
         )}
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

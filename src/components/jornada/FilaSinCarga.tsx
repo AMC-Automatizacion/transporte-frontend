@@ -36,7 +36,7 @@ type FilaSinCargaProps = {
 };
 
 const FilaSinCarga: FC<FilaSinCargaProps> = ({ evidencia, columnas }) => (
-  <tr className="bg-error/10 text-sm italic">
+  <tr className="bg-error-fondo text-sm italic">
     <td
       colSpan={columnas}
       className="px-3 py-2"

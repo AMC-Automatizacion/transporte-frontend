@@ -20,7 +20,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Editar ventana de ca
     {
       "campos": [
         "Mensaje al cerrar",
-        "Ventana vigenteSi la desactiva, el rol queda sin restricción horaria y puede cargar a cualquier hora.",
+        "Ventana vigente",
       ],
       "titulo": "Mensaje y vigencia",
     },
@@ -162,7 +162,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo formulario 1`]
         "Un operativo por persona (split)Cada persona asignada genera su propio operativo, todos vinculados al mismo registro.",
         "Ofrece fijar cantidad de operativos por personaMuestra «Cantidad de operativos» para crear N copias por persona. Sin esta bandera solo se admite 1. Requiere «Un operativo por persona».",
         "Un solo tipo de personal por operativoAl registrar se elige primero el tipo de personal (p. ej. Inspector General o Técnico) y solo se ofrecen personas de ese tipo.",
-        "Máximo de personas por operativoCon 1, cada operativo lleva una sola persona y el registro ofrece «Reemplazar».Sin tope12345678910",
+        "Máximo de personas por operativo",
       ],
       "titulo": "Comportamiento al registrar",
     },
@@ -191,16 +191,16 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo funcionario (p
 {
   "ancho": "sm",
   "botonesPie": [
-    "Cerrar",
+    "Cancelar",
     "Registrar ausencia (apagado: Indique desde y hasta.)",
   ],
   "estadoPie": "Indique desde y hasta",
   "secciones": [
     {
       "campos": [
-        "Situación*VacacionesPermiso médicoLicenciaCapacitaciónComisión de serviciosCalamidad domésticaPermiso",
-        "Desde*",
-        "Hasta*",
+        "Situación *",
+        "Desde *",
+        "Hasta *",
         "Motivo (opcional)",
       ],
       "titulo": "Registrar ausencia",
@@ -417,8 +417,8 @@ exports[`estructura de cada cajón migrado (instantánea) > Programar mantenimie
   "secciones": [
     {
       "campos": [
-        "Desde*",
-        "Hasta*",
+        "Desde *",
+        "Hasta *",
         "Motivo *",
       ],
       "titulo": "Parada*",
@@ -450,15 +450,23 @@ exports[`estructura de cada cajón migrado (instantánea) > los tres de Turnos d
       "campos": [
         "AGUAS MORA FEDERICOSin zona",
       ],
-      "titulo": "1 · ¿A quién?",
+      "titulo": "¿A quién?",
+    },
+    {
+      "campos": [
+        "Lunes a viernes de díaDescanso sábado y domingoDDDDD——DDDDD——",
+        "5 de día + 2 de descansoCiclo de 7 díasDDDDD——DDDDD——",
+        "2 día · 2 noche · 2 descansoRotativo de 6 díasDDNN——DDNN——DD",
+        "3 día · 2 noche · 2 descansoRotativo de 7 díasDDDNN——DDDNN——",
+        "5 noches + 2 de descansoCiclo de 7 díasNNNNN——NNNNN——",
+        "Seguir el ciclo de septiembreBuscando el ciclo…",
+        "PersonalizadoArme su propio ciclo tocando los díasDDDDD——DDDDD——",
+      ],
+      "titulo": "¿Qué horario?",
     },
     {
       "campos": [],
-      "titulo": "2 · ¿Qué horario?",
-    },
-    {
-      "campos": [],
-      "titulo": "3 · ¿Desde cuándo?",
+      "titulo": "¿Desde cuándo?",
     },
   ],
   "subtitulo": "Cobertura por turnos · Octubre de 2026",
@@ -514,12 +522,12 @@ exports[`estructura de cada cajón migrado (instantánea) > Órdenes del operati
   "ancho": "lg",
   "botonesPie": [
     "Imprimir (apagado: El documento todavía se está cargando.)",
-    "Cerrar",
+    "Cancelar",
     "Descargar PDF (apagado: El documento todavía se está cargando.)",
   ],
   "estadoPie": "",
   "secciones": [],
-  "subtitulo": "VigenteBorrador · sin número · Formato: plantilla anterior (por Director)",
+  "subtitulo": "✓VigenteBorrador · sin número · Formato: plantilla anterior (por Director)",
   "titulo": "Orden de servicio · YUNDA JESSICA",
 }
 `;
@@ -529,11 +537,20 @@ exports[`estructura de cada cajón migrado (instantánea) > Órdenes del operati
   "ancho": "lg",
   "botonesPie": [
     "Más acciones",
-    "Cerrar",
+    "Cancelar",
     "Firmar órdenes (2) (apagado: Comprobando su firma electrónica…)",
   ],
   "estadoPie": "",
-  "secciones": [],
+  "secciones": [
+    {
+      "campos": [],
+      "titulo": "",
+    },
+    {
+      "campos": [],
+      "titulo": "",
+    },
+  ],
   "subtitulo": "7. INSTRUCCIÓN · 2 órdenes vigentes",
   "titulo": "Órdenes de ICNECU-001",
 }

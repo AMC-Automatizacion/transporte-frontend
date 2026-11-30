@@ -28,7 +28,7 @@ describe("textos de la jornada laboral", () => {
   });
 
   it("con y sin horario", () => {
-    expect(textoJornada(JORNADA_LV)).toBe("Lunes a viernes, de 08H00 a 16H00");
+    expect(textoJornada(JORNADA_LV)).toBe("Lunes a viernes, de 8:00 AM a 4:00 PM");
     expect(textoJornada(JORNADA_24_7)).toBe("Lunes a domingo, a cualquier hora");
     expect(textoHorario(JORNADA_24_7)).toBe("Sin horario · a cualquier hora");
   });

@@ -37,7 +37,6 @@ vi.mock("../../services/planificacion.service.ts", () => ({
 }));
 
 import DrawerMantenimiento, { AVISO_TAREA_TALLER, AYUDA_PARADA } from "./DrawerMantenimiento.tsx";
-import MensajeHost from "../common/MensajeHost.tsx";
 import { esquemaMantenimiento } from "../../config/validationSchemas.ts";
 import type { MantenimientoVehiculo, Vehiculo } from "../../interfaces/Transporte.ts";
 import { PlanificacionService } from "../../services/planificacion.service.ts";
@@ -82,7 +81,6 @@ const montar = (props: Partial<Parameters<typeof DrawerMantenimiento>[0]> = {}) 
         onCerrar={onCerrar}
         {...props}
       />
-      <MensajeHost />
     </>,
   );
   return { onCambio, onCerrar };
@@ -195,7 +193,7 @@ describe("Programar mantenimiento · el cajón (2026-10-20)", () => {
 
     const aviso = await screen.findByRole("alertdialog", { name: "¿Programar la parada de PMA-7057?" });
     expect(aviso).toHaveTextContent("Tiene 1 traslado asignado en esas fechas. La parada no los retira");
-    expect(aviso).toHaveTextContent("OCPMO-001-27-OCT-2026 · 27/10/2026 de 08H00 a 16H30");
+    expect(aviso).toHaveTextContent("OCPMO-001-27-OCT-2026 · 27/10/2026 de 8:00 AM a 4:30 PM");
     expect(TransporteService.registrarMantenimiento).not.toHaveBeenCalled();
 
     await usuario.click(within(aviso).getByRole("button", { name: "Programar igual" }));

@@ -249,27 +249,30 @@ describe("Registrar apagado con datos faltantes, en cada uno de los ocho formula
     expect(within(barra).getByRole("button", { name: "Horario" })).toBeInTheDocument();
 
     await userEvent.click(registrar());
-    const fila1 = document.getElementById("paso-datos") as HTMLElement;
-    expect(fila1).toHaveFocus();
-    expect(fila1).toHaveClass("ring-4");
+    // 2026-11-26: la sección «1 Horario» tiene su propio `id` (`s-h`).
+    const horario = document.getElementById("s-h") as HTMLElement;
+    expect(horario).toHaveFocus();
+    expect(horario).toHaveClass("ring-4");
   });
 
   it("con el horario puesto, el primer pendiente pasa a Datos y lo nombra", async () => {
     render(<Arnes configuracion={OCHO[0].configuracion} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "08H00–16H00" }));
+    await userEvent.click(screen.getByRole("button", { name: "8:00 AM – 4:00 PM" }));
 
     const barra = document.querySelector("[data-barra-acciones]") as HTMLElement;
-    expect(within(barra).getByText("✓ Horario")).toBeInTheDocument();
+    // El paso hecho lleva el ✓ en su punto y «(completo)» para el lector de pantalla.
+    expect(barra).toHaveTextContent("✓Horario (completo)");
+    expect(within(barra).queryByRole("button", { name: /^Horario/ })).toBeNull();
     expect(within(barra).getByRole("button", { name: "Datos · falta zonal" })).toBeInTheDocument();
   });
 
   it("los atajos de horario copian el horario y el Id que se asignará se ve en todos", async () => {
     render(<Arnes configuracion={OCHO[0].configuracion} />);
 
-    // En el encabezado de la fila 1 y en el resumen de la barra.
+    // En el encabezado de «1 Horario» y en el resumen de la barra.
     expect(await screen.findAllByText("OCF-002-25-NOV-2026")).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "08H00–16H00" }));
+    await userEvent.click(screen.getByRole("button", { name: "8:00 AM – 4:00 PM" }));
     expect(screen.getByLabelText("Hora de inicio")).toHaveValue("08:00");
     expect(screen.getByLabelText("Hora de fin")).toHaveValue("16:00");
   });
@@ -319,7 +322,7 @@ describe("Formulario con tipo OC / IC (usaTipoOcIc)", () => {
   it("el encabezado y la barra muestran el mismo Id (ajustes F2)", async () => {
     render(<Arnes configuracion={OCHO[6].configuracion} valores={{ institucionesIds: [374] }} />);
 
-    const encabezado = document.getElementById("paso-datos") as HTMLElement;
+    const encabezado = document.getElementById("s-h") as HTMLElement;
     const barra = document.querySelector("[data-barra-acciones]") as HTMLElement;
     expect(await within(encabezado).findByText("OC-001-25-NOV-2026")).toBeInTheDocument();
     expect(within(barra).getByText("OC-001-25-NOV-2026")).toBeInTheDocument();
@@ -339,7 +342,7 @@ describe("Varias zonas con selección única (multiZona, seleccionUnica)", () =>
     persona(2, "LEMA", "TECNICO"),
   ];
 
-  it("el personal se bloquea hasta elegir el tipo y la tabla da el Id por zona", async () => {
+  it("el personal se bloquea hasta elegir el tipo y cada tarjeta de zona da su Id", async () => {
     vi.mocked(OperativoService.proximoIdentificador).mockResolvedValue({
       prefijo: "IG",
       siguiente: 5,
@@ -353,7 +356,7 @@ describe("Varias zonas con selección única (multiZona, seleccionUnica)", () =>
       />,
     );
 
-    expect(screen.getByText("Elija el tipo de personal (paso 1) para ver a quién puede asignar.")).toBeInTheDocument();
+    expect(screen.getByText("Elija el tipo de personal (arriba, en Horario) para ver a quién puede asignar.")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "3 · Persona" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("radio", { name: /Inspector General/ }));
@@ -452,7 +455,7 @@ describe("Transporte según la matriz", () => {
     render(<Arnes configuracion={OCHO[1].configuracion} />);
 
     expect(screen.getByRole("combobox", { name: /Transporte requerido/ })).toHaveTextContent("Propios medios");
-    await userEvent.click(screen.getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(screen.getByRole("button", { name: "8:00 PM – 4:00 AM" }));
 
     expect(await screen.findByText("Horario nocturno: se requiere conductor, por eso «Propios medios» se deshabilitó.")).toBeInTheDocument();
     expect(screen.getByText("🌙 Franja nocturna · conductor obligatorio")).toBeInTheDocument();
@@ -505,7 +508,7 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     const operativos = [...lista.querySelectorAll("[data-persona]")].map((fila) => fila.getAttribute("data-persona"));
     // YUNDA (2) y AGUIRRE (9) disponibles; BOLANOS ocupado al final del grupo.
     expect(operativos.slice(1)).toEqual(["3", "2", "4"]);
-    expect(within(lista).getByText("Ocupado 08H00–16H00")).toBeInTheDocument();
+    expect(within(lista).getByText("Ocupado 8:00 AM – 4:00 PM")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agregar a BOLANOS PRUEBA UNO" })).toHaveAttribute("aria-disabled", "true");
     expect(within(lista).getByText("Carga alta")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Todos/ })).toBeNull();
@@ -530,8 +533,9 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     expect(within(lista).getByText(/disponibles · cuota justa 10/)).toBeInTheDocument();
     const escobar = lista.querySelector('[data-persona="1"]') as HTMLElement;
     expect(escobar).toHaveTextContent("Carga alta");
+    // Cada número con su punto y su texto en el color del nivel (carga circular, 2026-11-27).
     expect(screen.getByRole("button", { name: /Ver reparto de carga/ })).toHaveTextContent(
-      "· 0 baja· 1 media· 1 alta",
+      "0 baja1 media1 alta",
     );
   });
 
@@ -565,7 +569,7 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
 
     const bloque = document.querySelector("[data-bloque-seleccionados]") as HTMLElement;
     expect(bloque).toHaveTextContent("Seleccionados (1)");
-    expect(within(bloque).getByText("08H00–16H00")).toBeInTheDocument();
+    expect(within(bloque).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
     expect(screen.getByText("1 seleccionado")).toBeInTheDocument();
   });
 
@@ -588,7 +592,8 @@ describe("Personal agrupado por puesto, búsqueda global y «Ver solo»", () => 
     await userEvent.click(within(cajon).getByRole("button", { name: /Unidad de Operativos 3/ }));
     const indicadores = within(cajon).getByText("cuota justa del puesto").parentElement as HTMLElement;
     expect(indicadores).toHaveTextContent("6");
-    expect(within(cajon).getByText("Carga alta · +3 sobre la cuota")).toBeInTheDocument();
+    // En carga alta, cuánto pasa de la cuota (carga circular, 2026-11-27).
+    expect(within(cajon).getByText("Carga alta · +3")).toBeInTheDocument();
     await userEvent.click(within(cajon).getByRole("button", { name: /Unidad de Operativos 3/ }));
 
     await userEvent.click(within(cajon).getByRole("button", { name: "Agregar a YUNDA PRUEBA UNO" }));
@@ -666,10 +671,10 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     await agregar("YUNDA");
 
     expect(document.querySelector("[data-horario-base]")).toHaveTextContent(
-      "Horario del operativo: 08H00–16H00 · se aplica a todos; las excepciones van en naranja",
+      "Horario del operativo: 8:00 AM – 4:00 PM · se aplica a todos; las excepciones van en naranja",
     );
     const boton = botonHorario("YUNDA");
-    expect(boton).toHaveTextContent("🕘08H00–16H00▾");
+    expect(boton).toHaveTextContent("🕘8:00 AM – 4:00 PM▾");
     expect(boton).toHaveAttribute("title", "Cambiar el horario de esta persona");
     expect(boton.className).not.toMatch(/underline/);
   });
@@ -683,7 +688,7 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
 
     expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
     expect(chip(1)).toHaveAttribute("data-excepcion-horario", "true");
-    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10:00 AM – 6:00 PM");
     expect(barra()).toHaveTextContent("1 distinto");
     expect(toast.exito).toHaveBeenCalledWith("🕘 Horario de YUNDA actualizado");
   });
@@ -694,20 +699,20 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
 
     await userEvent.click(botonHorario("YUNDA"));
     let popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
-    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(within(popover).getByRole("button", { name: "8:00 PM – 4:00 AM" }));
     expect(within(popover).getByLabelText(/Inicio de/)).toHaveValue("20:00");
     expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("04:00");
-    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("8:00 AM – 4:00 PM");
 
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
 
     await userEvent.click(botonHorario("YUNDA"));
     popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
-    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(within(popover).getByRole("button", { name: "8:00 PM – 4:00 AM" }));
     await userEvent.click(document.body);
     expect(screen.queryByRole("dialog", { name: /Horario de YUNDA/ })).toBeNull();
-    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("8:00 AM – 4:00 PM");
     expect(chip(1)).not.toHaveAttribute("data-excepcion-horario");
   });
 
@@ -717,7 +722,7 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
 
     await escribir("YUNDA", "10:00", "18:00");
     await userEvent.keyboard("{Enter}");
-    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10:00 AM – 6:00 PM");
   });
 
   it("«Usar horario del operativo» y aplicar el mismo horario quitan la excepción", async () => {
@@ -758,8 +763,8 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     await userEvent.clear(fin);
     await userEvent.type(fin, "16:30");
 
-    expect(botonHorario("AGUIRRE")).toHaveTextContent("08H00–16H30");
-    expect(botonHorario("YUNDA")).toHaveTextContent("10H00–18H00");
+    expect(botonHorario("AGUIRRE")).toHaveTextContent("8:00 AM – 4:30 PM");
+    expect(botonHorario("YUNDA")).toHaveTextContent("10:00 AM – 6:00 PM");
     expect(chip(1)).toHaveAttribute("data-excepcion-horario", "true");
     expect(toast.info).toHaveBeenCalledTimes(1);
     expect(toast.info).toHaveBeenCalledWith("1 persona mantiene su horario distinto");
@@ -772,7 +777,7 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     const popover = await escribir("YUNDA", "10:00", "10:00");
     await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
     expect(within(popover).getByRole("alert")).toHaveTextContent("El fin debe ser distinto al inicio.");
-    expect(botonHorario("YUNDA")).toHaveTextContent("08H00–16H00");
+    expect(botonHorario("YUNDA")).toHaveTextContent("8:00 AM – 4:00 PM");
   });
 
   it("un horario que choca con otro operativo de ese día no aplica", async () => {
@@ -781,8 +786,8 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
 
     const popover = await escribir("AGUIRRE", "14:00", "20:00");
     await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
-    expect(within(popover).getByRole("alert")).toHaveTextContent("Tiene otro operativo de 18H00 a 22H00");
-    expect(botonHorario("AGUIRRE")).toHaveTextContent("08H00–16H00");
+    expect(within(popover).getByRole("alert")).toHaveTextContent("Tiene otro operativo de 6:00 PM a 10:00 PM");
+    expect(botonHorario("AGUIRRE")).toHaveTextContent("8:00 AM – 4:00 PM");
     expect(toast.exito).not.toHaveBeenCalled();
   });
 
@@ -801,14 +806,14 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     expect(titulo).toHaveAttribute("title", "VELASQUEZ ARIAS CHRISTIAN GUSTAVO");
     expect(titulo).toHaveClass("truncate");
     const popover = screen.getByRole("dialog", { name: "Horario de VELASQUEZ CHRISTIAN" });
-    expect(popover).toHaveClass("w-[340px]", "overflow-hidden", "box-border");
-    const botones = popover.querySelector("[data-fila-botones]") as HTMLElement;
-    expect(botones).toHaveClass("justify-end", "border-t");
+    // El popover del DS (330 px, nunca más ancho que la ventana) con los botones en su pie.
+    expect(popover).toHaveClass("ds-popover");
+    const botones = popover.querySelector(".ds-capa-pie") as HTMLElement;
     expect(within(botones).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancelar", "Aplicar"]);
     expect(popover.querySelector("[data-fila-usar-base]")).toBeNull();
 
     // Con excepción, el enlace va en su propia fila, encima de los botones.
-    await userEvent.click(within(popover).getByRole("button", { name: "20H00–04H00" }));
+    await userEvent.click(within(popover).getByRole("button", { name: "8:00 PM – 4:00 AM" }));
     await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
     await userEvent.click(botonHorario("VELASQUEZ"));
     const fila = screen.getByRole("dialog", { name: /Horario de VELASQUEZ/ }).querySelector("[data-fila-usar-base]") as HTMLElement;
@@ -827,7 +832,7 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 1366 });
     try {
       await userEvent.click(boton);
-      const marco = document.querySelector("[data-popover-horario]") as HTMLElement;
+      const marco = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
       expect(marco.parentElement).toBe(document.body);
       expect(marco.style.position).toBe("fixed");
       expect(parseFloat(marco.style.left) + 340).toBeLessThanOrEqual(1366 - 8);
@@ -914,8 +919,19 @@ describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
         valores={{ horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" }, ...valores }}
       />,
     );
-  const agregar = (apellido: string) =>
-    userEvent.click(screen.getByRole("button", { name: `Agregar a ${apellido} PRUEBA UNO` }));
+  /** 2026-11-26: la lista va paginada de 6; avanza hasta la página donde está esa persona. */
+  const mostrar = async (apellido: string) => {
+    const nombre = new RegExp(`a ${apellido} PRUEBA UNO$`);
+    while (!screen.queryByRole("button", { name: nombre })) {
+      await userEvent.click(
+        within(screen.getByRole("navigation", { name: "Paginación" })).getByRole("button", { name: "Página siguiente" }),
+      );
+    }
+  };
+  const agregar = async (apellido: string) => {
+    await mostrar(apellido);
+    await userEvent.click(screen.getByRole("button", { name: `Agregar a ${apellido} PRUEBA UNO` }));
+  };
   const modal = () => screen.getByRole("dialog", { name: "ALTO PRUEBA UNO tiene carga alta" });
   const alternativas = () =>
     [...modal().querySelectorAll("[data-alternativa]")].map((fila) => fila.getAttribute("data-alternativa"));
@@ -927,13 +943,15 @@ describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
     vi.spyOn(toast, "advertencia").mockReturnValue(0);
   });
 
-  it("la lista y el botón dicen «Carga baja · media · alta»", () => {
+  it("la lista y el botón dicen «Carga baja · media · alta»", async () => {
     montar();
     const lista = document.querySelector("[data-lista-personal]") as HTMLElement;
-    expect(lista.querySelector('[data-persona="10"]')).toHaveTextContent("Carga alta");
     expect(lista.querySelector('[data-persona="18"]')).toHaveTextContent("Carga media");
     expect(lista.querySelector('[data-persona="11"]')).toHaveTextContent("Carga baja");
     expect(screen.getByRole("button", { name: /Ver reparto de carga/ })).toHaveTextContent(/baja.*media.*alta/);
+    // 2026-11-26: ALTO (índice 9) cae en la página 2 de la lista paginada.
+    await mostrar("ALTO");
+    expect(lista.querySelector('[data-persona="10"]')).toHaveTextContent("Carga alta");
   });
 
   it("el modal: cabecera, tarjeta de la persona y alternativas del mismo puesto, disponibles y por índice", async () => {
@@ -946,7 +964,7 @@ describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
     expect(tarjeta).toHaveTextContent("5 operativos esta semana");
     expect(tarjeta).toHaveTextContent("1,5× la cuota justa");
     expect(tarjeta).toHaveTextContent("Carga alta");
-    expect(within(modal()).getByText("Con menos carga y disponibles en 08H00–16H00")).toBeInTheDocument();
+    expect(within(modal()).getByText("Con menos carga y disponibles en 8:00 AM – 4:00 PM")).toBeInTheDocument();
     // Sin OCUPADO (se cruza), OTRA (otro puesto) ni MAYOR (más índice); de menor a mayor, tres.
     expect(alternativas()).toEqual(["13", "11", "12"]);
     const primera = modal().querySelector('[data-alternativa="13"]') as HTMLElement;
@@ -969,7 +987,7 @@ describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
 
     expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
     expect(seleccionados()).toEqual(["13"]);
-    expect(botonDeHorarioDe("TRES")).toHaveTextContent("08H00–16H00");
+    expect(botonDeHorarioDe("TRES")).toHaveTextContent("8:00 AM – 4:00 PM");
     expect(toast.exito).toHaveBeenCalledWith("✓ TRES agregado en lugar de ALTO");
   });
 
@@ -1033,9 +1051,334 @@ describe("Aviso de carga alta (2026-11-25, PLAN-aviso-carga-alta)", () => {
     await userEvent.click(within(modal()).getByRole("button", { name: /Ver reparto de carga \(2 más\)/ }));
     const cajon = screen.getByRole("dialog", { name: "Reparto de carga" });
     expect(screen.queryByRole("dialog", { name: /tiene carga alta/ })).toBeNull();
-    expect(within(cajon).getByText(/Carga alta · \+3 sobre la cuota/)).toBeInTheDocument();
+    expect(within(cajon).getByText(/Carga alta · \+3/)).toBeInTheDocument();
 
     await userEvent.click(within(cajon).getByRole("button", { name: "Agregar a ALTO PRUEBA UNO" }));
     expect(modal()).toBeInTheDocument();
+  });
+});
+
+describe("Paginación de la lista de personal (2026-11-26, PLAN-registro-paginacion-personal)", () => {
+  const HORARIO = { horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" } };
+  /** `cuantas` personas de un área, con índices crecientes desde `indice`. */
+  const varias = (desde: number, cuantas: number, area: AreaPersonal, indice: number, prefijo = "AP") =>
+    Array.from({ length: cuantas }, (_, i) =>
+      persona(desde + i, `${prefijo}${String(desde + i).padStart(2, "0")}`, area, { indiceCarga: indice + i * 0.1 }),
+    );
+  const paginador = () => screen.getByRole("navigation", { name: "Paginación" });
+  const idsVisibles = () =>
+    [...(document.querySelector("[data-lista-personal]") as HTMLElement).querySelectorAll("[data-persona]")].map(
+      (fila) => Number(fila.getAttribute("data-persona")),
+    );
+
+  it("38 personas: 7 páginas de 6, «Mostrando 7–12 de 38» en la 2 y sin scroll interno", async () => {
+    render(<Arnes configuracion={OCHO[0].configuracion} candidatos={varias(1, 38, "OPERATIVOS", 1)} valores={HORARIO} />);
+
+    expect(idsVisibles()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(paginador()).toHaveTextContent("Mostrando 1–6 de 38");
+    expect(Number(within(paginador()).getByLabelText("Página").getAttribute("max"))).toBeGreaterThanOrEqual(7);
+    expect(document.querySelector("[data-lista-personal]")?.className).not.toMatch(/overflow-auto|max-h-/);
+
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "2");
+    expect(paginador()).toHaveTextContent("Mostrando 7–12 de 38");
+    expect(idsVisibles()).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(within(paginador()).getByLabelText("Página")).toHaveValue(2);
+  });
+
+  it("buscar y «Ver solo» vuelven a la página 1", async () => {
+    render(
+      <Arnes
+        configuracion={OCHO[3].configuracion}
+        candidatos={[...varias(1, 10, "INSTRUCCION", 1, "IN"), ...varias(20, 10, "OPERATIVOS", 1, "OP")]}
+        valores={HORARIO}
+      />,
+    );
+
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "2");
+    expect(paginador()).toHaveTextContent("Mostrando 7–12 de 20");
+    await userEvent.type(screen.getByLabelText("Buscar personal"), "op");
+    expect(paginador()).toHaveTextContent("Mostrando 1–6 de 10");
+
+    await userEvent.clear(screen.getByLabelText("Buscar personal"));
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "3");
+    expect(paginador()).toHaveTextContent("Mostrando 13–18 de 20");
+    await userEvent.click(screen.getByRole("button", { name: /Unidad de Operativos 10/ }));
+    expect(paginador()).toHaveTextContent("Mostrando 1–6 de 10");
+    expect(idsVisibles()).toEqual([20, 21, 22, 23, 24, 25]);
+  });
+
+  it("un puesto que sigue en la página siguiente repite su encabezado con «(cont.)»", async () => {
+    render(
+      <Arnes
+        configuracion={OCHO[3].configuracion}
+        candidatos={[...varias(1, 4, "INSTRUCCION", 1, "IN"), ...varias(20, 5, "OPERATIVOS", 1, "OP")]}
+        valores={HORARIO}
+      />,
+    );
+
+    expect(document.querySelector("[data-continuacion]")).toBeNull();
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "2");
+    const encabezado = document.querySelector('[data-grupo="OPERATIVOS"]') as HTMLElement;
+    expect(encabezado).toHaveAttribute("data-continuacion", "true");
+    expect(encabezado).toHaveTextContent("Unidad de Operativos (cont.)");
+    // El encabezado conserva los datos del puesto entero, no los de la página.
+    expect(encabezado).toHaveTextContent("· 5 · 5 disponibles");
+    expect(idsVisibles()).toEqual([22, 23, 24]);
+  });
+
+  it("«Completar con menor carga» toma personas de otras páginas", async () => {
+    // Instrucción (6, índice alto) llena la página 1; los de menor carga están en la 2.
+    render(
+      <Arnes
+        configuracion={OCHO[3].configuracion}
+        candidatos={[...varias(1, 6, "INSTRUCCION", 9, "IN"), ...varias(20, 6, "OPERATIVOS", 1, "OP")]}
+        valores={HORARIO}
+      />,
+    );
+
+    expect(idsVisibles()).toEqual([1, 2, 3, 4, 5, 6]);
+    await userEvent.click(screen.getByRole("button", { name: "Completar con 4 de menor carga" }));
+    const bloque = document.querySelector("[data-bloque-seleccionados]") as HTMLElement;
+    expect(bloque).toHaveTextContent("Seleccionados (4)");
+    expect([...bloque.querySelectorAll("[data-seleccionado]")].map((chip) => chip.getAttribute("data-seleccionado"))).toEqual(
+      ["20", "21", "22", "23"],
+    );
+    // Completar no cambia la página.
+    expect(paginador()).toHaveTextContent("Mostrando 1–6 de 12");
+  });
+
+  it("agregar en la página 2 no vuelve a la 1 y el agregado se ve en los chips", async () => {
+    render(<Arnes configuracion={OCHO[0].configuracion} candidatos={varias(1, 14, "OPERATIVOS", 1)} valores={HORARIO} />);
+
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "2");
+    await userEvent.click(screen.getByRole("button", { name: "Agregar a AP08 PRUEBA UNO" }));
+    expect(paginador()).toHaveTextContent("Mostrando 7–12 de 14");
+    expect(document.querySelector("[data-bloque-seleccionados]")).toHaveTextContent("Seleccionados (1)");
+
+    await userEvent.clear(within(paginador()).getByLabelText("Página"));
+    await userEvent.type(within(paginador()).getByLabelText("Página"), "1");
+    expect(document.querySelector('[data-seleccionado="8"]')).not.toBeNull();
+  });
+
+  it("bajo 900 px, una columna: 3 personas por página", () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((consulta: string) => ({
+      matches: false,
+      media: consulta,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<Arnes configuracion={OCHO[0].configuracion} candidatos={varias(1, 10, "OPERATIVOS", 1)} valores={HORARIO} />);
+      expect(idsVisibles()).toEqual([1, 2, 3]);
+      expect(paginador()).toHaveTextContent("Mostrando 1–3 de 10");
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
+describe("Registro en dos columnas (2026-11-26, PLAN-registro-dos-columnas)", () => {
+  const HORARIO = { horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" } };
+
+  it("grilla minmax(0,1fr) 440px desde 1300 px y una columna por debajo, en el orden pedido", () => {
+    render(<Arnes configuracion={OCHO[0].configuracion} />);
+
+    const grilla = document.querySelector("[data-grilla-registro]") as HTMLElement;
+    expect(grilla).toHaveClass("grid-cols-1", "min-[1300px]:grid-cols-[minmax(0,1fr)_440px]", "gap-3", "items-start");
+    const izquierda = grilla.querySelector('[data-columna="izquierda"]') as HTMLElement;
+    const derecha = grilla.querySelector('[data-columna="derecha"]') as HTMLElement;
+    const secciones = (columna: HTMLElement) =>
+      [...columna.querySelectorAll(":scope > section, :scope > [id]")].map((s) => s.getAttribute("aria-label"));
+    expect(secciones(izquierda)).toEqual(["1 · Horario", "3 · Personal"]);
+    expect(secciones(derecha)).toEqual(["2 · Datos del operativo", "4 · Transporte", "5 · Observaciones"]);
+    // Con una columna, el orden del DOM es el de lectura: Horario, Personal, Datos, Transporte, Observaciones.
+    const orden = [...grilla.querySelectorAll("section[aria-label]")]
+      .map((s) => s.getAttribute("aria-label"))
+      .filter((nombre) => /^\d · /.test(nombre ?? ""));
+    expect(orden).toEqual(["1 · Horario", "3 · Personal", "2 · Datos del operativo", "4 · Transporte", "5 · Observaciones"]);
+  });
+
+  it("Datos del operativo: los cuatro campos en una grilla de 2 × 2 sin desbordes", async () => {
+    render(<Arnes configuracion={OCHO[0].configuracion} />);
+    await screen.findAllByText("OCF-002-25-NOV-2026");
+
+    const datos = screen.getByRole("region", { name: "2 · Datos del operativo" });
+    const grilla = datos.querySelector("[data-datos-2x2]") as HTMLElement;
+    expect(grilla).toHaveClass("grid-cols-[minmax(0,1fr)_minmax(0,1fr)]", "[&>*]:min-w-0");
+    expect(within(datos).getByText("Zonales")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "1 · Horario" })).queryByText("Zonales")).toBeNull();
+  });
+
+  it("form. 8: tipo de personal en Horario, nota por zona y zonas como tarjetas", async () => {
+    vi.mocked(OperativoService.proximoIdentificador).mockResolvedValue({
+      prefijo: "IG",
+      siguiente: 1,
+      identificador: "IG-001-25-NOV-2026",
+    });
+    render(<Arnes configuracion={OCHO[7].configuracion} candidatos={[persona(1, "CAIZA", "GENERAL")]} valores={HORARIO} />);
+
+    const horario = screen.getByRole("region", { name: "1 · Horario" });
+    const tipo = within(horario).getByRole("radiogroup", { name: "Tipo de personal" });
+    expect(within(tipo).getAllByRole("radio")).toHaveLength(2);
+    expect(tipo.querySelector(".grid")).toHaveClass("min-[700px]:grid-cols-2");
+
+    const datos = screen.getByRole("region", { name: "2 · Datos del operativo" });
+    expect(datos.querySelector("[data-nota-zonas]")).toHaveTextContent("se eligen por zona");
+    expect(document.querySelector("[data-tabla-zonas]")).toBeNull();
+    expect(within(datos).getAllByRole("region", { name: /^Zona \d/ })).toHaveLength(1);
+    // Con una sola zona no se puede quitar.
+    expect(within(datos).queryByRole("button", { name: "Quitar la zona 1" })).toBeNull();
+
+    await userEvent.click(within(tipo).getByRole("radio", { name: /Inspector General/ }));
+    await userEvent.click(within(datos).getByRole("button", { name: "+ Agregar zona" }));
+    const zona2 = within(datos).getByRole("region", { name: "Zona 2" });
+    expect(within(zona2).getByLabelText("Zonal de la zona 2")).toBeInTheDocument();
+    expect(within(zona2).getByLabelText("Punto de encuentro de la zona 2")).toBeDisabled();
+    expect(await within(zona2).findByText("IG-002")).toBeInTheDocument();
+
+    await userEvent.click(within(datos).getByRole("button", { name: "Quitar la zona 2" }));
+    expect(within(datos).getAllByRole("region", { name: /^Zona \d/ })).toHaveLength(1);
+  });
+
+  it("Cantidad por zona: contador − [n] + con extremos, escritura acotada y ↑/↓", async () => {
+    render(<Arnes configuracion={OCHO[7].configuracion} valores={HORARIO} />);
+
+    const zona = screen.getByRole("region", { name: "Zona 1" });
+    const campo = within(zona).getByLabelText("Cantidad de la zona 1") as HTMLInputElement;
+    const restar = within(zona).getByRole("button", { name: "Restar" });
+    const sumar = within(zona).getByRole("button", { name: "Sumar" });
+    expect(campo).toHaveValue(1);
+    expect(restar).toBeDisabled();
+
+    await userEvent.click(sumar);
+    await userEvent.click(sumar);
+    expect(campo).toHaveValue(3);
+    await userEvent.click(restar);
+    expect(campo).toHaveValue(2);
+
+    // ↑/↓ del teclado.
+    campo.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(campo).toHaveValue(3);
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(campo).toHaveValue(1);
+
+    // Escribir fuera del rango: al salir se limita al máximo (50, D1 = A) y el «+» se apaga.
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "80");
+    await userEvent.tab();
+    expect(campo).toHaveValue(50);
+    expect(sumar).toBeDisabled();
+
+    // Un valor inválido vuelve a 1.
+    await userEvent.clear(campo);
+    await userEvent.tab();
+    expect(campo).toHaveValue(1);
+    expect(within(zona).getByRole("button", { name: "Restar" })).toBeDisabled();
+  });
+
+  it("los chips de la barra llevan a la sección correcta y la resaltan", async () => {
+    render(<Arnes configuracion={OCHO[0].configuracion} />);
+    const barra = () => document.querySelector("[data-barra-acciones]") as HTMLElement;
+
+    await userEvent.click(within(barra()).getByRole("button", { name: "Horario" }));
+    expect(document.getElementById("s-h")).toHaveFocus();
+    expect(document.getElementById("s-h")).toHaveClass("ring-4");
+
+    await userEvent.click(screen.getByRole("button", { name: "8:00 AM – 4:00 PM" }));
+    await userEvent.click(within(barra()).getByRole("button", { name: /^Datos/ }));
+    expect(document.getElementById("s-d")).toHaveFocus();
+    expect(document.getElementById("s-d")).toHaveAttribute("aria-label", "2 · Datos del operativo");
+
+    await userEvent.click(within(barra()).getByRole("button", { name: /^Personal/ }));
+    expect(document.getElementById("s-p")).toHaveFocus();
+    expect(document.getElementById("s-p")).toHaveAttribute("aria-label", "3 · Personal");
+    expect(document.getElementById("s-t")).toHaveAttribute("aria-label", "4 · Transporte");
+  });
+});
+
+
+/*
+  CARGA CIRCULAR (2026-11-27, plan `PLAN-carga-circular.md`): una persona de cada nivel. El anillo y el
+  texto van en el color del nivel (el índice contra la cuota del puesto), la tarjeta dice cuántos
+  operativos tiene esta semana y, ocupada, «Agregar» queda deshabilitado con su motivo.
+*/
+describe("Carga circular en las tarjetas del Registro", () => {
+  const ocupadaMañana = [
+    { ajeno: false, identificador: "OCF-001-25-NOV-2026", formulario: { numero: 1, codigo: "FIJOS" }, horaInicio: "08:00", horaFin: "16:00", zonal: null, punto: null },
+  ];
+  const candidatos = [
+    persona(1, "BAJA", "OPERATIVOS", { indiceCarga: 2, cuotaJusta: 10, nivelEquidad: "DEBAJO", operativosAsignados: 1 }),
+    persona(2, "MEDIA", "OPERATIVOS", { indiceCarga: 10.5, cuotaJusta: 10, nivelEquidad: "EQUILIBRADO", operativosAsignados: 2 }),
+    persona(3, "ALTA", "OPERATIVOS", { indiceCarga: 15, cuotaJusta: 10, nivelEquidad: "ENCIMA", operativosAsignados: 4 }),
+    persona(4, "OCUPADA", "OPERATIVOS", {
+      indiceCarga: 9,
+      cuotaJusta: 10,
+      nivelEquidad: "EQUILIBRADO",
+      operativosAsignados: 2,
+      operativosDelDia: ocupadaMañana,
+    }),
+  ];
+  const montar = () =>
+    render(
+      <Arnes
+        configuracion={OCHO[3].configuracion}
+        candidatos={candidatos}
+        valores={{ horarioOperativo: { horaInicio: "08:00", horaFin: "16:00" } }}
+      />,
+    );
+  const tarjeta = (id: number) =>
+    document.querySelector(`[data-lista-personal] [data-persona="${id}"]`) as HTMLElement;
+
+  it.each([
+    [1, "baja", "Índice 2 · Carga baja", "1 op. esta semana"],
+    [2, "media", "Índice 10,5 · Carga media", "2 op. esta semana"],
+    [3, "alta", "Índice 15 · Carga alta", "4 op. esta semana"],
+  ] as const)("persona %i: anillo y texto en el color de carga %s, con sus operativos", (id, nivel, ayuda, operativos) => {
+    montar();
+
+    const anillo = within(tarjeta(id)).getByRole("img", { name: ayuda });
+    expect(anillo).toHaveClass("ds-carga-ring", `ds-carga-ring-${nivel}`);
+    expect(anillo).toHaveAttribute("title", ayuda);
+    const texto = within(tarjeta(id)).getByText(`Carga ${nivel}`);
+    expect(texto).toHaveClass(`text-carga-${nivel}-texto`);
+    expect(within(tarjeta(id)).getByText(operativos)).toBeInTheDocument();
+  });
+
+  it("ocupada: «Ocupado» en gris y «Agregar» deshabilitado con su motivo", () => {
+    montar();
+
+    expect(within(tarjeta(4)).getByText("Ocupado 8:00 AM – 4:00 PM").closest(".badge")).toHaveClass("badge-ghost");
+    expect(screen.getByRole("button", { name: "Agregar a OCUPADA PRUEBA UNO" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Agregar a BAJA PRUEBA UNO" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("el botón del reparto y la leyenda dicen los tres niveles en su color", () => {
+    montar();
+
+    const boton = screen.getByRole("button", { name: /Ver reparto de carga/ });
+    expect(within(boton).getByText(/1 baja/)).toHaveClass("text-carga-baja-texto");
+    expect(within(boton).getByText(/2 media/)).toHaveClass("text-carga-media-texto");
+    expect(within(boton).getByText(/1 alta/)).toHaveClass("text-carga-alta-texto");
+    const leyenda = document.querySelector("[data-leyenda-carga]") as HTMLElement;
+    expect(leyenda).toHaveTextContent("Número del círculo = índice de carga de la semana · cuota justa del puesto 10");
+  });
+
+  it("el cajón del reparto ordena de menor a mayor índice y suma «· +X» en carga alta", async () => {
+    montar();
+
+    await userEvent.click(screen.getByRole("button", { name: /Ver reparto de carga/ }));
+    const cajon = screen.getByRole("dialog", { name: "Reparto de carga" });
+    const orden = [...cajon.querySelectorAll("[data-reparto-persona]")].map((fila) => fila.getAttribute("data-reparto-persona"));
+    expect(orden).toEqual(["1", "4", "2", "3"]);
+    expect(within(cajon).getByText("Carga alta · +5")).toHaveClass("text-carga-alta-texto");
+    expect(within(cajon).getByText("4 op.")).toBeInTheDocument();
+    expect(within(cajon).getByRole("img", { name: "Índice 15 · Carga alta" })).toHaveClass("ds-carga-ring-lg");
   });
 });

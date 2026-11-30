@@ -10,6 +10,8 @@
  *
  * Nació dentro de `DrawerOperativo`; el 2026-10-27 lo comparte con `DetalleOperativoLectura`, que
  * lleva la misma cabecera. El número va en el texto: el color acompaña, no informa solo (regla 6).
+ * El color del servidor va en `style` (excepción D8 del Design System de Ejecución); la forma es la
+ * del badge del DS (`ds-badge`).
  */
 
 import type { FC } from "react";
@@ -19,7 +21,7 @@ import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 
 const ChipFormulario: FC<{ operativo: Operativo }> = ({ operativo }) => (
   <span
-    className="badge badge-sm min-w-0 max-w-full"
+    className="badge ds-badge min-w-0 max-w-full"
     title={`${operativo.formulario.numero}. ${operativo.formulario.nombre}`}
     style={{
       backgroundColor: operativo.formulario.colorFondo,

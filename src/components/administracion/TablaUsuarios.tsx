@@ -21,16 +21,22 @@
  *
  * EL ESTADO LLEVA COLOR **Y** PALABRA, regla 6 de CLAUDE.md.
  *
- * PLANTILLA VISUAL (2026-10-24): el estado con `EtiquetaEstado`, las acciones en modo icono
- * («Reactivar», antes «Activar»: misma acción) y el correo en `text-app-muted`, sin atenuar más.
+ * PLANTILLA VISUAL (2026-10-24): «Reactivar», antes «Activar» (misma acción), y el correo en
+ * `text-app-muted`, sin atenuar más.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` con `StatusBadge`, `Badge` y `RowActions`. La
+ * página la lleva `usePaginaLocal` (salta a la de la cuenta resaltada) y se pinta con
+ * `ui/Pagination`.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import type { FC } from "react";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
-import Insignia from "../common/Insignia.tsx";
-import Paginacion from "../common/Paginacion.tsx";
+import Badge from "../ui/Badge.tsx";
+import Pagination from "../ui/Pagination.tsx";
+import RowActions from "../ui/RowActions.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Table from "../ui/Table.tsx";
 import { usePaginaLocal } from "../../hooks/usePaginaLocal.ts";
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
 import type { RolDepartamental } from "../../config/env.ts";
@@ -40,7 +46,7 @@ type TablaUsuariosProps = {
   /**
    * Nombre legible de un rol. **Llega como propiedad y no se consulta aquí**: esta tabla
    * es presentacional, y quien habla con el servidor es la página. Sale del catálogo de
-   * , no de un mapa escrito en el navegador.
+   * roles, no de un mapa escrito en el navegador.
    */
   nombreDe: (rol: RolDepartamental) => string;
   /**
@@ -71,147 +77,136 @@ const TablaUsuarios: FC<TablaUsuariosProps> = ({
   departamentoQueAprueba = () => null,
 }) => {
   const pagina = usePaginaLocal(usuarios, resaltadoId, (usuario) => usuario.id);
-  return (
-    <div className="flex flex-col">
-      <div className="app-data-table-shell overflow-x-auto">
-        <table className="app-data-table table table-sm table-zebra w-full text-sm">
-          <thead>
-            <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-              <th scope="col">Nombre</th>
-              <th scope="col">Correo</th>
-              <th scope="col">Roles</th>
-              <th scope="col">Usuario de Auth</th>
-              <th scope="col">Ficha de personal</th>
-              <th scope="col">Estado</th>
-              <th scope="col" className="text-right">
-                Acciones
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {usuarios.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="px-3 py-6 text-center text-sm text-app-muted"
-                >
-                  {cargando
-                    ? "Cargando las cuentas…"
-                    : "No hay ninguna cuenta registrada. Sin cuentas, nadie puede entrar al módulo."}
-                </td>
-              </tr>
-            ) : (
-              pagina.filas.map((usuario) => (
-                <tr
-                  key={usuario.id}
-                  data-resaltado={usuario.id === resaltadoId || undefined}
-                  className={
-                    usuario.id === resaltadoId
-                      ? "bg-success/10 transition-colors"
-                      : usuario.activo
-                        ? "hover:bg-primary/5"
-                        : "text-app-muted"
-                  }
-                >
-                  <td className="px-3 py-2 align-top font-medium">
-                    {usuario.nombre}
-                  </td>
-                  <td className="px-3 py-2 align-top text-xs text-app-muted">
-                    {usuario.correo}
-                  </td>
-                  {/* Uno por etiqueta: con varios, una lista separada por comas se lee mal
-                  y no deja ver de un vistazo cuántos tiene. */}
-                  <td className="px-3 py-2 align-top">
-                    <div className="flex flex-wrap gap-1">
-                      {usuario.roles.map((rol) => (
-                        <span
-                          key={rol}
-                          /*
-                        `.badge` es de alto fijo: un nombre de rol largo —«DMIP · Unidad de
-                        Operativos»— envolvía y rebosaba la píldora, encimándose con la de al
-                        lado. `h-auto max-w-full py-1` deja que la píldora crezca en alto y
-                        contenga su texto en varias líneas dentro del ancho de la columna.
-                      */
-                          className="badge badge-outline badge-sm h-auto max-w-full py-1"
-                        >
-                          {nombreDe(rol)}
-                        </span>
-                      ))}
-                    </div>
-                    {/* Separación de funciones (2026-11-12): llena y aprueba la misma jornada. */}
-                    {(() => {
-                      const conflicto = llenaYAprueba(usuario.roles, departamentoQueAprueba);
-                      return conflicto.length > 0 ? (
-                        <Insignia
-                          variante="aviso"
-                          className="mt-1"
-                          title={textoLlenaYAprueba(conflicto.map(nombreDe).join(", "))}
-                        >
-                          ⚠ Llena y aprueba {conflicto.map(nombreDe).join(", ")}
-                        </Insignia>
-                      ) : null;
-                    })()}
-                  </td>
 
-                  <td className="px-3 py-2 align-top">
-                    {usuario.identificadorAd ? (
-                      <span className="font-mono text-sm">
-                        {usuario.identificadorAd}
-                      </span>
-                    ) : (
-                      <span className="badge badge-warning badge-sm">
-                        Sin usuario: no puede entrar
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2 align-top">
-                    {usuario.funcionario ? (
-                      <span className="text-sm">
-                        {usuario.funcionario.nombreCompleto}
-                      </span>
-                    ) : (
-                      <span className="badge badge-ghost badge-sm">
-                        Sin ficha: no recibe órdenes
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2 align-top">
-                    <EtiquetaEstado tono={usuario.activo ? "activo" : "inactivo"}>
-                      {usuario.activo ? "Activa" : "Desactivada"}
-                    </EtiquetaEstado>
-                  </td>
-
-                  <td className="px-3 py-2 align-top">
-                    <AccionesFila
-                      nombre={usuario.nombre}
-                      procesando={procesando}
-                      editar={{ onClick: () => onEditar(usuario) }}
-                      estado={
-                        usuario.activo
-                          ? {
-                              tipo: "desactivar",
-                              onClick: () => onDesactivar(usuario),
-                            }
-                          : {
-                              tipo: "reactivar",
-                              onClick: () => onActivar(usuario),
-                            }
-                      }
-                    />
-                  </td>
-                </tr>
-              ))
+  const columnas: ColumnDef<UsuarioCuadro>[] = [
+    {
+      id: "nombre",
+      header: "Nombre",
+      cell: ({ row }) => <span className="font-semibold">{row.original.nombre}</span>,
+    },
+    {
+      id: "correo",
+      header: "Correo",
+      cell: ({ row }) => <span className="text-xs text-app-muted">{row.original.correo}</span>,
+    },
+    {
+      id: "roles",
+      header: "Roles",
+      cell: ({ row }) => {
+        const usuario = row.original;
+        // Separación de funciones (2026-11-12): llena y aprueba la misma jornada.
+        const conflicto = llenaYAprueba(usuario.roles, departamentoQueAprueba);
+        return (
+          <>
+            {/* Uno por etiqueta: con varios, una lista separada por comas se lee mal y no deja
+                ver de un vistazo cuántos tiene. */}
+            <div className="flex flex-wrap gap-1">
+              {usuario.roles.map((rol) => (
+                <Badge key={rol} variante="outline">
+                  {nombreDe(rol)}
+                </Badge>
+              ))}
+            </div>
+            {conflicto.length > 0 && (
+              <Badge
+                variante="warning"
+                className="mt-1"
+                title={textoLlenaYAprueba(conflicto.map(nombreDe).join(", "))}
+              >
+                ⚠ Llena y aprueba {conflicto.map(nombreDe).join(", ")}
+              </Badge>
             )}
-          </tbody>
-        </table>
-      </div>
-      <Paginacion
-        page={pagina.pagina}
-        pageSize={pagina.tamano}
+          </>
+        );
+      },
+    },
+    {
+      id: "usuarioAuth",
+      header: "Usuario de Auth",
+      cell: ({ row }) =>
+        row.original.identificadorAd ? (
+          <span className="app-id">{row.original.identificadorAd}</span>
+        ) : (
+          <Badge variante="warning">Sin usuario: no puede entrar</Badge>
+        ),
+    },
+    {
+      id: "ficha",
+      header: "Ficha de personal",
+      cell: ({ row }) =>
+        row.original.funcionario ? (
+          row.original.funcionario.nombreCompleto
+        ) : (
+          <Badge variante="ghost">Sin ficha: no recibe órdenes</Badge>
+        ),
+    },
+    {
+      id: "estado",
+      header: "Estado",
+      cell: ({ row }) => <StatusBadge estado={row.original.activo ? "Activa" : "Desactivada"} />,
+    },
+    {
+      id: "acciones",
+      header: "Acciones",
+      cell: ({ row }) => {
+        const usuario = row.original;
+        return (
+          <RowActions
+            className="justify-end"
+            procesando={procesando}
+            acciones={[
+              {
+                icono: "editar",
+                etiqueta: "Editar",
+                nombreAccesible: `Editar ${usuario.nombre}`,
+                onClick: () => onEditar(usuario),
+              },
+              usuario.activo
+                ? {
+                    icono: "desactivar",
+                    etiqueta: "Desactivar",
+                    nombreAccesible: `Desactivar ${usuario.nombre}`,
+                    tono: "peligro",
+                    onClick: () => onDesactivar(usuario),
+                  }
+                : {
+                    icono: "activar",
+                    etiqueta: "Reactivar",
+                    nombreAccesible: `Reactivar ${usuario.nombre}`,
+                    tono: "exito",
+                    onClick: () => onActivar(usuario),
+                  },
+            ]}
+          />
+        );
+      },
+      meta: { claseCelda: "w-px whitespace-nowrap", claseCabecera: "w-px text-right" },
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Table
+        etiqueta="Cuentas del cuadro"
+        columnas={columnas}
+        datos={pagina.filas}
+        idFila={(usuario) => String(usuario.id)}
+        cargando={cargando && usuarios.length === 0}
+        vacio={{
+          titulo: "No hay ninguna cuenta registrada.",
+          texto: "Sin cuentas, nadie puede entrar al módulo.",
+        }}
+        claseFila={(usuario) =>
+          usuario.id === resaltadoId ? "bg-exito-fondo" : usuario.activo ? undefined : "text-ayuda"
+        }
+      />
+      <Pagination
+        pagina={pagina.pagina}
+        tamano={pagina.tamano}
         total={pagina.total}
-        onPage={pagina.irA}
+        onPagina={pagina.irA}
+        onTamano={pagina.cambiarTamano}
+        ocultarSinRegistros
         etiqueta="cuentas"
       />
     </div>

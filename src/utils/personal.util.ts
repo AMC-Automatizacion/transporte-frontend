@@ -32,8 +32,8 @@ import {
 } from "../interfaces/Personal";
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
-import { horarioLegible, normalizar } from "./texto.util";
-import { comoHorario, comoHoraInstitucional, esHoraValida, seCruzan } from "./horario.util.ts";
+import { normalizar } from "./texto.util";
+import { esHoraValida, rangoHora12, seCruzan } from "./horario.util.ts";
 import { identificadorCorto } from "./rangoIdentificadores.util.ts";
 
 /**
@@ -90,26 +90,14 @@ export const NIVEL_FATIGA: Record<NivelFatiga, string> = {
 };
 
 /**
- * Variante de color del distintivo de carga. El COLOR ACOMPAÑA al texto de `NIVEL_FATIGA`, no lo
- * sustituye (regla 6): quien no distingue color sigue leyendo «Carga alta». Los tres niveles llevan
- * el MISMO tratamiento —relleno tenue, borde y texto legible del color (`ui/tipografia.plugin.js`)—
- * y solo cambia la variante. Se pinta únicamente con `common/EtiquetaCarga.tsx` (2026-10-08).
- */
-export const VARIANTE_CARGA: Record<NivelFatiga, string> = {
-  VERDE: "badge-success",
-  AMBAR: "badge-warning",
-  ROJO: "badge-error",
-};
-
-/**
  * Tono de relleno por nivel para lo que NO es la etiqueta: los puntos del botón «Ver reparto de
  * carga» y la barra del reparto. Es el color de la variante —el mismo del borde de la etiqueta—,
- * así los tres sitios dicen el mismo verde, ámbar y rojo.
+ * así los tres sitios dicen el mismo verde, lavanda y naranja (diccionario único, 2026-11-27).
  */
 export const TONO_CARGA: Record<NivelFatiga, string> = {
   VERDE: "bg-success",
-  AMBAR: "bg-warning",
-  ROJO: "bg-error",
+  AMBAR: "bg-info",
+  ROJO: "bg-warning",
 };
 
 /**
@@ -168,6 +156,24 @@ export const clasificarReparto = (
   if (indice > cuota + margen) return "sobre";
   return "en";
 };
+
+/**
+ * LA CARGA DEL PERSONAL LA DECIDE LA API (2026-11-30, decisión del usuario). `nivelCarga` de
+ * `GET /personal/elegible` cuenta los operativos de la semana con `CARGA_OP_MEDIA` / `CARGA_OP_ALTA`
+ * (`nivelPorOperativos` del servidor): VERDE baja, AMBAR media, ROJO alta. La pantalla lo toma tal
+ * cual; la equidad contra la cuota del puesto queda como dato del reparto. Antes la etiqueta seguía a
+ * `nivelEquidad` y quien recibía el primer operativo de la semana salía «Carga alta» (su índice era
+ * N veces la media del puesto).
+ */
+const CLASE_DE_NIVEL_CARGA: Record<NivelFatiga, ClaseReparto> = {
+  VERDE: "bajo",
+  AMBAR: "en",
+  ROJO: "sobre",
+};
+
+/** La clase del reparto que dice la API por operativos; sin el dato, `undefined`. */
+export const claseDeNivelCarga = (nivel: NivelFatiga | undefined): ClaseReparto | undefined =>
+  nivel ? CLASE_DE_NIVEL_CARGA[nivel] : undefined;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -248,6 +254,8 @@ export type FilaReparto = Pick<
   | "sugerido"
 > & {
   nombre: string;
+  /** El cargo del Maestro (el reparto del personal lo muestra bajo el nombre, 2026-11-27). */
+  cargo?: string | null;
   area?: AreaPersonal;
   /**
    * El nivel que pinta la etiqueta y el color de la barra (2026-10-30): el del PERSONAL es por
@@ -686,33 +694,32 @@ export const ocupacionDe = (
 /** Libres, luego ocupados sin cruce, luego con cruce. */
 export const ORDEN_OCUPACION: Record<EstadoOcupacion, number> = { LIBRE: 0, OCUPADO: 1, CRUCE: 2 };
 
-/** «08H00–16H30», corto, para la etiqueta. */
-const horarioCorto = (operativo: { horaInicio: string; horaFin: string }): string =>
-  `${comoHoraInstitucional(operativo.horaInicio)}–${comoHoraInstitucional(operativo.horaFin)}`;
+/**
+ * «8:00 AM – 4:30 PM» (2026-11-26, D2 del Design System): la etiqueta, el globito y los avisos
+ * dicen la hora en 12 h. Antes había una corta («08H00–16H30») y una larga («08H00 a 16H30»).
+ */
+const horarioVisible = (operativo: { horaInicio: string; horaFin: string }): string =>
+  rangoHora12(operativo.horaInicio, operativo.horaFin);
 
-/** «08H00 a 16H30», el de las tablas. */
-const horarioLargo = (operativo: { horaInicio: string; horaFin: string }): string =>
-  horarioLegible(comoHorario(operativo.horaInicio, operativo.horaFin));
-
-/** «Ocupado 08H00–16H30», «Se cruza 18H00–22H00 +1», o `null` si está libre. */
+/** «Ocupado 8:00 AM – 4:30 PM», «Se cruza 6:00 PM – 10:00 PM +1», o `null` si está libre. */
 export const etiquetaOcupacion = (ocupacion: Ocupacion): string | null => {
   if (ocupacion.estado === "LIBRE") return null;
   const lista = ocupacion.estado === "CRUCE" ? ocupacion.cruces : ocupacion.operativos;
   const mas = lista.length > 1 ? ` +${lista.length - 1}` : "";
-  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioCorto(lista[0])}${mas}`;
+  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioVisible(lista[0])}${mas}`;
 };
 
 /**
- * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 08H00 a 16H30 · Zonal Calderón · Estación
- * Río Coca». RN-48: de un operativo ajeno, «08H00 a 16H30 · otro departamento».
+ * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 8:00 AM – 4:30 PM · Zonal Calderón · Estación
+ * Río Coca». RN-48: de un operativo ajeno, «8:00 AM – 4:30 PM · otro departamento».
  */
 export const lineaOperativoDelDia = (operativo: OperativoDelDia): string =>
   operativo.ajeno
-    ? `${horarioLargo(operativo)} · otro departamento`
+    ? `${horarioVisible(operativo)} · otro departamento`
     : [
         operativo.identificador,
         `${operativo.formulario.numero}. ${operativo.formulario.codigo}`,
-        horarioLargo(operativo),
+        horarioVisible(operativo),
         operativo.zonal,
         operativo.punto,
       ]
@@ -726,12 +733,12 @@ export const cierreOcupacion = (
 ): string | null => {
   if (!horarioCompleto(horario) || ocupacion.estado === "LIBRE") return null;
   return ocupacion.estado === "CRUCE"
-    ? `Choca con ${horarioLargo(horario)}: si lo agrega, cambie el horario`
-    : `No choca con ${horarioLargo(horario)}: se puede agregar`;
+    ? `Choca con ${horarioVisible(horario)}: si lo agrega, cambie el horario`
+    : `No choca con ${horarioVisible(horario)}: se puede agregar`;
 };
 
 /**
- * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (08H00 a 16H30). Cambie el horario
+ * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (8:00 AM – 4:30 PM). Cambie el horario
  * o quítelo.». De un operativo ajeno: «con un operativo de otro departamento».
  */
 export const avisoCruceSeleccionado = (ocupacion: Ocupacion): string | null => {
@@ -740,7 +747,7 @@ export const avisoCruceSeleccionado = (ocupacion: Ocupacion): string | null => {
   const con = choque.ajeno
     ? "un operativo de otro departamento"
     : identificadorCorto(choque.identificador);
-  return `⚠ Se cruza con ${con} (${horarioLargo(choque)}). Cambie el horario o quítelo.`;
+  return `⚠ Se cruza con ${con} (${horarioVisible(choque)}). Cambie el horario o quítelo.`;
 };
 
 /** «Revise los horarios · 2 personas se cruzan con otro operativo», o `null` sin cruces. */

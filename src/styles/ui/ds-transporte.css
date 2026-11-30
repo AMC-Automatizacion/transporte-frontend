@@ -1,0 +1,180 @@
+/*
+  App: Cuadro de Colores
+  Módulo: Transporte DAF
+  Feature: Design System de Ejecución · área 3c
+  Archivo: ds-transporte.css
+  Responsabilidad: Las clases del DS propias de las pantallas de Transporte DAF que los componentes
+    de `src/components/ui/` no cubren: el mapa de calor de Traslados, la ausencia rayada y los días
+    pasados de la cobertura por turnos, y las piezas de la línea de tiempo de Planificar el día.
+    Contrato: `docs/design-system-ejecucion.md`.
+
+  SOLO TOKENS. Cada color sale de `var(--app-*)` o de los colores del tema (`--color-*`); aquí no
+  se escribe ningún hexadecimal. La geometría calculada (anchos en %, posiciones de la línea de
+  tiempo) sigue en `style` (D8).
+
+  CAPA. Como las demás hojas del DS: directamente en `@layer utilities` y con `:where()`
+  (especificidad 0), así una utilidad de acomodo que llegue por `className` sigue mandando.
+*/
+
+@layer utilities {
+  /* ── Traslados entre zonales: mapa de calor ── */
+  /*
+    Los cuatro niveles de `nivelDeCalor` (≤ 30, 31–60, 61–90, > 90 min) sobre los tokens
+    `--app-calor-1…4`; los usan la celda con tiempo propio y la leyenda. El número de la celda y la
+    leyenda en palabras dicen lo mismo que el color (regla 6).
+  */
+  :where(.ds-calor-1) {
+    background-color: var(--app-calor-1);
+  }
+
+  :where(.ds-calor-2) {
+    background-color: var(--app-calor-2);
+  }
+
+  :where(.ds-calor-3) {
+    background-color: var(--app-calor-3);
+  }
+
+  :where(.ds-calor-4) {
+    background-color: var(--app-calor-4);
+  }
+
+  /* El punto violeta de «ida ≠ vuelta» (la celda y la leyenda). */
+  :where(.ds-asimetria-punto) {
+    display: inline-block;
+    border-radius: 999px;
+    background-color: var(--app-asimetria);
+  }
+
+  /* ── Cobertura por turnos ── */
+  /*
+    La celda de AUSENCIA de los turnos de conductores: rayada en diagonal con los grises del tema y
+    el texto atenuado. El candado y el `title` dicen que se edita en Ausencias (regla 6).
+  */
+  :where(.ds-turno-ausencia) {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--color-base-200) 0 4px,
+      var(--color-base-100) 4px 8px
+    );
+    color: var(--app-muted);
+  }
+
+  /* El día PASADO de los turnos de conductores: atenuado, sin popover (lo dice el `title`). */
+  :where(.ds-turno-pasado) {
+    opacity: 0.45;
+  }
+
+  /* ── Planificar el día · paso 2 en vista dividida (2026-11-27) ── */
+  /*
+    Plan `transporte-backend/docs/PLAN-planificar-paso2-vista-dividida.md`. El contenedor de la página
+    (los cuatro pasos) va centrado a 1500 px como máximo.
+  */
+  :where(.ds-planificar) {
+    width: 100%;
+    max-width: 1500px;
+    margin-inline: auto;
+  }
+
+  /*
+    Operativos por asignar a la izquierda y conductores a la derecha. Las dos columnas miden lo que
+    queda de la pantalla (`--ds-alto-vista-dividida`) y cada una desplaza su contenido: así la lista
+    y la línea de tiempo se ven sin bajar la página. Bajo 1250 px, una sola columna con alto natural.
+  */
+  :where(.ds-vista-dividida) {
+    /* Lo que queda bajo la barra superior, el encabezado, el stepper, la cabecera del panel, la franja de
+       resumen, la nota y el pie fijo: medido en 1920 × 1080 (prueba visual `planificar-paso2.spec.ts`; 36rem desde
+       el 2026-11-30, con la franja de números grandes). */
+    --ds-alto-vista-dividida: max(20rem, calc(100dvh - 36rem));
+    display: grid;
+    grid-template-columns: clamp(320px, 28%, 400px) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  /* Vista «Tabla» (2026-11-30): sin «Por asignar», la tabla ocupa todo el ancho y crece con la
+     página, sin scroll interno (se pagina con `ui/Pagination`). */
+  :where(.ds-vista-dividida.ds-vista-completa) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :where(.ds-columna-dividida) {
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    height: var(--ds-alto-vista-dividida);
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  /* Lo que desplaza dentro de cada columna. */
+  :where(.ds-columna-scroll) {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (max-width: 1249px) {
+    :where(.ds-vista-dividida) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :where(.ds-columna-dividida) {
+      height: auto;
+    }
+
+    :where(.ds-columna-dividida > .ds-columna-scroll) {
+      max-height: 32rem;
+    }
+  }
+
+  /* Vista «Tabla» sin scroll interno: va DESPUÉS de las reglas de la columna (y de su media) para
+     ganarles con la misma especificidad. */
+  :where(.ds-vista-completa > .ds-columna-dividida) {
+    height: auto;
+  }
+
+  :where(.ds-vista-completa .ds-columna-scroll) {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /*
+    Las tres columnas de cada fila de la línea de tiempo: conductor | carril | acción. El carril
+    toma el ancho que queda (las posiciones de las barras van en % del carril).
+  */
+  :where(.ds-fila-linea) {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr) 7.5rem;
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  @media (max-width: 899px) {
+    :where(.ds-fila-linea) {
+      grid-template-columns: 10rem minmax(0, 1fr) 6.5rem;
+      gap: 0.5rem;
+    }
+  }
+
+  /* El turno del conductor en el carril: banda gris azulada (no compite con el azul de lo asignado). */
+  :where(.ds-linea-turno) {
+    background-color: color-mix(in srgb, var(--color-secondary) 14%, var(--color-base-100));
+  }
+
+  /*
+    El horario del operativo seleccionado, marcado en cada carril con un recuadro discontinuo de la
+    familia de aviso. No lleva texto encima: la barra «Asignando» dice el horario (regla 6).
+  */
+  :where(.ds-linea-seleccion) {
+    border: 2px dashed var(--color-warning);
+    background-color: color-mix(in srgb, var(--color-warning) 8%, transparent);
+    pointer-events: none;
+  }
+
+  /* La muestra de la leyenda del horario seleccionado. */
+  :where(.ds-linea-seleccion-muestra) {
+    border: 2px dashed var(--color-warning);
+  }
+}

@@ -187,7 +187,7 @@ describe("Compartir unidad · la sugerencia del registro", () => {
 
     const solicitud = await check();
     expect(solicitud).toBeDisabled();
-    expect(solicitud.closest("label")).toHaveAttribute("title", "No piden el mismo traslado.");
+    expect(solicitud.closest("[title]")).toHaveAttribute("title", "No piden el mismo traslado.");
     expect(
       screen.getByText("No se puede compartir con OCPMO-001-15-OCT-2026: No piden el mismo traslado."),
     ).toBeInTheDocument();

@@ -100,14 +100,15 @@ describe("P-07 · filtro inicial, contador y paginación", () => {
     expect(
       within(cabecera).getByRole("button", { name: "+ Nuevo funcionario" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Buscar en el maestro").className).toContain("min-w-[320px]");
+    // El buscador va en la cabecera del panel (barra de filtros única, 2026-11-27).
+    expect(within(cabecera).getByLabelText("Buscar en el maestro")).toHaveClass("ds-panel-buscador");
   });
 
   it("10 por página: la segunda página trae las 3 restantes", async () => {
     await abrir();
     // Cabecera + 10 filas.
     expect(screen.getAllByRole("row")).toHaveLength(11);
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(screen.getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText("APELLIDO13 NOMBRE")).toBeInTheDocument();
   });
@@ -159,7 +160,7 @@ describe("P-07 · baja y reactivación con confirmación", () => {
       within(dialogo).getByText(/Su historial se conserva y puede activarse después/),
     ).toBeInTheDocument();
     const confirmar = within(dialogo).getByRole("button", { name: "Desactivar" });
-    expect(confirmar.className).toContain("btn-error");
+    expect(confirmar).toHaveAttribute("data-accion", "eliminar");
 
     await userEvent.selectOptions(
       within(dialogo).getByLabelText("Motivo de la baja"),
@@ -214,7 +215,7 @@ describe("P-07 · eliminar una ficha sin relaciones (2026-11-06)", () => {
       ),
     ).toBeInTheDocument();
     const confirmar = within(dialogo).getByRole("button", { name: "Eliminar" });
-    expect(confirmar.className).toContain("btn-error");
+    expect(confirmar).toHaveAttribute("data-accion", "eliminar");
 
     await userEvent.click(confirmar);
 
@@ -275,7 +276,7 @@ describe("P-07 · tras guardar la ficha", () => {
       expect(screen.queryByRole("heading", { name: "Editar funcionario" })).toBeNull(),
     );
     const fila = screen.getByText("APELLIDO03 NOMBRE").closest("tr")!;
-    expect(fila).toHaveAttribute("data-resaltado");
+    expect(fila.className).toContain("bg-exito-fondo");
   });
 
   it("un 409 CEDULA_CON_FICHA del alta manual aterriza en el campo cédula", async () => {

@@ -24,3 +24,6 @@ dist/
 .claude/skills/frontend-design/
 .claude/skills/impeccable/
 skills-lock.json
+# Playwright (2026-11-26): resultados temporales; las capturas aprobadas sí se versionan.
+test-results/
+playwright-report/

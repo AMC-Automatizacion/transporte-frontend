@@ -15,12 +15,16 @@
  * «ASIGNAR APROBADOR» VA FUERA DEL `tablist` (2026-11-18): dentro de una pestaña sería un enlace
  * dentro de un botón, y en el `tablist` solo caben pestañas. Va en una línea debajo, una por cada
  * departamento sin Aprobador, y solo para quien administra Cuentas del cuadro.
+ *
+ * DESIGN SYSTEM (2026-11-26): las pestañas son `ui/Tabs` con su `detalle` (el distintivo de estado y
+ * la línea de cada departamento), en lugar del `tablist` hecho a mano.
  */
 
 import type { FC } from "react";
 
-import BotonEnlace from "../common/BotonEnlace.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import ButtonLink from "../ui/ButtonLink.tsx";
+import Tabs from "../ui/Tabs.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { DepartamentoElegible } from "../../interfaces/Jornada.ts";
 import { distintivoDe, lineaDePestana } from "../../utils/aprobacion.util.ts";
@@ -42,46 +46,39 @@ const SelectorDepartamentoJornada: FC<SelectorDepartamentoJornadaProps> = ({
   onElegir,
   enlaceAsignarAprobador,
 }) => {
+  if (departamentos.length === 0) return null;
   const sinAprobador = departamentos.filter((opcion) => !opcion.estado);
+  // Sin un departamento elegido todavía, la primera pestaña es la que recibe el foco.
+  const elegido = activo ?? departamentos[0].departamento;
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="tablist" aria-label="Jornada de" className="flex flex-wrap gap-3">
-        {departamentos.map((opcion) => {
-          const elegido = opcion.departamento === activo;
+      <Tabs<RolDepartamental>
+        etiqueta="Jornada de"
+        activa={elegido}
+        onElegir={(departamento) => {
+          if (departamento !== activo) onElegir(departamento);
+        }}
+        pestanas={departamentos.map((opcion) => {
           const distintivo = opcion.estado ? distintivoDe(opcion.estado, opcion.situacion) : null;
-          return (
-            <button
-              key={opcion.departamento}
-              type="button"
-              role="tab"
-              aria-selected={elegido}
-              data-departamento={opcion.departamento}
-              onClick={() => {
-                if (!elegido) onElegir(opcion.departamento);
-              }}
-              className={`flex min-w-[16rem] flex-1 flex-col gap-1 rounded-card border bg-base-100 px-4 py-3 text-left shadow-sm ${
-                elegido ? "border-primary ring-2 ring-primary" : "border-base-300"
-              }`}
-            >
-              <span className="text-11 font-semibold uppercase tracking-[0.12em] text-app-label">
-                Jornada de
-              </span>
-              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-app-strong">
-                {opcion.nombre}
+          return {
+            id: opcion.departamento,
+            titulo: opcion.nombre,
+            detalle: (
+              <>
                 {distintivo ? (
-                  <Insignia variante={distintivo.variante}>
+                  <Badge variante={distintivo.variante}>
                     {distintivo.simbolo} {distintivo.texto}
-                  </Insignia>
+                  </Badge>
                 ) : (
-                  <Insignia variante="neutro">Sin Aprobador</Insignia>
+                  <Badge variante="ghost">Sin Aprobador</Badge>
                 )}
-              </span>
-              <span className="text-xs text-app-muted">{lineaDePestana(opcion)}</span>
-            </button>
-          );
+                <span className="text-xs font-normal text-app-muted">{lineaDePestana(opcion)}</span>
+              </>
+            ),
+          };
         })}
-      </div>
+      />
       {enlaceAsignarAprobador &&
         sinAprobador.map((opcion) => (
           <p
@@ -89,14 +86,14 @@ const SelectorDepartamentoJornada: FC<SelectorDepartamentoJornadaProps> = ({
             className="flex flex-wrap items-center gap-2 text-xs text-app-muted"
           >
             {opcion.nombre} no tiene Aprobador: su jornada no pasa por aprobación.
-            <BotonEnlace
+            <ButtonLink
               to={enlaceAsignarAprobador}
-              variante="enlace"
+              variante="ghost"
               tamano="sm"
               title={`Asignar el rol de Aprobador de ${opcion.nombre} en Cuentas del cuadro`}
             >
               Asignar Aprobador
-            </BotonEnlace>
+            </ButtonLink>
           </p>
         ))}
     </div>

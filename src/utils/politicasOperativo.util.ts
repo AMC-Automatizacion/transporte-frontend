@@ -24,7 +24,7 @@
 
 import { ValidationError } from "yup";
 
-import type { EstadoPie } from "../components/common/BarraPie.tsx";
+import type { EstadoPie } from "../components/ui/Drawer.tsx";
 import { esquemaOperativo } from "../config/validationSchemas.ts";
 import type { TipoTransporte } from "../interfaces/Operativo.ts";
 import { estadoPieDrawer } from "./estadoPieDrawer.util.ts";

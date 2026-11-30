@@ -10,13 +10,17 @@
  *
  * Con el diseño del prototipo: borde izquierdo de la familia del estado (`CLASES_FAMILIA`, las del
  * aviso breve), distintivo con símbolo Y palabra (regla 6), y los botones de cada papel —quien llena
- * envía, reenvía o retira; el Aprobador devuelve (contorno naranja) o aprueba (verde)—.
+ * envía, reenvía o retira; el Aprobador devuelve (contorno) o aprueba (verde)—.
+ *
+ * DESIGN SYSTEM (2026-11-26): `ui/Button` con las variantes del DS (un solo `primary`, el envío) y
+ * `ui/Badge`. El DS no tiene botón naranja: «Devolver» y «Reabrir» van en `outline`; en sus modales
+ * conservan el naranja de `BotonCapa` «advertencia».
  */
 
 import type { FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
 import { CLASES_FAMILIA } from "../common/familiasMensaje.ts";
 import type { EstadoAprobacionVista } from "../../interfaces/Aprobacion.ts";
 import {
@@ -34,7 +38,7 @@ export const MOTIVO_APORTE_FALTANTE =
 type BarraAprobacionProps = {
   aprobacion: EstadoAprobacionVista;
   esAprobador: boolean;
-  /** «14H21»: la hora de cierre de la ventana, para «envíe antes de…». */
+  /** «14:21»: la hora de cierre de la ventana, para «envíe antes de 2:21 PM». */
   horaCierre: string | null;
   procesando: boolean;
   onEnviar: () => void;
@@ -74,11 +78,11 @@ const BarraAprobacion: FC<BarraAprobacionProps> = ({
   return (
     <section
       aria-label="Aprobación de la jornada"
-      className={`flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-base-300 bg-base-100 p-3 ${borde}`}
+      className={`flex flex-wrap items-center gap-3 rounded-card border border-l-4 border-base-300 bg-base-100 p-3 shadow-card ${borde}`}
     >
-      <Insignia variante={distintivo.variante}>
+      <Badge variante={distintivo.variante}>
         {distintivo.simbolo} {distintivo.texto}
-      </Insignia>
+      </Badge>
       <p className="min-w-0 flex-1 text-sm text-app-strong" role="status">
         {textoPorPersona ? (
           <>
@@ -95,39 +99,38 @@ const BarraAprobacion: FC<BarraAprobacionProps> = ({
           </>
         )}
       </p>
-      <Boton variante="secundario" tamano="sm" icono="historial" onClick={onHistorial}>
+      <Button variante="outline" tamano="sm" icono="historial" onClick={onHistorial}>
         Historial
-      </Boton>
+      </Button>
       {acciones.enviar && (
-        <Boton variante="primario" tamano="md" icono="enviar" cargando={procesando} onClick={onEnviar}>
+        <Button variante="primary" icono="enviar" cargando={procesando} onClick={onEnviar}>
           {aprobacion.estado === "DEVUELTO" ? "Reenviar a aprobación" : "Enviar a aprobación"}
-        </Boton>
+        </Button>
       )}
       {acciones.retirar && (
-        <Boton variante="secundario" tamano="md" cargando={procesando} onClick={onRetirar}>
+        <Button variante="outline" cargando={procesando} onClick={onRetirar}>
           Retirar envío
-        </Boton>
+        </Button>
       )}
       {acciones.revisar && (
         <>
-          <Boton variante="advertencia" tamano="md" icono="devolver" onClick={onDevolver}>
+          <Button variante="outline" icono="devolver" onClick={onDevolver}>
             Devolver con observaciones
-          </Boton>
-          <Boton
-            variante="exito"
-            tamano="md"
+          </Button>
+          <Button
+            variante="success"
             icono="check"
             onClick={onAprobar}
             motivoDeshabilitado={aprobacion.aporteFaltante ? MOTIVO_APORTE_FALTANTE : null}
           >
             {porPersona ? "Aprobar mi parte" : "Aprobar"}
-          </Boton>
+          </Button>
         </>
       )}
       {acciones.reabrir && (
-        <Boton variante="advertencia" tamano="md" icono="editar" onClick={onReabrir}>
+        <Button variante="outline" icono="editar" onClick={onReabrir}>
           Reabrir jornada
-        </Boton>
+        </Button>
       )}
     </section>
   );

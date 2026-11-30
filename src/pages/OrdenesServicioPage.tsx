@@ -34,19 +34,35 @@
  * pinta un panel debajo de la tabla, que obligaba a bajar y la sacaba de la vista: abre
  * `CajonOrdenesOperativo` a la derecha, con la lista de hojas y, en el MISMO cajón, el documento de
  * cada una. La fila elegida queda resaltada mientras el cajón está abierto. Mismos datos y endpoints.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, la tabla en `TableShell` dentro de `DataPanel`
+ * (casillas de firma por fila, filas resaltadas: no es una lista simple), vacío con `EmptyState` y
+ * carga con `Skeleton`, acciones con `RowActions`, avisos con `Alert` y confirmaciones con
+ * `ConfirmDialog`. El horario se muestra en 12 h (`horarioEn12`).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormikHelpers } from "formik";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import MensajeModal from "../components/common/MensajeModal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import { BotonIcono } from "../components/common/AccionesFila.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import Button from "../components/ui/Button.tsx";
+import Checkbox from "../components/ui/Checkbox.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import FilterBar from "../components/ui/FilterBar.tsx";
+import Pagination from "../components/ui/Pagination.tsx";
+import EmptyState from "../components/ui/EmptyState.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import RowActions from "../components/ui/RowActions.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
+import StatusBadge from "../components/ui/StatusBadge.tsx";
+import { CeldaHorario, CeldaId, LineaSecundaria } from "../components/ui/Celda.tsx";
+import { TableShell } from "../components/ui/Table.tsx";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { ROLES_QUE_EMITEN_ORDENES } from "../config/ordenesServicio.ts";
 import { macroSegunTipo } from "../utils/tipoTransporte.util.ts";
@@ -57,6 +73,7 @@ import FirmarOrdenesModal from "../components/ordenes/FirmarOrdenesModal.tsx";
 import ModalEnviarCorreo from "../components/ordenes/ModalEnviarCorreo.tsx";
 import { cantidadPorEnviar } from "../utils/correoOrdenes.util.ts";
 import { useFirmaOrdenes } from "../hooks/useFirmaOrdenes.ts";
+import { usePaginaLocal } from "../hooks/usePaginaLocal.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
 import { useUser } from "../hooks/useUser.ts";
 import EditorPlantillaOrden from "../components/ordenes/EditorPlantillaOrden.tsx";
@@ -72,7 +89,6 @@ import {
   OPCION_ADICIONALES,
   type ValoresOperativo,
 } from "../utils/valoresOperativo.util.ts";
-import StatusBadge from "../components/common/StatusBadge.tsx";
 import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   Matriz,
@@ -86,13 +102,14 @@ import { DocumentoService } from "../services/documento.service.ts";
 import { avisoDeFallo, presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { turnoDePrimera } from "../utils/personal.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
-import { fechaEnPalabras, horarioLegible } from "../utils/texto.util.ts";
+import { fechaEnPalabras } from "../utils/texto.util.ts";
 import {
   motivoParaNoEmitir,
   operativosDeLaMatriz,
   contarEstados,
   partesResumenCabecera,
   resumenEstado,
+  horarioEn12,
   textoSinFormato,
   type OperativoEmisible,
   motivoParaNoFirmar,
@@ -407,6 +424,9 @@ const OrdenesServicioPage = () => {
   const operativosVisibles = soloPendientesFirma
     ? operativos.filter((operativo) => pendientesPorOperativo.has(operativo.id))
     : operativos;
+  // Paginado en el navegador (D3 del plan de ajustes, 2026-11-27). La firma en lote sigue siendo por
+  // id: «Firmar pendientes (N)» abarca todas las marcadas, no solo las de esta página.
+  const paginaOperativos = usePaginaLocal(operativosVisibles, resaltadoId, (operativo) => operativo.id);
 
   // Al cambiar la jornada se pide el estado de órdenes de CADA operativo (una por una, con el
   // endpoint de siempre), para los chips de la tabla y el conteo de pendientes.
@@ -928,84 +948,68 @@ const OrdenesServicioPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Cuadro de Colores"
+      <HeaderPage
+        kicker="Cuadro de Colores"
         titulo="Órdenes de servicio"
         subtitulo="Emita la orden de servicio de cada operativo del cuadro."
         perfil={rolDePantalla(ROLES_QUE_EMITEN_ORDENES)}
         chips={
           cabecera && (
             <>
-              <span className="badge badge-ghost badge-sm">
-                {cabecera.ordenTrabajo}
-              </span>
-              <span className="badge badge-ghost badge-sm">
-                {fechaEnPalabras(cabecera.fecha)}
-              </span>
-              <span className="badge badge-ghost badge-sm">
+              <Badge variante="ghost">
+                <span className="app-id">{cabecera.ordenTrabajo}</span>
+              </Badge>
+              <Badge variante="ghost">{fechaEnPalabras(cabecera.fecha)}</Badge>
+              <Badge variante="ghost">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
-              </span>
+              </Badge>
               <StatusBadge estado={estado ?? ""} />
             </>
           )
         }
-        contexto={
+        acciones={
           <>
-            <div className="form-control">
-              <label
-                className="label"
-                htmlFor="fechaOrdenes"
-              >
-                <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                  Fecha del cuadro
-                </span>
-              </label>
-              <input
-                id="fechaOrdenes"
+            <Field etiqueta="Fecha del cuadro" htmlFor="fechaOrdenes">
+              <Input
+                compacto
                 type="date"
-                className="input input-bordered input-sm"
                 value={fecha}
                 onChange={(evento) => setFecha(evento.target.value)}
               />
-            </div>
+            </Field>
             {/*
               «Editar plantilla» abre la plantilla DEL DIRECTOR EN SESIÓN (2026-10-05): cada Director
               tiene la suya y sus órdenes se generan con ella. Vive en el encabezado de la página.
             */}
-            <Boton
+            <Button
               ref={editarPlantillaRef}
-              variante="secundario"
-              tamano="md"
+              variante="outline"
               icono="editar"
               onClick={() => setPlantillaAbierta(true)}
             >
               Editar plantilla
-            </Boton>
+            </Button>
           </>
         }
       />
 
       {/* Un formato con datos generales vacíos → sus órdenes no se pueden emitir en firme. */}
       {formatosIncompletos !== null && formatosIncompletos.length > 0 && (
-        <AvisoEnLinea
-          variante="advertencia"
-          accion={
-            <Boton variante="secundario" tamano="sm" onClick={() => setPlantillaAbierta(true)}>
-              Editar plantilla
-            </Boton>
-          }
+        <Alert
+          variante="warning"
+          accion={{ texto: "Editar plantilla", onClick: () => setPlantillaAbierta(true) }}
         >
           {formatosIncompletos.length === 1
             ? `Complete los datos del formato ${formatosIncompletos[0]} para emitir sus órdenes.`
             : `Complete los datos de los formatos ${formatosIncompletos.join(", ")} para emitir sus órdenes.`}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {sinJornada && (
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
           No hay una jornada abierta para el {fecha}. El administrador debe
           abrir el cuadro del día.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -1013,24 +1017,20 @@ const OrdenesServicioPage = () => {
         no esté cerrado se explica, y los botones quedan deshabilitados con el motivo.
       */}
       {matriz && !cuadroCerrado && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           El cuadro del {fecha} todavía está {estado?.toLowerCase()}. Las
           órdenes se emiten una vez cerrado, desde la Matriz Consolidada.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudo cargar la jornada"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargar() }}
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -1050,13 +1050,13 @@ const OrdenesServicioPage = () => {
           onCerrar={cerrarAdicional}
           avisoContexto={
             cuadroCerrado ? (
-              <AvisoEnLinea variante="advertencia">
+              <Alert variante="warning">
                 El cuadro del {fecha} está <strong>cerrado</strong> y su matriz ya
                 se consolidó. Un adicional dispuesto ahora se suma a la jornada
                 bajo su autorización (RN-58), queda registrado en la auditoría, y
                 la matriz que ya se distribuyó dejará de coincidir: vuelva a
                 descargarla al terminar.
-              </AvisoEnLinea>
+              </Alert>
             ) : null
           }
           origen={creandoAdicional}
@@ -1107,7 +1107,7 @@ const OrdenesServicioPage = () => {
         />
       )}
 
-      <PanelTabla
+      <DataPanel
         titulo="Operativos de la jornada"
         acciones={
           <>
@@ -1117,59 +1117,55 @@ const OrdenesServicioPage = () => {
             visible: con N = 0, apagado con «No hay órdenes pendientes de firma»; también con el motivo
             si el Director no tiene firma activa en Auth o si ya hay un lote firmándose.
           */}
-          <Boton
-            variante="secundario"
-            tamano="md"
+          <Button
+            variante="outline"
             icono="firmar"
             motivoDeshabilitado={motivoFirmarPendientes}
             onClick={() => setAFirmar(marcadasFirma.map((orden) => orden.ordenId))}
           >
             {`Firmar pendientes (${marcadasFirma.length})`}
-          </Boton>
+          </Button>
           {/*
             ENVIAR POR CORREO (2026-11-12). Las órdenes FIRMADAS de la jornada, cada una al correo de la
             ficha de su funcionario que el Director elija. N = las que aún no se entregaron.
           */}
-          <Boton
-            variante="secundario"
-            tamano="md"
+          <Button
+            variante="outline"
             icono="correo"
             motivoDeshabilitado={motivoEnviarCorreo()}
             onClick={() => setAEnviar("todas")}
           >
             {`Enviar por correo (${porEnviarCorreo})`}
-          </Boton>
+          </Button>
           {/*
             EMITIR PENDIENTES. Abarca solo los operativos emisibles SIN órdenes vigentes; se OCULTA
             cuando no queda ninguno (N=0). Emite de uno en uno (no hay endpoint masivo).
           */}
           {pendientes.length > 0 && (
-            <Boton
-              variante="primario"
-              tamano="md"
+            <Button
+              variante="primary"
               cargando={emitiendo}
               title={`Emitir las órdenes de los ${pendientes.length} operativos pendientes.`}
               onClick={() => setConfirmandoTodas(true)}
             >
               {emitiendo ? "Emitiendo…" : `Emitir pendientes (${pendientes.length})`}
-            </Boton>
+            </Button>
           )}
           </>
         }
         filtros={
           /* El avance y los distintivos por estado, en la barra blanca (plantilla visual). */
           (operativos.length > 0 || partesCabecera.length > 0) && (
-            <>
+            <FilterBar
+              hayFiltros={soloPendientesFirma}
+              onLimpiar={() => setSoloPendientesFirma(false)}
+            >
               {/* Solo los operativos con alguna orden pendiente de firma (2026-11-11). */}
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={soloPendientesFirma}
-                  onChange={(evento) => setSoloPendientesFirma(evento.target.checked)}
-                />
-                {`Pendientes de firma (${pendientesFirma.length})`}
-              </label>
+              <Checkbox
+                etiqueta={`Pendientes de firma (${pendientesFirma.length})`}
+                checked={soloPendientesFirma}
+                onChange={(evento) => setSoloPendientesFirma(evento.target.checked)}
+              />
               {operativos.length > 0 && (
                 <span className="text-xs text-app-muted">
                   {conOrdenes} de {operativos.length} con todas sus órdenes
@@ -1182,191 +1178,204 @@ const OrdenesServicioPage = () => {
                   aria-label="Resumen de la jornada por estado"
                 >
                   {partesCabecera.map((parte) => (
-                    <span
-                      key={parte.clave}
-                      className={`badge badge-sm whitespace-nowrap ${parte.clase}`}
-                    >
+                    <Badge key={parte.clave} variante={parte.variante}>
                       {parte.texto}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               )}
-            </>
+            </FilterBar>
           )
         }
       >
-        <div className="app-data-table-shell overflow-x-auto">
-          <table className="app-data-table table table-sm table-zebra">
-            <thead>
-              <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-                {/* Casillas de la firma en lote: marcar o desmarcar todos los que tienen pendientes. */}
-                <th scope="col" className="w-8">
-                  {operativosConPendientes.length > 0 && (
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-sm"
-                      aria-label="Marcar o desmarcar todos para firmar"
-                      checked={todosMarcados}
-                      ref={(casilla) => {
-                        if (casilla) casilla.indeterminate = algunoMarcado && !todosMarcados;
-                      }}
-                      onChange={(evento) =>
-                        setDesmarcados(
-                          evento.target.checked ? new Set() : new Set(operativosConPendientes),
-                        )
+        <TableShell
+          etiqueta="Operativos de la jornada"
+        >
+          <thead>
+            <tr>
+              {/* Casillas de la firma en lote: marcar o desmarcar todos los que tienen pendientes. */}
+              <th scope="col" className="ds-tabla-casilla">
+                {operativosConPendientes.length > 0 ? (
+                  <input
+                    type="checkbox"
+                    className="ds-check"
+                    aria-label="Marcar o desmarcar todos para firmar"
+                    checked={todosMarcados}
+                    ref={(casilla) => {
+                      if (casilla) casilla.indeterminate = algunoMarcado && !todosMarcados;
+                    }}
+                    onChange={(evento) =>
+                      setDesmarcados(
+                        evento.target.checked ? new Set() : new Set(operativosConPendientes),
+                      )
+                    }
+                  />
+                ) : (
+                  <span className="sr-only">Firmar</span>
+                )}
+              </th>
+              {/* Operativo: el identificador y, debajo, el formulario (tablas completas, 2026-11-27). */}
+              <th scope="col">Operativo</th>
+              <th scope="col">Horario</th>
+              <th scope="col">Personal</th>
+              <th scope="col">Órdenes</th>
+              <th scope="col">
+                Acciones
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {operativosVisibles.length === 0 ? (
+              <tr className="ds-tabla-estado">
+                <td colSpan={6}>
+                  {cargando ? (
+                    <Skeleton filas={5} etiqueta="Cargando la jornada…" />
+                  ) : (
+                    <EmptyState
+                      icono="ordenes"
+                      titulo={
+                        soloPendientesFirma && operativos.length > 0
+                          ? "No hay órdenes pendientes de firma."
+                          : "No hay operativos registrados en esta fecha."
                       }
                     />
                   )}
-                </th>
-                <th scope="col">Identificador</th>
-                <th scope="col">Formulario</th>
-                <th scope="col">Horario</th>
-                <th scope="col">Personal</th>
-                <th scope="col">Órdenes</th>
-                <th scope="col">Acciones</th>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {operativosVisibles.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-3 py-6 text-center text-sm text-app-muted"
-                  >
-                    {cargando
-                      ? "Cargando la jornada…"
-                      : soloPendientesFirma && operativos.length > 0
-                        ? "No hay órdenes pendientes de firma."
-                        : "No hay operativos registrados en esta fecha."}
-                  </td>
-                </tr>
-              ) : (
-                operativosVisibles.map((operativo) => {
-                  const motivo = motivoParaNoEmitir(operativo, cuadroCerrado);
-                  const porFirmar = pendientesPorOperativo.get(operativo.id) ?? 0;
-                  const emitido = estaEmitido(operativo);
-                  const hojas = operativo.personal.length;
-                  // ESTADO ÚNICO por operativo: la MISMA función que pinta el chip del panel
-                  // (nunca «0 vigente» ni «0 borrador»; las reemplazadas no cuentan).
-                  const resumen = resumenEstado(vigentesDe(operativo.id), hojas);
-                  const abierta = operativo.id === seleccionado?.id;
+            ) : (
+              paginaOperativos.filas.map((operativo) => {
+                const motivo = motivoParaNoEmitir(operativo, cuadroCerrado);
+                const porFirmar = pendientesPorOperativo.get(operativo.id) ?? 0;
+                const emitido = estaEmitido(operativo);
+                const hojas = operativo.personal.length;
+                // ESTADO ÚNICO por operativo: la MISMA función que pinta el chip del panel
+                // (nunca «0 vigente» ni «0 borrador»; las reemplazadas no cuentan).
+                const resumen = resumenEstado(vigentesDe(operativo.id), hojas);
+                const abierta = operativo.id === seleccionado?.id;
 
-                  return (
-                    <tr
-                      key={operativo.id}
-                      // La fila abierta se resalta: fondo azul claro + borde izquierdo (regla 6).
-                      // El adicional recién registrado se resalta unos segundos (`bg-primary/10`).
-                      data-resaltado={
-                        operativo.id === resaltadoId || undefined
-                      }
-                      className={
-                        abierta
-                          ? "border-l-4 border-primary bg-primary/5"
-                          : operativo.id === resaltadoId
-                            ? "bg-primary/10 transition-colors"
-                            : "transition-colors hover:bg-primary/5"
-                      }
-                    >
-                      <td className="px-3 py-1 align-top">
-                        {porFirmar > 0 && (
-                          <input
-                            type="checkbox"
-                            className="checkbox checkbox-sm"
-                            aria-label={`Firmar las ${porFirmar} pendientes de ${operativo.identificador}`}
-                            title={`${porFirmar} ${porFirmar === 1 ? "orden pendiente" : "órdenes pendientes"} de firma`}
-                            checked={!desmarcados.has(operativo.id)}
-                            onChange={(evento) =>
-                              marcarOperativo(operativo.id, evento.target.checked)
-                            }
-                          />
-                        )}
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {/* El identificador, en monoespaciada y a la izquierda (plantilla visual). */}
-                        <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <span className="font-mono font-semibold">
-                            {operativo.identificador}
-                          </span>
-                          {/* «Adicional» es un chip junto al identificador (regla 6). */}
-                          {operativo.origen && (
-                            <span className="badge badge-outline badge-xs whitespace-nowrap">
-                              Adicional de {operativo.origen}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {operativo.formulario}
-                      </td>
-                      <td className="px-3 py-1 align-top whitespace-nowrap">
-                        {horarioLegible(operativo.horario)}
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {hojas > 0
-                          ? operativo.personal.join(", ")
-                          : "Sin personal"}
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        <span
-                          className={`badge badge-sm whitespace-nowrap ${resumen.clase}`}
-                        >
-                          {resumen.texto}
-                        </span>
-                      </td>
-                      <td className="px-3 py-1 align-top">
-                        {/*
-                          UN SOLO BOTÓN, que abre el cajón de las órdenes del operativo: «Ver
-                          órdenes de X» (ojo, ya emitida) o «Revisar y emitir» (pendiente,
-                          apagado con su motivo, regla 6). De icono, con su nombre —o el motivo—
-                          en el tooltip y en `aria-label`. «Mostrando» se retiró el 2026-11-09:
-                          con el cajón abierto la fila queda bajo el velo; se cierra en el cajón.
-                        */}
-                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <BotonIcono
-                          icono={emitido ? "ver" : "ordenes"}
-                          rotulo={emitido ? "Ver órdenes de" : "Revisar y emitir"}
-                          tooltip={emitido ? "Ver órdenes" : undefined}
-                          nombre={operativo.identificador}
-                          variante={emitido ? "secundario" : "primario"}
-                          motivo={emitido ? null : motivo}
-                          procesando={emitiendo}
-                          onClick={() => elegir(operativo)}
+                return (
+                  <tr
+                    key={operativo.id}
+                    // La fila abierta se resalta: fondo azul claro + borde izquierdo (regla 6).
+                    // El adicional recién registrado se resalta unos segundos (`bg-primary/10`).
+                    data-resaltado={
+                      operativo.id === resaltadoId || undefined
+                    }
+                    className={
+                      abierta
+                        ? "border-l-4 border-primary bg-primary/5"
+                        : operativo.id === resaltadoId
+                          ? "bg-primary/10 transition-colors"
+                          : "transition-colors"
+                    }
+                  >
+                    <td className="ds-tabla-casilla">
+                      {porFirmar > 0 && (
+                        <input
+                          type="checkbox"
+                          className="ds-check"
+                          aria-label={`Firmar las ${porFirmar} pendientes de ${operativo.identificador}`}
+                          title={`${porFirmar} ${porFirmar === 1 ? "orden pendiente" : "órdenes pendientes"} de firma`}
+                          checked={!desmarcados.has(operativo.id)}
+                          onChange={(evento) =>
+                            marcarOperativo(operativo.id, evento.target.checked)
+                          }
                         />
-                        {/*
-                          «+ ADICIONAL» · LA URGENCIA (2026-08-20; a la columna Acción el 2026-10-08,
-                          junto a «Ver órdenes», como en Mis operativos). Abre el cajón del
-                          adicional. Se ofrece aunque el cuadro esté cerrado (RN-58, es la
-                          Dirección); NO sobre un adicional ni en formularios que no los admiten
-                          (RN-61, dato del servidor). NO se deshabilita mientras carga el
-                          operativo: un botón deshabilitado pierde el foco, y al cerrar el cajón
-                          el foco tiene que volver aquí; el doble clic lo frena `abrirAdicional`.
-                          El `aria-busy` de mientras se trae el operativo va en el `<span>` que lo
-                          envuelve: `BotonIcono` no lo recibe.
-                        */}
-                        {!operativo.esAdicional &&
-                          operativo.admiteAdicionales && (
-                            <span aria-busy={abriendoAdicional || undefined}>
-                              <BotonIcono
-                                icono="agregar"
-                                rotulo="Agregar adicional"
-                                nombre={operativo.identificador}
-                                variante="acento"
-                                procesando={emitiendo}
-                                alinear="fin"
-                                onClick={() => void abrirAdicional(operativo.id)}
-                              />
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </PanelTabla>
+                      )}
+                    </td>
+                    <td>
+                      {/* El identificador, en `app-id` y a la izquierda (plantilla visual). */}
+                      <CeldaId className="app-id">{operativo.identificador}</CeldaId>
+                      {/* «Adicional» es un chip bajo el identificador (regla 6). */}
+                      {operativo.origen && (
+                        <span className="mt-1 block">
+                          <Badge variante="outline">Adicional de {operativo.origen}</Badge>
+                        </span>
+                      )}
+                      <LineaSecundaria>{operativo.formulario}</LineaSecundaria>
+                    </td>
+                    <td>
+                      <CeldaHorario horario={horarioEn12(operativo.horario)} />
+                    </td>
+                    <td>
+                      {/* Todas las personas, una debajo de otra. */}
+                      {hojas > 0 ? (
+                        <ul className="ds-celda-personas">
+                          {operativo.personal.map((nombre) => (
+                            <li key={nombre}>{nombre}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        "Sin personal"
+                      )}
+                    </td>
+                    <td>
+                      <Badge variante={resumen.variante}>{resumen.texto}</Badge>
+                    </td>
+                    <td className="ds-sin-salto">
+                      {/*
+                        UN SOLO BOTÓN, que abre el cajón de las órdenes del operativo: «Ver
+                        órdenes de X» (ojo, ya emitida) o «Revisar y emitir» (pendiente,
+                        apagado con su motivo, regla 6). De icono, con su nombre —o el motivo—
+                        en el tooltip y en `aria-label`. «Mostrando» se retiró el 2026-11-09:
+                        con el cajón abierto la fila queda bajo el velo; se cierra en el cajón.
+
+                        «+ ADICIONAL» · LA URGENCIA (2026-08-20; a la columna Acción el 2026-10-08,
+                        junto a «Ver órdenes», como en Mis operativos). Abre el cajón del
+                        adicional. Se ofrece aunque el cuadro esté cerrado (RN-58, es la
+                        Dirección); NO sobre un adicional ni en formularios que no los admiten
+                        (RN-61, dato del servidor). NO se deshabilita mientras carga el
+                        operativo: un botón deshabilitado pierde el foco, y al cerrar el cajón
+                        el foco tiene que volver aquí; el doble clic lo frena `abrirAdicional`.
+                        El `aria-busy` de mientras se trae el operativo va en el `<span>` que
+                        envuelve las acciones.
+                      */}
+                      <span
+                        className="flex justify-end"
+                        aria-busy={abriendoAdicional || undefined}
+                      >
+                        <RowActions
+                          procesando={emitiendo}
+                          acciones={[
+                            {
+                              icono: emitido ? "ver" : "ordenes",
+                              etiqueta: emitido ? "Ver órdenes de" : "Revisar y emitir",
+                              tooltip: emitido ? "Ver órdenes" : undefined,
+                              nombreAccesible: `${emitido ? "Ver órdenes de" : "Revisar y emitir"} ${operativo.identificador}`,
+                              motivo: emitido ? null : motivo,
+                              onClick: () => elegir(operativo),
+                            },
+                            ...(!operativo.esAdicional && operativo.admiteAdicionales
+                              ? [
+                                  {
+                                    icono: "agregar" as const,
+                                    etiqueta: "Agregar adicional",
+                                    nombreAccesible: `Agregar adicional ${operativo.identificador}`,
+                                    onClick: () => void abrirAdicional(operativo.id),
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </TableShell>
+        {operativosVisibles.length > 0 && (
+          <Pagination
+            pagina={paginaOperativos.pagina}
+            tamano={paginaOperativos.tamano}
+            total={paginaOperativos.total}
+            onPagina={paginaOperativos.irA}
+            onTamano={paginaOperativos.cambiarTamano}
+            etiqueta="operativos"
+          />
+        )}
+      </DataPanel>
 
       {/*
         ÓRDENES NO GENERADAS. Aparece solo si alguna falló al emitir en bloque. Cada una lleva
@@ -1374,35 +1383,23 @@ const OrdenesServicioPage = () => {
         REENVIAR solo esa; al salir bien, desaparece de la lista.
       */}
       {fallidas.length > 0 && (
-        <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
-          <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
-              Órdenes no generadas ({fallidas.length})
-            </h2>
-          </div>
-
-          <div className="app-data-panel-body flex flex-col gap-2 px-2 pb-4 pt-2 md:px-4">
+        <DataPanel titulo={`Órdenes no generadas (${fallidas.length})`}>
+          <ul className="flex flex-col gap-2">
             {fallidas.map((operativo) => (
-              <div
+              <li
                 key={operativo.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-base-300 p-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-base-300 p-3"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">
-                      {operativo.identificador}
-                    </span>
-                    <span className="badge badge-error badge-sm">
-                      Orden no generada
-                    </span>
+                    <span className="app-id">{operativo.identificador}</span>
+                    <Badge variante="error">Orden no generada</Badge>
                   </div>
-                  <p className="mt-1 text-xs text-app-muted">
-                    {operativo.formulario}
-                  </p>
+                  <p className="mt-1 text-xs text-app-muted">{operativo.formulario}</p>
                 </div>
 
-                <Boton
-                  variante="secundario"
+                <Button
+                  variante="outline"
                   tamano="sm"
                   icono="actualizar"
                   cargando={reintentandoId === operativo.id}
@@ -1410,11 +1407,11 @@ const OrdenesServicioPage = () => {
                   onClick={() => void reintentar(operativo)}
                 >
                   {reintentandoId === operativo.id ? "Reenviando…" : "Reintentar"}
-                </Boton>
-              </div>
+                </Button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </DataPanel>
       )}
 
       {/*
@@ -1491,7 +1488,7 @@ const OrdenesServicioPage = () => {
         />
       )}
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmando}
         variante="advertencia"
         titulo={
@@ -1512,7 +1509,7 @@ const OrdenesServicioPage = () => {
         onSecundario={() => setConfirmando(false)}
       />
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoTodas}
         variante="advertencia"
         titulo="¿Emitir las órdenes pendientes?"

@@ -78,7 +78,7 @@ describe("envío de órdenes por correo · reglas puras", () => {
   });
 
   it("dice cuándo y a quién se entregó, en hora de Quito, y el resumen del envío", () => {
-    expect(textoUltimoEnvio(entregada)).toBe("En cola de envío desde el 12/11/2026 15:04 para p2@quito.gob.ec");
+    expect(textoUltimoEnvio(entregada)).toBe("En cola de envío desde el 12/11/2026 3:04 PM para p2@quito.gob.ec");
     expect(
       resumenEnvio([
         { ordenId: 1, codigo: null, funcionario: null, estado: "ENVIADO", aceptados: [], rechazados: [], motivo: null },

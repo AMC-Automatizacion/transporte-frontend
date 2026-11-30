@@ -19,13 +19,22 @@
  *
  * Reemplaza el botón «Fin del día» y su cajón lateral. Sigue bajo la ventana de la DAF: con la
  * ventana cerrada el servidor responde 423 y su mensaje se muestra tal cual (regla 7).
+ *
+ * DESIGN SYSTEM (2026-11-26): la lista va en `TableShell` (cada fila tiene sus controles, que una
+ * tabla de TanStack volvería a montar al escribir), con `Select`, `Input`, `Badge` y `EmptyState`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useMemo, useState, type FC } from "react";
 
 import TarjetaPaso from "./TarjetaPaso.tsx";
-import Boton from "../../common/Boton.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import EmptyState from "../../ui/EmptyState.tsx";
+import Input from "../../ui/Input.tsx";
+import Select from "../../ui/Select.tsx";
+import { TableShell } from "../../ui/Table.tsx";
 import type { ResumenJornadaDaf, SugerenciaGuarda } from "../../../interfaces/JornadaDaf.ts";
 import type { GuardaFinal } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
@@ -38,7 +47,6 @@ import {
   textoUltimoOperativo,
   type GuardaEnBorrador,
 } from "../../../utils/planificarDia.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type PasoFinDelDiaProps = {
   fecha: string;
@@ -144,18 +152,17 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
       descripcion="Se sugiere el garaje más cercano al último operativo. Cambie solo las excepciones. Un parqueadero fuera de garaje requiere acta (Art. 8)."
       pie={
         <>
-          <Boton tamano="lg" onClick={onVolver}>
+          <Button variante="outline" onClick={onVolver}>
             ← Volver
-          </Boton>
+          </Button>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {faltanActas && (
-              <span className="text-sm text-error" role="alert">
+              <span className="text-13 text-error-texto" role="alert">
                 Falta el número de acta de un parqueadero.
               </span>
             )}
-            <Boton
-              variante="primario"
-              tamano="lg"
+            <Button
+              variante="primary"
               cargando={guardando}
               motivoDeshabilitado={
                 bloqueo ??
@@ -168,102 +175,102 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
               onClick={() => void confirmar()}
             >
               {guardando ? "Guardando…" : "Confirmar y continuar →"}
-            </Boton>
+            </Button>
           </div>
         </>
       }
     >
       {soloLectura && (
-        <AvisoEnLinea variante="info">
-            Modo lectura: {motivoBloqueo ?? "la ventana de asignación no está abierta"}.
-          </AvisoEnLinea>
+        <Alert variante="info">
+          Modo lectura: {motivoBloqueo ?? "la ventana de asignación no está abierta"}.
+        </Alert>
       )}
       {filas.length === 0 ? (
-        <p className="py-6 text-center text-sm text-app-muted">
-          Ningún vehículo tiene operativos asignados en esta jornada.
-        </p>
+        <EmptyState icono="parqueadero" titulo="Ningún vehículo tiene operativos asignados en esta jornada." />
       ) : (
-        <div className="app-data-table-shell overflow-x-auto">
-          <table className="app-data-table table table-sm table-zebra w-full text-sm">
-            <thead>
-              <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em]">
-                <th>Vehículo</th>
-                <th>Conductor</th>
-                <th>Último operativo</th>
-                <th>Se guarda en</th>
-                <th>Acta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((s, i) => {
-                const actual = borradores[i];
-                const sugerido = s.ubicacionId !== null && actual.destino === String(s.ubicacionId);
-                const conParqueadero = actual.destino === PARQUEADERO;
-                const sinActa = faltaActa(actual);
-                return (
-                  <tr key={s.vehiculoId}>
-                    <td className="font-mono font-semibold">{s.placa}</td>
-                    <td>{s.conductor ?? "—"}</td>
-                    <td>
-                      {textoUltimoOperativo(s)}
-                      {s.avisoCombustible && (
-                        <span className="block text-xs text-app-muted">
-                          Dejar con combustible para el siguiente turno.
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <select
-                          className="select select-bordered select-sm"
-                          value={actual.destino}
-                          disabled={soloLectura}
-                          title={bloqueo}
-                          aria-label={`Dónde se guarda ${s.placa}`}
-                          onChange={(e) => cambiar(s.vehiculoId, { destino: e.target.value })}
-                        >
-                          <option value="">Elija…</option>
-                          {garajes.map((g) => (
-                            <option key={g.id} value={String(g.id)}>
-                              {nombreDeGaraje(g.nombre)}
-                            </option>
-                          ))}
-                          <option value={PARQUEADERO} disabled={!s.parqueadero.autorizado}>
-                            Parqueadero autorizado (requiere acta)
-                            {s.parqueadero.autorizado ? "" : " · el conductor no lo tiene"}
+        <TableShell
+          etiqueta="Dónde se guarda cada vehículo"
+        >
+          <thead>
+            <tr>
+              <th>Vehículo</th>
+              <th>Conductor</th>
+              <th>Último operativo</th>
+              <th>Se guarda en</th>
+              <th>Acta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((s, i) => {
+              const actual = borradores[i];
+              const sugerido = s.ubicacionId !== null && actual.destino === String(s.ubicacionId);
+              const conParqueadero = actual.destino === PARQUEADERO;
+              const sinActa = faltaActa(actual);
+              return (
+                <tr key={s.vehiculoId}>
+                  <td className="app-id">{s.placa}</td>
+                  <td>{s.conductor ?? "—"}</td>
+                  <td>
+                    {textoUltimoOperativo(s)}
+                    {s.avisoCombustible && (
+                      <span className="block text-xs text-ayuda">
+                        Dejar con combustible para el siguiente turno.
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        compacto
+                        className="w-auto"
+                        value={actual.destino}
+                        disabled={soloLectura}
+                        title={bloqueo}
+                        aria-label={`Dónde se guarda ${s.placa}`}
+                        onChange={(e) => cambiar(s.vehiculoId, { destino: e.target.value })}
+                      >
+                        <option value="">Elija…</option>
+                        {garajes.map((g) => (
+                          <option key={g.id} value={String(g.id)}>
+                            {nombreDeGaraje(g.nombre)}
                           </option>
-                        </select>
-                        {sugerido && <span className="badge badge-success badge-sm">Sugerido</span>}
-                      </div>
-                      {errores[s.vehiculoId] && (
-                        <p className="mt-1 text-xs text-error" role="alert">
-                          {errores[s.vehiculoId]}
-                        </p>
-                      )}
-                    </td>
-                    <td>
-                      {conParqueadero ? (
-                        <input
-                          type="text"
-                          className={`input input-bordered input-sm w-32 ${sinActa ? "input-error" : ""}`}
-                          placeholder="N.º de acta"
-                          aria-label={`N.º de acta de ${s.placa}`}
-                          aria-invalid={sinActa}
-                          maxLength={60}
-                          value={actual.actaNumero}
-                          disabled={soloLectura}
-                          onChange={(e) => cambiar(s.vehiculoId, { actaNumero: e.target.value })}
-                        />
-                      ) : (
-                        <span className="text-app-muted">No aplica</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        ))}
+                        <option value={PARQUEADERO} disabled={!s.parqueadero.autorizado}>
+                          Parqueadero autorizado (requiere acta)
+                          {s.parqueadero.autorizado ? "" : " · el conductor no lo tiene"}
+                        </option>
+                      </Select>
+                      {sugerido && <Badge variante="success">Sugerido</Badge>}
+                    </div>
+                    {errores[s.vehiculoId] && (
+                      <p className="mt-1 text-xs text-error-texto" role="alert">
+                        {errores[s.vehiculoId]}
+                      </p>
+                    )}
+                  </td>
+                  <td>
+                    {conParqueadero ? (
+                      <Input
+                        type="text"
+                        compacto
+                        error={sinActa}
+                        className="w-32"
+                        placeholder="N.º de acta"
+                        aria-label={`N.º de acta de ${s.placa}`}
+                        maxLength={60}
+                        value={actual.actaNumero}
+                        disabled={soloLectura}
+                        onChange={(e) => cambiar(s.vehiculoId, { actaNumero: e.target.value })}
+                      />
+                    ) : (
+                      <span className="text-ayuda">No aplica</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </TableShell>
       )}
     </TarjetaPaso>
   );

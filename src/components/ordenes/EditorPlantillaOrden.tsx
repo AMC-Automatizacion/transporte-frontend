@@ -38,6 +38,11 @@
  * de Operativos / DMIP · Inspecciones Técnicas y Generales: cada una con sus datos generales, su tabla
  * de control, sus apartados y su versión. La vista previa es la del formato elegido. Cambiar de
  * pestaña con cambios sin guardar pregunta «¿Descartar cambios?». Guardar uno no toca los otros.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage` con la versión y el firmante en chips, las
+ * pestañas con `Tabs`, cada bloque en una `Card`, los campos con `Field` (+ `Input`, `Select`,
+ * `Textarea`), los interruptores con `Toggle`, las casillas con `Checkbox`, el modo de la vista previa
+ * con `SegmentedControl`, los avisos con `Alert` y las confirmaciones con `ConfirmDialog`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -50,12 +55,22 @@ import {
   type FC,
 } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import Pestanas from "../common/Pestanas.tsx";
-import Tooltip from "../common/Tooltip.tsx";
-import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Field from "../ui/Field.tsx";
+import HeaderPage from "../ui/HeaderPage.tsx";
+import Input from "../ui/Input.tsx";
+import SegmentedControl from "../ui/SegmentedControl.tsx";
+import Select from "../ui/Select.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import Tabs from "../ui/Tabs.tsx";
+import Textarea from "../ui/Textarea.tsx";
+import Toggle from "../ui/Toggle.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import VisorPdf from "./VisorPdf.tsx";
 import type {
   Apartado,
@@ -86,6 +101,39 @@ import { useUser } from "../../hooks/useUser.ts";
 type EditorPlantillaOrdenProps = {
   onVolver: () => void;
 };
+
+type CampoTextoProps = {
+  etiqueta: string;
+  ayuda?: string;
+  valor: string;
+  onCambio: (valor: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  /** «date» conserva la cadena AAAA-MM-DD (regla 12). */
+  tipo?: "text" | "date";
+};
+
+/** Un campo de texto del editor: rótulo arriba, el control y la ayuda debajo. */
+const CampoTexto: FC<CampoTextoProps> = ({
+  etiqueta,
+  ayuda,
+  valor,
+  onCambio,
+  placeholder,
+  maxLength,
+  tipo = "text",
+}) => (
+  <Field etiqueta={etiqueta} ayuda={ayuda}>
+    <Input
+      compacto
+      type={tipo}
+      value={valor}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => onCambio(e.target.value)}
+    />
+  </Field>
+);
 
 /** Un fallo listo para mostrar: el texto del servidor (regla 7) y su código de seguimiento. */
 type Fallo = { mensaje: string; seguimiento: string };
@@ -614,78 +662,68 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
 
   return (
     <section className="flex flex-col gap-3">
-      {/* BARRA SUPERIOR. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 pb-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <Boton
-            variante="enlace"
-            tamano="sm"
-            icono="atras"
-            className="self-start"
-            onClick={intentarSalir}
-            deshabilitado={guardando}
-          >
-            Órdenes de servicio
-          </Boton>
-          <h2
-            ref={tituloRef}
-            tabIndex={-1}
-            className="text-lg font-semibold focus:outline-none"
-          >
-            Plantilla de la orden de servicio
-          </h2>
-          {version !== null && (
-            <span className="badge badge-ghost badge-sm self-start">
-              Versión {version}
+      {/* BARRA SUPERIOR: volver, el encabezado con su versión y las acciones de guardado. */}
+      <Button
+        variante="ghost"
+        tamano="sm"
+        icono="atras"
+        className="self-start"
+        onClick={intentarSalir}
+        deshabilitado={guardando}
+      >
+        Órdenes de servicio
+      </Button>
+      <HeaderPage
+        kicker="Cuadro de Colores"
+        titulo="Plantilla de la orden de servicio"
+        refTitulo={tituloRef}
+        subtitulo={`Formato de ${nombreDelFormato}: lo usan las órdenes del personal de esa área. Guardar lo aplica a sus borradores; las órdenes vigentes no cambian.`}
+        chips={
+          (version !== null || user) && (
+            <>
+              {version !== null && <Badge variante="ghost">Versión {version}</Badge>}
+              {user && (
+                <Badge variante="outline">
+                  Firmará: {user.usuFullName}
+                  {esDirector ? " · Director" : ` · ${user.rolName}`}
+                </Badge>
+              )}
+            </>
+          )
+        }
+        acciones={
+          <>
+            <span
+              role="status"
+              className={`text-xs ${hayCambios ? "text-aviso-texto" : "text-app-muted"}`}
+            >
+              {hayCambios ? "Cambios sin guardar" : "Sin cambios"}
             </span>
-          )}
-          <p className="text-xs text-app-muted">
-            Formato de {nombreDelFormato}: lo usan las órdenes del personal de esa
-            área. Guardar lo aplica a sus borradores; las órdenes vigentes no
-            cambian.
-          </p>
-          {user && (
-            <p className="text-xs font-medium text-base-content">
-              Firmará: {user.usuFullName}
-              {esDirector ? " · Director" : ` · ${user.rolName}`}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            role="status"
-            className={`text-xs ${
-              hayCambios ? "text-warning" : "text-app-muted"
-            }`}
-          >
-            {hayCambios ? "Cambios sin guardar" : "Sin cambios"}
-          </span>
-          {/* «Cancelar» descarta los cambios de esta pestaña (2026-11-11); se sale con «← Órdenes». */}
-          <Boton
-            variante="secundario"
-            tamano="md"
-            onClick={descartarCambios}
-            deshabilitado={guardando}
-            motivoDeshabilitado={hayCambios ? null : "No hay cambios que descartar."}
-          >
-            Cancelar
-          </Boton>
-          {/* Sin plantilla cargada no se guarda: pisaría la real con campos vacíos. Sin cambios, tampoco. */}
-          <Boton
-            variante="primario"
-            tamano="md"
-            onClick={() => setConfirmandoGuardar(true)}
-            cargando={guardando}
-            deshabilitado={cargando || errorCarga !== null}
-            motivoDeshabilitado={hayCambios ? null : "Sin cambios."}
-          >
-            {guardando ? "Guardando…" : "Guardar plantilla"}
-          </Boton>
-        </div>
-      </div>
+            {/* «Cancelar» descarta los cambios de esta pestaña (2026-11-11); se sale con «← Órdenes». */}
+            <Button
+              variante="outline"
+              onClick={descartarCambios}
+              deshabilitado={guardando}
+              motivoDeshabilitado={hayCambios ? null : "No hay cambios que descartar."}
+            >
+              Cancelar
+            </Button>
+            {/* Sin plantilla cargada no se guarda: pisaría la real con campos vacíos. Sin cambios, tampoco. */}
+            <Button
+              variante="primary"
+              onClick={() => setConfirmandoGuardar(true)}
+              cargando={guardando}
+              deshabilitado={cargando || errorCarga !== null}
+              motivoDeshabilitado={hayCambios ? null : "Sin cambios."}
+            >
+              {guardando ? "Guardando…" : "Guardar plantilla"}
+            </Button>
+          </>
+        }
+      />
 
       {/* LOS TRES FORMATOS (2026-10-27): la vista previa y lo que se guarda son del elegido. */}
-      <Pestanas
+      <Tabs
         etiqueta="Formato de la orden"
         pestanas={FORMATOS_ORDEN.map((formato) => ({
           id: formato.departamento,
@@ -706,79 +744,65 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         propio aviso en su panel.
       */}
       {errorCarga && (
-        <AvisoEnLinea
+        <Alert
           variante="error"
           titulo="No se pudo cargar la plantilla"
-          accion={
-            <Boton
-              variante="secundario"
-              tamano="sm"
-              icono="actualizar"
-              onClick={() => setIntentoCarga((valor) => valor + 1)}
-            >
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => setIntentoCarga((valor) => valor + 1) }}
         >
           <span className="flex flex-col gap-0.5">
             <span>{errorCarga.mensaje}</span>
-            <span className="text-xs text-app-muted">
-              Código de seguimiento: {errorCarga.seguimiento}
-            </span>
+            <span className="text-xs">Código de seguimiento: {errorCarga.seguimiento}</span>
           </span>
-        </AvisoEnLinea>
+        </Alert>
       )}
       {errorGuardar && (
-        <AvisoEnLinea
+        <Alert
           variante="error"
           titulo="No se pudo guardar la plantilla"
           accion={
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               icono="actualizar"
               onClick={() => void guardar()}
               deshabilitado={guardando}
             >
               Reintentar
-            </Boton>
+            </Button>
           }
         >
           <span className="flex flex-col gap-0.5">
             <span>{errorGuardar.mensaje}</span>
-            <span className="text-xs text-app-muted">
-              Código de seguimiento: {errorGuardar.seguimiento}
-            </span>
+            <span className="text-xs">Código de seguimiento: {errorGuardar.seguimiento}</span>
           </span>
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {deshacer && (
-        <AvisoEnLinea
-          variante="advertencia"
+        <Alert
+          variante="warning"
           accion={
             <span className="flex gap-2">
-              <Boton variante="secundario" tamano="sm" icono="activar" onClick={restaurarEliminado}>
+              <Button variante="outline" tamano="sm" icono="activar" onClick={restaurarEliminado}>
                 Deshacer
-              </Boton>
-              <Boton
-                variante="enlace"
+              </Button>
+              <Button
+                variante="ghost"
                 tamano="sm"
+                cuadrado
                 icono="cerrar"
+                etiqueta="Descartar el aviso"
                 onClick={() => setDeshacer(null)}
-                aria-label="Descartar el aviso"
               />
             </span>
           }
         >
           Se eliminó «{deshacer.apartado.titulo}».
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {cargando ? (
-        <p className="py-6 text-center text-sm text-app-muted">
-          Cargando la plantilla…
-        </p>
+        <Skeleton filas={6} etiqueta="Cargando la plantilla…" />
       ) : (
         <>
           {/*
@@ -792,153 +816,75 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             la tabla ORDEN DE SERVICIO Nro.
           */}
           {esDirector && (
-            <fieldset className="flex flex-col gap-1 rounded-box border border-base-300 p-3">
-              <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
-                Encabezado
-              </legend>
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="toggle toggle-sm"
-                  checked={configuracion.mostrarEncabezado}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    editarArmado({ mostrarEncabezado: e.target.checked })
-                  }
-                />
-                Mostrar PARA y ASUNTO
-              </label>
-              <span className="text-xs text-app-muted">
-                {configuracion.mostrarEncabezado
-                  ? "El documento lleva PARA (nombre, cargo y dependencia) y ASUNTO."
-                  : "De «Ciudad y fecha» se pasa directo a la tabla ORDEN DE SERVICIO Nro."}
-              </span>
-            </fieldset>
+            <Card titulo="Encabezado">
+              <Toggle
+                etiqueta="Mostrar PARA y ASUNTO"
+                descripcion={
+                  configuracion.mostrarEncabezado
+                    ? "El documento lleva PARA (nombre, cargo y dependencia) y ASUNTO."
+                    : "De «Ciudad y fecha» se pasa directo a la tabla ORDEN DE SERVICIO Nro."
+                }
+                checked={configuracion.mostrarEncabezado}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  editarArmado({ mostrarEncabezado: e.target.checked })
+                }
+              />
+            </Card>
           )}
 
           {esDirector && (
-            <fieldset className="flex flex-col gap-2 rounded-box border border-base-300 p-3">
-              <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
-                Datos generales
-              </legend>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">
-                    Dirección/Unidad responsable de la ejecución
-                  </span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.direccionResponsable}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ direccionResponsable: e.target.value })
-                    }
-                    placeholder="Dirección Metropolitana de Inspección"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Dirección o unidad responsable de la ejecución.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">
-                    N.º de memorando de designación
-                  </span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.numeroMemorando}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ numeroMemorando: e.target.value })
-                    }
-                    placeholder="GADDMQ-AMC-DMIP-2026-9379-M"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Memorando que designa al funcionario.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Fecha del memorando</span>
-                  {/* type=date conserva la cadena AAAA-MM-DD (regla 12); NO se convierte a Date. */}
-                  <input
-                    type="date"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.fechaMemorando}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ fechaMemorando: e.target.value })
-                    }
-                  />
-                  <span className="text-xs text-app-muted">
-                    Se imprime como «17 de junio de 2026».
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">
-                    Funcionario designado (nombre y cargo)
-                  </span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.designado}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ designado: e.target.value })
-                    }
-                    placeholder="Mgs. Nombres Apellidos (Cargo)"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Va después de «asignó al». Se sugiere «firmante (cargo)»;
-                    editable.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">
-                    Firmante (título, nombres y apellidos)
-                  </span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.firmante}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ firmante: e.target.value })
-                    }
-                    placeholder="Mgs. Nombres Apellidos"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Firma el documento. Se sugiere el Director en sesión; editable.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Cargo del firmante</span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.firmanteCargo}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ firmanteCargo: e.target.value })
-                    }
-                    placeholder="Funcionario Directivo 9"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Cargo que consta bajo la firma.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">
-                    Dependencia del firmante
-                  </span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.firmanteDependencia}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ firmanteDependencia: e.target.value })
-                    }
-                    placeholder="Dirección Metropolitana de Inspección"
-                  />
-                  <span className="text-xs text-app-muted">
-                    Se imprime en mayúsculas bajo la firma.
-                  </span>
-                </label>
-              </div>
-            </fieldset>
+            <Card titulo="Datos generales" rejilla>
+              <CampoTexto
+                etiqueta="Dirección/Unidad responsable de la ejecución"
+                ayuda="Dirección o unidad responsable de la ejecución."
+                valor={datosGenerales.direccionResponsable}
+                onCambio={(valor) => editarDato({ direccionResponsable: valor })}
+                placeholder="Dirección Metropolitana de Inspección"
+              />
+              <CampoTexto
+                etiqueta="N.º de memorando de designación"
+                ayuda="Memorando que designa al funcionario."
+                valor={datosGenerales.numeroMemorando}
+                onCambio={(valor) => editarDato({ numeroMemorando: valor })}
+                placeholder="GADDMQ-AMC-DMIP-2026-9379-M"
+              />
+              {/* type=date conserva la cadena AAAA-MM-DD (regla 12); NO se convierte a Date. */}
+              <CampoTexto
+                etiqueta="Fecha del memorando"
+                ayuda="Se imprime como «17 de junio de 2026»."
+                tipo="date"
+                valor={datosGenerales.fechaMemorando}
+                onCambio={(valor) => editarDato({ fechaMemorando: valor })}
+              />
+              <CampoTexto
+                etiqueta="Funcionario designado (nombre y cargo)"
+                ayuda="Va después de «asignó al». Se sugiere «firmante (cargo)»; editable."
+                valor={datosGenerales.designado}
+                onCambio={(valor) => editarDato({ designado: valor })}
+                placeholder="Mgs. Nombres Apellidos (Cargo)"
+              />
+              <CampoTexto
+                etiqueta="Firmante (título, nombres y apellidos)"
+                ayuda="Firma el documento. Se sugiere el Director en sesión; editable."
+                valor={datosGenerales.firmante}
+                onCambio={(valor) => editarDato({ firmante: valor })}
+                placeholder="Mgs. Nombres Apellidos"
+              />
+              <CampoTexto
+                etiqueta="Cargo del firmante"
+                ayuda="Cargo que consta bajo la firma."
+                valor={datosGenerales.firmanteCargo}
+                onCambio={(valor) => editarDato({ firmanteCargo: valor })}
+                placeholder="Funcionario Directivo 9"
+              />
+              <CampoTexto
+                etiqueta="Dependencia del firmante"
+                ayuda="Se imprime en mayúsculas bajo la firma."
+                valor={datosGenerales.firmanteDependencia}
+                onCambio={(valor) => editarDato({ firmanteDependencia: valor })}
+                placeholder="Dirección Metropolitana de Inspección"
+              />
+            </Card>
           )}
 
           {/*
@@ -948,186 +894,132 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             plantilla. La fecha la pone el servidor. Solo el Director.
           */}
           {esDirector && (
-            <fieldset className="flex flex-col gap-2 rounded-box border border-base-300 p-3">
-              <legend className="px-1 text-xs font-semibold uppercase text-primary/95">
-                Tabla de control
-              </legend>
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="toggle toggle-sm"
-                  checked={configuracion.mostrarTablaControl}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    editarArmado({ mostrarTablaControl: e.target.checked })
-                  }
-                />
-                Imprimir tabla de control
-              </label>
-              <p className="text-xs text-app-muted">
-                {configuracion.mostrarTablaControl
-                  ? "Se imprime al final de cada orden. La fecha se completa sola."
-                  : "No se imprime. Quién elabora se sigue guardando con la plantilla."}
-              </p>
+            <Card titulo="Tabla de control">
+              <Toggle
+                etiqueta="Imprimir tabla de control"
+                descripcion={
+                  configuracion.mostrarTablaControl
+                    ? "Se imprime al final de cada orden. La fecha se completa sola."
+                    : "No se imprime. Quién elabora se sigue guardando con la plantilla."
+                }
+                checked={configuracion.mostrarTablaControl}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  editarArmado({ mostrarTablaControl: e.target.checked })
+                }
+              />
               {/* Apagada: los campos conservan su valor, se ven apagados y dicen el motivo (2026-11-11). */}
               <Tooltip
                 texto={configuracion.mostrarTablaControl ? null : MOTIVO_TABLA_CONTROL_APAGADA}
                 bloque
               >
-              <fieldset
-                disabled={!configuracion.mostrarTablaControl}
-                aria-disabled={!configuracion.mostrarTablaControl || undefined}
-                className={`grid w-full grid-cols-1 gap-3 sm:grid-cols-2${
-                  configuracion.mostrarTablaControl ? "" : " text-app-disabled"
-                }`}
-                data-tabla-control
-              >
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Acción</span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.accion}
+                <fieldset
+                  disabled={!configuracion.mostrarTablaControl}
+                  aria-disabled={!configuracion.mostrarTablaControl || undefined}
+                  className={`grid w-full grid-cols-1 gap-3 sm:grid-cols-2${
+                    configuracion.mostrarTablaControl ? "" : " text-app-disabled"
+                  }`}
+                  data-tabla-control
+                >
+                  <CampoTexto
+                    etiqueta="Acción"
+                    ayuda="Va antes del nombre: «Elaborado por: Nombre»."
+                    valor={datosGenerales.accion}
                     maxLength={60}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ accion: e.target.value })
-                    }
+                    onCambio={(valor) => editarDato({ accion: valor })}
                     placeholder="Elaborado por"
                   />
-                  <span className="text-xs text-app-muted">
-                    Va antes del nombre: «Elaborado por: Nombre».
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Elaborado por</span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.elaboradoPor}
+                  <CampoTexto
+                    etiqueta="Elaborado por"
+                    ayuda="Quién elabora las órdenes."
+                    valor={datosGenerales.elaboradoPor}
                     maxLength={200}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      editarDato({ elaboradoPor: e.target.value })
-                    }
+                    onCambio={(valor) => editarDato({ elaboradoPor: valor })}
                     placeholder="Nombres Apellidos"
                   />
-                  <span className="text-xs text-app-muted">
-                    Quién elabora las órdenes.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium">Siglas Unidad</span>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm"
-                    value={datosGenerales.siglasUnidad}
+                  <CampoTexto
+                    etiqueta="Siglas Unidad"
+                    ayuda={`En mayúsculas, hasta ${MAX_SIGLAS_UNIDAD} caracteres.`}
+                    valor={datosGenerales.siglasUnidad}
                     maxLength={MAX_SIGLAS_UNIDAD}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    onCambio={(valor) =>
                       editarDato({
-                        siglasUnidad: e.target.value
-                          .toUpperCase()
-                          .slice(0, MAX_SIGLAS_UNIDAD),
+                        siglasUnidad: valor.toUpperCase().slice(0, MAX_SIGLAS_UNIDAD),
                       })
                     }
                     placeholder="DMI"
                   />
-                  <span className="text-xs text-app-muted">
-                    En mayúsculas, hasta {MAX_SIGLAS_UNIDAD} caracteres.
-                  </span>
-                </label>
-              </fieldset>
+                </fieldset>
               </Tooltip>
-            </fieldset>
+            </Card>
           )}
 
           {/* BARRA «INSERTAR DATO». */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-base-content">
-              Insertar dato
-            </span>
+            <span className="text-xs font-semibold text-app-label">Insertar dato</span>
             <div className="flex flex-wrap gap-1">
               {TOKENS.map((token) => (
-                <button
+                <Button
                   key={token.codigo}
-                  type="button"
-                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                  className="btn btn-outline btn-xs"
+                  variante="outline"
+                  tamano="sm"
                   title={`{{${token.codigo}}}`}
                   onClick={() => insertarToken(token.codigo)}
                 >
                   {token.nombre}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
           {verificarApartado4SinSentido(apartados, configuracion) && (
-            <AvisoEnLinea
-              variante="advertencia"
+            <Alert
+              variante="warning"
               titulo="«Verificar apartado 4» ya no sirve"
-              accion={
-                <Boton
-                  variante="secundario"
-                  tamano="sm"
-                  onClick={() => setApartados((actual) => usarFuncionarios(actual))}
-                >
-                  {"Usar {{funcionarios}}"}
-                </Boton>
-              }
+              accion={{
+                texto: "Usar {{funcionarios}}",
+                onClick: () => setApartados((actual) => usarFuncionarios(actual)),
+              }}
             >
               El Apartado Cuarto ya no imprime la columna Funcionario. Reemplace ese texto por el nombre
               del funcionario de la orden.
-            </AvisoEnLinea>
+            </Alert>
           )}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,540px)_1fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* IZQUIERDA: apartados en acordeón. */}
-            <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto pr-1">
+            <div className="flex max-h-screen flex-col gap-2 overflow-y-auto pr-1">
               {apartados.map((apartado, indice) => {
                 const estaAbierto = abierto === indice;
                 return (
-                  <div
-                    key={apartado.id}
-                    className="rounded-box border border-base-300"
-                  >
+                  <div key={apartado.id} className="rounded-card border border-base-300">
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left"
+                      className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left"
                       onClick={() => setAbierto(estaAbierto ? null : indice)}
                       aria-expanded={estaAbierto}
                     >
-                      <span className="min-w-0 flex-1 truncate font-medium">
+                      <span className="min-w-0 flex-1 truncate font-semibold">
                         {apartado.titulo || "(sin título)"}
                       </span>
                       {usaEtiqueta(apartado.tipo) && apartado.etiqueta ? (
-                        <span className="badge badge-ghost badge-sm whitespace-nowrap">
-                          {apartado.etiqueta}
-                        </span>
+                        <Badge variante="ghost">{apartado.etiqueta}</Badge>
                       ) : null}
-                      <span className="text-xs text-app-muted whitespace-nowrap">
-                        {TIPOS.find((t) => t.valor === apartado.tipo)?.nombre ??
-                          apartado.tipo}
+                      <span className="whitespace-nowrap text-xs text-app-muted">
+                        {TIPOS.find((t) => t.valor === apartado.tipo)?.nombre ?? apartado.tipo}
                       </span>
                     </button>
 
                     {estaAbierto && (
-                      <div className="flex flex-col gap-2 border-t border-base-300 p-3">
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-medium">Título</span>
-                            <input
-                              type="text"
-                              className="input input-bordered input-sm"
-                              value={apartado.titulo}
-                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                                editar(indice, { titulo: e.target.value })
-                              }
-                            />
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-medium">
-                              Tipo de contenido
-                            </span>
-                            <select
-                              className="select select-bordered select-sm"
+                      <div className="flex flex-col gap-3 border-t border-base-300 p-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <CampoTexto
+                            etiqueta="Título"
+                            valor={apartado.titulo}
+                            onCambio={(valor) => editar(indice, { titulo: valor })}
+                          />
+                          <Field etiqueta="Tipo de contenido">
+                            <Select
+                              compacto
                               value={apartado.tipo}
                               onChange={(e: ChangeEvent<HTMLSelectElement>) => {
                                 const tipo = e.target.value as TipoApartado;
@@ -1144,25 +1036,17 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                                   {t.nombre}
                                 </option>
                               ))}
-                            </select>
-                          </label>
+                            </Select>
+                          </Field>
                         </div>
 
                         {usaEtiqueta(apartado.tipo) && (
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-medium">
-                              Etiqueta de la columna izquierda
-                            </span>
-                            <input
-                              type="text"
-                              className="input input-bordered input-sm"
-                              value={apartado.etiqueta ?? ""}
-                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                                editar(indice, { etiqueta: e.target.value })
-                              }
-                              placeholder="p. ej. Fundamento legal y competencia"
-                            />
-                          </label>
+                          <CampoTexto
+                            etiqueta="Etiqueta de la columna izquierda"
+                            valor={apartado.etiqueta ?? ""}
+                            onCambio={(valor) => editar(indice, { etiqueta: valor })}
+                            placeholder="p. ej. Fundamento legal y competencia"
+                          />
                         )}
 
                         {apartado.tipo === "operativos" ? (
@@ -1172,7 +1056,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                             </p>
                             {/* COLUMNAS QUE SE IMPRIMEN (2026-11-11), en su orden fijo; al menos una. */}
                             <fieldset className="flex flex-col gap-1.5" data-columnas-apartado4>
-                              <legend className="text-xs font-medium">Columnas que se imprimen</legend>
+                              <legend className="ds-field-label">Columnas que se imprimen</legend>
                               <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
                                 {COLUMNAS_APARTADO4.map((columna) => {
                                   const marcada = configuracion.columnasApartado4.includes(columna.id);
@@ -1180,69 +1064,57 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                                     ? motivoNoDesmarcar(configuracion.columnasApartado4, columna.id)
                                     : null;
                                   return (
+                                    // La última marcada no se desmarca: queda con `aria-disabled` y su
+                                    // motivo en el tooltip, sin perder el foco.
                                     <Tooltip key={columna.id} texto={motivo}>
-                                      <label className="flex cursor-pointer items-center gap-1.5 text-sm">
-                                        <input
-                                          type="checkbox"
-                                          className="checkbox checkbox-sm"
-                                          checked={marcada}
-                                          aria-disabled={motivo ? true : undefined}
-                                          onChange={() => {
-                                            if (motivo) return;
-                                            editarArmado({
-                                              columnasApartado4: alternarColumna(
-                                                configuracion.columnasApartado4,
-                                                columna.id,
-                                              ),
-                                            });
-                                          }}
-                                        />
-                                        {columna.nombre}
-                                      </label>
+                                      <Checkbox
+                                        etiqueta={columna.nombre}
+                                        checked={marcada}
+                                        aria-disabled={motivo ? true : undefined}
+                                        onChange={() => {
+                                          if (motivo) return;
+                                          editarArmado({
+                                            columnasApartado4: alternarColumna(
+                                              configuracion.columnasApartado4,
+                                              columna.id,
+                                            ),
+                                          });
+                                        }}
+                                      />
                                     </Tooltip>
                                   );
                                 })}
                               </div>
                             </fieldset>
                             {conLetraDensa(configuracion.columnasApartado4) && (
-                              <AvisoEnLinea variante="info">
+                              <Alert variante="info">
                                 Con más de 7 columnas, la tabla sale con letra de 7,5 pt.
-                              </AvisoEnLinea>
+                              </Alert>
                             )}
                             {idsRepetidos(configuracion) && (
-                              <AvisoEnLinea
+                              <Alert
                                 variante="info"
-                                accion={
-                                  <Boton
-                                    variante="secundario"
-                                    tamano="sm"
-                                    onClick={() => editarArmado({ idsTablaInferior: false })}
-                                  >
-                                    Quitarla de abajo
-                                  </Boton>
-                                }
+                                accion={{
+                                  texto: "Quitarla de abajo",
+                                  onClick: () => editarArmado({ idsTablaInferior: false }),
+                                }}
                               >
                                 La columna IDS de la tabla inferior (IDS · Memorando u oficio · Motivo)
                                 repite el dato de IDs.
-                              </AvisoEnLinea>
+                              </Alert>
                             )}
-                            <label className="flex cursor-pointer items-center gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                className="checkbox checkbox-sm"
-                                checked={configuracion.idsTablaInferior}
-                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                                  editarArmado({ idsTablaInferior: e.target.checked })
-                                }
-                              />
-                              Columna IDS en la tabla inferior
-                            </label>
+                            <Checkbox
+                              etiqueta="Columna IDS en la tabla inferior"
+                              checked={configuracion.idsTablaInferior}
+                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                editarArmado({ idsTablaInferior: e.target.checked })
+                              }
+                            />
                           </div>
                         ) : (
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-medium">Contenido</span>
-                            <textarea
-                              className="textarea textarea-bordered min-h-28 w-full resize-y"
+                          <Field etiqueta="Contenido" ayuda={AYUDA_CONTENIDO[apartado.tipo]}>
+                            <Textarea
+                              className="min-h-28 resize-y"
                               value={apartado.contenido}
                               onFocus={(e) =>
                                 (textareaActivo.current = {
@@ -1254,24 +1126,21 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                                 editar(indice, { contenido: e.target.value })
                               }
                             />
-                            <span className="text-xs text-app-muted">
-                              {AYUDA_CONTENIDO[apartado.tipo]}
-                            </span>
-                          </label>
+                          </Field>
                         )}
 
                         <div className="flex flex-wrap gap-2">
-                          <Boton
-                            variante="secundario"
+                          <Button
+                            variante="outline"
                             tamano="sm"
                             icono="subir"
                             onClick={() => mover(indice, -1)}
                             motivoDeshabilitado={indice === 0 ? "Ya es el primero." : null}
                           >
                             Subir
-                          </Boton>
-                          <Boton
-                            variante="secundario"
+                          </Button>
+                          <Button
+                            variante="outline"
                             tamano="sm"
                             icono="bajar"
                             onClick={() => mover(indice, 1)}
@@ -1280,24 +1149,24 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                             }
                           >
                             Bajar
-                          </Boton>
-                          <Boton
-                            variante="secundario"
+                          </Button>
+                          <Button
+                            variante="outline"
                             tamano="sm"
                             icono="duplicar"
                             onClick={() => duplicar(indice)}
                           >
                             Duplicar
-                          </Boton>
+                          </Button>
                           {/* Se deshace con «Deshacer»: por eso no pide confirmación. */}
-                          <Boton
-                            variante="peligroTexto"
+                          <Button
+                            variante="softError"
                             tamano="sm"
                             icono="eliminar"
                             onClick={() => eliminar(indice)}
                           >
                             Eliminar
-                          </Boton>
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -1305,9 +1174,9 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                 );
               })}
 
-              <Boton variante="acento" tamano="sm" className="self-start" onClick={anadir}>
+              <Button variante="soft" tamano="sm" className="self-start" onClick={anadir}>
                 + Añadir apartado
-              </Boton>
+              </Button>
             </div>
 
             {/*
@@ -1316,7 +1185,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             */}
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SelectorSegmentado
+                <SegmentedControl
                   id="plantilla-modo-vista"
                   etiqueta="Vista previa"
                   etiquetaOculta
@@ -1344,35 +1213,28 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
               </div>
 
               {tokensSinCompletar.length > 0 && (
-                <span className="badge badge-warning badge-sm self-start whitespace-normal text-left">
+                <Alert variante="warning">
                   {tokensSinCompletar.length} datos generales sin completar:{" "}
                   {tokensSinCompletar.join(", ")}
-                </span>
+                </Alert>
               )}
 
-              <div className="rounded-box border border-base-300 bg-base-200/30 p-2">
+              <div className="rounded-card border border-base-300 bg-base-200 p-2">
                 {errorPreview ? (
                   // El fallo de la vista previa se avisa AQUÍ, sin bloquear el resto del editor.
-                  <div
-                    className="flex flex-col items-start gap-2 p-4"
-                    role="alert"
+                  <Alert
+                    variante="error"
+                    titulo="No se pudo generar la vista previa"
+                    accion={{
+                      texto: "Reintentar",
+                      onClick: () => setIntentoPreview((valor) => valor + 1),
+                    }}
                   >
-                    <span className="text-sm font-semibold">
-                      No se pudo generar la vista previa
+                    <span className="flex flex-col gap-0.5">
+                      <span>{errorPreview.mensaje}</span>
+                      <span className="text-xs">Código de seguimiento: {errorPreview.seguimiento}</span>
                     </span>
-                    <span className="text-xs">{errorPreview.mensaje}</span>
-                    <span className="text-xs text-app-muted">
-                      Código de seguimiento: {errorPreview.seguimiento}
-                    </span>
-                    <Boton
-                      variante="secundario"
-                      tamano="sm"
-                      icono="actualizar"
-                      onClick={() => setIntentoPreview((valor) => valor + 1)}
-                    >
-                      Reintentar
-                    </Boton>
-                  </div>
+                  </Alert>
                 ) : (
                   <VisorPdf
                     pdf={vistaPrevia}
@@ -1390,7 +1252,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         </>
       )}
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoGuardar}
         variante="advertencia"
         titulo={`¿Guardar la Versión ${(version ?? 0) + 1}?`}
@@ -1410,9 +1272,9 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
             ))}
           </ul>
         )}
-      </MensajeModal>
+      </ConfirmDialog>
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={confirmandoSalir}
         variante="peligro"
         titulo="¿Descartar cambios?"
@@ -1426,7 +1288,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
         onSecundario={() => setConfirmandoSalir(false)}
       />
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={pestanaPendiente !== null}
         variante="peligro"
         titulo="¿Descartar cambios?"

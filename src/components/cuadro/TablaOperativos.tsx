@@ -34,31 +34,45 @@
  * cincuenta y dos funcionarios y filtros reales—; y allí sí habrá que memoizar
  * `findRecordsFn` con `useCallback`, como advierte el plan.
  *
- * PLANTILLA VISUAL (2026-10-24): la cabecera lleva el estilo de las demás tablas
- * (`text-xs uppercase tracking-wider text-app-label`; la fila de filtros sigue debajo) y el horario
- * va en una sola línea sin partirse (`horarioLegible`).
+ * PLANTILLA VISUAL (2026-10-24): la cabecera lleva el estilo de las demás tablas y la fila de
+ * filtros sigue debajo.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las filas agrupadas y fusionadas (patrulla, copias del 8,
+ * registro por zonas, cabecera por fecha) no son una lista, así que el marco es `ui/TableShell`, con
+ * la fila de filtros del DS (`ds-filtro`). Sin filas, `EmptyState` con el mismo texto; mientras
+ * carga, `Skeleton`. El horario se lee en 12 horas («8:00 AM – 4:30 PM», `horarioEn12`) y en una
+ * línea; el filtro sigue buscando por el texto del servidor. Los códigos y placas van con `app-id`.
  */
 
 import {
   Fragment,
   createContext,
+  isValidElement,
   useContext,
   type FC,
   type ReactNode,
 } from "react";
 
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import StatusBadge from "../common/StatusBadge.tsx";
+import Badge from "../ui/Badge.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import { CeldaHorario, CeldaNumero, LineaSecundaria, PuntoDeColor } from "../ui/Celda.tsx";
+import { TableShell, type VacioTabla } from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
+import { horarioEn12 } from "../../utils/horario.util.ts";
 import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_SESION,
   SIN_TELEFONO,
-  TITULO_COLUMNA,
   cabeceraDeFecha,
+  columnasVisibles,
   filasDePersonal,
   horarioBajaPorPersona,
   operaPorPropiosMedios,
   tiposDelOperativo,
+  tituloVisible,
   valorDeColumna,
   type ColumnaOperativo,
   type FiltrosListado,
@@ -73,16 +87,13 @@ import {
   type BloqueDeZona,
 } from "../../utils/zonasDelBloque.util.ts";
 import { gruposDeOperativos } from "../../utils/grupoOperativos.util.ts";
-import { horarioLegible } from "../../utils/texto.util.ts";
 import { notaDeComposicion, notasDe } from "../../utils/notasDeTabla.util.ts";
 import { ATRIBUTO_FILA } from "../../hooks/useDestelloDeFila.ts";
 import CeldaAlerta from "./CeldaAlerta.tsx";
 import { claseDeAlerta } from "../../interfaces/Alerta.ts";
 import { TEXTO_SIN_ASIGNAR } from "../../utils/estadoTransporte.util.ts";
 import { nombreConCargo } from "./NombreConCargo.tsx";
-import Insignia from "../common/Insignia.tsx";
 import NotasObservacion from "../common/NotasObservacion.tsx";
-import Tooltip from "../common/Tooltip.tsx";
 import {
   CONDUCTOR_OTRA_INSTITUCION,
   DESCRIPCION_MACROOPERATIVO,
@@ -105,60 +116,46 @@ const COLUMNAS_POR_PERSONA: readonly ColumnaOperativo[] = [
 ];
 
 /**
- * Anchos (2026-10-13). Formulario, Personal y Tipo de control se parten en varias líneas
- * (Formulario, con un tope de ancho); el Horario va en dos líneas («08H00 a» / «15H00»);
- * Teléfono, Conductor, Estado y Acciones van con ancho fijo. El identificador va en UNA línea
- * (`min-w-[170px]` + `whitespace-nowrap`) y Conductor tiene un mínimo de 130 px para que
- * «Sin conductor» no se parta ni desborde.
+ * TABLAS COMPLETAS (2026-11-27, plan `PLAN-tablas-completas.md`): la tabla va al ancho del panel,
+ * sin scroll ni columnas fijas, y las celdas en varias líneas. Para que entre, cuatro columnas se
+ * pintan dentro de otra (`COLUMNA_UNIDA`): el formulario bajo el identificador, el teléfono bajo
+ * cada persona, el punto bajo la zonal y el conductor bajo el transporte. Solo el identificador, el
+ * horario y las acciones no saltan de línea.
  *
  * Con varios días, P-02 ya no lleva columna «Fecha» (2026-10-13): una fila de cabecera por día.
- * Cifras medidas en Chrome en FASE5 §2.2.
  */
-const ANCHO_COLUMNA: Partial<Record<ColumnaOperativo, string>> = {
-  identificador: "min-w-[170px]",
-  formulario: "w-28 min-w-24",
-  personal: "min-w-32",
-  telefono: "w-24",
-  tipoControl: "min-w-28",
-  // Conductor 120 y Estado 120 (2026-10-26): las etiquetas («Sin conductor», «Propios medios»)
-  // van en UNA línea; Estado ganó 24 px y Conductor cedió 10, para no desplazar la tabla.
-  conductor: "min-w-[120px]",
-  estado: "min-w-[120px]",
-  // Las notas son tarjetas de ~220 px (2026-10-19): la fila crece lo que haga falta.
-  observaciones: "app-columna-notas",
-};
+const ColumnasPedidas = createContext<readonly ColumnaOperativo[]>([]);
 
-/** La celda de teléfono (2026-10-13): 12 px, una línea. */
-const CLASE_TELEFONO = "px-2 py-1 align-top whitespace-nowrap text-xs";
+/** ¿La pantalla pidió esta columna? (Sirve para saber qué pintar dentro de otra.) */
+const usePidio = (columna: ColumnaOperativo): boolean => useContext(ColumnasPedidas).includes(columna);
 
-/** El número en monoespaciada; sin número, «Sin teléfono» en gris (no es un dato, es su falta). */
+/** La celda de teléfono: una línea, del tamaño y la alineación de las demás (2026-11-27). */
+const CLASE_TELEFONO = "px-2 py-1 whitespace-nowrap";
+
+/** El número en cifras tabulares; sin número, «Sin teléfono» en gris (no es un dato, es su falta). */
 const TextoTelefono: FC<{ telefono: string | null }> = ({ telefono }) => {
   if (!telefono) return null;
   if (telefono === SIN_TELEFONO) {
     return <span className="text-app-muted">{SIN_TELEFONO}</span>;
   }
-  return <span className="font-mono">{telefono}</span>;
+  return <CeldaNumero>{telefono}</CeldaNumero>;
 };
 
 /**
- * El horario en UNA línea que no se parte (plantilla visual, 2026-10-24), con la «a» en minúscula
- * (`horarioLegible`). Iba en dos líneas desde el 2026-10-13; ahora se lee igual que en la Jornada,
- * la Matriz y Órdenes. `data-horario` conserva el texto del servidor para encontrarlo.
+ * El horario en 12 horas (`horarioEn12`), en dos líneas fijas desde el 2026-11-27: «8:00 AM –» /
+ * «4:30 PM». `data-horario` conserva el texto del servidor para encontrarlo.
  */
 const TextoHorario: FC<{ horario: string }> = ({ horario }) => {
   if (!horario) return null;
   return (
-    <span className="whitespace-nowrap" data-horario={horario}>
-      {horarioLegible(horario)}
+    <span data-horario={horario}>
+      <CeldaHorario horario={horarioEn12(horario)} />
     </span>
   );
 };
 
 /** La columna de acciones de siempre; P-02 pasa la suya (2026-10-13). */
-const COLUMNA_ACCIONES = { th: "w-56", td: "" };
-
-/** Cuántos tipos de control se ven en la celda antes del «+N». */
-const TIPOS_VISIBLES = 2;
+const COLUMNA_ACCIONES = { th: "", td: "" };
 
 /**
  * Columnas que se pintan como celda con alerta, y a qué campo alertado corresponden. Desde el
@@ -206,6 +203,23 @@ const informativasDe = (operativo: Operativo): string[] => {
   return nota ? [nota] : [];
 };
 
+/** ¿El vacío llega armado (título, texto y acción) o es un texto o un nodo? */
+const esVacioTabla = (valor: ReactNode | VacioTabla): valor is VacioTabla =>
+  typeof valor === "object" && valor !== null && !isValidElement(valor) && "titulo" in valor;
+
+/** La tabla sin filas: `EmptyState` con el mensaje de la pantalla, tal cual. */
+const VacioDeTabla: FC<{ mensaje: ReactNode | VacioTabla }> = ({ mensaje }) =>
+  esVacioTabla(mensaje) ? (
+    <EmptyState
+      icono={mensaje.icono}
+      titulo={mensaje.titulo}
+      texto={mensaje.texto}
+      accion={mensaje.accion}
+    />
+  ) : (
+    <EmptyState titulo={mensaje} />
+  );
+
 /** El `title` de Transporte en los formularios que no habilitan vehículo (RN-41, RN-42). */
 const AYUDA_SIN_VEHICULO = "Este formulario no pide vehículo a la DAF.";
 
@@ -213,8 +227,13 @@ type TablaOperativosProps = {
   operativos: Operativo[];
   /** Por defecto, las de P-01. */
   columnas?: ColumnaOperativo[];
-  /** Qué decir cuando no hay filas. La pantalla distingue «sin datos» de «sin coincidencias». */
-  mensajeVacio?: ReactNode;
+  /**
+   * Qué decir cuando no hay filas. La pantalla distingue «sin datos» de «sin coincidencias». Va en
+   * `EmptyState`: un texto es su título; `VacioTabla` trae además el texto y la acción.
+   */
+  mensajeVacio?: ReactNode | VacioTabla;
+  /** Mientras carga y sin filas: `Skeleton` (el texto de `mensajeVacio`, si es uno, es su etiqueta). */
+  cargando?: boolean;
   /** Con `onFiltroChange` se dibuja la fila de filtros. Sin ella, no. */
   filtros?: FiltrosListado;
   onFiltroChange?: (columna: ColumnaOperativo, valor: string) => void;
@@ -269,6 +288,7 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   operativos,
   columnas = COLUMNAS_SESION,
   mensajeVacio = "Los operativos que registre en esta sesión aparecerán aquí.",
+  cargando = false,
   filtros,
   onFiltroChange,
   acciones,
@@ -285,7 +305,9 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
   const conFiltros = Boolean(onFiltroChange);
   // La columna de acciones existe si hay acción por operativo O de patrulla.
   const hayAcciones = Boolean(acciones ?? accionesFilaPatrulla);
-  const totalColumnas = columnas.length + (hayAcciones ? 1 : 0);
+  // Las que se pintan: sin las que van dentro de otra (COLUMNA_UNIDA).
+  const visibles = columnasVisibles(columnas);
+  const totalColumnas = visibles.length + (hayAcciones ? 1 : 0);
 
   const grupos = gruposDeOperativos(operativos);
   const cuantosEl = (fecha: string): number =>
@@ -297,27 +319,23 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
     <VerOperativo.Provider value={onVerOperativo}>
     <Destacado.Provider value={destacadoId}>
     <TotalesPorRegistro.Provider value={totalesPorRegistro}>
-    <div className="app-data-table-shell overflow-x-auto">
+    <ColumnasPedidas.Provider value={columnas}>
+    <TableShell>
       {/*
         SIN `table-zebra`: rayaba por `<tr>`, y un operativo (o un grupo de copias del 8) puede
         ocupar varios `<tr>`, así que el bloque salía a dos tonos. La banda se pinta POR OPERATIVO
         —o por GRUPO— en `FilasDelOperativo`/`GrupoForm8Operativos` (2026-09-14, igual que la matriz
         y la jornada): un solo tono por operativo, gris y blanco alternos.
       */}
-      <table className="app-data-table table table-sm">
         <thead>
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            {columnas.map((columna) => (
-              <th
-                key={columna}
-                scope="col"
-                className={ANCHO_COLUMNA[columna]}
-              >
-                {TITULO_COLUMNA[columna]}
+          <tr className="app-data-table-header-row">
+            {visibles.map((columna) => (
+              <th key={columna} scope="col">
+                {tituloVisible(columna, columnas)}
               </th>
             ))}
             {hayAcciones && (
-              <th scope="col" className={columnaAcciones.th}>
+              <th scope="col" className={columnaAcciones.th || undefined}>
                 Acciones
               </th>
             )}
@@ -325,14 +343,14 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
 
           {conFiltros && (
             <tr>
-              {columnas.map((columna) => (
+              {visibles.map((columna) => (
                 <th key={columna}>
                   {COLUMNAS_FILTRABLES.includes(columna) ? (
                     <input
                       type="search"
-                      className="input input-xs w-full"
+                      className="ds-filtro"
                       placeholder="Filtrar…"
-                      aria-label={`Filtrar por ${TITULO_COLUMNA[columna].toLowerCase()}`}
+                      aria-label={`Filtrar por ${tituloVisible(columna, columnas).toLowerCase()}`}
                       value={filtros?.[columna] ?? ""}
                       onChange={(evento) =>
                         onFiltroChange?.(columna, evento.target.value)
@@ -349,11 +367,15 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
         <tbody>
           {operativos.length === 0 ? (
             <tr>
-              <td
-                colSpan={totalColumnas}
-                className="px-2 py-6 text-center text-sm text-app-muted"
-              >
-                {mensajeVacio}
+              <td colSpan={totalColumnas}>
+                {cargando ? (
+                  <Skeleton
+                    filas={3}
+                    etiqueta={typeof mensajeVacio === "string" ? mensajeVacio : undefined}
+                  />
+                ) : (
+                  <VacioDeTabla mensaje={mensajeVacio} />
+                )}
               </td>
             </tr>
           ) : (
@@ -387,38 +409,38 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
                 {esOperativoAgrupado(grupo) ? (
                 <GrupoPorZonasOperativos
                   operativos={grupo}
-                  columnas={columnas}
+                  columnas={visibles}
                   acciones={acciones}
                   accionesFilaPatrulla={accionesFilaPatrulla}
                   accionesRegistro={accionesRegistro}
-                  claseAcciones={columnaAcciones.td}
+                  claseAcciones={`${columnaAcciones.td} ds-sin-salto`}
                   bandaGris={indiceGrupo % 2 === 0}
                 />
               ) : grupo[0].esLote ? (
                 <GrupoForm6Operativos
                   operativos={grupo}
-                  columnas={columnas}
+                  columnas={visibles}
                   acciones={acciones}
                   accionesFilaPatrulla={accionesFilaPatrulla}
                   accionesRegistro={accionesRegistro}
-                  claseAcciones={columnaAcciones.td}
+                  claseAcciones={`${columnaAcciones.td} ds-sin-salto`}
                   bandaGris={indiceGrupo % 2 === 0}
                 />
               ) : grupo.length === 1 ? (
                 <FilasDelOperativo
                   operativo={grupo[0]}
-                  columnas={columnas}
+                  columnas={visibles}
                   acciones={acciones}
-                  claseAcciones={columnaAcciones.td}
+                  claseAcciones={`${columnaAcciones.td} ds-sin-salto`}
                   bandaGris={indiceGrupo % 2 === 0}
                   resaltado={grupo[0].id === resaltadoId}
                 />
               ) : (
                 <GrupoForm8Operativos
                   operativos={grupo}
-                  columnas={columnas}
+                  columnas={visibles}
                   acciones={acciones}
-                  claseAcciones={columnaAcciones.td}
+                  claseAcciones={`${columnaAcciones.td} ds-sin-salto`}
                   bandaGris={indiceGrupo % 2 === 0}
                 />
                 )}
@@ -426,8 +448,8 @@ const TablaOperativos: FC<TablaOperativosProps> = ({
             ))
           )}
         </tbody>
-      </table>
-    </div>
+    </TableShell>
+    </ColumnasPedidas.Provider>
     </TotalesPorRegistro.Provider>
     </Destacado.Provider>
     </VerOperativo.Provider>
@@ -452,114 +474,59 @@ const FilasDelOperativo: FC<{
   bandaGris: boolean;
   resaltado?: boolean;
 }> = ({ operativo, columnas, acciones, claseAcciones = "", bandaGris, resaltado = false }) => {
-  const filas = filasDePersonal(operativo);
-  const abarca = filas.length > 1 ? filas.length : undefined;
   const destacadoId = useContext(Destacado);
 
-  /*
-    RN-66: el horario baja a la fila de cada persona cuando los turnos difieren, igual que
-    en `TablaMatriz`. Con turnos iguales —o una sola persona— sigue abarcando con `rowSpan`.
-  */
-  const horarioPersonal = horarioBajaPorPersona(operativo);
-  const esPorPersona = (columna: ColumnaOperativo): boolean =>
-    COLUMNAS_POR_PERSONA.includes(columna) ||
-    (columna === "horario" && horarioPersonal);
-
-  const textoDePersona = (
-    columna: ColumnaOperativo,
-    fila: { nombre: string; cargo: string; telefono: string; horario: string },
-  ): string =>
-    columna === "personal"
-      ? fila.nombre
-      : columna === "horario"
-        ? fila.horario
-        : fila.telefono;
-
   return (
-    <>
-      {filas.map((fila, indice) => (
-        <tr
-          key={indice}
-          // La primera fila es el ancla del operativo (la nota «Comparte con X» la busca).
-          {...(indice === 0 ? anclaDeFila(operativo.id) : {})}
-          // El recién registrado se resalta (`bg-primary/10`) en lugar de su banda, unos segundos.
-          data-resaltado={resaltado || undefined}
-          className={`${claseDestello(operativo.id, destacadoId)}${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
-        >
-          {columnas.map((columna) =>
-            esPorPersona(columna) ? (
-              <CeldaDePersona
-                key={columna}
-                operativo={operativo}
-                columna={columna}
-                texto={textoDePersona(columna, fila)}
-                cargo={fila.cargo}
-              />
-            ) : (
-              // Lo que es del operativo se pinta una vez, en el primer renglón.
-              indice === 0 && (
-                <Celda
-                  key={columna}
-                  operativo={operativo}
-                  columna={columna}
-                  rowSpan={abarca}
-                />
-              )
-            ),
-          )}
-
-          {acciones && indice === 0 && (
-            <td
-              className={`px-2 py-1 align-top ${claseAcciones}`}
-              rowSpan={abarca}
-            >
-              {acciones(operativo)}
-            </td>
-          )}
-        </tr>
-      ))}
-    </>
+    <tr
+      // La fila es el ancla del operativo (la nota «Comparte con X» la busca).
+      {...anclaDeFila(operativo.id)}
+      // El recién registrado se resalta (`bg-primary/10`) en lugar de su banda, unos segundos.
+      data-resaltado={resaltado || undefined}
+      className={`${claseDestello(operativo.id, destacadoId)}${resaltado ? "bg-primary/10 " : bandaGris ? "bg-base-200 " : ""}transition-colors hover:bg-primary/5`}
+    >
+      {columnas.map((columna) =>
+        columna === "personal" ? (
+          <CeldaPersonal key={columna} operativo={operativo} />
+        ) : (
+          <Celda key={columna} operativo={operativo} columna={columna} />
+        ),
+      )}
+      {acciones && <td className={`px-2 py-1 ${claseAcciones}`}>{acciones(operativo)}</td>}
+    </tr>
   );
 };
 
 /**
- * La celda de una persona: su nombre, su horario o su teléfono, en su propio renglón.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * TODAS LAS PERSONAS EN UNA CELDA (2026-11-27, plan `PLAN-tablas-completas.md`, D1 y D2).
  *
- * La de personal conserva su `CeldaAlerta` **sin `rowSpan`**: ALV-01 solo se emite cuando
- * el operativo no tiene a nadie, y entonces hay un único renglón. Con gente asignada no
- * hay alerta que pintar y la celda es una corriente.
+ * Antes cada persona tenía su renglón y el resto del operativo lo abarcaba con `rowSpan`. Ahora el
+ * operativo es UNA fila y su celda Personal lista a todas, cada una con su cargo, su teléfono (si la
+ * pantalla pide «Teléfono») y, si los turnos difieren (RN-66), su horario.
+ *
+ * Conserva su `CeldaAlerta`: ALV-01 se emite cuando el operativo no tiene a nadie, y entonces la
+ * celda va vacía (`filasDePersonal` devuelve una fila sin nombre).
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
-const CeldaDePersona: FC<{
-  operativo: Operativo;
-  columna: ColumnaOperativo;
-  texto: string;
-  /** El cargo de la persona, solo para la columna Personal (2026-10-27). */
-  cargo?: string;
-}> = ({ operativo, columna, texto, cargo }) => {
-  if (columna === "personal") {
-    return (
-      <CeldaAlerta
-        alertas={operativo.alertas}
-        campo="personal"
-      >
-        {nombreConCargo(texto, cargo)}
-      </CeldaAlerta>
-    );
-  }
-
-  // RN-66: el horario propio de la persona, en una línea como el del operativo.
-  if (columna === "horario") {
-    return (
-      <td className="px-2 py-1 align-top">
-        <TextoHorario horario={texto} />
-      </td>
-    );
-  }
-
+const CeldaPersonal: FC<{ operativo: Operativo }> = ({ operativo }) => {
+  const conTelefono = usePidio("telefono");
+  const filas = filasDePersonal(operativo).filter((fila) => fila.nombre);
+  const horarioPersonal = horarioBajaPorPersona(operativo);
   return (
-    <td className={CLASE_TELEFONO}>
-      <TextoTelefono telefono={texto} />
-    </td>
+    <CeldaAlerta alertas={operativo.alertas} campo="personal">
+      {filas.length > 0 ? (
+        <ul className="ds-celda-personas">
+          {filas.map((fila, indice) => (
+            <li key={`${fila.nombre}-${indice}`}>
+              {nombreConCargo(fila.nombre, fila.cargo, {
+                telefono: conTelefono ? fila.telefono : null,
+                horario: horarioPersonal ? horarioEn12(fila.horario) : null,
+              })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </CeldaAlerta>
   );
 };
 
@@ -582,13 +549,8 @@ const AYUDA_SIN_CONDUCTOR =
  * Sin fondo de celda: el color está en el distintivo, no en la casilla.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
-const CeldaConductor: FC<{
-  operativo: Operativo;
-  rowSpan?: number;
-  alin: string;
-  /** Una línea de contexto debajo (2026-10-30): «Prioridad: <zona principal>». */
-  pie?: string | null;
-}> = ({ operativo, rowSpan, alin, pie }) => {
+/** Lo que dice el conductor de un operativo, y si es «Sin asignar» (la celda va con su alerta). */
+const useConductor = (operativo: Operativo): { contenido: ReactNode; sinAsignar: boolean } => {
   const conTransporte = useContext(ConColumnaTransporte);
   const asignados = operativo.transporteAsignado ?? [];
   const propios =
@@ -605,12 +567,12 @@ const CeldaConductor: FC<{
       return (
         <span className="block" title={resto.length > 0 ? todos : undefined}>
           <span className="block text-app-strong">{primero.conductor}</span>
-          <span className="block font-mono text-xs text-app-muted">
+          <span className="app-id block">
             {primero.placa ?? "Sin placa"}
             {resto.length > 0 && (
-              <span className="badge badge-ghost badge-xs ml-1 font-sans text-app-strong">
+              <Badge variante="ghost" className="ml-1 font-sans">
                 +{resto.length}
-              </span>
+              </Badge>
             )}
           </span>
         </span>
@@ -639,7 +601,17 @@ const CeldaConductor: FC<{
     operativo.tipoTransporte !== "OTRA_INSTITUCION" &&
     !propios &&
     sinConductor;
+  return { contenido, sinAsignar };
+};
 
+const CeldaConductor: FC<{
+  operativo: Operativo;
+  rowSpan?: number;
+  alin: string;
+  /** Una línea de contexto debajo (2026-10-30): «Prioridad: <zona principal>». */
+  pie?: string | null;
+}> = ({ operativo, rowSpan, alin, pie }) => {
+  const { contenido, sinAsignar } = useConductor(operativo);
   return (
     <td
       className={`px-2 py-1 ${alin}${sinAsignar ? ` ${claseDeAlerta(operativo.alertas, "conductor")}` : ""}`}
@@ -648,6 +620,65 @@ const CeldaConductor: FC<{
       {contenido}
       {pie && <span className="mt-1 block text-xs text-app-muted">{pie}</span>}
     </td>
+  );
+};
+
+/** El tipo de transporte pedido, con su nombre dentro (regla 6) y su explicación en `title`. */
+const BadgeTransporte: FC<{ operativo: Operativo }> = ({ operativo }) => {
+  const opcion = opcionTransporte(operativo.tipoTransporte);
+  const descripcion = operaPorPropiosMedios(operativo) ? AYUDA_SIN_VEHICULO : opcion.descripcion;
+  const ayuda = operativo.esMacrooperativo
+    ? `${descripcion} ${DESCRIPCION_MACROOPERATIVO}`
+    : descripcion;
+  return (
+    // Gris si no pide vehículo (`-neutra`), azul claro si lo pide; la clase queda como marca.
+    <Badge
+      variante={opcion.claseEtiqueta.endsWith("-neutra") ? "ghost" : "info"}
+      className={opcion.claseEtiqueta}
+      title={ayuda}
+    >
+      {valorDeColumna(operativo, "transporte")}
+    </Badge>
+  );
+};
+
+/**
+ * TRANSPORTE CON SU CONDUCTOR (2026-11-27, plan `PLAN-tablas-completas.md`): el tipo pedido y,
+ * debajo, el conductor y la placa —o «Sin asignar» con la celda en alerta, «Propios medios»…, lo
+ * mismo que decía la columna Conductor—. `pie`: «Prioridad: <zona principal>» del registro por zonas.
+ */
+const CeldaTransporte: FC<{
+  operativo: Operativo;
+  rowSpan?: number;
+  alin: string;
+  pie?: string | null;
+}> = ({ operativo, rowSpan, alin, pie }) => {
+  const { contenido, sinAsignar } = useConductor(operativo);
+  return (
+    <td
+      className={`px-2 py-1 ${alin}${sinAsignar ? ` ${claseDeAlerta(operativo.alertas, "conductor")}` : ""}`}
+      rowSpan={rowSpan}
+    >
+      <BadgeTransporte operativo={operativo} />
+      <LineaSecundaria>{contenido}</LineaSecundaria>
+      {pie && <LineaSecundaria>{pie}</LineaSecundaria>}
+    </td>
+  );
+};
+
+/** El formulario bajo el identificador: el punto de su color y «N · CÓDIGO» (el nombre en `title`). */
+const LineaFormulario: FC<{ operativo: Operativo }> = ({ operativo }) => {
+  const formulario = operativo.formulario;
+  return (
+    <LineaSecundaria>
+      <span
+        title={`${formulario.numero}. ${formulario.nombre}`}
+        aria-label={`Formulario ${formulario.numero}. ${formulario.nombre}`}
+      >
+        <PuntoDeColor color={formulario.colorFondo} />
+        {formulario.numero} · {formulario.codigo}
+      </span>
+    </LineaSecundaria>
   );
 };
 
@@ -671,6 +702,32 @@ const Celda: FC<{
   const texto = valorDeColumna(operativo, columna);
   const alin = `${centrado ? "align-middle text-center" : alMedio ? "align-middle" : "align-top"}${borde ? ` ${borde}` : ""}`;
   const verOperativo = useContext(VerOperativo);
+  const conFormulario = usePidio("formulario");
+  const conPunto = usePidio("punto");
+  const conConductor = usePidio("conductor");
+
+  // Lugar (2026-11-27): la zonal y, debajo, el punto; la celda lleva la alerta del punto.
+  if (columna === "zonal" && conPunto) {
+    const punto = valorDeColumna(operativo, "punto");
+    return (
+      <CeldaAlerta
+        alertas={operativo.alertas}
+        campo="puntoEncuentro"
+        rowSpan={rowSpan}
+        centrado={centrado}
+        alMedio={alMedio}
+        className={borde}
+      >
+        {texto || "—"}
+        {punto && <LineaSecundaria>{punto}</LineaSecundaria>}
+      </CeldaAlerta>
+    );
+  }
+
+  // Transporte (2026-11-27): el tipo y, debajo, el conductor y la placa.
+  if (columna === "transporte" && conConductor) {
+    return <CeldaTransporte operativo={operativo} rowSpan={rowSpan} alin={alin} />;
+  }
 
   if (columna === "conductor") {
     return <CeldaConductor operativo={operativo} rowSpan={rowSpan} alin={alin} />;
@@ -691,9 +748,9 @@ const Celda: FC<{
           // componente de la Jornada y la Matriz. El «Vehículo exclusivo» va encima, fuera de él.
           <span className="flex flex-col items-start gap-1">
             {operativo.esMacrooperativo && (
-              <Insignia variante="suave" title={operativo.justificacionExclusivo ?? undefined}>
+              <Badge variante="outline" title={operativo.justificacionExclusivo ?? undefined}>
                 Vehículo exclusivo
-              </Insignia>
+              </Badge>
             )}
             {(notasDe(operativo).length > 0 ||
               notaDeComposicion(operativo.composicion?.areasPendientes) !== null ||
@@ -749,21 +806,9 @@ const Celda: FC<{
     columna «Vehículo · No se activa»— el `title` lo dice.
   */
   if (columna === "transporte") {
-    const opcion = opcionTransporte(operativo.tipoTransporte);
-    const descripcion = operaPorPropiosMedios(operativo)
-      ? AYUDA_SIN_VEHICULO
-      : opcion.descripcion;
-    const ayuda = operativo.esMacrooperativo
-      ? `${descripcion} ${DESCRIPCION_MACROOPERATIVO}`
-      : descripcion;
     return (
       <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
-        <span
-          className={`badge badge-sm whitespace-nowrap ${opcion.claseEtiqueta}`}
-          title={ayuda}
-        >
-          {texto}
-        </span>
+        <BadgeTransporte operativo={operativo} />
       </td>
     );
   }
@@ -772,10 +817,7 @@ const Celda: FC<{
   // lee el funcionario, así que nunca pueden desalinearse (regla 6 de CLAUDE.md).
   if (columna === "estado" || columna === "asignacion") {
     return (
-      <td
-        className={`whitespace-nowrap px-2 py-1 ${alin}`}
-        rowSpan={rowSpan}
-      >
+      <td className={`px-2 py-1 ${alin}`} rowSpan={rowSpan}>
         <StatusBadge estado={texto} />
       </td>
     );
@@ -791,17 +833,13 @@ const Celda: FC<{
    */
   if (columna === "identificador") {
     return (
-      <td
-        className="px-2 py-1 align-top"
-        rowSpan={rowSpan}
-      >
+      <td className={`px-2 py-1 align-top${borde ? ` ${borde}` : ""}`} rowSpan={rowSpan}>
         {/* Una sola línea (2026-10-13): el código no se parte por sus guiones. */}
-        <span className="font-mono text-xs font-semibold whitespace-nowrap">
-          {operativo.identificador}
-        </span>
+        <span className="app-id ds-sin-salto">{operativo.identificador}</span>
+        {conFormulario && <LineaFormulario operativo={operativo} />}
         {operativo.origen && (
-          <span className="badge badge-outline badge-xs mt-1 block w-fit">
-            Adicional de {operativo.origen.identificador}
+          <span className="mt-1 block">
+            <Badge variante="outline">Adicional de {operativo.origen.identificador}</Badge>
           </span>
         )}
       </td>
@@ -815,8 +853,6 @@ const Celda: FC<{
   */
   if (columna === "tipoControl") {
     const tipos = tiposDelOperativo(operativo);
-    const visibles = tipos.slice(0, TIPOS_VISIBLES);
-    const resto = tipos.length - visibles.length;
     const libre = operativo.tipoLibre;
 
     return (
@@ -825,24 +861,11 @@ const Celda: FC<{
           "—"
         ) : (
           <>
-            {visibles.length > 0 && (
-              <span>
-                {visibles.join(", ")}
-                {resto > 0 && (
-                  <span
-                    className="badge badge-ghost badge-xs ml-1 text-app-strong"
-                    title={tipos.join(", ")}
-                    aria-label={`${resto} tipos más: ${tipos.slice(TIPOS_VISIBLES).join(", ")}`}
-                  >
-                    +{resto}
-                  </span>
-                )}
-              </span>
-            )}
+            {tipos.length > 0 && <span>{tipos.join(", ")}</span>}
             {libre && (
-              <span className="mt-0.5 block text-xs text-app-muted">
+              <LineaSecundaria>
                 {libre} <em>(libre)</em>
-              </span>
+              </LineaSecundaria>
             )}
           </>
         )}
@@ -894,6 +917,7 @@ const GrupoForm8Operativos: FC<{
   const total = operativos.length;
   const nombreConConteo = `${valorDeColumna(cabeza, "personal")} (${total})`;
   const destacadoId = useContext(Destacado);
+  const conTelefono = usePidio("telefono");
 
   return (
     <>
@@ -924,7 +948,9 @@ const GrupoForm8Operativos: FC<{
                   campo="personal"
                   rowSpan={total}
                 >
-                  {nombreConCargo(nombreConConteo, filasDePersonal(cabeza)[0]?.cargo)}
+                  {nombreConCargo(nombreConConteo, filasDePersonal(cabeza)[0]?.cargo, {
+                    telefono: conTelefono ? filasDePersonal(cabeza)[0]?.telefono : null,
+                  })}
                 </CeldaAlerta>
               );
             }
@@ -992,6 +1018,7 @@ const GrupoForm6Operativos: FC<{
   bandaGris,
 }) => {
   const destacadoId = useContext(Destacado);
+  const conTelefono = usePidio("telefono");
   // La patrulla (5/6) lleva sus acciones UNA vez, sobre todos sus códigos (2026-10-31).
   const esPatrullaConAcciones =
     Boolean(accionesRegistro) && operativos[0]?.formulario.esPatrulla === true;
@@ -1085,7 +1112,9 @@ const GrupoForm6Operativos: FC<{
                       campo="personal"
                       rowSpan={abarcaPersona}
                     >
-                      {nombreConCargo(etiqueta, persona.cargo)}
+                      {nombreConCargo(etiqueta, persona.cargo, {
+                        telefono: conTelefono ? persona.telefono : null,
+                      })}
                     </CeldaAlerta>
                   );
                 }
@@ -1219,6 +1248,9 @@ const GrupoPorZonasOperativos: FC<{
 }) => {
   const destacadoId = useContext(Destacado);
   const totales = useContext(TotalesPorRegistro);
+  const conTelefono = usePidio("telefono");
+  const conPunto = usePidio("punto");
+  const conConductor = usePidio("conductor");
   const bloques = bloquesDeOperativos(operativos);
   const filas = bloques.flatMap((bloque) => bloque.filas);
   const cabeza = filas[0];
@@ -1249,19 +1281,17 @@ const GrupoPorZonasOperativos: FC<{
                       key={columna}
                       className={`px-2 py-1 align-top${enLaZona === 0 ? ` ${BORDE_ZONA}` : ""}`}
                     >
-                      <span className="whitespace-nowrap">
+                      <span className="ds-sin-salto">
                         {varias && (
-                          <Insignia
-                            variante={bloque.esPrincipal ? "suave" : "neutro"}
+                          <Badge
+                            variante={bloque.esPrincipal ? "outline" : "ghost"}
                             title={bloque.zonal}
                             className="mr-1"
                           >
                             {bloque.marca}
-                          </Insignia>
+                          </Badge>
                         )}
-                        <span className="font-mono text-xs font-semibold">
-                          {operativo.identificador}
-                        </span>
+                        <span className="app-id">{operativo.identificador}</span>
                       </span>
                     </td>
                   );
@@ -1275,15 +1305,14 @@ const GrupoPorZonasOperativos: FC<{
                         key={columna}
                         // Ancho mínimo (2026-10-31): «Zonal La Mariscal» en una o dos líneas y el
                         // rango «IG-001 a IG-010 · 10 controles» en una sola.
-                        className={`min-w-[11rem] px-2 py-1 align-middle ${BORDE_ZONA}`}
+                        className={`px-2 py-1 align-middle ${BORDE_ZONA}`}
                         rowSpan={abarcaZona}
                       >
                         <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
-                        {!unSoloCodigo && (
-                          <span className="block whitespace-nowrap text-xs text-app-muted">
-                            {bloque.rango}
-                          </span>
+                        {conPunto && valorDeColumna(bloque.filas[0], "punto") && (
+                          <LineaSecundaria>{valorDeColumna(bloque.filas[0], "punto")}</LineaSecundaria>
                         )}
+                        {!unSoloCodigo && <LineaSecundaria>{bloque.rango}</LineaSecundaria>}
                         {varias && bloque.esPrincipal && (
                           <span className="block text-xs font-semibold text-primary">
                             Zona principal
@@ -1320,6 +1349,7 @@ const GrupoPorZonasOperativos: FC<{
                         nombreConCargo(
                           unSoloCodigo ? persona.nombre : `${persona.nombre} (${enElRegistro})`,
                           persona.cargo,
+                          { telefono: conTelefono ? (persona.telefono ?? SIN_TELEFONO) : null },
                         )}
                     </CeldaAlerta>
                   );
@@ -1333,6 +1363,17 @@ const GrupoPorZonasOperativos: FC<{
                     >
                       <TextoTelefono telefono={persona?.telefono ?? null} />
                     </td>
+                  );
+                }
+                if (columna === "transporte" && conConductor) {
+                  return (
+                    <CeldaTransporte
+                      key={columna}
+                      operativo={cabeza}
+                      rowSpan={total}
+                      alin="align-middle"
+                      pie={varias ? prioridadDelTransporte(bloques) : undefined}
+                    />
                   );
                 }
                 if (columna === "conductor") {

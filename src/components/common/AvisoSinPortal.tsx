@@ -14,14 +14,14 @@
  * pantalla quedaría en blanco sin decir por qué.
  */
 
-import AvisoEnLinea from "./AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 import { MENSAJE_SIN_PORTAL } from "../../config/env.ts";
 
 const AvisoSinPortal = () => (
   <div className="flex min-h-screen items-center justify-center bg-base-200 p-6">
-    <AvisoEnLinea variante="error" titulo="No se puede iniciar sesión" className="max-w-md">
+    <Alert variante="error" titulo="No se puede iniciar sesión" className="max-w-md">
       {MENSAJE_SIN_PORTAL} Defínala en el archivo de entorno y vuelva a arrancar la aplicación.
-    </AvisoEnLinea>
+    </Alert>
   </div>
 );
 

@@ -4,9 +4,10 @@
  * Feature: Observaciones como notas
  * Archivo: notasObservacion.spec.tsx
  * Responsabilidad: Fijar `NotasObservacion`, el componente único de las notas de las cuatro tablas
- *                  (Registro, Mis operativos, Jornada y Matriz): una tarjeta por nota, la compartida
- *                  aparte y navegable, como mucho dos con «+ N más» / «Ver menos», «—» sin notas,
- *                  solo lectura, y el filtro por el texto de todas. Y la columna Formulario compacta.
+ *                  (Registro, Mis operativos, Jornada y Matriz): en la celda, todas las notas
+ *                  completas (2026-11-27); en el cajón, una tarjeta por nota con «+ N más» /
+ *                  «Ver menos». La compartida, navegable; «—» sin notas; solo
+ *                  lectura, y el filtro por el texto de todas. Y la columna Formulario compacta.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-19
  */
@@ -80,15 +81,31 @@ const COMPARTIDA = nota({
   operativoRelacionadoId: 61,
 });
 
-describe("NotasObservacion · una tarjeta por observación", () => {
-  it("cada nota es su tarjeta, con «Autor · dd/mm HHhMM» en Quito y el detalle en el tooltip", () => {
-    render(<NotasObservacion notas={[nota({})]} />);
+describe("NotasObservacion · en la celda, todas las notas completas (2026-11-27)", () => {
+  it("cada nota es su tarjeta tenue, con el texto completo y «Autor · dd/mm HHhMM» en Quito", () => {
+    render(<NotasObservacion notas={[nota({})]} etiqueta="Observaciones de OCPMO-002" />);
 
     const tarjeta = screen.getByText("Pruebas técnicas 3").closest(".app-nota") as HTMLElement;
-    // 13h30 UTC son 08h30 en Quito.
-    expect(within(tarjeta).getByText("De La Guerra Portugal Lider Franklin · 19/10 08h30")).toBeInTheDocument();
-    expect(tarjeta).toHaveAttribute("title", "De La Guerra Portugal Lider Franklin · 19/10/2026 08h30");
+    // 13:30 UTC son 8:30 AM en Quito.
+    expect(within(tarjeta).getByText("De La Guerra Portugal Lider Franklin · 19/10 8:30 AM")).toBeInTheDocument();
+    expect(tarjeta).toHaveAttribute("title", "De La Guerra Portugal Lider Franklin · 19/10/2026 8:30 AM");
     expect(tarjeta).not.toHaveClass("app-nota-compartida");
+    // Sin Popover ni caja que abrir.
+    expect(screen.queryByRole("button", { name: /^Ver/ })).toBeNull();
+  });
+
+  it("todas a la vista, sin «+ N más» ni «Ver menos»", () => {
+    const notas = [
+      COMPARTIDA,
+      nota({ id: "nota-3", texto: "Tercera" }),
+      nota({ id: "nota-2", texto: "Segunda" }),
+      nota({ id: "nota-1", texto: "Primera" }),
+    ];
+    render(<NotasObservacion notas={notas} />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByText("Primera")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /notas más|Ver menos/ })).toBeNull();
   });
 
   it("la compartida va en su propia tarjeta azul y, al pulsarla, lleva a su operativo", async () => {
@@ -99,20 +116,19 @@ describe("NotasObservacion · una tarjeta por observación", () => {
       name: "Ir al operativo OCPMO-001-20-OCT-2026, con el que comparte unidad",
     });
     expect(compartida).toHaveClass("app-nota", "app-nota-compartida");
-    expect(compartida).toHaveTextContent("Comparte con OCPMO-001-20-OCT-2026");
-    expect(within(compartida).getByText("OCPMO-001-20-OCT-2026")).toHaveClass("font-mono");
+    expect(within(compartida).getByText("OCPMO-001-20-OCT-2026")).toHaveClass("app-id");
 
     await userEvent.click(compartida);
     expect(irA).toHaveBeenCalledWith(61);
   });
 
-  it("si su operativo no está en la vista, la tarjeta no se pulsa y lo dice", () => {
+  it("si su operativo no está en la vista, la compartida no lleva y lo dice", () => {
     render(<NotasObservacion notas={[COMPARTIDA]} onIrA={vi.fn()} esVisible={() => false} />);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ir al operativo/ })).toBeNull();
     expect(document.querySelector(".app-nota-compartida")).toHaveAccessibleDescription(FUERA_DE_LA_VISTA);
   });
 
-  it("sin operativo relacionado (otro formulario, RN-48) no se pulsa y dice su texto, sin identificador", () => {
+  it("sin operativo relacionado (otro formulario, RN-48) no lleva y dice su texto, sin identificador", () => {
     render(
       <NotasObservacion
         notas={[
@@ -127,27 +143,7 @@ describe("NotasObservacion · una tarjeta por observación", () => {
     );
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("Comparte unidad con un operativo de otro formulario")).toBeInTheDocument();
-    expect(document.querySelector(".font-mono")).toBeNull();
-  });
-
-  it("como mucho dos a la vista: «+ N notas más» las despliega y «Ver menos» las recoge", async () => {
-    const notas = [
-      COMPARTIDA,
-      nota({ id: "nota-3", texto: "Tercera" }),
-      nota({ id: "nota-2", texto: "Segunda" }),
-      nota({ id: "nota-1", texto: "Primera" }),
-    ];
-    render(<NotasObservacion notas={notas} />);
-
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.queryByText("Primera")).toBeNull();
-
-    await userEvent.click(screen.getByRole("button", { name: "+ 2 notas más" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
-    expect(screen.getByText("Primera")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Ver menos" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(document.querySelector(".app-id")).toBeNull();
   });
 
   it("sin notas, «—» en gris", () => {
@@ -162,8 +158,38 @@ describe("NotasObservacion · una tarjeta por observación", () => {
   });
 });
 
+describe("NotasObservacion · la lista del cajón (variante «lista»)", () => {
+  it("cada nota es su tarjeta, con «Autor · dd/mm HHhMM» y el detalle en el tooltip", () => {
+    render(<NotasObservacion variante="lista" notas={[nota({})]} />);
+
+    const tarjeta = screen.getByText("Pruebas técnicas 3").closest(".app-nota") as HTMLElement;
+    expect(within(tarjeta).getByText("De La Guerra Portugal Lider Franklin · 19/10 8:30 AM")).toBeInTheDocument();
+    expect(tarjeta).toHaveAttribute("title", "De La Guerra Portugal Lider Franklin · 19/10/2026 8:30 AM");
+  });
+
+  it("como mucho dos a la vista: «+ N notas más» las despliega y «Ver menos» las recoge", async () => {
+    const notas = [
+      COMPARTIDA,
+      nota({ id: "nota-3", texto: "Tercera" }),
+      nota({ id: "nota-2", texto: "Segunda" }),
+      nota({ id: "nota-1", texto: "Primera" }),
+    ];
+    render(<NotasObservacion variante="lista" notas={notas} />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByText("Primera")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "+ 2 notas más" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByText("Primera")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver menos" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
 describe("notas en las tablas de Registro y Mis operativos", () => {
-  it("un servidor que no manda `notas`: se arman con las observaciones y la solicitud de compartir", () => {
+  it("un servidor que no manda `notas`: se arman con las observaciones y la solicitud de compartir", async () => {
     render(
       <TablaOperativos
         operativos={[
@@ -252,14 +278,16 @@ describe("notas en las tablas de Registro y Mis operativos", () => {
   });
 });
 
-describe("columna Formulario compacta (P-02)", () => {
-  it("el punto de color y «N · CÓDIGO» en una línea; el nombre completo, en el tooltip", () => {
+describe("el formulario bajo el identificador (P-02, columna Operativo, 2026-11-27)", () => {
+  it("el punto de color y «N · CÓDIGO» bajo el código; el nombre completo, en el title", () => {
     render(<TablaOperativos operativos={[operativo()]} columnas={COLUMNAS_LISTADO} />);
 
     const formulario = screen.getByLabelText("Formulario 2. CONTROL DE PUNTO DE MANDO OPERATIVO (PMO)");
     expect(formulario).toHaveTextContent("2 · PMO");
-    expect(formulario).toHaveClass("whitespace-nowrap");
-    expect(formulario).toHaveAccessibleDescription("2. CONTROL DE PUNTO DE MANDO OPERATIVO (PMO)");
+    expect(formulario).toHaveAttribute("title", "2. CONTROL DE PUNTO DE MANDO OPERATIVO (PMO)");
+    expect(formulario.querySelector(".ds-celda-punto")).not.toBeNull();
+    expect(formulario.closest("td")).toHaveTextContent("OCPMO-002-20-OCT-2026");
+    expect(screen.getByRole("columnheader", { name: "Operativo" })).toBeInTheDocument();
   });
 
   it("el filtro busca por número, código o nombre", () => {
@@ -309,7 +337,7 @@ describe("nota informativa de composición", () => {
     );
 
     expect(
-      screen.getByText("Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde."),
+      screen.getByText(/Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde./),
     ).toBeInTheDocument();
   });
 

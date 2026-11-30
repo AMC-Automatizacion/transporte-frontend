@@ -213,8 +213,8 @@ describe("caso 2 · el banner no es solo color", () => {
       />,
     );
 
-    // Doce desde el 2026-08-27, con la columna de teléfono. El banner las abarca todas.
-    const banner = container.querySelector<HTMLElement>("td[colspan='12']");
+    // Ocho columnas agrupadas desde el 2026-11-27. El banner las abarca todas.
+    const banner = container.querySelector<HTMLElement>("td[colspan='8']");
 
     expect(banner).not.toBeNull();
     // Regla 3: no existe una clase por formulario, el color es un dato.
@@ -556,8 +556,9 @@ describe("separación entre operativos", () => {
       .closest("td");
     expect(celdaIdentificador?.className).toContain("border-t");
 
+    // Desde el 2026-11-27 todas las personas van en la misma celda, la del operativo.
     const celdaSegundaPersona = screen.getByText("CAMPAÑA JUAN").closest("td");
-    expect(celdaSegundaPersona?.className).not.toContain("border-t");
+    expect(celdaSegundaPersona).toBe(celdaIdentificador?.parentElement?.querySelector("td:nth-child(3)"));
   });
 
   it("alterna la banda por operativo: el primero en gris, el segundo en blanco", () => {
@@ -644,8 +645,9 @@ describe("la fila de datos", () => {
       />,
     );
 
-    expect(screen.getByText("07H00 a 16H00")).toBeInTheDocument();
-    expect(screen.getByText("09H00 a 18H00")).toBeInTheDocument();
+    // En pantalla, en 12 horas (Design System de Ejecución, 2026-11-26).
+    expect(screen.getByText("7:00 AM – 4:00 PM")).toBeInTheDocument();
+    expect(screen.getByText("9:00 AM – 6:00 PM")).toBeInTheDocument();
   });
 
   it("cuando todas heredan el horario del operativo, se pinta una sola vez", () => {
@@ -658,7 +660,7 @@ describe("la fila de datos", () => {
 
     // La fixture da a las dos personas la misma ventana efectiva (18:00–23:30): el
     // horario del operativo aparece una vez, no uno por persona.
-    expect(screen.getAllByText("18H00 a 23H30")).toHaveLength(1);
+    expect(screen.getAllByText("6:00 PM –")).toHaveLength(1);
   });
 
   it("el estado de transporte lleva color y palabra", () => {
@@ -674,7 +676,7 @@ describe("la fila de datos", () => {
     expect(distintivo.closest(".badge")).not.toBeNull();
   });
 
-  it("las doce columnas están, y en el orden del esquema", () => {
+  it("las columnas agrupadas están, en el orden del esquema", () => {
     render(
       <TablaMatriz
         secciones={[seccion()]}
@@ -690,13 +692,9 @@ describe("la fila de datos", () => {
       "Identificador",
       "Horario",
       "Personal",
-      "Teléfono",
-      "Zonal",
-      "Punto",
+      "Lugar",
       "Tipo de control",
-      "Institución",
-      "Conductor",
-      "Placa",
+      "Transporte",
       "Aprobación",
       "Observaciones",
     ]);
@@ -715,7 +713,7 @@ describe("la fila de datos", () => {
 });
 
 describe("caso 8 · el desplazamiento vive dentro del contenedor", () => {
-  it("la tabla va envuelta en `overflow-x-auto`", () => {
+  it("la tabla va en el marco con desplazamiento propio (`TableShell`)", () => {
     const { container } = render(
       <TablaMatriz
         secciones={[seccion()]}
@@ -725,7 +723,8 @@ describe("caso 8 · el desplazamiento vive dentro del contenedor", () => {
 
     // A 375 px las once columnas no caben; lo que no puede pasar es que se desplace la
     // página entera y arrastre la navegación con ella.
-    expect(container.firstElementChild?.className).toContain("overflow-x-auto");
+    // `app-data-table-shell` es la caja de `TableShell`, con `overflow: auto` (styles/ui/tables.css).
+    expect(container.firstElementChild?.className).toContain("app-data-table-shell");
   });
 });
 
@@ -1019,7 +1018,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
     const modal = await screen.findByRole("dialog", { name: /^Aprobar el cuadro / });
     expect(await within(modal).findByText("✓ Aprobado")).toBeInTheDocument();
     expect(within(modal).getByText("1 de 1 aprobados")).toBeInTheDocument();
-    expect(within(modal).getByText("Aprobado por Navarrete · 16:13 · 4 operativos")).toBeInTheDocument();
+    expect(within(modal).getByText("Aprobado por Navarrete · 4:13 PM · 4 operativos")).toBeInTheDocument();
     expect(within(modal).getByText("Sin Aprobador · no registró operativos")).toBeInTheDocument();
     const clave = within(modal).getByLabelText(/Clave de su firma electrónica/);
     expect(clave).toHaveAttribute("type", "password");
@@ -1118,7 +1117,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
     expect(
-      await screen.findByText("✓ Aprobado y firmado · 14/11/2026 08:05"),
+      await screen.findByText("✓ Aprobado y firmado · 14/11/2026 8:05 AM"),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Descargar PDF firmado" }));
     expect(DocumentoService.exportarMatriz).toHaveBeenCalledWith(
@@ -1187,7 +1186,7 @@ describe("P-04 reabre un cuadro cerrado", () => {
 
     const exito = await screen.findByRole("dialog", { name: "AMC-2026-10-09 firmado" });
     expect(exito).toHaveTextContent("Edición bloqueada. Ya puede emitir las órdenes de servicio del día.");
-    expect(exito).toHaveTextContent("Firmado por LIDER FRANKLIN DE LA GUERRA PORTUGAL · 14/11/2026 08:05");
+    expect(exito).toHaveTextContent("Firmado por LIDER FRANKLIN DE LA GUERRA PORTUGAL · 14/11/2026 8:05 AM");
     expect(within(exito).getByRole("button", { name: /Descargar PDF firmado/ })).toBeInTheDocument();
     // La página releyó la matriz: el cuadro quedó cerrado (edición bloqueada).
     await vi.waitFor(() => expect(DocumentoService.consultarMatriz).toHaveBeenCalledTimes(2));
@@ -1293,7 +1292,9 @@ describe("las observaciones de la matriz son notas", () => {
         mensajeVacio="Sin datos"
       />,
     );
-    expect(screen.getByText("Una").closest(".app-nota")).not.toBe(screen.getByText("Dos").closest(".app-nota"));
+    // Las dos, completas, cada una en su tarjeta (2026-11-27).
+    const popover = screen;
+    expect(popover.getByText("Una").closest(".app-nota")).not.toBe(popover.getByText("Dos").closest(".app-nota"));
     expect(screen.getAllByText("—").some((nodo) => nodo.classList.contains("text-app-muted"))).toBe(true);
   });
 });
@@ -1361,7 +1362,7 @@ describe("patrulla con los códigos de una persona intercalados", () => {
   it("el identificador va en una línea y Personal arriba a la izquierda", () => {
     pintar();
 
-    expect(screen.getByText("IG-001").closest("td")).toHaveClass("whitespace-nowrap", "min-w-[170px]");
+    expect(screen.getByText("IG-001").closest("td")).toHaveClass("ds-sin-salto", "app-id");
     const personal = screen.getByText("CAIZA (2)").closest("td");
     expect(personal).toHaveClass("align-top");
     expect(personal).not.toHaveClass("text-center");
@@ -1643,7 +1644,7 @@ describe("aprobación por persona en la Matriz", () => {
       ["DMIT", "Operativos"],
     );
     expect(screen.getByText("◐ Aprobación parcial · 1 de 2")).toBeInTheDocument();
-    expect(screen.getByText(/DMIP · Unidad de Operativos · aprobó 09:21/)).toBeInTheDocument();
+    expect(screen.getByText(/DMIP · Unidad de Operativos · aprobó 9:21 AM/)).toBeInTheDocument();
     expect(screen.getByText(/DMIT · Instrucción · falta/)).toBeInTheDocument();
   });
 

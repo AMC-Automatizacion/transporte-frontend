@@ -8,14 +8,16 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
- * Las horas se escriben o se eligen de la lista de :00 y :30 (`horasSeleccionables`), como el horario
- * por persona de siempre: el servidor revalida el formato (RN-07). Los atajos salen del parámetro
- * `HORARIOS_FRECUENTES`, que llega con la matriz del formulario.
+ * Las horas se escriben o se eligen de la lista de :00 y :30 con el `TimeField` del DS, que guarda
+ * «HH:mm» y muestra la hora en 12 h debajo: el servidor revalida el formato (RN-07). Los atajos salen
+ * del parámetro `HORARIOS_FRECUENTES`, que llega con la matriz del formulario, y se leen en 12 h.
  */
 
-import { useId, type FC } from "react";
+import type { FC } from "react";
 
-import { comoHoraInstitucional, horasSeleccionables } from "../../../utils/horario.util.ts";
+import Button from "../../ui/Button.tsx";
+import TimeField from "../../ui/TimeField.tsx";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 import type { HorarioDelOperativo } from "../../../utils/personal.util.ts";
 
 type CampoHorarioProps = {
@@ -25,75 +27,56 @@ type CampoHorarioProps = {
   deshabilitado?: boolean;
 };
 
-const HORAS = horasSeleccionables();
-
-const CampoHorario: FC<CampoHorarioProps> = ({ horario, onCambiar, atajos, deshabilitado = false }) => {
-  const idLista = useId();
-  return (
-    <div className="form-control min-w-0" role="group" aria-labelledby="horario-operativo-rotulo">
-      <span id="horario-operativo-rotulo" className="label">
-        <span className="label-text">
-          Horario<span className="text-error ml-1">*</span>
-        </span>
+const CampoHorario: FC<CampoHorarioProps> = ({ horario, onCambiar, atajos, deshabilitado = false }) => (
+  <div className="flex min-w-0 flex-col gap-1.5" role="group" aria-labelledby="horario-operativo-rotulo">
+    <span id="horario-operativo-rotulo" className="ds-field-label">
+      Horario
+      <span className="ds-field-obligatorio" aria-hidden="true">
+        {" "}
+        *
       </span>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
-        <input
-          id="horario-inicio"
-          className="input input-bordered w-full min-w-0"
-          aria-label="Hora de inicio"
-          placeholder="Inicio"
-          list={idLista}
-          inputMode="numeric"
-          autoComplete="off"
-          value={horario.horaInicio}
-          disabled={deshabilitado}
-          onChange={(evento) => onCambiar({ ...horario, horaInicio: evento.target.value.trim() })}
-        />
-        <span className="text-xs text-ayuda">a</span>
-        <input
-          id="horario-fin"
-          className="input input-bordered w-full min-w-0"
-          aria-label="Hora de fin"
-          placeholder="Fin"
-          list={idLista}
-          inputMode="numeric"
-          autoComplete="off"
-          value={horario.horaFin}
-          disabled={deshabilitado}
-          onChange={(evento) => onCambiar({ ...horario, horaFin: evento.target.value.trim() })}
-        />
-      </div>
-      <datalist id={idLista}>
-        {HORAS.map((hora) => (
-          <option key={hora} value={hora} />
-        ))}
-      </datalist>
-      {atajos.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Horarios frecuentes">
-          {atajos.map((atajo) => {
-            const activo = horario.horaInicio === atajo.inicio && horario.horaFin === atajo.fin;
-            const texto = `${comoHoraInstitucional(atajo.inicio)}–${comoHoraInstitucional(atajo.fin)}`;
-            return (
-              <button
-                key={`${atajo.inicio}-${atajo.fin}`}
-                type="button"
-                className={`h-[26px] rounded-badge border px-2 text-xs font-semibold ${
-                  activo
-                    ? "border-info-borde bg-info-fondo text-info-texto"
-                    : "border-neutro-borde bg-base-100 text-neutro-texto"
-                }`}
-                aria-pressed={activo}
-                disabled={deshabilitado}
-                onClick={() => onCambiar({ horaInicio: atajo.inicio, horaFin: atajo.fin })}
-              >
-                {texto}
-              </button>
-            );
-          })}
-        </div>
-      )}
+    </span>
+    <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1.5">
+      <TimeField
+        id="horario-inicio"
+        aria-label="Hora de inicio"
+        placeholder="Inicio"
+        lista
+        valor={horario.horaInicio}
+        deshabilitado={deshabilitado}
+        onCambio={(valor) => onCambiar({ ...horario, horaInicio: valor.trim() })}
+      />
+      <span className="pt-2.5 text-xs text-ayuda">a</span>
+      <TimeField
+        id="horario-fin"
+        aria-label="Hora de fin"
+        placeholder="Fin"
+        lista
+        valor={horario.horaFin}
+        deshabilitado={deshabilitado}
+        onCambio={(valor) => onCambiar({ ...horario, horaFin: valor.trim() })}
+      />
     </div>
-  );
-};
+    {atajos.length > 0 && (
+      <div className="flex flex-wrap gap-1" aria-label="Horarios frecuentes">
+        {atajos.map((atajo) => {
+          const activo = horario.horaInicio === atajo.inicio && horario.horaFin === atajo.fin;
+          return (
+            <Button
+              key={`${atajo.inicio}-${atajo.fin}`}
+              tamano="sm"
+              variante={activo ? "soft" : "outline"}
+              aria-pressed={activo}
+              deshabilitado={deshabilitado}
+              onClick={() => onCambiar({ horaInicio: atajo.inicio, horaFin: atajo.fin })}
+            >
+              {rangoHora12(atajo.inicio, atajo.fin)}
+            </Button>
+          );
+        })}
+      </div>
+    )}
+  </div>
+);
 
 export default CampoHorario;

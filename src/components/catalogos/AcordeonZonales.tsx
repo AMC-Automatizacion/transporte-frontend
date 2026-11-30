@@ -44,15 +44,23 @@
  * EL NOMBRE ES EL DEL MAESTRO (2026-11-05): la cabecera muestra el nombre y el sector de la zona
  * en «Zonas de la ciudad». La zonal ya no se edita aquí: el nombre se cambia en esa pantalla y se
  * ve en todos los formularios; en este, solo se activa o desactiva.
- * Se retiró el distintivo «X de N puntos activos» (era solo una cuenta); los avisos siguen. Los
- * estados, con `EtiquetaEstado`, y la tabla de puntos con la cabecera de las demás.
+ * Se retiró el distintivo «X de N puntos activos» (era solo una cuenta); los avisos siguen.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las acciones son `ui/RowActions` (las de la zonal con
+ * texto; las del punto cuadradas con su tooltip y «Eliminar» visible en soft de error, ya sin «⋮»),
+ * los estados `ui/StatusBadge`, el aviso de puntos inactivos un `ui/Badge`, la tabla de puntos
+ * `ui/TableShell` y los vacíos `ui/EmptyState`.
  */
 
 import { useMemo, type FC } from "react";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
 import Iconos from "../common/Iconos.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import RowActions from "../ui/RowActions.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import { TableShell } from "../ui/Table.tsx";
 import type {
   PuntoEncuentro,
   ZonalAdmin,
@@ -162,11 +170,13 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
 
   if (mostrados.length === 0) {
     return (
-      <p className="text-app-muted px-2 py-6 text-center text-sm">
-        {termino
-          ? `Ninguna zonal ni punto coincide con «${busqueda.trim()}».`
-          : "No hay zonales que mostrar con este filtro."}
-      </p>
+      <EmptyState
+        titulo={
+          termino
+            ? `Ninguna zonal ni punto coincide con «${busqueda.trim()}».`
+            : "No hay zonales que mostrar con este filtro."
+        }
+      />
     );
   }
 
@@ -188,15 +198,16 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
           <li
             key={grupo.id}
             data-resaltado={zonalResaltada || undefined}
-            className={`rounded-2xl border border-base-300 transition-colors ${
-              zonalResaltada ? "bg-success/10" : "bg-base-100"
+            className={`rounded-card border border-base-300 transition-colors ${
+              zonalResaltada ? "bg-exito-fondo" : "bg-base-100"
             }`}
           >
             <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <button
-                type="button"
-                // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                className="btn btn-ghost btn-sm min-w-0 flex-1 justify-start gap-2 text-left"
+              {/* Disparador del acordeón: `aria-expanded` gobierna la región de los puntos. */}
+              <Button
+                variante="ghost"
+                tamano="sm"
+                className="min-w-0 flex-1 justify-start gap-2 text-left"
                 aria-expanded={abierta}
                 aria-controls={idRegion}
                 onClick={() => onAlternar(grupo.id)}
@@ -217,47 +228,66 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                     · {nombreSector(zonal.sector)}
                   </span>
                 )}
-              </button>
-              {desactivada && <EtiquetaEstado tono="inactivo">Inactiva</EtiquetaEstado>}
+              </Button>
+              {desactivada && <StatusBadge estado="Inactiva" />}
               {resumen.sinPuntos && zonal !== null && (
-                <span className="text-app-muted text-xs">
+                <span className="text-ayuda text-xs">
                   Sin puntos en este formulario
                 </span>
               )}
               {resumen.todosInactivos && zonal !== null && (
-                <span className="badge badge-warning badge-sm">
+                <Badge variante="warning">
                   Todos sus puntos están inactivos: no aparecerá en el registro
-                </span>
+                </Badge>
               )}
 
               {zonal !== null && (
-                <div className="ml-auto">
-                  <AccionesFila
-                    nombre={zonal.nombre}
-                    procesando={procesando}
-                    propia={{
+                <RowActions
+                  className="ml-auto"
+                  disposicion="linea"
+                  procesando={procesando}
+                  acciones={[
+                    {
                       // El icono ya es el «+»: se lee «+ Punto».
-                      texto: "Punto",
                       icono: "agregar",
-                      etiqueta: "Agregar punto a",
-                      onClick: () => onAgregarPunto(grupo.id),
+                      etiqueta: "Punto",
+                      nombreAccesible: `Agregar punto a ${zonal.nombre}`,
+                      conTexto: true,
                       motivo: desactivada
                         ? "Active la zonal para agregarle puntos."
                         : null,
-                    }}
-                    estado={
-                      desactivada
-                        ? { tipo: "activar", onClick: () => onActivarZonal(zonal) }
-                        : { tipo: "desactivar", onClick: () => onDesactivarZonal(zonal) }
-                    }
-                    eliminar={{
-                      onClick: () => onEliminarZonal(zonal),
+                      onClick: () => onAgregarPunto(grupo.id),
+                    },
+                    desactivada
+                      ? {
+                          icono: "activar",
+                          etiqueta: "Reactivar",
+                          nombreAccesible: `Reactivar ${zonal.nombre}`,
+                          tono: "exito",
+                          conTexto: true,
+                          onClick: () => onActivarZonal(zonal),
+                        }
+                      : {
+                          icono: "desactivar",
+                          etiqueta: "Desactivar",
+                          nombreAccesible: `Desactivar ${zonal.nombre}`,
+                          tono: "peligro",
+                          conTexto: true,
+                          onClick: () => onDesactivarZonal(zonal),
+                        },
+                    {
+                      icono: "eliminar",
+                      etiqueta: "Eliminar",
+                      nombreAccesible: `Eliminar ${zonal.nombre}`,
+                      peligro: true,
+                      conTexto: true,
                       motivo: zonal.puedeEliminar
                         ? null
                         : (zonal.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR),
-                    }}
-                  />
-                </div>
+                      onClick: () => onEliminarZonal(zonal),
+                    },
+                  ]}
+                />
               )}
             </div>
 
@@ -269,94 +299,95 @@ const AcordeonZonales: FC<AcordeonZonalesProps> = ({
                 className="border-t border-base-300 px-3 pb-3"
               >
                 {grupo.todos.length === 0 ? (
-                  <p className="text-app-muted py-3 text-sm">
-                    Esta zonal todavía no tiene puntos de encuentro. Use
-                    «Agregar punto» para agregar el primero.
-                  </p>
+                  <EmptyState
+                    icono="lugar"
+                    titulo="Esta zonal todavía no tiene puntos de encuentro."
+                    texto="Use «Agregar punto» para agregar el primero."
+                  />
                 ) : grupo.visibles.length === 0 ? (
-                  <p className="text-app-muted py-3 text-sm">
-                    Ningún punto de esta zonal coincide con la búsqueda o el
-                    filtro.
-                  </p>
+                  <EmptyState titulo="Ningún punto de esta zonal coincide con la búsqueda o el filtro." />
                 ) : (
-                  <div className="app-data-table-shell overflow-x-auto">
-                    <table className="app-data-table table table-sm table-zebra w-full text-sm">
-                      <thead>
-                        <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-                          <th scope="col">Punto de encuentro</th>
-                          <th scope="col">Estado</th>
-                          <th scope="col" className="text-right">
-                            Acciones
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {grupo.visibles.map((punto) => {
-                          const activo = estaActivo(punto);
-                          const filaResaltada =
-                            resaltado?.tipo === "punto" &&
-                            resaltado.id === punto.id;
-                          return (
-                            <tr
-                              key={punto.id}
-                              data-resaltado={filaResaltada || undefined}
-                              className={`transition-colors ${filaResaltada ? "bg-success/10" : "hover:bg-primary/5"}`}
+                  <TableShell
+                    etiqueta={`Puntos de encuentro de ${grupo.nombre}`}
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">Punto de encuentro</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" className="text-right">
+                          Acciones
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {grupo.visibles.map((punto) => {
+                        const activo = estaActivo(punto);
+                        const filaResaltada =
+                          resaltado?.tipo === "punto" &&
+                          resaltado.id === punto.id;
+                        return (
+                          <tr
+                            key={punto.id}
+                            data-resaltado={filaResaltada || undefined}
+                            className={filaResaltada ? "bg-exito-fondo" : undefined}
+                          >
+                            <td
+                              className={
+                                activo && !desactivada ? undefined : "text-app-muted"
+                              }
                             >
-                              <td
-                                className={
-                                  activo && !desactivada ? "" : "text-app-muted"
-                                }
-                              >
-                                {punto.nombre}
-                              </td>
-                              <td>
-                                <EtiquetaEstado tono={activo ? "activo" : "inactivo"}>
-                                  {activo ? "Activo" : "Inactivo"}
-                                </EtiquetaEstado>
-                              </td>
-                              <td>
-                                <AccionesFila
-                                  nombre={punto.nombre}
-                                  modo="icono"
-                                  procesando={procesando}
-                                  editar={{
+                              {punto.nombre}
+                            </td>
+                            <td>
+                              <StatusBadge estado={activo ? "Activo" : "Inactivo"} />
+                            </td>
+                            <td className="ds-sin-salto">
+                              <RowActions
+                                procesando={procesando}
+                                acciones={[
+                                  {
+                                    icono: "editar",
+                                    etiqueta: "Editar",
+                                    nombreAccesible: `Editar ${punto.nombre}`,
                                     onClick: () => onEditarPunto(punto),
-                                  }}
-                                  estado={
-                                    activo
-                                      ? {
-                                          tipo: "desactivar",
-                                          onClick: () =>
-                                            onDesactivarPunto(punto),
-                                        }
-                                      : {
-                                          tipo: "activar",
-                                          onClick: () => onActivarPunto(punto),
-                                          motivo: desactivada
-                                            ? "Active primero la zonal."
-                                            : null,
-                                        }
-                                  }
-                                  menu={[
-                                    {
-                                      texto: "Eliminar",
-                                      peligro: true,
-                                      onClick: () => onEliminarPunto(punto),
-                                      motivo:
-                                        punto.puedeEliminar === false
-                                          ? (punto.motivoNoEliminar ??
-                                            MOTIVO_NO_ELIMINAR)
+                                  },
+                                  activo
+                                    ? {
+                                        icono: "desactivar",
+                                        etiqueta: "Desactivar",
+                                        nombreAccesible: `Desactivar ${punto.nombre}`,
+                                        tono: "peligro",
+                                        onClick: () => onDesactivarPunto(punto),
+                                      }
+                                    : {
+                                        icono: "activar",
+                                        etiqueta: "Reactivar",
+                                        nombreAccesible: `Reactivar ${punto.nombre}`,
+                                        tono: "exito",
+                                        motivo: desactivada
+                                          ? "Active primero la zonal."
                                           : null,
-                                    },
-                                  ]}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                                        onClick: () => onActivarPunto(punto),
+                                      },
+                                  {
+                                    icono: "eliminar",
+                                    etiqueta: "Eliminar",
+                                    nombreAccesible: `Eliminar ${punto.nombre}`,
+                                    peligro: true,
+                                    motivo:
+                                      punto.puedeEliminar === false
+                                        ? (punto.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR)
+                                        : null,
+                                    onClick: () => onEliminarPunto(punto),
+                                  },
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </TableShell>
                 )}
               </div>
             )}

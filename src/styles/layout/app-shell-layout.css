@@ -1,4 +1,13 @@
-/* Shared Shell Layout */
+/*
+  App: Cuadro de Colores
+  Módulo: App Shell
+  Feature: Design System de Ejecución · armazón
+  Archivo: app-shell-layout.css
+  Responsabilidad: La maqueta del armazón (`ui/AppShell.tsx`): fondo, marco de una pantalla, una sola
+    barra de desplazamiento, cuerpo con menú y contenido, y el velo del menú flotante.
+
+  Entrega 3a (2026-11-26): se retiró `.app-shell-main-column`, que ya no usaba ningún componente.
+*/
 .bg-system {
   background-color: var(--app-shell-background);
   isolation: isolate;
@@ -61,15 +70,6 @@ body:has(.app-shell-frame) {
   }
 }
 
-.app-shell-main-column {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .app-shell-main-content {
   flex: 1 1 auto;
   min-height: 0;
@@ -92,4 +92,22 @@ body:has(.app-shell-frame) {
     var(--app-shell-overlay-middle),
     var(--app-shell-overlay-end)
   );
+}
+
+/*
+  CUERPO DEL ARMAZÓN (Design System de Ejecución, 2026-11-26). La barra superior va a todo el ancho
+  y, debajo, el menú y el contenido. La fila mide lo que queda de la pantalla (`minmax(0, 1fr)`):
+  sin ella la rejilla crecería con el contenido y `<main>` dejaría de desplazarse solo.
+*/
+.app-shell-cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* El velo del menú flotante (móvil, o plegado en Mis operativos y Registro). */
+.app-menu-flotante-velo {
+  background-color: var(--app-overlay-drawer);
+  backdrop-filter: blur(2px);
 }

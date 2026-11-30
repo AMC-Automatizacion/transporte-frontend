@@ -129,7 +129,7 @@ describe("Traslados entre zonales", () => {
     await pintar();
 
     expect(celda("Calderón", "Quitumbe")).toHaveValue("45");
-    expect(celda("Calderón", "Quitumbe").className).toMatch(/app-calor-2/);
+    expect(celda("Calderón", "Quitumbe").className).toMatch(/ds-calor-2/);
     expect(celda("Quitumbe", "Calderón")).toHaveValue("");
     expect(celda("Quitumbe", "Calderón")).toHaveAttribute("placeholder", "40");
     expect(celda("Quitumbe", "Calderón").className).toMatch(/border-dashed/);
@@ -144,12 +144,12 @@ describe("Traslados entre zonales", () => {
     const usuario = userEvent.setup();
     await pintar();
 
-    expect(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Aplicar también al regreso (B→A)" })).toBeChecked();
     await escribir(usuario, "Calderón", "Quitumbe", "35");
     expect(celda("Quitumbe", "Calderón")).toHaveValue("35");
     expect(screen.getByRole("button", { name: "Guardar cambios (2)" })).toBeInTheDocument();
 
-    await usuario.click(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" }));
+    await usuario.click(screen.getByRole("switch", { name: "Aplicar también al regreso (B→A)" }));
     await escribir(usuario, "Calderón", "Chocó Andino", "80");
     expect(celda("Chocó Andino", "Calderón")).toHaveValue("90");
 
@@ -359,7 +359,7 @@ describe("Traslados entre zonales · aviso de impacto antes de guardar (2026-10-
   const subirUnPar = async () => {
     const usuario = userEvent.setup();
     await pintar();
-    await usuario.click(screen.getByRole("checkbox", { name: "Aplicar también al regreso (B→A)" }));
+    await usuario.click(screen.getByRole("switch", { name: "Aplicar también al regreso (B→A)" }));
     await escribir(usuario, "Calderón", "Quitumbe", "90");
     await usuario.click(screen.getByRole("button", { name: "Guardar cambios (1)" }));
     return usuario;

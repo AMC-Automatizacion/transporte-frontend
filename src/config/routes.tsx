@@ -40,6 +40,7 @@ import Loading from "../components/common/Loading";
 import RutaConSesion from "../components/common/RutaConSesion";
 import RutaProtegida from "../components/common/RutaProtegida";
 import RedireccionDaf from "../components/common/RedireccionDaf.tsx";
+import NoEncontradaPage from "../pages/errores/NoEncontradaPage.tsx";
 import AuthCallbackPage from "../pages/AuthCallbackPage.tsx";
 import LoginLayout from "../layouts/LoginLayout";
 import MainLayout from "../layouts/MainLayout";
@@ -416,9 +417,9 @@ export const routes: RouteObject[] = [
         path: `reportes/${tipo}`,
         element: <Navigate to={`/home/reportes?tipo=${tipo}`} replace />,
       })),
-      // Una ruta desconocida bajo /home vuelve al inicio del área, no a una página en
-      // blanco. `RutaProtegida` ya redirige aquí cuando el rol no corresponde.
-      { path: "*", element: <Navigate to="/home" replace /> },
+      // Una ruta desconocida bajo /home muestra la página 404 dentro del armazón (2026-11-26):
+      // antes volvía al inicio sin decir nada y un enlace mal escrito parecía abrir otra pantalla.
+      { path: "*", element: <NoEncontradaPage /> },
     ],
   },
   /*

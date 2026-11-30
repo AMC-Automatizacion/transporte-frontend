@@ -31,12 +31,17 @@
  *   · Los datos del DOCUMENTO (cargo del destinatario, nº de memorando, firmante…) se completan
  *     dentro de «Ver documento», agrupados por quién los llena. La tarjeta solo RESUME cuántos faltan
  *     —de la persona y de configuración— para que se sepa que hay que abrirlo.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): cada hoja es una `Card`, el estado con su versión un
+ * `Badge`, el número oficial en `app-id` y los botones `ui/Button` y `ui/ButtonLink`.
  */
 
 import type { FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import BotonEnlace from "../common/BotonEnlace.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import ButtonLink from "../ui/ButtonLink.tsx";
+import Card from "../ui/Card.tsx";
 import CamposDeLaOrden from "./CamposDeLaOrden.tsx";
 import type { Faltante, OrdenServicio } from "../../interfaces/Documento.ts";
 import { DatetimeUtil } from "../../utils/datetime.util.ts";
@@ -96,18 +101,16 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
       {/* Una columna: viven en el cajón (lg), donde dos tarjetas lado a lado no caben. */}
       <div className="grid grid-cols-1 gap-3">
         {ordenes.map((orden) => (
-          <article
-            key={orden.codigo}
-            className="rounded-md border border-base-300 bg-base-100 p-4"
-          >
-            <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <article key={orden.codigo}>
+          <Card>
+            <header className="flex flex-wrap items-center justify-between gap-2">
               {/*
                 NÚMERO OFICIAL AMC-OS (G): se asigna solo al quedar Vigente; en Borrador aún no hay.
                 El `codigo` interno (OS-...) sigue siendo la llave, pero no se muestra.
               */}
               <div className="flex min-w-0 flex-col">
                 {orden.numeroOrden ? (
-                  <span className="font-mono text-xs font-semibold">
+                  <span className="app-id text-xs">
                     {orden.numeroOrden}
                   </span>
                 ) : (
@@ -124,14 +127,14 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
                 ESTADO ÚNICO (A): la MISMA fuente que la tabla/panel/visor. Borrador = vigente con
                 datos obligatorios sin completar; Reemplazada = no vigente; Vigente = completa.
               */}
-              <span
-                className={`badge badge-sm whitespace-nowrap ${
+              <Badge
+                variante={
                   orden.estado === "REEMPLAZADA"
-                    ? "badge-ghost"
+                    ? "ghost"
                     : orden.estado === "BORRADOR"
-                      ? "badge-warning"
-                      : "badge-success"
-                }`}
+                      ? "warning"
+                      : "success"
+                }
               >
                 {orden.estado === "REEMPLAZADA"
                   ? "Reemplazada"
@@ -139,7 +142,7 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
                     ? "Borrador"
                     : "Vigente"}{" "}
                 · v{orden.version}
-              </span>
+              </Badge>
             </header>
 
             {/*
@@ -155,35 +158,32 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
               PLANTILLA POR DIRECTOR (2026-10-05): cada orden se generó con la plantilla de UN Director
               y solo él la edita o la reemite. Las ajenas se ven en solo lectura, y se dice de quién son.
             */}
-            <p className="mt-2 text-xs text-app-muted">
+            <p className="text-xs text-app-muted">
               Generada por {orden.directorNombre ?? "un Director"}
               {!orden.esPropia && " · solo lectura"}
             </p>
 
             {/* FIRMA ELECTRÓNICA (2026-11-10): firmada, o pendiente si ya está vigente. */}
             {orden.firma ? (
-              <p className="mt-1 text-xs text-success" data-estado-firma="firmada">
+              <p className="text-xs text-exito-texto" data-estado-firma="firmada">
                 ✓ Firmada por {orden.firma.certificado} ·{" "}
                 {DatetimeUtil.formatDate(new Date(orden.firma.firmadaEn))}
               </p>
             ) : (
               orden.estado === "VIGENTE" && (
-                <p className="mt-1 text-xs text-warning" data-estado-firma="pendiente">
+                <p className="text-xs text-aviso-texto" data-estado-firma="pendiente">
                   Pendiente de firma
                 </p>
               )
             )}
 
             {orden.faltantes.length > 0 && (
-              <p
-                className="mt-2 text-xs text-warning"
-                role="status"
-              >
+              <p className="text-xs text-aviso-texto" role="status">
                 {resumenFaltantes(orden.faltantes)}
               </p>
             )}
 
-            <footer className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <footer className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-app-muted">
                 Emitida el {DatetimeUtil.formatDate(new Date(orden.emitidaEn))}
               </span>
@@ -194,26 +194,27 @@ const VistaPreviaOrden: FC<VistaPreviaOrdenProps> = ({
                   completa. No es un formulario en esta pantalla, es un camino al sitio que corresponde.
                 */}
                 {orden.esPropia && asignacionIncompleta(orden) && (
-                  <BotonEnlace
+                  <ButtonLink
                     to="/home/cuadro/transporte"
-                    variante="enlace"
+                    variante="ghost"
                     tamano="sm"
                     title="Asignar conductor y placa en «Planificar el día» (DAF)."
                   >
                     Asignar transporte
-                  </BotonEnlace>
+                  </ButtonLink>
                 )}
-                <Boton
-                  variante="secundario"
+                <Button
+                  variante="outline"
                   tamano="sm"
                   // Al volver del documento, el foco regresa a ESTE botón (lo busca el cajón).
                   data-ver-documento={orden.codigo}
                   onClick={() => onVerDocumento(orden.codigo)}
                 >
                   Ver documento
-                </Boton>
+                </Button>
               </div>
             </footer>
+          </Card>
           </article>
         ))}
       </div>

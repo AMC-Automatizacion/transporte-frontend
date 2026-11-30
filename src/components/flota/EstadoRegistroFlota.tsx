@@ -10,12 +10,14 @@
  * «De baja» va en gris y, si consta, dice en su tooltip cuándo y quién lo dio de baja (D1 del plan
  * «flota-mantenimiento-baja»): «Dado de baja el 14/10/2026 por Ana Pérez». El texto también va para
  * el lector de pantalla (regla 6). Uno solo para vehículos, conductores y garajes.
+ *
+ * Es un estado: `ui/StatusBadge` con el diccionario único (Activo y Vigente en verde, De baja en gris).
  */
 
 import type { FC } from "react";
 
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import type { DatosDeBaja } from "../../interfaces/Transporte.ts";
 import { textoDeBaja } from "../../utils/flota.util.ts";
 
@@ -28,15 +30,14 @@ type EstadoRegistroFlotaProps = {
 };
 
 const EstadoRegistroFlota: FC<EstadoRegistroFlotaProps> = ({ enUso, textoEnUso, registro }) => {
-  if (enUso) return <Insignia variante="exito">{textoEnUso}</Insignia>;
+  if (enUso) return <StatusBadge estado={textoEnUso} />;
   const detalle = textoDeBaja(registro);
-  if (!detalle) return <Insignia variante="neutro">De baja</Insignia>;
+  if (!detalle) return <StatusBadge estado="De baja" />;
   return (
     <Tooltip texto={detalle}>
       <span tabIndex={0} className="inline-flex">
-        <Insignia variante="neutro">
-          De baja<span className="sr-only">: {detalle}</span>
-        </Insignia>
+        <StatusBadge estado="De baja" />
+        <span className="sr-only">: {detalle}</span>
       </span>
     </Tooltip>
   );

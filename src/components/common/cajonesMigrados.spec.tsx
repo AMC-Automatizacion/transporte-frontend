@@ -61,18 +61,17 @@ describe("Operación del vehículo · cajón estándar en lectura", () => {
     expect(onCerrar).toHaveBeenCalledTimes(1);
   });
 
-  it("con un kilometraje escrito y sin registrar, cerrar pregunta; registrado, ya no", async () => {
+  // Design System (2026-11-26): un cajón de LECTURA no pregunta «¿Descartar cambios?»; cada
+  // registro se guarda con su propio botón.
+  it("con un kilometraje escrito, «Cerrar» cierra sin preguntar; registrar sigue funcionando", async () => {
     const onCerrar = pintarOperacion();
     await userEvent.type(screen.getByLabelText("Lectura del odómetro"), "85000");
-
-    await userEvent.click(screen.getByText("Cerrar"));
-    expect(screen.getByText("¿Descartar cambios?")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-    expect(onCerrar).not.toHaveBeenCalled();
-
     await userEvent.click(screen.getByRole("button", { name: "Registrar kilometraje" }));
     expect(await screen.findByText("Kilometraje registrado.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Lectura del odómetro"), "1");
     await userEvent.click(screen.getByText("Cerrar"));
+    expect(screen.queryByText("¿Descartar cambios?")).toBeNull();
     expect(onCerrar).toHaveBeenCalledTimes(1);
   });
 });

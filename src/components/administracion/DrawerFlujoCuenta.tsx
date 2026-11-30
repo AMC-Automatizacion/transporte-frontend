@@ -11,7 +11,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * LA MISMA VENTANA QUE P-07, CON OTRO VOCABULARIO Y OTRO PASO 2. 2026-09-30.
  *
- * El cascarón (`DrawerLateral`), el indicador de pasos (`Stepper`) y el paso 1 (`PasoBuscarPersona`,
+ * El cascarón (el cajón), el indicador de pasos y el paso 1 (`PasoBuscarPersona`,
  * parametrizado por `proposito`) se COMPARTEN con Personal. Lo propio de esta pantalla es el paso 2:
  * el formulario de la cuenta (correo, nombre, roles, usuario de Auth, cédula de enlace). Sustituye a
  * `ModalDirectorioAuth` (paso 1) + `ModalUsuario` (paso 2), que se retiraron.
@@ -21,23 +21,31 @@
  * barato y seguro que generalizar un componente que ya funciona en P-07.
  *
  * CAJÓN ESTÁNDAR (2026-10-15, D5): `ancho="lg"`, sin versalita de contexto (va al subtítulo), con
- * el Stepper en el cuerpo y el pie estándar: en el paso 1 «Continuar →» (primario) y «¿No aparece?
+ * los pasos en el cuerpo y el pie estándar: en el paso 1 «Continuar →» (primario) y «¿No aparece?
  * Registro manual»; en el 2, «← Atrás» antes de Cancelar. Cerrar con algo capturado pregunta
  * «¿Descartar cambios?», que antes faltaba aquí.
  *
  * LA CÉDULA SOLO SE PRECARGA SI ESA PERSONA YA TIENE FICHA: es el enlace a `t_funcionario`, no un
  * dato de la persona. Precargar la cédula de Auth de quien no está fichado mataría el alta con «no
  * hay ficha con esa cédula». Ese matiz vive en `alContinuar`.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con los puntos de paso del DS (`PasosCapa`)
+ * en lugar del `Stepper`, tarjetas `Card`, `Field` con `Input`, casillas `Checkbox`, avisos `Alert`
+ * y los valores calculados en `Badge`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
-import Stepper from "../common/Stepper.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import { PasosCapa } from "../ui/Modal.tsx";
 import PasoBuscarPersona from "../personal/PasoBuscarPersona.tsx";
 import { PARA_CUENTA } from "../personal/propositoDirectorio.ts";
 
@@ -46,8 +54,6 @@ import type { FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
 import type { UsuarioCuadro } from "../../interfaces/UsuarioCuadro.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Insignia from "../common/Insignia.tsx";
 import { llenaYAprueba, textoLlenaYAprueba } from "../../utils/rolesAuth.util.ts";
 
 /** Lo que el pie envía al guardar; misma forma que consumía el modal anterior. */
@@ -81,10 +87,7 @@ type DrawerFlujoCuentaProps = {
   onCerrar: () => void;
 };
 
-const PASOS = [
-  { numero: 1, titulo: "Buscar persona" },
-  { numero: 2, titulo: "Completar cuenta" },
-];
+const PASOS = ["Buscar persona", "Completar cuenta"];
 
 const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
   abierto,
@@ -212,7 +215,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
     : motivoSinCambios(!esAlta, hayCambios);
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto={abierto}
       // Sistema de diseño (2026-11-14): buscar en Auth necesita la tabla ancha (lg); completar o
       // editar la cuenta es un formulario corto (md).
@@ -236,34 +239,22 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
       errorServidor={enPaso1 ? null : aviso}
       extraPie={
         enPaso1 && (
-          <Boton
-            variante="enlace"
-            tamano="sm"
-            onClick={registroManual}
-          >
+          <Button variante="ghost" tamano="sm" onClick={registroManual}>
             ¿No aparece? Registro manual
-          </Boton>
+          </Button>
         )
       }
       accionesPie={
         !enPaso1 &&
         esAlta && (
-          <Boton
-            tamano="lg"
-            onClick={() => setPaso(1)}
-            deshabilitado={guardando}
-          >
+          <Button variante="outline" onClick={() => setPaso(1)} deshabilitado={guardando}>
             ← Atrás
-          </Boton>
+          </Button>
         )
       }
     >
       {esAlta && (
-        <Stepper
-          pasos={PASOS}
-          actual={paso}
-          completados={paso === 2 ? [1] : []}
-        />
+        <PasosCapa etiquetas={PASOS} actual={paso - 1} />
       )}
 
       {enPaso1 ? (
@@ -282,43 +273,39 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
         </div>
       ) : (
         <>
-          <p className="text-xs text-app-muted">
+          <p className="text-xs text-ayuda">
             Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la identidad; esta
             cuenta decide el perfil dentro del módulo.
           </p>
 
-          <SeccionDrawer titulo="Persona">
+          <Card titulo="Persona" rejilla>
             {esAlta ? (
-              <CampoDrawer
+              <Field
                 id="cuenta-correo"
                 etiqueta="Correo institucional"
                 requerido
                 ancha
                 error={intentado && faltaCorreo ? "Escriba el correo institucional." : null}
               >
-                <input
+                <Input
                   type="email"
                   maxLength={160}
-                  className="input input-bordered w-full"
                   value={correo}
                   onChange={(evento) => setCorreo(evento.target.value)}
                   placeholder="nombre.apellido@quito.gob.ec"
                 />
-              </CampoDrawer>
+              </Field>
             ) : (
               // Llave natural de la cuenta: no se edita (regla 5). El valor completo, en el title.
               <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
-                <span className="text-sm font-semibold text-app-label">Correo institucional</span>
-                <span
-                  className="badge badge-ghost badge-sm min-w-0 max-w-full"
-                  title={correo}
-                >
+                <span className="ds-field-label">Correo institucional</span>
+                <Badge variante="ghost" className="min-w-0 max-w-full" title={correo}>
                   <span className="min-w-0 truncate">{correo}</span>
-                </span>
+                </Badge>
               </div>
             )}
 
-            <CampoDrawer
+            <Field
               id="cuenta-nombre"
               etiqueta="Nombre completo"
               requerido
@@ -326,146 +313,129 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
               error={intentado && faltaNombre ? "Escriba el nombre completo." : null}
               ayuda="Es el nombre que se muestra en la barra superior. Auth no lo envía, así que se escribe aquí."
             >
-              <input
+              <Input
                 type="text"
                 maxLength={160}
-                className="input input-bordered w-full"
                 value={nombre}
                 onChange={(evento) => setNombre(evento.target.value)}
                 placeholder="Apellidos Nombres"
               />
-            </CampoDrawer>
-          </SeccionDrawer>
+            </Field>
+          </Card>
 
           {/* Casillas y no `<select multiple>`: la selección múltiple nativa pierde lo elegido. */}
-          <SeccionDrawer
+          <Card
             titulo="Roles en el cuadro"
             descripcion="Puede elegir varios: esta persona verá la unión de los formularios de todos ellos. Los de aprobación ya traen su departamento."
-            rejilla={false}
           >
             <fieldset className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
-              <legend className="app-section-heading mb-1">Operación</legend>
+              <legend className="ds-field-label mb-1">Operación</legend>
               {deOperacion.map((codigo) => (
-                <label
+                <Checkbox
                   key={codigo}
-                  className="label cursor-pointer justify-start gap-3 py-1"
-                >
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm shrink-0"
-                    checked={roles.includes(codigo)}
-                    onChange={() => alternarRol(codigo)}
-                  />
-                  <span className="label-text min-w-0 whitespace-normal">{nombreDe(codigo)}</span>
-                </label>
+                  etiqueta={nombreDe(codigo)}
+                  checked={roles.includes(codigo)}
+                  onChange={() => alternarRol(codigo)}
+                />
               ))}
             </fieldset>
 
             {/* APROBADORES (2026-11-13): uno por departamento; se pueden marcar varios. */}
             {aprobadores.length > 0 && (
               <fieldset className="flex flex-col gap-1">
-                <legend className="app-section-heading mb-1">Aprobación</legend>
-              {aprobadores.map((codigo) => (
-                <label
-                  key={codigo}
-                  className="label cursor-pointer justify-start gap-3 py-1"
-                >
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm shrink-0"
+                <legend className="ds-field-label mb-1">Aprobación</legend>
+                {aprobadores.map((codigo) => (
+                  <Checkbox
+                    key={codigo}
+                    etiqueta={
+                      <>
+                        {nombreDe(codigo)}
+                        {rolesSinAcceso.includes(codigo) && (
+                          <Badge variante="warning" className="ml-2">
+                            Sin rol en Auth
+                          </Badge>
+                        )}
+                      </>
+                    }
                     checked={roles.includes(codigo)}
                     onChange={() => alternarRol(codigo)}
                   />
-                  <span className="label-text min-w-0 whitespace-normal">{nombreDe(codigo)}</span>
-                  {rolesSinAcceso.includes(codigo) && (
-                    <Insignia variante="aviso">Sin rol en Auth</Insignia>
-                  )}
-                </label>
-              ))}
+                ))}
               </fieldset>
             )}
 
             {intentado && faltaRol && (
-              <AvisoEnLinea variante="error">
+              <Alert variante="error">
                   Elija al menos uno. Sin ningún rol, esta persona entraría y no podría hacer nada.
-                </AvisoEnLinea>
+                </Alert>
             )}
 
             {/* Separación de funciones (2026-11-12): avisa, no impide; el servidor no deja aprobar lo propio. */}
             {enConflicto.length > 0 && (
-              <AvisoEnLinea variante="advertencia" rol="alert">
+              <Alert variante="warning" rol="alert">
                 {textoLlenaYAprueba(enConflicto.map(nombreDe).join(", "))}
-              </AvisoEnLinea>
+              </Alert>
             )}
 
             {elegidosSinAcceso.length > 0 && (
-              <AvisoEnLinea variante="advertencia" rol="alert">
+              <Alert variante="warning" rol="alert">
                   {elegidosSinAcceso.map((rol) => nombreDe(rol)).join(", ")} no tiene ningún rol de
                   Transporte en Auth central. Si es el único que le asigna, esta persona no podrá
                   entrar hasta que se cree allí y se registre en Roles de Auth central.
-                </AvisoEnLinea>
+                </Alert>
             )}
-          </SeccionDrawer>
+          </Card>
 
-          <SeccionDrawer titulo="Ingreso y enlace con personal">
-            <CampoDrawer
+          <Card titulo="Ingreso y enlace con personal" rejilla>
+            <Field
               id="cuenta-auth"
               etiqueta="Usuario de Auth central"
               ayuda="Es la llave del ingreso: el canje busca esta cuenta por ese usuario. Si queda vacío, esta persona no podrá entrar."
             >
-              <input
+              <Input
                 type="text"
                 maxLength={120}
-                className="input input-bordered w-full"
                 value={identificadorAd}
                 onChange={(evento) => setIdentificadorAd(evento.target.value)}
                 placeholder="ffnavarrete"
               />
-            </CampoDrawer>
+            </Field>
 
-            <CampoDrawer
+            <Field
               id="cuenta-cedula"
               etiqueta="Cédula de la ficha de personal"
               ayuda="Enlaza con el maestro de personal para que reciba sus órdenes de servicio. Déjelo vacío si esta persona no sale a operativos: Dirección y administración no reciben ninguna."
             >
-              <input
+              <Input
                 type="text"
                 maxLength={10}
-                className="input input-bordered w-full"
                 value={cedula}
                 onChange={(evento) => setCedula(evento.target.value)}
                 placeholder="0000000000"
               />
-            </CampoDrawer>
+            </Field>
 
             {desdeAuth && cedula === "" && (
-              <AvisoEnLinea variante="info" className="md:col-span-2">
+              <Alert variante="info" className="md:col-span-2">
                   Esta persona <strong>no tiene ficha de personal</strong> en el sistema, así que no
                   hay ninguna a la que enlazar. Puede crear la cuenta igualmente. Si debiera salir a
                   operativos, regístrela primero en «Personal y disponibilidad».
-                </AvisoEnLinea>
+                </Alert>
             )}
-          </SeccionDrawer>
+          </Card>
 
           {!esAlta && (
-            <SeccionDrawer
-              titulo="Estado"
-              rejilla={false}
-            >
-              <label className="label cursor-pointer justify-start gap-3">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={activo}
-                  onChange={(evento) => setActivo(evento.target.checked)}
-                />
-                <span className="label-text">Cuenta activa</span>
-              </label>
-            </SeccionDrawer>
+            <Card titulo="Estado">
+              <Checkbox
+                etiqueta="Cuenta activa"
+                checked={activo}
+                onChange={(evento) => setActivo(evento.target.checked)}
+              />
+            </Card>
           )}
         </>
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

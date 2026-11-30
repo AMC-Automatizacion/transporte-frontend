@@ -3,7 +3,7 @@
  * Módulo: Cuadro de Colores
  * Feature: Administración de formularios
  * Archivo: DrawerFormulario.tsx
- * Responsabilidad: El cajón de alta y edición de un formulario, en cinco secciones numeradas.
+ * Responsabilidad: El cajón de alta y edición de un formulario, en cinco secciones sin número.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-13
  *
@@ -22,20 +22,31 @@
  *   5 · Comportamiento — las nueve banderas como interruptores, con su efecto real (comprobado
  *       en el código el 2026-10-13).
  *
- * CAJÓN ESTÁNDAR (2026-10-15): `DrawerLateral` `ancho="lg"` pone el pie con su estado, el foco
+ * CAJÓN ESTÁNDAR (2026-10-15): `ui/Drawer` `ancho="lg"` pone el pie con su estado, el foco
  * inicial y, al cerrar con cambios (aspa, Escape, velo o «Cancelar»), «¿Descartar cambios?». Las
- * secciones son `SeccionDrawer`, SIN NÚMERO; el número de esta cabecera solo ordena la lectura.
+ * secciones son `Card`, SIN NÚMERO; el número de esta cabecera solo ordena la lectura.
+ *
+ * DESIGN SYSTEM (2026-11-26, entrega 3d): campos con `Field` + `Input`/`Select`, casillas con
+ * `Checkbox`, banderas con `Toggle` (antes `app-interruptor`), avisos con `Alert` y distintivos
+ * con `Badge`. Las muestras de color y la vista previa llevan el color del servidor en `style` (D8).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useId, useMemo, useState, type FC, type ReactNode } from "react";
+import { useId, useMemo, useState, type FC } from "react";
 
 import CuadroFormulario from "./CuadroFormulario.tsx";
-import Boton from "../common/Boton.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import SeccionIdOperativo from "./SeccionIdOperativo.tsx";
 import Iconos from "../common/Iconos.tsx";
-import Insignia from "../common/Insignia.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Toggle from "../ui/Toggle.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type {
   ColorPaleta,
@@ -61,8 +72,6 @@ import {
 } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
 import { OPCIONES_TRANSPORTE } from "../../utils/tipoTransporte.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import SeccionIdOperativo from "./SeccionIdOperativo.tsx";
 import { errorDeConfiguracionId } from "../../utils/tipoOperativo.util.ts";
 
 /** Sin configuración (servidor anterior o alta), el formulario numera con prefijo fijo. */
@@ -195,50 +204,17 @@ type DrawerFormularioProps = {
   onIrACatalogos: (codigo: string) => void;
 };
 
-/** Un campo con su etiqueta en negrita, su ayuda y su error (que reemplaza a la ayuda). */
-const Campo: FC<{
-  id: string;
-  etiqueta: string;
-  obligatorio?: boolean;
-  bloqueado?: boolean;
-  ayuda?: string;
-  error?: string | null;
-  children: ReactNode;
-}> = ({ id, etiqueta, obligatorio, bloqueado, ayuda, error, children }) => (
-  <div className="flex min-w-0 flex-col gap-1.5">
-  <label
-    htmlFor={id}
-    className="text-sm font-semibold text-app-label"
-  >
-    {etiqueta}
-    {obligatorio && (
-      <span
-        className="text-error"
-        aria-hidden="true"
-      >
-        {" "}
-        *
-      </span>
-    )}
+/** La etiqueta de un campo con el candado de lo que queda fijo tras crear. */
+const EtiquetaCampo: FC<{ texto: string; bloqueado: boolean }> = ({ texto, bloqueado }) => (
+  <>
+    {texto}
     {bloqueado && (
-      <span className="ml-1 text-app-muted">
+      <span className="ml-1">
         <Iconos nombre="candado" />
         <span className="sr-only"> (fijo)</span>
       </span>
     )}
-  </label>
-  {children}
-  {error ? (
-    <span
-      id={`${id}-error`}
-      className="text-xs text-error"
-    >
-      {error}
-    </span>
-  ) : (
-    ayuda && <span className="text-xs text-app-muted">{ayuda}</span>
-  )}
-  </div>
+  </>
 );
 
 /** «IG (Inspector General - DMIP)», «OCAPMO (adicionales)». */
@@ -352,7 +328,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
         : { tono: "cambios", texto: "Cambios sin guardar" };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="lg"
       titulo={esAlta ? "Nuevo formulario" : "Editar formulario"}
@@ -379,66 +355,60 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
       guardarPendiente={pendientes.length > 0}
       errorServidor={errorServidor}
     >
-      <SeccionDrawer
-        titulo="Identificación"
-        rejilla={false}
-      >
+      <Card titulo="Identificación">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Campo
-            id={`${id}-numero`}
-            etiqueta="Número"
-            bloqueado={!esAlta}
+          <Field
+            htmlFor={`${id}-numero`}
+            etiqueta={<EtiquetaCampo texto="Número" bloqueado={!esAlta} />}
             error={esAlta ? errorDe("numero") : null}
           >
-            <input
+            <Input
               id={`${id}-numero`}
-              className={`input input-bordered w-full ${esAlta ? "" : CAMPO_FIJO}`}
+              className={esAlta ? undefined : CAMPO_FIJO}
               inputMode="numeric"
               value={valores.numero}
               readOnly={!esAlta}
               aria-readonly={!esAlta}
-              aria-invalid={Boolean(esAlta && errorDe("numero"))}
+              error={Boolean(esAlta && errorDe("numero"))}
               onChange={(evento) => cambiar("numero", evento.target.value.replace(/\D/g, ""))}
             />
-          </Campo>
-          <Campo
-            id={`${id}-codigo`}
-            etiqueta="Código"
+          </Field>
+          <Field
+            htmlFor={`${id}-codigo`}
+            etiqueta={<EtiquetaCampo texto="Código" bloqueado={!esAlta} />}
             obligatorio
-            bloqueado={!esAlta}
             error={esAlta ? errorDe("codigo") : null}
           >
-            <input
+            <Input
               id={`${id}-codigo`}
-              className={`input input-bordered w-full ${esAlta ? "" : CAMPO_FIJO}`}
+              className={esAlta ? undefined : CAMPO_FIJO}
               placeholder="Ej. FIJOS"
               value={valores.codigo}
               readOnly={!esAlta}
               aria-readonly={!esAlta}
-              aria-invalid={Boolean(esAlta && errorDe("codigo"))}
+              error={Boolean(esAlta && errorDe("codigo"))}
               onChange={(evento) => cambiar("codigo", enMayusculas(evento.target.value))}
             />
-          </Campo>
-          <Campo
-            id={`${id}-prefijo`}
-            etiqueta="Prefijo del identificador"
+          </Field>
+          <Field
+            htmlFor={`${id}-prefijo`}
+            etiqueta={<EtiquetaCampo texto="Prefijo del identificador" bloqueado={!prefijoEditable} />}
             obligatorio={prefijoEditable}
-            bloqueado={!prefijoEditable}
             error={prefijoEditable ? errorDe("prefijo") : null}
           >
-            <input
+            <Input
               id={`${id}-prefijo`}
-              className={`input input-bordered w-full ${prefijoEditable ? "" : CAMPO_FIJO}`}
+              className={prefijoEditable ? undefined : CAMPO_FIJO}
               placeholder="Ej. OCF"
               value={prefijoEditable ? valores.prefijo : (fila?.prefijoMostrado ?? "")}
               readOnly={!prefijoEditable}
               aria-readonly={!prefijoEditable}
-              aria-invalid={Boolean(prefijoEditable && errorDe("prefijo"))}
+              error={Boolean(prefijoEditable && errorDe("prefijo"))}
               onChange={(evento) => cambiar("prefijo", enMayusculas(evento.target.value))}
             />
-          </Campo>
+          </Field>
         </div>
-        <p className="text-xs text-app-muted">
+        <p className="text-xs text-ayuda">
           {!esAlta && (
             <span className="mr-1">
               <Iconos nombre="candado" />
@@ -447,28 +417,27 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           {ayudaIdentificacion}
         </p>
         {prefijoEditable && otrosPrefijos.length > 0 && (
-          <p className="text-xs text-app-muted">
+          <p className="text-xs text-ayuda">
             Además: {otrosPrefijos.map(describirPrefijo).join(", ")}. Se ven aquí, pero no se
             cambian desde esta pantalla.
           </p>
         )}
-        <Campo
-          id={`${id}-nombre`}
+        <Field
+          htmlFor={`${id}-nombre`}
           etiqueta="Nombre del formulario"
           obligatorio
           ayuda="Se guarda en mayúsculas. Así aparece en el cuadro y en las órdenes."
           error={intentado ? (errores.nombre ?? null) : null}
         >
-          <input
+          <Input
             id={`${id}-nombre`}
-            className="input input-bordered w-full"
             placeholder="Ej. OPERATIVOS DE CONTROL FIJOS"
             value={valores.nombre}
-            aria-invalid={intentado && Boolean(errores.nombre)}
+            error={intentado && Boolean(errores.nombre)}
             onChange={(evento) => cambiar("nombre", enMayusculas(evento.target.value))}
           />
-        </Campo>
-      </SeccionDrawer>
+        </Field>
+      </Card>
 
       {/*
         ID OPERATIVO (2026-11-18): «Prefijo fijo» o «Tipo elegible», con sus tipos y la regla del
@@ -491,10 +460,9 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
         />
       )}
 
-      <SeccionDrawer
+      <Card
         titulo="Color en el cuadro"
-        accion={<span className="text-xs text-app-muted">• = color ya usado por otro formulario</span>}
-        rejilla={false}
+        accion={<span className="text-xs text-ayuda">• = color ya usado por otro formulario</span>}
       >
         <div
           role="group"
@@ -520,7 +488,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                     colorNombre: color.nombre,
                   }))
                 }
-                className={`flex h-9 w-full items-center justify-center rounded-md border text-sm font-semibold ${
+                className={`flex h-ctl-md w-full items-center justify-center rounded-field border text-sm font-semibold ${
                   elegido ? "border-primary ring-2 ring-primary" : "border-base-300"
                 }`}
                 style={{ backgroundColor: color.fondo, color: texto }}
@@ -531,9 +499,9 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-app-muted">Vista previa:</span>
+          <span className="text-ayuda">Vista previa:</span>
           <span
-            className="badge badge-sm font-semibold"
+            className="inline-flex items-center rounded-badge border border-base-300 px-2.5 py-0.5 text-xs font-semibold"
             style={
               valores.colorFondo
                 ? { backgroundColor: valores.colorFondo, color: colorDeTextoSobre(valores.colorFondo) }
@@ -542,33 +510,29 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           >
             {numeroVisible}. {valores.nombre.trim() || "NOMBRE DEL FORMULARIO"}
           </span>
-          <span className="text-app-muted">{valores.colorNombre || "Sin color elegido"}</span>
+          <span className="text-ayuda">{valores.colorNombre || "Sin color elegido"}</span>
         </div>
         {colorRepetido && (
-          <AvisoEnLinea variante="advertencia">
+          <Alert variante="warning">
             Este color ya lo usa {colorRepetido.numero}. {colorRepetido.codigo}: conviene uno distinto.
-          </AvisoEnLinea>
+          </Alert>
         )}
-        {intentado && errores.colorFondo && <span className="text-sm text-error">{errores.colorFondo}</span>}
-      </SeccionDrawer>
+        {intentado && errores.colorFondo && <p className="ds-field-error">{errores.colorFondo}</p>}
+      </Card>
 
-      <SeccionDrawer
-        titulo="Responsable y transporte"
-        rejilla={false}
-      >
+      <Card titulo="Responsable y transporte">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Campo
-            id={`${id}-dueno`}
+          <Field
+            htmlFor={`${id}-dueno`}
             etiqueta="Departamento dueño"
             obligatorio
             ayuda="Quién registra y responde por estos operativos."
             error={intentado ? (errores.rolDueno ?? null) : null}
           >
-            <select
+            <Select
               id={`${id}-dueno`}
-              className="select select-bordered w-full"
               value={valores.rolDueno}
-              aria-invalid={intentado && Boolean(errores.rolDueno)}
+              error={intentado && Boolean(errores.rolDueno)}
               onChange={(evento) => cambiar("rolDueno", evento.target.value)}
             >
               <option value="">Seleccione…</option>
@@ -580,16 +544,15 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                   {NOMBRE_DIRECCION[rol]}
                 </option>
               ))}
-            </select>
-          </Campo>
-          <Campo
-            id={`${id}-politica`}
+            </Select>
+          </Field>
+          <Field
+            htmlFor={`${id}-politica`}
             etiqueta="Política de vehículo"
             ayuda={politica.ayuda}
           >
-            <select
+            <Select
               id={`${id}-politica`}
-              className="select select-bordered w-full"
               value={valores.politica}
               onChange={(evento) => cambiar("politica", evento.target.value as OpcionPolitica)}
             >
@@ -601,17 +564,16 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                   {una.nombre}
                 </option>
               ))}
-            </select>
-          </Campo>
+            </Select>
+          </Field>
         </div>
-        <Campo
-          id={`${id}-transporte`}
+        <Field
+          htmlFor={`${id}-transporte`}
           etiqueta="Transporte por defecto al registrar"
           ayuda="El funcionario puede cambiarlo en cada operativo."
         >
-          <select
+          <Select
             id={`${id}-transporte`}
-            className="select select-bordered w-full"
             value={valores.tipoTransportePorDefecto}
             onChange={(evento) =>
               cambiar("tipoTransportePorDefecto", evento.target.value as TipoTransporte)
@@ -628,77 +590,72 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                   {opcion.nombre}
                 </option>
               ))}
-          </select>
-        </Campo>
+          </Select>
+        </Field>
         {/* Matriz del registro configurable (2026-11-24, B5): permitidos y nombre corto. */}
         <fieldset className="flex min-w-0 flex-col gap-1.5" data-transportes-permitidos>
-          <legend className="text-sm font-semibold text-app-label">Transportes permitidos</legend>
+          <legend className="ds-field-label">Transportes permitidos</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {OPCIONES_TRANSPORTE.map((opcion) => (
-              <label key={opcion.valor} className="flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={valores.transportesPermitidos.includes(opcion.valor)}
-                  onChange={(evento) =>
-                    cambiar(
-                      "transportesPermitidos",
-                      evento.target.checked
-                        ? [...valores.transportesPermitidos, opcion.valor]
-                        : valores.transportesPermitidos.filter((tipo) => tipo !== opcion.valor),
-                    )
-                  }
-                />
-                {opcion.nombre}
-              </label>
+              <Checkbox
+                key={opcion.valor}
+                etiqueta={opcion.nombre}
+                checked={valores.transportesPermitidos.includes(opcion.valor)}
+                onChange={(evento) =>
+                  cambiar(
+                    "transportesPermitidos",
+                    evento.target.checked
+                      ? [...valores.transportesPermitidos, opcion.valor]
+                      : valores.transportesPermitidos.filter((tipo) => tipo !== opcion.valor),
+                  )
+                }
+              />
             ))}
           </div>
           {errorTransporte ? (
-            <span role="alert" className="text-xs text-error-texto">
+            <p role="alert" className="ds-field-error">
               {errorTransporte}
-            </span>
+            </p>
           ) : (
-            <span className="text-xs text-ayuda">
+            <p className="ds-field-ayuda">
               Los demás se ven apagados en el registro y el servidor los rechaza.
-            </span>
+            </p>
           )}
         </fieldset>
-        <Campo
-          id={`${id}-nombre-corto`}
+        <Field
+          htmlFor={`${id}-nombre-corto`}
           etiqueta="Nombre corto"
           ayuda="Se ve en «Recientes» del registro. Vacío usa el código."
         >
-          <input
+          <Input
             id={`${id}-nombre-corto`}
-            className="input input-bordered w-full"
             maxLength={30}
             value={valores.nombreCorto}
             onChange={(evento) => cambiar("nombreCorto", evento.target.value)}
           />
-        </Campo>
-      </SeccionDrawer>
+        </Field>
+      </Card>
 
-      <SeccionDrawer
+      <Card
         titulo="Áreas de personal"
         accion={
           !esAlta && (
-            <Boton
-              variante="enlace"
+            <Button
+              variante="ghost"
               tamano="sm"
               onClick={() => onIrACatalogos(fila.codigo)}
             >
               Cambiar en Catálogos del cuadro →
-            </Boton>
+            </Button>
           )
         }
-        rejilla={false}
       >
         {esAlta ? (
-          <p className="text-sm text-app-muted">
+          <p className="text-sm text-ayuda">
             Se configuran en Catálogos del cuadro después de crear el formulario.
           </p>
         ) : fila.areas.length === 0 ? (
-          <AvisoEnLinea variante="advertencia">Este formulario no tiene áreas: el registro no ofrecerá personal.</AvisoEnLinea>
+          <Alert variante="warning">Este formulario no tiene áreas: el registro no ofrecerá personal.</Alert>
         ) : (
           <ul
             aria-label="Áreas admitidas (solo lectura)"
@@ -706,19 +663,16 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
           >
             {fila.areas.map((area) => (
               <li key={area}>
-                <Insignia variante="neutro">
+                <Badge variante="ghost">
                   <Iconos nombre="candado" /> {NOMBRE_AREA[area]}
-                </Insignia>
+                </Badge>
               </li>
             ))}
           </ul>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
-        titulo="Comportamiento al registrar"
-        rejilla={false}
-      >
+      <Card titulo="Comportamiento al registrar">
         {GRUPOS_BANDERAS.map((grupo) => (
           <div
             key={grupo.titulo}
@@ -726,51 +680,30 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             aria-label={grupo.titulo}
             className="flex flex-col gap-2"
           >
-            <p className="text-xs font-semibold uppercase text-app-label">{grupo.titulo}</p>
-            {grupo.banderas.map((bandera) => {
-              const sinSplit = bandera.nombre === "cantidadPorPersona" && !valores.variosPorPersona;
-              const idBandera = `${id}-${bandera.nombre}`;
-              return (
-                <label
-                  key={bandera.nombre}
-                  htmlFor={idBandera}
-                  className="app-interruptor-fila flex items-start justify-between gap-4 rounded-lg border border-base-300 px-3 py-2"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className={`text-sm font-semibold ${sinSplit ? "text-app-disabled" : "text-app-strong"}`}>
-                      {bandera.etiqueta}
-                    </span>
-                    <span className="text-xs text-app-muted">{bandera.descripcion}</span>
-                  </span>
-                  <input
-                    id={idBandera}
-                    type="checkbox"
-                    role="switch"
-                    className="app-interruptor mt-0.5"
-                    checked={valores[bandera.nombre]}
-                    disabled={sinSplit}
-                    onChange={(evento) => alternarBandera(bandera.nombre, evento.target.checked)}
-                  />
-                </label>
-              );
-            })}
+            <p className="ds-field-label">{grupo.titulo}</p>
+            {grupo.banderas.map((bandera) => (
+              <Toggle
+                key={bandera.nombre}
+                id={`${id}-${bandera.nombre}`}
+                etiqueta={bandera.etiqueta}
+                descripcion={bandera.descripcion}
+                checked={valores[bandera.nombre]}
+                // Sin el split no hay copias por persona: la cantidad queda apagada.
+                deshabilitado={bandera.nombre === "cantidadPorPersona" && !valores.variosPorPersona}
+                onChange={(evento) => alternarBandera(bandera.nombre, evento.target.checked)}
+              />
+            ))}
             {/* Tope de personas por operativo (2026-10-28): «Sin tope» en todos menos el 8 (1). */}
             {grupo.titulo === "Personal" && (
-              <label
+              <Field
                 htmlFor={`${id}-maxPersonas`}
-                className="flex items-start justify-between gap-4 rounded-lg border border-base-300 px-3 py-2"
+                etiqueta="Máximo de personas por operativo"
+                ayuda="Con 1, cada operativo lleva una sola persona y el registro ofrece «Reemplazar»."
+                className="max-w-xs"
               >
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold text-app-strong">
-                    Máximo de personas por operativo
-                  </span>
-                  <span className="text-xs text-app-muted">
-                    Con 1, cada operativo lleva una sola persona y el registro ofrece «Reemplazar».
-                  </span>
-                </span>
-                <select
+                <Select
                   id={`${id}-maxPersonas`}
-                  className="select select-bordered select-sm w-32 shrink-0"
+                  compacto
                   value={valores.maxPersonas}
                   onChange={(evento) => cambiar("maxPersonas", evento.target.value)}
                 >
@@ -780,13 +713,13 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
                       {valor}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
             )}
           </div>
         ))}
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

@@ -26,10 +26,11 @@
  * lectura y cada botón deshabilitado dice por qué (`motivoBloqueo`). La emisión de hojas de ruta y
  * la confirmación de vehículos no dependen de la ventana.
  *
- * PLANTILLA VISUAL (2026-10-24). Encabezado con `EncabezadoPagina` (módulo «Transporte · DAF» y la
- * fecha de la jornada a la derecha); cada paso se pinta con `PanelTabla` (ver `TarjetaPaso`).
+ * PLANTILLA VISUAL (2026-10-24; Design System de Ejecución desde el 2026-11-26). Encabezado con
+ * `ui/HeaderPage` (módulo «Transporte · DAF»; el chip de la ventana y la fecha de la jornada en sus
+ * acciones); cada paso se pinta con `ui/DataPanel` (ver `TarjetaPaso`).
  *
- * LA VENTANA COMO CHIP (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` G1): bajo la fecha, el
+ * LA VENTANA COMO CHIP (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` G1): junto a la fecha, el
  * mismo chip que Registro («⏱ Abre 5:45 PM · quedan 29 min» / «✓ Asignación abierta desde 5:45 PM»,
  * `ChipVentanaJornada`), en todos los pasos. Se retiró el banner `AvisoVentanaJornada`. El motivo de
  * los botones apagados dice la hora en 12 horas: «Disponible a las 5:45 PM».
@@ -40,10 +41,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { toast } from "../utils/mensaje.ts";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
 import Stepper from "../components/common/Stepper.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
 import ChipVentanaJornada from "../components/transporte/planificar/ChipVentanaJornada.tsx";
 import PasoAsignar, {
   type VistaConductores,
@@ -57,7 +61,7 @@ import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
 import type { Paso, ResumenJornadaDaf } from "../interfaces/JornadaDaf.ts";
 import { JornadaDafService } from "../services/jornadaDaf.service.ts";
 import { presentarError } from "../utils/errorApi.util.ts";
-import { comoHoraInstitucional, formatHora12 } from "../utils/horario.util.ts";
+import { formatHora12 } from "../utils/horario.util.ts";
 import {
   datosDelPaso,
   derivarPaso,
@@ -98,7 +102,7 @@ const AsignacionTransportePage = () => {
   const momento = momentoRespectoDeVentana(ventana.ventana);
   const soloLectura = !ventana.puedeEscribir;
   const horaApertura = ventana.ventana?.horaApertura
-    ? comoHoraInstitucional(ventana.ventana.horaApertura)
+    ? formatHora12(ventana.ventana.horaApertura)
     : null;
   const estadoVentana = textoDeVentana(
     momento,
@@ -179,33 +183,30 @@ const AsignacionTransportePage = () => {
     : {};
 
   return (
-    <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Transporte · DAF"
+    <section className="app-page-shell ds-planificar">
+      <HeaderPage
+        kicker="Transporte · DAF"
         titulo="Planificar el día"
         subtitulo="Prepare, asigne y emita el transporte de la jornada en cuatro pasos."
-        contexto={
-          <div className="form-control flex flex-col">
-            <label className="label" htmlFor="fechaCuadro">
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Fecha de la jornada
-              </span>
-            </label>
-            <input
-              id="fechaCuadro"
-              type="date"
-              className="input input-bordered input-sm"
-              value={fecha}
-              onChange={(evento) => setFecha(evento.target.value)}
-            />
+        acciones={
+          <>
             {!cargando && resumen && <ChipVentanaJornada ventana={resumen.ventana} />}
-          </div>
+            <Field etiqueta="Fecha de la jornada" htmlFor="fechaCuadro">
+              <Input
+                type="date"
+                compacto
+                value={fecha}
+                onChange={(evento) => setFecha(evento.target.value)}
+              />
+            </Field>
+          </>
         }
       />
 
       {derivado && (
-        <div className="rounded-3xl border border-base-300 bg-base-100 px-6 py-4">
+        <div className="rounded-panel border border-base-300 bg-base-100 px-5 py-2.5 shadow-card">
           <Stepper
+            compacto
             etiqueta="Pasos de la planificación"
             pasos={[...PASOS]}
             actual={paso}
@@ -219,24 +220,20 @@ const AsignacionTransportePage = () => {
         </div>
       )}
 
-      {cargando && (
-        <p className="py-6 text-center text-sm text-app-muted" role="status">
-          Cargando la jornada…
-        </p>
-      )}
+      {cargando && <Skeleton filas={4} columnas={3} etiqueta="Cargando la jornada…" />}
 
       {!cargando && error && (
-        <AvisoEnLinea
+        <Alert
           variante="error"
           titulo="No se pudo cargar la jornada"
           accion={
-            <Boton tamano="sm" onClick={() => void recargar()}>
+            <Button variante="outline" tamano="sm" onClick={() => void recargar()}>
               Reintentar
-            </Boton>
+            </Button>
           }
         >
           {error}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {!cargando && resumen && paso === 1 && (

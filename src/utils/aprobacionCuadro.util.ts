@@ -12,7 +12,7 @@
  * ventanas de carga de los departamentos y después la de la DAF.
  *
  * MODAL SEGÚN EL PROTOTIPO (2026-11-23, plan `transporte-backend/docs/PLAN-aprobar-cuadro-modal.md`
- * F4 y F5): cada departamento dice «Aprobado por Navarrete · 09:51 · 3 operativos», «Enviado a
+ * F4 y F5): cada departamento dice «Aprobado por Navarrete · 9:51 AM · 3 operativos», «Enviado a
  * Salazar · en revisión · 1 operativo» o «Sin Aprobador · no registró operativos», con su distintivo
  * en una línea. Los sin Aprobador no cuentan ni bloquean: lo decide el servidor (`pendiente`).
  */
@@ -22,6 +22,7 @@ import type {
   EstadoDepartamentoResumen,
   ResumenAprobacionCuadro,
 } from "../interfaces/CuadroDiario.ts";
+import { formatHora12 } from "./horario.util.ts";
 
 type DepartamentoResumen = ResumenAprobacionCuadro["departamentos"][number];
 
@@ -64,16 +65,10 @@ export const iniciales = (nombre: string): string =>
     .map((palabra) => palabra[0]?.toLocaleUpperCase("es") ?? "")
     .join("");
 
-/** «09:51» en hora de Quito. */
-export const horaCorta = (instante: string): string =>
-  new Intl.DateTimeFormat("es-EC", {
-    timeZone: ZONA,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(instante));
+/** «9:51 AM» en hora de Quito (12 h desde el Design System de Ejecución, 2026-11-26). */
+export const horaCorta = (instante: string): string => formatHora12(new Date(instante));
 
-/** «24/11/2026 14:05» en hora de Quito. */
+/** «24/11/2026 2:05 PM» en hora de Quito. */
 export const fechaHoraCorta = (instante: string): string => {
   const fecha = new Intl.DateTimeFormat("en-GB", {
     timeZone: ZONA,

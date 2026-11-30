@@ -82,7 +82,7 @@ describe("ObservacionesOperativo · agregar", () => {
       horas: [AHORA.toISOString()],
     });
     expect(screen.getByPlaceholderText(MARCADOR)).toHaveValue("");
-    expect(within(listaNuevas()).getByText("ANA PÉREZ · 16/10/2026 14h30")).toBeInTheDocument();
+    expect(within(listaNuevas()).getByText("ANA PÉREZ · 16/10/2026 2:30 PM")).toBeInTheDocument();
   });
 
   it("Enter también agrega, y varias notas se apilan", async () => {
@@ -209,7 +209,7 @@ describe("ObservacionesOperativo · en el cajón de edición", () => {
 
     const guardadas = screen.getByRole("list", { name: "Observaciones guardadas" });
     expect(within(guardadas).getByText("Coordinado con la AMT.")).toBeInTheDocument();
-    expect(within(guardadas).getByText(/DMIP Inspecciones · 09\/09\/2026 09h30/)).toBeInTheDocument();
+    expect(within(guardadas).getByText(/DMIP Inspecciones · 09\/09\/2026 9:30 AM/)).toBeInTheDocument();
     expect(within(guardadas).queryByRole("button")).toBeNull();
 
     expect(
@@ -247,8 +247,8 @@ describe("conNotaPendiente · lo escrito sin «Agregar» viaja", () => {
     expect(valores).toBe(entrada);
   });
 
-  it("la fecha de una nota es la de Quito, en «dd/mm/aaaa HHhMM»", () => {
-    expect(fechaDeNota("2026-10-17T03:05:00.000Z")).toBe("16/10/2026 22h05");
+  it("la fecha de una nota es la de Quito, en «dd/mm/aaaa h:mm AM/PM»", () => {
+    expect(fechaDeNota("2026-10-17T03:05:00.000Z")).toBe("16/10/2026 10:05 PM");
     expect(AVISO_NOTA_PENDIENTE).toMatch(/nota que estaba escrita/);
   });
 });

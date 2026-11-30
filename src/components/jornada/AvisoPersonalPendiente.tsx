@@ -47,7 +47,8 @@
 import { useEffect, useState, type FC } from "react";
 import { useLocation } from "react-router-dom";
 
-import BotonEnlace from "../common/BotonEnlace.tsx";
+import Alert from "../ui/Alert.tsx";
+import ButtonLink from "../ui/ButtonLink.tsx";
 
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
@@ -55,7 +56,6 @@ import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 import { esperaDeLaJornada, fechaDeJornadaPorDefecto } from "../../utils/jornada.util.ts";
 import { rolUser } from "../../config/env.ts";
 import { useUser } from "../../hooks/useUser.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -166,15 +166,20 @@ const AvisoPersonalPendiente: FC = () => {
      * distinga el amarillo lee exactamente lo mismo. Y termina en un enlace, porque un
      * aviso que no se puede resolver desde donde se lee obliga a buscar el camino.
      */
-    <AvisoEnLinea variante="advertencia" className="mb-4">
-        {pendiente.operativos}{" "}
-        {pendiente.operativos === 1 ? "operativo espera" : "operativos esperan"}{" "}
-        personal que a su departamento le toca asignar:{" "}
-        {pendiente.areas.map((area) => NOMBRE_AREA[area]).join(", ")}.{" "}
-        <BotonEnlace to={RUTA_DESTINO} variante="enlace" tamano="sm">
+    <Alert
+      variante="warning"
+      className="mb-4"
+      accion={
+        <ButtonLink to={RUTA_DESTINO} variante="outline" tamano="sm">
           Ir a Mis operativos
-        </BotonEnlace>
-      </AvisoEnLinea>
+        </ButtonLink>
+      }
+    >
+      {pendiente.operativos}{" "}
+      {pendiente.operativos === 1 ? "operativo espera" : "operativos esperan"}{" "}
+      personal que a su departamento le toca asignar:{" "}
+      {pendiente.areas.map((area) => NOMBRE_AREA[area]).join(", ")}.
+    </Alert>
   );
 };
 

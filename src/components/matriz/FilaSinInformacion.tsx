@@ -23,6 +23,9 @@
  * SOLO APARECE CUANDO LA VENTANA VENCIÓ. El servidor únicamente envía `evidencia` si el
  * formulario quedó vacío **y** su plazo pasó: mientras la ventana sigue abierta, que no
  * haya operativos todavía no significa nada.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): fondo de la familia tenue de error y la hora de cierre
+ * en 12 horas.
  */
 
 import type { FC } from "react";
@@ -39,10 +42,10 @@ const FilaSinInformacion: FC<FilaSinInformacionProps> = ({
   evidencia,
   columnas,
 }) => (
-  <tr className="bg-error/10 text-sm italic">
+  <tr className="bg-error-fondo text-sm italic">
     <td
       colSpan={columnas}
-      className="px-3 py-2"
+      className="whitespace-normal px-3 py-2"
     >
       <span className="block">{evidencia.leyenda}</span>
       <span className="block not-italic">

@@ -12,7 +12,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import SelectorSegmentado from "./SelectorSegmentado.tsx";
+import SelectorSegmentado from "../ui/SegmentedControl.tsx";
 
 const opciones = [
   { valor: "NOMBRAMIENTO", nombre: "Nombramiento" },

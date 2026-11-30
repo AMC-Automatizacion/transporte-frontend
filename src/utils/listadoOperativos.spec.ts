@@ -30,6 +30,8 @@ import {
   paginar,
   rangoPaginas,
   valorDeColumna,
+  columnasVisibles,
+  tituloVisible,
 } from "./listadoOperativos.util";
 import type { Operativo } from "../interfaces/Operativo";
 
@@ -352,5 +354,34 @@ describe("columnas · vehículo de otra institución", () => {
     expect(coincideConFiltros(enOtra, { estado: "pendiente" })).toBe(false);
     // El tipo sigue encontrándose donde se informa: en Transporte.
     expect(coincideConFiltros(enOtra, { transporte: "otra institución" })).toBe(true);
+  });
+});
+
+/*
+  COLUMNAS UNIDAS (2026-11-27, plan `PLAN-tablas-completas.md`, D4): el formulario va bajo el
+  identificador, el teléfono bajo la persona, el punto bajo la zonal y el conductor bajo el transporte.
+*/
+describe("columnas unidas", () => {
+  it("si la pantalla pide las dos, se pinta una; si solo pide la absorbida, sigue en su columna", () => {
+    expect(columnasVisibles(["identificador", "formulario", "personal", "telefono", "zonal", "punto"])).toEqual([
+      "identificador",
+      "personal",
+      "zonal",
+    ]);
+    expect(columnasVisibles(["telefono", "punto", "conductor"])).toEqual(["telefono", "punto", "conductor"]);
+  });
+
+  it("«Operativo» y «Lugar» cuando absorben al formulario y al punto", () => {
+    expect(tituloVisible("identificador", ["identificador", "formulario"])).toBe("Operativo");
+    expect(tituloVisible("identificador", ["identificador"])).toBe("Identificador");
+    expect(tituloVisible("zonal", ["zonal", "punto"])).toBe("Lugar");
+    expect(tituloVisible("zonal", ["zonal"])).toBe("Zonal");
+  });
+
+  it("el filtro de la columna que queda busca también en lo que absorbe", () => {
+    const conFormulario = operativo();
+    expect(
+      coincideConFiltros(conFormulario, { identificador: conFormulario.formulario.codigo.toLowerCase() }),
+    ).toBe(true);
   });
 });

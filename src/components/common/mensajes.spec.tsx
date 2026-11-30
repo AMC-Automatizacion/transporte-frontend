@@ -15,10 +15,11 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import AvisoEnLinea from "./AvisoEnLinea.tsx";
+import AvisoEnLinea from "../ui/Alert.tsx";
 import MensajeHost from "./MensajeHost.tsx";
-import MensajeModal from "./MensajeModal.tsx";
+import MensajeModal from "../ui/ConfirmDialog.tsx";
 import {
+  DURACION_TOAST_ERROR_MS,
   DURACION_TOAST_MS,
   configMensajes,
   mensaje,
@@ -45,12 +46,12 @@ const conflicto = (codigo: string, texto: string) => ({
 
 describe("MensajeModal · variantes", () => {
   it.each([
-    ["advertencia", "advertencia", ["Cancelar", "Confirmar"], "btn-primary"],
-    ["peligro", "advertencia", ["Cancelar", "Confirmar"], "app-boton-peligro-relleno"],
-    ["error", "error", ["Entendido"], "btn-primary"],
-    ["exito", "exito", ["Aceptar"], "btn-primary"],
-    ["info", "info", ["Entendido"], "btn-primary"],
-  ] as const)("%s: icono %s, botones %j y acción %s", (variante, familia, botones, clase) => {
+    ["advertencia", "advertencia", ["Cancelar", "Confirmar"], "guardar"],
+    ["peligro", "advertencia", ["Cancelar", "Confirmar"], "eliminar"],
+    ["error", "error", ["Entendido"], "guardar"],
+    ["exito", "exito", ["Aceptar"], "guardar"],
+    ["info", "info", ["Entendido"], "guardar"],
+  ] as const)("%s: icono %s, botones %j y acción de capa %s", (variante, familia, botones, accion) => {
     render(<MensajeModal variante={variante} titulo="Título" mensaje="Texto" onSecundario={() => {}} />);
 
     expect(icono()).toBe(familia);
@@ -58,7 +59,10 @@ describe("MensajeModal · variantes", () => {
       .getAllByRole("button")
       .map((boton) => boton.textContent);
     expect(rotulos).toEqual(botones);
-    expect(within(dialogo()).getByRole("button", { name: botones[botones.length - 1] })).toHaveClass(clase);
+    expect(within(dialogo()).getByRole("button", { name: botones[botones.length - 1] })).toHaveAttribute(
+      "data-accion",
+      accion,
+    );
   });
 
   it("es un alertdialog con nombre por el título y descripción por el texto", () => {
@@ -69,15 +73,41 @@ describe("MensajeModal · variantes", () => {
     );
   });
 
-  it("con dos botones van lado a lado y del mismo ancho; con uno, a todo el ancho", () => {
+  // Design System de Ejecución (2026-11-26): pie a la derecha con botones de capa; «Cancelar» rojo
+  // junto a una acción azul y neutro junto a una roja (dos rojos juntos confunden).
+  it("el pie lleva botones de capa: el seguro primero y la acción al final", () => {
     const { unmount } = render(<MensajeModal variante="advertencia" titulo="¿Publicar?" />);
-    within(dialogo())
-      .getAllByRole("button")
-      .forEach((boton) => expect(boton).toHaveClass("flex-1"));
+    const [seguro, accion] = within(dialogo()).getAllByRole("button");
+    expect(seguro).toHaveAttribute("data-accion", "cancelar");
+    expect(accion).toHaveAttribute("data-accion", "guardar");
+    expect(seguro.closest("footer")).toBe(accion.closest("footer"));
     unmount();
-    render(<MensajeModal variante="info" titulo="Aviso" />);
-    expect(within(dialogo()).getAllByRole("button")).toHaveLength(1);
-    expect(within(dialogo()).getByRole("button")).toHaveClass("flex-1");
+    render(<MensajeModal variante="peligro" titulo="¿Eliminar?" />);
+    expect(within(dialogo()).getByRole("button", { name: "Cancelar" })).toHaveAttribute("data-accion", "secundario");
+  });
+
+  it("confirmarEscribiendo apaga la acción hasta escribir el texto pedido", async () => {
+    const usuario = userEvent.setup();
+    const onPrincipal = vi.fn();
+    render(
+      <MensajeModal
+        variante="peligro"
+        titulo="¿Eliminar PMA-3370?"
+        textoPrincipal="Eliminar"
+        confirmarEscribiendo="PMA-3370"
+        onPrincipal={onPrincipal}
+        onSecundario={() => {}}
+      />,
+    );
+    const eliminar = screen.getByRole("button", { name: "Eliminar" });
+    expect(eliminar).toHaveAttribute("aria-disabled", "true");
+    expect(eliminar).toHaveAttribute("title", "Escriba PMA-3370 para confirmar");
+    const campo = screen.getByLabelText(/para confirmar/);
+    expect(campo).toHaveFocus();
+    await usuario.type(campo, "pma-3370");
+    expect(eliminar).not.toHaveAttribute("aria-disabled");
+    await usuario.click(eliminar);
+    expect(onPrincipal).toHaveBeenCalledTimes(1);
   });
 
   it("«Ver detalle» despliega el texto técnico y lo vuelve a ocultar", async () => {
@@ -322,7 +352,7 @@ describe("Servicio de mensajes y host", () => {
 describe("Avisos breves", () => {
   const avisos = () => within(screen.getByRole("region", { name: "Avisos" }));
 
-  it("se cierran solos a los 4 s", () => {
+  it("se cierran solos a los 3 s", () => {
     vi.useFakeTimers();
     act(() => {
       toast.exito("Ficha guardada", { texto: "PÉREZ JUAN quedó actualizado." });
@@ -342,14 +372,25 @@ describe("Avisos breves", () => {
     });
     const tarjeta = avisos().getByRole("status");
 
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => vi.advanceTimersByTime(1000));
     fireEvent.mouseEnter(tarjeta);
     act(() => vi.advanceTimersByTime(10_000));
     expect(screen.getByText("Ventana cerrada")).toBeInTheDocument();
 
     fireEvent.mouseLeave(tarjeta);
-    act(() => vi.advanceTimersByTime(DURACION_TOAST_MS - 3000));
+    act(() => vi.advanceTimersByTime(DURACION_TOAST_MS - 1000));
     expect(screen.queryByText("Ventana cerrada")).not.toBeInTheDocument();
+  });
+
+  it("los de error duran 5 s", () => {
+    vi.useFakeTimers();
+    act(() => {
+      toast.error("No se pudo guardar");
+    });
+    act(() => vi.advanceTimersByTime(DURACION_TOAST_ERROR_MS - 1));
+    expect(screen.getByText("No se pudo guardar")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText("No se pudo guardar")).not.toBeInTheDocument();
   });
 
   it("caben tres: el cuarto saca al más viejo", () => {

@@ -23,13 +23,12 @@
 
 import { useContext, useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import { BotonIcono } from "../common/AccionesFila.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import RowActions from "../ui/RowActions.tsx";
 import { CLASES_FAMILIA } from "../common/familiasMensaje.ts";
 import type { ObservacionRevision } from "../../interfaces/Aprobacion.ts";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
-import { fechaCortaDeNota } from "../../utils/notasDeTabla.util.ts";
 import {
   EdicionJornada,
   RevisionJornada,
@@ -39,6 +38,7 @@ import {
 import {
   apellidoDe,
   lineaRevisionResuelta,
+  momentoCorto,
   motivoSinObservar,
   ordenarResueltas,
   textoRevisionesResueltas,
@@ -62,36 +62,40 @@ export const AccionesRevision: FC<{ fila: FilaJornada; seccion: SeccionJornada }
   const abiertas = revision
     ? revision.observacionesDe(fila).filter((o) => !o.resuelta).length
     : 0;
-  const enRevision = revision?.estado === "EN_REVISION";
 
   return (
     <span className="inline-flex items-center gap-1">
       {revision?.esAprobador ? (
-        <BotonIcono
-          icono="observar"
-          rotulo="Agregar observación"
-          tooltip="Agregar observación de revisión"
-          nombre={fila.identificador}
-          variante={enRevision ? "acento" : "secundario"}
-          // Fuera de la revisión, apagado con «Solo durante la revisión» (2026-11-19).
-          motivo={motivoSinObservar(revision.estado)}
-          alinear="fin"
-          onClick={() => revision.onObservar(fila)}
+        <RowActions
+          acciones={[
+            {
+              icono: "observar",
+              etiqueta: "Agregar observación",
+              tooltip: "Agregar observación de revisión",
+              nombreAccesible: `Agregar observación ${fila.identificador}`,
+              // Fuera de la revisión, apagado con «Solo durante la revisión» (2026-11-19).
+              motivo: motivoSinObservar(revision.estado),
+              onClick: () => revision.onObservar(fila),
+            },
+          ]}
         />
       ) : edicion ? (
-        <BotonIcono
-          icono="editar"
-          rotulo="Editar operativo"
-          nombre={fila.identificador}
-          motivo={edicion.motivoDe(fila, seccion)}
-          alinear="fin"
-          onClick={() => edicion.onEditar(fila, seccion)}
+        <RowActions
+          acciones={[
+            {
+              icono: "editar",
+              etiqueta: "Editar operativo",
+              nombreAccesible: `Editar operativo ${fila.identificador}`,
+              motivo: edicion.motivoDe(fila, seccion),
+              onClick: () => edicion.onEditar(fila, seccion),
+            },
+          ]}
         />
       ) : null}
       {abiertas > 0 && (
-        <Insignia variante="aviso" title={textoAbiertas(abiertas)}>
+        <Badge variante="warning" title={textoAbiertas(abiertas)}>
           {abiertas}
-        </Insignia>
+        </Badge>
       )}
     </span>
   );
@@ -101,13 +105,9 @@ export const ChipEditado: FC<{ operativoId: number }> = ({ operativoId }) => {
   const revision = useContext(RevisionJornada);
   if (!revision?.editados?.has(operativoId)) return null;
   return (
-    <Insignia
-      variante="info"
-      className="ml-1 font-sans"
-      title="Editado desde la reapertura o la devolución"
-    >
+    <Badge variante="info" className="ml-1 font-sans" title="Editado desde la reapertura o la devolución">
       editado
-    </Insignia>
+    </Badge>
   );
 };
 
@@ -120,19 +120,19 @@ const ItemObservacion: FC<{
   const familia = CLASES_FAMILIA.advertencia;
   return (
     <li
-      className={`flex items-start gap-2 rounded-lg border border-l-4 p-2 text-xs ${familia.fondo} ${familia.borde} ${familia.bordeIzquierdo}`}
+      className={`flex items-start gap-2 rounded-field border border-l-4 p-2 text-xs ${familia.fondo} ${familia.borde} ${familia.bordeIzquierdo}`}
     >
       <span className="flex-1">
-        <Insignia variante="info" className="mr-1">
+        <Badge variante="info" className="mr-1">
           Revisión
-        </Insignia>
+        </Badge>
         <strong>{observacion.autor}:</strong> {observacion.texto}
-        <span className="block text-app-muted">{fechaCortaDeNota(observacion.creadaEn)}</span>
+        <span className="block text-app-muted">{momentoCorto(observacion.creadaEn)}</span>
       </span>
       {puedeResolver && (
-        <Boton variante="acento" tamano="sm" onClick={() => onResolver(observacion)}>
+        <Button variante="soft" tamano="sm" onClick={() => onResolver(observacion)}>
           Marcar resuelta
-        </Boton>
+        </Button>
       )}
     </li>
   );
@@ -142,17 +142,18 @@ const ItemObservacion: FC<{
   EL CHIP «✓ N REVISIONES RESUELTAS» (2026-11-19, prototipo «Revisión resuelta», opción A). El enlace
   subrayado «💬 1 resuelta (envío 1)» se leía como un hipervínculo a otra página; es un control que
   despliega en el mismo sitio, así que va como chip verde tenue con ▼ (gira al abrir) y
-  `aria-expanded`. Es un `<button>` propio, como los enlaces de `ListaCampana`: `Boton` no tiene un
-  chip de 24 px. Abierto, una tarjeta con borde verde a la izquierda; se cierra con el mismo chip.
+  `aria-expanded`. Es un `<button>` propio: `Button` no tiene un chip de 24 px. Va en la familia
+  tenue de éxito de la escala (`bg-exito-fondo`…). Abierto, una tarjeta con borde verde a la
+  izquierda; se cierra con el mismo chip.
 */
 const CLASE_CHIP_RESUELTAS =
-  "mt-1 inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-badge border border-[color:var(--app-insignia-exito-borde)] bg-[var(--app-insignia-exito-bg)] px-2 text-11 font-bold text-[var(--app-insignia-exito-fg)] no-underline hover:brightness-95";
+  "mt-1 inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-badge border border-exito-borde bg-exito-fondo px-2 text-xs font-bold text-exito-texto no-underline hover:brightness-95";
 
 /**
  * Las observaciones del Aprobador debajo de la fila. Las ABIERTAS se ven siempre, en naranja (en
  * DEVUELTO, quien llena las marca resueltas desde aquí). Las RESUELTAS —de este envío o de los
  * anteriores— empiezan plegadas en el chip «✓ N revisiones resueltas»; desplegadas, cada una dice
- * «<Apellido>: <texto>» y «dd/mm HHhMM · envío K». Lo desplegado es de cada operativo y no se guarda.
+ * «<Apellido>: <texto>» y «dd/mm 9:20 AM · envío K». Lo desplegado es de cada operativo y no se guarda.
  */
 export const ObservacionesDeFila: FC<{ fila: FilaObservable }> = ({ fila }) => {
   const revision = useContext(RevisionJornada);
@@ -199,14 +200,14 @@ export const ObservacionesDeFila: FC<{ fila: FilaObservable }> = ({ fila }) => {
           </button>
           {verResueltas && (
             <ul
-              className={`mt-1 flex w-full flex-col gap-1.5 rounded-control border border-l-[3px] p-2 text-xs ${CLASES_FAMILIA.exito.fondo} ${CLASES_FAMILIA.exito.borde} ${CLASES_FAMILIA.exito.bordeIzquierdo}`}
+              className={`mt-1 flex w-full flex-col gap-1.5 rounded-field border border-l-4 p-2 text-xs ${CLASES_FAMILIA.exito.fondo} ${CLASES_FAMILIA.exito.borde} ${CLASES_FAMILIA.exito.bordeIzquierdo}`}
               aria-label={`Revisiones resueltas de ${fila.identificador}`}
               data-revisiones-resueltas={resueltas.length}
             >
               {resueltas.map((observacion) => (
                 <li key={observacion.id}>
                   <strong>{apellidoDe(observacion.autor)}:</strong> {observacion.texto}
-                  <span className="block text-11 text-app-muted">
+                  <span className="block text-xs text-app-muted">
                     {lineaRevisionResuelta(observacion)}
                   </span>
                 </li>

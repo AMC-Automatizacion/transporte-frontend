@@ -12,9 +12,14 @@
  * al enlace «Ver datos incompletos». Es un botón con `aria-pressed`; puesto, lleva el anillo azul y
  * «✕» para quitarlo. El número va en texto (regla 6), y el naranja es la familia «aviso» de la
  * paleta de estados.
+ *
+ * DS de Ejecución (2026-11-26): es un `ui/Badge` `warning` pulsable (`onClick` + `presionado`), no
+ * un botón con clases propias. Mismo nombre accesible y misma conducta.
  */
 
 import type { FC } from "react";
+
+import Badge from "../ui/Badge.tsx";
 
 type ChipFiltroFlotaProps = {
   texto: string;
@@ -25,19 +30,17 @@ type ChipFiltroFlotaProps = {
 };
 
 const ChipFiltroFlota: FC<ChipFiltroFlotaProps> = ({ texto, cuenta, activo, onClick }) => (
-  <button
-    type="button"
-    aria-pressed={activo}
+  <Badge
+    variante="warning"
+    presionado={activo}
     aria-label={`${activo ? "Quitar el filtro" : "Filtrar"} «${texto}»${cuenta !== undefined ? `: ${cuenta}` : ""}`}
     onClick={onClick}
-    className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-badge border border-aviso-borde bg-aviso-fondo px-3 text-xs font-semibold text-aviso-texto transition-colors hover:brightness-95 ${
-      activo ? "ring-2 ring-primary" : ""
-    }`}
+    className="gap-1.5"
   >
     {texto}
     {cuenta !== undefined && <span className="tabular-nums">{cuenta}</span>}
     {activo && <span aria-hidden="true">✕</span>}
-  </button>
+  </Badge>
 );
 
 export default ChipFiltroFlota;

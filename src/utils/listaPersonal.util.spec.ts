@@ -4,7 +4,8 @@
  * Feature: Registro de operativo configurable
  * Archivo: listaPersonal.util.spec.ts
  * Responsabilidad: Fijar las reglas puras del aviso de carga alta: cuándo sale, a quién propone,
- *   los términos «Carga baja · media · alta» y la nota que deja «Agregar igual».
+ *   los términos «Carga baja · media · alta» y la nota que deja «Agregar igual». Desde el
+ *   2026-11-26, también la página de la lista (`paginaDePersonal`).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-25
  *
@@ -19,7 +20,9 @@ import {
   alternativasDeCarga,
   esNotaCargaAltaDe,
   notaCargaAlta,
+  paginaDePersonal,
   pideAvisoCargaAlta,
+  type GrupoDeLista,
   textoDesviacion,
   TEXTO_CLASE,
   vecesLaCuota,
@@ -53,6 +56,33 @@ describe("términos «Carga baja · media · alta» (D5)", () => {
       "Carga baja · 4 bajo la cuota",
     );
     expect(textoDesviacion(persona(1, "A", "OPERATIVOS", { indiceCarga: 6, cuotaJusta: 6 }))).toBe("Carga media");
+  });
+});
+
+describe("el nivel lo decide la API por operativos (`nivelCarga`, 2026-11-30)", () => {
+  // Caso de ABAD MOLINA VERONICA (30-NOV): el primer operativo de la semana, única del puesto con carga.
+  const conPrimerOperativo = persona(1, "ABAD", "OPERATIVOS", {
+    indiceCarga: 8,
+    cuotaJusta: 1.3,
+    desviacionCarga: 6.7,
+    nivelEquidad: "ENCIMA",
+    nivelCarga: "VERDE",
+    operativosAsignados: 1,
+  });
+
+  it("con 1 operativo la API dice VERDE: «Carga baja», aunque pase la cuota del puesto", () => {
+    expect(textoDesviacion(conPrimerOperativo)).toBe("Carga baja");
+    expect(pideAvisoCargaAlta(conPrimerOperativo)).toBe(false);
+  });
+
+  it("con ROJO de la API sí es «Carga alta» y pide el aviso", () => {
+    const alta = { ...conPrimerOperativo, nivelCarga: "ROJO" as const, operativosAsignados: 3 };
+    expect(textoDesviacion(alta)).toBe("Carga alta · +6,7 sobre la cuota");
+    expect(pideAvisoCargaAlta(alta)).toBe(true);
+  });
+
+  it("sin `nivelCarga` (servidor anterior) se usa la equidad", () => {
+    expect(pideAvisoCargaAlta({ ...conPrimerOperativo, nivelCarga: undefined })).toBe(true);
   });
 });
 
@@ -98,3 +128,43 @@ describe("aviso de carga alta", () => {
     expect(vecesLaCuota(alta)).toBe("1,5× la cuota justa");
   });
 });
+
+describe("paginaDePersonal (2026-11-26, PLAN-registro-paginacion-personal)", () => {
+  const grupo = (area: AreaPersonal, desde: number, cuantas: number): GrupoDeLista => {
+    const personas = Array.from({ length: cuantas }, (_, i) => persona(desde + i, `P${desde + i}`, area));
+    return { area, etiqueta: area, personas, disponibles: cuantas };
+  };
+
+  it("38 personas dan 7 páginas de 6; la 2 va de la 7 a la 12", () => {
+    const lista = [grupo("OPERATIVOS", 1, 38)];
+    const pagina = paginaDePersonal(lista, 1, 6);
+    expect(pagina.totalPaginas).toBe(7);
+    expect(pagina.total).toBe(38);
+    expect(pagina.grupos[0].visibles.map((p) => p.id)).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(paginaDePersonal(lista, 6, 6).grupos[0].visibles).toHaveLength(2);
+  });
+
+  it("un puesto partido sigue en la página siguiente con «(cont.)» y conserva sus datos enteros", () => {
+    const lista = [grupo("INSTRUCCION", 1, 4), grupo("OPERATIVOS", 10, 5)];
+    const primera = paginaDePersonal(lista, 0, 6);
+    expect(primera.grupos.map((g) => [g.area, g.visibles.length, g.continuacion])).toEqual([
+      ["INSTRUCCION", 4, false],
+      ["OPERATIVOS", 2, false],
+    ]);
+    const segunda = paginaDePersonal(lista, 1, 6);
+    expect(segunda.grupos).toHaveLength(1);
+    expect(segunda.grupos[0].continuacion).toBe(true);
+    expect(segunda.grupos[0].visibles.map((p) => p.id)).toEqual([12, 13, 14]);
+    expect(segunda.grupos[0].personas).toHaveLength(5);
+    expect(segunda.grupos[0].disponibles).toBe(5);
+  });
+
+  it("una página fuera de rango va a la última válida; sin personas, una sola página vacía", () => {
+    const lista = [grupo("OPERATIVOS", 1, 8)];
+    expect(paginaDePersonal(lista, 5, 6).pagina).toBe(1);
+    expect(paginaDePersonal(lista, -2, 6).pagina).toBe(0);
+    expect(paginaDePersonal(lista, 4, 3).pagina).toBe(2);
+    expect(paginaDePersonal([], 3, 6)).toEqual({ pagina: 0, totalPaginas: 1, total: 0, grupos: [] });
+  });
+});
+

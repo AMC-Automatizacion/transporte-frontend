@@ -1,38 +1,89 @@
-/* Antetítulo como el corporativo de Ejecución (2026-11-06): 14 px y 0,18em de interletra. Allá lo
-   pone el marcado (`text-sm tracking-[0.18em]`); aquí va en la clase para no repetirlo. */
-.page-heading-kicker {
-  color: var(--color-primary);
-  font-size: 0.875rem;
-  letter-spacing: 0.18em;
+/*
+  App: Cuadro de Colores
+  Módulo: Compartido
+  Feature: Design System de Ejecución · cabecera de página
+  Archivo: page-header.css
+  Responsabilidad: El aspecto de `ui/HeaderPage.tsx` (sección 06 del DS) y el contenedor de página.
+
+  Antetítulo .875rem 600 .18em en primary; título 1.875rem 700 en secondary; subtítulo .875rem en
+  `--app-muted` con 900 px de ancho máximo. Las acciones van a la derecha desde `md`. La separación
+  con lo que sigue la da el contenedor (`app-page-shell`, 1.5rem); sin él, el margen propio.
+  Va en `@layer utilities` con `:where()` (ver `ds-datos.css`): las utilidades de acomodo mandan.
+*/
+
+@layer utilities {
+  :where(.ds-encabezado) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1.375rem;
+  }
+
+  :where(.app-page-shell > .ds-encabezado) {
+    margin-bottom: 0;
+  }
+
+  :where(.ds-encabezado-fila) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  :where(.ds-encabezado-texto) {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  :where(.page-heading-kicker) {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  :where(.page-heading-title) {
+    margin: 0;
+    color: var(--color-secondary);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  :where(.page-heading-subtitle) {
+    margin: 0;
+    max-width: 900px;
+    color: var(--app-muted);
+    font-size: 0.875rem;
+  }
+
+  :where(.app-page-header-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 768px) {
+    :where(.ds-encabezado-fila) {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    :where(.app-page-header-actions) {
+      justify-content: flex-end;
+      margin-left: auto;
+    }
+  }
 }
 
-.page-heading-title {
-  font-size: 1.875rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-/* Subtítulo con los colores del corporativo de Ejecución (2026-11-06), en las reglas por tema de
-   abajo: #5a6d99 en claro y el blanco azulado al 76 % en oscuro. Sin el `opacity: 0.7` de allá:
-   con él el claro bajaba de 4,5:1; sin él da 5,2:1 sobre blanco y 4,6:1 sobre el gris de fondo.
-   Ver docs/estilos.md. */
-.page-heading-subtitle {
-  font-size: 0.875rem;
-}
-
-.page-data-header {
-  display: flex;
-  flex-direction: row;
-  gap: 1.5rem;
-  margin-bottom: 0;
-  margin-top: 1rem;
-}
-
-/* Contenedor de página propio de transporte (resolucion usa `page-data-header`).
-   Es un grid de una sola columna a ancho completo, sin tope de lectura: el negocio
-   pidió el 2026-09-14 que las páginas aprovechen todo el ancho del área de contenido.
-   `min-width: 0` en cada hijo evita que un elemento ancho (una tabla, un distintivo
-   largo) arrastre a sus hermanos y recorte el subtítulo. */
+/* Contenedor de página: una columna a todo el ancho (pedido del negocio, 2026-09-14). `min-width: 0`
+   en cada hijo evita que una tabla ancha arrastre a sus hermanos. */
 .app-page-shell {
   display: grid;
   width: 100%;
@@ -46,40 +97,9 @@
   min-width: 0;
 }
 
-.app-page-header-actions {
-  justify-content: flex-start;
-}
-
 @media (max-width: 767px) {
   .app-page-shell {
     gap: 1.25rem;
     min-height: auto;
   }
 }
-
-@media (min-width: 768px) {
-  .app-page-header-actions {
-    justify-content: flex-end;
-  }
-}
-
-[data-theme="light"] .page-heading-title {
-  color: var(--color-secondary);
-}
-
-[data-theme="light"] .page-heading-subtitle {
-  color: #5a6d99;
-}
-
-[data-theme="dark"] .page-heading-kicker {
-  color: #f4f8ff;
-}
-
-[data-theme="dark"] .page-heading-title {
-  color: #f4f8ff;
-}
-
-[data-theme="dark"] .page-heading-subtitle {
-  color: rgba(237, 244, 255, 0.76);
-}
-

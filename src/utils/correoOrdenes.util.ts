@@ -9,7 +9,7 @@
  * Fecha: 2026-11-12
  */
 
-import type { VarianteInsignia } from "../components/common/Insignia.tsx";
+import type { VarianteBadge } from "../components/ui/estados.ts";
 import type {
   EnvioDeOrden,
   EstadoResultadoEnvio,
@@ -17,6 +17,7 @@ import type {
   ResultadoEnvioOrden,
   UltimoEnvioCorreo,
 } from "../interfaces/Documento.ts";
+import { formatHora12 } from "./horario.util.ts";
 
 /** Órdenes por pedido: el servidor admite 20 y el proxy corta al minuto. */
 export const TAMANO_TANDA_CORREO = 10;
@@ -67,31 +68,30 @@ export const enTandas = <T,>(lista: readonly T[], tamano: number): T[][] => {
 
 export const ESTADO_ENVIO: Record<
   EstadoResultadoEnvio,
-  { texto: string; variante: VarianteInsignia }
+  { texto: string; variante: VarianteBadge }
 > = {
-  ENVIADO: { texto: "En cola de envío", variante: "exito" },
-  PARCIAL: { texto: "En cola en parte", variante: "aviso" },
+  ENVIADO: { texto: "En cola de envío", variante: "success" },
+  PARCIAL: { texto: "En cola en parte", variante: "warning" },
   RECHAZADO: { texto: "Rechazada", variante: "error" },
   FALLIDO: { texto: "Falló", variante: "error" },
-  NO_ENVIADA: { texto: "No enviada", variante: "neutro" },
+  NO_ENVIADA: { texto: "No enviada", variante: "ghost" },
 };
 
-const FORMATO_FECHA_HORA = new Intl.DateTimeFormat("es-EC", {
+/** La fecha del envío en Quito; la hora va aparte, en 12 h (`formatHora12`). */
+const FORMATO_FECHA = new Intl.DateTimeFormat("es-EC", {
   timeZone: "America/Guayaquil",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
 });
 
 /**
- * «En cola de envío desde el 12/11/2026 15:04 para jyunda@quito.gob.ec» o por qué no se entregó al
+ * «En cola de envío desde el 12/11/2026 3:04 PM para jyunda@quito.gob.ec» o por qué no se entregó al
  * servicio. Notificaciones responde «en cola» y envía después: no confirma la llegada al buzón.
  */
 export const textoUltimoEnvio = (envio: UltimoEnvioCorreo): string => {
-  const cuando = FORMATO_FECHA_HORA.format(new Date(envio.enviadoEn)).replace(",", "");
+  const instante = new Date(envio.enviadoEn);
+  const cuando = `${FORMATO_FECHA.format(instante)} ${formatHora12(instante)}`;
   const prueba = envio.simulado ? " (prueba, sin correo real)" : "";
   if (envio.estado === "ENVIADO" || envio.estado === "PARCIAL") {
     return `En cola de envío desde el ${cuando} para ${envio.aceptados.join(", ")}${prueba}`;

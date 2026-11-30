@@ -1,0 +1,989 @@
+/*
+  App: Transporte
+  Módulo: Compartido
+  Feature: Design System de Ejecución
+  Archivo: ds-controles.css
+  Responsabilidad: El aspecto de los controles de `components/ui` (botones, campos, selección,
+                   pestañas, badges, plazo, KPI, vacío, carga, alertas y tooltip).
+  Desarrollador: Jose Sosa
+  Fecha: 2026-11-26
+
+  ═══════════════════════════════════════════════════════════════════════════════
+  Medidas de las secciones 08 a 15 de `docs/SIGOC_Design_System_Ejecucion.html`; el contrato está
+  en `docs/design-system-ejecucion.md`. Solo colores del tema y tokens `--app-*`: ningún
+  hexadecimal. Los textos no bajan de 12 px (la etiqueta del campo sube de .72rem a .75rem).
+
+  SIN CAPA, A PROPÓSITO. daisyUI 5 emite sus componentes en `@layer utilities` (anidados en sus
+  subcapas): una regla sin capa les gana sin `!important`. Sobre `.btn` y `.badge` solo se tocan
+  sus VARIABLES (`--btn-bg`, `--btn-fg`, `--size`…), así una utilidad de acomodo que llegue por
+  `className` (`w-full`, `px-2`) sigue mandando sobre su propiedad.
+  ═══════════════════════════════════════════════════════════════════════════════
+*/
+
+/* ── Botón (sección 08) ─────────────────────────────────────────────────────── */
+
+.btn.ds-btn {
+  --btn-shadow: none;
+  gap: 0.5rem;
+}
+
+.btn.ds-btn.btn-sm {
+  --fontsize: 0.8125rem;
+}
+
+.btn.ds-btn-outline {
+  --btn-bg: var(--color-base-100);
+  --btn-fg: var(--color-primary);
+  --btn-border: var(--color-primary);
+  --btn-color: var(--color-primary);
+}
+
+.btn.ds-btn-soft {
+  --btn-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+  --btn-fg: var(--color-primary);
+  --btn-border: transparent;
+  --btn-color: var(--color-primary);
+}
+
+.btn.ds-btn-soft-error {
+  --btn-bg: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+  --btn-fg: var(--color-error);
+  --btn-border: transparent;
+  --btn-color: var(--color-error);
+}
+
+.btn.ds-btn-ghost {
+  --btn-bg: transparent;
+  --btn-fg: var(--color-primary);
+  --btn-border: transparent;
+  --btn-color: var(--color-primary);
+}
+
+.btn.ds-btn-success {
+  --btn-bg: var(--app-success-strong);
+  --btn-fg: var(--color-base-100);
+  --btn-border: var(--app-success-strong);
+  --btn-color: var(--app-success-strong);
+}
+
+@media (hover: hover) {
+  .btn:is(.ds-btn-outline, .ds-btn-soft):not([aria-disabled="true"]):hover {
+    --btn-bg: var(--color-primary);
+    --btn-fg: var(--color-primary-content);
+    --btn-border: var(--color-primary);
+  }
+
+  .btn.ds-btn-soft-error:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--color-error);
+    --btn-fg: var(--color-error-content);
+  }
+
+  .btn.ds-btn-ghost:not([aria-disabled="true"]):hover {
+    --btn-bg: color-mix(in srgb, var(--color-primary) 8%, var(--color-base-100));
+  }
+
+  .btn.ds-btn-success:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--app-success-strong-hover);
+    --btn-border: var(--app-success-strong-hover);
+  }
+}
+
+/* El enlace de texto (variante heredada «enlace»): fantasma sin relleno, subrayado al pasar. */
+.btn.ds-btn-enlace:not([aria-disabled="true"]):hover {
+  --btn-bg: transparent;
+  text-decoration-line: underline;
+}
+
+/* ── Botón de modal y de cajón (sección 08, «Botones de modal») ─────────────── */
+
+.btn.ds-btn-modal {
+  --size: var(--app-h-modal-btn);
+  --fontsize: 0.93rem;
+  --btn-p: 1rem;
+  --radius-field: var(--app-radius-control);
+  --btn-fg: var(--color-base-100);
+  --btn-border: transparent;
+  --btn-shadow: none;
+  min-width: 8.5rem;
+  font-weight: 700;
+  gap: 0.5rem;
+}
+
+.btn.ds-btn-modal-cancelar {
+  --btn-bg: var(--app-modal-cancel);
+  --btn-color: var(--app-modal-cancel);
+}
+
+.btn.ds-btn-modal-guardar {
+  --btn-bg: var(--app-modal-submit);
+  --btn-color: var(--app-modal-submit);
+}
+
+.btn.ds-btn-modal-firmar {
+  --btn-bg: var(--app-success-strong);
+  --btn-color: var(--app-success-strong);
+}
+
+.btn.ds-btn-modal-eliminar {
+  --btn-bg: var(--color-error);
+  --btn-color: var(--color-error);
+}
+
+.btn.ds-btn-modal-secundario {
+  --btn-bg: var(--color-base-100);
+  --btn-fg: var(--color-secondary);
+  --btn-border: var(--color-base-300);
+  --btn-color: var(--color-secondary);
+}
+
+@media (hover: hover) {
+  .btn.ds-btn-modal-cancelar:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--app-modal-cancel-hover);
+  }
+
+  .btn.ds-btn-modal-guardar:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--app-modal-submit-hover);
+  }
+
+  .btn.ds-btn-modal-firmar:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--app-success-strong-hover);
+  }
+
+  .btn.ds-btn-modal-eliminar:not([aria-disabled="true"]):hover {
+    --btn-bg: color-mix(in srgb, var(--color-error) 85%, var(--color-base-content));
+  }
+
+  .btn.ds-btn-modal-secundario:not([aria-disabled="true"]):hover {
+    --btn-bg: var(--color-base-200);
+  }
+}
+
+/* ── Campos (sección 09) ─────────────────────────────────────────────────────── */
+
+.ds-field-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+.ds-field-obligatorio {
+  color: var(--color-error);
+}
+
+.ds-field-ayuda {
+  font-size: 0.75rem;
+  color: var(--app-muted);
+}
+
+.ds-field-error {
+  font-size: 0.75rem;
+  color: var(--color-error);
+}
+
+:is(.input, .select, .textarea):is(:focus, :focus-within) {
+  border-color: var(--color-primary);
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+:is(.input, .select, .textarea):is(.input-error, .select-error, .textarea-error, [aria-invalid="true"]) {
+  border-color: var(--color-error);
+}
+
+:is(.input, .select, .textarea):is(.input-error, .select-error, .textarea-error, [aria-invalid="true"]):is(:focus, :focus-within) {
+  border-color: var(--color-error);
+  outline-color: color-mix(in srgb, var(--color-error) 30%, transparent);
+}
+
+:is(.input, .select, .textarea):is(:disabled, [disabled]) {
+  background-color: var(--color-base-200);
+  color: color-mix(in srgb, var(--color-base-content) 55%, var(--color-base-100));
+}
+
+/* La hora en 12 h bajo el campo de hora (D2): solo presentación. */
+.ds-hora-12 {
+  font-size: 0.75rem;
+  color: var(--app-muted);
+}
+
+/* ── Casilla, opción e interruptor ──────────────────────────────────────────── */
+
+.ds-check {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.ds-check:disabled {
+  cursor: not-allowed;
+}
+
+.ds-check-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.ds-check-fila:has(:disabled),
+.ds-check-fila[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: color-mix(in srgb, var(--color-base-content) 55%, var(--color-base-100));
+}
+
+/*
+  INTERRUPTOR 42 × 24 (sección 09). `.app-interruptor` es el nombre heredado que aún escriben dos
+  cajones (Flota y Formularios); los dos comparten el aspecto hasta la fase 3.
+*/
+:is(.ds-toggle, .app-interruptor) {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 2.625rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background-color: var(--color-base-300);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+:is(.ds-toggle, .app-interruptor)::before {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  background-color: var(--color-base-100);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-base-content) 25%, transparent);
+  transition: transform 0.2s ease;
+}
+
+:is(.ds-toggle, .app-interruptor):checked {
+  background-color: var(--color-primary);
+}
+
+:is(.ds-toggle, .app-interruptor):checked::before {
+  transform: translateX(1.125rem);
+}
+
+:is(.ds-toggle, .app-interruptor):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+:is(.ds-toggle, .app-interruptor):disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.app-interruptor-fila {
+  cursor: pointer;
+}
+
+.app-interruptor-fila:has(.app-interruptor:disabled) {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ds-toggle, .app-interruptor),
+  :is(.ds-toggle, .app-interruptor)::before {
+    transition: none;
+  }
+}
+
+/* ── Selección múltiple (sección 10) ─────────────────────────────────────────── */
+
+.ds-multiselect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--app-h-md);
+  padding: 4px 6px;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--app-radius-field);
+  background: var(--color-base-100);
+}
+
+.ds-multiselect:focus-within {
+  border-color: var(--color-primary);
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.ds-multiselect[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.ds-multiselect[aria-disabled="true"] {
+  background: var(--color-base-200);
+}
+
+.ds-multiselect-entrada {
+  flex: 1 1 7rem;
+  min-width: 7rem;
+  height: 1.75rem;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.875rem;
+}
+
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 180px;
+  height: 1.75rem;
+  padding: 0 0.4rem 0 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+  color: var(--color-secondary);
+  font-size: 0.78125rem;
+  font-weight: 600;
+}
+
+.ds-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* El valor «OTRO ·» escrito a mano: tono de plazo, para distinguirlo del catálogo. */
+.ds-chip.ds-chip-libre {
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-base-100));
+  color: var(--app-plazo-fg);
+  border: 1px dashed color-mix(in srgb, var(--app-plazo-fg) 45%, var(--color-base-100));
+}
+
+.ds-chip-quitar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.ds-chip-quitar:hover:not(:disabled) {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.ds-chip-quitar:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ── Contador (sección 10) ───────────────────────────────────────────────────── */
+
+.ds-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--app-h-md);
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--app-radius-field);
+  background: var(--color-base-100);
+}
+
+.ds-stepper:focus-within {
+  border-color: var(--color-primary);
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.ds-stepper-boton {
+  width: 2.5rem;
+  flex: none;
+  border: none;
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
+  color: var(--color-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ds-stepper-boton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--color-base-100));
+}
+
+.ds-stepper-boton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ds-stepper-valor {
+  width: 3rem;
+  min-width: 3rem;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.ds-stepper-valor:focus {
+  outline: none;
+}
+
+/* Valor de solo lectura (`soloBotones`): la cifra centrada entre los dos botones. */
+output.ds-stepper-valor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ds-stepper-valor::-webkit-inner-spin-button,
+.ds-stepper-valor::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ── Pestañas y segmentado (sección 11) ─────────────────────────────────────── */
+
+.ds-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.ds-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: var(--app-h-md);
+  padding: 0 1rem;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--app-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-tab:hover:not([aria-disabled="true"]) {
+  color: var(--color-primary);
+}
+
+/* Pestaña apagada (`deshabilitada`): atenuada y sin cursor de mano; el motivo va en su `title`. */
+.ds-tab[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ds-tab[aria-selected="true"] {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.ds-tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: -2px;
+  border-radius: var(--app-radius-field) var(--app-radius-field) 0 0;
+}
+
+.ds-tab[data-con-detalle] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  height: auto;
+  min-height: var(--app-h-md);
+  padding: 0.5rem 1rem;
+  text-align: left;
+}
+
+.ds-tab-marca {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-warning);
+}
+
+.ds-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--app-radius-control);
+  background: var(--color-base-100);
+}
+
+.ds-seg[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.ds-seg-opcion {
+  height: var(--app-h-sm);
+  padding: 0 0.9rem;
+  border: none;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--app-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-seg-opcion:hover:not([aria-pressed="true"], [aria-disabled="true"]) {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+.ds-seg-opcion[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.ds-seg-opcion[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ds-seg-opcion:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: 1px;
+}
+
+/* ── Badge y chip de plazo (sección 12) ─────────────────────────────────────── */
+
+/* Chip de filtro (`Badge` con `onClick`): se pulsa; puesto, anillo azul (además del «✕» en texto). */
+.badge.ds-badge-boton {
+  cursor: pointer;
+}
+
+.badge.ds-badge-boton:hover {
+  filter: brightness(0.95);
+}
+
+.badge.ds-badge-boton[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.badge.ds-badge-boton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.badge.ds-badge.badge-ghost,
+.ds-tab .badge.badge-ghost {
+  color: var(--app-muted);
+}
+
+.ds-plazo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--app-plazo-fg) 35%, var(--color-base-100));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-base-100));
+  color: var(--app-plazo-fg);
+  font-size: 0.78125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ds-plazo.ds-plazo-abierto {
+  border-color: color-mix(in srgb, var(--color-success) 65%, var(--color-base-100));
+  background: color-mix(in srgb, var(--color-success) 18%, var(--color-base-100));
+  color: var(--app-icon-success);
+}
+
+.ds-plazo.ds-plazo-cerrado {
+  border-color: var(--color-error);
+  background: var(--color-error);
+  color: var(--color-error-content);
+}
+
+/* ── Tarjeta KPI (sección 07) ────────────────────────────────────────────────── */
+
+.ds-kpi {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-kpi);
+  background: var(--color-base-100);
+  box-shadow: var(--app-card-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ds-kpi:hover:not([data-informativa]) {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-base-100));
+}
+
+/* Tarjeta informativa (sin `onClick`): sin cursor de mano ni borde de «al pasar». */
+.ds-kpi[data-informativa] {
+  cursor: default;
+}
+
+.ds-kpi:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* La atención no pinta la tarjeta (siempre blanca, 2026-11-27): se dice con el color del icono. */
+.ds-kpi[data-atencion="fuerte"] .ds-kpi-icono,
+.ds-kpi[data-atencion="suave"] .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-warning) 22%, var(--color-base-100));
+  color: var(--app-icon-warning);
+}
+
+.ds-kpi[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--color-primary) 20%, transparent),
+    var(--app-card-shadow);
+}
+
+.ds-kpi-icono {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 1.125rem;
+}
+
+.ds-kpi-primary .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+  color: var(--color-primary);
+}
+
+.ds-kpi-success .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-success) 25%, var(--color-base-100));
+  color: var(--app-icon-success);
+}
+
+.ds-kpi-info .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-info) 25%, var(--color-base-100));
+  color: var(--app-icon-info);
+}
+
+.ds-kpi-warning .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-warning) 22%, var(--color-base-100));
+  color: var(--app-icon-warning);
+}
+
+.ds-kpi-error .ds-kpi-icono {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+  color: var(--color-error);
+}
+
+.ds-kpi-valor {
+  display: block;
+  color: var(--color-secondary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ds-kpi-etiqueta {
+  display: block;
+  color: var(--app-muted);
+  font-size: 0.78125rem;
+}
+
+.ds-kpi-detalle {
+  display: block;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+}
+
+.ds-kpi-chevron {
+  margin-left: auto;
+  flex: none;
+  color: var(--app-chevron);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.ds-kpi[aria-pressed="true"] .ds-kpi-chevron {
+  color: var(--color-primary);
+}
+
+/* La barra de progreso, bajo el texto y del mismo tamaño en todas las tarjetas. */
+.ds-kpi-barra {
+  display: block;
+  width: 120px;
+  height: 4px;
+  margin-top: 6px;
+}
+
+/* ── Vacío y carga (sección 14) ─────────────────────────────────────────────── */
+
+.ds-vacio {
+  padding: 30px 16px;
+  text-align: center;
+  color: var(--app-muted);
+  font-size: 0.875rem;
+}
+
+.ds-vacio-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  background: var(--color-base-200);
+  color: var(--app-chevron);
+  font-size: 1.375rem;
+}
+
+.ds-vacio-titulo {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-secondary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.ds-skeleton {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--app-skeleton-a), var(--app-skeleton-b), var(--app-skeleton-a));
+  background-size: 200% 100%;
+  animation: ds-brillo 1.2s infinite;
+}
+
+@keyframes ds-brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-skeleton {
+    animation: none;
+  }
+}
+
+/* ── Alerta (sección 15): sólida, del color de su familia ───────────────────── */
+
+.ds-alerta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* Compacta (2026-11-30): dentro de una barra, como el aviso «Ningún conductor libre». */
+.ds-alerta.ds-alerta-compacta {
+  padding: 8px 12px;
+  font-size: 0.8125rem;
+}
+
+.ds-alerta-warning {
+  background: var(--color-warning);
+  color: var(--color-warning-content);
+}
+
+.ds-alerta-info {
+  background: var(--color-info);
+  color: var(--color-info-content);
+}
+
+.ds-alerta-error {
+  background: var(--color-error);
+  color: var(--color-error-content);
+}
+
+.ds-alerta-success {
+  background: var(--color-success);
+  color: var(--color-success-content);
+}
+
+.ds-alerta-accion {
+  margin-left: auto;
+  flex: none;
+}
+
+.ds-alerta-warning .btn.ds-alerta-boton {
+  --btn-bg: var(--color-warning-content);
+  --btn-fg: var(--color-base-100);
+}
+
+.ds-alerta-info .btn.ds-alerta-boton {
+  --btn-bg: var(--color-info-content);
+  --btn-fg: var(--color-base-100);
+}
+
+.ds-alerta-error .btn.ds-alerta-boton {
+  --btn-bg: var(--color-base-100);
+  --btn-fg: var(--color-error);
+}
+
+.ds-alerta-success .btn.ds-alerta-boton {
+  --btn-bg: var(--color-success-content);
+  --btn-fg: var(--color-base-100);
+}
+
+.btn.ds-alerta-boton {
+  --btn-border: transparent;
+  --btn-shadow: none;
+}
+
+/* ── Tooltip ─────────────────────────────────────────────────────────────────── */
+
+.ds-tooltip {
+  position: fixed;
+  z-index: 10004;
+  max-width: 18rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+.ds-tooltip::after {
+  content: "";
+  position: absolute;
+  left: var(--app-tooltip-flecha, 50%);
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  transform: translateX(-50%);
+}
+
+.ds-tooltip[data-lado="arriba"]::after {
+  top: 100%;
+  border-top-color: var(--color-base-content);
+}
+
+.ds-tooltip[data-lado="abajo"]::after {
+  bottom: 100%;
+  border-bottom-color: var(--color-base-content);
+}
+
+/* ── Fuera de las tablas, sin desbordes (2026-11-27) ──────────────────────────
+   Los chips del encabezado, el título de una pestaña y los textos de una KPI se acortan en una
+   línea con «…» (el texto completo va en su `title`); el contador de la pestaña no se acorta. */
+[data-chips-encabezado] > .badge {
+  display: inline-block;
+  max-width: min(100%, 28rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: calc(var(--size) - 2px);
+}
+
+.ds-tab {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ds-tab-titulo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-tab > .badge {
+  flex: none;
+}
+
+.ds-kpi-valor,
+.ds-kpi-etiqueta,
+.ds-kpi-detalle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Anillo de carga del personal (2026-11-27, plan `PLAN-carga-circular.md`) ───────────────────
+   `ui/CargaRing`: un conic-gradient del color del nivel hasta `--relleno` y la pista gris después;
+   en el centro, el índice en el color del nivel. 38 px en las tarjetas; 46 px en el reparto. */
+.ds-carga-ring {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-carga-anillo) var(--relleno, 0%), var(--color-carga-pista) 0);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-carga-ring > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-base-100);
+  color: var(--color-carga-texto);
+}
+
+.ds-carga-ring-lg {
+  width: 46px;
+  height: 46px;
+  font-size: 0.8125rem;
+}
+
+.ds-carga-ring-lg > span {
+  width: 36px;
+  height: 36px;
+}
+
+.ds-carga-ring-baja {
+  --color-carga-anillo: var(--color-carga-baja);
+  --color-carga-texto: var(--color-carga-baja-texto);
+}
+
+.ds-carga-ring-media {
+  --color-carga-anillo: var(--color-carga-media);
+  --color-carga-texto: var(--color-carga-media-texto);
+}
+
+.ds-carga-ring-alta {
+  --color-carga-anillo: var(--color-carga-alta);
+  --color-carga-texto: var(--color-carga-alta-texto);
+}

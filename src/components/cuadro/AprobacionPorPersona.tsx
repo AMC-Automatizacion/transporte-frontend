@@ -19,10 +19,11 @@
 
 import type { FC } from "react";
 
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import Badge from "../ui/Badge.tsx";
+import type { VarianteBadge } from "../ui/estados.ts";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
-import StatusBadge from "../common/StatusBadge.tsx";
 import type {
   AprobacionCompartida,
   AprobacionOperativo,
@@ -43,17 +44,16 @@ import { nombreEstadoDeFila } from "../../utils/listadoOperativos.util.ts";
   EL CHIP DE ATRIBUCIÓN (2026-11-19, prototipo «Chips de atribución»). Antes era una `Insignia` de
   altura fija con el texto largo («Usted aprueba · DMIP · Unidad de Operativos»): en la columna
   Personal partía en dos o tres líneas, se salía del borde y tapaba el cargo. Ahora el texto es corto
-  y en UNA línea (`whitespace-nowrap`, con puntos suspensivos si aun así no cabe), el nombre completo
-  va en el `Tooltip` y el chip es un bloque propio debajo del cargo: persona → cargo → chip, sin
-  márgenes negativos ni posiciones absolutas, y la fila crece con su contenido.
+  y en UNA línea (con puntos suspensivos si aun así no cabe), el nombre completo va en el `Tooltip`
+  y el chip es un bloque propio debajo del cargo: persona → cargo → chip, y la fila crece con su
+  contenido. Desde el 2026-11-26 es el `Badge` del DS: «Usted aprueba» en info, el departamento ajeno
+  en ghost y «No requiere aprobación» en outline (el texto dice la diferencia, regla 6).
 */
-const CLASE_CHIP: Record<VarianteEtiquetaPersona, string> = {
-  propia:
-    "border-[color:var(--app-insignia-info-borde)] bg-[var(--app-insignia-info-bg)] text-[var(--app-insignia-info-fg)]",
-  ajena: "border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
-  neutra: "border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
-  noRequiere:
-    "border-dashed border-[color:var(--app-insignia-neutro-borde)] bg-[var(--app-insignia-neutro-bg)] text-app-muted",
+const VARIANTE_CHIP: Record<VarianteEtiquetaPersona, VarianteBadge> = {
+  propia: "info",
+  ajena: "ghost",
+  neutra: "ghost",
+  noRequiere: "outline",
 };
 
 /** El chip bajo el cargo: «Usted aprueba», «Lo aprueba DMIT», «No requiere aprobación» o «DMIT». */
@@ -65,26 +65,24 @@ export const EtiquetaDepartamento: FC<{
 }> = ({ texto, tooltip, variante }) => (
   <span className="mt-1 block max-w-full" data-departamento-persona={variante}>
     <Tooltip texto={tooltip}>
-      <span
-        tabIndex={0}
-        data-chip-atribucion=""
-        className={`inline-flex h-5 max-w-full items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-badge border px-2 text-11 font-bold leading-none ${CLASE_CHIP[variante]}`}
-      >
-        {texto}
+      <span tabIndex={0} data-chip-atribucion="" className="inline-flex max-w-full rounded-badge">
+        <Badge variante={VARIANTE_CHIP[variante]} className="max-w-full">
+          {texto}
+        </Badge>
       </span>
     </Tooltip>
   </span>
 );
 
-/** «◐ Aprobación parcial · 1 de 2» con una línea por departamento (aprobó HH:MM / falta). */
+/** «◐ Aprobación parcial · 1 de 2» con una línea por departamento (aprobó 9:21 AM / falta). */
 export const EstadoCompartido: FC<{ aprobacion: AprobacionCompartida }> = ({ aprobacion }) => {
   const distintivo = DISTINTIVO_COMPARTIDO[aprobacion.estado];
   return (
     <div className="mt-1 flex flex-col gap-1 text-left" data-aprobacion-compartida={aprobacion.estado}>
       <span>
-        <Insignia variante={distintivo.variante}>
+        <Badge variante={distintivo.variante}>
           {distintivo.simbolo} {aprobacion.texto}
-        </Insignia>
+        </Badge>
       </span>
       <ul className="flex flex-col gap-1 text-xs" aria-label="Aprobación por departamento">
         {aprobacion.detalle.map((detalle) => (
@@ -110,7 +108,7 @@ export interface FilaConAprobacion {
 /**
  * LA COLUMNA «APROBACIÓN» (2026-11-19). Un solo distintivo —el estado único del operativo que
  * calcula el servidor—; en los compartidos, una línea por departamento («✓ DMIT · Instrucción ·
- * aprobó 09:21», «◷ … · falta», «— … · no requiere aprobación»); y debajo, en texto secundario,
+ * aprobó 9:21 AM», «◷ … · falta», «— … · no requiere aprobación»); y debajo, en texto secundario,
  * «Validación: pendiente», que es el estado de transporte (decisión D1). Sin `aprobacionOperativo`
  * (servidor anterior) se pinta como antes: el estado de transporte y el del compartido.
  */
@@ -127,9 +125,9 @@ export const CeldaAprobacion: FC<{ fila: FilaConAprobacion }> = ({ fila }) => {
   const distintivo = DISTINTIVO_OPERATIVO[operativo.estado];
   return (
     <div className="flex flex-col items-start gap-1 text-left" data-aprobacion-operativo={operativo.estado}>
-      <Insignia variante={distintivo.variante} className="whitespace-nowrap">
+      <Badge variante={distintivo.variante}>
         {distintivo.simbolo} {operativo.texto}
-      </Insignia>
+      </Badge>
       {operativo.compartido && operativo.detalle.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs" aria-label="Aprobación por departamento">
           {operativo.detalle.map((detalle) => {

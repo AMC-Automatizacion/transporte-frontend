@@ -45,8 +45,9 @@
  */
 
 import { useEffect, useState, type FC, type ReactNode } from "react";
-import Boton from "../../common/Boton.tsx";
-import BotonEnlace from "../../common/BotonEnlace.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import ButtonLink from "../../ui/ButtonLink.tsx";
 import CompletarConductor from "./CompletarConductor.tsx";
 import ModalVehiculosDelDia from "./ModalVehiculosDelDia.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
@@ -57,6 +58,7 @@ import { usePermiso } from "../../../hooks/usePermiso.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { TransporteService } from "../../../services/transporte.service.ts";
 import { TurnosConductoresService } from "../../../services/turnosConductores.service.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
 import {
   borradorRestablecido,
@@ -90,9 +92,9 @@ const NIVEL: Record<NivelRenglon, { simbolo: string; texto: string; clase: strin
 /** El distintivo junto al título: «bloquea» en rojo; «no bloquea» y lo informativo en gris. */
 type Distintivo = { texto: string; tono: "bloquea" | "neutro" };
 
-const CLASE_DISTINTIVO: Record<Distintivo["tono"], string> = {
-  bloquea: "border-error-borde bg-error-fondo text-error-texto",
-  neutro: "border-neutro-borde bg-neutro-fondo text-neutro-texto",
+const VARIANTE_DISTINTIVO: Record<Distintivo["tono"], "error" | "ghost"> = {
+  bloquea: "error",
+  neutro: "ghost",
 };
 
 type Renglon = {
@@ -170,7 +172,8 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
             {afectados.flatMap(({ placa, tramos }) =>
               tramos.map((tramo) => (
                 <li key={`${placa}-${tramo.operativoId}-${tramo.horaInicio}`}>
-                  {placa} · {tramo.identificador} ({tramo.horaInicio}–{tramo.horaFin})
+                  <span className="app-id">{placa}</span> · <span className="app-id">{tramo.identificador}</span> (
+                  {rangoHora12(tramo.horaInicio, tramo.horaFin)})
                 </li>
               )),
             )}
@@ -235,23 +238,23 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
     switch (accion.tipo) {
       case "VER_MATRIZ":
         return verMatriz ? (
-          <BotonEnlace to={`/home/cuadro/matriz?fecha=${fecha}`} tamano="sm">
+          <ButtonLink to={`/home/cuadro/matriz?fecha=${fecha}`} variante="outline" tamano="sm">
             Ver Matriz Consolidada
-          </BotonEnlace>
+          </ButtonLink>
         ) : requisito.estado === "OK" ? null : (
-          <span className="text-xs text-app-muted">Pendiente de aprobación por la Dirección</span>
+          <span className="text-xs text-ayuda">Pendiente de aprobación por la Dirección</span>
         );
       case "IR_TURNOS":
         return (
-          <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
+          <ButtonLink to={`/home/administracion/turnos-conductores?fecha=${fecha}`} variante="outline" tamano="sm">
             Ir a Turnos
-          </BotonEnlace>
+          </ButtonLink>
         );
       case "COMPLETAR_CONDUCTOR":
         return (
-          <Boton tamano="sm" onClick={() => setCompletando(accion.conductorId)}>
+          <Button variante="outline" tamano="sm" onClick={() => setCompletando(accion.conductorId)}>
             Completar
-          </Boton>
+          </Button>
         );
       default:
         return null;
@@ -259,9 +262,9 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   };
 
   const enlaceFlota = verFlota ? (
-    <BotonEnlace to="/home/administracion/flota?tab=conductores&filtro=incompletos" tamano="sm">
+    <ButtonLink to="/home/administracion/flota?tab=conductores&filtro=incompletos" variante="outline" tamano="sm">
       Completar en Flota
-    </BotonEnlace>
+    </ButtonLink>
   ) : null;
 
   const sinFecha = preparacion.licencias?.sinFecha ?? [];
@@ -291,25 +294,20 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   const accionVehiculos = !puedeDeclarar ? null : pendienteVehiculos ? (
     <div className="flex flex-wrap items-center gap-2">
       {corrigiendo && (
-        <Boton
-          variante="enlace"
-          tamano="sm"
-          className="no-underline hover:no-underline"
-          onClick={() => setCorrigiendo(false)}
-        >
+        <Button variante="ghost" tamano="sm" onClick={() => setCorrigiendo(false)}>
           Cancelar
-        </Boton>
+        </Button>
       )}
-      <Boton variante="secundario" tamano="sm" onClick={() => setModalAbierto(true)}>
+      <Button variante="outline" tamano="sm" onClick={() => setModalAbierto(true)}>
         Gestionar vehículos
-      </Boton>
-      <Boton variante="primario" tamano="sm" cargando={guardando && !modalAbierto} onClick={() => void confirmar()}>
+      </Button>
+      <Button variante="primary" tamano="sm" cargando={guardando && !modalAbierto} onClick={() => void confirmar()}>
         {textoConfirmar}
-      </Boton>
+      </Button>
     </div>
   ) : (
-    <Boton
-      variante="secundario"
+    <Button
+      variante="outline"
       tamano="sm"
       onClick={() => {
         setBorrador(borradorVacio(salenPorDefecto()));
@@ -318,7 +316,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
       }}
     >
       Ver o corregir
-    </Boton>
+    </Button>
   );
 
   /* Los renglones: los del servidor (sin la ventana) y los avisos nuevos, que no bloquean. */
@@ -350,7 +348,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
         detalle: cuadroPorAprobar ? (
           <>
             {requisito.detalle}{" "}
-            <span className="block text-12 text-ayuda" data-ayuda-cuadro>
+            <span className="block text-xs text-ayuda" data-ayuda-cuadro>
               Puede planificar ahora; las hojas de ruta se emiten cuando la Dirección apruebe.
             </span>
           </>
@@ -372,9 +370,13 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
         titulo: `${conRacha.length} ${conRacha.length === 1 ? "conductor supera" : "conductores superan"} ${maximoRacha ? `${maximoRacha} días seguidos` : "el máximo de días seguidos"} sin libre`,
         detalle: listaDeNombres(conRacha),
         accion: (
-          <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}&corregir=descansos`} tamano="sm">
+          <ButtonLink
+            to={`/home/administracion/turnos-conductores?fecha=${fecha}&corregir=descansos`}
+            variante="outline"
+            tamano="sm"
+          >
             Corregir descansos
-          </BotonEnlace>
+          </ButtonLink>
         ),
       });
     }
@@ -420,7 +422,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
       descripcion="Revise que todo esté listo. Cada punto pendiente tiene su acción al lado."
       pie={
         <>
-          <p className="text-sm text-app-muted" role="status" data-pie-paso>
+          <p className="text-13 text-ayuda" role="status" data-pie-paso>
             {!listos ? (
               <>
                 <b className="text-error-texto">Falta:</b> {faltan.join(" · ")}
@@ -434,14 +436,13 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
               </>
             )}
           </p>
-          <Boton
-            variante="primario"
-            tamano="lg"
+          <Button
+            variante="primary"
             motivoDeshabilitado={!listos ? "Resuelva los puntos que bloquean para continuar." : null}
             onClick={onContinuar}
           >
             Continuar a asignar →
-          </Boton>
+          </Button>
         </>
       }
     >
@@ -468,15 +469,16 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
                     <span className="sr-only">{distintivo?.tono === "neutro" ? "Aviso, no bloquea" : nivel.texto}: </span>
                     {renglon.titulo}
                     {distintivo && (
-                      <span
-                        className={`ml-2 rounded-badge border px-2 text-11 font-semibold ${CLASE_DISTINTIVO[distintivo.tono]}`}
+                      <Badge
+                        variante={VARIANTE_DISTINTIVO[distintivo.tono]}
+                        className="ml-2"
                         data-distintivo={distintivo.tono}
                       >
                         {distintivo.texto}
-                      </span>
+                      </Badge>
                     )}
                   </span>
-                  <span className="text-sm text-app-muted">{renglon.detalle}</span>
+                  <span className="text-13 text-ayuda">{renglon.detalle}</span>
                 </div>
               </div>
               {renglon.accion}

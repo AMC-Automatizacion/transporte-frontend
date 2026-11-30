@@ -9,21 +9,25 @@
  *
  * Una jornada es un nombre, sus días y, si los tiene, un horario. Sin horario se admite cualquier
  * hora de esos días: así es la «Lunes a Domingo 24/7». Las horas se eligen en :00 y :30, como el
- * resto del cuadro (RN-07). La validación es espejo de la del servidor (`erroresDeJornada`) y se
- * muestra tras intentar guardar; el nombre repetido, en cuanto aparece, porque bloquea el guardado.
+ * resto del cuadro (RN-07): por eso son una lista, con su lectura en 12 h; lo que viaja sigue en
+ * «HH:mm». La validación es espejo de la del servidor (`erroresDeJornada`) y se muestra tras
+ * intentar guardar; el nombre repetido, en cuanto aparece, porque bloquea el guardado.
  *
- * CAJÓN ESTÁNDAR (regla 18): `DrawerLateral` `ancho="md"`, pie con su estado y descarte con aviso.
- * Los días son casillas (controles de selección, no acciones): ninguna clase nueva (regla 1).
+ * CAJÓN DEL DESIGN SYSTEM (2026-11-26): `ui/Drawer` `ancho="md"`, pie con su estado y descarte con
+ * aviso; el cuerpo en `Card` con `Field`. Los días son casillas (`ui/Checkbox`).
  */
 
 import { useId, useState, type FC } from "react";
 
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import type { GuardarJornadaLaboral, JornadaLaboral } from "../../interfaces/JornadaLaboral.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
-import { horasSeleccionables } from "../../utils/horario.util.ts";
+import { formatHora12, horasSeleccionables } from "../../utils/horario.util.ts";
 import {
   DIAS_SEMANA,
   erroresDeJornada,
@@ -51,6 +55,17 @@ const inicialesDe = (jornada: JornadaLaboral | null): GuardarJornadaLaboral => (
   horaInicio: jornada ? jornada.horaInicio : "08:00",
   horaFin: jornada ? jornada.horaFin : "16:00",
 });
+
+/** Las horas :00 y :30, leídas en 12 h; el valor de cada opción sigue en «HH:mm». */
+const OpcionesHora: FC = () => (
+  <>
+    {HORAS.map((hora) => (
+      <option key={hora} value={hora}>
+        {formatHora12(hora)}
+      </option>
+    ))}
+  </>
+);
 
 const DrawerJornadaLaboral: FC<DrawerJornadaLaboralProps> = ({
   jornada,
@@ -94,7 +109,7 @@ const DrawerJornadaLaboral: FC<DrawerJornadaLaboralProps> = ({
     intentado || (campo === "nombre" && repetido) ? (errores[campo] ?? null) : null;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo={esAlta ? "Nueva jornada laboral" : "Editar jornada laboral"}
@@ -116,135 +131,100 @@ const DrawerJornadaLaboral: FC<DrawerJornadaLaboralProps> = ({
       guardarPendiente={hayErrores}
       errorServidor={errorServidor}
     >
-      <SeccionDrawer titulo="Jornada" rejilla={false}>
-        <div className="flex flex-col gap-4">
-          <CampoDrawer
-            id={`${id}-nombre`}
-            etiqueta="Nombre"
-            requerido
-            ayuda="Así se elige en la ficha del personal y del conductor."
-            error={errorDe("nombre")}
-          >
-            <input
-              id={`${id}-nombre`}
-              className="input input-bordered w-full"
-              placeholder="Ej. Lunes a Viernes 8 horas"
-              maxLength={80}
-              value={valores.nombre}
-              aria-invalid={Boolean(errorDe("nombre"))}
-              onChange={(evento) =>
-                setValores((antes) => ({ ...antes, nombre: evento.target.value }))
-              }
-            />
-          </CampoDrawer>
+      <Card titulo="Jornada">
+        <Field
+          id={`${id}-nombre`}
+          etiqueta="Nombre"
+          obligatorio
+          ayuda="Así se elige en la ficha del personal y del conductor."
+          error={errorDe("nombre")}
+        >
+          <Input
+            placeholder="Ej. Lunes a Viernes 8 horas"
+            maxLength={80}
+            value={valores.nombre}
+            error={Boolean(errorDe("nombre"))}
+            onChange={(evento) =>
+              setValores((antes) => ({ ...antes, nombre: evento.target.value }))
+            }
+          />
+        </Field>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-semibold text-app-label">
-              Días<span className="text-error ml-1">*</span>
-            </legend>
-            <div className="flex flex-wrap gap-3">
-              {DIAS_SEMANA.map((dia) => (
-                <label
-                  key={dia.dia}
-                  className="label cursor-pointer gap-2"
-                >
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    checked={valores.dias.includes(dia.dia)}
-                    onChange={() => alternarDia(dia.dia)}
-                  />
-                  <span className="label-text capitalize">{dia.nombre}</span>
-                </label>
-              ))}
-            </div>
-            {errorDe("dias") && (
-              <span
-                className="text-xs text-error"
-                role="alert"
-              >
-                {errorDe("dias")}
-              </span>
-            )}
-          </fieldset>
-        </div>
-      </SeccionDrawer>
-
-      <SeccionDrawer titulo="Horario" rejilla={false}>
-        <div className="flex flex-col gap-4">
-          <label className="label cursor-pointer justify-start gap-2">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={conHorario}
-              onChange={(evento) =>
-                setValores((antes) => ({
-                  ...antes,
-                  horaInicio: evento.target.checked ? "08:00" : null,
-                  horaFin: evento.target.checked ? "16:00" : null,
-                }))
-              }
-            />
-            <span className="label-text">
-              Con horario (sin horario, se la convoca a cualquier hora de sus días)
+        <fieldset className="flex flex-col gap-2">
+          <legend className="ds-field-label">
+            Días
+            <span className="ds-field-obligatorio" aria-hidden="true">
+              {" "}
+              *
             </span>
-          </label>
-
-          {conHorario && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoDrawer
-                id={`${id}-inicio`}
-                etiqueta="Desde"
-                requerido
-                error={errorDe("horario")}
-              >
-                <select
-                  id={`${id}-inicio`}
-                  className="select select-bordered w-full"
-                  value={valores.horaInicio ?? ""}
-                  onChange={(evento) =>
-                    setValores((antes) => ({ ...antes, horaInicio: evento.target.value }))
-                  }
-                >
-                  {HORAS.map((hora) => (
-                    <option
-                      key={hora}
-                      value={hora}
-                    >
-                      {hora.replace(":", "H")}
-                    </option>
-                  ))}
-                </select>
-              </CampoDrawer>
-              <CampoDrawer
-                id={`${id}-fin`}
-                etiqueta="Hasta"
-                requerido
-                ayuda="Si es menor que «Desde», termina al día siguiente."
-              >
-                <select
-                  id={`${id}-fin`}
-                  className="select select-bordered w-full"
-                  value={valores.horaFin ?? ""}
-                  onChange={(evento) =>
-                    setValores((antes) => ({ ...antes, horaFin: evento.target.value }))
-                  }
-                >
-                  {HORAS.map((hora) => (
-                    <option
-                      key={hora}
-                      value={hora}
-                    >
-                      {hora.replace(":", "H")}
-                    </option>
-                  ))}
-                </select>
-              </CampoDrawer>
-            </div>
+          </legend>
+          <div className="flex flex-wrap gap-3">
+            {DIAS_SEMANA.map((dia) => (
+              <Checkbox
+                key={dia.dia}
+                etiqueta={<span className="capitalize">{dia.nombre}</span>}
+                checked={valores.dias.includes(dia.dia)}
+                onChange={() => alternarDia(dia.dia)}
+              />
+            ))}
+          </div>
+          {errorDe("dias") && (
+            <span className="ds-field-error" role="alert">
+              {errorDe("dias")}
+            </span>
           )}
-        </div>
-      </SeccionDrawer>
-    </DrawerLateral>
+        </fieldset>
+      </Card>
+
+      <Card titulo="Horario">
+        <Checkbox
+          etiqueta="Con horario (sin horario, se la convoca a cualquier hora de sus días)"
+          checked={conHorario}
+          onChange={(evento) =>
+            setValores((antes) => ({
+              ...antes,
+              horaInicio: evento.target.checked ? "08:00" : null,
+              horaFin: evento.target.checked ? "16:00" : null,
+            }))
+          }
+        />
+
+        {conHorario && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field
+              id={`${id}-inicio`}
+              etiqueta="Desde"
+              obligatorio
+              error={errorDe("horario")}
+            >
+              <Select
+                value={valores.horaInicio ?? ""}
+                onChange={(evento) =>
+                  setValores((antes) => ({ ...antes, horaInicio: evento.target.value }))
+                }
+              >
+                <OpcionesHora />
+              </Select>
+            </Field>
+            <Field
+              id={`${id}-fin`}
+              etiqueta="Hasta"
+              obligatorio
+              ayuda="Si es menor que «Desde», termina al día siguiente."
+            >
+              <Select
+                value={valores.horaFin ?? ""}
+                onChange={(evento) =>
+                  setValores((antes) => ({ ...antes, horaFin: evento.target.value }))
+                }
+              >
+                <OpcionesHora />
+              </Select>
+            </Field>
+          </div>
+        )}
+      </Card>
+    </Drawer>
   );
 };
 

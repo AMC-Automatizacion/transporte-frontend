@@ -1,144 +1,261 @@
-.app-data-table tbody td {
-  padding-top: var(--app-table-row-padding-y) !important;
-  padding-bottom: var(--app-table-row-padding-y) !important;
-}
+/*
+  App: Cuadro de Colores
+  Módulo: Compartido
+  Feature: Design System de Ejecución · tablas
+  Archivo: tables.css
+  Responsabilidad: El marco, la cabecera, la fila de filtros y las celdas de TODAS las tablas
+    (sección 13 de `docs/SIGOC_Design_System_Ejecucion.html`).
 
-.app-data-table thead {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
+  Lo usan `ui/Table.tsx` y `ui/TableShell` (clases `app-data-table-shell` > `app-data-table ds-tabla`)
+  y, hasta que migren en la fase 3, las tablas que las pantallas escriben a mano con esas mismas
+  dos clases. Va directamente en `@layer utilities` con `:where()`: gana a la tabla de daisyUI (que
+  vive en subcapas de esa capa) y las utilidades de cada pantalla (`text-right`, `w-…`) siguen
+  mandando sobre ella.
 
-/* Fila de títulos de la tabla corporativa (2026-11-06, copiada de `tables.css` de Ejecución):
-   aire arriba, títulos pegados abajo y un filete suave. La versalita y la interletra las pone
-   el marcado (`text-xs uppercase tracking-[0.16em]`); la franja, `panels-theme.css`. */
-.app-data-table-header-row th {
-  padding-top: 0.65rem;
-  padding-bottom: 0.45rem;
-  vertical-align: bottom;
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--color-base-300) 70%, transparent);
-}
+  `ds-tabla` (las del componente) suma las reglas de «tablas completas» del final (2026-11-27).
 
-.app-data-table-filter-input {
-  height: 1.85rem;
-  border-radius: 0.625rem;
-  font-size: 1rem;
-  font-weight: 500;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
+  Se retiraron el 2026-11-26 las reglas sin uso: `app-data-table-filter-input`,
+  `app-table-expanded-*`, `app-multiselect*` y `app-table-pagination*`.
+*/
 
-.app-table-expanded-panel {
-  background-color: rgba(27, 119, 187, 0.04);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: background-color 180ms ease;
-}
+@layer utilities {
+  /* La caja: borde suave, radio de panel y scroll propio. */
+  :where(.app-data-table-shell) {
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius-panel);
+    background-color: var(--color-base-100);
+    overflow: auto;
+  }
 
-[data-theme="dark"] .app-table-expanded-panel {
-  background-color: rgba(72, 155, 215, 0.08);
-  box-shadow: inset 0 1px 0 rgba(143, 161, 255, 0.08);
-}
+  /* Con alto acotado, la cabecera queda fija mientras el cuerpo se desplaza. */
+  :where(.ds-tabla-acotada) {
+    max-height: min(70vh, 40rem);
+  }
 
-.app-table-expanded-item {
-  box-shadow: var(--shadow-sm);
-}
+  :where(.app-data-table) {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
 
-[data-theme="dark"] .app-table-expanded-item {
-  box-shadow: var(--shadow-sm);
-}
+  /* Cabecera sticky con el degradado del DS: .75rem, 700, .16em, mayúsculas. */
+  :where(.app-data-table thead th) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 0.75rem 0.9rem;
+    background: linear-gradient(180deg, var(--app-thead-from), var(--app-thead-to));
+    border-bottom: 1px solid var(--app-line);
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
 
-.app-multiselect {
-  appearance: none;
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0.25rem;
-  border: 0;
-  background-color: transparent;
-  color: var(--color-base-content);
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
+  :where(.app-data-table thead tr:first-child th:first-child) {
+    border-top-left-radius: 1.1rem;
+  }
 
-.app-multiselect:focus {
-  outline: none;
-}
+  :where(.app-data-table thead tr:first-child th:last-child) {
+    border-top-right-radius: 1.1rem;
+  }
 
-.app-multiselect:disabled {
-  cursor: not-allowed;
-  /* Deshabilitado: el texto toma su token (2026-10-08) en vez de `opacity: 0.6`, que apagaba
-     también el borde. Único caso permitido por debajo de 4,5:1 (docs/estilos.md). */
-  color: var(--app-text-disabled);
-}
+  /* Fila de filtros: sticky bajo los títulos, sin mayúsculas. */
+  :where(.app-data-table thead tr.ds-tabla-filtros th) {
+    top: 2.5625rem;
+    padding: 0.4rem 0.6rem;
+    text-transform: none;
+    letter-spacing: 0;
+    vertical-align: middle;
+  }
 
-.app-multiselect option {
-  padding: 0.45rem 0.55rem;
-  margin-bottom: 0.125rem;
-  border-radius: 0.625rem;
-  white-space: normal;
-  word-break: break-all;
-}
+  :where(.ds-filtro) {
+    width: 100%;
+    min-width: 5rem;
+    height: var(--app-h-filter);
+    padding: 0 0.7rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--app-radius-control);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
 
-.app-multiselect option:checked {
-  background: linear-gradient(
-    0deg,
-    var(--color-primary) 0%,
-    var(--color-primary) 100%
-  );
-  color: var(--color-primary-content);
-}
+  :where(.ds-filtro:focus-visible) {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    outline-offset: 1px;
+    border-color: var(--color-primary);
+  }
 
-.app-multiselect-field {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-base-300);
-  border-radius: 0.625rem;
-  background-color: var(--color-base-100);
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
+  :where(.ds-filtro)::placeholder {
+    color: var(--app-muted);
+  }
 
-.app-multiselect-field:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 18%, transparent);
-}
+  /* Celdas: alto de fila del DS, filete suave, centradas en vertical. */
+  :where(.app-data-table tbody td) {
+    padding: var(--app-table-row-py) 0.9rem;
+    border-bottom: 1px solid var(--app-cell-line);
+    vertical-align: middle;
+  }
 
-.app-multiselect-hint {
-  margin-top: 0.25rem;
-  font-size: 0.6875rem;
-  line-height: 1rem;
-  color: var(--app-text-muted);
-}
+  :where(.app-data-table tbody tr:last-child > td) {
+    border-bottom: 0;
+  }
 
-/* Paginación de tabla propia de transporte: su componente de paginación usa estas
-   clases y resolucion no las define. Se conservan al adoptar la base de resolucion. */
-.app-table-pagination {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.42rem;
-  padding: 0.08rem 0.35rem 0.08rem;
-}
+  :where(.app-data-table tbody tr:hover > td) {
+    background-color: var(--app-row-hover);
+  }
 
-.app-table-pagination-info {
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.04em;
-}
+  :where(.app-data-table tbody tr[aria-selected="true"] > td) {
+    background-color: color-mix(in srgb, var(--color-primary) 6%, var(--color-base-100));
+  }
 
-.app-table-pagination-button {
-  min-height: 1.72rem !important;
-  height: 1.72rem;
-  min-width: 4.35rem;
-  padding-inline: 0.58rem !important;
-  font-size: 0.75rem !important;
+  /* La fila del vacío y de la carga no cambia de color al pasar. */
+  :where(.app-data-table tbody tr.ds-tabla-estado:hover > td) {
+    background-color: transparent;
+  }
+
+  /* La columna de las casillas. */
+  :where(.ds-tabla-casilla) {
+    width: 2.5rem;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     TABLAS COMPLETAS (2026-11-27, plan `PLAN-tablas-completas.md`, referencia
+     `docs/Prototipo_Tabla_Completa.html`). Se ve toda la información, sin efectos: la tabla ocupa
+     el ancho del panel (`table-layout: auto`, sin scroll horizontal), las celdas van en varias
+     líneas sin partir palabras, arriba, y la fila crece lo necesario. Sin columnas fijas, sin «…»,
+     sin límite de líneas. Solo no saltan de línea el identificador, el horario y las acciones
+     (`ds-sin-salto`). Estas reglas no usan `:where()`: deben ganar a las utilidades que traen las
+     celdas escritas a mano (`whitespace-nowrap`, `align-middle`).
+     ───────────────────────────────────────────────────────────────────────── */
+  .app-data-table.ds-tabla {
+    table-layout: auto;
+  }
+
+  .ds-tabla > thead > tr > th {
+    position: static;
+    padding: 0.65rem 0.55rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
+  .ds-tabla > thead > tr.ds-tabla-filtros > th {
+    padding: 0.35rem 0.4rem;
+    vertical-align: middle;
+  }
+
+  .ds-tabla > tbody > tr > :is(td, th) {
+    padding: 0.6rem 0.55rem;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+    vertical-align: top;
+  }
+
+  .ds-tabla > tbody > tr > :is(td, th).ds-sin-salto,
+  .ds-tabla .ds-sin-salto {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  /* El filtro ocupa toda su columna. */
+  .ds-tabla .ds-filtro {
+    min-width: 0;
+  }
+
+  /* Badges en tabla: pueden bajar de línea («Pendiente de aprobación»), a la izquierda, radio .75rem. */
+  .ds-tabla :is(td, th) .badge {
+    height: auto;
+    min-height: 1.5rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 0.75rem;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+  }
+
+  /* ─── Matrices (`TableShell matriz`: Turnos, Traslados, calendario de taller) ───
+     Un casillero por día o por zonal no entra en el panel: conservan su scroll interno, la
+     cabecera fija y una línea por casillero (excepción D6). */
+  .ds-tabla.ds-tabla-matriz > thead > tr > th {
+    position: sticky;
+    white-space: nowrap;
+  }
+
+  .ds-tabla.ds-tabla-matriz > tbody > tr > :is(td, th) {
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  /* ─── Partes de las celdas (`ui/Celda.tsx`) ─── */
+  /* Identificador: monoespaciada, una línea. */
+  :where(.ds-celda-id) {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  /* La línea secundaria: 12,5 px muted, debajo del dato principal. */
+  :where(.ds-celda-sub) {
+    display: block;
+    margin-top: 3px;
+    font-size: 0.78125rem;
+    color: var(--app-muted);
+  }
+
+  /* El rótulo pequeño de una línea secundaria («Tel.»). */
+  :where(.ds-celda-rotulo) {
+    margin-right: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* El punto de color del formulario. */
+  :where(.ds-celda-punto) {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
+    vertical-align: 1px;
+  }
+
+  /* Las personas de un operativo, una debajo de otra. */
+  :where(.ds-celda-personas) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Cifras tabulares (teléfono, horario, cantidades). */
+  :where(.ds-celda-num) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Las notas de Observaciones en la celda: tenues, completas, con autor y fecha. */
+  .ds-tabla .app-nota {
+    max-width: none;
+    font-size: 0.8125rem;
+  }
+
+  :where(.ds-nota-completa) {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+  }
 }

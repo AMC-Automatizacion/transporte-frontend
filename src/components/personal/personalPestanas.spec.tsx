@@ -284,7 +284,8 @@ describe("P-07 · enlaces entre las pestañas", () => {
     const lecturas = vi.mocked(CoberturaService.obtenerMatriz).mock.calls.length;
 
     await usuario.click(await within(cajon).findByRole("button", { name: "Quitar" }));
-    await usuario.click(within(cajon).getByRole("button", { name: "Sí, quitar" }));
+    // DS de Ejecución: «Quitar» confirma con el mensaje estándar (`mensaje.confirmar`).
+    await usuario.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sí, quitar" }));
 
     await waitFor(() => expect(PersonalService.retirarAusencia).toHaveBeenCalledWith(1, 9));
     await waitFor(() =>

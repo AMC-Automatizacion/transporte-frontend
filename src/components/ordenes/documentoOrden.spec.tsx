@@ -186,7 +186,7 @@ describe("Documento de la orden · borrador frente a documento válido", () => {
 
     // El chip es el texto exacto «Vigente» (el antetítulo lleva el número, no esta palabra).
     const chip = await screen.findByText("Vigente", { exact: true });
-    expect(chip).toHaveClass("whitespace-nowrap");
+    expect(chip.closest(".badge")).toHaveClass("whitespace-nowrap");
   });
 
   it("una orden Vigente con número muestra «Orden vigente con el número …» y sin aviso de borrador", async () => {

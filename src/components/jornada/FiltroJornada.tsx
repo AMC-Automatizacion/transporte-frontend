@@ -21,6 +21,7 @@
 
 import type { FC } from "react";
 
+import { FiltroSelect } from "../ui/FilterBar.tsx";
 import type { SeccionJornada } from "../../interfaces/Jornada.ts";
 
 /** Valor que representa «sin filtrar». No es el código de ningún formulario. */
@@ -37,9 +38,8 @@ const FiltroJornada: FC<FiltroJornadaProps> = ({
   seleccionado,
   onSeleccionar,
 }) => (
-  <select
-    className="select select-bordered select-sm"
-    aria-label="Filtrar por formulario"
+  <FiltroSelect
+    etiqueta="Filtrar por formulario"
     value={seleccionado}
     onChange={(evento) => onSeleccionar(evento.target.value)}
   >
@@ -53,7 +53,7 @@ const FiltroJornada: FC<FiltroJornadaProps> = ({
         {seccion.acceso === "LECTURA" ? ", solo lectura" : ""})
       </option>
     ))}
-  </select>
+  </FiltroSelect>
 );
 
 export default FiltroJornada;

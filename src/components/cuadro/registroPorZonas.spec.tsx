@@ -150,7 +150,7 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     await usuario.click(screen.getByRole("button", { name: "Agregar zona" }));
 
     const zona2 = screen.getByRole("article", { name: "Zona 2" });
-    expect(within(zona2).getByLabelText("Cantidad de la zona 2")).toHaveTextContent("1");
+    expect(within(zona2).getByLabelText("Cantidad de la zona 2")).toHaveValue(1);
     expect(within(zona2).getByText("AMC")).toBeInTheDocument();
     // La Delicia ya es de la Zona 1: en la Zona 2 se ve deshabilitada.
     expect(

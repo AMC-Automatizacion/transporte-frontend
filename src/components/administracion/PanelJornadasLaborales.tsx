@@ -16,15 +16,20 @@
  * NO SE BORRA, SE DESACTIVA: quien ya la tiene la conserva y sus reglas siguen; solo deja de
  * ofrecerse. Por eso la confirmación dice a cuántas fichas afecta.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * DESIGN SYSTEM (2026-11-26, fase 3): `ui/Table` con `RowActions` y `StatusBadge`, el error de
+ * carga en `ui/Alert` con «Reintentar» y el horario en 12 h (`textoHorario`, que usa `rangoHora12`).
  */
 
 import { useState, type FC } from "react";
 import { Link } from "react-router-dom";
+import type { ColumnDef } from "@tanstack/react-table";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
-import Boton from "../common/Boton.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import RowActions from "../ui/RowActions.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Table from "../ui/Table.tsx";
 import DrawerJornadaLaboral from "./DrawerJornadaLaboral.tsx";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { usePermiso } from "../../hooks/usePermiso.ts";
@@ -60,7 +65,7 @@ const AsignadaA: FC<{ jornada: JornadaLaboral; puedeVerPersonal: boolean }> = ({
   puedeVerPersonal,
 }) => {
   if (jornada.funcionarios === 0 || !puedeVerPersonal) {
-    return <span className="text-xs text-app-muted">{textoUso(jornada)}</span>;
+    return <span className="text-xs text-ayuda">{textoUso(jornada)}</span>;
   }
   const fichas = `${jornada.funcionarios} ${jornada.funcionarios === 1 ? "ficha de personal" : "fichas de personal"}`;
   return (
@@ -73,7 +78,7 @@ const AsignadaA: FC<{ jornada: JornadaLaboral; puedeVerPersonal: boolean }> = ({
         {fichas} →
       </Link>
       {jornada.conductores > 0 && (
-        <span className="text-app-muted">
+        <span className="text-ayuda">
           {" "}
           y {jornada.conductores}{" "}
           {jornada.conductores === 1 ? "conductor" : "conductores"}
@@ -84,9 +89,34 @@ const AsignadaA: FC<{ jornada: JornadaLaboral; puedeVerPersonal: boolean }> = ({
 };
 
 /**
- * PLANTILLA VISUAL (2026-10-24): «+ Nueva jornada» vive en la cabecera azul de la página, así que
- * el alta la abre la página (`altaAbierta`) y este panel la cierra con `onCerrarAlta`. La ayuda
- * pasó a la nota al pie del panel, que pone la página.
+ * Cada día con su letra, todas del mismo ancho (2026-10-24): el que trabaja en azul, el que no en
+ * gris. El nombre completo, para el lector de pantalla (regla 6).
+ */
+const DiasDeLaJornada: FC<{ dias: number[] }> = ({ dias }) => (
+  <span className="flex gap-1">
+    {DIAS_SEMANA.map((dia) => {
+      const trabaja = dias.includes(dia.dia);
+      return (
+        <Badge
+          key={dia.dia}
+          variante={trabaja ? "primary" : "ghost"}
+          title={dia.nombre}
+          className="w-7 justify-center"
+        >
+          {dia.letra}
+          <span className="sr-only">
+            {trabaja ? `: ${dia.nombre}` : `: ${dia.nombre}, no`}
+          </span>
+        </Badge>
+      );
+    })}
+  </span>
+);
+
+/**
+ * PLANTILLA VISUAL (2026-10-24): «+ Nueva jornada» vive en la cabecera del panel de la página, así
+ * que el alta la abre la página (`altaAbierta`) y este panel la cierra con `onCerrarAlta`. La ayuda
+ * va en la nota al pie del panel, que pone la página.
  */
 type PanelJornadasLaboralesProps = {
   altaAbierta?: boolean;
@@ -175,115 +205,102 @@ const PanelJornadasLaborales: FC<PanelJornadasLaboralesProps> = ({
     }
   };
 
+  // Las columnas se arman en cada render: las acciones leen el estado del panel.
+  const columnas: ColumnDef<JornadaLaboral>[] = [
+    {
+      id: "nombre",
+      header: "Nombre",
+      meta: { claseCelda: "align-top font-semibold" },
+      cell: ({ row }) => row.original.nombre,
+    },
+    {
+      id: "dias",
+      header: "Días",
+      meta: { claseCelda: "align-top" },
+      cell: ({ row }) => <DiasDeLaJornada dias={row.original.dias} />,
+    },
+    {
+      id: "horario",
+      header: "Horario",
+      meta: { tipoCelda: "numero", claseCelda: "align-top whitespace-nowrap" },
+      cell: ({ row }) => textoHorario(row.original),
+    },
+    {
+      id: "asignada",
+      header: "Asignada a",
+      meta: { claseCelda: "align-top" },
+      cell: ({ row }) => (
+        <AsignadaA jornada={row.original} puedeVerPersonal={puedeVerPersonal} />
+      ),
+    },
+    {
+      id: "estado",
+      header: "Estado",
+      meta: { claseCelda: "align-top" },
+      // El estado lleva icono **y** palabra (regla 6).
+      cell: ({ row }) => (
+        <StatusBadge estado={row.original.activo ? "Activa" : "Inactiva"} />
+      ),
+    },
+    {
+      id: "acciones",
+      header: "Acciones",
+      meta: { claseCelda: "w-px align-top", claseCabecera: "w-px text-right" },
+      cell: ({ row }) => {
+        const jornada = row.original;
+        return (
+          <RowActions
+            procesando={procesandoId === jornada.id}
+            acciones={[
+              {
+                icono: "editar",
+                etiqueta: "Editar",
+                nombreAccesible: `Editar la jornada ${jornada.nombre}`,
+                onClick: () => abrir(jornada),
+              },
+              jornada.activo
+                ? {
+                    icono: "desactivar",
+                    etiqueta: "Desactivar",
+                    tono: "peligro",
+                    nombreAccesible: `Desactivar la jornada ${jornada.nombre}`,
+                    onClick: () => void cambiarActivo(jornada),
+                  }
+                : {
+                    icono: "activar",
+                    etiqueta: "Reactivar",
+                    tono: "exito",
+                    nombreAccesible: `Reactivar la jornada ${jornada.nombre}`,
+                    onClick: () => void cambiarActivo(jornada),
+                  },
+            ]}
+          />
+        );
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-3">
       {Boolean(error) && (
-        <AvisoEnLinea
+        <Alert
           variante="error"
           titulo="No se pudieron cargar las jornadas laborales"
-          accion={
-            <Boton tamano="sm" onClick={recargar}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: recargar }}
         >
           {traducirError(error).mensaje}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <div className="app-data-table-shell overflow-x-auto">
-        <table className="app-data-table table table-sm table-zebra">
-          <thead>
-            <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-              <th scope="col">Nombre</th>
-              <th scope="col">Días</th>
-              <th scope="col">Horario</th>
-              <th scope="col">Asignada a</th>
-              <th scope="col">Estado</th>
-              <th scope="col" className="text-right">
-                Acciones
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {jornadas.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="px-3 py-6 text-center text-sm text-app-muted"
-                >
-                  {cargando
-                    ? "Cargando las jornadas…"
-                    : "No hay jornadas laborales registradas."}
-                </td>
-              </tr>
-            ) : (
-              jornadas.map((jornada) => (
-                <tr key={jornada.id} className="hover:bg-primary/5">
-                  <td className="px-3 py-2 align-top font-medium">
-                    {jornada.nombre}
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    {/* Cada día con su letra, todas del mismo ancho (2026-10-24): activa azul, inactiva gris con
-                        borde. El nombre completo, para el lector de pantalla. */}
-                    <span className="flex gap-1">
-                      {DIAS_SEMANA.map((dia) => {
-                        const trabaja = jornada.dias.includes(dia.dia);
-                        return (
-                          <span
-                            key={dia.dia}
-                            title={dia.nombre}
-                            className={`badge badge-sm w-7 justify-center ${
-                              trabaja
-                                ? "badge-primary"
-                                : "badge-outline border-base-300 text-app-muted"
-                            }`}
-                          >
-                            {dia.letra}
-                            <span className="sr-only">
-                              {trabaja
-                                ? `: ${dia.nombre}`
-                                : `: ${dia.nombre}, no`}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    {textoHorario(jornada)}
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    <AsignadaA
-                      jornada={jornada}
-                      puedeVerPersonal={puedeVerPersonal}
-                    />
-                  </td>
-                  {/* El estado lleva color **y** palabra (regla 6). */}
-                  <td className="px-3 py-2 align-top">
-                    <EtiquetaEstado
-                      tono={jornada.activo ? "activo" : "inactivo"}
-                    >
-                      {jornada.activo ? "Activa" : "Inactiva"}
-                    </EtiquetaEstado>
-                  </td>
-                  <td className="px-3 py-2 text-right align-top">
-                    <AccionesFila
-                      nombre={`la jornada ${jornada.nombre}`}
-                      procesando={procesandoId === jornada.id}
-                      editar={{ onClick: () => abrir(jornada) }}
-                      estado={{
-                        tipo: jornada.activo ? "desactivar" : "activar",
-                        onClick: () => void cambiarActivo(jornada),
-                      }}
-                    />
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        etiqueta="Jornadas laborales"
+        columnas={columnas}
+        datos={jornadas}
+        idFila={(jornada) => String(jornada.id)}
+        cargando={cargando && jornadas.length === 0}
+        vacio={{ titulo: "No hay jornadas laborales registradas." }}
+        paginacion={{ tamano: 10, etiqueta: "jornadas" }}
+      />
 
       {enCajon !== undefined && (
         <DrawerJornadaLaboral

@@ -11,9 +11,8 @@
  *
  * PLAN `transporte-backend/docs/PLAN-firmar-ordenes-modal.md` (prototipo «Firmar órdenes»). Reemplaza
  * a `ModalFirmarLote`, `CajonAvanceFirma` y `ModalFirmarOrdenes`: un solo componente para la página
- * («Firmar pendientes») y el cajón del operativo («Firmar órdenes»), sobre `MarcoModalAprobacion`
- * (620 px con varias, 540 con una). Los dos caminos firman por el lote del servidor
- * (`POST /ordenes-servicio/firmar-lote`, 202) y leen su avance cada 1,5 s.
+ * («Firmar pendientes») y el cajón del operativo («Firmar órdenes»). Los dos caminos firman por el
+ * lote del servidor (`POST /ordenes-servicio/firmar-lote`, 202) y leen su avance cada 1,5 s.
  *
  *   · CLAVE: tarjetas (órdenes, departamentos, sin transporte), lista por departamento plegable y el
  *     aviso del lote; con una sola orden, su tarjeta (número, Funcionario, Horario, Conductor, Placa)
@@ -27,13 +26,22 @@
  *     (`…/firmar-lote/:loteId/reintentar`). Todo firmado: aviso de éxito y «✉ Enviar por correo (N)».
  * La clave no se guarda: vive en el estado del modal y se borra al enviarla. Al cerrar, la página
  * relee la tabla y los contadores (`onCerrar(huboFirmas)`).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Modal` (una orden en `estandar`; el lote, que lleva la
+ * lista, en `amplio`), la orden y el firmante en `Card`, los distintivos con `Badge`, los avisos con
+ * `Alert` y el pie con los botones de capa: Cancelar en rojo, «✍ Firmar» en verde (`firmar`) y
+ * «↻ Reintentar» en naranja (`advertencia`). Los horarios se muestran en 12 h (`horarioEn12`).
  */
 
 import { useEffect, useRef, useState, type FC, type FormEvent, type ReactNode } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import MarcoModalAprobacion from "../common/MarcoModalAprobacion.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Field from "../ui/Field.tsx";
+import Modal, { BotonCapa } from "../ui/Modal.tsx";
+import type { VarianteBadge } from "../ui/estados.ts";
 import type { AvanceLoteFirma, OrdenPendienteDeFirma } from "../../interfaces/Documento.ts";
 import { DocumentoService } from "../../services/documento.service.ts";
 import { fechaDeCalendario, iniciales } from "../../utils/aprobacionCuadro.util.ts";
@@ -48,41 +56,48 @@ import {
   textoAvance,
   totalesDelLote,
 } from "../../utils/firmaOrdenes.util.ts";
+import { horarioEn12 } from "../../utils/ordenes.util.ts";
 
 /** Cada cuánto se pide el avance del lote. */
 const INTERVALO_MS = 1500;
 
-/** Las clases tenues de cada familia de distintivo. */
-const CLASES_FAMILIA = {
+/** La familia de cada distintivo, en la variante de `Badge`. */
+const VARIANTE_FAMILIA: Record<"exito" | "info" | "aviso" | "error" | "neutro", VarianteBadge> = {
+  exito: "success",
+  info: "info",
+  aviso: "warning",
+  error: "error",
+  neutro: "ghost",
+};
+
+/** Las clases tenues de las tarjetas del resumen (fondos de tarjeta, no estados). */
+const CLASES_TARJETA = {
   exito: "border-exito-borde bg-exito-fondo text-exito-texto",
-  info: "border-info-borde bg-info-fondo text-info-texto",
   aviso: "border-aviso-borde bg-aviso-fondo text-aviso-texto",
   error: "border-error-borde bg-error-fondo text-error-texto",
-  neutro: "border-neutro-borde bg-neutro-fondo text-app-strong",
 } as const;
 
-const Distintivo: FC<{ familia: keyof typeof CLASES_FAMILIA; children: ReactNode; titulo?: string }> = ({
+/** El distintivo de una fila; la marca `data-distintivo` la leen las pruebas. */
+const Distintivo: FC<{ familia: keyof typeof VARIANTE_FAMILIA; children: ReactNode; titulo?: string }> = ({
   familia,
   children,
   titulo,
 }) => (
-  <span
-    title={titulo}
-    className={`inline-flex h-5.5 shrink-0 items-center gap-1 whitespace-nowrap rounded-badge border px-2 text-xs font-semibold ${CLASES_FAMILIA[familia]}`}
-    data-distintivo={familia}
-  >
-    {children}
+  <span className="shrink-0" data-distintivo={familia}>
+    <Badge variante={VARIANTE_FAMILIA[familia]} title={titulo}>
+      {children}
+    </Badge>
   </span>
 );
 
 /** Una tarjeta del resumen: «5 órdenes». */
-const Tarjeta: FC<{ valor: number; texto: string; familia?: "aviso" | "exito" | "error" }> = ({
+const Tarjeta: FC<{ valor: number; texto: string; familia?: keyof typeof CLASES_TARJETA }> = ({
   valor,
   texto,
   familia,
 }) => (
   <div
-    className={`rounded-card border px-2.5 py-2 ${familia ? CLASES_FAMILIA[familia] : "border-base-200 text-app-strong"}`}
+    className={`rounded-card border px-2.5 py-2 ${familia ? CLASES_TARJETA[familia] : "border-base-200 text-app-strong"}`}
     data-tarjeta={texto}
   >
     <b className="block text-xl leading-tight">{valor}</b>
@@ -280,7 +295,7 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
             >
               {grupo.departamento}{" "}
               <span className="font-semibold text-app-muted">· {ordenesTexto(grupo.ordenes.length)}</span>
-              <span className="ml-auto text-11 text-app-muted" aria-hidden="true">
+              <span className="ml-auto text-xs text-app-muted" aria-hidden="true">
                 {plegado ? "▼" : "▲"}
               </span>
             </button>
@@ -301,8 +316,8 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
                           {orden.funcionario}
                         </b>
                         <span className="block text-xs text-app-muted">
-                          <span className="font-mono">{orden.numeroOrden ?? orden.codigo}</span> ·{" "}
-                          {orden.operativoCorto} · {orden.horario}
+                          <span className="app-id">{orden.numeroOrden ?? orden.codigo}</span> ·{" "}
+                          {orden.operativoCorto} · {horarioEn12(orden.horario)}
                         </span>
                         {item?.estado === "FALLIDA" && item.motivo && (
                           <span className="block text-xs text-error-texto" data-motivo-fallo="">
@@ -337,11 +352,8 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
 
   // ─────────── Firmante y clave ───────────
   const firmanteYClave = (
-    <>
-      <div
-        className="flex items-center gap-2.5 rounded-card border border-base-200 bg-base-200/40 px-3 py-2 text-xs"
-        data-firmante=""
-      >
+    <Card titulo="Firmante">
+      <div className="flex items-center gap-2.5 text-xs" data-firmante="">
         <span
           aria-hidden="true"
           className="flex size-8 shrink-0 items-center justify-center rounded-badge bg-primary text-xs font-bold text-primary-content"
@@ -353,58 +365,57 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
           <span className="text-app-muted">Dirección · firma electrónica de Auth central (.p12)</span>
         </span>
       </div>
-      <form onSubmit={alEnviar} className="flex flex-col gap-1">
-        <label htmlFor="clave-firma-ordenes" className="text-13 font-semibold text-app-strong">
-          Clave de su firma electrónica<span className="ml-1 text-error">*</span>
-        </label>
-        <div
-          className={`flex h-10 items-center rounded-control border bg-base-100 pr-1 pl-3 focus-within:border-primary ${
-            errorClave ? "border-error" : "border-base-300"
-          }`}
-          data-campo-clave=""
-        >
-          <span aria-hidden="true" className="mr-2 text-app-muted">
-            🔒
-          </span>
-          <input
-            ref={campoClave}
-            id="clave-firma-ordenes"
-            type={verClave ? "text" : "password"}
-            autoComplete="off"
-            className="h-full min-w-0 flex-1 bg-transparent text-sm tracking-widest outline-none"
-            aria-invalid={errorClave ? true : undefined}
-            aria-describedby="ayuda-clave-firma-ordenes"
-            value={clave}
-            maxLength={200}
-            disabled={bloqueado}
-            onChange={(evento) => {
-              setClave(evento.target.value);
-              setErrorClave(null);
-            }}
-          />
-          <button
-            type="button"
-            className="cursor-pointer px-2 py-1.5 text-xs font-semibold text-app-muted"
-            aria-pressed={verClave}
-            disabled={bloqueado}
-            onClick={() => setVerClave((ver) => !ver)}
-          >
-            {verClave ? "Ocultar" : "Mostrar"}
-          </button>
-        </div>
-        {errorClave ? (
-          <span id="ayuda-clave-firma-ordenes" className="text-xs text-error" role="alert">
-            ⚠ {errorClave}
-          </span>
-        ) : (
-          <span id="ayuda-clave-firma-ordenes" className="text-xs text-app-muted">
-            {esUna
+      <form onSubmit={alEnviar}>
+        <Field
+          etiqueta="Clave de su firma electrónica"
+          obligatorio
+          htmlFor="clave-firma-ordenes"
+          anunciarError
+          error={errorClave}
+          ayuda={
+            esUna
               ? "La clave de su archivo .p12. Se pide una sola vez y no se guarda."
-              : "La clave de su archivo .p12. Se pide una sola vez para todo el lote y no se guarda."}
-          </span>
-        )}
+              : "La clave de su archivo .p12. Se pide una sola vez para todo el lote y no se guarda."
+          }
+        >
+          {(propsCampo) => (
+            <div
+              className={`flex h-ctl-md items-center rounded-field border bg-base-100 pr-1 pl-3 focus-within:border-primary ${
+                errorClave ? "border-error" : "border-base-300"
+              }`}
+              data-campo-clave=""
+            >
+              <span aria-hidden="true" className="mr-2 text-app-muted">
+                🔒
+              </span>
+              <input
+                {...propsCampo}
+                ref={campoClave}
+                type={verClave ? "text" : "password"}
+                autoComplete="off"
+                className="h-full min-w-0 flex-1 bg-transparent text-sm tracking-widest outline-none"
+                value={clave}
+                maxLength={200}
+                disabled={bloqueado}
+                onChange={(evento) => {
+                  setClave(evento.target.value);
+                  setErrorClave(null);
+                }}
+              />
+              <Button
+                variante="ghost"
+                tamano="sm"
+                aria-pressed={verClave}
+                deshabilitado={bloqueado}
+                onClick={() => setVerClave((ver) => !ver)}
+              >
+                {verClave ? "Ocultar" : "Mostrar"}
+              </Button>
+            </div>
+          )}
+        </Field>
       </form>
-    </>
+    </Card>
   );
 
   // ─────────── Cuerpo según la fase ───────────
@@ -414,48 +425,45 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
     const sinPlaca = !unica.placa;
     cuerpo = (
       <>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-card border border-base-200 p-3" data-tarjeta-orden="">
-          <div className="col-span-2 flex items-center gap-2">
-            <span className="font-mono text-13 text-app-strong">{unica.numeroOrden ?? unica.codigo}</span>
-            <span className="ml-auto">
-              <Distintivo familia="aviso">Pendiente de firma</Distintivo>
-            </span>
-          </div>
-          {(
-            [
-              ["Funcionario", unica.funcionario, false],
-              ["Horario", unica.horario, false],
-              ["Conductor", unica.conductor ?? "Sin conductor asignado", sinTransporte(unica) && sinConductor],
-              ["Placa", unica.placa ?? "Sin vehículo asignado", sinTransporte(unica) && sinPlaca],
-            ] as const
-          ).map(([rotulo, valor, falta]) => (
-            <div key={rotulo}>
-              <div className="text-11 font-bold uppercase tracking-[0.1em] text-app-muted">{rotulo}</div>
-              <div
-                className={`text-13 font-semibold ${falta ? "text-aviso-texto" : "text-app-strong"}`}
-                data-falta={falta || undefined}
-              >
-                {valor}
-              </div>
+        <Card>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2" data-tarjeta-orden="">
+            <div className="col-span-2 flex items-center gap-2">
+              <span className="app-id">{unica.numeroOrden ?? unica.codigo}</span>
+              <span className="ml-auto">
+                <Distintivo familia="aviso">Pendiente de firma</Distintivo>
+              </span>
             </div>
-          ))}
-        </div>
-        {sinTransporte(unica) && (
-          <AvisoEnLinea variante="advertencia">
-            Esta orden no tiene transporte. Si lo asigna después de firmar, <b>deberá firmarla de nuevo</b>.
-            {onAsignarTransporte && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  className="cursor-pointer font-semibold text-primary"
-                  onClick={onAsignarTransporte}
+            {(
+              [
+                ["Funcionario", unica.funcionario, false],
+                ["Horario", horarioEn12(unica.horario), false],
+                ["Conductor", unica.conductor ?? "Sin conductor asignado", sinTransporte(unica) && sinConductor],
+                ["Placa", unica.placa ?? "Sin vehículo asignado", sinTransporte(unica) && sinPlaca],
+              ] as const
+            ).map(([rotulo, valor, falta]) => (
+              <div key={rotulo}>
+                <div className="text-xs font-bold uppercase text-app-muted">{rotulo}</div>
+                <div
+                  className={`text-13 font-semibold ${falta ? "text-aviso-texto" : "text-app-strong"}`}
+                  data-falta={falta || undefined}
                 >
-                  Asignar transporte primero
-                </button>
-              </>
-            )}
-          </AvisoEnLinea>
+                  {valor}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+        {sinTransporte(unica) && (
+          <Alert
+            variante="warning"
+            accion={
+              onAsignarTransporte
+                ? { texto: "Asignar transporte primero", onClick: onAsignarTransporte }
+                : undefined
+            }
+          >
+            Esta orden no tiene transporte. Si lo asigna después de firmar, <b>deberá firmarla de nuevo</b>.
+          </Alert>
         )}
         {firmanteYClave}
       </>
@@ -469,7 +477,7 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
           <Tarjeta valor={sinTransporteN} texto="sin transporte" familia={sinTransporteN > 0 ? "aviso" : undefined} />
         </div>
         {lista}
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
           Cada orden se firma por separado: si una falla, las demás siguen. Si después edita una orden
           firmada, tendrá que firmarla de nuevo.
           {sinTransporteN > 0 && (
@@ -478,7 +486,7 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
               <b>{ordenesTexto(sinTransporteN)} sin transporte</b>: asígnelo antes si ya lo tiene.
             </>
           )}
-        </AvisoEnLinea>
+        </Alert>
         {firmanteYClave}
       </>
     );
@@ -512,18 +520,18 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
               <Tarjeta valor={totales.conError} texto="con error" familia="error" />
               <Tarjeta valor={totales.pendientes} texto="pendientes" />
             </div>
-            <AvisoEnLinea variante="error" rol="alert">
+            <Alert variante="error" rol="alert">
               {totales.conError === 1 ? "1 orden no se pudo firmar." : `${totales.conError} órdenes no se pudieron firmar.`}{" "}
               {totales.firmadas > 0 && "Las demás quedaron firmadas. "}
               {totales.conError === 1 ? "Puede reintentar solo la que falló." : "Puede reintentar solo las que fallaron."}
-            </AvisoEnLinea>
+            </Alert>
           </>
         ) : (
-          <AvisoEnLinea variante="exito">
+          <Alert variante="success">
             {esUna
               ? "La orden quedó firmada y lista para enviar por correo."
               : `Las ${totales?.firmadas ?? actuales.length} órdenes quedaron firmadas y listas para enviar por correo.`}
-          </AvisoEnLinea>
+          </Alert>
         )}
         {lista}
       </>
@@ -536,93 +544,93 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
   if (fase === "clave") {
     nota = esUna ? (
       onVerDocumento && (
-        <button
-          type="button"
-          className="cursor-pointer font-semibold text-primary"
-          onClick={() => onVerDocumento(unica)}
-        >
+        <Button variante="ghost" tamano="sm" icono="ver" onClick={() => onVerDocumento(unica)}>
           Ver documento
-        </button>
+        </Button>
       )
     ) : (
       `${ordenesTexto(actuales.length)} ${actuales.length === 1 ? "seleccionada" : "seleccionadas"}`
     );
     acciones = (
       <>
-        <Boton tamano="lg" onClick={cerrar} motivoDeshabilitado={enviando ? "Espere a que termine la firma" : null}>
+        <BotonCapa
+          accion="cancelar"
+          onClick={cerrar}
+          motivoDeshabilitado={enviando ? "Espere a que termine la firma" : null}
+        >
           Cancelar
-        </Boton>
-        <Boton
-          tamano="lg"
-          variante="exitoRelleno"
+        </BotonCapa>
+        <BotonCapa
+          accion="firmar"
           cargando={enviando}
           motivoDeshabilitado={enviando ? null : clave === "" ? "Escriba la clave de su firma electrónica." : null}
           onClick={() => void firmar()}
         >
           {enviando ? "Firmando…" : esUna ? "✍ Firmar orden" : `✍ Firmar ${ordenesTexto(actuales.length)}`}
-        </Boton>
+        </BotonCapa>
       </>
     );
   } else if (fase === "firmando") {
     nota = `Firmadas ${totales?.firmadas ?? 0} de ${actuales.length}`;
     acciones = (
-      <Boton tamano="lg" variante="exitoRelleno" cargando motivoDeshabilitado="Firmando…">
+      <BotonCapa accion="firmar" cargando motivoDeshabilitado="Firmando…">
         Firmando…
-      </Boton>
+      </BotonCapa>
     );
   } else if (conErrores && totales) {
     acciones = (
       <>
-        <Boton tamano="lg" onClick={cerrar}>
+        <BotonCapa accion="secundario" onClick={cerrar}>
           Cerrar
-        </Boton>
-        <Boton tamano="lg" variante="advertenciaRelleno" onClick={reintentar}>
+        </BotonCapa>
+        <BotonCapa accion="advertencia" onClick={reintentar}>
           ↻ Reintentar {ordenesTexto(totales.conError)}
-        </Boton>
+        </BotonCapa>
       </>
     );
   } else {
     const firmadas = avance ? idsFirmados(avance) : [];
     acciones = (
       <>
-        <Boton tamano="lg" onClick={cerrar}>
+        <BotonCapa accion="secundario" onClick={cerrar}>
           Cerrar
-        </Boton>
+        </BotonCapa>
         {onEnviarCorreo && firmadas.length > 0 && (
-          <Boton
-            tamano="lg"
-            variante="exitoRelleno"
+          <BotonCapa
+            accion="guardar"
             onClick={() => {
               onCerrar(huboFirmas.current);
               onEnviarCorreo(firmadas);
             }}
           >
             ✉ Enviar por correo ({firmadas.length})
-          </Boton>
+          </BotonCapa>
         )}
       </>
     );
   }
 
   return (
-    <MarcoModalAprobacion
+    <Modal
       abierto
-      ancho={esUna ? 540 : 620}
+      ancho={esUna ? "estandar" : "amplio"}
       icono={cabecera.icono}
-      antetitulo={cabecera.antetitulo}
+      kicker={cabecera.antetitulo}
       titulo={cabecera.titulo}
       onCerrar={cerrar}
       bloqueado={bloqueado}
-      nota={nota}
-      acciones={acciones}
+      notaPie={nota}
+      pie={acciones}
     >
-      {cuerpo}
-      {errorGeneral && (
-        <AvisoEnLinea variante="error" titulo="No se pudo firmar" rol="alert">
-          {errorGeneral}
-        </AvisoEnLinea>
-      )}
-    </MarcoModalAprobacion>
+      <div className="flex flex-col gap-3">
+        {cuerpo}
+        {errorGeneral && (
+          <Alert variante="error" titulo="No se pudo firmar" rol="alert">
+            {errorGeneral}
+          </Alert>
+        )}
+      </div>
+    </Modal>
   );
 };
 

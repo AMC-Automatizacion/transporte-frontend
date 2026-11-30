@@ -3,9 +3,10 @@
  * Módulo: Cuadro de Colores
  * Feature: Registro de operativo configurable
  * Archivo: RegistroHorizontal.tsx
- * Responsabilidad: La disposición horizontal del ALTA en la página: fila 1 «1 Horario · 2 Datos del
- *   operativo» (o Horario · Tipo de personal · nota y la tabla de zonas), fila 2 [Personal | Transporte
- *   + Observaciones] y la barra de acciones fija. Todo sale de la matriz del formulario.
+ * Responsabilidad: La disposición del ALTA en la página, en DOS COLUMNAS (2026-11-26): a la izquierda
+ *   «1 Horario» (con el tipo de personal del 8) y «3 Personal»; a la derecha «2 Datos del operativo»
+ *   (o las tarjetas de zonas), «4 Transporte» y «5 Observaciones»; y la barra de acciones fija. Todo
+ *   sale de la matriz del formulario.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
@@ -13,6 +14,16 @@
  * `<Formik>` de `FormOperativo` (lee y escribe con `useFormikContext`), que le pasa ya armados los
  * campos que comparte con el cajón (zonal y punto, instituciones, tipo de control, notas, compartir
  * unidad). Ninguna rama pregunta por el número del formulario.
+ *
+ * DOS COLUMNAS (plan `transporte-backend/docs/PLAN-registro-dos-columnas.md`, D1 = A): grilla
+ * `minmax(0,1fr) 440px` desde 1300 px; por debajo, una columna en el orden Horario, Personal, Datos,
+ * Transporte, Observaciones (cada columna es un `flex-col`, así el orden de lectura no cambia). Cada
+ * sección lleva su `id` (`s-h`, `s-d`, `s-p`, `s-t`), destino de los chips de la barra. Solo
+ * cambió la disposición: los campos, el envío y los pasos son los de antes.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): horas en 12 h, el aviso nocturno es un `Badge`, el «Tipo
+ * de personal» es un grupo de radios NATIVOS (se recorre con las flechas, como cualquier grupo de
+ * radio) y la barra de abajo es el `StepBar` del DS (`BarraAccionesRegistro`).
  */
 
 import { useFormikContext } from "formik";
@@ -24,7 +35,7 @@ import {
   textoIdQueSeAsignara,
   useIdQueSeAsignara,
 } from "../../../hooks/useIdQueSeAsignara.ts";
-import { comoHoraInstitucional } from "../../../utils/horario.util.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   esNotaCargaAltaDe,
   estaDisponible,
@@ -38,6 +49,7 @@ import {
   esExcepcionDeHorario,
   estadoDePasos,
   horarioListo,
+  ID_PASO_REGISTRO,
   textoExcepcionesMantenidas,
   type PasoRegistro,
 } from "../../../utils/registroConfigurable.util.ts";
@@ -55,7 +67,9 @@ import {
 } from "../../../utils/valoresOperativo.util.ts";
 import { esTipoElegible } from "../../../utils/tipoOperativo.util.ts";
 import { nombresQueFaltan } from "../../../utils/politicasOperativo.util.ts";
-import MensajeModal from "../../common/MensajeModal.tsx";
+import Badge from "../../ui/Badge.tsx";
+import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
+import Radio from "../../ui/Radio.tsx";
 import type { PersonaAgregada } from "../SelectorPersonal.tsx";
 import SelectorTipoOperativo from "../SelectorTipoOperativo.tsx";
 import BarraAccionesRegistro from "./BarraAccionesRegistro.tsx";
@@ -63,15 +77,18 @@ import CampoHorario from "./CampoHorario.tsx";
 import { NumeroPaso } from "./EncabezadoPaso.tsx";
 import PasoPersonal from "./PasoPersonal.tsx";
 import PasoTransporte from "./PasoTransporte.tsx";
-import TablaZonas from "./TablaZonas.tsx";
+import TarjetasZonas from "./TarjetasZonas.tsx";
 
-/** `id` de cada paso, para «ir al paso» desde la barra. */
-const ID_PASO: Record<PasoRegistro, string> = {
-  horario: "paso-datos",
-  datos: "paso-datos",
-  personal: "bloque-personal",
-  transporte: "paso-transporte",
-};
+/** `id` de cada sección, para «ir al paso» desde la barra. */
+const ID_PASO = ID_PASO_REGISTRO;
+
+/** Borde de una sección: resaltada al llegar desde la barra («ir al paso»). */
+const claseSeccion = (resaltada: boolean): string =>
+  `min-w-0 scroll-mt-4 rounded-card border focus:outline-none ${
+    resaltada ? "border-aviso-borde ring-4 ring-warning/30" : "border-base-200"
+  }`;
+const CABECERA_SECCION =
+  "flex flex-wrap items-center gap-2.5 rounded-t-card border-b border-base-200 bg-base-200/40 px-3 py-2";
 
 type RegistroHorizontalProps = {
   catalogos: CatalogosFormulario | null;
@@ -283,7 +300,6 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
   };
 
   const nocturno = conductorObligatorio(configuracion, horario);
-  const resaltadoFila1 = resaltado === "horario" || resaltado === "datos";
   const prefijoDe = (area: AreaPersonal) =>
     catalogos?.prefijosPorArea?.find((fila) => fila.area === area)?.prefijo ?? null;
   const puntoElegido = (catalogos?.puntos ?? []).find((p) => String(p.id) === values.punto)?.nombre;
@@ -315,7 +331,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
       data-id-encabezado
     >
       Id que se asignará:{" "}
-      <span className="font-mono font-bold" data-testid="vista-previa-id">
+      <span className="app-id" data-testid="vista-previa-id">
         {textoId}
       </span>
     </span>
@@ -337,7 +353,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     {
       etiqueta: "Horario",
       valor: horarioListo(horario)
-        ? `${comoHoraInstitucional(horario.horaInicio)}–${comoHoraInstitucional(horario.horaFin)}`
+        ? rangoHora12(horario.horaInicio, horario.horaFin)
         : "—",
       distintivo: excepciones > 0 ? `${excepciones} distinto` : undefined,
     },
@@ -353,48 +369,46 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
 
   return (
     <div className="flex flex-col gap-3" data-registro-horizontal>
-      <section
-        id="paso-datos"
-        tabIndex={-1}
-        aria-label="1 · Horario y 2 · Datos del operativo"
-        className={`scroll-mt-4 rounded-card border focus:outline-none ${
-          resaltadoFila1 ? "border-aviso-borde ring-4 ring-warning/30" : "border-base-200"
-        }`}
+      <div
+        className="grid grid-cols-1 items-start gap-3 min-[1300px]:grid-cols-[minmax(0,1fr)_440px]"
+        data-grilla-registro
       >
-        <div className="flex flex-wrap items-center gap-2.5 rounded-t-card border-b border-base-200 bg-base-200/40 px-3 py-2">
-          <NumeroPaso numero={1} completo={completo("horario")} />
-          <h3 className="text-sm font-semibold text-secondary">Horario</h3>
-          <span className="ml-3.5">
-            <NumeroPaso numero={2} completo={completo("datos")} />
-          </span>
-          <h3 className="text-sm font-semibold text-secondary">Datos del operativo</h3>
-          {nocturno && (
-            <span
-              className="inline-flex h-[22px] items-center rounded-badge border border-aviso-borde bg-aviso-fondo px-2 text-11 font-semibold text-aviso-texto"
-              data-franja-nocturna
-            >
-              🌙 Franja nocturna · conductor obligatorio
-            </span>
-          )}
-          <span className="ml-auto">{encabezadoId}</span>
-        </div>
-        <div className="p-3">
-          {multiZona ? (
-            <>
-              <div className="grid grid-cols-1 items-start gap-3 min-[1300px]:grid-cols-[1fr_1fr_1.2fr]">
+        <div className="flex min-w-0 flex-col gap-3" data-columna="izquierda">
+          <section
+            id={ID_PASO.horario}
+            tabIndex={-1}
+            aria-label="1 · Horario"
+            className={claseSeccion(resaltado === "horario")}
+          >
+            <div className={CABECERA_SECCION}>
+              <NumeroPaso numero={1} completo={completo("horario")} />
+              <h3 className="text-sm font-semibold text-secondary">Horario</h3>
+              {nocturno && (
+                <span data-franja-nocturna>
+                  <Badge variante="warning">🌙 Franja nocturna · conductor obligatorio</Badge>
+                </span>
+              )}
+              <span className="ml-auto">{encabezadoId}</span>
+            </div>
+            <div className="p-3">
+              <div className="max-w-xl">
                 <CampoHorario
                   horario={horario}
                   onCambiar={cambiarHorario}
                   atajos={configuracion?.horariosFrecuentes ?? []}
                   deshabilitado={bloqueado}
                 />
-                <div className="form-control" role="radiogroup" aria-label="Tipo de personal">
-                  <span className="label">
-                    <span className="label-text">
-                      Tipo de personal<span className="text-error ml-1">*</span>
+              </div>
+              {multiZona && (
+                <div className="mt-3 flex flex-col gap-1.5" role="radiogroup" aria-labelledby="tipo-personal-rotulo">
+                  <span id="tipo-personal-rotulo" className="ds-field-label">
+                    Tipo de personal
+                    <span className="ds-field-obligatorio" aria-hidden="true">
+                      {" "}
+                      *
                     </span>
                   </span>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
                     {grupos.map((grupo) => {
                       const activo = tipoPersonal === grupo.area;
                       const disponibles = candidatos.filter(
@@ -404,97 +418,107 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
                       ).length;
                       const prefijo = prefijoDe(grupo.area);
                       return (
-                        <button
+                        <Radio
                           key={grupo.area}
-                          type="button"
-                          role="radio"
-                          aria-checked={activo}
-                          disabled={bloqueado}
+                          name="tipo-personal"
+                          value={grupo.area}
+                          checked={activo}
+                          deshabilitado={bloqueado}
                           data-tipo-personal={grupo.area}
-                          className={`flex items-center gap-2.5 rounded-card border px-3 py-2 text-left ${
+                          className={`w-full rounded-card border px-3 py-2 ${
                             activo ? "border-primary bg-info-fondo" : "border-neutro-borde bg-base-100"
                           }`}
-                          onClick={() => elegirTipo(grupo.area)}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`size-4 shrink-0 rounded-full border-2 ${activo ? "border-[5px] border-primary" : "border-neutro-borde"}`}
-                          />
-                          <span>
-                            <b className="block text-13">{grupo.etiqueta}</b>
-                            <span className="text-11 text-ayuda">
-                              DMIP · {disponibles} disponibles{prefijo ? ` · prefijo ${prefijo}` : ""}
-                            </span>
-                          </span>
-                        </button>
+                          onChange={() => elegirTipo(grupo.area)}
+                          etiqueta={
+                            <>
+                              <b className="block text-13">{grupo.etiqueta}</b>
+                              <span className="text-xs text-ayuda">
+                                DMIP · {disponibles} disponibles{prefijo ? ` · prefijo ${prefijo}` : ""}
+                              </span>
+                            </>
+                          }
+                        />
                       );
                     })}
                   </div>
                 </div>
-                <p className="pt-6 text-xs text-ayuda">
-                  ⓘ Zonal, punto, instituciones, tipo de control y cantidad se eligen <b>por zona</b>.
-                  Persona, horario, transporte y observaciones son comunes a todo el operativo.
-                </p>
-              </div>
-              <TablaZonas
-                zonas={zonas}
-                onCambiar={(lista) => void setFieldValue("zonas", lista)}
-                catalogos={catalogos}
-                rangos={rangos}
-                indicePrincipal={0}
-                deshabilitado={bloqueado}
-                intentado={submitCount > 0}
-              />
-            </>
-          ) : (
-            <div className="grid grid-cols-1 items-start gap-3 min-[700px]:grid-cols-2 min-[1300px]:grid-cols-[minmax(300px,1.25fr)_repeat(4,minmax(0,1fr))]">
-              <CampoHorario
-                horario={horario}
-                onCambiar={cambiarHorario}
-                atajos={configuracion?.horariosFrecuentes ?? []}
-                deshabilitado={bloqueado}
-              />
-              {camposLugar}
-              {campoInstituciones}
-              {campoTipoControl}
+              )}
             </div>
-          )}
-        </div>
-      </section>
+          </section>
 
-      <div className="grid grid-cols-1 items-start gap-3 min-[1300px]:grid-cols-[minmax(0,1fr)_360px]">
-        <PasoPersonal
-          key={idCaptura}
-          id="bloque-personal"
-          numero={3}
-          completo={completo("personal")}
-          candidatos={candidatos}
-          cargando={cargandoPersonal}
-          agregadas={personalAgregado}
-          onAgregar={onAgregarPersona}
-          onRetirar={onRetirarPersona}
-          onReemplazar={onReemplazarPersona}
-          onCambiarHorario={onCambiarHorarioPersona}
-          horario={horario}
-          atajosHorario={configuracion?.horariosFrecuentes ?? []}
-          grupos={grupos}
-          seleccionUnica={seleccionUnica}
-          tipoPersonal={tipoPersonal}
-          deshabilitado={bloqueado}
-          aviso={avisoPersonal}
-          idPersonaRechazada={idPersonaRechazada}
-          faltaComposicion={faltaComposicion}
-          onCrucesCambian={onCrucesCambian}
-          subtituloReparto={repartoSubtitulo}
-          fechaTramites={fechaTramites}
-          onCambiarTramite={onCambiarTramitePersona}
-          requiereTramite={Boolean(configuracion?.requiereTramiteInspeccion)}
-          onNotaCargaAlta={agregarNotaCargaAlta}
-          resaltado={resaltado === "personal"}
-        />
-        <div className="flex min-w-0 flex-col gap-3">
+          <PasoPersonal
+            key={idCaptura}
+            id={ID_PASO.personal}
+            numero={3}
+            completo={completo("personal")}
+            candidatos={candidatos}
+            cargando={cargandoPersonal}
+            agregadas={personalAgregado}
+            onAgregar={onAgregarPersona}
+            onRetirar={onRetirarPersona}
+            onReemplazar={onReemplazarPersona}
+            onCambiarHorario={onCambiarHorarioPersona}
+            horario={horario}
+            atajosHorario={configuracion?.horariosFrecuentes ?? []}
+            grupos={grupos}
+            seleccionUnica={seleccionUnica}
+            tipoPersonal={tipoPersonal}
+            deshabilitado={bloqueado}
+            aviso={avisoPersonal}
+            idPersonaRechazada={idPersonaRechazada}
+            faltaComposicion={faltaComposicion}
+            onCrucesCambian={onCrucesCambian}
+            subtituloReparto={repartoSubtitulo}
+            fechaTramites={fechaTramites}
+            onCambiarTramite={onCambiarTramitePersona}
+            requiereTramite={Boolean(configuracion?.requiereTramiteInspeccion)}
+            onNotaCargaAlta={agregarNotaCargaAlta}
+            resaltado={resaltado === "personal"}
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3" data-columna="derecha">
+          <section
+            id={ID_PASO.datos}
+            tabIndex={-1}
+            aria-label="2 · Datos del operativo"
+            className={claseSeccion(resaltado === "datos")}
+          >
+            <div className={CABECERA_SECCION}>
+              <NumeroPaso numero={2} completo={completo("datos")} />
+              <h3 className="text-sm font-semibold text-secondary">Datos del operativo</h3>
+            </div>
+            <div className="p-3">
+              {multiZona ? (
+                <>
+                  <p className="mb-2 text-xs text-ayuda" data-nota-zonas>
+                    ⓘ Zonal, punto, instituciones, tipo de control y cantidad se eligen <b>por zona</b>.
+                    La numeración avanza zona por zona.
+                  </p>
+                  <TarjetasZonas
+                    zonas={zonas}
+                    onCambiar={(lista) => void setFieldValue("zonas", lista)}
+                    catalogos={catalogos}
+                    rangos={rangos}
+                    indicePrincipal={0}
+                    deshabilitado={bloqueado}
+                    intentado={submitCount > 0}
+                  />
+                </>
+              ) : (
+                <div
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 [&>*]:min-w-0"
+                  data-datos-2x2
+                >
+                  {camposLugar}
+                  {campoInstituciones}
+                  {campoTipoControl}
+                </div>
+              )}
+            </div>
+          </section>
           <PasoTransporte
-            id="paso-transporte"
+            id={ID_PASO.transporte}
             numero={4}
             configuracion={configuracion}
             horario={horario}
@@ -528,7 +552,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
         textoAccion={textoAccion}
       />
 
-      <MensajeModal
+      <ConfirmDialog
         abierto={cambioDeTipo !== null}
         variante="advertencia"
         titulo={`¿Cambiar a ${grupos.find((g) => g.area === cambioDeTipo)?.etiqueta ?? "otro tipo"}?`}
