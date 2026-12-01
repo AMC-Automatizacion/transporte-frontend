@@ -202,7 +202,7 @@ export const textoDuracion = (minutos: number): string => {
 
 /** «⏱ Cierra 1:49 PM · quedan 2 h 28 min» (12 horas desde el 2026-11-24, ajustes F9). */
 export const textoDeCierre = (horaCierre: string, minutosRestantes: number): string =>
-  `⏱ Cierra ${formatHora12(horaCierre)} · quedan ${textoDuracion(minutosRestantes)}`;
+  `⏱ Cierra hoy ${formatHora12(horaCierre)} · quedan ${textoDuracion(minutosRestantes)}`;
 
 /** Espejo de la validación del servidor (B8): vacío, o 3 caracteres con dos letras seguidas. */
 const PATRON_CARGO = /^(?=.*\p{L}{2}).{3,}$/u;

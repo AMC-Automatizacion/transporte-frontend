@@ -49,6 +49,8 @@ type BarraAccionesRegistroProps = {
   /** «Revise los horarios · N personas se cruzan…»: apaga y se dice. */
   motivoCruce: string | null;
   textoAccion: string;
+  /** «02/12/2026»: el chip navy «Jornada …» al inicio del resumen (2026-12-01). */
+  jornada?: string | null;
 };
 
 const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
@@ -62,6 +64,7 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
   bloqueado,
   motivoCruce,
   textoAccion,
+  jornada = null,
 }) => {
   const [confirmando, setConfirmando] = useState(false);
   const pendiente = primerPasoPendiente(pasos);
@@ -77,6 +80,12 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
       <StepBar
         etiqueta="Registro del operativo"
         resumen={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {jornada && (
+            <span className="ds-chip-jornada" data-chip-jornada>
+              Jornada {jornada}
+            </span>
+          )}
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Resumen del operativo">
             {resumen.map((dato) => (
               <div key={dato.etiqueta} className="flex gap-1">
@@ -92,6 +101,7 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
               </div>
             ))}
           </dl>
+          </div>
         }
         pasos={pasos.map((paso) => ({
           id: paso.paso,

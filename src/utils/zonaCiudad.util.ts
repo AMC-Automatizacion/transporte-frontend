@@ -97,10 +97,6 @@ export const motivoDesactivarZona = (zona: ZonaCiudad): string | null => {
 export const etiquetaZona = (zona: { nombre: string; sector?: SectorCiudad | null }): string =>
   `${zona.nombre} · ${nombreSector(zona.sector ?? null)}`;
 
-/** «1 zona por agregar», «3 zonas por agregar». */
-export const textoPorAgregar = (n: number): string =>
-  `${n} ${n === 1 ? "zona" : "zonas"} por agregar`;
-
 /** La zona que ya tiene ese nombre, sin tildes ni mayúsculas, salvo la que se edita. */
 export const zonaConNombre = (
   nombre: string,

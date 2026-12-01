@@ -25,13 +25,21 @@ export type FilterBarProps = {
   onLimpiar?: () => void;
   /** Hay algún filtro distinto del inicial: si no, «Limpiar filtros» queda deshabilitado. */
   hayFiltros?: boolean;
+  /** Sin filtros, «Limpiar filtros» no se pinta en lugar de quedar apagado (Catálogos, 2026-12-01). */
+  ocultarSinFiltros?: boolean;
   children: ReactNode;
 };
 
-const FilterBar: FC<FilterBarProps> = ({ etiqueta = "Filtros", onLimpiar, hayFiltros = true, children }) => (
+const FilterBar: FC<FilterBarProps> = ({
+  etiqueta = "Filtros",
+  onLimpiar,
+  hayFiltros = true,
+  ocultarSinFiltros = false,
+  children,
+}) => (
   <div role="group" aria-label={etiqueta} className="ds-filtros">
     {children}
-    {onLimpiar && (
+    {onLimpiar && (hayFiltros || !ocultarSinFiltros) && (
       <button type="button" className="ds-filtros-limpiar" disabled={!hayFiltros} onClick={onLimpiar}>
         Limpiar filtros
       </button>

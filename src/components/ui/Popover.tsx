@@ -44,6 +44,10 @@ export type PopoverProps = {
   seguir?: boolean;
   /** Sin aspa (cuando el pie ya tiene «Cancelar»). Por omisión, con aspa. */
   conAspa?: boolean;
+  /** 360 px en lugar de 330 (las áreas de Catálogos, 2026-12-01). */
+  amplio?: boolean;
+  /** «fin»: alineado al borde derecho del ancla, hacia abajo y a la izquierda (2026-12-01). */
+  alinear?: "inicio" | "fin";
   children?: ReactNode;
 };
 
@@ -57,11 +61,13 @@ const Popover: FC<PopoverProps> = ({
   pie,
   seguir = false,
   conAspa = true,
+  amplio = false,
+  alinear = "inicio",
   children,
 }) => {
   const panel = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
-  const estilo = usePanelFlotante(abierto, ancla, panel, onCerrar, { seguir, medida: children });
+  const estilo = usePanelFlotante(abierto, ancla, panel, onCerrar, { seguir, medida: children, alinear });
 
   // Al abrir, el foco entra; al cerrarse, si quedó sin dueño (el control desapareció), vuelve al ancla.
   useEffect(() => {
@@ -87,7 +93,7 @@ const Popover: FC<PopoverProps> = ({
       aria-labelledby={idTitulo}
       tabIndex={-1}
       style={estilo}
-      className="ds-popover"
+      className={amplio ? "ds-popover ds-popover-amplio" : "ds-popover"}
     >
       <div className="ds-capa-cabecera">
         <div className="flex min-w-0 flex-1 flex-col">

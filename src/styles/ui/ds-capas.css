@@ -360,6 +360,11 @@
   box-shadow: var(--app-pop-shadow);
 }
 
+/* Amplio (2026-12-01): las áreas de personal de Catálogos, con su conteo por fila. */
+.ds-popover.ds-popover-amplio {
+  inline-size: 360px;
+}
+
 .ds-popover .ds-capa-cabecera {
   padding: 0.8rem 1rem;
 }

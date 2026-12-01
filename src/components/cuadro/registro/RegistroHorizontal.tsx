@@ -78,6 +78,7 @@ import { NumeroPaso } from "./EncabezadoPaso.tsx";
 import PasoPersonal from "./PasoPersonal.tsx";
 import PasoTransporte from "./PasoTransporte.tsx";
 import TarjetasZonas from "./TarjetasZonas.tsx";
+import { fechaNumerica, partesDelIdentificador } from "../../../utils/jornada.util.ts";
 
 /** `id` de cada sección, para «ir al paso» desde la barra. */
 const ID_PASO = ID_PASO_REGISTRO;
@@ -332,7 +333,14 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     >
       Id que se asignará:{" "}
       <span className="app-id" data-testid="vista-previa-id">
-        {textoId}
+        {/* La fecha del Id resaltada (2026-12-01): es la jornada para la que se registra. */}
+        {partesDelIdentificador(textoId).antes}
+        {partesDelIdentificador(textoId).fecha && (
+          <span className="ds-id-fecha" data-id-fecha>
+            {partesDelIdentificador(textoId).fecha}
+          </span>
+        )}
+        {partesDelIdentificador(textoId).despues}
       </span>
     </span>
   );
@@ -448,6 +456,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
 
           <PasoPersonal
             key={idCaptura}
+            fechaJornada={fechaJornada}
             id={ID_PASO.personal}
             numero={3}
             completo={completo("personal")}
@@ -550,6 +559,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
         bloqueado={bloqueado}
         motivoCruce={motivoCruce}
         textoAccion={textoAccion}
+        jornada={fechaJornada ? fechaNumerica(fechaJornada) : null}
       />
 
       <ConfirmDialog

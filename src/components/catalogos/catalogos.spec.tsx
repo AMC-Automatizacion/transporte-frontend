@@ -7,17 +7,18 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-06
  *
- * QUEDAN EL SELECTOR DE CABECERA Y LOS ESQUEMAS (2026-10-13). Los casos de `TablaCatalogo` y
+ * QUEDAN LA LISTA DE FORMULARIOS Y LOS ESQUEMAS (2026-12-01; hasta entonces, el selector de la
+ * cabecera, que la lista reemplazó). Los casos de `TablaCatalogo` y
  * `ModalCatalogo` —la baja que se llama «desactivar» (RF-058), PV-36 y el rechazo del servidor sin
  * perder lo escrito— se retiraron con esos componentes: hoy los cubren `catalogosPantalla.spec.tsx`
  * (P-08) y `formulariosPantalla.spec.tsx` (Formularios del cuadro).
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import SelectorFormularioCabecera from "./SelectorFormularioCabecera.tsx";
+import ListaFormularios from "./ListaFormularios.tsx";
 import {
   esquemaInstitucion,
   esquemaPunto,
@@ -50,64 +51,28 @@ const formulario = (numero: number, codigo: string): Formulario => ({
   acceso: "LECTURA",
 });
 
-describe("caso 4 · el selector de la cabecera elige el formulario (rediseño 2026-10-12)", () => {
-  it("lista los formularios con número y nombre, marca el elegido y avisa al elegir otro", async () => {
-    const elegir = vi.fn();
-
+describe("la lista de formularios elige el que se configura (2026-12-01)", () => {
+  it("lista los formularios con su número y su resumen, marca el elegido y avisa al elegir otro", async () => {
+    const onSeleccionar = vi.fn();
     render(
-      <SelectorFormularioCabecera
-        formularios={[formulario(1, "OCF"), formulario(6, "ICNECU")]}
-        seleccionado="OCF"
-        onSeleccionar={elegir}
+      <ListaFormularios
+        formularios={[formulario(1, "FIJOS"), formulario(2, "PMO")]}
+        seleccionado="FIJOS"
+        resumenes={{ FIJOS: "10 zonales · 8 tipos · 3 instituciones" }}
+        onSeleccionar={onSeleccionar}
       />,
     );
 
-    // El número y el nombre van escritos: el color de la barrita acompaña (regla 6).
-    const boton = screen.getByRole("button", { name: /1. FORMULARIO 1/ });
-    await userEvent.click(boton);
+    const fijos = screen.getByRole("button", { name: /Formulario 1/ });
+    expect(fijos).toHaveAttribute("aria-current", "true");
+    expect(fijos).toHaveTextContent("10 zonales · 8 tipos · 3 instituciones");
+    const pmo = screen.getByRole("button", { name: /Formulario 2/ });
+    expect(pmo).not.toHaveAttribute("aria-current");
+    // Sin resumen aún (carga o falló), solo el nombre.
+    expect(pmo.querySelector("[data-resumen-formulario]")).toBeNull();
 
-    const lista = screen.getByRole("listbox");
-    const opciones = within(lista).getAllByRole("option");
-    expect(opciones).toHaveLength(2);
-    expect(opciones[0]).toHaveAttribute("aria-selected", "true");
-
-    await userEvent.click(within(lista).getByRole("option", { name: /6. FORMULARIO 6/ }));
-    expect(elegir).toHaveBeenCalledWith("ICNECU");
-    expect(screen.queryByRole("listbox")).toBeNull();
-  });
-
-  it("se maneja con teclado: ↓ abre, ↓ avanza, Enter elige y Escape cierra", async () => {
-    const elegir = vi.fn();
-    render(
-      <SelectorFormularioCabecera
-        formularios={[formulario(1, "OCF"), formulario(6, "ICNECU")]}
-        seleccionado="OCF"
-        onSeleccionar={elegir}
-      />,
-    );
-
-    const boton = screen.getByRole("button", { name: /FORMULARIO 1/ });
-    boton.focus();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("listbox")).toBeInTheDocument();
-    await userEvent.keyboard("{ArrowDown}{Enter}");
-    expect(elegir).toHaveBeenCalledWith("ICNECU");
-
-    await userEvent.keyboard("{ArrowDown}");
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("listbox")).toBeNull();
-  });
-
-  it("sin formularios queda apagado y lo dice", () => {
-    render(
-      <SelectorFormularioCabecera
-        formularios={[]}
-        seleccionado=""
-        onSeleccionar={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: /Cargando formularios/ })).toBeDisabled();
+    await userEvent.click(pmo);
+    expect(onSeleccionar).toHaveBeenCalledWith("PMO");
   });
 });
 

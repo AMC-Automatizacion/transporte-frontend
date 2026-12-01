@@ -91,10 +91,13 @@ import ModalCargaAlta from "./ModalCargaAlta.tsx";
 import PopoverHorarioPersona from "./PopoverHorarioPersona.tsx";
 import RepartoDelRegistro from "./RepartoDelRegistro.tsx";
 import VerSoloPuesto from "./VerSoloPuesto.tsx";
+import { fechaEnPalabras } from "../../../utils/texto.util.ts";
 
 const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
 
 export type PasoPersonalProps = {
+  /** La jornada, para decir «disponible el miércoles 2 de diciembre» (2026-12-01). */
+  fechaJornada?: string | null;
   numero: number;
   completo: boolean;
   candidatos: PersonaElegible[];
@@ -137,6 +140,7 @@ export type PasoPersonalProps = {
 };
 
 const PasoPersonal: FC<PasoPersonalProps> = ({
+  fechaJornada = null,
   numero,
   completo,
   candidatos,
@@ -543,7 +547,16 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
       <EmptyState icono="personal" titulo="Elija el tipo de personal (arriba, en Horario) para ver a quién puede asignar." />
     );
   } else if (horarioValido === null) {
-    cuerpo = <EmptyState icono="horario" titulo="🕘 Ingrese el horario para ver quién está disponible." />;
+    cuerpo = (
+      <EmptyState
+        icono="horario"
+        titulo={
+          fechaJornada
+            ? `🕘 Ingrese el horario para ver quién está disponible el ${fechaEnPalabras(fechaJornada).toLowerCase().replace(/ de \d{4}$/, "")}.`
+            : "🕘 Ingrese el horario para ver quién está disponible."
+        }
+      />
+    );
   } else {
     cuerpo = (
       <>

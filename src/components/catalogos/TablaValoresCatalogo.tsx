@@ -21,18 +21,22 @@
  * `ui/EmptyState` y `ui/Pagination`. Va en `TableShell` y no en `ui/Table` porque la página salta a
  * la página de la fila recién guardada (`usePaginaLocal`), y la paginación interna de `Table` no
  * lo ofrece.
+ *
+ * DOS NIVELES (2026-12-01, plan `PLAN-catalogos-dos-niveles.md` §6, §8 y §9): columna «Uso» («N
+ * operativos» o «Sin uso») y las acciones en una fila (`AccionesCatalogo`). La usan también los
+ * puntos de una zonal (`ZonalesYPuntos`).
  */
 
 import type { ReactNode } from "react";
 
 import EmptyState from "../ui/EmptyState.tsx";
 import Pagination from "../ui/Pagination.tsx";
-import RowActions from "../ui/RowActions.tsx";
 import StatusBadge from "../ui/StatusBadge.tsx";
 import { TableShell } from "../ui/Table.tsx";
 import { usePaginaLocal } from "../../hooks/usePaginaLocal.ts";
 import type { DatosDeAdministracion } from "../../interfaces/Formulario.ts";
-import { estaActivo, MOTIVO_NO_ELIMINAR } from "../../utils/catalogos.util.ts";
+import { estaActivo, motivoParaNoEliminar, textoUsoCatalogo } from "../../utils/catalogos.util.ts";
+import AccionesCatalogo from "./AccionesCatalogo.tsx";
 
 type Fila = DatosDeAdministracion & { id: number; activo?: boolean };
 
@@ -55,6 +59,8 @@ type TablaValoresCatalogoProps<T extends Fila> = {
   onDesactivar: (fila: T) => void;
   onActivar: (fila: T) => void;
   onEliminar: (fila: T) => void;
+  /** Lo que se cuenta en la paginación: «Mostrando X de Y puntos». */
+  etiquetaPaginacion?: string;
 };
 
 const TablaValoresCatalogo = <T extends Fila>({
@@ -69,6 +75,7 @@ const TablaValoresCatalogo = <T extends Fila>({
   onDesactivar,
   onActivar,
   onEliminar,
+  etiquetaPaginacion,
 }: TablaValoresCatalogoProps<T>) => {
   const pagina = usePaginaLocal(filas, resaltadoId, (fila) => fila.id);
 
@@ -84,6 +91,7 @@ const TablaValoresCatalogo = <T extends Fila>({
                 {columna.titulo}
               </th>
             ))}
+            <th scope="col">Uso</th>
             <th scope="col">Estado</th>
             <th scope="col" className="text-right">
               Acciones
@@ -111,46 +119,22 @@ const TablaValoresCatalogo = <T extends Fila>({
                     {columna.valor(fila)}
                   </td>
                 ))}
+                <td className={fila.usos ? "whitespace-nowrap" : "whitespace-nowrap text-app-muted"} data-uso>
+                  {textoUsoCatalogo(fila.usos)}
+                </td>
                 <td>
                   <StatusBadge estado={activo ? "Activo" : "Inactivo"} />
                 </td>
                 <td className="ds-sin-salto">
-                  <RowActions
+                  <AccionesCatalogo
+                    nombre={nombre}
+                    activo={activo}
                     procesando={procesando}
-                    acciones={[
-                      {
-                        icono: "editar",
-                        etiqueta: "Editar",
-                        nombreAccesible: `Editar ${nombre}`,
-                        onClick: () => onEditar(fila),
-                      },
-                      activo
-                        ? {
-                            icono: "desactivar",
-                            etiqueta: "Desactivar",
-                            nombreAccesible: `Desactivar ${nombre}`,
-                            tono: "peligro",
-                            onClick: () => onDesactivar(fila),
-                          }
-                        : {
-                            icono: "activar",
-                            etiqueta: "Reactivar",
-                            nombreAccesible: `Reactivar ${nombre}`,
-                            tono: "exito",
-                            onClick: () => onActivar(fila),
-                          },
-                      {
-                        icono: "eliminar",
-                        etiqueta: "Eliminar",
-                        nombreAccesible: `Eliminar ${nombre}`,
-                        peligro: true,
-                        motivo:
-                          fila.puedeEliminar === false
-                            ? (fila.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR)
-                            : null,
-                        onClick: () => onEliminar(fila),
-                      },
-                    ]}
+                    motivoNoEliminar={motivoParaNoEliminar(fila)}
+                    onEditar={() => onEditar(fila)}
+                    onDesactivar={() => onDesactivar(fila)}
+                    onActivar={() => onActivar(fila)}
+                    onEliminar={() => onEliminar(fila)}
                   />
                 </td>
               </tr>
@@ -164,7 +148,7 @@ const TablaValoresCatalogo = <T extends Fila>({
         total={pagina.total}
         onPagina={pagina.irA}
         onTamano={pagina.cambiarTamano}
-        etiqueta={etiqueta.toLowerCase()}
+        etiqueta={etiquetaPaginacion ?? etiqueta.toLowerCase()}
         ocultarSinRegistros
       />
     </div>

@@ -271,7 +271,12 @@ describe("Registrar apagado con datos faltantes, en cada uno de los ocho formula
     render(<Arnes configuracion={OCHO[0].configuracion} />);
 
     // En el encabezado de «1 Horario» y en el resumen de la barra.
-    expect(await screen.findAllByText("OCF-002-25-NOV-2026")).toHaveLength(2);
+    // En el encabezado (con la fecha resaltada, 2026-12-01) y en la barra.
+    expect(await screen.findByTestId("vista-previa-id")).toHaveTextContent("OCF-002-25-NOV-2026");
+    expect(screen.getByTestId("vista-previa-id").querySelector("[data-id-fecha]")).toHaveTextContent("25-NOV-2026");
+    expect(screen.getByText("OCF-002-25-NOV-2026")).toBeInTheDocument();
+    // La barra inferior repite la jornada en su chip navy (2026-12-01).
+    expect(document.querySelector("[data-chip-jornada]")).toHaveTextContent("Jornada 25/11/2026");
     await userEvent.click(screen.getByRole("button", { name: "8:00 AM – 4:00 PM" }));
     expect(screen.getByLabelText("Hora de inicio")).toHaveValue("08:00");
     expect(screen.getByLabelText("Hora de fin")).toHaveValue("16:00");

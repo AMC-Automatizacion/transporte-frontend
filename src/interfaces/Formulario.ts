@@ -329,6 +329,11 @@ export interface CatalogosFormulario {
    * servidor anterior no los manda y el selector queda como siempre.
    */
   areasAdmitidas?: AreaPersonal[];
+  /**
+   * Fichas de personal ACTIVAS por área (2026-12-01, solo administración, `GET /administracion/catalogos/:codigo`):
+   * «N personas activas» del popover de áreas de P-08.
+   */
+  personasPorArea?: Partial<Record<AreaPersonal, number>>;
   esPatrulla?: boolean;
   /**
    * El Id Operativo del formulario (2026-11-18). Opcional: un servidor anterior no lo manda y el

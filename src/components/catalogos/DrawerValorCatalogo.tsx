@@ -304,7 +304,8 @@ const DrawerValorCatalogo: FC<DrawerValorCatalogoProps> = ({
         )
       }
     >
-      <Card titulo={SUJETOS[tipo]}>
+      {/* Sin título: el cajón y su subtítulo ya dicen qué es (2026-12-01). */}
+      <Card>
         <div
           ref={cuerpo}
           className="flex flex-col gap-4"

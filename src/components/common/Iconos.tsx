@@ -58,6 +58,7 @@ import {
   faBan,
   faCalendarDays,
   faCalendarCheck,
+  faCalendarDay,
   faCalendarPlus,
   faCarSide,
   faChartPie,
@@ -231,6 +232,8 @@ const ACCIONES = {
   cambiarZona: faRightLeft,
   // Personal y disponibilidad (2026-10-24): de la fila del maestro a sus turnos en la cobertura.
   verTurnos: faCalendarCheck,
+  // Registro (2026-12-01): la franja «Registrando para la jornada del…» y su calendario.
+  fechaJornada: faCalendarDay,
   /*
    * DESACTIVAR y ACTIVAR son las dos caras de la misma acción reversible de P-08 (PV-36):
    * un valor de catálogo se retira de la oferta y se puede volver a ofrecer. NO es

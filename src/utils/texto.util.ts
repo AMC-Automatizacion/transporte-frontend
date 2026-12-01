@@ -50,3 +50,37 @@ export const fechaEnPalabras = (fecha: string): string => {
     .replace(",", "");
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
+
+/** Conectores que van en minúscula dentro de un nombre en tipo título (salvo al inicio). */
+const CONECTORES = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "o", "u", "en", "con", "a", "al", "para", "por"]);
+
+/**
+ * Un nombre en MAYÚSCULAS del servidor, en tipo título (2026-12-01, Catálogos): «OPERATIVOS DE
+ * CONTROL FIJOS» → «Operativos de control fijos». Solo la primera palabra va con mayúscula inicial;
+ * los conectores quedan en minúscula. SE CONSERVAN LAS SIGLAS: lo que va entre paréntesis
+ * («(PMO)», «(UIG - UIT)»), las palabras con guion entre letras («DMIT-DMIP») y las de hasta 4 letras
+ * que no son conectores («ECU»). Es solo presentación: el nombre guardado no cambia.
+ */
+export const nombreEnTitulo = (nombre: string): string => {
+  let enParentesis = false;
+  return nombre
+    .trim()
+    .split(/\s+/)
+    .map((palabra, indice) => {
+      const abre = palabra.includes("(");
+      const sigla =
+        enParentesis ||
+        abre ||
+        /\p{L}-\p{L}/u.test(palabra) ||
+        (palabra.replace(/[^\p{L}]/gu, "").length <= 4 &&
+          !CONECTORES.has(palabra.toLowerCase()) &&
+          palabra === palabra.toUpperCase() &&
+          /\p{L}/u.test(palabra));
+      if (abre) enParentesis = true;
+      if (palabra.includes(")")) enParentesis = false;
+      if (sigla && indice > 0) return palabra;
+      const minuscula = palabra.toLowerCase();
+      return indice === 0 ? minuscula.charAt(0).toUpperCase() + minuscula.slice(1) : minuscula;
+    })
+    .join(" ");
+};

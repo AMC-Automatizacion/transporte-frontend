@@ -168,8 +168,8 @@ describe("chip de cierre y cargo", () => {
     expect(tonoDeCierre(148)).toBe("info");
     expect(tonoDeCierre(30)).toBe("aviso");
     expect(tonoDeCierre(10)).toBe("error");
-    expect(textoDeCierre("13:49", 148)).toBe("⏱ Cierra 1:49 PM · quedan 2 h 28 min");
-    expect(textoDeCierre("13:49", 45)).toBe("⏱ Cierra 1:49 PM · quedan 45 min");
+    expect(textoDeCierre("13:49", 148)).toBe("⏱ Cierra hoy 1:49 PM · quedan 2 h 28 min");
+    expect(textoDeCierre("13:49", 45)).toBe("⏱ Cierra hoy 1:49 PM · quedan 45 min");
   });
 
   it("«Sin cargo» si falta o no es un cargo", () => {

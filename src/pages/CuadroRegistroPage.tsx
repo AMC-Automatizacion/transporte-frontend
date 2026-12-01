@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { FormikHelpers, FormikProps } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
@@ -78,8 +79,7 @@ import HeaderPage from "../components/ui/HeaderPage.tsx";
 import ChipPlazo, { type EstadoPlazo } from "../components/ui/ChipPlazo.tsx";
 import DataPanel from "../components/ui/DataPanel.tsx";
 import Badge from "../components/ui/Badge.tsx";
-import Field from "../components/ui/Field.tsx";
-import Input from "../components/ui/Input.tsx";
+import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import type { GuardadoDelBorrador } from "../hooks/useBorradorAporte.ts";
 import { useAdicionalOperativo } from "../hooks/useAdicionalOperativo.ts";
@@ -136,10 +136,15 @@ import {
   turnoDePrimera,
 } from "../utils/personal.util.ts";
 import {
+  diaYMes,
+  esFechaDeCalendario,
   fechaDeHoy,
   fechaDeJornadaPorDefecto,
   laJornadaSeAbriraSola,
 } from "../utils/jornada.util.ts";
+import { hayDatosCapturados } from "../utils/politicasOperativo.util.ts";
+import { fechaEnPalabras } from "../utils/texto.util.ts";
+import FranjaJornada from "../components/cuadro/registro/FranjaJornada.tsx";
 import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import { avisarCompartirRetirado } from "../utils/compartirUnidad.util.ts";
@@ -202,12 +207,23 @@ const CuadroRegistroPage = () => {
   const [punteroGuardado] = useState(() =>
     user ? leerPuntero(user.userid) : null,
   );
+
+  /*
+   * LA FECHA VA EN LA URL Y POR OMISIÓN ES MAÑANA (2026-12-01, plan
+   * `PLAN-registro-franja-jornada.md`). `?fecha=AAAA-MM-DD` manda; sin ella (o mal escrita),
+   * mañana. El puntero de la sesión ya no la decide: solo recuerda el formulario.
+   */
+  const [parametros, setParametros] = useSearchParams();
+  const [fechaInicial] = useState(() => {
+    const deLaUrl = parametros.get("fecha");
+    return esFechaDeCalendario(deLaUrl) ? deLaUrl : fechaDeJornadaPorDefecto();
+  });
   const [borradorGuardado] = useState(() =>
     user && punteroGuardado?.codigoElegido
       ? leerBorrador(
           user.userid,
           punteroGuardado.codigoElegido,
-          punteroGuardado.fecha,
+          fechaInicial,
         )
       : null,
   );
@@ -221,9 +237,7 @@ const CuadroRegistroPage = () => {
    * forma de corregirlo desde la interfaz. La regla y por qué se propone en vez de
    * imponerse están en `jornada.util.ts`.
    */
-  const [fecha, setFecha] = useState(
-    () => punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
-  );
+  const [fecha, setFecha] = useState(fechaInicial);
 
   const {
     cuadro,
@@ -446,9 +460,7 @@ const CuadroRegistroPage = () => {
    * La FECHA dueña de lo que hay en memoria (2026-09-21). Como el formulario, se mueve solo tras
    * guardar el saliente, para que cambiar «Fecha de la jornada» conserve la captura de cada día.
    */
-  const fechaActivaRef = useRef<string>(
-    punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
-  );
+  const fechaActivaRef = useRef<string>(fechaInicial);
 
   /** El operativo cuya baja está esperando confirmación. */
   const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
@@ -934,6 +946,39 @@ const CuadroRegistroPage = () => {
     (!puedeEscribir && !jornadaPorAbrir);
 
   /**
+   * POR QUÉ NO SE PUEDE REGISTRAR PARA ESA FECHA (2026-12-01): lo dice la franja roja. Es el mismo
+   * `bloqueado` de arriba en palabras, sin regla nueva; `null` si se puede (o si aún carga).
+   */
+  const motivoDeBloqueo: string | null =
+    cargandoCuadro || ventana.cargando || !bloqueado
+      ? null
+      : !ventana.puedeEscribir
+        ? `La ventana de carga está cerrada${ventana.horaCierre ? ` desde la ${formatHora12(ventana.horaCierre)}` : ""}: no se registra para esta jornada.`
+        : cuadro
+          ? `El cuadro de esta jornada está «${nombreEstadoCuadro[cuadro.estado]}»: ya no admite registros.`
+          : "Esta jornada ya pasó y no se abrió: no admite registros.";
+
+  /**
+   * CAMBIAR DE FECHA CON ALGO ESCRITO PREGUNTA (2026-12-01, D2 = A). Lo escrito no se pierde ni se
+   * arrastra: queda guardado con su fecha (`cambiarJornada`) y vuelve al regresar a ella.
+   */
+  const pedirCambioDeJornada = async (nueva: string) => {
+    if (nueva === fecha) return;
+    const valores = formularioRef.current?.values;
+    if (valores && hayDatosCapturados(valores, personalAgregado.length)) {
+      const confirmado = await mensaje.confirmar({
+        variante: "advertencia",
+        titulo: "¿Cambiar de fecha?",
+        mensaje: `Tiene datos sin registrar para el ${diaYMes(fecha)}. Lo escrito queda guardado para esa fecha y vuelve si regresa a ella.`,
+        textoPrincipal: "Cambiar fecha",
+      });
+      if (!confirmado) return;
+    }
+    cambiarJornada(nueva);
+    toast.info(`Jornada: ${fechaEnPalabras(nueva)}`);
+  };
+
+  /**
    * «+ ADICIONAL» DESDE ESTA TABLA (2026-10-13), con el mismo cajón y el mismo hook que Mis
    * operativos. Se salta la ventana de carga (regla 11, RN-61): solo lo impide el cuadro cerrado.
    * Al registrarlo se relee la jornada del formulario y su fila se resalta.
@@ -1254,11 +1299,19 @@ const CuadroRegistroPage = () => {
    */
   const cambiarJornada = useCallback((nueva: string) => {
     setFecha(nueva);
+    setParametros(
+      (actuales) => {
+        const siguientes = new URLSearchParams(actuales);
+        siguientes.set("fecha", nueva);
+        return siguientes;
+      },
+      { replace: true },
+    );
     setOperativosDelFormulario([]);
     setEnEdicion(null);
     setAvisoPersonal(null);
     setAvisoGeneral(null);
-  }, []);
+  }, [setParametros]);
 
   const registrar = useCallback(
     async (
@@ -2309,7 +2362,14 @@ const CuadroRegistroPage = () => {
               2026-11-26): abierto con más de 30 min y por cerrar hasta 30. La ventana se relee cada
               minuto. El texto ya trae su reloj, por eso el chip va sin icono.
             */}
-            {!ventana.cargando && ventana.cuentaAtras && ventana.horaCierre && (
+            {/*
+              FECHA BLOQUEADA → «Cerrado» (2026-12-01, D1 = A): la ventana es diaria, así que con ella
+              abierta toda fecha que admita escritura cierra HOY a su hora; no se fija ninguna hora.
+            */}
+            {!cargandoCuadro && !ventana.cargando && bloqueado && (
+              <ChipPlazo sinIcono estado="cerrado" role="status" data-chip-cierre="cerrado" texto="Cerrado" />
+            )}
+            {!bloqueado && !ventana.cargando && ventana.cuentaAtras && ventana.horaCierre && (
               <ChipPlazo
                 sinIcono
                 estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
@@ -2318,15 +2378,7 @@ const CuadroRegistroPage = () => {
                 texto={textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)}
               />
             )}
-            {/* Al cambiarla, `cambiarJornada` conserva la captura de cada día. */}
-            <Field etiqueta="Fecha de la jornada" htmlFor="fechaCuadro">
-              <Input
-                type="date"
-                compacto
-                value={fecha}
-                onChange={(evento) => cambiarJornada(evento.target.value)}
-              />
-            </Field>
+            {/* La fecha de la jornada salió de aquí a la franja del formulario (2026-12-01). */}
           </>
         }
       />
@@ -2376,6 +2428,7 @@ const CuadroRegistroPage = () => {
       )}
 
       <DataPanel
+        franja={<FranjaJornada fecha={fecha} motivoBloqueo={motivoDeBloqueo} onCambiar={pedirCambioDeJornada} />}
         cabecera={
           <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
             {/*
@@ -2508,6 +2561,7 @@ const CuadroRegistroPage = () => {
                   */}
                   <FormOperativo
                     modo="alta"
+                    textoAccion={`Registrar para el ${diaYMes(fecha)} →`}
                     refFormik={formularioRef}
                     vistaPrevia={vistaPrevia}
                     // Id con tipo elegible (2026-11-18): tras cada registro, vista previa nueva.

@@ -51,6 +51,11 @@ type MedidasPanel = {
   anchoMinimo?: number;
   /** Tope del alto aunque haya más espacio (la lista corta de un campo). */
   altoMaximo?: number;
+  /**
+   * «fin» (2026-12-01): el borde derecho del panel con el del disparador, que se abre hacia abajo y a
+   * la izquierda (las áreas de Catálogos, cuyo «Cambiar» está a la derecha). Por omisión, «inicio».
+   */
+  alinear?: "inicio" | "fin";
 };
 
 type OpcionesPanel = MedidasPanel & {
@@ -64,7 +69,7 @@ type OpcionesPanel = MedidasPanel & {
 const colocar = (
   elemento: HTMLElement,
   contenido: HTMLElement,
-  { anchoDelDisparador = false, anchoMinimo, altoMaximo }: MedidasPanel,
+  { anchoDelDisparador = false, anchoMinimo, altoMaximo, alinear = "inicio" }: MedidasPanel,
 ) => {
   const r = elemento.getBoundingClientRect();
   const altoContenido = contenido.scrollHeight;
@@ -77,7 +82,8 @@ const colocar = (
   const alto = Math.min(altoContenido, maxHeight);
   // El ancho que ocupará el panel, para que no se salga por la derecha.
   const ancho = Math.max(anchoDelDisparador ? r.width : contenido.offsetWidth, anchoMinimo ?? 0);
-  const left = Math.max(MARGEN, Math.min(r.left, window.innerWidth - MARGEN - ancho));
+  const base = alinear === "fin" ? r.right - ancho : r.left;
+  const left = Math.max(MARGEN, Math.min(base, window.innerWidth - MARGEN - ancho));
   const top = abajo ? r.bottom + SEPARACION : Math.max(MARGEN, r.top - alto - SEPARACION);
   Object.assign(contenido.style, {
     top: `${top}px`,
@@ -112,14 +118,14 @@ export const usePanelFlotante = (
   onCerrar: () => void,
   opciones: OpcionesPanel = {},
 ): CSSProperties => {
-  const { anchoDelDisparador = false, anchoMinimo, altoMaximo, seguir = false, medida } = opciones;
+  const { anchoDelDisparador = false, anchoMinimo, altoMaximo, alinear, seguir = false, medida } = opciones;
 
   // La posición se escribe en el propio elemento, sin pasar por el estado: depende de dónde está el
   // campo en este instante y no debe provocar otro render. `medida` solo dispara la nueva medición.
   useLayoutEffect(() => {
     if (!abierto || !disparador.current || !panel.current) return;
-    colocar(disparador.current, panel.current, { anchoDelDisparador, anchoMinimo, altoMaximo });
-  }, [abierto, disparador, panel, anchoDelDisparador, anchoMinimo, altoMaximo, medida]);
+    colocar(disparador.current, panel.current, { anchoDelDisparador, anchoMinimo, altoMaximo, alinear });
+  }, [abierto, disparador, panel, anchoDelDisparador, anchoMinimo, altoMaximo, alinear, medida]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -139,7 +145,7 @@ export const usePanelFlotante = (
         onCerrar();
         return;
       }
-      colocar(elemento, contenido, { anchoDelDisparador, anchoMinimo, altoMaximo });
+      colocar(elemento, contenido, { anchoDelDisparador, anchoMinimo, altoMaximo, alinear });
     };
     // Desplazar dentro del panel (su lista larga) no lo cierra ni lo mueve; desplazar la página, sí.
     // El destino puede ser `window`, que no es un `Node`: `contains` lanzaría.
@@ -163,7 +169,7 @@ export const usePanelFlotante = (
       window.removeEventListener("scroll", desplazar, { capture: true });
       window.removeEventListener("resize", redimensionar);
     };
-  }, [abierto, disparador, panel, onCerrar, seguir, anchoDelDisparador, anchoMinimo, altoMaximo]);
+  }, [abierto, disparador, panel, onCerrar, seguir, anchoDelDisparador, anchoMinimo, altoMaximo, alinear]);
 
   return ESTILO_INICIAL;
 };

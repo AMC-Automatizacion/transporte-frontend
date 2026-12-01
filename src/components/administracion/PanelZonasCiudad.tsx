@@ -20,12 +20,15 @@
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` con `StatusBadge` y `RowActions`.
  * ═══════════════════════════════════════════════════════════════════════════════
+ *
+ * DOS NIVELES (2026-12-01, plan `PLAN-catalogos-dos-niveles.md` §7 y §9): «Uso» en dos líneas
+ * («N formularios» y «N puntos de encuentro») y las acciones en una fila (`AccionesCatalogo`), con
+ * las mismas reglas del servidor (`puedeDesactivar`, `puedeEliminar`).
  */
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { FC } from "react";
 
-import RowActions from "../ui/RowActions.tsx";
 import StatusBadge from "../ui/StatusBadge.tsx";
 import Table from "../ui/Table.tsx";
 import type { ZonaCiudad } from "../../interfaces/ZonaCiudad.ts";
@@ -34,8 +37,8 @@ import {
   motivoDesactivarZona,
   motivoEliminarZona,
   nombreSector,
-  textoUso,
 } from "../../utils/zonaCiudad.util.ts";
+import AccionesCatalogo from "../catalogos/AccionesCatalogo.tsx";
 
 type PanelZonasCiudadProps = {
   zonas: ZonaCiudad[];
@@ -77,7 +80,19 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
     {
       id: "uso",
       header: "Uso",
-      cell: ({ row }) => <span className="whitespace-nowrap text-xs">{textoUso(row.original.uso)}</span>,
+      cell: ({ row }) => {
+        const { formularios, puntos } = row.original.uso;
+        return (
+          <span className="flex flex-col whitespace-nowrap text-13" data-uso-zona>
+            <span className={formularios ? "text-app-strong" : "text-app-muted"}>
+              {formularios === 0 ? "Sin formularios" : `${formularios} ${formularios === 1 ? "formulario" : "formularios"}`}
+            </span>
+            <span className="text-xs text-app-muted">
+              {puntos === 1 ? "1 punto de encuentro" : `${puntos} puntos de encuentro`}
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: "estado",
@@ -92,42 +107,17 @@ const PanelZonasCiudad: FC<PanelZonasCiudadProps> = ({
         const zona = row.original;
         const nombre = `la zona ${zona.nombre}`;
         return (
-          <RowActions
-            className="justify-end"
+          <AccionesCatalogo
+            nombre={nombre}
+            activo={zona.activo}
             procesando={procesandoId === zona.id}
-            acciones={[
-              {
-                icono: "editar",
-                etiqueta: "Editar",
-                nombreAccesible: `Editar ${nombre}`,
-                motivo: zona.esDmq ? MOTIVO_DMQ : null,
-                onClick: () => onEditar(zona),
-              },
-              zona.activo
-                ? {
-                    icono: "desactivar",
-                    etiqueta: "Desactivar",
-                    nombreAccesible: `Desactivar ${nombre}`,
-                    tono: "peligro",
-                    motivo: motivoDesactivarZona(zona),
-                    onClick: () => onDesactivar(zona),
-                  }
-                : {
-                    icono: "activar",
-                    etiqueta: "Reactivar",
-                    nombreAccesible: `Reactivar ${nombre}`,
-                    tono: "exito",
-                    onClick: () => onReactivar(zona),
-                  },
-              {
-                icono: "eliminar",
-                etiqueta: "Eliminar",
-                nombreAccesible: `Eliminar ${nombre}`,
-                peligro: true,
-                motivo: motivoEliminarZona(zona),
-                onClick: () => onEliminar(zona),
-              },
-            ]}
+            motivoNoEditar={zona.esDmq ? MOTIVO_DMQ : null}
+            motivoNoDesactivar={motivoDesactivarZona(zona)}
+            motivoNoEliminar={motivoEliminarZona(zona)}
+            onEditar={() => onEditar(zona)}
+            onDesactivar={() => onDesactivar(zona)}
+            onActivar={() => onReactivar(zona)}
+            onEliminar={() => onEliminar(zona)}
           />
         );
       },

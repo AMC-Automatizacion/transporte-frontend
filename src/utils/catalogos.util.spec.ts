@@ -27,11 +27,13 @@ import {
   formularioPedido,
   direccionCatalogos,
   leerPedidoCatalogos,
-  pestanaInicial,
+  motivoParaNoEliminar,
   pasaEstado,
-  resumenZonal,
-  textoSinPuntos,
-  tienePuntos,
+  quitarZonalElimina,
+  resumenAreas,
+  resumenDeFormulario,
+  textoPersonasActivas,
+  textoUsoCatalogo,
   zonalesQueCoinciden,
   type ExistentesCatalogo,
 } from "./catalogos.util.ts";
@@ -101,49 +103,6 @@ describe("buscarDuplicado", () => {
   });
 });
 
-describe("resumenZonal · puntos activos de ESTE formulario y aviso «sin puntos»", () => {
-  it("cuenta los de la zonal y cuántos están activos", () => {
-    expect(resumenZonal({ id: 1, activo: true }, EXISTENTES.puntos)).toEqual({
-      total: 1,
-      activos: 1,
-      sinPuntos: false,
-      todosInactivos: false,
-    });
-  });
-
-  it("activa con todos sus puntos desactivados: el aviso ámbar (no aparecerá en el registro)", () => {
-    const resumen = resumenZonal({ id: 2, activo: true }, EXISTENTES.puntos);
-    expect(resumen.todosInactivos).toBe(true);
-    expect(resumen.sinPuntos).toBe(false);
-  });
-
-  it("sin ningún punto en el formulario: «sin puntos», pero NO el aviso ámbar", () => {
-    const resumen = resumenZonal({ id: 9, activo: true }, EXISTENTES.puntos);
-    expect(resumen.sinPuntos).toBe(true);
-    expect(resumen.todosInactivos).toBe(false);
-  });
-
-  it("una zonal desactivada no lleva el aviso (ya se ve como «Inactiva»)", () => {
-    expect(resumenZonal({ id: 2, activo: false }, EXISTENTES.puntos).todosInactivos).toBe(false);
-  });
-
-  it("tienePuntos cuenta también los desactivados", () => {
-    expect(tienePuntos(2, EXISTENTES.puntos)).toBe(true);
-    expect(tienePuntos(9, EXISTENTES.puntos)).toBe(false);
-  });
-
-  // Plantilla visual (2026-10-24): el contador de la pestaña se retiró; queda el resumen.
-  it("el resumen de las zonales sin puntos, con y sin el interruptor", () => {
-    expect(textoSinPuntos(1, true)).toBe(
-      "1 zonal no tiene puntos en este formulario y está oculta",
-    );
-    expect(textoSinPuntos(2, true)).toBe(
-      "2 zonales no tienen puntos en este formulario y están ocultas",
-    );
-    expect(textoSinPuntos(3, false)).toBe("3 zonales no tienen puntos en este formulario");
-  });
-});
-
 describe("filtros y búsqueda", () => {
   it("pasaEstado", () => {
     expect(pasaEstado(true, "todos")).toBe(true);
@@ -165,33 +124,37 @@ describe("pedido por la dirección · ?formulario=…&areas=abierto", () => {
     expect(leerPedidoCatalogos("?formulario=FIJOS&areas=abierto")).toEqual({
       formulario: "FIJOS",
       areasAbiertas: true,
-      pestana: null,
+      pestana: "puntos",
+      nivel: "formulario",
     });
     expect(leerPedidoCatalogos("")).toEqual({
       formulario: null,
       areasAbiertas: false,
-      pestana: null,
+      pestana: "puntos",
+      nivel: "formulario",
     });
   });
 
-  it("?tab= elige la pestaña; una que no existe se ignora (2026-11-05)", () => {
-    expect(leerPedidoCatalogos("?tab=zonas").pestana).toBe("zonas");
-    expect(leerPedidoCatalogos("?tab=otra").pestana).toBeNull();
+  it("?nivel= elige el nivel; sin él, «Por formulario»; el viejo ?tab=zonas abre Zonas (2026-12-01)", () => {
+    expect(leerPedidoCatalogos("").nivel).toBe("formulario");
+    expect(leerPedidoCatalogos("?nivel=zonas").nivel).toBe("zonas");
+    expect(leerPedidoCatalogos("?tab=zonas").nivel).toBe("zonas");
+    expect(leerPedidoCatalogos("?nivel=formulario&tab=zonas").nivel).toBe("formulario");
   });
 
-  it("se entra por ?tab=; si no, con formulario por sus puntos; si no, por Zonas", () => {
-    expect(pestanaInicial(leerPedidoCatalogos("?tab=tipos&formulario=PMO"))).toBe("tipos");
-    expect(pestanaInicial(leerPedidoCatalogos("?formulario=PMO"))).toBe("puntos");
-    expect(pestanaInicial(leerPedidoCatalogos(""))).toBe("zonas");
+  it("?tab= elige la pestaña del formulario; una que no existe cae en Puntos", () => {
+    expect(leerPedidoCatalogos("?tab=tipos&formulario=PMO").pestana).toBe("tipos");
+    expect(leerPedidoCatalogos("?tab=otra").pestana).toBe("puntos");
+    expect(leerPedidoCatalogos("?formulario=PMO").formulario).toBe("PMO");
   });
 
-  it("la dirección cambia la pestaña y el formulario sin tocar lo demás", () => {
-    expect(direccionCatalogos("?areas=abierto", { pestana: "zonas" })).toBe(
-      "?areas=abierto&tab=zonas",
+  it("la dirección lleva el nivel, la pestaña y el formulario, y suelta ?areas=", () => {
+    expect(direccionCatalogos("?areas=abierto", { nivel: "zonas", pestana: "puntos" })).toBe(
+      "?nivel=zonas&tab=puntos",
     );
-    expect(direccionCatalogos("?tab=zonas", { pestana: "puntos", formulario: "DMIT" })).toBe(
-      "?tab=puntos&formulario=DMIT",
-    );
+    expect(
+      direccionCatalogos("?tab=zonas", { nivel: "formulario", pestana: "tipos", formulario: "DMIT" }),
+    ).toBe("?tab=tipos&nivel=formulario&formulario=DMIT");
   });
 
   it("el formulario se busca por código o por id; uno ajeno se ignora", () => {
@@ -203,5 +166,53 @@ describe("pedido por la dirección · ?formulario=…&areas=abierto", () => {
     expect(formularioPedido("239", lista)).toBe("FIJOS");
     expect(formularioPedido("OTRO", lista)).toBeNull();
     expect(formularioPedido(null, lista)).toBeNull();
+  });
+});
+
+describe("dos niveles · uso, eliminar, áreas y resumen (2026-12-01)", () => {
+  it("el uso se dice en operativos o «Sin uso»", () => {
+    expect(textoUsoCatalogo(undefined)).toBe("Sin uso");
+    expect(textoUsoCatalogo(0)).toBe("Sin uso");
+    expect(textoUsoCatalogo(1)).toBe("1 operativo");
+    expect(textoUsoCatalogo(41)).toBe("41 operativos");
+  });
+
+  it("eliminar solo sin uso: con uso dice cuántos operativos, si no el motivo del servidor", () => {
+    expect(motivoParaNoEliminar({ usos: 0, puedeEliminar: true })).toBeNull();
+    expect(motivoParaNoEliminar({ usos: 12, puedeEliminar: false })).toBe(
+      "No se puede eliminar: usado en 12 operativos.",
+    );
+    expect(motivoParaNoEliminar({ usos: 0, puedeEliminar: false, motivoNoEliminar: "Tiene puntos." })).toBe(
+      "Tiene puntos.",
+    );
+  });
+
+  it("el popover de áreas no guarda sin cambios ni sin ningún área", () => {
+    const personas = { OPERATIVOS: 27, GENERAL: 4 };
+    expect(resumenAreas([], ["OPERATIVOS"], personas)).toEqual({ texto: "Elija al menos un área", puedeGuardar: false });
+    expect(resumenAreas(["OPERATIVOS"], ["OPERATIVOS"], personas)).toEqual({ texto: "Sin cambios", puedeGuardar: false });
+    expect(resumenAreas(["OPERATIVOS", "GENERAL"], ["OPERATIVOS"], personas)).toEqual({
+      texto: "2 áreas · 31 personas · 1 cambio",
+      puedeGuardar: true,
+    });
+    expect(resumenAreas(["GENERAL"], ["OPERATIVOS"], undefined).texto).toBe("1 área · 2 cambios");
+  });
+
+  it("las personas activas de un área", () => {
+    expect(textoPersonasActivas(undefined)).toBeNull();
+    expect(textoPersonasActivas(1)).toBe("1 persona activa");
+    expect(textoPersonasActivas(27)).toBe("27 personas activas");
+  });
+
+  it("el resumen de un formulario en la lista", () => {
+    expect(resumenDeFormulario({ zonales: 10, tipos: 8, instituciones: 3 })).toBe(
+      "10 zonales · 8 tipos · 3 instituciones",
+    );
+    expect(resumenDeFormulario({ zonales: 1, tipos: 1, instituciones: 1 })).toBe("1 zonal · 1 tipo · 1 institución");
+  });
+
+  it("quitar una zonal la elimina sin uso y la desactiva con uso (D3)", () => {
+    expect(quitarZonalElimina({ puedeEliminar: true })).toBe(true);
+    expect(quitarZonalElimina({ puedeEliminar: false })).toBe(false);
   });
 });

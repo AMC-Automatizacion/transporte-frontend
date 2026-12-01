@@ -3,8 +3,8 @@
  * Módulo: Cuadro de Colores
  * Feature: Catálogos del cuadro
  * Archivo: catalogos.util.ts
- * Responsabilidad: Las decisiones puras de P-08: duplicados, puntos activos por zonal, filtros y
- *                  el resumen de las zonales sin puntos.
+ * Responsabilidad: Las decisiones puras de P-08: duplicados, filtros, la dirección (nivel, formulario
+ *                  y pestaña), el uso, por qué no se elimina, el resumen de áreas y de cada formulario.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-12
  *
@@ -21,15 +21,15 @@
  * «X DE N PUNTOS ACTIVOS» ES DEL FORMULARIO ELEGIDO, como todo lo de P-08: cada formulario tiene
  * su configuración propia y nada se comparte, copia ni vincula entre formularios (2026-10-13).
  *
- * AJUSTES DEL 2026-10-13: «sin puntos» deja de ser una alarma (texto gris) y el ámbar queda para la
- * zonal que tenía puntos y todos quedaron desactivados (`todosInactivos`). El interruptor «Solo
- * zonales con puntos en este formulario» filtra con `tienePuntos`.
+ * DOS NIVELES (2026-12-01): se retiraron con el acordeón `resumenZonal`, `tienePuntos` y
+ * `textoSinPuntos`; los conteos de cada zonal llegan del servidor (`puntos`, `puntosActivos`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import type {
   Institucion,
   PuntoEncuentro,
+  ZonalAdmin,
   TipoControl,
 } from "../interfaces/Formulario.ts";
 import { normalizar } from "./texto.util.ts";
@@ -56,47 +56,6 @@ export const OPCIONES_ESTADO: { valor: FiltroEstado; nombre: string }[] = [
 
 export const pasaEstado = (activo: boolean, filtro: FiltroEstado): boolean =>
   filtro === "todos" || (filtro === "activos" ? activo : !activo);
-
-/** Lo que una zonal tiene EN ESTE FORMULARIO y si hay que avisar de que no aparecerá. */
-export type ResumenZonal = {
-  total: number;
-  activos: number;
-  /** Ningún punto en este formulario: se dice en gris, no es una alarma (es lo normal en muchas). */
-  sinPuntos: boolean;
-  /**
-   * Activa, TENÍA puntos en este formulario y todos quedaron desactivados: el registro dejó de
-   * ofrecerla sin que nadie lo decidiera. Es el único caso que lleva el aviso ámbar.
-   */
-  todosInactivos: boolean;
-};
-
-export const resumenZonal = (
-  zonal: { id: number; activo?: boolean },
-  puntos: PuntoEncuentro[],
-): ResumenZonal => {
-  const suyos = puntos.filter((punto) => punto.zonalId === zonal.id);
-  const activos = suyos.filter(estaActivo).length;
-  return {
-    total: suyos.length,
-    activos,
-    sinPuntos: suyos.length === 0,
-    todosInactivos: estaActivo(zonal) && suyos.length > 0 && activos === 0,
-  };
-};
-
-/** Si la zonal tiene algún punto (vigente o no) en este formulario: lo que mira el interruptor. */
-export const tienePuntos = (zonalId: number, puntos: PuntoEncuentro[]): boolean =>
-  puntos.some((punto) => punto.zonalId === zonalId);
-
-
-/**
- * El resumen único sobre la lista: «2 zonales no tienen puntos en este formulario y están ocultas»
- * con el interruptor encendido; sin «y están ocultas» cuando se ven.
- */
-export const textoSinPuntos = (cuantas: number, ocultas: boolean): string =>
-  `${cuantas} ${cuantas === 1 ? "zonal no tiene" : "zonales no tienen"} puntos en este formulario${
-    ocultas ? (cuantas === 1 ? " y está oculta" : " y están ocultas") : ""
-  }`;
 
 // ─────────────────────────── Duplicados ───────────────────────────
 
@@ -192,48 +151,140 @@ export const zonalesQueCoinciden = (
   return ids;
 };
 
-/** Las pestañas de Catálogos: «Zonas de la ciudad» es común; las otras tres, del formulario. */
-export const PESTANAS_CATALOGO = ["zonas", "puntos", "tipos", "instituciones"] as const;
+/*
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * DOS NIVELES (2026-12-01, plan `transporte-backend/docs/PLAN-catalogos-dos-niveles.md`, D1–D3 = A):
+ * «Por formulario» (puntos, tipos e instituciones de UNO) y «Zonas de la ciudad» (la lista maestra,
+ * común a todos). La dirección lleva `?nivel=formulario|zonas`, `?formulario=` y `?tab=`.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+
+/** Los dos niveles de la pantalla. */
+export type NivelCatalogos = "formulario" | "zonas";
+
+/** Las pestañas de un formulario. */
+export const PESTANAS_CATALOGO = ["puntos", "tipos", "instituciones"] as const;
 export type PestanaCatalogo = (typeof PESTANAS_CATALOGO)[number];
 
-/** Lo que pide la dirección al entrar: pestaña, formulario elegido y, quizá, la barra de áreas abierta. */
+/** Lo que pide la dirección al entrar. */
 export type PedidoCatalogos = {
+  nivel: NivelCatalogos;
   formulario: string | null;
   areasAbiertas: boolean;
-  pestana: PestanaCatalogo | null;
+  pestana: PestanaCatalogo;
 };
 
 /**
- * Lee `?formulario=<código o id>&areas=abierto` (2026-10-13): «Cambiar en Catálogos del cuadro →»
- * y el «Ir a Catálogos» tras crear un formulario llegan así, con ese formulario elegido y la barra
- * de áreas desplegada, porque aquí es el único sitio donde se editan. Y `?tab=` (2026-11-05), la
- * pestaña; una que no existe se ignora.
+ * Lee `?nivel=&formulario=<código o id>&tab=&areas=abierto`. Sin nivel, «Por formulario»; el
+ * `?tab=zonas` de antes (2026-11-05) se lee como `nivel=zonas`, así los enlaces viejos siguen.
+ * Una pestaña que no existe cae en Puntos de encuentro.
  */
 export const leerPedidoCatalogos = (busqueda: string): PedidoCatalogos => {
   const parametros = new URLSearchParams(busqueda);
   const formulario = parametros.get("formulario")?.trim() || null;
   const tab = parametros.get("tab");
-  const pestana = PESTANAS_CATALOGO.find((una) => una === tab) ?? null;
-  return { formulario, areasAbiertas: parametros.get("areas") === "abierto", pestana };
+  const nivel: NivelCatalogos =
+    parametros.get("nivel") === "zonas" || (parametros.get("nivel") === null && tab === "zonas")
+      ? "zonas"
+      : "formulario";
+  const pestana = PESTANAS_CATALOGO.find((una) => una === tab) ?? "puntos";
+  return { nivel, formulario, areasAbiertas: parametros.get("areas") === "abierto", pestana };
 };
 
-/**
- * La pestaña con la que se entra (2026-11-05): la que pide `?tab=`; si no, con un formulario
- * pedido, sus «Puntos de encuentro y zonales» (los enlaces de «Uso» y de otras pantallas); si no,
- * «Zonas de la ciudad», el maestro de las zonales.
- */
-export const pestanaInicial = (pedido: PedidoCatalogos): PestanaCatalogo =>
-  pedido.pestana ?? (pedido.formulario ? "puntos" : "zonas");
-
-/** La dirección con la pestaña y, si se indica, el formulario, sin tocar lo demás. */
+/** La dirección con el nivel, la pestaña y el formulario, sin tocar lo demás. */
 export const direccionCatalogos = (
   actual: string,
-  cambios: { pestana: PestanaCatalogo; formulario?: string },
+  cambios: { nivel: NivelCatalogos; pestana: PestanaCatalogo; formulario?: string },
 ): string => {
   const parametros = new URLSearchParams(actual);
+  parametros.set("nivel", cambios.nivel);
   parametros.set("tab", cambios.pestana);
   if (cambios.formulario) parametros.set("formulario", cambios.formulario);
+  parametros.delete("areas");
   return `?${parametros.toString()}`;
+};
+
+/** «12 operativos», «1 operativo» o «Sin uso» (la columna «Uso»). */
+export const textoUsoCatalogo = (usos: number | undefined): string =>
+  !usos ? "Sin uso" : usos === 1 ? "1 operativo" : `${usos} operativos`;
+
+/**
+ * Por qué «Eliminar» está apagado; `null` si se puede. La regla es la del servidor
+ * (`puedeEliminar`): con uso se dice cuánto, y si no, su motivo.
+ */
+export const motivoParaNoEliminar = (fila: {
+  usos?: number;
+  puedeEliminar?: boolean;
+  motivoNoEliminar?: string | null;
+}): string | null => {
+  if (fila.puedeEliminar !== false) return null;
+  if (fila.usos && fila.usos > 0)
+    return `No se puede eliminar: usado en ${textoUsoCatalogo(fila.usos)}.`;
+  return fila.motivoNoEliminar ?? MOTIVO_NO_ELIMINAR;
+};
+
+/** «10 zonales · 8 tipos · 3 instituciones», con las vigentes de cada catálogo (D1). */
+export const resumenDeFormulario = (conteo: {
+  zonales: number;
+  tipos: number;
+  instituciones: number;
+}): string =>
+  [
+    conteo.zonales === 1 ? "1 zonal" : `${conteo.zonales} zonales`,
+    conteo.tipos === 1 ? "1 tipo" : `${conteo.tipos} tipos`,
+    conteo.instituciones === 1 ? "1 institución" : `${conteo.instituciones} instituciones`,
+  ].join(" · ");
+
+/**
+ * El pie del popover de áreas: «2 áreas · 27 personas · 1 cambio», «Sin cambios» o «Elija al menos
+ * un área». Guardar solo con cambios y al menos un área (el servidor exige una).
+ */
+export const resumenAreas = (
+  marcadas: readonly string[],
+  guardadas: readonly string[],
+  personasPorArea: Readonly<Record<string, number>> | undefined,
+): { texto: string; puedeGuardar: boolean } => {
+  if (marcadas.length === 0) return { texto: "Elija al menos un área", puedeGuardar: false };
+  const cambios =
+    marcadas.filter((area) => !guardadas.includes(area)).length +
+    guardadas.filter((area) => !marcadas.includes(area)).length;
+  if (cambios === 0) return { texto: "Sin cambios", puedeGuardar: false };
+  const partes = [marcadas.length === 1 ? "1 área" : `${marcadas.length} áreas`];
+  if (personasPorArea) {
+    const personas = marcadas.reduce((total, area) => total + (personasPorArea[area] ?? 0), 0);
+    partes.push(personas === 1 ? "1 persona" : `${personas} personas`);
+  }
+  partes.push(cambios === 1 ? "1 cambio" : `${cambios} cambios`);
+  return { texto: partes.join(" · "), puedeGuardar: true };
+};
+
+/** «N personas activas» de un área; sin el dato, nada. */
+export const textoPersonasActivas = (personas: number | undefined): string | null =>
+  personas === undefined ? null : personas === 1 ? "1 persona activa" : `${personas} personas activas`;
+
+/**
+ * «Quitar zonal del formulario» (D3 = A): una sola acción con las reglas de siempre. Sin uso, se
+ * elimina; con uso, se desactiva (deja de ofrecerse y se puede volver a activar).
+ */
+export const quitarZonalElimina = (zonal: { puedeEliminar: boolean }): boolean => zonal.puedeEliminar;
+
+/** El `title` del contador de una zonal sin puntos activos (2026-12-01). */
+export const TITULO_SIN_PUNTOS = "Sin puntos activos: no aparece en el registro";
+
+/** Las zonales que se listan con el filtro de estado y la búsqueda (por zonal o por punto). */
+export const zonalesListadas = (
+  zonales: ZonalAdmin[],
+  puntos: PuntoEncuentro[],
+  busqueda: string,
+  filtro: FiltroEstado,
+): ZonalAdmin[] => {
+  const coinciden = clave(busqueda) ? zonalesQueCoinciden(zonales, puntos, busqueda) : null;
+  return zonales.filter((zonal) => {
+    if (coinciden && !coinciden.has(zonal.id)) return false;
+    if (filtro === "activos") return zonal.activo;
+    if (filtro === "inactivos") return !zonal.activo || zonal.puntos > zonal.puntosActivos;
+    return true;
+  });
 };
 
 /** El código del formulario pedido, buscado por código o por id; `null` si no es de la lista. */

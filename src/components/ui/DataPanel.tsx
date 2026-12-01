@@ -41,6 +41,8 @@ export type DataPanelProps = {
   buscador?: BuscadorPanel;
   /** Los botones de la cabecera, a la derecha. */
   acciones?: ReactNode;
+  /** A todo lo ancho bajo la cabecera, sin relleno propio (la franja de la jornada, 2026-12-01). */
+  franja?: ReactNode;
   /** La barra blanca de filtros, bajo la cabecera. */
   filtros?: ReactNode;
   /** La nota de ayuda al pie del cuerpo. */
@@ -62,6 +64,7 @@ const DataPanel: FC<DataPanelProps> = ({
   contador,
   buscador,
   acciones,
+  franja,
   filtros,
   nota,
   pie,
@@ -96,6 +99,7 @@ const DataPanel: FC<DataPanelProps> = ({
         </div>
       )}
     </div>
+    {franja}
     {filtros && <div className="ds-panel-filtros">{filtros}</div>}
     <div {...cuerpo} className="app-data-panel-body">
       {children}

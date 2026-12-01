@@ -31,11 +31,12 @@ const archivos = (carpeta: string, extension: RegExp): string[] =>
  * (.72rem en el DS) sube a .75rem. Además de la escala de Tailwind (12 · 13 · 14 · 16 · 20 · 30),
  * las medidas propias de los componentes: badge .78, chip y KPI 12,5 px, botón de modal .93, celda
  * .95, valor del contador y título del vacío 15 px, popover 1.05, «−/+» del contador 18 px, icono
- * del vacío 22 px, título de modal 1.4 y valor del KPI 24 px.
+ * del vacío 22 px, título de modal 1.4, valor del KPI 24 px y la fecha de la franja de la jornada
+ * del registro 1.6 (2026-12-01, `Prototipo_Registro_Franja_Jornada.html`).
  */
 const LETRA = [
   0.75, 0.78, 0.78125, 0.8125, 0.875, 0.93, 0.9375, 0.95, 1, 1.05, 1.125, 1.25, 1.375, 1.4, 1.5,
-  1.875,
+  1.6, 1.875,
 ];
 /**
  * Radios del DS (sección 04), en rem (más los círculos de 999 px / 9999 px): menú lateral .14,

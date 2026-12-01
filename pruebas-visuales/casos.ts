@@ -14,6 +14,13 @@ import type { Page } from "@playwright/test";
 
 export const FECHA = process.env.SIGOC_FECHA ?? "2026-11-27";
 
+/** Hoy + N días, AAAA-MM-DD en hora local: la franja de la jornada del registro (2026-12-01). */
+const enDias = (dias: number): string => {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() + dias);
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}`;
+};
+
 /**
  * Ruta, nombre de la captura y, si hace falta, cómo abrir un modal o cajón antes de capturar.
  * `completa` captura la página entera (no solo los 900 px visibles).
@@ -66,4 +73,23 @@ export const CASOS: Caso[] = [
   { nombre: "25-ordenes-completa", ruta: `/home/cuadro/ordenes?fecha=${FECHA}`, completa: true },
   { nombre: "26-turnos-completo", ruta: "/home/administracion/turnos-conductores", completa: true },
   { nombre: "27-personal-completo", ruta: "/home/administracion/personal", completa: true },
+  // La franja de la jornada (2026-12-01): la verde es «01-registro» (mañana); naranja y roja.
+  { nombre: "28-registro-anticipado", ruta: `/home/cuadro/registro?fecha=${enDias(3)}` },
+  { nombre: "29-registro-hoy", ruta: `/home/cuadro/registro?fecha=${enDias(0)}` },
+  // Catálogos en dos niveles (2026-12-01): «Zonas de la ciudad» y el cajón «Agregar zonales».
+  { nombre: "30-catalogos-zonas", ruta: "/home/administracion/catalogos-cuadro?nivel=zonas" },
+  {
+    nombre: "31-catalogos-agregar-zonales",
+    ruta: "/home/administracion/catalogos-cuadro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "+ Agregar zonales" }).click();
+    },
+  },
+  {
+    nombre: "32-catalogos-areas",
+    ruta: "/home/administracion/catalogos-cuadro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "Cambiar" }).click();
+    },
+  },
 ];
