@@ -20,24 +20,25 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import { formatHora12 } from "./horario.util.ts";
 import type { ValoresOperativo } from "./valoresOperativo.util.ts";
 
 /** El huso de la AMC: la hora de una nota es la de Quito, cualquiera que sea el navegador. */
 const ZONA = "America/Guayaquil";
 
-/** «16/10/2026 14h30», en Quito. */
+/**
+ * «16/10/2026 2:30 PM», en Quito. Solo PANTALLA (D2 del Design System, 2026-11-26; antes «14h30»):
+ * lo que viaja en el borrador es el instante ISO de `observacionesHoras`, no este texto.
+ */
 export const fechaDeNota = (instante: string | Date): string => {
   const partes = new Intl.DateTimeFormat("en-GB", {
     timeZone: ZONA,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
   }).formatToParts(new Date(instante));
   const parte = (tipo: string) => partes.find((una) => una.type === tipo)?.value ?? "";
-  return `${parte("day")}/${parte("month")}/${parte("year")} ${parte("hour")}h${parte("minute")}`;
+  return `${parte("day")}/${parte("month")}/${parte("year")} ${formatHora12(new Date(instante))}`;
 };
 
 /** Las notas de la sesión y la hora en que se agregó cada una (`null` si no se sabe). */

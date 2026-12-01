@@ -708,7 +708,7 @@ describe("EditorPlantillaOrden · armado configurable (2026-11-11)", () => {
       "true",
     );
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" }));
+    await userEvent.click(screen.getByRole("switch", { name: /^Mostrar PARA y ASUNTO/ }));
 
     expect(screen.getByRole("tab", { name: /DMIT · Instrucción/ })).toHaveTextContent(
       "Cambios sin guardar",
@@ -737,7 +737,7 @@ describe("EditorPlantillaOrden · armado configurable (2026-11-11)", () => {
       "Active «Imprimir tabla de control» para editar.",
     );
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Imprimir tabla de control" }));
+    await userEvent.click(screen.getByRole("switch", { name: /^Imprimir tabla de control/ }));
     expect(screen.getByLabelText(/^Elaborado por/)).not.toBeDisabled();
   });
 
@@ -800,7 +800,7 @@ describe("EditorPlantillaOrden · armado configurable (2026-11-11)", () => {
     pintar();
     const grupo = await abrirCuarto();
     await userEvent.click(within(grupo).getByRole("checkbox", { name: "Conductor" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" }));
+    await userEvent.click(screen.getByRole("switch", { name: /^Mostrar PARA y ASUNTO/ }));
 
     await userEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
     const modal = await screen.findByRole("alertdialog", { name: "¿Guardar la Versión 3?" });
@@ -829,7 +829,7 @@ describe("EditorPlantillaOrden · armado configurable (2026-11-11)", () => {
   it("Cancelar descarta los cambios de la pestaña", async () => {
     pintar();
     await screen.findByText("Insertar dato");
-    const encabezado = screen.getByRole("checkbox", { name: "Mostrar PARA y ASUNTO" });
+    const encabezado = screen.getByRole("switch", { name: /^Mostrar PARA y ASUNTO/ });
     await userEvent.click(encabezado);
     expect(encabezado).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));

@@ -213,7 +213,7 @@ const elegidas = () =>
   within(screen.getByRole("region", { name: "Columnas del reporte" }))
     .getAllByRole("listitem")
     .filter((li) => li.closest("ol"))
-    .map((li) => li.textContent?.replace(/^\d+/, "") ?? "");
+    .map((li) => li.querySelector("span[title]")?.textContent ?? "");
 
 beforeEach(() => {
   reiniciarMensajes();
@@ -257,7 +257,8 @@ describe("Reportes · generador", () => {
     montar(`/home/reportes?tipo=operativos&${PERIODO_NOVIEMBRE}&departamento=DMIP_INSPECCIONES&zona=7`);
     const resumen = await screen.findByText(/Operativos · 01\/11\/2026 – 30\/11\/2026/);
     expect(resumen).toHaveTextContent("DMIP · Inspecciones · Zonal Calderón · Todos los formularios");
-    await userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    // El primero es el del generador; el del centro de descargas va más abajo (barra única, 2026-11-27).
+    await userEvent.click(screen.getAllByRole("button", { name: "Limpiar filtros" })[0]);
     expect(url()).not.toContain("departamento");
     expect(url()).not.toContain("zona=");
   });
@@ -273,7 +274,7 @@ describe("Reportes · generador", () => {
     expect(screen.getByText("Rango inválido")).toBeInTheDocument();
     const boton = botonGenerar();
     expect(boton).toHaveAttribute("aria-disabled", "true");
-    expect(boton).toHaveAttribute("title", "La fecha «Hasta» es anterior a «Desde».");
+    expect(boton).toHaveAccessibleDescription("La fecha «Hasta» es anterior a «Desde».");
     await userEvent.click(boton);
     expect(servicio.exportar).not.toHaveBeenCalled();
     expect(servicio.estimar).not.toHaveBeenCalled();
@@ -286,7 +287,7 @@ describe("Reportes · generador", () => {
       "El período tiene 93 días: el máximo es 92. Acorte el rango o divídalo en dos reportes.",
     );
     expect(screen.getByText("93 días de 92")).toBeInTheDocument();
-    expect(botonGenerar()).toHaveAttribute("title", "El período supera los 92 días.");
+    expect(botonGenerar()).toHaveAccessibleDescription("El período supera los 92 días.");
   });
 
   it("con más de 31 días solo se ofrece «Generar en segundo plano»", async () => {
@@ -295,14 +296,14 @@ describe("Reportes · generador", () => {
     await userEvent.click(screen.getByRole("button", { name: "Últimos 90 días" }));
     expect(url()).toContain(`desde=${periodoDeAtajo("ultimos90").desde}`);
     const ahora = screen.getByRole("radio", { name: /Descargar ahora/ });
-    expect(ahora).toHaveAttribute("aria-disabled", "true");
-    expect(ahora).toHaveAttribute("aria-checked", "false");
+    expect(ahora).toBeDisabled();
+    expect(ahora).not.toBeChecked();
     expect(screen.getByText("Más de 31 días: se generará en segundo plano.")).toBeInTheDocument();
     expect(botonGenerar()).toHaveTextContent("Generar en segundo plano");
     // El motivo va en el tooltip común: también se lee con el teclado (2026-11-10).
-    expect(ahora).toHaveAccessibleDescription(/Solo para periodos de hasta 31 días/);
+    expect(ahora.closest("label")).toHaveAccessibleDescription(/Solo para periodos de hasta 31 días/);
     await userEvent.click(ahora);
-    expect(ahora).toHaveAttribute("aria-checked", "false");
+    expect(ahora).not.toBeChecked();
   });
 
   it("las disponibles son chips «+ Nombre» y quitar una elegida no es rojo", async () => {
@@ -310,7 +311,6 @@ describe("Reportes · generador", () => {
     await screen.findByText("Alcance: toda la AMC");
     const chip = screen.getByRole("button", { name: "Agregar Horario" });
     expect(chip).toHaveTextContent("Horario");
-    expect(chip.className).toContain("border-dashed");
     const quitar = screen.getByRole("button", { name: "Quitar Fecha" });
     expect(quitar.className).not.toMatch(/error|peligro/);
     await userEvent.click(chip);
@@ -333,7 +333,7 @@ describe("Reportes · generador", () => {
     expect(elegidas()).toEqual(["Horas"]);
     const ultima = screen.getByRole("button", { name: "Quitar Horas" });
     expect(ultima).toHaveAttribute("aria-disabled", "true");
-    expect(ultima).toHaveAttribute("title", "El reporte necesita al menos una columna.");
+    expect(ultima).toHaveAccessibleDescription("El reporte necesita al menos una columna.");
 
     servicio.exportar.mockResolvedValue({ archivo: new Blob(["x"]), nombre: "r.xlsx" });
     await userEvent.click(botonGenerar());
@@ -503,7 +503,7 @@ describe("Reportes · plantillas", () => {
     expect(url()).toContain(`desde=${semana.desde}`);
     expect(url()).toContain("zona=7");
     expect(elegidas()).toEqual(["Horas", "Persona"]);
-    expect(screen.getByRole("radio", { name: /PDF/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /PDF/ })).toBeChecked();
     expect(leerMensajes().toasts.map((t) => t.titulo)).toContain(
       "Plantilla «Carga semanal del personal» aplicada",
     );
@@ -556,7 +556,7 @@ describe("Reportes · centro de descargas", () => {
   ];
 
   const tabla = () => screen.getByRole("table", { name: "Centro de descargas" });
-  const fila = (id: string) => tabla().querySelector(`tr[data-estado]:nth-child(${"abcde".indexOf(id) + 1})`) as HTMLElement;
+  const fila = (id: string) => within(tabla()).getAllByRole("row").slice(1)["abcde".indexOf(id)];
 
   it("cada estado con su etiqueta (icono y texto), el progreso, el motivo y sus acciones", async () => {
     servicio.centro.mockResolvedValue(centroDe(VARIOS));
@@ -581,7 +581,7 @@ describe("Reportes · centro de descargas", () => {
     expect(within(fila("e")).getByText("Caducó el 08/11")).toBeInTheDocument();
     expect(within(fila("e")).getByRole("button", { name: /^Volver a generar / })).toBeInTheDocument();
     // Cada etiqueta lleva su icono además del texto (regla 6).
-    expect(within(fila("e")).getByText("Caducado").querySelector("svg")).not.toBeNull();
+    expect(within(fila("e")).getByText("Caducado").closest(".badge")?.querySelector("[data-icono-estado]")).not.toBeNull();
   });
 
   it("columnas, nombre sin periodo, «Caduca» bajo «Solicitado» y acciones con tooltip", async () => {

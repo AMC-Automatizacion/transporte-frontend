@@ -1,13 +1,15 @@
-[data-theme="light"]:has(.footer-login) {
-  --color-base-100: #ffffff;
-  --color-base-200: #f4f7fb;
-  --color-base-300: #d8e0ec;
-  --color-base-content: #1e293b;
-  --color-primary: #20347d;
-  --color-primary-content: #ffffff;
-  --color-error: #cb1f03;
-  --color-error-content: #ffffff;
-}
+/*
+  App: Cuadro de Colores
+  Módulo: Compartido
+  Feature: Layout de ingreso
+  Archivo: auth.css
+  Responsabilidad: Las imágenes del marco institucional de la ruta `/` (`layouts/LoginLayout.tsx`):
+    logo de la AMC, franjas transversales, silueta de la ciudad y el metro animado.
+
+  Hasta el 2026-11-26 esta hoja redefinía los colores del tema (un segundo `primary` navy y otros
+  grises) solo para el ingreso. Se retiró en la entrega 3a del Design System de Ejecución: el tema
+  se define una sola vez (`src/index.css`) y la franja navy usa `secondary`.
+*/
 
 .footer-login {
   background-image: url("../../assets/SiluetaCiudad.jpeg");

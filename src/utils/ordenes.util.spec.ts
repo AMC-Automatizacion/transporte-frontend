@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   contarEstados,
+  horarioEn12,
   partesResumenCabecera,
   resumenEstado,
   textoFormato,
@@ -56,10 +57,10 @@ const hoja = (
   }) as OrdenServicio;
 
 describe("resumenEstado · el chip único de la columna «Órdenes» y del panel", () => {
-  it("no emitido (vig = 0 y bor = 0): «Pendiente · N hoja(s)», en gris", () => {
+  it("no emitido (vig = 0 y bor = 0): «Pendiente · N hoja(s)», en naranja (warning, 2026-11-27)", () => {
     const uno = resumenEstado([], 1);
     expect(uno.texto).toBe("Pendiente · 1 hoja");
-    expect(uno.clase).toBe("badge-ghost");
+    expect(uno.variante).toBe("warning");
 
     // Plural de «hojas».
     expect(resumenEstado([], 3).texto).toBe("Pendiente · 3 hojas");
@@ -68,13 +69,13 @@ describe("resumenEstado · el chip único de la columna «Órdenes» y del panel
   it("todas en firme (bor = 0): «Vigentes vig/total», en verde", () => {
     const resumen = resumenEstado([hoja("VIGENTE"), hoja("VIGENTE")], 3);
     expect(resumen.texto).toBe("Vigentes 2/3");
-    expect(resumen.clase).toBe("badge-success");
+    expect(resumen.variante).toBe("success");
   });
 
   it("todas a medias (vig = 0): «Borrador bor/total», en naranja — NUNCA «0 vigente»", () => {
     const resumen = resumenEstado([hoja("BORRADOR")], 1);
     expect(resumen.texto).toBe("Borrador 1/1");
-    expect(resumen.clase).toBe("badge-warning");
+    expect(resumen.variante).toBe("warning");
     expect(resumen.texto).not.toMatch(/0 vigente/);
   });
 
@@ -82,7 +83,7 @@ describe("resumenEstado · el chip único de la columna «Órdenes» y del panel
     // Singular de ambos: 1 y 1.
     const singular = resumenEstado([hoja("VIGENTE"), hoja("BORRADOR")], 2);
     expect(singular.texto).toBe("1 vigente · 1 borrador");
-    expect(singular.clase).toBe("badge-warning");
+    expect(singular.variante).toBe("warning");
 
     // Plural de ambos: 2 y 2.
     const plural = resumenEstado(
@@ -99,7 +100,7 @@ describe("resumenEstado · el chip único de la columna «Órdenes» y del panel
       1,
     );
     expect(resumen.texto).toBe("Vigentes 1/1");
-    expect(resumen.clase).toBe("badge-success");
+    expect(resumen.variante).toBe("success");
   });
 
   it("nunca aparece «0 vigente» ni «0 borrador» en ninguna combinación", () => {
@@ -121,7 +122,7 @@ describe("resumenEstado · el chip único de la columna «Órdenes» y del panel
   it("sin personal (total = 0): «Sin personal», en gris", () => {
     const resumen = resumenEstado([], 0);
     expect(resumen.texto).toBe("Sin personal");
-    expect(resumen.clase).toBe("badge-ghost");
+    expect(resumen.variante).toBe("ghost");
   });
 });
 
@@ -175,5 +176,16 @@ describe("formato de la orden (2026-10-27)", () => {
     expect(textoSinFormato([uno, { ...uno, funcionarioId: 2 }])).toBe(
       `2 personas sin orden: ${aviso}`,
     );
+  });
+});
+
+describe("horarioEn12 · el horario de la orden en 12 horas (Design System de Ejecución)", () => {
+  it("lee el texto institucional y lo muestra con AM/PM", () => {
+    expect(horarioEn12("08H00 A 16H30")).toBe("8:00 AM – 4:30 PM");
+    expect(horarioEn12("18H00 a 23H30")).toBe("6:00 PM – 11:30 PM");
+  });
+
+  it("un texto que no es un horario vuelve tal cual", () => {
+    expect(horarioEn12("Sin horario")).toBe("Sin horario");
   });
 });

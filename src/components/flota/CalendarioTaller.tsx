@@ -21,15 +21,22 @@
  *
  * Los datos los pide la página (`FlotaService.disponibilidad` con la fecha `desde`): aquí solo se
  * pintan. Un día de la semana sin parada dice «—» (no es una ausencia de dato: está libre).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): no es una lista (barras que abarcan días), así que va en
+ * `ui/TableShell` con el marco de las tablas; botones `outline`, la barra en `Badge` warning, el vacío
+ * en `EmptyState` y la carga en `Skeleton`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import type { FC, ReactNode } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { TableShell } from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import type { DisponibilidadDeVehiculo, ParadaDeLaSemana } from "../../interfaces/Flota.ts";
 import { fechaLarga } from "../../utils/ausencias.util.ts";
 import { NOMBRE_ESTADO_PARADA, diaCorto, normalizarPlaca } from "../../utils/flota.util.ts";
@@ -77,7 +84,7 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
       const parada = fila.paradas.find((p) => p.desde <= dia && p.hasta >= dia);
       if (!parada) {
         salida.push(
-          <td key={dia} className={`px-2 py-1 text-xs text-app-muted ${dia === fechaElegida ? "bg-primary/5" : ""}`}>
+          <td key={dia} className={`text-app-muted ${dia === fechaElegida ? "bg-primary/5" : ""}`}>
             —
           </td>,
         );
@@ -91,17 +98,16 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
         <td
           key={dia}
           colSpan={fin - indice + 1}
-          className="px-1 py-1"
           data-parada={parada.id}
         >
           <Tooltip texto={texto}>
             <span tabIndex={0} className="flex min-w-0">
-              <Insignia variante="aviso" className="min-w-0 max-w-full justify-start">
+              <Badge variante="warning" className="min-w-0 max-w-full justify-start">
                 <span className="min-w-0 truncate">
                   {parada.motivo ?? NOMBRE_ESTADO_PARADA[parada.estado]}
                 </span>
                 <span className="sr-only">: {texto}</span>
-              </Insignia>
+              </Badge>
             </span>
           </Tooltip>
         </td>,
@@ -118,24 +124,24 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
           Semana del {diaCorto(dias[0])} al {diaCorto(dias[6])}
         </h2>
         <div className="flex items-center gap-2">
-          <Boton tamano="sm" aria-label="Semana anterior" onClick={() => onCambiarDesde(sumarDias(desde, -7))}>
+          <Button variante="outline" tamano="sm" aria-label="Semana anterior" onClick={() => onCambiarDesde(sumarDias(desde, -7))}>
             <span aria-hidden="true">‹</span> Anterior
-          </Boton>
-          <Boton tamano="sm" onClick={onHoy}>
+          </Button>
+          <Button variante="outline" tamano="sm" onClick={onHoy}>
             Hoy
-          </Boton>
-          <Boton tamano="sm" aria-label="Semana siguiente" onClick={() => onCambiarDesde(sumarDias(desde, 7))}>
+          </Button>
+          <Button variante="outline" tamano="sm" aria-label="Semana siguiente" onClick={() => onCambiarDesde(sumarDias(desde, 7))}>
             Siguiente <span aria-hidden="true">›</span>
-          </Boton>
+          </Button>
         </div>
       </div>
 
-      {error && <AvisoEnLinea variante="error">{error}</AvisoEnLinea>}
+      {error && <Alert variante="error">{error}</Alert>}
 
-      <div className="overflow-x-auto">
-        <table className="table table-sm table-zebra w-full text-sm" aria-label="Paradas de taller de la semana">
+      {/* Una matriz placa × día (D6 de `PLAN-tablas-completas.md`): scroll propio y cabecera fija. */}
+      <TableShell etiqueta="Paradas de taller de la semana" matriz>
           <thead>
-            <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
+            <tr>
               <th scope="col">Placa</th>
               {dias.map((dia) => (
                 <th
@@ -152,15 +158,19 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
           </thead>
           <tbody>
             {conParadas.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-3 py-6 text-center text-sm text-app-muted">
-                  {filas === null ? "Cargando la semana…" : VACIO_CALENDARIO}
+              <tr className="ds-tabla-estado">
+                <td colSpan={8}>
+                  {filas === null ? (
+                    <Skeleton filas={3} etiqueta="Cargando la semana…" />
+                  ) : (
+                    <EmptyState icono="mantenimiento" titulo={VACIO_CALENDARIO} />
+                  )}
                 </td>
               </tr>
             ) : (
               conParadas.map((fila) => (
-                <tr key={fila.vehiculoId} className="hover:bg-primary/5" data-vehiculo-id={fila.vehiculoId}>
-                  <th scope="row" className="font-mono font-semibold text-app-strong">
+                <tr key={fila.vehiculoId} data-vehiculo-id={fila.vehiculoId}>
+                  <th scope="row" className="app-id">
                     {normalizarPlaca(fila.placa)}
                   </th>
                   {celdas(fila)}
@@ -168,8 +178,7 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
               ))
             )}
           </tbody>
-        </table>
-      </div>
+      </TableShell>
     </section>
   );
 };

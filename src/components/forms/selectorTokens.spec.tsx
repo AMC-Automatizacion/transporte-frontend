@@ -23,7 +23,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import SelectorTokens from "./SelectorTokens.tsx";
+import SelectorTokens from "../ui/MultiSelect.tsx";
 import type { Institucion } from "../../interfaces/Formulario.ts";
 
 const INSTITUCIONES: Institucion[] = [

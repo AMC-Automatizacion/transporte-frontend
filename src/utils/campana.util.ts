@@ -26,7 +26,7 @@ import type {
   PanelCampana,
   SemanaCampana,
 } from "../interfaces/Aprobacion.ts";
-import type { VarianteInsignia } from "../components/common/Insignia.tsx";
+import type { VarianteBadgeTodas as VarianteInsignia } from "../components/ui/Badge.tsx";
 
 /** Minutos desde que llegó el aviso (nunca negativo). */
 const minutosDesde = (creadaEn: string, ahora: Date): number =>

@@ -8,21 +8,21 @@ exports[`FormOperativo · misma salida en el Registro y en el cajón > el alta y
   },
   {
     "campos": [
-      "Zonales*",
-      "Punto de encuentro*",
+      "Zonales *",
+      "Punto de encuentro *",
     ],
     "titulo": "Lugar",
   },
   {
     "campos": [
-      "Instituciones*",
-      "Tipo de control*",
+      "Instituciones *",
+      "Tipo de control *",
     ],
     "titulo": "Control",
   },
   {
     "campos": [
-      "Requiere vehículo exclusivo (macrooperativo)No comparte vehículo con otros operativos aunque coincidan en hora y zona.",
+      "Requiere vehículo exclusivo (macrooperativo)",
       "Observaciones",
     ],
     "titulo": "Transporte y observaciones",
@@ -38,21 +38,21 @@ exports[`FormOperativo · misma salida en el Registro y en el cajón > el alta y
   },
   {
     "campos": [
-      "Zonales*",
-      "Punto de encuentro*",
+      "Zonales *",
+      "Punto de encuentro *",
     ],
     "titulo": "Lugar",
   },
   {
     "campos": [
-      "Instituciones*",
-      "Tipo de control*",
+      "Instituciones *",
+      "Tipo de control *",
     ],
     "titulo": "Control",
   },
   {
     "campos": [
-      "Requiere vehículo exclusivo (macrooperativo)No comparte vehículo con otros operativos aunque coincidan en hora y zona.",
+      "Requiere vehículo exclusivo (macrooperativo)",
       "Observaciones",
     ],
     "titulo": "Transporte y observaciones",

@@ -17,14 +17,19 @@
  *
  * EL NOMBRE SE GUARDA TAL CUAL SE ESCRIBE (A3, 2026-10-15), sin espacios sobrantes: el servidor
  * dejó de pasarlo a mayúsculas, y los existentes ya estaban como «Eloy Alfaro».
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con su `Card` y `Field` con `Input` y
+ * `Select` del DS; `CampoCajon` se retiró.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
 
-import { CampoCajon } from "./PiezasCajonFlota.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Card from "../ui/Card.tsx";
 import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
 import {
   erroresGaraje,
@@ -95,9 +100,10 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
   const sinCambios = !esAlta && !hayCambios;
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
+      kicker="Flota · garaje autorizado"
       titulo={esAlta ? "Nuevo garaje autorizado" : "Editar garaje"}
       subtitulo="Dónde puede quedar un vehículo al terminar la jornada (Art. 8)."
       onCerrar={onCerrar}
@@ -109,16 +115,16 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
       guardarPendiente={pendientes.length > 0}
       errorServidor={errorServidor}
     >
-      <SeccionDrawer titulo="Garaje">
-        <CampoCajon
+      <Card rejilla titulo="Garaje">
+        <Field
+          vincular={false}
           id={`${idBase}-nombre`}
           etiqueta="Nombre del garaje"
           obligatorio
           error={errorNombre}
         >
-          <input
+          <Input
             id={`${idBase}-nombre`}
-            className="input input-bordered w-full"
             placeholder="Eloy Alfaro"
             value={valores.nombre}
             aria-invalid={Boolean(errorNombre)}
@@ -126,15 +132,15 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
               setValores((antes) => ({ ...antes, nombre: evento.target.value }))
             }
           />
-        </CampoCajon>
-        <CampoCajon
+        </Field>
+        <Field
+          vincular={false}
           id={`${idBase}-zonal`}
           etiqueta="Zonal del cuadro"
           ayuda="Con zonal, se sugiere automáticamente al planificar el día."
         >
-          <select
+          <Select
             id={`${idBase}-zonal`}
-            className="select select-bordered w-full"
             value={valores.zonalId}
             onChange={(evento) =>
               setValores((antes) => ({ ...antes, zonalId: evento.target.value }))
@@ -149,16 +155,16 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
                 {zonal.nombre}
               </option>
             ))}
-          </select>
-        </CampoCajon>
-        <CampoCajon
+          </Select>
+        </Field>
+        <Field
+          vincular={false}
           id={`${idBase}-direccion`}
           etiqueta="Dirección"
           error={intentado ? (errores.direccion ?? null) : null}
         >
-          <input
+          <Input
             id={`${idBase}-direccion`}
-            className="input input-bordered w-full"
             placeholder="Av. Maldonado y Ajaví"
             maxLength={200}
             value={valores.direccion}
@@ -166,16 +172,16 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
               setValores((antes) => ({ ...antes, direccion: evento.target.value }))
             }
           />
-        </CampoCajon>
-        <CampoCajon
+        </Field>
+        <Field
+          vincular={false}
           id={`${idBase}-capacidad`}
           etiqueta="Capacidad"
           ayuda="Cuántos vehículos caben. La tabla dice «X de N hoy»."
           error={intentado ? (errores.capacidad ?? null) : null}
         >
-          <input
+          <Input
             id={`${idBase}-capacidad`}
-            className="input input-bordered w-full"
             inputMode="numeric"
             placeholder="8"
             maxLength={3}
@@ -184,9 +190,9 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
               setValores((antes) => ({ ...antes, capacidad: evento.target.value.replace(/\D/g, "") }))
             }
           />
-        </CampoCajon>
-      </SeccionDrawer>
-    </DrawerLateral>
+        </Field>
+      </Card>
+    </Drawer>
   );
 };
 

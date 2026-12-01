@@ -24,17 +24,20 @@
  * tiene ningún rol de Transporte en Auth. Sin ese aviso, el alta parecería correcta y la
  * persona descubriría que no puede entrar cuando lo intentara.
  *
- * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` y `PanelTabla` «Cuentas» sin el contador
- * «N registradas»; «+ Nueva cuenta» en la cabecera y la ayuda, al pie como nota.
+ * PLANTILLA VISUAL (2026-10-24): «Cuentas» sin el contador «N registradas»; «+ Nueva cuenta» en la
+ * cabecera y la ayuda, al pie como nota.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, avisos en `Alert`, el panel en `DataPanel` y
+ * la confirmación de desactivar en `ConfirmDialog`.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import MensajeModal from "../components/common/MensajeModal.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
 import DrawerFlujoCuenta, {
   type DatosCuenta,
 } from "../components/administracion/DrawerFlujoCuenta.tsx";
@@ -238,45 +241,45 @@ const AdminUsuariosPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Administración"
+      <HeaderPage
+        kicker="Administración"
         titulo="Cuentas del cuadro"
         subtitulo="Quién entra al Cuadro de Colores y con qué rol. Auth central acredita la identidad; esta lista decide el perfil dentro del módulo."
       />
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudieron cargar las cuentas"
           accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
+            <Button variante="outline" tamano="sm" onClick={() => void cargar()}>
               Reintentar
-            </Boton>
+            </Button>
           }
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {sinIngreso > 0 && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           {sinIngreso === 1
             ? "Hay una cuenta activa sin usuario de Auth central: esa persona no puede entrar."
             : `Hay ${sinIngreso} cuentas activas sin usuario de Auth central: esas personas no pueden entrar.`}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelTabla
+      <DataPanel
         titulo="Cuentas"
         acciones={
-          <Boton
-            variante="primario"
+          <Button
+            variante="primary"
             tamano="sm"
             onClick={abrirAlta}
             deshabilitado={cargando || guardando}
           >
             + Nueva cuenta
-          </Boton>
+          </Button>
         }
         nota={
           <>
@@ -300,7 +303,7 @@ const AdminUsuariosPage = () => {
           onActivar={(usuario) => void activar(usuario)}
           resaltadoId={resaltadoId}
         />
-      </PanelTabla>
+      </DataPanel>
 
       {/*
         LA MISMA VENTANA QUE P-07, CON OTRO VOCABULARIO. Ver `PropositoDirectorio`. `PARA_CUENTA`
@@ -336,7 +339,7 @@ const AdminUsuariosPage = () => {
       />
 
       {porDesactivar && (
-        <MensajeModal
+        <ConfirmDialog
           variante="peligro"
           titulo={`¿Desactivar la cuenta de ${porDesactivar.nombre}?`}
           mensaje={

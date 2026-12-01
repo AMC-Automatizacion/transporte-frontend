@@ -26,17 +26,20 @@
  * puede elegir el módulo en el portal: P-06 le resulta inaccesible. Verlo aquí evita
  * descubrirlo cuando esa persona no logra entrar.
  *
- * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` y `PanelTabla` «Correspondencias» sin el
- * contador «N registradas»; «+ Nuevo rol» en la cabecera y la ayuda, al pie como nota.
+ * PLANTILLA VISUAL (2026-10-24): «Correspondencias» sin el contador «N registradas»; «+ Nuevo rol» en
+ * la cabecera y la ayuda, al pie como nota.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, avisos en `Alert`, el panel en `DataPanel` y
+ * la confirmación de desactivar en `ConfirmDialog`.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import MensajeModal from "../components/common/MensajeModal.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
 import ModalRolAuth, {
   type DatosRolAuth,
 } from "../components/administracion/ModalRolAuth.tsx";
@@ -185,24 +188,24 @@ const AdminRolesAuthPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Administración"
+      <HeaderPage
+        kicker="Administración"
         titulo="Roles de Auth central"
         subtitulo="A qué rol del Cuadro de Colores corresponde cada rol de Auth. Es lo que decide qué formularios ve una persona cuando entra desde el portal."
       />
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudieron cargar los roles"
           accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
+            <Button variante="outline" tamano="sm" onClick={() => void cargar()}>
               Reintentar
-            </Boton>
+            </Button>
           }
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -212,8 +215,8 @@ const AdminRolesAuthPage = () => {
         muestran todos.
       */}
       {huecos.length > 0 && (
-        <AvisoEnLinea
-          variante="advertencia"
+        <Alert
+          variante="warning"
           titulo={`Sin rol en Auth central: ${huecos.map((rol) => nombreDe(rol)).join(", ")}`}
         >
           <span className="text-xs">
@@ -221,16 +224,17 @@ const AdminRolesAuthPage = () => {
             Auth, esa persona no puede elegir el módulo en el portal. Debe
             crearse allí y registrarse aquí.
           </span>
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/* Roles creados en Auth que aún no dan acceso aquí (2026-11-12). */}
       {disponibles?.disponible && disponibles.roles.length > 0 && (
-        <AvisoEnLinea
+        <Alert
           variante="info"
           titulo={`Hay ${disponibles.roles.length} ${disponibles.roles.length === 1 ? "rol" : "roles"} de Transporte en Auth sin correspondencia`}
           accion={
-            <Boton
+            <Button
+              variante="outline"
               tamano="sm"
               onClick={() => {
                 setEdicion({ modo: "alta" });
@@ -239,7 +243,7 @@ const AdminRolesAuthPage = () => {
               deshabilitado={cargando || guardando}
             >
               Revisar
-            </Boton>
+            </Button>
           }
         >
           <span className="text-xs">
@@ -249,14 +253,14 @@ const AdminRolesAuthPage = () => {
             . Quien entre con ellos no recibirá ningún perfil hasta registrarlos
             aquí.
           </span>
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelTabla
+      <DataPanel
         titulo="Correspondencias"
         acciones={
-          <Boton
-            variante="primario"
+          <Button
+            variante="primary"
             tamano="sm"
             onClick={() => {
               setEdicion({ modo: "alta" });
@@ -265,7 +269,7 @@ const AdminRolesAuthPage = () => {
             deshabilitado={cargando || guardando}
           >
             + Nuevo rol
-          </Boton>
+          </Button>
         }
         nota={
           <>
@@ -288,7 +292,7 @@ const AdminRolesAuthPage = () => {
           onDesactivar={setPorRetirar}
           resaltadoId={resaltadoId}
         />
-      </PanelTabla>
+      </DataPanel>
 
       {edicion && (
         <ModalRolAuth
@@ -307,7 +311,7 @@ const AdminRolesAuthPage = () => {
       )}
 
       {porRetirar && (
-        <MensajeModal
+        <ConfirmDialog
           variante="peligro"
           titulo={`¿Desactivar el rol ${porRetirar.idAuth}?`}
           mensaje={

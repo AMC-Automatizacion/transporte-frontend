@@ -30,8 +30,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FormikHelpers } from "formik";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
 import CajonEditarPatrulla from "./CajonEditarPatrulla.tsx";
 import DrawerOperativo from "./DrawerOperativo.tsx";
 import type { ExtrasDelEnvio } from "./FormOperativo.tsx";
@@ -170,9 +170,9 @@ const CajonEdicion = ({
   const avisoContexto =
     avisoDePantalla ??
     (esPropio ? undefined : (
-      <AvisoEnLinea variante="info">
+      <Alert variante="info">
         Solo el departamento dueño del formulario edita el operativo.
-      </AvisoEnLinea>
+      </Alert>
     ));
   /**
    * ¿Guardado DIFERIDO del personal? Solo el operativo PROPIO que no es patrulla con grupo (Form
@@ -660,22 +660,22 @@ const CajonEdicion = ({
                 versión al día SIN cerrar el cajón.
               */}
               {conflictoEdicion && (
-                <AvisoEnLinea
+                <Alert
                   variante="error"
                   accion={
-                    <Boton
-                      variante="secundario"
+                    <Button
+                      variante="outline"
                       tamano="sm"
                       icono="actualizar"
                       deshabilitado={procesando}
                       onClick={() => void recargarEdicion()}
                     >
                       Recargar datos
-                    </Boton>
+                    </Button>
                   }
                 >
                   {conflictoEdicion}
-                </AvisoEnLinea>
+                </Alert>
               )}
             </>
           }

@@ -3,7 +3,7 @@
  * Módulo: Reportes
  * Feature: Reportes · generador
  * Archivo: FiltrosReporte.tsx
- * Responsabilidad: El panel «1 · Reporte y filtros»: tipo de reporte, periodo con sus atajos y su
+ * Responsabilidad: El panel «Reporte y filtros»: tipo de reporte, periodo con sus atajos y su
  *                  validación, departamento, zonal y formulario, y el resumen de lo activo.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-09
@@ -18,8 +18,11 @@
 
 import { useId, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import SelectorSegmentado from "../forms/SelectorSegmentado.tsx";
+import Button from "../ui/Button.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import SegmentedControl from "../ui/SegmentedControl.tsx";
+import Select from "../ui/Select.tsx";
 import type { Zonal } from "../../interfaces/Formulario.ts";
 import type {
   AlcanceReporte,
@@ -53,8 +56,6 @@ type Props = {
   maxDias: number;
 };
 
-const CLASE_ETIQUETA = "text-xs font-semibold uppercase tracking-[0.08em] text-app-label";
-
 const FiltrosReporte: FC<Props> = ({
   tipo,
   tipos,
@@ -77,7 +78,7 @@ const FiltrosReporte: FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <SelectorSegmentado
+      <SegmentedControl
         id={`${id}-tipo`}
         etiqueta="Tipo de reporte"
         opciones={tipos.map((t) => ({ valor: t, nombre: NOMBRE_TIPO[t] }))}
@@ -86,8 +87,8 @@ const FiltrosReporte: FC<Props> = ({
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className={`${CLASE_ETIQUETA} mb-2`}>Período · máximo {maxDias} días</legend>
-        <SelectorSegmentado
+        <legend className="ds-field-label mb-2">Período · máximo {maxDias} días</legend>
+        <SegmentedControl
           id={`${id}-atajo`}
           etiqueta="Atajos del período"
           etiquetaOculta
@@ -98,41 +99,37 @@ const FiltrosReporte: FC<Props> = ({
           valor={atajo ?? ""}
           onCambiar={(valor) => onCambiar({ ...filtros, ...periodoDeAtajo(valor as AtajoPeriodo) })}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor={`${id}-desde`}>
-            Desde
-          </label>
-          <input
-            id={`${id}-desde`}
-            type="date"
-            className={`input input-bordered input-sm h-9 text-13${motivo ? " input-error" : ""}`}
-            value={filtros.desde}
-            aria-invalid={motivo ? true : undefined}
-            aria-describedby={motivo ? idError : undefined}
-            onChange={(evento) => fecha("desde", evento.target.value)}
-          />
-          <span aria-hidden="true">→</span>
-          <label className="sr-only" htmlFor={`${id}-hasta`}>
-            Hasta
-          </label>
-          <input
-            id={`${id}-hasta`}
-            type="date"
-            className={`input input-bordered input-sm h-9 text-13${motivo ? " input-error" : ""}`}
-            value={filtros.hasta}
-            aria-invalid={motivo ? true : undefined}
-            aria-describedby={motivo ? idError : undefined}
-            onChange={(evento) => fecha("hasta", evento.target.value)}
-          />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field etiqueta="Desde" htmlFor={`${id}-desde`}>
+            <Input
+              type="date"
+              value={filtros.desde}
+              error={Boolean(motivo)}
+              aria-describedby={motivo ? idError : undefined}
+              onChange={(evento) => fecha("desde", evento.target.value)}
+            />
+          </Field>
+          <span aria-hidden="true" className="pb-2.5">
+            →
+          </span>
+          <Field etiqueta="Hasta" htmlFor={`${id}-hasta`}>
+            <Input
+              type="date"
+              value={filtros.hasta}
+              error={Boolean(motivo)}
+              aria-describedby={motivo ? idError : undefined}
+              onChange={(evento) => fecha("hasta", evento.target.value)}
+            />
+          </Field>
           <span
-            className={`text-13 font-semibold ${motivo ? "text-error" : "text-app-muted"}`}
+            className={`pb-2.5 text-13 font-semibold ${motivo ? "text-error" : "text-ayuda"}`}
             data-dias-periodo
           >
             {textoDias(filtros.desde, filtros.hasta, maxDias)}
           </span>
         </div>
         {motivo && (
-          <p id={idError} className="text-13 text-error" role="alert">
+          <p id={idError} className="ds-field-error" role="alert">
             {motivo}
           </p>
         )}
@@ -140,10 +137,8 @@ const FiltrosReporte: FC<Props> = ({
 
       <div className="grid gap-3 sm:grid-cols-3">
         {alcance?.todaLaAmc && (
-          <label className="flex flex-col gap-1">
-            <span className={CLASE_ETIQUETA}>Departamento</span>
-            <select
-              className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
+          <Field etiqueta="Departamento" htmlFor={`${id}-departamento`}>
+            <Select
               value={filtros.departamento ?? ""}
               onChange={(evento) =>
                 onCambiar({
@@ -158,13 +153,11 @@ const FiltrosReporte: FC<Props> = ({
                   {NOMBRE_DEPARTAMENTO[d]}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
-        <label className="flex flex-col gap-1">
-          <span className={CLASE_ETIQUETA}>Zonal</span>
-          <select
-            className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
+        <Field etiqueta="Zonal" htmlFor={`${id}-zonal`}>
+          <Select
             value={filtros.zonaId ?? ""}
             onChange={(evento) => onCambiar({ ...filtros, zonaId: entero(evento.target.value) })}
           >
@@ -174,12 +167,10 @@ const FiltrosReporte: FC<Props> = ({
                 {z.nombre}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className={CLASE_ETIQUETA}>Formulario</span>
-          <select
-            className="select select-bordered select-sm h-9 min-h-9 w-full text-13"
+          </Select>
+        </Field>
+        <Field etiqueta="Formulario" htmlFor={`${id}-formulario`}>
+          <Select
             value={filtros.formularioId ?? ""}
             onChange={(evento) =>
               onCambiar({
@@ -194,19 +185,19 @@ const FiltrosReporte: FC<Props> = ({
                 {f.numero} · {f.codigo}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
 
-      <p className="text-13 text-app-muted" data-resumen-filtros>
+      <p className="text-13 text-ayuda" data-resumen-filtros>
         Filtros activos:{" "}
         <strong className="text-app-strong">
           {resumenFiltros(tipo, filtros, alcance, zonales)}
         </strong>
         {" · "}
-        <Boton variante="enlace" tamano="sm" className="h-auto min-h-0 p-0" onClick={onLimpiar}>
+        <Button variante="ghost" tamano="sm" onClick={onLimpiar}>
           Limpiar filtros
-        </Boton>
+        </Button>
       </p>
     </div>
   );

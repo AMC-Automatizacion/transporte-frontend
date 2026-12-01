@@ -158,7 +158,7 @@ describe("Ventanas y parámetros · parametrización independiente (2026-10-08)"
     const aviso = await screen.findByText("Ventana de DAF actualizada");
     expect(aviso.closest("[role=status]")).not.toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Hasta las 18H40.").closest("tr")).toHaveClass("bg-success/10");
+    expect(screen.getByText("Hasta las 18H40.").closest("tr")).toHaveClass("bg-exito-fondo");
   });
 });
 

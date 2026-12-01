@@ -137,13 +137,13 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     // Las tres tarjetas, en este orden.
     const tarjetas = resumen.querySelectorAll("[data-tarjeta-resumen]");
     expect(tarjetas).toHaveLength(3);
-    expect([...tarjetas].map((tarjeta) => tarjeta.firstElementChild?.textContent)).toEqual([
+    expect([...tarjetas].map((tarjeta) => tarjeta.querySelector("[data-rotulo-resumen]")?.textContent)).toEqual([
       "Horario",
       "Lugar",
       "Personal",
     ]);
 
-    expect(within(resumen).getByText("08H00 a 16H00")).toBeInTheDocument();
+    expect(within(resumen).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
     expect(within(resumen).getByText("La Delicia")).toBeInTheDocument();
     expect(within(resumen).getByText("AMC Matriz")).toBeInTheDocument();
     expect(within(resumen).getByText("1 persona")).toBeInTheDocument();
@@ -170,12 +170,12 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     expect(within(primera).getByText("YUNDA JESSICA")).toBeInTheDocument();
     expect(within(primera).getByText("Agente de control")).toBeInTheDocument();
     expect(within(primera).getByText("☎ 0991234567")).toBeInTheDocument();
-    // Como en las tablas: la «a» en minúscula (`horarioLegible`).
-    expect(within(primera).getByText("08H00 a 16H00")).toBeInTheDocument();
+    // Como en las tablas: en 12 h (`horarioEn12`).
+    expect(within(primera).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
 
     expect(within(segunda).getByText("ABAD MOLINA VERONICA")).toBeInTheDocument();
     expect(within(segunda).getByText("☎ Sin teléfono")).toBeInTheDocument();
-    expect(within(segunda).getByText("16H00 a 22H30")).toBeInTheDocument();
+    expect(within(segunda).getByText("4:00 PM – 10:30 PM")).toBeInTheDocument();
   });
 
   it("cada persona lleva su avatar con iniciales (primer nombre + primer apellido) y su horario", () => {
@@ -193,8 +193,8 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
 
     const filas = within(cajon).getAllByRole("listitem");
     const esperado = [
-      { iniciales: "JY", horario: "08H00 a 16H00" },
-      { iniciales: "VA", horario: "16H00 a 22H30" },
+      { iniciales: "JY", horario: "8:00 AM – 4:00 PM" },
+      { iniciales: "VA", horario: "4:00 PM – 10:30 PM" },
     ];
     expect(filas).toHaveLength(esperado.length);
     filas.forEach((fila, indice) => {
@@ -288,7 +288,7 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     if (!pie) throw new Error("El pie no tiene su estado");
 
     expect(within(pie).getByText("DE LA GUERRA PORTUGAL LIDER FRANKLIN").tagName).toBe("STRONG");
-    expect(within(pie).getByText("27/10/2026 · 08h39")).toBeInTheDocument();
+    expect(within(pie).getByText("27/10/2026 · 8:39 AM")).toBeInTheDocument();
   });
 
   it("sin «onEditar» solo se cierra: no hay «Editar»", async () => {
@@ -424,18 +424,18 @@ describe("DetalleOperativoLectura · patrulla (2026-10-27)", () => {
     expect(within(general).getByText("GENERAL ANA")).toBeInTheDocument();
     expect(within(general).getByText("Inspectora general")).toBeInTheDocument();
     expect(within(general).getByText("☎ 0991234567")).toBeInTheDocument();
-    expect(within(general).getByText("08H00 a 16H00")).toBeInTheDocument();
+    expect(within(general).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
 
     expect(within(tecnico).getByText("ITECU-002-28-OCT-2026")).toBeInTheDocument();
     expect(within(tecnico).getByText("TECNICO LUIS")).toBeInTheDocument();
-    expect(within(tecnico).getByText("08H00 a 16H30")).toBeInTheDocument();
+    expect(within(tecnico).getByText("8:00 AM – 4:30 PM")).toBeInTheDocument();
   });
 
   it("el resumen cuenta a la gente y los códigos, con el horario que abarca a los dos", () => {
     const cajon = pintarPatrulla();
     const resumen = within(cajon).getByRole("group", { name: "Resumen" });
 
-    expect(within(resumen).getByText("08H00 a 16H30")).toBeInTheDocument();
+    expect(within(resumen).getByText("8:00 AM – 4:30 PM")).toBeInTheDocument();
     expect(within(resumen).getByText("2 personas")).toBeInTheDocument();
     expect(within(resumen).getByText("2 códigos")).toBeInTheDocument();
   });

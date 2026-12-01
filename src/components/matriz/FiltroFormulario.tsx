@@ -15,11 +15,14 @@
  * SIGUE MOSTRANDO LOS QUE NO SE CARGARON. Un formulario vacío también es una opción del
  * desplegable: su fila de evidencia es justamente lo que la Dirección necesita revisar,
  * y esconderlo dejaría fuera del filtro lo único que ese formulario tiene que decir.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): desde el 2026-11-27 es el `FiltroSelect` de la barra única.
  */
 
 import type { FC } from "react";
 
 import type { SeccionMatriz } from "../../interfaces/Documento.ts";
+import { FiltroSelect } from "../ui/FilterBar.tsx";
 
 /** Valor que representa «sin filtrar». No es el código de ningún formulario. */
 export const TODOS_LOS_FORMULARIOS = "";
@@ -35,9 +38,8 @@ const FiltroFormulario: FC<FiltroFormularioProps> = ({
   seleccionado,
   onSeleccionar,
 }) => (
-  <select
-    className="select select-bordered select-sm"
-    aria-label="Filtrar por formulario"
+  <FiltroSelect
+    etiqueta="Filtrar por formulario"
     value={seleccionado}
     onChange={(evento) => onSeleccionar(evento.target.value)}
   >
@@ -50,7 +52,7 @@ const FiltroFormulario: FC<FiltroFormularioProps> = ({
         {seccion.numero}. {seccion.nombre} ({seccion.totalOperativos})
       </option>
     ))}
-  </select>
+  </FiltroSelect>
 );
 
 export default FiltroFormulario;

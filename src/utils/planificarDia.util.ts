@@ -16,7 +16,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { PropuestaOptimizacion, TurnoConductor } from "../interfaces/Planificacion.ts";
+import type {
+  ConductorPlanificado,
+  FranjaLinea,
+  Planificacion,
+  PropuestaOptimizacion,
+  TramoPlanificado,
+  TurnoConductor,
+} from "../interfaces/Planificacion.ts";
 import type { FilaReparto } from "./personal.util.ts";
 import type {
   Candidato,
@@ -29,11 +36,10 @@ import type {
   VehiculoParaElBloque,
 } from "../interfaces/JornadaDaf.ts";
 import { descripcionVisible } from "./flota.util.ts";
-import { comoHoraInstitucional, formatHora12 } from "./horario.util.ts";
-import { NOMBRE_TURNO } from "./lineaTiempo.util.ts";
+import { formatHora12, rangoHora12 } from "./horario.util.ts";
+import { franjaEnLinea, horaDeMinuto, NOMBRE_TURNO } from "./lineaTiempo.util.ts";
 import { textoDuracion } from "./registroConfigurable.util.ts";
 import { normalizar } from "./texto.util.ts";
-import { nombreTipoTransporte } from "./tipoTransporte.util.ts";
 import { rachasSinLibre } from "./turnosConductores.util.ts";
 import type { CeldaCobertura } from "../interfaces/Cobertura.ts";
 import { minutosEnZona } from "./ventanaCarga.util.ts";
@@ -136,20 +142,6 @@ export const textoDeApertura = (horaApertura: string, minutos: number): string =
 export const textoAbierta = (horaApertura: string | null): string =>
   horaApertura ? `✓ Asignación abierta desde ${formatHora12(horaApertura)}` : "✓ Asignación abierta";
 
-/** «08H00–16H30». */
-export const franja = (horaInicio: string, horaFin: string): string =>
-  `${comoHoraInstitucional(horaInicio)}–${comoHoraInstitucional(horaFin)}`;
-
-/** «08H00–16H30 · Calderón · Completo». */
-export const detalleOperativo = (operativo: OperativoJornada): string =>
-  [
-    franja(operativo.horaInicio, operativo.horaFin),
-    operativo.zonal,
-    nombreTipoTransporte(operativo.tipoTransporte),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
 /** «Turno día» · «De libre» · «Sin turno». */
 export const textoTurno = (turno: TurnoConductor | null): string => {
   if (!turno) return "Sin turno";
@@ -196,12 +188,12 @@ export const lineaDeDetalle = (totales: ResumenJornadaDaf["totales"]): string =>
     .join(" · ");
 };
 
-/** «OCFIJ-002 · termina 17H00 en Centro». */
+/** «OCFIJ-002 · termina 5:00 PM en Centro». */
 export const textoUltimoOperativo = (sugerencia: SugerenciaGuarda): string => {
   const { identificador, horaFin, lugar } = sugerencia.ultimoOperativo;
   return [
     identificador,
-    `termina ${comoHoraInstitucional(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
+    `termina ${formatHora12(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -238,14 +230,14 @@ export const guardasCompletas = (guardas: readonly GuardaEnBorrador[]): boolean 
 
 /**
  * Por qué una placa NO se puede elegir, en pocas palabras para la opción del desplegable: «en
- * taller», «ocupada por ZAMORA ANA 09H00–11H00». Si el motivo no es de la placa, la frase del
+ * taller», «ocupada por ZAMORA ANA 9:00 AM – 11:00 AM». Si el motivo no es de la placa, la frase del
  * servidor tal cual (regla 7). `null` si se puede elegir.
  */
 export const motivoPlacaNoElegible = (vehiculo: VehiculoParaElBloque): string | null => {
   if (vehiculo.estado !== "DURO") return null;
   if (vehiculo.ocupadaPor) {
     const quien = vehiculo.ocupadaPor.nombre ?? "otro conductor";
-    return `ocupada por ${quien} ${franja(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
+    return `ocupada por ${quien} ${rangoHora12(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
   }
   const duros = vehiculo.motivos.filter((m) => m.tipo === "DURO");
   if (duros.some((m) => m.codigo === "VEHICULO_EN_TALLER")) return "en taller";
@@ -500,11 +492,162 @@ export const textoReglasActivas = (usarLibres: boolean, compartir: boolean): str
     .filter(Boolean)
     .join(" · ");
 
+// ─────────────── Paso 2 en vista dividida (2026-11-27) ───────────────
+// Plan `transporte-backend/docs/PLAN-planificar-paso2-vista-dividida.md`. Todo lo de aquí es de
+// PRESENTACIÓN: ordena la lista «Por asignar» y dice, con los datos que ya dibuja la línea de tiempo,
+// si un conductor está libre en el horario del operativo elegido. Quién se puede asignar lo sigue
+// decidiendo el servidor (candidatos y propuesta).
+
+/** El orden de la columna «Por asignar». */
+export type OrdenPorAsignar = "horario" | "zona" | "personas";
+
+export const OPCIONES_ORDEN: readonly { valor: OrdenPorAsignar; nombre: string }[] = [
+  { valor: "horario", nombre: "Por horario" },
+  { valor: "zona", nombre: "Por zona" },
+  { valor: "personas", nombre: "Más personas primero" },
+];
+
+export interface GrupoPorAsignar {
+  clave: string;
+  /** «8:00 AM – 4:00 PM» o la zona; `null` sin agrupar («Más personas primero»). */
+  titulo: string | null;
+  operativos: OperativoJornada[];
+}
+
+const porHorario = (a: OperativoJornada, b: OperativoJornada): number =>
+  a.horaInicio.localeCompare(b.horaInicio) ||
+  a.horaFin.localeCompare(b.horaFin) ||
+  a.identificador.localeCompare(b.identificador);
+
 /**
- * «Elegir otro ▾»: los conductores con turno (disponibles y ocupados). Los asignables primero; los
- * ocupados van apagados con su motivo (que trae el horario que los ocupa).
+ * Los pendientes ordenados y agrupados: por franja horaria (de la más temprana a la más tarde), por
+ * zona (alfabético, «Sin zona» al final) o en una sola lista con más personas primero.
  */
-export const conductoresParaElegir = (candidatos: readonly Candidato[]): Candidato[] =>
-  candidatos
-    .filter((c) => c.categoria === "DISPONIBLE" || c.categoria === "OCUPADO")
-    .sort((a, b) => Number(b.asignable) - Number(a.asignable));
+export const gruposPorAsignar = (
+  operativos: readonly OperativoJornada[],
+  orden: OrdenPorAsignar,
+): GrupoPorAsignar[] => {
+  if (orden === "personas") {
+    const lista = [...operativos].sort((a, b) => b.personas - a.personas || porHorario(a, b));
+    return lista.length > 0 ? [{ clave: "todos", titulo: null, operativos: lista }] : [];
+  }
+  const grupos = new Map<string, GrupoPorAsignar>();
+  const ordenados = [...operativos].sort((a, b) =>
+    orden === "zona"
+      ? (a.zonal === null ? 1 : 0) - (b.zonal === null ? 1 : 0) ||
+        (a.zonal ?? "").localeCompare(b.zonal ?? "") ||
+        porHorario(a, b)
+      : porHorario(a, b),
+  );
+  for (const operativo of ordenados) {
+    const clave =
+      orden === "zona" ? (operativo.zonal ?? "") : `${operativo.horaInicio}-${operativo.horaFin}`;
+    const titulo =
+      orden === "zona"
+        ? (operativo.zonal ?? "Sin zona")
+        : rangoHora12(operativo.horaInicio, operativo.horaFin);
+    const grupo = grupos.get(clave) ?? { clave, titulo, operativos: [] };
+    grupo.operativos.push(operativo);
+    grupos.set(clave, grupo);
+  }
+  return [...grupos.values()];
+};
+
+/** Los pendientes en el orden en que se ven (para elegir el siguiente al asignar). */
+export const ordenDePendientes = (grupos: readonly GrupoPorAsignar[]): number[] =>
+  grupos.flatMap((g) => g.operativos.map((o) => o.id));
+
+/** El que queda seleccionado cuando sale `actual`: el siguiente de la lista, o el anterior si era el último. */
+export const siguientePendiente = (orden: readonly number[], actual: number): number | null => {
+  const indice = orden.indexOf(actual);
+  if (indice < 0) return orden[0] ?? null;
+  return orden[indice + 1] ?? orden[indice - 1] ?? null;
+};
+
+/** Lo mínimo del plan que hace falta para juzgar a un conductor. */
+export interface PlanParaEstado {
+  inicioJornada: string;
+  ventanasTurno?: Planificacion["ventanasTurno"];
+}
+
+export type EstadoConductor = { libre: true } | { libre: false; motivo: string };
+
+/** La ventana de su turno sobre la línea, o `null` si no tiene una (libre, administrativo, sin turno). */
+export const ventanaDeTurno = (
+  conductor: Pick<ConductorPlanificado, "turno">,
+  plan: PlanParaEstado,
+): FranjaLinea | null =>
+  conductor.turno &&
+  conductor.turno !== "LIBRE" &&
+  conductor.turno !== "ADMINISTRATIVO"
+    ? (plan.ventanasTurno?.[conductor.turno] ?? null)
+    : null;
+
+/** «6:00 AM – 6:00 PM»: una franja de la línea en 12 horas. */
+export const rangoDeFranja = (franja: FranjaLinea, inicioJornada: string): string =>
+  rangoHora12(horaDeMinuto(franja.inicio, inicioJornada), horaDeMinuto(franja.fin, inicioJornada));
+
+/**
+ * ¿Está libre este conductor en el horario del operativo? Lo dicen su turno y sus tramos, los mismos
+ * datos que dibuja su carril:
+ *   · un tramo suyo (operativo o tarea) que se cruza → «Ocupado con OCL-001 (8:00 AM – 4:00 PM)»;
+ *   · el horario fuera de la ventana de su turno → «Fuera de su turno (6:00 AM – 6:00 PM)». Un
+ *     conductor activado (horas extra) no se juzga por su turno.
+ * No reemplaza al servidor: el candidato del servidor puede decir además que no es asignable.
+ */
+export const estadoConductorPara = (
+  operativo: Pick<OperativoJornada, "id" | "horaInicio" | "horaFin">,
+  conductor: Pick<ConductorPlanificado, "id" | "turno" | "activado">,
+  tramos: readonly TramoPlanificado[],
+  plan: PlanParaEstado,
+): EstadoConductor => {
+  const franja = franjaEnLinea(operativo.horaInicio, operativo.horaFin, plan.inicioJornada);
+  const choque = tramos.find((tramo) => {
+    if (tramo.conductorId !== conductor.id || tramo.operativoId === operativo.id) return false;
+    const otra = franjaEnLinea(tramo.horaInicio, tramo.horaFin, plan.inicioJornada);
+    return otra.inicio < franja.fin && franja.inicio < otra.fin;
+  });
+  if (choque) {
+    const nombre =
+      choque.tipo === "TAREA"
+        ? (choque.descripcion ?? "una tarea de taller")
+        : (choque.identificador ?? "otro operativo");
+    return {
+      libre: false,
+      motivo: `Ocupado con ${nombre} (${rangoHora12(choque.horaInicio, choque.horaFin)})`,
+    };
+  }
+  const ventana = conductor.activado ? null : ventanaDeTurno(conductor, plan);
+  if (ventana && (franja.inicio < ventana.inicio || franja.fin > ventana.fin)) {
+    return {
+      libre: false,
+      motivo: `Fuera de su turno (${rangoDeFranja(ventana, plan.inicioJornada)})`,
+    };
+  }
+  return { libre: true };
+};
+
+/** Cuántos de `conductores` están libres en el horario del operativo (encabezado del grupo). */
+export const libresEnFranja = (
+  operativo: Pick<OperativoJornada, "id" | "horaInicio" | "horaFin">,
+  conductores: readonly Pick<ConductorPlanificado, "id" | "turno" | "activado">[],
+  tramos: readonly TramoPlanificado[],
+  plan: PlanParaEstado,
+): number =>
+  conductores.filter((c) => estadoConductorPara(operativo, c, tramos, plan).libre).length;
+
+/**
+ * La N de «Asignar sugeridos»: los pendientes que la propuesta cubre, por asignación o porque uno de
+ * sus tramos viaja en una unidad ya asignada (`compartidos`).
+ */
+export const pendientesConSugerencia = (
+  pendientes: readonly OperativoJornada[],
+  propuesta: PropuestaOptimizacion | null,
+): number => {
+  if (!propuesta) return 0;
+  const porAsignacion = new Set(propuesta.asignaciones.flatMap((a) => a.operativoIds));
+  const porCompartido = new Set(propuesta.compartidos.map((c) => c.tramoId));
+  return pendientes.filter(
+    (o) => porAsignacion.has(o.id) || o.tramos.some((t) => porCompartido.has(t.id)),
+  ).length;
+};

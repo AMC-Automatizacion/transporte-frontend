@@ -47,16 +47,28 @@
  * departamentales). Los chips —código · fecha en palabras · semana · estado, y después operativos,
  * alertas y editables— suben al encabezado; el banner de la ventana queda justo debajo. La tabla va
  * en `PanelTabla`: el filtro de formulario baja a la barra blanca y la leyenda, a la nota del pie.
+ *
+ * DESIGN SYSTEM (2026-11-26): `HeaderPage` con la fecha y el `ChipPlazo` de la ventana en
+ * `acciones` (antes un aviso bajo la cabecera, como en Registro y Mis operativos), los chips en
+ * `Badge`/`StatusBadge`, los avisos en `Alert` y la tabla en el `DataPanel`; mientras carga,
+ * `Skeleton`.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import AvisoVentana from "../components/common/AvisoVentana.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import Button from "../components/ui/Button.tsx";
+import ButtonLink from "../components/ui/ButtonLink.tsx";
+import ChipPlazo, { type EstadoPlazo } from "../components/ui/ChipPlazo.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import Field from "../components/ui/Field.tsx";
+import FilterBar from "../components/ui/FilterBar.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
+import StatusBadge from "../components/ui/StatusBadge.tsx";
 import FiltroJornada, {
   TODOS_LOS_FORMULARIOS,
 } from "../components/jornada/FiltroJornada.tsx";
@@ -65,7 +77,6 @@ import TablaJornada from "../components/jornada/TablaJornada.tsx";
 import EditarOperativoDrawer from "../components/cuadro/EditarOperativoDrawer.tsx";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import { ATRIBUTO_FILA } from "../hooks/useDestelloDeFila.ts";
-import StatusBadge from "../components/common/StatusBadge.tsx";
 import {
   ROLES_DE_CARGA,
   rolUser,
@@ -102,7 +113,6 @@ import {
 } from "../utils/aprobacion.util.ts";
 import { AprobacionService } from "../services/aprobacion.service.ts";
 import type { AccionAprobacion, ObservacionRevision } from "../interfaces/Aprobacion.ts";
-import Insignia from "../components/common/Insignia.tsx";
 import BarraAprobacion from "../components/jornada/BarraAprobacion.tsx";
 import HistorialAprobacion from "../components/jornada/HistorialAprobacion.tsx";
 import ModalFlujoAprobacion, {
@@ -111,7 +121,6 @@ import ModalFlujoAprobacion, {
 import ModalObservacion from "../components/jornada/ModalObservacion.tsx";
 import SelectorDepartamentoJornada from "../components/jornada/SelectorDepartamentoJornada.tsx";
 import TarjetasJornadasDelDia from "../components/jornada/TarjetasJornadasDelDia.tsx";
-import BotonEnlace from "../components/common/BotonEnlace.tsx";
 import {
   EdicionJornada,
   PorPersonaJornada,
@@ -122,6 +131,17 @@ import {
   type VistaPorPersona,
 } from "../components/jornada/revisionJornada.ts";
 import { fechaEnPalabras } from "../utils/texto.util.ts";
+import { textoDeCierre, tonoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
+
+/**
+ * El chip de la ventana en el estado de `ChipPlazo` (DS de Ejecución, 2026-11-26), como en Registro
+ * y Mis operativos: con más de 30 min, abierto; hasta 30, por cerrar. El texto dice cuánto queda.
+ */
+const PLAZO_DE_CIERRE: Record<TonoCierre, EstadoPlazo> = {
+  info: "abierto",
+  aviso: "porCerrar",
+  error: "porCerrar",
+};
 
 /** Cuánto dura el resaltado de la fila recién editada: el de la animación de `app-fila-editada`. */
 const MS_FILA_EDITADA = 2000;
@@ -686,8 +706,8 @@ const JornadaDiaPage = () => {
     <section className="app-page-shell">
       {/* El chip «Perfil» dice quién mira. En un sistema cuyo encargo nació del aislamiento
           de la información, esa línea no es adorno. */}
-      <EncabezadoPagina
-        modulo="Cuadro de Colores"
+      <HeaderPage
+        kicker="Cuadro de Colores"
         titulo="Jornada del Día"
         subtitulo={
           vistaAprobador && aprobacion
@@ -698,15 +718,15 @@ const JornadaDiaPage = () => {
         chips={
           cabecera && (
             <>
-              <span className="badge badge-ghost badge-sm">
+              <Badge variante="ghost">
                 {cabecera.ordenTrabajo}
-              </span>
-              <span className="badge badge-ghost badge-sm">
+              </Badge>
+              <Badge variante="ghost">
                 {fechaEnPalabras(cabecera.fecha)}
-              </span>
-              <span className="badge badge-ghost badge-sm">
+              </Badge>
+              <Badge variante="ghost">
                 Semana {cabecera.nroSemana} de {cabecera.anioSemana}
-              </span>
+              </Badge>
               {/*
                 EL ESTADO ES EL DEL DEPARTAMENTO, NUNCA EL DE OTRO (2026-11-18). El estado general
                 del cuadro («Listo para aprobar») se leía como el del departamento elegido. Con un
@@ -720,10 +740,10 @@ const JornadaDiaPage = () => {
                 aprobacion &&
                 !vistaAprobador && (
                   <span data-estado-departamento>
-                    <Insignia variante={distintivoDe(aprobacion.estado, aprobacion.situacion).variante}>
+                    <Badge variante={distintivoDe(aprobacion.estado, aprobacion.situacion).variante}>
                       {distintivoDe(aprobacion.estado, aprobacion.situacion).simbolo}{" "}
                       {distintivoDe(aprobacion.estado, aprobacion.situacion).texto}
-                    </Insignia>
+                    </Badge>
                   </span>
                 )
               )}
@@ -731,36 +751,34 @@ const JornadaDiaPage = () => {
               {esAprobador &&
               cabecera.personasDelDepartamento !== undefined &&
               cabecera.personasDelDepartamento !== null ? (
-                <span className="badge badge-ghost badge-sm" data-chip-personas="">
-                  {chipPersonasDelDepartamento(
-                    cabecera.totalOperativos,
-                    cabecera.personasDelDepartamento,
-                  )}
+                <span data-chip-personas="">
+                  <Badge variante="ghost">
+                    {chipPersonasDelDepartamento(
+                      cabecera.totalOperativos,
+                      cabecera.personasDelDepartamento,
+                    )}
+                  </Badge>
                 </span>
               ) : (
-                <span className="badge badge-ghost badge-sm">
+                <Badge variante="ghost">
                   {cabecera.totalOperativos} operativos
-                </span>
+                </Badge>
               )}
-              <span
-                className={`badge badge-sm ${
-                  cabecera.totalAlertas > 0 ? "badge-warning" : "badge-ghost"
-                }`}
-              >
+              <Badge variante={cabecera.totalAlertas > 0 ? "warning" : "ghost"}>
                 {cabecera.totalAlertas} alertas
-              </span>
+              </Badge>
               {/* El Aprobador no edita: su chip dice el modo (2026-11-13). Los demás, cuántos tocan. */}
               {vistaAprobador && aprobacion ? (
                 <span data-modo-aprobador>
-                  <Insignia variante={aprobacion.estado === "EN_REVISION" ? "info" : "exito"}>
+                  <Badge variante={aprobacion.estado === "EN_REVISION" ? "info" : "success"}>
                     {chipModoAprobador(aprobacion.estado)}
-                  </Insignia>
+                  </Badge>
                 </span>
               ) : (
-                <span className="badge badge-ghost badge-sm">
+                <Badge variante="ghost">
                   {editables} de {jornada?.secciones.length ?? 0} formularios
                   editables
-                </span>
+                </Badge>
               )}
             </>
           )
@@ -787,39 +805,41 @@ const JornadaDiaPage = () => {
             )
           )
         }
-        contexto={
+        acciones={
           <div className="flex flex-wrap items-end gap-3">
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaJornada"
-            >
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Fecha del cuadro
-              </span>
-            </label>
-            <input
-              id="fechaJornada"
-              type="date"
-              className="input input-bordered input-sm"
-              value={fecha}
-              onChange={(evento) => {
-                setFecha(evento.target.value);
-                setFormulario(TODOS_LOS_FORMULARIOS);
-              }}
-            />
-          </div>
+            {/* Con la ventana abierta, cuánto queda, como chip (antes un aviso bajo la cabecera). */}
+            {ventana.cuentaAtras && (
+              <ChipPlazo
+                sinIcono={Boolean(ventana.horaCierre)}
+                estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
+                role={tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"}
+                texto={
+                  ventana.horaCierre
+                    ? textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)
+                    : `Falta ${ventana.cuentaAtras.tiempo} ${ventana.cuentaAtras.texto}`
+                }
+              />
+            )}
+            <Field etiqueta="Fecha del cuadro" htmlFor="fechaJornada">
+              <Input
+                type="date"
+                compacto
+                value={fecha}
+                onChange={(evento) => {
+                  setFecha(evento.target.value);
+                  setFormulario(TODOS_LOS_FORMULARIOS);
+                }}
+              />
+            </Field>
           </div>
         }
       />
 
-      <AvisoVentana cuentaAtras={ventana.cuentaAtras} />
-
       {sinJornada && (
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
           No hay una jornada abierta para el {fecha}. El administrador debe
           abrir el cuadro del día.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -832,7 +852,7 @@ const JornadaDiaPage = () => {
         exactamente lo mismo.
       */}
       {esperando.operativos > 0 && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           {esperando.operativos}{" "}
           {esperando.operativos === 1
             ? "operativo espera"
@@ -840,7 +860,7 @@ const JornadaDiaPage = () => {
           personal que a su departamento le toca asignar:{" "}
           {esperando.areas.map((area) => NOMBRE_AREA[area]).join(", ")}. Cada
           fila lo indica en la columna Acciones.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -848,68 +868,64 @@ const JornadaDiaPage = () => {
         formularios compartidos se marca «no requiere aprobación» y no bloquea a nadie.
       */}
       {sinAprobadorDelDia.map((sinAprobador) => (
-        <AvisoEnLinea
+        <Alert
           key={sinAprobador.departamento}
-          variante="neutro"
+          variante="info"
           accion={
             puedeAsignarAprobador ? (
-              <BotonEnlace
+              <ButtonLink
                 to="/home/administracion/usuarios"
-                variante="enlace"
+                variante="outline"
                 tamano="sm"
                 title={`Asignar el rol de Aprobador de ${sinAprobador.departamentoNombre} en Cuentas del cuadro`}
               >
                 Asignar Aprobador
-              </BotonEnlace>
+              </ButtonLink>
             ) : undefined
           }
         >
           <strong>{sinAprobador.departamentoNombre}</strong> no tiene Aprobador: su personal en
           formularios compartidos se marca «no requiere aprobación» y no bloquea.
-        </AvisoEnLinea>
+        </Alert>
       ))}
 
       {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
       {cabecera && propiosVacios.length > 0 && (
-        <AvisoEnLinea variante={puedeActuarSobreVacios ? "advertencia" : "neutro"}>
+        <Alert variante={puedeActuarSobreVacios ? "warning" : "info"}>
           {propiosVacios.length}{" "}
           {propiosVacios.length === 1
             ? "formulario propio sin operativos"
             : "formularios propios sin operativos"}
           : {propiosVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}.
-        </AvisoEnLinea>
+        </Alert>
       )}
       {cabecera && aportesVacios.length > 0 && (
-        <AvisoEnLinea variante="neutro">
+        <Alert variante="info">
           {aportesVacios.length}{" "}
           {aportesVacios.length === 1 ? "aporte sin personal" : "aportes sin personal"}:{" "}
           {aportesVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}. No se reclama:
           aportar personal a un formulario de otro departamento no es obligatorio.
-        </AvisoEnLinea>
+        </Alert>
       )}
       {cabecera && leidosSinCarga.length > 0 && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           {leidosSinCarga.length}{" "}
           {leidosSinCarga.length === 1
             ? "formulario no fue ingresado"
             : "formularios no fueron ingresados"}
           . Cada uno deja constancia en su sección, con el departamento
           responsable y la hora de cierre de su ventana.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudo cargar la jornada"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargar() }}
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aprobacion && (
@@ -931,33 +947,33 @@ const JornadaDiaPage = () => {
         se aprueba; el Aprobador devuelve la jornada con esta observación.
       */}
       {aprobacion?.aporteFaltante && aprobacion.estado !== "APROBADO" && (
-        <AvisoEnLinea variante="advertencia" titulo="Falta el aporte de otro departamento">
+        <Alert variante="warning" titulo="Falta el aporte de otro departamento">
           {aprobacion.aporteFaltante.texto}
           {esAprobador && aprobacion.estado === "EN_REVISION" &&
             " No se puede aprobar: devuelva la jornada con esta observación para que se complete."}
-        </AvisoEnLinea>
+        </Alert>
       )}
       {/*
         REABIERTA FRENTE A DEVUELTA (2026-11-19): la reapertura dice su motivo como tal; la
         devolución conserva «Observación general».
       */}
       {aprobacion && esReabierta(aprobacion) && (aprobacion.motivo || aprobacion.general) ? (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           <strong>
             Motivo de reapertura · {aprobacion.motivo?.autor ?? aprobacion.general?.autor}:
           </strong>{" "}
           {aprobacion.motivo?.texto ?? aprobacion.general?.texto}
-        </AvisoEnLinea>
+        </Alert>
       ) : (
         aprobacion?.estado === "DEVUELTO" &&
         aprobacion.general && (
-          <AvisoEnLinea variante="advertencia" titulo={`Observación general de ${aprobacion.general.autor}`}>
+          <Alert variante="warning" titulo={`Observación general de ${aprobacion.general.autor}`}>
             {aprobacion.general.texto}
-          </AvisoEnLinea>
+          </Alert>
         )
       )}
 
-      <PanelTabla
+      <DataPanel
         titulo={multirol && nombreActivo ? `Jornada del día · ${nombreActivo}` : "Jornada del día"}
         acciones={
           <>
@@ -966,9 +982,8 @@ const JornadaDiaPage = () => {
                 {modoDelPanel(aprobacion.estado, esAprobador)}
               </span>
             )}
-            <Boton
-              variante="secundario"
-              tamano="md"
+            <Button
+              variante="outline"
               onClick={() => void exportar()}
               cargando={exportando}
               deshabilitado={!jornada || exportando}
@@ -980,16 +995,21 @@ const JornadaDiaPage = () => {
               }
             >
               {exportando ? "Exportando…" : "Exportar Excel"}
-            </Boton>
+            </Button>
           </>
         }
         filtros={
           jornada && (
-            <FiltroJornada
-              secciones={jornada.secciones}
-              seleccionado={formulario}
-              onSeleccionar={setFormulario}
-            />
+            <FilterBar
+              hayFiltros={formulario !== TODOS_LOS_FORMULARIOS}
+              onLimpiar={() => setFormulario(TODOS_LOS_FORMULARIOS)}
+            >
+              <FiltroJornada
+                secciones={jornada.secciones}
+                seleccionado={formulario}
+                onSeleccionar={setFormulario}
+              />
+            </FilterBar>
           )
         }
         /* Regla 6: la leyenda traduce a palabras lo que el color señala. */
@@ -998,6 +1018,9 @@ const JornadaDiaPage = () => {
         <RevisionJornada.Provider value={revision}>
         <PorPersonaJornada.Provider value={vistaPorPersona}>
         <EdicionJornada.Provider value={edicion}>
+        {cargando && !jornada ? (
+          <Skeleton filas={6} etiqueta="Cargando la jornada…" />
+        ) : (
         <TablaJornada
           secciones={secciones}
           mensajeVacio={
@@ -1013,10 +1036,11 @@ const JornadaDiaPage = () => {
           editados={editados?.ids}
           departamentoNombre={nombreActivo}
         />
+        )}
         </EdicionJornada.Provider>
         </PorPersonaJornada.Provider>
         </RevisionJornada.Provider>
-      </PanelTabla>
+      </DataPanel>
 
       {/* EL MODAL ÚNICO DEL FLUJO (2026-11-19): Enviar/Reenviar, Aprobar, Devolver y Reabrir. */}
       {modalAprobacion && modalAprobacion.modo !== "observar" && aprobacion && (
@@ -1072,9 +1096,9 @@ const JornadaDiaPage = () => {
           bloqueado={motivoEnEdicion ? true : undefined}
           avisoContexto={
             motivoEnEdicion ? (
-              <AvisoEnLinea variante="advertencia">
+              <Alert variante="warning">
                 {motivoEnEdicion}. Puede consultar el operativo, pero no guardar cambios.
-              </AvisoEnLinea>
+              </Alert>
             ) : undefined
           }
           onClose={cerrarEdicion}

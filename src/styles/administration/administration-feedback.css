@@ -1,7 +1,0 @@
-.app-modules-page {
-  position: relative;
-}
-
-/* El aviso breve de página (`.app-modules-feedback-region` / `.app-modules-page-feedback`, de
-   `AvisoEfimero`) se retiró el 2026-10-16: los avisos breves son el `toast` de `MensajeHost`
-   (`.app-toast`, con los tokens `--app-msg-*`). Con él salieron sus hexadecimales a mano. */

@@ -11,13 +11,16 @@
  * garajes», con lo que falta señalado (`senalarFaltantes`) y el mismo mapeo al servidor
  * (`cambiosDeConductor`). Se corrige en el cajón, se guarda y el paso 1 se vuelve a leer. Hasta el
  * cajón estándar (2026-10-15) era un modal centrado (`ModalCompletarConductor` + `ModalConductor`).
- * Mientras llega la ficha, o si no se encuentra, el cajón se abre en modo lectura con el aviso.
+ * Mientras llega la ficha, o si no se encuentra, el cajón se abre en modo lectura con el aviso
+ * (`ui/Drawer`, con `Skeleton` mientras carga y `Alert` si falla; Design System, 2026-11-26).
  */
 
 import { useEffect, useState, type FC } from "react";
 
 import DrawerConductor from "../../flota/DrawerConductor.tsx";
-import DrawerLateral from "../../common/DrawerLateral.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Drawer from "../../ui/Drawer.tsx";
+import Skeleton from "../../ui/Skeleton.tsx";
 import type { Conductor, Vehiculo } from "../../../interfaces/Transporte.ts";
 import { FlotaService } from "../../../services/flota.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
@@ -25,7 +28,6 @@ import {
   cambiosDeConductor,
   type ValoresConductor,
 } from "../../../utils/formularioFlota.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
 
 type CompletarConductorProps = {
   conductorId: number;
@@ -86,7 +88,7 @@ const CompletarConductor: FC<CompletarConductorProps> = ({
 
   if (error || !cargado || !conductor) {
     return (
-      <DrawerLateral
+      <Drawer
         abierto
         ancho="lg"
         modo="lectura"
@@ -94,16 +96,11 @@ const CompletarConductor: FC<CompletarConductorProps> = ({
         onCerrar={onCerrar}
       >
         {error ? (
-          <AvisoEnLinea variante="error">{error}</AvisoEnLinea>
+          <Alert variante="error">{error}</Alert>
         ) : (
-          <p
-            className="text-sm text-app-muted"
-            role="status"
-          >
-            Abriendo la ficha del conductor…
-          </p>
+          <Skeleton filas={6} etiqueta="Abriendo la ficha del conductor…" />
         )}
-      </DrawerLateral>
+      </Drawer>
     );
   }
 

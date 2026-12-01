@@ -11,26 +11,25 @@
  * REDISEÑO DEL 2026-10-08.
  *
  *   · Cabecera de UNA fila (sin los grupos «Área / Zonal» y «Contacto») y FIJA al desplazarse: la
- *     tabla vive en su propia caja con alto acotado (`max-h-[70vh] overflow-auto`, el mismo patrón
- *     de la matriz de cobertura) y el `thead` es `sticky top-0`.
+ *     tabla va acotada en alto (`acotada` de `ui/Table`) con el `thead` fijo.
  *   · Correos: «Inst.» siempre (con «—» si falta) y «Pers.» SOLO si existe. La segunda línea vacía
  *     duplicaba la altura de todas las filas.
  *   · Estado: el mismo distintivo para «Activo» e «Inactivo» (solo cambia la variante) y, debajo,
  *     «Ausente dd/mm–dd/mm» en ámbar para la ausencia en curso o la próxima. Sale de UNA consulta
  *     de todo el maestro, no de una por fila.
- *   · Acciones (estándar de botones, 2026-10-15): «Editar» · «Ausencias» (acento) · «Desactivar» /
- *     «Activar», todas visibles con `AccionesFila`; sin «⋮».
  *
  * NI LA AUSENCIA NI LA BAJA DEPENDEN DEL COLOR (regla 6): cada distintivo lleva su texto.
  *
- * PLANTILLA VISUAL (2026-10-24): cabecera con `text-app-label`, el estado y la ausencia con
- * `EtiquetaEstado` y las acciones en modo icono (mismo nombre accesible, el rótulo en el tooltip).
- *
  * ELIMINAR (2026-11-06): [Editar] [Ausencias] [Desactivar | Reactivar] [Eliminar], con «Eliminar» al
- * final en `peligro` y apagado con el motivo del servidor (`motivoNoEliminable`) si la ficha tiene
+ * final en peligro y apagado con el motivo del servidor (`motivoNoEliminable`) si la ficha tiene
  * operativos, órdenes, historial, cobertura o cuenta. Las columnas de dato corto y «Acciones» se
  * ajustan a su contenido (`w-px whitespace-nowrap`); el espacio libre queda para «Apellidos y
  * nombres» y «Correos».
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` (cabecera fija, vacío y carga), `RowActions`
+ * en modo icono, `StatusBadge` para Activo/Inactivo y `Badge` para la ausencia y «Sin jornada». La
+ * página pagina por su cuenta (lleva a la página de la ficha recién guardada) y pinta el
+ * `Pagination` debajo; aquí llegan solo las filas de la página.
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * LA CÉDULA Y EL TELÉFONO SE MUESTRAN AQUÍ Y EN NINGÚN OTRO SITIO. Es la única pantalla
@@ -38,12 +37,15 @@
  * nombre y área. Ver RN-34.
  */
 
-import type { FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { createContext, useContext, type FC } from "react";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import Badge from "../ui/Badge.tsx";
+import { CeldaPersona } from "../ui/Celda.tsx";
+import RowActions, { type AccionFila } from "../ui/RowActions.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Table from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
@@ -81,57 +83,256 @@ type TablaPersonalProps = {
   /** Borrado definitivo (2026-11-06). La confirmación es de la página. */
   onEliminar: (funcionario: Funcionario) => void;
   /**
-   * Si quien mira administra el maestro. Sin ello no se pintan «Editar» ni el «⋮» (se ocultan, no
-   * se apagan: a ese perfil no le servirán nunca). «Ausencias» queda para todos.
+   * Si quien mira administra el maestro. Sin ello no se pintan «Editar», el cambio de estado ni
+   * «Eliminar» (se ocultan, no se apagan: a ese perfil no le servirán nunca). «Ausencias» queda
+   * para todos.
    */
   puedeAdministrar: boolean;
   mensajeVacio: string;
+  /** Barras de carga en lugar de las filas. */
+  cargando?: boolean;
   /**
    * ENLACES A LA COBERTURA (2026-10-24), solo para el personal de Instrucción y solo si la página
-   * tiene la pestaña: «Ver turnos» en la fila y la etiqueta «Ausente …» como enlace a esos días.
+   * tiene la pestaña: «Ver turnos» en la fila y la etiqueta «Ausente …» como acceso a esos días.
    * Sin ellos, la fila queda como siempre.
    */
   onVerTurnos?: (funcionario: Funcionario) => void;
-  onVerAusenciaEnCobertura?: (funcionario: Funcionario, ausencia: AusenciaDelMaestro) => void;
+  onVerAusenciaEnCobertura?: (
+    funcionario: Funcionario,
+    ausencia: AusenciaDelMaestro,
+  ) => void;
 };
 
-/** Ajustada a su contenido: no toma espacio libre. */
-const AJUSTADA = "w-px whitespace-nowrap";
+
+/** El texto de la ausencia en la celda Estado. */
+const textoAusencia = (ausencia: AusenciaDelMaestro): string =>
+  `Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`;
 
 /**
- * Las columnas y su ancho (2026-11-06). Sin clase de ancho, solo «Apellidos y nombres» y
- * «Correos», que se reparten el espacio libre. La de la celda se repite en el `<td>`.
+ * LO QUE LAS CELDAS LEEN, POR CONTEXTO. TanStack monta cada celda como un componente: si las
+ * columnas se armaran en cada render, un cambio de datos (llega el catálogo de jornadas) remontaría
+ * todas las filas y el botón que se está pulsando perdería el clic y el foco. Las columnas son
+ * fijas (`COLUMNAS`) y lo variable llega por aquí.
  */
-const COLUMNAS: { titulo: string; clase?: string }[] = [
-  { titulo: "Cédula", clase: AJUSTADA },
-  { titulo: "Apellidos y nombres" },
-  { titulo: "Área", clase: AJUSTADA },
-  { titulo: "Zonal", clase: AJUSTADA },
-  { titulo: "Jornada", clase: AJUSTADA },
-  { titulo: "Teléfono", clase: AJUSTADA },
-  { titulo: "Correos" },
-  { titulo: "Estado", clase: AJUSTADA },
-  { titulo: "Acciones", clase: `${AJUSTADA} text-right` },
+type ContextoTabla = Omit<
+  TablaPersonalProps,
+  "personal" | "zonales" | "seleccionadoId" | "resaltadoId" | "mensajeVacio" | "cargando"
+> & {
+  nombreZonal: Map<number, string>;
+};
+
+const ContextoTablaPersonal = createContext<ContextoTabla | null>(null);
+
+/** El contexto de la tabla; las celdas solo se pintan dentro de ella. */
+const useContextoTabla = (): ContextoTabla => {
+  const contexto = useContext(ContextoTablaPersonal);
+  if (!contexto) throw new Error("Las celdas del maestro van dentro de TablaPersonal.");
+  return contexto;
+};
+
+/** Zonal: una fuera del catálogo vigente también se ve como «—», no como un id. */
+const CeldaZonal: FC<{ funcionario: Funcionario }> = ({ funcionario }) => {
+  const { nombreZonal } = useContextoTabla();
+  return funcionario.zonalId != null ? (nombreZonal.get(funcionario.zonalId) ?? "—") : "—";
+};
+
+/** Jornada laboral (2026-10-23): sin ella no se la convoca, y se dice. */
+const CeldaJornada: FC<{ funcionario: Funcionario }> = ({ funcionario }) => {
+  const { jornadas } = useJornadasLaborales();
+  return (
+    nombreDeJornada(funcionario.jornadaLaboralId, jornadas) ?? (
+      <Badge variante="warning" title={AYUDA_SIN_JORNADA}>
+        ⚠ Sin jornada
+        <span className="sr-only">: {AYUDA_SIN_JORNADA}</span>
+      </Badge>
+    )
+  );
+};
+
+/** Estado de la ficha y, debajo, la ausencia en curso o la próxima. */
+const CeldaEstado: FC<{ funcionario: Funcionario }> = ({ funcionario }) => {
+  const { ausencias, onVerAusenciaEnCobertura } = useContextoTabla();
+  const ausencia = ausencias[funcionario.id];
+  // Solo el personal de Instrucción tiene turnos en la cobertura.
+  const conCobertura = funcionario.area === "INSTRUCCION";
+  return (
+    <>
+      <StatusBadge estado={funcionario.activo ? "Activo" : "Inactivo"} />
+      {ausencia && (
+        <span className="mt-1 block">
+          {conCobertura && onVerAusenciaEnCobertura ? (
+            <Tooltip texto="Ver esos días en Cobertura por turnos">
+              <button
+                type="button"
+                className="cursor-pointer"
+                aria-label={`Ver la ausencia de ${nombreCompleto(funcionario)} en Cobertura por turnos`}
+                onClick={() => onVerAusenciaEnCobertura(funcionario, ausencia)}
+              >
+                <Badge variante="warning">{textoAusencia(ausencia)}</Badge>
+              </button>
+            </Tooltip>
+          ) : (
+            <Badge variante="warning" title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}>
+              {textoAusencia(ausencia)}
+            </Badge>
+          )}
+        </span>
+      )}
+    </>
+  );
+};
+
+/** Las acciones de la fila, en el orden fijo: Editar · Ver turnos · Ausencias · estado · Eliminar. */
+const CeldaAcciones: FC<{ funcionario: Funcionario }> = ({ funcionario }) => {
+  const {
+    puedeAdministrar,
+    onEditar,
+    onVerTurnos,
+    onAusencias,
+    onDarDeBaja,
+    onReactivar,
+    onEliminar,
+  } = useContextoTabla();
+  const nombre = nombreCompleto(funcionario);
+  const acciones: AccionFila[] = [];
+  if (puedeAdministrar) {
+    acciones.push({
+      icono: "editar",
+      etiqueta: "Editar",
+      nombreAccesible: `Editar ${nombre}`,
+      onClick: () => onEditar(funcionario),
+    });
+  }
+  if (funcionario.area === "INSTRUCCION" && onVerTurnos) {
+    acciones.push({
+      icono: "verTurnos",
+      etiqueta: "Ver turnos",
+      nombreAccesible: `Ver turnos de ${nombre}`,
+      onClick: () => onVerTurnos(funcionario),
+    });
+  }
+  acciones.push({
+    icono: "ausencias",
+    etiqueta: "Ausencias",
+    nombreAccesible: `Ausencias de ${nombre}`,
+    motivo: funcionario.activo
+      ? null
+      : "Una ficha inactiva no registra ausencias: actívela primero.",
+    onClick: () => onAusencias(funcionario),
+  });
+  if (puedeAdministrar) {
+    acciones.push(
+      funcionario.activo
+        ? {
+            icono: "desactivar",
+            etiqueta: "Desactivar",
+            nombreAccesible: `Desactivar ${nombre}`,
+            tono: "peligro",
+            onClick: () => onDarDeBaja(funcionario),
+          }
+        : {
+            icono: "activar",
+            etiqueta: "Reactivar",
+            nombreAccesible: `Reactivar ${nombre}`,
+            tono: "exito",
+            onClick: () => onReactivar(funcionario),
+          },
+    );
+    // Al final, en peligro; apagado con el motivo del servidor (2026-11-06).
+    acciones.push({
+      icono: "eliminar",
+      etiqueta: "Eliminar",
+      nombreAccesible: `Eliminar ${nombre}`,
+      peligro: true,
+      motivo:
+        funcionario.puedeEliminar === false
+          ? (funcionario.motivoNoEliminable ??
+            "Esta ficha tiene registros: desactívela en su lugar.")
+          : null,
+      onClick: () => onEliminar(funcionario),
+    });
+  }
+  return <RowActions acciones={acciones} />;
+};
+
+/** Las columnas, fijas: lo variable lo leen las celdas del contexto. */
+const COLUMNAS: ColumnDef<Funcionario>[] = [
+  {
+    id: "cedula",
+    header: "Cédula",
+    meta: { tipoCelda: "id" },
+    cell: ({ row }) => <span className="app-id">{row.original.cedula}</span>,
+  },
+  {
+    id: "nombre",
+    header: "Apellidos y nombres",
+    cell: ({ row }) => (
+      <CeldaPersona nombre={nombreCompleto(row.original)} cargo={row.original.cargo}>
+        <span className="font-semibold">{nombreCompleto(row.original)}</span>
+      </CeldaPersona>
+    ),
+  },
+  {
+    id: "area",
+    header: "Área",
+    cell: ({ row }) => NOMBRE_AREA[row.original.area],
+  },
+  {
+    id: "zonal",
+    header: "Zonal",
+    cell: ({ row }) => <CeldaZonal funcionario={row.original} />,
+  },
+  {
+    id: "jornada",
+    header: "Jornada",
+    cell: ({ row }) => <CeldaJornada funcionario={row.original} />,
+  },
+  {
+    id: "telefono",
+    header: "Teléfono",
+    meta: { tipoCelda: "numero" },
+    cell: ({ row }) => row.original.telefono ?? "—",
+  },
+  {
+    id: "correos",
+    header: "Correos",
+    cell: ({ row }) => (
+      <>
+        <span className="block">
+          <span className="text-xs text-ayuda">Inst. </span>
+          {row.original.correoInstitucional ?? "—"}
+        </span>
+        {row.original.correoPersonal && (
+          <span className="block">
+            <span className="text-xs text-ayuda">Pers. </span>
+            {row.original.correoPersonal}
+          </span>
+        )}
+      </>
+    ),
+  },
+  {
+    id: "estado",
+    header: "Estado",
+    cell: ({ row }) => <CeldaEstado funcionario={row.original} />,
+  },
+  {
+    id: "acciones",
+    header: "Acciones",
+    meta: { claseCelda: "text-right", claseCabecera: "text-right" },
+    cell: ({ row }) => <CeldaAcciones funcionario={row.original} />,
+  },
 ];
 
 const TablaPersonal: FC<TablaPersonalProps> = ({
   personal,
   zonales,
-  ausencias,
   seleccionadoId,
   resaltadoId = null,
-  onAusencias,
-  onEditar,
-  onDarDeBaja,
-  onReactivar,
-  onEliminar,
-  puedeAdministrar,
   mensajeVacio,
-  onVerTurnos,
-  onVerAusenciaEnCobertura,
+  cargando = false,
+  ...resto
 }) => {
-  // La jornada laboral (2026-10-23): la ficha guarda el id y aquí se pinta el nombre.
-  const { jornadas } = useJornadasLaborales();
   const nombreZonal = new Map(
     zonales.map((zonal) => [
       zonal.id,
@@ -139,188 +340,25 @@ const TablaPersonal: FC<TablaPersonalProps> = ({
     ]),
   );
 
-
   return (
-    <div className="app-data-table-shell max-h-[70vh] overflow-auto">
-      <table className="app-data-table table table-sm table-zebra w-full text-sm">
-        <thead className="sticky top-0 z-10 bg-base-100">
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            {COLUMNAS.map((columna) => (
-              <th key={columna.titulo} scope="col" className={columna.clase}>
-                {columna.titulo}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {personal.length === 0 ? (
-            <tr>
-              <td
-                colSpan={COLUMNAS.length}
-                className="px-3 py-6 text-center text-sm text-app-muted"
-              >
-                {mensajeVacio}
-              </td>
-            </tr>
-          ) : (
-            personal.map((funcionario) => {
-              const ausencia = ausencias[funcionario.id];
-              const nombre = nombreCompleto(funcionario);
-              // Solo el personal de Instrucción tiene turnos en la cobertura.
-              const conCobertura = funcionario.area === "INSTRUCCION";
-
-              return (
-                <tr
-                  key={funcionario.id}
-                  data-resaltado={funcionario.id === resaltadoId || undefined}
-                  className={
-                    funcionario.id === resaltadoId
-                      ? "bg-success/10 transition-colors"
-                      : funcionario.id === seleccionadoId
-                        ? "bg-primary/5"
-                        : "hover:bg-primary/5"
-                  }
-                >
-                  <td className={`px-3 py-1 align-top font-mono ${AJUSTADA}`}>
-                    {funcionario.cedula}
-                  </td>
-                  <td className="px-3 py-1 align-top">
-                    <span className="block font-semibold">{nombre}</span>
-                    {funcionario.cargo && (
-                      <span className="block text-xs text-app-muted">
-                        {funcionario.cargo}
-                      </span>
-                    )}
-                  </td>
-                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
-                    {NOMBRE_AREA[funcionario.area]}
-                  </td>
-                  {/* Una zonal fuera del catálogo vigente también se ve como «—», no como un id. */}
-                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
-                    {funcionario.zonalId != null
-                      ? (nombreZonal.get(funcionario.zonalId) ?? "—")
-                      : "—"}
-                  </td>
-                  {/* Jornada laboral (2026-10-23): sin ella no se la convoca, y se dice. */}
-                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
-                    {nombreDeJornada(funcionario.jornadaLaboralId, jornadas) ?? (
-                      <Insignia variante="aviso" title={AYUDA_SIN_JORNADA}>
-                        ⚠ Sin jornada
-                        <span className="sr-only">: {AYUDA_SIN_JORNADA}</span>
-                      </Insignia>
-                    )}
-                  </td>
-                  <td className={`px-3 py-1 align-top font-mono ${AJUSTADA}`}>
-                    {funcionario.telefono ?? "—"}
-                  </td>
-                  <td
-                    className="px-3 py-1 align-top"
-                    data-correos
-                  >
-                    <span className="block">
-                      <span className="text-xs text-app-muted">Inst. </span>
-                      {funcionario.correoInstitucional ?? "—"}
-                    </span>
-                    {funcionario.correoPersonal && (
-                      <span className="block">
-                        <span className="text-xs text-app-muted">Pers. </span>
-                        {funcionario.correoPersonal}
-                      </span>
-                    )}
-                  </td>
-                  <td className={`px-3 py-1 align-top ${AJUSTADA}`}>
-                    <EtiquetaEstado tono={funcionario.activo ? "activo" : "inactivo"}>
-                      {funcionario.activo ? "Activo" : "Inactivo"}
-                    </EtiquetaEstado>
-                    {ausencia && (
-                      <span className="mt-1 block">
-                        {conCobertura && onVerAusenciaEnCobertura ? (
-                          <Tooltip texto="Ver esos días en Cobertura por turnos">
-                            <button
-                              type="button"
-                              className="cursor-pointer"
-                              aria-label={`Ver la ausencia de ${nombre} en Cobertura por turnos`}
-                              onClick={() => onVerAusenciaEnCobertura(funcionario, ausencia)}
-                            >
-                              <EtiquetaEstado tono="aviso">
-                                <span className="underline">
-                                  {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
-                                </span>
-                              </EtiquetaEstado>
-                            </button>
-                          </Tooltip>
-                        ) : (
-                          <EtiquetaEstado
-                            tono="aviso"
-                            title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
-                          >
-                            {`Ausente ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
-                          </EtiquetaEstado>
-                        )}
-                      </span>
-                    )}
-                  </td>
-                  <td className={`px-3 py-1 align-top text-right ${AJUSTADA}`}>
-                    <AccionesFila
-                      nombre={nombre}
-                      modo="icono"
-                      editar={
-                        puedeAdministrar
-                          ? { onClick: () => onEditar(funcionario) }
-                          : null
-                      }
-                      propia={[
-                        // Orden: Editar · Ver turnos · Ausencias · Desactivar.
-                        ...(conCobertura && onVerTurnos
-                          ? [
-                              {
-                                texto: "Ver turnos",
-                                icono: "verTurnos" as const,
-                                etiqueta: "Ver turnos de",
-                                variante: "secundario" as const,
-                                onClick: () => onVerTurnos(funcionario),
-                              },
-                            ]
-                          : []),
-                        {
-                          texto: "Ausencias",
-                          icono: "ausencias",
-                          etiqueta: "Ausencias de",
-                          onClick: () => onAusencias(funcionario),
-                          motivo: funcionario.activo
-                            ? null
-                            : "Una ficha inactiva no registra ausencias: actívela primero.",
-                        },
-                      ]}
-                      estado={
-                        puedeAdministrar
-                          ? funcionario.activo
-                            ? { tipo: "desactivar", onClick: () => onDarDeBaja(funcionario) }
-                            : { tipo: "activar", onClick: () => onReactivar(funcionario) }
-                          : null
-                      }
-                      // Al final, en peligro; apagado con el motivo del servidor (2026-11-06).
-                      eliminar={
-                        puedeAdministrar
-                          ? {
-                              onClick: () => onEliminar(funcionario),
-                              motivo:
-                                funcionario.puedeEliminar === false
-                                  ? (funcionario.motivoNoEliminable ??
-                                    "Esta ficha tiene registros: desactívela en su lugar.")
-                                  : null,
-                            }
-                          : null
-                      }
-                    />
-                  </td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
+    <ContextoTablaPersonal.Provider value={{ ...resto, nombreZonal }}>
+      <Table
+        columnas={COLUMNAS}
+        datos={personal}
+        idFila={(funcionario) => String(funcionario.id)}
+        etiqueta="Maestro de personal"
+        acotada
+        cargando={cargando}
+        vacio={{ titulo: mensajeVacio, icono: "personal" }}
+        claseFila={(funcionario) =>
+          funcionario.id === resaltadoId
+            ? "bg-exito-fondo transition-colors"
+            : funcionario.id === seleccionadoId
+              ? "bg-info-fondo"
+              : undefined
+        }
+      />
+    </ContextoTablaPersonal.Provider>
   );
 };
 

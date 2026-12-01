@@ -9,7 +9,6 @@
  */
 
 import { type PropsWithChildren } from "react";
-import { ThemeProvider } from "./ThemeProvider";
 import { UserProvider } from "./UserProvider";
 import { FechaDafProvider } from "../context/FechaDafContext.tsx";
 import MensajeHost from "../components/common/MensajeHost.tsx";
@@ -17,8 +16,7 @@ import MensajeHost from "../components/common/MensajeHost.tsx";
 /** Compone los providers globales del módulo. */
 export function AppProviders({ children }: PropsWithChildren) {
   return (
-    <ThemeProvider>
-      <UserProvider>
+    <UserProvider>
         {/* La fecha de trabajo de la DAF, compartida entre sus pantallas (2026-10-06). */}
         <FechaDafProvider>
           {children}
@@ -26,6 +24,5 @@ export function AppProviders({ children }: PropsWithChildren) {
           <MensajeHost />
         </FechaDafProvider>
       </UserProvider>
-    </ThemeProvider>
   );
 }

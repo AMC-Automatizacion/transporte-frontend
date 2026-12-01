@@ -6,6 +6,8 @@
  * Responsabilidad: Enviar al portal institucional a quien llega sin sesión.
  * Desarrollador: Johan Freire · reescrita por Jose Sosa
  * Fecha: 2026-03-27 · 2026-08-18
+ * Modificado: 2026-11-26 — entrega 3a del Design System de Ejecución: el enlace al portal toma el
+ *   aspecto `outline` del DS sobre la franja azul (`clasesBoton` de `ui/`).
  *
  * YA NO ES UN FORMULARIO DE INGRESO, y no puede serlo: las credenciales se comprueban
  * en Auth central. `INTEGRACION_AUTH_CENTRAL_FRONTEND.md` lo prohíbe expresamente —«no
@@ -24,12 +26,12 @@
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 
-import { clasesBoton } from "../components/common/Boton.tsx";
 import AvisoSinPortal from "../components/common/AvisoSinPortal.tsx";
-import Loading from "../components/common/Loading";
+import Loading from "../components/common/Loading.tsx";
+import { clasesBoton } from "../components/ui/clasesBoton.ts";
 import { hayPortal } from "../config/env.ts";
-import { useUser } from "../hooks/useUser";
-import { urlDelPortal } from "../services/sesion.service";
+import { useUser } from "../hooks/useUser.ts";
+import { urlDelPortal } from "../services/sesion.service.ts";
 
 /** Margen antes de reenviar, para que el aviso llegue a leerse. */
 const ESPERA_MS = 1200;
@@ -53,16 +55,15 @@ const LoginPage = () => {
 
   return (
     <div className="flex flex-col items-center gap-4 px-6 text-center">
-      <p className="page-heading-kicker font-semibold uppercase text-primary-content">
-        Cuadro de Colores Operativo
-      </p>
-      <h1 className="page-heading-title text-primary-content">
+      <p className="page-heading-kicker text-secondary-content">Cuadro de Colores Operativo</p>
+      <h1 className="page-heading-title text-secondary-content">
         El ingreso se realiza en el portal institucional
       </h1>
-      <p className="text-sm text-primary-content/80">
+      <p className="text-sm text-secondary-content/80">
         Le estamos llevando allí. Si no ocurre en unos segundos, use el enlace.
       </p>
-      <a className={clasesBoton("secundario", "sm")} href={urlDelPortal()}>
+      {/* Es un enlace externo (`<a href>`), no un `Link`: solo comparte el aspecto del botón. */}
+      <a className={clasesBoton("outline", "sm", true)} href={urlDelPortal()}>
         Ir al portal institucional
       </a>
     </div>

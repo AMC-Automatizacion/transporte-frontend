@@ -4,7 +4,8 @@
  * Feature: Barra de navegación
  * Archivo: navbar.spec.tsx
  * Responsabilidad: Fijar que la barra muestra quién está en la sesión y con qué rol, que ese bloque
- *                  abre el panel de perfil y que el interruptor de tema cambia el tema de verdad.
+ *                  abre el panel de perfil. Desde el 2026-11-26 solo hay tema claro (D1): el panel ya
+ *                  no lleva interruptor de tema.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-06
  *
@@ -23,7 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Navbar from "./Navbar.tsx";
 import { UserContext } from "../../context/UserContext.tsx";
-import { ThemeProvider } from "../../providers/ThemeProvider.tsx";
 import { CatalogoRolesService } from "../../services/catalogoRoles.service.ts";
 import type { User } from "../../interfaces/User.ts";
 
@@ -43,11 +43,9 @@ const pintar = (sesion: User = usuario) =>
     <UserContext.Provider
       value={{ user: sesion, establecerSesion: vi.fn(), estado: "conSesion", cerrarSesion: vi.fn() }}
     >
-      <ThemeProvider>
         <MemoryRouter>
           <Navbar isSidebarOpen={false} onToggleSidebar={vi.fn()} />
         </MemoryRouter>
-      </ThemeProvider>
     </UserContext.Provider>,
   );
 
@@ -83,7 +81,7 @@ describe("la barra superior y el panel de perfil", () => {
     expect(within(botonPerfil()).queryByText("DMIP_OPERATIVOS")).not.toBeInTheDocument();
   });
 
-  it("al pulsar el bloque se abre el panel con usuario, rol, tema y opciones", async () => {
+  it("al pulsar el bloque se abre el panel con usuario, rol y opciones", async () => {
     pintar();
     const boton = botonPerfil();
     expect(boton).toHaveAttribute("aria-haspopup", "menu");
@@ -98,37 +96,11 @@ describe("la barra superior y el panel de perfil", () => {
     expect(within(panel).getByText("Usuario")).toBeInTheDocument();
     expect(within(panel).getByText("Persona de Prueba")).toBeInTheDocument();
     expect(within(panel).getByText("DMIP Operativos · Dirección")).toBeInTheDocument();
-    expect(within(panel).getByText("Tema")).toBeInTheDocument();
-    expect(within(panel).getByText("Claro")).toBeInTheDocument();
+    // Solo tema claro (Design System de Ejecución, D1): sin interruptor.
+    expect(within(panel).queryByText("Tema")).toBeNull();
     for (const opcion of ["Acerca de", "Versión", "Cerrar sesión"]) {
       expect(within(panel).getByRole("button", { name: opcion })).toBeInTheDocument();
     }
-  });
-
-  it("el interruptor cambia data-theme en <html> y se recuerda al recargar", async () => {
-    const { unmount } = pintar();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-
-    await userEvent.click(botonPerfil());
-    const aOscuro = screen.getByRole("button", { name: "Cambiar a tema oscuro" });
-    expect(aOscuro).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(aOscuro);
-
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(window.localStorage.getItem("sigoc-theme")).toBe("dark");
-
-    // «Recargar»: se desmonta todo y se vuelve a montar con lo guardado.
-    unmount();
-    document.documentElement.removeAttribute("data-theme");
-    pintar();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-
-    await userEvent.click(botonPerfil());
-    const aClaro = screen.getByRole("button", { name: "Cambiar a tema claro" });
-    expect(aClaro).toHaveAttribute("aria-pressed", "true");
-    expect(
-      within(aClaro.closest(".app-profile-panel-theme") as HTMLElement).getByText("Oscuro"),
-    ).toBeInTheDocument();
   });
 
   it("con roles:ver nombra el rol con el catálogo del servidor", async () => {

@@ -43,7 +43,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,7 +55,12 @@ import { OperativoService } from "../../services/operativo.service.ts";
 import { PersonalService } from "../../services/personal.service.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
-import { fechaDeJornadaPorDefecto } from "../../utils/jornada.util.ts";
+import { diaYMes, fechaDeHoy, fechaDeJornadaPorDefecto, sumarDias } from "../../utils/jornada.util.ts";
+import { fechaEnPalabras } from "../../utils/texto.util.ts";
+import { mensaje } from "../../utils/mensaje.ts";
+
+/** El botón del alta, que dice la fecha de la jornada (2026-12-01). */
+const REGISTRAR = /^Registrar para el \d+ de \p{L}+ →$/u;
 
 /** Lo que el formulario de captura entregaría tras rellenarlo. */
 const VALORES: ValoresOperativo = {
@@ -486,7 +491,7 @@ const registrarUno = async (devuelve: Operativo = operativo()) => {
 
   await elegirFormulario(/Operativos de Control Fijos/);
   await userEvent.click(
-    screen.getByRole("button", { name: "Registrar operativo" }),
+    screen.getByRole("button", { name: REGISTRAR }),
   );
 
   await waitFor(() =>
@@ -551,7 +556,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     VENTANA.puedeEscribir = false;
     // Se vuelve a pintar con la ventana cerrada: el estado de la sesión no se pierde.
     await userEvent.click(
-      screen.getByRole("button", { name: "Registrar operativo" }),
+      screen.getByRole("button", { name: REGISTRAR }),
     );
 
     // Se acota a la fila: el formulario de captura tiene sus propios botones «Ver». El segundo
@@ -584,7 +589,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
         "Se quitará el operativo y su personal quedará libre. Esta acción no se puede deshacer.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveClass("btn-error");
+    expect(within(dialogo).getByRole("button", { name: "Eliminar" })).toHaveAttribute("data-accion", "eliminar");
     expect(OperativoService.retirar).not.toHaveBeenCalled();
   });
 
@@ -966,7 +971,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     // Se cambia de pestaña y se registra en la segunda.
     await elegirFormulario(/Puestos de Mando Operativo/);
     await userEvent.click(
-      screen.getByRole("button", { name: "Registrar operativo" }),
+      screen.getByRole("button", { name: REGISTRAR }),
     );
 
     // Lo que viaja al servidor no lleva a nadie: el personal se quedó apartado en el primero.
@@ -1008,7 +1013,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     await elegirFormulario(/Operativos de Control Fijos/);
     expect(await screen.findByText("cargado con: nota del OCF")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
     await waitFor(() =>
       expect(OperativoService.registrar).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1052,7 +1057,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
 
     // Se registra en el primero (el doble envía siempre los valores del OCF).
     await elegirFormulario(/Operativos de Control Fijos/);
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
     await waitFor(() => expect(OperativoService.registrar).toHaveBeenCalled());
 
     await elegirFormulario(/Puestos de Mando Operativo/);
@@ -1103,7 +1108,7 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       );
 
       expect(await screen.findByText("horario cargado: 18:00 a 22:00")).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+      await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
       await waitFor(() =>
         expect(OperativoService.registrar).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1127,15 +1132,27 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
     });
 
     it("cambiar la fecha y volver restaura el horario de ese día", async () => {
+      // Con algo escrito, cambiar de fecha pregunta (2026-12-01, D2 = A): se confirma.
+      const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(true);
       await montarConHorarioEnOcf();
-      const campoFecha = screen.getByLabelText("Fecha de la jornada");
-      const original = (campoFecha as HTMLInputElement).value;
 
-      fireEvent.change(campoFecha, { target: { value: "2030-01-15" } });
+      await userEvent.click(screen.getByRole("button", { name: "Día siguiente ›" }));
       expect(await screen.findByText("horario cargado: (vacío)")).toBeInTheDocument();
+      expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "¿Cambiar de fecha?" }));
 
-      fireEvent.change(campoFecha, { target: { value: original } });
+      await userEvent.click(screen.getByRole("button", { name: "Volver a mañana" }));
       expect(await screen.findByText("horario cargado: 08:00 a 16:30")).toBeInTheDocument();
+      confirmar.mockRestore();
+    });
+
+    it("si no confirma el cambio de fecha, se queda en la misma (2026-12-01)", async () => {
+      const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(false);
+      await montarConHorarioEnOcf();
+
+      await userEvent.click(screen.getByRole("button", { name: "Día siguiente ›" }));
+      await waitFor(() => expect(confirmar).toHaveBeenCalled());
+      expect(document.querySelector("[data-distintivo-jornada]")).toHaveTextContent("Mañana");
+      confirmar.mockRestore();
     });
   });
 
@@ -1335,22 +1352,18 @@ describe("P-01 · la tabla única de operativos", () => {
       "Identificador",
       "Horario",
       "Personal",
-      "Teléfono",
-      "Zonal",
-      "Punto",
+      "Lugar",
       "Tipo de control",
       "Transporte",
-      "Conductor",
       "Estado",
       "Observaciones",
       "Acciones",
     ]);
-    expect(screen.getByLabelText("Filtrar por punto")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filtrar por lugar")).toBeInTheDocument();
     expect(screen.getByLabelText("Filtrar por observaciones")).toBeInTheDocument();
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–1 de 1 operativos");
-    // El grupo de acciones con icono, con su ancho fijo (2026-10-19).
-    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("app-acciones-icono");
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toHaveClass("w-[9.5rem]");
+    // El grupo de acciones con icono, en su grilla de 2 × 2 (2026-11-27).
+    expect(document.querySelector("[data-acciones-operativo]")).toHaveClass("ds-acciones-fila");
   });
 
   it("el filtro de una columna recorta la tabla, sin distinguir tildes ni mayúsculas", async () => {
@@ -1363,7 +1376,8 @@ describe("P-01 · la tabla única de operativos", () => {
       } as Partial<Operativo>),
     ]);
 
-    await userEvent.type(screen.getByLabelText("Filtrar por punto"), "ejido");
+    // Lugar busca en la zonal y el punto (D4).
+    await userEvent.type(screen.getByLabelText("Filtrar por lugar"), "ejido");
 
     expect(screen.queryByText("OCF-001-02-SEP-2026")).toBeNull();
     expect(screen.getByText("OCF-002-02-SEP-2026")).toBeInTheDocument();
@@ -1378,13 +1392,13 @@ describe("P-01 · la tabla única de operativos", () => {
       }),
     );
     await abrirCon(previos);
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 11–12 de 12 operativos");
 
     vi.mocked(OperativoService.registrar).mockResolvedValue(
       operativo({ id: 7, identificador: "OCF-111-02-SEP-2026" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
 
     const fila = (await screen.findByText("OCF-111-02-SEP-2026")).closest("tr");
     expect(fila).toHaveAttribute("data-resaltado", "true");
@@ -1417,7 +1431,7 @@ describe("P-01 · la tabla única de operativos", () => {
       operativo({ id: 7, identificador: "OCF-002-02-SEP-2026" }),
     );
     AYUDAS.resetForm.mockClear();
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
 
     const avisos = await screen.findByRole("region", { name: "Avisos" });
     expect(avisos).toHaveTextContent("OCF-002-02-SEP-2026 registrado");
@@ -1437,7 +1451,7 @@ describe("P-01 · la tabla única de operativos", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Registrar operativo con la nota escrita" }),
+      screen.getByRole("button", { name: /^Registrar para el .+ con la nota escrita$/ }),
     );
 
     const avisos = await screen.findByRole("region", { name: "Avisos" });
@@ -1563,7 +1577,7 @@ describe("P-01 · el rechazo de una persona va a esa persona (R2)", () => {
       </MemoryRouter>,
     );
     await elegirFormulario(/Operativos de Control Fijos/);
-    await userEvent.click(screen.getByRole("button", { name: "Registrar operativo" }));
+    await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
 
     expect(
       await screen.findByText(/aviso de personal: YUNDA JESSICA ya tiene otro operativo/),
@@ -1625,5 +1639,65 @@ describe("P-01 · tipo de operativo al registrar (2026-11-18)", () => {
     expect(OperativoService.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ tipoCodigo: undefined }),
     );
+  });
+});
+
+/**
+ * LA FRANJA DE LA JORNADA (2026-12-01, plan `PLAN-registro-franja-jornada.md`, D1 = A y D2 = A): por
+ * omisión mañana, la fecha en la URL y el bloqueo de siempre dicho en palabras.
+ */
+describe("P-01 · la franja de la jornada (2026-12-01)", () => {
+  const montarEn = (entrada = "/") =>
+    render(
+      <MemoryRouter initialEntries={[entrada]}>
+        <CuadroRegistroPage />
+      </MemoryRouter>,
+    );
+  const franja = () => document.querySelector("[data-franja-jornada]") as HTMLElement;
+
+  it("sin ?fecha= abre en mañana, con la franja verde y el botón con esa fecha", async () => {
+    const manana = fechaDeJornadaPorDefecto();
+    montarEn();
+    await elegirFormulario(/Operativos de Control Fijos/);
+
+    expect(franja()).toHaveAttribute("data-tono", "manana");
+    expect(franja()).toHaveTextContent(fechaEnPalabras(manana));
+    expect(within(franja()).getByText("Mañana")).toBeInTheDocument();
+    expect(franja()).toHaveTextContent("Planificación de mañana: es la fecha normal de registro.");
+    expect(within(franja()).queryByRole("button", { name: "Volver a mañana" })).toBeNull();
+    expect(screen.getByRole("button", { name: `Registrar para el ${diaYMes(manana)} →` })).toBeInTheDocument();
+    // El selector de la cabecera se retiró.
+    expect(screen.queryByLabelText("Fecha de la jornada")).toBeNull();
+  });
+
+  it("una fecha posterior en la URL da la franja naranja «En N días» y «Volver a mañana»", async () => {
+    const posterior = sumarDias(fechaDeHoy(), 4);
+    montarEn(`/?fecha=${posterior}`);
+    await elegirFormulario(/Operativos de Control Fijos/);
+
+    expect(franja()).toHaveAttribute("data-tono", "posterior");
+    expect(within(franja()).getByText("En 4 días")).toBeInTheDocument();
+    expect(franja()).toHaveTextContent("Planificación anticipada: no es la jornada de mañana.");
+    expect(screen.getByRole("button", { name: `Registrar para el ${diaYMes(posterior)} →` })).toBeInTheDocument();
+
+    const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(true);
+    await userEvent.click(within(franja()).getByRole("button", { name: "Volver a mañana" }));
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "manana"));
+    confirmar.mockRestore();
+  });
+
+  it("hoy con la ventana cerrada: franja roja con el motivo y el chip «Cerrado»", async () => {
+    VENTANA.puedeEscribir = false;
+    montarEn(`/?fecha=${fechaDeHoy()}`);
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "pasada"));
+
+    expect(within(franja()).getByText("Hoy")).toBeInTheDocument();
+    expect(franja()).toHaveTextContent("La ventana de carga está cerrada");
+    expect(document.querySelector("[data-chip-cierre=\"cerrado\"]")).toHaveTextContent("Cerrado");
+  });
+
+  it("una fecha mal escrita en la URL cae en mañana", async () => {
+    montarEn("/?fecha=2026-13");
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "manana"));
   });
 });

@@ -3,8 +3,8 @@
  * Módulo: Compartido
  * Feature: Botones
  * Archivo: boton.spec.tsx
- * Responsabilidad: Verificar el estándar único de botones: clases por variante y tamaño, barra
- *                  oscura, carga y apagado con su motivo (que se lee y no ejecuta).
+ * Responsabilidad: Verificar el estándar único de botones: cada variante heredada cae en la del
+ *                  Design System (2026-11-26), tamaños, barra oscura, carga y apagado con su motivo.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-15
  */
@@ -13,18 +13,21 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BarraOscuraContexto } from "./barraOscura.ts";
-import Boton, { clasesBoton, type TamanoBoton, type VarianteBoton } from "./Boton.tsx";
+import Boton from "../ui/Button.tsx";
+import { clasesBoton, type TamanoBoton, type VarianteBoton } from "../ui/clasesBoton.ts";
 
 describe("Boton · variantes y tamaños", () => {
   it.each<[VarianteBoton, string[]]>([
     ["primario", ["btn-primary"]],
-    ["secundario", ["app-accion-secundaria"]],
-    ["acento", ["btn-outline", "btn-primary"]],
-    ["peligro", ["btn-outline", "btn-error"]],
-    ["exito", ["btn-outline", "btn-success"]],
-    ["peligroTexto", ["btn-ghost"]],
-    ["enlace", ["btn-link"]],
+    ["secundario", ["ds-btn-outline"]],
+    ["acento", ["ds-btn-soft"]],
+    ["peligro", ["ds-btn-soft-error"]],
+    ["exito", ["ds-btn-success"]],
+    ["peligroTexto", ["ds-btn-soft-error"]],
+    ["enlace", ["ds-btn-ghost", "ds-btn-enlace"]],
     ["peligroRelleno", ["btn-error"]],
+    ["advertenciaRelleno", ["ds-btn-outline"]],
+    ["soft", ["ds-btn-soft"]],
   ])("la variante %s lleva sus clases sobre la base común", (variante, clases) => {
     render(<Boton variante={variante}>Acción</Boton>);
     const boton = screen.getByRole("button", { name: "Acción" });
@@ -32,13 +35,23 @@ describe("Boton · variantes y tamaños", () => {
     expect(boton).toHaveAttribute("type", "button");
   });
 
-  it.each<[TamanoBoton, string]>([
-    ["sm", "[--size:2rem]"],
-    ["md", "[--size:var(--altura-control-md)]"],
-    ["lg", "[--size:var(--altura-control-lg)]"],
-  ])("el tamaño %s fija su alto y su texto", (tamano, clase) => {
+  it.each<[TamanoBoton, boolean]>([
+    ["sm", true],
+    ["md", false],
+    ["lg", false],
+  ])("el tamaño %s: sm es btn-sm (2rem); md y lg, 2.5rem", (tamano, esSm) => {
     render(<Boton tamano={tamano}>Acción</Boton>);
-    expect(screen.getByRole("button")).toHaveClass(clase);
+    expect(screen.getByRole("button").classList.contains("btn-sm")).toBe(esSm);
+  });
+
+  it("cuadrado con etiqueta: nombre accesible y tooltip con el motivo si está apagado", () => {
+    render(
+      <Boton variante="soft" icono="editar" cuadrado etiqueta="Editar" motivoDeshabilitado="Sin permiso" />,
+    );
+    const boton = screen.getByRole("button", { name: "Editar" });
+    expect(boton).toHaveClass("btn-square");
+    expect(boton).toHaveAccessibleDescription("Sin permiso");
+    expect(boton).not.toHaveAttribute("title");
   });
 
   it("sin texto es cuadrado y se nombra por su etiqueta", () => {
@@ -66,7 +79,7 @@ describe("Boton · variantes y tamaños", () => {
       </BarraOscuraContexto.Provider>,
     );
     expect(screen.getByRole("button", { name: "Cerrar" })).toHaveClass(
-      "btn-ghost",
+      "ds-btn-ghost",
       "app-boton-barra-fantasma",
       "btn-square",
     );
@@ -136,6 +149,6 @@ describe("clasesBoton · lo que no puede ser <button>", () => {
     );
     const delBoton = screen.getByRole("button", { name: "Igual" }).className.split(" ");
     expect(delBoton).toEqual(expect.arrayContaining(clasesBoton("primario", "sm", true).split(" ")));
-    expect(clasesBoton()).toContain("app-accion-secundaria");
+    expect(clasesBoton()).toContain("ds-btn-outline");
   });
 });

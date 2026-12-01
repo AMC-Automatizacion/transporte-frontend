@@ -41,19 +41,28 @@
  * mismo cajón (regla 18: un cajón a la vez), `RepartoCarga` en modo «consulta»: solo se mira, se
  * asigna desde la lista. Al asignar a alguien con «Carga Alta» sale un aviso breve INFORMATIVO
  * (`avisoCargaAlta`): no frena ni pregunta. Nada de esto añade un campo a lo que se envía (RN-40).
+ *
+ * DESIGN SYSTEM (2026-11-26): `ui/Drawer` en lectura con sus `Card`, categorías y carga en `Badge`,
+ * el vehículo en `Field` + `Select`, placas e identificadores con `app-id` y horarios en 12 horas.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useMemo, useRef, useState, type FC } from "react";
 
-import Boton from "../../common/Boton.tsx";
-import DrawerLateral from "../../common/DrawerLateral.tsx";
-import EtiquetaCarga from "../../common/EtiquetaCarga.tsx";
-import Insignia from "../../common/Insignia.tsx";
+import BadgeCarga from "../../cuadro/BadgeCarga.tsx";
 import BotonRepartoCarga from "../../cuadro/BotonRepartoCarga.tsx";
 import RepartoCarga from "../../cuadro/RepartoCarga.tsx";
-import MensajeModal from "../../common/MensajeModal.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import Card from "../../ui/Card.tsx";
+import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
+import Drawer from "../../ui/Drawer.tsx";
+import EmptyState from "../../ui/EmptyState.tsx";
+import Field from "../../ui/Field.tsx";
+import Input from "../../ui/Input.tsx";
+import Select from "../../ui/Select.tsx";
+import Skeleton from "../../ui/Skeleton.tsx";
+import type { VarianteBadge } from "../../ui/estados.ts";
 import type {
   AnfitrionCompartible,
   Candidato,
@@ -69,9 +78,9 @@ import {
   motivosDelServidor,
   presentarError,
 } from "../../../utils/errorApi.util.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   filaDeCandidato,
-  franja,
   motivoPlacaNoElegible,
   textoConductor,
   textoOpcionVehiculo,
@@ -116,12 +125,12 @@ type DrawerCandidatosProps = {
  * La categoría en un distintivo con su nombre (regla 6). El color va en el distintivo, que tiene
  * contraste verificado (docs/estilos.md); el motivo, en texto pleno o secundario.
  */
-const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: string; motivo: string }> = {
-  DISPONIBLE: { texto: "Disponible", distintivo: "badge-success", motivo: "text-app-strong" },
-  COMPARTE: { texto: "Misma unidad", distintivo: "app-insignia-suave", motivo: "text-app-strong" },
-  FUERA_TURNO: { texto: "Fuera de turno", distintivo: "badge-warning", motivo: "text-app-strong" },
-  OCUPADO: { texto: "No disponible", distintivo: "badge-ghost", motivo: "text-app-muted" },
-  LIBRE_INACTIVO: { texto: "De libre", distintivo: "badge-ghost", motivo: "text-app-muted" },
+const CATEGORIA: Record<Candidato["categoria"], { texto: string; distintivo: VarianteBadge; motivo: string }> = {
+  DISPONIBLE: { texto: "Disponible", distintivo: "success", motivo: "text-app-strong" },
+  COMPARTE: { texto: "Misma unidad", distintivo: "outline", motivo: "text-app-strong" },
+  FUERA_TURNO: { texto: "Fuera de turno", distintivo: "warning", motivo: "text-app-strong" },
+  OCUPADO: { texto: "No disponible", distintivo: "ghost", motivo: "text-ayuda" },
+  LIBRE_INACTIVO: { texto: "De libre", distintivo: "ghost", motivo: "text-ayuda" },
 };
 
 const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
@@ -335,7 +344,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   const actual = datos?.actual ?? null;
   const subtitulo = [
     operativo.formulario,
-    franja(operativo.horaInicio, operativo.horaFin),
+    rangoHora12(operativo.horaInicio, operativo.horaFin),
     operativo.zonal,
     nombreTipoTransporte(operativo.tipoTransporte),
     operativo.esMacrooperativo ? "Macrooperativo (vehículo exclusivo)" : null,
@@ -353,8 +362,8 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
     const estado = placas[candidato.conductorId];
     if (estado === undefined) {
       return (
-        <Boton
-          variante="enlace"
+        <Button
+          variante="ghost"
           tamano="sm"
           className="self-start"
           deshabilitado={trabajando}
@@ -362,19 +371,19 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           aria-label={`Cambiar vehículo de ${candidato.nombre}`}
         >
           Cambiar vehículo
-        </Boton>
+        </Button>
       );
     }
     if (estado === "cargando") {
       return (
-        <span className="text-xs text-app-muted" role="status">
+        <span className="text-xs text-ayuda" role="status">
           Buscando vehículos…
         </span>
       );
     }
     if ("error" in estado) {
       return (
-        <span className="text-xs text-error" role="alert">
+        <span className="text-xs text-error-texto" role="alert">
           {estado.error}
         </span>
       );
@@ -384,13 +393,27 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
     const avisos = (elegido?.motivos ?? []).filter((m) => m.tipo === "AVISO");
     const idSelect = `vehiculo-candidato-${candidato.conductorId}`;
     return (
-      <div className="flex flex-col gap-1">
-        <label htmlFor={idSelect} className="text-xs text-app-label">
-          Vehículo de {candidato.nombre}
-        </label>
-        <select
-          id={idSelect}
-          className="select select-bordered select-sm w-full sm:w-80"
+      <Field
+        etiqueta={`Vehículo de ${candidato.nombre}`}
+        htmlFor={idSelect}
+        className="sm:max-w-xs"
+        senal={
+          <>
+            {elegidoId === null && (
+              <span className="text-xs text-ayuda">
+                ⚠ Sin vehículo: el operativo sigue pendiente hasta tener placa.
+              </span>
+            )}
+            {avisos.map((aviso) => (
+              <span key={aviso.codigo} className="text-xs text-ayuda">
+                ⚠ {aviso.mensaje}
+              </span>
+            ))}
+          </>
+        }
+      >
+        <Select
+          compacto
           value={elegidoId === null ? "" : String(elegidoId)}
           disabled={trabajando}
           onChange={(evento) =>
@@ -412,29 +435,19 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
               {vehiculo.propuesto ? " · propuesta" : ""}
             </option>
           ))}
-        </select>
-        {elegidoId === null && (
-          <span className="text-xs text-app-muted">
-            ⚠ Sin vehículo: el operativo sigue pendiente hasta tener placa.
-          </span>
-        )}
-        {avisos.map((aviso) => (
-          <span key={aviso.codigo} className="text-xs text-app-muted">
-            ⚠ {aviso.mensaje}
-          </span>
-        ))}
-      </div>
+        </Select>
+      </Field>
     );
   };
 
   const boton = (candidato: Candidato) => {
     if (candidato.actual) {
-      return <span className="badge badge-ghost badge-sm">Asignado hoy</span>;
+      return <Badge variante="info">Asignado hoy</Badge>;
     }
     if (candidato.categoria === "LIBRE_INACTIVO" && usarLibres && !soloLectura) {
       return (
-        <Boton
-          variante="acento"
+        <Button
+          variante="soft"
           tamano="sm"
           deshabilitado={trabajando}
           onClick={() => {
@@ -443,13 +456,13 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           }}
         >
           Activar y asignar
-        </Boton>
+        </Button>
       );
     }
     if (candidato.categoria === "COMPARTE" && candidato.compartirCon) {
       return (
-        <Boton
-          variante="acento"
+        <Button
+          variante="soft"
           tamano="sm"
           deshabilitado={trabajando}
           motivoDeshabilitado={bloqueo}
@@ -457,27 +470,27 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           aria-label={`Compartir unidad con ${candidato.compartirCon.identificador} (${candidato.nombre})`}
         >
           Compartir unidad
-        </Boton>
+        </Button>
       );
     }
     // Quien no puede tomarlo se MUESTRA apagado y con su motivo (regla 14), no con un rótulo
     // «No disponible» que repetía en gris lo que ya dice la línea del motivo.
     if (!candidato.asignable) {
       return (
-        <Boton
-          variante="acento"
+        <Button
+          variante="soft"
           tamano="sm"
           motivoDeshabilitado={candidato.motivo || "No disponible para este operativo."}
           aria-label={`Asignar a ${candidato.nombre}`}
         >
           Asignar
-        </Boton>
+        </Button>
       );
     }
     const fuera = candidato.categoria === "FUERA_TURNO";
     return (
-      <Boton
-        variante="acento"
+      <Button
+        variante="soft"
         tamano="sm"
         deshabilitado={trabajando}
         motivoDeshabilitado={bloqueo}
@@ -485,12 +498,12 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
         aria-label={`${fuera ? "Asignar igual" : "Asignar"} a ${candidato.nombre}`}
       >
         {fuera ? "Asignar igual" : "Asignar"}
-      </Boton>
+      </Button>
     );
   };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       titulo={`${actual ? "Cambiar" : "Asignar"} conductor · ${identificadorParaDaf(operativo)}`}
       subtitulo={subtitulo}
@@ -524,22 +537,22 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       accionesPie={
         !actual && (
           <>
-            <Boton
-              tamano="lg"
+            <Button
+              variante="outline"
               deshabilitado={trabajando}
               motivoDeshabilitado={bloqueo}
               onClick={propiosMedios}
             >
               Propios medios
-            </Boton>
-            <Boton
-              tamano="lg"
+            </Button>
+            <Button
+              variante="outline"
               deshabilitado={trabajando}
               motivoDeshabilitado={bloqueo}
               onClick={priorizar}
             >
               Pedir priorización
-            </Boton>
+            </Button>
           </>
         )
       }
@@ -547,15 +560,15 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       {verReparto ? (
         // REPARTO DE CARGA: una VISTA del mismo cajón, con «← Volver» (no un segundo cajón).
         <div className="flex flex-col gap-3">
-          <Boton
-            variante="enlace"
+          <Button
+            variante="ghost"
             tamano="sm"
             icono="atras"
             className="self-start"
             onClick={volverDelReparto}
           >
             Volver a los conductores
-          </Boton>
+          </Button>
           <RepartoCarga
             personas={filasReparto}
             cuota={cuotaReparto}
@@ -566,27 +579,27 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
       ) : (
       <>
       {actual && (
-        <SeccionDrawer
+        <Card
           titulo="Asignación actual"
           rejilla={false}
           accion={
-            <Boton
-              variante="peligro"
+            <Button
+              variante="softError"
               tamano="sm"
               deshabilitado={trabajando}
               motivoDeshabilitado={bloqueo}
               onClick={() => setConfirmandoQuitar(true)}
             >
               Quitar asignación
-            </Boton>
+            </Button>
           }
         >
           <p className="text-sm text-app-strong">Asignado hoy a {actual.nombre}</p>
-        </SeccionDrawer>
+        </Card>
       )}
 
       {!actual && compartibles && compartibles.anfitriones.length > 0 && (
-        <SeccionDrawer
+        <Card
           titulo="Compartir unidad"
           descripcion="Operativos ya asignados con los que puede viajar en la misma unidad."
           rejilla={false}
@@ -600,20 +613,16 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
               >
                 <div className="flex min-w-0 flex-col">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold text-app-strong">
-                      {anfitrion.identificador}
-                    </span>
-                    {anfitrion.solicitado && (
-                      <Insignia variante="suave">Solicitado por el registrante</Insignia>
-                    )}
+                    <span className="app-id">{anfitrion.identificador}</span>
+                    {anfitrion.solicitado && <Badge variante="outline">Solicitado por el registrante</Badge>}
                   </span>
-                  <span className="text-xs text-app-muted">
+                  <span className="text-xs text-ayuda">
                     {[
                       anfitrion.conductor.nombre,
                       anfitrion.vehiculo.placa,
                       // Los asientos de cada momento de la unidad (2026-10-21).
                       textoAsientos(anfitrion),
-                      franja(anfitrion.horaInicio, anfitrion.horaFin),
+                      rangoHora12(anfitrion.horaInicio, anfitrion.horaFin),
                     ].join(" · ")}
                   </span>
                   {/* «La misma unidad» (2026-10-19): qué harían juntos y si la unidad hace lo propio. */}
@@ -626,11 +635,11 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                     </span>
                   )}
                   {!anfitrion.compatible && anfitrion.motivo && (
-                    <span className="text-sm text-app-muted">{anfitrion.motivo}</span>
+                    <span className="text-13 text-ayuda">{anfitrion.motivo}</span>
                   )}
                 </div>
-                <Boton
-                  variante="acento"
+                <Button
+                  variante="soft"
                   tamano="sm"
                   deshabilitado={trabajando}
                   motivoDeshabilitado={
@@ -641,14 +650,14 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                   aria-label={`${accionCompartir(anfitrion)} con ${anfitrion.identificador}`}
                 >
                   {accionCompartir(anfitrion)}
-                </Boton>
+                </Button>
               </li>
             ))}
           </ul>
-        </SeccionDrawer>
+        </Card>
       )}
 
-      <SeccionDrawer
+      <Card
         titulo="Conductores sugeridos"
         descripcion="Los más convenientes primero."
         rejilla={false}
@@ -663,13 +672,9 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           )
         }
       >
-        {cargando && (
-          <p className="text-sm text-app-muted" role="status">
-            Buscando conductores…
-          </p>
-        )}
+        {cargando && <Skeleton filas={4} etiqueta="Buscando conductores…" />}
         {datos && datos.candidatos.length === 0 && (
-          <p className="text-sm text-app-muted">No hay conductores activos para esta jornada.</p>
+          <EmptyState icono="jornadaConductores" titulo="No hay conductores activos para esta jornada." />
         )}
         {datos && datos.candidatos.length > 0 && (
           <ul className="flex flex-col divide-y divide-base-300" aria-label="Conductores sugeridos">
@@ -682,18 +687,18 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                 <div className="flex min-w-0 flex-col">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-app-strong">{candidato.nombre}</span>
-                    <span className={`badge badge-sm ${CATEGORIA[candidato.categoria].distintivo}`}>
+                    <Badge variante={CATEGORIA[candidato.categoria].distintivo}>
                       {CATEGORIA[candidato.categoria].texto}
-                    </span>
+                    </Badge>
                     {/* La MISMA etiqueta de carga del personal (regla 6: con texto). */}
-                    {candidato.nivelFatiga && <EtiquetaCarga nivel={candidato.nivelFatiga} />}
+                    {candidato.nivelFatiga && <BadgeCarga nivel={candidato.nivelFatiga} />}
                   </span>
-                  <span className="text-xs text-app-muted">{textoConductor(candidato)}</span>
-                  <span className={`text-sm ${CATEGORIA[candidato.categoria].motivo}`}>
+                  <span className="text-xs text-ayuda">{textoConductor(candidato)}</span>
+                  <span className={`text-13 ${CATEGORIA[candidato.categoria].motivo}`}>
                     {candidato.motivo}
                   </span>
                   {candidato.avisos.map((aviso) => (
-                    <span key={aviso} className="text-xs text-app-muted">
+                    <span key={aviso} className="text-xs text-ayuda">
                       ⚠ {aviso}
                     </span>
                   ))}
@@ -702,18 +707,17 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                 {boton(candidato)}
                 {activando === candidato.conductorId && (
                   <div className="flex w-full flex-col gap-2 sm:w-72">
-                    <label className="flex flex-col gap-1">
-                      <span className="label-text">Motivo de la activación (obligatorio)</span>
-                      <input
+                    <Field etiqueta="Motivo de la activación" obligatorio>
+                      <Input
                         type="text"
-                        className="input input-bordered input-sm"
+                        compacto
                         value={motivoActivacion}
                         maxLength={200}
                         onChange={(e) => setMotivoActivacion(e.target.value)}
                       />
-                    </label>
-                    <Boton
-                      variante="primario"
+                    </Field>
+                    <Button
+                      variante="primary"
                       tamano="sm"
                       deshabilitado={trabajando}
                       motivoDeshabilitado={
@@ -722,19 +726,19 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                       onClick={() => activarYAsignar(candidato)}
                     >
                       Confirmar activación
-                    </Boton>
+                    </Button>
                   </div>
                 )}
               </li>
             ))}
           </ul>
         )}
-      </SeccionDrawer>
+      </Card>
       </>
       )}
 
       {actual && (
-        <MensajeModal
+        <ConfirmDialog
           abierto={confirmandoQuitar}
           variante="peligro"
           titulo={`¿Quitar la asignación de ${identificadorParaDaf(operativo)}?`}
@@ -758,7 +762,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
           }}
         />
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

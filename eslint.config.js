@@ -47,6 +47,40 @@ const reglasDeBoton = [
   },
 ]
 
+/*
+  DESIGN SYSTEM DE EJECUCIÓN (2026-11-26, fase 4 del plan PLAN-design-system-ejecucion.md). El
+  diseño se define una sola vez: tema y escala en src/index.css, tokens en src/styles y componentes
+  en src/components/ui. Fuera de ahí no se escriben colores (hex, rgb, var en corchetes), tamaños
+  de letra, radios, sombras, interletrado ni alturas/anchos en px sueltos, ni estilos inline de
+  presentación. Las EXCEPCIONES (D8) son el color que manda el servidor (un `style` con un valor
+  calculado, no un literal) y la geometría calculada (left/top/width/height en % o px de datos),
+  que esta regla no mira. El «[» se escribe \x5B por el mismo motivo que la barra en \x2F.
+*/
+const MENSAJE_ESTILO =
+  'Estilo suelto: use los componentes de components/ui y las utilidades de la escala (rounded-field/control/card/kpi/modal/panel, shadow-card/pop/panel, h-ctl-*, familias tenues). Si falta algo, extienda el componente de ui (docs/design-system-ejecucion.md).'
+const PATRONES_ESTILO = [
+  '\\b(text|rounded|shadow|tracking|leading)(-[a-z]+)?-\\x5B',
+  '\\b(min-|max-)?(h|w)-\\x5B[0-9.]+(px|rem)',
+  '\\b(bg|text|border|from|via|to|ring|outline|fill|stroke|decoration)(-[trblxy])?-\\x5B(#|rgb|var|color)',
+  '(^|\\s)[a-z:-]*\\x5B?#[0-9a-fA-F]{3,8}\\b',
+]
+const reglasDeEstilo = [
+  ...PATRONES_ESTILO.flatMap((patron) => [
+    { selector: `JSXAttribute[name.name='className'] Literal[value=/${patron}/]`, message: MENSAJE_ESTILO },
+    { selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=/${patron}/]`, message: MENSAJE_ESTILO },
+  ]),
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.name=/^(fontSize|fontWeight|fontFamily|borderRadius|boxShadow|letterSpacing|lineHeight|opacity)$/]",
+    message: MENSAJE_ESTILO,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.name=/^(color|background|backgroundColor|borderColor)$/][value.type='Literal']",
+    message: MENSAJE_ESTILO,
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -65,7 +99,7 @@ export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', ...reglasDeTexto, ...reglasDeBoton],
+      'no-restricted-syntax': ['error', ...reglasDeTexto, ...reglasDeBoton, ...reglasDeEstilo],
       // Mensajes estándar (2026-10-16): nada de diálogos nativos; se usa `mensaje` (utils/mensaje.ts).
       // Desde el bloque 2 ya no queda ningún `window.confirm`: es error.
       'no-alert': 'error',
@@ -79,7 +113,7 @@ export default defineConfig([
   },
   {
     // Donde vive el aspecto de los botones, y las pruebas que lo comprueban: solo el texto.
-    files: ['src/components/common/**/*.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
+    files: ['src/components/common/**/*.{ts,tsx}', 'src/components/ui/**/*.{ts,tsx}', 'src/pages/design-system/**/*.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...reglasDeTexto],
     },

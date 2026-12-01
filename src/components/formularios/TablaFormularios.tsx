@@ -10,26 +10,30 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * REEMPLAZA A `TablaCatalogo` en esta pantalla (rediseño del 2026-10-13). Las filas llegan ya
- * filtradas por la página (búsqueda y Vigentes | Inactivos | Todos); aquí solo se pintan.
+ * filtradas y paginadas por la página (búsqueda, Vigentes | Inactivos | Todos y la página de
+ * `usePaginaLocal`); aquí solo se pintan.
  *
- * Los distintivos salen todos de `Insignia` (componente único). Las ÁREAS se leen, no se editan:
- * una sola por su nombre, varias como «N áreas» con la lista en el `title`, y ninguna como
- * «⚠ Sin áreas» en ámbar, porque el registro no ofrecerá personal hasta configurarlas.
+ * Las ÁREAS se leen, no se editan: una sola por su nombre, varias como «N áreas» con la lista en el
+ * `title`, y ninguna como «⚠ Sin áreas» en ámbar, porque el registro no ofrecerá personal hasta
+ * configurarlas.
  *
- * ESTÁNDAR DE BOTONES (2026-10-15): [✎ Editar] [⊘ Desactivar | ↺ Activar] a la vista, con
- * `AccionesFila`. El «⋮» se retiró: solo tenía esa acción. Pagina de a 10 en la página.
- *
- * PLANTILLA VISUAL (2026-10-24): `table table-sm table-zebra` con la cabecera de las demás tablas
- * (`text-app-label`), el estado con `EtiquetaEstado` y las acciones en modo icono.
+ * DESIGN SYSTEM (2026-11-26, entrega 3d): `ui/Table` con sus columnas de TanStack, el vacío con
+ * `EmptyState` (dentro de `Table`), el estado con `StatusBadge` («Vigente» / «Inactivo»), las
+ * etiquetas con `Badge` y las acciones con `RowActions`: [✎ Editar] [⊘ Desactivar | ↺ Reactivar].
+ * Sin fila de filtros por columna: la lista es corta y ya tiene buscador y filtro de estado, y los
+ * filtros de `Table` solo verían la página actual. La fila recién guardada se resalta con el fondo
+ * tenue de éxito durante `MS_RESALTADO`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useEffect, useMemo, useRef, type FC } from "react";
 
 import CuadroFormulario from "./CuadroFormulario.tsx";
-import Insignia from "../common/Insignia.tsx";
-import AccionesFila from "../common/AccionesFila.tsx";
-import EtiquetaEstado from "../common/EtiquetaEstado.tsx";
+import Badge from "../ui/Badge.tsx";
+import RowActions from "../ui/RowActions.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
+import Table from "../ui/Table.tsx";
 import type { FormularioAdmin } from "../../interfaces/Formulario.ts";
 import { etiquetasComportamiento } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
@@ -43,7 +47,7 @@ import {
 type TablaFormulariosProps = {
   filas: FormularioAdmin[];
   procesando: boolean;
-  /** El código de la fila recién guardada (se resalta en verde durante `MS_RESALTADO`). */
+  /** El código de la fila recién guardada (se resalta durante `MS_RESALTADO`). */
   resaltado: string | null;
   mensajeVacio: string;
   onEditar: (fila: FormularioAdmin) => void;
@@ -56,14 +60,14 @@ type TablaFormulariosProps = {
  * ejemplo por prefijo. Los cambios aplican a los operativos nuevos.
  */
 const CeldaIdOperativo: FC<{ fila: FormularioAdmin }> = ({ fila }) => (
-  <div className="flex flex-col gap-1">
-    <Insignia variante={esTipoElegible(fila.idOperativo) ? "info" : "neutro"}>
+  <div className="flex flex-col items-start gap-1">
+    <Badge variante={esTipoElegible(fila.idOperativo) ? "info" : "ghost"}>
       {describirIdOperativo(fila)}
-    </Insignia>
+    </Badge>
     {ejemplosDeId(fila).map((ejemplo) => (
       <span
         key={ejemplo}
-        className="font-mono text-xs text-app-muted"
+        className="app-id text-xs"
       >
         {ejemplo}
       </span>
@@ -73,7 +77,7 @@ const CeldaIdOperativo: FC<{ fila: FormularioAdmin }> = ({ fila }) => (
 
 /** La celda de áreas: nombre, «N áreas» con la lista, o el aviso de que no tiene ninguna. */
 const CeldaAreas: FC<{ fila: FormularioAdmin }> = ({ fila }) => {
-  if (fila.areas.length === 0) return <Insignia variante="aviso">⚠ Sin áreas</Insignia>;
+  if (fila.areas.length === 0) return <Badge variante="warning">⚠ Sin áreas</Badge>;
   if (fila.areas.length === 1) return <>{NOMBRE_AREA[fila.areas[0]]}</>;
   const lista = fila.areas.map((area) => NOMBRE_AREA[area]).join(", ");
   return (
@@ -93,105 +97,135 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
   onDesactivar,
   onReactivar,
 }) => {
-  if (filas.length === 0) {
-    return <p className="px-2 py-6 text-center text-sm text-app-muted">{mensajeVacio}</p>;
-  }
+  /*
+   * Las columnas deben ser ESTABLES: `flexRender` trata cada `cell` como un componente, y una función
+   * nueva en cada pintado remontaría la celda (el foco no volvería a «Editar» al cerrar el cajón).
+   * Por eso las acciones se leen de una referencia y no entran en las dependencias.
+   */
+  const acciones = useRef({ onEditar, onDesactivar, onReactivar });
+  useEffect(() => {
+    acciones.current = { onEditar, onDesactivar, onReactivar };
+  }, [onEditar, onDesactivar, onReactivar]);
+
+  const columnas = useMemo<ColumnDef<FormularioAdmin>[]>(
+    () => [
+      {
+        id: "formulario",
+        header: "Formulario",
+        cell: ({ row: { original: fila } }) => (
+          <div className="flex items-center gap-3">
+            <CuadroFormulario
+              numero={fila.numero}
+              colorFondo={fila.colorFondo}
+            />
+            <div className="flex min-w-0 flex-col">
+              <span className={`font-semibold ${fila.activo ? "text-app-strong" : "text-app-muted"}`}>
+                <span className="sr-only">{fila.numero}. </span>
+                {fila.nombre}
+              </span>
+              <span className="app-id text-xs">
+                {fila.codigo}
+                {fila.prefijoMostrado ? ` · prefijo ${fila.prefijoMostrado}` : ""}
+              </span>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: "dueno",
+        header: "Dueño",
+        cell: ({ row: { original: fila } }) => NOMBRE_DIRECCION[fila.rolDueno],
+      },
+      {
+        id: "idOperativo",
+        header: "Id Operativo",
+        cell: ({ row: { original: fila } }) => <CeldaIdOperativo fila={fila} />,
+      },
+      {
+        id: "areas",
+        header: "Áreas de personal",
+        cell: ({ row: { original: fila } }) => <CeldaAreas fila={fila} />,
+      },
+      {
+        id: "comportamiento",
+        header: "Comportamiento",
+        meta: { claseCelda: "min-w-48 whitespace-normal" },
+        cell: ({ row: { original: fila } }) => (
+          <div className="flex flex-wrap gap-1">
+            {etiquetasComportamiento(fila).map((etiqueta) => (
+              <Badge
+                key={etiqueta}
+                variante="outline"
+              >
+                {etiqueta}
+              </Badge>
+            ))}
+          </div>
+        ),
+      },
+      {
+        id: "transporte",
+        header: "Transporte por defecto",
+        cell: ({ row: { original: fila } }) =>
+          fila.tipoTransportePorDefecto ? nombreTipoTransporte(fila.tipoTransportePorDefecto) : "—",
+      },
+      {
+        id: "estado",
+        header: "Estado",
+        cell: ({ row: { original: fila } }) => (
+          <StatusBadge estado={fila.activo ? "Vigente" : "Inactivo"} />
+        ),
+      },
+      {
+        id: "acciones",
+        header: "Acciones",
+        meta: { claseCabecera: "text-right", claseCelda: "w-px" },
+        cell: ({ row: { original: fila } }) => {
+          const nombre = `${fila.numero}. ${fila.nombre}`;
+          return (
+            <RowActions
+              className="justify-end"
+              procesando={procesando}
+              acciones={[
+                {
+                  icono: "editar",
+                  etiqueta: "Editar",
+                  nombreAccesible: `Editar ${nombre}`,
+                  onClick: () => acciones.current.onEditar(fila),
+                },
+                fila.activo
+                  ? {
+                      icono: "desactivar",
+                      etiqueta: "Desactivar",
+                      nombreAccesible: `Desactivar ${nombre}`,
+                      tono: "peligro",
+                      onClick: () => acciones.current.onDesactivar(fila),
+                    }
+                  : {
+                      icono: "activar",
+                      etiqueta: "Reactivar",
+                      nombreAccesible: `Reactivar ${nombre}`,
+                      tono: "exito",
+                      onClick: () => acciones.current.onReactivar(fila),
+                    },
+              ]}
+            />
+          );
+        },
+      },
+    ],
+    [procesando],
+  );
 
   return (
-    <div className="app-data-table-shell overflow-x-auto">
-      <table
-        className="app-data-table table table-sm table-zebra w-full text-sm"
-        aria-label="Formularios del cuadro"
-      >
-        <thead>
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            <th scope="col">Formulario</th>
-            <th scope="col">Dueño</th>
-            <th scope="col">Id Operativo</th>
-            <th scope="col">Áreas de personal</th>
-            <th scope="col">Comportamiento</th>
-            <th scope="col">Transporte por defecto</th>
-            <th scope="col">Estado</th>
-            <th
-              scope="col"
-              className="text-right"
-            >
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((fila) => {
-            const resaltada = fila.codigo === resaltado;
-            const etiquetas = etiquetasComportamiento(fila);
-            return (
-              <tr
-                key={fila.codigo}
-                data-resaltado={resaltada || undefined}
-                className={`transition-colors ${resaltada ? "bg-success/10" : "hover:bg-primary/5"}`}
-              >
-                <td>
-                  <div className="flex items-center gap-3">
-                    <CuadroFormulario numero={fila.numero} colorFondo={fila.colorFondo} />
-                    <div className="flex min-w-0 flex-col">
-                      <span className={`font-semibold ${fila.activo ? "text-app-strong" : "text-app-muted"}`}>
-                        <span className="sr-only">{fila.numero}. </span>
-                        {fila.nombre}
-                      </span>
-                      <span className="font-mono text-xs text-app-muted">
-                        {fila.codigo}
-                        {fila.prefijoMostrado ? ` · prefijo ${fila.prefijoMostrado}` : ""}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-                <td>{NOMBRE_DIRECCION[fila.rolDueno]}</td>
-                <td>
-                  <CeldaIdOperativo fila={fila} />
-                </td>
-                <td>
-                  <CeldaAreas fila={fila} />
-                </td>
-                <td>
-                  <div className="flex flex-wrap gap-1">
-                    {etiquetas.map((etiqueta) => (
-                      <Insignia
-                        key={etiqueta}
-                        variante="suave"
-                      >
-                        {etiqueta}
-                      </Insignia>
-                    ))}
-                  </div>
-                </td>
-                <td>
-                  {fila.tipoTransportePorDefecto
-                    ? nombreTipoTransporte(fila.tipoTransportePorDefecto)
-                    : "—"}
-                </td>
-                <td>
-                  <EtiquetaEstado tono={fila.activo ? "activo" : "inactivo"}>
-                    {fila.activo ? "Vigente" : "Inactivo"}
-                  </EtiquetaEstado>
-                </td>
-                <td>
-                  <AccionesFila
-                    nombre={`${fila.numero}. ${fila.nombre}`}
-                    procesando={procesando}
-                    editar={{ onClick: () => onEditar(fila) }}
-                    estado={
-                      fila.activo
-                        ? { tipo: "desactivar", onClick: () => onDesactivar(fila) }
-                        : { tipo: "activar", onClick: () => onReactivar(fila) }
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      etiqueta="Formularios del cuadro"
+      columnas={columnas}
+      datos={filas}
+      idFila={(fila) => fila.codigo}
+      vacio={{ titulo: mensajeVacio }}
+      claseFila={(fila) => (fila.codigo === resaltado ? "bg-exito-fondo" : undefined)}
+    />
   );
 };
 

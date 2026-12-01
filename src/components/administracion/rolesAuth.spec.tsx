@@ -192,9 +192,9 @@ describe("Roles de Auth central", () => {
 
       expect(screen.getByText("Vigente")).toBeInTheDocument();
       expect(screen.getByText("Desactivada")).toBeInTheDocument();
-      // Plantilla visual (2026-10-24): `EtiquetaEstado`, verde y gris.
-      expect(screen.getByText("Vigente")).toHaveClass("badge-success", "rounded-full");
-      expect(screen.getByText("Desactivada")).toHaveClass("badge-ghost", "rounded-full");
+      // Design System de Ejecución (2026-11-26): `StatusBadge`, verde y gris (la clase es de la pastilla).
+      expect(screen.getByText("Vigente").closest(".badge")).toHaveClass("badge-success");
+      expect(screen.getByText("Desactivada").closest(".badge")).toHaveClass("badge-ghost");
     });
 
     it("la fila vigente ofrece «Desactivar» (antes «Retirar») con su rótulo (modo texto, 2026-10-24)", async () => {
@@ -211,9 +211,10 @@ describe("Roles de Auth central", () => {
       );
 
       expect(screen.queryByRole("button", { name: /^Retirar/ })).toBeNull();
+      // Icono de 2rem en la grilla de acciones (2026-11-27, D5): el nombre va en aria-label y tooltip.
       const boton = screen.getByRole("button", { name: "Desactivar el rol 53" });
-      expect(boton.textContent).toBe("Desactivar");
-      expect(screen.getByRole("button", { name: "Editar el rol 53" }).textContent).toBe("Editar");
+      expect(boton.textContent).toBe("");
+      expect(screen.getByRole("button", { name: "Editar el rol 53" }).textContent).toBe("");
       await userEvent.click(boton);
       expect(desactivar).toHaveBeenCalledWith(OPERATIVOS);
     });

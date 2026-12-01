@@ -315,11 +315,12 @@ describe("la pestaña Parámetros", () => {
         opciones: ["SEMANAL", "QUINCENAL", "MENSUAL"],
       },
     ]);
-    // La hora en 24 h del sistema, no el `type="time"` del navegador (2026-10-24).
+    // La hora se escribe en «HH:mm» (lo que viaja), no con el `type="time"` del navegador, y debajo
+    // se lee en 12 h (`ui/TimeField`).
     const hora = screen.getByLabelText("Hora límite del cuadro");
     expect(hora).toHaveAttribute("type", "text");
     expect(hora).toHaveAttribute("placeholder", "HH:MM");
-    expect(within(hora.closest("td")!).getByText("16H30")).toBeInTheDocument();
+    expect(within(hora.closest("td")!).getByText("4:30 PM")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Período del tope de salidas" })).toHaveValue(
       "MENSUAL",
     );
@@ -378,7 +379,8 @@ describe("la barra del guardado único", () => {
     });
     const barra = screen.getByRole("region", { name: "Cambios sin guardar" });
     expect(within(barra).getByText(/2 cambios sin guardar/)).toBeInTheDocument();
-    expect(barra).toHaveClass("sticky", "bottom-0");
+    // La barra fija de abajo del DS (`ui/StepBar`).
+    expect(barra).toHaveClass("ds-stepbar");
     await userEvent.click(within(barra).getByRole("button", { name: "Guardar cambios" }));
     expect(onGuardar).toHaveBeenCalled();
     await userEvent.click(within(barra).getByRole("button", { name: "Descartar" }));
@@ -422,16 +424,16 @@ describe("las ventanas de carga", () => {
     const [, dmip, daf, director] = screen.getAllByRole("row");
 
     expect(within(dmip).getByText("Diario")).toBeInTheDocument();
-    expect(within(dmip).getByText("Desde 00H00 hasta 15H00")).toBeInTheDocument();
-    // El estado en dos partes, las dos DENTRO de la misma etiqueta de esquinas rounded-lg.
-    const etiqueta = within(dmip).getByText("Abierta · cierra 15H00").closest(".badge")!;
-    expect(etiqueta).toHaveClass("rounded-lg");
+    expect(within(dmip).getByText("Desde 12:00 AM hasta 3:00 PM")).toBeInTheDocument();
+    // El estado en dos partes, las dos DENTRO de la misma etiqueta.
+    const etiqueta = within(dmip).getByText("Abierta · cierra 3:00 PM").closest(".badge")!;
+    expect(etiqueta).toHaveClass("badge-success");
     expect(within(etiqueta as HTMLElement).getByText("(en 50 min)")).toBeInTheDocument();
     expect(
-      within(dmip).getByRole("img", { name: "Desde 00H00 hasta 15H00; ahora 14H10" }),
+      within(dmip).getByRole("img", { name: "Desde 12:00 AM hasta 3:00 PM; ahora 2:10 PM" }),
     ).toBeInTheDocument();
 
-    expect(within(daf).getByText("Cerrada · abre 15H00")).toBeInTheDocument();
+    expect(within(daf).getByText("Cerrada · abre 3:00 PM")).toBeInTheDocument();
     expect(within(director).getByText("Sin restricción", { selector: ".badge span" }).closest(".badge")).toHaveClass("badge-ghost");
     // Sin restricción: barra llena, rayada, con «Todo el día».
     const barraLibre = within(director).getByRole("img");
@@ -442,10 +444,10 @@ describe("las ventanas de carga", () => {
     expect(within(director).getByText("No se muestra mensaje.")).toBeInTheDocument();
   });
 
-  it("las etiquetas 00H…24H se centran sobre su hora", () => {
+  it("las etiquetas, en 12 h, se centran sobre su hora", () => {
     pintar([ventana()]);
     const marcas = Array.from(document.querySelectorAll("[data-marca]"));
-    expect(marcas.map((marca) => marca.textContent)).toEqual(["00H", "06H", "12H", "18H", "24H"]);
+    expect(marcas.map((marca) => marca.textContent)).toEqual(["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"]);
     expect(marcas.map((marca) => (marca as HTMLElement).style.left)).toEqual([
       "0%",
       "25%",
@@ -453,7 +455,7 @@ describe("las ventanas de carga", () => {
       "75%",
       "100%",
     ]);
-    expect((marcas[1] as HTMLElement).style.transform).toBe("translateX(-50%)");
+    expect(marcas[1]).toHaveClass("-translate-x-1/2");
   });
 
   it("muestra el mensaje con {cierre} ya reemplazado", () => {
@@ -468,7 +470,7 @@ describe("las ventanas de carga", () => {
     ]);
 
     expect(screen.getByText(/El mensaje no coincide con el horario/)).toBeInTheDocument();
-    expect(screen.getByText("Dice «18H25» y el horario es hasta 15H00.")).toBeInTheDocument();
+    expect(screen.getByText("Dice «18H25» y el horario es hasta 3:00 PM.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Usar mensaje sugerido" }));
     expect(onEditar).toHaveBeenCalledWith(
       expect.objectContaining({ rol: "DMIP_OPERATIVOS" }),

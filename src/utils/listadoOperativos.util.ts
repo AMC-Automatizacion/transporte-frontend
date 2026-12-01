@@ -23,8 +23,9 @@
  * no miles—, ya recortada por el servidor (PER-02).
  *
  * PLANTILLA VISUAL (2026-10-24): `partesDeHorario` se retiró. Partía el horario en dos líneas para
- * `TablaOperativos`; ahora el horario va en UNA línea sin partirse (`horarioLegible`), como en la
- * Jornada, la Matriz y Órdenes.
+ * `TablaOperativos`; ahora el horario va en UNA línea sin partirse, como en la Jornada, la Matriz
+ * y Órdenes. Desde el 2026-11-26 se pinta en 12 h (`horarioEn12`, D2): el texto de la columna sigue
+ * siendo el del servidor («08H00 A 16H30») y el filtro encuentra los dos (`textoFiltroHorario`).
  */
 
 import type {
@@ -33,7 +34,7 @@ import type {
   Operativo,
 } from "../interfaces/Operativo";
 import { estadoTransporteVisible } from "./estadoTransporte.util.ts";
-import { comoHorario } from "./horario.util";
+import { comoHorario, horarioEn12 } from "./horario.util";
 import { normalizar } from "./texto.util";
 import { notasDe, textoDeNotas } from "./notasDeTabla.util.ts";
 import {
@@ -138,6 +139,40 @@ export const COLUMNAS_LISTADO: ColumnaOperativo[] = [
   // lleva igual que P-01, con la nota «Comparte con X» que abre el operativo compartido.
   "observaciones",
 ];
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * COLUMNAS UNIDAS (2026-11-27, plan `PLAN-tablas-completas.md`, D4). Para que la tabla entre en el
+ * panel sin scroll, cuatro columnas se pintan DENTRO de otra, una línea debajo: el formulario bajo el
+ * identificador («Operativo»), el teléfono bajo cada persona, el punto bajo la zonal («Lugar») y el
+ * conductor bajo el transporte. Las listas de columnas no cambian: si una pantalla pide las dos, la
+ * tabla pinta una; si solo pide la absorbida, sigue en su columna. El filtro de la columna que queda
+ * busca también en lo que absorbe (`coincideConFiltros`).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const COLUMNA_UNIDA: Partial<Record<ColumnaOperativo, ColumnaOperativo>> = {
+  formulario: "identificador",
+  telefono: "personal",
+  punto: "zonal",
+  conductor: "transporte",
+};
+
+/** Las columnas que se pintan: las pedidas, sin las que van dentro de otra también pedida. */
+export const columnasVisibles = (columnas: readonly ColumnaOperativo[]): ColumnaOperativo[] =>
+  columnas.filter((columna) => {
+    const destino = COLUMNA_UNIDA[columna];
+    return destino === undefined || !columnas.includes(destino);
+  });
+
+/** El título de una columna que se pinta: «Operativo» y «Lugar» cuando absorben a otra. */
+export const tituloVisible = (
+  columna: ColumnaOperativo,
+  columnas: readonly ColumnaOperativo[],
+): string => {
+  if (columna === "identificador" && columnas.includes("formulario")) return "Operativo";
+  if (columna === "zonal" && columnas.includes("punto")) return "Lugar";
+  return TITULO_COLUMNA[columna];
+};
 
 /**
  * Columnas con filtro propio.
@@ -451,6 +486,15 @@ export const textoFiltroPersonal = (operativo: Operativo): string =>
     .filter(Boolean)
     .join(" ");
 
+/**
+ * Lo que filtra la columna Horario (2026-11-26): lo que se LEE, en 12 h («8:00 AM – 4:30 PM»), y el
+ * texto del servidor («08H00 A 16H30»), para que encuentre quien teclea cualquiera de los dos.
+ */
+export const textoFiltroHorario = (operativo: Operativo): string => {
+  const delServidor = valorDeColumna(operativo, "horario");
+  return `${delServidor.split(", ").map(horarioEn12).join(", ")} ${delServidor}`;
+};
+
 /** `true` si el operativo satisface **todos** los filtros activos. */
 export const coincideConFiltros = (
   operativo: Operativo,
@@ -459,14 +503,25 @@ export const coincideConFiltros = (
   Object.entries(filtros).every(([columna, buscado]) => {
     if (!buscado || !buscado.trim()) return true;
 
-    const texto =
-      columna === "conductor"
-        ? textoFiltroConductor(operativo)
-        : columna === "personal"
-          ? textoFiltroPersonal(operativo)
-          : valorDeColumna(operativo, columna as ColumnaOperativo);
+    // La columna y las que se pintan dentro de ella (D4): el filtro busca en lo que se ve.
+    const unidas = (Object.keys(COLUMNA_UNIDA) as ColumnaOperativo[]).filter(
+      (absorbida) => COLUMNA_UNIDA[absorbida] === columna,
+    );
+    const texto = [columna as ColumnaOperativo, ...unidas]
+      .map((una) => textoDeFiltro(operativo, una))
+      .join(" · ");
     return normalizar(texto).includes(normalizar(buscado));
   });
+
+/** El texto por el que se filtra una columna: el que se lee en su celda. */
+const textoDeFiltro = (operativo: Operativo, columna: ColumnaOperativo): string =>
+  columna === "conductor"
+    ? textoFiltroConductor(operativo)
+    : columna === "personal"
+      ? textoFiltroPersonal(operativo)
+      : columna === "horario"
+        ? textoFiltroHorario(operativo)
+        : valorDeColumna(operativo, columna);
 
 export const filtrarOperativos = (
   operativos: Operativo[],

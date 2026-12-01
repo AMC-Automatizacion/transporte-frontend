@@ -16,12 +16,11 @@ import { describe, expect, it } from "vitest";
 import type { HuecoLibre } from "../interfaces/JornadaDaf.ts";
 import type { Planificacion, TramoPlanificado } from "../interfaces/Planificacion.ts";
 import {
-  anchoDeLinea,
-  COLUMNA_NOMBRE_PX,
   desplazamientoDeRotulo,
   franjaEnLinea,
-  MIN_PX_POR_HORA,
   horaDeMinuto,
+  horasPorMarca,
+  marcasHorarias,
   minutosTraslado,
   operativosExclusivos,
   textoDuracion,
@@ -229,37 +228,17 @@ describe("desplazamientoDeRotulo · ningún rótulo horario sobresale de la pist
   });
 });
 
-describe("anchoDeLinea · el ancho por hora sale del contenedor", () => {
-  // 06H00–02H00 con la jornada a las 05H00: del minuto 60 al 1260, 20 h.
-  const eje = { desde: 60, hasta: 1260 };
-
-  /*
-    Ancho real de la línea (2026-10-08), con «Sin conductor» ARRIBA y no en columna: pantalla −
-    barra vertical (~15) − menú lateral (`w-65.5` = 262) − márgenes del contenido (`lg:px-8` = 64) −
-    borde de la tarjeta (2) − márgenes de su cuerpo (`md:px-6` = 48). A 1280 → 889 px; a 1440 → 1049.
-  */
-  it("a 1280 px (889 px de línea) 06H00–02H00 cabe sin scroll, a 36 px por hora", () => {
-    const ancho = anchoDeLinea(889, eje);
-    expect(ancho.conScroll).toBe(false);
-    expect(Math.floor(ancho.pxPorHora)).toBe(36);
-    expect(COLUMNA_NOMBRE_PX + 8 + ancho.anchoPista).toBeLessThanOrEqual(889);
+describe("eje de la línea · cada 2 h, cada 6 h si la línea es angosta (2026-11-27)", () => {
+  it("bajo 900 px de línea las marcas van cada 6 h; con 900 o más (o sin medir), cada 2 h", () => {
+    expect(horasPorMarca(899)).toBe(6);
+    expect(horasPorMarca(900)).toBe(2);
+    expect(horasPorMarca(0)).toBe(2);
   });
 
-  it("a 1440 px (1049 px de línea) cabe a 44 px por hora", () => {
-    const ancho = anchoDeLinea(1049, eje);
-    expect(ancho.conScroll).toBe(false);
-    expect(Math.floor(ancho.pxPorHora)).toBe(44);
-  });
-
-  it("en una pantalla angosta fija el mínimo legible y pide scroll", () => {
-    const ancho = anchoDeLinea(360, eje);
-    expect(ancho.pxPorHora).toBe(MIN_PX_POR_HORA);
-    expect(ancho.anchoPista).toBe(20 * MIN_PX_POR_HORA);
-    expect(ancho.conScroll).toBe(true);
-  });
-
-  it("las columnas de la fila son nombre | pista en px", () => {
-    expect(anchoDeLinea(1000, eje).columnas).toBe(`${COLUMNA_NOMBRE_PX}px 832px`);
+  it("marcasHorarias respeta las horas pedidas dentro del eje", () => {
+    const eje = { desde: 60, hasta: 1140 };
+    expect(marcasHorarias("05:00", 6, eje).map((m) => m.texto)).toEqual(["6 AM", "12 PM", "6 PM", "12 AM"]);
+    expect(marcasHorarias("05:00", 2, eje)).toHaveLength(10);
   });
 });
 
@@ -278,12 +257,12 @@ describe("textoHueco · las horas libres del servidor en palabras (2026-10-14)",
   });
 
   it("dice la franja en notación institucional y lo útil", () => {
-    expect(textoHueco(hueco())).toBe("Libre 08H30 a 14H30 (útil 5 h)");
+    expect(textoHueco(hueco())).toBe("Libre 8:30 AM a 2:30 PM (útil 5 h)");
   });
 
   it("las horas extra lo dicen en el texto, no solo con el borde", () => {
     expect(textoHueco(hueco({ horasExtra: true, utilMinimoMin: 330 }))).toBe(
-      "Libre 08H30 a 14H30 (útil 5 h 30 min) · horas extra",
+      "Libre 8:30 AM a 2:30 PM (útil 5 h 30 min) · horas extra",
     );
   });
 

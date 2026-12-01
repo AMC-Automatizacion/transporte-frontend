@@ -173,7 +173,7 @@ describe("ModalAprobarCuadro (2026-11-23, prototipo «Aprobar cuadro»)", () => 
     expect(iniciales("De La Guerra Portugal Lider Franklin")).toBe("DL");
     expect(fechaDeCalendario("2026-11-24")).toBe("24/11/2026");
     expect(listaConY(["A", "B", "C"])).toBe("A, B y C");
-    expect(lineaDeDepartamento(departamento({}))).toBe("Aprobado por Navarrete · 09:51 · 3 operativos");
+    expect(lineaDeDepartamento(departamento({}))).toBe("Aprobado por Navarrete · 9:51 AM · 3 operativos");
     expect(
       lineaDeDepartamento(
         departamento({

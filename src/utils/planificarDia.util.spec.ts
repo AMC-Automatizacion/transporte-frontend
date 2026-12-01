@@ -18,7 +18,6 @@ import { RESUMEN_REAL_HOJAS_EMITIDAS } from "../components/transporte/planificar
 import {
   datosDelPaso,
   derivarPaso,
-  detalleOperativo,
   faltaActa,
   minutosParaAbrir,
   propuestaDeUna,
@@ -37,7 +36,6 @@ import {
   textoOpcionVehiculo,
   type DatosDelPaso,
 } from "./planificarDia.util.ts";
-import { carrilesSinConductor } from "./lineaTiempo.util.ts";
 
 const datos = (parcial: Partial<DatosDelPaso> = {}): DatosDelPaso => ({
   requisitosListos: true,
@@ -183,29 +181,6 @@ describe("acta del parqueadero (Art. 8)", () => {
 });
 
 describe("textos de las filas", () => {
-  it("operativo: «08H00–16H30 · Calderón · Completo»", () => {
-    expect(
-      detalleOperativo({
-        id: 1,
-        identificador: "OCPMO-001",
-        formulario: "2. PMO",
-        horaInicio: "08:00",
-        horaFin: "16:30",
-        zonal: "Calderón",
-        zonalId: 2,
-        tipoTransporte: "COMPLETO",
-        esMacrooperativo: false,
-        transporteLiberado: false,
-        personas: 3,
-        cubierto: false,
-        parcial: false,
-        tramos: [],
-        conductores: [],
-        placas: [],
-      }),
-    ).toBe("08H00–16H30 · Calderón · Completo");
-  });
-
   it("conductor: «Turno día · PMA7056» y «De libre»", () => {
     expect(textoConductor({ turno: "DIA", placa: "PMA7056" })).toBe("Turno día · PMA7056");
     expect(textoConductor({ turno: "LIBRE", placa: null })).toBe("De libre");
@@ -274,7 +249,7 @@ describe("sustitución de flota · opción del desplegable de placas", () => {
         motivos: [{ codigo: "PLACA_OCUPADA", mensaje: "…", tipo: "DURO" }],
         ocupadaPor: { conductorId: 8, nombre: "ZAMORA ANA", horaInicio: "09:00", horaFin: "11:00" },
       }),
-    ).toBe("PMA-3370 (4 asientos) — ocupada por ZAMORA ANA 09H00–11H00");
+    ).toBe("PMA-3370 (4 asientos) — ocupada por ZAMORA ANA 9:00 AM – 11:00 AM");
     expect(
       motivoPlacaNoElegible({
         ...placa,
@@ -330,15 +305,5 @@ describe("pasos 1 y 2 según el prototipo (2026-11-25)", () => {
     expect(textoLlegada({ desde: null, minutos: null, estimadoDmq: false, motivo: "MENOR_COSTO" })).toBeNull();
     expect(textoSoloLectura("Disponible a las 5:45 PM")).toBe("🔒 Solo lectura hasta las 5:45 PM");
     expect(textoSoloLectura("Cerrada")).toBe("🔒 Solo lectura");
-  });
-
-  it("los pendientes que se cruzan van en carriles distintos", () => {
-    const item = (id: number, inicio: number, fin: number) => ({ id, franja: { inicio, fin } });
-    const carriles = carrilesSinConductor([item(1, 0, 100), item(2, 50, 150), item(3, 100, 200)]);
-    expect(carriles.map((c) => [c.item.id, c.carril])).toEqual([
-      [1, 0],
-      [2, 1],
-      [3, 0],
-    ]);
   });
 });

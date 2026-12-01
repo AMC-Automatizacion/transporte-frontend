@@ -12,17 +12,19 @@
  * página y se guarda con la barra «Guardar cambios», todo junto. «↺ Restaurar a …» pone el valor de
  * siembra en el borrador; tampoco guarda solo.
  *
- * El control sigue al tipo: hora (`type="time"`), lista (`select` con las `opciones` del
- * servidor), número con su unidad o texto libre. El motivo de un valor no admisible sale de
- * `motivoDeRechazo`, que aplica el rango que el propio servidor declaró.
+ * El control sigue al tipo: hora (`ui/TimeField`: se escribe en «HH:mm», que es lo que viaja, y
+ * debajo se lee en 12 h), lista (`ui/Select` con las `opciones` del servidor), número con su unidad
+ * o texto libre (`ui/Input`). El motivo de un valor no admisible sale de `motivoDeRechazo`, que
+ * aplica el rango que el propio servidor declaró.
  */
 
 import type { FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
-import CampoHora24 from "./CampoHora24.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
+import TimeField from "../ui/TimeField.tsx";
 
 import type { ParametroPolitica } from "../../interfaces/Administracion.ts";
 import {
@@ -49,8 +51,6 @@ type FilaParametroProps = {
   resaltada: boolean;
 };
 
-const CLASE_CONTROL = "input input-bordered input-sm w-full";
-
 const FilaParametro: FC<FilaParametroProps> = ({
   parametro,
   valor,
@@ -75,14 +75,14 @@ const FilaParametro: FC<FilaParametroProps> = ({
     id,
     "aria-label": entrada.etiqueta,
     "aria-describedby": idAyuda,
-    "aria-invalid": Boolean(error),
     disabled: deshabilitado,
+    error: Boolean(error),
+    compacto: true,
   };
 
   const control = parametro.opciones ? (
-    <select
+    <Select
       {...atributos}
-      className={`select select-bordered select-sm w-full ${error ? "select-error" : ""}`}
       value={valor}
       onChange={(evento) => onCambiar(evento.target.value)}
     >
@@ -95,20 +95,20 @@ const FilaParametro: FC<FilaParametroProps> = ({
           {opcion}
         </option>
       ))}
-    </select>
+    </Select>
   ) : esClaveDeHora(parametro.clave) ? (
-    // Hora en 24 h del sistema (2026-10-24), no el `type="time"` del navegador.
-    <CampoHora24
+    // Hora en «HH:mm» (lo que viaja), con su lectura en 12 h debajo.
+    <TimeField
       id={id}
-      etiqueta={entrada.etiqueta}
+      aria-label={entrada.etiqueta}
+      aria-describedby={idAyuda}
       valor={valor}
-      onCambiar={onCambiar}
+      onCambio={onCambiar}
       error={Boolean(error)}
       deshabilitado={deshabilitado}
-      describedBy={idAyuda}
     />
   ) : (
-    <input
+    <Input
       {...atributos}
       type="text"
       inputMode={
@@ -118,7 +118,6 @@ const FilaParametro: FC<FilaParametroProps> = ({
             ? "decimal"
             : undefined
       }
-      className={`${CLASE_CONTROL} ${error ? "input-error" : ""}`}
       value={valor}
       onChange={(evento) => onCambiar(evento.target.value)}
     />
@@ -127,38 +126,33 @@ const FilaParametro: FC<FilaParametroProps> = ({
   return (
     <tr
       className={
-        resaltada
-          ? "bg-success/10"
-          : cambiado
-            ? "bg-warning/10"
-            : "hover:bg-primary/5"
+        resaltada ? "bg-exito-fondo" : cambiado ? "bg-aviso-fondo" : undefined
       }
       data-clave={parametro.clave}
     >
-      <td className="px-3 py-3 align-top">
+      {/* La descripción se parte en varias líneas: no se acorta. */}
+      <td className="align-top whitespace-normal">
         <label htmlFor={id} className="block font-semibold text-app-strong">
           {etiquetaOtros ? parametro.descripcion : entrada.etiqueta}
         </label>
-        <span className="block font-mono text-xs text-app-muted">
-          {parametro.clave}
-        </span>
+        <span className="app-id block">{parametro.clave}</span>
         {!etiquetaOtros && (
-          <span className="block text-xs text-app-muted">
+          <span className="block text-xs text-ayuda">
             {parametro.descripcion}
           </span>
         )}
         {entrada.afecta.length > 0 && (
-          <span className="block text-xs text-app-muted">
+          <span className="block text-xs text-ayuda">
             Afecta: {entrada.afecta.join(", ")}
           </span>
         )}
       </td>
 
-      <td className="px-3 py-3 align-top">
-        <div className="flex items-center gap-2">
+      <td className="align-top">
+        <div className="flex items-start gap-2">
           {control}
           {parametro.unidad && (
-            <span className="whitespace-nowrap text-xs text-app-muted">
+            <span className="whitespace-nowrap pt-1.5 text-xs text-ayuda">
               {parametro.unidad}
             </span>
           )}
@@ -166,42 +160,41 @@ const FilaParametro: FC<FilaParametroProps> = ({
         {error ? (
           <span
             id={idAyuda}
-            className="mt-1 block text-xs text-error"
+            className="ds-field-error mt-1 block"
             role="alert"
           >
             {error}
           </span>
         ) : (
-          <span id={idAyuda} className="mt-1 block text-xs text-app-muted">
+          <span id={idAyuda} className="ds-field-ayuda mt-1 block">
             {descripcionDeRango(parametro)}
           </span>
         )}
       </td>
 
-      <td className="px-3 py-3 align-top">
+      <td className="align-top">
         <div className="flex flex-wrap items-center gap-1">
-          {cambiado && <Insignia variante="aviso">Sin guardar</Insignia>}
-          {modificado && <Insignia variante="suave">Modificado</Insignia>}
+          {cambiado && <Badge variante="warning">Sin guardar</Badge>}
+          {modificado && <Badge variante="outline">Modificado</Badge>}
           {sinConfigurar(valor) && (
-            <Insignia variante="avisoSuave">Sin configurar</Insignia>
+            <Badge variante="warning">Sin configurar</Badge>
           )}
         </div>
         {restaurable && (
-          <Tooltip texto={`Valor de siembra: ${parametro.valorSiembra}`}>
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              deshabilitado={deshabilitado}
-              aria-label={`Restaurar ${entrada.etiqueta} a su valor de siembra ${parametro.valorSiembra}`}
-              onClick={() => onCambiar(parametro.valorSiembra as string)}
-            >
-              ↺ Restaurar a {parametro.valorSiembra}
-            </Boton>
-          </Tooltip>
+          <Button
+            variante="ghost"
+            tamano="sm"
+            tooltip={`Valor de siembra: ${parametro.valorSiembra}`}
+            deshabilitado={deshabilitado}
+            aria-label={`Restaurar ${entrada.etiqueta} a su valor de siembra ${parametro.valorSiembra}`}
+            onClick={() => onCambiar(parametro.valorSiembra as string)}
+          >
+            ↺ Restaurar a {parametro.valorSiembra}
+          </Button>
         )}
       </td>
 
-      <td className="px-3 py-3 align-top text-xs text-app-muted">
+      <td className="align-top whitespace-normal text-xs text-ayuda">
         {textoUltimaModificacion(parametro)}
       </td>
     </tr>

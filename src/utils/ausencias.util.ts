@@ -20,6 +20,7 @@
 
 import type { TramoAfectado } from "../interfaces/Flota.ts";
 import type { MomentoAusencia } from "../interfaces/Personal.ts";
+import { rangoHora12 } from "./horario.util.ts";
 
 /** Lo mínimo de un periodo para estas reglas: sus dos extremos, incluidos. */
 export type Periodo = { desde: string; hasta: string };
@@ -111,13 +112,6 @@ export const NOMBRE_MOMENTO: Record<MomentoAusencia, string> = {
   PASADA: "Pasada",
 };
 
-/** Variante de distintivo de cada momento: ámbar, azul y gris. */
-export const VARIANTE_MOMENTO: Record<MomentoAusencia, string> = {
-  EN_CURSO: "badge-warning",
-  PROXIMA: "badge-info",
-  PASADA: "badge-ghost",
-};
-
 /** A5: el aviso de los tramos que la ausencia NO retira. */
 export const textoTramosAfectados = (
   tramos: TramoAfectado[],
@@ -128,7 +122,7 @@ export const textoTramosAfectados = (
   const lista = tramos
     .map(
       (tramo) =>
-        `${tramo.identificador} el ${fechaLarga(tramo.fecha)} (${tramo.horaInicio}–${tramo.horaFin})`,
+        `${tramo.identificador} el ${fechaLarga(tramo.fecha)} (${rangoHora12(tramo.horaInicio, tramo.horaFin)})`,
     )
     .join(", ");
   const cuantos = tramos.length === 1 ? "un tramo asignado" : `${tramos.length} tramos asignados`;

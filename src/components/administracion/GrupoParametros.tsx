@@ -8,7 +8,8 @@
  * Fecha: 2026-10-24
  *
  * La cabecera es un `<button>` con `aria-expanded` y `aria-controls`: se abre con clic, Enter o
- * Espacio. El chevron acompaña, no informa (regla 6): lo dice `aria-expanded`.
+ * Espacio. El chevron acompaña, no informa (regla 6): lo dice `aria-expanded`. El cuerpo es la
+ * tabla del grupo (`ui/TableShell`), que pone `PanelParametros`.
  */
 
 import type { FC, ReactNode } from "react";
@@ -32,8 +33,8 @@ const GrupoParametros: FC<GrupoParametrosProps> = ({
 }) => {
   const idCuerpo = `grupo-parametros-${grupo.id}`;
   return (
-    <section className="rounded-md border border-base-300 bg-base-100">
-      <div className="flex items-center justify-between gap-3 bg-base-200 px-4 py-3">
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3 rounded-card border border-base-300 bg-base-200 px-4 py-3">
         <button
           type="button"
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
@@ -41,10 +42,10 @@ const GrupoParametros: FC<GrupoParametrosProps> = ({
           aria-controls={idCuerpo}
           onClick={onAlternar}
         >
-          {/* Chevron real (2026-10-24): a la derecha plegado, abajo abierto, con transición. */}
+          {/* Chevron: a la derecha plegado, abajo abierto, con transición. */}
           <span
             aria-hidden="true"
-            className={`inline-flex text-xs text-app-muted motion-safe:transition-transform ${
+            className={`inline-flex text-xs text-ayuda motion-safe:transition-transform ${
               abierto ? "rotate-90" : ""
             }`}
           >
@@ -53,7 +54,7 @@ const GrupoParametros: FC<GrupoParametrosProps> = ({
           {/* Sin el número de parámetros (plantilla visual, 2026-10-24). */}
           <span className="font-semibold text-app-strong">{grupo.titulo}</span>
         </button>
-        <span className="text-xs text-app-muted">
+        <span className="text-xs text-ayuda">
           {grupo.resumen}
           {grupo.enlace && (
             <>
@@ -65,11 +66,7 @@ const GrupoParametros: FC<GrupoParametrosProps> = ({
           )}
         </span>
       </div>
-      {abierto && (
-        <div id={idCuerpo} className="overflow-x-auto">
-          {children}
-        </div>
-      )}
+      {abierto && <div id={idCuerpo}>{children}</div>}
     </section>
   );
 };

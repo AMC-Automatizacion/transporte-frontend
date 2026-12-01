@@ -16,6 +16,9 @@
  * Se resuelve DURANTE el render (estado anterior guardado junto al número de página), no con un
  * efecto: así la tabla nunca pinta un instante la página equivocada. El recorte lo hace `paginar`,
  * que además nunca deja la página fuera de rango.
+ *
+ * Desde el 2026-11-27 (plan `PLAN-ajustes-design-system.md`) el tamaño también es estado: 10/25/50
+ * con `cambiarTamano`, que vuelve a la primera página. Va al `onTamano` de `Pagination`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -29,9 +32,10 @@ export function usePaginaLocal<T, K>(
   filas: T[],
   resaltado: K | null,
   claveDe: (fila: T) => K,
-  tamano: number = TAMANO_PAGINA,
+  tamanoInicial: number = TAMANO_PAGINA,
 ) {
   const [estado, setEstado] = useState({ numero: 0, total: filas.length, resaltado });
+  const [tamano, setTamano] = useState(tamanoInicial);
 
   if (estado.total !== filas.length || estado.resaltado !== resaltado) {
     const indice = resaltado === null ? -1 : filas.findIndex((fila) => claveDe(fila) === resaltado);
@@ -52,5 +56,9 @@ export function usePaginaLocal<T, K>(
     ...pagina,
     tamano,
     irA: (numero: number) => setEstado((antes) => ({ ...antes, numero })),
+    cambiarTamano: (nuevo: number) => {
+      setTamano(nuevo);
+      setEstado((antes) => ({ ...antes, numero: 0 }));
+    },
   };
 }

@@ -28,6 +28,7 @@ import type {
 } from "../interfaces/Reportes.ts";
 import type { Zonal } from "../interfaces/Formulario.ts";
 import { hoyEnGuayaquil } from "./flota.util.ts";
+import { formatHora12 } from "./horario.util.ts";
 import { sumarDias } from "./jornada.util.ts";
 
 /** La pantalla única del generador y del centro de descargas. */
@@ -329,21 +330,13 @@ export const tamanoLegible = (bytes: number | null): string => {
   return `${(kb / 1024).toLocaleString("es-EC", { maximumFractionDigits: 1 })} MB`;
 };
 
-const horaEnQuito = (momento: Date): string =>
-  new Intl.DateTimeFormat("es-EC", {
-    timeZone: "America/Guayaquil",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(momento);
-
-/** «Hoy 09:42», «Ayer 17:03» o «01/11/2026», en la hora de Quito. */
+/** «Hoy 9:42 AM», «Ayer 5:03 PM» (12 h, D2) o «01/11/2026», en la hora de Quito. */
 export const momentoCorto = (iso: string, ahora: Date = new Date()): string => {
   const momento = new Date(iso);
   const dia = hoyEnGuayaquil(momento);
   const hoy = hoyEnGuayaquil(ahora);
-  if (dia === hoy) return `Hoy ${horaEnQuito(momento)}`;
-  if (dia === sumarDias(hoy, -1)) return `Ayer ${horaEnQuito(momento)}`;
+  if (dia === hoy) return `Hoy ${formatHora12(momento)}`;
+  if (dia === sumarDias(hoy, -1)) return `Ayer ${formatHora12(momento)}`;
   return fechaCorta(dia);
 };
 

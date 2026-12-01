@@ -5,7 +5,7 @@
  * Archivo: PasoPersonal.tsx
  * Responsabilidad: El paso 3 · Personal (o «Persona» en selección única) del registro horizontal:
  *   seleccionados, buscador global, «Completar con N de menor carga», «Ver solo» por puesto y la
- *   lista agrupada por puesto en dos columnas, sin paginación.
+ *   lista agrupada por puesto en dos columnas, paginada de 3 filas.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
@@ -25,35 +25,37 @@
  *   · «Carga alta» pregunta antes de agregar con `ModalCargaAlta` (2026-11-25, plan
  *     `PLAN-aviso-carga-alta.md`): alternativas del mismo puesto o «Agregar igual» con motivo, que
  *     queda como nota del operativo (`onNotaCargaAlta`). «Completar» nunca pregunta.
+ *   · PAGINACIÓN (2026-11-26, `PLAN-registro-paginacion-personal.md`, D1 = A, D2 = A): 3 filas por
+ *     página (6 personas en 2 columnas, 3 bajo 900 px), sin scroll interno, con el `Paginacion`
+ *     común. Se pagina la lista ya ordenada (`paginaDePersonal`); un puesto partido repite su
+ *     encabezado con «(cont.)». Buscar, «Ver solo» o cambiar el horario vuelven a la página 1; agregar
+ *     o quitar no. «Completar», los chips y los contadores siguen mirando la lista entera.
  */
 
 import { useEffect, useMemo, useRef, useState, type FC } from "react";
 
 import type { AreaPersonal, GrupoPersonal } from "../../../interfaces/Formulario.ts";
 import { nombreDePersona, type PersonaElegible } from "../../../interfaces/Personal.ts";
+import { useAnchoMinimo } from "../../../hooks/useAnchoMinimo.ts";
 import { useTramitesInspeccion } from "../../../hooks/useTramitesInspeccion.ts";
-import {
-  comoHoraInstitucional,
-  horasSeleccionables,
-} from "../../../utils/horario.util.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   agruparPorPuesto,
   alternativasDeCarga,
   apellidoDe,
   cargoDeTarjeta,
-  claseDePersona,
   conUnDecimal,
-  conteoDeReparto,
   cuantosPorArea,
   cuotaDeArea,
   escalaDeIndice,
   estadoDePersona,
   estaDisponible,
   etiquetaDePuesto,
+  FILAS_POR_PAGINA,
   nombreCortoDePersona,
   notaCargaAlta,
+  paginaDePersonal,
   pideAvisoCargaAlta,
-  TEXTO_CLASE,
 } from "../../../utils/listaPersonal.util.ts";
 import {
   avisoCruceSeleccionado,
@@ -63,8 +65,15 @@ import {
   ocupacionDe,
   type HorarioDelOperativo,
 } from "../../../utils/personal.util.ts";
-import AvisoEnLinea from "../../common/AvisoEnLinea.tsx";
-import Boton from "../../common/Boton.tsx";
+import Alert from "../../ui/Alert.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import EmptyState from "../../ui/EmptyState.tsx";
+import Input from "../../ui/Input.tsx";
+import Pagination from "../../ui/Pagination.tsx";
+import Popover from "../../ui/Popover.tsx";
+import Select from "../../ui/Select.tsx";
+import Skeleton from "../../ui/Skeleton.tsx";
 import { toast } from "../../../utils/mensaje.ts";
 import {
   esExcepcionDeHorario,
@@ -73,14 +82,22 @@ import {
 import { rotuloTramite } from "../../../utils/tramiteInspeccion.util.ts";
 import type { PersonaAgregada } from "../SelectorPersonal.tsx";
 import DrawerRepartoCarga from "./DrawerRepartoCarga.tsx";
+import BotonRepartoCarga from "../BotonRepartoCarga.tsx";
+import LeyendaCarga from "../LeyendaCarga.tsx";
+import PersonaConCarga from "../PersonaConCarga.tsx";
+import { conteoPorNivel } from "../../../utils/cargaPersonal.util.ts";
 import EncabezadoPaso from "./EncabezadoPaso.tsx";
 import ModalCargaAlta from "./ModalCargaAlta.tsx";
 import PopoverHorarioPersona from "./PopoverHorarioPersona.tsx";
+import RepartoDelRegistro from "./RepartoDelRegistro.tsx";
+import VerSoloPuesto from "./VerSoloPuesto.tsx";
+import { fechaEnPalabras } from "../../../utils/texto.util.ts";
 
-const HORAS = horasSeleccionables();
 const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
 
 export type PasoPersonalProps = {
+  /** La jornada, para decir «disponible el miércoles 2 de diciembre» (2026-12-01). */
+  fechaJornada?: string | null;
   numero: number;
   completo: boolean;
   candidatos: PersonaElegible[];
@@ -123,6 +140,7 @@ export type PasoPersonalProps = {
 };
 
 const PasoPersonal: FC<PasoPersonalProps> = ({
+  fechaJornada = null,
   numero,
   completo,
   candidatos,
@@ -161,6 +179,8 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   const cerrarPopover = () => setAbierto(null);
   /** El botón de horario del chip abierto: ancla del popover y destino del foco al cerrar. */
   const botonHorarioAbierto = useRef<HTMLButtonElement | null>(null);
+  /** El indicador del trámite del chip abierto: ancla de su popover. */
+  const botonTramiteAbierto = useRef<HTMLButtonElement | null>(null);
   /** Ids que agregó «Completar»: «★ Sugerido». La página remonta el paso al cambiar de captura. */
   const [sugeridos, setSugeridos] = useState<ReadonlySet<number>>(new Set());
   const onSugeridos = setSugeridos;
@@ -184,15 +204,37 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
     () => new Set(agregadas.map((persona) => persona.funcionarioId)),
     [agregadas],
   );
+  // La escala del aviso de carga alta (`ModalCargaAlta`, sin cambios).
   const escala = escalaDeIndice(delAlcance);
-  const conteo = conteoDeReparto(delAlcance);
+  const conteo = conteoPorNivel(delAlcance);
   const hayCarga = delAlcance.some((persona) => persona.indiceCarga !== undefined);
   const soloArea = gruposVisibles.length > 1 ? verSolo : null;
+  // La cuota de la leyenda: la del puesto que se mira; con varios puestos a la vista, la de cada uno.
+  const areasDelPersonal = [...new Set(delAlcance.map((persona) => persona.area))];
+  const areaDeLaLeyenda =
+    gruposVisibles.length === 1
+      ? gruposVisibles[0].area
+      : (soloArea ?? (areasDelPersonal.length === 1 ? areasDelPersonal[0] : null));
+  const cuotaDeLaLeyenda = areaDeLaLeyenda ? cuotaDeArea(delAlcance, areaDeLaLeyenda) : undefined;
   const lista = agruparPorPuesto(delAlcance, gruposVisibles, {
     busqueda,
     soloArea,
     horario: horarioValido,
   });
+
+  /* PAGINACIÓN (2026-11-26): la página vuelve a la 1 cuando cambia lo que filtra u ordena la lista
+     (buscador, «Ver solo», horario). Agregar o quitar no la cambia. Cambiar de formulario remonta el
+     paso. Fuera de rango, `paginaDePersonal` da la última válida. */
+  const dosColumnas = useAnchoMinimo(900);
+  const porPagina = FILAS_POR_PAGINA * (dosColumnas ? 2 : 1);
+  const claveDeLista = `${busqueda}|${soloArea ?? ""}|${horarioValido?.horaInicio ?? ""}-${horarioValido?.horaFin ?? ""}`;
+  const [paginaPedida, setPaginaPedida] = useState({ clave: claveDeLista, pagina: 0 });
+  const paginaVista = paginaDePersonal(
+    lista,
+    paginaPedida.clave === claveDeLista ? paginaPedida.pagina : 0,
+    porPagina,
+  );
+  const irAPagina = (pagina: number) => setPaginaPedida({ clave: claveDeLista, pagina });
 
   /* Las ELEGIDAS que se cruzan con otro operativo, cada una con SU horario. */
   const crucesElegidas = useMemo(() => {
@@ -294,19 +336,15 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             : `${agregadas.length} ${agregadas.length === 1 ? "seleccionado" : "seleccionados"}`}
         </span>
       )}
+      {/* Cada número con su punto y su texto en el color del nivel (2026-11-27). */}
       {hayCarga && (
-        <button
-          type="button"
-          className={`inline-flex h-[30px] items-center gap-2 rounded-control border border-neutro-borde bg-base-100 px-2.5 text-xs font-semibold text-neutro-texto hover:border-primary ${bloqueado ? "ml-auto" : ""}`}
-          aria-expanded={repartoAbierto}
-          title="Ver reparto de carga de la semana"
+        <BotonRepartoCarga
+          semaforo="personal"
+          className={bloqueado ? "ml-auto" : undefined}
+          expandido={repartoAbierto}
+          conteo={conteo}
           onClick={() => setRepartoAbierto(true)}
-        >
-          📊 Ver reparto de carga
-          <span className="text-exito-texto">· {conteo.bajo} baja</span>
-          <span>· {conteo.en} media</span>
-          <span className="text-aviso-texto">· {conteo.sobre} alta</span>
-        </button>
+        />
       )}
     </EncabezadoPaso>
   );
@@ -314,68 +352,36 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   const tarjeta = (persona: PersonaElegible) => {
     const estado = estadoDePersona(persona, horarioValido);
     const elegida = idsAgregados.has(persona.id);
-    // La cuota de SU puesto, que manda el servidor (ajustes F3).
-    const cuota = persona.cuotaJusta;
-    const clase = claseDePersona(persona);
     const nombre = nombreDePersona(persona);
     const apagada = estado.tipo !== "disponible";
-    const ancho = persona.indiceCarga === undefined ? 0 : Math.min(100, (persona.indiceCarga / escala) * 100);
     return (
       <li
         key={persona.id}
         data-persona={persona.id}
-        className={`flex items-center gap-2.5 rounded-control border px-2.5 py-1.5 ${
+        className={`flex items-center gap-2.5 rounded-field border px-2.5 py-1.5 ${
           elegida ? "border-info-borde bg-info-fondo" : "border-base-200"
         } ${apagada ? "text-app-disabled" : ""}`}
       >
-        <div className="min-w-0 flex-1">
-          <b className="block truncate text-xs font-semibold text-app-strong" title={nombre}>
-            {nombre}
-          </b>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-11 text-ayuda">
-            <span>{cargoDeTarjeta(persona)}</span>
-            {persona.indiceCarga !== undefined && (
-              <span
-                className="inline-flex items-center gap-1.5"
-                title={`Índice ${conUnDecimal(persona.indiceCarga)} · cuota justa del puesto ${cuota === undefined ? "—" : conUnDecimal(cuota)} (±20 % = carga media)`}
-              >
-                <span className="relative h-1.5 w-[70px] rounded-full bg-base-200" aria-hidden="true">
-                  <i
-                    className={`absolute inset-y-0 left-0 rounded-full ${clase === "sobre" ? "bg-warning" : "bg-[var(--app-exito-relleno)]"}`}
-                    style={{ width: `${ancho}%` }}
-                  />
-                  {cuota !== undefined && (
-                    <u
-                      className="absolute -inset-y-[3px] w-0.5 bg-neutro-texto"
-                      style={{ left: `${Math.min(100, (cuota / escala) * 100)}%` }}
-                    />
-                  )}
-                </span>
-                {conUnDecimal(persona.indiceCarga)} ·{" "}
-                {clase === "sobre" ? (
-                  <b className="text-aviso-texto">{TEXTO_CLASE[clase]}</b>
-                ) : (
-                  TEXTO_CLASE[clase]
-                )}
-              </span>
-            )}
-            {estado.tipo !== "disponible" ? (
-              <span className="rounded-badge border border-neutro-borde bg-neutro-fondo px-2 text-neutro-texto">
-                {estado.texto}
-              </span>
-            ) : (
-              sugeridos.has(persona.id) && (
-                <span className="rounded-badge border border-info-borde bg-info-fondo px-2 text-info-texto">
-                  ★ Sugerido
-                </span>
-              )
-            )}
-          </div>
-        </div>
-        <Boton
+        {/*
+          CARGA CIRCULAR (2026-11-27, plan `PLAN-carga-circular.md`): el anillo a la izquierda, el
+          nombre y, debajo, cargo · nivel en color · «N op. esta semana». «Ocupado…» en gris; ocupada,
+          «Agregar» sigue deshabilitado con su motivo.
+        */}
+        <PersonaConCarga
+          persona={persona}
+          cargo={cargoDeTarjeta(persona)}
+          extras={
+            estado.tipo !== "disponible" ? (
+              <Badge variante="ghost">{estado.texto}</Badge>
+            ) : sugeridos.has(persona.id) ? (
+              <Badge variante="info">★ Sugerido</Badge>
+            ) : null
+          }
+        />
+        <Button
           tamano="sm"
-          variante={elegida ? "primario" : "secundario"}
-          className="min-w-[92px] whitespace-nowrap"
+          variante={elegida ? "primary" : "outline"}
+          className="min-w-24 whitespace-nowrap"
           deshabilitado={deshabilitado || (apagada && !elegida)}
           motivoDeshabilitado={apagada && !elegida ? estado.texto : null}
           aria-pressed={elegida}
@@ -387,16 +393,14 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             : seleccionUnica
               ? "Elegir"
               : "+ Agregar"}
-        </Boton>
+        </Button>
       </li>
     );
   };
 
   const chipDe = (persona: PersonaAgregada) => {
     const horaTexto =
-      persona.horaInicio && persona.horaFin
-        ? `${comoHoraInstitucional(persona.horaInicio)}–${comoHoraInstitucional(persona.horaFin)}`
-        : "sin horario";
+      persona.horaInicio && persona.horaFin ? rangoHora12(persona.horaInicio, persona.horaFin) : "sin horario";
     const cruce = crucesElegidas.get(persona.funcionarioId);
     const rechazo = idPersonaRechazada === persona.funcionarioId ? aviso : null;
     const suyos = tramites.porPersona.get(persona.funcionarioId);
@@ -409,7 +413,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
     const horarioAbierto = abierto?.tipo === "horario" && abierto.id === persona.funcionarioId;
     const tramiteAbierto = abierto?.tipo === "tramite" && abierto.id === persona.funcionarioId;
     return (
-      <li key={persona.funcionarioId} className="relative flex flex-col gap-1" data-seleccionado={persona.funcionarioId}>
+      <li key={persona.funcionarioId} className="flex flex-col gap-1" data-seleccionado={persona.funcionarioId}>
         <span
           data-excepcion-horario={excepcion || undefined}
           className={`inline-flex h-7 items-center gap-1.5 rounded-badge border pl-2.5 pr-1 text-xs font-semibold ${
@@ -429,7 +433,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             title="Cambiar el horario de esta persona"
             aria-label={`Cambiar el horario de esta persona: ${persona.nombre}, ${horaTexto}`}
             disabled={deshabilitado || !onCambiarHorario || persona.editable === false}
-            className={`inline-flex h-[22px] items-center gap-1 rounded-badge border px-2 text-12 font-semibold disabled:cursor-not-allowed ${
+            className={`inline-flex h-6 items-center gap-1 rounded-badge border px-2 text-xs font-semibold disabled:cursor-not-allowed ${
               excepcion
                 ? "border-aviso-borde bg-base-100 text-aviso-texto hover:border-primary"
                 : "border-neutro-borde bg-base-200 text-neutro-texto hover:border-primary hover:text-info-texto"
@@ -444,11 +448,12 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             /* TRÁMITE DENTRO DEL CHIP (ajustes F4): «Sin trámite ▾» o el código, que abre el popover. */
             <button
               type="button"
+              ref={tramiteAbierto ? botonTramiteAbierto : undefined}
               data-tramite={persona.funcionarioId}
               aria-haspopup="dialog"
               aria-expanded={tramiteAbierto}
               title="Trámite de Inspección"
-              className={`ml-0.5 inline-flex h-5 items-center gap-1 rounded-badge border px-1.5 text-11 font-semibold ${
+              className={`ml-0.5 inline-flex h-5 items-center gap-1 rounded-badge border px-1.5 text-xs font-semibold ${
                 persona.tramiteCodigo
                   ? "border-exito-borde bg-exito-fondo text-exito-texto"
                   : "border-dashed border-aviso-borde bg-aviso-fondo text-aviso-texto"
@@ -481,7 +486,6 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             operativosDelDia={
               candidatos.find((candidato) => candidato.id === persona.funcionarioId)?.operativosDelDia
             }
-            idHoras="horas-persona-registro"
             onCerrar={cerrarPopover}
             onAplicar={(nuevo) => {
               onCambiarHorario(persona.funcionarioId, nuevo.horaInicio, nuevo.horaFin);
@@ -490,24 +494,18 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             }}
           />
         )}
-        {conTramite && tramiteAbierto && (
-          <div
-            role="dialog"
-            aria-label={`Trámite de Inspección de ${persona.nombre}`}
-            className="absolute left-0 top-full z-[15] mt-1.5 w-[260px] rounded-card border border-base-300 bg-base-100 p-2.5 shadow-lg"
-            onKeyDown={(evento) => {
-              if (evento.key === "Escape") setAbierto(null);
-            }}
+        {conTramite && (
+          <Popover
+            abierto={tramiteAbierto}
+            ancla={botonTramiteAbierto}
+            onCerrar={cerrarPopover}
+            titulo={`Trámite de Inspección de ${nombreCortoDePersona(persona.nombre)}`}
+            tituloCompleto={persona.nombre}
+            seguir
           >
-            <label
-              htmlFor={`tramite-${persona.funcionarioId}`}
-              className="mb-1 block text-11 font-bold uppercase tracking-wider text-ayuda"
-            >
-              Trámite de Inspección
-            </label>
-            <select
-              id={`tramite-${persona.funcionarioId}`}
-              className="select select-bordered select-sm w-full"
+            <Select
+              compacto
+              aria-label={`Trámite de ${persona.nombre}`}
               value={persona.tramiteCodigo ?? ""}
               disabled={
                 deshabilitado || persona.editable === false || !tramites.disponible || tramites.cargando
@@ -523,15 +521,15 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
                   {rotuloTramite(tramite)}
                 </option>
               ))}
-            </select>
-            <p className="mt-1 text-xs text-ayuda">
+            </Select>
+            <p className="ds-field-ayuda">
               {!tramites.disponible
                 ? "No disponible ahora: podrá completarlo después."
                 : tramites.cargando
                   ? "Cargando trámites…"
                   : "Opcional."}
             </p>
-          </div>
+          </Popover>
         )}
         {cruce && <span className="text-xs text-error-texto">{cruce}</span>}
         {rechazo && (
@@ -546,15 +544,18 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   let cuerpo;
   if (bloqueoTipo) {
     cuerpo = (
-      <p className="rounded-card border border-dashed border-base-300 bg-base-200/40 p-4 text-center text-xs text-ayuda">
-        Elija el tipo de personal (paso 1) para ver a quién puede asignar.
-      </p>
+      <EmptyState icono="personal" titulo="Elija el tipo de personal (arriba, en Horario) para ver a quién puede asignar." />
     );
   } else if (horarioValido === null) {
     cuerpo = (
-      <p className="rounded-card border border-dashed border-base-300 bg-base-200/40 p-4 text-center text-xs text-ayuda">
-        🕘 Ingrese el horario para ver quién está disponible.
-      </p>
+      <EmptyState
+        icono="horario"
+        titulo={
+          fechaJornada
+            ? `🕘 Ingrese el horario para ver quién está disponible el ${fechaEnPalabras(fechaJornada).toLowerCase().replace(/ de \d{4}$/, "")}.`
+            : "🕘 Ingrese el horario para ver quién está disponible."
+        }
+      />
     );
   } else {
     cuerpo = (
@@ -562,10 +563,10 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
         {/* UN SOLO AVISO si Inspección no responde (ajustes F4), no uno por persona. */}
         {requiereTramite && idsInspectores.length > 0 && !tramites.disponible && (
           <div className="mb-2.5" data-aviso-inspeccion>
-            <AvisoEnLinea variante="advertencia">
+            <Alert variante="warning">
               <b>Inspección no disponible:</b> el sistema no respondió. Puede registrar sin trámite y
               completarlo después.
-            </AvisoEnLinea>
+            </Alert>
           </div>
         )}
         {agregadas.length > 0 && (
@@ -575,10 +576,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           >
             {onCambiarHorario && (
               <p className="basis-full text-xs" data-horario-base>
-                <b>
-                  Horario del operativo: {comoHoraInstitucional(horarioValido.horaInicio)}–
-                  {comoHoraInstitucional(horarioValido.horaFin)}
-                </b>{" "}
+                <b>Horario del operativo: {rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)}</b>{" "}
                 <span className="text-ayuda">· se aplica a todos; las excepciones van en naranja</span>
               </p>
             )}
@@ -587,9 +585,8 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
             </b>
             <ul className="contents">{agregadas.map(chipDe)}</ul>
             {!seleccionUnica && (
-              <Boton
-                className="font-semibold text-primary no-underline hover:no-underline"
-                variante="enlace"
+              <Button
+                variante="ghost"
                 tamano="sm"
                 deshabilitado={deshabilitado}
                 onClick={() => {
@@ -600,13 +597,13 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
                 }}
               >
                 Quitar todos
-              </Boton>
+              </Button>
             )}
           </div>
         )}
         {aviso && idPersonaRechazada === null && (
           <div className="mb-2">
-            <AvisoEnLinea variante="error">{aviso}</AvisoEnLinea>
+            <Alert variante="error">{aviso}</Alert>
           </div>
         )}
         {faltaComposicion.length > 0 && agregadas.length > 0 && (
@@ -615,77 +612,77 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           </p>
         )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
-            className="input input-bordered min-w-[220px] flex-1"
+            className="min-w-56 flex-1"
             aria-label="Buscar personal"
             placeholder={`Buscar por apellido o cargo${gruposVisibles.length > 1 ? " (en todos los grupos)" : ""}…`}
             value={busqueda}
             onChange={(evento) => setBusqueda(evento.target.value)}
           />
           {!seleccionUnica && (
-            <Boton
+            <Button
               deshabilitado={deshabilitado || nCompletar === 0}
               motivoDeshabilitado={nCompletar === 0 ? "No hay personas disponibles para completar" : null}
               onClick={completar}
             >
               Completar con {nCompletar || MAXIMO_COMPLETAR} de menor carga
-            </Boton>
+            </Button>
           )}
         </div>
         {gruposVisibles.length > 1 && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Ver solo un puesto">
-            <span className="text-xs text-ayuda">Ver solo:</span>
-            {gruposVisibles.map((grupo) => {
-              const activo = verSolo === grupo.area;
-              return (
-                <button
-                  key={grupo.area}
-                  type="button"
-                  className={`h-7 rounded-badge border px-2.5 text-xs font-semibold ${
-                    activo
-                      ? "border-secondary bg-secondary text-secondary-content"
-                      : "border-neutro-borde bg-base-100 text-neutro-texto"
-                  }`}
-                  aria-pressed={activo}
-                  title={activo ? "Mostrar todos los puestos" : `Mostrar solo ${grupo.etiqueta}`}
-                  onClick={() => setVerSolo(activo ? null : grupo.area)}
-                >
-                  {grupo.etiqueta} <span className="font-medium">{cuantosPorArea(delAlcance, grupo.area)}</span>
-                  {activo && " ✕"}
-                </button>
-              );
-            })}
+          <div className="mb-2">
+            <VerSoloPuesto
+              grupos={gruposVisibles}
+              activo={verSolo}
+              onCambiar={setVerSolo}
+              cuantos={(area) => cuantosPorArea(delAlcance, area)}
+            />
           </div>
         )}
         {cargando ? (
-          <p className="p-4 text-center text-xs text-ayuda">Cargando personal…</p>
+          <Skeleton filas={3} columnas={2} etiqueta="Cargando personal…" />
         ) : lista.length === 0 ? (
-          <p className="p-4 text-center text-xs text-ayuda">Sin resultados.</p>
+          <EmptyState titulo="Sin resultados." />
         ) : (
-          <div
-            className="grid max-h-[300px] grid-cols-1 gap-1.5 overflow-auto p-0.5 min-[900px]:grid-cols-2"
-            data-lista-personal
-          >
-            {lista.map((grupo) => (
-              <section key={grupo.area} className="contents" aria-label={grupo.etiqueta}>
-                {(gruposVisibles.length > 1 || seleccionUnica) && (
-                  <h4
-                    className="sticky top-0 z-[1] col-span-full flex items-center gap-2 border-b border-base-200 bg-base-100 px-1 pb-1 pt-1.5 text-11 font-bold uppercase tracking-wider text-secondary"
-                    data-grupo={grupo.area}
-                  >
-                    {etiquetaDePuesto(grupo.area, gruposVisibles)}
-                    <span className="font-semibold normal-case tracking-normal text-ayuda">
-                      · {grupo.personas.length} · {grupo.disponibles} disponibles
-                      {cuotaDeArea(delAlcance, grupo.area) !== undefined &&
-                        ` · cuota justa ${conUnDecimal(cuotaDeArea(delAlcance, grupo.area) ?? 0)}`}
-                    </span>
-                  </h4>
-                )}
-                <ul className="contents">{grupo.personas.map(tarjeta)}</ul>
-              </section>
-            ))}
-          </div>
+          <>
+            {/* D2 = A: alto mínimo de 3 filas y un encabezado, sin scroll; `content-start` evita que
+                las filas se estiren cuando la última página trae menos personas. */}
+            <div
+              className="grid min-h-48 grid-cols-1 content-start gap-1.5 p-0.5 min-[900px]:grid-cols-2"
+              data-lista-personal
+            >
+              {paginaVista.grupos.map((grupo) => (
+                <section key={grupo.area} className="contents" aria-label={grupo.etiqueta}>
+                  {(gruposVisibles.length > 1 || seleccionUnica) && (
+                    <h4
+                      className="ds-card-titulo col-span-full flex items-center gap-2 border-b border-base-200 bg-base-100 px-1 pb-1 pt-1.5"
+                      data-grupo={grupo.area}
+                      data-continuacion={grupo.continuacion || undefined}
+                    >
+                      {etiquetaDePuesto(grupo.area, gruposVisibles)}
+                      {grupo.continuacion && " (cont.)"}
+                      <span className="font-semibold normal-case text-ayuda">
+                        · {grupo.personas.length} · {grupo.disponibles} disponibles
+                        {cuotaDeArea(delAlcance, grupo.area) !== undefined &&
+                          ` · cuota justa ${conUnDecimal(cuotaDeArea(delAlcance, grupo.area) ?? 0)}`}
+                      </span>
+                    </h4>
+                  )}
+                  <ul className="contents">{grupo.visibles.map(tarjeta)}</ul>
+                </section>
+              ))}
+            </div>
+            <Pagination
+              pagina={paginaVista.pagina}
+              tamano={porPagina}
+              total={paginaVista.total}
+              onPagina={irAPagina}
+              sinTamano
+              etiqueta=""
+            />
+            {hayCarga && <LeyendaCarga cuota={cuotaDeLaLeyenda} />}
+          </>
         )}
       </>
     );
@@ -702,25 +699,28 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
     >
       {encabezado}
       <div className="p-3">{cuerpo}</div>
-      <datalist id="horas-persona-registro">
-        {HORAS.map((hora) => (
-          <option key={hora} value={hora} />
-        ))}
-      </datalist>
       <DrawerRepartoCarga
         abierto={repartoAbierto}
         onCerrar={() => setRepartoAbierto(false)}
         subtitulo={subtituloReparto}
-        candidatos={candidatos}
-        grupos={grupos}
-        seleccionUnica={seleccionUnica}
-        tipoPersonal={tipoPersonal}
-        horario={horario}
-        idsAgregados={idsAgregados}
-        onAgregar={elegir}
-        onRetirar={retirar}
-        deshabilitado={deshabilitado || bloqueoTipo}
-      />
+        estado={`${
+          agregadas.length > 0
+            ? `${agregadas.length} ${seleccionUnica ? "persona elegida" : "agregados al formulario"}`
+            : "Aún no agrega personal"
+        } · lo que agregue aquí pasa al formulario`}
+      >
+        <RepartoDelRegistro
+          candidatos={candidatos}
+          grupos={grupos}
+          seleccionUnica={seleccionUnica}
+          tipoPersonal={tipoPersonal}
+          horario={horario}
+          idsAgregados={idsAgregados}
+          onAgregar={elegir}
+          onRetirar={retirar}
+          deshabilitado={deshabilitado || bloqueoTipo}
+        />
+      </DrawerRepartoCarga>
       {pendienteCarga && (
         <ModalCargaAlta
           persona={pendienteCarga}
@@ -729,7 +729,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           escala={escala}
           horarioTexto={
             horarioValido
-              ? `${comoHoraInstitucional(horarioValido.horaInicio)}–${comoHoraInstitucional(horarioValido.horaFin)}`
+              ? rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)
               : "el horario del operativo"
           }
           onAgregarEnSuLugar={(alternativa) => agregarEnSuLugar(pendienteCarga, alternativa)}

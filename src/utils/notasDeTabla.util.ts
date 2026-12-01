@@ -20,6 +20,7 @@
 
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import type { NotaOperativo, Operativo } from "../interfaces/Operativo.ts";
+import { formatHora12 } from "./horario.util.ts";
 import { NOMBRE_AREA } from "./personal.util.ts";
 
 /**
@@ -78,32 +79,29 @@ export const notasDe = (
 export const textoDeNotas = (notas: NotaOperativo[]): string =>
   notas.map((nota) => nota.texto).join(" · ");
 
-/** Fecha y hora de Quito por partes. */
+/** La fecha de Quito por partes; la hora va aparte, en 12 h (`formatHora12`, D2). */
 const partesQuito = (instante: string): Record<string, string> => {
   const partes = new Intl.DateTimeFormat("en-GB", {
     timeZone: ZONA,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
   }).formatToParts(new Date(instante));
   return Object.fromEntries(partes.map((parte) => [parte.type, parte.value]));
 };
 
-/** «20/10 08h30», en Quito: el pie de la tarjeta. */
+/** «20/10 8:30 AM», en Quito: el pie de la tarjeta. */
 export const fechaCortaDeNota = (instante: string): string => {
   if (!instante) return "";
   const p = partesQuito(instante);
-  return `${p.day}/${p.month} ${p.hour}h${p.minute}`;
+  return `${p.day}/${p.month} ${formatHora12(new Date(instante))}`;
 };
 
-/** «20/10/2026 08h30», en Quito: el tooltip. */
+/** «20/10/2026 8:30 AM», en Quito: el tooltip. */
 export const fechaLargaDeNota = (instante: string): string => {
   if (!instante) return "";
   const p = partesQuito(instante);
-  return `${p.day}/${p.month}/${p.year} ${p.hour}h${p.minute}`;
+  return `${p.day}/${p.month}/${p.year} ${formatHora12(new Date(instante))}`;
 };
 
 /** El identificador del operativo compartido, sacado del texto «Comparte con X». */

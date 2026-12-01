@@ -200,10 +200,7 @@ describe("cajón «Asignar turnos»", () => {
 
   it("«Lunes a viernes de día» sigue el día de la semana real (el 1 de noviembre es domingo)", async () => {
     const { cajon, onAplicar } = abrir({ marcadas: [1] });
-    expect(within(cajon).getByRole("radio", { name: /Lunes a viernes de día/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(within(cajon).getByRole("radio", { name: /Lunes a viernes de día/ })).toBeChecked();
 
     const cambios = await asignar(cajon, onAplicar);
     const ruiz = de(cambios, 1);
@@ -276,15 +273,16 @@ describe("cajón «Asignar turnos»", () => {
     );
   });
 
-  it("desde la fila de una persona: tarjeta fija, sin lista, pasos 1 y 2, y el aviso con su nombre", async () => {
+  it("desde la fila de una persona: tarjeta fija, sin lista, preguntas sin número, y el aviso con su nombre", async () => {
     const { cajon, onAplicar } = abrir({ marcadas: [1], unaPersona: true });
     const tarjeta = within(cajon).getByLabelText("Se asignan turnos a RUIZ ANA");
     expect(within(tarjeta).getByText("RA")).toBeInTheDocument();
     expect(within(tarjeta).getByText("Norte")).toBeInTheDocument();
     expect(within(cajon).queryAllByRole("checkbox")).toHaveLength(0);
     expect(within(cajon).queryByRole("button", { name: "Todos" })).toBeNull();
-    expect(within(cajon).getByText("1 · ¿Qué horario?")).toBeInTheDocument();
-    expect(within(cajon).getByText("2 · ¿Desde cuándo?")).toBeInTheDocument();
+    // DS de Ejecución: las tarjetas del cajón llevan su título sin número.
+    expect(within(cajon).getByRole("heading", { name: "¿Qué horario?" })).toBeInTheDocument();
+    expect(within(cajon).getByRole("heading", { name: "¿Desde cuándo?" })).toBeInTheDocument();
 
     await asignar(cajon, onAplicar);
     expect(onAplicar.mock.calls[0][1]).toBe("Turnos asignados a RUIZ ANA");
@@ -293,8 +291,9 @@ describe("cajón «Asignar turnos»", () => {
   it("«Seguir el ciclo» se apaga con su motivo si el mes anterior no tiene turnos", async () => {
     const { cajon } = abrir();
     const tarjeta = within(cajon).getByRole("radio", { name: /Seguir el ciclo de octubre/ });
-    await waitFor(() => expect(tarjeta).toHaveAttribute("aria-disabled", "true"));
-    expect(within(tarjeta).getByText("Octubre no tiene turnos cargados")).toBeInTheDocument();
+    // La opción es un `Radio` nativo: apagada con `disabled` y el motivo en su texto.
+    await waitFor(() => expect(tarjeta).toBeDisabled());
+    expect(tarjeta).toHaveAccessibleName(/Octubre no tiene turnos cargados/);
   });
 
   it("«Seguir el ciclo» aplica la propuesta del servidor solo sobre días vacíos", async () => {
@@ -306,10 +305,11 @@ describe("cajón «Asignar turnos»", () => {
         { funcionarioId: 2, fecha: "2026-11-04", estado: "NOCTURNO" },
       ],
     });
-    const tarjeta = within(cajon).getByRole("radio", { name: /Seguir el ciclo de octubre/ });
-    await waitFor(() => expect(tarjeta).not.toHaveAttribute("aria-disabled", "true"));
+    // Se vuelve a buscar: al llegar el ciclo, la opción deja su tooltip de apagada y se pinta de nuevo.
+    const opcionCiclo = () => within(cajon).getByRole("radio", { name: /Seguir el ciclo de octubre/ });
+    await waitFor(() => expect(opcionCiclo()).toBeEnabled());
 
-    await usuario.click(tarjeta);
+    await usuario.click(opcionCiclo());
     expect(await asignar(cajon, onAplicar)).toEqual([
       { funcionarioId: 2, fecha: "2026-11-04", estado: "NOCTURNO" },
     ]);

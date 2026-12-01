@@ -3,38 +3,41 @@
  * Módulo: Administración
  * Feature: Ventanas y parámetros
  * Archivo: BarraFranja24h.tsx
- * Responsabilidad: Pintar en una barra de 00H00 a 24H00 la franja en que un rol puede cargar y
+ * Responsabilidad: Pintar en una barra de medianoche a medianoche la franja en que un rol puede cargar y
  *                  la marca de «ahora».
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-24
  *
- * Solo clases del inventario (regla 1): la posición y el ancho de cada tramo, y el rayado de
- * «Sin restricción», van en `style`, que no es una clase. No depende del color (regla 6): el
- * `aria-label` dice la franja y la hora con palabras, y la celda de al lado repite el estado.
+ * GEOMETRÍA CALCULADA EN `style` (D8 del DS): la posición y el ancho de cada tramo, de cada marca y
+ * de la línea de «ahora». Todo lo demás —el ancho mínimo, el rayado de «Sin restricción»
+ * (`ds-franja-rayada`, en `styles/ui/ds-datos.css`), el centrado de las etiquetas— va en clases.
+ * No depende del color (regla 6): el `aria-label` dice la franja y la hora con palabras, y la celda
+ * de al lado repite el estado.
  *
  * AJUSTES (2026-10-24):
  *   · la pista es `bg-base-300`: con `bg-base-200` desaparecía en las filas sombreadas;
  *   · «Sin restricción» se pinta LLENA con un rayado gris claro y el tooltip «Todo el día»;
- *   · las etiquetas 00H…24H se CENTRAN sobre su hora (0, 25, 50, 75 y 100 %), con una rayita en
- *     la pista; el `px-3` del contenedor deja sitio a la primera y a la última.
+ *   · las etiquetas se CENTRAN sobre su hora (0, 25, 50, 75 y 100 %), con una rayita en la pista
+ *     (desde el 2026-11-27 las de los extremos se apoyan hacia dentro: nada sale de la celda);
+ *     el `px-3` del contenedor deja sitio a la primera y a la última.
+ *   · desde el 2026-11-26 se leen en 12 h («12 AM, 6 AM, 12 PM, 6 PM, 12 AM», `horaRegla12`, D2);
+ *     antes, «00H…24H».
  */
 
 import type { FC } from "react";
 
-import Tooltip from "../common/Tooltip.tsx";
+import { horaRegla12 } from "../../utils/horario.util.ts";
+import Tooltip from "../ui/Tooltip.tsx";
 
 const MINUTOS_POR_DIA = 24 * 60;
+// La última marca es la medianoche del final del día: se lee como la primera.
 const MARCAS = [
-  { texto: "00H", en: 0 },
-  { texto: "06H", en: 25 },
-  { texto: "12H", en: 50 },
-  { texto: "18H", en: 75 },
-  { texto: "24H", en: 100 },
-];
-
-/** El rayado gris claro de «Sin restricción», con los tokens del tema. */
-const RAYADO =
-  "repeating-linear-gradient(135deg, var(--color-base-300) 0 4px, var(--color-base-100) 4px 8px)";
+  { hora: "00:00", en: 0 },
+  { hora: "06:00", en: 25 },
+  { hora: "12:00", en: 50 },
+  { hora: "18:00", en: 75 },
+  { hora: "00:00", en: 100 },
+].map(({ hora, en }) => ({ texto: horaRegla12(hora), en }));
 
 const porcentaje = (minutos: number): string =>
   `${(minutos / MINUTOS_POR_DIA) * 100}%`;
@@ -58,51 +61,42 @@ const BarraFranja24h: FC<BarraFranja24hProps> = ({
 }) => {
   const barra = (
     <div
-      className="flex w-full flex-col gap-1 px-3"
-      style={{ minWidth: "10rem" }}
+      className="flex w-full min-w-40 flex-col gap-1 px-3"
       role="img"
       aria-label={descripcion}
       tabIndex={todoElDia ? 0 : undefined}
     >
       <div
-        className="relative h-2 rounded-full bg-base-300"
-        style={todoElDia ? { backgroundImage: RAYADO } : undefined}
+        className={`relative h-2 rounded-badge bg-base-300${todoElDia ? " ds-franja-rayada" : ""}`}
         data-todo-el-dia={todoElDia || undefined}
       >
         {!todoElDia &&
           franjas.map(([inicio, fin]) => (
             <span
               key={inicio}
-              className="absolute inset-y-0 rounded-full bg-primary"
-              style={{
-                left: porcentaje(inicio),
-                width: porcentaje(fin - inicio),
-                opacity: 0.45,
-              }}
+              className="absolute inset-y-0 rounded-badge bg-primary/45"
+              style={{ left: porcentaje(inicio), width: porcentaje(fin - inicio) }}
             />
           ))}
         {MARCAS.slice(1, -1).map((marca) => (
           <span
-            key={marca.texto}
-            className="absolute inset-y-0 bg-base-100"
-            style={{ left: `${marca.en}%`, width: "1px" }}
+            key={marca.en}
+            className="absolute inset-y-0 w-px bg-base-100"
+            style={{ left: `${marca.en}%` }}
           />
         ))}
         <span
-          className="absolute w-0.5 bg-error"
-          style={{
-            left: porcentaje(ahora),
-            top: "-0.25rem",
-            bottom: "-0.25rem",
-          }}
+          className="absolute -inset-y-1 w-0.5 bg-error"
+          style={{ left: porcentaje(ahora) }}
         />
       </div>
-      <div className="relative h-4 text-xs text-app-muted" aria-hidden="true">
+      <div className="relative h-4 text-xs text-ayuda" aria-hidden="true">
         {MARCAS.map((marca) => (
           <span
-            key={marca.texto}
-            className="absolute"
-            style={{ left: `${marca.en}%`, transform: "translateX(-50%)" }}
+            key={marca.en}
+            // Las marcas de los extremos se apoyan hacia dentro: así ninguna sale de la celda.
+            className={`absolute ${marca.en === 0 ? "" : marca.en === 100 ? "-translate-x-full" : "-translate-x-1/2"}`}
+            style={{ left: `${marca.en}%` }}
             data-marca={marca.en}
           >
             {marca.texto}
@@ -112,7 +106,13 @@ const BarraFranja24h: FC<BarraFranja24hProps> = ({
     </div>
   );
 
-  return todoElDia ? <Tooltip texto="Todo el día" bloque>{barra}</Tooltip> : barra;
+  return todoElDia ? (
+    <Tooltip texto="Todo el día" bloque>
+      {barra}
+    </Tooltip>
+  ) : (
+    barra
+  );
 };
 
 export default BarraFranja24h;

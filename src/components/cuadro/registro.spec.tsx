@@ -275,7 +275,7 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       );
       // Va como aviso en línea (`AvisoEnLinea`, el mismo del rechazo del personal), y no como
       // pie de campo: junto a un desplegable deshabilitado pasaba desapercibido.
-      expect(aviso).toHaveAttribute("data-variante", "advertencia");
+      expect(aviso).toHaveAttribute("data-variante", "warning");
     });
   });
 
@@ -438,8 +438,9 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     render(
       <SelectorPersonal
         candidatos={[
-          { ...candidatos[0], nivelCarga: "VERDE", sugerido: true },
-          { ...candidatos[1], nivelCarga: "ROJO", sugerido: false },
+          // El nivel se lee del índice contra la cuota del puesto (carga circular, 2026-11-27).
+          { ...candidatos[0], nivelCarga: "VERDE", indiceCarga: 5, cuotaJusta: 17, nivelEquidad: "DEBAJO", sugerido: true },
+          { ...candidatos[1], nivelCarga: "ROJO", indiceCarga: 30, cuotaJusta: 17, nivelEquidad: "ENCIMA", sugerido: false },
         ]}
         cargando={false}
         agregadas={[]}
@@ -450,10 +451,10 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       />,
     );
 
-    // El texto es la señal (regla 6): «Carga baja/alta» y «Sugerido».
-    expect(screen.getByText("Carga Baja")).toBeInTheDocument();
+    // El texto es la señal (regla 6): «Carga baja/alta», en su color, y «Sugerido».
+    expect(screen.getByText("Carga baja")).toHaveClass("text-carga-baja-texto");
     expect(screen.getByText("Sugerido")).toBeInTheDocument();
-    expect(screen.getByText("Carga Alta")).toBeInTheDocument();
+    expect(screen.getByText("Carga alta")).toHaveClass("text-carga-alta-texto");
 
     // El de carga alta es elegible: sigue asignable (no se bloquea por fatiga).
     expect(
@@ -505,22 +506,21 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       />,
     );
 
-    // La equidad no se ve hasta abrir la ventana.
-    expect(screen.queryByText("Sobre su parte")).not.toBeInTheDocument();
+    // El resumen de la carga no se ve hasta abrir la ventana.
+    expect(screen.queryByText("Carga alta · ya con carga de más")).not.toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Ver reparto de carga" }),
     );
 
     const ventana = screen.getByRole("dialog", { name: /Reparto de carga/ });
-    // Las dos tarjetas de resumen (equidad en palabras, regla 6).
-    expect(within(ventana).getByText("Sobre su parte")).toBeInTheDocument();
-    expect(within(ventana).getByText("Bajo su parte")).toBeInTheDocument();
-    // El estado por persona va SIEMPRE en texto bajo la barra: desviación con signo + operativos.
-    expect(
-      within(ventana).getByText(/\+17 sobre su parte/),
-    ).toBeInTheDocument();
-    expect(within(ventana).getByText(/4 operativos/)).toBeInTheDocument();
+    // Las tarjetas de resumen con los tres colores del semáforo (carga circular, 2026-11-27).
+    expect(within(ventana).getByText("Carga alta · ya con carga de más")).toHaveClass("text-carga-alta-texto");
+    expect(within(ventana).getByText("Carga baja · pueden recibir más")).toHaveClass("text-carga-baja-texto");
+    // Por persona: el anillo, «N op.» y la carga en texto; en alta, cuánto pasa de la cuota.
+    expect(within(ventana).getByText("Carga alta · +17")).toBeInTheDocument();
+    expect(within(ventana).getByText("4 op.")).toBeInTheDocument();
+    expect(within(ventana).getByRole("img", { name: "Índice 34 · Carga alta" })).toBeInTheDocument();
   });
 
   it("la búsqueda compara sobre el nombre compuesto, sin romperse", async () => {
@@ -690,7 +690,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
     expect(screen.queryByText("PERSONA 07")).toBeNull();
     // Y aparece el paginador —su botón «siguiente»—, que con seis o menos no estaría.
-    expect(screen.getByRole("button", { name: "Siguiente ›" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Página siguiente" })).toBeInTheDocument();
   });
 
   it("al pasar de página aparece el séptimo candidato", async () => {
@@ -706,7 +706,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
 
     expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
     expect(screen.queryByText("PERSONA 01")).toBeNull();
@@ -726,7 +726,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     expect(screen.getByText("PERSONA 06")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Siguiente ›" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Página siguiente" })).toBeNull();
   });
 
   it("al buscar, la caja vuelve a la primera página", async () => {
@@ -743,7 +743,7 @@ describe("caso 7 · el personal y el rechazo al asignar", () => {
     );
 
     // Se pasa a la página 2 (donde está el séptimo)…
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(screen.getByText("PERSONA 07")).toBeInTheDocument();
 
     // …y al filtrar a un solo resultado, se vuelve a la primera y se ve.
@@ -1116,7 +1116,7 @@ describe("el selector de personal, para treinta asignaciones", () => {
 
     const contador = screen.getByText("2 asignados");
 
-    expect(contador).toHaveAttribute("aria-live", "polite");
+    expect(contador.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
   });
 
   it("«Quitar todos» retira a cada uno de los asignados", async () => {
@@ -1241,18 +1241,18 @@ describe("el turno propio por persona, en dos columnas", () => {
     expect(sinHorario).toHaveAttribute("placeholder", "Inicio…");
   });
 
-  it("las opciones añaden AM/PM manteniendo la hora de 24 h", () => {
+  it("las opciones se leen en 12 h y el valor sigue en 24 h", () => {
     montar();
 
-    // Las opciones ahora viven en el `<datalist>` compartido: el valor es 24h y el texto la pista
-    // AM/PM. La tarde MANTIENE el 24 h: 18:00 se lee «18:00 PM», no «06:00 PM».
+    // Las opciones viven en el `<datalist>` compartido: el valor es 24 h (lo que se envía) y el texto
+    // se lee en 12 h (Design System de Ejecución, D2): 18:00 se lee «6:00 PM».
     const opciones = [
       ...document.querySelectorAll<HTMLOptionElement>("datalist option"),
     ];
     const nueve = opciones.find((opcion) => opcion.value === "09:00");
     const dieciocho = opciones.find((opcion) => opcion.value === "18:00");
-    expect(nueve?.textContent).toBe("09:00 AM");
-    expect(dieciocho?.textContent).toBe("18:00 PM");
+    expect(nueve?.textContent).toBe("9:00 AM");
+    expect(dieciocho?.textContent).toBe("6:00 PM");
   });
 
   it("cambiar una hora avisa con el id de esa persona y conserva la otra", async () => {
@@ -1450,8 +1450,9 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
 
     await registrar();
     await vi.waitFor(() =>
-      // Montado en su variante de cajón (2026-11-24): el rojo es el del pie azul.
-      expect(estadoDelPie().className).toContain("--app-cajon-estado-error"),
+      // Montado en su variante de cajón (2026-11-24): el pie es blanco desde el DS (2026-11-26) y el
+      // rojo es el de los mensajes.
+      expect(estadoDelPie().className).toContain("--app-msg-error-fg"),
     );
     expect(estadoDelPie()).toHaveTextContent("Falta: zonal, punto de encuentro");
   });
@@ -2365,12 +2366,12 @@ describe("«Transporte requerido» sugiere el del formulario", () => {
     render(<FormOperativo variante="drawer" {...props("INSP", "COMPLETO")} />);
 
     const casilla = screen.getByRole("checkbox", { name: /Requiere vehículo exclusivo/ });
-    const etiqueta = screen.getByText(/^Transporte requerido/).closest(".label");
+    const etiqueta = screen.getByText(/^Transporte requerido/).parentElement;
     expect(etiqueta?.contains(casilla)).toBe(false);
     // En la fila del combo.
-    expect(casilla.closest("label")?.parentElement).toBe(combo().parentElement);
+    expect(casilla.closest("[title]")?.parentElement).toBe(combo().parentElement);
     // La explicación ya no es texto fijo visible: va en `title` y, para el lector, en sr-only.
-    expect(casilla.closest("label")).toHaveAttribute("title", DESCRIPCION_MACROOPERATIVO);
+    expect(casilla.closest("[title]")).toHaveAttribute("title", DESCRIPCION_MACROOPERATIVO);
     expect(casilla).toHaveAccessibleDescription(DESCRIPCION_MACROOPERATIVO);
     expect(screen.getByText(DESCRIPCION_MACROOPERATIVO)).toHaveClass("sr-only");
   });

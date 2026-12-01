@@ -57,7 +57,7 @@ describe("Jornadas laborales · el catálogo", () => {
     const fila = (await screen.findByText("Lunes a Viernes 8 horas")).closest(
       "tr",
     )!;
-    expect(within(fila).getByText("08H00 a 16H00")).toBeInTheDocument();
+    expect(within(fila).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
     // Las fichas llevan a Personal filtrada por la jornada; los conductores van como texto.
     const enlace = within(fila).getByRole("link", {
       name: /Ver las 12 fichas de personal/,
@@ -70,10 +70,10 @@ describe("Jornadas laborales · el catálogo", () => {
     expect(within(fila).getByText(/y 3 conductores/)).toBeInTheDocument();
     // Los días se leen sin depender del color (regla 6).
     expect(within(fila).getByText(": sábado, no")).toBeInTheDocument();
-    // Inactivo: gris con borde, del mismo ancho que el activo (2026-10-24).
+    // Inactivo: gris, del mismo ancho que el activo (2026-10-24).
     const sabado = within(fila).getByText(": sábado, no").closest(".badge")!;
     const lunes = within(fila).getByText(": lunes").closest(".badge")!;
-    expect(sabado).toHaveClass("badge-outline", "text-app-muted", "w-7");
+    expect(sabado).toHaveClass("badge-ghost", "w-7");
     expect(lunes).toHaveClass("badge-primary", "w-7");
 
     const otra = screen.getByText("Lunes a Domingo 24/7").closest("tr")!;

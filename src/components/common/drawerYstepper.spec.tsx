@@ -12,7 +12,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import DrawerLateral from "./DrawerLateral.tsx";
+import DrawerLateral from "../ui/Drawer.tsx";
 import Stepper from "./Stepper.tsx";
 
 describe("DrawerLateral · cajón accesible", () => {

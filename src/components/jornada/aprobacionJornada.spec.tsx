@@ -429,7 +429,7 @@ describe("Jornada · el Aprobador", () => {
       name: "Aprobar la parte de DMIP · Unidad de Operativos",
     });
     const principal = within(modal).getByRole("button", { name: "✓ Aprobar mi parte" });
-    expect(principal.className).toContain("btn-success");
+    expect(principal).toHaveAttribute("data-accion", "firmar");
     fireEvent.click(principal);
 
     await vi.waitFor(() =>
@@ -576,8 +576,7 @@ describe("Jornada · textos del Aprobador por estado", () => {
       name: "Agregar observación OCPMO-001-13-NOV-2026",
     });
     expect(observar).not.toHaveAttribute("aria-disabled");
-    expect(observar.className).toContain("btn-outline");
-    expect(observar.className).toContain("btn-primary");
+    expect(observar.className).toContain("ds-btn-soft");
   });
 });
 
@@ -761,25 +760,25 @@ describe("Jornada · formularios propios sin operativos", () => {
 
   it("advertencia para quien llena con la jornada editable", async () => {
     comoLlena();
-    expect(await montarConVacia(aprobacion("BORRADOR"))).toHaveAttribute("data-variante", "advertencia");
+    expect(await montarConVacia(aprobacion("BORRADOR"))).toHaveAttribute("data-variante", "warning");
   });
 
-  it("neutral para quien llena si la jornada está en revisión", async () => {
+  it("informativo para quien llena si la jornada está en revisión", async () => {
     comoLlena();
-    expect(await montarConVacia(aprobacion("EN_REVISION"))).toHaveAttribute("data-variante", "neutro");
+    expect(await montarConVacia(aprobacion("EN_REVISION"))).toHaveAttribute("data-variante", "info");
   });
 
   it("advertencia para el Aprobador en revisión", async () => {
     comoAprobador();
     expect(await montarConVacia(aprobacion("EN_REVISION"))).toHaveAttribute(
       "data-variante",
-      "advertencia",
+      "warning",
     );
   });
 
-  it("neutral para el Aprobador con la jornada aprobada", async () => {
+  it("informativo para el Aprobador con la jornada aprobada", async () => {
     comoAprobador();
-    expect(await montarConVacia(aprobacion("APROBADO"))).toHaveAttribute("data-variante", "neutro");
+    expect(await montarConVacia(aprobacion("APROBADO"))).toHaveAttribute("data-variante", "info");
   });
 });
 
@@ -792,7 +791,7 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
     envio: 1,
   };
 
-  it("desplegadas, cada resuelta dice «<Apellido>: <texto>» y «dd/mm HHhMM · envío K»", async () => {
+  it("desplegadas, cada resuelta dice «<Apellido>: <texto>» y «dd/mm 9:20 AM · envío K»", async () => {
     comoLlena();
     await montar(
       aprobacion("DEVUELTO", {
@@ -808,7 +807,7 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
 
     const tarjeta = screen.getByRole("list", { name: "Revisiones resueltas de OCPMO-001-13-NOV-2026" });
     expect(tarjeta).toHaveTextContent("Pablo: Revisar el punto de encuentro");
-    expect(tarjeta).toHaveTextContent("13/11 09h20 · envío 1");
+    expect(tarjeta).toHaveTextContent("13/11 9:20 AM · envío 1");
   });
 
   it("lo desplegado es de cada operativo: abrir uno no abre el otro", async () => {
@@ -988,7 +987,7 @@ describe("Jornada · la Dirección y los departamentos sin Aprobador", () => {
     const aviso = screen
       .getByText(/no tiene Aprobador: su personal en formularios compartidos/)
       .closest("[data-variante]") as HTMLElement;
-    expect(aviso).toHaveAttribute("data-variante", "neutro");
+    expect(aviso).toHaveAttribute("data-variante", "info");
     expect(aviso).toHaveTextContent("DMIP · Inspecciones Técnicas y Generales");
     expect(within(aviso).getByRole("link", { name: "Asignar Aprobador" })).toHaveAttribute(
       "href",

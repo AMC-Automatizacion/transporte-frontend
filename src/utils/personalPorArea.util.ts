@@ -26,7 +26,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { EstadoPie } from "../components/common/BarraPie.tsx";
+import type { EstadoPie } from "../components/ui/Drawer.tsx";
 import type { AreaPersonal, CatalogosFormulario } from "../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "./personal.util.ts";
 

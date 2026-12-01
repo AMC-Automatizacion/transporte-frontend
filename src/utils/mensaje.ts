@@ -26,9 +26,10 @@
  *   · `exito`: un texto → aviso breve; un objeto → modal de éxito (los hitos).
  *   · UNO A LA VEZ: los que llegan mientras hay otro abierto esperan en cola.
  *
- * AVISOS BREVES. `toast.exito/advertencia/error/info(titulo, { texto, accion, fallo })`: abajo a la
- * derecha, como mucho tres (sale el más viejo), 4 s con pausa al pasar o enfocar. El de error con
- * `fallo` lleva «Ver», que abre el error completo con su detalle.
+ * AVISOS BREVES. `toast.exito/advertencia/error/info(titulo, { texto, accion, fallo })`: arriba a la
+ * derecha (Design System de Ejecución, 2026-11-26), como mucho tres (sale el más viejo), 3 s —los de
+ * error 5 s— con pausa al pasar o enfocar. El de error con `fallo` lleva «Ver», que abre el error
+ * completo con su detalle. Los pinta `ui/ToastContainer`.
  *
  * `configMensajes.exitoComoModal`: si el negocio decide que todo éxito sea modal, se cambia AQUÍ.
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -100,8 +101,11 @@ type EstadoMensajes = {
 /** Cuántos avisos breves caben a la vez. */
 export const MAXIMO_TOASTS = 3;
 
-/** Cuánto se ve un aviso breve (con pausa al pasar o enfocar). */
-export const DURACION_TOAST_MS = 4000;
+/** Cuánto se ve un aviso breve (con pausa al pasar o enfocar): 3 s, como el DS. */
+export const DURACION_TOAST_MS = 3000;
+
+/** Cuánto se ve un aviso breve de error: 5 s, para que dé tiempo a leerlo o pulsar «Ver». */
+export const DURACION_TOAST_ERROR_MS = 5000;
 
 let estado: EstadoMensajes = { cola: [], toasts: [] };
 let siguienteId = 1;

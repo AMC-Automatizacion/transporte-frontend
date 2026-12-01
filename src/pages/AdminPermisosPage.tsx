@@ -10,13 +10,23 @@
  * ES LA META DEL RBAC. Se elige un rol y se marcan los permisos que tendrá; al guardar, el
  * servidor reescribe su matriz e invalida su caché, así que el cambio surte efecto en la
  * siguiente petición, sin tocar código. El servidor sigue siendo la autoridad.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage` con «Guardar permisos» como única acción
+ * primaria, el rol en la barra de filtros de `DataPanel` y la grilla en `TableShell`, agrupada por
+ * módulo.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import PanelCatalogo from "../components/catalogos/PanelCatalogo.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import Checkbox from "../components/ui/Checkbox.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import EmptyState from "../components/ui/EmptyState.tsx";
+import FilterBar, { FiltroSelect } from "../components/ui/FilterBar.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
+import { TableShell } from "../components/ui/Table.tsx";
 import { PermisosService, type Permiso } from "../services/permisos.service.ts";
 import type { RolDepartamental } from "../config/env.ts";
 import { useCatalogoRoles } from "../hooks/useCatalogoRoles.ts";
@@ -111,36 +121,47 @@ const AdminPermisosPage = () => {
     return [...grupos.entries()];
   }, [catalogo]);
 
+  const motivoGuardar = !rol ? "Elija un rol." : !hayCambios ? "Sin cambios." : null;
+  const nombreRol = rol ? nombreDe(rol as RolDepartamental) : "";
+
   return (
     <div className="flex flex-col gap-4">
+      <HeaderPage
+        kicker="Administración"
+        titulo="Permisos por rol"
+        subtitulo="Elija un rol y marque lo que puede hacer. El servidor reescribe su matriz al guardar; el acceso deja de estar en el código."
+        acciones={
+          <Button
+            variante="primary"
+            onClick={() => void guardar()}
+            cargando={guardando}
+            motivoDeshabilitado={motivoGuardar}
+          >
+            {guardando ? "Guardando…" : "Guardar permisos"}
+          </Button>
+        }
+      />
+
       {aviso && (
-        <AvisoEnLinea variante={aviso.variante} titulo="No se pudieron cargar los permisos">
+        <Alert variante={aviso.variante} titulo="No se pudieron cargar los permisos">
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelCatalogo
-        titulo="Permisos por rol"
-        distintivo={
-          <span className="badge badge-ghost badge-sm">
-            {cargando ? "Cargando…" : `${catalogo.length} permisos`}
-          </span>
+      <DataPanel
+        titulo={rol ? nombreRol : "Permisos del rol"}
+        contador={
+          cargando
+            ? "Cargando…"
+            : rol
+              ? `${otorgados.size} de ${catalogo.length} permisos`
+              : `${catalogo.length} permisos`
         }
-        procesando={guardando}
-      >
-        <div className="flex flex-col gap-3 px-1 pt-1">
-          <p className="text-xs text-app-muted">
-            Elija un rol y marque lo que puede hacer. El servidor reescribe su matriz al
-            guardar; el acceso deja de estar en el código.
-          </p>
-
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-            <label htmlFor="rol" className="text-sm font-medium">
-              Rol
-            </label>
-            <select
+        filtros={
+          <FilterBar etiqueta="Filtro de rol">
+            <FiltroSelect
               id="rol"
-              className="select select-bordered select-sm w-full sm:max-w-sm"
+              etiqueta="Rol"
               value={rol}
               onChange={(evento) => void cargarRol(evento.target.value)}
               disabled={guardando}
@@ -151,66 +172,62 @@ const AdminPermisosPage = () => {
                   {r.nombre}
                 </option>
               ))}
-            </select>
-            <Boton
-              variante="primario"
-              className="sm:ml-auto"
-              onClick={() => void guardar()}
-              cargando={guardando}
-              motivoDeshabilitado={!rol ? "Elija un rol." : !hayCambios ? "Sin cambios." : null}
-            >
-              {guardando ? "Guardando…" : "Guardar permisos"}
-            </Boton>
-          </div>
-
-          {rol === "" ? (
-            <p className="py-6 text-center text-sm text-app-muted">
-              Elija un rol para ver y editar sus permisos.
-            </p>
-          ) : (
-            <div className="overflow-hidden rounded-md border border-base-300">
-              <div className="flex items-center justify-between gap-2 bg-primary px-3 py-2 text-primary-content">
-                <h3 className="text-xs font-semibold uppercase tracking-wider">
-                  {nombreDe(rol as RolDepartamental)}
-                </h3>
-                <span className="text-xs">{otorgados.size} permisos</span>
-              </div>
-
-              <div className="flex flex-col gap-3 p-3">
-                {porModulo.map(([modulo, permisos]) => (
-                  <fieldset key={modulo} className="flex flex-col gap-1">
-                    <legend className="text-xs font-semibold uppercase tracking-wider text-app-label">
-                      {modulo}
-                    </legend>
-                    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                      {permisos.map((permiso) => (
-                        <label
-                          key={permiso.codigo}
-                          className="flex items-start gap-2 rounded-md px-2 py-1 hover:bg-primary/5"
-                        >
-                          <input
-                            type="checkbox"
-                            className="checkbox checkbox-sm mt-0.5"
-                            checked={otorgados.has(permiso.codigo)}
-                            onChange={() => alternar(permiso.codigo)}
-                            disabled={guardando}
-                          />
-                          <span className="flex flex-col">
-                            <span className="text-sm">{permiso.descripcion}</span>
-                            <span className="text-xs text-app-muted">
-                              {permiso.codigo}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+            </FiltroSelect>
+          </FilterBar>
+        }
+      >
+        {cargando ? (
+          <Skeleton filas={5} />
+        ) : rol === "" ? (
+          <EmptyState icono="permisos" titulo="Elija un rol para ver y editar sus permisos." />
+        ) : (
+          // La grilla rol × permiso no es una lista: filas agrupadas por módulo en `TableShell`.
+          <TableShell
+            etiqueta={`Permisos de ${nombreRol}`}
+          >
+            <thead>
+              <tr>
+                <th scope="col">
+                  Otorgado
+                </th>
+                <th scope="col">Permiso</th>
+                <th scope="col">Código</th>
+              </tr>
+            </thead>
+            {porModulo.map(([modulo, permisos]) => (
+              <tbody key={modulo}>
+                <tr>
+                  <th
+                    scope="colgroup"
+                    colSpan={3}
+                    className="bg-neutro-fondo text-xs font-bold uppercase text-ayuda"
+                  >
+                    {modulo}
+                  </th>
+                </tr>
+                {permisos.map((permiso) => (
+                  <tr key={permiso.codigo}>
+                    <td>
+                      <Checkbox
+                        aria-label={permiso.descripcion}
+                        checked={otorgados.has(permiso.codigo)}
+                        onChange={() => alternar(permiso.codigo)}
+                        deshabilitado={guardando}
+                      />
+                    </td>
+                    <td>
+                      {permiso.descripcion}
+                    </td>
+                    <td>
+                      <span className="app-id">{permiso.codigo}</span>
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </PanelCatalogo>
+              </tbody>
+            ))}
+          </TableShell>
+        )}
+      </DataPanel>
     </div>
   );
 };

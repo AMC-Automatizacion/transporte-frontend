@@ -13,15 +13,18 @@
  * una zona que usan formularios también avisa: es el nombre de su zonal en todos ellos. El nombre
  * repetido se avisa en vivo (espejo del 409); lo demás, tras intentar guardar.
  *
- * CAJÓN ESTÁNDAR (regla 18): `DrawerLateral` `ancho="md"`, pie con su estado y descarte con aviso.
+ * CAJÓN ESTÁNDAR (regla 18): `ui/Drawer` `ancho="md"` con una `Card`, pie con su estado y descarte
+ * con aviso (Design System de Ejecución, 2026-11-26).
  */
 
 import { useId, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Card from "../ui/Card.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import type {
   GuardarZonaCiudad,
   SectorCiudad,
@@ -119,7 +122,7 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
   };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo={esAlta ? "Nueva zona de la ciudad" : "Editar zona de la ciudad"}
@@ -137,18 +140,17 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
       guardarPendiente={hayErrores}
       errorServidor={errorServidor}
     >
-      <SeccionDrawer titulo="Zona" rejilla={false}>
+      <Card titulo="Zona">
         <div className="flex flex-col gap-4">
-          <CampoDrawer
+          <Field
             id={`${id}-nombre`}
             etiqueta="Nombre"
             requerido
             ayuda="Se guarda con mayúscula inicial: «MATRIZ» queda «Matriz»."
             error={errorDe("nombre")}
           >
-            <input
+            <Input
               id={`${id}-nombre`}
-              className="input input-bordered w-full"
               placeholder="Ej. Matriz"
               maxLength={90}
               value={valores.nombre}
@@ -157,20 +159,19 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
                 setValores((antes) => ({ ...antes, nombre: evento.target.value }))
               }
             />
-          </CampoDrawer>
+          </Field>
 
-          {avisoNombre && <AvisoEnLinea variante="info">{avisoNombre}</AvisoEnLinea>}
+          {avisoNombre && <Alert variante="info">{avisoNombre}</Alert>}
 
-          <CampoDrawer
+          <Field
             id={`${id}-sector`}
             etiqueta="Sector de la ciudad"
             requerido
             ayuda="Decide el tiempo de traslado por defecto con las zonas del mismo sector."
             error={errorDe("sector")}
           >
-            <select
+            <Select
               id={`${id}-sector`}
-              className="select select-bordered w-full"
               value={valores.sector}
               aria-invalid={Boolean(errorDe("sector"))}
               onChange={(evento) =>
@@ -189,41 +190,40 @@ const DrawerZonaCiudad: FC<DrawerZonaCiudadProps> = ({
                   {sector.nombre}
                 </option>
               ))}
-            </select>
-          </CampoDrawer>
+            </Select>
+          </Field>
 
-          {avisoSector && <AvisoEnLinea variante="advertencia">{avisoSector}</AvisoEnLinea>}
+          {avisoSector && <Alert variante="warning">{avisoSector}</Alert>}
 
-          <CampoDrawer
+          <Field
             id={`${id}-orden`}
             etiqueta="Orden"
             requerido
             ayuda="Posición en las listas de zonas."
             error={errorDe("orden")}
           >
-            <input
+            <Input
               id={`${id}-orden`}
               type="number"
               min={1}
               max={999}
-              className="input input-bordered w-full"
               value={valores.orden}
               aria-invalid={Boolean(errorDe("orden"))}
               onChange={(evento) =>
                 setValores((antes) => ({ ...antes, orden: evento.target.value }))
               }
             />
-          </CampoDrawer>
+          </Field>
         </div>
-      </SeccionDrawer>
+      </Card>
 
       {esAlta && (
-        <p className="px-1 text-xs text-app-muted">
+        <p className="px-1 text-xs text-ayuda">
           La zona nueva aparece en personal, flota y la matriz de traslados. En cada formulario
           se agrega en Catálogos del cuadro, con «Agregar zonales».
         </p>
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

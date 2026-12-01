@@ -46,20 +46,6 @@ export const esClaveDeHora = (clave: string): boolean =>
   clave === "GUARDA_HORA_TARDE";
 
 /**
- * Lo tecleado en un campo de hora (`CampoHora24`, 2026-10-24), en forma HH:MM mientras se
- * escribe: solo cifras y los dos puntos, que se ponen solos tras la segunda cifra («1630» →
- * «16:30»). Como mucho cinco caracteres. Validar es cosa de `motivoDeRechazo`.
- */
-export const comoHoraTecleada = (texto: string): string => {
-  if (texto.includes(":")) {
-    const [horas, minutos = ""] = texto.split(":");
-    return `${horas.replace(/\D/g, "").slice(0, 2)}:${minutos.replace(/\D/g, "").slice(0, 2)}`;
-  }
-  const cifras = texto.replace(/\D/g, "").slice(0, 4);
-  return cifras.length > 2 ? `${cifras.slice(0, 2)}:${cifras.slice(2)}` : cifras;
-};
-
-/**
  * Parámetros de la DAF con valor por DÍA DE LA SEMANA (versión consolidada, 2026-10-06): siete
  * números L,M,X,J,V,S,D, o `SIN_CONFIGURAR` mientras el negocio no los fije.
  */

@@ -230,7 +230,7 @@ describe("«Reemplazar» con carga alta pregunta antes (2026-10-30)", () => {
     CANDIDATOS[2],
   ];
   const reemplazarDe = (nombre: string) => {
-    const tarjeta = screen.getByTitle(nombre).parentElement?.parentElement as HTMLElement;
+    const tarjeta = screen.getByTitle(nombre).closest("[data-ocupacion]") as HTMLElement;
     return within(tarjeta).getByRole("button", { name: "Reemplazar" });
   };
 

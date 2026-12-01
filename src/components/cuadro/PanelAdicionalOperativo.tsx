@@ -72,7 +72,9 @@
 import { useCallback, useEffect, useRef, type FC } from "react";
 import type { FormikHelpers } from "formik";
 
-import Boton from "../common/Boton.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
 import FormOperativo, {
   type EstadoEnvio,
   type ExtrasDelEnvio,
@@ -85,7 +87,7 @@ import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 
 export type PanelAdicionalOperativoProps = {
   /** El operativo del que nace. Aporta la jornada, el formulario y los valores de partida. */
@@ -292,11 +294,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         2026-10-08 va como aviso SUAVE (hoy `AvisoEnLinea` info), no como barra azul sólida.
       */}
       {origen.estadoTransporte === "ASIGNADO" && (
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
             {origen.identificador} ya tiene conductor y placa asignados por la
             DAF. <strong>Se heredarán</strong> si ese conductor puede cubrir el
             horario del adicional; si no, quedará pendiente de la DAF.
-          </AvisoEnLinea>
+          </Alert>
       )}
 
       {/*
@@ -308,11 +310,11 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         de la jornada.
       */}
       {ventanaCerrada && !bloqueado && (
-        <AvisoEnLinea variante="advertencia" rol="alert">
+        <Alert variante="warning" rol="alert">
             Su ventana de carga está cerrada. Un adicional puede registrarse de
             todos modos, porque se dispone el día de la ejecución, y queda
             constancia en la auditoría de que se creó fuera de ventana.
-          </AvisoEnLinea>
+          </Alert>
       )}
 
       {/*
@@ -329,7 +331,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
         alguien por error.
       */}
       {origen.personal.length > 0 && !bloqueado && (
-        <div className="flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-3">
+        <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm text-app-label">
               Heredadas de {origen.identificador} ({origen.personal.length})
@@ -345,8 +347,8 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
                 </span>
               ) : null}
             </span>
-            <Boton
-              variante="secundario"
+            <Button
+              variante="outline"
               tamano="sm"
               icono="actualizar"
               onClick={heredarPersonal}
@@ -355,7 +357,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
               title="Vuelve a heredar a quien falte."
             >
               Volver a heredar
-            </Boton>
+            </Button>
           </div>
 
           <ul
@@ -363,12 +365,10 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             aria-label={`Personal de ${origen.identificador}`}
           >
             {origen.personal.map((persona) => (
-              <li
-                key={persona.funcionarioId}
-                className="badge badge-ghost badge-sm min-w-0 max-w-full"
-                title={persona.nombre}
-              >
-                <span className="min-w-0 truncate">{persona.nombre}</span>
+              <li key={persona.funcionarioId} className="min-w-0 max-w-full">
+                <Badge variante="ghost" title={persona.nombre} className="max-w-full">
+                  <span className="min-w-0 truncate">{persona.nombre}</span>
+                </Badge>
               </li>
             ))}
           </ul>
@@ -385,8 +385,8 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             la que se creía haber puesto, y nadie lo notaría hasta el operativo.
           */}
           {noHeredados.length > 0 && (
-            <AvisoEnLinea
-              variante="advertencia"
+            <Alert
+              variante="warning"
               rol="alert"
               titulo={
                 noHeredados.length === 1
@@ -401,9 +401,9 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
                   </span>
                 ))}
               </span>
-            </AvisoEnLinea>
+            </Alert>
           )}
-        </div>
+        </Card>
       )}
 
       <FormOperativo

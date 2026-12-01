@@ -20,7 +20,11 @@
  * · las ausencias no se tocan NUNCA, con ninguna opción.
  *
  * Abierto desde la fila de una persona, el alcance es solo ella: una tarjeta fija en lugar de la
- * lista, y los pasos se numeran 1 · ¿Qué horario? y 2 · ¿Desde cuándo?.
+ * lista.
+ *
+ * DS DE EJECUCIÓN (2026-11-26): `Drawer` con una `Card` por pregunta, sin número en el título
+ * (¿A quién? · ¿Qué horario? · ¿Desde cuándo?); las opciones del horario son `Radio` nativos en su
+ * tarjeta (antes, `role="radio"` hecho a mano) y las casillas, `Checkbox`.
  *
  * El cajón no escribe: entrega los cambios y la matriz los envía en UN lote, con su «Deshacer».
  * Estados, letras y horarios salen de la configuración, así que en la DAF son los suyos.
@@ -35,9 +39,12 @@
 
 import { useEffect, useMemo, useState, type FC } from "react";
 
-import DrawerLateral, { type EstadoPie } from "../../common/DrawerLateral.tsx";
-import Boton from "../../common/Boton.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Button from "../../ui/Button.tsx";
+import Card from "../../ui/Card.tsx";
+import Checkbox from "../../ui/Checkbox.tsx";
+import Drawer, { type EstadoPie } from "../../ui/Drawer.tsx";
+import Radio from "../../ui/Radio.tsx";
+import Select from "../../ui/Select.tsx";
 import type { CambioCelda, PersonaCobertura } from "../../../interfaces/Cobertura.ts";
 import {
   cambiosDelCiclo,
@@ -76,7 +83,7 @@ type DrawerAsignarTurnosProps = {
   marcadasIniciales: number[];
   /**
    * Abierto desde el icono de una fila: el alcance es SOLO esa persona (`marcadasIniciales[0]`).
-   * En lugar de «¿A quién?» va una tarjeta fija, y los pasos se numeran 1 y 2.
+   * En lugar de «¿A quién?» va una tarjeta fija.
    */
   unaPersona?: boolean;
   config: ConfigMatriz;
@@ -143,8 +150,6 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
 }) => {
   const { estados } = config;
   const dc = config.modoConductores ?? null;
-  // Sin «¿A quién?» (una persona) los pasos empiezan en 1; con la lista, en 2.
-  const paso = (numero: number): number => (unaPersona ? numero : numero + 1);
   const porValor = useMemo(
     () => new Map(estados.map((estado) => [estado.valor, estado])),
     [estados],
@@ -378,7 +383,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
         return (
           <span
             key={`${clave}-${i}`}
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
+            className={`inline-flex h-5 w-5 items-center justify-center rounded-field text-xs font-semibold ${
               estado?.clase ?? "border border-dashed border-base-300"
             }`}
           >
@@ -392,6 +397,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
   const repetir = (ciclo14: string[]) =>
     Array.from({ length: DIAS_VISTA_PREVIA }, (_, i) => ciclo14[i % ciclo14.length]);
 
+  /** Una opción de «¿Qué horario?»: el `Radio` del DS en una tarjeta, con su ciclo de muestra. */
   const tarjeta = (
     clave: Opcion,
     nombre: string,
@@ -402,24 +408,25 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
     const elegida = mismaOpcion(opcion, clave);
     const apagada = motivo !== null;
     return (
-      <button
+      <Radio
         key={nombre}
-        type="button"
-        role="radio"
-        aria-checked={elegida}
-        aria-disabled={apagada}
-        title={motivo ?? undefined}
-        onClick={() => {
-          if (!apagada) setOpcion(clave);
-        }}
-        className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left ${
-          elegida ? "border-primary bg-primary/10" : "border-base-300"
-        } ${apagada ? "cursor-not-allowed text-app-disabled" : "cursor-pointer hover:bg-base-200"}`}
-      >
-        <span className={`text-sm font-semibold ${apagada ? "" : "text-app-strong"}`}>{nombre}</span>
-        <span className="text-xs text-app-muted">{motivo ?? descripcion}</span>
-        {valores && !apagada && cuadros(repetir(valores), nombre)}
-      </button>
+        name="horario-asignar-turnos"
+        checked={elegida}
+        motivoDeshabilitado={motivo}
+        onChange={() => setOpcion(clave)}
+        className={`items-start rounded-card border p-3 ${
+          elegida ? "border-primary bg-info-fondo" : "border-base-300"
+        }`}
+        etiqueta={
+          <span className="flex flex-col items-start gap-1.5">
+            <span className={`text-sm font-semibold ${apagada ? "text-app-disabled" : "text-app-strong"}`}>
+              {nombre}
+            </span>
+            <span className="text-xs text-app-muted">{motivo ?? descripcion}</span>
+            {valores && !apagada && cuadros(repetir(valores), nombre)}
+          </span>
+        }
+      />
     );
   };
 
@@ -432,7 +439,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
   );
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       titulo="Asignar turnos"
@@ -457,11 +464,11 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
       {/* Abierto desde la fila de una persona: sin lista, una tarjeta fija con ella. */}
       {unaPersona && primera ? (
         <div
-          className="flex items-center gap-3 rounded-xl border border-base-300 p-3"
+          className="flex items-center gap-3 rounded-card border border-base-300 p-3"
           aria-label={`Se asignan turnos a ${primera.nombre}`}
         >
           <span
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-badge bg-info-fondo font-semibold text-info-texto"
             aria-hidden="true"
           >
             {iniciales(primera.nombre)}
@@ -472,54 +479,53 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
           </span>
         </div>
       ) : (
-        <SeccionDrawer titulo="1 · ¿A quién?" rejilla={false}>
-          <div className="flex flex-wrap gap-3 text-sm">
-            <Boton
-              variante="enlace"
+        <Card titulo="¿A quién?">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variante="ghost"
               tamano="sm"
               onClick={() => setMarcadas(new Set(personas.map((p) => p.funcionarioId)))}
             >
               Todos
-            </Boton>
-            <Boton variante="enlace" tamano="sm" onClick={() => setMarcadas(new Set())}>
+            </Button>
+            <Button variante="ghost" tamano="sm" onClick={() => setMarcadas(new Set())}>
               Ninguno
-            </Boton>
-            <Boton
-              variante="enlace"
+            </Button>
+            <Button
+              variante="ghost"
               tamano="sm"
               onClick={() =>
                 setMarcadas(new Set(personasSinNingunTurno(personas).map((p) => p.funcionarioId)))
               }
             >
               Solo quienes no tienen turno
-            </Boton>
+            </Button>
           </div>
           <ul className="grid grid-cols-1 gap-2 md:grid-cols-2" aria-label={`${config.sujeto.plural} a las que se asignan turnos`}>
             {personas.map((persona) => (
               <li key={persona.funcionarioId}>
-                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-base-300 p-2">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm mt-0.5"
-                    checked={marcadas.has(persona.funcionarioId)}
-                    onChange={() => alternar(persona.funcionarioId)}
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-semibold text-app-strong" title={persona.nombre}>
-                      {persona.nombre}
+                <Checkbox
+                  checked={marcadas.has(persona.funcionarioId)}
+                  onChange={() => alternar(persona.funcionarioId)}
+                  className="items-start rounded-card border border-base-300 p-2"
+                  etiqueta={
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-semibold text-app-strong" title={persona.nombre}>
+                        {persona.nombre}
+                      </span>
+                      <span className="text-xs text-app-muted">
+                        {persona.zona ?? config.grupo.sinGrupo}
+                      </span>
                     </span>
-                    <span className="text-xs text-app-muted">
-                      {persona.zona ?? config.grupo.sinGrupo}
-                    </span>
-                  </span>
-                </label>
+                  }
+                />
               </li>
             ))}
           </ul>
-        </SeccionDrawer>
+        </Card>
       )}
 
-      <SeccionDrawer titulo={`${paso(1)} · ¿Qué horario?`} rejilla={false}>
+      <Card titulo="¿Qué horario?">
         <div role="radiogroup" aria-label="Horario" className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {tarjeta(
             { tipo: "semana" },
@@ -550,41 +556,40 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
           )}
         </div>
         {dc && (
-          <label className="flex cursor-pointer items-start gap-2 text-13">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm mt-0.5"
-              checked={escalonar}
-              onChange={(evento) => setEscalonar(evento.target.checked)}
-            />
-            <span>
-              <strong>Escalonar descansos</strong> · desfasa el ciclo de cada conductor para que no
-              libren el mismo día
-            </span>
-          </label>
+          <Checkbox
+            checked={escalonar}
+            onChange={(evento) => setEscalonar(evento.target.checked)}
+            className="items-start text-13"
+            etiqueta={
+              <span>
+                <strong>Escalonar descansos</strong> · desfasa el ciclo de cada conductor para que no
+                libren el mismo día
+              </span>
+            }
+          />
         )}
         {dc && maximoSinLibre ? (
-          <span className="text-12 text-ayuda" data-nota-arranque>
+          <span className="text-xs text-ayuda" data-nota-arranque>
             Si un conductor ya supera {maximoSinLibre} días seguidos, el ciclo empieza con su día libre.
           </span>
         ) : null}
         {/* 2026-11-26 (D3): la propuesta del mes es una opción más de «¿Qué horario?», no un enlace. */}
         {dc && onGenerarPropuesta && (
-          <button
-            type="button"
+          <Button
+            variante="outline"
             onClick={onGenerarPropuesta}
-            className="flex cursor-pointer flex-col items-start gap-1 rounded-card border border-dashed border-base-300 p-3 text-left hover:bg-base-200"
+            className="h-auto w-full flex-col items-start gap-1 py-3 text-left"
             data-propuesta-mes
           >
-            <span className="text-sm font-semibold text-app-strong">Propuesta del mes</span>
-            <span className="text-xs text-app-muted">
+            <span className="text-sm font-semibold">Propuesta del mes</span>
+            <span className="text-xs font-normal text-app-muted">
               El sistema arma el mes completo según la cobertura; la revisa antes de aplicarla.
             </span>
-          </button>
+          </Button>
         )}
 
         {opcion.tipo === "personalizado" && (
-          <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
+          <div className="flex flex-col gap-2 rounded-card border border-base-300 p-3">
             <span className="text-xs text-app-muted">
               Toque cada día para cambiarlo: {estados.map((e) => e.nombre).join(" → ")}.
             </span>
@@ -601,7 +606,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                         actual.map((v, j) => (j === i ? siguienteEnEditor(v, estados) : v)),
                       )
                     }
-                    className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-xs font-semibold ${
+                    className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-field text-xs font-semibold ${
                       estado?.clase ?? ""
                     }`}
                   >
@@ -609,7 +614,8 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                   </button>
                 );
               })}
-              <Boton
+              <Button
+                variante="outline"
                 tamano="sm"
                 aria-label="Quitar un día del ciclo"
                 motivoDeshabilitado={
@@ -620,8 +626,9 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                 onClick={() => setPersonalizado((actual) => actual.slice(0, -1))}
               >
                 −
-              </Boton>
-              <Boton
+              </Button>
+              <Button
+                variante="outline"
                 tamano="sm"
                 aria-label="Agregar un día al ciclo"
                 motivoDeshabilitado={
@@ -634,19 +641,20 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                 }
               >
                 +
-              </Boton>
+              </Button>
               <span className="text-xs text-app-muted">
                 Ciclo de {personalizado.length} días
               </span>
             </div>
           </div>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo={`${paso(2)} · ¿Desde cuándo?`} rejilla={false}>
+      <Card titulo="¿Desde cuándo?">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select
-            className="select select-bordered select-sm"
+          <Select
+            compacto
+            className="w-auto"
             aria-label="Desde el día"
             value={desde}
             onChange={(evento) => setDesde(Number(evento.target.value))}
@@ -656,15 +664,16 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                 {fechaSinAnio(fecha)}
               </option>
             ))}
-          </select>
+          </Select>
           {dias.length > 0 && !dc && (
             <span className="text-app-muted">hasta el {diaYMes(dias[dias.length - 1])}</span>
           )}
           {dc && dias.length > 0 && (
             <>
               <span className="text-app-muted">al</span>
-              <select
-                className="select select-bordered select-sm"
+              <Select
+                compacto
+                className="w-auto"
                 aria-label="Hasta el día"
                 value={hastaEfectivo}
                 onChange={(evento) => setHasta(Number(evento.target.value))}
@@ -676,7 +685,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                     </option>
                   ),
                 )}
-              </select>
+              </Select>
               <span className="text-xs text-app-muted" data-nota-desde>
                 {primerDiaEditable > 0 && primerDiaEditable < dias.length
                   ? `· desde hoy (${Number(dias[primerDiaEditable].slice(8, 10))}); los días pasados no se modifican · las ausencias se respetan`
@@ -687,7 +696,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
         </div>
 
         {dc && listaMarcadas.length > 0 && (
-          <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
+          <div className="flex flex-col gap-2 rounded-card border border-base-300 p-3">
             <span className="text-sm font-semibold text-app-strong">Vista previa</span>
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5">
               {listaMarcadas.map((persona) => (
@@ -708,7 +717,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                       return (
                         <span
                           key={i}
-                          className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
+                          className={`inline-flex h-5 w-5 items-center justify-center rounded-field text-xs font-semibold ${
                             ausencia?.clase ?? estado?.clase ?? "border border-dashed border-base-300"
                           }`}
                           title={`${fechaSinAnio(dias[i])} · ${ausencia?.nombre ?? estado?.nombre ?? "sin turno"}`}
@@ -725,7 +734,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                 {coberturaRango.map((dia) => (
                   <span
                     key={dia.fecha}
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-field text-xs font-semibold ${
                       dia.con >= dia.requeridos
                         ? "bg-exito-fondo text-exito-texto"
                         : "bg-error-fondo text-error-texto"
@@ -749,7 +758,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
         )}
 
         {primera && !dc && (
-          <div className="flex flex-col gap-2 rounded-lg border border-base-300 p-3">
+          <div className="flex flex-col gap-2 rounded-card border border-base-300 p-3">
             <span className="text-sm font-semibold text-app-strong">
               Así quedará {primera.nombre} (primeras dos semanas)
             </span>
@@ -770,7 +779,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                       >
                         <span>{nombreDiaSemana(dia.fecha).slice(0, 2)}</span>
                         <span
-                          className={`inline-flex h-6 w-full items-center justify-center rounded-sm text-xs font-semibold ${
+                          className={`inline-flex h-6 w-full items-center justify-center rounded-field text-xs font-semibold ${
                             ausencia?.clase ?? estado?.clase ?? "border border-dashed border-base-300"
                           }`}
                           title={`${fechaSinAnio(dia.fecha)} · ${nombre}`}
@@ -791,10 +800,8 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
             </p>
           </div>
         )}
-      </SeccionDrawer>
-      {/* Que el pie fijo no tape la vista previa ni la Cobertura. */}
-      <div aria-hidden="true" className="h-16 shrink-0" />
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

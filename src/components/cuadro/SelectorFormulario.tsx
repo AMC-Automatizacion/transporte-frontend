@@ -31,31 +31,21 @@
  * `combobox` sobre la lista (`aria-activedescendant`): ↓/↑ recorren, Enter elige, Escape cierra y
  * devuelve el foco a la caja. EL COLOR VIENE DEL SERVIDOR (regla 3) y nunca va solo (regla 6).
  *
- * LA LISTA SE PINTA EN UN PORTAL (2026-11-04). El panel del formulario lleva `backdrop-blur` y crea su
- * propio contexto de apilamiento: con la lista `absolute` dentro, la cabecera de la tabla de abajo
- * («Operativos de este formulario») se pintaba encima, sobre todo en modo aporte, donde el panel es
- * bajo. Ahora la coloca `usePanelFlotante`: con el ancho de la caja, recolocada al desplazar, hacia
- * arriba si abajo no cabe y cerrada al hacer clic fuera (el portal cuenta como dentro).
+ * LA LISTA SE PINTA EN UN PORTAL (2026-11-04): con la lista `absolute` dentro del panel, la cabecera
+ * de la tabla de abajo se pintaba encima. Desde el 2026-11-26 (Design System de Ejecución) es el
+ * `ui/Popover`: 330 px junto a la caja, recolocado al desplazar, Escape y clic afuera lo cierran, y
+ * el foco entra en el buscador al abrir.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-  type KeyboardEvent,
-} from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useId, useMemo, useRef, useState, type FC, type KeyboardEvent } from "react";
 
 import type { Formulario } from "../../interfaces/Formulario.ts";
-import Boton from "../common/Boton.tsx";
+import Button from "../ui/Button.tsx";
 import Iconos from "../common/Iconos.tsx";
-import Insignia from "../common/Insignia.tsx";
-import { usePanelFlotante } from "../../hooks/usePanelFlotante.ts";
+import Badge from "../ui/Badge.tsx";
+import Input from "../ui/Input.tsx";
+import Popover from "../ui/Popover.tsx";
 import {
   agruparPorDueno,
   filtrarFormularios,
@@ -79,7 +69,7 @@ type SelectorFormularioProps = {
   deshabilitado?: boolean;
 };
 
-/** El punto de color del formulario: decorativo, el nombre ya dice cuál es. */
+/** El punto de color del formulario: decorativo, el nombre ya dice cuál es. El color es del servidor (D8). */
 const Punto: FC<{ color: string }> = ({ color }) => (
   <span
     aria-hidden="true"
@@ -108,8 +98,6 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
   const [busqueda, setBusqueda] = useState("");
   const [activo, setActivo] = useState(0);
   const caja = useRef<HTMLButtonElement>(null);
-  const buscador = useRef<HTMLInputElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
 
   const ofrecidos = useMemo(() => formulariosOfrecidos(formularios), [formularios]);
   const filtrados = useMemo(
@@ -122,19 +110,9 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
 
   const elegido = ofrecidos.find((formulario) => formulario.codigo === seleccionado);
 
-  // Clic fuera (de la caja y del portal) cierra, sin devolver el foco: quien hizo clic fuera ya
-  // eligió dónde está. `medida`: al filtrar, la lista cambia de alto y, abierta hacia arriba, debe
-  // seguir pegada a la caja.
+  // Clic fuera (de la caja y del popover) o Escape cierran; el popover devuelve el foco a la caja
+  // si quedó sin dueño.
   const cerrarLista = useCallback(() => setAbierto(false), []);
-  const estiloPanel = usePanelFlotante(abierto, caja, panel, cerrarLista, {
-    anchoDelDisparador: true,
-    seguir: true,
-    medida: filtrados.length,
-  });
-
-  useEffect(() => {
-    if (abierto) buscador.current?.focus();
-  }, [abierto]);
 
   // Sin nada que ofrecer no se pinta la caja: la página lo explica (`avisoDeOfrecidos`).
   if (ofrecidos.length === 0) return null;
@@ -201,15 +179,14 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
 
   return (
     <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-        <div className="w-full md:w-[29.5rem]">
+        <div className="w-full md:w-md">
           <span id={idEtiqueta} className="sr-only">
             Formulario
           </span>
           <button
             ref={caja}
             type="button"
-            // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-            className="btn h-10 min-h-10 w-full justify-between gap-3 border border-base-300 bg-base-100 px-3 text-left font-semibold normal-case text-app-strong"
+            className="input flex w-full cursor-pointer items-center justify-between gap-3 text-left font-semibold text-app-strong"
             aria-haspopup="listbox"
             aria-expanded={abierto}
             aria-labelledby={`${idEtiqueta} ${idLista}-valor`}
@@ -224,24 +201,21 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              {hoyElegido && <Insignia variante="neutro">{hoyElegido}</Insignia>}
+              {hoyElegido && <Badge variante="ghost">{hoyElegido}</Badge>}
               <Iconos nombre="desplegar" />
             </span>
           </button>
 
-          {/*
-            Sin `app-shell-surface`: en el tema oscuro pone un degradado translúcido con `!important`
-            y la tabla se transparentaba. `bg-base-100` opaco y la sombra de los menús del sistema.
-          */}
-          {abierto &&
-            createPortal(
-            <div
-              ref={panel}
-              style={estiloPanel}
-              className="app-dropdown-surface flex flex-col gap-2 rounded-md border border-base-300 bg-base-100 p-2 text-sm text-base-content shadow-lg"
-            >
-              <input
-                ref={buscador}
+          <Popover
+            ancla={caja}
+            abierto={abierto}
+            onCerrar={cerrarLista}
+            titulo="Elegir formulario"
+            seguir
+          >
+            <div className="flex flex-col gap-2 text-sm">
+              <Input
+                compacto
                 type="text"
                 role="combobox"
                 aria-label="Buscar formulario por número, nombre o código"
@@ -249,7 +223,6 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                 aria-expanded="true"
                 aria-autocomplete="list"
                 aria-activedescendant={opcionActiva ? idOpcion(opcionActiva) : undefined}
-                className="input input-bordered input-sm w-full"
                 placeholder="Buscar por número, nombre o código…"
                 value={busqueda}
                 onChange={(evento) => {
@@ -274,7 +247,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                     <div key={grupo.dueno} role="group" aria-labelledby={idGrupo}>
                       <p
                         id={idGrupo}
-                        className="px-2 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-app-muted"
+                        className="px-2 pb-1 text-xs font-semibold uppercase text-app-muted"
                       >
                         {grupo.etiqueta}
                       </p>
@@ -309,7 +282,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                             <span className="min-w-0 flex-1">
                               {formulario.numero}. {formulario.nombre}
                             </span>
-                            {aporta && <Insignia variante="neutro">Aporta personal</Insignia>}
+                            {aporta && <Badge variante="ghost">Aporta personal</Badge>}
                             {hoy && <span className="shrink-0 text-xs text-app-muted">{hoy}</span>}
                             {esElegido && <Iconos nombre="check" />}
                           </div>
@@ -319,19 +292,18 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
                   );
                 })}
               </div>
-            </div>,
-            document.body,
-          )}
+            </div>
+          </Popover>
         </div>
 
         {/* RECIENTES (R5): los últimos tres usados, sin el actual. Un clic cambia, como la lista. */}
         {recientes.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Formularios recientes">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-content">
+            <span className="text-xs font-semibold uppercase text-primary-content">
               Recientes
             </span>
             {recientes.map((formulario) => (
-              <Boton
+              <Button
                 key={formulario.codigo}
                 tamano="sm"
                 enBarraOscura
@@ -341,7 +313,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
               >
                 <Punto color={formulario.colorFondo} />
                 {formulario.numero} · {formulario.nombreCorto ?? formulario.codigo}
-              </Boton>
+              </Button>
             ))}
           </div>
         )}

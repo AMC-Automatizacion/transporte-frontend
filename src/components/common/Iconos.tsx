@@ -18,7 +18,8 @@
  *
  *   1. `temaClaro` y `temaOscuro` NO ESTABAN. El interruptor de tema del panel de
  *      perfil los pide por su nombre, caían en `sinIcono` y **pintaban dos signos de
- *      interrogación**. Estaba reportado desde el 2026-08-24 y seguía igual.
+ *      interrogación**. Estaba reportado desde el 2026-08-24 y seguía igual. (El tema oscuro se
+ *      retiró el 2026-11-26 y los dos iconos salieron con él.)
  *
  *   2. DIECISÉIS DE LAS DIECIOCHO entradas del menú compartían `documentacion`
  *      (`faFolderOpen`). Una barra lateral con dieciséis carpetas idénticas no informa
@@ -51,11 +52,13 @@ import {
   faArrowLeft,
   faArrowUp,
   faArrowsRotate,
+  faBars,
   faBell,
   faCalendarWeek,
   faBan,
   faCalendarDays,
   faCalendarCheck,
+  faCalendarDay,
   faCalendarPlus,
   faCarSide,
   faChartPie,
@@ -68,7 +71,6 @@ import {
   faFlagCheckered,
   faGasPump,
   faHouse,
-  faLink,
   faWandMagicSparkles,
   faCircleQuestion,
   faClock,
@@ -85,10 +87,8 @@ import {
   faListCheck,
   faListUl,
   faLocationDot,
-  faMap,
   faLock,
   faMagnifyingGlass,
-  faMoon,
   faNoteSticky,
   faPenToSquare,
   faPlus,
@@ -98,7 +98,6 @@ import {
   faTruck,
   faWrench,
   faSquarePlus,
-  faSun,
   faTableCells,
   faTableColumns,
   faTableList,
@@ -233,6 +232,8 @@ const ACCIONES = {
   cambiarZona: faRightLeft,
   // Personal y disponibilidad (2026-10-24): de la fila del maestro a sus turnos en la cobertura.
   verTurnos: faCalendarCheck,
+  // Registro (2026-12-01): la franja «Registrando para la jornada del…» y su calendario.
+  fechaJornada: faCalendarDay,
   /*
    * DESACTIVAR y ACTIVAR son las dos caras de la misma acción reversible de P-08 (PV-36):
    * un valor de catálogo se retira de la oferta y se puede volver a ofrecer. NO es
@@ -279,11 +280,10 @@ const ACCIONES = {
   candado: faLock,
   /*
    * LÍNEA DE TIEMPO DE TRANSPORTE (Fase 4, 2026-10-06). Cada figura acompaña a su texto o al nombre
-   * accesible del control (regla 13): la CADENA de operativos de un funcionario; el conductor que
-   * VINO DE NOCHE; el que tiene PARQUEADERO autorizado con acta; «Cubrir al máximo» (optimizador);
-   * «Fin del día»; la operación del vehículo (checklist) y el vale de combustible.
+   * accesible del control (regla 13): el conductor que VINO DE NOCHE; el que tiene PARQUEADERO
+   * autorizado con acta; «Cubrir al máximo» (optimizador); «Fin del día»; la operación del vehículo
+   * (checklist) y el vale de combustible.
    */
-  cadena: faLink,
   vinoDeNoche: faCloudMoon,
   parqueadero: faHouse,
   optimizar: faWandMagicSparkles,
@@ -299,14 +299,13 @@ const ACCIONES = {
   alerta: faTriangleExclamation,
   /**
    * Ficha de solo lectura del operativo (2026-10-28, `DetalleOperativoLectura`): el resumen
-   * («Horario», «Lugar») y los títulos «Personal asignado», «Lugar y control» y «Observaciones».
+   * («Horario», «Lugar») y los títulos «Personal asignado» y «Observaciones».
    * Acompañan al rótulo, nunca lo sustituyen. `horario` repite el reloj de «Ventanas» a propósito:
    * la regla de no repetir figura es del menú, y aquí el reloj dice lo mismo, una hora.
    */
   horario: faClock,
   lugar: faLocationDot,
   personaAsignada: faUser,
-  lugarYControl: faMap,
   observaciones: faNoteSticky,
   /**
    * Aprobación de la Jornada del Día (2026-11-12): la observación del Aprobador sobre un operativo
@@ -321,20 +320,7 @@ const ACCIONES = {
 
 /*
  * ─────────────────────────────────────────────────────────────────────────────
- * INTERRUPTOR DE TEMA. Los dos que faltaban.
- *
- * `Navbar.tsx` los pide por su nombre en tres sitios: la opción de claro, la de oscuro y
- * el indicador del estado actual. Sin ellos, los tres pintaban un interrogante.
- * ─────────────────────────────────────────────────────────────────────────────
- */
-const TEMA = {
-  temaClaro: faSun,
-  temaOscuro: faMoon,
-} as const;
-
-/*
- * ─────────────────────────────────────────────────────────────────────────────
- * ARMAZÓN. Los dos controles de la barra superior que no son de navegación.
+ * ARMAZÓN. Los controles de la barra superior que no son de navegación.
  *
  * `notificaciones` estuvo a punto de perderse al sanear el mapa, y lo salvó el
  * compilador: la campana del Navbar lo pide desde `botonProps`, no con un literal en el
@@ -346,6 +332,8 @@ const ARMAZON = {
   notificaciones: faBell,
   /** El menú de tres puntos de una fila de tabla. */
   subMenu: faEllipsisVertical,
+  /** El botón «Abrir menú lateral» de la barra (2026-11-26; antes un SVG en línea). */
+  menu: faBars,
 } as const;
 
 /** Respaldo. Solo alcanza a quien no pasa nombre, que es un caso legítimo. */
@@ -354,7 +342,6 @@ const RESPALDO = { sinIcono: faCircleQuestion } as const;
 const iconoMap = {
   ...NAVEGACION,
   ...ACCIONES,
-  ...TEMA,
   ...ARMAZON,
   ...RESPALDO,
 } satisfies Record<string, IconDefinition>;

@@ -27,7 +27,8 @@
 import { useState, type FC, type ReactNode } from "react";
 import type { FormikHelpers } from "formik";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
+import Select from "../ui/Select.tsx";
 import DrawerOperativo from "./DrawerOperativo.tsx";
 import type { ExtrasDelEnvio } from "./FormOperativo.tsx";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
@@ -124,9 +125,10 @@ const CajonEditarPatrulla: FC<CajonEditarPatrullaProps> = ({
     );
     if (opciones.length === 0) return null;
     return (
-      <select
+      <Select
         aria-label={`Cambiar a ${persona.nombre}`}
-        className="select select-bordered select-sm w-auto shrink-0"
+        compacto
+        className="w-auto shrink-0"
         value=""
         disabled={bloqueado || guardando || borrador.guardando}
         onChange={(evento) => {
@@ -140,7 +142,7 @@ const CajonEditarPatrulla: FC<CajonEditarPatrullaProps> = ({
             {nombreDePersona(opcion)}
           </option>
         ))}
-      </select>
+      </Select>
     );
   };
 
@@ -162,9 +164,9 @@ const CajonEditarPatrulla: FC<CajonEditarPatrullaProps> = ({
         <>
           {avisoContexto}
           {personalYaGuardado && errorServidor && (
-            <AvisoEnLinea variante="info">
+            <Alert variante="info">
               El personal ya quedó guardado; falta guardar los datos del operativo.
-            </AvisoEnLinea>
+            </Alert>
           )}
         </>
       }

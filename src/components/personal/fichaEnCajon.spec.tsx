@@ -127,7 +127,7 @@ describe("La ficha en el cajón (paso 2)", () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/^Jornada laboral/), "1");
     expect(
-      screen.getByText("Lunes a viernes, de 08H00 a 16H00. Fuera de ella no se la convoca."),
+      screen.getByText("Lunes a viernes, de 8:00 AM a 4:00 PM. Fuera de ella no se la convoca."),
     ).toBeInTheDocument();
   });
 

@@ -35,7 +35,8 @@ import CeldaAlerta from "./CeldaAlerta.tsx";
 import NotasDeFila from "./NotasDeFila.tsx";
 import { ChipEditado, ObservacionesDeFila } from "../jornada/RevisionJornada.tsx";
 import { CeldaAprobacion } from "./AprobacionPorPersona.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import { CeldaHorario, CeldaNumero, LineaSecundaria } from "../ui/Celda.tsx";
 import type { Alerta } from "../../interfaces/Alerta.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import type { AprobacionCompartida, AprobacionOperativo } from "../../interfaces/Aprobacion.ts";
@@ -45,7 +46,7 @@ import type {
   NotaOperativo,
 } from "../../interfaces/Operativo.ts";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
-import { horarioLegible } from "../../utils/texto.util.ts";
+import { horarioEn12 } from "../../utils/horario.util.ts";
 import {
   bloquesDeFilas,
   prioridadDelTransporte,
@@ -123,16 +124,16 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
               className={`${anclaDeFila(fila.id).destello}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
             >
               <td
-                className={`min-w-[170px] whitespace-nowrap px-3 py-1 align-top font-mono font-semibold${enLaZona === 0 ? ` ${BORDE}` : ""}`}
+                className={`ds-sin-salto px-3 py-1 align-top font-mono font-semibold${enLaZona === 0 ? ` ${BORDE}` : ""}`}
               >
                 {varias && (
-                  <Insignia
-                    variante={bloque.esPrincipal ? "suave" : "neutro"}
+                  <Badge
+                    variante={bloque.esPrincipal ? "outline" : "ghost"}
                     title={bloque.zonal}
                     className="mr-2"
                   >
                     {bloque.marca}
-                  </Insignia>
+                  </Badge>
                 )}
                 {fila.identificador}
                 <ChipEditado operativoId={fila.id} />
@@ -140,13 +141,10 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
 
               {indice === 0 && (
                 <>
-                  <td
-                    className={`px-3 py-1 align-top whitespace-nowrap ${BORDE}`}
-                    rowSpan={total}
-                  >
-                    {horarioLegible(cabeza.horario)}
+                  <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
+                    <CeldaHorario horario={horarioEn12(cabeza.horario)} />
                     {cabeza.esNocturno && (
-                      <span className="badge badge-ghost badge-xs ml-2">Nocturno</span>
+                      <Badge variante="ghost" className="mt-1">Nocturno</Badge>
                     )}
                   </td>
                   <CeldaAlerta
@@ -158,21 +156,15 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     {nombre && (
                       <>
                         <span className="block font-semibold text-app-strong">{nombre}</span>
-                        {persona?.cargo && (
-                          <span className="block text-xs text-app-muted">{persona.cargo}</span>
-                        )}
-                        <span className="block text-xs text-app-muted">
-                          {resumenDelRegistro(bloques)}
-                        </span>
+                        {persona?.cargo && <LineaSecundaria>{persona.cargo}</LineaSecundaria>}
+                        {/* El teléfono bajo la persona (2026-11-27, plan `PLAN-tablas-completas.md`). */}
+                        <LineaSecundaria rotulo="Tel.">
+                          <CeldaNumero>{persona?.telefono ?? "Sin teléfono"}</CeldaNumero>
+                        </LineaSecundaria>
+                        <LineaSecundaria>{resumenDelRegistro(bloques)}</LineaSecundaria>
                       </>
                     )}
                   </CeldaAlerta>
-                  <td
-                    className={`px-3 py-1 align-top whitespace-nowrap font-mono ${BORDE}`}
-                    rowSpan={total}
-                  >
-                    {persona?.telefono ?? "Sin teléfono"}
-                  </td>
                 </>
               )}
 
@@ -188,16 +180,15 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     className={BORDE}
                     pie={varias ? prioridadDelTransporte(bloques) : null}
                   >
-                    {cabeza.conductor}
-                  </CeldaAlerta>
-                  <CeldaAlerta
-                    alertas={cabeza.alertas}
-                    campo="placa"
-                    textoCorto="Sin asignar"
-                    rowSpan={total}
-                    className={BORDE}
-                  >
-                    {cabeza.placa}
+                    {/* Transporte: el conductor y, debajo, la placa (2026-11-27). */}
+                    {cabeza.conductor ? (
+                      <>
+                        {cabeza.conductor}
+                        <LineaSecundaria>
+                          <CeldaNumero>{cabeza.placa || "Sin asignar"}</CeldaNumero>
+                        </LineaSecundaria>
+                      </>
+                    ) : null}
                   </CeldaAlerta>
                   <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
                     <CeldaAprobacion fila={cabeza} />
@@ -208,7 +199,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
                     <ObservacionesDeFila fila={cabeza} />
                   </td>
                   {acciones && (
-                    <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
+                    <td className={`ds-sin-salto px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
                       {acciones(cabeza, filas)}
                     </td>
                   )}
@@ -222,7 +213,10 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
   );
 };
 
-/** Zonal (con su rango y, entre varias, «Zona principal»), punto, tipo e instituciones de UNA zona. */
+/**
+ * Lugar (la zonal con su punto, su rango y, entre varias, «Zona principal») y Tipo de control (con
+ * sus instituciones debajo) de UNA zona (columnas agrupadas, 2026-11-27).
+ */
 const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> = ({
   bloque,
   varias,
@@ -231,20 +225,18 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> 
   const abarca = bloque.filas.length > 1 ? bloque.filas.length : undefined;
   return (
     <>
-      <td className={`min-w-[11rem] px-3 py-1 align-top ${BORDE}`} rowSpan={abarca}>
-        <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
-        <span className="block whitespace-nowrap text-xs text-app-muted">{bloque.rango}</span>
-        {varias && bloque.esPrincipal && (
-          <span className="block text-xs font-semibold text-primary">Zona principal</span>
-        )}
-      </td>
       <CeldaAlerta
         alertas={primera.alertas}
         campo="puntoEncuentro"
         rowSpan={abarca}
         className={BORDE}
       >
-        {bloque.punto || null}
+        <span className="block font-semibold text-app-strong">{bloque.zonal}</span>
+        {bloque.punto && <LineaSecundaria>{bloque.punto}</LineaSecundaria>}
+        <LineaSecundaria>{bloque.rango}</LineaSecundaria>
+        {varias && bloque.esPrincipal && (
+          <span className="block text-xs font-semibold text-primary">Zona principal</span>
+        )}
       </CeldaAlerta>
       <CeldaAlerta
         alertas={primera.alertas}
@@ -252,11 +244,13 @@ const CeldasDeZona: FC<{ bloque: BloqueDeZona<FilaPorZonas>; varias: boolean }> 
         rowSpan={abarca}
         className={BORDE}
       >
-        {bloque.tipo || null}
+        {bloque.tipo || bloque.instituciones ? (
+          <>
+            {bloque.tipo}
+            {bloque.instituciones && <LineaSecundaria>{bloque.instituciones}</LineaSecundaria>}
+          </>
+        ) : null}
       </CeldaAlerta>
-      <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={abarca}>
-        {bloque.instituciones}
-      </td>
     </>
   );
 };

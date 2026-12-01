@@ -163,7 +163,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
       name: /DMIP · Unidad de Operativos/,
     });
     const instruccion = within(pestanas).getByRole("tab", { name: /DMIT · Instrucción/ });
-    expect(operativos).toHaveTextContent("En revisión con Navarrete Jungal desde 16:09");
+    expect(operativos).toHaveTextContent("En revisión con Navarrete Jungal desde 4:09 PM");
     expect(instruccion).toHaveTextContent(
       "Se enviará a Salazar Villavicencio y Aguilera Jarrin · basta con que apruebe uno",
     );
@@ -318,7 +318,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     expect(fila).toHaveTextContent(
       "DMIT · Instrucción no aportó personal en este formulario.",
     );
-    expect(fila).not.toHaveClass("bg-error/10");
+    expect(fila).not.toHaveClass("bg-error-fondo");
     expect(screen.queryByText("La información de este formulario no fue ingresada.")).toBeNull();
     expect(screen.getByText(/1 aporte sin personal/)).toBeInTheDocument();
     expect(screen.queryByText(/formularios? propios? sin operativos/)).toBeNull();

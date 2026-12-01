@@ -19,9 +19,9 @@
  * REDISEÑO (2026-10-24, prototipos CARGA1–3):
  *   · Tres pestañas —Ventanas de carga · Jornadas laborales · Parámetros—, cada una con su
  *     permiso, recordada en la URL (`?tab=`). Un `tab` sin permiso cae en la primera permitida.
- *   · PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` y `PanelTabla`; las pestañas, sin números,
- *     en la cabecera azul; sin resumen a la derecha; «+ Nueva jornada» en la cabecera; las ayudas,
- *     al pie del panel.
+ *   · PLANTILLA VISUAL (2026-10-24; Design System 2026-11-26): `ui/HeaderPage` y `ui/DataPanel`;
+ *     las pestañas (`ui/Tabs`), sin números, en la cabecera del panel; sin resumen a la derecha;
+ *     «+ Nueva jornada» en la cabecera; las ayudas, al pie del panel.
  *   · Las ventanas dicen su estado EN VIVO; el reloj se refresca cada minuto.
  *   · PARÁMETROS CON GUARDADO ÚNICO. El borrador vive AQUÍ (cambiar de pestaña no lo pierde) y se
  *     guarda todo junto con «Guardar cambios», tras confirmar el resumen «CLAVE: anterior →
@@ -36,13 +36,11 @@ import ModalVentana from "../components/administracion/ModalVentana.tsx";
 import PanelJornadasLaborales from "../components/administracion/PanelJornadasLaborales.tsx";
 import PanelParametros from "../components/administracion/PanelParametros.tsx";
 import TablaVentanas from "../components/administracion/TablaVentanas.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
-import Pestanas, {
-  type DefinicionPestana,
-} from "../components/common/Pestanas.tsx";
+import Alert, { type VarianteAlertaDs } from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Tabs, { type DefinicionPestana } from "../components/ui/Tabs.tsx";
 import type {
   ActualizarVentana,
   ParametroPolitica,
@@ -54,6 +52,7 @@ import {
   erroresPorClave,
   presentarError,
   type AvisoTexto,
+  type VarianteAviso,
 } from "../utils/errorApi.util.ts";
 import { entradaDe } from "../utils/catalogoParametros.util.ts";
 import { motivoDeRechazo } from "../utils/parametro.util.ts";
@@ -63,6 +62,14 @@ import { useAvisoAlSalir } from "../hooks/useAvisoAlSalir.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 
 type Pestana = "ventanas" | "jornadas" | "parametros";
+
+/** La familia del aviso de carga, en las variantes de `ui/Alert`. */
+const VARIANTE_ALERTA: Record<VarianteAviso, VarianteAlertaDs> = {
+  advertencia: "warning",
+  error: "error",
+  exito: "success",
+  info: "info",
+};
 
 const esPestana = (valor: string | null): valor is Pestana =>
   valor === "ventanas" || valor === "jornadas" || valor === "parametros";
@@ -232,12 +239,12 @@ const AdminVentanasPage = () => {
               const afecta = entradaDe(clave).afecta;
               return (
                 <li key={clave} className="text-sm">
-                  <span className="font-mono text-xs font-semibold">
+                  <span className="app-id">
                     {clave}
                   </span>
                   : {porClave.get(clave)?.valor ?? "—"} → {valor}
                   {afecta.length > 0 && (
-                    <span className="block text-xs text-app-muted">
+                    <span className="block text-xs text-ayuda">
                       Afecta: {afecta.join(", ")}
                     </span>
                   )}
@@ -331,34 +338,30 @@ const AdminVentanasPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Administración"
+      <HeaderPage
+        kicker="Administración"
         titulo="Ventanas y parámetros"
         subtitulo="Cuándo puede cargar cada departamento y con qué reglas decide el sistema."
       />
 
       {aviso && (
-        <AvisoEnLinea
-          variante={aviso.variante}
+        <Alert
+          variante={VARIANTE_ALERTA[aviso.variante]}
           titulo="No se pudieron cargar las ventanas y los parámetros"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargar() }}
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {activa && (
-        <PanelTabla
+        <DataPanel
           // Con UNA sola pestaña (el administrador DAF solo ve Parámetros) no se pintan pestañas:
           // la cabecera lleva su nombre como título (2026-10-24).
           titulo={pestanas.length === 1 ? pestanas[0].titulo : undefined}
           cabecera={
             pestanas.length > 1 ? (
-              <Pestanas
+              <Tabs
                 etiqueta="Ventanas y parámetros"
                 pestanas={pestanas}
                 activa={activa}
@@ -369,13 +372,12 @@ const AdminVentanasPage = () => {
           }
           acciones={
             activa === "jornadas" ? (
-              <Boton
-                variante="primario"
-                tamano="md"
+              <Button
+                variante="primary"
                 onClick={() => setAltaJornada(true)}
               >
                 + Nueva jornada
-              </Boton>
+              </Button>
             ) : undefined
           }
           cuerpo={
@@ -425,7 +427,7 @@ const AdminVentanasPage = () => {
               onDescartar={descartar}
             />
           )}
-        </PanelTabla>
+        </DataPanel>
       )}
 
       {enEdicion && (

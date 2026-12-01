@@ -34,23 +34,17 @@ const MINUTOS_POR_HORA = 60;
 /** Si la hora respeta la granularidad de treinta minutos. */
 export const esHoraValida = (hora: string): boolean => PATRON_HORA.test(hora);
 
-/** `18:00` → `18H00`. La notación institucional del cuadro. */
+/**
+ * `18:00` → `18H00`. La notación institucional del cuadro: la de los textos que arma o resuelve el
+ * servidor (el mensaje de una ventana). Lo que se MUESTRA va en 12 h (`formatHora12`, D2).
+ */
 export const comoHoraInstitucional = (hora: string): string =>
   hora.replace(":", "H");
 
 /**
- * `08:00` → `08:00 AM`, `13:00` → `13:00 PM`, `22:30` → `22:30 PM`, `00:00` → `00:00 AM`
- * (2026-09-09). MANTIENE la hora de 24 h y solo le añade el meridiano —AM antes del mediodía,
- * PM del mediodía en adelante—, a petición del negocio: las tardes se leen 13, 14… 23, no
- * 01… 11. Solo para MOSTRAR en los selectores; el valor que se envía sigue siendo `HH:MM`
- * (RN-07), así que no cambia el dato, solo cómo se lee.
+ * `18:00` y `23:30` → `18H00 A 23H30`, el formato del servidor (`horario` de un operativo). Se pinta
+ * con `horarioEn12`; aquí se arma para que el renglón de una persona se lea y se filtre igual.
  */
-export const comoHoraConMeridiano = (hora: string): string => {
-  const horas = Number(hora.split(":")[0]);
-  return `${hora} ${horas < 12 ? "AM" : "PM"}`;
-};
-
-/** `18:00` y `23:30` → `18H00 A 23H30`. */
 export const comoHorario = (horaInicio: string, horaFin: string): string =>
   `${comoHoraInstitucional(horaInicio)} A ${comoHoraInstitucional(horaFin)}`;
 
@@ -275,4 +269,29 @@ export const formatHora12 = (valor: string | Date): string => {
   const sufijo = horas < 12 ? "AM" : "PM";
   const enDoce = horas % 12 === 0 ? 12 : horas % 12;
   return `${enDoce}:${String(minutos).padStart(2, "0")} ${sufijo}`;
+};
+
+/**
+ * UN HORARIO EN 12 HORAS (2026-11-26, Design System de Ejecución, D2): «08:00»–«16:30» →
+ * «8:00 AM – 4:30 PM». Toda hora que se MUESTRA pasa por aquí o por `formatHora12`; lo que se
+ * envía al servidor sigue en «HH:MM» y los documentos del servidor conservan «08H00».
+ */
+export const rangoHora12 = (horaInicio: string, horaFin: string): string =>
+  `${formatHora12(horaInicio)} – ${formatHora12(horaFin)}`;
+
+/**
+ * EL RÓTULO DE UNA REGLA HORARIA EN 12 HORAS (2026-11-26, D2): «06:00» → «6 AM», «18:30» →
+ * «6:30 PM». Es `formatHora12` sin el «:00» de las horas en punto: las marcas de una regla caen en
+ * horas enteras y van apretadas (la barra de 24 h de las ventanas, la línea de conductores).
+ */
+export const horaRegla12 = (hora: string): string => formatHora12(hora).replace(":00 ", " ");
+
+/**
+ * UN HORARIO TAL COMO LO ARMA EL SERVIDOR («08H00 A 16H30», «08:00–16:30») EN 12 HORAS:
+ * «8:00 AM – 4:30 PM». Un texto que no es un rango vuelve tal cual. Única copia (2026-11-26):
+ * la usaban Registro, Jornada, Matriz y Órdenes, cada una con la suya.
+ */
+export const horarioEn12 = (horario: string): string => {
+  const partes = /^\s*(\d{1,2}[:Hh]\d{2})\s*(?:a|–|-)\s*(\d{1,2}[:Hh]\d{2})\s*$/i.exec(horario);
+  return partes ? rangoHora12(partes[1], partes[2]) : horario;
 };

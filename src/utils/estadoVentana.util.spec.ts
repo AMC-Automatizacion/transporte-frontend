@@ -50,9 +50,9 @@ describe("estadoEnVivo", () => {
       cierraA: "15:00",
       faltaMin: 130,
     });
-    expect(textoEstado(estado)).toBe("Abierta · cierra 15H00 (en 2 h 10 min)");
+    expect(textoEstado(estado)).toBe("Abierta · cierra 3:00 PM (en 2 h 10 min)");
     expect(textoEstado(estadoEnVivo(ventana(), quito(21, "13:00")))).toBe(
-      "Abierta · cierra 15H00 (en 2 h)",
+      "Abierta · cierra 3:00 PM (en 2 h)",
     );
   });
 
@@ -63,13 +63,13 @@ describe("estadoEnVivo", () => {
       horaCierre: "15:30",
     });
     expect(textoEstado(estadoEnVivo(daf, quito(21, "14:10")))).toBe(
-      "Cerrada · abre 15H00",
+      "Cerrada · abre 3:00 PM",
     );
     expect(textoEstado(estadoEnVivo(daf, quito(21, "16:00")))).toBe(
-      "Cerrada · abre mañana 15H00",
+      "Cerrada · abre mañana 3:00 PM",
     );
     expect(textoEstado(estadoEnVivo(ventana(), quito(21, "15:00")))).toBe(
-      "Cerrada · abre mañana 00H00",
+      "Cerrada · abre mañana 12:00 AM",
     );
   });
 
@@ -78,7 +78,7 @@ describe("estadoEnVivo", () => {
     expect(estadoEnVivo(nocturna, quito(21, "23:30")).tipo).toBe("ABIERTA");
     expect(estadoEnVivo(nocturna, quito(21, "01:00")).tipo).toBe("ABIERTA");
     expect(textoEstado(estadoEnVivo(nocturna, quito(21, "10:00")))).toBe(
-      "Cerrada · abre 22H00",
+      "Cerrada · abre 10:00 PM",
     );
     expect(franjasDelDia(nocturna)).toEqual([
       [22 * 60, 24 * 60],
@@ -89,10 +89,10 @@ describe("estadoEnVivo", () => {
   it("LABORABLE: el sábado cerrada hasta el lunes, y el viernes tras el cierre también", () => {
     const laborable = ventana({ tipo: "LABORABLE" });
     expect(textoEstado(estadoEnVivo(laborable, quito(24, "10:00")))).toBe(
-      "Cerrada · abre el lunes 00H00",
+      "Cerrada · abre el lunes 12:00 AM",
     );
     expect(textoEstado(estadoEnVivo(laborable, quito(23, "16:00")))).toBe(
-      "Cerrada · abre el lunes 00H00",
+      "Cerrada · abre el lunes 12:00 AM",
     );
     expect(estadoEnVivo(laborable, quito(23, "10:00")).tipo).toBe("ABIERTA");
   });
@@ -110,10 +110,10 @@ describe("estadoEnVivo", () => {
   it("los lapsos y el detalle del horario", () => {
     expect(comoLapso(50)).toBe("50 min");
     expect(comoLapso(120)).toBe("2 h");
-    expect(detalleDeHorario(ventana())).toBe("Desde 00H00 hasta 15H00");
+    expect(detalleDeHorario(ventana())).toBe("Desde 12:00 AM hasta 3:00 PM");
     expect(
       detalleDeHorario(ventana({ tipo: "LABORABLE", horaApertura: "08:00" })),
-    ).toBe("Desde 08H00 hasta 15H00, de lunes a viernes");
+    ).toBe("Desde 8:00 AM hasta 3:00 PM, de lunes a viernes");
   });
 });
 
@@ -163,11 +163,11 @@ describe("mensaje inconsistente y mensaje sugerido (espejo del servidor)", () =>
 describe("partesEstado (2026-10-24)", () => {
   it("la principal arriba y el detalle aparte; sin detalle cuando no hay cuenta atrás", () => {
     expect(partesEstado({ tipo: "ABIERTA", cierraA: "15:00", faltaMin: 303 })).toEqual({
-      principal: "Abierta · cierra 15H00",
+      principal: "Abierta · cierra 3:00 PM",
       detalle: "(en 5 h 3 min)",
     });
     expect(partesEstado({ tipo: "CERRADA", abreA: "00:00", cuando: "mañana" })).toEqual({
-      principal: "Cerrada · abre mañana 00H00",
+      principal: "Cerrada · abre mañana 12:00 AM",
       detalle: null,
     });
     expect(partesEstado({ tipo: "SIN_RESTRICCION" })).toEqual({

@@ -87,7 +87,7 @@ describe("detalleDeEstado", () => {
         false,
         null,
       ),
-    ).toContain("En revisión con Salazar Villavicencio y Aguilera Jarrin desde 16:09");
+    ).toContain("En revisión con Salazar Villavicencio y Aguilera Jarrin desde 4:09 PM");
     expect(
       detalleDeEstado(
         { ...varios, estado: "DEVUELTO", devueltoPor: "Salazar Villavicencio Daniela Shantale" },
@@ -203,7 +203,7 @@ describe("aprobación por persona en los formularios compartidos (2026-11-19)", 
         nombre: "DMIP · Unidad de Operativos",
         aprobadoEn: "2026-11-19T14:21:00.000Z",
       }),
-    ).toBe("DMIP · Unidad de Operativos · aprobó 09:21");
+    ).toBe("DMIP · Unidad de Operativos · aprobó 9:21 AM");
     expect(
       textoDetalleCompartido({ departamento: "DMIT_INSTRUCTOR", nombre: "DMIT · Instrucción", aprobadoEn: null }),
     ).toBe("DMIT · Instrucción · falta");
@@ -257,7 +257,7 @@ describe("aprobación por persona en los formularios compartidos (2026-11-19)", 
 describe("entrega unificada · reapertura y tarjetas", () => {
   it("«↺ Reabierta» solo si el DEVUELTO viene de REABRIR", () => {
     expect(distintivoDe("DEVUELTO", "REABIERTA")).toEqual({
-      variante: "aviso",
+      variante: "warning",
       simbolo: "↺",
       texto: "Reabierta",
     });
@@ -311,7 +311,7 @@ describe("entrega unificada · reapertura y tarjetas", () => {
         aprobadoPor: "Salazar Villavicencio Daniela Shantale",
         aprobadoEn: "2026-11-20T17:50:00.000Z",
       }),
-    ).toBe("Aprobada por Salazar Villavicencio · 12:50");
+    ).toBe("Aprobada por Salazar Villavicencio · 12:50 PM");
     expect(subtituloDeJornada({ ...base, estado: "DEVUELTO", situacion: "DEVUELTA" })).toBe(
       "Devuelta por Salazar Villavicencio",
     );
@@ -335,7 +335,7 @@ describe("entrega unificada · estado del operativo", () => {
     const base = { departamento: "DMIT_INSTRUCTOR" as const, nombre: "DMIT · Instrucción", aprobadoEn: null };
     expect(
       lineaDetalleOperativo({ ...base, estado: "APROBO", aprobadoEn: "2026-11-19T15:05:00.000Z" }),
-    ).toEqual({ simbolo: "✓", texto: "DMIT · Instrucción · aprobó 10:05" });
+    ).toEqual({ simbolo: "✓", texto: "DMIT · Instrucción · aprobó 10:05 AM" });
     expect(lineaDetalleOperativo({ ...base, estado: "FALTA" }).texto).toBe("DMIT · Instrucción · falta");
     expect(lineaDetalleOperativo({ ...base, estado: "EN_REVISION" }).texto).toBe(
       "DMIT · Instrucción · en revisión",
@@ -439,7 +439,7 @@ describe("entrega unificada · parte, editados y observaciones por envío", () =
       ),
     ).toEqual([4, 3, 1, 2]);
     expect(apellidoDe("  Navarrete Jungal Franklin Fernando ")).toBe("Navarrete");
-    expect(lineaRevisionResuelta(obs(1, 1))).toBe("19/11 09h21 · envío 1");
-    expect(lineaRevisionResuelta(obs(1, undefined))).toBe("19/11 09h21");
+    expect(lineaRevisionResuelta(obs(1, 1))).toBe("19/11 9:21 AM · envío 1");
+    expect(lineaRevisionResuelta(obs(1, undefined))).toBe("19/11 9:21 AM");
   });
 });

@@ -3,7 +3,7 @@
  * Módulo: Cuadro de Colores
  * Feature: Registro de operativo configurable
  * Archivo: EncabezadoPaso.tsx
- * Responsabilidad: El círculo numerado de un paso (azul) que pasa a ✓ verde cuando el paso está
+ * Responsabilidad: El círculo numerado de un paso (azul) que pasa a ✓ relleno cuando el paso está
  *   completo, con su título. La señal no depende solo del color: el ✓ reemplaza al número.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
@@ -18,19 +18,18 @@ type NumeroPasoProps = {
   opcional?: boolean;
 };
 
-/** Solo el círculo: la fila 1 lleva dos («1 Horario · 2 Datos del operativo»). */
+/**
+ * Solo el círculo: la fila 1 lleva dos («1 Horario · 2 Datos del operativo»). Es el punto de paso del
+ * DS (`ds-paso-punto`, el mismo de la barra de pasos): hecho con ✓, actual en azul y el opcional
+ * en gris.
+ */
 export const NumeroPaso: FC<NumeroPasoProps> = ({ numero, completo, opcional = false }) => (
   <span
     aria-hidden="true"
     data-paso-numero={numero}
     data-completo={completo || undefined}
-    className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-      opcional
-        ? "bg-[var(--color-ayuda)]"
-        : completo
-          ? "bg-[var(--app-exito-relleno)]"
-          : "bg-secondary"
-    }`}
+    data-estado={opcional ? "pendiente" : completo ? "hecho" : "actual"}
+    className="ds-paso-punto ds-paso-punto-chico"
   >
     {completo && !opcional ? "✓" : numero}
   </span>

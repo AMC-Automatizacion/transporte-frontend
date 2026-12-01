@@ -106,3 +106,44 @@ describe("usePanelFlotante al desplazar", () => {
     expect(panel.style.top).toBe("144px");
   });
 });
+
+/** Un panel de 120 px de ancho, alineado como se pida (2026-12-01). */
+const PruebaAlineada: FC<{ alinear?: "inicio" | "fin" }> = ({ alinear }) => {
+  const disparador = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const estilo = usePanelFlotante(true, disparador, panel, () => undefined, { alinear });
+  return (
+    <>
+      <button ref={disparador} type="button">
+        Cambiar
+      </button>
+      {createPortal(
+        <div ref={panel} data-testid="panel" style={estilo}>
+          Áreas
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+};
+
+describe("usePanelFlotante · alineación (2026-12-01)", () => {
+  const conAncho = () => {
+    vi.spyOn(HTMLButtonElement.prototype, "getBoundingClientRect").mockImplementation(comoDOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+  };
+
+  it("por omisión, el borde izquierdo del panel con el del disparador", () => {
+    conAncho();
+    render(<PruebaAlineada />);
+    expect(screen.getByTestId("panel").style.left).toBe("20px");
+  });
+
+  it("«fin»: el borde derecho con el del disparador, hacia abajo y a la izquierda", () => {
+    conAncho();
+    render(<PruebaAlineada alinear="fin" />);
+    // El disparador termina en 320 px y el panel mide 120: empieza en 200.
+    expect(screen.getByTestId("panel").style.left).toBe("200px");
+    expect(screen.getByTestId("panel").style.top).toBe("144px");
+  });
+});

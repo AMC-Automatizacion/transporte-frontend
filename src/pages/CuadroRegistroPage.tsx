@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { FormikHelpers, FormikProps } from "formik";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
@@ -41,19 +42,22 @@ import {
 } from "../utils/registroConfigurable.util.ts";
 import { formatHora12 } from "../utils/horario.util.ts";
 
-/** El chip de cierre en cada tono (plan F6). */
-const CLASE_CHIP_CIERRE: Record<TonoCierre, string> = {
-  info: "border-info-borde bg-info-fondo text-info-texto",
-  aviso: "border-aviso-borde bg-aviso-fondo text-aviso-texto",
-  error: "border-error-borde bg-error-fondo text-error-texto",
+/**
+ * El chip de cierre en el estado de `ChipPlazo` (plan F6; DS de Ejecución, 2026-11-26): con más de
+ * 30 min, abierto; hasta 30, por cerrar. El texto dice cuánto queda (regla 6).
+ */
+const PLAZO_DE_CIERRE: Record<TonoCierre, EstadoPlazo> = {
+  info: "abierto",
+  aviso: "porCerrar",
+  error: "porCerrar",
 };
 import { comoZonasDelRegistro } from "../utils/registroPorZonas.util.ts";
 import { AVISO_NOTA_PENDIENTE } from "../utils/notasOperativo.util.ts";
 import DetalleOperativoLectura from "../components/cuadro/DetalleOperativoLectura.tsx";
 import CajonAportePersonal from "../components/cuadro/CajonAportePersonal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
-import Boton from "../components/common/Boton.tsx";
-import BotonEnlace from "../components/common/BotonEnlace.tsx";
+import Button from "../components/ui/Button.tsx";
+import ButtonLink from "../components/ui/ButtonLink.tsx";
 import CajonEditarPatrulla from "../components/cuadro/CajonEditarPatrulla.tsx";
 import { textoPatrullaActualizada } from "../utils/borradorPersonal.util.ts";
 import SelectorFormulario from "../components/cuadro/SelectorFormulario.tsx";
@@ -70,9 +74,12 @@ import PanelOperativos from "../components/cuadro/PanelOperativos.tsx";
 import AccionesOperativo, {
   type AccionPrincipal,
 } from "../components/cuadro/AccionesOperativo.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import ChipPlazo, { type EstadoPlazo } from "../components/ui/ChipPlazo.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import type { GuardadoDelBorrador } from "../hooks/useBorradorAporte.ts";
 import { useAdicionalOperativo } from "../hooks/useAdicionalOperativo.ts";
@@ -129,10 +136,15 @@ import {
   turnoDePrimera,
 } from "../utils/personal.util.ts";
 import {
+  diaYMes,
+  esFechaDeCalendario,
   fechaDeHoy,
   fechaDeJornadaPorDefecto,
   laJornadaSeAbriraSola,
 } from "../utils/jornada.util.ts";
+import { hayDatosCapturados } from "../utils/politicasOperativo.util.ts";
+import { fechaEnPalabras } from "../utils/texto.util.ts";
+import FranjaJornada from "../components/cuadro/registro/FranjaJornada.tsx";
 import { COLUMNAS_SESION } from "../utils/listadoOperativos.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import { avisarCompartirRetirado } from "../utils/compartirUnidad.util.ts";
@@ -195,12 +207,23 @@ const CuadroRegistroPage = () => {
   const [punteroGuardado] = useState(() =>
     user ? leerPuntero(user.userid) : null,
   );
+
+  /*
+   * LA FECHA VA EN LA URL Y POR OMISIÓN ES MAÑANA (2026-12-01, plan
+   * `PLAN-registro-franja-jornada.md`). `?fecha=AAAA-MM-DD` manda; sin ella (o mal escrita),
+   * mañana. El puntero de la sesión ya no la decide: solo recuerda el formulario.
+   */
+  const [parametros, setParametros] = useSearchParams();
+  const [fechaInicial] = useState(() => {
+    const deLaUrl = parametros.get("fecha");
+    return esFechaDeCalendario(deLaUrl) ? deLaUrl : fechaDeJornadaPorDefecto();
+  });
   const [borradorGuardado] = useState(() =>
     user && punteroGuardado?.codigoElegido
       ? leerBorrador(
           user.userid,
           punteroGuardado.codigoElegido,
-          punteroGuardado.fecha,
+          fechaInicial,
         )
       : null,
   );
@@ -214,9 +237,7 @@ const CuadroRegistroPage = () => {
    * forma de corregirlo desde la interfaz. La regla y por qué se propone en vez de
    * imponerse están en `jornada.util.ts`.
    */
-  const [fecha, setFecha] = useState(
-    () => punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
-  );
+  const [fecha, setFecha] = useState(fechaInicial);
 
   const {
     cuadro,
@@ -439,9 +460,7 @@ const CuadroRegistroPage = () => {
    * La FECHA dueña de lo que hay en memoria (2026-09-21). Como el formulario, se mueve solo tras
    * guardar el saliente, para que cambiar «Fecha de la jornada» conserve la captura de cada día.
    */
-  const fechaActivaRef = useRef<string>(
-    punteroGuardado?.fecha ?? fechaDeJornadaPorDefecto(),
-  );
+  const fechaActivaRef = useRef<string>(fechaInicial);
 
   /** El operativo cuya baja está esperando confirmación. */
   const [porRetirar, setPorRetirar] = useState<Operativo | null>(null);
@@ -927,6 +946,39 @@ const CuadroRegistroPage = () => {
     (!puedeEscribir && !jornadaPorAbrir);
 
   /**
+   * POR QUÉ NO SE PUEDE REGISTRAR PARA ESA FECHA (2026-12-01): lo dice la franja roja. Es el mismo
+   * `bloqueado` de arriba en palabras, sin regla nueva; `null` si se puede (o si aún carga).
+   */
+  const motivoDeBloqueo: string | null =
+    cargandoCuadro || ventana.cargando || !bloqueado
+      ? null
+      : !ventana.puedeEscribir
+        ? `La ventana de carga está cerrada${ventana.horaCierre ? ` desde la ${formatHora12(ventana.horaCierre)}` : ""}: no se registra para esta jornada.`
+        : cuadro
+          ? `El cuadro de esta jornada está «${nombreEstadoCuadro[cuadro.estado]}»: ya no admite registros.`
+          : "Esta jornada ya pasó y no se abrió: no admite registros.";
+
+  /**
+   * CAMBIAR DE FECHA CON ALGO ESCRITO PREGUNTA (2026-12-01, D2 = A). Lo escrito no se pierde ni se
+   * arrastra: queda guardado con su fecha (`cambiarJornada`) y vuelve al regresar a ella.
+   */
+  const pedirCambioDeJornada = async (nueva: string) => {
+    if (nueva === fecha) return;
+    const valores = formularioRef.current?.values;
+    if (valores && hayDatosCapturados(valores, personalAgregado.length)) {
+      const confirmado = await mensaje.confirmar({
+        variante: "advertencia",
+        titulo: "¿Cambiar de fecha?",
+        mensaje: `Tiene datos sin registrar para el ${diaYMes(fecha)}. Lo escrito queda guardado para esa fecha y vuelve si regresa a ella.`,
+        textoPrincipal: "Cambiar fecha",
+      });
+      if (!confirmado) return;
+    }
+    cambiarJornada(nueva);
+    toast.info(`Jornada: ${fechaEnPalabras(nueva)}`);
+  };
+
+  /**
    * «+ ADICIONAL» DESDE ESTA TABLA (2026-10-13), con el mismo cajón y el mismo hook que Mis
    * operativos. Se salta la ventana de carga (regla 11, RN-61): solo lo impide el cuadro cerrado.
    * Al registrarlo se relee la jornada del formulario y su fila se resalta.
@@ -1247,11 +1299,19 @@ const CuadroRegistroPage = () => {
    */
   const cambiarJornada = useCallback((nueva: string) => {
     setFecha(nueva);
+    setParametros(
+      (actuales) => {
+        const siguientes = new URLSearchParams(actuales);
+        siguientes.set("fecha", nueva);
+        return siguientes;
+      },
+      { replace: true },
+    );
     setOperativosDelFormulario([]);
     setEnEdicion(null);
     setAvisoPersonal(null);
     setAvisoGeneral(null);
-  }, []);
+  }, [setParametros]);
 
   const registrar = useCallback(
     async (
@@ -1317,7 +1377,7 @@ const CuadroRegistroPage = () => {
             valores.punto === OPCION_PUNTO_NUEVO && valores.puntoNuevo
               ? valores.puntoNuevo
               : undefined,
-          // Form 8: viajan los ids del `SelectorTokens` y el adicional opcional; en el resto,
+          // Form 8: viajan los ids del `MultiSelect` y el adicional opcional; en el resto,
           // el tipo único (o el adicional del desplegable). El servidor elige según su flag.
           tipoControlId:
             catalogos.catalogos?.tipoControlMultiple ||
@@ -1476,7 +1536,7 @@ const CuadroRegistroPage = () => {
           });
         } else {
           // R11: lo que no es de un campo ni de una persona —ventana, cuadro cerrado, permiso, un
-          // 500— es un MensajeModal de error con el texto del servidor y «Ver detalle».
+          // 500— es un ConfirmDialog de error con el texto del servidor y «Ver detalle».
           void mensaje.errorDe(fallo, { titulo: "No se pudo registrar el operativo" });
         }
         // `conservaCaptura` es cierto en todos los casos: no se limpia nada, ni el
@@ -2260,10 +2320,10 @@ const CuadroRegistroPage = () => {
       : false;
 
   return (
-    <section className="app-page-shell mx-auto w-full max-w-[1840px]">
+    <section className="app-page-shell">
       {/*
         ═══════════════════════════════════════════════════════════════════════════════
-        PLANTILLA VISUAL (2026-10-24): el encabezado es `EncabezadoPagina` —módulo, título,
+        PLANTILLA VISUAL (2026-10-24): el encabezado es `HeaderPage` —módulo, título,
         subtítulo, el perfil como chip y los chips del cuadro—, y la «Fecha de la jornada» sale de
         la barra azul del formulario para ir a su derecha, como «Fecha del cuadro» en la Jornada y
         la Matriz. Lo de abajo, de 2026-09-02, sigue valiendo.
@@ -2284,8 +2344,8 @@ const CuadroRegistroPage = () => {
         lo separaría de su etiqueta sin ganar nada.
         ═══════════════════════════════════════════════════════════════════════════════
       */}
-      <EncabezadoPagina
-        modulo="Cuadro de Colores"
+      <HeaderPage
+        kicker="Cuadro de Colores"
         titulo="Registro de operativo"
         subtitulo="Cargue los operativos de su departamento para el cuadro del día."
         perfil={rolDePantalla(ROLES_DE_CARGA)}
@@ -2295,38 +2355,31 @@ const CuadroRegistroPage = () => {
             cargando={cargandoCuadro}
           />
         }
-        contexto={
-          /* Al cambiarla, `cambiarJornada` conserva la captura de cada día. */
-          <div className="form-control">
-            <label
-              className="label"
-              htmlFor="fechaCuadro"
-            >
-              <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                Fecha de la jornada
-              </span>
-            </label>
-            <input
-              id="fechaCuadro"
-              type="date"
-              className="input input-bordered input-sm"
-              value={fecha}
-              onChange={(evento) => cambiarJornada(evento.target.value)}
-            />
+        acciones={
+          <>
             {/*
-              EL CIERRE COMO CHIP BAJO LA FECHA (2026-11-24, plan registro configurable F6): azul con
-              más de 30 min, naranja hasta 30 y rojo hasta 10. La ventana se relee cada minuto.
+              EL CIERRE COMO CHIP (2026-11-24, plan registro configurable F6; `ChipPlazo` desde el
+              2026-11-26): abierto con más de 30 min y por cerrar hasta 30. La ventana se relee cada
+              minuto. El texto ya trae su reloj, por eso el chip va sin icono.
             */}
-            {!ventana.cargando && ventana.cuentaAtras && ventana.horaCierre && (
-              <span
+            {/*
+              FECHA BLOQUEADA → «Cerrado» (2026-12-01, D1 = A): la ventana es diaria, así que con ella
+              abierta toda fecha que admita escritura cierra HOY a su hora; no se fija ninguna hora.
+            */}
+            {!cargandoCuadro && !ventana.cargando && bloqueado && (
+              <ChipPlazo sinIcono estado="cerrado" role="status" data-chip-cierre="cerrado" texto="Cerrado" />
+            )}
+            {!bloqueado && !ventana.cargando && ventana.cuentaAtras && ventana.horaCierre && (
+              <ChipPlazo
+                sinIcono
+                estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
                 role={tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"}
                 data-chip-cierre={tonoDeCierre(ventana.cuentaAtras.minutosRestantes)}
-                className={`mt-1.5 inline-flex h-[30px] items-center gap-1.5 self-start rounded-badge border px-3 text-xs font-semibold ${CLASE_CHIP_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}`}
-              >
-                {textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)}
-              </span>
+                texto={textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)}
+              />
             )}
-          </div>
+            {/* La fecha de la jornada salió de aquí a la franja del formulario (2026-12-01). */}
+          </>
         }
       />
 
@@ -2334,10 +2387,10 @@ const CuadroRegistroPage = () => {
           El banner de la ventana va justo bajo el encabezado, como en Mis operativos y la Jornada. */}
       {/* El mismo aviso que muestra la vista previa de «Editar ventana de carga» (2026-10-07). */}
       {!ventana.cargando && !ventana.puedeEscribir && (
-        <AvisoVentanaCerrada>
+        <Alert variante="info">
           {ventana.mensaje}
           {ventana.horaCierre && ` Su ventana cierra a las ${formatHora12(ventana.horaCierre)}.`}
-        </AvisoVentanaCerrada>
+        </Alert>
       )}
 
       {/*
@@ -2350,43 +2403,42 @@ const CuadroRegistroPage = () => {
           es un hecho con consecuencias —la matriz del día sale de ahí— y quien lo
           provoca debe saberlo de antemano. */}
       {jornadaPorAbrir && (
-        <AvisoEnLinea variante="info">
+        <Alert variante="info">
           La jornada del {fecha} todavía no está abierta. Se abrirá sola al
           registrar el primer operativo.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {sinJornada && !jornadaPorAbrir && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           La jornada del {fecha} ya pasó y no puede abrirse. El cuadro se arma
           para el día siguiente.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {cuadro && !cuadro.admiteEscritura && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           El cuadro del {cuadro.fecha} fue cerrado por la Dirección y no admite
           modificaciones.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {avisoGeneral && (
-        <AvisoEnLinea variante={avisoGeneral.variante}>{avisoGeneral.texto}</AvisoEnLinea>
+        <Alert variante={avisoGeneral.variante}>{avisoGeneral.texto}</Alert>
       )}
 
-      <div className="app-modules-panel app-data-panel app-shell-surface overflow-visible rounded-3xl border border-base-300 bg-base-100 shadow-lg backdrop-blur-[2px]">
-        <div className="app-section-header flex flex-col gap-3 border-b border-base-300 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-          {/*
-            EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el
-            formulario elegido, su «N hoy» y ▾, y al lado los recientes. Sustituye a la rejilla de
-            botones del cuerpo, que crecía con cada formulario nuevo.
-          */}
+      <DataPanel
+        franja={<FranjaJornada fecha={fecha} motivoBloqueo={motivoDeBloqueo} onCambiar={pedirCambioDeJornada} />}
+        cabecera={
           <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-            <h2 className="app-section-heading text-sm font-semibold uppercase tracking-[0.18em] text-primary/95">
-              Formulario
-            </h2>
+            {/*
+              EL SELECTOR VIVE EN LA BARRA «FORMULARIO» (2026-10-16, R10): una caja blanca con el
+              formulario elegido, su «N hoy» y ▾, y al lado los recientes. Sustituye a la rejilla de
+              botones del cuerpo, que crecía con cada formulario nuevo.
+            */}
+            <h2 className="app-section-heading">Formulario</h2>
             {cargandoFormularios ? (
-              <span className="badge badge-ghost badge-sm">Cargando formularios…</span>
+              <Badge variante="ghost">Cargando formularios…</Badge>
             ) : (
               <SelectorFormulario
                 formularios={formularios}
@@ -2408,29 +2460,23 @@ const CuadroRegistroPage = () => {
               />
             )}
           </div>
-          {/* Lo que declara el formulario, de la matriz (2026-11-24): reemplaza la frase suelta. */}
-          {insigniasDelFormulario(catalogos.catalogos?.configuracion).length > 0 && (
+        }
+        acciones={
+          /* Lo que declara el formulario, de la matriz (2026-11-24): reemplaza la frase suelta. */
+          insigniasDelFormulario(catalogos.catalogos?.configuracion).length > 0 ? (
             <div className="flex flex-wrap gap-1.5" data-insignias-formulario>
               {insigniasDelFormulario(catalogos.catalogos?.configuracion).map((insignia) => (
-                <span
-                  key={insignia}
-                  className="inline-flex h-6 items-center rounded-badge border border-white/30 bg-white/15 px-2.5 text-xs font-semibold text-white"
-                >
+                <Badge key={insignia} variante="outline">
                   {insignia}
-                </span>
+                </Badge>
               ))}
             </div>
-          )}
-
-          {/*
-            LA FECHA DE LA JORNADA vivió en esta barra desde el 2026-09-25; desde el 2026-10-24
-            (plantilla visual) va a la derecha del encabezado de la página.
-          */}
-        </div>
-
-        <div className="app-data-panel-body flex flex-col gap-4 px-4 pb-4 pt-3 md:px-6">
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-4">
           {!cargandoFormularios && avisoDeOfrecidos(formularios) && (
-            <AvisoEnLinea variante="info">{avisoDeOfrecidos(formularios)}</AvisoEnLinea>
+            <Alert variante="info">{avisoDeOfrecidos(formularios)}</Alert>
           )}
 
           {formularioElegido && (
@@ -2440,7 +2486,7 @@ const CuadroRegistroPage = () => {
                 registrar se lee como una avería.
               */}
               {esAporte && (
-                <AvisoEnLinea variante="info">
+                <Alert variante="info">
                   Su departamento <strong>aporta personal</strong> a este
                   formulario; los operativos los registra{" "}
                   {NOMBRE_DIRECCION[formularioElegido.rolDueno]}. Abajo están
@@ -2448,7 +2494,7 @@ const CuadroRegistroPage = () => {
                   <strong>Agregar Personal</strong> en el que le corresponda y
                   se abrirá <strong>su</strong> formulario, en lectura salvo el
                   personal.
-                </AvisoEnLinea>
+                </Alert>
               )}
 
               {/*
@@ -2515,6 +2561,7 @@ const CuadroRegistroPage = () => {
                   */}
                   <FormOperativo
                     modo="alta"
+                    textoAccion={`Registrar para el ${diaYMes(fecha)} →`}
                     refFormik={formularioRef}
                     vistaPrevia={vistaPrevia}
                     // Id con tipo elegible (2026-11-18): tras cada registro, vista previa nueva.
@@ -2587,7 +2634,7 @@ const CuadroRegistroPage = () => {
             </>
           )}
         </div>
-      </div>
+      </DataPanel>
 
       {/*
         ═══════════════════════════════════════════════════════════════════════
@@ -2600,8 +2647,8 @@ const CuadroRegistroPage = () => {
 
         «VER LA JORNADA DEL DÍA» VA COMO ENLACE porque navega, y no se comprueba el rol: los tres
         que llegan a P-01 son los tres que P-13 admite. Con el estilo de botón de cabecera
-        (`BotonEnlace` secundario en barra oscura: fondo blanco sobre el azul, 2026-10-15).
-        Desde el 2026-10-24 `BotonEnlace` lee `BarraOscuraContexto` y lo toma solo de la cabecera.
+        (`ButtonLink` outline en barra oscura: fondo blanco sobre el azul, 2026-10-15).
+        Desde el 2026-10-24 `ButtonLink` lee `BarraOscuraContexto` y lo toma solo de la cabecera.
 
         SIN CONTADOR (plantilla visual, 2026-10-24): «N en la jornada» se retiró de la cabecera; el
         total se lee en el pie «Mostrando X–Y de Z» y en el «N hoy» del selector de formulario.
@@ -2610,9 +2657,9 @@ const CuadroRegistroPage = () => {
       <PanelOperativos
         titulo="Operativos de este formulario"
         cabecera={
-          <BotonEnlace to="/home/cuadro/jornada" variante="secundario" tamano="md">
+          <ButtonLink to="/home/cuadro/jornada" variante="outline" tamano="md">
             Ver la Jornada del Día
-          </BotonEnlace>
+          </ButtonLink>
         }
         tabla={tabla}
         columnas={COLUMNAS_SESION}
@@ -2623,9 +2670,9 @@ const CuadroRegistroPage = () => {
           ) : tabla.filtrando ? (
             <span className="flex flex-col items-center gap-2">
               Ningún operativo coincide con el filtro.
-              <Boton variante="enlace" tamano="sm" onClick={tabla.limpiarFiltros}>
+              <Button variante="ghost" tamano="sm" onClick={tabla.limpiarFiltros}>
                 Limpiar filtros
-              </Boton>
+              </Button>
             </span>
           ) : esAporte ? (
             "Todavía no hay operativos de este formulario en esta jornada. Los registra el departamento dueño; cuando existan, podrá asignarles a su gente aquí."
@@ -2686,11 +2733,11 @@ const CuadroRegistroPage = () => {
           bloqueado={bloqueado}
           avisoContexto={
             bloqueado ? (
-              <AvisoVentanaCerrada>
+              <Alert variante="info">
                 {cuadro && !cuadro.admiteEscritura
                   ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: los cambios no pueden guardarse.`
                   : `${ventana.mensaje} Los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-              </AvisoVentanaCerrada>
+              </Alert>
             ) : undefined
           }
           errorServidor={errorCajon}
@@ -2729,11 +2776,11 @@ const CuadroRegistroPage = () => {
           onCerrar={cerrarEdicion}
           avisoContexto={
             bloqueado ? (
-              <AvisoVentanaCerrada>
+              <Alert variante="info">
                 {cuadro && !cuadro.admiteEscritura
                   ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
                   : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-              </AvisoVentanaCerrada>
+              </Alert>
             ) : undefined
           }
           onEditar={
@@ -2767,11 +2814,11 @@ const CuadroRegistroPage = () => {
           bloqueado={bloqueado}
           avisoContexto={
             bloqueado ? (
-              <AvisoVentanaCerrada>
+              <Alert variante="info">
                 {cuadro && !cuadro.admiteEscritura
                   ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
                   : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-              </AvisoVentanaCerrada>
+              </Alert>
             ) : undefined
           }
           errorServidor={errorCajon}
@@ -2799,11 +2846,11 @@ const CuadroRegistroPage = () => {
           errorServidor={errorCajon}
           avisoContexto={
             bloqueado ? (
-              <AvisoVentanaCerrada>
+              <Alert variante="info">
                 {cuadro && !cuadro.admiteEscritura
                   ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
                   : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-              </AvisoVentanaCerrada>
+              </Alert>
             ) : undefined
           }
           operativo={enEdicion}

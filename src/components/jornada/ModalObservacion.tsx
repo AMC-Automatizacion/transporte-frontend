@@ -4,19 +4,21 @@
  * Feature: Aprobación de la Jornada del Día
  * Archivo: ModalObservacion.tsx
  * Responsabilidad: El modal del 💬: la observación del Aprobador sobre un operativo, con su texto
- *   obligatorio, sobre `MensajeModal`.
+ *   obligatorio, sobre `ui/ConfirmDialog` (el campo es `ui/Field` con `ui/Textarea`).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-19
  *
  * Sale de `ModalAprobacion` (2026-11-12) cuando Aprobar, Devolver y Reabrir pasaron a
- * `ModalFlujoAprobacion` (entrega unificada): «Observar» sigue con `MensajeModal`, como decidió el
+ * `ModalFlujoAprobacion` (entrega unificada): «Observar» sigue con el modal de mensajes, como decidió el
  * plan. Vacío, el error va bajo el campo y no se envía; si el servidor rechaza, el MISMO modal pasa
  * a error con su mensaje tal cual (regla 7).
  */
 
 import { useState, type FC } from "react";
 
-import MensajeModal from "../common/MensajeModal.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Field from "../ui/Field.tsx";
+import Textarea from "../ui/Textarea.tsx";
 
 const ETIQUETA = "Observación sobre este operativo";
 
@@ -34,7 +36,7 @@ const ModalObservacion: FC<ModalObservacionProps> = ({ operativo, onConfirmar, o
   const error = intento && falta ? "Escriba la observación." : "";
 
   return (
-    <MensajeModal
+    <ConfirmDialog
       variante="info"
       titulo={`Observación · ${operativo.identificador}`}
       mensaje={`${operativo.persona} · ${operativo.punto}`}
@@ -48,27 +50,17 @@ const ModalObservacion: FC<ModalObservacionProps> = ({ operativo, onConfirmar, o
       onPrincipal={() => onConfirmar(texto.trim())}
       onSecundario={onCancelar}
     >
-      <label className="flex w-full flex-col gap-1 text-left">
-        <span className="label-text">
-          {ETIQUETA}
-          <span className="ml-1 text-error">*</span>
-        </span>
-        <textarea
-          className={`textarea textarea-bordered w-full ${error ? "textarea-error" : ""}`}
+      <Field etiqueta={ETIQUETA} obligatorio error={error || null} anunciarError className="w-full text-left">
+        <Textarea
           aria-label={ETIQUETA}
-          aria-invalid={Boolean(error) || undefined}
+          error={Boolean(error)}
           placeholder="Ej.: El punto no corresponde a la zonal asignada"
           value={texto}
           maxLength={1000}
           onChange={(evento) => setTexto(evento.target.value)}
         />
-        {error && (
-          <span className="text-xs text-error" role="alert">
-            {error}
-          </span>
-        )}
-      </label>
-    </MensajeModal>
+      </Field>
+    </ConfirmDialog>
   );
 };
 

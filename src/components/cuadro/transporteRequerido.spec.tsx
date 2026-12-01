@@ -81,7 +81,8 @@ describe("«Operativos de este formulario» · columna Transporte", () => {
     for (const nombre of ["Completo", "Solo dejar", "Solo retirar", "Solo traslado"]) {
       const etiqueta = screen.getByText(nombre);
       expect(etiqueta).toHaveClass("badge", "app-etiqueta-transporte");
-      expect(etiqueta.className).not.toMatch(/badge-(primary|info|accent|ghost|outline)/);
+      // Todas con la misma forma y el mismo tono: el Badge informativo del DS.
+      expect(etiqueta).toHaveClass("badge-info");
     }
   });
 
@@ -271,7 +272,7 @@ describe("«Operativos de este formulario» · la intención de compartir va en 
 
     const fila = screen.getByText("IG-002-31-JUL-2026").closest("tr") as HTMLElement;
     const observaciones = celdaDeColumna(fila, "Observaciones");
-    // Desde el 2026-10-19 es su propia tarjeta (`NotasObservacion`), con el identificador en mono.
+    // Las dos notas se ven completas en la celda (2026-11-27), cada una en su tarjeta.
     const compartida = observaciones.querySelector(".app-nota-compartida") as HTMLElement;
     expect(compartida).toHaveTextContent("Comparte con OCPMO-001-20-OCT-2026");
     expect(within(observaciones).getByText("Llevar chalecos")).toBeInTheDocument();

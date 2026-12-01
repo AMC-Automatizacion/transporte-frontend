@@ -24,10 +24,10 @@
 import type { ReactNode } from "react";
 
 import AvisoSinPortal from "./AvisoSinPortal.tsx";
-import Loading from "./Loading";
+import Loading from "./Loading.tsx";
 import { hayPortal } from "../../config/env.ts";
-import { useUser } from "../../hooks/useUser";
-import { urlDelPortal } from "../../services/sesion.service";
+import { useUser } from "../../hooks/useUser.ts";
+import { urlDelPortal } from "../../services/sesion.service.ts";
 
 const RutaConSesion = ({ children }: { children: ReactNode }) => {
   const { user, estado } = useUser();

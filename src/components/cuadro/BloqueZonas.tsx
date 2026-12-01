@@ -24,14 +24,17 @@ import {
   zonalesUsadasPorOtras,
   type ZonaCaptura,
 } from "../../utils/registroPorZonas.util.ts";
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import SelectorTokens from "../forms/SelectorTokens.tsx";
+import Button from "../ui/Button.tsx";
+import Badge from "../ui/Badge.tsx";
+import Field from "../ui/Field.tsx";
+import NumberStepper from "../ui/NumberStepper.tsx";
+import Select from "../ui/Select.tsx";
+import MultiSelect from "../ui/MultiSelect.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 type TipoControl = CatalogosFormulario["tiposControl"][number];
 
-/* Etiquetas fuera del componente: `SelectorTokens` las lleva en las dependencias de su filtro. */
+/* Etiquetas fuera del componente: `MultiSelect` las lleva en las dependencias de su filtro. */
 const siglaDeInstitucion = (institucion: Institucion): string => institucion.sigla;
 const nombreDeInstitucion = (institucion: Institucion): string =>
   institucion.sigla === institucion.nombre
@@ -98,8 +101,8 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
             Cada zona con su lugar, control y cantidad. «Agregar zona» copia los datos de la anterior.
           </p>
         </div>
-        <Boton
-          variante="acento"
+        <Button
+          variante="soft"
           tamano="sm"
           icono="agregar"
           deshabilitado={deshabilitado || zonas.length >= zonales.length}
@@ -109,7 +112,7 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
           onClick={() => onCambiar(agregarZona(zonas))}
         >
           Agregar zona
-        </Boton>
+        </Button>
       </div>
 
       {zonas.map((zona, indice) => {
@@ -123,28 +126,28 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
           <article
             key={indice}
             aria-label={`Zona ${numero}`}
-            className={`flex min-w-0 flex-col gap-3 rounded-xl border p-3 ${
+            className={`flex min-w-0 flex-col gap-3 rounded-card border p-3 ${
               esPrincipal ? "border-primary" : "border-base-200"
             }`}
           >
             <header className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-app-strong">Zona {numero}</span>
               {esPrincipal && (
-                <Insignia variante={principalEsDelMaestro ? "exito" : "info"}>
+                <Badge variante={principalEsDelMaestro ? "success" : "info"}>
                   {principalEsDelMaestro
                     ? "✓ Su zonal (del Maestro) · principal para transporte"
                     : "Principal para transporte"}
-                </Insignia>
+                </Badge>
               )}
               <span className="flex-1" />
               {rangos && (
-                <span className="badge badge-ghost badge-sm font-mono" title="Números de vista previa">
+                <Badge variante="ghost" title="Números de vista previa" className="app-id">
                   {rangos[indice]}
-                </span>
+                </Badge>
               )}
               {zonas.length > 1 && (
-                <Boton
-                  variante="peligro"
+                <Button
+                  variante="softError"
                   tamano="sm"
                   icono="cerrar"
                   aria-label={`Quitar la zona ${numero}`}
@@ -155,19 +158,11 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
             </header>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <div className="form-control min-w-0">
-                <label className="label" htmlFor={id("zonal")}>
-                  <span className="label-text">
-                    Zonal<span className="text-error ml-1">*</span>
-                  </span>
-                </label>
-                <select
-                  id={id("zonal")}
-                  className={`select select-bordered w-full ${falta(zona.zonalId === null) ? "select-error" : ""}`}
+              <Field etiqueta="Zonal" obligatorio htmlFor={id("zonal")}>
+                <Select
+                  error={falta(zona.zonalId === null)}
                   value={zona.zonalId ?? ""}
                   disabled={deshabilitado}
-                  aria-required="true"
-                  aria-invalid={falta(zona.zonalId === null)}
                   onChange={(evento) => {
                     const zonalId = evento.target.value === "" ? null : Number(evento.target.value);
                     // El punto es de la zonal: si solo hay uno, se propone; si no, se elige.
@@ -189,22 +184,14 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                       {usadas.has(zonal.id) ? " (ya está en otra zona)" : ""}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </Field>
 
-              <div className="form-control min-w-0">
-                <label className="label" htmlFor={id("punto")}>
-                  <span className="label-text">
-                    Punto de encuentro<span className="text-error ml-1">*</span>
-                  </span>
-                </label>
-                <select
-                  id={id("punto")}
-                  className={`select select-bordered w-full ${falta(zona.puntoId === null) ? "select-error" : ""}`}
+              <Field etiqueta="Punto de encuentro" obligatorio htmlFor={id("punto")}>
+                <Select
+                  error={falta(zona.puntoId === null)}
                   value={zona.puntoId ?? ""}
                   disabled={deshabilitado || zona.zonalId === null}
-                  aria-required="true"
-                  aria-invalid={falta(zona.puntoId === null)}
                   onChange={(evento) =>
                     cambiarZona(indice, {
                       puntoId: evento.target.value === "" ? null : Number(evento.target.value),
@@ -223,49 +210,24 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                       {punto.nombre}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </Field>
 
-              <div className="form-control">
-                <span className="label">
-                  <span className="label-text" id={id("cantidad")}>
-                    Cantidad<span className="text-error ml-1">*</span>
-                  </span>
-                </span>
-                <div className="join" role="group" aria-labelledby={id("cantidad")}>
-                  <button
-                    type="button"
-                    aria-label={`Un identificador menos en la zona ${numero}`}
-                    // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                    className="join-item btn btn-sm"
-                    disabled={deshabilitado || zona.cantidad <= 1}
-                    onClick={() => cambiarZona(indice, { cantidad: cantidadAcotada(zona.cantidad - 1) })}
-                  >
-                    −
-                  </button>
-                  <span
-                    aria-label={`Cantidad de la zona ${numero}`}
-                    // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                    className="join-item btn btn-sm pointer-events-none w-14 text-center"
-                  >
-                    {zona.cantidad}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Un identificador más en la zona ${numero}`}
-                    // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                    className="join-item btn btn-sm"
-                    disabled={deshabilitado || zona.cantidad >= MAX_CANTIDAD_POR_ZONA}
-                    onClick={() => cambiarZona(indice, { cantidad: cantidadAcotada(zona.cantidad + 1) })}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
+              <Field etiqueta="Cantidad" obligatorio htmlFor={id("cantidad")} vincular={false}>
+                <NumberStepper
+                  id={id("cantidad")}
+                  etiqueta={`Cantidad de la zona ${numero}`}
+                  valor={zona.cantidad}
+                  minimo={1}
+                  maximo={MAX_CANTIDAD_POR_ZONA}
+                  deshabilitado={deshabilitado}
+                  onCambio={(cantidad) => cambiarZona(indice, { cantidad: cantidadAcotada(cantidad) })}
+                />
+              </Field>
             </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-              <SelectorTokens
+              <MultiSelect
                 id={id("instituciones")}
                 etiqueta="Instituciones"
                 obligatorio
@@ -279,7 +241,7 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                 deshabilitado={deshabilitado}
                 error={falta(zona.institucionIds.length === 0) ? "Elija al menos una institución." : null}
               />
-              <SelectorTokens
+              <MultiSelect
                 id={id("tipos")}
                 etiqueta="Tipo de control"
                 obligatorio

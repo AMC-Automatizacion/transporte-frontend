@@ -21,10 +21,13 @@ import type { FC } from "react";
 
 import type { TipoControl } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
-import SelectorTokens from "../forms/SelectorTokens.tsx";
+import MultiSelect from "../ui/MultiSelect.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import { PieDeError } from "./PieDeError.tsx";
 
-// Fuera del componente: `SelectorTokens` memoiza su filtro con esta función como dependencia,
+// Fuera del componente: `MultiSelect` memoiza su filtro con esta función como dependencia,
 // así que su identidad debe ser estable (regla 2 de CLAUDE.md).
 const nombreDeTipo = (tipo: TipoControl): string => tipo.nombre;
 
@@ -71,17 +74,17 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
   unaLinea = false,
   tiposFlotante = false,
 }) => (
-  <div className="form-control w-full">
+  <div className="flex w-full min-w-0 flex-col">
     {tipoMultiple ? (
       <>
         {/*
-          MULTIPLE: varios tipos a la vez con `SelectorTokens`, como instituciones. Lo activa
+          MULTIPLE: varios tipos a la vez con `MultiSelect`, como instituciones. Lo activa
           el flag `tipoControlMultiple` del formulario —verdadero en los nueve desde el
           2026-09-14—. El adicional (RN-20) convive con ellos donde el formulario admite
           captura libre (`capturaLibreTipo`, hoy 2 y 8): es opcional y se agrega desde el mismo
           desplegable, como ficha «OTRO ·».
         */}
-        <SelectorTokens
+        <MultiSelect
           id="tiposControl"
           etiqueta="Tipo de control"
           obligatorio
@@ -115,39 +118,28 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
       </>
     ) : (
       <>
-        <label
-          className="label"
-          htmlFor="tipoControl"
-        >
-          <span className="label-text">
-            Tipo de control<span className="text-error ml-1">*</span>
-          </span>
-        </label>
-        <select
-          id="tipoControl"
-          className="select select-bordered w-full"
-          value={tipoSeleccionado}
-          disabled={deshabilitado}
-          aria-required="true"
-          aria-invalid={Boolean(errorTipoControl)}
-          aria-describedby={errorTipoControl ? "tipoControl-error" : undefined}
-          onChange={(e) => onTipoChange(e.target.value)}
-        >
-          <option value="">Seleccionar…</option>
-          {tiposControl.map((tipo) => (
-            <option
-              key={tipo.id}
-              value={String(tipo.id)}
-            >
-              {tipo.nombre}
-            </option>
-          ))}
-          {capturaLibreTipo && (
-            <option value={OPCION_ADICIONALES}>
-              {enCajon ? "Otro…" : "ADICIONALES…"}
-            </option>
-          )}
-        </select>
+        <Field etiqueta="Tipo de control" obligatorio htmlFor="tipoControl">
+          <Select
+            value={tipoSeleccionado}
+            disabled={deshabilitado}
+            aria-required="true"
+            aria-invalid={Boolean(errorTipoControl)}
+            aria-describedby={errorTipoControl ? "tipoControl-error" : undefined}
+            onChange={(e) => onTipoChange(e.target.value)}
+          >
+            <option value="">Seleccionar…</option>
+            {tiposControl.map((tipo) => (
+              <option key={tipo.id} value={String(tipo.id)}>
+                {tipo.nombre}
+              </option>
+            ))}
+            {capturaLibreTipo && (
+              <option value={OPCION_ADICIONALES}>
+                {enCajon ? "Otro…" : "ADICIONALES…"}
+              </option>
+            )}
+          </Select>
+        </Field>
 
         <PieDeError
           id="tipoControl-error"
@@ -156,10 +148,10 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
 
         {tipoSeleccionado === OPCION_ADICIONALES && (
           <>
-            <input
+            <Input
               id="tipoLibre"
               type="text"
-              className="input input-bordered mt-2 w-full"
+              className="mt-2"
               placeholder="Escriba el tipo de control"
               aria-label="Tipo de control adicional"
               maxLength={220}

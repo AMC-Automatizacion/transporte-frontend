@@ -32,7 +32,6 @@ import TodasLasNotificaciones from "./TodasLasNotificaciones.tsx";
 import { CENTRO_VACIO, CentroDescargasContext } from "../../context/CentroDescargasContext.tsx";
 import { UserContext } from "../../context/UserContext.tsx";
 import type { AvisoCampana, PaginaCampana } from "../../interfaces/Aprobacion.ts";
-import { ThemeProvider } from "../../providers/ThemeProvider.tsx";
 import { CampanaService } from "../../services/campana.service.ts";
 
 /** 20/11/2026 12:00 en Quito. */
@@ -288,7 +287,6 @@ describe("la campana abre «Todas las notificaciones»", () => {
           cerrarSesion: vi.fn(),
         }}
       >
-        <ThemeProvider>
           <CentroDescargasContext.Provider
             value={{
               habilitado: false,
@@ -302,7 +300,6 @@ describe("la campana abre «Todas las notificaciones»", () => {
               <Navbar isSidebarOpen={false} onToggleSidebar={vi.fn()} />
             </MemoryRouter>
           </CentroDescargasContext.Provider>
-        </ThemeProvider>
       </UserContext.Provider>,
     );
 

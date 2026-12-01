@@ -81,9 +81,15 @@ const etiquetas = (texto: string, componente: string): string[] => {
   return encontradas;
 };
 
+/** Los cajones de un archivo: `ui/Drawer` (Design System de Ejecución, 2026-11-26) o el puente viejo. */
+const cajonesDe = (texto: string): string[] => [
+  ...etiquetas(texto, "Drawer"),
+  ...etiquetas(texto, "DrawerLateral"),
+];
+
 describe("Cajón lateral estándar", () => {
   const cajones = FUENTES.flatMap(({ ruta, texto }) =>
-    etiquetas(texto, "DrawerLateral").map((etiqueta) => ({ ruta, etiqueta })),
+    cajonesDe(texto).map((etiqueta) => ({ ruta, etiqueta })),
   );
 
   it("hay cajones que vigilar (la búsqueda no se quedó vacía)", () => {
@@ -113,8 +119,9 @@ describe("Cajón lateral estándar", () => {
     expect(fuera).toEqual([]);
   });
 
-  it("la cabecera de DrawerLateral no tiene versalita", () => {
-    const fuente = FUENTES.find(({ ruta }) => ruta === "components/common/DrawerLateral.tsx");
+  it("la cabecera del cajón (ui/Drawer) no tiene versalita", () => {
+    const fuente = FUENTES.find(({ ruta }) => ruta === "components/ui/Drawer.tsx");
+    expect(fuente).toBeDefined();
     expect(fuente?.texto).not.toMatch(/className="[^"]*\buppercase\b/);
   });
 
@@ -129,7 +136,7 @@ describe("Cajón lateral estándar", () => {
     const RIESGO = /(?:^|[\s"'`{])(-m[xylrtb]?-[\w[\]./]+|w-\[1\d{2}%\]|w-screen)(?![\w-])/;
     const fuera = FUENTES.filter(
       ({ ruta, texto }) =>
-        ruta !== "components/common/DrawerLateral.tsx" && etiquetas(texto, "DrawerLateral").length > 0,
+        ruta !== "components/ui/Drawer.tsx" && cajonesDe(texto).length > 0,
     ).flatMap(({ ruta, texto }) =>
       texto
         .split("\n")

@@ -99,3 +99,69 @@ export const sumarDias = (fecha: string, dias: number): string => {
   const [anio, mes, dia] = fecha.split("-").map(Number);
   return new Date(Date.UTC(anio, mes - 1, dia + dias)).toISOString().slice(0, 10);
 };
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+ * LA FRANJA DE LA JORNADA DEL REGISTRO (2026-12-01, plan
+ * `transporte-backend/docs/PLAN-registro-franja-jornada.md`). Solo dicen qué fecha se eligió
+ * respecto de hoy: si se puede registrar lo sigue decidiendo el bloqueo de siempre (ventana de
+ * carga y estado del cuadro), nunca estas funciones.
+ * ═══════════════════════════════════════════════════════════════════════════════ */
+
+/** Días de `hoy` a `fecha` (mañana = 1, ayer = −1), contados en UTC (regla 12). */
+export const diasDesdeHoy = (fecha: string, hoy: string = fechaDeHoy()): number => {
+  const enDias = (valor: string) => {
+    const [anio, mes, dia] = valor.split("-").map(Number);
+    return Date.UTC(anio, mes - 1, dia) / 86_400_000;
+  };
+  return Math.round(enDias(fecha) - enDias(hoy));
+};
+
+/** El tono de la franja: mañana es lo normal; después, anticipado; hoy o antes, pasada. */
+export type TonoJornada = "manana" | "posterior" | "pasada";
+
+export type EstadoDeJornada = { tono: TonoJornada; dias: number; distintivo: string };
+
+/** «Mañana», «En 3 días», «Hoy», «Ayer» o «Hace 4 días». */
+export const estadoDeJornada = (fecha: string, hoy: string = fechaDeHoy()): EstadoDeJornada => {
+  const dias = diasDesdeHoy(fecha, hoy);
+  if (dias === 1) return { tono: "manana", dias, distintivo: "Mañana" };
+  if (dias > 1) return { tono: "posterior", dias, distintivo: `En ${dias} días` };
+  const distintivo = dias === 0 ? "Hoy" : dias === -1 ? "Ayer" : `Hace ${-dias} días`;
+  return { tono: "pasada", dias, distintivo };
+};
+
+/** La línea bajo la fecha cuando el bloqueo no tiene nada que decir. */
+export const LINEA_DE_JORNADA: Record<Exclude<TonoJornada, "pasada">, string> = {
+  manana: "Planificación de mañana: es la fecha normal de registro.",
+  posterior: "Planificación anticipada: no es la jornada de mañana.",
+};
+
+/** «2026-12-02» → «02/12/2026». */
+export const fechaNumerica = (fecha: string): string => fecha.split("-").reverse().join("/");
+
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** «2026-12-02» → «2 de diciembre». */
+export const diaYMes = (fecha: string): string => {
+  const [, mes, dia] = fecha.split("-").map(Number);
+  return `${dia} de ${MESES[mes - 1]}`;
+};
+
+/**
+ * El identificador partido para resaltar su fecha: «OCF-001-02-DIC-2026» →
+ * `{ antes: "OCF-001-", fecha: "02-DIC-2026", despues: "" }`. Sin fecha reconocible, todo en `antes`.
+ */
+export const partesDelIdentificador = (
+  identificador: string,
+): { antes: string; fecha: string; despues: string } => {
+  const coincidencia = /\d{2}-[A-Z]{3}-\d{4}/.exec(identificador);
+  if (!coincidencia) return { antes: identificador, fecha: "", despues: "" };
+  return {
+    antes: identificador.slice(0, coincidencia.index),
+    fecha: coincidencia[0],
+    despues: identificador.slice(coincidencia.index + coincidencia[0].length),
+  };
+};

@@ -20,12 +20,15 @@
  * Excel llama a ese color. Quien no distingue los nueve tonos, o lee con un lector de
  * pantalla, sigue sabiendo de qué formulario se trata: en un sistema llamado *cuadro de
  * colores* eso exige atención deliberada.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): el color del servidor sigue en `style` (excepción D8);
+ * la aprobación de cada departamento es un `Badge` del DS.
  */
 
 import type { FC } from "react";
 
 import type { SeccionMatriz } from "../../interfaces/Documento.ts";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 
 type BannerFormularioProps = {
@@ -41,7 +44,7 @@ const BannerFormulario: FC<BannerFormularioProps> = ({ seccion, columnas }) => {
   <tr>
     <td
       colSpan={columnas}
-      className="px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em]"
+      className="whitespace-normal px-3 py-2 text-xs font-semibold uppercase tracking-widest"
       style={{
         backgroundColor: seccion.colorFondo,
         color: colorDeTextoSobre(seccion.colorFondo),
@@ -70,10 +73,10 @@ const BannerFormulario: FC<BannerFormularioProps> = ({ seccion, columnas }) => {
           {seccion.aprobaciones?.map((aprobacion) => (
             <span key={aprobacion.departamento} className="flex items-center gap-1">
               {aprobacion.departamentoNombre}
-              <Insignia variante={aprobacion.estado === "APROBADO" ? "exito" : "info"}>
+              <Badge variante={aprobacion.estado === "APROBADO" ? "success" : "info"}>
                 {aprobacion.estado === "APROBADO" ? "✓ " : "⟳ "}
                 {aprobacion.texto}
-              </Insignia>
+              </Badge>
             </span>
           ))}
         </span>

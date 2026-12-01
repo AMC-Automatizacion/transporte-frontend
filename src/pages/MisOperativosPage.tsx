@@ -27,14 +27,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import CamposCalculados from "../components/cuadro/CamposCalculados.tsx";
-import Boton from "../components/common/Boton.tsx";
 import { useConfirmarLiberacion } from "../hooks/useConfirmarLiberacion.tsx";
 import type { GuardadoDelBorrador } from "../hooks/useBorradorAporte.ts";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import AvisoVentana from "../components/common/AvisoVentana.tsx";
-import AvisoVentanaCerrada from "../components/common/AvisoVentanaCerrada.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import Button from "../components/ui/Button.tsx";
+import ChipPlazo, { type EstadoPlazo } from "../components/ui/ChipPlazo.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Input from "../components/ui/Input.tsx";
+import SegmentedControl from "../components/ui/SegmentedControl.tsx";
+import { tonoDeCierre, textoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
 import DetalleOperativoLectura from "../components/cuadro/DetalleOperativoLectura.tsx";
 import CajonAportePersonal from "../components/cuadro/CajonAportePersonal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
@@ -83,9 +86,18 @@ import {
   resumenDelRango,
   type RangoFechas,
 } from "../utils/rangoFechas.util.ts";
-import Insignia from "../components/common/Insignia.tsx";
 import { COLUMNAS_LISTADO, fechaCorta } from "../utils/listadoOperativos.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
+
+/**
+ * El chip de la ventana en el estado de `ChipPlazo` (DS de Ejecución, 2026-11-26), como en Registro de
+ * operativo: con más de 30 min, abierto; hasta 30, por cerrar. El texto dice cuánto queda (regla 6).
+ */
+const PLAZO_DE_CIERRE: Record<TonoCierre, EstadoPlazo> = {
+  info: "abierto",
+  aviso: "porCerrar",
+  error: "porCerrar",
+};
 
 /**
  * Se pide la jornada entera de una vez, y se filtra y pagina en memoria.
@@ -861,13 +873,13 @@ const MisOperativosPage = () => {
   /** El aviso de una fila que solo se consulta (RN-56/RN-58): por qué no se puede editar. */
   const avisoDeCierre = (operativo: Operativo) =>
     bloqueadoFila(operativo) ? (
-      <AvisoVentanaCerrada>
+      <Alert variante="info">
         {cuadroCerradoFila(operativo)
           ? `El cuadro del ${fechaCorta(operativo.cuadroFecha)} ya está cerrado: puede consultar el operativo, pero no guardar cambios.`
           : cuadro && !cuadro.admiteEscritura
           ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
           : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
-      </AvisoVentanaCerrada>
+      </Alert>
     ) : null;
 
   const modoCajon: "editar" | "personal" =
@@ -900,12 +912,12 @@ const MisOperativosPage = () => {
   return (
     <section className="app-page-shell">
       {/*
-        PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina`. El rango Desde–Hasta, sus atajos y
-        «Limpiar filtros» son el contexto de la pantalla y van a la derecha; los atajos son un
-        `SelectorSegmentado` (eran pastillas sueltas), con el mismo comportamiento.
+        PLANTILLA VISUAL (2026-10-24), hoy `HeaderPage` (DS de Ejecución, 2026-11-26). El chip de la
+        ventana, el rango Desde–Hasta, sus atajos (`SegmentedControl`) y «Limpiar filtros» son el
+        contexto de la pantalla y van a la derecha, en `acciones`.
       */}
-      <EncabezadoPagina
-        modulo="Cuadro de Colores"
+      <HeaderPage
+        kicker="Cuadro de Colores"
         titulo="Mis operativos"
         subtitulo="Los operativos que registró su departamento, por fecha o por rango."
         perfil={rolDePantalla(ROLES_DE_CARGA)}
@@ -921,70 +933,70 @@ const MisOperativosPage = () => {
             />
           ) : (
             <span role="status">
-              <Insignia variante="suave">
+              <Badge variante="outline">
                 {cargando
                   ? "Cargando…"
                   : resumenDelRango(rangoAplicado, operativos.length, cuadrosDelRango)}
-              </Insignia>
+              </Badge>
             </span>
           )
         }
-        contexto={
+        acciones={
           <>
-            <div className="form-control">
-              <label
-                className="label"
-                htmlFor="fechaDesde"
-              >
-                <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                  Desde
-                </span>
-              </label>
-              <input
-                id="fechaDesde"
+            {/*
+              Con la ventana abierta, cuánto queda, como chip (antes un aviso bajo la cabecera). Aquí
+              se edita y se retira, y las dos cosas dejan de poderse a la misma hora. El adicional
+              no —regla 11—. Con un rango, solo si incluye el cuadro vigente.
+            */}
+            {!cargandoCuadro &&
+              !ventana.cargando &&
+              muestraAvisoVentana &&
+              !bloqueado &&
+              ventana.cuentaAtras && (
+                <ChipPlazo
+                  sinIcono={Boolean(ventana.horaCierre)}
+                  estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
+                  role={
+                    tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"
+                  }
+                  texto={
+                    ventana.horaCierre
+                      ? textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)
+                      : `Falta ${ventana.cuentaAtras.tiempo} ${ventana.cuentaAtras.texto}`
+                  }
+                />
+              )}
+            <Field etiqueta="Desde" htmlFor="fechaDesde">
+              <Input
                 type="date"
-                className={`input input-bordered input-sm ${
-                  errorRango?.campo === "desde" ? "input-error" : ""
-                }`}
+                compacto
+                error={errorRango?.campo === "desde"}
                 value={rango.desde}
                 aria-invalid={errorRango?.campo === "desde"}
                 aria-describedby={errorRango ? "errorRango" : undefined}
                 onChange={(evento) => cambiarRango({ ...rango, desde: evento.target.value })}
               />
-            </div>
-            <span
-              className="pb-2 text-app-muted"
-              aria-hidden="true"
-            >
+            </Field>
+            <span className="pb-2 text-app-muted" aria-hidden="true">
               →
             </span>
-            <div className="form-control">
-              <label
-                className="label"
-                htmlFor="fechaHasta"
-              >
-                <span className="text-app-label text-xs uppercase tracking-[0.12em]">
-                  Hasta
-                </span>
-              </label>
-              <input
-                id="fechaHasta"
+            <Field etiqueta="Hasta" htmlFor="fechaHasta">
+              <Input
                 type="date"
-                className={`input input-bordered input-sm ${
-                  errorRango?.campo === "hasta" ? "input-error" : ""
-                }`}
+                compacto
+                error={errorRango?.campo === "hasta"}
                 value={rango.hasta}
                 aria-invalid={errorRango?.campo === "hasta"}
                 aria-describedby={errorRango ? "errorRango" : undefined}
                 onChange={(evento) => cambiarRango({ ...rango, hasta: evento.target.value })}
               />
-            </div>
+            </Field>
 
             {/*
               Atajos anclados al cuadro vigente; el que coincide con el rango se marca. Con un rango
               a mano, ninguno (`valor` "").
             */}
-            <SelectorSegmentado
+            <SegmentedControl
               id="atajosRango"
               etiqueta="Atajos de fechas"
               etiquetaOculta
@@ -996,14 +1008,14 @@ const MisOperativosPage = () => {
               }}
             />
 
-            <Boton
-              variante="enlace"
+            <Button
+              variante="ghost"
               tamano="sm"
               onClick={limpiarFiltros}
               deshabilitado={!tabla.filtrando && rango.desde === vigente && rango.hasta === vigente}
             >
               Limpiar filtros
-            </Boton>
+            </Button>
 
             {errorRango && (
               <p
@@ -1030,42 +1042,33 @@ const MisOperativosPage = () => {
         (muestraAvisoVentana
           ? bloqueado
           : unDia && cuadro !== null && !cuadro.admiteEscritura) && (
-        <AvisoVentanaCerrada>
+        <Alert variante="info">
           {cuadro && !cuadro.admiteEscritura
             ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no editarlo ni retirar operativos.`
             : `${ventana.mensaje} Puede consultar el listado; para editar o retirar, espere a que su ventana vuelva a abrirse.`}
-        </AvisoVentanaCerrada>
-      )}
-
-      {/*
-        Con la ventana abierta, cuánto queda. Aquí se edita y se retira, y las dos cosas
-        dejan de poderse a la misma hora. El adicional no —regla 11—, y por eso el texto
-        habla de registrar y editar, que es lo que sí caduca.
-      */}
-      {!cargandoCuadro && !ventana.cargando && muestraAvisoVentana && !bloqueado && (
-        <AvisoVentana cuentaAtras={ventana.cuentaAtras} />
+        </Alert>
       )}
 
       {totalServidor > operativos.length && (
-        <AvisoEnLinea variante="advertencia">
+        <Alert variante="warning">
           {unDia ? "La jornada" : "El rango"} tiene {totalServidor} operativos y esta pantalla muestra
           los primeros {operativos.length}. Informe al administrador: el
           listado necesita paginarse contra el servidor.
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {aviso && (
-        <AvisoEnLinea
+        <Alert
           variante={aviso.variante}
           titulo="No se pudieron cargar los operativos"
           accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
+            <Button variante="outline" tamano="sm" onClick={() => void cargar()}>
               Reintentar
-            </Boton>
+            </Button>
           }
         >
           {aviso.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
       {/*
@@ -1182,23 +1185,20 @@ const MisOperativosPage = () => {
         columnas={COLUMNAS_LISTADO}
         // Con varios días (2026-10-13), una fila de cabecera por fecha en lugar de la columna.
         agruparPorFecha={!unDia}
+        cargando={cargando}
         mensajeVacio={
-          cargando ? (
-            "Cargando operativos…"
-          ) : tabla.filtrando ? (
-            // Caso 4 del plan: el filtro no encontró nada, y se ofrece la salida.
-            <span className="flex flex-col items-center gap-2">
-              Ningún operativo coincide con el filtro.
-              <Boton variante="enlace" tamano="sm" onClick={limpiarFiltros}>
-                Limpiar filtros
-              </Boton>
-            </span>
-          ) : (
-            // Caso 5: no hay nada que filtrar, hay que registrar. Con varios días, el rango.
-            unDia
-              ? "No hay operativos registrados en esta fecha. Regístrelos desde «Registro de operativo»."
-              : "No hay operativos en ese rango."
-          )
+          cargando
+            ? "Cargando operativos…"
+            : tabla.filtrando
+              ? // Caso 4 del plan: el filtro no encontró nada, y se ofrece la salida.
+                {
+                  titulo: "Ningún operativo coincide con el filtro.",
+                  accion: { texto: "Limpiar filtros", onClick: limpiarFiltros },
+                }
+              : // Caso 5: no hay nada que filtrar, hay que registrar. Con varios días, el rango.
+                unDia
+                ? "No hay operativos registrados en esta fecha. Regístrelos desde «Registro de operativo»."
+                : "No hay operativos en ese rango."
         }
         acciones={accionesDeFila}
         accionesFilaPatrulla={accionesDeFilaPatrulla}

@@ -15,11 +15,22 @@
 
 import type { ConfiguracionDelRegistro } from "../interfaces/Formulario.ts";
 import type { TipoTransporte } from "../interfaces/Operativo.ts";
-import { comoHoraInstitucional, esHoraValida, formatHora12, seCruzan } from "./horario.util.ts";
+import { esHoraValida, formatHora12, seCruzan } from "./horario.util.ts";
 import type { HorarioDelOperativo } from "./personal.util.ts";
 
 /** Los cuatro pasos que cuentan para registrar, en el orden en que se recorren. */
 export type PasoRegistro = "horario" | "datos" | "personal" | "transporte";
+
+/**
+ * `id` de la sección de cada paso en la página del alta (2026-11-26, plan
+ * `PLAN-registro-dos-columnas.md`): destino de los chips de la barra y del foco al primer error.
+ */
+export const ID_PASO_REGISTRO: Readonly<Record<PasoRegistro, string>> = {
+  horario: "s-h",
+  datos: "s-d",
+  personal: "s-p",
+  transporte: "s-t",
+};
 
 export const ORDEN_PASOS: readonly PasoRegistro[] = [
   "horario",
@@ -191,7 +202,7 @@ export const textoDuracion = (minutos: number): string => {
 
 /** «⏱ Cierra 1:49 PM · quedan 2 h 28 min» (12 horas desde el 2026-11-24, ajustes F9). */
 export const textoDeCierre = (horaCierre: string, minutosRestantes: number): string =>
-  `⏱ Cierra ${formatHora12(horaCierre)} · quedan ${textoDuracion(minutosRestantes)}`;
+  `⏱ Cierra hoy ${formatHora12(horaCierre)} · quedan ${textoDuracion(minutosRestantes)}`;
 
 /** Espejo de la validación del servidor (B8): vacío, o 3 caracteres con dos letras seguidas. */
 const PATRON_CARGO = /^(?=.*\p{L}{2}).{3,}$/u;
@@ -250,7 +261,7 @@ export const motivoHorarioDePersona = (
   if (nuevo.horaInicio === nuevo.horaFin) return "El fin debe ser distinto al inicio.";
   const choque = operativosDelDia.find((operativo) => seCruzan(operativo, nuevo));
   return choque
-    ? `Tiene otro operativo de ${comoHoraInstitucional(choque.horaInicio)} a ${comoHoraInstitucional(choque.horaFin)}`
+    ? `Tiene otro operativo de ${formatHora12(choque.horaInicio)} a ${formatHora12(choque.horaFin)}`
     : null;
 };
 

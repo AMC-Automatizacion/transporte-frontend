@@ -56,8 +56,8 @@
 
 import { useMemo, useState, type FC, type ReactNode } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import DrawerLateral, { type EstadoPie } from "../common/DrawerLateral.tsx";
+import Alert from "../ui/Alert.tsx";
+import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
 import ChipFormulario from "./ChipFormulario.tsx";
 import PanelAdicionalOperativo, {
   type PanelAdicionalOperativoProps,
@@ -68,6 +68,7 @@ import PanelEdicionOperativo, {
 import type { EstadoEnvio } from "./FormOperativo.tsx";
 import type { AvisoTexto } from "../../utils/errorApi.util.ts";
 import { cambiaronZonales } from "../../utils/edicionOperativo.util.ts";
+import { nombrePantallaActual } from "../../utils/pantallaActual.util.ts";
 import { motivoCruces } from "../../utils/personal.util.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
 import { conFaltaDeComposicion } from "../../utils/personalPorArea.util.ts";
@@ -300,19 +301,27 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       ? props.identificadores.join(" · ")
       : null;
 
+  // Antetítulo de la pantalla con lo que se hace («Registro de operativo · editar», 2026-11-27).
+  const pantalla = nombrePantallaActual();
+  const kicker =
+    pantalla && props.modo !== "personal"
+      ? `${pantalla} · ${props.modo === "adicional" ? "adicional" : "editar"}`
+      : pantalla;
+
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="md"
       modo="form"
+      kicker={kicker}
       titulo={titulo}
       subtitulo={
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span>
-            {props.modo === "adicional"
-              ? `de ${operativo.identificador}`
-              : (identificadores ?? operativo.identificador)}
-          </span>
+          {props.modo === "adicional" ? (
+            <span>{`de ${operativo.identificador}`}</span>
+          ) : (
+            <span className="app-id">{identificadores ?? operativo.identificador}</span>
+          )}
           <ChipFormulario operativo={operativo} />
         </span>
       }
@@ -362,9 +371,9 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
       >
         {avisoContexto}
         {avisoTransporte && (
-          <AvisoEnLinea variante="info">
+          <Alert variante="info">
             Este cambio puede dejar el transporte pendiente de reasignación por la DAF.
-          </AvisoEnLinea>
+          </Alert>
         )}
         {props.modo === "adicional" ? (
           <PanelAdicionalOperativo
@@ -390,7 +399,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
           />
         )}
       </div>
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

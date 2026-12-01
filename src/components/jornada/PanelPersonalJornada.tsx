@@ -40,14 +40,17 @@
  * a alguien, el motivo va junto a esa persona y el borrador se conserva.
  *
  * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` de 4xl con la versalita del formulario; ahora es
- * `DrawerLateral` `lg`, con [Cancelar] [Guardar cambios] y la confirmación al cerrar con cambios.
+ * `ui/Drawer` `lg`, con [Cancelar] [Guardar cambios] y la confirmación al cerrar con cambios.
  * «Reparto de carga» se abre DENTRO de este cajón (`repartoEnCajon`), como una vista con «← Volver»:
  * antes era un cajón aparte (z-40) que quedaba DETRÁS del modal (z-10002) y no se veía (H7).
  */
 
 import { useEffect, useState, type FC } from "react";
 
-import DrawerLateral from "../common/DrawerLateral.tsx";
+import Alert from "../ui/Alert.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import { horarioEn12 } from "../../utils/horario.util.ts";
 import SelectorPersonal from "../cuadro/SelectorPersonal.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
@@ -65,8 +68,6 @@ import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { useBorradorAporte } from "../../hooks/useBorradorAporte.ts";
 import { useCatalogosFormulario } from "../../hooks/useCatalogosFormulario.ts";
 import { useConfirmarLiberacion } from "../../hooks/useConfirmarLiberacion.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import AvisoVentanaCerrada from "../common/AvisoVentanaCerrada.tsx";
 
 type PanelPersonalJornadaProps = {
   fila: FilaJornada;
@@ -218,7 +219,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
     : conFaltaDeComposicion(borrador.estadoPie, porArea?.faltan ?? [], "guardar");
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="lg"
       modo="form"
@@ -226,7 +227,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       // La patrulla se nombra por sus códigos, no por su `grupoRegistro`.
       subtitulo={`${
         borrador.identificadores.length > 0 ? `${borrador.identificadores.join(" · ")} · ` : ""
-      }${seccion.numero}. ${seccion.nombre} · ${fila.horario}`}
+      }${seccion.numero}. ${seccion.nombre} · ${horarioEn12(fila.horario)}`}
       ayuda={
         seccion.acceso === "APORTA"
           ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura."
@@ -247,11 +248,11 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4">
         {/* La ventana o el cuadro se cerraron con el cajón abierto: por qué no se puede guardar. */}
-        {motivoBloqueo && <AvisoVentanaCerrada>{motivoBloqueo}</AvisoVentanaCerrada>}
-        {aviso && <AvisoEnLinea variante="error">{aviso}</AvisoEnLinea>}
+        {motivoBloqueo && <Alert variante="info">{motivoBloqueo}</Alert>}
+        {aviso && <Alert variante="error">{aviso}</Alert>}
 
         {cargando ? (
-          <p className="text-sm text-app-muted">Cargando el operativo…</p>
+          <Skeleton filas={4} etiqueta="Cargando el operativo…" />
         ) : (
           operativo && (
             <SelectorPersonal
@@ -283,7 +284,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
         )}
       </div>
       {modalLiberacion}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

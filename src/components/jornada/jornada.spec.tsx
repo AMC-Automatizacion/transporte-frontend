@@ -200,9 +200,10 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     ]);
 
     expect(screen.queryByRole("columnheader", { name: "Acciones" })).toBeNull();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(12);
+    // Columnas agrupadas (2026-11-27): ocho sin Acciones.
+    expect(screen.getAllByRole("columnheader")).toHaveLength(8);
     // El banner de la sección sigue abarcando la tabla entera.
-    expect(container.querySelector("[colspan]")).toHaveAttribute("colspan", "12");
+    expect(container.querySelector("[colspan]")).toHaveAttribute("colspan", "8");
   });
 
   it("con una sección que lo concede, la columna Acciones está", () => {
@@ -218,7 +219,7 @@ describe("la jornada distingue lo editable de lo que solo se mira", () => {
     ]);
 
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(13);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
   });
 
   it("el bloqueo apaga el botón y dice por qué, no lo esconde", () => {
@@ -314,13 +315,14 @@ describe("las observaciones se ven como notas separadas", () => {
       }),
     ]);
 
-    // Si estuvieran pegadas, el `<td>` sería «Primera nota…Segunda nota» y estas búsquedas
-    // exactas fallarían: que cada texto se encuentre por separado prueba que son notas distintas.
+    // Si estuvieran pegadas, estas búsquedas exactas fallarían: cada texto por separado prueba que
+    // son notas distintas.
     expect(screen.getByText("Primera nota del operativo")).toBeInTheDocument();
     expect(screen.getByText("Segunda nota")).toBeInTheDocument();
     // Desde el 2026-10-19 cada una es su tarjeta (`NotasObservacion`), no un renglón con borde.
-    expect(screen.getByText("Primera nota del operativo").closest(".app-nota")).not.toBe(
-      screen.getByText("Segunda nota").closest(".app-nota"),
+    const popover = screen;
+    expect(popover.getByText("Primera nota del operativo").closest(".app-nota")).not.toBe(
+      popover.getByText("Segunda nota").closest(".app-nota"),
     );
   });
 
@@ -451,14 +453,15 @@ describe("la jornada avisa de qué personal le toca poner", () => {
  * el mismo panel.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
-describe("la jornada agrupa la fila por persona", () => {
-  it("dos asignados ocupan dos renglones, y el identificador se dice una vez", () => {
+describe("la jornada pinta UNA fila por operativo, con todas las personas en su celda (2026-11-27)", () => {
+  it("dos asignados van en la misma celda, y el identificador se dice una vez, sin rowSpan", () => {
     tabla([seccion({ acceso: "APORTA" })]);
 
     expect(screen.getAllByText("ICNECU-001-26-AGO-2026")).toHaveLength(1);
     expect(
       screen.getByText("ICNECU-001-26-AGO-2026").closest("td"),
-    ).toHaveAttribute("rowspan", "2");
+    ).not.toHaveAttribute("rowspan");
+    expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 
   it("cada persona lleva su teléfono, y quien no tiene lo dice", () => {
@@ -473,12 +476,10 @@ describe("la jornada agrupa la fila por persona", () => {
    * ES LA QUE DISCRIMINA, y es propia de esta pantalla: si la acción se pintara en cada
    * renglón habría un botón por persona, todos abriendo el mismo panel.
    */
-  it("y la acción sigue siendo una sola, abarcando los dos renglones", () => {
+  it("y la acción sigue siendo una sola", () => {
     tabla([seccion({ acceso: "APORTA" })]);
 
-    const boton = screen.getByRole("button", { name: /^Agregar personal\b/ });
-
-    expect(boton.closest("td")).toHaveAttribute("rowspan", "2");
+    expect(screen.getAllByRole("button", { name: /^Agregar personal\b/ })).toHaveLength(1);
   });
 
   it("un operativo sin nadie conserva su fila, que es la que lleva la alerta", () => {
@@ -517,16 +518,27 @@ describe("la jornada agrupa la fila por persona", () => {
     ).not.toHaveAttribute("rowspan");
   });
 
-  it("la columna de teléfono está en la cabecera, tras la de personal", () => {
+  it("el teléfono va bajo cada persona; las columnas van agrupadas", () => {
     tabla([seccion()]);
 
     const encabezados = screen
       .getAllByRole("columnheader")
       .map((celda) => celda.textContent);
 
-    expect(encabezados[2]).toBe("Personal");
-    expect(encabezados[3]).toBe("Teléfono");
-    expect(encabezados).toHaveLength(13);
+    expect(encabezados).toEqual([
+      "Identificador",
+      "Horario",
+      "Personal",
+      "Lugar",
+      "Tipo de control",
+      "Transporte",
+      "Aprobación",
+      "Observaciones",
+      "Acciones",
+    ]);
+    expect(screen.getByText("97 969 0786").closest("td")).toBe(
+      screen.getAllByText(/Tel\./)[0].closest("td"),
+    );
   });
 });
 
@@ -683,7 +695,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     await screen.findAllByText("AMC-2026-AGO-26");
 
     expect(
-      screen.getByText("Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde."),
+      screen.getByText(/Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde./),
     ).toBeInTheDocument();
     // Y no entra en el aviso de arriba: no es un pendiente.
     expect(screen.queryByRole("status")).toBeNull();
@@ -767,7 +779,7 @@ describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
     ]);
 
     // Un solo operativo: el horario compartido se fusiona y aparece UNA vez, no tres.
-    expect(screen.getAllByText("08H30 a 16H30")).toHaveLength(1);
+    expect(screen.getAllByText("8:30 AM –")).toHaveLength(1);
     // Los tres códigos siguen visibles, cada uno en su fila.
     expect(screen.getByText("IGNECU-001")).toBeInTheDocument();
     expect(screen.getByText("INECU-001")).toBeInTheDocument();
@@ -866,7 +878,7 @@ describe("el registro del Form 8 agrupa el personal por persona con su total", (
     expect(screen.getByText("IG-001")).toBeInTheDocument();
     expect(screen.getByText("IT-002")).toBeInTheDocument();
     // El horario compartido se fusiona: aparece UNA vez para todo el bloque.
-    expect(screen.getAllByText("08H00 a 12H30")).toHaveLength(1);
+    expect(screen.getAllByText("8:00 AM –")).toHaveLength(1);
   });
 });
 
@@ -964,7 +976,7 @@ describe("patrulla con los códigos de una persona intercalados", () => {
   it("el identificador va en una línea y Personal arriba a la izquierda", () => {
     pintar();
 
-    expect(screen.getByText("IG-001").closest("td")).toHaveClass("whitespace-nowrap", "min-w-[170px]");
+    expect(screen.getByText("IG-001").closest("td")).toHaveClass("ds-sin-salto", "app-id");
     const personal = screen.getByText("CAIZA (2)").closest("td");
     expect(personal).toHaveClass("align-top");
     expect(personal).not.toHaveClass("text-center");
@@ -1065,20 +1077,19 @@ describe("la celda Personal de la Jornada muestra el cargo del Maestro", () => {
   it("con cargo, dos líneas; el «(R)» sigue en la primera", () => {
     unaFila([persona(1, "ABAD VERONICA", "Agente de control", true)]);
 
+    // `CeldaPersona` (2026-11-27): el nombre y, debajo, el cargo, sin recortes.
     expect(screen.getByText("ABAD VERONICA (R)")).toHaveClass("block");
     expect(within(celdaDe("ABAD VERONICA (R)")).getByText("Agente de control")).toHaveClass(
-      "block",
-      "text-11",
-      "font-normal",
-      "text-app-muted",
+      "ds-celda-sub",
     );
   });
 
   it("sin cargo (null o vacío), solo el nombre y sin «—»", () => {
     unaFila([persona(1, "ABAD VERONICA", null), persona(2, "AGUIRRE FLAVIO", " ")]);
 
-    expect(celdaDe("ABAD VERONICA").textContent).toBe("ABAD VERONICA");
-    expect(celdaDe("AGUIRRE FLAVIO").textContent).toBe("AGUIRRE FLAVIO");
+    // El bloque de la persona (nombre y cargo); el teléfono va aparte.
+    expect(screen.getByText("ABAD VERONICA").parentElement?.textContent).toBe("ABAD VERONICA");
+    expect(screen.getByText("AGUIRRE FLAVIO").parentElement?.textContent).toBe("AGUIRRE FLAVIO");
   });
 
   it("en un operativo de varias personas (Form 4), cada una con su cargo y su teléfono en su fila", () => {

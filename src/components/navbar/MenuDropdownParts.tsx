@@ -6,17 +6,18 @@
  * Responsabilidad: Proveer los diferentes componentes que formará parte del menu principal del navbar
  * Desarrollador: Johan Freire
  * Fecha: 2026-03-19
+ * Modificado: 2026-11-26 — Design System de Ejecución (sección 05): la marca pasó a la barra
+ *   superior (`ui/Topbar`) y cada grupo es un rótulo en mayúsculas que sigue plegando su lista.
  */
 import { NavLink, useLocation } from "react-router-dom";
-import Iconos from "../common/Iconos";
-import logoQuito from "../../assets/logo_quito.png";
+import Iconos from "../common/Iconos.tsx";
 import type { FC } from "react";
 import {
   shellNavigationItems,
   type NavigationItem,
-} from "../../config/navigation";
-import { useUser } from "../../hooks/useUser";
-import { tieneRol } from "../../hooks/usePermiso";
+} from "../../config/navigation.ts";
+import { useUser } from "../../hooks/useUser.ts";
+import { tieneRol } from "../../hooks/usePermiso.ts";
 import { useFechaDafContexto } from "../../context/FechaDafContext.tsx";
 
 const resolveNavigationPath = (path: string, parentPath = "") => {
@@ -40,29 +41,6 @@ const isPathActive = (pathname: string, path: string) => {
 
   return pathname === path || pathname.startsWith(`${path}/`);
 };
-
-// Cabecera del menu
-const Header = () => (
-  <div className="app-sidebar-header">
-    <div className="app-sidebar-brand">
-      <div className="app-sidebar-brand-logo-wrap">
-        <img
-          src={logoQuito}
-          alt="Logo Quito"
-          className="app-sidebar-brand-logo"
-        />
-      </div>
-
-      <div className="app-sidebar-brand-copy">
-        <p className="app-sidebar-title app-sidebar-brand-acronym">SIGOC</p>
-        <h2 className="app-sidebar-title app-sidebar-brand-name">
-          <span className="block">Sistema de Gestión</span>
-          <span className="block">Orden y Control</span>
-        </h2>
-      </div>
-    </div>
-  </div>
-);
 
 type ContentProps = {
   onNavigate?: () => void;
@@ -129,124 +107,65 @@ const Content: FC<ContentProps> = ({ onNavigate }) => {
   };
 
   return (
-    <ul className="app-sidebar-menu app-sidebar-menu-list menu">
-      {menuItems.map((item) => {
-        const hasActiveChild = item.children?.some((subitem) =>
-          isPathActive(
-            pathname,
-            resolveNavigationPath(subitem.path, item.path),
-          ),
-        );
-
-        return (
-          <li
-            key={item.id}
-            className="app-sidebar-group rounded-panel border border-transparent bg-base-200 p-1.5"
-          >
-            {item.children ? (
-              <details
-                open={hasActiveChild || item.defaultOpen}
-                className="app-sidebar-details"
-              >
-                  <summary
-                    className={[
-                      "app-sidebar-summary",
-                      hasActiveChild ? "app-sidebar-summary-current" : "",
-                    ].join(" ")}
-                  >
-                  <span className="app-sidebar-summary-main">
-                    <span className="app-sidebar-summary-leading">
-                      <Iconos
-                        nombre={item.icon}
-                        estilo="text-current"
-                      />
-                    </span>
-                    <span className="app-sidebar-summary-label">
-                      {item.label}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="app-sidebar-summary-icon"
-                  >
-                    <svg
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
+    <ul className="app-sidebar-menu">
+      {menuItems.map((item) => (
+        <li key={item.id} className="app-sidebar-group">
+          {item.children ? (
+            <details
+              open={
+                item.children.some((subitem) =>
+                  isPathActive(pathname, resolveNavigationPath(subitem.path, item.path)),
+                ) || item.defaultOpen
+              }
+              className="app-sidebar-details"
+            >
+              {/* El grupo es un rótulo en mayúsculas que pliega su lista (sección 05 del DS). */}
+              <summary className="app-sidebar-summary">
+                <span className="app-sidebar-summary-label">{item.label}</span>
+                <span aria-hidden="true" className="app-sidebar-summary-icon">
+                  <Iconos nombre="acordeon" />
+                </span>
+              </summary>
+              <ul className="app-sidebar-sublist">
+                {item.children.filter(puedeEntrar).map((subitem, indice) => [
+                  /*
+                    DIVISOR (2026-10-08): una línea fina, sin texto, antes del ítem que lo pide
+                    («Flota…» en «Transporte · DAF»). No se pinta si no hay nada visible antes.
+                  */
+                  subitem.divisorAntes && indice > 0 ? (
+                    <li key={`divisor-${subitem.id}`} role="separator" />
+                  ) : null,
+                  <li key={subitem.id}>
+                    <NavLink
+                      to={destino(subitem, item)}
+                      onClick={onNavigate}
+                      className={({ isActive }) =>
+                        `app-sidebar-link${isActive ? " app-sidebar-link-activo" : ""}`
+                      }
                     >
-                      <path
-                        d="M7.5 5.5L12 10L7.5 14.5"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </span>
-                </summary>
-                {item.children
-                  .filter(puedeEntrar)
-                  .map((subitem, indice) => (
-                  <ul
-                    key={subitem.id}
-                    className="app-sidebar-sublist"
-                  >
-                    {/*
-                      DIVISOR (2026-10-08): una línea fina, sin texto, antes del ítem que lo pide
-                      («Flota…» en «Transporte · DAF»). Sustituye a los encabezados «Uso diario» /
-                      «Configuración»: ningún otro submenú tiene títulos de grupo. No se pinta si no
-                      hay nada visible antes. Su trazo lo fija `app-sidebar.css`.
-                    */}
-                    {subitem.divisorAntes && indice > 0 && <li role="separator" />}
-                    <li>
-                        <NavLink
-                          to={destino(subitem, item)}
-                          onClick={onNavigate}
-                          className={({ isActive }) =>
-                            [
-                              "app-sidebar-link app-sidebar-subitem-link",
-                              isActive
-                                ? "menu-active app-sidebar-subitem-active"
-                                : "",
-                            ].join(" ")
-                          }
-                        >
-                          <Iconos
-                            nombre={subitem.icon}
-                            estilo="text-current"
-                          />
-                          {subitem.label}
-                        </NavLink>
-                    </li>
-                  </ul>
-                ))}
-              </details>
-            ) : (
-              <NavLink
-                to={item.path}
-                onClick={onNavigate}
-                className={({ isActive }) =>
-                  [
-                    "app-sidebar-link app-sidebar-root-link",
-                    isActive ? "menu-active" : "",
-                  ].join(" ")
-                }
-              >
-                <Iconos
-                  nombre={item.icon}
-                  estilo="text-current"
-                />
-                {item.label}
-              </NavLink>
-            )}
-          </li>
-        );
-      })}
+                      <Iconos nombre={subitem.icon} estilo="text-current" />
+                      {subitem.label}
+                    </NavLink>
+                  </li>,
+                ])}
+              </ul>
+            </details>
+          ) : (
+            <NavLink
+              to={item.path}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `app-sidebar-link${isActive ? " app-sidebar-link-activo" : ""}`
+              }
+            >
+              <Iconos nombre={item.icon} estilo="text-current" />
+              {item.label}
+            </NavLink>
+          )}
+        </li>
+      ))}
     </ul>
   );
 };
 
-// Pie del menu para evaluar si se alcanza a poner opciones de configuracion
-const Footer = () => null;
-
-export { Header, Content, Footer };
+export { Content };

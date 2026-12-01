@@ -14,8 +14,9 @@
  * «+ Agregar» apagados, el paginador, «Completar con…» y «Ver reparto de carga». Aquí solo está lo
  * registrado.
  *
- * FICHA DE SOLO LECTURA (2026-10-28). Mismos datos, otra presentación: el cuerpo es gris claro
- * (`--app-detalle-fondo`) y cada sección, una tarjeta blanca con su icono y título azul.
+ * FICHA DE SOLO LECTURA (2026-10-28). Mismos datos, otra presentación: cada sección es una tarjeta.
+ * Desde el 2026-11-26 (Design System de Ejecución) es la `ui/Card` de todos los cajones, con su
+ * título en mayúsculas; el aspecto propio (`--app-detalle-*`) se retiró.
  *
  * | Bloque | Qué dice |
  * |---|---|
@@ -26,7 +27,7 @@
  * | Transporte | el estado junto al título; requerido, conductor y placa |
  * | Observaciones | las notas (`NotasObservacion`) o «Sin observaciones» |
  *
- * Lo vacío se lee «—». El horario, como en las tablas: «08H00 a 16H30» (`horarioLegible`). Con
+ * Lo vacío se lee «—». El horario, como en las tablas, en 12 horas: «8:00 AM – 4:30 PM». Con
  * «Propios medios» u «Otra institución», Conductor y Placa dicen «—» y no hay aviso: el tipo ya se
  * lee en «Requerido». «Sin asignar» va en ámbar y con su palabra (regla 6). El pie dice quién lo
  * registró y, debajo, cuándo; «Editar» aparece solo si la página lo pasa (`onEditar`): fila propia
@@ -48,18 +49,19 @@
 
 import type { FC, ReactNode } from "react";
 
-import Boton from "../common/Boton.tsx";
-import EstadoTransporte from "../common/EstadoTransporte.tsx";
 import { transporteVisible } from "../../utils/estadoTransporte.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
 import Iconos, { type NombreIcono } from "../common/Iconos.tsx";
-import Insignia from "../common/Insignia.tsx";
 import NotasObservacion from "../common/NotasObservacion.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Card from "../ui/Card.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import ModalButton from "../ui/ModalButton.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
 import ChipFormulario from "./ChipFormulario.tsx";
-import StatusBadge from "../common/StatusBadge.tsx";
+import { horarioEn12 } from "../../utils/horario.util.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import { comoHorario, envolventeDeHorarios } from "../../utils/horario.util.ts";
+import { envolventeDeHorarios, rangoHora12 } from "../../utils/horario.util.ts";
 import {
   SIN_TELEFONO,
   filasDePersonal,
@@ -69,7 +71,6 @@ import {
 } from "../../utils/listadoOperativos.util.ts";
 import { notasDe } from "../../utils/notasDeTabla.util.ts";
 import { fechaDeNota } from "../../utils/notasOperativo.util.ts";
-import { horarioLegible } from "../../utils/texto.util.ts";
 import { compactarIdentificadores } from "../../utils/rangoIdentificadores.util.ts";
 import {
   bloquesDeZona,
@@ -81,17 +82,13 @@ import { DISTINTIVO_EXCLUSIVO, nombreTipoTransporte } from "../../utils/tipoTran
 /** Lo que se lee en un campo sin dato. */
 const VACIO = "—";
 
-/** Colores suaves de los avatares, alternados por posición. El texto pasa AA sobre cada fondo. */
+/** Colores suaves de los avatares (familias tenues del DS), alternados por posición. */
 const COLORES_AVATAR = [
-  "bg-[var(--app-msg-info-bg)] text-[var(--app-msg-info-fg)]",
-  "bg-[var(--app-msg-exito-bg)] text-[var(--app-msg-exito-fg)]",
-  "bg-[var(--app-nota-informativa-bg)] text-app-strong",
-  "bg-[var(--app-nota-bg)] text-app-strong",
+  "bg-info-fondo text-info-texto",
+  "bg-exito-fondo text-exito-texto",
+  "bg-aviso-fondo text-aviso-texto",
+  "bg-neutro-fondo text-neutro-texto",
 ];
-
-/** La tarjeta blanca de la ficha: borde suave y esquinas `rounded-xl`. */
-const TARJETA =
-  "rounded-xl border border-[var(--app-detalle-borde)] bg-[var(--app-detalle-tarjeta)] p-3.5";
 
 type DetalleOperativoLecturaProps = {
   operativo: Operativo;
@@ -107,29 +104,21 @@ type DetalleOperativoLecturaProps = {
   onEditar?: () => void;
 };
 
-/** Una sección: tarjeta con icono y título de 13 px; `accion` va a la derecha del título. */
+/** Una sección: la tarjeta del DS con su título; `accion` va a la derecha del título. */
 const Seccion: FC<{
   titulo: string;
-  icono: NombreIcono;
   accion?: ReactNode;
   children: ReactNode;
-}> = ({ titulo, icono, accion, children }) => (
-  <section aria-label={titulo} className={`flex flex-col gap-3 ${TARJETA}`}>
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-13 font-bold text-[var(--app-detalle-titulo)]">
-        <Iconos nombre={icono} />
-        {titulo}
-      </h3>
-      {accion}
-    </div>
+}> = ({ titulo, accion, children }) => (
+  <Card titulo={titulo} accion={accion}>
     {children}
-  </section>
+  </Card>
 );
 
 /** Un par rótulo/valor: rótulo de 11 px gris en mayúsculas, valor de 13 px. */
 const Par: FC<{ rotulo: string; children: ReactNode }> = ({ rotulo, children }) => (
   <div className="flex min-w-0 flex-col gap-0.5">
-    <dt className="text-11 font-semibold uppercase tracking-wide text-app-muted">
+    <dt className="text-xs font-semibold uppercase tracking-wide text-app-muted">
       {rotulo}
     </dt>
     <dd className="min-w-0 break-words text-13 text-app-strong">{children}</dd>
@@ -143,19 +132,23 @@ const TarjetaResumen: FC<{
   valor: string;
   detalle?: string;
 }> = ({ rotulo, icono, valor, detalle }) => (
-  <div className={`flex min-w-0 flex-col gap-0.5 ${TARJETA}`} data-tarjeta-resumen>
-    <span className="flex items-center gap-1.5 text-11 font-semibold text-app-muted">
-      <Iconos nombre={icono} />
-      {rotulo}
-    </span>
-    <span className="truncate text-13 font-bold text-app-strong" title={valor}>
-      {valor}
-    </span>
-    {detalle && (
-      <span className="truncate text-xs text-app-muted" title={detalle}>
-        {detalle}
-      </span>
-    )}
+  <div className="min-w-0" data-tarjeta-resumen>
+    <Card>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-app-muted" data-rotulo-resumen>
+          <Iconos nombre={icono} />
+          {rotulo}
+        </span>
+        <span className="truncate text-13 font-bold text-app-strong" title={valor}>
+          {valor}
+        </span>
+        {detalle && (
+          <span className="truncate text-xs text-app-muted" title={detalle}>
+            {detalle}
+          </span>
+        )}
+      </div>
+    </Card>
   </div>
 );
 
@@ -224,7 +217,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
   const estado = nombreEstadoDeFila(operativo);
   const notas = notasDe(operativo);
   const registradoPor = operativo.registradoPor ?? operativo.creadoPorRol.replace(/_/g, " ");
-  // «28/10/2026 · 09h05»: la fecha y la hora de Quito, separadas por un punto medio.
+  // «28/10/2026 · 9:05 AM»: la fecha y la hora de Quito, separadas por un punto medio.
   const registradoEn = Number.isNaN(Date.parse(operativo.creadoEn))
     ? ""
     : fechaDeNota(operativo.creadoEn).replace(" ", " · ");
@@ -233,9 +226,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
   // horas legibles, el texto del servidor o «—».
   const envolvente = envolventeDeHorarios(codigos);
   const horario = envolvente
-    ? horarioLegible(comoHorario(envolvente.horaInicio, envolvente.horaFin))
+    ? rangoHora12(envolvente.horaInicio, envolvente.horaFin)
     : operativo.horario
-      ? horarioLegible(operativo.horario)
+      ? horarioEn12(operativo.horario)
       : VACIO;
   const zonales = lista(operativo.zonales.map((zonal) => zonal.nombre));
   const punto = lista([operativo.puntoEncuentro?.nombre ?? operativo.puntoLibre]);
@@ -244,7 +237,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
   const celdaTransporte = (valor: (par: (typeof asignados)[number]) => string, mono = false) => {
     if (asignados.length > 0) {
       return asignados.map((par, indice) => (
-        <span key={`${par.conductor}-${indice}`} className={`block${mono ? " font-mono" : ""}`}>
+        <span key={`${par.conductor}-${indice}`} className={`block${mono ? " app-id" : ""}`}>
           {valor(par)}
         </span>
       ));
@@ -256,24 +249,20 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
       estadoTransporte: operativo.estadoTransporte,
     });
     if (sinVehiculo && visible.tono !== "neutro") return VACIO;
-    return (
-      <EstadoTransporte
-        texto={mono ? visible.placa : visible.conductor}
-        tono={visible.tono}
-        mono={mono}
-      />
-    );
+    const texto = mono ? visible.placa : visible.conductor;
+    if (visible.tono === "exito") return <span className={mono ? "app-id" : undefined}>{texto}</span>;
+    return <Badge variante={visible.tono === "aviso" ? "warning" : "ghost"}>{texto}</Badge>;
   };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="sm"
       modo="lectura"
       titulo="Detalle del operativo"
       subtitulo={
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span>
+          <span className="app-id">
             {porZonas
               ? compactarIdentificadores(codigos.map((codigo) => codigo.identificador))
               : codigos.map((codigo) => codigo.identificador).join(" · ")}
@@ -282,24 +271,20 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
         </span>
       }
       onCerrar={onCerrar}
-      claseCuerpo="bg-[var(--app-detalle-fondo)]"
       extraPie={
-        <div
-          role="status"
-          className="flex min-w-0 flex-col text-sm leading-tight text-[var(--app-cajon-texto-suave)]"
-        >
+        <div role="status" className="flex min-w-0 flex-col text-sm leading-tight text-app-muted">
           <span>
             Registrado por{" "}
-            <strong className="font-semibold text-[var(--app-cajon-texto)]">{registradoPor}</strong>
+            <strong className="font-semibold text-app-strong">{registradoPor}</strong>
           </span>
           {registradoEn && <span className="text-xs">{registradoEn}</span>}
         </div>
       }
       accionesPie={
         onEditar && (
-          <Boton tamano="lg" icono="editar" onClick={onEditar}>
+          <ModalButton accion="guardar" icono="editar" onClick={onEditar}>
             Editar
-          </Boton>
+          </ModalButton>
         )
       }
     >
@@ -329,17 +314,17 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
         </div>
 
         {transportePendiente && (
-          <AvisoEnLinea variante="advertencia">
+          <Alert variante="warning">
             <strong>Transporte pendiente:</strong> la DAF todavía no asigna conductor ni vehículo.
-          </AvisoEnLinea>
+          </Alert>
         )}
 
-        <Seccion titulo="Personal asignado" icono="personaAsignada">
+        <Seccion titulo="Personal asignado">
           {personas.length === 0 ? (
             <p className="text-13 text-app-muted">Sin personal asignado.</p>
           ) : (
             <ul
-              className="flex flex-col border-t border-[var(--app-detalle-borde)] pt-2.5"
+              className="flex flex-col"
               aria-label="Personal asignado"
             >
               {personas.map((fila, posicion) => {
@@ -349,7 +334,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                 return (
                   <li
                     key={`${fila.identificador}-${persona.funcionarioId}`}
-                    className="flex items-center gap-3 border-t border-[var(--app-detalle-borde)] py-2.5 first:border-t-0 first:pt-0 last:pb-0"
+                    className="flex items-center gap-3 border-t border-base-300 py-2.5 first:border-t-0 first:pt-0 last:pb-0"
                   >
                     <span
                       aria-hidden="true"
@@ -361,9 +346,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       {esPatrulla && (
-                        <span className="font-mono text-11 text-app-muted">
-                          {fila.identificador}
-                        </span>
+                        <span className="app-id text-xs">{fila.identificador}</span>
                       )}
                       <span className="truncate text-13 font-bold text-app-strong">
                         {persona.nombre}
@@ -379,9 +362,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                       </span>
                       {tramite && (
                         <span className="mt-0.5 flex flex-wrap gap-1">
-                          <Insignia variante="info">
-                            Trámite <span className="ml-1 font-mono">{tramite.codigoTramite}</span>
-                          </Insignia>
+                          <Badge variante="info">
+                            Trámite <span className="app-id ml-1">{tramite.codigoTramite}</span>
+                          </Badge>
                           {[tramite.nroSitra && `SITRA ${tramite.nroSitra}`, tramite.predio]
                             .filter(Boolean)
                             .map((parte) => (
@@ -392,9 +375,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                         </span>
                       )}
                     </div>
-                    <Insignia variante="suave" className="shrink-0 whitespace-nowrap">
-                      {horarioLegible(fila.horario)}
-                    </Insignia>
+                    <Badge variante="outline" className="shrink-0">
+                      {horarioEn12(fila.horario)}
+                    </Badge>
                   </li>
                 );
               })}
@@ -407,12 +390,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
             <Seccion
               key={zona.clave}
               titulo={variasZonas ? `Zona ${indice + 1} · ${zona.zonal}` : zona.zonal}
-              icono="lugarYControl"
               accion={
                 variasZonas && zona.esPrincipal ? (
-                  <Insignia variante="suave" className="whitespace-nowrap">
-                    Zona principal
-                  </Insignia>
+                  <Badge variante="outline">Zona principal</Badge>
                 ) : undefined
               }
             >
@@ -427,7 +407,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
             </Seccion>
           ))
         ) : (
-        <Seccion titulo="Lugar y control" icono="lugarYControl">
+        <Seccion titulo="Lugar y control">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
             <Par rotulo="Zonal">{zonales}</Par>
             <Par rotulo="Punto de encuentro">{punto}</Par>
@@ -443,7 +423,6 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
 
         <Seccion
           titulo="Transporte"
-          icono="transporte"
           accion={
             <StatusBadge estado={estado} />
           }
@@ -451,14 +430,11 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
             <Par rotulo="Requerido">
               {operativo.tipoTransporte ? (
-                <Insignia
-                  variante="info"
-                  className="h-auto whitespace-normal rounded-full border-[var(--app-msg-info-fg)]!"
-                >
+                <Badge variante="info" className="h-auto whitespace-normal">
                   {`${nombreTipoTransporte(operativo.tipoTransporte)}${
                     operativo.esMacrooperativo ? ` · ${DISTINTIVO_EXCLUSIVO}` : ""
                   }`}
-                </Insignia>
+                </Badge>
               ) : (
                 VACIO
               )}
@@ -468,10 +444,11 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           </dl>
         </Seccion>
 
-        <Seccion titulo="Observaciones" icono="observaciones">
+        <Seccion titulo="Observaciones">
           {notas.length > 0 ? (
             <NotasObservacion
               notas={notas}
+              variante="lista"
               modo="lectura"
               max={notas.length}
               etiqueta={`Observaciones de ${operativo.identificador}`}
@@ -481,7 +458,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
           )}
         </Seccion>
       </div>
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

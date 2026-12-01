@@ -10,8 +10,8 @@
  * DOS DECISIONES DISTINTAS, Y ANTES ERAN UNA SOLA:
  *
  *   · **No hay sesión** → al portal institucional. Es salir de la aplicación.
- *   · **Hay sesión pero el rol no admite esta ruta** → a `/home`. Es un desvío interno,
- *     y era el único caso que este componente conocía.
+ *   · **Hay sesión pero el rol no admite esta ruta** → la página 403 (`SinPermisoPage`,
+ *     desde el 2026-11-26; antes del 2026-11-13 era un desvío a `/home`).
  *
  * Mientras la sesión se está resolviendo NO se decide nada. Sin esa espera, cada
  * recarga mandaría al portal a quien sí tenía sesión, porque el perfil todavía no ha
@@ -22,13 +22,13 @@
  */
 
 import type { ReactNode } from "react";
-import AvisoEnLinea from "./AvisoEnLinea.tsx";
 import AvisoSinPortal from "./AvisoSinPortal.tsx";
-import Loading from "./Loading";
+import Loading from "./Loading.tsx";
+import SinPermisoPage from "../../pages/errores/SinPermisoPage.tsx";
 import { hayPortal } from "../../config/env.ts";
-import { useUser } from "../../hooks/useUser";
-import { tienePermiso, tieneRol } from "../../hooks/usePermiso";
-import { urlDelPortal } from "../../services/sesion.service";
+import { useUser } from "../../hooks/useUser.ts";
+import { tienePermiso, tieneRol } from "../../hooks/usePermiso.ts";
+import { urlDelPortal } from "../../services/sesion.service.ts";
 
 type RutaProtegidaProps = {
   /** Permisos que abren la ruta. Basta tener UNO (semántica OR). */
@@ -64,20 +64,13 @@ const RutaProtegida = ({
   // rol nuevo con el permiso otorgado entra sin tocar el frontend. El servidor reautoriza.
   //
   // SIN PERMISO SE DICE, NO SE REDIRIGE (2026-11-13). Quien entra por URL a una pantalla que su rol
-  // no abre ve esta tarjeta; antes volvía a /home sin explicación y parecía una avería. El servidor
-  // responde 403 igual en todos los endpoints de esa pantalla.
+  // no abre ve la página 403 (`SinPermisoPage`, desde el 2026-11-26); antes volvía a /home sin
+  // explicación y parecía una avería. El servidor responde 403 igual en todos los endpoints.
   if (
     !tienePermiso(user.permisos, permisosPermitidos) ||
     !tieneRol(user.rolCodes, rolesRequeridos)
   ) {
-    return (
-      <section className="app-page-shell">
-        <AvisoEnLinea variante="error" titulo="Sin permiso" rol="alert">
-          Su rol no tiene acceso a esta pantalla. Si lo necesita, pídalo al administrador del
-          módulo.
-        </AvisoEnLinea>
-      </section>
-    );
+    return <SinPermisoPage />;
   }
 
   return <>{children}</>;

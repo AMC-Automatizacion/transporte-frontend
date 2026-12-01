@@ -16,21 +16,24 @@
  *   pestañas), el panel ya no recibe `masAntiguas` y el cajón dice el nombre de la sesión.
  * Modificado: 2026-11-23 — panel compacto de la campana: 400 px de ancho, alto máximo
  *   `min(520px, 100vh − 120px)` (`altoMaximo`) y el panel del servidor en tres secciones.
+ * Modificado: 2026-11-26 — Design System de Ejecución: la barra es `ui/Topbar` (navy de 60 px, marca
+ *   «SIGOC» y «Conectado» derivado de la sesión, D9). Sin migas de pan (D10): se retiró la ruta actual.
+ * Modificado: 2026-11-26 — entrega 3a: la campana vuelve a verse (el número de avisos tapaba el
+ *   icono; ahora va en la esquina, `app-topbar-contador`), su panel mide los 380 px del DS y los dos
+ *   paneles toman sus medidas de `styles/layout/app-shell-theme-light.css`, sin estilos sueltos.
  */
-import { useContext, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import MenuDropdown from "./MenuDropdown";
-import SubMenuDropdown from "../common/SubMenuDropdown";
-import Iconos from "../common/Iconos";
+import MenuDropdown from "./MenuDropdown.tsx";
 import UserInfoPerfil from "../common/UserInfoPerfil.tsx";
-import ListaCampana from "./ListaCampana.tsx";
 import TodasLasNotificaciones from "./TodasLasNotificaciones.tsx";
 import type { PanelCampana } from "../../interfaces/Aprobacion.ts";
 import { useCampana } from "../../hooks/useCampana.ts";
-import { useTheme } from "../../hooks/useTheme";
-import { useUser } from "../../hooks/useUser";
-import { RutaActualContext } from "../../context/RutaActualContext.tsx";
+import { useUser } from "../../hooks/useUser.ts";
+import Dropdown from "../ui/Dropdown.tsx";
+import NotificationsPopover from "../ui/NotificationsPopover.tsx";
+import Topbar from "../ui/Topbar.tsx";
 import { useCentroDescargas } from "../../hooks/useCentroDescargas.ts";
 import { RUTA_CENTRO_LISTOS } from "../../utils/reportes.util.ts";
 import { rutaDelAviso } from "../../utils/campana.util.ts";
@@ -50,7 +53,6 @@ export default function Navbar({
   onToggleSidebar,
   menuPlegado = false,
 }: NavbarProps) {
-  const { theme, setTheme } = useTheme();
   /**
    * REPORTES LISTOS (2026-11-10). Para quien tiene reportes (por ahora, la Dirección), la campana
    * cuenta los reportes de segundo plano listos que aún no vio y lleva al centro de descargas
@@ -72,9 +74,8 @@ export default function Navbar({
   const [todasAbierto, setTodasAbierto] = useState(false);
   const reportesSinVer = reportes.habilitado ? reportes.centro.noVistos : 0;
   const pendientes = campana.noLeidos + reportesSinVer;
-  const { ruta } = useContext(RutaActualContext);
   const navegar = useNavigate();
-  const { user, cerrarSesion } = useUser();
+  const { user, estado, cerrarSesion } = useUser();
   /**
    * Evita el doble cierre, que pide el contrato compartido.
    *
@@ -89,25 +90,23 @@ export default function Navbar({
     cerrando.current = true;
     void cerrarSesion();
   };
-  const isDarkTheme = theme === "dark";
 
   const alertProps = {
     variante: "panel" as const,
     botonBarra: {
       label:
         pendientes > 0 ? `Notificaciones: ${pendientes} sin leer` : "Notificaciones",
-      // excepción D6: botón redondo del armazón (barra superior), con su estilo propio.
-      estilos:
-        "app-topbar-icon-button btn btn-ghost btn-circle text-primary hover:bg-primary/10 hover:text-primary focus:bg-primary/10 focus:text-primary focus-visible:outline-none active:bg-primary/10 active:text-primary",
+      // excepción D6: botón de icono del armazón (barra superior); su aspecto vive en la hoja del armazón.
+      estilos: "app-topbar-icon-button btn btn-ghost btn-square",
       // `as const` para que no se ensanche a `string` al pasar por la variable.
       icono: "notificaciones" as const,
       indicativo: { activo: pendientes > 0, cantidad: pendientes },
     },
-    menuClassName:
-      "app-shell-overlay-panel app-alert-panel mt-4 w-[25rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-card",
+    // 380 px (DS, sección 19), blanco y sin desplazamiento propio: el cuerpo decide qué se desplaza.
+    menuClassName: "app-alert-panel",
     altoMaximo: ALTO_MAXIMO_CAMPANA,
     renderItem: ([panel]: PanelCampana[]) => (
-      <ListaCampana
+      <NotificationsPopover
         panel={panel}
         onVerTodas={() => setTodasAbierto(true)}
         reportesListos={reportes.habilitado ? reportesSinVer : null}
@@ -152,76 +151,23 @@ export default function Navbar({
   ];
 
   const propsPerfil = {
+    // «panel»: contenido propio, sin la lista `menu` de daisyUI que había que anular a mano.
+    variante: "panel" as const,
     items: itemsPerfil,
-    menuClassName:
-      "app-shell-overlay-panel app-profile-panel mt-4 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl p-0",
+    menuClassName: "app-profile-panel",
     renderItem: (items: PerfilItem[]) => (
       <>
-        {/*
-          CABECERA DEL PANEL (2026-11-06): quién es y con qué rol entró (`UserInfoPerfil`) y la fila
-          del tema, como en Ejecución, con sus mismas clases `app-profile-panel-theme*` y
-          `app-profile-panel-switch*`. Ejecución apagó el modo oscuro (reunión del 2026-09-16);
-          Transporte lo conserva por decisión del negocio desde el 2026-11-06:
-          `MODO_OSCURO_HABILITADO` en providers/ThemeProvider.tsx está en true.
-        */}
-        <li className="!m-0 !list-none !p-0">
+        {/* CABECERA DEL PANEL: quién es y con qué rol entró. Solo tema claro (2026-11-26, D1). */}
+        <li>
           <UserInfoPerfil />
-          <div className="app-profile-panel-theme">
-            <div className="app-profile-panel-theme-copy">
-              <p className="app-profile-panel-theme-label">Tema</p>
-              <p className="app-profile-panel-theme-value">
-                {isDarkTheme ? "Oscuro" : "Claro"}
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label={
-                isDarkTheme ? "Cambiar a tema claro" : "Cambiar a tema oscuro"
-              }
-              aria-pressed={isDarkTheme}
-              onClick={() => setTheme(isDarkTheme ? "light" : "dark")}
-              data-state={isDarkTheme ? "dark" : "light"}
-              className="app-profile-panel-switch"
-            >
-              <span className="sr-only">Cambiar tema</span>
-              <span
-                aria-hidden="true"
-                className="app-profile-panel-switch-mark app-profile-panel-switch-mark-light"
-              >
-                <Iconos
-                  nombre="temaClaro"
-                  estilo="app-profile-panel-switch-mark-icon"
-                />
-              </span>
-              <span
-                aria-hidden="true"
-                className="app-profile-panel-switch-mark app-profile-panel-switch-mark-dark"
-              >
-                <Iconos
-                  nombre="temaOscuro"
-                  estilo="app-profile-panel-switch-mark-icon"
-                />
-              </span>
-              <span
-                aria-hidden="true"
-                className="app-profile-panel-switch-thumb"
-              >
-                <Iconos
-                  nombre={isDarkTheme ? "temaOscuro" : "temaClaro"}
-                  estilo="app-profile-panel-switch-thumb-icon"
-                />
-              </span>
-            </button>
-          </div>
         </li>
 
-        <li className="!m-0 !list-none !p-0">
+        <li>
           <ul className="app-profile-panel-list">
             {items.map((item, index) => (
               <li
                 key={item.label}
-                className={`app-profile-panel-item-shell !m-0 !list-none !p-0 ${index === 0 ? "app-profile-panel-list-start" : ""
-                  }`}
+                className={index === 0 ? "app-profile-panel-list-start" : undefined}
               >
                 <button
                   type="button"
@@ -241,47 +187,18 @@ export default function Navbar({
 
   return (
     <>
-      <div className="app-topbar navbar sticky top-0 z-30 min-h-16 border-b border-base-300 bg-base-100 px-4 text-base-content shadow-lg backdrop-blur md:px-6">
-        {/* Botón del menú desplegable */}
-        <div className="navbar-start gap-2">
-          <MenuDropdown
-            open={isSidebarOpen}
-            onToggle={onToggleSidebar}
-            plegado={menuPlegado}
-          />
-        </div>
-        {/* La ruta de la pantalla abierta (2026-11-10); sin ella, «SIGOC». */}
-        <div className="navbar-center min-w-0">
-          {ruta ? (
-            <nav
-              aria-label="Ruta actual"
-              className="app-topbar-brand flex min-w-0 items-center gap-2 text-base font-semibold"
-              data-ruta-actual
-            >
-              <span className="hidden truncate font-normal sm:inline">{ruta.modulo}</span>
-              <span className="hidden font-normal sm:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="truncate" aria-current="page">
-                {ruta.titulo}
-              </span>
-            </nav>
-          ) : (
-            <a className="app-topbar-brand text-xl font-semibold tracking-wide text-primary">
-              SIGOC
-            </a>
-          )}
-        </div>
-        {/* Botones finales para alertas y perfil de usuario */}
-        {/* Campana · nombre y rol · avatar. El bloque nombre/rol + avatar abre el panel de perfil. */}
-        <div className="navbar-end gap-1">
-          {/* Botón para visualización rápida de alertas del usuario */}
-          <SubMenuDropdown {...alertProps} items={[campana.panel]} />
-
-          {/* Botón para visualización del estado del perfil de usuario que está logeado */}
-          <SubMenuDropdown {...propsPerfil} />
-        </div>
-      </div>
+      <Topbar
+        inicio={<MenuDropdown open={isSidebarOpen} onToggle={onToggleSidebar} plegado={menuPlegado} />}
+        // «Conectado» mientras la sesión es válida (D9): no hace ninguna consulta propia.
+        conectado={estado === "conSesion" && user !== null}
+        fin={
+          <>
+            {/* La campana y, después, el bloque nombre/rol + avatar que abre el panel de perfil. */}
+            <Dropdown {...alertProps} items={[campana.panel]} />
+            <Dropdown {...propsPerfil} />
+          </>
+        }
+      />
       {todasAbierto && (
         <TodasLasNotificaciones
           abierto

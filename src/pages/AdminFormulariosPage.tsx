@@ -24,22 +24,26 @@
  * fila resaltada tras cada cambio. Las ÁREAS ya no se tocan aquí: se configuran en Catálogos del
  * cuadro, y tras un alta el aviso lleva directo allí con la barra de áreas abierta.
  *
- * PLANTILLA VISUAL (2026-10-24): `EncabezadoPagina` y `PanelTabla` con cabecera azul
- * «Formularios», «+ Nuevo formulario» en ella, buscador y estado en la barra blanca y la nota al
- * pie. El contador «N formularios · X vigentes de Y» se retiró: el total lo dice el paginador.
+ * DESIGN SYSTEM (2026-11-26, entrega 3d): `HeaderPage` y `DataPanel` «Formularios» con
+ * «+ Nuevo formulario» y el buscador en la cabecera, el estado (`SegmentedControl`) en la barra de
+ * filtros y la nota al pie; mientras carga, `Skeleton`. El total lo dice `ui/Pagination`. La
+ * paginación sigue en `usePaginaLocal` porque la fila recién guardada abre su página, cosa que la
+ * paginación interna de `Table` no hace.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import MensajeModal from "../components/common/MensajeModal.tsx";
-import SelectorSegmentado from "../components/forms/SelectorSegmentado.tsx";
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import Paginacion from "../components/common/Paginacion.tsx";
-import PanelTabla from "../components/common/PanelTabla.tsx";
+import Alert from "../components/ui/Alert.tsx";
+import Button from "../components/ui/Button.tsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import FilterBar from "../components/ui/FilterBar.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Pagination from "../components/ui/Pagination.tsx";
+import SegmentedControl from "../components/ui/SegmentedControl.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
 import DrawerFormulario from "../components/formularios/DrawerFormulario.tsx";
 import TablaFormularios from "../components/formularios/TablaFormularios.tsx";
 import type {
@@ -228,51 +232,49 @@ const AdminFormulariosPage = () => {
 
   return (
     <section className="app-page-shell">
-      <EncabezadoPagina
-        modulo="Administración"
+      <HeaderPage
+        kicker="Administración"
         titulo="Formularios del cuadro"
         subtitulo="Tipos de operativo que se registran en el cuadro: su color, dueño y cómo se comportan al registrar."
       />
 
       {avisoPagina && (
-        <AvisoEnLinea
+        <Alert
           variante={avisoPagina.variante}
           titulo="No se pudieron cargar los formularios"
-          accion={
-            <Boton tamano="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => void cargar() }}
         >
           {avisoPagina.texto}
-        </AvisoEnLinea>
+        </Alert>
       )}
 
-      <PanelTabla
+      <DataPanel
         etiqueta="Formularios"
         titulo="Formularios"
+        buscador={{
+          valor: busqueda,
+          onCambio: setBusqueda,
+          placeholder: "Buscar por número, código o nombre…",
+          etiqueta: "Buscar por número, código o nombre",
+        }}
         acciones={
-          <Boton
-            variante="primario"
+          <Button
+            variante="primary"
             deshabilitado={cargando || procesando}
             onClick={() => abrir("nuevo")}
           >
             + Nuevo formulario
-          </Boton>
+          </Button>
         }
         filtros={
-          <>
-            <input
-              type="search"
-              className="input input-bordered input-sm min-w-[320px]"
-              placeholder="Buscar por número, código o nombre…"
-              aria-label="Buscar por número, código o nombre"
-              value={busqueda}
-              onChange={(evento) => {
-                setBusqueda(evento.target.value);
-              }}
-            />
-            <SelectorSegmentado
+          <FilterBar
+            hayFiltros={vigencia !== "vigentes" || busqueda !== ""}
+            onLimpiar={() => {
+              setVigencia("vigentes");
+              setBusqueda("");
+            }}
+          >
+            <SegmentedControl
               id="filtro-vigencia-formularios"
               etiqueta="Estado"
               etiquetaOculta
@@ -282,17 +284,12 @@ const AdminFormulariosPage = () => {
                 setVigencia(valor as FiltroVigencia);
               }}
             />
-          </>
+          </FilterBar>
         }
         nota={NOTA_PIE}
       >
         {cargando ? (
-          <div className="flex justify-center py-6">
-            <span
-              className="loading loading-spinner loading-lg text-primary"
-              aria-label="Cargando formularios"
-            />
-          </div>
+          <Skeleton filas={5} etiqueta="Cargando formularios" />
         ) : (
           <>
             <TablaFormularios
@@ -310,16 +307,18 @@ const AdminFormulariosPage = () => {
               onDesactivar={(fila) => setBaja(fila)}
               onReactivar={(fila) => void cambiarActivo(fila, true)}
             />
-            <Paginacion
-              page={pagina0.pagina}
-              pageSize={pagina0.tamano}
+            <Pagination
+              pagina={pagina0.pagina}
+              tamano={pagina0.tamano}
               total={pagina0.total}
-              onPage={pagina0.irA}
+              onPagina={pagina0.irA}
+              onTamano={pagina0.cambiarTamano}
+              ocultarSinRegistros
               etiqueta="formularios"
             />
           </>
         )}
-      </PanelTabla>
+      </DataPanel>
 
       {edicion !== null && (
         <DrawerFormulario
@@ -338,7 +337,7 @@ const AdminFormulariosPage = () => {
       )}
 
       {/* Si el servidor rechaza la baja, el error queda en este mismo modal. */}
-      <MensajeModal
+      <ConfirmDialog
         abierto={baja !== null}
         variante="peligro"
         titulo={baja ? `¿Desactivar ${baja.numero}. ${baja.nombre}?` : ""}

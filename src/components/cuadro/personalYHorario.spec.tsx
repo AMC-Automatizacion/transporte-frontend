@@ -135,10 +135,12 @@ describe("Personal y horario · disponibles", () => {
     ]);
   });
 
-  it("la tarjeta dice «Cargo · N op. esta semana» y recorta el nombre con su `title`", () => {
+  it("la tarjeta dice el cargo y «N op. esta semana» y recorta el nombre con su `title`", () => {
     pintar({ candidatos: crear(1) });
 
-    expect(screen.getByText("Agente · 1 op. esta semana")).toBeInTheDocument();
+    // El cargo y, en su chip gris con calendario, los operativos de la semana (2026-11-27).
+    expect(screen.getByText("Agente")).toBeInTheDocument();
+    expect(screen.getByText("1 op. esta semana")).toBeInTheDocument();
     expect(screen.getByText("PERSONA01 PRUEBA")).toHaveAttribute("title", "PERSONA01 PRUEBA");
     expect(screen.getByText("PERSONA01 PRUEBA")).toHaveClass("truncate");
   });
@@ -147,7 +149,7 @@ describe("Personal y horario · disponibles", () => {
     const usuario = userEvent.setup();
     pintar();
 
-    await usuario.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await usuario.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(nombresDisponibles()).toHaveLength(5);
 
     fireEvent.change(screen.getByPlaceholderText(/Buscar por apellido/), {
@@ -166,7 +168,7 @@ describe("Personal y horario · disponibles", () => {
     const usuario = userEvent.setup();
     render(<ConEstado candidatos={crear(9)} />);
 
-    await usuario.click(screen.getByRole("button", { name: "Siguiente ›" }));
+    await usuario.click(screen.getByRole("button", { name: "Página siguiente" }));
     expect(nombresDisponibles()).toEqual(["PERSONA09 PRUEBA"]);
 
     await usuario.click(screen.getByRole("button", { name: "+ Agregar" }));

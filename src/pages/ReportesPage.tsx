@@ -11,8 +11,9 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * GENERADOR (2026-11-10, referencia «Reportes — generador … y centro de descargas»). Reemplaza la
  * pantalla de gráficos de cuatro pestañas. Arriba «Generar reporte» con la plantilla; luego
- * «1 · Reporte y filtros» y «2 · Columnas del reporte» lado a lado, «3 · Formato y envío» con la
- * estimación de filas, y al pie el «Centro de descargas».
+ * «Reporte y filtros» y «Columnas del reporte» lado a lado, «Formato y envío» con la estimación de
+ * filas, y al pie el «Centro de descargas». Desde el Design System (2026-11-26) son `HeaderPage` y
+ * `DataPanel` con títulos sin número.
  *
  * EL TIPO Y LOS FILTROS VIVEN EN LA URL (`?tipo=…&desde=…`): el enlace se comparte y se recarga
  * igual. Columnas, formato y modo son de la pantalla. `?centro=LISTO` (la campana) filtra el centro
@@ -35,17 +36,20 @@
 import { useCallback, useEffect, useRef, useState, type FC } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import AvisoEnLinea from "../components/common/AvisoEnLinea.tsx";
-import Boton from "../components/common/Boton.tsx";
-import EncabezadoPagina from "../components/common/EncabezadoPagina.tsx";
-import Loading from "../components/common/Loading";
-import PanelTabla from "../components/common/PanelTabla.tsx";
 import CentroDescargas from "../components/reportes/CentroDescargas.tsx";
 import FiltrosReporte from "../components/reportes/FiltrosReporte.tsx";
 import FormatoYModo, { type ModoEnvio } from "../components/reportes/FormatoYModo.tsx";
 import LimiteErrorReporte from "../components/reportes/LimiteErrorReporte.tsx";
 import ModalGuardarPlantilla from "../components/reportes/ModalGuardarPlantilla.tsx";
 import SelectorColumnas from "../components/reportes/SelectorColumnas.tsx";
+import Alert, { type VarianteAlertaDs } from "../components/ui/Alert.tsx";
+import Badge from "../components/ui/Badge.tsx";
+import Button from "../components/ui/Button.tsx";
+import DataPanel from "../components/ui/DataPanel.tsx";
+import Field from "../components/ui/Field.tsx";
+import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Select from "../components/ui/Select.tsx";
+import Skeleton from "../components/ui/Skeleton.tsx";
 import { useCentroDescargas } from "../hooks/useCentroDescargas.ts";
 import type { Zonal } from "../interfaces/Formulario.ts";
 import type {
@@ -61,7 +65,7 @@ import type {
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { ReportesService, ejecucionRepetida } from "../services/reportes.service.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
-import { avisoDeFallo, esCancelacion } from "../utils/errorApi.util.ts";
+import { avisoDeFallo, esCancelacion, type VarianteAviso } from "../utils/errorApi.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import {
   SIGLA_FORMATO,
@@ -84,12 +88,20 @@ import {
 /** Cuánto se espera tras el último cambio antes de pedir la estimación. */
 export const ESPERA_ESTIMACION_MS = 400;
 
+/** La familia del aviso del servidor en las variantes de `Alert`. */
+const VARIANTE_ALERTA: Record<VarianteAviso, VarianteAlertaDs> = {
+  error: "error",
+  advertencia: "warning",
+  info: "info",
+  exito: "success",
+};
+
 type EstadoConfiguracion =
   | { fase: "cargando" }
   | {
       fase: "error";
       texto: string;
-      variante: "error" | "advertencia" | "info" | "exito";
+      variante: VarianteAviso;
     }
   | { fase: "lista"; configuracion: ConfiguracionReportes };
 
@@ -336,53 +348,44 @@ const ReportesPage: FC = () => {
     }
   };
 
-  if (estado.fase === "cargando") return <Loading />;
+  if (estado.fase === "cargando") {
+    return (
+      <div className="flex flex-col gap-6">
+        <HeaderPage kicker="Reportes" titulo="Generar reporte" />
+        <Skeleton filas={6} etiqueta="Cargando el generador de reportes…" />
+      </div>
+    );
+  }
   if (estado.fase === "error") {
     return (
       <div className="flex flex-col gap-6">
-        <EncabezadoPagina modulo="Reportes" titulo="Generar reporte" />
-        <AvisoEnLinea
-          variante={estado.variante}
+        <HeaderPage kicker="Reportes" titulo="Generar reporte" />
+        <Alert
+          variante={VARIANTE_ALERTA[estado.variante]}
           titulo="No se pudo cargar el generador de reportes"
-          accion={
-            <Boton variante="secundario" tamano="sm" onClick={() => setIntento((n) => n + 1)}>
-              Reintentar
-            </Boton>
-          }
+          accion={{ texto: "Reintentar", onClick: () => setIntento((n) => n + 1) }}
         >
           {estado.texto}
-        </AvisoEnLinea>
+        </Alert>
       </div>
     );
   }
 
   const titulos = elegidas.map((clave) => catalogo.find((c) => c.clave === clave)?.titulo ?? clave);
+  const motivoSinColumnas = elegidas.length === 0 ? "Elija al menos una columna." : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <EncabezadoPagina
-        modulo="Reportes"
+      <HeaderPage
+        kicker="Reportes"
         titulo="Generar reporte"
         subtitulo="Elija el reporte, sus filtros y columnas, y descárguelo o déjelo generándose."
-        chips={
-          delTipo && (
-            <span className="badge badge-ghost badge-sm" data-chip-alcance>
-              Alcance: {delTipo.alcance.texto}
-            </span>
-          )
-        }
-        contexto={
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="reporte-plantilla"
-              className="text-xs font-semibold uppercase tracking-[0.08em] text-app-label"
-            >
-              Plantilla
-            </label>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <select
-                id="reporte-plantilla"
-                className="select select-bordered select-sm h-9 min-h-9 w-72 max-w-full text-13"
+        chips={delTipo && <Badge variante="ghost">Alcance: {delTipo.alcance.texto}</Badge>}
+        acciones={
+          <div className="flex flex-wrap items-end gap-1.5">
+            <Field etiqueta="Plantilla" htmlFor="reporte-plantilla">
+              <Select
+                className="w-72 max-w-full"
                 value={plantillaId ?? ""}
                 onChange={(evento) =>
                   aplicarPlantilla(evento.target.value ? Number(evento.target.value) : null)
@@ -394,27 +397,26 @@ const ReportesPage: FC = () => {
                     {p.nombre}
                   </option>
                 ))}
-              </select>
-              {plantillaId !== null && (
-                <Boton
-                  variante="peligroTexto"
-                  tamano="sm"
-                  icono="eliminar"
-                  aria-label="Quitar la plantilla elegida"
-                  title="Quitar la plantilla elegida"
-                  onClick={() => void quitarPlantilla()}
-                />
-              )}
-              <Boton
-                variante="acento"
-                tamano="sm"
-                icono="guardar"
-                motivoDeshabilitado={elegidas.length === 0 ? "Elija al menos una columna." : null}
-                onClick={() => setGuardarAbierto(true)}
-              >
-                Guardar como plantilla
-              </Boton>
-            </div>
+              </Select>
+            </Field>
+            {plantillaId !== null && (
+              <Button
+                variante="softError"
+                icono="eliminar"
+                cuadrado
+                etiqueta="Quitar la plantilla elegida"
+                onClick={() => void quitarPlantilla()}
+              />
+            )}
+            <Button
+              variante="outline"
+              icono="guardar"
+              motivoDeshabilitado={motivoSinColumnas}
+              tooltip={motivoSinColumnas}
+              onClick={() => setGuardarAbierto(true)}
+            >
+              Guardar como plantilla
+            </Button>
           </div>
         }
       />
@@ -424,127 +426,106 @@ const ReportesPage: FC = () => {
         onReintentar={() => setIntento((n) => n + 1)}
       >
         <div className="grid items-start gap-4 xl:grid-cols-2">
-          <PanelTabla titulo="1 · Reporte y filtros" etiqueta="Reporte y filtros">
-            <div className="p-4">
-              <FiltrosReporte
-                tipo={tipo}
-                tipos={tipos}
-                onTipo={cambiarTipo}
-                filtros={filtros}
-                onCambiar={(nuevos) => escribirUrl(tipo, nuevos)}
-                onLimpiar={() => escribirUrl(tipo, periodoDeAtajo("mes"))}
-                alcance={delTipo?.alcance ?? null}
-                zonales={zonales}
-                maxDias={maxDias}
-              />
-            </div>
-          </PanelTabla>
-          <PanelTabla
-            titulo="2 · Columnas del reporte"
+          <DataPanel titulo="Reporte y filtros" etiqueta="Reporte y filtros">
+            <FiltrosReporte
+              tipo={tipo}
+              tipos={tipos}
+              onTipo={cambiarTipo}
+              filtros={filtros}
+              onCambiar={(nuevos) => escribirUrl(tipo, nuevos)}
+              onLimpiar={() => escribirUrl(tipo, periodoDeAtajo("mes"))}
+              alcance={delTipo?.alcance ?? null}
+              zonales={zonales}
+              maxDias={maxDias}
+            />
+          </DataPanel>
+          <DataPanel
+            titulo="Columnas del reporte"
             etiqueta="Columnas del reporte"
-            acciones={
-              <span
-                className="app-section-heading text-xs font-normal normal-case tracking-normal"
-                data-contador-columnas
-              >
+            contador={
+              <span data-contador-columnas>
                 {elegidas.length} de {catalogo.length} columnas
               </span>
             }
           >
-            <div className="p-4">
-              <SelectorColumnas
-                catalogo={catalogo}
-                elegidas={elegidas}
-                onCambiar={setColumnas}
-                onRestaurar={() => setColumnas(null)}
-              />
-            </div>
-          </PanelTabla>
+            <SelectorColumnas
+              catalogo={catalogo}
+              elegidas={elegidas}
+              onCambiar={setColumnas}
+              onRestaurar={() => setColumnas(null)}
+            />
+          </DataPanel>
         </div>
 
         <div className="mt-4">
-          <PanelTabla
-            titulo="3 · Formato y envío"
+          <DataPanel
+            titulo="Formato y envío"
             etiqueta="Formato y envío"
-            acciones={
-              <span
-                className="app-section-heading text-xs font-normal normal-case tracking-normal"
-                data-estimacion
-              >
+            contador={
+              <span data-estimacion>
                 {estimacionVigente
                   ? `Estimado: ${textoEstimacion(estimacionVigente.filas, estimacionVigente.bytes)}`
                   : "Estimado: —"}
               </span>
             }
           >
-            <div className="p-4">
-              <FormatoYModo
-                formato={formato}
-                onFormato={setFormato}
-                modo={modo}
-                onModo={setModo}
-                forzarFondo={forzarFondo}
-                descargaDirectaMaxDias={maxDirecta}
-                bloqueo={bloqueo}
-                generando={generando}
-                onGenerar={() => void generar()}
-                aviso={
-                  repetidaVigente && (
-                    <AvisoEnLinea
-                      variante="info"
-                      titulo="Ya tiene este reporte listo"
-                      accion={
-                        <div className="flex flex-wrap gap-2" data-aviso-duplicado>
-                          <Boton
-                            variante="acento"
-                            tamano="sm"
-                            icono="descargar"
-                            cargando={bajandoRepetida}
-                            onClick={() => void descargarRepetida(repetidaVigente.ejecucion)}
-                          >
-                            Descargar
-                          </Boton>
-                          <Boton
-                            variante="secundario"
-                            tamano="sm"
-                            cargando={generando}
-                            onClick={() => void generar(true)}
-                          >
-                            Generar de nuevo
-                          </Boton>
-                          <Boton variante="enlace" tamano="sm" onClick={() => setRepetida(null)}>
-                            Cerrar
-                          </Boton>
-                        </div>
-                      }
-                    >
-                      {`${repetidaVigente.ejecucion.titulo} (${SIGLA_FORMATO[repetidaVigente.ejecucion.formato]}) · Solicitado: ${momentoCorto(repetidaVigente.ejecucion.solicitadoEn)}. Está en su centro de descargas.`}
-                    </AvisoEnLinea>
-                  )
-                }
-              />
-            </div>
-          </PanelTabla>
+            <FormatoYModo
+              formato={formato}
+              onFormato={setFormato}
+              modo={modo}
+              onModo={setModo}
+              forzarFondo={forzarFondo}
+              descargaDirectaMaxDias={maxDirecta}
+              bloqueo={bloqueo}
+              generando={generando}
+              onGenerar={() => void generar()}
+              aviso={
+                repetidaVigente && (
+                  <Alert
+                    variante="info"
+                    titulo="Ya tiene este reporte listo"
+                    accion={
+                      <div className="flex flex-wrap gap-2" data-aviso-duplicado>
+                        <Button
+                          variante="soft"
+                          tamano="sm"
+                          icono="descargar"
+                          cargando={bajandoRepetida}
+                          onClick={() => void descargarRepetida(repetidaVigente.ejecucion)}
+                        >
+                          Descargar
+                        </Button>
+                        <Button
+                          variante="outline"
+                          tamano="sm"
+                          cargando={generando}
+                          onClick={() => void generar(true)}
+                        >
+                          Generar de nuevo
+                        </Button>
+                        <Button variante="ghost" tamano="sm" onClick={() => setRepetida(null)}>
+                          Cerrar
+                        </Button>
+                      </div>
+                    }
+                  >
+                    {`${repetidaVigente.ejecucion.titulo} (${SIGLA_FORMATO[repetidaVigente.ejecucion.formato]}) · Solicitado: ${momentoCorto(repetidaVigente.ejecucion.solicitadoEn)}. Está en su centro de descargas.`}
+                  </Alert>
+                )
+              }
+            />
+          </DataPanel>
         </div>
       </LimiteErrorReporte>
 
       <div ref={centroRef} id="centro" className="scroll-mt-20">
-        <PanelTabla
-          titulo="Centro de descargas"
-          etiqueta="Centro de descargas"
-          acciones={
-            <span className="app-section-heading text-xs font-normal normal-case tracking-normal">
-              Los archivos se conservan {configuracion?.caducidadDias ?? 7} días
-            </span>
-          }
-        >
-          <LimiteErrorReporte titulo="el centro de descargas" onReintentar={() => void refrescar()}>
-            <CentroDescargas
-              filtro={filtroCentro}
-              onFiltro={(f) => escribirUrl(tipo, filtros, f)}
-            />
-          </LimiteErrorReporte>
-        </PanelTabla>
+        <LimiteErrorReporte titulo="el centro de descargas" onReintentar={() => void refrescar()}>
+          <CentroDescargas
+            filtro={filtroCentro}
+            onFiltro={(f) => escribirUrl(tipo, filtros, f)}
+            caducidadDias={configuracion?.caducidadDias ?? 7}
+          />
+        </LimiteErrorReporte>
       </div>
 
       {guardarAbierto && (

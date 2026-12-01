@@ -190,17 +190,17 @@ describe("tabla y filtro", () => {
 
     const fijos = filaDe(/OPERATIVOS DE CONTROL FIJOS/);
     expect(within(fijos).getByText("Varios tipos")).toBeInTheDocument();
-    // Estilo suave (azul claro, texto oscuro), no el azul sólido de `badge-info`.
-    expect(within(fijos).getByText("Varios tipos")).toHaveClass("badge", "app-insignia-suave");
+    // Etiqueta que no es estado: badge outline del DS, no el azul sólido de `badge-info`.
+    expect(within(fijos).getByText("Varios tipos")).toHaveClass("badge", "badge-outline");
     expect(within(fijos).getByText("Varios tipos")).not.toHaveClass("badge-info");
     expect(within(fijos).getByText("Unidad de Operativos")).toBeInTheDocument();
     expect(within(fijos).getByText("FIJOS · prefijo OCF")).toBeInTheDocument();
     expect(within(fijos).getByText("Vigente")).toBeInTheDocument();
-    // Plantilla visual (2026-10-24): el estado es `EtiquetaEstado` (verde), no un `badge` suelto.
-    expect(within(fijos).getByText("Vigente")).toHaveClass("badge-success", "rounded-full", "text-xs");
+    // DS (2026-11-26): el estado es `StatusBadge` (verde, con su icono).
+    expect(within(fijos).getByText("Vigente").closest(".badge")).toHaveClass("badge-success");
   });
 
-  it("plantilla visual: cabecera azul «Formularios» con el alta, y la nota al pie", async () => {
+  it("DataPanel «Formularios» con el alta y el buscador en la cabecera, y la nota al pie", async () => {
     await abrirPantalla();
     const panel = screen.getByRole("region", { name: "Formularios" });
     const cabecera = panel.querySelector(".app-section-header") as HTMLElement;
@@ -208,7 +208,7 @@ describe("tabla y filtro", () => {
     expect(within(cabecera).getByText("Formularios")).toBeInTheDocument();
     expect(within(cabecera).getByRole("button", { name: "+ Nuevo formulario" })).toBeInTheDocument();
     expect(panel.querySelector("[data-nota-panel]")).toHaveTextContent(/no se eliminan: se desactivan/);
-    expect(screen.getByRole("searchbox").className).toContain("min-w-[320px]");
+    expect(within(cabecera).getByRole("searchbox", { name: "Buscar por número, código o nombre" })).toBeInTheDocument();
   });
 
   it("un formulario sin áreas se marca «⚠ Sin áreas»", async () => {
@@ -338,10 +338,10 @@ describe("cajón de edición", () => {
     const cajon = await screen.findByRole("dialog", { name: "Editar formulario" });
 
     const patrulla = within(cajon).getByRole("switch", { name: /Es patrulla/ });
-    expect(patrulla).toHaveClass("app-interruptor");
+    expect(patrulla).toHaveClass("ds-toggle");
     expect(patrulla).not.toBeChecked();
     const fila = patrulla.closest("label");
-    expect(fila).toHaveClass("app-interruptor-fila");
+    expect(fila).toHaveClass("ds-check-fila");
 
     await userEvent.click(within(fila as HTMLElement).getByText(/Aplica el descanso tras patrullar/));
     expect(patrulla).toBeChecked();
@@ -462,7 +462,7 @@ describe("cajón de alta", () => {
     // Queda «Sin áreas» en la tabla, resaltado, y el aviso lleva a Catálogos con sus áreas abiertas.
     const fila = await waitFor(() => filaDe(/OPERATIVO NUEVO/));
     expect(within(fila).getByText("⚠ Sin áreas")).toBeInTheDocument();
-    expect(fila).toHaveAttribute("data-resaltado", "true");
+    expect(fila).toHaveClass("bg-exito-fondo");
     expect(screen.getByText("4. OPERATIVO NUEVO creado")).toBeInTheDocument();
     expect(screen.getByText("Configure sus áreas y catálogos.")).toBeInTheDocument();
 

@@ -12,9 +12,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import AccionesFila from "./AccionesFila.tsx";
-import Boton from "./Boton.tsx";
-import Tooltip, { RETRASO_TOOLTIP_MS } from "./Tooltip.tsx";
+import Boton from "../ui/Button.tsx";
+import Tooltip, { RETRASO_TOOLTIP_MS } from "../ui/Tooltip.tsx";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -83,28 +82,3 @@ describe("Tooltip", () => {
   });
 });
 
-describe("AccionesFila en modo icono (tablas densas)", () => {
-  it("botones cuadrados sin texto, con el registro en el nombre y el motivo en el tooltip", () => {
-    render(
-      <AccionesFila
-        modo="icono"
-        nombre="PBA-1235"
-        editar={{ onClick: vi.fn() }}
-        estado={{ tipo: "desactivar", onClick: vi.fn(), motivo: "Tiene operativos hoy" }}
-      />,
-    );
-    const editar = screen.getByRole("button", { name: "Editar PBA-1235" });
-    expect(editar).toHaveClass("btn-square", "btn-sm");
-    expect(editar).toHaveTextContent("");
-    expect(editar).toHaveAccessibleDescription("Editar");
-
-    const desactivar = screen.getByRole("button", { name: "Desactivar PBA-1235" });
-    expect(desactivar).toHaveAttribute("aria-disabled", "true");
-    expect(desactivar).toHaveAccessibleDescription("Tiene operativos hoy");
-  });
-
-  it("en modo texto (por omisión) sigue con su rótulo visible", () => {
-    render(<AccionesFila nombre="PBA-1235" editar={{ onClick: vi.fn() }} />);
-    expect(screen.getByRole("button", { name: "Editar PBA-1235" })).toHaveTextContent("Editar");
-  });
-});

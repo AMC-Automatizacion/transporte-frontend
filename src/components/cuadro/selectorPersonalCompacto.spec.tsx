@@ -90,13 +90,21 @@ const pintar = (
 
 describe("SelectorPersonal · lista compacta (P-02)", () => {
   it("cuenta los efectivos y no promete guardar al instante: todo espera a «Guardar cambios»", () => {
-    pintar();
+    // Con su índice contra la cuota del puesto (carga circular, 2026-11-27): BAUTISTA, en su parte.
+    pintar({
+      candidatos: CANDIDATOS.map((persona) => ({
+        ...persona,
+        indiceCarga: 12,
+        cuotaJusta: 12,
+        nivelEquidad: "EQUILIBRADO" as const,
+      })),
+    });
 
     expect(screen.getByText("1 de 2 efectivos")).toBeInTheDocument();
     // Desde el 2026-10-29 ningún cajón guarda al instante (aporte simple y patrulla incluidos).
     expect(screen.queryByText(/Se guarda al instante/)).toBeNull();
-    // El distintivo de carga va en la tarjeta del disponible (BAUTISTA, AMBAR).
-    expect(screen.getByText("Carga Media")).toBeInTheDocument();
+    // El nivel de carga va en la tarjeta del disponible, en su color (BAUTISTA, en su parte).
+    expect(screen.getByText("Carga media")).toHaveClass("text-carga-media-texto");
   });
 
   it("el botón de lista se rotula «Completar con N de menor carga» (no «N sugeridos»)", () => {
@@ -204,7 +212,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
 
     // Es una VISTA dentro del cajón, no un diálogo aparte.
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Cuota justa")).toBeInTheDocument();
+    expect(screen.getByText("Cuota justa del puesto")).toBeInTheDocument();
     const volver = screen.getByRole("button", {
       name: "Volver al operativo",
     });
@@ -251,6 +259,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
       indiceCarga: indice === 0 ? 20 : 5,
       cuotaJusta: 12,
       nivelEquidad: indice === 0 ? "ENCIMA" : "DEBAJO",
+      nivelCarga: indice === 0 ? "ROJO" : "VERDE",
     }));
     pintar({
       candidatos: conCarga,
@@ -262,15 +271,15 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
     const boton = screen.getByRole("button", { name: "Ver reparto de carga" });
     expect(boton).toHaveAttribute("aria-haspopup", "dialog");
     expect(boton).toHaveAttribute("aria-expanded", "false");
-    // El resumen sale de los mismos datos del reparto: 1 baja (VERDE) y 1 media (AMBAR).
+    // El resumen sale del nivel que decide la API por operativos (`nivelCarga`): 1 baja y 1 alta.
     expect(boton).toHaveAccessibleDescription(
-      "Carga Baja: 1; Carga Media: 1; Carga Alta: 0.",
+      "Carga baja: 1; Carga media: 0; Carga alta: 1.",
     );
 
     await usuario.click(boton);
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Cuota justa")).toBeInTheDocument();
+    expect(screen.getByText("Cuota justa del puesto")).toBeInTheDocument();
     expect(boton).toHaveAttribute("aria-expanded", "true");
     // La estructura del cajón estándar (R10): ancho, cabecera, secciones y pie.
     expect(resumenCajon(screen.getByRole("dialog"))).toMatchSnapshot();
@@ -321,6 +330,8 @@ describe("SelectorPersonal · carga por OPERATIVOS de la semana (2026-10-30)", (
     indiceCarga,
     nivelFatiga: "ROJO",
     nivelCarga: operativos >= 3 ? "ROJO" : operativos >= 2 ? "AMBAR" : "VERDE",
+    // La cuota del puesto (carga circular, 2026-11-27): 16,5–17 en su parte; 25 o más, sobre ella.
+    cuotaJusta: 20,
     sugerido,
   });
   const BAUTISTA = op(161, "BAUTISTA", "JOAN", 2, 16.5, true);
@@ -336,31 +347,31 @@ describe("SelectorPersonal · carga por OPERATIVOS de la semana (2026-10-30)", (
 
   /** La tarjeta de un disponible (lleva el nombre en su `title`). */
   const tarjetaDe = (nombre: string) =>
-    screen.getByTitle(nombre).parentElement?.parentElement as HTMLElement;
+    screen.getByTitle(nombre).closest("[data-ocupacion]") as HTMLElement;
   const agregarDe = (nombre: string) =>
     within(tarjetaDe(nombre)).getByRole("button", { name: /^\+ (Agregar|Asignar)$/ });
 
-  it("la etiqueta coincide con «N op. esta semana»: 2 op. Media y Sugerido; 3 o más, Alta", () => {
+  it("el nivel (contra la cuota) y «N op. esta semana»: 2 op. media y Sugerido; 3 o más, alta", () => {
     pintarSeis();
 
     for (const nombre of ["BAUTISTA JOAN", "BOLANOS JHON", "AGUIRRE FLAVIO"]) {
       const tarjeta = tarjetaDe(nombre);
-      expect(within(tarjeta).getByText("Carga Media")).toBeInTheDocument();
+      expect(within(tarjeta).getByText("Carga media")).toHaveClass("text-carga-media-texto");
       expect(within(tarjeta).getByText("Sugerido")).toBeInTheDocument();
       expect(within(tarjeta).getByText(/2 op\. esta semana/)).toBeInTheDocument();
     }
     for (const nombre of ["VELASQUEZ CHRISTIAN", "ABAD VERONICA", "YUNDA JESSICA"]) {
       const tarjeta = tarjetaDe(nombre);
-      expect(within(tarjeta).getByText("Carga Alta")).toBeInTheDocument();
+      expect(within(tarjeta).getByText("Carga alta")).toHaveClass("text-carga-alta-texto");
       expect(within(tarjeta).queryByText("Sugerido")).toBeNull();
     }
   });
 
-  it("el contador de «Ver reparto de carga» cuenta por operativos: 0/3/3", () => {
+  it("el contador de «Ver reparto de carga» cuenta con el mismo semáforo: 0/3/3", () => {
     pintarSeis();
 
     expect(
-      screen.getByText("Carga Baja: 0; Carga Media: 3; Carga Alta: 3."),
+      screen.getByText("Carga baja: 0; Carga media: 3; Carga alta: 3."),
     ).toBeInTheDocument();
   });
 
@@ -415,7 +426,7 @@ describe("SelectorPersonal · carga por OPERATIVOS de la semana (2026-10-30)", (
       "AGUIRRE FLAVIO",
     ]);
     for (const fila of filas) {
-      expect(within(fila).getByText("Carga Media")).toBeInTheDocument();
+      expect(within(fila).getByText("Carga media")).toBeInTheDocument();
       expect(within(fila).getByText("2 op. esta semana")).toBeInTheDocument();
     }
     expect(within(modal).getByRole("button", { name: "Agregar igual" })).toBeInTheDocument();

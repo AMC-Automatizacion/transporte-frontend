@@ -3,10 +3,11 @@
  * Módulo: Transporte
  * Feature: Planificar el día (flujo guiado en 4 pasos)
  * Archivo: ChipVentanaJornada.tsx
- * Responsabilidad: La ventana de asignación de la DAF como chip bajo la fecha: «⏱ Abre 5:45 PM ·
+ * Responsabilidad: La ventana de asignación de la DAF como chip junto a la fecha: «⏱ Abre 5:45 PM ·
  *                  quedan 29 min» o, abierta, «✓ Asignación abierta desde 5:45 PM».
  * Desarrollador: Jose Sosa
- * Fecha: 2026-11-25
+ * Fecha: 2026-11-25 · sobre `ui/ChipPlazo` desde el 2026-11-26 (abierta en verde, por abrir en el
+ *        tono del plazo; el símbolo ya viene en el texto)
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * REEMPLAZA A `AvisoVentanaJornada` (plan `transporte-backend/docs/PLAN-planificar-dia-pasos-1-2.md`,
@@ -18,6 +19,7 @@
 
 import { useEffect, useState, type FC } from "react";
 
+import ChipPlazo from "../../ui/ChipPlazo.tsx";
 import type { ResumenJornadaDaf } from "../../../interfaces/JornadaDaf.ts";
 import {
   minutosParaAbrir,
@@ -38,25 +40,27 @@ const ChipVentanaJornada: FC<ChipVentanaJornadaProps> = ({ ventana }) => {
 
   if (ventana.abierta) {
     return (
-      <span
+      <ChipPlazo
+        estado="abierto"
+        sinIcono
         role="status"
         data-chip-ventana="abierta"
-        className="mt-1.5 inline-flex h-[30px] items-center gap-1.5 self-start rounded-badge border border-exito-borde bg-exito-fondo px-3 text-xs font-semibold text-exito-texto"
       >
         {textoAbierta(ventana.horaApertura)}
-      </span>
+      </ChipPlazo>
     );
   }
   const minutos = minutosParaAbrir(ventana.horaApertura, ventana.zonaHoraria, ahora);
   if (!ventana.horaApertura || minutos === null) return null;
   return (
-    <span
+    <ChipPlazo
+      estado="porCerrar"
+      sinIcono
       role="status"
       data-chip-ventana="por-abrir"
-      className="mt-1.5 inline-flex h-[30px] items-center gap-1.5 self-start rounded-badge border border-info-borde bg-info-fondo px-3 text-xs font-semibold text-info-texto"
     >
       {textoDeApertura(ventana.horaApertura, minutos)}
-    </span>
+    </ChipPlazo>
   );
 };
 

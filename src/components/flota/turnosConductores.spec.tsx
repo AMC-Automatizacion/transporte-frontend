@@ -208,7 +208,7 @@ describe("Turnos de conductores", () => {
     expect(CatalogoCuadroService.listarZonales).not.toHaveBeenCalled();
   });
 
-  it("plantilla: estado del mes y ‹ mes › en el encabezado; «Exportar ▾» y «Publicar» en la cabecera, sin la propuesta", async () => {
+  it("plantilla: estado del mes y ‹ mes › en el encabezado; «Exportar» y «Publicar» en la cabecera, sin la propuesta", async () => {
     await pintar();
 
     const encabezado = screen
@@ -222,7 +222,7 @@ describe("Turnos de conductores", () => {
     const cabeceraAzul = screen
       .getByRole("heading", { level: 2, name: "Turnos de noviembre" })
       .closest(".app-section-header") as HTMLElement;
-    expect(within(cabeceraAzul).getByRole("button", { name: "Exportar ▾" })).toBeInTheDocument();
+    expect(within(cabeceraAzul).getByRole("button", { name: "Exportar" })).toBeInTheDocument();
     // Sin cambios, «Publicar» se apaga con su motivo.
     expect(within(cabeceraAzul).getByRole("button", { name: "Publicado" })).toHaveAttribute(
       "aria-disabled",
@@ -265,7 +265,7 @@ describe("Turnos de conductores", () => {
 
     const aviso = screen
       .getByText(/1 conductor no tiene ningún turno en noviembre/)
-      .closest('[data-variante="advertencia"]') as HTMLElement;
+      .closest('[data-variante="warning"]') as HTMLElement;
     expect(within(aviso).getByRole("button", { name: "Asignar turnos a quienes faltan" })).toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe("Turnos de conductores", () => {
     expect(ausencia).toHaveAttribute("aria-readonly", "true");
     // 2026-11-26 (D2): con `flota:ausencias` el nombre abre las ausencias, y la celda lo dice.
     expect(ausencia).toHaveAttribute("title", "Vacaciones (toque el nombre para ver sus ausencias)");
-    expect(ausencia.className).toMatch(/repeating-linear-gradient/);
+    expect(ausencia).toHaveClass("ds-turno-ausencia");
 
     await usuario.click(ausencia);
     expect(screen.queryByRole("dialog", { name: /Turno de/ })).not.toBeInTheDocument();
@@ -541,20 +541,20 @@ describe("Turnos de conductores", () => {
     expect(turnoDe(10, "2026-11-03")).toBeUndefined();
   });
 
-  it("«Exportar ▾» se apaga con el mes sin publicar y dice por qué", async () => {
+  it("«Exportar» se apaga con el mes sin publicar y dice por qué", async () => {
     await pintar();
-    expect(screen.getByRole("button", { name: "Exportar ▾" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Exportar" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Publique el mes para exportar el reporte")).toBeInTheDocument();
   });
 
-  it("con el mes publicado exporta el PDF desde «Exportar ▾»", async () => {
+  it("con el mes publicado exporta el PDF desde «Exportar»", async () => {
     const usuario = userEvent.setup();
     estadoDelMes = "PUBLICADO";
     vi.mocked(TurnosConductoresService.exportar).mockResolvedValue(new Blob(["x"]));
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() });
     await pintar();
 
-    await usuario.click(screen.getByRole("button", { name: "Exportar ▾" }));
+    await usuario.click(screen.getByRole("button", { name: "Exportar" }));
     await usuario.click(screen.getByRole("menuitem", { name: "PDF" }));
     await waitFor(() => expect(TurnosConductoresService.exportar).toHaveBeenCalledWith("2026-11", "pdf"));
   });
@@ -605,7 +605,7 @@ describe("Turnos de conductores · descansos, días pasados y navegación (2026-
     const cajon = await screen.findByRole("dialog", { name: "Asignar turnos" });
     expect(within(cajon).getByRole("checkbox", { name: /PÉREZ JUAN/ })).toBeChecked();
     expect(within(cajon).getByRole("checkbox", { name: /LOOR ANA/ })).toBeChecked();
-    expect(within(cajon).getByRole("radio", { name: /5 de día \+ 2 libres/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(cajon).getByRole("radio", { name: /5 de día \+ 2 libres/ })).toBeChecked();
     expect(within(cajon).getByRole("checkbox", { name: /Escalonar descansos/ })).toBeChecked();
     const desde = within(cajon).getByLabelText("Desde el día") as HTMLSelectElement;
     expect(desde.value).toBe("7");
@@ -644,7 +644,7 @@ describe("Turnos de conductores · descansos, días pasados y navegación (2026-
 
     const pasado = celda("LOOR ANA", "01");
     expect(pasado).toHaveAttribute("data-pasado", "true");
-    expect(pasado).toHaveStyle({ opacity: "0.45" });
+    expect(pasado).toHaveClass("ds-turno-pasado");
     await usuario.click(pasado);
     expect(screen.queryByRole("dialog", { name: /Turno de/ })).not.toBeInTheDocument();
     expect(info).toHaveBeenCalledWith("Día pasado: no se puede modificar");

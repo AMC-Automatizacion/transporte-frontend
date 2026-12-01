@@ -18,14 +18,15 @@
  * SOLO SE VALIDA ESTA VENTANA (2026-10-08). La pantalla solo parametriza; la coherencia entre
  * ventanas la aplica el sistema en ejecución. Los marcadores y la vista previa se quedan.
  *
- * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` centrado con cabecera, pie y pregunta de
- * descarte propios; ahora es `DrawerLateral` `ancho="md"`, que pone la cabecera, el pie con su
- * estado y la confirmación «¿Descartar cambios?» (✕, Cancelar, Esc o clic en el fondo, con cambios):
+ * CAJÓN DEL DESIGN SYSTEM (`ui/Drawer` `ancho="md"`, 2026-11-26): pone la cabecera, el pie con su
+ * estado y la confirmación «¿Descartar cambios?» (✕, Cancelar, Esc o clic en el fondo, con cambios).
+ * El cuerpo va en dos `Card`, con `Field` y sus controles:
  *
  *   · Tipo de ventana: Diario · Solo días laborables · Sin restricción. El servidor deriva
  *     `activo` del tipo. Con «Sin restricción», las horas y el mensaje quedan deshabilitados.
- *   · La casilla «Ventana vigente» (2026-10-07) NO es un dato aparte: es otra forma de decir el
- *     tipo. Desmarcarla pone «Sin restricción»; marcarla devuelve el tipo que había (o «Diario»).
+ *   · Las horas son `ui/TimeField`: se escriben en «HH:mm» (lo que viaja) y debajo se leen en 12 h.
+ *   · El interruptor «Ventana vigente» (2026-10-07) NO es un dato aparte: es otra forma de decir el
+ *     tipo. Apagarlo pone «Sin restricción»; encenderlo devuelve el tipo que había (o «Diario»).
  *   · El error del servidor se muestra tal cual (regla 7), sobre el pie, sin cerrar.
  *
  * LA HORA VACÍA SE ENVÍA COMO `null`, NO SE OMITE. En este contrato son cosas distintas: lo que
@@ -35,12 +36,16 @@
 import { Formik, useFormikContext } from "formik";
 import { useEffect, useRef, type FC } from "react";
 
-import AvisoVentanaCerrada from "../common/AvisoVentanaCerrada.tsx";
-import Boton from "../common/Boton.tsx";
-import Insignia from "../common/Insignia.tsx";
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Select from "../ui/Select.tsx";
+import Textarea from "../ui/Textarea.tsx";
+import TimeField from "../ui/TimeField.tsx";
+import Toggle from "../ui/Toggle.tsx";
 
 import type {
   ActualizarVentana,
@@ -49,8 +54,8 @@ import type {
 } from "../../interfaces/Administracion.ts";
 import { esquemaVentana } from "../../config/validationSchemas.ts";
 import { useCatalogoRoles } from "../../hooks/useCatalogoRoles.ts";
+import { formatHora12 } from "../../utils/horario.util.ts";
 import {
-  comoHoraInstitucional,
   detectarHoraInconsistente,
   mensajeSugerido,
   resolverMensajeVentana,
@@ -63,11 +68,8 @@ import {
 
 /** El id del formulario: el pie del cajón (fuera del `<form>`) lo envía con `formId`. */
 const ID_FORMULARIO = "form-ventana-carga";
-
-/** Etiqueta de campo: la misma de `CampoDrawer`. */
-const CLASE_ETIQUETA = "text-sm font-semibold text-app-label";
-/** Ayuda de campo: 12 px, gris, interlineado normal, en un solo bloque. */
-const CLASE_AYUDA = "text-xs leading-normal text-app-muted";
+/** La línea común bajo las dos horas: la ayuda o el error. */
+const ID_AYUDA_HORAS = "ventana-horas-ayuda";
 
 /** La zona en que se evalúan todas las ventanas. La UI no convierte a UTC. */
 const ZONA = "America/Guayaquil";
@@ -115,11 +117,13 @@ const tipoInicial = (ventana: VentanaCarga): TipoVentana => {
   return TIPOS_VENTANA_ELEGIBLES.includes(ventana.tipo) ? ventana.tipo : "DIARIO";
 };
 
-/** La línea de ayuda bajo las horas, con las horas reales. */
+/** La línea de ayuda bajo las horas, con las horas reales en 12 h. */
 const ayudaDeHoras = (apertura: string, cierre: string): string => {
-  if (!apertura) return "Apertura vacía = puede cargar desde las 00H00 hasta el cierre.";
-  if (!cierre) return `Se puede cargar desde las ${comoHoraInstitucional(apertura)}.`;
-  return `Se puede cargar de ${comoHoraInstitucional(apertura)} a ${comoHoraInstitucional(cierre)}.`;
+  if (!apertura) {
+    return `Apertura vacía = puede cargar desde las ${formatHora12("00:00")} hasta el cierre.`;
+  }
+  if (!cierre) return `Se puede cargar desde las ${formatHora12(apertura)}.`;
+  return `Se puede cargar de ${formatHora12(apertura)} a ${formatHora12(cierre)}.`;
 };
 
 /** Lo que viaja al servidor. «Sin restricción» solo cambia el tipo: las horas no se tocan. */
@@ -143,7 +147,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
   mensajeInicial,
 }) => {
   const { nombreDe } = useCatalogoRoles();
-  /** El tipo que había antes de desmarcar «Ventana vigente», para devolverlo al marcarla. */
+  /** El tipo que había antes de apagar «Ventana vigente», para devolverlo al encenderla. */
   const tipoAntesDeSuspender = useRef<TipoVentana>("DIARIO");
 
   if (!ventana) return null;
@@ -171,6 +175,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
         handleChange,
         handleBlur,
         setFieldValue,
+        setFieldTouched,
       }) => {
         const sinRestriccion = values.tipo === "SIN_RESTRICCION";
 
@@ -207,7 +212,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             : { tono: "cambios" as const, texto: "Cambios sin guardar" };
 
         return (
-          <DrawerLateral
+          <Drawer
             abierto
             ancho="md"
             titulo="Editar ventana de carga"
@@ -236,16 +241,15 @@ const ModalVentana: FC<ModalVentanaProps> = ({
               }}
             >
               <AplicarMensajeInicial mensaje={mensajeInicial} />
-              <SeccionDrawer titulo="Horario" rejilla={false}>
+              <Card titulo="Horario">
                 {/* a) TIPO DE VENTANA · ayuda debajo según el tipo. */}
-                <CampoDrawer
+                <Field
                   etiqueta="Tipo de ventana"
                   id="ventana-tipo"
                   ayuda={AYUDA_TIPO_VENTANA[values.tipo]}
                 >
-                  <select
+                  <Select
                     name="tipo"
-                    className="select select-bordered select-sm w-full"
                     value={values.tipo}
                     onChange={handleChange}
                     disabled={guardando}
@@ -255,106 +259,81 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                         {NOMBRE_TIPO_VENTANA[tipo]}
                       </option>
                     ))}
-                  </select>
-                </CampoDrawer>
+                  </Select>
+                </Field>
 
                 {/* b) HORAS · dos columnas, una sola línea de ayuda (o el error) bajo ambas. */}
                 <div className="flex flex-col gap-1.5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <label htmlFor="ventana-apertura" className={CLASE_ETIQUETA}>
-                        Hora de apertura
-                      </label>
-                      <input
-                        id="ventana-apertura"
-                        name="horaApertura"
-                        type="time"
-                        className={`input input-bordered input-sm w-full ${
-                          errorDeHora && errors.horaApertura ? "input-error" : ""
-                        }`}
-                        value={values.horaApertura}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={guardando || sinRestriccion}
-                        aria-describedby="ventana-horas-ayuda"
-                        aria-invalid={Boolean(errorDeHora && errors.horaApertura)}
-                      />
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <label htmlFor="ventana-cierre" className={CLASE_ETIQUETA}>
-                        Hora de cierre
-                      </label>
-                      <input
-                        id="ventana-cierre"
-                        name="horaCierre"
-                        type="time"
-                        className={`input input-bordered input-sm w-full ${
-                          errorDeHora && errors.horaCierre ? "input-error" : ""
-                        }`}
-                        value={values.horaCierre}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={guardando || sinRestriccion}
-                        aria-describedby="ventana-horas-ayuda"
-                        aria-invalid={Boolean(errorDeHora && errors.horaCierre)}
-                      />
-                    </div>
+                    <TimeField
+                      id="ventana-apertura"
+                      etiqueta="Hora de apertura"
+                      aria-describedby={ID_AYUDA_HORAS}
+                      valor={values.horaApertura}
+                      onCambio={(valor) => void setFieldValue("horaApertura", valor)}
+                      onBlur={() => void setFieldTouched("horaApertura")}
+                      error={Boolean(errorDeHora && errors.horaApertura)}
+                      deshabilitado={guardando || sinRestriccion}
+                    />
+                    <TimeField
+                      id="ventana-cierre"
+                      etiqueta="Hora de cierre"
+                      aria-describedby={ID_AYUDA_HORAS}
+                      valor={values.horaCierre}
+                      onCambio={(valor) => void setFieldValue("horaCierre", valor)}
+                      onBlur={() => void setFieldTouched("horaCierre")}
+                      error={Boolean(errorDeHora && errors.horaCierre)}
+                      deshabilitado={guardando || sinRestriccion}
+                    />
                   </div>
                   {errorDeHora ? (
-                    <span id="ventana-horas-ayuda" className="text-xs text-error" role="alert">
+                    <span id={ID_AYUDA_HORAS} className="ds-field-error" role="alert">
                       {errorDeHora}
                     </span>
                   ) : (
-                    <span id="ventana-horas-ayuda" className={CLASE_AYUDA}>
+                    <span id={ID_AYUDA_HORAS} className="ds-field-ayuda">
                       {sinRestriccion
                         ? "Sin restricción: no se usan horas."
                         : ayudaDeHoras(values.horaApertura, values.horaCierre)}
                     </span>
                   )}
                 </div>
+              </Card>
 
-              </SeccionDrawer>
-
-              <SeccionDrawer titulo="Mensaje y vigencia" rejilla={false}>
+              <Card titulo="Mensaje y vigencia">
                 {/* c) MENSAJE · a todo el ancho; el error reemplaza a la ayuda. */}
-                <CampoDrawer
+                <Field
                   etiqueta="Mensaje al cerrar"
                   id="ventana-mensaje"
                   error={errorDeMensaje || null}
                   ayuda={
-                    errorDeMensaje ? undefined : (
-                      <>
-                        Aparece cuando intenta cargar fuera de horario. Use {"{cierre}"} o{" "}
-                        {"{apertura}"} para que la hora se actualice sola.
-                      </>
-                    )
+                    <>
+                      Aparece cuando intenta cargar fuera de horario. Use {"{cierre}"} o{" "}
+                      {"{apertura}"} para que la hora se actualice sola.
+                    </>
                   }
                 >
-                  <textarea
+                  <Textarea
                     name="mensajeCierre"
-                    className={`textarea textarea-bordered w-full ${
-                      errorDeMensaje ? "textarea-error" : ""
-                    }`}
+                    error={Boolean(errorDeMensaje)}
                     rows={3}
                     value={values.mensajeCierre}
                     onChange={handleChange}
                     onBlur={handleBlur}
                     disabled={guardando || sinRestriccion}
                   />
-                </CampoDrawer>
+                </Field>
 
                 {/* c2) HORA ESCRITA A MANO que no es la de la ventana (2026-10-24). */}
                 {inconsistente && (
                   <div className="flex flex-col items-start gap-1" role="status">
-                    <Insignia variante="avisoSuave">
-                      ⚠ El mensaje no coincide con el horario
-                    </Insignia>
-                    <span className={CLASE_AYUDA}>
+                    <Badge variante="warning">⚠ El mensaje no coincide con el horario</Badge>
+                    <span className="ds-field-ayuda">
                       Dice «{inconsistente.texto}», que no es ni la apertura ni el cierre. El
                       funcionario verá el mensaje calculado con las horas reales.
                     </span>
-                    <Boton
-                      variante="enlace"
+                    <Button
+                      variante="ghost"
                       tamano="sm"
                       deshabilitado={guardando}
                       onClick={() =>
@@ -365,36 +344,36 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                       }
                     >
                       Usar mensaje sugerido
-                    </Boton>
+                    </Button>
                   </div>
                 )}
 
                 {/* d) ASÍ LO VERÁ EL FUNCIONARIO · el mismo aviso que ve en P-01. */}
                 <div className="flex flex-col gap-1.5">
-                  <p className={CLASE_ETIQUETA}>Así lo verá el funcionario</p>
+                  <p className="ds-field-label">Así lo verá el funcionario</p>
                   <div
                     className="rounded-md border border-dashed border-base-300 bg-base-200 p-3"
                     aria-live="polite"
                   >
                     {sinRestriccion ? (
-                      <p className="text-sm text-app-muted">
-                        Sin restricción: no se muestra mensaje.
-                      </p>
+                      <p className="text-sm text-ayuda">Sin restricción: no se muestra mensaje.</p>
                     ) : (
-                      <AvisoVentanaCerrada>
-                        {vistaPrevia || "Escriba el mensaje para verlo aquí."}
-                      </AvisoVentanaCerrada>
+                      <Alert variante="info">
+                        <span className="leading-normal">
+                          {vistaPrevia || "Escriba el mensaje para verlo aquí."}
+                        </span>
+                      </Alert>
                     )}
                   </div>
                 </div>
+
                 {/* e) VENTANA VIGENTE · otra forma de decir el tipo (ver la cabecera del archivo). */}
-                <label className="flex cursor-pointer items-start gap-3" htmlFor="ventana-vigente">
-                  <input
+                <div className="flex flex-col gap-1">
+                  <Toggle
                     id="ventana-vigente"
-                    type="checkbox"
-                    className="checkbox checkbox-sm mt-0.5"
+                    etiqueta="Ventana vigente"
                     checked={!sinRestriccion}
-                    disabled={guardando}
+                    deshabilitado={guardando}
                     aria-describedby="ventana-vigente-ayuda"
                     onChange={(evento) => {
                       if (evento.target.checked) {
@@ -405,17 +384,14 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                       void setFieldValue("tipo", "SIN_RESTRICCION");
                     }}
                   />
-                  <span className="flex min-w-0 flex-col whitespace-normal">
-                    <span className="text-sm font-semibold text-app-strong">Ventana vigente</span>
-                    <span id="ventana-vigente-ayuda" className={CLASE_AYUDA}>
-                      Si la desactiva, el rol queda sin restricción horaria y puede cargar a
-                      cualquier hora.
-                    </span>
-                  </span>
-                </label>
-              </SeccionDrawer>
+                  <p id="ventana-vigente-ayuda" className="ds-field-ayuda">
+                    Si la desactiva, el rol queda sin restricción horaria y puede cargar a
+                    cualquier hora.
+                  </p>
+                </div>
+              </Card>
             </form>
-          </DrawerLateral>
+          </Drawer>
         );
       }}
     </Formik>

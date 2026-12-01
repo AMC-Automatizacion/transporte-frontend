@@ -2,7 +2,6 @@
 // import MainLayout from "./layouts/MainLayout";
 // import ReceptionPage from "./pages/ReceptionPage";
 
-import "./App.css";
 import { useRoutes } from "react-router-dom";
 import { routes } from "./config/routes";
 // import { ThemeProvider } from "./providers/ThemeProvider";

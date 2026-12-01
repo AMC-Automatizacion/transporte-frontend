@@ -29,13 +29,27 @@
  * título de la página, a la derecha del selector, va el rótulo «ÁREAS DE PERSONAL ADMITIDAS», las
  * áreas y el enlace «Cambiar», que despliega el MISMO cuerpo de siempre (chips y «Guardar áreas»)
  * bajo la fila. La lógica no cambia: mismo guardado del conjunto y mismo aviso de cambios pendientes.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): el cuerpo desplegado ya no es un panel absoluto hecho a
+ * mano: es un `ui/Popover` anclado a «Cambiar» (portal fijo; Escape y el clic afuera lo cierran),
+ * con los chips como `ui/Button` con `aria-pressed` y «Guardar áreas» como botón de capa en su pie.
+ * El rótulo es la etiqueta de campo del DS y los distintivos son `ui/Badge`.
+ *
+ * DOS NIVELES (2026-12-01, plan `PLAN-catalogos-dos-niveles.md` §3, D2 = A): los chips primarios de
+ * las áreas y «Cambiar» van en la tarjeta «Configurando el formulario». El popover (360 px) tiene el
+ * kicker «Formulario N», la ayuda, una fila por área con casilla, nombre y «N personas activas»
+ * (`personasPorArea`, del servidor) y el pie en dos filas: el resumen (`resumenAreas`) y [Cancelar]
+ * [Guardar] a medio ancho. Guardar solo con cambios y al menos un área; el guardado no cambió.
  */
 
-import { useEffect, useId, useMemo, useState, type FC } from "react";
+import { useEffect, useRef, useState, type FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import Iconos from "../common/Iconos.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import { BotonCapa } from "../ui/Modal.tsx";
+import Popover from "../ui/Popover.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
+import { resumenAreas, textoPersonasActivas } from "../../utils/catalogos.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
 
 /** Las cuatro áreas, en el orden en que las nombra el enumerado del servidor. */
@@ -46,6 +60,10 @@ const firmaDe = (areas: AreaPersonal[]) => [...areas].sort().join(",");
 type PanelAreasFormularioProps = {
   /** Las que el formulario admite hoy, con su marca de compartida. */
   areas: AreaFormulario[];
+  /** El número del formulario, para el kicker «Formulario N». */
+  numero?: number;
+  /** Fichas activas por área (2026-12-01); sin el dato, las filas no lo dicen. */
+  personasPorArea?: Partial<Record<AreaPersonal, number>>;
   cargando: boolean;
   procesando: boolean;
   onGuardar: (areas: AreaPersonal[]) => void;
@@ -60,13 +78,15 @@ type PanelAreasFormularioProps = {
 
 const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   areas,
+  numero,
+  personasPorArea,
   cargando,
   procesando,
   onGuardar,
   onCambiosPendientes,
   desplegadoInicial = false,
 }) => {
-  const idCuerpo = useId();
+  const disparador = useRef<HTMLButtonElement>(null);
   const [desplegado, setDesplegado] = useState(desplegadoInicial);
 
   /*
@@ -74,21 +94,16 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
     eso cambia (otro formulario, o la vuelta del servidor tras guardar). Es el patrón que React
     documenta para ajustar estado a las props sin un render de más.
   */
-  const firma = firmaDe(areas.map((fila) => fila.area));
+  const guardadas = areas.map((fila) => fila.area);
+  const firma = firmaDe(guardadas);
   const [vista, setVista] = useState(firma);
-  const [elegidas, setElegidas] = useState<AreaPersonal[]>(() =>
-    areas.map((fila) => fila.area),
-  );
+  const [elegidas, setElegidas] = useState<AreaPersonal[]>(() => guardadas);
   if (vista !== firma) {
     setVista(firma);
-    setElegidas(areas.map((fila) => fila.area));
+    setElegidas(guardadas);
   }
 
-  const compartidas = useMemo(
-    () => areas.filter((fila) => fila.esCompartida).map((fila) => fila.area),
-    [areas],
-  );
-
+  const compartidas = areas.filter((fila) => fila.esCompartida).map((fila) => fila.area);
   const hayCambios = firmaDe(elegidas) !== firma;
 
   useEffect(() => {
@@ -97,120 +112,117 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
 
   const alternar = (area: AreaPersonal) =>
     setElegidas((previas) =>
-      previas.includes(area)
-        ? previas.filter((una) => una !== area)
-        : [...previas, area],
+      previas.includes(area) ? previas.filter((una) => una !== area) : [...previas, area],
     );
 
-  const marcadas = TODAS.filter((area) => elegidas.includes(area));
+  /** Cancelar descarta lo marcado y cierra. */
+  const cancelar = () => {
+    setElegidas(guardadas);
+    setDesplegado(false);
+  };
+
+  const resumen = resumenAreas(elegidas, guardadas, personasPorArea);
   const ocupado = procesando || cargando;
+  const admitidas = TODAS.filter((area) => guardadas.includes(area));
 
   return (
-    <div
-      role="group"
-      aria-label="Áreas de personal admitidas"
-      className="relative flex min-w-0 flex-col gap-1.5"
-    >
-      <span className="text-11 font-semibold uppercase tracking-wide text-app-muted">
-        Áreas de personal admitidas
-      </span>
-      <div className="flex min-h-11 flex-wrap items-center gap-2">
-        <span className="text-13 text-app-strong">
-          {marcadas.length === 0
-            ? "Ninguna área: el formulario no ofrecerá personal"
-            : marcadas.map((area) => NOMBRE_AREA[area]).join(", ")}
+    <div role="group" aria-label="Áreas de personal admitidas" className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="text-13 text-app-muted">Áreas de personal admitidas:</span>
+      {admitidas.length === 0 ? (
+        <span className="text-13 text-app-strong">Ninguna: el formulario no ofrecerá personal</span>
+      ) : (
+        admitidas.map((area) => (
+          <Badge key={area} variante="primary" data-area-admitida={area}>
+            {NOMBRE_AREA[area]}
+          </Badge>
+        ))
+      )}
+      {hayCambios && (
+        <span role="status">
+          <Badge variante="warning">Cambios sin guardar</Badge>
         </span>
-        {hayCambios && (
-          <span
-            className="badge badge-warning badge-sm"
-            role="status"
-          >
-            Cambios sin guardar
-          </span>
-        )}
-        <Boton
-          variante="enlace"
-          tamano="sm"
-          expandido={desplegado}
-          aria-controls={idCuerpo}
-          onClick={() => setDesplegado((antes) => !antes)}
-        >
-          {desplegado ? "Ocultar" : "Cambiar"}
-          <span
-            className={`inline-flex transition-transform ${desplegado ? "rotate-180" : ""}`}
-          >
-            <Iconos nombre="desplegar" />
-          </span>
-        </Boton>
-      </div>
+      )}
+      <Button
+        ref={disparador}
+        variante="outline"
+        tamano="sm"
+        aria-haspopup="dialog"
+        aria-expanded={desplegado}
+        onClick={() => setDesplegado((antes) => !antes)}
+      >
+        Cambiar
+      </Button>
 
-      {desplegado && (
-        <div
-          id={idCuerpo}
-          className="app-shell-surface absolute left-0 top-full z-20 mt-1 flex w-[min(40rem,90vw)] flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-lg"
-        >
-          <p className="text-app-muted text-sm">
-            Al registrar un operativo de este formulario solo se ofrece personal de
-            las áreas marcadas.
+      <Popover
+        ancla={disparador}
+        abierto={desplegado}
+        onCerrar={() => setDesplegado(false)}
+        kicker={numero !== undefined ? `Formulario ${numero}` : undefined}
+        titulo="Áreas de personal admitidas"
+        amplio
+        alinear="fin"
+        seguir
+        pie={
+          <div className="flex w-full flex-col gap-2">
+            <span
+              className={`text-xs ${resumen.puedeGuardar ? "font-semibold text-app-strong" : "text-app-muted"}`}
+              role="status"
+              data-resumen-areas
+            >
+              {resumen.texto}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <BotonCapa accion="cancelar" deshabilitado={procesando} onClick={cancelar}>
+                Cancelar
+              </BotonCapa>
+              <BotonCapa
+                accion="guardar"
+                cargando={procesando}
+                deshabilitado={ocupado}
+                motivoDeshabilitado={resumen.puedeGuardar ? null : resumen.texto}
+                onClick={() => {
+                  onGuardar(elegidas);
+                  setDesplegado(false);
+                }}
+              >
+                {procesando ? "Guardando…" : "Guardar"}
+              </BotonCapa>
+            </div>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-ayuda text-sm">
+            En el registro de este formulario solo se ofrece personal de las áreas marcadas.
           </p>
-
-          <div className="flex flex-wrap items-center gap-2">
+          <ul className="flex flex-col gap-1.5" aria-label="Áreas">
             {TODAS.map((area) => {
               const marcada = elegidas.includes(area);
+              const personas = textoPersonasActivas(personasPorArea?.[area]);
               return (
-                <button
-                  key={area}
-                  type="button"
-                  aria-pressed={marcada}
-                  disabled={ocupado}
-                  onClick={() => alternar(area)}
-                  // eslint-disable-next-line no-restricted-syntax -- control de selección, no acción
-                  className={`btn btn-sm rounded-full ${
-                    marcada ? "btn-outline btn-primary" : "btn-ghost border-dashed border-base-300"
-                  }`}
-                >
-                  <span aria-hidden="true">{marcada ? "✓" : "+"}</span>
-                  {NOMBRE_AREA[area]}
-                  {compartidas.includes(area) && (
-                    <span className="badge badge-ghost badge-xs">
-                      Aporta el departamento invitado
+                <li key={area}>
+                  <label className="ds-catalogo-area" data-marcada={marcada || undefined}>
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-sm checkbox-primary"
+                      checked={marcada}
+                      disabled={ocupado}
+                      onChange={() => alternar(area)}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-13 font-semibold text-app-strong">{NOMBRE_AREA[area]}</span>
+                      {personas && <span className="text-xs text-app-muted">{personas}</span>}
+                      {compartidas.includes(area) && (
+                        <span className="text-xs text-app-muted">Aporta el departamento invitado</span>
+                      )}
                     </span>
-                  )}
-                </button>
+                  </label>
+                </li>
               );
             })}
-
-            <Boton
-              variante="primario"
-              tamano="sm"
-              className="ml-auto"
-              cargando={procesando}
-              deshabilitado={ocupado}
-              motivoDeshabilitado={
-                elegidas.length === 0
-                  ? "Elija al menos un área."
-                  : !hayCambios
-                    ? "Sin cambios."
-                    : null
-              }
-              onClick={() => onGuardar(elegidas)}
-            >
-              {procesando ? "Guardando…" : "Guardar áreas"}
-            </Boton>
-          </div>
-
-          {/* El estado se lee sin color: un botón apagado sin explicación es lo que se evita. */}
-          {elegidas.length === 0 && (
-            <p
-              className="text-sm text-error"
-              role="status"
-            >
-              Marque al menos un área: sin ninguna, el selector de personal de este
-              formulario queda vacío y no lo explica.
-            </p>
-          )}
+          </ul>
         </div>
-      )}
+      </Popover>
     </div>
   );
 };

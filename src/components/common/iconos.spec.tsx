@@ -88,12 +88,6 @@ describe("el menú lateral", () => {
 });
 
 describe("los iconos que se piden por su nombre", () => {
-  /** Los dos que faltaban hasta el 2026-09-03 y pintaban sendos interrogantes. */
-  it("el interruptor de tema tiene sol y luna, no interrogantes", () => {
-    expect(dibujoDe("temaClaro")).toBe("sun");
-    expect(dibujoDe("temaOscuro")).toBe("moon");
-  });
-
   /** Acompaña al rótulo «Eliminar» de P-02 y de las ausencias de P-07. */
   it("«informacion» es la i en un círculo (Transporte requerido, 2026-10-07)", () => {
     expect(dibujoDe("informacion")).toBe("circle-info");
@@ -112,6 +106,12 @@ describe("los iconos que se piden por su nombre", () => {
     const trazos = Array.from(svg?.querySelectorAll("path") ?? []).map((p) => p.getAttribute("d"));
     expect(trazos).toHaveLength(5);
     expect(new Set(trazos.slice(1)).size).toBe(4);
+  });
+
+  /** El botón del menú lateral de la barra superior (2026-11-26; antes un SVG en línea). */
+  it("«menu» es la hamburguesa y no repite la figura de otro nombre", () => {
+    expect(dibujoDe("menu")).toBe("bars");
+    expect(dibujoDe("subMenu")).not.toBe("bars");
   });
 
   it("«eliminar» es un tacho de basura", () => {

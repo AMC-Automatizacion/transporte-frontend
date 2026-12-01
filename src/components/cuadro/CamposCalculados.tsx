@@ -10,7 +10,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * LOS CAMPOS CALCULADOS NO SON CAMPOS. Regla 5 de CLAUDE.md.
  *
- * Semana, identificador y fecha se muestran como `badge badge-ghost badge-sm`, **nunca
+ * Semana, identificador y fecha se muestran como `Badge` neutro (`ui/Badge`), **nunca
  * como `input` deshabilitado**. La diferencia no es estética:
  *
  *   · Un `input` deshabilitado sugiere que alguien podría habilitarlo. Estos valores los
@@ -29,7 +29,8 @@
 
 import type { FC } from "react";
 
-import StatusBadge from "../common/StatusBadge.tsx";
+import Badge from "../ui/Badge.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
 import {
   nombreEstadoCuadro,
   type CuadroDiario,
@@ -43,22 +44,22 @@ type CamposCalculadosProps = {
 
 const CamposCalculados: FC<CamposCalculadosProps> = ({ cuadro, cargando }) => {
   if (cargando) {
-    return <span className="badge badge-ghost badge-sm">Cargando jornada…</span>;
+    return <Badge variante="ghost">Cargando jornada…</Badge>;
   }
 
   if (!cuadro) {
-    return <span className="badge badge-ghost badge-sm">Sin jornada abierta</span>;
+    return <Badge variante="ghost">Sin jornada abierta</Badge>;
   }
 
   const estado = nombreEstadoCuadro[cuadro.estado];
 
   return (
     <>
-      <span className="badge badge-ghost badge-sm">{cuadro.ordenTrabajo}</span>
-      <span className="badge badge-ghost badge-sm">{fechaEnPalabras(cuadro.fecha)}</span>
-      <span className="badge badge-ghost badge-sm">
+      <Badge variante="ghost">{cuadro.ordenTrabajo}</Badge>
+      <Badge variante="ghost">{fechaEnPalabras(cuadro.fecha)}</Badge>
+      <Badge variante="ghost">
         Semana {cuadro.nroSemana} de {cuadro.anioSemana}
-      </span>
+      </Badge>
       {/* El estado lleva color y **también** texto: ninguna señal depende solo del color. */}
       <StatusBadge estado={estado} />
     </>

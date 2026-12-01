@@ -18,7 +18,7 @@
 
 import type { FC } from "react";
 
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { ResumenDepartamento } from "../../interfaces/Jornada.ts";
 import { distintivoDe, subtituloDeJornada } from "../../utils/aprobacion.util.ts";
@@ -42,21 +42,21 @@ const TarjetasJornadasDelDia: FC<TarjetasJornadasDelDiaProps> = ({ jornadas, act
           key={jornada.departamento}
           data-jornada-del-dia={jornada.departamento}
           aria-current={elegida || undefined}
-          className={`flex min-w-[15rem] flex-1 flex-col gap-1 rounded-card border bg-base-100 px-4 py-2.5 shadow-sm ${
+          className={`flex min-w-60 flex-1 flex-col gap-1 rounded-card border bg-base-100 px-4 py-2.5 shadow-card ${
             elegida ? "border-primary ring-2 ring-primary" : "border-base-300"
           }`}
         >
-          <span className="text-11 font-semibold uppercase tracking-[0.12em] text-app-label">
+          <span className="text-xs font-semibold uppercase tracking-wider text-app-label">
             Jornada de
           </span>
           <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-app-strong">
             {jornada.departamentoNombre}
             {distintivo ? (
-              <Insignia variante={distintivo.variante}>
+              <Badge variante={distintivo.variante}>
                 {distintivo.simbolo} {distintivo.texto}
-              </Insignia>
+              </Badge>
             ) : (
-              <Insignia variante="neutro">Sin Aprobador</Insignia>
+              <Badge variante="ghost">Sin Aprobador</Badge>
             )}
           </span>
           <span className="text-xs text-app-muted">{subtituloDeJornada(jornada)}</span>

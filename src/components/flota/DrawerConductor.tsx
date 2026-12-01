@@ -25,13 +25,16 @@
  * jornada laboral y acta de parqueadero vigente (`faltantesDeConductor`, espejo del paso 1) llevan borde
  * de error y «Falta este dato» (regla 6), y el foco va al primero. Es una SEÑAL, no una
  * validación: se puede guardar sin completarlos. Se apaga en cuanto el campo cambia.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` y el aviso de faltantes en `Alert`; los campos
+ * son los de `CamposConductor` (`Card` + `Field`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
 
 import CamposConductor from "./CamposConductor.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
+import Drawer from "../ui/Drawer.tsx";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
 import { faltantesDeConductor, textoFaltantes } from "../../utils/flota.util.ts";
 import {
@@ -44,7 +47,7 @@ import {
   valoresConductor,
   type ValoresConductor,
 } from "../../utils/formularioFlota.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
 
 /** Los campos que señala cada dato faltante, en el orden en que se enfocan. */
 const camposFaltantes = (conductor: Conductor | null): (keyof ValoresConductor)[] => {
@@ -125,7 +128,7 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
   };
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="lg"
       titulo={esAlta ? "Nuevo conductor" : "Editar conductor"}
@@ -155,7 +158,7 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
       errorServidor={errorServidor}
     >
       {conductor?.activo && textoFaltantes(conductor.faltantes) && (
-        <AvisoEnLinea variante="advertencia">{textoFaltantes(conductor.faltantes)}.</AvisoEnLinea>
+        <Alert variante="advertencia">{textoFaltantes(conductor.faltantes)}.</Alert>
       )}
       <CamposConductor
         idBase={idBase}
@@ -167,7 +170,7 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
         vehiculos={vehiculos}
         senalado={(campo) => faltantes.includes(campo) && valores[campo] === iniciales[campo]}
       />
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

@@ -11,7 +11,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  * EL DETALLE YA NO VA DEBAJO DE LA TABLA (2026-11-09). «Ver» en una fila pintaba el panel «Órdenes de
  * X» al pie de la página: había que bajar con el scroll y la tabla se perdía de vista, y desde ahí
- * «Ver documento» abría un SEGUNDO cajón. Ahora todo vive en UN `DrawerLateral` con dos vistas:
+ * «Ver documento» abría un SEGUNDO cajón. Ahora todo vive en UN cajón (`ui/Drawer`) con dos vistas:
  *
  *   · LISTA: «Órdenes de <identificador corto>», «<formulario> · N órdenes vigentes», la nota «Una
  *     hoja por funcionario…» y una tarjeta por orden (`VistaPreviaOrden`, mismo contenido de antes).
@@ -39,6 +39,10 @@
  * Las órdenes llegan de `GET …/firma/pendientes` (`pendientesFirma`), con horario, conductor y placa.
  *
  * Los datos, los endpoints de lectura y la emisión siguen en la página.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` lg con su cabecera y pie blancos; el estado de
+ * la orden con `StatusBadge`, la carga con `Skeleton`, el vacío con `EmptyState` y los botones del
+ * cuerpo con `ui/Button`; «Imprimir» es un botón de capa del pie.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -46,10 +50,13 @@ import { useEffect, useRef, useState, type FC } from "react";
 
 import FirmarOrdenesModal from "./FirmarOrdenesModal.tsx";
 
-import Boton from "../common/Boton.tsx";
-import type { OpcionMenu } from "../common/AccionesFila.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import Insignia from "../common/Insignia.tsx";
+import type { OpcionMenu } from "../ui/MenuFila.tsx";
+import Button from "../ui/Button.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import { BotonCapa } from "../ui/Modal.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
+import StatusBadge from "../ui/StatusBadge.tsx";
 import DocumentoOrden from "./DocumentoOrden.tsx";
 import VistaPreviaOrden from "./VistaPreviaOrden.tsx";
 import { useDocumentoOrden } from "../../hooks/useDocumentoOrden.tsx";
@@ -103,12 +110,6 @@ const NOMBRE_ESTADO: Record<EstadoOrden, string> = {
   BORRADOR: "Borrador",
   REEMPLAZADA: "Reemplazada",
 };
-
-const VARIANTE_ESTADO = {
-  VIGENTE: "exito",
-  BORRADOR: "aviso",
-  REEMPLAZADA: "neutro",
-} as const;
 
 /** «<formulario> · N órdenes vigentes», o «Sin órdenes emitidas» antes de emitir. */
 const subtituloLista = (formulario: string, ordenes: OrdenServicio[]): string => {
@@ -176,7 +177,7 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
     const motivoCargando = documento.pdf ? null : "El documento todavía se está cargando.";
 
     return (
-      <DrawerLateral
+      <Drawer
         abierto
         ancho="lg"
         modo="lectura"
@@ -185,11 +186,9 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
           // Sin punto suelto delante de nada (sistema de diseño, 2026-11-14): el estado primero y
           // el resto unido por « · ».
           <span className="inline-flex flex-wrap items-center gap-2">
-            <Insignia className="whitespace-nowrap" variante={VARIANTE_ESTADO[orden.estado]}>
-              {NOMBRE_ESTADO[orden.estado]}
-            </Insignia>
+            <StatusBadge estado={NOMBRE_ESTADO[orden.estado]} />
             <span>
-              <span className="font-mono">{orden.numeroOrden ?? "Borrador · sin número"}</span>
+              <span className="app-id">{orden.numeroOrden ?? "Borrador · sin número"}</span>
               {" · "}
               {textoFormato(orden.formato)}
               {orden.firma && (
@@ -206,44 +205,46 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
         onAccionLectura={documento.pedirDescargar}
         motivoGuardar={motivoCargando}
         accionesPie={
-          <Boton
-            tamano="lg"
+          <BotonCapa
+            accion="secundario"
             motivoDeshabilitado={motivoCargando}
             onClick={documento.pedirImprimir}
           >
             Imprimir
-          </Boton>
+          </BotonCapa>
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Boton ref={volverRef} variante="enlace" tamano="sm" icono="atras" onClick={volver}>
+          <Button ref={volverRef} variante="ghost" tamano="sm" icono="atras" onClick={volver}>
             Órdenes
-          </Boton>
+          </Button>
           {total > 1 && (
             <div
               className="flex items-center gap-2"
               role="group"
               aria-label="Pasar de una orden a otra"
             >
-              <Boton
+              <Button
+                variante="outline"
                 tamano="sm"
                 aria-label="Orden anterior"
                 motivoDeshabilitado={indice === 0 ? "Es la primera orden." : null}
                 onClick={() => setViendo(ordenes[indice - 1].codigo)}
               >
                 ‹
-              </Boton>
+              </Button>
               <span className="text-sm text-app-label" aria-live="polite">
                 Orden {indice + 1} de {total}
               </span>
-              <Boton
+              <Button
+                variante="outline"
                 tamano="sm"
                 aria-label="Orden siguiente"
                 motivoDeshabilitado={indice === total - 1 ? "Es la última orden." : null}
                 onClick={() => setViendo(ordenes[indice + 1].codigo)}
               >
                 ›
-              </Boton>
+              </Button>
             </div>
           )}
         </div>
@@ -258,7 +259,7 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
         />
 
         {documento.confirmacion}
-      </DrawerLateral>
+      </Drawer>
     );
   }
 
@@ -286,7 +287,7 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
     : [];
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="lg"
       modo="lectura"
@@ -329,17 +330,17 @@ const CajonOrdenesOperativo: FC<CajonOrdenesOperativoProps> = ({
         editor de plantilla— se mantienen las tarjetas con los datos actuales y el cajón no se cierra.
       */}
       {cargando ? (
-        <span className="badge badge-ghost badge-sm">Consultando lo emitido…</span>
+        <Skeleton filas={3} etiqueta="Consultando lo emitido…" />
       ) : ordenes.length > 0 ? (
         <VistaPreviaOrden ordenes={ordenes} onVerDocumento={setViendo} />
       ) : (
-        <p className="text-sm text-app-muted">
-          Aún no se emiten las órdenes de este operativo. Se emitirá una por cada una de las{" "}
-          {operativo.personal.length} personas asignadas, y cada hoja contendrá únicamente
-          horario, funcionario, conductor y placa.
-        </p>
+        <EmptyState
+          icono="ordenes"
+          titulo="Sin órdenes emitidas"
+          texto={`Aún no se emiten las órdenes de este operativo. Se emitirá una por cada una de las ${operativo.personal.length} personas asignadas, y cada hoja contendrá únicamente horario, funcionario, conductor y placa.`}
+        />
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

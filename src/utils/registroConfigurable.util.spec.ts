@@ -168,8 +168,8 @@ describe("chip de cierre y cargo", () => {
     expect(tonoDeCierre(148)).toBe("info");
     expect(tonoDeCierre(30)).toBe("aviso");
     expect(tonoDeCierre(10)).toBe("error");
-    expect(textoDeCierre("13:49", 148)).toBe("⏱ Cierra 1:49 PM · quedan 2 h 28 min");
-    expect(textoDeCierre("13:49", 45)).toBe("⏱ Cierra 1:49 PM · quedan 45 min");
+    expect(textoDeCierre("13:49", 148)).toBe("⏱ Cierra hoy 1:49 PM · quedan 2 h 28 min");
+    expect(textoDeCierre("13:49", 45)).toBe("⏱ Cierra hoy 1:49 PM · quedan 45 min");
   });
 
   it("«Sin cargo» si falta o no es un cargo", () => {
@@ -201,7 +201,7 @@ describe("horario por persona (2026-11-25, PLAN-registro-horario-por-persona)", 
     expect(motivoHorarioDePersona({ horaInicio: "10:00", horaFin: "10:00" })).toBe("El fin debe ser distinto al inicio.");
     expect(
       motivoHorarioDePersona({ horaInicio: "14:00", horaFin: "20:00" }, [{ horaInicio: "18:00", horaFin: "22:00" }]),
-    ).toBe("Tiene otro operativo de 18H00 a 22H00");
+    ).toBe("Tiene otro operativo de 6:00 PM a 10:00 PM");
     expect(motivoHorarioDePersona({ horaInicio: "20:00", horaFin: "04:00" })).toBeNull();
   });
 

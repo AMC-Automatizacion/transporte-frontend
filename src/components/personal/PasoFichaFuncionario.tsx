@@ -22,26 +22,27 @@
  *   · Jornada laboral (2026-10-23, reemplaza al tipo de contrato): combo con las jornadas activas,
  *     SIN valor por defecto (RN-26 se decide mirando), con sus días y horas debajo.
  *   · Área obligatoria sin precargar; zonal («Sin zonal»), cargo y teléfono opcionales.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): cada sección es una `ui/Card` y cada campo un
+ * `ui/Field` con `Input` o `Select`, atado a Formik por `useField` (`CampoTexto`, `CampoLista`).
+ * El error solo se ve con el campo tocado —Formik los toca todos al intentar guardar— y se anuncia.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { Field, useFormikContext } from "formik";
+import { useField, useFormikContext } from "formik";
 import type { FC } from "react";
 
-import Boton from "../common/Boton.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 import Iconos from "../common/Iconos.tsx";
-import {
-  EmailInput,
-  PhoneInput,
-  SelectInput,
-  TextInput,
-} from "../forms/FormikField.tsx";
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { jornadasElegibles, textoJornada } from "../../utils/jornadaLaboral.util.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
 
 /**
  * Valores de la ficha en el cajón. `area` y `jornadaLaboralId` admiten "" = SIN elegir (no hay
@@ -83,6 +84,63 @@ const inicialesDe = (nombre: string): string =>
     .join("")
     .toUpperCase();
 
+type CampoFichaProps = {
+  nombre: keyof ValoresFichaAlta;
+  etiqueta: string;
+  obligatorio?: boolean;
+};
+
+/** El mensaje de error del campo, solo si ya se tocó. */
+const useErrorVisible = (nombre: keyof ValoresFichaAlta) => {
+  const [campo, meta] = useField<string>(nombre);
+  const error = meta.touched && meta.error ? meta.error : null;
+  return { campo, error };
+};
+
+/** Un campo de texto de la ficha (`ui/Field` + `ui/Input`) atado a Formik. */
+const CampoTexto: FC<
+  CampoFichaProps & {
+    tipo?: "text" | "email" | "tel";
+    placeholder?: string;
+    deshabilitado?: boolean;
+  }
+> = ({ nombre, etiqueta, obligatorio = false, tipo = "text", placeholder, deshabilitado = false }) => {
+  const { campo, error } = useErrorVisible(nombre);
+  return (
+    <Field htmlFor={nombre} etiqueta={etiqueta} obligatorio={obligatorio} error={error} anunciarError>
+      <Input
+        {...campo}
+        type={tipo}
+        placeholder={placeholder}
+        disabled={deshabilitado}
+        error={Boolean(error)}
+      />
+    </Field>
+  );
+};
+
+/** Una lista de la ficha (`ui/Field` + `ui/Select`) atada a Formik, con su opción vacía. */
+const CampoLista: FC<
+  CampoFichaProps & {
+    opcionVacia: string;
+    opciones: { valor: string; nombre: string }[];
+  }
+> = ({ nombre, etiqueta, obligatorio = false, opcionVacia, opciones }) => {
+  const { campo, error } = useErrorVisible(nombre);
+  return (
+    <Field htmlFor={nombre} etiqueta={etiqueta} obligatorio={obligatorio} error={error} anunciarError>
+      <Select {...campo} value={campo.value || ""} error={Boolean(error)}>
+        <option value="">{opcionVacia}</option>
+        {opciones.map((opcion) => (
+          <option key={opcion.valor} value={opcion.valor}>
+            {opcion.nombre}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+};
+
 type PasoFichaFuncionarioProps = {
   /** «auth»/«manual» son ALTA; «edicion» corrige una ficha existente (cédula en solo lectura). */
   modo: "auth" | "manual" | "edicion";
@@ -111,194 +169,136 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
   const opcionesZonal = zonales
     .filter((zonal) => zonal.activo !== false || zonal.id === zonalActualId)
     .map((zonal) => ({
-      value: String(zonal.id),
-      label: zonal.activo === false ? `${zonal.nombre} (desactivada)` : zonal.nombre,
+      valor: String(zonal.id),
+      nombre: zonal.activo === false ? `${zonal.nombre} (desactivada)` : zonal.nombre,
     }));
 
   return (
     <div className="flex flex-col gap-4">
       {modo === "auth" && resumen && (
-        <div className="rounded-md border border-base-300 bg-base-200 p-3">
+        <Card titulo="Persona">
           <div className="flex items-center gap-3">
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-content"
+              className="flex size-10 shrink-0 items-center justify-center rounded-badge bg-primary text-sm font-semibold text-primary-content"
               aria-hidden="true"
             >
               {inicialesDe(resumen.nombre)}
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="font-semibold">{resumen.nombre}</span>
-              <span className="text-xs text-app-muted">
-                <span className="font-mono">{resumen.cedula}</span>
-                {resumen.correoInstitucional
-                  ? ` · ${resumen.correoInstitucional}`
-                  : ""}
+              <span className="text-xs text-ayuda">
+                <span className="app-id">{resumen.cedula}</span>
+                {resumen.correoInstitucional ? ` · ${resumen.correoInstitucional}` : ""}
               </span>
-              <span className="flex items-center gap-1 text-xs text-app-muted">
+              <span className="flex items-center gap-1 text-xs text-ayuda">
                 <Iconos nombre="permisos" />
                 {resumen.dependencia ? `${resumen.dependencia} · ` : ""}
                 datos de Auth central, solo lectura
               </span>
             </div>
-            <Boton
-              variante="enlace"
-              tamano="sm"
-              onClick={onCambiar}
-            >
+            <Button variante="ghost" tamano="sm" onClick={onCambiar}>
               Cambiar
-            </Boton>
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
 
-      {modo === "manual" && (
-        <AvisoEnLinea variante="advertencia">Registro sin Auth central.</AvisoEnLinea>
-      )}
+      {modo === "manual" && <Alert variante="warning">Registro sin Auth central.</Alert>}
 
-      <SeccionDrawer
-        titulo="Nombre en el cuadro"
-        rejilla={false}
-      >
-        {modo === "manual" && (
-          <Field
-            name="cedula"
-            component={TextInput}
-            label="Cédula"
-            required
-          />
-        )}
-        {modo === "edicion" && (
-          <Field
-            name="cedula"
-            component={TextInput}
-            label="Cédula"
-            disabled
-          />
-        )}
+      <Card titulo="Nombre en el cuadro">
+        {modo === "manual" && <CampoTexto nombre="cedula" etiqueta="Cédula" obligatorio />}
+        {modo === "edicion" && <CampoTexto nombre="cedula" etiqueta="Cédula" deshabilitado />}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field
-            name="apellidos"
-            component={TextInput}
-            label="Apellidos"
-            required
-          />
-          <Field
-            name="nombres"
-            component={TextInput}
-            label="Nombres"
-            required
-          />
+          <CampoTexto nombre="apellidos" etiqueta="Apellidos" obligatorio />
+          <CampoTexto nombre="nombres" etiqueta="Nombres" obligatorio />
         </div>
         {modo === "auth" && (
-          <span className="text-xs text-app-muted">
+          <span className="text-xs text-ayuda">
             Auth trae el nombre completo; el sistema lo dividió en apellidos y
             nombres. Revise que quedó bien.
           </span>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
-        titulo="Vinculación"
-        rejilla={false}
-      >
+      <Card titulo="Vinculación">
         {/* Jornada laboral PRIMERO, sin valor por defecto (RN-26, 2026-10-23). */}
-        <Field
-          name="jornadaLaboralId"
-          component={SelectInput}
-          label="Jornada laboral"
-          required
+        <CampoLista
+          nombre="jornadaLaboralId"
+          etiqueta="Jornada laboral"
+          obligatorio
           opcionVacia="Seleccione…"
-          options={opcionesJornada.map((jornada) => ({
-            value: String(jornada.id),
-            label: jornada.activo ? jornada.nombre : `${jornada.nombre} (desactivada)`,
+          opciones={opcionesJornada.map((jornada) => ({
+            valor: String(jornada.id),
+            nombre: jornada.activo ? jornada.nombre : `${jornada.nombre} (desactivada)`,
           }))}
         />
-        <p className="-mt-1 text-xs text-app-muted">
+        <p className="-mt-1 text-xs text-ayuda">
           {elegida
             ? `${textoJornada(elegida)}. Fuera de ella no se la convoca.`
             : "Define en qué días y horas se la puede convocar. Sin jornada no se la convoca."}
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field
-            name="area"
-            component={SelectInput}
-            label="Área"
-            required
+          <CampoLista
+            nombre="area"
+            etiqueta="Área"
+            obligatorio
             opcionVacia="Seleccione…"
-            options={areasQueGestiona.map((area) => ({
-              value: area,
-              label: NOMBRE_AREA[area],
-            }))}
+            opciones={areasQueGestiona.map((area) => ({ valor: area, nombre: NOMBRE_AREA[area] }))}
           />
           {/*
             ZONAL PARA TODAS LAS ÁREAS (2026-10-08) y siempre visible: es la MISMA columna que
             escribe la matriz de cobertura. Vacía significa «Sin zonal».
           */}
-          <Field
-            name="zonalId"
-            component={SelectInput}
-            label="Zonal (opcional)"
+          <CampoLista
+            nombre="zonalId"
+            etiqueta="Zonal (opcional)"
             opcionVacia="Sin zonal"
-            options={opcionesZonal}
+            opciones={opcionesZonal}
           />
         </div>
-        <Field
-          name="cargo"
-          component={TextInput}
-          label="Cargo (opcional)"
+        <CampoTexto
+          nombre="cargo"
+          etiqueta="Cargo (opcional)"
           placeholder="Ej. Agente AMC, Inspector Notificador"
         />
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer
-        titulo="Contacto"
-        rejilla={false}
-      >
+      <Card titulo="Contacto">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {modo === "auth" ? (
-            <div className="form-control w-full">
-              <label
-                className="label"
-                htmlFor="correoInstitucionalAuth"
-              >
-                <span className="label-text">Correo institucional</span>
-              </label>
-              <input
-                id="correoInstitucionalAuth"
-                className="input input-bordered w-full"
-                value={values.correoInstitucional}
-                readOnly
-                aria-describedby="correoInstitucionalAuth-nota"
-              />
-              <span
-                id="correoInstitucionalAuth-nota"
-                className="mt-1 flex items-center gap-1 text-xs text-app-muted"
-              >
-                <Iconos nombre="permisos" />
-                Viene de Auth central; se corrige allá.
-              </span>
-            </div>
-          ) : (
             <Field
-              name="correoInstitucional"
-              component={EmailInput}
-              label="Correo institucional (opcional)"
+              htmlFor="correoInstitucionalAuth"
+              etiqueta="Correo institucional"
+              ayuda={
+                <span className="flex items-center gap-1">
+                  <Iconos nombre="permisos" />
+                  Viene de Auth central; se corrige allá.
+                </span>
+              }
+            >
+              <Input value={values.correoInstitucional} readOnly />
+            </Field>
+          ) : (
+            <CampoTexto
+              nombre="correoInstitucional"
+              etiqueta="Correo institucional (opcional)"
+              tipo="email"
             />
           )}
-          <Field
-            name="correoPersonal"
-            component={EmailInput}
-            label="Correo personal (opcional)"
+          <CampoTexto
+            nombre="correoPersonal"
+            etiqueta="Correo personal (opcional)"
+            tipo="email"
             placeholder="nombre@correo.com"
           />
         </div>
-        <Field
-          name="telefono"
-          component={PhoneInput}
-          label="Teléfono (opcional)"
+        <CampoTexto
+          nombre="telefono"
+          etiqueta="Teléfono (opcional)"
+          tipo="tel"
           placeholder="09XXXXXXXX"
         />
-      </SeccionDrawer>
+      </Card>
     </div>
   );
 };

@@ -4,7 +4,7 @@
  * Feature: Planificar el día (línea de tiempo por conductor)
  * Archivo: LineaConductores.tsx
  * Responsabilidad: La línea de tiempo de los conductores del día: regla horaria, una fila por
- *                  conductor (con sus horas libres) y la leyenda.
+ *                  conductor (con sus horas libres y su acción) y la leyenda.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-08
  *
@@ -16,39 +16,47 @@
  * «Usar conductores de libre» está activa, también los de libre (banda con borde discontinuo).
  * Nunca los ausentes.
  *
- * EL ANCHO POR HORA SALE DEL CONTENEDOR (2026-10-08). Se mide con `ResizeObserver` (del navegador,
- * sin librerías) y `anchoDeLinea` reparte la jornada en el ancho disponible: 06H00–02H00 cabe sin
- * scroll horizontal desde 1280 px; solo en pantallas angostas la pista se fija al mínimo legible y
- * se desplaza. Las columnas y anchos van en línea porque son geometría calculada, no estilo.
- *
  * LAS HORAS LIBRES LLEGAN HECHAS (2026-10-14): `GET /transporte/huecos/:fecha`. Si esa consulta no
  * responde, la línea se dibuja igual, sin ellas.
  *
- * FILA «SIN CONDUCTOR» (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` §10): arriba, los
- * operativos pendientes como barras rayadas naranjas (en carriles si se cruzan, `carrilesSinConductor`);
- * al pulsar una se abre «Elegir conductor». Leyenda: Turno del conductor · Operativo asignado · Sin
- * conductor (y Macrooperativo solo si hay alguno).
+ * VISTA DIVIDIDA (2026-11-27, plan `PLAN-planificar-paso2-vista-dividida.md`). Se retiró la fila
+ * «Sin conductor»: los pendientes están en la columna «Por asignar». Cada fila tiene tres columnas
+ * —Conductor · carril · Acción— y el carril toma el ancho que queda, sin desplazamiento horizontal
+ * (las barras van en % del carril). El horario del operativo elegido se marca en cada carril
+ * (`seleccion`) y la acción de cada conductor la arma `PasoAsignar` (`accionDe`). El ancho se mide
+ * con `ResizeObserver` (del navegador, sin librerías): el eje va cada 2 h y, con menos de 900 px,
+ * cada 6 h (`horasPorMarca`).
  */
 
-import { useEffect, useRef, useState, type FC } from "react";
+import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 
 import FilaConductorLinea from "./FilaConductorLinea.tsx";
-import BotonEnlace from "../../common/BotonEnlace.tsx";
+import ButtonLink from "../../ui/ButtonLink.tsx";
 import type { ConductorJornada, RespuestaHuecos } from "../../../interfaces/JornadaDaf.ts";
-import type { Planificacion, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
+import type {
+  ConductorPlanificado,
+  Planificacion,
+  TramoPlanificado,
+} from "../../../interfaces/Planificacion.ts";
 import {
-  anchoDeLinea,
-  carrilesSinConductor,
   desplazamientoDeRotulo,
   ejeDeLinea,
   franjaEnLinea,
   fundirCompartidos,
+  horasPorMarca,
   marcasHorarias,
   porcentajeEnEje,
-  posicion,
   visibleEnLinea,
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
+import { ventanaDeTurno } from "../../../utils/planificarDia.util.ts";
+
+/** Lo que la columna «Acción» dice de un conductor para el operativo seleccionado. */
+export interface AccionConductor {
+  accion: ReactNode;
+  motivo: string | null;
+  sugerido: boolean;
+}
 
 type LineaConductoresProps = {
   fecha: string;
@@ -62,9 +70,10 @@ type LineaConductoresProps = {
   incluirLibres: boolean;
   exclusivos: ReadonlySet<number>;
   soloLectura: boolean;
-  /** Los operativos sin conductor: la fila superior. */
-  pendientes?: { id: number; identificador: string; horaInicio: string; horaFin: string }[];
-  onPendiente?: (operativoId: number) => void;
+  /** El horario del operativo seleccionado: se marca en cada carril. */
+  seleccion?: { horaInicio: string; horaFin: string } | null;
+  /** La columna «Acción» de cada conductor (estado, «Asignar» y el motivo bajo el carril). */
+  accionDe?: (conductor: ConductorPlanificado) => AccionConductor | null;
   onTramo: (tramo: TramoPlanificado) => void;
   onHojaRuta: (vehiculoId: number) => void;
   onOperacion: (vehiculoId: number, conductorId: number) => void;
@@ -80,8 +89,8 @@ const LineaConductores: FC<LineaConductoresProps> = ({
   incluirLibres,
   exclusivos,
   soloLectura,
-  pendientes = [],
-  onPendiente,
+  seleccion = null,
+  accionDe,
   onTramo,
   onHojaRuta,
   onOperacion,
@@ -101,7 +110,6 @@ const LineaConductores: FC<LineaConductoresProps> = ({
     ],
     plan.inicioJornada,
   );
-  const marcas = marcasHorarias(plan.inicioJornada, 3, eje);
 
   // Ancho del contenedor; 0 mientras no se mide (o sin `ResizeObserver`, como en las pruebas).
   const refContenedor = useRef<HTMLDivElement>(null);
@@ -115,143 +123,97 @@ const LineaConductores: FC<LineaConductoresProps> = ({
     observador.observe(nodo);
     return () => observador.disconnect();
   }, []);
-  const ancho = anchoDeLinea(anchoContenedor, eje);
-  const carriles = carrilesSinConductor(
-    pendientes.map((p) => ({ ...p, franja: franjaEnLinea(p.horaInicio, p.horaFin, plan.inicioJornada) })),
-  );
-  const totalCarriles = Math.max(1, ...carriles.map((c) => c.carril + 1));
+  const marcas = marcasHorarias(plan.inicioJornada, horasPorMarca(anchoContenedor), eje);
+  const franjaSeleccion = seleccion
+    ? franjaEnLinea(seleccion.horaInicio, seleccion.horaFin, plan.inicioJornada)
+    : null;
   const hayMacro = plan.tramos.some((t) => t.operativoId !== null && exclusivos.has(t.operativoId));
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* `overflow-x-auto` solo desplaza cuando `ancho.conScroll`: si cabe, no hay barra. */}
-      {/*
-        El contenedor MEDIDO es el que desplaza, y lleva `min-w-0`: su ancho lo da la tarjeta, nunca
-        su contenido (si creciera con la pista, la medición se alimentaría a sí misma y no encogería).
-      */}
-      <div ref={refContenedor} className="min-w-0 overflow-x-auto" data-testid="contenedor-linea">
-        <div>
-          <div className="grid gap-2" style={{ gridTemplateColumns: ancho.columnas }}>
-            <span className="text-xs font-semibold text-app-label">Conductor</span>
-            <div className="relative h-5 text-xs font-semibold text-app-label" aria-hidden="true">
-              {/*
-                Cada rótulo se CENTRA en su hora; el primero se apoya a la izquierda y el último a la
-                derecha. Antes todos arrancaban en su hora y «02H00», en el 100 %, sobresalía ~40 px
-                de la pista: era lo que hacía aparecer la barra de desplazamiento aunque la jornada
-                cupiera (2026-10-08).
-              */}
-              {marcas.map((marca, indice) => (
-                <span
-                  key={marca.minuto}
-                  className="absolute whitespace-nowrap"
-                  style={{
-                    left: `${porcentajeEnEje(marca.minuto, eje)}%`,
-                    transform: desplazamientoDeRotulo(indice, marcas.length),
-                  }}
-                >
-                  {marca.texto}
-                </span>
-              ))}
-            </div>
-          </div>
-          <ul className="flex flex-col">
-            {pendientes.length > 0 && (
-              <li
-                className="grid grid-cols-1 gap-2 border-b border-base-300 py-2"
-                style={ancho.columnas ? { gridTemplateColumns: ancho.columnas } : undefined}
-                data-testid="fila-sin-conductor"
+    <div className="flex min-w-0 flex-col gap-2">
+      <div ref={refContenedor} className="min-w-0" data-testid="contenedor-linea" data-horas-por-marca={horasPorMarca(anchoContenedor)}>
+        <div className="ds-fila-linea border-b border-base-300 pb-1">
+          <span className="text-xs font-semibold text-app-label">Conductor</span>
+          <div className="relative h-5 text-xs font-semibold text-app-label" aria-hidden="true">
+            {/*
+              Cada rótulo se CENTRA en su hora; el primero se apoya a la izquierda y el último a la
+              derecha, así ninguno sobresale del carril.
+            */}
+            {marcas.map((marca, indice) => (
+              <span
+                key={marca.minuto}
+                className="absolute whitespace-nowrap"
+                style={{
+                  left: `${porcentajeEnEje(marca.minuto, eje)}%`,
+                  transform: desplazamientoDeRotulo(indice, marcas.length),
+                }}
+                data-marca-hora
               >
-                <div className="flex flex-col text-sm">
-                  <span className="font-semibold text-aviso-texto">Sin conductor</span>
-                  <span className="text-xs text-app-muted">
-                    {pendientes.length} {pendientes.length === 1 ? "operativo" : "operativos"}
-                  </span>
-                </div>
-                <div
-                  className="relative overflow-hidden rounded-md bg-base-200"
-                  style={{ height: `${totalCarriles * 32 + 8}px` }}
-                  aria-label="Operativos sin conductor en la línea de tiempo"
-                >
-                  {carriles.map(({ item, carril }) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onPendiente?.(item.id)}
-                      className="absolute h-7 overflow-hidden whitespace-nowrap rounded border border-dashed border-warning bg-[repeating-linear-gradient(135deg,var(--color-aviso-fondo)_0_6px,var(--color-aviso-borde)_6px_8px)] px-1 text-left text-xs font-semibold text-aviso-texto"
-                      style={{ ...posicion(item.franja, eje), top: `${4 + carril * 32}px` }}
-                      title={`${item.identificador} · ${item.horaInicio}–${item.horaFin} · sin conductor. Clic para elegir conductor.`}
-                      data-pendiente={item.id}
-                    >
-                      {item.identificador}
-                    </button>
-                  ))}
-                </div>
-              </li>
-            )}
-            {visibles.length === 0 && (
-              <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-app-muted">
-                <span>Ningún conductor tiene turno en esta jornada.</span>
-                <BotonEnlace to={`/home/administracion/turnos-conductores?fecha=${fecha}`} tamano="sm">
-                  Ir a Turnos del mes
-                </BotonEnlace>
-              </li>
-            )}
-            {visibles.map((conductor) => {
-              const resumen = delResumen.get(conductor.id);
-              return (
-                <FilaConductorLinea
-                  key={conductor.id}
-                  conductor={conductor}
-                  // Compartir unidad (2026-10-19): anfitrión e invitados, un solo viaje.
-                  tramos={fundirCompartidos(
-                    plan.tramos.filter((t) => t.conductorId === conductor.id),
-                    plan.inicioJornada,
-                  )}
-                  placa={resumen?.placa ?? null}
-                  avisos={resumen?.avisos ?? []}
-                  huecos={huecosDe.get(conductor.id) ?? []}
-                  exclusivos={exclusivos}
-                  inicioJornada={plan.inicioJornada}
-                  ventanaTurno={
-                    conductor.turno &&
-                    conductor.turno !== "LIBRE" &&
-                    conductor.turno !== "ADMINISTRATIVO"
-                      ? (plan.ventanasTurno?.[conductor.turno] ?? null)
-                      : null
-                  }
-                  tabla={tabla}
-                  soloLectura={soloLectura}
-                  onTramo={onTramo}
-                  onHojaRuta={onHojaRuta}
-                  onOperacion={onOperacion}
-                  onQuitarActivacion={onQuitarActivacion}
-                  eje={eje}
-                  marcas={marcas.map((marca) => marca.minuto)}
-                  columnas={ancho.columnas}
-                />
-              );
-            })}
-          </ul>
+                {marca.texto}
+              </span>
+            ))}
+          </div>
+          <span className="text-xs font-semibold text-app-label">Acción</span>
         </div>
+        <ul className="flex flex-col">
+          {visibles.length === 0 && (
+            <li className="flex flex-wrap items-center gap-2 py-4 text-sm text-ayuda">
+              <span>Ningún conductor tiene turno en esta jornada.</span>
+              <ButtonLink to={`/home/administracion/turnos-conductores?fecha=${fecha}`} variante="outline" tamano="sm">
+                Ir a Turnos del mes
+              </ButtonLink>
+            </li>
+          )}
+          {visibles.map((conductor) => {
+            const resumen = delResumen.get(conductor.id);
+            const accion = accionDe?.(conductor) ?? null;
+            return (
+              <FilaConductorLinea
+                key={conductor.id}
+                conductor={conductor}
+                // Compartir unidad (2026-10-19): anfitrión e invitados, un solo viaje.
+                tramos={fundirCompartidos(
+                  plan.tramos.filter((t) => t.conductorId === conductor.id),
+                  plan.inicioJornada,
+                )}
+                placa={resumen?.placa ?? null}
+                avisos={resumen?.avisos ?? []}
+                huecos={huecosDe.get(conductor.id) ?? []}
+                exclusivos={exclusivos}
+                inicioJornada={plan.inicioJornada}
+                ventanaTurno={ventanaDeTurno(conductor, plan)}
+                tabla={tabla}
+                soloLectura={soloLectura}
+                onTramo={onTramo}
+                onHojaRuta={onHojaRuta}
+                onOperacion={onOperacion}
+                onQuitarActivacion={onQuitarActivacion}
+                eje={eje}
+                marcas={marcas.map((marca) => marca.minuto)}
+                seleccion={franjaSeleccion}
+                accion={accion?.accion}
+                motivo={accion?.motivo ?? null}
+                sugerido={accion?.sugerido ?? false}
+              />
+            );
+          })}
+        </ul>
       </div>
       {/* Leyenda: el color acompaña a un texto (regla 6). */}
-      <ul className="flex flex-wrap gap-4 text-xs text-app-muted" aria-label="Leyenda">
+      <ul className="flex flex-wrap gap-4 text-xs text-ayuda" aria-label="Leyenda">
         <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded bg-primary/10" aria-hidden="true" /> Turno del conductor
+          <span className="ds-linea-turno h-3 w-5 rounded-field" aria-hidden="true" /> Turno del conductor
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded bg-primary" aria-hidden="true" /> Operativo asignado
+          <span className="h-3 w-5 rounded-field bg-primary" aria-hidden="true" /> Operativo asignado
         </li>
         <li className="flex items-center gap-2">
-          <span
-            className="h-3 w-5 rounded border border-dashed border-warning bg-[repeating-linear-gradient(135deg,var(--color-aviso-fondo)_0_4px,var(--color-aviso-borde)_4px_6px)]"
-            aria-hidden="true"
-          />{" "}
-          Sin conductor
+          <span className="ds-linea-seleccion-muestra h-3 w-5 rounded-field" aria-hidden="true" />{" "}
+          Horario del operativo seleccionado
         </li>
         {hayMacro && (
           <li className="flex items-center gap-2">
-            <span className="h-3 w-5 rounded bg-accent" aria-hidden="true" /> Macrooperativo
+            <span className="h-3 w-5 rounded-field bg-accent" aria-hidden="true" /> Macrooperativo
           </li>
         )}
       </ul>

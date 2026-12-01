@@ -13,11 +13,12 @@
  * de un `<button>` con `aria-haspopup` y `aria-expanded`, así que el área de clic es el bloque
  * entero. Por debajo de `md` solo se ve el avatar.
  *
- * COLOR: el texto va en `--app-shell-chrome-fg` (claro sobre el azul de la barra en los dos temas)
- * y el rol al 75 % con `color-mix`, no con `opacity-75`, que el lint prohíbe sobre texto. Medido
- * sobre #20347d queda cerca de 7:1.
+ * COLOR: el texto va en `--app-shell-chrome-fg` (claro sobre el azul de la barra) y el rol al 75 %
+ * con `color-mix`, no con `opacity-75`, que el lint prohíbe sobre texto; queda cerca de 7:1. Desde el
+ * 2026-11-26 (entrega 3a) esos colores, el fondo al pasar y el foco viven en la hoja del armazón
+ * (`app-topbar-perfil*` en `styles/layout/app-shell-theme-light.css`), no en clases sueltas.
  */
-import { type FC } from "react";
+import type { FC } from "react";
 
 import { useRolesDeSesion } from "../../hooks/useRolesDeSesion.ts";
 import { useUser } from "../../hooks/useUser.ts";
@@ -56,19 +57,19 @@ const UserProfileButton: FC<PerfilUsuarioBotonProps> = ({ onClick, abierto }) =>
           ? `Perfil de ${nombre}${todos.length ? ` · ${todos.join(" · ")}` : ""}`
           : "Perfil"
       }
-      className="ml-2 flex min-w-0 cursor-pointer items-center gap-3 rounded-full py-1 pr-1 pl-1 text-right transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--app-shell-chrome-fg)] md:pl-3"
+      className="app-topbar-perfil ml-2 flex min-w-0 cursor-pointer items-center gap-3 rounded-badge p-1 text-right md:pl-3"
     >
       {nombre && (
         <span className="hidden min-w-0 flex-col items-end leading-tight md:flex">
           <span
-            className="max-w-[18rem] truncate text-sm font-semibold text-[color:var(--app-shell-chrome-fg)]"
+            className="app-topbar-perfil-nombre max-w-72 truncate text-sm font-semibold"
             title={nombre}
           >
             {nombre}
           </span>
           {principal && (
             <span
-              className="max-w-[18rem] truncate text-xs text-[color:color-mix(in_srgb,var(--app-shell-chrome-fg)_75%,transparent)]"
+              className="app-topbar-perfil-rol max-w-72 truncate text-xs"
               title={rolesEnTitulo}
             >
               {principal}
@@ -79,7 +80,7 @@ const UserProfileButton: FC<PerfilUsuarioBotonProps> = ({ onClick, abierto }) =>
       <span className="avatar avatar-online avatar-placeholder shrink-0">
         {/* `span` y no `div` (dentro de un botón solo cabe contenido de frase): el tamaño se fija
             a mano porque los estilos de daisyUI apuntan a `.avatar > div`. */}
-        <span className="bg-primary text-primary-content flex h-8 w-8 items-center justify-center rounded-full">
+        <span className="flex size-8 items-center justify-center rounded-badge bg-primary text-primary-content">
           <span className="text-xs">{iniciales(nombre)}</span>
         </span>
       </span>

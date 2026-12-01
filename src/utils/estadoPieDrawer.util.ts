@@ -24,7 +24,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { EstadoPie } from "../components/common/DrawerLateral.tsx";
+import type { EstadoPie } from "../components/ui/Drawer.tsx";
 
 export type EntradaEstadoPie = {
   /** Se edita un registro que ya existe (no es un alta). */

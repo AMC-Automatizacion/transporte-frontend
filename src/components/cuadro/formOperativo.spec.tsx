@@ -94,10 +94,12 @@ const montar = ({
   );
 
 describe("FormOperativo · el alta en la página es horizontal (2026-11-24) y el cajón conserva sus tarjetas", () => {
-  it("en la página: fila 1 «Horario · Datos del operativo», Personal, Transporte, Observaciones y la barra fija", () => {
+  it("en la página: Horario, Datos del operativo, Personal, Transporte, Observaciones y la barra fija", () => {
     montar();
 
-    expect(screen.getByRole("region", { name: "1 · Horario y 2 · Datos del operativo" })).toBeInTheDocument();
+    // 2026-11-26 (PLAN-registro-dos-columnas): Horario y Datos son dos secciones.
+    expect(screen.getByRole("region", { name: "1 · Horario" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "2 · Datos del operativo" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "3 · Personal" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "4 · Transporte" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "5 · Observaciones" })).toBeInTheDocument();
@@ -105,7 +107,8 @@ describe("FormOperativo · el alta en la página es horizontal (2026-11-24) y el
     expect(screen.queryByRole("region", { name: "Lugar" })).toBeNull();
     expect(screen.queryByText(/^Falta:/)).toBeNull();
     const barra = document.querySelector("[data-barra-acciones]") as HTMLElement;
-    expect(barra).toHaveClass("sticky", "bottom-0");
+    // La barra es el `StepBar` del DS, fija abajo (`.ds-stepbar`).
+    expect(barra.querySelector(".ds-stepbar")).not.toBeNull();
     expect(within(barra).getByRole("button", { name: "Registrar operativo" })).toBeInTheDocument();
   });
 
@@ -113,7 +116,7 @@ describe("FormOperativo · el alta en la página es horizontal (2026-11-24) y el
     montar({ modo: "edicion" });
 
     for (const titulo of ["Lugar", "Control", "Transporte y observaciones"]) {
-      expect(screen.getByRole("region", { name: titulo })).toHaveClass("rounded-xl", "border");
+      expect(screen.getByRole("region", { name: titulo })).toHaveClass("ds-card");
     }
     expect(screen.queryByRole("group", { name: "Observaciones" })).toBeNull();
   });

@@ -29,6 +29,7 @@ import { useId, type FC } from "react";
 import { rotuloTramite } from "../../utils/tramiteInspeccion.util.ts";
 
 import type { TramiteInspeccion } from "../../interfaces/TramiteInspeccion.ts";
+import Select from "../ui/Select.tsx";
 
 type ComboTramiteInspeccionProps = {
   nombrePersona: string;
@@ -81,10 +82,10 @@ const ComboTramiteInspeccion: FC<ComboTramiteInspeccionProps> = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <select
+      <Select
+        compacto
         aria-label={`Trámite de Inspección de ${nombrePersona}`}
         aria-describedby={avisos.length > 0 ? idAyuda : undefined}
-        className="select select-bordered select-sm w-full"
         value={valor ?? ""}
         disabled={deshabilitado}
         onChange={(evento) => onCambiar(evento.target.value || null)}
@@ -103,7 +104,7 @@ const ComboTramiteInspeccion: FC<ComboTramiteInspeccionProps> = ({
             {rotuloTramite(tramite)}
           </option>
         ))}
-      </select>
+      </Select>
       {avisos.length > 0 && (
         <span
           id={idAyuda}

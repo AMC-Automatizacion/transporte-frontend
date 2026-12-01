@@ -8,19 +8,21 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-12
  *
- * Es una consulta: `DrawerLateral` en modo lectura (encabezado azul y pie con «Cerrar»). Lo pide al
- * abrir; un fallo se dice dentro del cajón y no cierra nada.
+ * Es una consulta: `ui/Drawer` en modo lectura (cabecera blanca y pie con «Cerrar»). Lo pide al
+ * abrir; mientras llega, `Skeleton`; un fallo se dice dentro del cajón (`Alert`) y no cierra nada.
  *
  * ENTREGA UNIFICADA (2026-11-19, plan §6): cajón `sm` (480) y un icono circular por tipo con su color
  * tenue —envío ➤ azul, aprobado ✓ verde, devuelto ↩ y reabierto ↺ naranja, parcial ½ azul, retiro y
- * cambio neutros—. Tres líneas: el título, «autor · departamento · dd/mm HH:MM» y el comentario en
+ * cambio neutros—. Tres líneas: el título, «autor · departamento · dd/mm 9:40 AM» y el comentario en
  * cursiva. Sin `tipo` (servidor anterior), sale de la acción.
  */
 
 import { useEffect, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
+import Alert from "../ui/Alert.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import EmptyState from "../ui/EmptyState.tsx";
+import Skeleton from "../ui/Skeleton.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { EventoHistorial } from "../../interfaces/Aprobacion.ts";
 import { AprobacionService } from "../../services/aprobacion.service.ts";
@@ -61,7 +63,7 @@ const HistorialAprobacion: FC<HistorialAprobacionProps> = ({
   }, [abierto, fecha, departamento]);
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto={abierto}
       titulo="Historial"
       subtitulo={`Aprobación · jornada ${fecha.split("-").reverse().join("/")}`}
@@ -69,10 +71,10 @@ const HistorialAprobacion: FC<HistorialAprobacionProps> = ({
       modo="lectura"
       onCerrar={onCerrar}
     >
-      {error && <AvisoEnLinea variante="error">{error}</AvisoEnLinea>}
-      {!error && eventos === null && <p className="text-sm text-app-muted">Cargando el historial…</p>}
+      {error && <Alert variante="error">{error}</Alert>}
+      {!error && eventos === null && <Skeleton filas={4} etiqueta="Cargando el historial…" />}
       {eventos?.length === 0 && (
-        <p className="text-sm text-app-muted">La jornada aún no se ha enviado a aprobación.</p>
+        <EmptyState icono="historial" titulo="La jornada aún no se ha enviado a aprobación." />
       )}
       {eventos && eventos.length > 0 && (
         <ol className="flex flex-col" aria-label="Línea de tiempo de la aprobación">
@@ -105,7 +107,7 @@ const HistorialAprobacion: FC<HistorialAprobacionProps> = ({
           })}
         </ol>
       )}
-    </DrawerLateral>
+    </Drawer>
   );
 };
 

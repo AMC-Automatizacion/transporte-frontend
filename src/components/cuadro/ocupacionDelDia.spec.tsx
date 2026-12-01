@@ -162,9 +162,9 @@ describe("Ocupación del día · disponibles", () => {
   it("con 18H00 a 22H00: BOLAÑOS «Ocupado», BAUTISTA «Se cruza», al final y sin «Sugerido»", () => {
     render(<ConEstado horarioInicial={DE_18_A_22} />);
 
-    expect(within(tarjeta("BOLAÑOS")).getByText("Ocupado 08H00–16H30")).toBeInTheDocument();
+    expect(within(tarjeta("BOLAÑOS")).getByText("Ocupado 8:00 AM – 4:30 PM")).toBeInTheDocument();
     expect(tarjeta("BOLAÑOS")).toHaveAttribute("data-ocupacion", "OCUPADO");
-    expect(within(tarjeta("BAUTISTA")).getByText("Se cruza 18H00–22H00")).toBeInTheDocument();
+    expect(within(tarjeta("BAUTISTA")).getByText("Se cruza 6:00 PM – 10:00 PM")).toBeInTheDocument();
     expect(within(tarjeta("BAUTISTA")).queryByText("Sugerido")).toBeNull();
     expect(tarjeta("ABAD")).toHaveAttribute("data-ocupacion", "LIBRE");
 
@@ -176,7 +176,7 @@ describe("Ocupación del día · disponibles", () => {
     render(<ConEstado horarioInicial={DE_18_A_22} />);
 
     expect(tarjeta("BAUTISTA")).toHaveClass("bg-base-100");
-    expect(tarjeta("BAUTISTA").className).toContain("var(--app-msg-error-fg)");
+    expect(tarjeta("BAUTISTA")).toHaveClass("border-error-borde");
     expect(tarjeta("BAUTISTA")).not.toHaveClass("bg-error/10");
     expect(tarjeta("BOLAÑOS")).toHaveClass("border-base-300");
     expect(tarjeta("BOLAÑOS")).not.toHaveClass("bg-base-100");
@@ -185,7 +185,7 @@ describe("Ocupación del día · disponibles", () => {
   it("la etiqueta lleva el icono de información y el cursor de clic", () => {
     render(<ConEstado horarioInicial={DE_18_A_22} />);
 
-    const etiqueta = within(tarjeta("BAUTISTA")).getByText("Se cruza 18H00–22H00");
+    const etiqueta = within(tarjeta("BAUTISTA")).getByText("Se cruza 6:00 PM – 10:00 PM");
     expect(etiqueta.querySelector("svg")).not.toBeNull();
     expect(etiqueta.closest("[tabindex]")).toHaveClass("cursor-pointer");
   });
@@ -205,11 +205,11 @@ describe("Ocupación del día · disponibles", () => {
   it("el globito dice dónde está ese día y si choca", () => {
     render(<ConEstado horarioInicial={DE_18_A_22} />);
 
-    const globito = globitoDe(within(tarjeta("BOLAÑOS")).getByText("Ocupado 08H00–16H30"));
+    const globito = globitoDe(within(tarjeta("BOLAÑOS")).getByText("Ocupado 8:00 AM – 4:30 PM"));
     expect(globito.split("\n")).toEqual([
       "Ese día ya está en:",
-      "OCF-001-31-OCT-2026 · 1. OCF · 08H00 a 16H30 · Zonal Calderón · Estación Río Coca",
-      "No choca con 18H00 a 22H00: se puede agregar",
+      "OCF-001-31-OCT-2026 · 1. OCF · 8:00 AM – 4:30 PM · Zonal Calderón · Estación Río Coca",
+      "No choca con 6:00 PM – 10:00 PM: se puede agregar",
     ]);
   });
 
@@ -218,8 +218,8 @@ describe("Ocupación del día · disponibles", () => {
 
     await cambiarHorario("10:00", "14:00");
 
-    expect(within(tarjeta("BOLAÑOS")).getByText("Se cruza 08H00–16H30")).toBeInTheDocument();
-    expect(within(tarjeta("BAUTISTA")).getByText("Ocupado 18H00–22H00")).toBeInTheDocument();
+    expect(within(tarjeta("BOLAÑOS")).getByText("Se cruza 8:00 AM – 4:30 PM")).toBeInTheDocument();
+    expect(within(tarjeta("BAUTISTA")).getByText("Ocupado 6:00 PM – 10:00 PM")).toBeInTheDocument();
     expect(ordenDisponibles()).toEqual(["ABAD", "BAUTISTA", "BOLAÑOS"]);
   });
 
@@ -227,8 +227,8 @@ describe("Ocupación del día · disponibles", () => {
     const ajeno = persona(4, "YUNDA", 0, [{ ajeno: true, horaInicio: "19:00", horaFin: "21:00" }]);
     render(<ConEstado horarioInicial={DE_18_A_22} candidatos={[ajeno]} />);
 
-    const etiqueta = within(tarjeta("YUNDA")).getByText("Se cruza 19H00–21H00");
-    expect(globitoDe(etiqueta)).toContain("19H00 a 21H00 · otro departamento");
+    const etiqueta = within(tarjeta("YUNDA")).getByText("Se cruza 7:00 PM – 9:00 PM");
+    expect(globitoDe(etiqueta)).toContain("7:00 PM – 9:00 PM · otro departamento");
   });
 
   it("«Completar» salta a quien se cruza", async () => {
@@ -262,7 +262,7 @@ describe("Ocupación del día · seleccionados", () => {
 
     await userEvent.click(within(tarjeta("BAUTISTA")).getByRole("button", { name: "+ Agregar" }));
     expect(
-      screen.getByText("⚠ Se cruza con OCPMO-002 (18H00 a 22H00). Cambie el horario o quítelo."),
+      screen.getByText("⚠ Se cruza con OCPMO-002 (6:00 PM – 10:00 PM). Cambie el horario o quítelo."),
     ).toBeInTheDocument();
     expect(onCrucesCambian).toHaveBeenLastCalledWith(1);
   });
@@ -289,10 +289,10 @@ describe("Ocupación del día · seleccionados", () => {
     render(<ConEstado horarioInicial={DE_18_A_22} horarioFijo />);
 
     expect(
-      screen.getByText((_, nodo) => nodo?.textContent === "Horario del operativo: 18H00 a 22H00"),
+      screen.getByText((_, nodo) => nodo?.textContent === "Horario del operativo: 6:00 PM – 10:00 PM"),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Hora de inicio del operativo")).toBeNull();
-    expect(within(tarjeta("BAUTISTA")).getByText("Se cruza 18H00–22H00")).toBeInTheDocument();
+    expect(within(tarjeta("BAUTISTA")).getByText("Se cruza 6:00 PM – 10:00 PM")).toBeInTheDocument();
   });
 });
 

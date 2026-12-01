@@ -11,7 +11,7 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * PROTOTIPO DE FLOTA (2026-11-24, docs/PLAN-flota-garajes-prototipo.md, V1–V9). Las filas llegan
- * filtradas y paginadas por la página; aquí solo se pintan.
+ * filtradas por la página; aquí se pintan, se filtran por columna y se paginan.
  *   · Sin distintivos repetidos por fila: un vehículo sin fechas o sin conductor habitual dice «—»
  *     en su celda; el banner de la página y los chips naranjas lo resumen.
  *   · «Vehículo»: tipo, marca, modelo y año (`textoVehiculo`); «Falta año» en naranja.
@@ -23,16 +23,22 @@
  *   · Acciones con icono: Editar · 🔧 Enviar a taller (apagada sin `flota:mantenimiento`) · Dar de
  *     baja; de baja: Editar · Reactivar.
  *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` con la fila de filtros (placa, vehículo,
+ * conductor habitual y «Hoy») y la paginación que la página lleva en la URL; acciones cuadradas de
+ * `ui/RowActions` con su tooltip, como la pantalla de ejemplo del DS.
+ *
  * UN VEHÍCULO SIN CONDUCTOR HABITUAL NO SE PROPONE AUTOMÁTICAMENTE al planificar el día; la regla
  * no cambia, solo cómo se señala.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import { useMemo, type FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
-import AccionesFila from "../common/AccionesFila.tsx";
-import Insignia from "../common/Insignia.tsx";
-import Tooltip from "../common/Tooltip.tsx";
+import Badge from "../ui/Badge.tsx";
+import RowActions, { type AccionFila } from "../ui/RowActions.tsx";
+import Table, { type PaginacionControlada } from "../ui/Table.tsx";
+import Tooltip from "../ui/Tooltip.tsx";
 import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
 import type { DisponibilidadDeVehiculo } from "../../interfaces/Flota.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
@@ -58,9 +64,13 @@ type TablaVehiculosProps = {
   /** El maestro entero de conductores, para saber quién lleva cada placa. */
   conductores: Conductor[];
   procesando: boolean;
+  /** Barras de carga en lugar de las filas. */
+  cargando?: boolean;
   /** El id de la fila recién guardada (se resalta durante `MS_RESALTADO`). */
   resaltado: number | null;
   mensajeVacio: string;
+  /** La página y el tamaño, que la página lleva en la URL; sin ella, todas las filas. */
+  paginacion?: PaginacionControlada;
   /** La disponibilidad de cada vehículo en la fecha elegida; sin dato, la celda dice «—». */
   disponibilidad: ReadonlyMap<number, DisponibilidadDeVehiculo>;
   /** Con `flota:mantenimiento`; sin él, «Enviar a taller» se ve apagado con su motivo. */
@@ -82,7 +92,10 @@ const fechasDocumentos = (vehiculo: Vehiculo): string | null => {
   return `${matricula ? mesAnio(matricula) : "—"} · ${soat ? mesAnio(soat) : "—"}`;
 };
 
-/** La celda «Hoy»: un distintivo con palabra (regla 6). */
+/**
+ * La celda «Hoy»: un distintivo con palabra (regla 6), en los colores de la pantalla de ejemplo del
+ * DS (Disponible verde, Asignado azul, En taller naranja).
+ */
 const CeldaHoy: FC<{ vehiculo: Vehiculo; fila: DisponibilidadDeVehiculo | undefined }> = ({
   vehiculo,
   fila,
@@ -96,23 +109,28 @@ const CeldaHoy: FC<{ vehiculo: Vehiculo; fila: DisponibilidadDeVehiculo | undefi
     return (
       <Tooltip texto={motivo}>
         <span tabIndex={0} className="inline-flex">
-          <Insignia variante="aviso">
+          <Badge variante="warning">
             {texto}
             <span className="sr-only">: {motivo}</span>
-          </Insignia>
+          </Badge>
         </span>
       </Tooltip>
     );
   }
-  return <Insignia variante={texto === "Asignado" ? "info" : "exito"}>{texto}</Insignia>;
+  return <Badge variante={texto === "Asignado" ? "info" : "success"}>{texto}</Badge>;
 };
+
+/** El texto de «Hoy» por el que se filtra: «En taller» sin la fecha de vuelta. */
+const textoFiltroHoy = (texto: string): string => (texto.startsWith("En taller") ? "En taller" : texto);
 
 const TablaVehiculos: FC<TablaVehiculosProps> = ({
   vehiculos,
   conductores,
   procesando,
+  cargando = false,
   resaltado,
   mensajeVacio,
+  paginacion,
   disponibilidad,
   puedeProgramar,
   onProgramar,
@@ -121,140 +139,176 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
   onEliminar,
   onReactivar,
 }) => {
-  if (vehiculos.length === 0) {
-    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
-  }
+  const columnas = useMemo((): ColumnDef<Vehiculo>[] => {
+    const accionesDe = (vehiculo: Vehiculo): AccionFila[] => {
+      const placa = normalizarPlaca(vehiculo.placa);
+      const acciones: AccionFila[] = [
+        { icono: "editar", etiqueta: "Editar", nombreAccesible: `Editar ${placa}`, onClick: () => onEditar(vehiculo) },
+      ];
+      if (vehiculo.activo) {
+        acciones.push(
+          {
+            icono: "mantenimiento",
+            etiqueta: "Enviar a taller",
+            nombreAccesible: `Enviar a taller ${placa}`,
+            motivo: puedeProgramar ? null : SIN_PERMISO_MANTENIMIENTO,
+            onClick: () => onProgramar(vehiculo),
+          },
+          {
+            icono: "desactivar",
+            etiqueta: "Dar de baja",
+            nombreAccesible: `Dar de baja ${placa}`,
+            tono: "peligro",
+            onClick: () => onDarDeBaja(vehiculo),
+          },
+        );
+      } else {
+        acciones.push({
+          icono: "activar",
+          etiqueta: "Reactivar",
+          nombreAccesible: `Reactivar ${placa}`,
+          tono: "exito",
+          onClick: () => onReactivar(vehiculo),
+        });
+      }
+      if (onEliminar) {
+        acciones.push({
+          icono: "eliminar",
+          etiqueta: "Eliminar",
+          nombreAccesible: `Eliminar ${placa}`,
+          peligro: true,
+          motivo: vehiculo.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          onClick: () => onEliminar(vehiculo),
+        });
+      }
+      return acciones;
+    };
+
+    return [
+      {
+        id: "placa",
+        header: "Placa",
+        accessorFn: (vehiculo) => normalizarPlaca(vehiculo.placa),
+        meta: { tipoCelda: "id", filtro: { tipo: "texto" }, claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) => <span className="app-id">{normalizarPlaca(row.original.placa)}</span>,
+      },
+      {
+        id: "vehiculo",
+        header: "Vehículo",
+        accessorFn: (vehiculo) => textoVehiculo(vehiculo).texto,
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => {
+          const { texto, faltaAnio } = textoVehiculo(row.original);
+          return (
+            <div className="flex flex-col leading-tight">
+              <span>{texto}</span>
+              {faltaAnio && <span className="text-xs text-aviso-texto">Falta año</span>}
+            </div>
+          );
+        },
+      },
+      {
+        id: "asientos",
+        header: "Asientos",
+        meta: { tipoCelda: "numero" },
+        cell: ({ row }) => row.original.asientos ?? "—",
+      },
+      {
+        id: "kilometraje",
+        header: "Kilometraje",
+        meta: { claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) => {
+          const vehiculo = row.original;
+          const revision = vehiculo.revisionKm ?? null;
+          if (vehiculo.kilometraje == null) return <Vacio />;
+          return (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              {formatoKilometraje(vehiculo.kilometraje)}
+              {revision && (
+                <Tooltip texto={textoRevisionKm(revision)}>
+                  <span tabIndex={0} className="inline-flex">
+                    <Badge variante="warning">
+                      Revisar
+                      <span className="sr-only">: {textoRevisionKm(revision)}</span>
+                    </Badge>
+                  </span>
+                </Tooltip>
+              )}
+            </span>
+          );
+        },
+      },
+      {
+        id: "documentos",
+        header: "Matrícula · SOAT",
+        cell: ({ row }) => {
+          const vehiculo = row.original;
+          const fechas = fechasDocumentos(vehiculo);
+          if (!fechas) return <Vacio />;
+          return (
+            <div className="flex flex-col items-start gap-0.5 leading-tight">
+              <span className="whitespace-nowrap">{fechas}</span>
+              {vehiculo.documentos && documentosPorVencer(vehiculo) && (
+                <Badge variante={varianteDocumentos(vehiculo.documentos.estado)}>
+                  {textoDocumentos(vehiculo.documentos)}
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "conductor",
+        header: "Conductor habitual",
+        accessorFn: (vehiculo) =>
+          conductoresHabitualesDe(vehiculo.id, conductores)
+            .map((conductor) => conductor.nombreCompleto)
+            .join(" "),
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => {
+          const habituales = conductoresHabitualesDe(row.original.id, conductores);
+          if (habituales.length === 0) return <Vacio />;
+          return (
+            <ul className="flex flex-col">
+              {habituales.map((conductor) => (
+                <li key={conductor.id}>{conductor.nombreCompleto}</li>
+              ))}
+            </ul>
+          );
+        },
+      },
+      {
+        id: "hoy",
+        header: "Hoy",
+        accessorFn: (vehiculo) =>
+          textoFiltroHoy(textoDisponibilidad(disponibilidad.get(vehiculo.id), vehiculo.activo)),
+        meta: { filtro: { tipo: "opciones" }, claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) => <CeldaHoy vehiculo={row.original} fila={disponibilidad.get(row.original.id)} />,
+      },
+      {
+        id: "acciones",
+        header: "Acciones",
+        meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
+        cell: ({ row }) => (
+          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+        ),
+      },
+    ];
+  }, [conductores, disponibilidad, procesando, puedeProgramar, onProgramar, onEditar, onDarDeBaja, onEliminar, onReactivar]);
 
   return (
-    <div className="app-data-table-shell overflow-x-auto">
-      <table className="app-data-table table table-sm table-zebra w-full text-13" aria-label="Vehículos">
-        <thead>
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            <th scope="col">Placa</th>
-            <th scope="col">Vehículo</th>
-            <th scope="col">Asientos</th>
-            <th scope="col">Kilometraje</th>
-            <th scope="col">Matrícula · SOAT</th>
-            <th scope="col">Conductor habitual</th>
-            <th scope="col">Hoy</th>
-            <th scope="col" className="w-[9.5rem] text-right">
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {vehiculos.map((vehiculo) => {
-            const habituales = conductoresHabitualesDe(vehiculo.id, conductores);
-            const resaltada = vehiculo.id === resaltado;
-            const fechas = fechasDocumentos(vehiculo);
-            const { texto, faltaAnio } = textoVehiculo(vehiculo);
-            const revision = vehiculo.revisionKm ?? null;
-            return (
-              <tr
-                key={vehiculo.id}
-                data-resaltado={resaltada || undefined}
-                className={`transition-colors hover:bg-primary/5 ${resaltada ? "bg-success/10" : ""}`}
-              >
-                <td>
-                  <span
-                    className={`font-mono font-semibold ${vehiculo.activo ? "text-app-strong" : "text-app-muted"}`}
-                  >
-                    {normalizarPlaca(vehiculo.placa)}
-                  </span>
-                </td>
-                <td>
-                  <div className="flex flex-col leading-tight">
-                    <span>{texto}</span>
-                    {faltaAnio && <span className="text-xs text-aviso-texto">Falta año</span>}
-                  </div>
-                </td>
-                <td>{vehiculo.asientos ?? "—"}</td>
-                <td>
-                  {vehiculo.kilometraje != null ? (
-                    <span className="flex items-center gap-1.5 whitespace-nowrap">
-                      {formatoKilometraje(vehiculo.kilometraje)}
-                      {revision && (
-                        <Tooltip texto={textoRevisionKm(revision)}>
-                          <span tabIndex={0} className="inline-flex">
-                            <Insignia variante="aviso">
-                              Revisar
-                              <span className="sr-only">: {textoRevisionKm(revision)}</span>
-                            </Insignia>
-                          </span>
-                        </Tooltip>
-                      )}
-                    </span>
-                  ) : (
-                    <Vacio />
-                  )}
-                </td>
-                <td>
-                  {fechas ? (
-                    <div className="flex flex-col items-start gap-0.5 leading-tight">
-                      <span className="whitespace-nowrap">{fechas}</span>
-                      {vehiculo.documentos && documentosPorVencer(vehiculo) && (
-                        <Insignia variante={varianteDocumentos(vehiculo.documentos.estado)}>
-                          {textoDocumentos(vehiculo.documentos)}
-                        </Insignia>
-                      )}
-                    </div>
-                  ) : (
-                    <Vacio />
-                  )}
-                </td>
-                <td>
-                  {habituales.length > 0 ? (
-                    <ul className="flex flex-col">
-                      {habituales.map((conductor) => (
-                        <li key={conductor.id}>{conductor.nombreCompleto}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <Vacio />
-                  )}
-                </td>
-                <td>
-                  <CeldaHoy vehiculo={vehiculo} fila={disponibilidad.get(vehiculo.id)} />
-                </td>
-                <td className="whitespace-nowrap text-right">
-                  <AccionesFila
-                    tonos="flota"
-                    nombre={normalizarPlaca(vehiculo.placa)}
-                    procesando={procesando}
-                    editar={{ onClick: () => onEditar(vehiculo) }}
-                    propia={
-                      vehiculo.activo
-                        ? {
-                            texto: "Taller",
-                            icono: "mantenimiento",
-                            etiqueta: "Enviar a taller",
-                            variante: "secundario",
-                            motivo: puedeProgramar ? null : SIN_PERMISO_MANTENIMIENTO,
-                            onClick: () => onProgramar(vehiculo),
-                          }
-                        : null
-                    }
-                    estado={
-                      vehiculo.activo
-                        ? { tipo: "baja", onClick: () => onDarDeBaja(vehiculo) }
-                        : { tipo: "reactivar", onClick: () => onReactivar(vehiculo) }
-                    }
-                    eliminar={
-                      onEliminar
-                        ? {
-                            onClick: () => onEliminar(vehiculo),
-                            motivo: vehiculo.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
-                          }
-                        : null
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      etiqueta="Vehículos"
+      columnas={columnas}
+      datos={vehiculos}
+      idFila={(vehiculo) => String(vehiculo.id)}
+      filtros
+      cargando={cargando}
+      vacio={{ icono: "flota", titulo: mensajeVacio }}
+      paginacionControlada={paginacion}
+      atributosFila={(vehiculo) => ({ "data-resaltado": vehiculo.id === resaltado || undefined })}
+      claseFila={(vehiculo) => (vehiculo.id === resaltado ? "bg-exito-fondo" : undefined)}
+    />
   );
 };
 

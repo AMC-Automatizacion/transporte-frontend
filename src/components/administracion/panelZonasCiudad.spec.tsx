@@ -244,13 +244,13 @@ describe("Zonas de la ciudad", () => {
     });
   });
 
-  it("«Uso» va en una línea, sin enlaces; el detalle está en el tooltip de los botones apagados", async () => {
+  it("«Uso» dice formularios y puntos en dos líneas, sin enlaces; el detalle está en el tooltip de los botones apagados (2026-12-01)", async () => {
     vi.mocked(ZonasCiudadService.listar).mockResolvedValue([EUGENIO_ESPEJO, MATRIZ]);
     montar();
 
     const espejo = await filaDe("Zonal Eugenio Espejo");
-    // La celda «Uso» (tercera columna) dice solo eso: ni operativos, ni fichas, ni «Activa en…».
-    expect(within(espejo).getAllByRole("cell")[2]).toHaveTextContent(/^6 formularios · 64 puntos$/);
+    // La celda «Uso» (tercera columna) dice formularios y, debajo, puntos: ni operativos ni fichas.
+    expect(within(espejo).getAllByRole("cell")[2]).toHaveTextContent(/^6 formularios64 puntos de encuentro$/);
     expect(within(espejo).queryByRole("button", { name: /Abrir las zonales/ })).toBeNull();
 
     const eliminar = within(espejo).getByRole("button", { name: /Eliminar/ });
@@ -263,7 +263,7 @@ describe("Zonas de la ciudad", () => {
     );
 
     const matriz = await filaDe("Matriz");
-    expect(within(matriz).getByText("Sin uso")).toBeInTheDocument();
+    expect(within(matriz).getByText("Sin formularios")).toBeInTheDocument();
     expect(within(matriz).getByRole("button", { name: /Eliminar/ })).not.toHaveAttribute("aria-disabled");
   });
 

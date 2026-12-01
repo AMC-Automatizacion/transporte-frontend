@@ -13,6 +13,7 @@
  */
 
 import type { GuardarJornadaLaboral, JornadaLaboral } from "../interfaces/JornadaLaboral.ts";
+import { formatHora12, rangoHora12 } from "./horario.util.ts";
 
 /** Los días, en orden ISO (1 = lunes … 7 = domingo), con su letra y su nombre. */
 export const DIAS_SEMANA: readonly { dia: number; letra: string; nombre: string }[] = [
@@ -26,9 +27,6 @@ export const DIAS_SEMANA: readonly { dia: number; letra: string; nombre: string 
 ];
 
 const nombreDia = (dia: number): string => DIAS_SEMANA.find((d) => d.dia === dia)?.nombre ?? "";
-
-/** `08:00` → `08H00`. */
-const institucional = (hora: string): string => hora.replace(":", "H");
 
 /** «lunes a viernes», «sábado y domingo», «lunes, miércoles y viernes». */
 export function textoDias(dias: readonly number[]): string {
@@ -44,18 +42,18 @@ export function textoDias(dias: readonly number[]): string {
     : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 }
 
-/** «08H00 a 16H00», o «Sin horario · a cualquier hora». */
+/** «8:00 AM – 4:00 PM» (12 h, D2 del Design System), o «Sin horario · a cualquier hora». */
 export const textoHorario = (jornada: Pick<JornadaLaboral, "horaInicio" | "horaFin">): string =>
   jornada.horaInicio && jornada.horaFin
-    ? `${institucional(jornada.horaInicio)} a ${institucional(jornada.horaFin)}`
+    ? rangoHora12(jornada.horaInicio, jornada.horaFin)
     : "Sin horario · a cualquier hora";
 
-/** La jornada en una línea, bajo el combo: «Lunes a viernes, de 08H00 a 16H00». */
+/** La jornada en una línea, bajo el combo: «Lunes a viernes, de 8:00 AM a 4:00 PM». */
 export function textoJornada(jornada: Pick<JornadaLaboral, "dias" | "horaInicio" | "horaFin">): string {
   const dias = textoDias(jornada.dias);
   const conMayuscula = dias.charAt(0).toUpperCase() + dias.slice(1);
   return jornada.horaInicio && jornada.horaFin
-    ? `${conMayuscula}, de ${institucional(jornada.horaInicio)} a ${institucional(jornada.horaFin)}`
+    ? `${conMayuscula}, de ${formatHora12(jornada.horaInicio)} a ${formatHora12(jornada.horaFin)}`
     : `${conMayuscula}, a cualquier hora`;
 }
 

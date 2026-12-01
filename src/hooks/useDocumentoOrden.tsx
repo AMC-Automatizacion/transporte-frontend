@@ -27,7 +27,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import MensajeModal from "../components/common/MensajeModal.tsx";
+import MensajeModal from "../components/ui/ConfirmDialog.tsx";
 import type { OrdenServicio } from "../interfaces/Documento.ts";
 import { DocumentoService } from "../services/documento.service.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";

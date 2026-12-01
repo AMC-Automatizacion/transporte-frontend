@@ -15,8 +15,12 @@
  * La autoridad sigue siendo el servidor: lo que el funcionario lee lo resuelve él.
  *
  * `{cierre}` y `{apertura}` se reemplazan por la hora configurada en formato institucional
- * (19H25), así el texto sigue a la hora cuando alguien la mueve.
+ * (19H25), así el texto sigue a la hora cuando alguien la mueve. ESE FORMATO NO PASA A 12 H (D2 y
+ * D12 del Design System, 2026-11-26): es el mismo texto que resuelve el servidor y que lee el
+ * funcionario, y `mensajeSugerido` es la plantilla que se guarda como parámetro.
  */
+
+import { comoHoraInstitucional } from "./horario.util.ts";
 
 /** Marcador de la hora de cierre. */
 export const MARCADOR_CIERRE = "{cierre}";
@@ -25,10 +29,6 @@ export const MARCADOR_APERTURA = "{apertura}";
 
 /** Apertura vacía = se puede cargar desde el inicio del día. */
 const INICIO_DEL_DIA = "00:00";
-
-/** `19:25` → `19H25`, el formato de lectura del cuadro. */
-export const comoHoraInstitucional = (hora: string): string =>
-  hora.replace(":", "H");
 
 /**
  * El mensaje con los marcadores reemplazados por las horas reales.

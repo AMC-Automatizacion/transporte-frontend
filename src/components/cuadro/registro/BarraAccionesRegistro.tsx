@@ -4,29 +4,36 @@
  * Feature: Registro de operativo configurable
  * Archivo: BarraAccionesRegistro.tsx
  * Responsabilidad: La barra de acciones FIJA al pie del registro: resumen (Id · Zonal · Horario ·
- *   Personal · Transporte), un chip por paso (verde «✓ Paso» o naranja «Paso · falta X», que lleva al
- *   paso) y [Limpiar] [Registrar operativo].
+ *   Personal · Transporte), los pasos (hecho con ✓ o «Paso · falta X», que lleva al paso) y
+ *   [Limpiar] [Registrar operativo].
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
  * Plan F15. Reemplaza al pie «Falta: …» del alta. REGISTRAR VA CON `aria-disabled` EN TODOS LOS
- * FORMULARIOS mientras falte un paso (antes solo el registro por zonas): pulsado apagado, lleva al
- * primer paso pendiente, Horario primero. `sticky bottom-0` es una excepción decidida por el usuario
- * para esta barra (plan registro configurable, 2026-11-24), como la de «Parámetros».
+ * FORMULARIOS mientras falte un paso: pulsado apagado, lleva al primer paso pendiente, Horario
+ * primero.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): es el `StepBar` del DS (sección 20, fija abajo y blanca)
+ * con el resumen a la izquierda y los botones a la derecha: Limpiar en `outline` (2026-11-27: el
+ * rojo queda solo para Cancelar y Eliminar) y Registrar en azul, como `submit` del formulario. Un paso pendiente es un botón que lleva a su sección; uno hecho
+ * solo se lee (el ✓ va en el punto y «(completo)» para el lector de pantalla).
  */
 
 import { useState, type FC } from "react";
 
 import {
+  nombreDePaso,
   primerPasoPendiente,
   textoDePaso,
   type EstadoPaso,
   type PasoRegistro,
 } from "../../../utils/registroConfigurable.util.ts";
 import { MENSAJE_PERDER_CAPTURA } from "../../../utils/politicasOperativo.util.ts";
-import Boton from "../../common/Boton.tsx";
-import Insignia from "../../common/Insignia.tsx";
-import MensajeModal from "../../common/MensajeModal.tsx";
+import Badge from "../../ui/Badge.tsx";
+import Button from "../../ui/Button.tsx";
+import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
+import { BotonCapa } from "../../ui/Modal.tsx";
+import StepBar from "../../ui/StepBar.tsx";
 
 type BarraAccionesRegistroProps = {
   /** `distintivo`: un aviso naranja junto al valor («2 distinto» en el horario, 2026-11-25). */
@@ -42,6 +49,8 @@ type BarraAccionesRegistroProps = {
   /** «Revise los horarios · N personas se cruzan…»: apaga y se dice. */
   motivoCruce: string | null;
   textoAccion: string;
+  /** «02/12/2026»: el chip navy «Jornada …» al inicio del resumen (2026-12-01). */
+  jornada?: string | null;
 };
 
 const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
@@ -55,6 +64,7 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
   bloqueado,
   motivoCruce,
   textoAccion,
+  jornada = null,
 }) => {
   const [confirmando, setConfirmando] = useState(false);
   const pendiente = primerPasoPendiente(pasos);
@@ -66,76 +76,67 @@ const BarraAccionesRegistro: FC<BarraAccionesRegistroProps> = ({
       : motivoCruce;
 
   return (
-    <div
-      className="sticky bottom-0 z-20 mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-card border border-base-300 bg-base-100 px-4 py-2.5 shadow-lg min-[1200px]:grid-cols-[minmax(0,1fr)_auto_auto]"
-      data-barra-acciones
-    >
-      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Resumen del operativo">
-        {resumen.map((dato) => (
-          <div key={dato.etiqueta} className="flex gap-1">
-            <dt className="text-ayuda">{dato.etiqueta}</dt>
-            <dd className={`font-semibold ${dato.mono ? "font-mono" : ""}`}>
-              {dato.valor}
-              {dato.distintivo && (
-                <Insignia variante="aviso" className="ml-1.5">
-                  {dato.distintivo}
-                </Insignia>
-              )}
-            </dd>
+    <div className="contents" data-barra-acciones>
+      <StepBar
+        etiqueta="Registro del operativo"
+        resumen={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {jornada && (
+            <span className="ds-chip-jornada" data-chip-jornada>
+              Jornada {jornada}
+            </span>
+          )}
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Resumen del operativo">
+            {resumen.map((dato) => (
+              <div key={dato.etiqueta} className="flex gap-1">
+                <dt className="text-ayuda">{dato.etiqueta}</dt>
+                <dd className={dato.mono ? "app-id" : "font-semibold"}>
+                  {dato.valor}
+                  {dato.distintivo && (
+                    <Badge variante="warning" className="ml-1.5">
+                      {dato.distintivo}
+                    </Badge>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
           </div>
-        ))}
-      </dl>
-      <ul
-        className="col-span-full flex flex-wrap gap-1.5 min-[1200px]:col-span-1"
-        aria-label="Pasos"
-        role="status"
-      >
-        {pasos.map((paso) => (
-          <li key={paso.paso}>
-            {paso.completo ? (
-              <span
-                className="inline-flex h-[26px] items-center rounded-badge border border-exito-borde bg-exito-fondo px-2.5 text-xs font-semibold text-exito-texto"
-                data-paso={paso.paso}
+        }
+        pasos={pasos.map((paso) => ({
+          id: paso.paso,
+          etiqueta: paso.completo ? nombreDePaso(paso.paso, seleccionUnica) : textoDePaso(paso, seleccionUnica),
+          completo: paso.completo,
+          onIr: paso.completo ? undefined : () => onIrAPaso(paso.paso),
+        }))}
+        acciones={
+          <>
+            {onLimpiar && (
+              <Button
+                variante="outline"
+                deshabilitado={guardando}
+                onClick={() => (hayDatos ? setConfirmando(true) : onLimpiar())}
               >
-                {textoDePaso(paso, seleccionUnica)}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="h-[26px] rounded-badge border border-aviso-borde bg-aviso-fondo px-2.5 text-xs font-semibold text-aviso-texto"
-                data-paso={paso.paso}
-                onClick={() => onIrAPaso(paso.paso)}
-              >
-                {textoDePaso(paso, seleccionUnica)}
-              </button>
+                Limpiar
+              </Button>
             )}
-          </li>
-        ))}
-      </ul>
-      <div className="flex gap-2">
-        {onLimpiar && (
-          <Boton
-            deshabilitado={guardando}
-            onClick={() => (hayDatos ? setConfirmando(true) : onLimpiar())}
-          >
-            Limpiar
-          </Boton>
-        )}
-        <Boton
-          type="submit"
-          variante="primario"
-          cargando={guardando}
-          deshabilitado={apagado}
-          motivoDeshabilitado={motivo}
-          onClickApagado={() => {
-            if (!bloqueado && pendiente !== null) onIrAPaso(pendiente);
-          }}
-        >
-          {guardando ? "Guardando…" : textoAccion}
-        </Boton>
-      </div>
+            <BotonCapa
+              type="submit"
+              accion="guardar"
+              cargando={guardando}
+              deshabilitado={apagado}
+              motivoDeshabilitado={motivo}
+              onClickApagado={() => {
+                if (!bloqueado && pendiente !== null) onIrAPaso(pendiente);
+              }}
+            >
+              {guardando ? "Guardando…" : textoAccion}
+            </BotonCapa>
+          </>
+        }
+      />
       {onLimpiar && (
-        <MensajeModal
+        <ConfirmDialog
           abierto={confirmando}
           variante="peligro"
           titulo="¿Limpiar el formulario?"

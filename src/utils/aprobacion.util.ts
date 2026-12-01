@@ -14,10 +14,9 @@
 
 import type { FamiliaMensaje } from "../components/common/IconoMensaje.tsx";
 import { formatHora12 } from "./horario.util.ts";
-import type { VarianteInsignia } from "../components/common/Insignia.tsx";
+import type { VarianteBadge as VarianteInsignia } from "../components/ui/estados.ts";
 import type { RolDepartamental } from "../config/env.ts";
 import { nombreCortoDepartamento } from "../config/departamentos.ts";
-import { fechaCortaDeNota } from "./notasDeTabla.util.ts";
 import type {
   AprobacionCompartida,
   AprobacionOperativo,
@@ -54,10 +53,10 @@ export const DISTINTIVO_ESTADO: Record<
   EstadoAprobacion,
   { variante: VarianteInsignia; simbolo: string; texto: string }
 > = {
-  BORRADOR: { variante: "neutro", simbolo: "✎", texto: "Borrador" },
+  BORRADOR: { variante: "ghost", simbolo: "✎", texto: "Borrador" },
   EN_REVISION: { variante: "info", simbolo: "⟳", texto: "En revisión" },
-  DEVUELTO: { variante: "aviso", simbolo: "↩", texto: "Devuelto" },
-  APROBADO: { variante: "exito", simbolo: "✓", texto: "Aprobado" },
+  DEVUELTO: { variante: "warning", simbolo: "↩", texto: "Devuelto" },
+  APROBADO: { variante: "success", simbolo: "✓", texto: "Aprobado" },
 };
 
 /** La familia del borde izquierdo de la barra. El borrador va neutro (`null`). */
@@ -125,19 +124,9 @@ export function listaDeNombres(nombres: readonly string[]): string {
   return `${cortos.slice(0, -1).join(", ")} y ${cortos[cortos.length - 1]}`;
 }
 
-/** La hora de Quito de un instante ISO: «16:09». */
+/** La hora de Quito de un instante ISO, en 12 h: «4:09 PM». */
 export function horaQuito(instante: string): string {
-  const partes = Object.fromEntries(
-    new Intl.DateTimeFormat("es-EC", {
-      timeZone: "America/Guayaquil",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .formatToParts(new Date(instante))
-      .map((p) => [p.type, p.value]),
-  );
-  return `${partes.hour}:${partes.minute}`;
+  return formatHora12(new Date(instante));
 }
 
 /** «Se enviará a Navarrete Jungal» · «… · basta con que apruebe uno» con varios. */
@@ -145,7 +134,7 @@ export function textoSeEnviaraA(aprobadores: readonly string[]): string {
   return `Se enviará a ${listaDeNombres(aprobadores)}${aprobadores.length > 1 ? " · basta con que apruebe uno" : ""}`;
 }
 
-/** «En revisión con Navarrete Jungal desde 16:09». */
+/** «En revisión con Navarrete Jungal desde 4:09 PM». */
 export function textoEnRevision(
   aprobadores: readonly string[],
   enviadoEn: string | null | undefined,
@@ -153,7 +142,7 @@ export function textoEnRevision(
   return `En revisión con ${listaDeNombres(aprobadores)}${enviadoEn ? ` desde ${horaQuito(enviadoEn)}` : ""}`;
 }
 
-/** «Aprobada por Navarrete Jungal · 09:40». */
+/** «Aprobada por Navarrete Jungal · 9:40 AM». */
 export function textoAprobada(
   aprobadoPor: string | null | undefined,
   aprobadoEn: string | null | undefined,
@@ -217,21 +206,18 @@ export function avisoObservacionesAbiertas(cantidad: number): string {
     : `Marque como resueltas las ${cantidad} observaciones antes de reenviar.`;
 }
 
-/** «13/11 09:40», en Quito: la hora del historial. */
+/** «13/11 9:40 AM», en Quito: la hora del historial. */
 export function momentoCorto(instante: string): string {
   const partes = Object.fromEntries(
     new Intl.DateTimeFormat("es-EC", {
       timeZone: "America/Guayaquil",
       day: "2-digit",
       month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
     })
       .formatToParts(new Date(instante))
       .map((parte) => [parte.type, parte.value]),
   );
-  return `${partes.day}/${partes.month} ${partes.hour}:${partes.minute}`;
+  return `${partes.day}/${partes.month} ${formatHora12(new Date(instante))}`;
 }
 
 /*
@@ -340,12 +326,12 @@ export const DISTINTIVO_COMPARTIDO: Record<
   EstadoOperativoCompartido,
   { variante: VarianteInsignia; simbolo: string }
 > = {
-  PENDIENTE: { variante: "aviso", simbolo: "!" },
+  PENDIENTE: { variante: "warning", simbolo: "!" },
   PARCIAL: { variante: "info", simbolo: "◐" },
-  TODOS: { variante: "exito", simbolo: "✓" },
+  TODOS: { variante: "success", simbolo: "✓" },
 };
 
-/** «DMIP · Unidad de Operativos · aprobó 09:21» / «DMIT · Instrucción · falta» (hora de Quito). */
+/** «DMIP · Unidad de Operativos · aprobó 9:21 AM» / «DMIT · Instrucción · falta» (hora de Quito). */
 export function textoDetalleCompartido(detalle: DetalleDepartamentoCompartido): string {
   return detalle.aprobadoEn
     ? `${detalle.nombre} · aprobó ${horaQuito(detalle.aprobadoEn)}`
@@ -431,7 +417,7 @@ export function distintivoDe(
   situacion?: Situacion | null,
 ): { variante: VarianteInsignia; simbolo: string; texto: string } {
   return esReabierta({ estado, situacion })
-    ? { variante: "aviso", simbolo: "↺", texto: "Reabierta" }
+    ? { variante: "warning", simbolo: "↺", texto: "Reabierta" }
     : DISTINTIVO_ESTADO[estado];
 }
 
@@ -440,15 +426,15 @@ export const DISTINTIVO_OPERATIVO: Record<
   EstadoOperativo,
   { variante: VarianteInsignia; simbolo: string }
 > = {
-  APROBADO: { variante: "exito", simbolo: "✓" },
-  TODOS: { variante: "exito", simbolo: "✓" },
+  APROBADO: { variante: "success", simbolo: "✓" },
+  TODOS: { variante: "success", simbolo: "✓" },
   PARCIAL: { variante: "info", simbolo: "◐" },
   EN_REVISION: { variante: "info", simbolo: "⟳" },
-  PENDIENTE: { variante: "aviso", simbolo: "◷" },
-  NO_REQUIERE: { variante: "neutro", simbolo: "—" },
+  PENDIENTE: { variante: "warning", simbolo: "◷" },
+  NO_REQUIERE: { variante: "ghost", simbolo: "—" },
 };
 
-/** Una línea del detalle de un compartido: «✓ DMIT · Instrucción · aprobó 09:21». */
+/** Una línea del detalle de un compartido: «✓ DMIT · Instrucción · aprobó 9:21 AM». */
 export function lineaDetalleOperativo(detalle: AprobacionOperativo["detalle"][number]): {
   simbolo: string;
   texto: string;
@@ -582,8 +568,8 @@ export function apellidoDe(nombre: string): string {
   return nombre.trim().split(/\s+/)[0] ?? "";
 }
 
-/** «19/11 09h21 · envío 1» (hora de Quito); sin envío (servidor anterior), solo la fecha. */
+/** «19/11 9:21 AM · envío 1» (hora de Quito); sin envío (servidor anterior), solo la fecha. */
 export function lineaRevisionResuelta(observacion: ObservacionRevision): string {
-  const fecha = fechaCortaDeNota(observacion.creadaEn);
+  const fecha = momentoCorto(observacion.creadaEn);
   return observacion.envio !== undefined ? `${fecha} · envío ${observacion.envio}` : fecha;
 }

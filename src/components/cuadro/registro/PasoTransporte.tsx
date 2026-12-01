@@ -12,6 +12,9 @@
  * Plan F13 y D1-D3. REGLA NOCTURNA: con conductor nocturno y el horario en la franja, «Propios
  * medios» y «Vehículo de otra institución» se apagan (ninguno lleva conductor de la DAF), el tipo
  * pasa a «Completo» y se explica. El servidor rechaza un tipo fuera de los permitidos (B6).
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las reglas de la matriz son `Badge` (informativo, de aviso
+ * cuando la regla nocturna aplica, o neutro) y el vehículo exclusivo, un `Checkbox`.
  */
 
 import { useFormikContext } from "formik";
@@ -38,12 +41,12 @@ import {
   ROTULO_MACROOPERATIVO,
 } from "../../../utils/tipoTransporte.util.ts";
 import type { ValoresOperativo } from "../../../utils/valoresOperativo.util.ts";
+import Badge from "../../ui/Badge.tsx";
+import Checkbox from "../../ui/Checkbox.tsx";
 import SelectorTipoTransporte from "../SelectorTipoTransporte.tsx";
 import EncabezadoPaso from "./EncabezadoPaso.tsx";
 
 const TODOS: TipoTransporte[] = OPCIONES_TRANSPORTE.map((opcion) => opcion.valor);
-
-const CLASE_CHIP = "inline-flex h-[22px] items-center gap-1 rounded-badge border px-2 text-11 font-semibold";
 
 type PasoTransporteProps = {
   numero: number;
@@ -127,28 +130,16 @@ const PasoTransporte: FC<PasoTransporteProps> = ({
         {configuracion && (
           <div className="flex flex-wrap gap-1.5" data-reglas-transporte>
             {configuracion.vehiculoObligatorio ? (
-              <span className={`${CLASE_CHIP} border-info-borde bg-info-fondo text-info-texto`}>
-                🚐 Siempre requiere vehículo
-              </span>
+              <Badge variante="info">🚐 Siempre requiere vehículo</Badge>
             ) : (
-              <span className={`${CLASE_CHIP} border-neutro-borde bg-neutro-fondo text-neutro-texto`}>
-                Vehículo opcional
-              </span>
+              <Badge variante="ghost">Vehículo opcional</Badge>
             )}
             {configuracion.conductorNocturno && (
-              <span
-                className={`${CLASE_CHIP} ${
-                  nocturno
-                    ? "border-aviso-borde bg-aviso-fondo text-aviso-texto"
-                    : "border-neutro-borde bg-neutro-fondo text-neutro-texto"
-                }`}
-              >
+              <Badge variante={nocturno ? "warning" : "ghost"}>
                 🌙 Conductor en franja nocturna{nocturno ? " · aplica" : ""}
-              </span>
+              </Badge>
             )}
-            <span className={`${CLASE_CHIP} border-neutro-borde bg-neutro-fondo text-neutro-texto`}>
-              Sugerido: {nombreTipoTransporte(configuracion.transporteSugerido)}
-            </span>
+            <Badge variante="ghost">Sugerido: {nombreTipoTransporte(configuracion.transporteSugerido)}</Badge>
           </div>
         )}
         {nocturnoQuitoAlgo && (
@@ -174,21 +165,18 @@ const PasoTransporte: FC<PasoTransporteProps> = ({
           </p>
         ) : (
           admiteMacrooperativo(tipo) && (
-            <label className="flex cursor-pointer items-start gap-2 text-xs" title={DESCRIPCION_MACROOPERATIVO}>
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm"
-                name="esMacrooperativo"
-                checked={values.esMacrooperativo ?? false}
-                disabled={deshabilitado}
-                onChange={(evento) => {
-                  const marcado = evento.target.checked;
-                  void setFieldValue("esMacrooperativo", marcado);
-                  if (marcado && values.eleccionCompartir === "COMPARTIR") limpiarCompartir();
-                }}
-              />
-              <span>{ROTULO_MACROOPERATIVO}</span>
-            </label>
+            <Checkbox
+              name="esMacrooperativo"
+              title={DESCRIPCION_MACROOPERATIVO}
+              etiqueta={ROTULO_MACROOPERATIVO}
+              checked={values.esMacrooperativo ?? false}
+              deshabilitado={deshabilitado}
+              onChange={(evento) => {
+                const marcado = evento.target.checked;
+                void setFieldValue("esMacrooperativo", marcado);
+                if (marcado && values.eleccionCompartir === "COMPARTIR") limpiarCompartir();
+              }}
+            />
           )
         )}
         {children}

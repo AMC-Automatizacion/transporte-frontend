@@ -3,14 +3,15 @@
  * Módulo: Cuadro de Colores
  * Feature: Transversal
  * Archivo: texto.util.ts
- * Responsabilidad: Utilidades de texto — comparar sin tildes ni mayúsculas, la fecha del cuadro
- *   en palabras y el horario legible de las cabeceras y las tablas.
+ * Responsabilidad: Utilidades de texto — comparar sin tildes ni mayúsculas y la fecha del cuadro
+ *   en palabras.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-07
  *
  * PLANTILLA VISUAL (2026-10-24): `conDiaYMesEnMayuscula` se retiró. Capitalizaba la `fechaNatural`
  * del servidor para los chips de la Jornada, la Matriz y Órdenes; ahora las cinco pantallas del
- * cuadro dicen la fecha con `fechaEnPalabras`, a partir de la fecha `AAAA-MM-DD`.
+ * cuadro dicen la fecha con `fechaEnPalabras`, a partir de la fecha `AAAA-MM-DD`. `horarioLegible`
+ * se retiró el 2026-11-26: los horarios se leen en 12 h (`horarioEn12`, `rangoHora12`).
  *
  * ESTABA REPETIDA EN DOS SITIOS, Y AL ESCRIBIR EL TERCERO SE EXTRAJO. `personal.util.ts`
  * y `listadoOperativos.util.ts` declaraban cada uno su `normalizar` idéntica. Tres copias
@@ -50,5 +51,36 @@ export const fechaEnPalabras = (fecha: string): string => {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
-/** «08H00 A 16H30» → «08H00 a 16H30»: la «a» siempre en minúscula (plantilla visual, 2026-10-24). */
-export const horarioLegible = (horario: string): string => horario.replace(/\s+A\s+/g, " a ");
+/** Conectores que van en minúscula dentro de un nombre en tipo título (salvo al inicio). */
+const CONECTORES = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "o", "u", "en", "con", "a", "al", "para", "por"]);
+
+/**
+ * Un nombre en MAYÚSCULAS del servidor, en tipo título (2026-12-01, Catálogos): «OPERATIVOS DE
+ * CONTROL FIJOS» → «Operativos de control fijos». Solo la primera palabra va con mayúscula inicial;
+ * los conectores quedan en minúscula. SE CONSERVAN LAS SIGLAS: lo que va entre paréntesis
+ * («(PMO)», «(UIG - UIT)»), las palabras con guion entre letras («DMIT-DMIP») y las de hasta 4 letras
+ * que no son conectores («ECU»). Es solo presentación: el nombre guardado no cambia.
+ */
+export const nombreEnTitulo = (nombre: string): string => {
+  let enParentesis = false;
+  return nombre
+    .trim()
+    .split(/\s+/)
+    .map((palabra, indice) => {
+      const abre = palabra.includes("(");
+      const sigla =
+        enParentesis ||
+        abre ||
+        /\p{L}-\p{L}/u.test(palabra) ||
+        (palabra.replace(/[^\p{L}]/gu, "").length <= 4 &&
+          !CONECTORES.has(palabra.toLowerCase()) &&
+          palabra === palabra.toUpperCase() &&
+          /\p{L}/u.test(palabra));
+      if (abre) enParentesis = true;
+      if (palabra.includes(")")) enParentesis = false;
+      if (sigla && indice > 0) return palabra;
+      const minuscula = palabra.toLowerCase();
+      return indice === 0 ? minuscula.charAt(0).toUpperCase() + minuscula.slice(1) : minuscula;
+    })
+    .join(" ");
+};

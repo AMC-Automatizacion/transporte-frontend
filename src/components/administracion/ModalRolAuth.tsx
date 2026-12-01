@@ -24,19 +24,26 @@
  * departamento que elegir aparte.
  *
  * EL IDENTIFICADOR NO SE EDITA al editar: cambiarlo apuntaría a otro rol distinto. Se muestra
- * como `badge badge-ghost badge-sm` porque es un valor calculado, no un campo (regla 5).
+ * como distintivo (`Badge`) porque es un valor calculado, no un campo (regla 5).
  *
  * LO QUE ESTA PANTALLA NO PUEDE HACER, y se dice en ella: crear un rol NUEVO del Cuadro de
  * Colores. Solo declara a cuál de los que ya existen corresponde un rol de Auth.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` sm con dos `Card`, `Field` con `Input` y
+ * `Select`, avisos en `Alert` y los valores calculados en `Badge`.
  */
 
 import { useEffect, useMemo, useState, type FC } from "react";
 
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import Boton from "../common/Boton.tsx";
-import CampoDrawer from "../common/CampoDrawer.tsx";
-import DrawerLateral from "../common/DrawerLateral.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
+import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import Drawer from "../ui/Drawer.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 
 import type { RolDepartamental } from "../../config/env.ts";
 import type {
@@ -228,18 +235,19 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
   };
 
   const botonActualizar = (
-    <Boton
+    <Button
+      variante="outline"
       tamano="sm"
       onClick={onActualizar}
       cargando={actualizando}
       deshabilitado={guardando}
     >
       Actualizar
-    </Boton>
+    </Button>
   );
 
   return (
-    <DrawerLateral
+    <Drawer
       abierto
       ancho="sm"
       titulo={esAlta ? "Nuevo rol de Auth" : "Editar rol de Auth"}
@@ -261,9 +269,9 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
       guardarPendiente={faltan.length > 0}
       errorServidor={aviso}
     >
-      <SeccionDrawer titulo="Rol de Auth central" rejilla={false}>
+      <Card titulo="Rol de Auth central">
         {esAlta && disponibles === null && (
-          <p className="text-sm text-app-muted" role="status">
+          <p className="text-sm text-ayuda" role="status">
             Consultando los roles de Transporte en Auth central…
           </p>
         )}
@@ -272,35 +280,34 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
           disponibles !== null &&
           !authLegible &&
           disponibles.motivo && (
-            <AvisoEnLinea variante="info" accion={botonActualizar}>
+            <Alert variante="info" accion={botonActualizar}>
               {disponibles.motivo}
-            </AvisoEnLinea>
+            </Alert>
           )}
 
         {esAlta &&
           !manual &&
           authLegible &&
           (sinRolesNuevos ? (
-            <AvisoEnLinea
+            <Alert
               variante="info"
               titulo="No hay roles nuevos de Transporte en Auth"
               accion={botonActualizar}
             >
               Créelo primero en Auth central.
-            </AvisoEnLinea>
+            </Alert>
           ) : (
             <>
-              <CampoDrawer etiqueta="Buscar rol de Auth" id="rol-auth-busqueda">
-                <input
+              <Field etiqueta="Buscar rol de Auth" id="rol-auth-busqueda">
+                <Input
                   type="search"
-                  className="input input-bordered input-sm w-full"
                   value={busqueda}
                   onChange={(evento) => setBusqueda(evento.target.value)}
                   placeholder="Id o nombre"
                   disabled={guardando}
                 />
-              </CampoDrawer>
-              <CampoDrawer
+              </Field>
+              <Field
                 etiqueta="Rol de Auth"
                 id="rol-auth-elegido"
                 requerido
@@ -311,8 +318,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                 }
                 ayuda="Roles de Transporte en Auth central que aún no tienen correspondencia."
               >
-                <select
-                  className="select select-bordered select-sm w-full"
+                <Select
                   value={elegidoId ?? ""}
                   onChange={(evento) =>
                     elegir(
@@ -331,15 +337,15 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                       {textoRolDisponible(disponible)}
                     </option>
                   ))}
-                </select>
-              </CampoDrawer>
+                </Select>
+              </Field>
             </>
           ))}
 
         {esAlta && authLegible && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Boton
-              variante="enlace"
+            <Button
+              variante="ghost"
               tamano="sm"
               onClick={() => {
                 setManualPedido(!manualPedido);
@@ -351,13 +357,13 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
               {manualPedido
                 ? "Elegir de la lista de Auth"
                 : "Ingresar id manualmente"}
-            </Boton>
+            </Button>
             {!manual && !sinRolesNuevos && botonActualizar}
           </div>
         )}
 
         {manual && (
-          <CampoDrawer
+          <Field
             etiqueta="Identificador en Auth"
             id="rol-auth-id"
             requerido
@@ -376,23 +382,24 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                   : "El número que Auth central asigna al rol. Es la llave, y no cambia aunque alguien edite el nombre allí."
             }
           >
-            <input
+            <Input
               type="number"
               min={1}
-              className="input input-bordered input-sm w-full"
               value={idAuth}
               onChange={(evento) => setIdAuth(evento.target.value)}
               disabled={guardando}
             />
-          </CampoDrawer>
+          </Field>
         )}
 
         {!esAlta && (
           // Calculado, no editable: cambiarlo apuntaría a otro rol distinto (regla 5).
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-semibold text-app-label">Identificador en Auth</p>
-            <span className="badge badge-ghost badge-sm w-fit">{rolAuth.idAuth}</span>
-            <p className="text-xs text-app-muted">
+            <span className="ds-field-label">Identificador en Auth</span>
+            <Badge variante="ghost" className="w-fit">
+              <span className="app-id">{rolAuth.idAuth}</span>
+            </Badge>
+            <p className="ds-field-ayuda">
               El número que Auth central asigna al rol. Es la llave, y no cambia aunque
               alguien edite el nombre allí.
             </p>
@@ -400,7 +407,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
         )}
 
         {nombreEditable ? (
-          <CampoDrawer
+          <Field
             etiqueta="Nombre en Auth"
             id="rol-auth-nombre"
             requerido
@@ -410,38 +417,32 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                 : null
             }
           >
-            <input
+            <Input
               type="text"
               maxLength={120}
-              className="input input-bordered input-sm w-full"
               value={nombreEscrito}
               onChange={(evento) => setNombreEscrito(evento.target.value)}
               disabled={guardando}
               placeholder="Transporte - Operativos"
             />
-          </CampoDrawer>
+          </Field>
         ) : (
           // Lo trae Auth: no se edita aquí (regla 5).
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-semibold text-app-label">
-              Nombre en Auth
-            </p>
-            <span
-              className="badge badge-ghost badge-sm w-fit"
-              data-testid="nombre-auth"
-            >
-              {nombreDeAuth ?? "Se llena al elegir el rol"}
+            <span className="ds-field-label">Nombre en Auth</span>
+            <span className="w-fit" data-testid="nombre-auth">
+              <Badge variante="ghost">{nombreDeAuth ?? "Se llena al elegir el rol"}</Badge>
             </span>
-            <p className="text-xs text-app-muted">
+            <p className="ds-field-ayuda">
               Lo trae Auth central. Si cambia allí, se corrige editando esta
               fila.
             </p>
           </div>
         )}
-      </SeccionDrawer>
+      </Card>
 
-      <SeccionDrawer titulo="Correspondencia" rejilla={false}>
-        <CampoDrawer
+      <Card titulo="Correspondencia">
+        <Field
           etiqueta="Rol del Cuadro de Colores"
           id="rol-auth-rol"
           requerido
@@ -454,8 +455,7 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
             intentado && rol === "" ? "Elija el rol del cuadro." : null
           }
         >
-          <select
-            className="select select-bordered select-sm w-full"
+          <Select
             value={rol}
             onChange={(evento) => {
               setRol(evento.target.value as RolDepartamental | "");
@@ -473,31 +473,27 @@ const ModalRolAuth: FC<ModalRolAuthProps> = ({
                 {nombreDe(codigo)}
               </option>
             ))}
-          </select>
-        </CampoDrawer>
+          </Select>
+        </Field>
 
         {rol !== "" && departamentoQueAprueba(rol) && (
-          <AvisoEnLinea variante="info">
+          <Alert variante="info">
             Rol de aprobación con departamento fijo: verá y aprobará solo la jornada de{" "}
             {nombreDe(departamentoQueAprueba(rol) as RolDepartamental)}. No hay que elegir
             departamento en la cuenta.
-          </AvisoEnLinea>
+          </Alert>
         )}
 
         {!esAlta && (
-          <label className="flex cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={activo}
-              onChange={(evento) => setActivo(evento.target.checked)}
-              disabled={guardando}
-            />
-            <span className="text-sm text-app-strong">Vigente</span>
-          </label>
+          <Checkbox
+            etiqueta="Vigente"
+            checked={activo}
+            onChange={(evento) => setActivo(evento.target.checked)}
+            deshabilitado={guardando}
+          />
         )}
-      </SeccionDrawer>
-    </DrawerLateral>
+      </Card>
+    </Drawer>
   );
 };
 

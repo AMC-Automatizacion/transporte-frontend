@@ -1,0 +1,112 @@
+/*
+  App: Cuadro de Colores
+  Módulo: Compartido
+  Feature: Design System de Ejecución · datos
+  Archivo: ds-datos.css
+  Responsabilidad: El paginador, la barra de lote y las acciones de fila de `src/components/ui/`
+    (sección 13 de `docs/SIGOC_Design_System_Ejecucion.html`). El panel vive en `panels-theme.css`
+    y la tabla en `tables.css`. Contrato: `docs/design-system-ejecucion.md`.
+
+  CAPA. daisyUI 5 emite sus componentes en subcapas de `@layer utilities`. Estas reglas van
+  DIRECTAMENTE en `@layer utilities` (les ganan a las de daisyUI) y con `:where()` (especificidad 0):
+  una utilidad de acomodo que llegue por `className` sigue mandando sobre ellas.
+*/
+
+@layer utilities {
+  /* ── Paginación (D4): «Mostrando X–Y de Z» a la izquierda; join « ‹ › », página y tamaño. ── */
+  :where(.ds-paginacion) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.75rem 0.25rem 0;
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+  }
+
+  :where(.ds-paginacion-controles) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  :where(.ds-paginacion .join .btn) {
+    --size: 2.25rem;
+    min-width: 2.25rem;
+    padding-inline: 0.75rem;
+    font-size: 1rem;
+  }
+
+  :where(.ds-paginacion-campo) {
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--app-radius-field);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    font-size: 0.8125rem;
+  }
+
+  :where(.ds-paginacion-pagina) {
+    width: 3.25rem;
+    text-align: center;
+    appearance: textfield;
+  }
+
+  :where(.ds-paginacion-pagina)::-webkit-inner-spin-button,
+  :where(.ds-paginacion-pagina)::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
+  /* ── Barra de lote: «N seleccionados» sobre secondary. ── */
+  :where(.ds-lote) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--app-radius-control);
+    background-color: var(--color-secondary);
+    color: var(--color-secondary-content);
+    font-size: 0.875rem;
+  }
+
+  :where(.ds-lote-acciones) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  /* ── Acciones de fila: grilla de 2 columnas de botones soft de 2rem, 4 px entre ellos
+     (2026-11-27, plan `PLAN-tablas-completas.md`). ── */
+  :where(.ds-acciones-fila) {
+    display: inline-grid;
+    grid-template-columns: repeat(2, 2rem);
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+
+  /* En fila (acciones con texto fuera de una tabla). */
+  :where(.ds-acciones-fila.ds-acciones-linea) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  /*
+    ── Franja de 24 h (Ventanas de carga): «Sin restricción» va llena con un rayado gris claro. La
+    posición y el ancho de cada tramo siguen en `style` (D8). ──
+  */
+  :where(.ds-franja-rayada) {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--color-base-300) 0 4px,
+      var(--color-base-100) 4px 8px
+    );
+  }
+}

@@ -13,14 +13,15 @@
  * TEXTO, no decide nada: la guarda del servidor sigue siendo la autoridad.
  *
  *   · Se mide en la zona de la ventana (`minutosEnZona`), no en la del navegador.
- *   · Apertura vacía = desde las 00H00; cierre vacío = hasta el fin del día.
+ *   · Apertura vacía = desde la medianoche; cierre vacío = hasta el fin del día.
+ *   · Las horas se dicen en 12 h («3:00 PM», D2 del Design System, 2026-11-26).
  *   · Cierre anterior a la apertura = la ventana cruza la medianoche.
  *   · LABORABLE: sábado y domingo cerrada; vuelve a abrir el lunes.
  *   · Una ventana heredada por DÍAS (semanal) no se adivina: `POR_DIAS`.
  */
 
 import type { VentanaCarga } from "../interfaces/Administracion.ts";
-import { comoHoraInstitucional } from "./mensajeVentana.util.ts";
+import { formatHora12 } from "./horario.util.ts";
 import { minutosEnZona } from "./ventanaCarga.util.ts";
 
 const MINUTOS_POR_DIA = 24 * 60;
@@ -118,7 +119,7 @@ export const comoLapso = (minutos: number): string => {
 };
 
 /**
- * El estado en dos partes (2026-10-24): la principal («Abierta · cierra 15H00») y el detalle
+ * El estado en dos partes (2026-10-24): la principal («Abierta · cierra 3:00 PM») y el detalle
  * («(en 5 h 3 min)»), que la etiqueta pinta en dos líneas para no salirse de su borde.
  */
 export const partesEstado = (
@@ -133,20 +134,20 @@ export const partesEstado = (
       return estado.cierraA === null
         ? { principal: "Abierta · sin hora de cierre", detalle: null }
         : {
-            principal: `Abierta · cierra ${comoHoraInstitucional(estado.cierraA)}`,
+            principal: `Abierta · cierra ${formatHora12(estado.cierraA)}`,
             detalle: `(en ${comoLapso(estado.faltaMin ?? 0)})`,
           };
     case "CERRADA": {
       const cuando = estado.cuando === "hoy" ? "" : `${estado.cuando} `;
       return {
-        principal: `Cerrada · abre ${cuando}${comoHoraInstitucional(estado.abreA)}`,
+        principal: `Cerrada · abre ${cuando}${formatHora12(estado.abreA)}`,
         detalle: null,
       };
     }
   }
 };
 
-/** «Abierta · cierra 15H00 (en 2 h)», «Cerrada · abre 00H00» o «Sin restricción», en una línea. */
+/** «Abierta · cierra 3:00 PM (en 2 h)», «Cerrada · abre 12:00 AM» o «Sin restricción», en una línea. */
 export const textoEstado = (estado: EstadoEnVivo): string => {
   const { principal, detalle } = partesEstado(estado);
   return detalle ? `${principal} ${detalle}` : principal;
@@ -171,12 +172,12 @@ export const franjasDelDia = (ventana: VentanaCarga): [number, number][] => {
   ];
 };
 
-/** «Desde 00H00 hasta 15H00», el detalle bajo el tipo. */
+/** «Desde 12:00 AM hasta 3:00 PM», el detalle bajo el tipo; sin cierre, «hasta el fin del día». */
 export const detalleDeHorario = (ventana: VentanaCarga): string => {
   if (sinRestriccion(ventana)) return "Sin restricción horaria";
-  const desde = comoHoraInstitucional(ventana.horaApertura ?? "00:00");
+  const desde = formatHora12(ventana.horaApertura ?? "00:00");
   const hasta = ventana.horaCierre
-    ? comoHoraInstitucional(ventana.horaCierre)
-    : "24H00";
+    ? formatHora12(ventana.horaCierre)
+    : "el fin del día";
   return `Desde ${desde} hasta ${hasta}${ventana.tipo === "LABORABLE" ? ", de lunes a viernes" : ""}`;
 };

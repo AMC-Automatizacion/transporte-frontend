@@ -17,6 +17,9 @@
  * Aquí se prueban las dos mitades a la vez —el rótulo que se marca y el código que sale—
  * porque son el punto donde una traducción mal hecha se convertiría en un formulario
  * configurado al revés y nadie lo notaría hasta que faltara personal en pantalla.
+ *
+ * DOS NIVELES (2026-12-01): las áreas son filas con casilla y «N personas activas», y el pie dice el
+ * resumen y lleva [Cancelar] [Guardar]; las decisiones de arriba no cambian.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -32,10 +35,7 @@ const LAS_DOS: AreaFormulario[] = [
   { area: "TECNICO", esCompartida: false },
 ];
 
-/**
- * Monta la barra y la DESPLIEGA (arranca plegada desde el rediseño del 2026-10-12): las áreas son
- * chips con `aria-pressed`.
- */
+/** Monta las áreas y abre el popover: cada área es una casilla (2026-12-01). */
 const montar = async (areas: AreaFormulario[] = LAS_DOS, procesando = false) => {
   const onGuardar = vi.fn();
   const onCambiosPendientes = vi.fn();
@@ -47,6 +47,8 @@ const montar = async (areas: AreaFormulario[] = LAS_DOS, procesando = false) => 
       procesando={procesando}
       onGuardar={onGuardar}
       onCambiosPendientes={onCambiosPendientes}
+      numero={8}
+      personasPorArea={{ GENERAL: 4, TECNICO: 3, OPERATIVOS: 27 }}
     />,
   );
   await userEvent.click(screen.getByRole("button", { name: /Cambiar/ }));
@@ -54,15 +56,13 @@ const montar = async (areas: AreaFormulario[] = LAS_DOS, procesando = false) => 
   return { onGuardar, onCambiosPendientes };
 };
 
-const casilla = (nombre: string | RegExp) =>
-  screen.getByRole("button", { name: nombre, pressed: undefined });
+const casilla = (nombre: string | RegExp) => screen.getByRole("checkbox", { name: nombre });
 
-const marcada = (nombre: RegExp) =>
-  expect(casilla(nombre)).toHaveAttribute("aria-pressed", "true");
-const sinMarcar = (nombre: RegExp) =>
-  expect(casilla(nombre)).toHaveAttribute("aria-pressed", "false");
+const marcada = (nombre: RegExp) => expect(casilla(nombre)).toBeChecked();
+const sinMarcar = (nombre: RegExp) => expect(casilla(nombre)).not.toBeChecked();
 
-const guardar = () => screen.getByRole("button", { name: /Guardar áreas/ });
+const guardar = () => screen.getByRole("button", { name: "Guardar" });
+const resumen = () => document.querySelector("[data-resumen-areas]") as HTMLElement;
 
 describe("las áreas se marcan por su descripción y viajan por su código", () => {
   it("ofrece las cuatro con el nombre que usa la institución", async () => {
@@ -112,6 +112,7 @@ describe("el panel no deja llegar al servidor lo que este va a rechazar", () => 
     await montar();
 
     expect(guardar()).toHaveAttribute("aria-disabled", "true");
+    expect(resumen()).toHaveTextContent("Sin cambios");
   });
 
   it("sin ninguna marcada el botón se apaga, y dice por qué", async () => {
@@ -123,13 +124,7 @@ describe("el panel no deja llegar al servidor lo que este va a rechazar", () => 
     await userEvent.click(casilla(/Inspector Técnico - DMIP/));
 
     expect(guardar()).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByText(/el selector de personal de este formulario queda vacío/),
-    ).toBeInTheDocument();
-    // Y la línea plegada lo dice también.
-    expect(
-      screen.getByText("Ninguna área: el formulario no ofrecerá personal"),
-    ).toBeInTheDocument();
+    expect(resumen()).toHaveTextContent("Elija al menos un área");
   });
 });
 
@@ -154,42 +149,48 @@ describe("el cupo del departamento invitado se ve antes de retirarlo", () => {
   });
 });
 
-describe("barra plegable (rediseño 2026-10-12)", () => {
-  it("plegada dice en una línea cuántas y cuáles, sin mostrar los chips", () => {
+describe("chips, popover y pie (2026-12-01)", () => {
+  it("cerrado: chips de las áreas admitidas y «Cambiar»", () => {
     render(
-      <PanelAreasFormulario
-        areas={LAS_DOS}
-        cargando={false}
-        procesando={false}
-        onGuardar={vi.fn()}
-      />,
+      <PanelAreasFormulario areas={LAS_DOS} cargando={false} procesando={false} onGuardar={vi.fn()} />,
     );
 
-    // En línea con el selector del formulario (2026-10-24): rótulo en mayúsculas y un enlace «Cambiar»
-    // normal (ya no va sobre la cabecera azul de un panel aparte).
-    expect(screen.queryByText("2 de 4")).toBeNull();
     const panel = screen.getByRole("group", { name: "Áreas de personal admitidas" });
-    expect(panel.querySelector(".app-section-header")).toBeNull();
-    expect(within(panel).getByText("Áreas de personal admitidas")).toHaveClass("uppercase");
-    expect(within(panel).getByRole("button", { name: /Cambiar/ }).className).toContain("btn-link");
-    expect(
-      screen.getByText("Inspector General - DMIP, Inspector Técnico - DMIP"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Cambiar/ })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    expect(screen.queryByRole("button", { name: /Guardar áreas/ })).toBeNull();
+    expect(within(panel).getByText("Inspector General - DMIP")).toHaveAttribute("data-area-admitida", "GENERAL");
+    expect(within(panel).getByText("Inspector Técnico - DMIP")).toHaveAttribute("data-area-admitida", "TECNICO");
+    expect(within(panel).getByRole("button", { name: "Cambiar" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
   });
 
-  it("al cambiar algo dice «Cambios sin guardar» y avisa a la página", async () => {
+  it("abierto: kicker «Formulario N», personas activas por área y la fila marcada resaltada", async () => {
+    await montar();
+
+    expect(screen.getByRole("dialog", { name: "Áreas de personal admitidas" })).toHaveTextContent("Formulario 8");
+    const general = casilla(/Inspector General - DMIP/).closest("label") as HTMLElement;
+    expect(general).toHaveTextContent("4 personas activas");
+    expect(general).toHaveAttribute("data-marcada");
+    expect(casilla(/Unidad de Operativos/).closest("label")).not.toHaveAttribute("data-marcada");
+  });
+
+  it("al cambiar algo dice el resumen, «Cambios sin guardar» y avisa a la página", async () => {
     const { onCambiosPendientes } = await montar();
 
     expect(screen.queryByText("Cambios sin guardar")).toBeNull();
     await userEvent.click(casilla(/Unidad de Operativos/));
 
     expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(resumen()).toHaveTextContent("3 áreas · 34 personas · 1 cambio");
     expect(onCambiosPendientes).toHaveBeenLastCalledWith(true);
     expect(guardar()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("«Cancelar» descarta lo marcado y cierra", async () => {
+    const { onGuardar } = await montar();
+    await userEvent.click(casilla(/Unidad de Operativos/));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("dialog", { name: "Áreas de personal admitidas" })).toBeNull();
+    expect(screen.queryByText("Cambios sin guardar")).toBeNull();
+    expect(onGuardar).not.toHaveBeenCalled();
   });
 });

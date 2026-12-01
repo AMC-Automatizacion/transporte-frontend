@@ -17,21 +17,25 @@
  *     estándar y descarte si ya se eligió alguno.
  *   · Con conductor → consulta: «Asignada a …» y «Quitar asignación», que confirma con
  *     `MensajeModal` peligro; si el servidor rechaza, el error queda en ese modal.
+ *
+ * DESIGN SYSTEM (2026-11-26): `ui/Drawer` con su `Card`, el campo en `Field` + `Select` y la franja
+ * en 12 horas (`rangoHora12`).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, type FC } from "react";
 
-import Boton from "../../common/Boton.tsx";
-import CampoDrawer from "../../common/CampoDrawer.tsx";
-import DrawerLateral from "../../common/DrawerLateral.tsx";
-import MensajeModal from "../../common/MensajeModal.tsx";
-import SeccionDrawer from "../../common/SeccionDrawer.tsx";
+import Button from "../../ui/Button.tsx";
+import Card from "../../ui/Card.tsx";
+import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
+import Drawer from "../../ui/Drawer.tsx";
+import Field from "../../ui/Field.tsx";
+import Select from "../../ui/Select.tsx";
 import type { ConductorPlanificado, TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 import { estadoPieDrawer } from "../../../utils/estadoPieDrawer.util.ts";
-import { franja } from "../../../utils/planificarDia.util.ts";
+import { rangoHora12 } from "../../../utils/horario.util.ts";
 
 type DrawerTareaTallerProps = {
   tarea: TramoPlanificado;
@@ -78,7 +82,7 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
   const comun = {
     abierto: true,
     titulo: tarea.descripcion ?? "Llevar a taller",
-    subtitulo: `Tarea de taller · ${franja(tarea.horaInicio, tarea.horaFin)}`,
+    subtitulo: `Tarea de taller · ${rangoHora12(tarea.horaInicio, tarea.horaFin)}`,
     ancho: "md" as const,
     onCerrar,
     errorServidor: error,
@@ -86,25 +90,25 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
 
   if (asignada) {
     return (
-      <DrawerLateral {...comun} modo="lectura">
-        <SeccionDrawer
+      <Drawer {...comun} modo="lectura">
+        <Card
           titulo="Conductor"
           rejilla={false}
           accion={
-            <Boton
-              variante="peligro"
+            <Button
+              variante="softError"
               tamano="sm"
               motivoDeshabilitado={bloqueo}
               onClick={() => setConfirmandoQuitar(true)}
             >
               Quitar asignación
-            </Boton>
+            </Button>
           }
         >
           <p className="text-sm text-app-strong">Asignada a {tarea.conductor}.</p>
-        </SeccionDrawer>
+        </Card>
 
-        <MensajeModal
+        <ConfirmDialog
           abierto={confirmandoQuitar}
           variante="peligro"
           titulo="¿Quitar el conductor de la tarea?"
@@ -119,12 +123,12 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
             onHecho("Se quitó el conductor de la tarea.");
           }}
         />
-      </DrawerLateral>
+      </Drawer>
     );
   }
 
   return (
-    <DrawerLateral
+    <Drawer
       {...comun}
       sucio={conductorId !== ""}
       guardando={guardando}
@@ -140,14 +144,13 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
         textoListo: "Listo para asignar",
       })}
     >
-      <SeccionDrawer titulo="Conductor" rejilla={false}>
-        <CampoDrawer
+      <Card titulo="Conductor" rejilla={false}>
+        <Field
           etiqueta="Conductor"
-          requerido
+          obligatorio
           error={intentado && conductorId === "" ? "Elija un conductor." : null}
         >
-          <select
-            className="select select-bordered w-full"
+          <Select
             value={conductorId}
             onChange={(e) => setConductorId(e.target.value === "" ? "" : Number(e.target.value))}
           >
@@ -157,10 +160,10 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
                 {c.nombre}
               </option>
             ))}
-          </select>
-        </CampoDrawer>
-      </SeccionDrawer>
-    </DrawerLateral>
+          </Select>
+        </Field>
+      </Card>
+    </Drawer>
   );
 };
 

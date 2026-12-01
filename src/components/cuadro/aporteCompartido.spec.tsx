@@ -317,7 +317,7 @@ describe("P-02 sobre una fila que registró el otro departamento", () => {
     expect(screen.queryByRole("button", { name: /^Editar\b/ })).toBeNull();
 
     // Ocupa el casillero principal del grupo único, con el mismo estilo secundario que «Editar».
-    expect(agregar).toHaveClass("app-accion-secundaria");
+    expect(agregar).toHaveClass("ds-btn-soft");
   });
 
   it("«Eliminar» llega apagado, y dice por qué", async () => {

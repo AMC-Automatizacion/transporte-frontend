@@ -403,7 +403,7 @@ describe("MatrizCobertura · Instrucción", () => {
 
     const aviso = screen
       .getByText(/1 persona no tiene ningún turno en octubre/)
-      .closest('[data-variante="advertencia"]') as HTMLElement;
+      .closest('[data-variante="warning"]') as HTMLElement;
     await usuario.click(
       within(aviso).getByRole("button", { name: "Asignar turnos a quienes faltan" }),
     );

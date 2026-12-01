@@ -66,14 +66,17 @@ import {
   OPCION_ADICIONALES,
   OPCION_PUNTO_NUEVO,
 } from "../../utils/valoresOperativo.util.ts";
-import Boton from "../common/Boton.tsx";
-import SelectorTokens from "../forms/SelectorTokens.tsx";
+import Button from "../ui/Button.tsx";
+import MultiSelect from "../ui/MultiSelect.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
+import Alert from "../ui/Alert.tsx";
+import Field from "../ui/Field.tsx";
+import Input from "../ui/Input.tsx";
+import Select from "../ui/Select.tsx";
 
 // Etiqueta del token y de la lista de zonales. Fuera del componente: son dependencias del filtro
-// memoizado de `SelectorTokens` (regla 2 de CLAUDE.md), y recrearlas cada render lo invalidaría.
+// memoizado de `MultiSelect` (regla 2 de CLAUDE.md), y recrearlas cada render lo invalidaría.
 const nombreDeZonal = (zonal: Zonal): string => zonal.nombre;
 
 /**
@@ -229,7 +232,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   <>
     {/* VARIAS zonales (RN-19, 2026-09-21): tokens con buscador, como Instituciones. El punto de
         encuentro pertenece a alguna de las elegidas (lo valida el servidor). */}
-    <SelectorTokens
+    <MultiSelect
       id="zonales"
       etiqueta="Zonales"
       obligatorio
@@ -246,67 +249,59 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       error={errores.zonal}
     />
 
-    <div className="form-control w-full">
-      <label
-        className="label"
-        htmlFor="punto"
-      >
-        <span className="label-text">
-          Punto de encuentro<span className="text-error ml-1">*</span>
-        </span>
-      </label>
-      <select
-        id="punto"
-        className="select select-bordered w-full"
-        value={puntoSeleccionado}
-        // Con un punto NUEVO pendiente hay al menos una opción elegible, así que el «sin puntos»
-        // no debe deshabilitar el desplegable.
-        disabled={
-          deshabilitado ||
-          sinZonal ||
-          cargandoPuntos ||
-          (sinPuntos && !puntoNuevoNombre)
-        }
-        aria-required="true"
-        aria-invalid={Boolean(errores.punto)}
-        aria-describedby={errores.punto ? "punto-error" : undefined}
-        onChange={(e) => onPuntoChange(e.target.value)}
-      >
-        {/* Caso 4 del plan: sin zonal, el desplegable invita a elegirla primero en lugar
-            de mostrarse vacío, que parecería que el formulario no tiene puntos. */}
-        {/* Caso 4 del plan: sin zonal, el desplegable invita a elegirla primero en lugar
-            de mostrarse vacío, que parecería que el formulario no tiene puntos. Y con la
-            zonal elegida pero sin puntos, lo dice: un desplegable que solo ofrece
-            «Seleccionar…» y nada más deja al funcionario buscando qué hizo mal. */}
-        <option value="">
-          {sinZonal
-            ? "Elija primero una zonal"
-            : cargandoPuntos
-              ? "Cargando puntos…"
-              : sinPuntos
-                ? "No hay puntos configurados para esta zonal"
-                : "Seleccionar…"}
-        </option>
-        {puntos.map((punto) => (
-          <option
-            key={punto.id}
-            value={String(punto.id)}
-          >
-            {punto.nombre}
+    <div className="flex w-full min-w-0 flex-col">
+      <Field etiqueta="Punto de encuentro" obligatorio htmlFor="punto">
+        <Select
+          value={puntoSeleccionado}
+          // Con un punto NUEVO pendiente hay al menos una opción elegible, así que el «sin puntos»
+          // no debe deshabilitar el desplegable.
+          disabled={
+            deshabilitado ||
+            sinZonal ||
+            cargandoPuntos ||
+            (sinPuntos && !puntoNuevoNombre)
+          }
+          aria-required="true"
+          aria-invalid={Boolean(errores.punto)}
+          aria-describedby={errores.punto ? "punto-error" : undefined}
+          onChange={(e) => onPuntoChange(e.target.value)}
+        >
+          {/* Caso 4 del plan: sin zonal, el desplegable invita a elegirla primero en lugar
+              de mostrarse vacío, que parecería que el formulario no tiene puntos. */}
+          {/* Caso 4 del plan: sin zonal, el desplegable invita a elegirla primero en lugar
+              de mostrarse vacío, que parecería que el formulario no tiene puntos. Y con la
+              zonal elegida pero sin puntos, lo dice: un desplegable que solo ofrece
+              «Seleccionar…» y nada más deja al funcionario buscando qué hizo mal. */}
+          <option value="">
+            {sinZonal
+              ? "Elija primero una zonal"
+              : cargandoPuntos
+                ? "Cargando puntos…"
+                : sinPuntos
+                  ? "No hay puntos configurados para esta zonal"
+                  : "Seleccionar…"}
           </option>
-        ))}
-        {/* Punto NUEVO pendiente (Unidad de Operativos): se registra al crear el operativo. */}
-        {puntoNuevoNombre && (
-          <option value={OPCION_PUNTO_NUEVO}>
-            Nuevo: {puntoNuevoNombre} (se registra al guardar)
-          </option>
-        )}
-        {capturaLibrePunto && (
-          <option value={OPCION_ADICIONALES}>
-            {enCajon ? "Otro…" : "ADICIONALES…"}
-          </option>
-        )}
-      </select>
+          {puntos.map((punto) => (
+            <option
+              key={punto.id}
+              value={String(punto.id)}
+            >
+              {punto.nombre}
+            </option>
+          ))}
+          {/* Punto NUEVO pendiente (Unidad de Operativos): se registra al crear el operativo. */}
+          {puntoNuevoNombre && (
+            <option value={OPCION_PUNTO_NUEVO}>
+              Nuevo: {puntoNuevoNombre} (se registra al guardar)
+            </option>
+          )}
+          {capturaLibrePunto && (
+            <option value={OPCION_ADICIONALES}>
+              {enCajon ? "Otro…" : "ADICIONALES…"}
+            </option>
+          )}
+        </Select>
+      </Field>
 
       <PieDeError
         id="punto-error"
@@ -329,10 +324,10 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         qué pasa y a quién acudir—, como exige la regla 6 de CLAUDE.md.
       */}
       {sinPuntos && !puntoNuevoNombre && (
-        <AvisoEnLinea variante="advertencia" className="mt-2">
-            Esta zonal no tiene puntos de encuentro en este formulario. El
-            administrador puede cargarlos en Catálogos del cuadro.
-          </AvisoEnLinea>
+        <Alert variante="warning" className="mt-2">
+          Esta zonal no tiene puntos de encuentro en este formulario. El
+          administrador puede cargarlos en Catálogos del cuadro.
+        </Alert>
       )}
 
       {/*
@@ -344,19 +339,19 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
       {permiteAgregarPunto && !sinZonal && (
         <div className="mt-2">
           {!agregando ? (
-            <Boton
-              variante="acento"
+            <Button
+              variante="soft"
               tamano="sm"
               deshabilitado={deshabilitado}
               onClick={abrirAgregar}
             >
               + Agregar punto de encuentro
-            </Boton>
+            </Button>
           ) : (
-            <div className="flex flex-col gap-2 rounded-md border border-base-300 p-2">
-              <input
+            <div className="flex flex-col gap-2 rounded-field border border-base-300 p-2">
+              <Input
+                compacto
                 type="text"
-                className="input input-bordered input-sm w-full"
                 placeholder="Nombre del punto de encuentro"
                 aria-label="Nombre del nuevo punto de encuentro"
                 maxLength={200}
@@ -364,8 +359,8 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
                 onChange={(e) => setNombrePunto(e.target.value)}
               />
               {zonalesSeleccionadas.length > 1 && (
-                <select
-                  className="select select-bordered select-sm w-full"
+                <Select
+                  compacto
                   aria-label="Zonal a la que pertenece el punto"
                   value={zonalPunto === "" ? "" : String(zonalPunto)}
                   onChange={(e) =>
@@ -383,11 +378,11 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
                       {nombreZonalDe(id)}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
               <div className="flex gap-2">
-                <Boton
-                  variante="primario"
+                <Button
+                  variante="primary"
                   tamano="sm"
                   deshabilitado={
                     deshabilitado ||
@@ -397,10 +392,10 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
                   onClick={guardarPunto}
                 >
                   Agregar
-                </Boton>
-                <Boton variante="secundario" tamano="sm" onClick={() => setAgregando(false)}>
+                </Button>
+                <Button variante="outline" tamano="sm" onClick={() => setAgregando(false)}>
                   Cancelar
-                </Boton>
+                </Button>
               </div>
             </div>
           )}
@@ -409,10 +404,10 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
 
       {puntoSeleccionado === OPCION_ADICIONALES && (
         <>
-          <input
+          <Input
             id="puntoLibre"
             type="text"
-            className="input input-bordered mt-2 w-full"
+            className="mt-2"
             placeholder="Escriba el punto de encuentro"
             aria-label="Punto de encuentro adicional"
             maxLength={220}

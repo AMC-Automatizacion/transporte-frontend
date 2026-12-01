@@ -228,8 +228,9 @@ describe("Cuentas del cuadro", () => {
         />,
       );
 
-      expect(screen.getByText("Activa")).toHaveClass("badge-success", "rounded-full", "text-xs");
-      expect(screen.getByText("Desactivada")).toHaveClass("badge-ghost", "rounded-full");
+      // `StatusBadge` (2026-11-26): la clase es de la pastilla que envuelve el texto.
+      expect(screen.getByText("Activa").closest(".badge")).toHaveClass("badge-success");
+      expect(screen.getByText("Desactivada").closest(".badge")).toHaveClass("badge-ghost");
       const correo = screen.getByText(COMPLETA.correo);
       expect(correo).toHaveClass("text-app-muted");
       expect(correo.className).not.toMatch(/opacity-|text-base-content\//);
@@ -252,13 +253,14 @@ describe("Cuentas del cuadro", () => {
       );
 
       const desactivar = screen.getByRole("button", { name: `Desactivar ${COMPLETA.nombre}` });
-      // Destructiva neutra, roja solo al pasar el ratón (sistema de diseño, 2026-11-14).
-      expect(desactivar.className).toContain("app-accion-secundaria");
+      // Sacar de uso en soft de error (Design System de Ejecución, 2026-11-26).
+      expect(desactivar.className).toContain("ds-btn-soft-error");
       expect(desactivar.className).toContain("btn-sm");
-      expect(desactivar.textContent).toBe("Desactivar");
+      // Icono de 2rem (2026-11-27, D5): el nombre va en aria-label y tooltip.
+      expect(desactivar.textContent).toBe("");
       const boton = screen.getByRole("button", { name: "Reactivar CUENTA APAGADA" });
-      expect(boton.className).toContain("btn-success");
-      expect(boton.textContent).toBe("Reactivar");
+      expect(boton.className).toContain("ds-btn-success");
+      expect(boton.textContent).toBe("");
       expect(screen.queryByRole("button", { name: "Desactivar CUENTA APAGADA" })).toBeNull();
       await userEvent.click(boton);
       expect(activar).toHaveBeenCalledWith(expect.objectContaining({ id: 99 }));

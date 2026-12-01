@@ -1,53 +1,67 @@
 /*
   ═══════════════════════════════════════════════════════════════════════════════
-  EL CAMBIO DE TEMA NO SE ANIMA. Añadido el 2026-08-26.
-
-  LOS FONDOS CAMBIAN DE GOLPE Y LOS TEXTOS NO, Y AHÍ ESTABA EL FALLO. `data-theme`
-  no lleva transición, así que el fondo del panel salta de `#ffffff` a `#0d1630` en
-  el mismo fotograma; pero dieciocho selectores —barra lateral, modales, pestañas,
-  y los `.btn` de daisyUI— animan `color` durante 180 ms. Durante esos 180 ms
-  conviven **el fondo nuevo con el color de texto viejo**.
-
-  Medido en el navegador, muestreando cada 20 ms al cambiar de tema:
-
-      botón secundario   claro 11.83 │ t0 1.60 · t20 5.47 · t40 11.25 · t180 17.10
-
-  **1,60:1 es texto invisible**, y duraba unos 100 ms. Eso es lo que se veía
-  «perderse» al pulsar el interruptor.
-
-  LAS TRANSICIONES NO SE RETIRAN, SE SUSPENDEN. Se escribieron para hover y foco,
-  donde hacen su trabajo; el cambio de tema solo las disparaba de rebote. Este
-  bloque las apaga **durante un fotograma** —`ThemeProvider` pone el atributo y lo
-  quita en el `requestAnimationFrame` siguiente— y después todo vuelve a fundirse
-  como antes.
-
-  POR QUÉ VIVE AQUÍ. Es la hoja que gobierna el color base de los dos temas, y esto
-  es una regla sobre el tránsito entre ellos. Va sobre un **atributo de datos**, no
-  sobre una clase: no toca el inventario de FASE5 §2.2 ni la regla 1 de CLAUDE.md.
-
-  EL `!important` ES NECESARIO, y no es de adorno: compite con las declaraciones
-  `transition` de los componentes y con las de daisyUI, que llegan después en el
-  orden de importación. Comprobado sobre el CSS compilado, no sobre las fuentes.
+  TOKENS (2026-11-26, Design System de Ejecución). El primer bloque es la sección 21 de
+  `docs/SIGOC_Design_System_Ejecucion.html`, COPIADA TAL CUAL. Los siguientes son los tokens de
+  SIGOC que el DS no cubre (shell, menú, notas, traslados, turnos), solo en tema claro (D1).
+  Ninguna página los lee directo: los usan los componentes de `components/ui` y las hojas de
+  `styles/`.
   ═══════════════════════════════════════════════════════════════════════════════
 */
-[data-cambiando-tema],
-[data-cambiando-tema] *,
-[data-cambiando-tema] *::before,
-[data-cambiando-tema] *::after {
-  transition: none !important;
+:root {
+  --app-muted: #5a6d99;
+  --app-line: rgba(90, 109, 153, .12);
+  --app-shell-chrome-bg: #20347d;
+  --app-shell-chrome-fg: #f8fbff;
+  --app-sidebar-width: 16.375rem;
+  --app-sidebar-active: #5cbbed;
+  --app-sidebar-accent: #72b9e7;
+  --app-sidebar-sub-active: rgba(92, 187, 237, .28);
+  --app-plazo-fg: #a8510d;
+  --app-modal-cancel: #ea3446;     --app-modal-cancel-hover: #cb1f03;
+  --app-modal-submit: #1b77bb;     --app-modal-submit-hover: #166ca7;
+  --app-data-panel-shadow: 0 24px 50px rgba(32, 52, 125, .15);
+  --app-card-shadow: 0 10px 24px rgba(32, 52, 125, .07);
+  --app-pop-shadow: 0 18px 36px rgba(32, 52, 125, .18);
+  --app-radius-field: .5rem;   --app-radius-control: .85rem;  --app-radius-card: 1rem;
+  --app-radius-kpi: 1.25rem;   --app-radius-modal: 1.05rem;   --app-radius-panel: 1.5rem;
+  --app-h-sm: 2rem;  --app-h-md: 2.5rem;  --app-h-modal-btn: 2.6875rem;  --app-h-filter: 1.85rem;
+  --app-table-row-py: .4724rem;
+  --app-toast-top: 72px;
+}
+
+/* Tokens complementarios del DS (secciones 08, 12, 14 y 18): éxito relleno, overlay, cierre. */
+:root {
+  --app-success-strong: #1f8f6e;
+  --app-success-strong-hover: #187257;
+  --app-overlay: rgba(15, 23, 42, .45);
+  --app-overlay-drawer: rgba(15, 23, 42, .35);
+  --app-modal-shadow: 0 30px 60px rgba(15, 23, 42, .3);
+  --app-drawer-shadow: -20px 0 50px rgba(15, 23, 42, .2);
+  --app-close-bg: #f8fafc;
+  --app-close-border: rgba(90, 109, 153, .14);
+  --app-row-hover: #f7faff;
+  --app-chevron: #9aa8c6;
+  --app-skeleton-a: #eef2f8;
+  --app-skeleton-b: #f7f9fc;
+  --app-icon-success: #0f6b52;
+  --app-icon-info: #2c3a8f;
+  --app-icon-warning: #8c3f06;
+  --app-toast-icon-warning: #b5560f;
+  --app-toast-icon-info: #4453b8;
+  --app-thead-from: rgba(255, 255, 255, .96);
+  --app-thead-to: rgba(241, 243, 246, .98);
+  --app-cell-line: rgba(90, 109, 153, .08);
+  /* Sombra de la barra superior navy (sección 05); antes en layout/app-shell-theme-light.css. */
+  --app-topbar-shadow: 0 6px 18px rgba(32, 52, 125, .25);
 }
 
 /* Theme Tokens: Base / Light */
-:root,
-[data-theme="light"] {
-  --app-table-row-padding-y: 0.4724rem;
+:root {
   --app-shell-background: #f1f3f6;
   --app-shell-overlay-start: rgba(248, 250, 253, 0.82);
   --app-shell-overlay-middle: rgba(241, 243, 246, 0.62);
   --app-shell-overlay-end: rgba(241, 243, 246, 0.45);
   --app-alert-panel-border: rgba(90, 109, 153, 0.18);
-  /* Scrollbar fino del cuerpo de la campana (2026-11-23, panel compacto). */
-  --app-alert-panel-scrollbar: #d6deef;
   --app-alert-panel-shadow:
     0 24px 52px rgba(32, 52, 125, 0.16),
     0 8px 18px rgba(32, 52, 125, 0.08);
@@ -59,129 +73,17 @@
   --app-profile-panel-text: #20347d;
   --app-profile-panel-copy: #5a6d99;
   --app-profile-panel-row-hover: rgba(27, 119, 187, 0.08);
-  --app-profile-panel-switch-track: #eef3fb;
-  --app-profile-panel-switch-border: rgba(90, 109, 153, 0.18);
-  --app-profile-panel-switch-thumb: #1b77bb;
-  --app-profile-panel-switch-icon-passive: rgba(90, 109, 153, 0.56);
   --app-shell-chrome-bg: #20347d;
   --app-shell-chrome-fg: #f8fbff;
-  --app-shell-chrome-border: rgba(114, 185, 231, 0.24);
   --app-shell-surface-border: rgba(90, 109, 153, 0.18);
   --app-shell-surface-shadow: 0 18px 42px rgba(32, 52, 125, 0.11);
   --app-shell-dropdown-shadow: 0 26px 56px rgba(32, 52, 125, 0.18);
-  --app-shell-sidebar-shadow: 0 24px 48px rgba(11, 29, 77, 0.28);
-  --app-shell-topbar-shadow: 0 16px 34px rgba(32, 52, 125, 0.24);
   --app-data-panel-shadow: 0 24px 50px rgba(32, 52, 125, 0.15);
-  --app-shell-soft-fill: rgba(114, 185, 231, 0.12);
-  --app-shell-sidebar-start: #20347d;
-  --app-shell-sidebar-hover-fill: rgba(114, 185, 231, 0.14);
   /* Item activo del menú lateral: el color se ajusta SOLO aquí (2026-11-16, se revierte el blanco
      al 15 % con barra de 3 px del 2026-11-14). El texto va en blanco y cada fila conserva su peso.
      CONTRASTE: blanco sobre #5cbbed da ~2,2:1, por debajo de WCAG AA (4,5:1 texto normal, 3:1
      texto grande). Se mantiene por ser el diseño aprobado; revisarlo si se exige AA. */
   --menu-activo: #5cbbed;
-  --menu-activo-subitem: rgba(92, 187, 237, 0.28);
-  --app-shell-sidebar-active-start: var(--menu-activo);
-  --app-shell-sidebar-active-accent: #72b9e7;
-  --app-shell-sidebar-row-radius: 0.28rem;
-  --app-shell-sidebar-active-radius: 0.14rem;
-  --app-shell-sidebar-active-accent-width: 0.12rem;
-  --app-shell-sidebar-border-subtle: rgba(255, 255, 255, 0.12);
-  --app-shell-sidebar-group-selected-fill: rgba(92, 187, 237, 0.26);
-  --app-shell-sidebar-subitem-active-fill: var(--menu-activo-subitem);
-  --app-shell-sidebar-icon-color: rgba(248, 251, 255, 0.84);
-  --app-shell-sidebar-icon-color-strong: rgba(248, 251, 255, 0.96);
-  --app-shell-sidebar-sublist-line: rgba(114, 185, 231, 0.42);
-  --app-shell-sidebar-sublist-border: rgba(255, 255, 255, 0.08);
-  --app-shell-sidebar-subitem-color: rgba(248, 251, 255, 0.82);
-  --app-shell-sidebar-row-gap: 0.72rem;
-  --app-shell-sidebar-row-padding-x: 0.72rem;
-  --app-shell-sidebar-root-icon-size: 1rem;
-  --app-shell-sidebar-subitem-icon-size: 0.9rem;
-  --app-shell-sidebar-sublist-offset: 0.98rem;
-  --app-shell-sidebar-sublist-padding-left: 0.8rem;
-  --app-shell-sidebar-subitem-indent: 0.96rem;
-  --app-shell-sidebar-chevron-size: 0.76rem;
-}
-
-/* Theme Tokens: Dark */
-[data-theme="dark"] {
-  --app-shell-background: #08111f;
-  --app-shell-overlay-start: rgba(7, 13, 32, 0.24);
-  --app-shell-overlay-middle: rgba(10, 18, 40, 0.42);
-  --app-shell-overlay-end: rgba(8, 16, 31, 0.62);
-  --app-shell-dark-panel-surface: #101e49;
-  --app-shell-dark-panel-surface-strong: #11224f;
-  --app-shell-dark-panel-border: rgba(143, 161, 255, 0.12);
-  --app-shell-dark-panel-divider: rgba(143, 161, 255, 0.1);
-  --app-shell-dark-panel-shadow:
-    0 22px 48px rgba(2, 8, 24, 0.34),
-    0 8px 18px rgba(2, 8, 24, 0.18);
-  --app-shell-dark-panel-muted-text: rgba(224, 233, 255, 0.76);
-  --app-shell-dark-panel-icon-surface: rgba(255, 255, 255, 0.04);
-  --app-shell-dark-panel-hover: rgba(114, 185, 231, 0.08);
-  --app-alert-panel-border: var(--app-shell-dark-panel-border);
-  --app-alert-panel-shadow: var(--app-shell-dark-panel-shadow);
-  --app-alert-panel-surface: var(--app-shell-dark-panel-surface);
-  --app-alert-panel-header-surface: var(--app-shell-dark-panel-surface-strong);
-  --app-alert-panel-divider: var(--app-shell-dark-panel-divider);
-  --app-alert-panel-title-color: #f4f8ff;
-  --app-alert-panel-copy-color: var(--app-shell-dark-panel-muted-text);
-  --app-alert-panel-meta-color: rgba(143, 161, 255, 0.82);
-  --app-alert-panel-icon-surface: var(--app-shell-dark-panel-icon-surface);
-  --app-alert-panel-item-surface: rgba(255, 255, 255, 0.03);
-  --app-alert-panel-item-border: var(--app-shell-dark-panel-border);
-  --app-alert-panel-item-hover: var(--app-shell-dark-panel-hover);
-  --app-alert-panel-scrollbar: rgba(143, 161, 255, 0.24);
-  --app-alert-panel-trash-bg: rgba(27, 119, 187, 0.22);
-  --app-alert-panel-trash-border: rgba(114, 185, 231, 0.18);
-  --app-profile-panel-border: var(--app-shell-dark-panel-border);
-  --app-profile-panel-divider: var(--app-shell-dark-panel-divider);
-  --app-profile-panel-shadow: var(--app-shell-dark-panel-shadow);
-  --app-profile-panel-surface: var(--app-shell-dark-panel-surface);
-  --app-profile-panel-header-surface: var(--app-shell-dark-panel-surface-strong);
-  --app-profile-panel-text: #f4f8ff;
-  --app-profile-panel-copy: var(--app-shell-dark-panel-muted-text);
-  --app-profile-panel-row-hover: var(--app-shell-dark-panel-hover);
-  --app-profile-panel-switch-track: var(--app-shell-dark-panel-icon-surface);
-  --app-profile-panel-switch-border: var(--app-shell-dark-panel-border);
-  --app-profile-panel-switch-thumb: #1b77bb;
-  --app-profile-panel-switch-icon-passive: rgba(224, 233, 255, 0.54);
-  --app-shell-chrome-bg: var(--app-shell-dark-panel-surface);
-  --app-shell-chrome-fg: #f4f8ff;
-  --app-shell-chrome-border: var(--app-shell-dark-panel-border);
-  --app-shell-surface-border: rgba(143, 161, 255, 0.16);
-  --app-shell-surface-shadow: 0 22px 52px rgba(2, 8, 24, 0.44);
-  --app-shell-dropdown-shadow: 0 32px 70px rgba(2, 8, 24, 0.56);
-  --app-shell-sidebar-shadow: 0 22px 48px rgba(2, 8, 24, 0.34), 0 8px 18px rgba(2, 8, 24, 0.18);
-  --app-shell-topbar-shadow: none;
-  --app-shell-soft-fill: rgba(114, 185, 231, 0.11);
-  --app-shell-sidebar-start: var(--app-shell-dark-panel-surface);
-  --app-shell-sidebar-hover-fill: rgba(114, 185, 231, 0.1);
-  /* Item activo en tema oscuro: celeste translúcido, no el sólido del claro (2026-11-16). */
-  --menu-activo-oscuro: rgba(92, 187, 237, 0.3);
-  --menu-activo-subitem-oscuro: rgba(92, 187, 237, 0.2);
-  --app-shell-sidebar-active-start: var(--menu-activo-oscuro);
-  --app-shell-sidebar-active-accent: #72b9e7;
-  --app-shell-sidebar-row-radius: 0.28rem;
-  --app-shell-sidebar-active-radius: 0.12rem;
-  --app-shell-sidebar-active-accent-width: 0.08rem;
-  --app-shell-sidebar-border-subtle: var(--app-shell-dark-panel-border);
-  --app-shell-sidebar-group-selected-fill: rgba(92, 187, 237, 0.14);
-  --app-shell-sidebar-subitem-active-fill: var(--menu-activo-subitem-oscuro);
-  --app-shell-sidebar-icon-color: rgba(232, 239, 255, 0.84);
-  --app-shell-sidebar-icon-color-strong: rgba(244, 248, 255, 0.98);
-  --app-shell-sidebar-sublist-line: rgba(114, 185, 231, 0.22);
-  --app-shell-sidebar-sublist-border: rgba(255, 255, 255, 0.06);
-  --app-shell-sidebar-subitem-color: rgba(232, 239, 255, 0.78);
-  --app-shell-sidebar-row-gap: 0.72rem;
-  --app-shell-sidebar-row-padding-x: 0.72rem;
-  --app-shell-sidebar-root-icon-size: 1rem;
-  --app-shell-sidebar-subitem-icon-size: 0.9rem;
-  --app-shell-sidebar-sublist-offset: 0.98rem;
-  --app-shell-sidebar-sublist-padding-left: 0.8rem;
-  --app-shell-sidebar-subitem-indent: 0.96rem;
-  --app-shell-sidebar-chevron-size: 0.76rem;
 }
 
 /*
@@ -210,100 +112,18 @@
   inactivos (1.4.3). Por eso no se usa para texto que haya que leer.
   ═══════════════════════════════════════════════════════════════════════════════
 */
-:root,
-[data-theme="light"],
-[data-theme="dark"] {
-  --app-text-strong: var(--color-base-content);
-  --app-text-label: var(--color-base-content);
-  --app-text-muted: color-mix(in srgb, var(--color-base-content) 78%, transparent);
-  --app-text-disabled: color-mix(in srgb, var(--color-base-content) 50%, transparent);
-}
 
 /*
-  TOKENS DE ACCIÓN EN TABLAS. Añadidos el 2026-10-08 (contraste del cuerpo de tablas).
-
-  El color PURO del tema no llega a 4,5:1 sobre la fila rayada: `primary` #1b77bb da 4,29 sobre
-  #f1f3f6 y 3,40 sobre #121f40; `error` en oscuro, 3,92; `success` en claro, 1,84. No se tocan
-  los colores de daisyUI (regla 2): se DERIVAN aquí, mezclados con otro color del mismo tema.
-  Solo los usa `ui/tipografia.plugin.js` (acciones de fila); no son utilidades.
-
-    token      claro                         #ffffff  #f1f3f6   oscuro                 #0d1630  #121f40
-    accion     primary 60 % + secondary      6,76     6,08      primary 60 % + blanco  7,42     6,73
-    peligro    error                         5,62     5,06      error 70 % + blanco    6,27     5,69
-    exito      success 30 % + success-cont.  6,52     5,87      success                9,72     8,81
-*/
-:root,
-[data-theme="light"] {
-  --app-text-accion: color-mix(in srgb, var(--color-primary) 60%, var(--color-secondary));
-  --app-text-peligro: var(--color-error);
-  --app-text-exito: color-mix(in srgb, var(--color-success) 30%, var(--color-success-content));
-}
-
-[data-theme="dark"] {
-  --app-text-accion: color-mix(in srgb, var(--color-primary) 60%, white);
-  --app-text-peligro: color-mix(in srgb, var(--color-error) 70%, white);
-  --app-text-exito: var(--color-success);
-}
-
-/*
-  INTERRUPTOR E INSIGNIA SUAVE. Añadidos el 2026-10-13 (ajustes de «Formularios del cuadro»).
-
-  El `toggle` de daisyUI apagado es un contorno casi invisible: no se sabía si había un control.
-  El interruptor apagado va RELLENO de gris (#C9D0DE en claro, el valor que fijó el negocio) con
-  la perilla blanca; encendido, el azul primario. En oscuro el gris claro deslumbraría sobre el
-  fondo, así que baja a #4A5778, que sigue distinguiéndose del panel (#0d1630 / #121f40).
-
-  La insignia suave (etiquetas de comportamiento) es azul claro con texto azul oscuro; en oscuro
-  se invierte: fondo azul profundo y texto azul claro. Mezclas del primario del tema (regla 2).
-
-    token                 claro                              oscuro
-    interruptor-apagado   #C9D0DE                            #4A5778
-    insignia-suave-bg     primary 12 % + base-100            primary 28 % + base-100
-    insignia-suave-fg     primary 35 % + base-content (7,4:1) primary 35 % + blanco (8,1:1)
-*/
-:root,
-[data-theme="light"] {
-  --app-interruptor-apagado: #c9d0de;
-  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
-  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, var(--color-base-content));
-}
-
-[data-theme="dark"] {
-  --app-interruptor-apagado: #4a5778;
-  --app-insignia-suave-bg: color-mix(in srgb, var(--color-primary) 28%, var(--color-base-100));
-  --app-insignia-suave-fg: color-mix(in srgb, var(--color-primary) 35%, white);
-}
-
-/*
-  BARRAS DEL CAJÓN ESTÁNDAR. Añadidos el 2026-10-15 (plan «drawer-estandar», revisión 2).
-
-  La cabecera y el pie de `DrawerLateral` son AZUL CORPORATIVO, iguales en claro y en oscuro (E4):
-  el cuerpo sigue al tema, las barras no. El azul es el `secondary` del tema (#20347d, E1). Los
-  textos son claros con contraste AA sobre ese azul (WCAG 2.x, fórmula de luminancia relativa):
+  TEXTO SOBRE UNA BARRA AZUL. Añadidos el 2026-10-15 (plan «drawer-estandar», revisión 2) para el
+  cajón; desde el 2026-11-26 el cajón es claro y los usan los botones e insignias de las barras
+  azules que quedan (`app-boton-barra-*`, `app-insignia-barra`). El azul es el `secondary` del tema
+  (#20347d). Contraste AA sobre ese azul (WCAG 2.x, fórmula de luminancia relativa):
 
     token                      valor     sobre #20347d   uso
     cajon-texto                #ffffff   11,4 : 1        título, botones, check
-    cajon-texto-suave          #c9d2ec    7,5 : 1        subtítulo, «Sin cambios», «N campos…»
-    cajon-estado-cambios       #fcd34d    7,9 : 1        «Cambios sin guardar»
-    cajon-estado-error         #fca5a5    6,0 : 1        «Falta: …»
-    cajon-estado-listo         #86efac    8,1 : 1        «Listo para guardar»
     cajon-deshabilitado-*      #3a4a94 / #5b6bb5 / #a9b4da   «Guardar» apagado SIN opacidad
                                                              (fondo / borde / texto; exento, 1.4.3)
 */
-:root,
-[data-theme="light"],
-[data-theme="dark"] {
-  --app-cajon-barra: var(--color-secondary);
-  --app-cajon-texto: #ffffff;
-  --app-cajon-texto-suave: #c9d2ec;
-  --app-cajon-estado-cambios: #fcd34d;
-  --app-cajon-estado-error: #fca5a5;
-  --app-cajon-estado-listo: #86efac;
-  --app-cajon-deshabilitado-bg: #3a4a94;
-  --app-cajon-deshabilitado-borde: #5b6bb5;
-  --app-cajon-deshabilitado-texto: #a9b4da;
-}
-
 /*
   MENSAJES ESTÁNDAR. Añadidos el 2026-10-16 (plan «mensajes-estandar», M1).
 
@@ -322,73 +142,25 @@
   CONTRASTE (WCAG 2.x). El color es de iconos y bordes (1.4.11 pide 3:1): sobre su fondo, en
   claro, error 6,0, éxito 5,0, info 5,6 y advertencia 2,9 (el naranja del negocio queda justo por
   debajo; el icono nunca va solo: lleva título y texto, regla 6). En oscuro, todos por encima de 7:1.
-
-  BOTÓN DE PELIGRO RELLENO (M2): #c2200f, y #9b1a0c al pasar. Texto blanco: 5,9 : 1 y 8,4 : 1.
-  Igual en claro y en oscuro.
 */
-:root,
-[data-theme="light"] {
+:root {
   /* Paleta tenue del sistema de diseño (2026-11-14): fondo y texto de cada familia. */
   --app-msg-advertencia-bg: #fff4ea;
   --app-msg-advertencia-fg: #8c3f06;
-  --app-msg-advertencia-borde: #f6b98a;
   --app-msg-error-bg: #fbe9e6;
   --app-msg-error-fg: #a51a02;
-  --app-msg-error-borde: #e8a99c;
   --app-msg-exito-bg: #e9f8f5;
   --app-msg-exito-fg: #143a34;
-  --app-msg-exito-borde: #6ed0bd;
   --app-msg-info-bg: #eaf4fc;
   --app-msg-info-fg: #11507e;
-  --app-msg-info-borde: #7fb6e0;
-  --app-msg-neutro-bg: #f1f3f6;
-  --app-msg-neutro-fg: #26365f;
-  --app-msg-neutro-borde: #c9d0de;
-}
-
-[data-theme="dark"] {
-  --app-msg-advertencia-bg: color-mix(in srgb, #e8702a 22%, var(--color-base-100));
-  --app-msg-advertencia-fg: #fdba8c;
-  --app-msg-error-bg: color-mix(in srgb, #b42318 30%, var(--color-base-100));
-  --app-msg-error-fg: #fca5a5;
-  --app-msg-exito-bg: color-mix(in srgb, #0f7b4a 30%, var(--color-base-100));
-  --app-msg-exito-fg: #86efac;
-  --app-msg-info-bg: color-mix(in srgb, #2458d6 30%, var(--color-base-100));
-  --app-msg-info-fg: #a5b8ff;
-  --app-msg-advertencia-borde: #b5652a;
-  --app-msg-error-borde: #b0473a;
-  --app-msg-exito-borde: #3f8f80;
-  --app-msg-info-borde: #4f7fb0;
-  --app-msg-neutro-bg: color-mix(in srgb, #c9d0de 12%, var(--color-base-100));
-  --app-msg-neutro-fg: #d6deef;
-  --app-msg-neutro-borde: #5b6b94;
-}
-
-:root,
-[data-theme="light"],
-[data-theme="dark"] {
-  --app-peligro-relleno: #c2200f;
-  --app-peligro-relleno-hover: #9b1a0c;
-  /* «✍ Aprobar y firmar» del cuadro (2026-11-23, prototipo «Aprobar cuadro»). */
-  --app-exito-relleno: #1f8f6e;
-  --app-exito-relleno-hover: #187257;
 }
 
 /*
-  TOOLTIP Y NOTAS DEL OPERATIVO (2026-10-19, plan «acciones-icono-notas»).
-  · Tooltip: fondo azul noche #15204a con texto blanco (15 : 1). Igual en los dos temas.
+  NOTAS DEL OPERATIVO (2026-10-19, plan «acciones-icono-notas»).
   · Nota normal (ámbar) y nota «Comparte con» (azul): fondo, borde y filete izquierdo. En oscuro,
     el fondo se mezcla con la base para no deslumbrar; el texto lo pone `text-app-*`.
 */
-:root,
-[data-theme="light"],
-[data-theme="dark"] {
-  --app-tooltip-bg: #15204a;
-  --app-tooltip-fg: #ffffff;
-}
-
-:root,
-[data-theme="light"] {
+:root {
   --app-nota-bg: #fffbea;
   --app-nota-borde: #f3e3a3;
   --app-nota-filete: #e5b93a;
@@ -403,13 +175,26 @@
   --app-fila-destello: #fde68a;
 }
 
+/* Tokens comunes recuperados (eran compartidos con el tema oscuro, retirado el 2026-11-26). */
+:root {
+  --app-text-strong: var(--color-base-content);
+  --app-text-label: var(--color-base-content);
+  --app-text-muted: var(--app-muted);
+  --app-text-disabled: color-mix(in srgb, var(--color-base-content) 50%, transparent);
+}
+
+:root {
+  --app-cajon-texto: #ffffff;
+  --app-cajon-deshabilitado-bg: #3a4a94;
+  --app-cajon-deshabilitado-borde: #5b6bb5;
+  --app-cajon-deshabilitado-texto: #a9b4da;
+}
+
 /*
   Escala de la matriz de traslados (2026-10-20, plan de traslados): corto verde, medio turquesa,
   largo naranja. Van en el borde de la celda y en la leyenda, siempre con su texto (regla 6).
 */
-:root,
-[data-theme="light"],
-[data-theme="dark"] {
+:root {
   --app-traslado-corto: var(--color-success);
   --app-traslado-medio: #0d9488;
   --app-traslado-largo: #ea580c;
@@ -423,106 +208,4 @@
   --app-calor-3: color-mix(in srgb, #fb923c 28%, var(--color-base-100));
   --app-calor-4: color-mix(in srgb, var(--color-error) 20%, var(--color-base-100));
   --app-asimetria: #7b5bd6;
-}
-
-[data-theme="dark"] {
-  --app-nota-bg: color-mix(in srgb, #e5b93a 16%, var(--color-base-100));
-  --app-nota-borde: color-mix(in srgb, #e5b93a 40%, var(--color-base-100));
-  --app-nota-filete: #e5b93a;
-  --app-nota-compartida-bg: color-mix(in srgb, #2458d6 22%, var(--color-base-100));
-  --app-nota-compartida-borde: color-mix(in srgb, #2458d6 45%, var(--color-base-100));
-  --app-nota-compartida-filete: #7f9cf5;
-  --app-nota-informativa-bg: color-mix(in srgb, #64748b 18%, var(--color-base-100));
-  --app-nota-informativa-borde: color-mix(in srgb, #64748b 45%, var(--color-base-100));
-  --app-nota-informativa-filete: #94a3b8;
-  --app-fila-destello: color-mix(in srgb, #e5b93a 45%, var(--color-base-100));
-}
-
-/*
-  FICHA DE SOLO LECTURA DEL OPERATIVO. Añadidos el 2026-10-28 (`DetalleOperativoLectura`).
-
-  El cuerpo del cajón es gris claro y cada sección, una tarjeta blanca con borde suave y título
-  azul de marca. «Sin asignar» (conductor y placa) va en ámbar oscuro. Los valores claros son los
-  que fijó el negocio; en oscuro el fondo baja bajo `base-100` para que la tarjeta se distinga.
-
-    token                  claro      oscuro                                uso
-    detalle-fondo          #f5f7fb    negro 25 % + base-100                  cuerpo del cajón
-    detalle-tarjeta        #ffffff    base-100                               cada sección
-    detalle-borde          #e6e9f0    base-content 14 % + base-100           borde de la tarjeta
-    detalle-titulo         #1e2e78    #a5b8ff                                título de la sección
-    detalle-pendiente      #b45309    #fdba8c                                «Sin asignar»
-
-  CONTRASTE (WCAG 2.x, texto): título 11,9 : 1 sobre blanco; «Sin asignar» 5,0 : 1 sobre blanco.
-*/
-:root,
-[data-theme="light"] {
-  --app-detalle-fondo: #f5f7fb;
-  --app-detalle-tarjeta: #ffffff;
-  --app-detalle-borde: #e6e9f0;
-  --app-detalle-titulo: var(--color-secondary); /* era #1e2e78; secondary desde el 2026-11-06 */
-  --app-detalle-pendiente: #b45309;
-}
-
-[data-theme="dark"] {
-  --app-detalle-fondo: color-mix(in srgb, black 25%, var(--color-base-100));
-  --app-detalle-tarjeta: var(--color-base-100);
-  --app-detalle-borde: color-mix(in srgb, var(--color-base-content) 14%, var(--color-base-100));
-  --app-detalle-titulo: #a5b8ff;
-  --app-detalle-pendiente: #fdba8c;
-}
-
-/*
-  ═══════════════════════════════════════════════════════════════════════════════
-  INSIGNIAS CON LOS TONOS CORPORATIVOS (2026-11-06, alineación con Ejecución).
-
-  Transporte CONSERVA sus insignias tenues con borde (decisión del negocio): relleno muy suave,
-  borde del color y texto oscuro del mismo tono. Solo cambian los tonos, que salen de la paleta
-  de Ejecución. Los aplica `ui/tipografia.plugin.js` a badge-success / -warning / -error / -info,
-  que es lo que usan `Insignia` y `EtiquetaEstado`: una sola fuente.
-
-  CONTRASTE DEL TEXTO SOBRE SU RELLENO (WCAG 2.x, fórmula de luminancia relativa):
-
-    familia   claro: fondo · borde · texto          contraste   oscuro: texto y contraste sobre su fondo
-    éxito     #e9f8f5 · #6ed0bd · #143a34           11,4 : 1    #6ed0bd   7,0 : 1
-    aviso     #fef1e7 · #f48a42 · #8c3f06            6,7 : 1    #f9a866   7,2 : 1
-    error     #fbe9e6 · #e8a99c · #cb1f03            4,8 : 1    #fca5a5   8,2 : 1
-    info      #eef0ff · #8fa1ff · #1f2b63           11,7 : 1    #c3ccff   8,7 : 1
-  ═══════════════════════════════════════════════════════════════════════════════
-*/
-:root,
-[data-theme="light"] {
-  --app-insignia-exito-bg: #e9f8f5;
-  --app-insignia-exito-borde: #6ed0bd;
-  --app-insignia-exito-fg: #143a34;
-  /* Paleta tenue del sistema de diseño (2026-11-14). */
-  --app-insignia-aviso-bg: #fff4ea;
-  --app-insignia-aviso-borde: #f6b98a;
-  --app-insignia-aviso-fg: #8c3f06;
-  --app-insignia-error-bg: #fbe9e6;
-  --app-insignia-error-borde: #e8a99c;
-  --app-insignia-error-fg: #a51a02;
-  --app-insignia-info-bg: #eaf4fc;
-  --app-insignia-info-borde: #7fb6e0;
-  --app-insignia-info-fg: #11507e;
-  --app-insignia-neutro-bg: #f1f3f6;
-  --app-insignia-neutro-borde: #c9d0de;
-  --app-insignia-neutro-fg: #26365f;
-}
-
-[data-theme="dark"] {
-  --app-insignia-exito-bg: color-mix(in srgb, #6ed0bd 16%, var(--color-base-100));
-  --app-insignia-exito-borde: #6ed0bd;
-  --app-insignia-exito-fg: #6ed0bd;
-  --app-insignia-aviso-bg: color-mix(in srgb, #f48a42 16%, var(--color-base-100));
-  --app-insignia-aviso-borde: #f48a42;
-  --app-insignia-aviso-fg: #f9a866;
-  --app-insignia-error-bg: color-mix(in srgb, #cb1f03 24%, var(--color-base-100));
-  --app-insignia-error-borde: #e8a99c;
-  --app-insignia-error-fg: #fca5a5;
-  --app-insignia-info-bg: color-mix(in srgb, #8fa1ff 16%, var(--color-base-100));
-  --app-insignia-info-borde: #8fa1ff;
-  --app-insignia-info-fg: #c3ccff;
-  --app-insignia-neutro-bg: color-mix(in srgb, #c9d0de 12%, var(--color-base-100));
-  --app-insignia-neutro-borde: #5b6b94;
-  --app-insignia-neutro-fg: #d6deef;
 }

@@ -31,7 +31,7 @@ import type {
   CrearUbicacion,
   CrearVehiculo,
 } from "../interfaces/Flota.ts";
-import type { EstadoPie } from "../components/common/DrawerLateral.tsx";
+import type { EstadoPie } from "../components/ui/Drawer.tsx";
 import type { Conductor, UbicacionFlota, Vehiculo } from "../interfaces/Transporte.ts";
 import {
   clavePlaca,

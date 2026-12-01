@@ -87,11 +87,11 @@ describe("RepartoCarga · contenido compartido", () => {
     );
 
     // Ancho (dato): 11 / (max(22,11)*1.1 = 24.2) ≈ 45.45 %. El relleno es el div `absolute`.
-    const relleno = container.querySelector<HTMLDivElement>(".absolute.bg-warning");
+    const relleno = container.querySelector<HTMLDivElement>(".absolute.bg-info");
     expect(relleno).not.toBeNull();
     expect(relleno?.style.width).toMatch(/^45\.4/);
-    // Color = carga AMBAR → `warning`, el MISMO tono que el badge «Carga media».
-    expect(screen.getByText("Carga Media").className).toContain("badge-warning");
+    // Color = carga AMBAR → `info` (diccionario único, 2026-11-27), el MISMO tono que el badge «Carga media».
+    expect(screen.getByText("Carga Media").className).toContain("badge-info");
   });
 
   it("el color de la barra = el nivel de carga y coincide con el badge de la persona", () => {
@@ -109,12 +109,13 @@ describe("RepartoCarga · contenido compartido", () => {
       />,
     );
 
-    // Barras: VERDE→success, ROJO→error (el swatch de la leyenda es `inline-block`, no `absolute`).
+    // Barras: VERDE→success, ROJO→warning, nunca error (el swatch de la leyenda es `inline-block`).
     expect(container.querySelector(".absolute.bg-success")).not.toBeNull();
-    expect(container.querySelector(".absolute.bg-error")).not.toBeNull();
+    expect(container.querySelector(".absolute.bg-warning")).not.toBeNull();
+    expect(container.querySelector(".absolute.bg-error")).toBeNull();
     // Los badges de la fila usan el mismo tono que la barra.
     expect(screen.getByText("Carga Baja").className).toContain("badge-success");
-    expect(screen.getByText("Carga Alta").className).toContain("badge-error");
+    expect(screen.getByText("Carga Alta").className).toContain("badge-warning");
   });
 
   it("pone el estado SIEMPRE en texto: «+X sobre su parte» / «-X bajo su parte»", () => {

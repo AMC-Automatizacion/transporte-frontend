@@ -21,30 +21,38 @@
  * cuenta.
  *
  * AJUSTES FINALES (2026-10-15): la cédula sale de debajo del nombre a su propia columna
- * «Identificación» (mono), «Contacto» pasa a «Teléfono» y bajo el nombre queda solo «Licencia X».
- * Las acciones van con icono y tooltip (`AccionesFila modo="icono"`, 2026-10-20) bajo «Acciones»; «De baja»
- * dice en su tooltip cuándo y quién (`EstadoRegistroFlota`).
+ * «Identificación», «Contacto» pasa a «Teléfono» y bajo el nombre queda solo «Licencia X».
+ * «De baja» dice en su tooltip cuándo y quién (`EstadoRegistroFlota`).
  *
- * AUSENCIAS (2026-10-16): «📅 Ausencias» en la fila (con `flota:ausencias`) y, en «Estado», el
- * distintivo «Ausente dd/mm–dd/mm» (en curso) o «Ausencia dd/mm–dd/mm» (próxima).
+ * AUSENCIAS (2026-10-16): en «Estado», el distintivo «Ausente dd/mm–dd/mm» (en curso) o
+ * «Ausencia dd/mm–dd/mm» (próxima).
  *
  * PROTOTIPO DE FLOTA (2026-11-24, F1–F4): columna «Licencia» con el tipo y «vence mm/aaaa», o
  * «Falta fecha de vencimiento» en naranja; «Patrón» pasa a «Turno fijo» (D1: el mismo patrón, «—»
- * si no tiene); la acción de ausencias se llama «Disponibilidad y turnos».
+ * si no tiene).
  *
  * TURNO BASE (2026-11-25, solo presentación): la columna pasa a «Sector · turno» y, en lugar de la
  * jornada laboral, dice «Turno base: Día» —el mismo término de Turnos de conductores, que la página
  * lee de la matriz del mes— o «—». «⚠ Sin jornada» se conserva cuando falta la jornada.
+ *
+ * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Table` con la fila de filtros (conductor,
+ * identificación, licencia, vehículo, sector y estado), la paginación de la página y las acciones
+ * cuadradas de `ui/RowActions` (Editar · Turnos · Dar de baja o Reactivar · Eliminar). La cédula y
+ * la placa van con `app-id`; el teléfono, desde el 2026-11-27, en cifras tabulares del tamaño de las
+ * demás celdas (`tipoCelda: "numero"`), sin el chip pequeño.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import type { FC } from "react";
+import { useMemo, type FC } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
 import FichasPatron from "./FichasPatron.tsx";
-import AccionesFila from "../common/AccionesFila.tsx";
 import EstadoRegistroFlota from "./EstadoRegistroFlota.tsx";
 import Iconos from "../common/Iconos.tsx";
-import Insignia from "../common/Insignia.tsx";
+import Badge from "../ui/Badge.tsx";
+import { CeldaPersona } from "../ui/Celda.tsx";
+import RowActions, { type AccionFila } from "../ui/RowActions.tsx";
+import Table, { type PaginacionControlada } from "../ui/Table.tsx";
 import type { AusenciaDeLaFlota } from "../../interfaces/Flota.ts";
 import type { Conductor, Vehiculo } from "../../interfaces/Transporte.ts";
 import { fechaCorta } from "../../utils/ausencias.util.ts";
@@ -74,8 +82,12 @@ type TablaConductoresProps = {
   /** La flota, para saber el tipo del vehículo habitual: la descripción que solo lo repite no se pinta. */
   vehiculos?: Vehiculo[];
   procesando: boolean;
+  /** Barras de carga en lugar de las filas. */
+  cargando?: boolean;
   resaltado: number | null;
   mensajeVacio: string;
+  /** La página y el tamaño, que la página lleva en la URL; sin ella, todas las filas. */
+  paginacion?: PaginacionControlada;
   onEditar: (conductor: Conductor) => void;
   onDarDeBaja: (conductor: Conductor) => void;
   /** Borrado definitivo (2026-11-25); apagado si el conductor tiene historial. */
@@ -95,199 +107,236 @@ type TablaConductoresProps = {
   turnosBase?: ReadonlyMap<number, string>;
 };
 
+const Vacio: FC = () => <span className="text-app-muted">—</span>;
+
 const TablaConductores: FC<TablaConductoresProps> = ({
   conductores,
   vehiculos = [],
   procesando,
+  cargando = false,
   resaltado,
   mensajeVacio,
+  paginacion,
   onEditar,
   onDarDeBaja,
   onEliminar,
   onReactivar,
-  ausencias = {},
+  ausencias,
   onTurnos,
   turnosBase,
 }) => {
   // La jornada laboral (2026-10-23): el conductor guarda el id y aquí se pinta el nombre.
   const { jornadas } = useJornadasLaborales();
-  if (conductores.length === 0) {
-    return <p className="px-2 py-6 text-center text-13 text-app-muted">{mensajeVacio}</p>;
-  }
+
+  const columnas = useMemo((): ColumnDef<Conductor>[] => {
+    const accionesDe = (conductor: Conductor): AccionFila[] => {
+      const nombre = conductor.nombreCompleto;
+      const acciones: AccionFila[] = [
+        { icono: "editar", etiqueta: "Editar", nombreAccesible: `Editar ${nombre}`, onClick: () => onEditar(conductor) },
+      ];
+      if (onTurnos) {
+        acciones.push({
+          icono: "ausencias",
+          etiqueta: "Turnos",
+          nombreAccesible: `Turnos de ${nombre}`,
+          motivo: conductor.activo ? null : "Un conductor de baja no tiene turnos: reactívelo primero.",
+          onClick: () => onTurnos(conductor),
+        });
+      }
+      acciones.push(
+        conductor.activo
+          ? {
+              icono: "desactivar",
+              etiqueta: "Dar de baja",
+              nombreAccesible: `Dar de baja ${nombre}`,
+              tono: "peligro",
+              onClick: () => onDarDeBaja(conductor),
+            }
+          : {
+              icono: "activar",
+              etiqueta: "Reactivar",
+              nombreAccesible: `Reactivar ${nombre}`,
+              tono: "exito",
+              onClick: () => onReactivar(conductor),
+            },
+      );
+      if (onEliminar) {
+        acciones.push({
+          icono: "eliminar",
+          etiqueta: "Eliminar",
+          nombreAccesible: `Eliminar ${nombre}`,
+          peligro: true,
+          motivo: conductor.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          onClick: () => onEliminar(conductor),
+        });
+      }
+      return acciones;
+    };
+
+    return [
+      {
+        id: "conductor",
+        header: "Conductor",
+        accessorFn: (conductor) => conductor.nombreCompleto,
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => (
+          <CeldaPersona nombre={row.original.nombreCompleto}>
+            <span className={`font-semibold ${row.original.activo ? "text-app-strong" : "text-app-muted"}`}>
+              {row.original.nombreCompleto}
+            </span>
+          </CeldaPersona>
+        ),
+      },
+      {
+        id: "identificacion",
+        header: "Identificación",
+        accessorFn: (conductor) => conductor.cedula,
+        meta: { tipoCelda: "id", filtro: { tipo: "texto" }, claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) => <span className="app-id">{row.original.cedula}</span>,
+      },
+      {
+        id: "telefono",
+        header: "Teléfono",
+        meta: { tipoCelda: "numero", claseCelda: "whitespace-nowrap" },
+        cell: ({ row }) =>
+          row.original.telefono ?? <Vacio />,
+      },
+      {
+        id: "licencia",
+        header: "Licencia",
+        accessorFn: (conductor) =>
+          conductor.licenciaTipo ? `Tipo ${conductor.licenciaTipo}` : "Sin licencia",
+        meta: { filtro: { tipo: "opciones" } },
+        cell: ({ row }) => {
+          const conductor = row.original;
+          return (
+            <div className="flex flex-col leading-tight">
+              <span>{conductor.licenciaTipo ? `Tipo ${conductor.licenciaTipo}` : "Sin licencia"}</span>
+              {conductor.licenciaVencimiento ? (
+                <span className="text-xs text-app-muted">vence {mesAnio(conductor.licenciaVencimiento)}</span>
+              ) : (
+                <span className="text-xs text-aviso-texto">Falta fecha de vencimiento</span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "vehiculo",
+        header: "Vehículo habitual",
+        accessorFn: (conductor) =>
+          conductor.vehiculoHabitual && tieneVehiculoUtil(conductor)
+            ? normalizarPlaca(conductor.vehiculoHabitual.placa)
+            : "Sin vehículo",
+        meta: { filtro: { tipo: "texto" } },
+        cell: ({ row }) => {
+          const conductor = row.original;
+          const habitual = conductor.vehiculoHabitual;
+          const descripcionHabitual = habitual
+            ? descripcionVisible({
+                descripcion: habitual.descripcion,
+                tipo: vehiculos.find((uno) => uno.id === habitual.id)?.tipo ?? null,
+              })
+            : null;
+          return (
+            <div className="flex flex-col items-start gap-0.5 leading-tight">
+              {habitual && tieneVehiculoUtil(conductor) ? (
+                <>
+                  <span className="app-id">{normalizarPlaca(habitual.placa)}</span>
+                  {descripcionHabitual && (
+                    <span className="text-xs leading-tight text-app-muted">{descripcionHabitual}</span>
+                  )}
+                </>
+              ) : (
+                <Badge variante="warning" title={AYUDA_SIN_VEHICULO}>
+                  ⚠ Sin vehículo
+                  <span className="sr-only">: {AYUDA_SIN_VEHICULO}</span>
+                </Badge>
+              )}
+              {conductor.parqueaderoAutorizado && (
+                <Badge variante="outline">
+                  <Iconos nombre="parqueadero" /> Parqueadero autorizado
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "sector",
+        header: "Sector · turno",
+        accessorFn: (conductor) => (conductor.sector ? NOMBRE_SECTOR[conductor.sector] : "Sin sector"),
+        meta: { filtro: { tipo: "opciones" } },
+        cell: ({ row }) => {
+          const conductor = row.original;
+          const base = turnosBase?.get(conductor.id);
+          return (
+            <div className="flex flex-col items-start gap-0.5 leading-tight">
+              <span>{conductor.sector ? NOMBRE_SECTOR[conductor.sector] : "Sin sector"}</span>
+              <span className="text-xs leading-tight text-app-muted">{base ? `Turno base: ${base}` : "—"}</span>
+              {!nombreDeJornada(conductor.jornadaLaboralId, jornadas) && (
+                <Badge variante="warning" title={AYUDA_SIN_JORNADA}>
+                  ⚠ Sin jornada
+                  <span className="sr-only">: {AYUDA_SIN_JORNADA}</span>
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "patron",
+        header: "Turno fijo",
+        cell: ({ row }) =>
+          row.original.patronRotacion?.trim() ? <FichasPatron patron={row.original.patronRotacion} /> : <Vacio />,
+      },
+      {
+        id: "estado",
+        header: "Estado",
+        accessorFn: (conductor) => (conductor.activo ? "Activo" : "De baja"),
+        meta: { filtro: { tipo: "opciones" } },
+        cell: ({ row }) => {
+          const conductor = row.original;
+          const ausencia = ausencias?.[conductor.id];
+          return (
+            <>
+              <EstadoRegistroFlota enUso={conductor.activo} textoEnUso="Activo" registro={conductor} />
+              {/* Regla 6: el texto dice si está ausente hoy o si lo estará, y las fechas. */}
+              {ausencia && (
+                <span className="mt-1 block">
+                  <Badge variante="warning" title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}>
+                    {`${ausencia.momento === "PROXIMA" ? "Ausencia" : "Ausente"} ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
+                  </Badge>
+                </span>
+              )}
+            </>
+          );
+        },
+      },
+      {
+        id: "acciones",
+        header: "Acciones",
+        meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
+        cell: ({ row }) => (
+          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+        ),
+      },
+    ];
+  }, [vehiculos, procesando, onEditar, onDarDeBaja, onEliminar, onReactivar, ausencias, onTurnos, turnosBase, jornadas]);
 
   return (
-    <div className="app-data-table-shell overflow-x-auto">
-      <table
-        className="app-data-table table table-sm table-zebra w-full text-13"
-        aria-label="Conductores"
-      >
-        <thead>
-          <tr className="app-data-table-header-row text-xs uppercase tracking-[0.16em] text-app-label">
-            <th scope="col">Conductor</th>
-            <th scope="col">Identificación</th>
-            <th scope="col">Teléfono</th>
-            <th scope="col">Licencia</th>
-            <th scope="col">Vehículo habitual</th>
-            <th scope="col">Sector · turno</th>
-            <th scope="col">Turno fijo</th>
-            <th scope="col">Estado</th>
-            <th scope="col" className="w-[9.5rem] text-right">
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {conductores.map((conductor) => {
-            const resaltada = conductor.id === resaltado;
-            const ausencia = ausencias[conductor.id];
-            const habitual = conductor.vehiculoHabitual;
-            const descripcionHabitual = habitual
-              ? descripcionVisible({
-                  descripcion: habitual.descripcion,
-                  tipo: vehiculos.find((uno) => uno.id === habitual.id)?.tipo ?? null,
-                })
-              : null;
-            return (
-              <tr
-                key={conductor.id}
-                data-resaltado={resaltada || undefined}
-                className={`transition-colors hover:bg-primary/5 ${resaltada ? "bg-success/10" : ""}`}
-              >
-                <td>
-                  <div className="flex flex-col leading-tight">
-                    <span
-                      className={`font-semibold ${conductor.activo ? "text-app-strong" : "text-app-muted"}`}
-                    >
-                      {conductor.nombreCompleto}
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <span className="font-mono">{conductor.cedula}</span>
-                </td>
-                <td>
-                  {conductor.telefono ? (
-                    <span className="font-mono">{conductor.telefono}</span>
-                  ) : (
-                    <span className="text-app-muted">—</span>
-                  )}
-                </td>
-                <td>
-                  <div className="flex flex-col leading-tight">
-                    <span>{conductor.licenciaTipo ? `Tipo ${conductor.licenciaTipo}` : "Sin licencia"}</span>
-                    {conductor.licenciaVencimiento ? (
-                      <span className="text-xs text-app-muted">
-                        vence {mesAnio(conductor.licenciaVencimiento)}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-aviso-texto">Falta fecha de vencimiento</span>
-                    )}
-                  </div>
-                </td>
-                <td>
-                  <div className="flex flex-col items-start gap-0.5 leading-tight">
-                    {habitual && tieneVehiculoUtil(conductor) ? (
-                      <>
-                        <span className="font-mono font-semibold">{normalizarPlaca(habitual.placa)}</span>
-                        {descripcionHabitual && (
-                          <span className="text-xs leading-tight text-app-muted">{descripcionHabitual}</span>
-                        )}
-                      </>
-                    ) : (
-                      <Insignia
-                        variante="aviso"
-                        title={AYUDA_SIN_VEHICULO}
-                      >
-                        ⚠ Sin vehículo
-                        <span className="sr-only">: {AYUDA_SIN_VEHICULO}</span>
-                      </Insignia>
-                    )}
-                    {conductor.parqueaderoAutorizado && (
-                      <Insignia variante="suave">
-                        <Iconos nombre="parqueadero" /> Parqueadero autorizado
-                      </Insignia>
-                    )}
-                  </div>
-                </td>
-                <td>
-                  <div className="flex flex-col items-start gap-0.5 leading-tight">
-                    <span>{conductor.sector ? NOMBRE_SECTOR[conductor.sector] : "Sin sector"}</span>
-                    <span className="text-xs leading-tight text-app-muted">
-                      {turnosBase?.get(conductor.id) ? `Turno base: ${turnosBase.get(conductor.id)}` : "—"}
-                    </span>
-                    {!nombreDeJornada(conductor.jornadaLaboralId, jornadas) && (
-                      <Insignia
-                        variante="aviso"
-                        title={AYUDA_SIN_JORNADA}
-                      >
-                        ⚠ Sin jornada
-                        <span className="sr-only">: {AYUDA_SIN_JORNADA}</span>
-                      </Insignia>
-                    )}
-                  </div>
-                </td>
-                <td>
-                  {conductor.patronRotacion?.trim() ? (
-                    <FichasPatron patron={conductor.patronRotacion} />
-                  ) : (
-                    <span className="text-app-muted">—</span>
-                  )}
-                </td>
-                <td>
-                  <EstadoRegistroFlota enUso={conductor.activo} textoEnUso="Activo" registro={conductor} />
-                  {/* Regla 6: el texto dice si está ausente hoy o si lo estará, y las fechas. */}
-                  {ausencia && (
-                    <span className="mt-1 block">
-                      <Insignia
-                        variante="aviso"
-                        title={NOMBRE_ESTADO_DISPONIBILIDAD[ausencia.estado]}
-                      >
-                        {`${ausencia.momento === "PROXIMA" ? "Ausencia" : "Ausente"} ${fechaCorta(ausencia.desde)}–${fechaCorta(ausencia.hasta)}`}
-                      </Insignia>
-                    </span>
-                  )}
-                </td>
-                <td className="whitespace-nowrap text-right">
-                  <AccionesFila
-                    tonos="flota"
-                    nombre={conductor.nombreCompleto}
-                    procesando={procesando}
-                    editar={{ onClick: () => onEditar(conductor) }}
-                    propia={
-                      onTurnos
-                        ? {
-                            texto: "Turnos",
-                            icono: "ausencias",
-                            etiqueta: "Turnos de",
-                            variante: "secundario",
-                            onClick: () => onTurnos(conductor),
-                            motivo: conductor.activo
-                              ? null
-                              : "Un conductor de baja no tiene turnos: reactívelo primero.",
-                          }
-                        : undefined
-                    }
-                    estado={
-                      conductor.activo
-                        ? { tipo: "baja", onClick: () => onDarDeBaja(conductor) }
-                        : { tipo: "reactivar", onClick: () => onReactivar(conductor) }
-                    }
-                    eliminar={
-                      onEliminar
-                        ? {
-                            onClick: () => onEliminar(conductor),
-                            motivo: conductor.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
-                          }
-                        : null
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      etiqueta="Conductores"
+      columnas={columnas}
+      datos={conductores}
+      idFila={(conductor) => String(conductor.id)}
+      filtros
+      cargando={cargando}
+      vacio={{ icono: "personal", titulo: mensajeVacio }}
+      paginacionControlada={paginacion}
+      atributosFila={(conductor) => ({ "data-resaltado": conductor.id === resaltado || undefined })}
+      claseFila={(conductor) => (conductor.id === resaltado ? "bg-exito-fondo" : undefined)}
+    />
   );
 };
 

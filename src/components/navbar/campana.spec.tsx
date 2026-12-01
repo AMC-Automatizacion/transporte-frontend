@@ -19,7 +19,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import ListaCampana from "./ListaCampana.tsx";
+import NotificationsPopover from "../ui/NotificationsPopover.tsx";
 import type { AvisoCampana, PanelCampana } from "../../interfaces/Aprobacion.ts";
 import {
   CHIP_ESTADO_AVISO,
@@ -128,7 +128,7 @@ const montar = (datos: PanelCampana, reportesListos: number | null = null) => {
   const alCerrarMenu = vi.fn();
   const { container } = render(
     <ul onClick={alCerrarMenu}>
-      <ListaCampana
+      <NotificationsPopover
         panel={datos}
         onIr={onIr}
         onMarcarLeidos={onMarcarLeidos}
@@ -145,7 +145,7 @@ const montar = (datos: PanelCampana, reportesListos: number | null = null) => {
 const seccion = (container: HTMLElement, id: string): HTMLElement =>
   container.querySelector(`[data-seccion-campana="${id}"]`)?.closest("li") as HTMLElement;
 
-describe("ListaCampana · panel compacto (2026-11-23)", () => {
+describe("NotificationsPopover · panel compacto (2026-11-23)", () => {
   it("encabezado en una fila y pestañas «Todas» / «Sin leer (N)» con el `sinLeer` del servidor", () => {
     const { container } = montar(panel({ sinLeer: 7 }));
     const encabezado = container.querySelector("[data-encabezado-campana]") as HTMLElement;

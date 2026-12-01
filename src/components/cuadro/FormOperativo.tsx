@@ -21,7 +21,7 @@
  *   "edicion"   cajón «Editar operativo»      el del cajón (`idForm` + `onEstadoEnvio`)
  *   "adicional" cajón «Operativo adicional»   el del cajón (`idForm` + `onEstadoEnvio`)
  *
- * EN LOS TRES, CUATRO TARJETAS (`SeccionDrawer`): «Personal y horario» · «Lugar» · «Control» ·
+ * EN LOS TRES, CUATRO TARJETAS (`ui/Card`): «Personal y horario» · «Lugar» · «Control» ·
  * «Transporte y observaciones». En el alta van a dos columnas desde `lg` —el personal a la
  * izquierda (~55 %), las otras tres apiladas a la derecha (~45 %)—; en el cajón, apiladas.
  *
@@ -29,7 +29,7 @@
  * ASPECTO, no el comportamiento. Por omisión, «pagina» en el alta y «drawer» en los cajones. En
  * «pagina» la tarjeta del personal se conserva, pero la columna derecha va SIN tarjetas ni títulos
  * —Zonales + Punto · Instituciones + Tipo · Transporte + macrooperativo · Observaciones—, separada
- * por filetes (`SeccionDrawer abierta`), y el pie es BLANCO (`BarraPie tono="claro"`). En «drawer»,
+ * por filetes (`Card abierta`), y el pie es BLANCO (`BarraPieCapa variante="pagina"`). En «drawer»,
  * las cuatro tarjetas con sus títulos; el cajón pinta su pie azul.
  *
  * DESDE EL 2026-11-24 EL ALTA EN LA PÁGINA ES HORIZONTAL (`registro/RegistroHorizontal.tsx`, plan
@@ -96,12 +96,13 @@ import {
 import { nombreTipoTransporte } from "../../utils/tipoTransporte.util.ts";
 import BloqueZonas from "./BloqueZonas.tsx";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
-import AvisoEnLinea from "../common/AvisoEnLinea.tsx";
-import BarraPie from "../common/BarraPie.tsx";
-import Boton from "../common/Boton.tsx";
-import MensajeModal from "../common/MensajeModal.tsx";
-import SeccionDrawer from "../common/SeccionDrawer.tsx";
-import SelectorTokens from "../forms/SelectorTokens.tsx";
+import Alert from "../ui/Alert.tsx";
+import { BarraPieCapa } from "../ui/Drawer.tsx";
+import { BotonCapa } from "../ui/Modal.tsx";
+import ConfirmDialog from "../ui/ConfirmDialog.tsx";
+import Card from "../ui/Card.tsx";
+import Checkbox from "../ui/Checkbox.tsx";
+import MultiSelect from "../ui/MultiSelect.tsx";
 import BotonRepartoCarga from "./BotonRepartoCarga.tsx";
 import ObservacionesOperativo from "./ObservacionesOperativo.tsx";
 import { horasSeleccionables } from "../../utils/horario.util.ts";
@@ -155,6 +156,7 @@ import { esTipoElegible } from "../../utils/tipoOperativo.util.ts";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
 import RegistroHorizontal from "./registro/RegistroHorizontal.tsx";
+import { ID_PASO_REGISTRO } from "../../utils/registroConfigurable.util.ts";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 
@@ -208,7 +210,7 @@ const zonasDe = (valores: ValoresOperativo): ZonaCaptura[] =>
   valores.zonas && valores.zonas.length > 0 ? valores.zonas : [zonaVacia()];
 
 /**
- * ETIQUETAS DEL SELECTOR DE INSTITUCIONES, FUERA DEL COMPONENTE A PROPÓSITO: `SelectorTokens` las
+ * ETIQUETAS DEL SELECTOR DE INSTITUCIONES, FUERA DEL COMPONENTE A PROPÓSITO: `MultiSelect` las
  * lleva en las dependencias de su filtro memoizado.
  */
 const siglaDeInstitucion = (institucion: Institucion): string =>
@@ -296,7 +298,12 @@ const ID_BLOQUE_PERSONAL = "bloque-personal";
 const FocoAlPrimerError: FC<{
   /** El personal es la primera tarjeta: si falta, es también el primer error. */
   personalPrimero: boolean;
-}> = ({ personalPrimero }) => {
+  /**
+   * `id` del bloque de personal. En la página es la sección «3 Personal» (`s-p`, plan
+   * `PLAN-registro-dos-columnas.md`); en los cajones, `bloque-personal`.
+   */
+  idPersonal?: string;
+}> = ({ personalPrimero, idPersonal = ID_BLOQUE_PERSONAL }) => {
   const { submitCount, isValidating, errors } =
     useFormikContext<ValoresOperativo>();
   const intentoAtendido = useRef(0);
@@ -309,7 +316,7 @@ const FocoAlPrimerError: FC<{
     const errorPersonal = Boolean((errors as ErroresDelOperativo).personal);
     const destino =
       errorPersonal && (personalPrimero || !primero?.id)
-        ? ID_BLOQUE_PERSONAL
+        ? idPersonal
         : primero?.id;
     if (!destino) return;
 
@@ -321,16 +328,16 @@ const FocoAlPrimerError: FC<{
     const elemento = document.getElementById(destino);
     elemento?.scrollIntoView?.({ block: "center" });
     elemento?.focus({ preventScroll: true });
-  }, [submitCount, isValidating, errors, personalPrimero]);
+  }, [submitCount, isValidating, errors, personalPrimero, idPersonal]);
 
   return null;
 };
 
 /**
- * EL PIE DEL ALTA (R7, 2026-10-16): la misma pieza del cajón (`BarraPie`), al final del bloque del
+ * EL PIE DEL ALTA (R7, 2026-10-16): la misma pieza del cajón (`BarraPieCapa` de `ui/Drawer`), al final del bloque del
  * formulario, en su TONO CLARO en la página (blanco, filete arriba, botones sin borde blanco).
- * [Limpiar] secundario lg + [Registrar operativo] primario lg.
- * «Limpiar» con algo capturado pregunta antes (`MensajeModal` peligro); sin datos limpia directo.
+ * [Limpiar] secundario + [Registrar operativo] guardar (`BotonCapa`).
+ * «Limpiar» con algo capturado pregunta antes (`ConfirmDialog` peligro); sin datos limpia directo.
  * Si quien lo monta ofrece `onCancelar` (la corrección de una patrulla), va «Cancelar» en su lugar.
  */
 const PieDelAlta: FC<{
@@ -392,41 +399,41 @@ const PieDelAlta: FC<{
 
   return (
     <>
-      <BarraPie
-        tono={variante === "pagina" ? "claro" : "azul"}
+      <BarraPieCapa
+        variante={variante === "pagina" ? "pagina" : "cajon"}
+        marca={variante === "pagina" ? "claro" : "azul"}
         estadoPie={estadoPie}
         guardando={guardando}
-        className={variante === "pagina" ? "px-[18px] py-3" : "rounded-xl px-6 py-3.5"}
+        className={variante === "pagina" ? "px-4 py-3" : ""}
       >
         {onCancelar ? (
-          <Boton tamano="lg" onClick={onCancelar} deshabilitado={guardando}>
+          <BotonCapa accion="cancelar" onClick={onCancelar} deshabilitado={guardando}>
             Cancelar
-          </Boton>
+          </BotonCapa>
         ) : (
           onLimpiar && (
-            <Boton
-              tamano="lg"
+            <BotonCapa
+              accion="secundario"
               deshabilitado={guardando}
               onClick={() => (hayDatos ? setConfirmandoLimpiar(true) : onLimpiar())}
             >
               Limpiar
-            </Boton>
+            </BotonCapa>
           )
         )}
-        <Boton
+        <BotonCapa
           type="submit"
-          variante="primario"
-          tamano="lg"
+          accion="guardar"
           cargando={guardando}
           deshabilitado={bloqueado}
           motivoDeshabilitado={motivoCruce}
         >
           {guardando ? "Guardando…" : textoAccion}
-        </Boton>
-      </BarraPie>
+        </BotonCapa>
+      </BarraPieCapa>
 
       {onLimpiar && (
-        <MensajeModal
+        <ConfirmDialog
           abierto={confirmandoLimpiar}
           variante="peligro"
           titulo="¿Limpiar el formulario?"
@@ -868,7 +875,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
             tabIndex={-1}
             className="flex min-w-0 flex-col focus:outline-none"
           >
-            <SeccionDrawer
+            <Card
               titulo="Personal y horario"
               obligatoria={!soloPersonal}
               conFalta={secciones.has("personal")}
@@ -964,7 +971,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 tramiteDeshabilitado={bloqueado}
                 tramitePorLote={tramitePorLote}
               />
-            </SeccionDrawer>
+            </Card>
           </div>
         );
 
@@ -1052,13 +1059,14 @@ const FormOperativo: FC<FormOperativoProps> = ({
             />
         );
         const tarjetaLugar = (
-          <SeccionDrawer titulo="Lugar" conFalta={secciones.has("lugar")} abierta={enPagina}>
+          <Card rejilla titulo="Lugar" conFalta={secciones.has("lugar")} abierta={enPagina}>
             {selectorLugar(false)}
-          </SeccionDrawer>
+          </Card>
         );
 
         const tarjetaControl = (
-          <SeccionDrawer
+          <Card
+            rejilla
             titulo="Control"
             conFalta={secciones.has("control")}
             abierta={enPagina}
@@ -1084,13 +1092,13 @@ const FormOperativo: FC<FormOperativoProps> = ({
               )}
             {selectorInstituciones(false)}
             {selectorTipoControl(false)}
-          </SeccionDrawer>
+          </Card>
         );
 
         function selectorInstituciones(unaLinea: boolean) {
           return (
             <div className="flex w-full min-w-0 flex-col gap-3" data-celda="instituciones">
-              <SelectorTokens
+              <MultiSelect
                 id="instituciones"
                 etiqueta="Instituciones"
                 obligatorio
@@ -1168,7 +1176,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
         );
 
         const tarjetaTransporte = (
-          <SeccionDrawer
+          <Card
             titulo={
               porZonas
                 ? "Transporte requerido · común a todo el operativo"
@@ -1207,16 +1215,12 @@ const FormOperativo: FC<FormOperativoProps> = ({
                       {NOTA_EXCLUSIVO_POR_TIPO}
                     </p>
                   ) : admiteMacrooperativo(values.tipoTransporte) ? (
-                    <label
-                      className="label cursor-pointer gap-2 whitespace-normal"
-                      title={DESCRIPCION_MACROOPERATIVO}
-                    >
-                      <input
-                        type="checkbox"
-                        className="checkbox checkbox-sm"
+                    <span title={DESCRIPCION_MACROOPERATIVO}>
+                      <Checkbox
+                        etiqueta={ROTULO_MACROOPERATIVO}
                         name="esMacrooperativo"
                         checked={values.esMacrooperativo ?? false}
-                        disabled={deshabilitadoGenerales}
+                        deshabilitado={deshabilitadoGenerales}
                         aria-describedby="macrooperativo-ayuda"
                         onChange={(evento) => {
                           const marcado = evento.target.checked;
@@ -1229,12 +1233,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
                           }
                         }}
                       />
-                      <span className="label-text min-w-0">{ROTULO_MACROOPERATIVO}</span>
                       {/* La explicación va en `title`; aquí solo para el lector de pantalla. */}
                       <span id="macrooperativo-ayuda" className="sr-only">
                         {DESCRIPCION_MACROOPERATIVO}
                       </span>
-                    </label>
+                    </span>
                   ) : null
                 }
               />
@@ -1260,13 +1263,13 @@ const FormOperativo: FC<FormOperativoProps> = ({
             </div>
             {/* En la página las observaciones son su propio grupo, tras otro filete. */}
             {!enPagina && notas}
-          </SeccionDrawer>
+          </Card>
         );
 
         const grupoObservaciones = enPagina && (
-          <SeccionDrawer titulo="Observaciones" rejilla={false} abierta separada>
+          <Card titulo="Observaciones" rejilla={false} abierta separada>
             {notas}
-          </SeccionDrawer>
+          </Card>
         );
 
         /*
@@ -1332,7 +1335,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 onCambiarTramitePersona={onCambiarTramitePersona}
               />
               <AplicarTransporteSugerido sugerido={tipoTransportePorDefecto} />
-              <FocoAlPrimerError personalPrimero={false} />
+              <FocoAlPrimerError personalPrimero={false} idPersonal={ID_PASO_REGISTRO.personal} />
               {onEstadoEnvio && (
                 <ReporteroDeEstado
                   faltantes={faltantes}
@@ -1389,11 +1392,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 {tarjetaTransporte}
                 {grupoObservaciones}
                 {tipoUnicoDePersonal && prefijosDelTipo && (
-                  <AvisoEnLinea variante="info">
+                  <Alert variante="info">
                     {porZonas
                       ? `Prefijo según el tipo de personal: ${prefijosDelTipo}. La numeración sigue el contador del día y avanza zona por zona. Zonal, punto, instituciones, tipo de control y cantidad se eligen por zona; persona, horario, transporte y observaciones son comunes a todo el operativo.`
                       : `El identificador toma el prefijo del tipo de personal: ${prefijosDelTipo}.`}
-                  </AvisoEnLinea>
+                  </Alert>
                 )}
               </div>
             </div>

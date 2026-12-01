@@ -1,36 +1,33 @@
 /**
  * App: Cuadro de Colores
  * Módulo: Compartido
- * Feature: Layout principal
- * Archivo: MainLayout.tsx
- * Responsabilidad: Presentar los componentes comunes que interactuar�n en toda la aplicaci�n, como barras de navegaci�n, menus, etc.
+ * Feature: Layout de ingreso
+ * Archivo: LoginLayout.tsx
+ * Responsabilidad: El marco institucional de la ruta `/` (logo de la AMC, franjas y silueta de la
+ *                  ciudad) alrededor de `LoginPage`, que reenvía al portal de Auth central.
  * Desarrollador: Johan Freire
  * Fecha: 2026-03-19
+ * Modificado: 2026-11-26 — entrega 3a del Design System de Ejecución: sin props sin uso y con las
+ *   importaciones explícitas. Las imágenes viven en `styles/auth/auth.css`.
  */
-import React, { type FC } from "react";
-import LoginPage from "../pages/LoginPage";
+import type { FC } from "react";
 
-type LoginLayoutProps = {
-  children?: React.ReactNode;
-};
+import LoginPage from "../pages/LoginPage.tsx";
 
-const LoginLayout: FC<LoginLayoutProps> = () => {
-  return (
-    // La clase bg-textura es la contenedora del fondo con la textura de la Amc
-    <div className="flex flex-col min-h-screen bg-base-200">
-      <div className="w-full h-32">
-        <div className="logo-amc h-2/3 w-92 ml-4 mt-4"></div>
-      </div>
-      <div className="barra-transversal w-full h-2 mt-1 mb-1"></div>
-      <div className="flex-1 flex items-center justify-center bg-primary">
-        <LoginPage />
-      </div>
-      <div className="barra-transversal w-full h-2 mt-1 mb-1"></div>
-      <div className="footer-login relative w-full h-40">
-        <div className="gif-metro absolute w-full h-32 bottom-0 right-0"></div>
-      </div>
+const LoginLayout: FC = () => (
+  <div className="flex min-h-screen flex-col bg-base-200">
+    <div className="h-32 w-full">
+      <div className="logo-amc mt-4 ml-4 h-2/3 w-92" />
     </div>
-  );
-};
+    <div className="barra-transversal my-1 h-2 w-full" />
+    <div className="flex flex-1 items-center justify-center bg-secondary">
+      <LoginPage />
+    </div>
+    <div className="barra-transversal my-1 h-2 w-full" />
+    <div className="footer-login relative h-40 w-full">
+      <div className="gif-metro absolute right-0 bottom-0 h-32 w-full" />
+    </div>
+  </div>
+);
 
 export default LoginLayout;
