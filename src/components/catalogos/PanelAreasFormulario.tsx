@@ -52,7 +52,7 @@ import AreasAdmitidasSelector, { TODAS_LAS_AREAS } from "../cuadro/AreasAdmitida
 import Badge from "../ui/Badge.tsx";
 import Button from "../ui/Button.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
-import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, ordenarAreas } from "../../utils/personal.util.ts";
 
 const firmaDe = (areas: readonly AreaPersonal[]) => [...areas].sort().join(",");
 
@@ -102,7 +102,7 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   }, [hayCambios, onCambiosPendientes]);
 
   const compartidas = areas.filter((fila) => fila.esCompartida).map((fila) => fila.area);
-  const admitidas = TODAS_LAS_AREAS.filter((area) => guardadas.includes(area));
+  const admitidas = ordenarAreas(TODAS_LAS_AREAS.filter((area) => guardadas.includes(area)));
 
   /** Cerrar no descarta lo marcado: queda «Cambios sin guardar» hasta guardar o cancelar. */
   const cerrar = () => setDesplegado(false);

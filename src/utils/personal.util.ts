@@ -60,6 +60,15 @@ export const NOMBRE_AREA: Record<AreaPersonal, string> = {
 };
 
 /**
+ * Las áreas en su orden fijo: alfabético por nombre en español (2026-12-02). Inspector General -
+ * DMIP, Inspector Técnico - DMIP, Personal de Instrucción, Unidad de Operativos. Lo usan la columna
+ * de Formularios del cuadro (y el `title` del «+N»), el selector y la tarjeta de Catálogos: el orden
+ * en que se guardaron no se muestra.
+ */
+export const ordenarAreas = (areas: readonly AreaPersonal[]): AreaPersonal[] =>
+  [...areas].sort((una, otra) => NOMBRE_AREA[una].localeCompare(NOMBRE_AREA[otra], "es"));
+
+/**
  * `NOMBRE_CONTRATO` se retiró el 2026-10-23: el tipo de contrato se dio de baja y lo reemplaza la
  * jornada laboral, un catálogo del servidor (`useJornadasLaborales`, `utils/jornadaLaboral.util.ts`).
  */

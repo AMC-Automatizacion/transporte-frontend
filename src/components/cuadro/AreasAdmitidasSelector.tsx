@@ -30,10 +30,10 @@ import { BotonCapa } from "../ui/Modal.tsx";
 import Popover from "../ui/Popover.tsx";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { resumenAreas, textoPersonasActivas } from "../../utils/catalogos.util.ts";
-import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, ordenarAreas } from "../../utils/personal.util.ts";
 
-/** Las cuatro áreas, en el orden en que las nombra el enumerado del servidor. */
-export const TODAS_LAS_AREAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
+/** Las cuatro áreas, en su orden fijo (`ordenarAreas`: alfabético por nombre). */
+export const TODAS_LAS_AREAS = ordenarAreas(Object.keys(NOMBRE_AREA) as AreaPersonal[]);
 
 /** La ayuda que acompaña al selector en las dos pantallas. */
 export const AYUDA_AREAS = "En el registro de este formulario solo se ofrece personal de las áreas marcadas.";

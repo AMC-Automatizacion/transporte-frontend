@@ -37,7 +37,7 @@ import StatusBadge from "../ui/StatusBadge.tsx";
 import Table from "../ui/Table.tsx";
 import type { FormularioAdmin } from "../../interfaces/Formulario.ts";
 import { etiquetasComportamiento, lineaDeTransporte } from "../../utils/formularioAdmin.util.ts";
-import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, NOMBRE_DIRECCION, ordenarAreas } from "../../utils/personal.util.ts";
 import {
   describirIdOperativo,
   ejemplosDeId,
@@ -84,6 +84,10 @@ const CeldaIdOperativo: FC<{ fila: FormularioAdmin }> = ({ fila }) => (
  * La celda de áreas (2026-12-01, plan `PLAN-formularios-areas.md`). Con áreas: hasta dos chips
  * primarios, «+N» con el resto en el `title` y «Cambiar». Sin áreas: el botón «⚠ Sin áreas · elegir»,
  * que ya no es un distintivo estático. Los dos abren el selector junto al botón.
+ *
+ * DOS ZONAS (2026-12-02, `ds-celda-areas`): a la izquierda los chips uno bajo otro, del mismo ancho y
+ * en orden alfabético (`ordenarAreas`), y el «+N»; a la derecha «Cambiar», arriba y en la misma
+ * posición en todas las filas. «Sin áreas · elegir» ocupa la zona de los chips, sin «Cambiar».
  */
 const CeldaAreas: FC<{
   fila: FormularioAdmin;
@@ -93,43 +97,51 @@ const CeldaAreas: FC<{
   const nombre = `${fila.numero}. ${fila.nombre}`;
   if (fila.areas.length === 0) {
     return (
-      <Badge
-        variante="warning"
-        aria-label={`Sin áreas · elegir las áreas de ${nombre}`}
-        data-sin-areas={fila.codigo}
-        onClick={(evento) => {
-          if (!deshabilitado) onCambiar(fila, evento.currentTarget);
-        }}
-      >
-        ⚠ Sin áreas · elegir
-      </Badge>
+      <div className="ds-celda-areas">
+        <div className="ds-celda-areas-chips" data-zona="chips">
+          <Badge
+            variante="warning"
+            aria-label={`Sin áreas · elegir las áreas de ${nombre}`}
+            data-sin-areas={fila.codigo}
+            onClick={(evento) => {
+              if (!deshabilitado) onCambiar(fila, evento.currentTarget);
+            }}
+          >
+            ⚠ Sin áreas · elegir
+          </Badge>
+        </div>
+      </div>
     );
   }
-  const nombres = fila.areas.map((area) => NOMBRE_AREA[area]);
+  const nombres = ordenarAreas(fila.areas).map((area) => NOMBRE_AREA[area]);
   const resto = nombres.slice(AREAS_VISIBLES);
   return (
-    <div className="flex flex-wrap items-center gap-1" data-areas-formulario={fila.codigo}>
-      {nombres.slice(0, AREAS_VISIBLES).map((area) => (
-        <Badge key={area} variante="primary">
-          {area}
-        </Badge>
-      ))}
-      {resto.length > 0 && (
-        <span title={resto.join(", ")}>
-          <Badge variante="ghost">+{resto.length}</Badge>
-          <span className="sr-only">: {resto.join(", ")}</span>
-        </span>
-      )}
-      <Button
-        variante="ghost"
-        tamano="sm"
-        deshabilitado={deshabilitado}
-        aria-haspopup="dialog"
-        aria-label={`Cambiar las áreas de ${nombre}`}
-        onClick={(evento) => onCambiar(fila, evento.currentTarget)}
-      >
-        Cambiar
-      </Button>
+    <div className="ds-celda-areas" data-areas-formulario={fila.codigo}>
+      <div className="ds-celda-areas-chips" data-zona="chips">
+        {nombres.slice(0, AREAS_VISIBLES).map((area) => (
+          <Badge key={area} variante="primary">
+            {area}
+          </Badge>
+        ))}
+        {resto.length > 0 && (
+          <span title={resto.join(", ")} data-resto-areas>
+            <Badge variante="ghost">+{resto.length}</Badge>
+            <span className="sr-only">: {resto.join(", ")}</span>
+          </span>
+        )}
+      </div>
+      <div className="ds-celda-areas-accion" data-zona="accion">
+        <Button
+          variante="ghost"
+          tamano="sm"
+          deshabilitado={deshabilitado}
+          aria-haspopup="dialog"
+          aria-label={`Cambiar las áreas de ${nombre}`}
+          onClick={(evento) => onCambiar(fila, evento.currentTarget)}
+        >
+          Cambiar
+        </Button>
+      </div>
     </div>
   );
 };

@@ -551,6 +551,40 @@ output.ds-stepper-valor {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
+/*
+  Celda «Áreas de personal» de Formularios del cuadro (2026-12-02): chips a la izquierda, uno bajo
+  otro y del ancho de su zona (igual en todas las filas); «Cambiar» a la derecha, arriba.
+*/
+.ds-celda-areas {
+  display: grid;
+  /* La zona de chips nunca es más angosta que el nombre más largo: el texto no se corta. */
+  grid-template-columns: minmax(max-content, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.ds-celda-areas-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.ds-celda-areas-chips > .badge {
+  width: auto;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ds-celda-areas-chips > [data-resto-areas] {
+  align-self: flex-start;
+}
+
+.ds-celda-areas-accion {
+  align-self: start;
+}
+
 .ds-tab-tarjeta:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
   outline-offset: 2px;

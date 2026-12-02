@@ -23,8 +23,17 @@ import {
   pideConfirmarCarga,
   sugerenciasDeMenorCarga,
   textoModalCargaAlta,
+  ordenarAreas,
 } from "./personal.util";
 import type { PersonaElegible } from "../interfaces/Personal";
+
+describe("ordenarAreas", () => {
+  it("ordena por nombre en español, sin importar el orden guardado, y no muta la lista", () => {
+    const guardadas = ["OPERATIVOS", "INSTRUCCION", "TECNICO", "GENERAL"] as const;
+    expect(ordenarAreas(guardadas)).toEqual(["GENERAL", "TECNICO", "INSTRUCCION", "OPERATIVOS"]);
+    expect(guardadas[0]).toBe("OPERATIVOS");
+  });
+});
 
 /** Construye un candidato con lo justo para el comparador; el resto no influye en el orden. */
 const persona = (

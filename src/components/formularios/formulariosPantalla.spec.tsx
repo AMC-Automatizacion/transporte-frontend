@@ -274,6 +274,36 @@ describe("tabla y filtro", () => {
   selector y el mismo recurso que «Catálogos del cuadro».
 */
 describe("áreas de personal admitidas", () => {
+  it("la columna muestra las áreas en orden alfabético y «Cambiar» en la zona derecha de cada fila", async () => {
+    // Guardadas desordenadas: Operativos, General, Instrucción.
+    servicio.listar.mockResolvedValue([
+      FIJOS,
+      formulario({ id: 9, numero: 9, codigo: "MIXTO", nombre: "FORMULARIO MIXTO", areas: ["OPERATIVOS", "GENERAL", "INSTRUCCION"] }),
+      CACMQ,
+    ]);
+    await abrirPantalla();
+
+    const celda = document.querySelector('[data-areas-formulario="MIXTO"]') as HTMLElement;
+    const chips = within(celda.querySelector('[data-zona="chips"]') as HTMLElement);
+    expect(chips.getAllByText(/DMIP|Instrucción|Operativos/).map((chip) => chip.textContent)).toEqual([
+      "Inspector General - DMIP",
+      "Personal de Instrucción",
+      ": Unidad de Operativos",
+    ]);
+    expect(celda.querySelector("[data-resto-areas]")).toHaveAttribute("title", "Unidad de Operativos");
+
+    // «Cambiar» siempre en la segunda zona de la misma grilla; sin áreas, no hay «Cambiar».
+    for (const codigo of ["FIJOS", "MIXTO"]) {
+      const una = document.querySelector(`[data-areas-formulario="${codigo}"]`) as HTMLElement;
+      expect(una).toHaveClass("ds-celda-areas");
+      expect(una.children).toHaveLength(2);
+      expect(una.children[1]).toHaveAttribute("data-zona", "accion");
+      expect(within(una.children[1] as HTMLElement).getByRole("button", { name: /^Cambiar las áreas de/ })).toBeInTheDocument();
+    }
+    const sinAreas = document.querySelector('[data-sin-areas="CACMQ"]')!.closest(".ds-celda-areas") as HTMLElement;
+    expect(sinAreas.querySelector('[data-zona="accion"]')).toBeNull();
+  });
+
   const conSinAreas = () => servicio.listar.mockResolvedValue([FIJOS, VIEJO, LIMPIA, REACN, CACMQ, EMGIRS]);
   const aviso = () => document.querySelector("[data-aviso-sin-areas]");
 
