@@ -58,6 +58,15 @@ export type PropositoDirectorio = {
    */
   ocultaQuienesLoTienen: boolean;
   porDependencia: boolean;
+  /** El rótulo de la casilla (2026-12-01); sin él, «Mostrar quienes ya tienen {nombre}». */
+  textoMostrar?: string;
+  /** El recuento de quienes lo tienen; sin él, «ya tienen {nombre}». */
+  textoYaLoTienen?: string;
+  /**
+   * La dependencia con la que arranca el filtro (2026-12-01): se busca entre las que trae Auth sin
+   * tildes ni mayúsculas. Sin ella, o si Auth no la trae, «Todas».
+   */
+  dependenciaPorDefecto?: string;
 };
 
 /** P-07. Lo que falta es la ficha de personal: sin ella no se puede convocar a nadie. */
@@ -79,6 +88,39 @@ export const PARA_FICHA: PropositoDirectorio = {
       : "Sin cédula en Auth no se puede crear la ficha: es la llave con la que se enlazan.",
   ocultaQuienesLoTienen: true,
   porDependencia: true,
+};
+
+/**
+ * «NUEVO CONDUCTOR» DESDE AUTH CENTRAL (2026-12-01, plan `PLAN-conductor-desde-auth.md`). Lo que
+ * falta es la ficha de conductor; quien ya es conductor se cruza por CÉDULA contra el maestro de la
+ * flota (que llega en `conductores`). Arranca en la Dirección Administrativa Financiera.
+ */
+export const paraConductor = (
+  conductores: readonly { cedula: string; activo: boolean; nombreCompleto: string }[],
+): PropositoDirectorio => {
+  const porCedula = new Map(conductores.map((conductor) => [conductor.cedula, conductor]));
+  return {
+    nombre: "conductor",
+    antetitulo: "Nuevo conductor",
+    filtro: "Solo quienes no son conductores",
+    contador: "no son conductores",
+    yaTiene: "Ya es conductor",
+    dadoDeBaja: "Conductor dado de baja",
+    crear: "Elegir",
+    salidaManual: "Registro manual",
+    loSuyo: (fila) => {
+      const conductor = fila.cedula ? porCedula.get(fila.cedula) : undefined;
+      return conductor ? { activo: conductor.activo } : null;
+    },
+    detalle: (fila) => (fila.cedula ? (porCedula.get(fila.cedula)?.nombreCompleto ?? "") : ""),
+    impedimento: (fila) =>
+      fila.cedula ? null : "Sin cédula en Auth no se puede registrar como conductor.",
+    ocultaQuienesLoTienen: true,
+    porDependencia: true,
+    textoMostrar: "Mostrar quienes ya son conductores",
+    textoYaLoTienen: "ya son conductores",
+    dependenciaPorDefecto: "Dirección Administrativa Financiera",
+  };
 };
 
 /**

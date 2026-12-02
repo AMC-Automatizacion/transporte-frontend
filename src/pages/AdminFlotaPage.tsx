@@ -134,6 +134,8 @@ import type {
 import type { Conductor, UbicacionFlota, Vehiculo } from "../interfaces/Transporte.ts";
 import { useAusenciasDeLaFlota } from "../hooks/useAusenciasDeLaFlota.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
+import { PersonalService } from "../services/personal.service.ts";
+import type { FilaDirectorio } from "../interfaces/DirectorioAuth.ts";
 import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FlotaService } from "../services/flota.service.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
@@ -359,6 +361,28 @@ const AdminFlotaPage = () => {
    * ausencias se registran allí con un clic en su nombre (el mismo cajón).
    */
   const puedeAusencias = usePermiso("flota:ausencias");
+  /*
+    «NUEVO CONDUCTOR» DESDE AUTH CENTRAL (2026-12-01, plan `PLAN-conductor-desde-auth.md`): el mismo
+    directorio que «Nuevo funcionario» (`GET /administracion/directorio`), pedido una vez por visita al
+    abrir el alta; «Actualizar» vuelve a preguntar. Sin el permiso, el alta sigue siendo manual.
+  */
+  const leeDirectorio = usePermiso("personal:directorio:ver");
+  const [directorio, setDirectorio] = useState<{
+    filas: FilaDirectorio[];
+    disponible: boolean;
+    motivo: string | null;
+    cargando: boolean;
+  }>({ filas: [], disponible: true, motivo: null, cargando: false });
+  const directorioPedido = useRef(false);
+  const cargarDirectorio = useCallback(async () => {
+    setDirectorio((antes) => ({ ...antes, cargando: true }));
+    try {
+      const respuesta = await PersonalService.consultarDirectorio();
+      setDirectorio({ filas: respuesta.personas, disponible: respuesta.disponible, motivo: respuesta.motivo, cargando: false });
+    } catch (fallo: unknown) {
+      setDirectorio({ filas: [], disponible: false, motivo: presentarError(fallo).mensaje, cargando: false });
+    }
+  }, []);
   const verTurnos = usePermiso("flota:administrar");
   const navegar = useNavigate();
   const hoyFlota = hoyEnGuayaquil();
@@ -409,12 +433,20 @@ const AdminFlotaPage = () => {
   /** `?conductor=<id>` se lee UNA vez: abre su ficha y la URL se limpia. */
   const conductorDeUrl = useRef(params.get("conductor"));
 
-  const abrir = useCallback((nueva: Edicion) => {
-    setErrorCajon(null);
-    setEnMantenimiento(null);
-    setApertura((antes) => antes + 1);
-    setEdicion(nueva);
-  }, []);
+  const abrir = useCallback(
+    (nueva: Edicion) => {
+      setErrorCajon(null);
+      setEnMantenimiento(null);
+      setApertura((antes) => antes + 1);
+      setEdicion(nueva);
+      // El alta de un conductor empieza en el directorio de Auth: se pide la primera vez.
+      if (nueva?.tipo === "conductor" && nueva.registro === null && leeDirectorio && !directorioPedido.current) {
+        directorioPedido.current = true;
+        void cargarDirectorio();
+      }
+    },
+    [leeDirectorio, cargarDirectorio],
+  );
 
   /**
    * Los tres maestros, **siempre con los de baja** (quien no encuentra un registro lo vuelve a dar
@@ -820,10 +852,10 @@ const AdminFlotaPage = () => {
     });
   };
 
-  const guardarConductor = (original: Conductor | null, valores: ValoresConductor) =>
+  const guardarConductor = (original: Conductor | null, valores: ValoresConductor, authId?: number) =>
     void guardar(async () => {
       if (original === null) {
-        const creado = await FlotaService.crearConductor(cuerpoAltaConductor(valores));
+        const creado = await FlotaService.crearConductor(cuerpoAltaConductor(valores, authId));
         return {
           id: creado.id,
           tipo: "conductores",
@@ -1441,8 +1473,13 @@ const AdminFlotaPage = () => {
           vehiculos={vehiculos}
           guardando={procesando}
           errorServidor={errorCajon}
-          onGuardar={(valores) => guardarConductor(edicion.registro, valores)}
+          onGuardar={(valores, authId) => guardarConductor(edicion.registro, valores, authId)}
           onCerrar={cerrarCajon}
+          directorio={
+            edicion.registro === null && leeDirectorio
+              ? { ...directorio, onActualizar: () => void cargarDirectorio() }
+              : undefined
+          }
         />
       )}
       {enMantenimiento && (

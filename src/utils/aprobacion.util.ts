@@ -185,6 +185,27 @@ export function modoDelPanel(
     : "Edición bloqueada";
 }
 
+/**
+ * EL TÍTULO DE LA TARJETA DE ESTADO (2026-12-01, plan `PLAN-jornada-dia-franja.md`): dice el estado
+ * del departamento activo una sola vez, en palabras. Quien llena lee «Enviado a aprobación»; el
+ * Aprobador, «En revisión».
+ */
+export const tituloDeEstado = (
+  aprobacion: Pick<EstadoAprobacionVista, "estado" | "situacion">,
+  esAprobador: boolean,
+): string => {
+  switch (aprobacion.estado) {
+    case "BORRADOR":
+      return "Borrador · sin enviar";
+    case "EN_REVISION":
+      return esAprobador ? "En revisión" : "Enviado a aprobación";
+    case "DEVUELTO":
+      return aprobacion.situacion === "REABIERTA" ? "Reabierta" : "Devuelta · corrija y reenvíe";
+    case "APROBADO":
+      return "Aprobada";
+  }
+};
+
 /** Qué botones ofrece la barra. */
 export function accionesDisponibles(
   estado: EstadoAprobacion,

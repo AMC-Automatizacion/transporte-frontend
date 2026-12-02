@@ -67,7 +67,7 @@ const PERMISO_ROLES: Record<string, RolDepartamental[]> = {
     "APROBADOR_DMIT_INSTRUCCION",
   ],
   "personal:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR"],
-  "personal:directorio:ver": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR"],
+  "personal:directorio:ver": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR_DMIT", "ADMINISTRADOR", "DAF", "ADMINISTRADOR_DAF"],
   "catalogos:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "usuarios:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],
   "ventanas:administrar": ["ADMINISTRADOR_DMIP", "ADMINISTRADOR"],

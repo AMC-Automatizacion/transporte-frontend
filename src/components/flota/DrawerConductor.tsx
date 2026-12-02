@@ -28,10 +28,23 @@
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` y el aviso de faltantes en `Alert`; los campos
  * son los de `CamposConductor` (`Card` + `Field`).
+ *
+ * EL ALTA LEE A LA PERSONA DE AUTH CENTRAL (2026-12-01, plan `PLAN-conductor-desde-auth.md`), como
+ * «Nuevo funcionario»: con `directorio`, dos pasos con los puntos del DS. Paso 1, el MISMO
+ * `PasoBuscarPersona` de Personal (`paraConductor`: arranca en la Dirección Administrativa
+ * Financiera, oculta a quien ya es conductor y no deja elegirlo); paso 2, la ficha de siempre con la
+ * cédula y el nombre de Auth bloqueados («Cambiar persona» vuelve al paso 1) y el teléfono de su
+ * ficha de Personal si la tiene. «¿No aparece? Registro manual» abre el paso 2 con todo editable y un
+ * aviso. Lo que viaja suma `authId`; el servidor responde 409 «Ya es conductor» con una cédula repetida.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
 import { useEffect, useId, useMemo, useState, type FC } from "react";
+import PasoBuscarPersona from "../personal/PasoBuscarPersona.tsx";
+import { paraConductor } from "../personal/propositoDirectorio.ts";
+import Button from "../ui/Button.tsx";
+import { PasosCapa } from "../ui/Modal.tsx";
+import type { FilaDirectorio } from "../../interfaces/DirectorioAuth.ts";
 
 import CamposConductor from "./CamposConductor.tsx";
 import Drawer from "../ui/Drawer.tsx";
@@ -62,6 +75,18 @@ const camposFaltantes = (conductor: Conductor | null): (keyof ValoresConductor)[
   return campos;
 };
 
+/** El directorio de Auth para el alta (lo consulta la página, como en Personal y disponibilidad). */
+export type DirectorioParaAlta = {
+  filas: FilaDirectorio[];
+  disponible: boolean;
+  motivo: string | null;
+  cargando: boolean;
+  onActualizar: () => void;
+};
+
+/** Los rótulos de los puntos de paso del alta. */
+const PASOS = ["Buscar persona", "Completar ficha"];
+
 type DrawerConductorProps = {
   /** El que se edita; `null` es un alta. */
   conductor: Conductor | null;
@@ -70,7 +95,10 @@ type DrawerConductorProps = {
   vehiculos: Vehiculo[];
   guardando: boolean;
   errorServidor: string | null;
-  onGuardar: (valores: ValoresConductor) => void;
+  /** `authId`: el usuario de Auth del que salió la persona; sin él, registro manual. */
+  onGuardar: (valores: ValoresConductor, authId?: number) => void;
+  /** Con él, el alta empieza buscando a la persona en Auth central (2026-12-01). */
+  directorio?: DirectorioParaAlta;
   onCerrar: () => void;
   /** Desde «Planificar el día»: señala lo que le falta para planificar y enfoca el primero. */
   senalarFaltantes?: boolean;
@@ -85,11 +113,19 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
   onGuardar,
   onCerrar,
   senalarFaltantes = false,
+  directorio,
 }) => {
   const idBase = useId();
   const esAlta = conductor === null;
+  const conPasos = esAlta && directorio !== undefined;
   const iniciales = useMemo(() => valoresConductor(conductor), [conductor]);
   const [valores, setValores] = useState<ValoresConductor>(iniciales);
+  // ── El alta desde Auth: paso, persona elegida (o registro manual) y la búsqueda del paso 1.
+  const [paso, setPaso] = useState<1 | 2>(conPasos ? 1 : 2);
+  const [elegidaId, setElegidaId] = useState<number | null>(null);
+  const [persona, setPersona] = useState<FilaDirectorio | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const proposito = useMemo(() => paraConductor(conductores), [conductores]);
   const [intentado, setIntentado] = useState(false);
   const faltantes = useMemo(
     () => (senalarFaltantes ? camposFaltantes(conductor) : []),
@@ -124,8 +160,40 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
     setIntentado(true);
     if (pendientes.length > 0 || guardando) return;
     if (sinCambios) return;
-    onGuardar(valores);
+    onGuardar(valores, persona?.authId);
   };
+
+  /** Paso 1 → 2 con la persona de Auth: cédula y nombre de Auth; teléfono de su ficha de Personal. */
+  const continuarCon = (fila: FilaDirectorio) => {
+    setPersona(fila);
+    setElegidaId(fila.authId);
+    setValores({
+      ...iniciales,
+      cedula: fila.cedula,
+      nombreCompleto: fila.nombre.toUpperCase(),
+      telefono: fila.ficha?.telefono ?? "",
+    });
+    setIntentado(false);
+    setPaso(2);
+  };
+  const continuar = () => {
+    const fila = directorio?.filas.find((una) => una.authId === elegidaId);
+    if (fila) continuarCon(fila);
+  };
+  /** «¿No aparece? Registro manual»: el paso 2 con cédula y nombre editables. */
+  const registroManual = () => {
+    setPersona(null);
+    setElegidaId(null);
+    setValores(iniciales);
+    setIntentado(false);
+    setPaso(2);
+  };
+  const volverAlPaso1 = () => {
+    setIntentado(false);
+    setPaso(1);
+  };
+  const enPaso1 = conPasos && paso === 1;
+  const manual = conPasos && paso === 2 && persona === null;
 
   return (
     <Drawer
@@ -134,7 +202,7 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
       titulo={esAlta ? "Nuevo conductor" : "Editar conductor"}
       subtitulo={
         esAlta
-          ? "Vive en su propio maestro: la DAF le asigna el transporte de los operativos."
+          ? "La DAF le asigna el transporte de los operativos."
           : `${conductor.nombreCompleto} · C.I. ${conductor.cedula}`
       }
       ayuda={
@@ -143,20 +211,67 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
           : undefined
       }
       onCerrar={onCerrar}
-      sucio={hayCambios}
+      sucio={hayCambios || elegidaId !== null}
       guardando={guardando}
-      onGuardar={guardar}
-      estadoPie={estadoDelPie(
-        intentado,
-        pendientes,
-        obligatoriosVaciosConductor(valores, esAlta),
-        !esAlta,
-        hayCambios,
-      )}
-      motivoGuardar={sinCambios ? "Sin cambios" : null}
-      guardarPendiente={pendientes.length > 0}
+      onGuardar={enPaso1 ? continuar : guardar}
+      textoGuardar={enPaso1 ? "Continuar →" : undefined}
+      estadoPie={
+        enPaso1
+          ? { tono: elegidaId === null ? "pendiente" : "listo", texto: elegidaId === null ? "Elija una persona" : "1 persona seleccionada" }
+          : estadoDelPie(
+              intentado,
+              pendientes,
+              obligatoriosVaciosConductor(valores, esAlta),
+              !esAlta,
+              hayCambios,
+            )
+      }
+      motivoGuardar={enPaso1 ? (elegidaId === null ? "Elija a una persona del directorio." : null) : sinCambios ? "Sin cambios" : null}
+      guardarPendiente={!enPaso1 && pendientes.length > 0}
       errorServidor={errorServidor}
+      extraPie={
+        enPaso1 ? (
+          <Button variante="ghost" tamano="sm" onClick={registroManual}>
+            ¿No aparece? Registro manual
+          </Button>
+        ) : undefined
+      }
+      accionesPie={
+        conPasos && paso === 2 ? (
+          <Button variante="outline" onClick={volverAlPaso1} deshabilitado={guardando}>
+            ← Volver
+          </Button>
+        ) : undefined
+      }
     >
+      {conPasos && <PasosCapa etiquetas={PASOS} actual={paso - 1} />}
+      {enPaso1 && directorio ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PasoBuscarPersona
+            proposito={proposito}
+            filas={directorio.filas}
+            disponible={directorio.disponible}
+            motivo={directorio.motivo}
+            cargando={directorio.cargando}
+            onActualizar={directorio.onActualizar}
+            elegidaId={elegidaId}
+            onSeleccionar={(fila) => setElegidaId(fila.authId)}
+            onAvanzar={continuarCon}
+            onRegistroManual={registroManual}
+            busqueda={busqueda}
+            onBuscar={setBusqueda}
+          />
+        </div>
+      ) : (
+      <>
+      {manual && (
+        <div data-registro-manual>
+          <Alert variante="info">
+            <strong>Registro manual:</strong> esta persona no se encontró en Auth central. Escriba la cédula y el
+            nombre.
+          </Alert>
+        </div>
+      )}
       {conductor?.activo && textoFaltantes(conductor.faltantes) && (
         <Alert variante="advertencia">{textoFaltantes(conductor.faltantes)}.</Alert>
       )}
@@ -169,7 +284,18 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
         teniaVehiculo={Boolean(conductor?.vehiculoHabitual)}
         vehiculos={vehiculos}
         senalado={(campo) => faltantes.includes(campo) && valores[campo] === iniciales[campo]}
+        desdeAuth={
+          persona
+            ? {
+                dependencia: persona.dependencia,
+                telefonoPrecargado: Boolean(persona.ficha?.telefono),
+                onCambiar: volverAlPaso1,
+              }
+            : null
+        }
       />
+      </>
+      )}
     </Drawer>
   );
 };

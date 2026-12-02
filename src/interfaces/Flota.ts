@@ -27,6 +27,8 @@ import type { EstadoDisponibilidad, MomentoAusencia } from "./Personal.ts";
 export interface CrearConductor {
   cedula: string;
   nombreCompleto: string;
+  /** El usuario de Auth central del que salen cédula y nombre (2026-12-01); sin él, registro manual. */
+  authId?: number;
   telefono?: string;
   licenciaTipo?: string;
   /** Vencimiento de la licencia, AAAA-MM-DD (2026-11-24). `null` lo borra. */
@@ -58,7 +60,7 @@ export interface CrearConductor {
  * Cuerpo de `PATCH /administracion/conductores/:id`. **La cédula no está**: es la llave natural
  * del conductor. `vehiculoHabitualId` se puede cambiar pero no quitar (el servidor rechaza `null`).
  */
-export type ActualizarConductor = Omit<CrearConductor, "cedula">;
+export type ActualizarConductor = Omit<CrearConductor, "cedula" | "authId">;
 
 /** Cuerpo de `POST /administracion/vehiculos`. */
 export interface CrearVehiculo {

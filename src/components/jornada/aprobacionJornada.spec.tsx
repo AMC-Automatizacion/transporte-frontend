@@ -48,18 +48,13 @@ vi.mock("../../services/aprobacion.service.ts", () => ({
     historial: vi.fn().mockResolvedValue([]),
   },
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({
-    ventana: null,
-    cargando: false,
-    error: null,
-    puedeEscribir: true,
-    mensaje: "",
-    horaCierre: "14H21",
-    cuentaAtras: null,
-    recargar: vi.fn(),
-  }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, true, { horaCierre: "14:21" }),
+  };
+});
 
 // El cajón «Editar operativo» tiene sus propias pruebas (`editarEnJornada.spec.tsx`): aquí basta
 // saber si se abrió y sobre qué operativo.
@@ -191,7 +186,8 @@ describe("Jornada · quien llena", () => {
     vi.mocked(AprobacionService.ejecutar).mockResolvedValue(aprobacion("EN_REVISION"));
     const barra = await montar(aprobacion("BORRADOR"));
 
-    expect(within(barra).getByText("✎ Borrador")).toBeInTheDocument();
+    // La tarjeta de estado (2026-12-01) dice el estado una sola vez, en palabras.
+    expect(within(barra).getByText("Borrador · sin enviar")).toBeInTheDocument();
     expect(barra).toHaveTextContent("antes de las 2:21 PM");
     expect(screen.getByText("Edición habilitada")).toBeInTheDocument();
 
@@ -462,7 +458,7 @@ describe("Jornada · sin Aprobador", () => {
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
 
-    await screen.findByText("AMC-2026-11-13");
+    await screen.findByText(/AMC-2026-11-13/);
     expect(screen.queryByRole("region", { name: "Aprobación de la jornada" })).toBeNull();
   });
 });
@@ -511,10 +507,15 @@ describe("Jornada · un Aprobador con dos departamentos", () => {
 /*
   LA VISTA DEL APROBADOR POR ESTADO (2026-11-13, prototipo «Aprobador · revisión»).
 */
+/*
+  Desde el 2026-12-01 (plan `PLAN-jornada-dia-franja.md`) el modo va en el distintivo del panel y la
+  franja de cada formulario lleva 🔒 cuando no se edita; ya no hay chips en la cabecera.
+*/
 describe("Jornada · textos del Aprobador por estado", () => {
-  const chipModo = () => document.querySelector("[data-modo-aprobador]");
+  const chipModo = () => document.querySelector("[data-modo-panel]");
+  const candados = () => document.querySelectorAll("[data-solo-lectura]");
 
-  it("en revisión: subtítulo de revisión, chip «Modo revisión», franjas «· revisión» y sin «editables»", async () => {
+  it("en revisión: subtítulo de revisión, «Modo revisión», franjas con candado y sin «editables»", async () => {
     comoAprobador();
     await montar(aprobacion("EN_REVISION"));
 
@@ -524,7 +525,8 @@ describe("Jornada · textos del Aprobador por estado", () => {
       ),
     ).toBeInTheDocument();
     expect(chipModo()).toHaveTextContent("Modo revisión");
-    expect(screen.getByText(/naranja claro · revisión/)).toBeInTheDocument();
+    expect(candados().length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("region", { name: "Aprobación de la jornada" })).getByText("En revisión")).toBeInTheDocument();
     expect(screen.queryByText(/formularios\s+editables/)).toBeNull();
     expect(screen.getByRole("button", { name: "Exportar Excel" })).toHaveAttribute(
       "title",
@@ -539,24 +541,24 @@ describe("Jornada · textos del Aprobador por estado", () => {
     expect(
       screen.getByText("Jornada aprobada de su departamento. Se muestra en solo lectura."),
     ).toBeInTheDocument();
-    expect(chipModo()).toHaveTextContent("Solo lectura · aprobada");
-    expect(screen.getByText(/naranja claro · solo lectura/)).toBeInTheDocument();
+    expect(chipModo()).toHaveTextContent("Solo lectura");
+    expect(candados().length).toBeGreaterThan(0);
   });
 
   it("devuelta: también en solo lectura", async () => {
     comoAprobador();
     await montar(aprobacion("DEVUELTO"));
 
-    expect(chipModo()).toHaveTextContent("Solo lectura · devuelta");
-    expect(screen.getByText(/naranja claro · solo lectura/)).toBeInTheDocument();
+    expect(chipModo()).toHaveTextContent("Solo lectura");
+    expect(candados().length).toBeGreaterThan(0);
   });
 
-  it("quien llena sigue viendo «N de N formularios editables» y no el chip del Aprobador", async () => {
+  it("quien llena ve «Edición habilitada» y sus franjas sin candado", async () => {
     comoLlena();
     await montar(aprobacion("BORRADOR"));
 
-    expect(screen.getByText(/formularios\s+editables/)).toBeInTheDocument();
-    expect(chipModo()).toBeNull();
+    expect(chipModo()).toHaveTextContent("Edición habilitada");
+    expect(candados()).toHaveLength(0);
   });
 
   it("tras aprobar, el 💬 queda apagado y dice «Solo durante la revisión»", async () => {
@@ -667,7 +669,7 @@ describe("Jornada · reabierta frente a devuelta", () => {
       }),
     );
 
-    expect(within(barra).getByText("↺ Reabierta")).toBeInTheDocument();
+    expect(within(barra).getByText("Reabierta")).toBeInTheDocument();
     expect(barra).toHaveTextContent("Reabierta por Pablo Osorio");
     expect(screen.getByText("Motivo de reapertura · Pablo Osorio:")).toBeInTheDocument();
     expect(screen.queryByText(/Observación general de/)).toBeNull();
@@ -688,7 +690,7 @@ describe("Jornada · reabierta frente a devuelta", () => {
       }),
     );
 
-    expect(within(barra).getByText("↩ Devuelto")).toBeInTheDocument();
+    expect(within(barra).getByText("Devuelta · corrija y reenvíe")).toBeInTheDocument();
     expect(barra).toHaveTextContent("Devuelta por Pablo Osorio");
     expect(screen.getByText("Observación general de Pablo Osorio")).toBeInTheDocument();
     expect(screen.queryByText(/Motivo de reapertura/)).toBeNull();
@@ -965,7 +967,7 @@ describe("Jornada · la Dirección y los departamentos sin Aprobador", () => {
     },
   ];
 
-  it("tarjetas de las tres jornadas y el aviso NEUTRO con «Asignar Aprobador»", async () => {
+  it("tarjetas de las tres jornadas y UN aviso con «Asignar aprobador» (2026-12-01)", async () => {
     sesion.user.rolCodes = ["DIRECTOR"];
     sesion.user.apruebaDepartamentos = [];
     sesion.user.permisos = ["usuarios:administrar"];
@@ -979,20 +981,18 @@ describe("Jornada · la Dirección y los departamentos sin Aprobador", () => {
 
     const tarjetas = await screen.findByRole("list", { name: "Jornadas del día" });
     expect(tarjetas).toHaveTextContent("En revisión con Navarrete Jungal");
-    expect(tarjetas).toHaveTextContent("Sin Aprobador");
+    expect(tarjetas).toHaveTextContent("Sin aprobador");
     expect(tarjetas).toHaveTextContent("No pasa por aprobación");
     expect(tarjetas).toHaveTextContent("↺ Reabierta");
     expect(tarjetas).toHaveTextContent("Reabierta por Salazar Villavicencio");
 
-    const aviso = screen
-      .getByText(/no tiene Aprobador: su personal en formularios compartidos/)
-      .closest("[data-variante]") as HTMLElement;
-    expect(aviso).toHaveAttribute("data-variante", "info");
-    expect(aviso).toHaveTextContent("DMIP · Inspecciones Técnicas y Generales");
-    expect(within(aviso).getByRole("link", { name: "Asignar Aprobador" })).toHaveAttribute(
-      "href",
-      "/home/administracion/usuarios",
+    // Un solo aviso para todos los departamentos sin Aprobador.
+    const aviso = document.querySelector("[data-aviso-sin-aprobador]") as HTMLElement;
+    expect(aviso).toHaveTextContent(
+      "1 departamento sin aprobador (DMIP · Inspecciones Técnicas y Generales): sus operativos no pasan por aprobación.",
     );
+    expect(aviso.querySelector("[data-variante]")).toHaveAttribute("data-variante", "warning");
+    expect(within(aviso).getByRole("button", { name: "Asignar aprobador" })).toBeInTheDocument();
     sesion.user.permisos = [];
   });
 

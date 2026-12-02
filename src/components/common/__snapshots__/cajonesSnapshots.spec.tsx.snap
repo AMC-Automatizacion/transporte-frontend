@@ -115,7 +115,7 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo formulario 1`]
     "Cancelar",
     "Crear formulario (apagado)",
   ],
-  "estadoPie": "3 secciones por completar",
+  "estadoPie": "6 campos por completar",
   "secciones": [
     {
       "campos": [
@@ -123,16 +123,22 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo formulario 1`]
         "Código *",
         "Prefijo del identificador *",
         "Nombre del formulario *",
+        "Departamento dueño *",
+        "Nombre corto",
       ],
       "titulo": "Identificación",
     },
     {
-      "campos": [],
-      "titulo": "Color en el cuadro",
+      "campos": [
+        "Inspector General - DMIP",
+        "Inspector Técnico - DMIP",
+        "Personal de Instrucción",
+        "Unidad de Operativos",
+      ],
+      "titulo": "Áreas de personal admitidas*",
     },
     {
       "campos": [
-        "Departamento dueño *",
         "Política de vehículo",
         "Transporte por defecto al registrar",
         "Completo",
@@ -142,16 +148,6 @@ exports[`estructura de cada cajón migrado (instantánea) > Nuevo formulario 1`]
         "Solo traslado",
         "Propios medios",
         "Vehículo de otra institución",
-        "Nombre corto",
-      ],
-      "titulo": "Responsable y transporte",
-    },
-    {
-      "campos": [],
-      "titulo": "Áreas de personal",
-    },
-    {
-      "campos": [
         "Es patrullaAplica el descanso tras patrullar: quien patrulló en los últimos días, personal o conductor, no se ofrece de nuevo.",
         "Condicionante nocturnoSi el operativo es nocturno, exige transporte de la DAF: no admite «Propios medios», y el transporte pendiente pasa a alerta crítica.",
         "Admite varios tipos de controlUn operativo puede llevar más de un tipo de control.",

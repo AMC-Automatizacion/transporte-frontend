@@ -44,6 +44,8 @@ import {
   type ValoresConductor,
 } from "../../utils/formularioFlota.util.ts";
 import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { jornadasElegibles, textoJornada } from "../../utils/jornadaLaboral.util.ts";
 
@@ -76,7 +78,15 @@ type CamposConductorProps = {
    * «Falta este dato». Se apaga en cuanto el campo cambia (lo decide quien monta).
    */
   senalado?: (campo: keyof ValoresConductor) => boolean;
+  /**
+   * «Nuevo conductor» desde Auth central (2026-12-01): la persona elegida. Cédula y nombre llegan de
+   * Auth y no se editan; «Cambiar persona» vuelve al paso 1. Sin ella, el alta es manual.
+   */
+  desdeAuth?: { dependencia: string | null; telefonoPrecargado: boolean; onCambiar: () => void } | null;
 };
+
+/** La ayuda de cédula y nombre cuando vienen de Auth. */
+const AYUDA_DESDE_AUTH = "Desde Auth central · no se puede cambiar";
 
 const FALTA = "Falta este dato";
 
@@ -89,7 +99,11 @@ const CamposConductor: FC<CamposConductorProps> = ({
   teniaVehiculo,
   vehiculos,
   senalado = () => false,
+  desdeAuth = null,
 }) => {
+  // De Auth: cédula y nombre fijos, como en la edición.
+  const fijoDeAuth = Boolean(desdeAuth);
+  const cedulaEditable = esAlta && !fijoDeAuth;
   const id = (campo: keyof ValoresConductor) => `${idBase}-${campo}`;
   const invalido = (campo: keyof ValoresConductor) =>
     Boolean(errorDe(campo)) || senalado(campo);
@@ -112,6 +126,24 @@ const CamposConductor: FC<CamposConductorProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      {desdeAuth && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-card border border-base-300 bg-base-100 p-3"
+          data-persona-auth
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold text-secondary">{valores.nombreCompleto}</span>
+            <span className="text-xs text-app-muted">
+              <span className="app-id">{valores.cedula}</span>
+              {desdeAuth.dependencia ? ` · ${desdeAuth.dependencia}` : ""}
+            </span>
+          </span>
+          <Badge variante="info">Desde Auth central</Badge>
+          <Button variante="ghost" tamano="sm" onClick={desdeAuth.onCambiar}>
+            Cambiar persona
+          </Button>
+        </div>
+      )}
       <Card titulo="Datos personales">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
@@ -120,7 +152,7 @@ const CamposConductor: FC<CamposConductorProps> = ({
             etiqueta="Cédula"
             obligatorio={esAlta}
             error={esAlta ? errorDe("cedula") : null}
-            ayuda={esAlta ? "10 dígitos. No se podrá cambiar después." : (
+            ayuda={fijoDeAuth ? AYUDA_DESDE_AUTH : esAlta ? "10 dígitos. No se podrá cambiar después." : (
               <>
                 <Iconos nombre="candado" /> La cédula no se cambia.
               </>
@@ -128,14 +160,15 @@ const CamposConductor: FC<CamposConductorProps> = ({
           >
             <Input
               id={id("cedula")}
-              className={`font-mono ${esAlta ? "" : CAMPO_FIJO}`}
+              className={`font-mono ${cedulaEditable ? "" : CAMPO_FIJO}`}
               inputMode="numeric"
               placeholder="1712345678"
               maxLength={10}
               value={valores.cedula}
-              readOnly={!esAlta}
-              aria-readonly={!esAlta}
-              aria-invalid={esAlta && invalido("cedula")}
+              readOnly={!cedulaEditable}
+              aria-readonly={!cedulaEditable}
+              disabled={fijoDeAuth}
+              aria-invalid={cedulaEditable && invalido("cedula")}
               onChange={(evento) => cambiar("cedula", evento.target.value.replace(/\D/g, ""))}
             />
           </Field>
@@ -144,7 +177,11 @@ const CamposConductor: FC<CamposConductorProps> = ({
             id={id("telefono")}
             etiqueta="Teléfono"
             error={errorDe("telefono")}
-            ayuda="Celular: 09 y ocho dígitos."
+            ayuda={
+              desdeAuth?.telefonoPrecargado
+                ? "Precargado desde Personal y disponibilidad; puede editarlo."
+                : "Celular: 09 y ocho dígitos."
+            }
           >
             <Input
               id={id("telefono")}
@@ -163,12 +200,15 @@ const CamposConductor: FC<CamposConductorProps> = ({
           etiqueta="Apellidos y nombres"
           obligatorio
           error={errorDe("nombreCompleto")}
-          ayuda="Se guarda en mayúsculas."
+          ayuda={fijoDeAuth ? AYUDA_DESDE_AUTH : "Se guarda en mayúsculas."}
         >
           <Input
             id={id("nombreCompleto")}
+            className={fijoDeAuth ? CAMPO_FIJO : undefined}
             placeholder="APELLIDOS NOMBRES"
             value={valores.nombreCompleto}
+            readOnly={fijoDeAuth}
+            disabled={fijoDeAuth}
             aria-invalid={invalido("nombreCompleto")}
             onChange={(evento) => cambiar("nombreCompleto", evento.target.value.toUpperCase())}
           />

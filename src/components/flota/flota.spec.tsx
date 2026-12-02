@@ -92,6 +92,57 @@ vi.mock("../../services/catalogoCuadro.service.ts", () => ({
     listarZonales: vi.fn().mockResolvedValue([{ id: 4, nombre: "Zonal Eloy Alfaro" }]),
   },
 }));
+/*
+  EL DIRECTORIO DE AUTH CENTRAL (2026-12-01, «Nuevo conductor» desde Auth): dos personas de la DAF
+  —una ya es conductor (QUISHPE JORGE, cédula 1712345678) y otra no, con ficha y teléfono en
+  Personal— y una de otra dirección.
+*/
+vi.mock("../../services/personal.service.ts", () => ({
+  PersonalService: {
+    consultarDirectorio: vi.fn().mockResolvedValue({
+      disponible: true,
+      motivo: null,
+      personas: [
+        {
+          authId: 501,
+          cedula: "1712345678",
+          nombre: "QUISHPE JORGE",
+          usuario: "jquishpe",
+          correo: "jquishpe@quito.gob.ec",
+          dependencia: "Dirección Administrativa Financiera",
+          roles: [],
+          inspector: null,
+          ficha: null,
+          cuenta: null,
+        },
+        {
+          authId: 502,
+          cedula: "1713277414",
+          nombre: "AGUIAR VELA LUIS FABIAN",
+          usuario: "laguiar",
+          correo: "laguiar@quito.gob.ec",
+          dependencia: "Dirección Administrativa Financiera",
+          roles: [],
+          inspector: null,
+          ficha: { id: 77, apellidos: "AGUIAR VELA", nombres: "LUIS FABIAN", area: "GENERAL", jornadaLaboralId: null, activo: true, telefono: "0998877665" },
+          cuenta: null,
+        },
+        {
+          authId: 503,
+          cedula: "0301654414",
+          nombre: "ABAD MOLINA VERONICA GABRIELA",
+          usuario: "vabad",
+          correo: "vabad@quito.gob.ec",
+          dependencia: "Inspección",
+          roles: [],
+          inspector: null,
+          ficha: null,
+          cuenta: null,
+        },
+      ],
+    }),
+  },
+}));
 
 import { FlotaService } from "../../services/flota.service.ts";
 
@@ -659,6 +710,8 @@ describe("cajones", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Nuevo conductor" }));
     const cajon = screen.getByRole("dialog", { name: "Nuevo conductor" });
+    // Desde el 2026-12-01 el alta empieza en Auth; aquí, el registro manual.
+    await usuario.click(within(cajon).getByRole("button", { name: "¿No aparece? Registro manual" }));
     await usuario.type(within(cajon).getByLabelText(/Cédula/), "1712345678");
     await usuario.type(within(cajon).getByLabelText(/Apellidos y nombres/), "otro");
     expect(within(cajon).getByText(/Ya existe un conductor con esa cédula: QUISHPE JORGE/)).toBeInTheDocument();
@@ -666,6 +719,81 @@ describe("cajones", () => {
 
     await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
     expect(FlotaService.crearConductor).not.toHaveBeenCalled();
+  });
+
+  /*
+    «NUEVO CONDUCTOR» DESDE AUTH CENTRAL (2026-12-01, plan `PLAN-conductor-desde-auth.md`).
+  */
+  it("buscar y elegir una persona de Auth precarga la cédula y el nombre bloqueados, y el teléfono de Personal", async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(FlotaService.crearConductor).mockResolvedValue({ id: 40, nombreCompleto: "AGUIAR VELA LUIS FABIAN" } as never);
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    await usuario.click(screen.getByRole("button", { name: "Nuevo conductor" }));
+    const cajon = screen.getByRole("dialog", { name: "Nuevo conductor" });
+    expect(within(cajon).getByText("Buscar persona")).toBeInTheDocument();
+    // Arranca en la Dirección Administrativa Financiera: la de Inspección no se ve.
+    expect(await within(cajon).findByText("AGUIAR VELA LUIS FABIAN")).toBeInTheDocument();
+    expect(within(cajon).queryByText("ABAD MOLINA VERONICA GABRIELA")).toBeNull();
+    expect(within(cajon).getByRole("button", { name: "Continuar →" })).toHaveAttribute("aria-disabled", "true");
+
+    await usuario.click(within(cajon).getByRole("button", { name: /AGUIAR VELA LUIS FABIAN/ }));
+    await usuario.click(within(cajon).getByRole("button", { name: "Continuar →" }));
+
+    const persona = cajon.querySelector("[data-persona-auth]") as HTMLElement;
+    expect(persona).toHaveTextContent("Desde Auth central");
+    expect(within(cajon).getByLabelText(/Cédula/)).toHaveValue("1713277414");
+    expect(within(cajon).getByLabelText(/Cédula/)).toBeDisabled();
+    expect(within(cajon).getByLabelText(/Apellidos y nombres/)).toHaveValue("AGUIAR VELA LUIS FABIAN");
+    expect(within(cajon).getByLabelText(/Apellidos y nombres/)).toBeDisabled();
+    expect(within(cajon).getByLabelText(/Teléfono/)).toHaveValue("0998877665");
+
+    await usuario.click(within(cajon).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(FlotaService.crearConductor).toHaveBeenCalled());
+    expect(vi.mocked(FlotaService.crearConductor).mock.calls[0][0]).toMatchObject({
+      cedula: "1713277414",
+      nombreCompleto: "AGUIAR VELA LUIS FABIAN",
+      authId: 502,
+    });
+  });
+
+  it("quienes ya son conductores no se ven por omisión y, mostrados, no se pueden elegir", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    await usuario.click(screen.getByRole("button", { name: "Nuevo conductor" }));
+    const cajon = screen.getByRole("dialog", { name: "Nuevo conductor" });
+    await within(cajon).findByText("AGUIAR VELA LUIS FABIAN");
+    expect(within(cajon).queryByText("QUISHPE JORGE")).toBeNull();
+    expect(cajon).toHaveTextContent("1 ya son conductores (ocultos)");
+
+    await usuario.click(within(cajon).getByRole("checkbox", { name: "Mostrar quienes ya son conductores" }));
+    const yaEs = within(cajon).getByRole("button", { name: /QUISHPE JORGE/ });
+    expect(yaEs).toBeDisabled();
+    expect(yaEs).toHaveTextContent("Ya es conductor");
+  });
+
+  it("«Registro manual» deja escribir cédula y nombre, con el aviso, y «← Volver» regresa al paso 1", async () => {
+    const usuario = userEvent.setup();
+    montar("/?tab=conductores");
+    await screen.findByText("ESCALERAS KEVIN ANDRES");
+
+    await usuario.click(screen.getByRole("button", { name: "Nuevo conductor" }));
+    const cajon = screen.getByRole("dialog", { name: "Nuevo conductor" });
+    await usuario.click(within(cajon).getByRole("button", { name: "¿No aparece? Registro manual" }));
+
+    expect(cajon.querySelector("[data-registro-manual]")).toHaveTextContent(
+      "Registro manual: esta persona no se encontró en Auth central.",
+    );
+    expect(within(cajon).getByLabelText(/Cédula/)).not.toBeDisabled();
+    await usuario.type(within(cajon).getByLabelText(/Cédula/), "1799999999");
+    await usuario.type(within(cajon).getByLabelText(/Apellidos y nombres/), "nuevo conductor");
+    expect(within(cajon).getByLabelText(/Apellidos y nombres/)).toHaveValue("NUEVO CONDUCTOR");
+
+    await usuario.click(within(cajon).getByRole("button", { name: "← Volver" }));
+    expect(within(cajon).getByRole("searchbox", { name: "Buscar en el directorio de Auth" })).toBeInTheDocument();
   });
 
   it("los errores aparecen solo después de intentar guardar, y el pie dice qué falta", async () => {

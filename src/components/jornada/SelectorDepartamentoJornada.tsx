@@ -23,7 +23,6 @@
 import type { FC } from "react";
 
 import Badge from "../ui/Badge.tsx";
-import ButtonLink from "../ui/ButtonLink.tsx";
 import Tabs from "../ui/Tabs.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { DepartamentoElegible } from "../../interfaces/Jornada.ts";
@@ -33,28 +32,30 @@ type SelectorDepartamentoJornadaProps = {
   departamentos: DepartamentoElegible[];
   activo: RolDepartamental | null;
   onElegir: (departamento: RolDepartamental) => void;
-  /**
-   * A dónde se asigna un Aprobador: solo para quien administra Cuentas del cuadro
-   * (`usuarios:administrar`). Sin él, la pestaña sin Aprobador solo lo dice.
-   */
-  enlaceAsignarAprobador?: string | null;
 };
+
+/** La línea de una pestaña sin Aprobador (2026-12-01): lo dice el aviso único de la página. */
+export const LINEA_SIN_APROBADOR = "No pasa por aprobación";
 
 const SelectorDepartamentoJornada: FC<SelectorDepartamentoJornadaProps> = ({
   departamentos,
   activo,
   onElegir,
-  enlaceAsignarAprobador,
 }) => {
   if (departamentos.length === 0) return null;
-  const sinAprobador = departamentos.filter((opcion) => !opcion.estado);
   // Sin un departamento elegido todavía, la primera pestaña es la que recibe el foco.
   const elegido = activo ?? departamentos[0].departamento;
 
   return (
     <div className="flex flex-col gap-2">
+      {/*
+        PESTAÑAS-TARJETA (2026-12-01, plan `PLAN-jornada-dia-franja.md`): nombre, distintivo y una
+        línea. Sin Aprobador, «Sin aprobador» en aviso y «No pasa por aprobación»; el enlace para
+        asignarlo va en el aviso único de la página, no repetido bajo cada pestaña.
+      */}
       <Tabs<RolDepartamental>
         etiqueta="Jornada de"
+        tarjetas
         activa={elegido}
         onElegir={(departamento) => {
           if (departamento !== activo) onElegir(departamento);
@@ -71,31 +72,16 @@ const SelectorDepartamentoJornada: FC<SelectorDepartamentoJornadaProps> = ({
                     {distintivo.simbolo} {distintivo.texto}
                   </Badge>
                 ) : (
-                  <Badge variante="ghost">Sin Aprobador</Badge>
+                  <Badge variante="warning">Sin aprobador</Badge>
                 )}
-                <span className="text-xs font-normal text-app-muted">{lineaDePestana(opcion)}</span>
+                <span className="text-xs font-normal text-app-muted">
+                  {distintivo ? lineaDePestana(opcion) : LINEA_SIN_APROBADOR}
+                </span>
               </>
             ),
           };
         })}
       />
-      {enlaceAsignarAprobador &&
-        sinAprobador.map((opcion) => (
-          <p
-            key={opcion.departamento}
-            className="flex flex-wrap items-center gap-2 text-xs text-app-muted"
-          >
-            {opcion.nombre} no tiene Aprobador: su jornada no pasa por aprobación.
-            <ButtonLink
-              to={enlaceAsignarAprobador}
-              variante="ghost"
-              tamano="sm"
-              title={`Asignar el rol de Aprobador de ${opcion.nombre} en Cuentas del cuadro`}
-            >
-              Asignar Aprobador
-            </ButtonLink>
-          </p>
-        ))}
     </div>
   );
 };

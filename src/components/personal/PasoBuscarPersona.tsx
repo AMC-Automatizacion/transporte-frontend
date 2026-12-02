@@ -96,7 +96,11 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
   const busqueda = busquedaExterna ?? busquedaPropia;
   const buscar = onBuscar ?? setBusquedaPropia;
 
-  const [dependencia, setDependencia] = useState<string>(TODAS);
+  /*
+    LA DEPENDENCIA CON LA QUE ARRANCA (2026-12-01): la del propósito si Auth la trae; si no, «Todas».
+    `null` es «aún no se eligió»: así la de por defecto se aplica cuando el directorio llega.
+  */
+  const [dependenciaElegida, setDependencia] = useState<string | null>(null);
   const [mostrarConFicha, setMostrarConFicha] = useState(false);
 
   /** Las dependencias distintas que trae Auth, en orden alfabético. */
@@ -111,6 +115,11 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
       ].sort((a, b) => a.localeCompare(b, "es")),
     [filas],
   );
+
+  const porDefecto = proposito.dependenciaPorDefecto
+    ? dependencias.find((una) => normalizar(una) === normalizar(proposito.dependenciaPorDefecto ?? ""))
+    : undefined;
+  const dependencia = dependenciaElegida ?? porDefecto ?? TODAS;
 
   /** Lo que coincide con la búsqueda y el chip, antes de ocultar a quien ya lo tiene. */
   const coincidentes = useMemo(() => {
@@ -202,13 +211,13 @@ const PasoBuscarPersona: FC<PasoBuscarPersonaProps> = ({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <p className="text-sm text-ayuda">
-              {visibles.length} resultados · {yaLoTienen} ya tienen{" "}
-              {proposito.nombre}
+              {visibles.length} resultados · {yaLoTienen}{" "}
+              {proposito.textoYaLoTienen ?? `ya tienen ${proposito.nombre}`}
               {ocultando && yaLoTienen > 0 ? " (ocultos)" : ""}
             </p>
             {proposito.ocultaQuienesLoTienen && (
               <Checkbox
-                etiqueta={`Mostrar quienes ya tienen ${proposito.nombre}`}
+                etiqueta={proposito.textoMostrar ?? `Mostrar quienes ya tienen ${proposito.nombre}`}
                 checked={mostrarConFicha}
                 onChange={(evento) => setMostrarConFicha(evento.target.checked)}
               />

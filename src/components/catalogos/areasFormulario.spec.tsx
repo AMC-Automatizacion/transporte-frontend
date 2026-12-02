@@ -112,7 +112,7 @@ describe("el panel no deja llegar al servidor lo que este va a rechazar", () => 
     await montar();
 
     expect(guardar()).toHaveAttribute("aria-disabled", "true");
-    expect(resumen()).toHaveTextContent("Sin cambios");
+    expect(resumen()).toHaveTextContent("sin cambios");
   });
 
   it("sin ninguna marcada el botón se apaga, y dice por qué", async () => {

@@ -25,29 +25,18 @@
  *
  * Y EL BANNER NO ES SOLO COLOR (regla 6): lleva número, nombre, responsable, conteo, el
  * nombre del color y ahora también el acceso, todo en texto.
+ *
+ * FRANJA DEL FORMULARIO (2026-12-01, plan `PLAN-jornada-dia-franja.md`): punto del color del
+ * formulario + «N. Formulario · departamento · N operativos», sobre su color atenuado. Se retiró
+ * «Verde azulado · personal editable»: si el departamento no edita la sección, un 🔒 con su texto.
  */
 
 import { useContext, type FC } from "react";
 
 import { RevisionJornada } from "./revisionJornada.ts";
 import Badge from "../ui/Badge.tsx";
-import { rotuloFranjaAprobador } from "../../utils/aprobacion.util.ts";
 
-import type { AccesoSeccion, SeccionJornada } from "../../interfaces/Jornada.ts";
-import { colorDeTextoSobre } from "../../utils/banner.util.ts";
-
-/**
- * Qué se puede hacer aquí, en palabras.
- *
- * `ESCRITURA` y `APORTA` habilitan lo mismo en esta pantalla —el personal— pero se dicen
- * distinto porque el cupo solo existe en la segunda: quien vea «con cupo» entiende el
- * rechazo del servidor cuando llegue, en lugar de leerlo como una avería.
- */
-const TEXTO_DE_ACCESO: Record<AccesoSeccion, string> = {
-  ESCRITURA: "personal editable",
-  APORTA: "personal editable, con cupo",
-  LECTURA: "solo lectura",
-};
+import type { SeccionJornada } from "../../interfaces/Jornada.ts";
 
 type BannerJornadaProps = {
   seccion: SeccionJornada;
@@ -56,25 +45,29 @@ type BannerJornadaProps = {
 };
 
 const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => {
-  // El Aprobador no edita nada: la franja dice «revisión» o «solo lectura» (2026-11-13).
+  // El Aprobador no edita nada; quien solo lee la sección, tampoco.
   const revision = useContext(RevisionJornada);
-  const acceso = revision?.esAprobador
-    ? rotuloFranjaAprobador(revision.estado)
-    : TEXTO_DE_ACCESO[seccion.acceso];
+  const editable = !revision?.esAprobador && seccion.acceso !== "LECTURA";
+  const operativos = `${seccion.totalOperativos} ${seccion.totalOperativos === 1 ? "operativo" : "operativos"}`;
   return (
-  <tr>
-    <td
-      colSpan={columnas}
-      className="px-3 py-2 text-xs font-semibold uppercase tracking-wider"
-      style={{
-        backgroundColor: seccion.colorFondo,
-        color: colorDeTextoSobre(seccion.colorFondo),
-      }}
-    >
-      <span className="flex flex-wrap items-center justify-between gap-2">
+    <tr data-franja-formulario={seccion.codigo}>
+      <td
+        colSpan={columnas}
+        className="px-3 py-2 text-13 font-semibold text-secondary"
+        // El color lo manda el servidor (excepción D8): atenuado para que el texto se lea siempre.
+        style={{ backgroundColor: `color-mix(in srgb, ${seccion.colorFondo} 45%, white)` }}
+      >
         <span className="flex flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3 w-3 rounded-badge border border-base-300"
+            style={{ backgroundColor: seccion.colorFondo }}
+          />
           <span>
             {seccion.numero}. {seccion.nombre}
+          </span>
+          <span className="font-medium text-app-muted">
+            · {seccion.responsable} · {operativos}
           </span>
           {/*
             APROBACIÓN POR PERSONA (2026-11-19): el formulario lo llenan varios departamentos y cada
@@ -84,16 +77,15 @@ const BannerJornada: FC<BannerJornadaProps> = ({ seccion, columnas }) => {
             <Badge variante="info">APORTE DE PERSONAL</Badge>
           )}
           {seccion.compartido && <Badge variante="ghost">COMPARTIDO</Badge>}
+          {!editable && (
+            <span className="text-app-muted" data-solo-lectura>
+              <span aria-hidden="true">🔒</span>
+              <span className="sr-only">Solo lectura</span>
+            </span>
+          )}
         </span>
-        <span className="font-medium normal-case tracking-normal">
-          {seccion.responsable} · {seccion.totalOperativos}{" "}
-          {seccion.totalOperativos === 1 ? "operativo" : "operativos"}
-          {seccion.colorNombre ? ` · ${seccion.colorNombre}` : ""} ·{" "}
-          {acceso}
-        </span>
-      </span>
-    </td>
-  </tr>
+      </td>
+    </tr>
   );
 };
 

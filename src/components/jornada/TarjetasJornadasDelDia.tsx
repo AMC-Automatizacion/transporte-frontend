@@ -22,6 +22,7 @@ import Badge from "../ui/Badge.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type { ResumenDepartamento } from "../../interfaces/Jornada.ts";
 import { distintivoDe, subtituloDeJornada } from "../../utils/aprobacion.util.ts";
+import { LINEA_SIN_APROBADOR } from "./SelectorDepartamentoJornada.tsx";
 
 type TarjetasJornadasDelDiaProps = {
   jornadas: ResumenDepartamento[];
@@ -30,7 +31,7 @@ type TarjetasJornadasDelDiaProps = {
 };
 
 const TarjetasJornadasDelDia: FC<TarjetasJornadasDelDiaProps> = ({ jornadas, activo }) => (
-  <ul aria-label="Jornadas del día" className="flex flex-wrap gap-3">
+  <ul aria-label="Jornadas del día" className="ds-tabs-tarjetas">
     {jornadas.map((jornada) => {
       const distintivo =
         jornada.conAprobador && jornada.estado
@@ -42,24 +43,23 @@ const TarjetasJornadasDelDia: FC<TarjetasJornadasDelDiaProps> = ({ jornadas, act
           key={jornada.departamento}
           data-jornada-del-dia={jornada.departamento}
           aria-current={elegida || undefined}
-          className={`flex min-w-60 flex-1 flex-col gap-1 rounded-card border bg-base-100 px-4 py-2.5 shadow-card ${
-            elegida ? "border-primary ring-2 ring-primary" : "border-base-300"
-          }`}
+          // El mismo aspecto que las pestañas-tarjeta (2026-12-01): aquí no se elige, solo se lee.
+          className="ds-tab-tarjeta cursor-default"
+          data-elegida={elegida || undefined}
         >
-          <span className="text-xs font-semibold uppercase tracking-wider text-app-label">
-            Jornada de
-          </span>
-          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-app-strong">
-            {jornada.departamentoNombre}
+          <span>{jornada.departamentoNombre}</span>
+          <span className="flex flex-wrap items-center gap-2">
             {distintivo ? (
               <Badge variante={distintivo.variante}>
                 {distintivo.simbolo} {distintivo.texto}
               </Badge>
             ) : (
-              <Badge variante="ghost">Sin Aprobador</Badge>
+              <Badge variante="warning">Sin aprobador</Badge>
             )}
+            <span className="text-xs font-normal text-app-muted">
+              {distintivo ? subtituloDeJornada(jornada) : LINEA_SIN_APROBADOR}
+            </span>
           </span>
-          <span className="text-xs text-app-muted">{subtituloDeJornada(jornada)}</span>
         </li>
       );
     })}

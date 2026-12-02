@@ -67,7 +67,7 @@ describe("borrador de personal (2026-10-28)", () => {
     const resumen = resumenDelBorrador(ORIGINAL, [persona(1)]);
 
     expect(motivoGuardarBorrador(resumen, false, true)).toBe(
-      "No se puede guardar: el cuadro o la ventana de carga están cerrados.",
+      "No se puede guardar: el cuadro o el registro de la jornada están cerrados.",
     );
   });
 

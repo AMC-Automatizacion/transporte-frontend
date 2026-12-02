@@ -72,6 +72,7 @@ import { useResumenFormularios } from "../hooks/useResumenFormularios.ts";
 import { useZonasCiudad } from "../hooks/useZonasCiudad.ts";
 import type {
   AreaPersonal,
+  AreasDeFormulario,
   Institucion,
   PuntoEncuentro,
   TipoControl,
@@ -119,6 +120,9 @@ type Pendiente = {
   /** Solo la zonal: cuántos puntos activos de este formulario arrastra su baja. */
   puntosActivos?: number;
 };
+
+/** «Ver en Formularios ›» del selector de áreas (la página se monta también sin enrutador). */
+const RUTA_FORMULARIOS = "/home/administracion/formularios-cuadro";
 
 const NOTA_ZONAS =
   "Una zona nueva no aparece sola en los formularios: agréguela a cada uno con «Agregar zonales». Para desactivarla, primero desactive su zonal en los formularios que la usan. Solo se elimina una zona que nunca se usó.";
@@ -506,16 +510,39 @@ const AdminCatalogosCuadroPage = () => {
     else setBaja(pendiente);
   };
 
+  /*
+   * LAS ÁREAS DEL FORMULARIO, DE SU ÚNICO RECURSO (2026-12-01, plan `PLAN-formularios-areas.md`):
+   * `GET` / `PUT /administracion/formularios/:codigo/areas`, el mismo que usa «Formularios del
+   * cuadro». Lo que se cambia allí se ve aquí al entrar, y al revés. Mientras llega (o si falla),
+   * valen las áreas que ya trae el formulario.
+   */
+  const codigoDeAreas = formulario?.codigo ?? null;
+  const [areasLeidas, setAreasLeidas] = useState<AreasDeFormulario | null>(null);
+  useEffect(() => {
+    if (!codigoDeAreas) return undefined;
+    let vigente = true;
+    void CatalogoCuadroService.obtenerAreas(codigoDeAreas)
+      .then((leidas) => {
+        if (vigente) setAreasLeidas(leidas);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [codigoDeAreas]);
+  const areasDelFormulario =
+    areasLeidas && areasLeidas.codigo === codigoDeAreas ? areasLeidas : null;
+
   /**
-   * Áreas. RECARGA LOS FORMULARIOS: las áreas viajan en `GET /formularios/permitidos`. El rechazo
-   * (operativos con personal de esa área) se muestra tal cual (regla 7).
+   * Áreas. RECARGA LOS FORMULARIOS: las áreas viajan también en `GET /formularios/permitidos`. Un
+   * rechazo del servidor se muestra tal cual (regla 7).
    */
   const guardarAreas = useCallback(
     async (areas: AreaPersonal[]) => {
       if (!formulario) return;
       setProcesando(true);
       try {
-        await CatalogoCuadroService.reemplazarAreas(formulario.codigo, areas);
+        setAreasLeidas(await CatalogoCuadroService.reemplazarAreas(formulario.codigo, areas));
         toast.exito(`Áreas de ${formulario.numero}. ${formulario.nombre} guardadas.`);
         recargarFormularios();
       } catch (fallo: unknown) {
@@ -662,9 +689,10 @@ const AdminCatalogosCuadroPage = () => {
                 </div>
               </div>
               <PanelAreasFormulario
-                areas={formulario?.areas ?? []}
+                areas={areasDelFormulario?.areas ?? formulario?.areas ?? []}
                 numero={formulario?.numero}
-                personasPorArea={catalogos.catalogos?.personasPorArea}
+                personasPorArea={areasDelFormulario?.personasPorArea ?? catalogos.catalogos?.personasPorArea}
+                onVerEnFormularios={() => window.location.assign(RUTA_FORMULARIOS)}
                 cargando={cargando}
                 procesando={procesando}
                 onGuardar={(areas) => void guardarAreas(areas)}

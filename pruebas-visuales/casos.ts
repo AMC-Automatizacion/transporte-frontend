@@ -76,6 +76,10 @@ export const CASOS: Caso[] = [
   // La franja de la jornada (2026-12-01): la verde es «01-registro» (mañana); naranja y roja.
   { nombre: "28-registro-anticipado", ruta: `/home/cuadro/registro?fecha=${enDias(3)}` },
   { nombre: "29-registro-hoy", ruta: `/home/cuadro/registro?fecha=${enDias(0)}` },
+  // Ventana por jornada (2026-12-01): mañana pedida en la URL. Verde antes de la hora de cierre de
+  // hoy; roja con «Mañana» y «Cerrado» después. «01-registro» (sin fecha) pasa entonces a la próxima
+  // fecha abierta, con el aviso en la franja.
+  { nombre: "33-registro-manana", ruta: `/home/cuadro/registro?fecha=${enDias(1)}` },
   // Catálogos en dos niveles (2026-12-01): «Zonas de la ciudad» y el cajón «Agregar zonales».
   { nombre: "30-catalogos-zonas", ruta: "/home/administracion/catalogos-cuadro?nivel=zonas" },
   {
@@ -90,6 +94,37 @@ export const CASOS: Caso[] = [
     ruta: "/home/administracion/catalogos-cuadro",
     abrir: async (pagina) => {
       await pagina.getByRole("button", { name: "Cambiar" }).click();
+    },
+  },
+  // Áreas en Formularios del cuadro (2026-12-01): el selector desde la tabla y el cajón de alta.
+  {
+    nombre: "34-formularios-areas",
+    ruta: "/home/administracion/formularios-cuadro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /^Cambiar las áreas de / }).first().click();
+    },
+  },
+  {
+    nombre: "35-formularios-alta",
+    ruta: "/home/administracion/formularios-cuadro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "+ Nuevo formulario" }).click();
+    },
+  },
+  // Jornada del Día con la franja (2026-12-01) y su lista de alertas.
+  {
+    nombre: "36-jornada-alertas",
+    ruta: `/home/cuadro/jornada?fecha=${FECHA}`,
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /alertas?: ver la lista/ }).click();
+    },
+  },
+  // «Nuevo conductor» desde Auth central (2026-12-01): el paso 1.
+  {
+    nombre: "37-flota-nuevo-conductor",
+    ruta: "/home/administracion/flota?tab=conductores",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "Nuevo conductor" }).click();
     },
   },
 ];

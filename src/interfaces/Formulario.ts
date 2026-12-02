@@ -70,15 +70,21 @@ export interface AreaFormulario {
 }
 
 /**
- * Respuesta de `PUT /administracion/formularios/:codigo/areas`.
+ * Respuesta de `GET` y de `PUT /administracion/formularios/:codigo/areas` (la misma, 2026-12-01):
+ * el único recurso de las áreas de un formulario, que usan «Catálogos del cuadro» y «Formularios
+ * del cuadro».
  *
  * Lleva lo que quedó, no un acuse: la pantalla repinta con el estado real del servidor,
  * incluida `esCompartida`, que el cambio conserva y la petición no envía.
  */
 export interface AreasDeFormulario {
   codigo: string;
+  /** Opcional para una respuesta anterior al 2026-12-01. */
+  numero?: number;
   nombre: string;
   areas: AreaFormulario[];
+  /** Fichas activas de cada área (0 si no tiene): el «N personas activas» del selector. */
+  personasPorArea?: Partial<Record<AreaPersonal, number>>;
 }
 
 /**
@@ -476,6 +482,8 @@ export interface CrearFormulario {
   colorNombre: string;
   rolDueno: RolDepartamental;
   prefijo: string;
+  /** Las áreas de personal admitidas (2026-12-01): al menos una; el formulario ya no nace sin áreas. */
+  areas: AreaPersonal[];
   politicaVehiculo: PoliticaVehiculo;
   condicionanteNoct: boolean;
   esPatrulla: boolean;
@@ -550,6 +558,29 @@ export interface BajaCatalogo {
 }
 
 /** Respuesta de `GET /ventanas/mi-estado`. RN-56. */
+/**
+ * El registro de UNA jornada para el departamento (`GET /ventanas/jornada`, 2026-12-01). La fecha D
+ * cierra el día D − 1 a la hora de cierre del departamento; las demás fechas no se ven afectadas.
+ */
+export interface EstadoJornadaRegistro {
+  rol: RolDepartamental;
+  /** La jornada consultada, `AAAA-MM-DD`. */
+  fecha: string;
+  abierta: boolean;
+  /** Instante ISO del cierre; `null` si el departamento no tiene hora de cierre. */
+  cierre: string | null;
+  /** El día del cierre (la víspera), `AAAA-MM-DD`. */
+  fechaCierre: string | null;
+  /** `HH:MM` del parámetro. */
+  horaCierre: string | null;
+  mensaje: string;
+  /** Hoy según el servidor, `AAAA-MM-DD`. */
+  hoy: string;
+  manana: { fecha: string; abierta: boolean };
+  proximaAbierta: { fecha: string; cierre: string | null };
+  evaluadoEn: string;
+}
+
 export interface EstadoVentana {
   rol: RolDepartamental;
   abierta: boolean;

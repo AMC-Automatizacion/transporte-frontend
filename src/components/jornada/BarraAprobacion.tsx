@@ -19,12 +19,12 @@
 
 import type { FC } from "react";
 
-import Badge from "../ui/Badge.tsx";
 import Button from "../ui/Button.tsx";
 import { CLASES_FAMILIA } from "../common/familiasMensaje.ts";
 import type { EstadoAprobacionVista } from "../../interfaces/Aprobacion.ts";
 import {
   accionesDisponibles,
+  tituloDeEstado,
   detalleDeEstado,
   distintivoDe,
   FAMILIA_ESTADO,
@@ -78,12 +78,21 @@ const BarraAprobacion: FC<BarraAprobacionProps> = ({
   return (
     <section
       aria-label="Aprobación de la jornada"
+      data-estado-aprobacion={aprobacion.estado}
       className={`flex flex-wrap items-center gap-3 rounded-card border border-l-4 border-base-300 bg-base-100 p-3 shadow-card ${borde}`}
     >
-      <Badge variante={distintivo.variante}>
-        {distintivo.simbolo} {distintivo.texto}
-      </Badge>
-      <p className="min-w-0 flex-1 text-sm text-app-strong" role="status">
+      {/* El símbolo acompaña al título, que dice el estado en palabras (regla 6). */}
+      <span
+        aria-hidden="true"
+        className="flex h-ctl-md w-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-lg text-secondary"
+      >
+        {distintivo.simbolo}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <b className="text-secondary" data-titulo-estado>
+        {tituloDeEstado(aprobacion, esAprobador)}
+      </b>
+      <p className="min-w-0 text-sm text-app-muted" role="status">
         {textoPorPersona ? (
           <>
             Usted aprueba solo al personal de <strong>{aprobacion.departamentoNombre}</strong>. En los
@@ -99,6 +108,7 @@ const BarraAprobacion: FC<BarraAprobacionProps> = ({
           </>
         )}
       </p>
+      </div>
       <Button variante="outline" tamano="sm" icono="historial" onClick={onHistorial}>
         Historial
       </Button>

@@ -43,18 +43,13 @@ vi.mock("../../utils/banner.util.ts", async (original) => ({
   ...(await original<typeof import("../../utils/banner.util.ts")>()),
   descargarArchivo: vi.fn(),
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({
-    ventana: null,
-    cargando: false,
-    error: null,
-    puedeEscribir: true,
-    mensaje: "",
-    horaCierre: null,
-    cuentaAtras: null,
-    recargar: vi.fn(),
-  }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, true),
+  };
+});
 
 const fila = (parcial: Partial<FilaJornada> = {}): FilaJornada => ({
   id: 1,
@@ -542,23 +537,31 @@ describe("la jornada pinta UNA fila por operativo, con todas las personas en su 
   });
 });
 
-describe("el banner dice el acceso con palabras, no con la ausencia de un botón", () => {
-  it("una sección editable lo declara", () => {
+/*
+  FRANJA DEL FORMULARIO (2026-12-01, plan `PLAN-jornada-dia-franja.md`): «N. Formulario · departamento ·
+  N operativos»; si no se edita, 🔒 con su texto. Ya no dice «personal editable» ni el nombre del color.
+*/
+describe("la franja del formulario dice lo que es y si se edita", () => {
+  it("una sección editable dice su departamento y sus operativos, sin candado", () => {
     const { container } = tabla([seccion({ acceso: "ESCRITURA" })]);
+    const franja = container.querySelector("[data-franja-formulario]") as HTMLElement;
 
-    expect(container).toHaveTextContent("personal editable");
+    expect(franja).toHaveTextContent(/· 1 operativo/);
+    expect(franja).not.toHaveTextContent("personal editable");
+    expect(franja.querySelector("[data-solo-lectura]")).toBeNull();
   });
 
-  it("el cupo del rol que aporta también se nombra", () => {
-    const { container } = tabla([seccion({ acceso: "APORTA" })]);
+  it("donde solo aporta, se nombra el aporte y se edita", () => {
+    const { container } = tabla([seccion({ acceso: "APORTA", compartido: true })]);
 
-    expect(container).toHaveTextContent("personal editable, con cupo");
+    expect(container).toHaveTextContent("APORTE DE PERSONAL");
+    expect(container.querySelector("[data-solo-lectura]")).toBeNull();
   });
 
-  it("una sección ajena dice que es de solo lectura", () => {
+  it("una sección ajena lleva el candado con «Solo lectura»", () => {
     const { container } = tabla([seccion({ acceso: "LECTURA" })]);
 
-    expect(container).toHaveTextContent("solo lectura");
+    expect(container.querySelector("[data-solo-lectura]")).toHaveTextContent("Solo lectura");
   });
 
   it("y el banner sigue llevando número y nombre en texto (regla 6)", () => {
@@ -593,7 +596,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
   const montar = async () => {
     vi.mocked(JornadaService.consultarJornada).mockResolvedValue(jornada);
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    await screen.findByText("AMC-2026-AGO-26");
+    await screen.findByText(/AMC-2026-AGO-26/);
   };
 
   it("no ofrece exportar el PDF: es RN-44 y es de la Dirección", async () => {
@@ -625,13 +628,12 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     expect(screen.queryByRole("button", { name: /Cerrar cuadro/i })).toBeNull();
   });
 
-  it("dice cuántos formularios puede tocar de los que ve", async () => {
+  it("dice en el panel si puede editar (2026-12-01: reemplaza a «N de N formularios editables»)", async () => {
     // Regla 6 otra vez: la diferencia entre ver y poder no se deduce contando botones.
     await montar();
 
-    expect(
-      screen.getByText(/1 de 2 formularios editables/),
-    ).toBeInTheDocument();
+    expect(document.querySelector("[data-modo-panel]")).toHaveTextContent("Edición habilitada");
+    expect(screen.queryByText(/formularios editables/)).toBeNull();
   });
 
   /**
@@ -652,7 +654,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
       ],
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    await screen.findByText("AMC-2026-AGO-26");
+    await screen.findByText(/AMC-2026-AGO-26/);
 
     const resumen = screen.getByRole("status");
     expect(resumen).toHaveTextContent(
@@ -675,7 +677,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
       ],
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    await screen.findAllByText("AMC-2026-AGO-26");
+    await screen.findAllByText(/AMC-2026-AGO-26/);
 
     expect(screen.getByRole("status")).toHaveTextContent(
       "1 operativo espera personal que a su departamento le toca asignar: Personal de Instrucción.",
@@ -692,7 +694,7 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
       ],
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    await screen.findAllByText("AMC-2026-AGO-26");
+    await screen.findAllByText(/AMC-2026-AGO-26/);
 
     expect(
       screen.getByText(/Sin Inspector Técnico - DMIP. Puede agregarlo si corresponde./),
@@ -984,7 +986,11 @@ describe("patrulla con los códigos de una persona intercalados", () => {
 });
 
 /* CONDUCTOR Y PLACA SIN ASIGNAR (2026-10-26): «Sin asignar»; el motivo, en el texto emergente. */
-describe("la celda de alerta de Conductor dice «Sin asignar»", () => {
+/*
+  TRANSPORTE COMO DISTINTIVO (2026-12-01): «Sin conductor» en aviso y la línea de quién lo asigna; el
+  motivo de la alerta queda en el title y ya no hay celda amarilla «Sin asignar».
+*/
+describe("la celda Transporte dice «Sin conductor»", () => {
   it("con el motivo completo solo en el title", () => {
     const motivo = "La DAF todavía no ha asignado conductor a este operativo.";
     const { container } = tabla([
@@ -1002,8 +1008,30 @@ describe("la celda de alerta de Conductor dice «Sin asignar»", () => {
       (td) => td.getAttribute("title") === motivo,
     );
     expect(celda).toBeDefined();
-    expect(within(celda as HTMLElement).getByText("Sin asignar")).toBeInTheDocument();
+    expect(within(celda as HTMLElement).getByText("Sin conductor").closest(".badge")).toHaveClass("badge-warning");
+    expect(celda).toHaveTextContent(/la DAF lo asigna/);
+    expect(within(celda as HTMLElement).queryByText("Sin asignar")).toBeNull();
     expect(screen.queryByText(motivo)).toBeNull();
+  });
+
+  it("propios medios: distintivo neutro y «No pide vehículo a la DAF»", () => {
+    const { container } = tabla([
+      seccion({ filas: [fila({ conductor: null, tipoTransporte: "PROPIOS_MEDIOS", estadoVisible: "PROPIOS_MEDIOS" })] }),
+    ]);
+    const celda = container.querySelector('[data-transporte="propios"]') as HTMLElement;
+
+    expect(celda).toHaveTextContent("Propios medios");
+    expect(celda).toHaveTextContent("No pide vehículo a la DAF");
+  });
+
+  it("con conductor: su nombre en éxito y la placa debajo", () => {
+    const { container } = tabla([
+      seccion({ filas: [fila({ conductor: "PEREZ JUAN", placa: "PEA-1234", estadoTransporte: "ASIGNADO" })] }),
+    ]);
+    const celda = container.querySelector('[data-transporte="asignado"]') as HTMLElement;
+
+    expect(within(celda).getByText("PEREZ JUAN").closest(".badge")).toHaveClass("badge-success");
+    expect(celda).toHaveTextContent("PEA-1234");
   });
 });
 

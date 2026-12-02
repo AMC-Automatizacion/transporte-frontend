@@ -58,16 +58,16 @@ vi.mock("../../hooks/useCuadroDiario.ts", () => ({
     sinJornada: false,
   }),
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({
-    ventana: null,
-    puedeEscribir: true,
-    mensaje: null,
-    horaCierre: null,
-    cargando: false,
-    cuentaAtras: { urgencia: "HOLGADA", tiempo: "06:39", texto: "para cerrar la ventana." },
-  }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  const { fechaDeHoy } = await import("../../utils/jornada.util.ts");
+  return {
+    // La jornada de mañana cierra hoy a la 1:46 PM: el chip lo dice.
+    useVentanaJornada: (fecha: string) =>
+      usoDeJornadaDePrueba(fecha, true, { fechaCierre: fechaDeHoy(), horaCierre: "13:46" }),
+  };
+});
 
 const VIGENTE = fechaDeJornadaPorDefecto();
 
@@ -202,7 +202,7 @@ describe("columna «Tipo de control»", () => {
 });
 
 describe("P-02 · filtro Desde–Hasta", () => {
-  it("abre en el cuadro vigente: chips del cuadro, aviso de la ventana y todas las acciones", async () => {
+  it("abre en el cuadro vigente: chips del cuadro, cierre de su jornada y todas las acciones", async () => {
     vi.mocked(OperativoService.consultar).mockResolvedValue(respuesta([operativo()]));
 
     render(<MisOperativosPage />);
@@ -213,7 +213,7 @@ describe("P-02 · filtro Desde–Hasta", () => {
       ),
     );
     expect(await screen.findByText(`AMC-${VIGENTE}`)).toBeInTheDocument();
-    expect(screen.getByText(/para cerrar la ventana/)).toBeInTheDocument();
+    expect(screen.getByText(/Cierra hoy 1:46 PM/)).toBeInTheDocument();
     expect(screen.getByLabelText("Desde")).toHaveValue(VIGENTE);
     expect(screen.getByLabelText("Hasta")).toHaveValue(VIGENTE);
     expect(screen.getByRole("button", { name: "Hoy" })).toHaveAttribute("aria-pressed", "true");

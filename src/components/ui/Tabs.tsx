@@ -69,6 +69,8 @@ export type TabsProps<T extends string> = {
   prefijoId?: string;
   /** Las pestañas filtran una lista: sin `aria-controls` hacia un panel que no existe. */
   sinPaneles?: boolean;
+  /** Cada pestaña es una tarjeta (nombre, distintivo y línea); la activa con anillo (2026-12-01). */
+  tarjetas?: boolean;
 };
 
 /** Las clases de la barra azul heredada (`styles/ui/componentes-propios.css`). */
@@ -82,6 +84,7 @@ function Tabs<T extends string>({
   sobreBarra = false,
   prefijoId = "",
   sinPaneles = false,
+  tarjetas = false,
 }: TabsProps<T>) {
   const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
 
@@ -104,12 +107,18 @@ function Tabs<T extends string>({
   };
 
   return (
-    <div role="tablist" aria-label={etiqueta} className={sobreBarra ? "tabs" : "ds-tabs"}>
+    <div
+      role="tablist"
+      aria-label={etiqueta}
+      className={sobreBarra ? "tabs" : tarjetas ? "ds-tabs-tarjetas" : "ds-tabs"}
+    >
       {pestanas.map((una) => {
         const elegida = una.id === activa;
         const clase = sobreBarra
           ? `${CLASE_BARRA} ${elegida ? "tab-active app-pestana-barra-activa" : "app-pestana-barra"}`
-          : "ds-tab";
+          : tarjetas
+            ? "ds-tab-tarjeta"
+            : "ds-tab";
         const idPestana = `pestana-${prefijoId}${una.id}`;
         return (
           <button

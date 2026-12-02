@@ -23,14 +23,18 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import * as Yup from "yup";
+
 import type { RolDepartamental } from "../config/env.ts";
 import type {
   ActualizarFormulario,
+  AreaPersonal,
   CrearFormulario,
   FormularioAdmin,
   PoliticaVehiculo,
 } from "../interfaces/Formulario.ts";
 import type { TipoTransporte } from "../interfaces/Operativo.ts";
+import { nombreTipoTransporte } from "./tipoTransporte.util.ts";
 
 /** Número máximo de formulario (CHECK de `form_numero`). */
 export const NUMERO_MAXIMO = 99;
@@ -69,18 +73,24 @@ export type ValoresFormularioAdmin = {
   nombreCorto: string;
   /** Tope de personas por operativo como texto: «» es sin tope (2026-10-28). */
   maxPersonas: string;
+  /**
+   * Las áreas de personal admitidas (2026-12-01, plan `PLAN-formularios-areas.md`): al menos una.
+   * En el alta viajan con el formulario; en la edición se guardan por su propio recurso
+   * (`PUT …/:codigo/areas`), el mismo de «Catálogos del cuadro».
+   */
+  areas: AreaPersonal[];
 } & Record<BanderaFormulario, boolean>;
-
-/** Las secciones del cajón, en su orden; solo las tres primeras pueden quedar pendientes. */
-export type SeccionFormulario = "Identificación" | "Color" | "Responsable y transporte";
 
 /** Los repetidos que se avisan en vivo, campo a campo. */
 export type Repetidos = Partial<Record<"numero" | "codigo" | "prefijo", string>>;
 
 /** Los errores de campo que se MUESTRAN tras intentar guardar. */
 export type ErroresFormulario = Partial<
-  Record<"numero" | "codigo" | "prefijo" | "nombre" | "colorFondo" | "rolDueno", string>
+  Record<"numero" | "codigo" | "prefijo" | "nombre" | "colorFondo" | "rolDueno" | "areas", string>
 >;
+
+/** El texto de la sección de áreas sin ninguna marcada. */
+export const ERROR_SIN_AREAS = "Elija al menos un área";
 
 /** Meses del identificador: la misma tabla explícita del servidor (`identificador-operativo.ts`). */
 const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
@@ -182,41 +192,79 @@ export const colorEnUso = (
 };
 
 /** Los errores de campo de los obligatorios (los repetidos van aparte, en vivo). */
+/**
+ * EL ESQUEMA DEL CAJÓN, CON YUP (2026-12-01). Los mismos mensajes de siempre, más las áreas: un
+ * formulario sin ninguna no ofrece personal al registrar. El prefijo solo se exige si es editable.
+ */
+const esquemaFormulario = (prefijoEditable: boolean) =>
+  Yup.object({
+    numero: Yup.string()
+      .trim()
+      .matches(/^\d+$/, "El número va del 1 al 99.")
+      .test("rango", "El número va del 1 al 99.", (texto) => {
+        const numero = Number(texto);
+        return numero >= 1 && numero <= NUMERO_MAXIMO;
+      }),
+    codigo: Yup.string().trim().required("Indique el código.").max(40, "Máximo 40 caracteres."),
+    prefijo: prefijoEditable
+      ? Yup.string().trim().required("Indique el prefijo.").max(12, "Máximo 12 caracteres.")
+      : Yup.string(),
+    nombre: Yup.string()
+      .trim()
+      .required("Indique el nombre del formulario.")
+      .max(160, "Máximo 160 caracteres."),
+    colorFondo: Yup.string().required("Elija un color."),
+    rolDueno: Yup.string().required("Elija el departamento dueño."),
+    areas: Yup.array().of(Yup.string().required()).min(1, ERROR_SIN_AREAS),
+  });
+
+const CAMPOS_CON_ERROR = ["numero", "codigo", "prefijo", "nombre", "colorFondo", "rolDueno", "areas"] as const;
+
+/** Los errores de campo del cajón: el primero de cada campo, según el esquema de Yup. */
 export const erroresDe = (valores: ValoresFormularioAdmin, prefijoEditable: boolean): ErroresFormulario => {
-  const errores: ErroresFormulario = {};
-  const numero = Number(valores.numero);
-  if (!/^\d+$/.test(valores.numero.trim()) || numero < 1 || numero > NUMERO_MAXIMO) {
-    errores.numero = "El número va del 1 al 99.";
+  try {
+    esquemaFormulario(prefijoEditable).validateSync(valores, { abortEarly: false });
+    return {};
+  } catch (fallo: unknown) {
+    if (!(fallo instanceof Yup.ValidationError)) throw fallo;
+    const errores: ErroresFormulario = {};
+    for (const detalle of fallo.inner) {
+      const campo = CAMPOS_CON_ERROR.find((uno) => uno === detalle.path);
+      if (campo && !errores[campo]) errores[campo] = detalle.message;
+    }
+    return errores;
   }
-  if (!valores.codigo.trim()) errores.codigo = "Indique el código.";
-  else if (valores.codigo.trim().length > 40) errores.codigo = "Máximo 40 caracteres.";
-  if (prefijoEditable) {
-    if (!valores.prefijo.trim()) errores.prefijo = "Indique el prefijo.";
-    else if (valores.prefijo.trim().length > 12) errores.prefijo = "Máximo 12 caracteres.";
-  }
-  if (!valores.nombre.trim()) errores.nombre = "Indique el nombre del formulario.";
-  else if (valores.nombre.trim().length > 160) errores.nombre = "Máximo 160 caracteres.";
-  if (!valores.colorFondo) errores.colorFondo = "Elija un color.";
-  if (!valores.rolDueno) errores.rolDueno = "Elija el departamento dueño.";
-  return errores;
 };
 
-/** Las secciones con algo pendiente (un error o un repetido), en el orden del cajón. */
-export const seccionesPendientes = (
-  errores: ErroresFormulario,
-  repetidos: Repetidos,
-): SeccionFormulario[] => {
-  const secciones: SeccionFormulario[] = [];
-  if (
-    errores.numero || errores.codigo || errores.prefijo || errores.nombre ||
-    repetidos.numero || repetidos.codigo || repetidos.prefijo
-  ) {
-    secciones.push("Identificación");
-  }
-  if (errores.colorFondo) secciones.push("Color");
-  if (errores.rolDueno) secciones.push("Responsable y transporte");
-  return secciones;
-};
+/** Cuántos campos faltan o están repetidos: «N campos por completar» en el pie del cajón. */
+export const camposPendientes = (errores: ErroresFormulario, repetidos: Repetidos): number =>
+  new Set([...Object.keys(errores), ...Object.keys(repetidos)]).size;
+
+/** «1 campo por completar» / «N campos por completar». */
+export const textoCamposPendientes = (cuantos: number): string =>
+  cuantos === 1 ? "1 campo por completar" : `${cuantos} campos por completar`;
+
+/** «Transporte: Completo», la primera línea de la columna «Comportamiento» (2026-12-01). */
+export const lineaDeTransporte = (
+  formulario: Pick<FormularioAdmin, "tipoTransportePorDefecto">,
+): string | null =>
+  formulario.tipoTransportePorDefecto
+    ? `Transporte: ${nombreTipoTransporte(formulario.tipoTransportePorDefecto)}`
+    : null;
+
+/** Los formularios VIGENTES sin ninguna área: al registrar no ofrecen personal. */
+export const vigentesSinAreas = <T extends Pick<FormularioAdmin, "activo" | "areas" | "numero">>(
+  formularios: readonly T[],
+): T[] =>
+  formularios
+    .filter((formulario) => formulario.activo && formulario.areas.length === 0)
+    .sort((a, b) => a.numero - b.numero);
+
+/** Si las áreas del cajón difieren de las guardadas en la fila (se guardan por su propio recurso). */
+export const areasCambiadas = (
+  fila: Pick<FormularioAdmin, "areas">,
+  valores: Pick<ValoresFormularioAdmin, "areas">,
+): boolean => [...fila.areas].sort().join(",") !== [...valores.areas].sort().join(",");
 
 /** Las etiquetas-resumen de la columna «Comportamiento», en orden fijo. */
 export const etiquetasComportamiento = (
@@ -261,6 +309,8 @@ export const valoresIniciales = (
   cantidadPorPersona: fila?.cantidadPorPersona ?? false,
   elegirUnaArea: fila?.elegirUnaArea ?? false,
   maxPersonas: fila?.maxPersonas == null ? "" : String(fila.maxPersonas),
+  // Al crear, ninguna marcada: quien registra el formulario decide de qué áreas saca gente.
+  areas: fila ? [...fila.areas] : [],
 });
 
 const BANDERAS: BanderaFormulario[] = [
@@ -290,6 +340,7 @@ export const cuerpoDeAlta = (valores: ValoresFormularioAdmin): CrearFormulario =
   colorNombre: valores.colorNombre,
   rolDueno: valores.rolDueno as RolDepartamental,
   prefijo: enMayusculas(valores.prefijo.trim()),
+  areas: valores.areas,
   politicaVehiculo: politicaAGuardar(valores.politica, null),
   tipoTransportePorDefecto: valores.tipoTransportePorDefecto,
   transportesPermitidos: valores.transportesPermitidos,

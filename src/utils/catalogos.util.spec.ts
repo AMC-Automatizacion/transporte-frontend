@@ -190,7 +190,7 @@ describe("dos niveles · uso, eliminar, áreas y resumen (2026-12-01)", () => {
   it("el popover de áreas no guarda sin cambios ni sin ningún área", () => {
     const personas = { OPERATIVOS: 27, GENERAL: 4 };
     expect(resumenAreas([], ["OPERATIVOS"], personas)).toEqual({ texto: "Elija al menos un área", puedeGuardar: false });
-    expect(resumenAreas(["OPERATIVOS"], ["OPERATIVOS"], personas)).toEqual({ texto: "Sin cambios", puedeGuardar: false });
+    expect(resumenAreas(["OPERATIVOS"], ["OPERATIVOS"], personas)).toEqual({ texto: "1 área · 27 personas · sin cambios", puedeGuardar: false });
     expect(resumenAreas(["OPERATIVOS", "GENERAL"], ["OPERATIVOS"], personas)).toEqual({
       texto: "2 áreas · 31 personas · 1 cambio",
       puedeGuardar: true,

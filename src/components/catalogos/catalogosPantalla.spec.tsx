@@ -36,7 +36,7 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminCatalogosCuadroPage from "../../pages/AdminCatalogosCuadroPage.tsx";
 import { CatalogoCuadroService } from "../../services/catalogoCuadro.service.ts";
@@ -75,6 +75,8 @@ vi.mock("../../services/catalogoCuadro.service.ts", () => ({
     desactivarInstitucion: vi.fn(),
     eliminarInstitucion: vi.fn(),
     reemplazarAreas: vi.fn(),
+    // El recurso de áreas (2026-12-01): sin lectura, la página usa las áreas que ya trae el formulario.
+    obtenerAreas: vi.fn(() => Promise.reject(new Error("sin lectura"))),
     obtenerCatalogosAdmin: vi.fn(),
   },
 }));
@@ -534,7 +536,7 @@ describe("popover de áreas (2026-12-01)", () => {
     );
     const guardar = within(popover).getByRole("button", { name: "Guardar" });
     expect(guardar).toHaveAttribute("aria-disabled", "true");
-    expect(popover.querySelector("[data-resumen-areas]")).toHaveTextContent("Sin cambios");
+    expect(popover.querySelector("[data-resumen-areas]")).toHaveTextContent("sin cambios");
 
     await userEvent.click(within(popover).getByRole("checkbox", { name: /Unidad de Operativos/ }));
     expect(popover.querySelector("[data-resumen-areas]")).toHaveTextContent("Elija al menos un área");
@@ -544,6 +546,59 @@ describe("popover de áreas (2026-12-01)", () => {
     expect(popover.querySelector("[data-resumen-areas]")).toHaveTextContent("1 área · 4 personas · 2 cambios");
     await userEvent.click(guardar);
     await waitFor(() => expect(CatalogoCuadroService.reemplazarAreas).toHaveBeenCalledWith("FIJOS", ["GENERAL"]));
+  });
+});
+
+/*
+  UN SOLO ORIGEN DE VERDAD (2026-12-01, plan `PLAN-formularios-areas.md`). Las áreas se leen y se
+  guardan por el mismo recurso que usa «Formularios del cuadro»: lo cambiado allí se ve aquí.
+*/
+describe("áreas del formulario, del mismo recurso que Formularios del cuadro", () => {
+  const asignar = vi.fn();
+  beforeEach(() => {
+    asignar.mockClear();
+    vi.stubGlobal("location", { ...window.location, assign: asignar });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("muestra las áreas que dice el recurso, no las que traía la lista de formularios", async () => {
+    // En «Formularios del cuadro» alguien dejó el 1 con Inspector General y Técnico.
+    vi.mocked(CatalogoCuadroService.obtenerAreas).mockResolvedValueOnce({
+      codigo: "FIJOS",
+      numero: 1,
+      nombre: "OPERATIVOS DE CONTROL FIJOS",
+      areas: [
+        { area: "GENERAL", esCompartida: false },
+        { area: "TECNICO", esCompartida: false },
+      ],
+      personasPorArea: { GENERAL: 10, TECNICO: 17, INSTRUCCION: 4, OPERATIVOS: 6 },
+    });
+    abrirPantalla();
+    await esperarZonales();
+    const configurando = document.querySelector("[data-configurando]") as HTMLElement;
+
+    expect(CatalogoCuadroService.obtenerAreas).toHaveBeenCalledWith("FIJOS");
+    await waitFor(() => expect(within(configurando).getByText("Inspector Técnico - DMIP")).toBeInTheDocument());
+    expect(within(configurando).getByText("Inspector General - DMIP")).toBeInTheDocument();
+    expect(within(configurando).queryByText("Unidad de Operativos")).toBeNull();
+
+    await userEvent.click(within(configurando).getByRole("button", { name: "Cambiar" }));
+    const popover = await screen.findByRole("dialog", { name: "Áreas de personal admitidas" });
+    expect(within(popover).getByRole("checkbox", { name: /Inspector Técnico/ })).toBeChecked();
+    expect(popover.querySelector("[data-resumen-areas]")).toHaveTextContent("2 áreas · 27 personas · sin cambios");
+  });
+
+  it("«Ver en Formularios ›» lleva a Formularios del cuadro", async () => {
+    abrirPantalla();
+    await esperarZonales();
+    const configurando = document.querySelector("[data-configurando]") as HTMLElement;
+    await userEvent.click(within(configurando).getByRole("button", { name: "Cambiar" }));
+    const popover = await screen.findByRole("dialog", { name: "Áreas de personal admitidas" });
+
+    await userEvent.click(within(popover).getByRole("button", { name: "Ver en Formularios ›" }));
+    expect(asignar).toHaveBeenCalledWith("/home/administracion/formularios-cuadro");
   });
 });
 

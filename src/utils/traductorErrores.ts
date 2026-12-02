@@ -50,6 +50,8 @@ export const MENSAJE_ERROR_GENERICO =
 /** Los códigos de negocio del servidor y el título con que se presentan. */
 const TITULOS: Record<string, string> = {
   VENTANA_CARGA_CERRADA: "La ventana de carga está cerrada",
+  CONDUCTOR_YA_REGISTRADO: "Ya es conductor",
+  JORNADA_CERRADA: "El registro de esta jornada ya cerró",
   FORMULARIO_NO_AUTORIZADO: "Sin permiso sobre este formulario",
   ROL_NO_AUTORIZADO: "Sin permiso para esta acción",
   PERMISO_INSUFICIENTE: "Sin permiso para esta acción",

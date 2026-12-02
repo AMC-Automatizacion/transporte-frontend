@@ -37,9 +37,8 @@ import { useId, useMemo, useState, type FC } from "react";
 import CuadroFormulario from "./CuadroFormulario.tsx";
 import SeccionIdOperativo from "./SeccionIdOperativo.tsx";
 import Iconos from "../common/Iconos.tsx";
+import AreasAdmitidasSelector from "../cuadro/AreasAdmitidasSelector.tsx";
 import Alert from "../ui/Alert.tsx";
-import Badge from "../ui/Badge.tsx";
-import Button from "../ui/Button.tsx";
 import Card from "../ui/Card.tsx";
 import Checkbox from "../ui/Checkbox.tsx";
 import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
@@ -49,6 +48,7 @@ import Select from "../ui/Select.tsx";
 import Toggle from "../ui/Toggle.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
 import type {
+  AreaPersonal,
   ColorPaleta,
   ConfiguracionIdOperativo,
   FormularioAdmin,
@@ -57,14 +57,16 @@ import type {
 import type { TipoTransporte } from "../../interfaces/Operativo.ts";
 import { colorDeTextoSobre } from "../../utils/banner.util.ts";
 import {
+  areasCambiadas,
   cambiosDeEdicion,
+  camposPendientes,
   colorEnUso,
   textoEjemploIdentificador,
   enMayusculas,
   erroresDe,
   motivoTransporteAdmin,
   repetidosDe,
-  seccionesPendientes,
+  textoCamposPendientes,
   valoresIniciales,
   type BanderaFormulario,
   type OpcionPolitica,
@@ -191,6 +193,8 @@ type DrawerFormularioProps = {
   paleta: ColorPaleta[];
   /** El número libre más bajo, que se sugiere en el alta. */
   numeroSugerido: number | null;
+  /** Fichas activas por área, para el «N personas activas» del selector de áreas. */
+  personasPorArea?: Partial<Record<AreaPersonal, number>>;
   guardando: boolean;
   /** El rechazo del servidor (409, 400), que se muestra sin cerrar el cajón. */
   errorServidor: string | null;
@@ -200,9 +204,10 @@ type DrawerFormularioProps = {
    */
   onGuardar: (valores: ValoresFormularioAdmin, idOperativo: ConfiguracionIdOperativo | null) => void;
   onCerrar: () => void;
-  /** «Cambiar en Catálogos del cuadro →»: navega con este formulario y la barra de áreas abierta. */
-  onIrACatalogos: (codigo: string) => void;
 };
+
+/** La ayuda del código y el prefijo al editar. */
+const AYUDA_FIJO = "Fijo: no se puede cambiar";
 
 /** La etiqueta de un campo con el candado de lo que queda fijo tras crear. */
 const EtiquetaCampo: FC<{ texto: string; bloqueado: boolean }> = ({ texto, bloqueado }) => (
@@ -231,11 +236,11 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   formularios,
   paleta,
   numeroSugerido,
+  personasPorArea,
   guardando,
   errorServidor,
   onGuardar,
   onCerrar,
-  onIrACatalogos,
 }) => {
   const id = useId();
   const esAlta = fila === null;
@@ -255,14 +260,14 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   const repetidos = repetidosDe(valores, formularios, codigoPropio, prefijoEditable);
   const errores = erroresDe(valores, prefijoEditable);
   const errorTransporte = motivoTransporteAdmin(valores);
-  const pendientes = [
-    ...seccionesPendientes(errores, repetidos),
-    ...(errorIdOperativo ? ["Id Operativo"] : []),
-    ...(errorTransporte ? ["Transporte"] : []),
-  ];
+  // Cuántos campos faltan (o están repetidos): el pie dice «N campos por completar».
+  const pendientes =
+    camposPendientes(errores, repetidos) + (errorIdOperativo ? 1 : 0) + (errorTransporte ? 1 : 0);
   const hayCambios = esAlta
   ? JSON.stringify(valores) !== JSON.stringify(base)
-  : Object.keys(cambiosDeEdicion(fila, valores)).length > 0 || cambioIdOperativo;
+  : Object.keys(cambiosDeEdicion(fila, valores)).length > 0 ||
+    cambioIdOperativo ||
+    areasCambiadas(fila, valores);
   const colorRepetido = colorEnUso(valores.colorFondo, formularios, codigoPropio);
 
   if (!abierto) return null;
@@ -280,7 +285,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
 
   const guardar = () => {
   setIntentado(true);
-  if (pendientes.length > 0 || guardando) return;
+  if (pendientes > 0 || guardando) return;
   if (!esAlta && !hayCambios) return;
   onGuardar(valores, cambioIdOperativo ? idOperativo : null);
   };
@@ -313,16 +318,8 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
   const estado: EstadoPie =
   sinCambiosEnEdicion
     ? { tono: "sinCambios", texto: "Sin cambios pendientes" }
-    : intentado && pendientes.length > 0
-    ? { tono: "error", texto: `Falta: ${pendientes.join(", ")}` }
-    : pendientes.length > 0
-      ? {
-          tono: "pendiente",
-          texto:
-            pendientes.length === 1
-              ? "1 sección por completar"
-              : `${pendientes.length} secciones por completar`,
-        }
+    : pendientes > 0
+      ? { tono: intentado ? "error" : "pendiente", texto: textoCamposPendientes(pendientes) }
       : esAlta
         ? { tono: "listo", texto: "Listo para guardar" }
         : { tono: "cambios", texto: "Cambios sin guardar" };
@@ -352,7 +349,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
       textoGuardar={esAlta ? "Crear formulario" : "Guardar cambios"}
       estadoPie={estado}
       motivoGuardar={sinCambiosEnEdicion ? "Sin cambios" : null}
-      guardarPendiente={pendientes.length > 0}
+      guardarPendiente={pendientes > 0}
       errorServidor={errorServidor}
     >
       <Card titulo="Identificación">
@@ -377,6 +374,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             htmlFor={`${id}-codigo`}
             etiqueta={<EtiquetaCampo texto="Código" bloqueado={!esAlta} />}
             obligatorio
+            ayuda={esAlta ? undefined : AYUDA_FIJO}
             error={esAlta ? errorDe("codigo") : null}
           >
             <Input
@@ -394,6 +392,7 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             htmlFor={`${id}-prefijo`}
             etiqueta={<EtiquetaCampo texto="Prefijo del identificador" bloqueado={!prefijoEditable} />}
             obligatorio={prefijoEditable}
+            ayuda={esAlta ? undefined : AYUDA_FIJO}
             error={prefijoEditable ? errorDe("prefijo") : null}
           >
             <Input
@@ -437,36 +436,54 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             onChange={(evento) => cambiar("nombre", enMayusculas(evento.target.value))}
           />
         </Field>
-      </Card>
-
-      {/*
-        ID OPERATIVO (2026-11-18): «Prefijo fijo» o «Tipo elegible», con sus tipos y la regla del
-        tipo por defecto. Solo al editar: un formulario nace con prefijo fijo.
-      */}
-      {!esAlta && (
-        <SeccionIdOperativo
-          codigoFormulario={fila.codigo}
-          valor={idOperativo}
-          onCambiar={setIdOperativo}
-          prefijoFijo={fila.prefijoMostrado}
-          numeraPorArea={
-            fila.variosPorPersona ||
-            Boolean(fila.cantidadPorZona) ||
-            Boolean(fila.elegirUnaArea) ||
-            fila.prefijos.some((uno) => uno.area !== null && !uno.adicional)
-          }
-          error={intentado || cambioIdOperativo ? errorIdOperativo : null}
-          deshabilitado={guardando}
-        />
-      )}
-
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field
+            htmlFor={`${id}-dueno`}
+            etiqueta="Departamento dueño"
+            obligatorio
+            ayuda="Quién registra y responde por estos operativos."
+            error={intentado ? (errores.rolDueno ?? null) : null}
+          >
+            <Select
+              id={`${id}-dueno`}
+              value={valores.rolDueno}
+              error={intentado && Boolean(errores.rolDueno)}
+              onChange={(evento) => cambiar("rolDueno", evento.target.value)}
+            >
+              <option value="">Seleccione…</option>
+              {ROLES_DUENO.map((rol) => (
+                <option
+                  key={rol}
+                  value={rol}
+                >
+                  {NOMBRE_DIRECCION[rol]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            htmlFor={`${id}-nombre-corto`}
+            etiqueta="Nombre corto"
+            ayuda="Se ve en «Recientes» del registro. Vacío usa el código."
+          >
+            <Input
+              id={`${id}-nombre-corto`}
+              maxLength={30}
+              value={valores.nombreCorto}
+              onChange={(evento) => cambiar("nombreCorto", evento.target.value)}
+            />
+          </Field>
+        </div>
       <Card
         titulo="Color en el cuadro"
+        abierta
+        separada
         accion={<span className="text-xs text-ayuda">• = color ya usado por otro formulario</span>}
       >
+        <p className="ds-field-label">
+          Color en el cuadro <span className="text-xs font-normal normal-case text-ayuda">• = color ya usado por otro formulario</span>
+        </p>
         <div
-          role="group"
-          aria-label="Color en el cuadro"
           className="grid grid-cols-6 gap-2 sm:grid-cols-8"
         >
           {paleta.map((color) => {
@@ -519,54 +536,50 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
         )}
         {intentado && errores.colorFondo && <p className="ds-field-error">{errores.colorFondo}</p>}
       </Card>
+      </Card>
 
-      <Card titulo="Responsable y transporte">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field
-            htmlFor={`${id}-dueno`}
-            etiqueta="Departamento dueño"
-            obligatorio
-            ayuda="Quién registra y responde por estos operativos."
-            error={intentado ? (errores.rolDueno ?? null) : null}
+      {/*
+        ÁREAS DE PERSONAL ADMITIDAS (2026-12-01, plan `PLAN-formularios-areas.md`): el mismo selector
+        de «Catálogos del cuadro», en modo campo. Obligatorias; al crear, ninguna marcada. En la
+        edición se guardan por su propio recurso, después del formulario.
+      */}
+      <Card
+        titulo="Áreas de personal admitidas"
+        obligatoria
+        conFalta={intentado && Boolean(errores.areas)}
+      >
+        <AreasAdmitidasSelector
+          modo="campo"
+          valor={valores.areas}
+          guardadas={fila?.areas ?? []}
+          personasPorArea={personasPorArea}
+          deshabilitado={guardando}
+          conError={intentado}
+          onCambiar={(areas) => cambiar("areas", areas)}
+        />
+      </Card>
+
+      <Card titulo="Comportamiento al registrar">
+        <Field
+          htmlFor={`${id}-politica`}
+          etiqueta="Política de vehículo"
+          ayuda={politica.ayuda}
+        >
+          <Select
+            id={`${id}-politica`}
+            value={valores.politica}
+            onChange={(evento) => cambiar("politica", evento.target.value as OpcionPolitica)}
           >
-            <Select
-              id={`${id}-dueno`}
-              value={valores.rolDueno}
-              error={intentado && Boolean(errores.rolDueno)}
-              onChange={(evento) => cambiar("rolDueno", evento.target.value)}
-            >
-              <option value="">Seleccione…</option>
-              {ROLES_DUENO.map((rol) => (
-                <option
-                  key={rol}
-                  value={rol}
-                >
-                  {NOMBRE_DIRECCION[rol]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            htmlFor={`${id}-politica`}
-            etiqueta="Política de vehículo"
-            ayuda={politica.ayuda}
-          >
-            <Select
-              id={`${id}-politica`}
-              value={valores.politica}
-              onChange={(evento) => cambiar("politica", evento.target.value as OpcionPolitica)}
-            >
-              {POLITICAS.map((una) => (
-                <option
-                  key={una.valor}
-                  value={una.valor}
-                >
-                  {una.nombre}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+            {POLITICAS.map((una) => (
+              <option
+                key={una.valor}
+                value={una.valor}
+              >
+                {una.nombre}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field
           htmlFor={`${id}-transporte`}
           etiqueta="Transporte por defecto al registrar"
@@ -622,57 +635,26 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             </p>
           )}
         </fieldset>
-        <Field
-          htmlFor={`${id}-nombre-corto`}
-          etiqueta="Nombre corto"
-          ayuda="Se ve en «Recientes» del registro. Vacío usa el código."
-        >
-          <Input
-            id={`${id}-nombre-corto`}
-            maxLength={30}
-            value={valores.nombreCorto}
-            onChange={(evento) => cambiar("nombreCorto", evento.target.value)}
-          />
-        </Field>
-      </Card>
-
-      <Card
-        titulo="Áreas de personal"
-        accion={
-          !esAlta && (
-            <Button
-              variante="ghost"
-              tamano="sm"
-              onClick={() => onIrACatalogos(fila.codigo)}
-            >
-              Cambiar en Catálogos del cuadro →
-            </Button>
-          )
-        }
-      >
-        {esAlta ? (
-          <p className="text-sm text-ayuda">
-            Se configuran en Catálogos del cuadro después de crear el formulario.
-          </p>
-        ) : fila.areas.length === 0 ? (
-          <Alert variante="warning">Este formulario no tiene áreas: el registro no ofrecerá personal.</Alert>
-        ) : (
-          <ul
-            aria-label="Áreas admitidas (solo lectura)"
-            className="flex flex-wrap gap-2"
-          >
-            {fila.areas.map((area) => (
-              <li key={area}>
-                <Badge variante="ghost">
-                  <Iconos nombre="candado" /> {NOMBRE_AREA[area]}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card titulo="Comportamiento al registrar">
+      {/*
+        ID OPERATIVO (2026-11-18): «Prefijo fijo» o «Tipo elegible», con sus tipos y la regla del
+        tipo por defecto. Solo al editar: un formulario nace con prefijo fijo.
+      */}
+      {!esAlta && (
+        <SeccionIdOperativo
+          codigoFormulario={fila.codigo}
+          valor={idOperativo}
+          onCambiar={setIdOperativo}
+          prefijoFijo={fila.prefijoMostrado}
+          numeraPorArea={
+            fila.variosPorPersona ||
+            Boolean(fila.cantidadPorZona) ||
+            Boolean(fila.elegirUnaArea) ||
+            fila.prefijos.some((uno) => uno.area !== null && !uno.adicional)
+          }
+          error={intentado || cambioIdOperativo ? errorIdOperativo : null}
+          deshabilitado={guardando}
+        />
+      )}
         {GRUPOS_BANDERAS.map((grupo) => (
           <div
             key={grupo.titulo}

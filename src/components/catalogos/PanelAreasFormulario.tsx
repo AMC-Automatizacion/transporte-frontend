@@ -40,22 +40,21 @@
  * kicker «Formulario N», la ayuda, una fila por área con casilla, nombre y «N personas activas»
  * (`personasPorArea`, del servidor) y el pie en dos filas: el resumen (`resumenAreas`) y [Cancelar]
  * [Guardar] a medio ancho. Guardar solo con cambios y al menos un área; el guardado no cambió.
+ *
+ * SELECTOR COMPARTIDO (2026-12-01, plan `PLAN-formularios-areas.md`): la lista, el resumen y el pie
+ * salieron a `cuadro/AreasAdmitidasSelector`, que también usa «Formularios del cuadro». Aquí quedan
+ * los chips, «Cambiar» y el enlace «Ver en Formularios ›» del pie.
  */
 
 import { useEffect, useRef, useState, type FC } from "react";
 
+import AreasAdmitidasSelector, { TODAS_LAS_AREAS } from "../cuadro/AreasAdmitidasSelector.tsx";
 import Badge from "../ui/Badge.tsx";
 import Button from "../ui/Button.tsx";
-import { BotonCapa } from "../ui/Modal.tsx";
-import Popover from "../ui/Popover.tsx";
 import type { AreaFormulario, AreaPersonal } from "../../interfaces/Formulario.ts";
-import { resumenAreas, textoPersonasActivas } from "../../utils/catalogos.util.ts";
-import { NOMBRE_AREA } from "../../utils/personal.util.ts";
+import { NOMBRE_AREA, ordenarAreas } from "../../utils/personal.util.ts";
 
-/** Las cuatro áreas, en el orden en que las nombra el enumerado del servidor. */
-const TODAS = Object.keys(NOMBRE_AREA) as AreaPersonal[];
-
-const firmaDe = (areas: AreaPersonal[]) => [...areas].sort().join(",");
+const firmaDe = (areas: readonly AreaPersonal[]) => [...areas].sort().join(",");
 
 type PanelAreasFormularioProps = {
   /** Las que el formulario admite hoy, con su marca de compartida. */
@@ -74,6 +73,8 @@ type PanelAreasFormularioProps = {
    * `?areas=abierto`, que es justo para cambiar las áreas. Solo cuenta al montar.
    */
   desplegadoInicial?: boolean;
+  /** «Ver en Formularios ›» (2026-12-01): lleva a «Formularios del cuadro». Sin él, no hay enlace. */
+  onVerEnFormularios?: () => void;
 };
 
 const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
@@ -85,45 +86,26 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
   onGuardar,
   onCambiosPendientes,
   desplegadoInicial = false,
+  onVerEnFormularios,
 }) => {
   const disparador = useRef<HTMLButtonElement>(null);
   const [desplegado, setDesplegado] = useState(desplegadoInicial);
 
-  /*
-    SE AJUSTA DURANTE EL RENDER, NO EN UN EFECTO: lo elegido se iguala a lo guardado cada vez que
-    eso cambia (otro formulario, o la vuelta del servidor tras guardar). Es el patrón que React
-    documenta para ajustar estado a las props sin un render de más.
-  */
   const guardadas = areas.map((fila) => fila.area);
   const firma = firmaDe(guardadas);
-  const [vista, setVista] = useState(firma);
-  const [elegidas, setElegidas] = useState<AreaPersonal[]>(() => guardadas);
-  if (vista !== firma) {
-    setVista(firma);
-    setElegidas(guardadas);
-  }
-
-  const compartidas = areas.filter((fila) => fila.esCompartida).map((fila) => fila.area);
-  const hayCambios = firmaDe(elegidas) !== firma;
+  /** Lo marcado en el selector mientras está abierto: solo para saber si hay cambios sin guardar. */
+  const [borrador, setBorrador] = useState<string | null>(null);
+  const hayCambios = borrador !== null && borrador !== firma;
 
   useEffect(() => {
     onCambiosPendientes?.(hayCambios);
   }, [hayCambios, onCambiosPendientes]);
 
-  const alternar = (area: AreaPersonal) =>
-    setElegidas((previas) =>
-      previas.includes(area) ? previas.filter((una) => una !== area) : [...previas, area],
-    );
+  const compartidas = areas.filter((fila) => fila.esCompartida).map((fila) => fila.area);
+  const admitidas = ordenarAreas(TODAS_LAS_AREAS.filter((area) => guardadas.includes(area)));
 
-  /** Cancelar descarta lo marcado y cierra. */
-  const cancelar = () => {
-    setElegidas(guardadas);
-    setDesplegado(false);
-  };
-
-  const resumen = resumenAreas(elegidas, guardadas, personasPorArea);
-  const ocupado = procesando || cargando;
-  const admitidas = TODAS.filter((area) => guardadas.includes(area));
+  /** Cerrar no descarta lo marcado: queda «Cambios sin guardar» hasta guardar o cancelar. */
+  const cerrar = () => setDesplegado(false);
 
   return (
     <div role="group" aria-label="Áreas de personal admitidas" className="flex min-w-0 flex-wrap items-center gap-2">
@@ -148,81 +130,37 @@ const PanelAreasFormulario: FC<PanelAreasFormularioProps> = ({
         tamano="sm"
         aria-haspopup="dialog"
         aria-expanded={desplegado}
-        onClick={() => setDesplegado((antes) => !antes)}
+        onClick={() => (desplegado ? cerrar() : setDesplegado(true))}
       >
         Cambiar
       </Button>
 
-      <Popover
+      <AreasAdmitidasSelector
+        modo="popover"
         ancla={disparador}
         abierto={desplegado}
-        onCerrar={() => setDesplegado(false)}
+        onCerrar={cerrar}
         kicker={numero !== undefined ? `Formulario ${numero}` : undefined}
-        titulo="Áreas de personal admitidas"
-        amplio
+        guardadas={guardadas}
+        compartidas={compartidas}
+        personasPorArea={personasPorArea}
+        deshabilitado={cargando}
+        procesando={procesando}
         alinear="fin"
-        seguir
-        pie={
-          <div className="flex w-full flex-col gap-2">
-            <span
-              className={`text-xs ${resumen.puedeGuardar ? "font-semibold text-app-strong" : "text-app-muted"}`}
-              role="status"
-              data-resumen-areas
-            >
-              {resumen.texto}
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <BotonCapa accion="cancelar" deshabilitado={procesando} onClick={cancelar}>
-                Cancelar
-              </BotonCapa>
-              <BotonCapa
-                accion="guardar"
-                cargando={procesando}
-                deshabilitado={ocupado}
-                motivoDeshabilitado={resumen.puedeGuardar ? null : resumen.texto}
-                onClick={() => {
-                  onGuardar(elegidas);
-                  setDesplegado(false);
-                }}
-              >
-                {procesando ? "Guardando…" : "Guardar"}
-              </BotonCapa>
-            </div>
-          </div>
+        onBorrador={(elegidas) => setBorrador(firmaDe(elegidas))}
+        onGuardar={(elegidas) => {
+          onGuardar(elegidas);
+          setBorrador(null);
+          cerrar();
+        }}
+        enlace={
+          onVerEnFormularios ? (
+            <Button variante="ghost" tamano="sm" onClick={onVerEnFormularios} data-ver-en-formularios>
+              Ver en Formularios ›
+            </Button>
+          ) : undefined
         }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-ayuda text-sm">
-            En el registro de este formulario solo se ofrece personal de las áreas marcadas.
-          </p>
-          <ul className="flex flex-col gap-1.5" aria-label="Áreas">
-            {TODAS.map((area) => {
-              const marcada = elegidas.includes(area);
-              const personas = textoPersonasActivas(personasPorArea?.[area]);
-              return (
-                <li key={area}>
-                  <label className="ds-catalogo-area" data-marcada={marcada || undefined}>
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-sm checkbox-primary"
-                      checked={marcada}
-                      disabled={ocupado}
-                      onChange={() => alternar(area)}
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-13 font-semibold text-app-strong">{NOMBRE_AREA[area]}</span>
-                      {personas && <span className="text-xs text-app-muted">{personas}</span>}
-                      {compartidas.includes(area) && (
-                        <span className="text-xs text-app-muted">Aporta el departamento invitado</span>
-                      )}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </Popover>
+      />
     </div>
   );
 };
