@@ -299,6 +299,31 @@ describe("áreas de personal admitidas", () => {
     expect(within(tabla).queryByText("OPERATIVOS DE CONTROL FIJOS")).toBeNull();
   });
 
+  it("con 12 formularios, el aviso cuenta los de la página 2 desde la página 1, y «Ver solo esos» vuelve a la 1", async () => {
+    // Diez vigentes con áreas (1–10) y los dos sin áreas (11 y 12) en la página 2.
+    const conAreas = Array.from({ length: 10 }, (_, i) =>
+      formulario({ id: 100 + i, numero: i + 1, orden: i + 1, codigo: `F${i + 1}`, nombre: `FORMULARIO ${i + 1}` }),
+    );
+    servicio.listar.mockResolvedValue([...conAreas, CACMQ, EMGIRS]);
+    await abrirPantalla();
+
+    const tabla = screen.getByRole("table", { name: "Formularios del cuadro" });
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–10 de 12");
+    expect(within(tabla).queryByText("PATRULLA EMGIRS")).toBeNull();
+    expect(aviso()).toHaveTextContent(
+      "2 formularios sin áreas de personal (11. PATRULLA CACMQ-PLANPEC, 12. PATRULLA EMGIRS)",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+    expect(within(tabla).getByText("PATRULLA EMGIRS")).toBeInTheDocument();
+    expect(aviso()).toHaveTextContent("2 formularios sin áreas de personal");
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver solo esos" }));
+    expect(screen.getByRole("checkbox", { name: "Solo sin áreas" })).toBeChecked();
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent("Mostrando 1–2 de 2");
+    expect(within(tabla).getAllByRole("row")).toHaveLength(3);
+  });
+
   it("«Solo sin áreas» filtra y «Limpiar filtros» lo quita", async () => {
     conSinAreas();
     await abrirPantalla();

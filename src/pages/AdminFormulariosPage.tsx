@@ -167,7 +167,11 @@ const AdminFormulariosPage = () => {
       );
   }, [formularios, busqueda, vigencia, soloSinAreas]);
 
-  /** Los vigentes sin ninguna área: al registrar no ofrecen personal. Lo dice el aviso de arriba. */
+  /**
+   * Los vigentes sin ninguna área: al registrar no ofrecen personal. Lo dice el aviso de arriba.
+   * Se cuentan sobre la lista COMPLETA (`formularios`), nunca sobre `filas` ni la página visible: el
+   * aviso sale igual en cualquier página, búsqueda o filtro (2026-12-02).
+   */
   const sinAreas = useMemo(() => vigentesSinAreas(formularios), [formularios]);
 
   /** «Cambiar» o «⚠ Sin áreas · elegir»: abre el selector junto al botón y lee el recurso de áreas. */
@@ -319,7 +323,14 @@ const AdminFormulariosPage = () => {
         <div data-aviso-sin-areas>
           <Alert
             variante="warning"
-            accion={{ texto: "Ver solo esos", onClick: () => setSoloSinAreas(true) }}
+            accion={{
+              texto: "Ver solo esos",
+              // Activa «Solo sin áreas» y vuelve a la página 1, cambie o no el total de filas.
+              onClick: () => {
+                setSoloSinAreas(true);
+                pagina0.irA(0);
+              },
+            }}
           >
             <b>
               {sinAreas.length === 1
