@@ -26,6 +26,7 @@ import type {
   CrearInstitucion,
   CrearPunto,
   CrearTipoControl,
+  EstadoJornadaRegistro,
   EstadoVentana,
   Formulario,
   Institucion,
@@ -101,6 +102,20 @@ const obtenerMiVentana = async (
 ): Promise<EstadoVentana> => {
   const { data } = await httpClient.get<EstadoVentana>("/ventanas/estado", {
     params: rol ? { rol } : undefined,
+  });
+  return data;
+};
+
+/**
+ * `GET /ventanas/jornada?fecha=`. El registro de esa jornada para el rol: abierta o cerrada, cuándo
+ * cierra, el estado de mañana y la próxima fecha abierta (2026-12-01).
+ */
+const obtenerJornada = async (
+  fecha: string,
+  rol?: RolDepartamental,
+): Promise<EstadoJornadaRegistro> => {
+  const { data } = await httpClient.get<EstadoJornadaRegistro>("/ventanas/jornada", {
+    params: rol ? { fecha, rol } : { fecha },
   });
   return data;
 };
@@ -292,6 +307,17 @@ const eliminarInstitucion = async (
  * Devuelve lo que quedó, incluida la marca de compartida —que el servidor conserva y este
  * contrato no envía—, para que el panel repinte con el estado real y no con el supuesto.
  */
+/**
+ * `GET /administracion/formularios/:codigo/areas` (2026-12-01). Las áreas que el formulario admite
+ * hoy, con las fichas activas por área. Es el mismo recurso que guarda `reemplazarAreas`.
+ */
+const obtenerAreas = async (codigo: string): Promise<AreasDeFormulario> => {
+  const { data } = await httpClient.get<AreasDeFormulario>(
+    `/administracion/formularios/${codigo}/areas`,
+  );
+  return data;
+};
+
 const reemplazarAreas = async (
   codigo: string,
   areas: AreaPersonal[],
@@ -321,6 +347,7 @@ const obtenerCatalogosAdmin = async (
 
 export const CatalogoCuadroService = {
   listarPermitidos,
+  obtenerAreas,
   reemplazarAreas,
   obtenerCatalogos,
   obtenerCatalogosAdmin,
@@ -329,6 +356,7 @@ export const CatalogoCuadroService = {
   listarZonalesAdmin,
   zonasDisponibles,
   obtenerMiVentana,
+  obtenerJornada,
   agregarZonales,
   actualizarZonal,
   desactivarZonal,

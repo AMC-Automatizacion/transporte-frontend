@@ -47,18 +47,13 @@ vi.mock("../../services/aprobacion.service.ts", () => ({
     historial: vi.fn().mockResolvedValue([]),
   },
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({
-    ventana: null,
-    cargando: false,
-    error: null,
-    puedeEscribir: true,
-    mensaje: "",
-    horaCierre: "16H55",
-    cuentaAtras: null,
-    recargar: vi.fn(),
-  }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, true),
+  };
+});
 vi.mock("../cuadro/EditarOperativoDrawer.tsx", () => ({ default: () => null }));
 
 const DMIT_APROBADORES = [
@@ -175,7 +170,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
 
     expect(screen.getByText("Perfil: DMIT · Instrucción")).toBeInTheDocument();
     expect(screen.queryByText("Perfil: DMIP · Unidad de Operativos")).toBeNull();
-    expect(screen.getByText("Jornada del día · DMIT · Instrucción")).toBeInTheDocument();
+    expect(screen.getByText("Jornada · DMIT · Instrucción")).toBeInTheDocument();
     expect(screen.getByText("3 operativos")).toBeInTheDocument();
     const barra = screen.getByRole("region", { name: "Aprobación de la jornada" });
     expect(barra).toHaveTextContent("DMIT · Instrucción · Complete los operativos");
@@ -282,7 +277,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     ...extra,
   });
 
-  it("el chip dice el estado del departamento, no el del cuadro ni el de otro departamento", async () => {
+  it("la tarjeta de estado dice el del departamento, no el del cuadro ni el de otro departamento", async () => {
     vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
       ...jornadaDmit,
       cabecera: { ...jornadaDmit.cabecera, estado: "APROBADO" },
@@ -291,10 +286,10 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     await screen.findByRole("tablist", { name: "Jornada de" });
 
     expect(screen.queryByText("Listo para aprobar")).toBeNull();
-    const chip = document.querySelector("[data-estado-departamento]");
-    expect(chip).toHaveTextContent("Borrador");
-    // Operativos está «En revisión»: eso solo lo dice su pestaña, no el chip.
-    expect(chip).not.toHaveTextContent("En revisión");
+    const titulo = document.querySelector("[data-titulo-estado]");
+    expect(titulo).toHaveTextContent("Borrador · sin enviar");
+    // Operativos está «En revisión»: eso solo lo dice su pestaña, no la tarjeta.
+    expect(titulo).not.toHaveTextContent("En revisión");
   });
 
   it("un aporte sin personal se dice en neutro; el rojo queda para los formularios propios", async () => {
@@ -374,7 +369,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     aprobadores: [],
   };
 
-  it("«Asignar Aprobador» lleva a Cuentas del cuadro solo para quien la administra", async () => {
+  it("«Asignar aprobador» (un solo aviso) solo para quien administra Cuentas del cuadro", async () => {
     sesion.user.permisos = ["usuarios:administrar"];
     vi.mocked(JornadaService.consultarJornada).mockResolvedValue({
       ...jornadaDmit,
@@ -383,10 +378,9 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByRole("tablist", { name: "Jornada de" });
 
-    expect(screen.getByRole("link", { name: /Asignar Aprobador/ })).toHaveAttribute(
-      "href",
-      "/home/administracion/usuarios",
-    );
+    const aviso = document.querySelector("[data-aviso-sin-aprobador]") as HTMLElement;
+    expect(aviso).toHaveTextContent(/1 departamento sin aprobador \(.*Inspecciones.*\): sus operativos no pasan por aprobación/);
+    expect(within(aviso).getByRole("button", { name: "Asignar aprobador" })).toBeInTheDocument();
     sesion.user.permisos = [];
   });
 
@@ -399,9 +393,10 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     const pestanas = await screen.findByRole("tablist", { name: "Jornada de" });
 
-    expect(within(pestanas).getByRole("tab", { name: /Inspecciones/ })).toHaveTextContent(
-      "Sin Aprobador asignado",
-    );
-    expect(screen.queryByRole("link", { name: /Asignar Aprobador/ })).toBeNull();
+    const pestana = within(pestanas).getByRole("tab", { name: /Inspecciones/ });
+    expect(pestana).toHaveTextContent("Sin aprobador");
+    expect(pestana).toHaveTextContent("No pasa por aprobación");
+    expect(document.querySelector("[data-aviso-sin-aprobador]")).toHaveTextContent("1 departamento sin aprobador");
+    expect(screen.queryByRole("button", { name: "Asignar aprobador" })).toBeNull();
   });
 });

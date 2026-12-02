@@ -501,7 +501,7 @@ describe("el modo «editar» del cajón único", () => {
     expect(guardar).toHaveAttribute("aria-disabled", "true");
     expect(guardar).toHaveAttribute(
       "title",
-      "No se puede guardar: el cuadro o la ventana de carga están cerrados.",
+      "No se puede guardar: el cuadro o el registro de la jornada están cerrados.",
     );
     expect(within(cajon).queryByText(/Solo lectura/)).toBeNull();
   });

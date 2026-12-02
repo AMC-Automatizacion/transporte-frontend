@@ -403,17 +403,39 @@ vi.mock("../../hooks/useFormulariosPermitidos.ts", () => ({
   useFormulariosPermitidos: () => PERMITIDOS,
 }));
 
+/**
+ * El registro por jornada que simulan estas pruebas (2026-12-01): `puedeEscribir` abre o cierra
+ * todas las fechas; `cerradas` cierra solo esas; `manana` y `proxima` son lo que el servidor
+ * diría de mañana y de la próxima fecha abierta.
+ */
 const VENTANA = {
-  ventana: null,
   puedeEscribir: true,
-  mensaje: null,
-  horaCierre: null,
-  cuentaAtras: null,
+  cerradas: [] as string[],
+  mananaAbierta: true,
+  proxima: null as string | null,
 };
 
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => VENTANA,
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => {
+      const uso = usoDeJornadaDePrueba(fecha, VENTANA.puedeEscribir && !VENTANA.cerradas.includes(fecha));
+      if (!uso.estado) return uso;
+      return {
+        ...uso,
+        estado: {
+          ...uso.estado,
+          manana: { ...uso.estado.manana, abierta: VENTANA.mananaAbierta },
+          proximaAbierta: {
+            ...uso.estado.proximaAbierta,
+            fecha: VENTANA.proxima ?? uso.estado.proximaAbierta.fecha,
+          },
+        },
+      };
+    },
+  };
+});
 
 /** Una nota del operativo (bitácora), para los fixtures. */
 const nota = (texto: string) => ({
@@ -501,6 +523,9 @@ const registrarUno = async (devuelve: Operativo = operativo()) => {
 
 beforeEach(() => {
   VENTANA.puedeEscribir = true;
+  VENTANA.cerradas = [];
+  VENTANA.mananaAbierta = true;
+  VENTANA.proxima = null;
   Object.assign(TECLEADO, VALORES);
   // Cada prueba arranca con el `sessionStorage` limpio: la página persiste el puntero de
   // sesión (fecha y formulario) en cada montaje, y un residuo de la prueba anterior haría
@@ -1686,14 +1711,89 @@ describe("P-01 · la franja de la jornada (2026-12-01)", () => {
     confirmar.mockRestore();
   });
 
-  it("hoy con la ventana cerrada: franja roja con el motivo y el chip «Cerrado»", async () => {
+  it("una jornada cerrada: franja roja con cuándo cerró y el chip «Cerrado»", async () => {
     VENTANA.puedeEscribir = false;
     montarEn(`/?fecha=${fechaDeHoy()}`);
     await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "pasada"));
 
     expect(within(franja()).getByText("Hoy")).toBeInTheDocument();
-    expect(franja()).toHaveTextContent("La ventana de carga está cerrada");
+    expect(franja()).toHaveTextContent(/El registro para esta jornada cerró el .+ a la 1:46 PM./);
     expect(document.querySelector("[data-chip-cierre=\"cerrado\"]")).toHaveTextContent("Cerrado");
+  });
+
+  /*
+    RN-56 POR JORNADA (2026-12-01, plan `PLAN-ventana-por-jornada.md`). El cierre de una fecha no
+    bloquea las demás, y sin `?fecha=` no se abre una jornada que ya cerró.
+  */
+  it("sin ?fecha= y con mañana ya cerrada abre la próxima fecha abierta, con el aviso en la franja", async () => {
+    const manana = fechaDeJornadaPorDefecto();
+    const pasado = sumarDias(fechaDeHoy(), 2);
+    VENTANA.cerradas = [manana];
+    VENTANA.mananaAbierta = false;
+    VENTANA.proxima = pasado;
+    montarEn();
+
+    await waitFor(() => expect(franja()).toHaveTextContent(fechaEnPalabras(pasado)));
+    expect(franja()).toHaveAttribute("data-tono", "posterior");
+    expect(within(franja()).getByText("En 2 días")).toBeInTheDocument();
+    expect(document.querySelector("[data-aviso-jornada]")).toHaveTextContent(
+      `El registro para mañana ya cerró. Está registrando para el ${fechaEnPalabras(pasado).toLowerCase()}.`,
+    );
+    // Mañana cerró: no se ofrece volver a ella, y ya se está en la próxima abierta.
+    expect(within(franja()).queryByRole("button", { name: "Volver a mañana" })).toBeNull();
+    expect(within(franja()).queryByRole("button", { name: "Ir a la próxima fecha abierta" })).toBeNull();
+
+    await elegirFormulario(/Operativos de Control Fijos/);
+    expect(screen.getByRole("button", { name: `Registrar para el ${diaYMes(pasado)} →` })).toBeInTheDocument();
+  });
+
+  it("una fecha cerrada pedida en la URL se respeta: roja, «Cerrado» y el botón a la próxima abierta", async () => {
+    const manana = fechaDeJornadaPorDefecto();
+    const pasado = sumarDias(fechaDeHoy(), 2);
+    VENTANA.cerradas = [manana];
+    VENTANA.mananaAbierta = false;
+    VENTANA.proxima = pasado;
+    montarEn(`/?fecha=${manana}`);
+
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "pasada"));
+    expect(within(franja()).getByText("Mañana")).toBeInTheDocument();
+    expect(franja()).toHaveTextContent(/El registro para esta jornada cerró el .+ a la 1:46 PM./);
+    expect(document.querySelector("[data-aviso-jornada]")).toBeNull();
+    expect(document.querySelector('[data-chip-cierre="cerrado"]')).toHaveTextContent("Cerrado");
+
+    // El cierre de mañana no toca a la siguiente: al ir a ella, deja de estar cerrado sin recargar.
+    const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(true);
+    await userEvent.click(within(franja()).getByRole("button", { name: "Ir a la próxima fecha abierta" }));
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "posterior"));
+    confirmar.mockRestore();
+    expect(document.querySelector('[data-chip-cierre="cerrado"]')).toBeNull();
+    expect(franja()).toHaveTextContent("Planificación anticipada: no es la jornada de mañana.");
+  });
+
+  it("«Día siguiente ›» desde una fecha cerrada habilita el registro de la siguiente", async () => {
+    const manana = fechaDeJornadaPorDefecto();
+    VENTANA.cerradas = [manana];
+    VENTANA.mananaAbierta = false;
+    montarEn(`/?fecha=${manana}`);
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "pasada"));
+
+    const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(true);
+    await userEvent.click(within(franja()).getByRole("button", { name: "Día siguiente ›" }));
+
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "posterior"));
+    confirmar.mockRestore();
+    expect(document.querySelector('[data-chip-cierre="cerrado"]')).toBeNull();
+  });
+
+  it("ya no muestra el aviso global de la ventana ni el de «todavía no está abierta»", async () => {
+    VENTANA.puedeEscribir = false;
+    montarEn(`/?fecha=${fechaDeJornadaPorDefecto()}`);
+    await waitFor(() => expect(franja()).toHaveAttribute("data-tono", "pasada"));
+
+    expect(screen.queryByText(/La ventana de carga de su departamento/)).toBeNull();
+    expect(screen.queryByText(/Vuelve a abrirse/)).toBeNull();
+    expect(screen.queryByText(/todavía no está abierta/)).toBeNull();
+    expect(screen.queryByText(/Se abrirá sola al registrar/)).toBeNull();
   });
 
   it("una fecha mal escrita en la URL cae en mañana", async () => {

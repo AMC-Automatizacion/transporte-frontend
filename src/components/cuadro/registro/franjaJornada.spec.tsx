@@ -8,7 +8,7 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-01
  *
- * Plan `transporte-backend/docs/PLAN-registro-franja-jornada.md`.
+ * Planes `transporte-backend/docs/PLAN-registro-franja-jornada.md` y `PLAN-ventana-por-jornada.md`.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -43,10 +43,67 @@ describe("FranjaJornada (2026-12-01)", () => {
   });
 
   it("hoy o antes: rojo; si está bloqueada, la línea es el motivo del bloqueo", () => {
-    const { franja } = montar("2026-11-30", "La ventana de carga está cerrada desde la 1:46 PM.");
+    const { franja } = montar("2026-11-30", "El registro para esta jornada cerró el 29 de noviembre a la 1:46 PM.");
     expect(franja).toHaveAttribute("data-tono", "pasada");
     expect(screen.getByText("Ayer")).toBeInTheDocument();
-    expect(franja).toHaveTextContent("La ventana de carga está cerrada desde la 1:46 PM.");
+    expect(franja).toHaveTextContent("El registro para esta jornada cerró el 29 de noviembre a la 1:46 PM.");
+  });
+
+  /* RN-56 por jornada (2026-12-01): mañana también puede estar cerrada, y entonces va en rojo. */
+  it("mañana CERRADA: roja con «Mañana», la línea del cierre y el botón a la próxima fecha abierta", async () => {
+    const usuario = userEvent.setup();
+    const onCambiar = vi.fn();
+    render(
+      <FranjaJornada
+        fecha="2026-12-02"
+        hoy={HOY}
+        abierta={false}
+        motivoBloqueo="El registro para esta jornada cerró el 1 de diciembre a la 1:46 PM."
+        mananaAbierta={false}
+        proximaAbierta="2026-12-03"
+        onCambiar={onCambiar}
+      />,
+    );
+    const franja = document.querySelector("[data-franja-jornada]") as HTMLElement;
+
+    expect(franja).toHaveAttribute("data-tono", "pasada");
+    expect(screen.getByText("Mañana")).toBeInTheDocument();
+    expect(franja).toHaveTextContent("cerró el 1 de diciembre a la 1:46 PM");
+    expect(screen.queryByRole("button", { name: "Volver a mañana" })).toBeNull();
+
+    await usuario.click(screen.getByRole("button", { name: "Ir a la próxima fecha abierta" }));
+    expect(onCambiar).toHaveBeenCalledWith("2026-12-03");
+  });
+
+  it("en la próxima fecha abierta, con mañana cerrada: naranja, el aviso y ningún botón de regreso", () => {
+    render(
+      <FranjaJornada
+        fecha="2026-12-03"
+        hoy={HOY}
+        abierta
+        motivoBloqueo={null}
+        mananaAbierta={false}
+        proximaAbierta="2026-12-03"
+        aviso="El registro para mañana ya cerró. Está registrando para el jueves 3 de diciembre de 2026."
+        onCambiar={vi.fn()}
+      />,
+    );
+    const franja = document.querySelector("[data-franja-jornada]") as HTMLElement;
+
+    expect(franja).toHaveAttribute("data-tono", "posterior");
+    expect(screen.getByText("En 2 días")).toBeInTheDocument();
+    expect(document.querySelector("[data-aviso-jornada]")).toHaveTextContent(
+      "El registro para mañana ya cerró. Está registrando para el jueves 3 de diciembre de 2026.",
+    );
+    expect(screen.queryByRole("button", { name: "Volver a mañana" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ir a la próxima fecha abierta" })).toBeNull();
+  });
+
+  it("una fecha posterior con mañana abierta ofrece «Volver a mañana»", () => {
+    render(
+      <FranjaJornada fecha="2026-12-04" hoy={HOY} abierta motivoBloqueo={null} mananaAbierta onCambiar={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Volver a mañana" })).toBeInTheDocument();
   });
 
   it("hoy sin bloqueo: «Es la jornada de hoy, ya en curso.»", () => {

@@ -302,7 +302,6 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
         errorServidor={null}
         onGuardar={nada}
         onCerrar={nada}
-        onIrACatalogos={nada}
       />,
     );
     expect(resumen()).toMatchSnapshot();

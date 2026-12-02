@@ -31,13 +31,13 @@ import { useEffect, useMemo, useRef, type FC } from "react";
 
 import CuadroFormulario from "./CuadroFormulario.tsx";
 import Badge from "../ui/Badge.tsx";
+import Button from "../ui/Button.tsx";
 import RowActions from "../ui/RowActions.tsx";
 import StatusBadge from "../ui/StatusBadge.tsx";
 import Table from "../ui/Table.tsx";
 import type { FormularioAdmin } from "../../interfaces/Formulario.ts";
-import { etiquetasComportamiento } from "../../utils/formularioAdmin.util.ts";
+import { etiquetasComportamiento, lineaDeTransporte } from "../../utils/formularioAdmin.util.ts";
 import { NOMBRE_AREA, NOMBRE_DIRECCION } from "../../utils/personal.util.ts";
-import { nombreTipoTransporte } from "../../utils/tipoTransporte.util.ts";
 import {
   describirIdOperativo,
   ejemplosDeId,
@@ -53,7 +53,12 @@ type TablaFormulariosProps = {
   onEditar: (fila: FormularioAdmin) => void;
   onDesactivar: (fila: FormularioAdmin) => void;
   onReactivar: (fila: FormularioAdmin) => void;
+  /** «Cambiar» o «⚠ Sin áreas · elegir»: abre el selector de áreas junto a ese botón (2026-12-01). */
+  onCambiarAreas: (fila: FormularioAdmin, ancla: HTMLElement) => void;
 };
+
+/** Cuántos chips de área se ven antes del «+N». */
+const AREAS_VISIBLES = 2;
 
 /**
  * La celda «Id Operativo» (2026-11-18): «Prefijo fijo: OCF» o «Tipo elegible: OC / IC», con un Id de
@@ -75,16 +80,72 @@ const CeldaIdOperativo: FC<{ fila: FormularioAdmin }> = ({ fila }) => (
   </div>
 );
 
-/** La celda de áreas: nombre, «N áreas» con la lista, o el aviso de que no tiene ninguna. */
-const CeldaAreas: FC<{ fila: FormularioAdmin }> = ({ fila }) => {
-  if (fila.areas.length === 0) return <Badge variante="warning">⚠ Sin áreas</Badge>;
-  if (fila.areas.length === 1) return <>{NOMBRE_AREA[fila.areas[0]]}</>;
-  const lista = fila.areas.map((area) => NOMBRE_AREA[area]).join(", ");
+/**
+ * La celda de áreas (2026-12-01, plan `PLAN-formularios-areas.md`). Con áreas: hasta dos chips
+ * primarios, «+N» con el resto en el `title` y «Cambiar». Sin áreas: el botón «⚠ Sin áreas · elegir»,
+ * que ya no es un distintivo estático. Los dos abren el selector junto al botón.
+ */
+const CeldaAreas: FC<{
+  fila: FormularioAdmin;
+  deshabilitado: boolean;
+  onCambiar: (fila: FormularioAdmin, ancla: HTMLElement) => void;
+}> = ({ fila, deshabilitado, onCambiar }) => {
+  const nombre = `${fila.numero}. ${fila.nombre}`;
+  if (fila.areas.length === 0) {
+    return (
+      <Badge
+        variante="warning"
+        aria-label={`Sin áreas · elegir las áreas de ${nombre}`}
+        data-sin-areas={fila.codigo}
+        onClick={(evento) => {
+          if (!deshabilitado) onCambiar(fila, evento.currentTarget);
+        }}
+      >
+        ⚠ Sin áreas · elegir
+      </Badge>
+    );
+  }
+  const nombres = fila.areas.map((area) => NOMBRE_AREA[area]);
+  const resto = nombres.slice(AREAS_VISIBLES);
   return (
-    <span title={lista}>
-      {fila.areas.length} áreas
-      <span className="sr-only">: {lista}</span>
-    </span>
+    <div className="flex flex-wrap items-center gap-1" data-areas-formulario={fila.codigo}>
+      {nombres.slice(0, AREAS_VISIBLES).map((area) => (
+        <Badge key={area} variante="primary">
+          {area}
+        </Badge>
+      ))}
+      {resto.length > 0 && (
+        <span title={resto.join(", ")}>
+          <Badge variante="ghost">+{resto.length}</Badge>
+          <span className="sr-only">: {resto.join(", ")}</span>
+        </span>
+      )}
+      <Button
+        variante="ghost"
+        tamano="sm"
+        deshabilitado={deshabilitado}
+        aria-haspopup="dialog"
+        aria-label={`Cambiar las áreas de ${nombre}`}
+        onClick={(evento) => onCambiar(fila, evento.currentTarget)}
+      >
+        Cambiar
+      </Button>
+    </div>
+  );
+};
+
+/**
+ * La celda «Comportamiento» (2026-12-01): «Transporte: Completo» y, debajo en gris, las demás reglas
+ * que ya declara el formulario. Reemplaza a la columna «Transporte por defecto».
+ */
+const CeldaComportamiento: FC<{ fila: FormularioAdmin }> = ({ fila }) => {
+  const transporte = lineaDeTransporte(fila);
+  const reglas = etiquetasComportamiento(fila);
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span>{transporte ?? "—"}</span>
+      {reglas.length > 0 && <span className="text-xs text-app-muted">{reglas.join(" · ")}</span>}
+    </div>
   );
 };
 
@@ -96,16 +157,17 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
   onEditar,
   onDesactivar,
   onReactivar,
+  onCambiarAreas,
 }) => {
   /*
    * Las columnas deben ser ESTABLES: `flexRender` trata cada `cell` como un componente, y una función
    * nueva en cada pintado remontaría la celda (el foco no volvería a «Editar» al cerrar el cajón).
    * Por eso las acciones se leen de una referencia y no entran en las dependencias.
    */
-  const acciones = useRef({ onEditar, onDesactivar, onReactivar });
+  const acciones = useRef({ onEditar, onDesactivar, onReactivar, onCambiarAreas });
   useEffect(() => {
-    acciones.current = { onEditar, onDesactivar, onReactivar };
-  }, [onEditar, onDesactivar, onReactivar]);
+    acciones.current = { onEditar, onDesactivar, onReactivar, onCambiarAreas };
+  }, [onEditar, onDesactivar, onReactivar, onCambiarAreas]);
 
   const columnas = useMemo<ColumnDef<FormularioAdmin>[]>(
     () => [
@@ -144,30 +206,19 @@ const TablaFormularios: FC<TablaFormulariosProps> = ({
       {
         id: "areas",
         header: "Áreas de personal",
-        cell: ({ row: { original: fila } }) => <CeldaAreas fila={fila} />,
+        cell: ({ row: { original: fila } }) => (
+          <CeldaAreas
+            fila={fila}
+            deshabilitado={procesando}
+            onCambiar={(una, ancla) => acciones.current.onCambiarAreas(una, ancla)}
+          />
+        ),
       },
       {
         id: "comportamiento",
         header: "Comportamiento",
         meta: { claseCelda: "min-w-48 whitespace-normal" },
-        cell: ({ row: { original: fila } }) => (
-          <div className="flex flex-wrap gap-1">
-            {etiquetasComportamiento(fila).map((etiqueta) => (
-              <Badge
-                key={etiqueta}
-                variante="outline"
-              >
-                {etiqueta}
-              </Badge>
-            ))}
-          </div>
-        ),
-      },
-      {
-        id: "transporte",
-        header: "Transporte por defecto",
-        cell: ({ row: { original: fila } }) =>
-          fila.tipoTransportePorDefecto ? nombreTipoTransporte(fila.tipoTransportePorDefecto) : "—",
+        cell: ({ row: { original: fila } }) => <CeldaComportamiento fila={fila} />,
       },
       {
         id: "estado",

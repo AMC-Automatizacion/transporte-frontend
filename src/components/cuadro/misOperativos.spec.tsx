@@ -59,9 +59,13 @@ vi.mock("../../hooks/useUser.ts", () => ({
 vi.mock("../../hooks/useCuadroDiario.ts", () => ({
   useCuadroDiario: () => ({ cuadro: null, cargando: false, puedeEscribir: true, sinJornada: false }),
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({ ventana: null, puedeEscribir: true, mensaje: null, horaCierre: null }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, true),
+  };
+});
 import {
   COLUMNAS_FILTRABLES,
   columnasVisibles,
@@ -695,7 +699,7 @@ describe("columna Zonal · lo que el usuario eligió en «Zonales»", () => {
   });
 });
 
-describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () => {
+describe("caso 3 · con el registro de la jornada cerrado no se puede editar ni retirar", () => {
   it("los dos botones quedan deshabilitados y explican por qué", () => {
     render(
       <TablaOperativos
@@ -706,14 +710,14 @@ describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () =>
             <button
               type="button"
               disabled
-              title="La ventana de carga está cerrada o el cuadro fue cerrado."
+              title="El registro de esta jornada ya cerró o el cuadro fue cerrado."
             >
               Editar
             </button>
             <button
               type="button"
               disabled
-              title="La ventana de carga está cerrada o el cuadro fue cerrado."
+              title="El registro de esta jornada ya cerró o el cuadro fue cerrado."
             >
               Eliminar
             </button>
@@ -727,7 +731,7 @@ describe("caso 3 · con la ventana cerrada no se puede editar ni retirar", () =>
     expect(editar).toBeDisabled();
     expect(editar).toHaveAttribute(
       "title",
-      expect.stringContaining("ventana de carga"),
+      expect.stringContaining("registro de esta jornada"),
     );
     expect(screen.getByRole("button", { name: "Eliminar" })).toBeDisabled();
   });

@@ -348,7 +348,7 @@ const DrawerOperativo: FC<DrawerOperativoProps> = (props) => {
               props.bloqueado,
             )
           : props.bloqueado
-            ? "No se puede guardar: el cuadro o la ventana de carga están cerrados."
+            ? "No se puede guardar: el cuadro o el registro de la jornada están cerrados."
             : borradorEditar?.horariosInvalidos
               ? "Revise los horarios"
               : motivoSinCambios(props.modo === "editar", hayCambios)

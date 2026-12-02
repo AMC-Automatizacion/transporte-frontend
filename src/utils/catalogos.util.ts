@@ -236,8 +236,9 @@ export const resumenDeFormulario = (conteo: {
   ].join(" · ");
 
 /**
- * El pie del popover de áreas: «2 áreas · 27 personas · 1 cambio», «Sin cambios» o «Elija al menos
- * un área». Guardar solo con cambios y al menos un área (el servidor exige una).
+ * El resumen del selector de áreas: «2 áreas · 27 personas · 1 cambio», «2 áreas · 27 personas · sin
+ * cambios» o «Elija al menos un área». Guardar solo con cambios y al menos un área (el servidor
+ * exige una).
  */
 export const resumenAreas = (
   marcadas: readonly string[],
@@ -248,14 +249,13 @@ export const resumenAreas = (
   const cambios =
     marcadas.filter((area) => !guardadas.includes(area)).length +
     guardadas.filter((area) => !marcadas.includes(area)).length;
-  if (cambios === 0) return { texto: "Sin cambios", puedeGuardar: false };
   const partes = [marcadas.length === 1 ? "1 área" : `${marcadas.length} áreas`];
   if (personasPorArea) {
     const personas = marcadas.reduce((total, area) => total + (personasPorArea[area] ?? 0), 0);
     partes.push(personas === 1 ? "1 persona" : `${personas} personas`);
   }
-  partes.push(cambios === 1 ? "1 cambio" : `${cambios} cambios`);
-  return { texto: partes.join(" · "), puedeGuardar: true };
+  partes.push(cambios === 0 ? "sin cambios" : cambios === 1 ? "1 cambio" : `${cambios} cambios`);
+  return { texto: partes.join(" · "), puedeGuardar: cambios > 0 };
 };
 
 /** «N personas activas» de un área; sin el dato, nada. */

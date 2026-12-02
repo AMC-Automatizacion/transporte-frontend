@@ -23,7 +23,11 @@ import {
   politicaAGuardar,
   repetidosDe,
   rutaCatalogosConAreas,
-  seccionesPendientes,
+  camposPendientes,
+  areasCambiadas,
+  lineaDeTransporte,
+  textoCamposPendientes,
+  vigentesSinAreas,
   textoEjemploIdentificador,
   valoresIniciales,
 } from "./formularioAdmin.util.ts";
@@ -141,20 +145,48 @@ describe("color en uso", () => {
   });
 });
 
-describe("secciones pendientes", () => {
-  it("un alta en blanco tiene pendientes Identificación, Color y Responsable", () => {
-    const valores = valoresIniciales(null, 11);
-    expect(seccionesPendientes(erroresDe(valores, true), {})).toEqual([
-      "Identificación",
-      "Color",
-      "Responsable y transporte",
-    ]);
+describe("campos pendientes (2026-12-01)", () => {
+  it("un alta en blanco tiene seis campos por completar, con las áreas entre ellos", () => {
+    const errores = erroresDe(valoresIniciales(null, 11), true);
+    expect(Object.keys(errores).sort()).toEqual(["areas", "codigo", "colorFondo", "nombre", "prefijo", "rolDueno"]);
+    expect(errores.areas).toBe("Elija al menos un área");
+    expect(camposPendientes(errores, {})).toBe(6);
+    expect(textoCamposPendientes(6)).toBe("6 campos por completar");
+    expect(textoCamposPendientes(1)).toBe("1 campo por completar");
   });
 
-  it("un repetido deja pendiente la Identificación aunque los campos estén llenos", () => {
-    const valores = valoresIniciales(fila(), null);
-    expect(seccionesPendientes(erroresDe(valores, true), { prefijo: "repetido" })).toEqual(["Identificación"]);
-    expect(seccionesPendientes(erroresDe(valores, true), {})).toEqual([]);
+  it("un repetido cuenta como campo pendiente aunque los campos estén llenos", () => {
+    const errores = erroresDe(valoresIniciales(fila(), null), true);
+    expect(errores).toEqual({});
+    expect(camposPendientes(errores, { prefijo: "repetido" })).toBe(1);
+    expect(camposPendientes(errores, {})).toBe(0);
+  });
+
+  it("un formulario existente sin áreas queda con las áreas por completar", () => {
+    expect(erroresDe(valoresIniciales(fila({ areas: [] }), null), true)).toEqual({
+      areas: "Elija al menos un área",
+    });
+  });
+
+  it("los vigentes sin áreas, por número; los inactivos no cuentan", () => {
+    const lista = [
+      fila({ numero: 12, areas: [] }),
+      fila({ numero: 3, areas: ["GENERAL"] }),
+      fila({ numero: 11, areas: [] }),
+      fila({ numero: 9, areas: [], activo: false }),
+    ];
+    expect(vigentesSinAreas(lista).map((uno) => uno.numero)).toEqual([11, 12]);
+  });
+
+  it("las áreas cambiadas no dependen del orden", () => {
+    const base = fila({ areas: ["GENERAL", "TECNICO"] });
+    expect(areasCambiadas(base, { areas: ["TECNICO", "GENERAL"] })).toBe(false);
+    expect(areasCambiadas(base, { areas: ["GENERAL"] })).toBe(true);
+  });
+
+  it("la línea de transporte de la columna Comportamiento", () => {
+    expect(lineaDeTransporte({ tipoTransportePorDefecto: "COMPLETO" })).toBe("Transporte: Completo");
+    expect(lineaDeTransporte({ tipoTransportePorDefecto: undefined })).toBeNull();
   });
 
   it("sin prefijo general, el prefijo no se exige", () => {
@@ -185,7 +217,7 @@ describe("política de vehículo en tres opciones", () => {
 });
 
 describe("lo que viaja al servidor", () => {
-  it("el alta lleva el nombre en mayúsculas y NO lleva áreas", () => {
+  it("el alta lleva el nombre en mayúsculas y SUS áreas (2026-12-01)", () => {
     const cuerpo = cuerpoDeAlta({
       ...valoresIniciales(null, 11),
       codigo: "nuevo",
@@ -195,9 +227,10 @@ describe("lo que viaja al servidor", () => {
       colorAcento: "#000000",
       colorNombre: "Azul",
       rolDueno: "DMIP_OPERATIVOS",
+      areas: ["OPERATIVOS", "GENERAL"],
     });
     expect(cuerpo).toMatchObject({ numero: 11, codigo: "NUEVO", prefijo: "OCN", nombre: "OPERATIVO NUEVO" });
-    expect(cuerpo).not.toHaveProperty("areas");
+    expect(cuerpo.areas).toEqual(["OPERATIVOS", "GENERAL"]);
   });
 
   it("la edición manda solo lo que cambió, nunca número, código ni áreas", () => {

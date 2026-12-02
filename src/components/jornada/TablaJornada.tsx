@@ -45,14 +45,16 @@ import { createContext, useContext, type FC } from "react";
 import Badge from "../ui/Badge.tsx";
 import EmptyState from "../ui/EmptyState.tsx";
 import RowActions from "../ui/RowActions.tsx";
-import { CeldaHorario, CeldaNumero, LineaSecundaria } from "../ui/Celda.tsx";
+import { CeldaHorario, LineaSecundaria } from "../ui/Celda.tsx";
 import { TableShell } from "../ui/Table.tsx";
 import BannerJornada from "./BannerJornada.tsx";
 import CeldaAlerta from "../cuadro/CeldaAlerta.tsx";
 import { nombreConCargo } from "../cuadro/NombreConCargo.tsx";
 import NotasDeFila, { ProveedorNotas } from "../cuadro/NotasDeFila.tsx";
 import { AccionesRevision, ChipEditado, ObservacionesDeFila } from "./RevisionJornada.tsx";
-import { PorPersonaJornada, useHayEdicion, useHayRevision } from "./revisionJornada.ts";
+import { PorPersonaJornada, RevisionJornada, useHayEdicion, useHayRevision } from "./revisionJornada.ts";
+import { textoDeAlerta } from "../../interfaces/Alerta.ts";
+import { transporteDeFila } from "../../utils/alertasJornada.util.ts";
 import { CeldaAprobacion, EtiquetaDepartamento } from "../cuadro/AprobacionPorPersona.tsx";
 import {
   etiquetaDepartamentoPersona,
@@ -594,6 +596,7 @@ const RestoDeLaFila: FC<{
   zonas,
 }) => {
   const conAcciones = useContext(ConAcciones);
+  const revision = useContext(RevisionJornada);
 
   return (
     <>
@@ -649,30 +652,37 @@ const RestoDeLaFila: FC<{
         </>
       )}
 
-      {/* Transporte: el conductor y, debajo, la placa (cada uno con su «Sin asignar»). */}
-      <CeldaAlerta
-        alertas={fila.alertas}
-        campo="conductor"
-        textoCorto="Sin asignar"
+      {/*
+        TRANSPORTE COMO DISTINTIVO (2026-12-01, plan `PLAN-jornada-dia-franja.md`): «Propios medios»,
+        «Sin conductor» o el conductor asignado, y debajo una línea («No pide vehículo a la DAF»,
+        «Completo · la DAF lo asigna», la placa). Ya no hay celda amarilla: el motivo de la alerta
+        (si lo hay) va en el `title`.
+      */}
+      <td
+        className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
-        className={BORDE_OPERATIVO}
+        title={[textoDeAlerta(fila.alertas, "conductor"), textoDeAlerta(fila.alertas, "placa")].filter(Boolean).join(" · ") || undefined}
+        data-transporte={transporteDeFila(fila).clave}
       >
-        {fila.conductor ? (
-          <>
-            {fila.conductor}
-            <LineaSecundaria>
-              <CeldaNumero>{fila.placa || "Sin asignar"}</CeldaNumero>
-            </LineaSecundaria>
-          </>
-        ) : null}
-      </CeldaAlerta>
+        <Badge variante={transporteDeFila(fila).variante}>{transporteDeFila(fila).texto}</Badge>
+        <LineaSecundaria>{transporteDeFila(fila).linea}</LineaSecundaria>
+      </td>
 
       <td
         className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
       >
-        {/* La columna «Aprobación» (entrega unificada, 2026-11-19): un solo distintivo y «Validación». */}
-        <CeldaAprobacion fila={fila} />
+        {/*
+          MIENTRAS EL DEPARTAMENTO NO ENVÍA, «SIN ENVIAR» (2026-12-01): ni «Pendiente de aprobación»
+          ni «Validación: …» en borrador. Después, la celda de la entrega unificada (2026-11-19).
+        */}
+        {revision?.estado === "BORRADOR" ? (
+          <span data-sin-enviar>
+            <Badge variante="ghost">Sin enviar</Badge>
+          </span>
+        ) : (
+          <CeldaAprobacion fila={fila} />
+        )}
       </td>
 
       {/*

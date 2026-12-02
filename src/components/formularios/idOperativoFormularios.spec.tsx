@@ -32,7 +32,12 @@ vi.mock("../../services/formulariosAdmin.service.ts", () => ({
   },
 }));
 vi.mock("../../services/catalogoCuadro.service.ts", () => ({
-  CatalogoCuadroService: { obtenerCatalogosAdmin: vi.fn() },
+  CatalogoCuadroService: {
+    obtenerCatalogosAdmin: vi.fn(),
+    // El recurso de áreas (2026-12-01): estas pruebas no hablan de áreas.
+    obtenerAreas: vi.fn(() => Promise.reject(new Error("sin lectura"))),
+    reemplazarAreas: vi.fn(),
+  },
 }));
 
 const servicio = vi.mocked(FormulariosAdminService);

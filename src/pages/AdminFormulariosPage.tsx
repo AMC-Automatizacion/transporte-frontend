@@ -32,11 +32,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Alert from "../components/ui/Alert.tsx";
 import Button from "../components/ui/Button.tsx";
+import Checkbox from "../components/ui/Checkbox.tsx";
 import ConfirmDialog from "../components/ui/ConfirmDialog.tsx";
 import DataPanel from "../components/ui/DataPanel.tsx";
 import FilterBar from "../components/ui/FilterBar.tsx";
@@ -44,21 +45,27 @@ import HeaderPage from "../components/ui/HeaderPage.tsx";
 import Pagination from "../components/ui/Pagination.tsx";
 import SegmentedControl from "../components/ui/SegmentedControl.tsx";
 import Skeleton from "../components/ui/Skeleton.tsx";
+import AreasAdmitidasSelector from "../components/cuadro/AreasAdmitidasSelector.tsx";
 import DrawerFormulario from "../components/formularios/DrawerFormulario.tsx";
 import TablaFormularios from "../components/formularios/TablaFormularios.tsx";
 import type {
+  AreaPersonal,
+  AreasDeFormulario,
   ColorPaleta,
   ConfiguracionIdOperativo,
   FormularioAdmin,
 } from "../interfaces/Formulario.ts";
+import { CatalogoCuadroService } from "../services/catalogoCuadro.service.ts";
 import { FormulariosAdminService } from "../services/formulariosAdmin.service.ts";
 import { avisoDeFallo, presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import {
+  areasCambiadas,
   cambiosDeEdicion,
   cuerpoDeAlta,
   numeroLibre,
   rutaCatalogosConAreas,
+  vigentesSinAreas,
   type ValoresFormularioAdmin,
 } from "../utils/formularioAdmin.util.ts";
 import { MS_RESALTADO } from "../utils/listadoOperativos.util.ts";
@@ -97,6 +104,18 @@ const AdminFormulariosPage = () => {
   const [baja, setBaja] = useState<FormularioAdmin | null>(null);
   const [avisoPagina, setAvisoPagina] = useState<AvisoTexto | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
+  /*
+   * ÁREAS DE PERSONAL ADMITIDAS (2026-12-01, plan `PLAN-formularios-areas.md`). El mismo dato y el
+   * mismo selector que «Catálogos del cuadro»: se leen y se guardan por
+   * `/administracion/formularios/:codigo/areas`.
+   */
+  const [soloSinAreas, setSoloSinAreas] = useState(false);
+  /** El formulario cuyas áreas se están eligiendo, con lo que respondió su recurso. */
+  const [areasDe, setAreasDe] = useState<{ fila: FormularioAdmin; datos: AreasDeFormulario | null } | null>(null);
+  const anclaAreas = useRef<HTMLElement | null>(null);
+  const [guardandoAreas, setGuardandoAreas] = useState(false);
+  /** Fichas activas por área (son las mismas para todos los formularios): el cajón las muestra. */
+  const [personasPorArea, setPersonasPorArea] = useState<AreasDeFormulario["personasPorArea"]>(undefined);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -108,6 +127,13 @@ const AdminFormulariosPage = () => {
       setFormularios(lista);
       setPaleta(colores);
       setAvisoPagina(null);
+      // Las fichas por área llegan con las áreas de cualquier formulario; si falla, el selector
+      // sigue sirviendo sin el «N personas activas».
+      if (lista.length > 0) {
+        void CatalogoCuadroService.obtenerAreas(lista[0].codigo)
+          .then((areas) => setPersonasPorArea(areas.personasPorArea))
+          .catch(() => undefined);
+      }
     } catch (error) {
       setAvisoPagina(avisoDeFallo(error));
     } finally {
@@ -134,11 +160,47 @@ const AdminFormulariosPage = () => {
       .filter((fila) =>
         vigencia === "todos" ? true : vigencia === "vigentes" ? fila.activo : !fila.activo,
       )
+      .filter((fila) => !soloSinAreas || fila.areas.length === 0)
       .filter(
         (fila) =>
           !texto || normalizar(`${fila.numero} ${fila.codigo} ${fila.nombre}`).includes(texto),
       );
-  }, [formularios, busqueda, vigencia]);
+  }, [formularios, busqueda, vigencia, soloSinAreas]);
+
+  /** Los vigentes sin ninguna área: al registrar no ofrecen personal. Lo dice el aviso de arriba. */
+  const sinAreas = useMemo(() => vigentesSinAreas(formularios), [formularios]);
+
+  /** «Cambiar» o «⚠ Sin áreas · elegir»: abre el selector junto al botón y lee el recurso de áreas. */
+  const abrirAreas = (fila: FormularioAdmin, ancla: HTMLElement) => {
+    anclaAreas.current = ancla;
+    setAreasDe({ fila, datos: null });
+    void CatalogoCuadroService.obtenerAreas(fila.codigo)
+      .then((datos) => {
+        setAreasDe((actual) => (actual?.fila.codigo === fila.codigo ? { fila, datos } : actual));
+        setPersonasPorArea(datos.personasPorArea);
+      })
+      // Sin la lectura se elige con lo que ya trae el listado: el guardado decide igual.
+      .catch(() => undefined);
+  };
+
+  const guardarAreas = async (areas: AreaPersonal[]): Promise<void> => {
+    if (!areasDe) return;
+    const { fila } = areasDe;
+    setGuardandoAreas(true);
+    try {
+      const guardadas = await CatalogoCuadroService.reemplazarAreas(fila.codigo, areas);
+      const nuevas = guardadas.areas.map((una) => una.area);
+      setFormularios((antes) =>
+        antes.map((uno) => (uno.codigo === fila.codigo ? { ...uno, areas: nuevas } : uno)),
+      );
+      setAreasDe(null);
+      toast.exito(`Áreas guardadas para el formulario ${fila.numero}`);
+    } catch (error) {
+      void mensaje.errorDe(error, { titulo: "No se pudieron guardar las áreas" });
+    } finally {
+      setGuardandoAreas(false);
+    }
+  };
 
   const abrir = (nueva: FormularioAdmin | "nuevo") => {
     setErrorDrawer(null);
@@ -164,7 +226,7 @@ const AdminFormulariosPage = () => {
       if (edicion === "nuevo") {
         const creado = await FormulariosAdminService.crear(cuerpoDeAlta(valores));
         toast.exito(`${creado.numero}. ${creado.nombre} creado`, {
-          texto: "Configure sus áreas y catálogos.",
+          texto: "Configure sus catálogos.",
           accion: { texto: "Ir a Catálogos", onClick: () => irACatalogos(creado.codigo) },
         });
         setResaltado(creado.codigo);
@@ -182,6 +244,10 @@ const AdminFormulariosPage = () => {
             edicion.codigo,
             idOperativo,
           );
+        }
+        // Las áreas (2026-12-01): por su propio recurso, el mismo de Catálogos del cuadro.
+        if (areasCambiadas(edicion, valores)) {
+          await CatalogoCuadroService.reemplazarAreas(edicion.codigo, valores.areas);
         }
         toast.exito(`${guardado.numero}. ${guardado.nombre} actualizado.`, {
           texto: idOperativo
@@ -235,7 +301,7 @@ const AdminFormulariosPage = () => {
       <HeaderPage
         kicker="Administración"
         titulo="Formularios del cuadro"
-        subtitulo="Tipos de operativo que se registran en el cuadro: su color, dueño y cómo se comportan al registrar."
+        subtitulo="Tipos de operativo que se registran en el cuadro: su color, dueño, áreas de personal y cómo se comportan al registrar."
       />
 
       {avisoPagina && (
@@ -246,6 +312,24 @@ const AdminFormulariosPage = () => {
         >
           {avisoPagina.texto}
         </Alert>
+      )}
+
+      {/* Solo mientras haya algún vigente sin áreas: al darle áreas al último, el aviso se va. */}
+      {!cargando && sinAreas.length > 0 && (
+        <div data-aviso-sin-areas>
+          <Alert
+            variante="warning"
+            accion={{ texto: "Ver solo esos", onClick: () => setSoloSinAreas(true) }}
+          >
+            <b>
+              {sinAreas.length === 1
+                ? "1 formulario sin áreas de personal"
+                : `${sinAreas.length} formularios sin áreas de personal`}
+            </b>{" "}
+            ({sinAreas.map((uno) => `${uno.numero}. ${uno.nombre}`).join(", ")}): al registrar no
+            ofrecen personal
+          </Alert>
+        </div>
       )}
 
       <DataPanel
@@ -268,10 +352,11 @@ const AdminFormulariosPage = () => {
         }
         filtros={
           <FilterBar
-            hayFiltros={vigencia !== "vigentes" || busqueda !== ""}
+            hayFiltros={vigencia !== "vigentes" || busqueda !== "" || soloSinAreas}
             onLimpiar={() => {
               setVigencia("vigentes");
               setBusqueda("");
+              setSoloSinAreas(false);
             }}
           >
             <SegmentedControl
@@ -283,6 +368,11 @@ const AdminFormulariosPage = () => {
               onCambiar={(valor) => {
                 setVigencia(valor as FiltroVigencia);
               }}
+            />
+            <Checkbox
+              etiqueta="Solo sin áreas"
+              checked={soloSinAreas}
+              onChange={(evento) => setSoloSinAreas(evento.target.checked)}
             />
           </FilterBar>
         }
@@ -299,6 +389,8 @@ const AdminFormulariosPage = () => {
               mensajeVacio={
                 busqueda.trim()
                   ? "Ningún formulario coincide con la búsqueda."
+                  : soloSinAreas
+                    ? "Ningún formulario de este filtro está sin áreas."
                   : vigencia === "inactivos"
                     ? "No hay formularios inactivos."
                     : "Todavía no hay formularios."
@@ -306,6 +398,7 @@ const AdminFormulariosPage = () => {
               onEditar={(fila) => abrir(fila)}
               onDesactivar={(fila) => setBaja(fila)}
               onReactivar={(fila) => void cambiarActivo(fila, true)}
+              onCambiarAreas={abrirAreas}
             />
             <Pagination
               pagina={pagina0.pagina}
@@ -328,13 +421,40 @@ const AdminFormulariosPage = () => {
           formularios={formularios}
           paleta={paleta}
           numeroSugerido={numeroLibre(formularios)}
+          personasPorArea={personasPorArea}
           guardando={procesando}
           errorServidor={errorDrawer}
           onGuardar={(valores, idOperativo) => void guardar(valores, idOperativo)}
           onCerrar={cerrarDrawer}
-          onIrACatalogos={irACatalogos}
         />
       )}
+
+      {/* El selector de áreas, junto al botón de la fila que lo abrió. */}
+      <AreasAdmitidasSelector
+        modo="popover"
+        ancla={anclaAreas}
+        abierto={areasDe !== null}
+        clave={areasDe?.fila.codigo}
+        onCerrar={() => setAreasDe(null)}
+        kicker={areasDe ? `Formulario ${areasDe.fila.numero} · ${areasDe.fila.nombre}` : undefined}
+        guardadas={areasDe ? (areasDe.datos?.areas.map((una) => una.area) ?? areasDe.fila.areas) : []}
+        compartidas={areasDe?.datos?.areas.filter((una) => una.esCompartida).map((una) => una.area)}
+        personasPorArea={areasDe?.datos?.personasPorArea ?? personasPorArea}
+        procesando={guardandoAreas}
+        onGuardar={(areas) => void guardarAreas(areas)}
+        enlace={
+          areasDe ? (
+            <Button
+              variante="ghost"
+              tamano="sm"
+              onClick={() => irACatalogos(areasDe.fila.codigo)}
+              data-ver-en-catalogos
+            >
+              Ver en Catálogos del cuadro ›
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Si el servidor rechaza la baja, el error queda en este mismo modal. */}
       <ConfirmDialog

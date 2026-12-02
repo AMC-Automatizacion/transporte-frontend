@@ -24,6 +24,9 @@ import type { ReactNode } from "react";
 
 import { CeldaNumero, CeldaPersona, LineaSecundaria } from "../ui/Celda.tsx";
 
+/** El texto de quien no tiene teléfono en el Maestro (RN-34). */
+export const TEXTO_SIN_TELEFONO = "Sin teléfono";
+
 /** Lo que va bajo el nombre, además del cargo. */
 type Extras = {
   /** El teléfono del Maestro, o «Sin teléfono». */
@@ -47,10 +50,19 @@ export const nombreConCargo = (
           <CeldaNumero>{horario}</CeldaNumero>
         </LineaSecundaria>
       )}
-      {telefono && (
-        <LineaSecundaria rotulo="Tel.">
-          <CeldaNumero>{telefono}</CeldaNumero>
+      {telefono === TEXTO_SIN_TELEFONO ? (
+        // Que falte el teléfono es un aviso (2026-12-01): se dice en palabras y en tono de aviso.
+        <LineaSecundaria>
+          <span className="font-semibold text-aviso-texto" data-sin-telefono>
+            {TEXTO_SIN_TELEFONO}
+          </span>
         </LineaSecundaria>
+      ) : (
+        telefono && (
+          <LineaSecundaria rotulo="Tel.">
+            <CeldaNumero>{telefono}</CeldaNumero>
+          </LineaSecundaria>
+        )
       )}
     </>
   );

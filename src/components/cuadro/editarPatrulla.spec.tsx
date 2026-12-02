@@ -74,9 +74,13 @@ vi.mock("../../hooks/useUser.ts", () => ({
 vi.mock("../../hooks/useCuadroDiario.ts", () => ({
   useCuadroDiario: () => ({ cuadro: null, cargando: false, puedeEscribir: true, sinJornada: false }),
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({ ventana: null, puedeEscribir: true, mensaje: null, horaCierre: null }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, true),
+  };
+});
 
 const GRUPO = "8b2e4c1d-3f5a-4e6b-9c7d-1a2b3c4d5e6f";
 

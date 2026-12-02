@@ -406,11 +406,13 @@ export const cambiosDeConductor = (valores: ValoresConductor): ActualizarConduct
 };
 
 /** El cuerpo del alta: el de la edición más la cédula, sin los `null` que solo borran. */
-export const cuerpoAltaConductor = (valores: ValoresConductor): CrearConductor => {
+export const cuerpoAltaConductor = (valores: ValoresConductor, authId?: number): CrearConductor => {
   const cambios = cambiosDeConductor(valores);
   return {
     ...cambios,
     cedula: valores.cedula.trim(),
+    // El usuario de Auth del que salió la persona (2026-12-01); el registro manual no lo lleva.
+    ...(authId !== undefined ? { authId } : {}),
     actaParqueaderoNumero: cambios.actaParqueaderoNumero ?? undefined,
     actaParqueaderoDesde: cambios.actaParqueaderoDesde ?? undefined,
     actaParqueaderoHasta: cambios.actaParqueaderoHasta ?? undefined,

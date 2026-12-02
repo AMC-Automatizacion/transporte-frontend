@@ -55,20 +55,19 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import Alert from "../components/ui/Alert.tsx";
 import Badge from "../components/ui/Badge.tsx";
 import Button from "../components/ui/Button.tsx";
-import ButtonLink from "../components/ui/ButtonLink.tsx";
 import ChipPlazo, { type EstadoPlazo } from "../components/ui/ChipPlazo.tsx";
 import DataPanel from "../components/ui/DataPanel.tsx";
-import Field from "../components/ui/Field.tsx";
 import FilterBar from "../components/ui/FilterBar.tsx";
+import SegmentedControl from "../components/ui/SegmentedControl.tsx";
+import FranjaJornada from "../components/cuadro/registro/FranjaJornada.tsx";
+import AlertasJornada from "../components/jornada/AlertasJornada.tsx";
 import HeaderPage from "../components/ui/HeaderPage.tsx";
-import Input from "../components/ui/Input.tsx";
 import Skeleton from "../components/ui/Skeleton.tsx";
-import StatusBadge from "../components/ui/StatusBadge.tsx";
 import FiltroJornada, {
   TODOS_LOS_FORMULARIOS,
 } from "../components/jornada/FiltroJornada.tsx";
@@ -84,9 +83,8 @@ import {
 } from "../config/env.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
-import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { useVentanaJornada } from "../hooks/useVentanaJornada.ts";
 import { usePermiso } from "../hooks/usePermiso.ts";
-import { nombreEstadoCuadro } from "../interfaces/CuadroDiario.ts";
 import type {
   FilaJornada,
   Jornada,
@@ -96,14 +94,12 @@ import { JornadaService } from "../services/jornada.service.ts";
 import { NOMBRE_AREA } from "../utils/personal.util.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
 import { presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
-import { esperaDeLaJornada, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { esperaDeLaJornada, fechaDeJornadaPorDefecto, textoChipDeJornada } from "../utils/jornada.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
 import {
   avisoObservacionesAbiertas,
   avisoTrasAprobarParte,
-  chipModoAprobador,
   chipPersonasDelDepartamento,
-  distintivoDe,
   esReabierta,
   listaDeNombres,
   modoDelPanel,
@@ -130,8 +126,13 @@ import {
   type Revision,
   type VistaPorPersona,
 } from "../components/jornada/revisionJornada.ts";
-import { fechaEnPalabras } from "../utils/texto.util.ts";
-import { textoDeCierre, tonoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
+import {
+  alertasDeJornada,
+  filtrarSecciones,
+  hayFiltroDeFilas,
+  type FiltroEstadoFila,
+} from "../utils/alertasJornada.util.ts";
+import { tonoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
 
 /**
  * El chip de la ventana en el estado de `ChipPlazo` (DS de Ejecución, 2026-11-26), como en Registro
@@ -148,8 +149,8 @@ const MS_FILA_EDITADA = 2000;
 
 /** Por qué no se edita un operativo de otro departamento (decisión del 2026-11-16). */
 const MOTIVO_NO_ES_DUENO = "Solo el departamento dueño del formulario edita el operativo";
-/** Por qué no se edita con la ventana de carga cerrada (decisión del 2026-11-16). */
-const MOTIVO_VENTANA_CERRADA = "La ventana de carga está cerrada";
+/** Por qué no se edita con el registro de esa jornada cerrado (2026-11-16; por jornada desde el 2026-12-01). */
+const MOTIVO_JORNADA_CERRADA = "El registro de esta jornada ya cerró";
 
 /** Los roles bajo los que opera esta pantalla. Hoy es uno. */
 const ROLES_DE_LA_PANTALLA = [rolUser.rolDmitInstructor] as const;
@@ -168,6 +169,15 @@ const JornadaDiaPage = () => {
   const [cargando, setCargando] = useState(true);
   const [sinJornada, setSinJornada] = useState(false);
   const [formulario, setFormulario] = useState(TODOS_LOS_FORMULARIOS);
+  /*
+    FILTROS DE FILAS (2026-12-01, plan `PLAN-jornada-dia-franja.md`): buscador (identificador,
+    persona, zonal), segmentado Todos · Sin conductor · Con observaciones y la alerta elegida en
+    «N alertas ▾». Son de la pantalla: no viajan al servidor ni al Excel.
+  */
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoFila>("todos");
+  const [filtroAlerta, setFiltroAlerta] = useState<string | null>(null);
+  const navegar = useNavigate();
   const [exportando, setExportando] = useState(false);
   // APROBACIÓN DE LA JORNADA (2026-11-12): el modal abierto (con su fila, al observar), el
   // historial y la acción en curso.
@@ -278,7 +288,12 @@ const JornadaDiaPage = () => {
     () => (departamentoActivo ? [departamentoActivo] : ROLES_DE_LA_PANTALLA),
     [departamentoActivo],
   );
-  const ventana = useVentanaCarga(rolesDeLaVentana);
+  /*
+   * EL REGISTRO DE LA JORNADA QUE SE MIRA (2026-12-01, RN-56 por jornada): la fecha D cierra el día
+   * D − 1 a la hora del departamento, y solo ella. La jornada DEVUELTA por el Aprobador se corrige
+   * aunque haya cerrado, como en el servidor.
+   */
+  const registro = useVentanaJornada(fecha, rolesDeLaVentana);
   const { user } = useUser();
   const { rolDePantalla } = useRolesDeSesion();
 
@@ -314,10 +329,22 @@ const JornadaDiaPage = () => {
 
   const secciones = useMemo(() => {
     if (!jornada) return [];
-    if (formulario === TODOS_LOS_FORMULARIOS) return jornada.secciones;
-
-    return jornada.secciones.filter((seccion) => seccion.codigo === formulario);
-  }, [jornada, formulario]);
+    const delFormulario =
+      formulario === TODOS_LOS_FORMULARIOS
+        ? jornada.secciones
+        : jornada.secciones.filter((seccion) => seccion.codigo === formulario);
+    return filtrarSecciones(delFormulario, { busqueda, estado: filtroEstado, alerta: filtroAlerta });
+  }, [jornada, formulario, busqueda, filtroEstado, filtroAlerta]);
+  const filtrosDeFilas = { busqueda, estado: filtroEstado, alerta: filtroAlerta };
+  const hayFiltros = formulario !== TODOS_LOS_FORMULARIOS || hayFiltroDeFilas(filtrosDeFilas);
+  const limpiarFiltros = () => {
+    setFormulario(TODOS_LOS_FORMULARIOS);
+    setBusqueda("");
+    setFiltroEstado("todos");
+    setFiltroAlerta(null);
+  };
+  /** Los operativos que se ven, para el contador del panel. */
+  const operativosVisibles = secciones.reduce((total, seccion) => total + seccion.filas.length, 0);
 
   const cabecera = jornada?.cabecera;
 
@@ -553,7 +580,6 @@ const JornadaDiaPage = () => {
       setExportando(false);
     }
   }, [fecha, formulario, departamento, jornada]);
-  const estado = cabecera ? nombreEstadoCuadro[cabecera.estado] : null;
   const cerrado = cabecera?.estado === "CERRADO";
 
   /**
@@ -564,11 +590,11 @@ const JornadaDiaPage = () => {
    * ventana cerrada es cuestión de hora. Devolverlos como un solo booleano dejaría el
    * botón apagado sin explicación, que es lo que este sistema existe para evitar.
    */
+  const registroCerrado = !registro.abierta && aprobacion?.estado !== "DEVUELTO";
   const motivoBloqueo = cerrado
     ? "El cuadro del día ya fue cerrado: solo la Dirección puede modificarlo."
-    : !ventana.puedeEscribir
-      ? ventana.mensaje ||
-        "La ventana de carga de su departamento está cerrada."
+    : registroCerrado
+      ? (registro.estado?.mensaje ?? "El registro de esta jornada ya cerró.")
       : null;
 
   /**
@@ -578,18 +604,37 @@ const JornadaDiaPage = () => {
    * «Dueño» es `acceso === "ESCRITURA"`: el formulario es de su departamento. El cajón comprueba
    * además que el operativo lo haya registrado el suyo (`PROPIO`), y el servidor manda.
    */
+  /** El chip de cierre del registro de esa fecha; sin hora de cierre o ya cerrado, ninguno. */
+  const chipDeCierre: { estado: EstadoPlazo; texto: string } | null = (() => {
+    const estado = registro.estado;
+    if (!estado || !registro.abierta) return null;
+    const texto = textoChipDeJornada({
+      abierta: true,
+      fechaCierre: estado.fechaCierre,
+      horaCierre: estado.horaCierre,
+      hoy: estado.hoy,
+      minutosRestantes: registro.minutosRestantes,
+    });
+    if (!texto) return null;
+    const cierraHoy = estado.fechaCierre === estado.hoy && registro.minutosRestantes !== null;
+    return {
+      estado: cierraHoy ? PLAZO_DE_CIERRE[tonoDeCierre(registro.minutosRestantes ?? 0)] : "abierto",
+      texto: `⏱ ${texto}`,
+    };
+  })();
+
   const motivoNoEdita = useCallback(
     (seccion: Pick<SeccionJornada, "acceso">): string | null => {
       if (seccion.acceso !== "ESCRITURA") return MOTIVO_NO_ES_DUENO;
       if (cerrado) return "El cuadro del día ya fue cerrado: solo la Dirección puede modificarlo.";
-      if (!ventana.puedeEscribir) return MOTIVO_VENTANA_CERRADA;
+      if (registroCerrado) return MOTIVO_JORNADA_CERRADA;
       // Lo bloquea la aprobación (en revisión o aprobada): «Edición bloqueada» (2026-11-19).
       if (aprobacion && aprobacion.estado !== "BORRADOR" && aprobacion.estado !== "DEVUELTO") {
         return MOTIVO_EDICION_BLOQUEADA;
       }
       return null;
     },
-    [cerrado, ventana.puedeEscribir, aprobacion],
+    [cerrado, registroCerrado, aprobacion],
   );
 
   const edicion = useMemo<Edicion>(
@@ -676,9 +721,6 @@ const JornadaDiaPage = () => {
     ? aprobacion?.estado === "EN_REVISION"
     : !cerrado &&
       (!aprobacion || aprobacion.estado === "BORRADOR" || aprobacion.estado === "DEVUELTO");
-  /** Para la Dirección: los departamentos sin Aprobador del día (no bloquean, 2026-11-19). */
-  const sinAprobadorDelDia =
-    departamentoActivo === null ? jornadasDelDia.filter((j) => !j.conAprobador) : [];
   /** Las otras jornadas del día, para «NO SE ENVÍA» del modal de envío. */
   const otrasJornadas: OtraJornada[] =
     jornadasDelDia.length > 0
@@ -702,6 +744,38 @@ const JornadaDiaPage = () => {
           }));
   const fechaCorta = fecha.split("-").reverse().join("/");
 
+  /*
+    LA FECHA VA EN LA URL (2026-12-01): ‹ ›, el calendario de la franja y un enlace con `?fecha=`
+    llevan a la misma jornada. Al cambiarla se quitan `historial` (para no reabrirlo) y los filtros.
+  */
+  const cambiarFecha = (nueva: string) => {
+    if (nueva === fecha) return;
+    setFecha(nueva);
+    limpiarFiltros();
+    setConsulta(
+      (actual) => {
+        const siguiente = new URLSearchParams(actual);
+        siguiente.set("fecha", nueva);
+        siguiente.delete("historial");
+        return siguiente;
+      },
+      { replace: true },
+    );
+  };
+
+  /** Los departamentos sin Aprobador del día (2026-12-01): un solo aviso y una entrada en «N alertas». */
+  const departamentosSinAprobador: string[] = multirol
+    ? departamentos.filter((opcion) => !opcion.estado).map((opcion) => opcion.nombre)
+    : jornadasDelDia.filter((una) => !una.conAprobador).map((una) => una.departamentoNombre);
+  const alertas = alertasDeJornada(jornada?.secciones ?? [], departamentosSinAprobador, puedeAsignarAprobador);
+  const irAAsignarAprobador = () => navegar("/home/administracion/usuarios");
+  /** «Edición habilitada» o «Solo lectura» del panel, con o sin aprobación. */
+  const modoPanel = aprobacion
+    ? modoDelPanel(aprobacion.estado, esAprobador)
+    : editables > 0
+      ? "Edición habilitada"
+      : "Solo lectura";
+
   return (
     <section className="app-page-shell">
       {/* El chip «Perfil» dice quién mira. En un sistema cuyo encargo nació del aislamiento
@@ -715,74 +789,6 @@ const JornadaDiaPage = () => {
             : "La jornada completa. Puede asignar personal en los formularios en los que su departamento participa; el resto se muestra en lectura."
         }
         perfil={multirol && nombreActivo ? nombreActivo : rolDePantalla(ROLES_DE_CARGA)}
-        chips={
-          cabecera && (
-            <>
-              <Badge variante="ghost">
-                {cabecera.ordenTrabajo}
-              </Badge>
-              <Badge variante="ghost">
-                {fechaEnPalabras(cabecera.fecha)}
-              </Badge>
-              <Badge variante="ghost">
-                Semana {cabecera.nroSemana} de {cabecera.anioSemana}
-              </Badge>
-              {/*
-                EL ESTADO ES EL DEL DEPARTAMENTO, NUNCA EL DE OTRO (2026-11-18). El estado general
-                del cuadro («Listo para aprobar») se leía como el del departamento elegido. Con un
-                departamento, su estado de aprobación (o nada si no tiene Aprobador); el cuadro solo
-                se nombra cerrado, porque entonces bloquea a todos. La Dirección pura sigue viendo
-                el estado del cuadro. Color **y** palabra (regla 6).
-              */}
-              {departamentoActivo === null || cabecera.estado === "CERRADO" ? (
-                <StatusBadge estado={estado ?? ""} />
-              ) : (
-                aprobacion &&
-                !vistaAprobador && (
-                  <span data-estado-departamento>
-                    <Badge variante={distintivoDe(aprobacion.estado, aprobacion.situacion).variante}>
-                      {distintivoDe(aprobacion.estado, aprobacion.situacion).simbolo}{" "}
-                      {distintivoDe(aprobacion.estado, aprobacion.situacion).texto}
-                    </Badge>
-                  </span>
-                )
-              )}
-              {/* El Aprobador cuenta a SU gente (2026-11-19): «1 operativo · 1 persona de su departamento». */}
-              {esAprobador &&
-              cabecera.personasDelDepartamento !== undefined &&
-              cabecera.personasDelDepartamento !== null ? (
-                <span data-chip-personas="">
-                  <Badge variante="ghost">
-                    {chipPersonasDelDepartamento(
-                      cabecera.totalOperativos,
-                      cabecera.personasDelDepartamento,
-                    )}
-                  </Badge>
-                </span>
-              ) : (
-                <Badge variante="ghost">
-                  {cabecera.totalOperativos} operativos
-                </Badge>
-              )}
-              <Badge variante={cabecera.totalAlertas > 0 ? "warning" : "ghost"}>
-                {cabecera.totalAlertas} alertas
-              </Badge>
-              {/* El Aprobador no edita: su chip dice el modo (2026-11-13). Los demás, cuántos tocan. */}
-              {vistaAprobador && aprobacion ? (
-                <span data-modo-aprobador>
-                  <Badge variante={aprobacion.estado === "EN_REVISION" ? "info" : "success"}>
-                    {chipModoAprobador(aprobacion.estado)}
-                  </Badge>
-                </span>
-              ) : (
-                <Badge variante="ghost">
-                  {editables} de {jornada?.secciones.length ?? 0} formularios
-                  editables
-                </Badge>
-              )}
-            </>
-          )
-        }
         debajo={
           /*
             Quien aprueba o llena más de un departamento elige en pestañas (2026-11-18). Quien llena
@@ -794,9 +800,6 @@ const JornadaDiaPage = () => {
               departamentos={departamentos}
               activo={departamentoActivo}
               onElegir={elegirDepartamento}
-              enlaceAsignarAprobador={
-                puedeAsignarAprobador ? "/home/administracion/usuarios" : null
-              }
             />
           ) : (
             jornadasDelDia.length > 0 &&
@@ -805,35 +808,66 @@ const JornadaDiaPage = () => {
             )
           )
         }
-        acciones={
-          <div className="flex flex-wrap items-end gap-3">
-            {/* Con la ventana abierta, cuánto queda, como chip (antes un aviso bajo la cabecera). */}
-            {ventana.cuentaAtras && (
-              <ChipPlazo
-                sinIcono={Boolean(ventana.horaCierre)}
-                estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
-                role={tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"}
-                texto={
-                  ventana.horaCierre
-                    ? textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)
-                    : `Falta ${ventana.cuentaAtras.tiempo} ${ventana.cuentaAtras.texto}`
-                }
-              />
-            )}
-            <Field etiqueta="Fecha del cuadro" htmlFor="fechaJornada">
-              <Input
-                type="date"
-                compacto
-                value={fecha}
-                onChange={(evento) => {
-                  setFecha(evento.target.value);
-                  setFormulario(TODOS_LOS_FORMULARIOS);
-                }}
-              />
-            </Field>
-          </div>
-        }
       />
+
+      {/*
+        LA FRANJA DE LA JORNADA (2026-12-01, plan `PLAN-jornada-dia-franja.md`): la misma de Registro
+        de operativo. Reemplaza a los chips de la cabecera y a «Fecha del cuadro»: la fecha en
+        palabras con su distintivo, el código y la semana debajo, y a la derecha los operativos,
+        «N alertas ▾», el cierre por jornada, ‹ › y el calendario.
+      */}
+      <div className="overflow-hidden rounded-card border border-base-300 shadow-card" data-franja-dia>
+        <FranjaJornada
+          fecha={fecha}
+          hoy={registro.estado?.hoy}
+          abierta={registro.cargando ? null : registro.abierta}
+          motivoBloqueo={null}
+          rotulo="JORNADA DEL"
+          subtitulo={
+            cabecera
+              ? `${cabecera.ordenTrabajo} · Semana ${cabecera.nroSemana}`
+              : cargando
+                ? "Cargando la jornada…"
+                : "Sin jornada abierta"
+          }
+          sinDestino
+          onCambiar={cambiarFecha}
+          extra={
+            <>
+              {cabecera &&
+                (esAprobador &&
+                cabecera.personasDelDepartamento !== undefined &&
+                cabecera.personasDelDepartamento !== null ? (
+                  <span data-chip-personas="">
+                    <Badge variante="ghost">
+                      {chipPersonasDelDepartamento(cabecera.totalOperativos, cabecera.personasDelDepartamento)}
+                    </Badge>
+                  </span>
+                ) : (
+                  <Badge variante="ghost">
+                    {cabecera.totalOperativos} {cabecera.totalOperativos === 1 ? "operativo" : "operativos"}
+                  </Badge>
+                ))}
+              {cabecera && (
+                <AlertasJornada
+                  alertas={alertas}
+                  kicker={`Jornada del ${fechaCorta}`}
+                  onFiltrar={(codigo) => setFiltroAlerta(codigo)}
+                  onAsignar={irAAsignarAprobador}
+                />
+              )}
+              {chipDeCierre && (
+                <ChipPlazo
+                  sinIcono
+                  estado={chipDeCierre.estado}
+                  role={chipDeCierre.estado === "porCerrar" ? "alert" : "status"}
+                  texto={chipDeCierre.texto}
+                />
+              )}
+            </>
+          }
+        />
+      </div>
 
       {sinJornada && (
         <Alert variante="info">
@@ -867,27 +901,25 @@ const JornadaDiaPage = () => {
         DEPARTAMENTO SIN APROBADOR (2026-11-19): para la Dirección, en neutro. Su personal en los
         formularios compartidos se marca «no requiere aprobación» y no bloquea a nadie.
       */}
-      {sinAprobadorDelDia.map((sinAprobador) => (
-        <Alert
-          key={sinAprobador.departamento}
-          variante="info"
-          accion={
-            puedeAsignarAprobador ? (
-              <ButtonLink
-                to="/home/administracion/usuarios"
-                variante="outline"
-                tamano="sm"
-                title={`Asignar el rol de Aprobador de ${sinAprobador.departamentoNombre} en Cuentas del cuadro`}
-              >
-                Asignar Aprobador
-              </ButtonLink>
-            ) : undefined
-          }
-        >
-          <strong>{sinAprobador.departamentoNombre}</strong> no tiene Aprobador: su personal en
-          formularios compartidos se marca «no requiere aprobación» y no bloquea.
-        </Alert>
-      ))}
+      {departamentosSinAprobador.length > 0 && !vistaAprobador && (
+        <div data-aviso-sin-aprobador>
+          <Alert
+            variante="warning"
+            accion={
+              puedeAsignarAprobador
+                ? { texto: "Asignar aprobador", onClick: irAAsignarAprobador }
+                : undefined
+            }
+          >
+            <strong>
+              {departamentosSinAprobador.length === 1
+                ? "1 departamento sin aprobador"
+                : `${departamentosSinAprobador.length} departamentos sin aprobador`}
+            </strong>{" "}
+            ({departamentosSinAprobador.join(", ")}): sus operativos no pasan por aprobación.
+          </Alert>
+        </div>
+      )}
 
       {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
       {cabecera && propiosVacios.length > 0 && (
@@ -928,11 +960,34 @@ const JornadaDiaPage = () => {
         </Alert>
       )}
 
+      {!aprobacion && departamentoActivo !== null && cabecera && (
+        <section
+          aria-label="Estado de la jornada"
+          className="flex flex-wrap items-center gap-3 rounded-card border border-l-4 border-base-300 bg-base-100 p-3 shadow-card"
+          data-estado-sin-aprobador
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-ctl-md w-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-lg text-secondary"
+          >
+            {editables > 0 ? "✎" : "🔒"}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <b className="text-secondary" data-titulo-estado>
+              {editables > 0 ? "Sin aprobación" : "Solo lectura"}
+            </b>
+            <p className="text-sm text-app-muted">
+              Sin aprobador asignado: los operativos de {nombreActivo ?? "este departamento"} no pasan por aprobación.
+            </p>
+          </div>
+        </section>
+      )}
+
       {aprobacion && (
         <BarraAprobacion
           aprobacion={aprobacion}
           esAprobador={esAprobador}
-          horaCierre={ventana.horaCierre}
+          horaCierre={registro.estado?.horaCierre ?? null}
           procesando={procesandoAprobacion}
           onEnviar={abrirEnvio}
           onRetirar={() => void retirarEnvio()}
@@ -974,12 +1029,23 @@ const JornadaDiaPage = () => {
       )}
 
       <DataPanel
-        titulo={multirol && nombreActivo ? `Jornada del día · ${nombreActivo}` : "Jornada del día"}
+        titulo={nombreActivo ? `Jornada · ${nombreActivo}` : "Jornada del día"}
+        contador={jornada ? operativosVisibles : undefined}
+        buscador={
+          jornada
+            ? {
+                valor: busqueda,
+                onCambio: setBusqueda,
+                placeholder: "Buscar por id, persona o zonal…",
+                etiqueta: "Buscar por identificador, persona o zonal",
+              }
+            : undefined
+        }
         acciones={
           <>
-            {aprobacion && (
-              <span className="text-xs font-medium">
-                {modoDelPanel(aprobacion.estado, esAprobador)}
+            {jornada && (
+              <span data-modo-panel>
+                <Badge variante={modoPanel === "Edición habilitada" ? "success" : "ghost"}>{modoPanel}</Badge>
               </span>
             )}
             <Button
@@ -1000,15 +1066,34 @@ const JornadaDiaPage = () => {
         }
         filtros={
           jornada && (
-            <FilterBar
-              hayFiltros={formulario !== TODOS_LOS_FORMULARIOS}
-              onLimpiar={() => setFormulario(TODOS_LOS_FORMULARIOS)}
-            >
+            <FilterBar hayFiltros={hayFiltros} ocultarSinFiltros onLimpiar={limpiarFiltros}>
               <FiltroJornada
                 secciones={jornada.secciones}
                 seleccionado={formulario}
                 onSeleccionar={setFormulario}
               />
+              <SegmentedControl
+                id="filtro-estado-jornada"
+                etiqueta="Mostrar"
+                etiquetaOculta
+                opciones={[
+                  { valor: "todos", nombre: "Todos" },
+                  { valor: "sinConductor", nombre: "Sin conductor" },
+                  { valor: "conObservaciones", nombre: "Con observaciones" },
+                ]}
+                valor={filtroEstado}
+                onCambiar={(valor) => setFiltroEstado(valor as FiltroEstadoFila)}
+              />
+              {filtroAlerta && (
+                <Badge
+                  variante="warning"
+                  presionado
+                  aria-label="Quitar el filtro de la alerta"
+                  onClick={() => setFiltroAlerta(null)}
+                >
+                  Alerta: {alertas.find((una) => una.clave === filtroAlerta)?.titulo ?? filtroAlerta} ✕
+                </Badge>
+              )}
             </FilterBar>
           )
         }
@@ -1028,7 +1113,9 @@ const JornadaDiaPage = () => {
               ? "Cargando la jornada…"
               : sinJornada
                 ? "Sin jornada abierta para esta fecha."
-                : "No hay formularios que mostrar con el filtro aplicado."
+                : hayFiltros
+                  ? "Ningún operativo coincide con los filtros."
+                  : "No hay formularios que mostrar con el filtro aplicado."
           }
           onEditarPersonal={(fila, seccion) => setEnPanel({ fila, seccion })}
           bloqueado={Boolean(motivoBloqueo)}

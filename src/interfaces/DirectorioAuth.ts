@@ -50,6 +50,8 @@ export interface FichaDelDirectorio {
   /** La jornada laboral de la ficha (2026-10-23), o `null` si aún no tiene. */
   jornadaLaboralId: number | null;
   activo: boolean;
+  /** El teléfono del Maestro (2026-12-01): «Nuevo conductor» lo precarga. Opcional en respuestas anteriores. */
+  telefono?: string | null;
 }
 
 /** La cuenta del cuadro de esa persona, si la tiene. */

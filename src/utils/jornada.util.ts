@@ -30,6 +30,8 @@
 import type { AreaPersonal } from "../interfaces/Formulario.ts";
 import type { FilaJornada } from "../interfaces/Jornada.ts";
 import { DatetimeUtil } from "./datetime.util.ts";
+import { formatHora12 } from "./horario.util.ts";
+import { textoDuracion } from "./registroConfigurable.util.ts";
 
 /**
  * EL AVISO «N OPERATIVOS ESPERAN PERSONAL», CONTADO UNA VEZ POR REGISTRO (2026-10-22).
@@ -101,10 +103,11 @@ export const sumarDias = (fecha: string, dias: number): string => {
 };
 
 /* ═══════════════════════════════════════════════════════════════════════════════
- * LA FRANJA DE LA JORNADA DEL REGISTRO (2026-12-01, plan
- * `transporte-backend/docs/PLAN-registro-franja-jornada.md`). Solo dicen qué fecha se eligió
- * respecto de hoy: si se puede registrar lo sigue decidiendo el bloqueo de siempre (ventana de
- * carga y estado del cuadro), nunca estas funciones.
+ * LA FRANJA DE LA JORNADA DEL REGISTRO (2026-12-01, planes
+ * `transporte-backend/docs/PLAN-registro-franja-jornada.md` y `PLAN-ventana-por-jornada.md`).
+ * Redactan lo que el servidor ya decidió: si el registro de ESA fecha está abierto lo dice
+ * `GET /ventanas/jornada` (la fecha D cierra el día D − 1 a la hora del departamento). Aquí no
+ * se calcula ningún cierre.
  * ═══════════════════════════════════════════════════════════════════════════════ */
 
 /** Días de `hoy` a `fecha` (mañana = 1, ayer = −1), contados en UTC (regla 12). */
@@ -116,18 +119,71 @@ export const diasDesdeHoy = (fecha: string, hoy: string = fechaDeHoy()): number 
   return Math.round(enDias(fecha) - enDias(hoy));
 };
 
-/** El tono de la franja: mañana es lo normal; después, anticipado; hoy o antes, pasada. */
+/**
+ * El tono de la franja: mañana abierta es lo normal (verde); una fecha posterior abierta,
+ * anticipada (naranja); una fecha CERRADA, roja (`pasada`).
+ */
 export type TonoJornada = "manana" | "posterior" | "pasada";
 
 export type EstadoDeJornada = { tono: TonoJornada; dias: number; distintivo: string };
 
 /** «Mañana», «En 3 días», «Hoy», «Ayer» o «Hace 4 días». */
-export const estadoDeJornada = (fecha: string, hoy: string = fechaDeHoy()): EstadoDeJornada => {
+const distintivoRelativo = (dias: number): string => {
+  if (dias === 1) return "Mañana";
+  if (dias > 1) return `En ${dias} días`;
+  return dias === 0 ? "Hoy" : dias === -1 ? "Ayer" : `Hace ${-dias} días`;
+};
+
+/**
+ * El distintivo y el tono de la franja. `abierta` es lo que respondió el servidor para esa fecha;
+ * `null` mientras no se sabe, y entonces se supone lo habitual: abierta desde mañana.
+ */
+export const estadoDeJornada = (
+  fecha: string,
+  hoy: string = fechaDeHoy(),
+  abierta: boolean | null = null,
+): EstadoDeJornada => {
   const dias = diasDesdeHoy(fecha, hoy);
-  if (dias === 1) return { tono: "manana", dias, distintivo: "Mañana" };
-  if (dias > 1) return { tono: "posterior", dias, distintivo: `En ${dias} días` };
-  const distintivo = dias === 0 ? "Hoy" : dias === -1 ? "Ayer" : `Hace ${-dias} días`;
-  return { tono: "pasada", dias, distintivo };
+  const distintivo = distintivoRelativo(dias);
+  if (!(abierta ?? dias >= 1)) return { tono: "pasada", dias, distintivo };
+  return { tono: dias === 1 ? "manana" : "posterior", dias, distintivo };
+};
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** «2026-12-02» → «miércoles 2». */
+export const diaDeSemanaYNumero = (fecha: string): string => {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return `${DIAS_SEMANA[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()]} ${dia}`;
+};
+
+/** La línea de la franja roja: «El registro para esta jornada cerró el 1 de diciembre a la 1:46 PM.» */
+export const lineaDeJornadaCerrada = (fechaCierre: string | null, horaCierre: string | null): string =>
+  fechaCierre && horaCierre
+    ? `El registro para esta jornada cerró el ${diaYMes(fechaCierre)} a la ${formatHora12(horaCierre)}.`
+    : "El registro para esta jornada ya cerró.";
+
+/**
+ * El texto del chip de cierre del formulario, para la fecha elegida: «Cerrado», «Cierra hoy
+ * 1:46 PM · quedan 3 h 46 min» o «Cierra el martes 1 a la 1:46 PM». `null` si el departamento
+ * no tiene hora de cierre.
+ */
+export const textoChipDeJornada = (jornada: {
+  abierta: boolean;
+  fechaCierre: string | null;
+  horaCierre: string | null;
+  hoy: string;
+  minutosRestantes: number | null;
+}): string | null => {
+  if (!jornada.abierta) return "Cerrado";
+  if (!jornada.fechaCierre || !jornada.horaCierre) return null;
+  const hora = formatHora12(jornada.horaCierre);
+  if (jornada.fechaCierre === jornada.hoy) {
+    return jornada.minutosRestantes === null
+      ? `Cierra hoy ${hora}`
+      : `Cierra hoy ${hora} · quedan ${textoDuracion(jornada.minutosRestantes)}`;
+  }
+  return `Cierra el ${diaDeSemanaYNumero(jornada.fechaCierre)} a la ${hora}`;
 };
 
 /** La línea bajo la fecha cuando el bloqueo no tiene nada que decir. */

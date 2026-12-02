@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminFormulariosPage from "../../pages/AdminFormulariosPage.tsx";
 import type { ColorPaleta, FormularioAdmin } from "../../interfaces/Formulario.ts";
+import { CatalogoCuadroService } from "../../services/catalogoCuadro.service.ts";
 import { FormulariosAdminService } from "../../services/formulariosAdmin.service.ts";
 
 vi.mock("../../services/formulariosAdmin.service.ts", () => ({
@@ -31,7 +32,18 @@ vi.mock("../../services/formulariosAdmin.service.ts", () => ({
   },
 }));
 
+/*
+  El recurso de áreas (2026-12-01, plan `PLAN-formularios-areas.md`): el mismo que usa «Catálogos del
+  cuadro». La lectura dice las fichas activas por área; el guardado devuelve lo que quedó.
+*/
+vi.mock("../../services/catalogoCuadro.service.ts", () => ({
+  CatalogoCuadroService: { obtenerAreas: vi.fn(), reemplazarAreas: vi.fn() },
+}));
+
 const servicio = vi.mocked(FormulariosAdminService);
+const areasServicio = vi.mocked(CatalogoCuadroService);
+
+const PERSONAS_POR_AREA = { GENERAL: 10, TECNICO: 17, INSTRUCCION: 4, OPERATIVOS: 6 };
 
 const PALETA: ColorPaleta[] = [
   { nombre: "Verde azulado", fondo: "#A2C4C9", acento: "#000000" },
@@ -114,6 +126,28 @@ const VIEJO = formulario({
   prefijos: [{ prefijo: "OCV", area: null, predeterminado: false, adicional: false }],
 });
 
+/** Dos vigentes SIN áreas (2026-12-01): al registrar no ofrecen personal, y la pantalla lo avisa. */
+const CACMQ = formulario({
+  id: 11,
+  numero: 11,
+  codigo: "CACMQ",
+  nombre: "PATRULLA CACMQ-PLANPEC",
+  areas: [],
+  prefijo: "OCCAC",
+  prefijoMostrado: "OCCAC",
+  prefijos: [{ prefijo: "OCCAC", area: null, predeterminado: false, adicional: false }],
+});
+const EMGIRS = formulario({
+  id: 12,
+  numero: 12,
+  codigo: "EMGIRS",
+  nombre: "PATRULLA EMGIRS",
+  areas: [],
+  prefijo: "OCE",
+  prefijoMostrado: "OCE",
+  prefijos: [{ prefijo: "OCE", area: null, predeterminado: false, adicional: false }],
+});
+
 /** Muestra la ruta a la que se llegó, para comprobar los enlaces a Catálogos. */
 const Destino = () => {
   const ubicacion = useLocation();
@@ -148,6 +182,17 @@ const filaDe = (texto: RegExp) => {
 beforeEach(() => {
   servicio.listar.mockResolvedValue([FIJOS, VIEJO, LIMPIA, REACN]);
   servicio.obtenerPaleta.mockResolvedValue(PALETA);
+  // La lectura del recurso de áreas: las del formulario pedido y las fichas activas por área.
+  areasServicio.obtenerAreas.mockImplementation((codigo) => {
+    const uno = [FIJOS, VIEJO, LIMPIA, REACN, CACMQ, EMGIRS].find((formulario) => formulario.codigo === codigo);
+    return Promise.resolve({
+      codigo,
+      numero: uno?.numero,
+      nombre: uno?.nombre ?? codigo,
+      areas: (uno?.areas ?? []).map((area) => ({ area, esCompartida: false })),
+      personasPorArea: PERSONAS_POR_AREA,
+    });
+  });
 });
 
 afterEach(() => {
@@ -178,21 +223,25 @@ describe("tabla y filtro", () => {
     expect(screen.queryByText("OPERATIVOS DE CONTROL FIJOS")).toBeNull();
   });
 
-  it("las etiquetas de comportamiento reflejan las banderas activas, y las áreas se resumen", async () => {
+  it("Comportamiento dice el transporte y las reglas; las áreas van en chips con «+N» y «Cambiar»", async () => {
     await abrirPantalla();
 
+    // Comportamiento (2026-12-01): «Transporte: …» y, debajo, las reglas activas. Ya no hay columna aparte.
     const nocturna = filaDe(/PATRULLA ECU NOCTURNA/);
-    for (const etiqueta of ["Patrulla", "Nocturno", "Uno por persona"]) {
-      expect(within(nocturna).getByText(etiqueta)).toBeInTheDocument();
-    }
-    expect(within(nocturna).queryByText("Varios tipos")).toBeNull();
-    expect(within(nocturna).getByText(/3 áreas/)).toHaveAttribute("title", expect.stringContaining("Personal de Instrucción"));
+    expect(within(nocturna).getByText(/^Transporte: /)).toBeInTheDocument();
+    expect(within(nocturna).getByText("Patrulla · Nocturno · Uno por persona")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Transporte por defecto" })).toBeNull();
+
+    // Áreas: como mucho dos chips primarios y «+N» con el resto en el title.
+    const chips = nocturna.querySelector("[data-areas-formulario]") as HTMLElement;
+    expect(within(chips).getByText("Inspector General - DMIP")).toHaveClass("badge");
+    expect(within(chips).getByText("Inspector Técnico - DMIP")).toBeInTheDocument();
+    expect(within(chips).queryByText("Personal de Instrucción", { selector: ".badge" })).toBeNull();
+    expect(within(chips).getByText("+1").closest("[title]")).toHaveAttribute("title", "Personal de Instrucción");
+    expect(within(nocturna).getByRole("button", { name: "Cambiar las áreas de 6. PATRULLA ECU NOCTURNA" })).toBeInTheDocument();
 
     const fijos = filaDe(/OPERATIVOS DE CONTROL FIJOS/);
     expect(within(fijos).getByText("Varios tipos")).toBeInTheDocument();
-    // Etiqueta que no es estado: badge outline del DS, no el azul sólido de `badge-info`.
-    expect(within(fijos).getByText("Varios tipos")).toHaveClass("badge", "badge-outline");
-    expect(within(fijos).getByText("Varios tipos")).not.toHaveClass("badge-info");
     expect(within(fijos).getByText("Unidad de Operativos")).toBeInTheDocument();
     expect(within(fijos).getByText("FIJOS · prefijo OCF")).toBeInTheDocument();
     expect(within(fijos).getByText("Vigente")).toBeInTheDocument();
@@ -211,10 +260,132 @@ describe("tabla y filtro", () => {
     expect(within(cabecera).getByRole("searchbox", { name: "Buscar por número, código o nombre" })).toBeInTheDocument();
   });
 
-  it("un formulario sin áreas se marca «⚠ Sin áreas»", async () => {
+  it("un formulario sin áreas lleva el botón «⚠ Sin áreas · elegir»", async () => {
     await abrirPantalla();
     await userEvent.click(screen.getByRole("button", { name: "Todos" }));
-    expect(within(filaDe(/FORMULARIO RETIRADO/)).getByText("⚠ Sin áreas")).toBeInTheDocument();
+    expect(
+      within(filaDe(/FORMULARIO RETIRADO/)).getByRole("button", { name: /^Sin áreas · elegir las áreas de 2\. FORMULARIO RETIRADO/ }),
+    ).toHaveTextContent("⚠ Sin áreas · elegir");
+  });
+});
+
+/*
+  ÁREAS DE PERSONAL ADMITIDAS EN ESTA PANTALLA (2026-12-01, plan `PLAN-formularios-areas.md`). El mismo
+  selector y el mismo recurso que «Catálogos del cuadro».
+*/
+describe("áreas de personal admitidas", () => {
+  const conSinAreas = () => servicio.listar.mockResolvedValue([FIJOS, VIEJO, LIMPIA, REACN, CACMQ, EMGIRS]);
+  const aviso = () => document.querySelector("[data-aviso-sin-areas]");
+
+  it("sin formularios vigentes sin áreas no hay aviso (el inactivo no cuenta)", async () => {
+    await abrirPantalla();
+    expect(aviso()).toBeNull();
+  });
+
+  it("el aviso nombra los vigentes sin áreas y «Ver solo esos» los filtra", async () => {
+    conSinAreas();
+    await abrirPantalla();
+
+    expect(aviso()).toHaveTextContent(
+      "2 formularios sin áreas de personal (11. PATRULLA CACMQ-PLANPEC, 12. PATRULLA EMGIRS): al registrar no ofrecen personal",
+    );
+    const tabla = screen.getByRole("table", { name: "Formularios del cuadro" });
+    expect(within(tabla).getAllByRole("row")).toHaveLength(6);
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver solo esos" }));
+    expect(screen.getByRole("checkbox", { name: "Solo sin áreas" })).toBeChecked();
+    expect(within(tabla).getAllByRole("row")).toHaveLength(3);
+    expect(within(tabla).getByText("PATRULLA EMGIRS")).toBeInTheDocument();
+    expect(within(tabla).queryByText("OPERATIVOS DE CONTROL FIJOS")).toBeNull();
+  });
+
+  it("«Solo sin áreas» filtra y «Limpiar filtros» lo quita", async () => {
+    conSinAreas();
+    await abrirPantalla();
+    const tabla = screen.getByRole("table", { name: "Formularios del cuadro" });
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Solo sin áreas" }));
+    expect(within(tabla).getAllByRole("row")).toHaveLength(3);
+
+    // Con «Todos» entra también el inactivo sin áreas.
+    await userEvent.click(screen.getByRole("button", { name: "Todos" }));
+    expect(within(tabla).getAllByRole("row")).toHaveLength(4);
+
+    await userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(screen.getByRole("checkbox", { name: "Solo sin áreas" })).not.toBeChecked();
+    expect(within(tabla).getAllByRole("row")).toHaveLength(6);
+  });
+
+  it("«Sin áreas · elegir» abre el selector; al guardar aparecen los chips, baja el aviso y sale el toast", async () => {
+    conSinAreas();
+    areasServicio.reemplazarAreas.mockResolvedValue({
+      codigo: "EMGIRS",
+      numero: 12,
+      nombre: "PATRULLA EMGIRS",
+      areas: [
+        { area: "GENERAL", esCompartida: false },
+        { area: "TECNICO", esCompartida: false },
+      ],
+      personasPorArea: PERSONAS_POR_AREA,
+    });
+    await abrirPantalla();
+
+    await userEvent.click(within(filaDe(/PATRULLA EMGIRS/)).getByRole("button", { name: /^Sin áreas · elegir/ }));
+    const selector = await screen.findByRole("dialog", { name: "Áreas de personal admitidas" });
+    expect(selector).toHaveTextContent(/Formulario 12 · PATRULLA EMGIRS/i);
+    expect(areasServicio.obtenerAreas).toHaveBeenCalledWith("EMGIRS");
+    expect(await within(selector).findByText("17 personas activas")).toBeInTheDocument();
+
+    // Sin ninguna, no se guarda; con dos, el resumen las cuenta.
+    const guardar = within(selector).getByRole("button", { name: "Guardar" });
+    expect(selector.querySelector("[data-resumen-areas]")).toHaveTextContent("Elija al menos un área");
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(within(selector).getByRole("checkbox", { name: /Inspector General - DMIP/ }));
+    await userEvent.click(within(selector).getByRole("checkbox", { name: /Inspector Técnico - DMIP/ }));
+    expect(selector.querySelector("[data-resumen-areas]")).toHaveTextContent("2 áreas · 27 personas · 2 cambios");
+
+    await userEvent.click(guardar);
+    await waitFor(() => expect(areasServicio.reemplazarAreas).toHaveBeenCalledWith("EMGIRS", ["GENERAL", "TECNICO"]));
+
+    const fila = await waitFor(() => {
+      const una = filaDe(/PATRULLA EMGIRS/);
+      expect(una.querySelector("[data-areas-formulario]")).not.toBeNull();
+      return una;
+    });
+    expect(within(fila).getByText("Inspector General - DMIP")).toBeInTheDocument();
+    expect(within(fila).queryByRole("button", { name: /^Sin áreas · elegir/ })).toBeNull();
+    expect(screen.getByText("Áreas guardadas para el formulario 12")).toBeInTheDocument();
+    expect(aviso()).toHaveTextContent("1 formulario sin áreas de personal (11. PATRULLA CACMQ-PLANPEC)");
+    expect(screen.queryByRole("dialog", { name: "Áreas de personal admitidas" })).toBeNull();
+  });
+
+  it("«Cambiar» abre el selector con lo que dice el recurso: lo guardado en Catálogos se ve aquí", async () => {
+    // En Catálogos del cuadro alguien sumó «Inspector General»: el recurso ya lo trae.
+    areasServicio.obtenerAreas.mockResolvedValue({
+      codigo: "FIJOS",
+      numero: 1,
+      nombre: "OPERATIVOS DE CONTROL FIJOS",
+      areas: [
+        { area: "OPERATIVOS", esCompartida: false },
+        { area: "GENERAL", esCompartida: false },
+      ],
+      personasPorArea: PERSONAS_POR_AREA,
+    });
+    await abrirPantalla();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cambiar las áreas de 1. OPERATIVOS DE CONTROL FIJOS" }));
+    const selector = await screen.findByRole("dialog", { name: "Áreas de personal admitidas" });
+
+    await waitFor(() => expect(within(selector).getByRole("checkbox", { name: /Inspector General - DMIP/ })).toBeChecked());
+    expect(within(selector).getByRole("checkbox", { name: /Unidad de Operativos/ })).toBeChecked();
+    expect(selector.querySelector("[data-resumen-areas]")).toHaveTextContent("2 áreas · 16 personas · sin cambios");
+    expect(within(selector).getByRole("button", { name: "Guardar" })).toHaveAttribute("aria-disabled", "true");
+
+    // «Ver en Catálogos del cuadro ›» lleva a Catálogos con este formulario y sus áreas abiertas.
+    await userEvent.click(within(selector).getByRole("button", { name: "Ver en Catálogos del cuadro ›" }));
+    expect(screen.getByTestId("destino")).toHaveTextContent(
+      "/home/administracion/catalogos-cuadro?formulario=FIJOS&areas=abierto",
+    );
   });
 });
 
@@ -290,27 +461,64 @@ describe("cajón de edición", () => {
     expect(servicio.actualizar).toHaveBeenCalledWith("FIJOS", { nombre: "OPERATIVOS FIJOS" });
   });
 
-  it("las áreas son de solo lectura y el enlace lleva a Catálogos con el formulario y las áreas abiertas", async () => {
+  it("las áreas se eligen en el cajón y se guardan por su recurso, sin tocar el formulario", async () => {
+    areasServicio.reemplazarAreas.mockResolvedValue({
+      codigo: "FIJOS",
+      nombre: "OPERATIVOS DE CONTROL FIJOS",
+      areas: [
+        { area: "OPERATIVOS", esCompartida: false },
+        { area: "GENERAL", esCompartida: false },
+      ],
+    });
     await abrirPantalla();
     await userEvent.click(screen.getByRole("button", { name: "Editar 1. OPERATIVOS DE CONTROL FIJOS" }));
     const cajon = await screen.findByRole("dialog", { name: "Editar formulario" });
 
-    const areas = within(cajon).getByRole("list", { name: "Áreas admitidas (solo lectura)" });
-    expect(within(areas).getByText(/Unidad de Operativos/)).toBeInTheDocument();
-    expect(within(cajon).queryByRole("checkbox", { name: /Unidad de Operativos/ })).toBeNull();
+    const areas = within(cajon).getByRole("group", { name: "Áreas de personal admitidas" });
+    expect(within(areas).getByText("En el registro de este formulario solo se ofrece personal de las áreas marcadas.")).toBeInTheDocument();
+    expect(within(areas).getByRole("checkbox", { name: /Unidad de Operativos/ })).toBeChecked();
+    expect(await within(areas).findByText("10 personas activas")).toBeInTheDocument();
+    expect(within(cajon).getByText("Sin cambios pendientes")).toBeInTheDocument();
 
-    await userEvent.click(within(cajon).getByRole("button", { name: /Cambiar en Catálogos del cuadro/ }));
-    expect(screen.getByTestId("destino")).toHaveTextContent(
-      "/home/administracion/catalogos-cuadro?formulario=FIJOS&areas=abierto",
+    await userEvent.click(within(areas).getByRole("checkbox", { name: /Inspector General - DMIP/ }));
+    expect(areas.querySelector("[data-resumen-areas]")).toHaveTextContent("2 áreas · 16 personas · 1 cambio");
+    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
+
+    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(areasServicio.reemplazarAreas).toHaveBeenCalledWith("FIJOS", ["OPERATIVOS", "GENERAL"]),
     );
+    // Solo cambiaron las áreas: el formulario no se reescribe.
+    expect(servicio.actualizar).not.toHaveBeenCalled();
   });
 
-  it("un formulario sin áreas avisa que el registro no ofrecerá personal", async () => {
+  it("al editar, código y prefijo dicen «Fijo: no se puede cambiar»", async () => {
+    await abrirPantalla();
+    await userEvent.click(screen.getByRole("button", { name: "Editar 1. OPERATIVOS DE CONTROL FIJOS" }));
+    const cajon = await screen.findByRole("dialog", { name: "Editar formulario" });
+
+    expect(within(cajon).getAllByText("Fijo: no se puede cambiar")).toHaveLength(2);
+    expect(within(cajon).getByLabelText(/^Código/)).toHaveAttribute("readonly");
+  });
+
+  it("un formulario sin áreas no se guarda hasta elegir al menos una", async () => {
     await abrirPantalla();
     await userEvent.click(screen.getByRole("button", { name: "Inactivos" }));
     await userEvent.click(screen.getByRole("button", { name: "Editar 2. FORMULARIO RETIRADO" }));
     const cajon = await screen.findByRole("dialog", { name: "Editar formulario" });
-    expect(within(cajon).getByText("Este formulario no tiene áreas: el registro no ofrecerá personal.")).toBeInTheDocument();
+    const areas = within(cajon).getByRole("group", { name: "Áreas de personal admitidas" });
+
+    expect(areas.querySelector("[data-resumen-areas]")).toHaveTextContent("Elija al menos un área");
+
+    // Cualquier otro cambio no se guarda mientras falten las áreas.
+    await userEvent.type(within(cajon).getByLabelText(/^Nombre corto/), "Retirado");
+    expect(within(cajon).getByText("1 campo por completar")).toBeInTheDocument();
+    await userEvent.click(within(cajon).getByRole("button", { name: "Guardar cambios" }));
+    expect(servicio.actualizar).not.toHaveBeenCalled();
+    expect(within(areas).getByRole("alert")).toHaveTextContent("Elija al menos un área");
+
+    await userEvent.click(within(areas).getByRole("checkbox", { name: /Unidad de Operativos/ }));
+    expect(within(cajon).getByText("Cambios sin guardar")).toBeInTheDocument();
   });
 
   it("los prefijos por área se ven en solo lectura", async () => {
@@ -378,7 +586,16 @@ describe("cajón de alta", () => {
     // 1, 2, 3 y 6 están ocupados (el inactivo también ocupa el suyo).
     expect(within(cajon).getByLabelText(/^Número/)).toHaveValue("4");
     expect(within(cajon).getByText("Se agregará como formulario N.º 4")).toBeInTheDocument();
-    expect(within(cajon).getByText("Se configuran en Catálogos del cuadro después de crear el formulario.")).toBeInTheDocument();
+  });
+
+  it("tres tarjetas: Identificación, Áreas de personal admitidas y Comportamiento al registrar", async () => {
+    const cajon = await abrirAlta();
+    for (const titulo of ["Identificación", "Áreas de personal admitidas", "Comportamiento al registrar"]) {
+      expect(within(cajon).getAllByText(titulo).length).toBeGreaterThan(0);
+    }
+    // Al crear, ninguna área marcada.
+    const areas = within(cajon).getByRole("group", { name: "Áreas de personal admitidas" });
+    for (const casilla of within(areas).getAllByRole("checkbox")) expect(casilla).not.toBeChecked();
   });
 
   it("número, código o prefijo repetidos se avisan en vivo y bloquean el guardado", async () => {
@@ -397,7 +614,7 @@ describe("cajón de alta", () => {
     ).toBeInTheDocument();
 
     await userEvent.click(within(cajon).getByRole("button", { name: "Crear formulario" }));
-    expect(within(cajon).getByText(/^Falta: Identificación/)).toBeInTheDocument();
+    expect(within(cajon).getByText(/campos por completar$/)).toBeInTheDocument();
     expect(servicio.crear).not.toHaveBeenCalled();
   });
 
@@ -417,15 +634,35 @@ describe("cajón de alta", () => {
 
   it("los errores de campo aparecen solo después de intentar guardar", async () => {
     const cajon = await abrirAlta();
-    expect(within(cajon).getByText("3 secciones por completar")).toBeInTheDocument();
+    expect(within(cajon).getByText("6 campos por completar")).toBeInTheDocument();
     expect(within(cajon).queryByText("Indique el código.")).toBeNull();
 
     await userEvent.click(within(cajon).getByRole("button", { name: "Crear formulario" }));
-    expect(within(cajon).getByText("Falta: Identificación, Color, Responsable y transporte")).toBeInTheDocument();
+    expect(within(cajon).getByText("6 campos por completar")).toBeInTheDocument();
     expect(within(cajon).getByText("Indique el código.")).toBeInTheDocument();
   });
 
-  it("un color repetido solo avisa: el alta se crea sin áreas y el aviso lleva a Catálogos", async () => {
+  it("crear sin áreas no guarda y muestra «Elija al menos un área»", async () => {
+    const cajon = await abrirAlta();
+    await userEvent.type(within(cajon).getByLabelText(/^Código/), "nuevo");
+    await userEvent.type(within(cajon).getByLabelText(/^Prefijo/), "ocn");
+    await userEvent.type(within(cajon).getByLabelText(/^Nombre del formulario/), "operativo nuevo");
+    await userEvent.click(within(cajon).getByRole("button", { name: "Amarillo" }));
+    await userEvent.selectOptions(within(cajon).getByLabelText(/^Departamento dueño/), "DMIP_OPERATIVOS");
+    expect(within(cajon).getByText("1 campo por completar")).toBeInTheDocument();
+
+    await userEvent.click(within(cajon).getByRole("button", { name: "Crear formulario" }));
+
+    expect(servicio.crear).not.toHaveBeenCalled();
+    const areas = within(cajon).getByRole("group", { name: "Áreas de personal admitidas" });
+    expect(within(areas).getByRole("alert")).toHaveTextContent("Elija al menos un área");
+
+    // Con un área, queda listo.
+    await userEvent.click(within(areas).getByRole("checkbox", { name: /Unidad de Operativos/ }));
+    expect(within(cajon).getByText("Listo para guardar")).toBeInTheDocument();
+  });
+
+  it("un color repetido solo avisa: el alta se crea con sus áreas y el aviso lleva a Catálogos", async () => {
     const NUEVO = formulario({
       id: 11,
       numero: 4,
@@ -433,7 +670,7 @@ describe("cajón de alta", () => {
       nombre: "OPERATIVO NUEVO",
       colorFondo: "#B4C6E7",
       colorNombre: "Azul",
-      areas: [],
+      areas: ["OPERATIVOS"],
       prefijo: "OCN",
       prefijoMostrado: "OCN",
       prefijos: [{ prefijo: "OCN", area: null, predeterminado: false, adicional: false }],
@@ -450,6 +687,11 @@ describe("cajón de alta", () => {
     await userEvent.click(within(cajon).getByRole("button", { name: /^Azul \(ya lo usa 3\. LIMPIA\)/ }));
     expect(within(cajon).getByText("Este color ya lo usa 3. LIMPIA: conviene uno distinto.")).toBeInTheDocument();
     await userEvent.selectOptions(within(cajon).getByLabelText(/^Departamento dueño/), "DMIP_OPERATIVOS");
+    await userEvent.click(
+      within(within(cajon).getByRole("group", { name: "Áreas de personal admitidas" })).getByRole("checkbox", {
+        name: /Unidad de Operativos/,
+      }),
+    );
 
     servicio.listar.mockResolvedValue([FIJOS, VIEJO, LIMPIA, REACN, NUEVO]);
     await userEvent.click(within(cajon).getByRole("button", { name: "Crear formulario" }));
@@ -457,14 +699,14 @@ describe("cajón de alta", () => {
     expect(servicio.crear).toHaveBeenCalledTimes(1);
     const cuerpo = servicio.crear.mock.calls[0][0];
     expect(cuerpo).toMatchObject({ numero: 4, codigo: "NUEVO", prefijo: "OCN", nombre: "OPERATIVO NUEVO" });
-    expect(cuerpo).not.toHaveProperty("areas");
+    expect(cuerpo.areas).toEqual(["OPERATIVOS"]);
 
-    // Queda «Sin áreas» en la tabla, resaltado, y el aviso lleva a Catálogos con sus áreas abiertas.
+    // Queda en la tabla con su área, resaltado, y el aviso lleva a Catálogos.
     const fila = await waitFor(() => filaDe(/OPERATIVO NUEVO/));
-    expect(within(fila).getByText("⚠ Sin áreas")).toBeInTheDocument();
+    expect(within(fila).getByText("Unidad de Operativos")).toBeInTheDocument();
     expect(fila).toHaveClass("bg-exito-fondo");
     expect(screen.getByText("4. OPERATIVO NUEVO creado")).toBeInTheDocument();
-    expect(screen.getByText("Configure sus áreas y catálogos.")).toBeInTheDocument();
+    expect(screen.getByText("Configure sus catálogos.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Ir a Catálogos" }));
     expect(screen.getByTestId("destino")).toHaveTextContent(

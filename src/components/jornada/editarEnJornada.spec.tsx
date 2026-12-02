@@ -110,18 +110,13 @@ vi.mock("../../hooks/useUser.ts", () => ({
     },
   }),
 }));
-vi.mock("../../hooks/useVentanaCarga.ts", () => ({
-  useVentanaCarga: () => ({
-    ventana: null,
-    cargando: false,
-    error: null,
-    puedeEscribir: ventana.puedeEscribir,
-    mensaje: ventana.puedeEscribir ? "" : "Su ventana de carga está cerrada.",
-    horaCierre: "14H50",
-    cuentaAtras: null,
-    recargar: vi.fn(),
-  }),
-}));
+// RN-56 por jornada (2026-12-01): el registro de la fecha que se mira, abierto o cerrado.
+vi.mock("../../hooks/useVentanaJornada.ts", async () => {
+  const { usoDeJornadaDePrueba } = await import("../../pruebas/jornadaDePrueba.ts");
+  return {
+    useVentanaJornada: (fecha: string) => usoDeJornadaDePrueba(fecha, ventana.puedeEscribir),
+  };
+});
 vi.mock("../../hooks/useCatalogosFormulario.ts", () => ({
   useCatalogosFormulario: () => ({
     catalogos: null,
@@ -333,7 +328,8 @@ describe("Jornada del Día · editar operativo sin salir de la pantalla", () => 
 
     // Sigue en la Jornada, sin `editar`, con la misma fecha y el mismo filtro.
     expect(ubicacion()).toBe("/home/cuadro/jornada?fecha=2026-07-31");
-    expect(screen.getByLabelText("Fecha del cuadro")).toHaveValue("2026-07-31");
+    // La fecha la dice la franja (2026-12-01): «Viernes 31 de julio de 2026».
+    expect(document.querySelector("[data-fecha-jornada]")).toHaveTextContent("31 de julio de 2026");
     expect(screen.getByLabelText("Filtrar por formulario")).toHaveValue("PMO");
     expect(screen.queryByText("OCDAF-001-31-JUL-2026")).not.toBeInTheDocument();
 
@@ -385,17 +381,17 @@ describe("Jornada del Día · editar operativo sin salir de la pantalla", () => 
     expect(botonEditar()).not.toHaveAttribute("aria-disabled");
   });
 
-  it("con la ventana cerrada el ✎ va apagado, y el enlace abre el cajón en lectura", async () => {
+  it("con el registro de la jornada cerrado el ✎ va apagado, y el enlace abre el cajón en lectura", async () => {
     ventana.puedeEscribir = false;
     await montar("?fecha=2026-07-31&editar=1");
 
     expect(botonEditar()).toHaveAttribute("aria-disabled", "true");
-    expect(botonEditar()).toHaveAccessibleDescription("La ventana de carga está cerrada");
+    expect(botonEditar()).toHaveAccessibleDescription("El registro de esta jornada ya cerró");
 
     const dialogo = await screen.findByRole("dialog", { name: "Editar operativo" });
     expect(
       within(dialogo).getByText(
-        "La ventana de carga está cerrada. Puede consultar el operativo, pero no guardar cambios.",
+        "El registro de esta jornada ya cerró. Puede consultar el operativo, pero no guardar cambios.",
       ),
     ).toBeInTheDocument();
     expect(within(dialogo).getByRole("button", { name: "Guardar cambios" })).toHaveAttribute(

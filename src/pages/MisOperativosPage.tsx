@@ -37,7 +37,7 @@ import Field from "../components/ui/Field.tsx";
 import HeaderPage from "../components/ui/HeaderPage.tsx";
 import Input from "../components/ui/Input.tsx";
 import SegmentedControl from "../components/ui/SegmentedControl.tsx";
-import { tonoDeCierre, textoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
+import { tonoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
 import DetalleOperativoLectura from "../components/cuadro/DetalleOperativoLectura.tsx";
 import CajonAportePersonal from "../components/cuadro/CajonAportePersonal.tsx";
 import DrawerOperativo from "../components/cuadro/DrawerOperativo.tsx";
@@ -56,7 +56,7 @@ import { useCuadroDiario } from "../hooks/useCuadroDiario.ts";
 import { ROLES_DE_MATRIZ } from "../config/matriz.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
-import { useVentanaCarga } from "../hooks/useVentanaCarga.ts";
+import { useVentanaJornada } from "../hooks/useVentanaJornada.ts";
 import { ROLES_DE_CARGA } from "../config/env.ts";
 import type { Operativo } from "../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../interfaces/Personal.ts";
@@ -72,7 +72,7 @@ import {
   varianteDeAviso,
   type AvisoTexto,
 } from "../utils/errorApi.util.ts";
-import { fechaDeHoy, fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
+import { fechaDeHoy, fechaDeJornadaPorDefecto, textoChipDeJornada } from "../utils/jornada.util.ts";
 import {
   ATAJOS_RANGO,
   RANGO_MAX_DIAS_POR_DEFECTO,
@@ -80,7 +80,6 @@ import {
   busquedaConRango,
   errorDelRango,
   esUnSoloDia,
-  incluye,
   rangoDeAtajo,
   rangoDeLaUrl,
   resumenDelRango,
@@ -239,7 +238,6 @@ const MisOperativosPage = () => {
    * días que incluyen el vigente). Con varios días no se muestran chips: los reemplaza el resumen.
    */
   const fechaDeCuadro = unDia ? rangoAplicado.desde : vigente;
-  const muestraAvisoVentana = incluye(rangoAplicado, vigente);
 
   const { cuadro, cargando: cargandoCuadro, puedeEscribir } =
     useCuadroDiario(fechaDeCuadro);
@@ -270,10 +268,12 @@ const MisOperativosPage = () => {
    * va por aquí desde el 2026-10-15: `ModalExito` se retiró.
    */
 
-  // La ventana del rol de carga bajo el que se opera, no la del primero de la lista de
-  // quien entra. Ver `useVentanaCarga`: con varios roles, el servidor respondía por el
-  // primero y la pantalla miraba una ventana ajena.
-  const ventana = useVentanaCarga(ROLES_DE_CARGA);
+  /*
+   * EL REGISTRO DE LA JORNADA QUE SE MIRA (2026-12-01, RN-56 por jornada). La fecha D cierra el día
+   * D − 1 a la hora del departamento, y solo ella. Con un día, es el de esa fecha; con un rango,
+   * cada fila trae su `admiteEdicion` del servidor, calculado con la misma regla.
+   */
+  const jornada = useVentanaJornada(fechaDeCuadro, ROLES_DE_CARGA);
 
   /**
    * El ADICIONAL, en su cajón único (2026-08-20; hook compartido con P-01 desde el 2026-10-13).
@@ -281,7 +281,7 @@ const MisOperativosPage = () => {
    * llama siempre a la última versión de este aviso).
    */
   const adicional = useAdicionalOperativo({
-    ventanaAbierta: ventana.puedeEscribir,
+    ventanaAbierta: jornada.abierta,
     alRegistrar: async (creado, aviso) => {
       toast.exito(aviso);
       await cargar();
@@ -326,7 +326,7 @@ const MisOperativosPage = () => {
    * cuadro sin cerrar. Es la misma condición que en P-01, y por el mismo motivo: descubrir
    * el bloqueo al guardar obliga a repetir el trabajo.
    */
-  const bloqueado = !puedeEscribir || !ventana.puedeEscribir;
+  const bloqueado = !puedeEscribir || !jornada.abierta;
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -342,6 +342,25 @@ const MisOperativosPage = () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   const bloqueadoParaAdicional = !puedeEscribir;
+
+  /** El chip de cierre de la jornada del día que se mira; con un rango o sin hora de cierre, ninguno. */
+  const chipDeCierre: { estado: EstadoPlazo; texto: string } | null = (() => {
+    const estado = jornada.estado;
+    if (!unDia || cargandoCuadro || !estado || !jornada.abierta || !puedeEscribir) return null;
+    const texto = textoChipDeJornada({
+      abierta: true,
+      fechaCierre: estado.fechaCierre,
+      horaCierre: estado.horaCierre,
+      hoy: estado.hoy,
+      minutosRestantes: jornada.minutosRestantes,
+    });
+    if (!texto) return null;
+    const cierraHoy = estado.fechaCierre === estado.hoy && jornada.minutosRestantes !== null;
+    return {
+      estado: cierraHoy ? PLAZO_DE_CIERRE[tonoDeCierre(jornada.minutosRestantes ?? 0)] : "abierto",
+      texto: `⏱ ${texto}`,
+    };
+  })();
 
   /**
    * ═══════════════════════════════════════════════════════════════════════════════
@@ -591,7 +610,7 @@ const MisOperativosPage = () => {
     (operativo: Operativo): string =>
       cuadroCerradoFila(operativo)
         ? MOTIVO_CUADRO_CERRADO
-        : "La ventana de carga está cerrada o el cuadro fue cerrado.",
+        : "El registro de esta jornada ya cerró o el cuadro fue cerrado.",
     [cuadroCerradoFila],
   );
 
@@ -878,7 +897,7 @@ const MisOperativosPage = () => {
           ? `El cuadro del ${fechaCorta(operativo.cuadroFecha)} ya está cerrado: puede consultar el operativo, pero no guardar cambios.`
           : cuadro && !cuadro.admiteEscritura
           ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no guardar cambios.`
-          : `${ventana.mensaje} Puede consultar el operativo; los cambios no pueden guardarse hasta que su ventana vuelva a abrirse.`}
+          : `El registro de la jornada del ${fechaCorta(operativo.cuadroFecha)} ya cerró: puede consultar el operativo, pero no guardar cambios.`}
       </Alert>
     ) : null;
 
@@ -948,24 +967,15 @@ const MisOperativosPage = () => {
               se edita y se retira, y las dos cosas dejan de poderse a la misma hora. El adicional
               no —regla 11—. Con un rango, solo si incluye el cuadro vigente.
             */}
-            {!cargandoCuadro &&
-              !ventana.cargando &&
-              muestraAvisoVentana &&
-              !bloqueado &&
-              ventana.cuentaAtras && (
-                <ChipPlazo
-                  sinIcono={Boolean(ventana.horaCierre)}
-                  estado={PLAZO_DE_CIERRE[tonoDeCierre(ventana.cuentaAtras.minutosRestantes)]}
-                  role={
-                    tonoDeCierre(ventana.cuentaAtras.minutosRestantes) === "info" ? "status" : "alert"
-                  }
-                  texto={
-                    ventana.horaCierre
-                      ? textoDeCierre(ventana.horaCierre, ventana.cuentaAtras.minutosRestantes)
-                      : `Falta ${ventana.cuentaAtras.tiempo} ${ventana.cuentaAtras.texto}`
-                  }
-                />
-              )}
+            {/* Desde el 2026-12-01 es el cierre de la jornada del día que se mira; con un rango, sin chip. */}
+            {chipDeCierre && (
+              <ChipPlazo
+                sinIcono
+                estado={chipDeCierre.estado}
+                role={chipDeCierre.estado === "porCerrar" ? "alert" : "status"}
+                texto={chipDeCierre.texto}
+              />
+            )}
             <Field etiqueta="Desde" htmlFor="fechaDesde">
               <Input
                 type="date"
@@ -1037,15 +1047,12 @@ const MisOperativosPage = () => {
         vigente: es el único que la ventana gobierna. Un solo día cerrado por la Dirección lo
         sigue diciendo.
       */}
-      {!cargandoCuadro &&
-        !ventana.cargando &&
-        (muestraAvisoVentana
-          ? bloqueado
-          : unDia && cuadro !== null && !cuadro.admiteEscritura) && (
+      {/* Desde el 2026-12-01 el aviso es de la jornada del día que se mira; con un rango, cada fila lo dice. */}
+      {!cargandoCuadro && !jornada.cargando && unDia && cuadro !== null && bloqueado && (
         <Alert variante="info">
-          {cuadro && !cuadro.admiteEscritura
+          {!cuadro.admiteEscritura
             ? `El cuadro del ${cuadro.fecha} fue cerrado por la Dirección: puede consultarlo, pero no editarlo ni retirar operativos.`
-            : `${ventana.mensaje} Puede consultar el listado; para editar o retirar, espere a que su ventana vuelva a abrirse.`}
+            : `${jornada.estado?.mensaje ?? "El registro de esta jornada ya cerró."} Puede consultar el listado, pero no editar ni retirar operativos.`}
         </Alert>
       )}
 
@@ -1093,7 +1100,7 @@ const MisOperativosPage = () => {
           cargandoPersonal={cargandoPersonal}
           avisoPersonal={avisoPersonal}
           bloqueado={adicionalBloqueadoFila(adicional.origen)}
-          ventanaCerrada={!ventana.puedeEscribir}
+          ventanaCerrada={!jornada.abierta}
         />
       )}
 

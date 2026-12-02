@@ -513,6 +513,49 @@ output.ds-stepper-valor {
   text-align: left;
 }
 
+/*
+  PESTAÑAS-TARJETA (2026-12-01, Jornada del Día): cada pestaña es una tarjeta con nombre, distintivo
+  y una línea; la activa, con borde primario y anillo. El estado lo dicen `aria-selected` y el texto.
+*/
+.ds-tabs-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+.ds-tab-tarjeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-card);
+  background: var(--color-base-100);
+  box-shadow: var(--app-shadow-card);
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ds-tab-tarjeta:hover:not([aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--app-line));
+}
+
+.ds-tab-tarjeta[aria-selected="true"],
+.ds-tab-tarjeta[data-elegida] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.ds-tab-tarjeta:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
 .ds-tab-marca {
   display: inline-block;
   width: 0.5rem;
