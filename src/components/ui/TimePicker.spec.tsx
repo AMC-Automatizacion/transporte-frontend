@@ -4,7 +4,7 @@
  * Feature: Design System de Ejecución · selector de hora
  * Archivo: TimePicker.spec.tsx
  * Responsabilidad: Fijar el selector de hora: sin lista nativa, escritura libre en 12 h, el popover
- *   (accesos rápidos, columnas, Limpiar/Listo), el teclado y la duración con «+1 día» en el Fin.
+ *   (solo las tres columnas; AM/PM cierra), la «✕», el teclado y la duración con «+1 día» en el Fin.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-02
  */
@@ -85,18 +85,17 @@ describe("TimePicker", () => {
     expect(campo).toHaveAccessibleDescription("Hora no válida (ej. 8:30 AM)");
   });
 
-  it("el clic abre el popover con los accesos rápidos y la hora elegida resaltada", async () => {
+  it("el popover solo tiene las tres columnas, con la hora elegida resaltada", async () => {
     render(<ConEstado inicial="16:30" />);
     await userEvent.click(screen.getByLabelText("Hora de fin"));
-    const atajos = within(selector()).getByRole("group", { name: "Accesos rápidos" });
-    expect(within(atajos).getAllByRole("button").map((boton) => boton.textContent)).toEqual([
-      "6:00 AM",
-      "8:00 AM",
-      "4:00 PM",
-      "4:30 PM",
-      "8:00 PM",
-      "12:30 AM",
+    // Sin accesos rápidos ni pie («Limpiar» / «Listo»): solo Hora · Min · AM/PM.
+    expect(within(selector()).getAllByRole("listbox").map((lista) => lista.getAttribute("aria-label"))).toEqual([
+      "Hora",
+      "Minutos",
+      "AM o PM",
     ]);
+    expect(within(selector()).queryAllByRole("button")).toHaveLength(0);
+    expect(within(selector()).queryByRole("group")).toBeNull();
     expect(opcion("Hora", "4")).toHaveAttribute("aria-selected", "true");
     expect(opcion("Minutos", "30")).toHaveAttribute("aria-selected", "true");
     expect(opcion("AM o PM", "PM")).toHaveAttribute("aria-selected", "true");
@@ -108,7 +107,7 @@ describe("TimePicker", () => {
     ]);
   });
 
-  it("las columnas arman la hora y un acceso rápido la pone y cierra", async () => {
+  it("elegir hora o minutos no cierra; elegir AM/PM cierra y guarda la hora", async () => {
     const alCambiar = vi.fn();
     render(<ConEstado alCambiar={alCambiar} />);
     const campo = screen.getByLabelText("Hora de fin");
@@ -116,27 +115,23 @@ describe("TimePicker", () => {
     await userEvent.click(opcion("Hora", "9"));
     expect(alCambiar).toHaveBeenLastCalledWith("09:00");
     await userEvent.click(opcion("Minutos", "45"));
+    expect(selector()).toBeInTheDocument();
     await userEvent.click(opcion("AM o PM", "PM"));
     expect(alCambiar).toHaveBeenLastCalledWith("21:45");
-    expect(campo).toHaveValue("9:45 PM");
-
-    await userEvent.click(within(selector()).getByRole("button", { name: "12:30 AM" }));
-    expect(alCambiar).toHaveBeenLastCalledWith("00:30");
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(campo).toHaveValue("9:45 PM");
     expect(campo).toHaveFocus();
   });
 
-  it("«Limpiar» vacía y «Listo» cierra con el foco en el campo", async () => {
+  it("la «✕» borra la hora sin abrir el popover y sin hora no aparece", async () => {
     const alCambiar = vi.fn();
     render(<ConEstado inicial="08:00" alCambiar={alCambiar} />);
     const campo = screen.getByLabelText("Hora de fin");
-    await userEvent.click(campo);
-    await userEvent.click(within(selector()).getByRole("button", { name: "Limpiar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Borrar la hora" }));
     expect(alCambiar).toHaveBeenLastCalledWith("");
     expect(campo).toHaveValue("");
-    await userEvent.click(within(selector()).getByRole("button", { name: "Listo" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(campo).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Borrar la hora" })).toBeNull();
   });
 
   it("teclado: flecha abajo abre y entra, las flechas eligen, Esc cierra y vuelve al campo", async () => {
@@ -181,12 +176,13 @@ describe("TimePicker", () => {
   it("elegir 8:00 PM a 4:00 AM muestra «+1 día» y «8 h»", async () => {
     render(<Horario />);
     await userEvent.click(screen.getByLabelText("Hora de inicio"));
-    await userEvent.click(within(selector()).getByRole("button", { name: "8:00 PM" }));
+    await userEvent.click(opcion("Hora", "8"));
+    await userEvent.click(opcion("AM o PM", "PM"));
     const fin = screen.getByLabelText("Hora de fin");
     await userEvent.click(fin);
     expect(within(columna("Minutos")).getAllByRole("option")).toHaveLength(2);
     await userEvent.click(opcion("Hora", "4"));
-    await userEvent.click(within(selector()).getByRole("button", { name: "Listo" }));
+    await userEvent.click(opcion("AM o PM", "AM"));
     expect(fin).toHaveValue("4:00 AM");
     expect(screen.getByText("+1 día")).toBeInTheDocument();
     expect(fin).toHaveAccessibleDescription(/Duración: 8 h/);

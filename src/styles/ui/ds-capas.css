@@ -366,37 +366,13 @@
 }
 
 /*
-  Selector de hora (2026-12-02, `ui/TimePicker`): 280 px, sin cabecera. Accesos rápidos en chips,
-  tres columnas cortas (200 px) con la opción elegida en primary, y el pie «Limpiar» / «Listo».
+  Selector de hora (2026-12-02, `ui/TimePicker`): 220 px, sin cabecera ni pie. Solo las tres
+  columnas cortas (200 px) Hora · Min · AM/PM, con la opción elegida en primary.
 */
 .ds-popover.ds-popover-hora {
-  inline-size: 280px;
+  inline-size: 220px;
 }
 
-.ds-hora-atajos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.625rem;
-  border-block-end: 1px solid var(--app-line);
-}
-
-.ds-hora-atajo {
-  block-size: 1.7rem;
-  padding: 0 0.55rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: 999px;
-  background: var(--color-base-100);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ds-hora-atajo:hover,
-.ds-hora-atajo[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
-}
 
 .ds-hora-columnas {
   display: grid;
@@ -454,12 +430,6 @@
   outline-offset: 1px;
 }
 
-.ds-hora-pie {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.5rem 0.625rem;
-  border-block-start: 1px solid var(--app-line);
-}
 
 .ds-popover .ds-capa-cabecera {
   padding: 0.8rem 1rem;

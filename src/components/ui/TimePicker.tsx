@@ -14,9 +14,11 @@
  *
  * · El campo muestra la hora en 12 h («8:00 AM», `formatHora12`) con un reloj a la derecha. Hacia
  *   afuera la hora sigue en «HH:mm» (24 h): ni el servidor ni las reglas de horario cambian.
- * · Clic, flecha abajo o Enter con el campo vacío abren el popover (280 px, `ds-popover-hora`):
- *   accesos rápidos (`atajos`), tres columnas (Hora 1–12, Minutos cada `pasoMinutos`, AM/PM) con la
- *   opción elegida en primary y a la vista, y el pie «Limpiar» / «Listo».
+ * · Clic, flecha abajo o Enter con el campo vacío abren el popover (220 px, `ds-popover-hora`):
+ *   SOLO tres columnas (Hora 1–12, Minutos cada `pasoMinutos`, AM/PM) con la opción elegida en
+ *   primary y a la vista. Sin accesos rápidos ni pie (2026-12-02, segunda versión del prototipo):
+ *   se cierra al elegir AM/PM, con el clic afuera, con Esc o con Enter; elegir hora o minutos no.
+ * · Con hora, una «✕» dentro del campo (a la izquierda del reloj) la borra sin abrir el popover.
  * · Escritura libre: «8», «8:30», «830», «8.30», «8p», «8:30 pm», «20:30» (`interpretarHora`). Al
  *   salir del campo se reescribe en 12 h. Lo que no es una hora marca el borde y dice «Hora no válida
  *   (ej. 8:30 AM)»; a la pantalla llega tal cual, para que su validación siga impidiendo guardar.
@@ -53,11 +55,7 @@ import {
 } from "../../utils/horario.util.ts";
 import { textoDuracion } from "../../utils/registroConfigurable.util.ts";
 import Badge from "./Badge.tsx";
-import Button from "./Button.tsx";
 import Field from "./Field.tsx";
-
-/** Los accesos rápidos por omisión: los inicios y fines de turno más usados. */
-const ATAJOS_DE_HORA: readonly string[] = ["06:00", "08:00", "16:00", "16:30", "20:00", "00:30"];
 
 const MENSAJE_HORA_NO_VALIDA = "Hora no válida (ej. 8:30 AM)";
 
@@ -104,8 +102,6 @@ export type TimePickerProps = {
   className?: string;
   /** Compacto (2rem): filas de personas. */
   compacto?: boolean;
-  /** Los accesos rápidos del popover, en «HH:mm». */
-  atajos?: readonly string[];
   /** Cada cuántos minutos ofrece la columna de minutos (15: 00/15/30/45). */
   pasoMinutos?: number;
   /** La hora de inicio del horario: en el campo Fin, muestra la duración y «+1 día». */
@@ -120,10 +116,20 @@ type ColumnaProps = {
   onElegir: (clave: string) => void;
   /** Pasar a la columna de la izquierda (-1) o de la derecha (1). */
   onCambiarColumna: (direccion: -1 | 1) => void;
+  /** Tras elegir con clic, Enter o Espacio (no con las flechas): AM/PM cierra el popover. */
+  onConfirmar?: () => void;
 };
 
 /** Una columna del selector: un `listbox` con foco itinerante (solo la elegida entra con Tab). */
-const Columna: FC<ColumnaProps> = ({ etiqueta, titulo, opciones, elegida, onElegir, onCambiarColumna }) => {
+const Columna: FC<ColumnaProps> = ({
+  etiqueta,
+  titulo,
+  opciones,
+  elegida,
+  onElegir,
+  onCambiarColumna,
+  onConfirmar,
+}) => {
   const indiceElegido = opciones.findIndex((opcion) => opcion.clave === elegida);
   const enfocable = indiceElegido >= 0 ? indiceElegido : 0;
 
@@ -178,7 +184,10 @@ const Columna: FC<ColumnaProps> = ({ etiqueta, titulo, opciones, elegida, onEleg
             aria-selected={opcion.clave === elegida}
             tabIndex={indice === enfocable ? 0 : -1}
             className="ds-hora-opcion"
-            onClick={() => onElegir(opcion.clave)}
+            onClick={() => {
+              onElegir(opcion.clave);
+              onConfirmar?.();
+            }}
           >
             {opcion.texto}
           </button>
@@ -203,7 +212,6 @@ const TimePicker: FC<TimePickerProps> = ({
   onBlur,
   className,
   compacto = false,
-  atajos = ATAJOS_DE_HORA,
   pasoMinutos = 15,
   horaInicio,
 }) => {
@@ -320,8 +328,10 @@ const TimePicker: FC<TimePickerProps> = ({
       evento.stopPropagation();
       cerrarConFoco();
     } else if (evento.key === "Enter" && (evento.target as HTMLElement).getAttribute("role") === "option") {
+      // Enter elige la opción enfocada y cierra (en AM/PM, igual que el clic).
       evento.preventDefault();
       evento.stopPropagation();
+      (evento.target as HTMLButtonElement).click();
       cerrarConFoco();
     } else if (evento.key === "Tab") {
       evento.preventDefault();
@@ -410,6 +420,21 @@ const TimePicker: FC<TimePickerProps> = ({
           onKeyDown={alPulsarCampo}
           onBlur={alSalirCampo}
         />
+        {(borrador ?? valor) !== "" && !deshabilitado && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="ds-campo-hora-limpiar"
+            aria-label="Borrar la hora"
+            onMouseDown={(evento) => evento.preventDefault()}
+            onClick={() => {
+              setAbierto(false);
+              elegir("");
+            }}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        )}
         <button
           type="button"
           tabIndex={-1}
@@ -452,24 +477,6 @@ const TimePicker: FC<TimePickerProps> = ({
             onKeyDown={alPulsarPanel}
             onBlur={alSalirPanel}
           >
-            {atajos.length > 0 && (
-              <div className="ds-hora-atajos" role="group" aria-label="Accesos rápidos">
-                {atajos.map((atajo) => (
-                  <button
-                    key={atajo}
-                    type="button"
-                    className="ds-hora-atajo"
-                    aria-pressed={valor === atajo}
-                    onClick={() => {
-                      elegir(atajo);
-                      cerrarConFoco();
-                    }}
-                  >
-                    {formatHora12(atajo)}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="ds-hora-columnas">
               <Columna
                 etiqueta="Hora"
@@ -494,15 +501,8 @@ const TimePicker: FC<TimePickerProps> = ({
                 elegida={valida ? partes.meridiano : null}
                 onElegir={(clave) => conPartes({ meridiano: clave as Meridiano })}
                 onCambiarColumna={(direccion) => enfocarColumna(2 + direccion)}
+                onConfirmar={cerrarConFoco}
               />
-            </div>
-            <div className="ds-hora-pie">
-              <Button variante="ghost" tamano="sm" onClick={() => elegir("")}>
-                Limpiar
-              </Button>
-              <Button variante="primary" tamano="sm" onClick={cerrarConFoco}>
-                Listo
-              </Button>
             </div>
           </div>,
           document.body,

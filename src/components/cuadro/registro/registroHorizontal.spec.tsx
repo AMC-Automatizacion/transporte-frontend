@@ -748,7 +748,9 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     await userEvent.click(within(popover).getByLabelText(/Fin de/));
     const selector = screen.getByRole("dialog", { name: /Elegir Fin de/ });
     await userEvent.click(within(within(selector).getByRole("listbox", { name: "Hora" })).getByRole("option", { name: "6" }));
-    await userEvent.click(within(selector).getByRole("button", { name: "Listo" }));
+    // Elegir AM/PM cierra el selector; el popover de la persona sigue abierto.
+    await userEvent.click(within(within(selector).getByRole("listbox", { name: "AM o PM" })).getByRole("option", { name: "PM" }));
+    expect(screen.queryByRole("dialog", { name: /Elegir Fin de/ })).toBeNull();
 
     expect(screen.getByRole("dialog", { name: /Horario de YUNDA/ })).toBeInTheDocument();
     expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("6:00 PM");

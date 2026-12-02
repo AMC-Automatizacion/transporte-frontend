@@ -249,6 +249,28 @@
   color: var(--color-primary);
 }
 
+/* La «✕» que borra la hora, a la izquierda del reloj: solo con hora (2026-12-02). */
+.ds-campo-hora-limpiar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ds-campo-hora-limpiar:hover {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+  color: var(--color-error);
+}
+
 .ds-campo-hora-reloj:disabled {
   cursor: not-allowed;
 }
