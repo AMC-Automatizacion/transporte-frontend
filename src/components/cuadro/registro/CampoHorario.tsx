@@ -8,15 +8,16 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-24
  *
- * Las horas se escriben o se eligen de la lista de :00 y :30 con el `TimeField` del DS, que guarda
- * «HH:mm» y muestra la hora en 12 h debajo: el servidor revalida el formato (RN-07). Los atajos salen
+ * Las horas son el `TimePicker` del DS (2026-12-02): se escriben en 12 h («830p») o se eligen en su
+ * popover con minutos cada 30, y se guardan en «HH:mm»: el servidor revalida el formato (RN-07). Bajo
+ * Fin van la duración y, si cruza la medianoche, «+1 día». Los atajos salen
  * del parámetro `HORARIOS_FRECUENTES`, que llega con la matriz del formulario, y se leen en 12 h.
  */
 
 import type { FC } from "react";
 
 import Button from "../../ui/Button.tsx";
-import TimeField from "../../ui/TimeField.tsx";
+import TimePicker from "../../ui/TimePicker.tsx";
 import { rangoHora12 } from "../../../utils/horario.util.ts";
 import type { HorarioDelOperativo } from "../../../utils/personal.util.ts";
 
@@ -37,21 +38,22 @@ const CampoHorario: FC<CampoHorarioProps> = ({ horario, onCambiar, atajos, desha
       </span>
     </span>
     <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1.5">
-      <TimeField
+      <TimePicker
         id="horario-inicio"
         aria-label="Hora de inicio"
-        placeholder="Inicio"
-        lista
+        placeholder="Inicio · ej. 8:00 AM"
+        pasoMinutos={30}
         valor={horario.horaInicio}
         deshabilitado={deshabilitado}
         onCambio={(valor) => onCambiar({ ...horario, horaInicio: valor.trim() })}
       />
       <span className="pt-2.5 text-xs text-ayuda">a</span>
-      <TimeField
+      <TimePicker
         id="horario-fin"
         aria-label="Hora de fin"
-        placeholder="Fin"
-        lista
+        placeholder="Fin · ej. 4:00 PM"
+        pasoMinutos={30}
+        horaInicio={horario.horaInicio}
         valor={horario.horaFin}
         deshabilitado={deshabilitado}
         onCambio={(valor) => onCambiar({ ...horario, horaFin: valor.trim() })}

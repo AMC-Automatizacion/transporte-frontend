@@ -132,6 +132,8 @@ export const usePanelFlotante = (
     const fuera = (evento: Event) => {
       const objetivo = evento.target as Node;
       if (disparador.current?.contains(objetivo) || panel.current?.contains(objetivo)) return;
+      // Un panel hijo (el selector de hora dentro del horario por persona) es parte de este.
+      if (objetivo instanceof Element && objetivo.closest("[data-panel-hijo]")) return;
       onCerrar();
     };
     const tecla = (evento: KeyboardEvent) => {
@@ -152,6 +154,7 @@ export const usePanelFlotante = (
     const desplazar = (evento: Event) => {
       const objetivo = evento.target;
       if (objetivo instanceof Node && panel.current?.contains(objetivo)) return;
+      if (objetivo instanceof Element && objetivo.closest("[data-panel-hijo]")) return;
       if (seguir) recolocar();
       else onCerrar();
     };

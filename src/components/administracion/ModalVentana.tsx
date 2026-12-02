@@ -24,7 +24,7 @@
  *
  *   · Tipo de ventana: Diario · Solo días laborables · Sin restricción. El servidor deriva
  *     `activo` del tipo. Con «Sin restricción», las horas y el mensaje quedan deshabilitados.
- *   · Las horas son `ui/TimeField`: se escriben en «HH:mm» (lo que viaja) y debajo se leen en 12 h.
+ *   · Las horas son `ui/TimePicker` (2026-12-02): se leen y se escriben en 12 h y viajan en «HH:mm».
  *   · El interruptor «Ventana vigente» (2026-10-07) NO es un dato aparte: es otra forma de decir el
  *     tipo. Apagarlo pone «Sin restricción»; encenderlo devuelve el tipo que había (o «Diario»).
  *   · El error del servidor se muestra tal cual (regla 7), sobre el pie, sin cerrar.
@@ -44,7 +44,7 @@ import Drawer from "../ui/Drawer.tsx";
 import Field from "../ui/Field.tsx";
 import Select from "../ui/Select.tsx";
 import Textarea from "../ui/Textarea.tsx";
-import TimeField from "../ui/TimeField.tsx";
+import TimePicker from "../ui/TimePicker.tsx";
 import Toggle from "../ui/Toggle.tsx";
 
 import type {
@@ -265,7 +265,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                 {/* b) HORAS · dos columnas, una sola línea de ayuda (o el error) bajo ambas. */}
                 <div className="flex flex-col gap-1.5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <TimeField
+                    <TimePicker
                       id="ventana-apertura"
                       etiqueta="Hora de apertura"
                       aria-describedby={ID_AYUDA_HORAS}
@@ -275,7 +275,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
                       error={Boolean(errorDeHora && errors.horaApertura)}
                       deshabilitado={guardando || sinRestriccion}
                     />
-                    <TimeField
+                    <TimePicker
                       id="ventana-cierre"
                       etiqueta="Hora de cierre"
                       aria-describedby={ID_AYUDA_HORAS}

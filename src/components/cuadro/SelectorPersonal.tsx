@@ -53,8 +53,11 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las pestañas de área y de unidad son `ui/Tabs` (apagadas
- * con `deshabilitada`, «Falta» con `marcaVisible`), las horas son `ui/TimeField` con `tecleoLibre`
- * y el `<datalist>` compartido, y la cantidad por persona es `ui/NumberStepper` con `soloBotones`.
+ * con `deshabilitada`, «Falta» con `marcaVisible`), y la cantidad por persona es `ui/NumberStepper`
+ * con `soloBotones`.
+ *
+ * SELECTOR DE HORA (2026-12-02): las horas son `ui/TimePicker` compacto con minutos cada 30 (RN-07),
+ * sin el `<datalist>` compartido que abría en Chrome la lista nativa de 48 horas.
  */
 
 import {
@@ -64,6 +67,7 @@ import {
   useRef,
   useState,
   type FC,
+  type FocusEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
@@ -92,14 +96,14 @@ import NumberStepper from "../ui/NumberStepper.tsx";
 import Pagination from "../ui/Pagination.tsx";
 import Radio from "../ui/Radio.tsx";
 import Tabs from "../ui/Tabs.tsx";
-import TimeField from "../ui/TimeField.tsx";
+import TimePicker from "../ui/TimePicker.tsx";
 import Tooltip from "../ui/Tooltip.tsx";
 import {
   nombreDePersona,
   type PersonaElegible,
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
-import { cruzaMedianoche, formatHora12, rangoHora12 } from "../../utils/horario.util.ts";
+import { cruzaMedianoche, rangoHora12 } from "../../utils/horario.util.ts";
 import {
   operativosDeLaSemana,
   pideConfirmarCarga,
@@ -205,8 +209,6 @@ type SelectorPersonalProps = {
     horaInicio: string,
     horaFin: string,
   ) => void;
-  /** Opciones de hora (`horasSeleccionables()`), solo si se editan turnos por persona. */
-  horasHorario?: string[];
   /**
    * VARIOS OPERATIVOS POR PERSONA (2026-09-10), SOLO en el formulario que lo admite (form 8).
    * Cuando es true, la bandeja con horario suma una tercera columna «Cantidad de operativos»
@@ -404,6 +406,18 @@ const partesDeArea = (codigo: AreaPersonal): [string, string | null] => {
   return [nombre, unidad ?? null];
 };
 
+/**
+ * ¿El foco sigue en el grupo del horario? Cuenta el popover del selector de hora, que va en un portal
+ * (`data-panel-hijo`): pasar del campo a sus columnas no es salir del grupo (2026-12-02).
+ */
+const focoQuedaEnGrupo = (evento: FocusEvent<HTMLElement>): boolean => {
+  const otro = evento.relatedTarget as Node | null;
+  return (
+    evento.currentTarget.contains(otro) ||
+    (otro instanceof Element && otro.closest("[data-panel-hijo]") !== null)
+  );
+};
+
 const SelectorPersonal: FC<SelectorPersonalProps> = ({
   candidatos,
   cargando,
@@ -415,7 +429,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   confirmacion = null,
   obligatorio = false,
   onCambiarHorario,
-  horasHorario = [],
   permiteCantidadPorPersona = false,
   onCambiarCantidad,
   bandejaSinTope = false,
@@ -467,7 +480,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   // «▸ No disponibles (N)»: plegado por omisión, con su propia página (lista compacta).
   const [verNoDisponibles, setVerNoDisponibles] = useState(false);
   const [paginaNoDisponibles, setPaginaNoDisponibles] = useState(0);
-  // Id del `<datalist>` de horas, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
+  // Prefijo de ids, único por instancia (P-01 y el panel de aporte conviven). 2026-09-21.
   const idHoras = useId();
 
   // TRÁMITES DE INSPECCIÓN (2026-10-07): una consulta para todos los inspectores asignados. Quien
@@ -1168,19 +1181,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
     />
   );
 
-  /** Las horas sugeridas, compartidas por todos los campos de hora de esta instancia. */
-  const listaDeHoras = onCambiarHorario && (
-    <datalist id={idHoras}>
-      {horasHorario.map((hora) => (
-        <option
-          key={hora}
-          value={hora}
-        >
-          {formatHora12(hora)}
-        </option>
-      ))}
-    </datalist>
-  );
 
   /** El rechazo del servidor se pinta bajo la persona rechazada si está en la franja (R2). */
   const rechazoEnPersona =
@@ -1385,7 +1385,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
         </div>
         {repartoAparte}
         {modalCarga}
-        {listaDeHoras}
 
         {/*
           HORARIO DEL OPERATIVO (2026-10-31): lo hereda quien se agrega y con él se ve quién está
@@ -1407,11 +1406,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               // Se toma el anterior al ENTRAR al grupo y se pregunta al salir, no al pasar del
               // inicio al fin.
               onFocus={(evento) => {
-                if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+                if (focoQuedaEnGrupo(evento)) return;
                 horarioAlEntrar.current = horarioValido;
               }}
               onBlur={(evento) => {
-                if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+                if (focoQuedaEnGrupo(evento)) return;
                 confirmarHorario();
               }}
             >
@@ -1419,11 +1418,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 Horario del operativo <span aria-hidden="true">*</span>
               </span>
               <div className="w-28">
-                <TimeField
+                <TimePicker
                   aria-label="Hora de inicio del operativo"
-                  tecleoLibre
+                  pasoMinutos={30}
                   compacto
-                  idLista={idHoras}
                   placeholder="Inicio…"
                   valor={horario.horaInicio}
                   deshabilitado={deshabilitado}
@@ -1434,11 +1432,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                 a
               </span>
               <div className="w-28">
-                <TimeField
+                <TimePicker
                   aria-label="Hora de fin del operativo"
-                  tecleoLibre
+                  pasoMinutos={30}
                   compacto
-                  idLista={idHoras}
                   placeholder="Fin…"
                   valor={horario.horaFin}
                   deshabilitado={deshabilitado}
@@ -1642,12 +1639,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                         {onCambiarHorario ? (
                           <>
                             <div className="min-w-0 flex-1">
-                              <TimeField
+                              <TimePicker
                                 aria-label={`Hora de inicio de ${persona.nombre}`}
-                                tecleoLibre
+                                pasoMinutos={30}
                                 compacto
-                                sinHora12
-                                idLista={idHoras}
                                 error={Boolean(motivoHorario)}
                                 placeholder="Inicio…"
                                 valor={inicio}
@@ -1664,12 +1659,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                               a
                             </span>
                             <div className="min-w-0 flex-1">
-                              <TimeField
+                              <TimePicker
                                 aria-label={`Hora de fin de ${persona.nombre}`}
-                                tecleoLibre
+                                pasoMinutos={30}
                                 compacto
-                                sinHora12
-                                idLista={idHoras}
                                 error={Boolean(motivoHorario)}
                                 placeholder="Fin…"
                                 valor={fin}
@@ -2167,21 +2160,6 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             )}
           </div>
 
-          {/*
-            Las opciones de hora (00:00–23:30, cada 30 min), compartidas por todos los campos de
-            hora. Se teclea la hora y el navegador sugiere; el valor insertado es 24h («14:00») y el
-            texto muestra su AM/PM como pista.
-          */}
-          <datalist id={idHoras}>
-            {horasHorario.map((hora) => (
-              <option
-                key={hora}
-                value={hora}
-              >
-                {formatHora12(hora)}
-              </option>
-            ))}
-          </datalist>
 
           <div
             className={`flex flex-col gap-1 ${bandejaSinTope ? "" : "max-h-48 overflow-y-auto"}`}
@@ -2208,18 +2186,14 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               <div className="flex min-w-0 items-center gap-2">
                 {/*
                   ENTRADA DE HORA ESCRIBIBLE (2026-09-21). Antes eran dos `<select>` de 48 opciones
-                  cada uno; ahora se teclea la hora («14» sugiere 14:00/14:30) o se elige de la
-                  lista (`<datalist>` compartido). Es el `TimeField` compacto del DS con `tecleoLibre`
-                  (2026-11-26): lo tecleado llega tal cual. El formato `:00/:30` lo garantiza la lista y
-                  lo revalida el servidor (RN-07).
+                  cada uno. Desde el 2026-12-02 es el `TimePicker` compacto: se teclea («830p») o se
+                  elige en su popover, con minutos cada 30. El servidor revalida el formato (RN-07).
                 */}
                 <div className="min-w-0 flex-1">
-                  <TimeField
+                  <TimePicker
                     aria-label={`Hora de inicio de ${persona.nombre}`}
-                    tecleoLibre
+                    pasoMinutos={30}
                     compacto
-                    sinHora12
-                    idLista={idHoras}
                     placeholder="Inicio…"
                     valor={persona.horaInicio ?? ""}
                     deshabilitado={deshabilitado}
@@ -2235,12 +2209,10 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   a
                 </span>
                 <div className="min-w-0 flex-1">
-                  <TimeField
+                  <TimePicker
                     aria-label={`Hora de fin de ${persona.nombre}`}
-                    tecleoLibre
+                    pasoMinutos={30}
                     compacto
-                    sinHora12
-                    idLista={idHoras}
                     placeholder="Fin…"
                     valor={persona.horaFin ?? ""}
                     deshabilitado={deshabilitado}

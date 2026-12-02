@@ -1189,7 +1189,6 @@ describe("el selector de personal, para treinta asignaciones", () => {
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 describe("el turno propio por persona, en dos columnas", () => {
-  const HORAS = ["08:00", "09:00", "18:00"];
 
   const montar = (cambiar = vi.fn()) => {
     render(
@@ -1212,7 +1211,6 @@ describe("el turno propio por persona, en dos columnas", () => {
         deshabilitado={false}
         avisoRechazo={null}
         onCambiarHorario={cambiar}
-        horasHorario={HORAS}
       />,
     );
     return { cambiar };
@@ -1231,8 +1229,8 @@ describe("el turno propio por persona, en dos columnas", () => {
   it("el horario propio se refleja en los selectores; sin él queda el marcador vacío", () => {
     montar();
 
-    expect(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE")).toHaveValue("09:00");
-    expect(screen.getByLabelText("Hora de fin de ULLOA JOSSUE")).toHaveValue("18:00");
+    expect(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE")).toHaveValue("9:00 AM");
+    expect(screen.getByLabelText("Hora de fin de ULLOA JOSSUE")).toHaveValue("6:00 PM");
     // Sin horario aún, el valor es el vacío y el campo muestra el marcador «Inicio…» (obligatorio,
     // no hereda). Ahora es un `input` escribible con `placeholder`, no un `<select>`.
     const sinHorario =
@@ -1241,24 +1239,27 @@ describe("el turno propio por persona, en dos columnas", () => {
     expect(sinHorario).toHaveAttribute("placeholder", "Inicio…");
   });
 
-  it("las opciones se leen en 12 h y el valor sigue en 24 h", () => {
-    montar();
+  it("las horas se eligen en el selector en 12 h y el valor sigue en 24 h", async () => {
+    const { cambiar } = montar();
 
-    // Las opciones viven en el `<datalist>` compartido: el valor es 24 h (lo que se envía) y el texto
-    // se lee en 12 h (Design System de Ejecución, D2): 18:00 se lee «6:00 PM».
-    const opciones = [
-      ...document.querySelectorAll<HTMLOptionElement>("datalist option"),
-    ];
-    const nueve = opciones.find((opcion) => opcion.value === "09:00");
-    const dieciocho = opciones.find((opcion) => opcion.value === "18:00");
-    expect(nueve?.textContent).toBe("9:00 AM");
-    expect(dieciocho?.textContent).toBe("6:00 PM");
+    // Sin `<datalist>` (la lista nativa de Chrome): el `TimePicker` abre su popover (2026-12-02).
+    expect(document.querySelector("datalist")).toBeNull();
+    await userEvent.click(screen.getByLabelText("Hora de inicio de ULLOA JOSSUE"));
+    const selector = screen.getByRole("dialog", { name: /Hora de inicio de ULLOA JOSSUE/ });
+    // Minutos cada 30 (RN-07).
+    expect(
+      within(within(selector).getByRole("listbox", { name: "Minutos" })).getAllByRole("option"),
+    ).toHaveLength(2);
+    await userEvent.click(
+      within(within(selector).getByRole("listbox", { name: "AM o PM" })).getByRole("option", { name: "PM" }),
+    );
+    expect(cambiar).toHaveBeenCalledWith(1, "21:00", "18:00");
   });
 
   it("cambiar una hora avisa con el id de esa persona y conserva la otra", async () => {
     const { cambiar } = montar();
 
-    // La hora ahora se teclea (input + datalist); un solo evento con el valor completo.
+    // La hora se teclea; una hora completa en 24 h llega al momento, sin esperar a salir del campo.
     fireEvent.change(screen.getByLabelText("Hora de fin de ULLOA JOSSUE"), {
       target: { value: "08:00" },
     });
@@ -2030,9 +2031,9 @@ describe("editar el horario por persona (corrección)", () => {
     montar(vi.fn());
     expect(
       screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"),
-    ).toHaveValue("08:00");
+    ).toHaveValue("8:00 AM");
     expect(screen.getByLabelText("Hora de fin de REDROVÁN LUIS")).toHaveValue(
-      "12:00",
+      "12:00 PM",
     );
   });
 

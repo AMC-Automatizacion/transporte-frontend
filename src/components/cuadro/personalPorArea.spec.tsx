@@ -135,7 +135,6 @@ const Arnes = ({
         setAgregadas((antes) => antes.filter((agregada) => agregada.funcionarioId !== id))
       }
       onCambiarHorario={vi.fn()}
-      horasHorario={["08:00", "16:30"]}
       deshabilitado={false}
       avisoRechazo={null}
       listaCompacta

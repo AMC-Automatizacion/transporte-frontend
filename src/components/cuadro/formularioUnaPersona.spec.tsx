@@ -89,7 +89,6 @@ const Arnes = ({
         setAgregadas((antes) => conPersonaReemplazada(antes, salienteId, entrante))
       }
       onCambiarHorario={vi.fn()}
-      horasHorario={["08:00", "16:30"]}
       permiteCantidadPorPersona
       onCambiarCantidad={vi.fn()}
       deshabilitado={false}

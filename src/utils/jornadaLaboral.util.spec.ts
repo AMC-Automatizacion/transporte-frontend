@@ -63,6 +63,9 @@ describe("erroresDeJornada (espejo del servidor)", () => {
   it("sin días, con una sola hora, o con inicio igual a fin", () => {
     expect(erroresDeJornada({ ...base, dias: [] }, []).dias).toBeDefined();
     expect(erroresDeJornada({ ...base, horaInicio: "08:00" }, []).horario).toMatch(/dos horas/);
+    // «Limpiar» del selector de hora deja la hora vacía: cuenta como faltante (2026-12-02).
+    expect(erroresDeJornada({ ...base, horaInicio: "", horaFin: "16:00" }, []).horario).toMatch(/dos horas/);
+    expect(erroresDeJornada({ ...base, horaInicio: "", horaFin: "" }, []).horario).toMatch(/dos horas/);
     expect(
       erroresDeJornada({ ...base, horaInicio: "08:00", horaFin: "08:00" }, []).horario,
     ).toMatch(/misma/);

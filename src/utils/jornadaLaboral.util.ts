@@ -88,7 +88,8 @@ export function erroresDeJornada(
   }
   if (datos.dias.length === 0) errores.dias = "Elija al menos un día de la semana.";
   const { horaInicio, horaFin } = datos;
-  if ((horaInicio === null) !== (horaFin === null)) {
+  // Con horario, las dos horas. Vacía cuenta como faltante: «Limpiar» del selector de hora (2026-12-02).
+  if ((horaInicio !== null || horaFin !== null) && (!horaInicio || !horaFin)) {
     errores.horario = "Indique las dos horas del horario.";
   } else if (horaInicio && horaFin) {
     if (!PATRON_HORA.test(horaInicio) || !PATRON_HORA.test(horaFin)) {

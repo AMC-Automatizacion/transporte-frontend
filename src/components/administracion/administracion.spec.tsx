@@ -315,12 +315,12 @@ describe("la pestaña Parámetros", () => {
         opciones: ["SEMANAL", "QUINCENAL", "MENSUAL"],
       },
     ]);
-    // La hora se escribe en «HH:mm» (lo que viaja), no con el `type="time"` del navegador, y debajo
-    // se lee en 12 h (`ui/TimeField`).
+    // La hora se lee en 12 h en el campo (`ui/TimePicker`), no con el `type="time"` del navegador;
+    // viaja en «HH:mm».
     const hora = screen.getByLabelText("Hora límite del cuadro");
     expect(hora).toHaveAttribute("type", "text");
-    expect(hora).toHaveAttribute("placeholder", "HH:MM");
-    expect(within(hora.closest("td")!).getByText("4:30 PM")).toBeInTheDocument();
+    expect(hora).toHaveAttribute("placeholder", "ej. 8:00 AM");
+    expect(hora).toHaveValue("4:30 PM");
     expect(screen.getByRole("combobox", { name: "Período del tope de salidas" })).toHaveValue(
       "MENSUAL",
     );

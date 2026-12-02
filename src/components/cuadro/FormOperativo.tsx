@@ -105,7 +105,6 @@ import Checkbox from "../ui/Checkbox.tsx";
 import MultiSelect from "../ui/MultiSelect.tsx";
 import BotonRepartoCarga from "./BotonRepartoCarga.tsx";
 import ObservacionesOperativo from "./ObservacionesOperativo.tsx";
-import { horasSeleccionables } from "../../utils/horario.util.ts";
 import { conNotaPendiente } from "../../utils/notasOperativo.util.ts";
 import {
   conteoSemaforo,
@@ -960,7 +959,6 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 repartoEnCajon={enCajon}
                 repartoSubtitulo={repartoSubtitulo}
                 onCambiarHorario={onCambiarHorarioPersona}
-                horasHorario={horasSeleccionables()}
                 permiteCantidadPorPersona={
                   permiteCantidadPorPersona && !soloPersonal && !porZonas
                 }

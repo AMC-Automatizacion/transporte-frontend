@@ -278,8 +278,8 @@ describe("Registrar apagado con datos faltantes, en cada uno de los ocho formula
     // La barra inferior repite la jornada en su chip navy (2026-12-01).
     expect(document.querySelector("[data-chip-jornada]")).toHaveTextContent("Jornada 25/11/2026");
     await userEvent.click(screen.getByRole("button", { name: "8:00 AM – 4:00 PM" }));
-    expect(screen.getByLabelText("Hora de inicio")).toHaveValue("08:00");
-    expect(screen.getByLabelText("Hora de fin")).toHaveValue("16:00");
+    expect(screen.getByLabelText("Hora de inicio")).toHaveValue("8:00 AM");
+    expect(screen.getByLabelText("Hora de fin")).toHaveValue("4:00 PM");
   });
 });
 
@@ -705,8 +705,8 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     await userEvent.click(botonHorario("YUNDA"));
     let popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
     await userEvent.click(within(popover).getByRole("button", { name: "8:00 PM – 4:00 AM" }));
-    expect(within(popover).getByLabelText(/Inicio de/)).toHaveValue("20:00");
-    expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("04:00");
+    expect(within(popover).getByLabelText(/Inicio de/)).toHaveValue("8:00 PM");
+    expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("4:00 AM");
     expect(botonHorario("YUNDA")).toHaveTextContent("8:00 AM – 4:00 PM");
 
     await userEvent.keyboard("{Escape}");
@@ -728,6 +728,32 @@ describe("Horario por persona en «Seleccionados» (2026-11-25, PLAN-registro-ho
     await escribir("YUNDA", "10:00", "18:00");
     await userEvent.keyboard("{Enter}");
     expect(botonHorario("YUNDA")).toHaveTextContent("10:00 AM – 6:00 PM");
+  });
+
+  it("Enter aplica una hora escrita en 12 h («830p»)", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    await escribir("YUNDA", "1p", "830p");
+    await userEvent.keyboard("{Enter}");
+    expect(botonHorario("YUNDA")).toHaveTextContent("1:00 PM – 8:30 PM");
+  });
+
+  it("elegir en el selector de hora no cierra el popover de la persona (2026-12-02)", async () => {
+    montar();
+    await agregar("YUNDA");
+
+    await userEvent.click(botonHorario("YUNDA"));
+    const popover = screen.getByRole("dialog", { name: /Horario de YUNDA/ });
+    await userEvent.click(within(popover).getByLabelText(/Fin de/));
+    const selector = screen.getByRole("dialog", { name: /Elegir Fin de/ });
+    await userEvent.click(within(within(selector).getByRole("listbox", { name: "Hora" })).getByRole("option", { name: "6" }));
+    await userEvent.click(within(selector).getByRole("button", { name: "Listo" }));
+
+    expect(screen.getByRole("dialog", { name: /Horario de YUNDA/ })).toBeInTheDocument();
+    expect(within(popover).getByLabelText(/Fin de/)).toHaveValue("6:00 PM");
+    await userEvent.click(within(popover).getByRole("button", { name: "Aplicar" }));
+    expect(botonHorario("YUNDA")).toHaveTextContent("8:00 AM – 6:00 PM");
   });
 
   it("«Usar horario del operativo» y aplicar el mismo horario quitan la excepción", async () => {
