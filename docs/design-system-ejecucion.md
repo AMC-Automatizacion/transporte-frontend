@@ -58,7 +58,7 @@ Los nombres son los del mapa de la sección 22. Las props van en español, como 
 | `Field` | `etiqueta`, `obligatorio`, `ayuda`, `error`, `htmlFor`, `children` | `CampoDrawer`, `CampoCajon`, `FormikField` (envoltorio) |
 | `Input`, `Select`, `Textarea` | Nativos con `error?: boolean` | Clases sueltas `input`/`select` |
 | `Checkbox`, `Radio`, `Toggle` | `etiqueta`, `checked`, `onChange`, `deshabilitado` | `toggle-sm`, `app-interruptor`, radios hechos a mano |
-| `TimeField` | `valor` («HH:mm»), `onCambio`, `etiqueta`, `lista` (:00/:30); `tecleoLibre`, `idLista` (datalist compartido), `compacto`, `sinHora12` | Hora con datalist, `CampoHora24`, `type="time"`. Muestra «1:49 PM» debajo |
+| `TimePicker` | `valor` («HH:mm»), `onCambio`, `etiqueta`, `atajos`, `pasoMinutos` (15; 30 en horarios de operativos, RN-07), `horaInicio` (duración y «+1 día» en Fin), `compacto` | Hora con datalist, `TimeField`, `CampoHora24`, `type="time"`. Muestra «8:00 AM» en el campo; popover de 280 px con accesos rápidos y columnas Hora · Min · AM/PM; escritura libre («830p») (2026-12-02) |
 | `MultiSelect` | API de `SelectorTokens`; chips de máximo 180 px recortados | `forms/SelectorTokens` |
 | `Combobox` | `opciones` [{ valor, nombre, descripcion, marca, motivoApagada }], `valor`, `onCambiar`, `idEtiqueta`, `idDescripcion`, `obligatorio`, `anchoMinimoLista`, `anchoMaximoExplicacion`; la explicación de la opción activa se abre al lado | Listas `combobox`/`listbox` hechas a mano (Transporte requerido) |
 | `NumberStepper` | API de `ContadorNumero` (2.5rem); `etiquetaRestar`, `etiquetaSumar`, `soloBotones` (la cifra solo se lee) | `common/ContadorNumero` |
