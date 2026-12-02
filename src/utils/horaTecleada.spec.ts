@@ -4,7 +4,7 @@
  * Feature: Ventanas y parámetros
  * Archivo: horaTecleada.spec.ts
  * Responsabilidad: Fijar qué hora admite un parámetro de hora (de 00:00 a 23:59). Cómo se teclea
- *   lo fija ahora `ui/TimeField`: `comoHoraTecleada` salió de `parametro.util.ts` el 2026-11-26.
+ *   lo fija `ui/TimePicker` (`interpretarHora`, 2026-12-02); `comoHoraTecleada` salió de `parametro.util.ts`.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-10-24
  */

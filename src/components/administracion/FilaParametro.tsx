@@ -12,8 +12,8 @@
  * página y se guarda con la barra «Guardar cambios», todo junto. «↺ Restaurar a …» pone el valor de
  * siembra en el borrador; tampoco guarda solo.
  *
- * El control sigue al tipo: hora (`ui/TimeField`: se escribe en «HH:mm», que es lo que viaja, y
- * debajo se lee en 12 h), lista (`ui/Select` con las `opciones` del servidor), número con su unidad
+ * El control sigue al tipo: hora (`ui/TimePicker`: se lee y se escribe en 12 h y viaja en «HH:mm»),
+ * lista (`ui/Select` con las `opciones` del servidor), número con su unidad
  * o texto libre (`ui/Input`). El motivo de un valor no admisible sale de `motivoDeRechazo`, que
  * aplica el rango que el propio servidor declaró.
  */
@@ -24,7 +24,7 @@ import Badge from "../ui/Badge.tsx";
 import Button from "../ui/Button.tsx";
 import Input from "../ui/Input.tsx";
 import Select from "../ui/Select.tsx";
-import TimeField from "../ui/TimeField.tsx";
+import TimePicker from "../ui/TimePicker.tsx";
 
 import type { ParametroPolitica } from "../../interfaces/Administracion.ts";
 import {
@@ -97,8 +97,8 @@ const FilaParametro: FC<FilaParametroProps> = ({
       ))}
     </Select>
   ) : esClaveDeHora(parametro.clave) ? (
-    // Hora en «HH:mm» (lo que viaja), con su lectura en 12 h debajo.
-    <TimeField
+    // Hora en 12 h en el campo; viaja en «HH:mm».
+    <TimePicker
       id={id}
       aria-label={entrada.etiqueta}
       aria-describedby={idAyuda}

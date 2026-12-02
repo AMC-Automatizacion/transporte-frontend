@@ -9,8 +9,8 @@
  *
  * Una jornada es un nombre, sus días y, si los tiene, un horario. Sin horario se admite cualquier
  * hora de esos días: así es la «Lunes a Domingo 24/7». Las horas se eligen en :00 y :30, como el
- * resto del cuadro (RN-07): por eso son una lista, con su lectura en 12 h; lo que viaja sigue en
- * «HH:mm». La validación es espejo de la del servidor (`erroresDeJornada`) y se muestra tras
+ * resto del cuadro (RN-07): son el `TimePicker` del DS con minutos cada 30 (2026-12-02, antes dos
+ * listas de 48 horas), en 12 h, y bajo «Hasta» la duración y «+1 día»; lo que viaja sigue en «HH:mm». La validación es espejo de la del servidor (`erroresDeJornada`) y se muestra tras
  * intentar guardar; el nombre repetido, en cuanto aparece, porque bloquea el guardado.
  *
  * CAJÓN DEL DESIGN SYSTEM (2026-11-26): `ui/Drawer` `ancho="md"`, pie con su estado y descarte con
@@ -24,10 +24,9 @@ import Checkbox from "../ui/Checkbox.tsx";
 import Drawer from "../ui/Drawer.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
-import Select from "../ui/Select.tsx";
+import TimePicker from "../ui/TimePicker.tsx";
 import type { GuardarJornadaLaboral, JornadaLaboral } from "../../interfaces/JornadaLaboral.ts";
 import { estadoPieDrawer, motivoSinCambios } from "../../utils/estadoPieDrawer.util.ts";
-import { formatHora12, horasSeleccionables } from "../../utils/horario.util.ts";
 import {
   DIAS_SEMANA,
   erroresDeJornada,
@@ -45,8 +44,6 @@ type DrawerJornadaLaboralProps = {
   onCerrar: () => void;
 };
 
-const HORAS = horasSeleccionables();
-
 const NOMBRE_CAMPO = { nombre: "nombre", dias: "días", horario: "horario" } as const;
 
 const inicialesDe = (jornada: JornadaLaboral | null): GuardarJornadaLaboral => ({
@@ -55,17 +52,6 @@ const inicialesDe = (jornada: JornadaLaboral | null): GuardarJornadaLaboral => (
   horaInicio: jornada ? jornada.horaInicio : "08:00",
   horaFin: jornada ? jornada.horaFin : "16:00",
 });
-
-/** Las horas :00 y :30, leídas en 12 h; el valor de cada opción sigue en «HH:mm». */
-const OpcionesHora: FC = () => (
-  <>
-    {HORAS.map((hora) => (
-      <option key={hora} value={hora}>
-        {formatHora12(hora)}
-      </option>
-    ))}
-  </>
-);
 
 const DrawerJornadaLaboral: FC<DrawerJornadaLaboralProps> = ({
   jornada,
@@ -191,36 +177,25 @@ const DrawerJornadaLaboral: FC<DrawerJornadaLaboralProps> = ({
 
         {conHorario && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
+            <TimePicker
               id={`${id}-inicio`}
               etiqueta="Desde"
               obligatorio
+              pasoMinutos={30}
               error={errorDe("horario")}
-            >
-              <Select
-                value={valores.horaInicio ?? ""}
-                onChange={(evento) =>
-                  setValores((antes) => ({ ...antes, horaInicio: evento.target.value }))
-                }
-              >
-                <OpcionesHora />
-              </Select>
-            </Field>
-            <Field
+              valor={valores.horaInicio ?? ""}
+              onCambio={(hora) => setValores((antes) => ({ ...antes, horaInicio: hora }))}
+            />
+            <TimePicker
               id={`${id}-fin`}
               etiqueta="Hasta"
               obligatorio
+              pasoMinutos={30}
               ayuda="Si es menor que «Desde», termina al día siguiente."
-            >
-              <Select
-                value={valores.horaFin ?? ""}
-                onChange={(evento) =>
-                  setValores((antes) => ({ ...antes, horaFin: evento.target.value }))
-                }
-              >
-                <OpcionesHora />
-              </Select>
-            </Field>
+              horaInicio={valores.horaInicio ?? ""}
+              valor={valores.horaFin ?? ""}
+              onCambio={(hora) => setValores((antes) => ({ ...antes, horaFin: hora }))}
+            />
           </div>
         )}
       </Card>

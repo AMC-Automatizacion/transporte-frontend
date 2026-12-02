@@ -126,19 +126,6 @@ export const motivoDeHorarioInvalido = (
   return null;
 };
 
-/** Las horas seleccionables, de 00:00 a 23:30. Para los desplegables de M-22. */
-export const horasSeleccionables = (): string[] => {
-  const horas: string[] = [];
-
-  for (let minuto = 0; minuto < MINUTOS_POR_DIA; minuto += 30) {
-    const hora = String(Math.floor(minuto / MINUTOS_POR_HORA)).padStart(2, "0");
-    const resto = String(minuto % MINUTOS_POR_HORA).padStart(2, "0");
-    horas.push(`${hora}:${resto}`);
-  }
-
-  return horas;
-};
-
 /**
  * LA VENTANA DEL OPERATIVO A PARTIR DE LA DE SU GENTE (2026-10-19, compartir unidad). Espejo de
  * `RangoHorario.envolvente` del servidor: el arco más corto que cubre todas las franjas, respetando
@@ -294,4 +281,68 @@ export const horaRegla12 = (hora: string): string => formatHora12(hora).replace(
 export const horarioEn12 = (horario: string): string => {
   const partes = /^\s*(\d{1,2}[:Hh]\d{2})\s*(?:a|–|-)\s*(\d{1,2}[:Hh]\d{2})\s*$/i.exec(horario);
   return partes ? rangoHora12(partes[1], partes[2]) : horario;
+};
+
+/** Una hora de reloj completa, «HH:mm», con cualquier minuto (la granularidad la valida quien la usa). */
+const PATRON_HORA_RELOJ = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Si es una hora de reloj «HH:mm» (de 00:00 a 23:59). RN-07 la valida aparte `esHoraValida`. */
+export const esHoraDeReloj = (hora: string): boolean => PATRON_HORA_RELOJ.test(hora);
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * LA HORA ESCRITA A MANO (2026-12-02, selector de hora `ui/TimePicker`). Lo que se teclea en un campo
+ * de hora se lleva a «HH:mm» (24 h, lo que viaja al servidor):
+ *
+ *   «8» → 08:00 · «8:30» → 08:30 · «830» → 08:30 · «8.30» → 08:30 · «8p» → 20:00
+ *   «8:30 pm» → 20:30 · «20:30» → 20:30 · «4 pm» → 16:00 · «12 am» → 00:00 · «08H00» → 08:00
+ *
+ * Sin AM/PM se lee en 24 h (de 0 a 23). Con AM/PM la hora va de 1 a 12. Vacío devuelve «»; lo que no
+ * es una hora devuelve `null`. No mira la granularidad: «8:20» es una hora (RN-07 la rechaza aparte).
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const interpretarHora = (texto: string): string | null => {
+  let resto = texto.trim().toLowerCase().replace(/\s+/g, "");
+  if (!resto) return "";
+  let meridiano: "am" | "pm" | null = null;
+  const sufijo = /(a\.?m\.?|p\.?m\.?|a|p)$/.exec(resto);
+  if (sufijo) {
+    meridiano = sufijo[1].startsWith("p") ? "pm" : "am";
+    resto = resto.slice(0, sufijo.index);
+  }
+  resto = resto.replace(/[.h]/, ":");
+  let horas: number;
+  let minutos: number;
+  const conSeparador = /^(\d{1,2}):(\d{1,2})$/.exec(resto);
+  if (conSeparador) {
+    horas = Number(conSeparador[1]);
+    minutos = Number(conSeparador[2]);
+    if (conSeparador[2].length === 1) return null;
+  } else if (/^\d{3,4}$/.test(resto)) {
+    horas = Number(resto.slice(0, -2));
+    minutos = Number(resto.slice(-2));
+  } else if (/^\d{1,2}$/.test(resto)) {
+    horas = Number(resto);
+    minutos = 0;
+  } else {
+    return null;
+  }
+  if (minutos > 59) return null;
+  if (meridiano) {
+    if (horas < 1 || horas > 12) return null;
+    horas = (horas % 12) + (meridiano === "pm" ? 12 : 0);
+  } else if (horas > 23) {
+    return null;
+  }
+  return `${String(horas).padStart(2, "0")}:${String(minutos).padStart(2, "0")}`;
+};
+
+/**
+ * Los minutos de un horario de reloj (cualquier minuto), con el cruce de medianoche: 20:00 a 04:00
+ * son 480. `null` si alguna hora no es de reloj o si son iguales (sin duración).
+ */
+export const minutosDelHorario = (horaInicio: string, horaFin: string): number | null => {
+  if (!esHoraDeReloj(horaInicio) || !esHoraDeReloj(horaFin) || horaInicio === horaFin) return null;
+  const minutos = (aMinutos(horaFin) - aMinutos(horaInicio) + MINUTOS_POR_DIA) % MINUTOS_POR_DIA;
+  return minutos;
 };

@@ -47,7 +47,7 @@ import StatusBadge from "../ui/StatusBadge.tsx";
 import Input from "../ui/Input.tsx";
 import Select from "../ui/Select.tsx";
 import Skeleton from "../ui/Skeleton.tsx";
-import TimeField from "../ui/TimeField.tsx";
+import TimePicker from "../ui/TimePicker.tsx";
 import Card from "../ui/Card.tsx";
 import EnfocarPrimerError from "../forms/EnfocarPrimerError.tsx";
 import { esquemaMantenimiento } from "../../config/validationSchemas.ts";
@@ -367,12 +367,10 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                       <CampoDs etiqueta="Taller" error={touched.taller ? (errors.taller ?? null) : null}>
                         <Field as={Input} name="taller" placeholder="AMBACAR" />
                       </CampoDs>
-                      <TimeField
+                      <TimePicker
                         etiqueta="Hora de la cita"
                         valor={values.hora}
                         onCambio={(hora) => void setFieldValue("hora", hora)}
-                        placeholder="08:00"
-                        lista
                         error={touched.hora ? (errors.hora ?? null) : null}
                       />
                       <CampoDs

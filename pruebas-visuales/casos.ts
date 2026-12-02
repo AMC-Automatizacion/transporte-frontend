@@ -127,4 +127,12 @@ export const CASOS: Caso[] = [
       await pagina.getByRole("button", { name: "Nuevo conductor" }).click();
     },
   },
+  // Selector de hora (2026-12-02): el popover del Fin abierto, sin la lista nativa de Chrome.
+  {
+    nombre: "38-registro-selector-hora",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByLabel("Hora de fin", { exact: true }).click();
+    },
+  },
 ];

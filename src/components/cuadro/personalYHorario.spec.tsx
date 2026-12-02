@@ -44,7 +44,6 @@ const crear = (n: number, desde = 1): PersonaElegible[] =>
     };
   });
 
-const HORAS = ["08:00", "08:30", "16:00", "16:30", "22:00", "06:00"];
 
 const pintar = (props: Partial<ComponentProps<typeof SelectorPersonal>> = {}) =>
   render(
@@ -59,7 +58,6 @@ const pintar = (props: Partial<ComponentProps<typeof SelectorPersonal>> = {}) =>
       listaCompacta
       horarioInline
       onCambiarHorario={vi.fn()}
-      horasHorario={HORAS}
       {...props}
     />,
   );
@@ -100,7 +98,6 @@ const ConEstado = ({ candidatos }: { candidatos: PersonaElegible[] }) => {
       listaCompacta
       horarioInline
       onCambiarHorario={vi.fn()}
-      horasHorario={HORAS}
     />
   );
 };
@@ -275,13 +272,17 @@ describe("Personal y horario · seleccionados y contador", () => {
       horarioOperativo: { horaInicio: "08:00", horaFin: "16:30" },
       onCambiarHorarioOperativo,
     });
-    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("08:00");
-    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("16:30");
+    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("8:00 AM");
+    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("4:30 PM");
 
-    await userEvent.type(screen.getByLabelText("Hora de fin del operativo"), "9");
+    // Se teclea en 12 h y sube en «HH:mm» al salir del campo (`TimePicker`, 2026-12-02).
+    const fin = screen.getByLabelText("Hora de fin del operativo");
+    await userEvent.clear(fin);
+    await userEvent.type(fin, "530p");
+    await userEvent.tab();
     expect(onCambiarHorarioOperativo).toHaveBeenLastCalledWith({
       horaInicio: "08:00",
-      horaFin: "16:309",
+      horaFin: "17:30",
     });
   });
 
@@ -326,7 +327,6 @@ describe("Personal y horario · seleccionados y contador", () => {
         listaCompacta
         horarioInline
         onCambiarHorario={vi.fn()}
-        horasHorario={HORAS}
         porArea={{ ...porArea, areas: [...porArea.areas] }}
         idCaptura="REACN·2026-11-05"
       />,

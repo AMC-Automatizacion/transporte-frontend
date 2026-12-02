@@ -66,7 +66,6 @@ const AGREGADAS: PersonaAgregada[] = [
   },
 ];
 
-const HORAS = ["08:00", "08:30", "14:00", "14:30"];
 
 const pintar = (
   props: Partial<ComponentProps<typeof SelectorPersonal>> = {},
@@ -83,7 +82,6 @@ const pintar = (
       listaCompacta
       conGuardarCambios
       onCambiarHorario={vi.fn()}
-      horasHorario={HORAS}
       {...props}
     />,
   );
@@ -167,7 +165,7 @@ describe("SelectorPersonal · lista compacta (P-02)", () => {
 
     expect(screen.queryByRole("button", { name: "Cambiar turno" })).toBeNull();
     const fin = screen.getByLabelText("Hora de fin de YUNDA JESSICA");
-    expect(fin).toHaveValue("16:00");
+    expect(fin).toHaveValue("4:00 PM");
     fireEvent.change(fin, { target: { value: "14:30" } });
     expect(onCambiarHorario).toHaveBeenCalledWith(1, "08:00", "14:30");
   });

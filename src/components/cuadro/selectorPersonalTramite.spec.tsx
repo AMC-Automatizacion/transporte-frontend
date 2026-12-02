@@ -52,7 +52,6 @@ const pintar = (onCambiarTramite = vi.fn(), tramitePorLote = false) => {
       listaCompacta
       horarioInline
       onCambiarHorario={vi.fn()}
-      horasHorario={["08:00", "12:00"]}
       fechaTramites="2026-09-29"
       onCambiarTramite={onCambiarTramite}
       tramitePorLote={tramitePorLote}

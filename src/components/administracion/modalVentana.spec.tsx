@@ -185,7 +185,7 @@ describe("«Editar ventana de carga» · validaciones y guardado", () => {
     expect(
       await screen.findByText("La hora de cierre debe ser posterior a la de apertura."),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Hora de cierre")).toHaveClass("input-error");
+    expect(screen.getByLabelText("Hora de cierre")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "Guardar" })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -327,9 +327,8 @@ describe("«Editar ventana de carga» · presentación", () => {
     for (const etiqueta of ["Tipo de ventana", "Hora de apertura", "Hora de cierre", "Mensaje al cerrar"]) {
       expect(screen.getByText(etiqueta)).toHaveClass("ds-field-label");
     }
-    // Se escribe en «HH:mm» (lo que viaja) y debajo se lee en 12 h.
-    expect(screen.getByLabelText("Hora de cierre")).toHaveValue("19:25");
-    expect(screen.getByText("7:25 PM")).toBeInTheDocument();
+    // Se lee en 12 h en el propio campo; viaja en «HH:mm».
+    expect(screen.getByLabelText("Hora de cierre")).toHaveValue("7:25 PM");
   });
 
   it("los botones del pie tienen el alto normal (btn, no btn-sm)", () => {

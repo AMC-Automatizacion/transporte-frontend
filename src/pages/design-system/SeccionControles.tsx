@@ -33,7 +33,7 @@ import Skeleton from "../../components/ui/Skeleton.tsx";
 import StatusBadge from "../../components/ui/StatusBadge.tsx";
 import Tabs from "../../components/ui/Tabs.tsx";
 import Textarea from "../../components/ui/Textarea.tsx";
-import TimeField from "../../components/ui/TimeField.tsx";
+import TimePicker from "../../components/ui/TimePicker.tsx";
 import Toggle from "../../components/ui/Toggle.tsx";
 import Tooltip from "../../components/ui/Tooltip.tsx";
 import type { VarianteBotonDs } from "../../components/ui/clasesBoton.ts";
@@ -146,7 +146,7 @@ const SeccionControles: FC = () => {
           <Field etiqueta="Placa" error="Formato AAA-0000">
             <Input defaultValue="PMA33" />
           </Field>
-          <TimeField etiqueta="Hora" valor={hora} onCambio={setHora} lista />
+          <TimePicker etiqueta="Hora" valor={hora} onCambio={setHora} />
           <Field etiqueta="Solo lectura">
             <Input defaultValue="AMC-2026-11-25" disabled />
           </Field>

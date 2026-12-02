@@ -15,19 +15,20 @@
  * revalida al registrar.
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): es el `Popover` del DS (330 px que nunca pasan del ancho
- * de la ventana, portal fijo junto al chip, Escape y clic afuera). Las horas son `TimeField` con la
- * lista de :00/:30 y su lectura en 12 h; los atajos también se leen en 12 h. El pie lleva [Cancelar]
+ * de la ventana, portal fijo junto al chip, Escape y clic afuera). Las horas son `TimePicker` con
+ * minutos cada 30 (2026-12-02); los atajos también se leen en 12 h. Enter normaliza lo escrito
+ * («830p») y aplica: por eso lo escrito se lee de `escrito`, al día antes del siguiente render. El pie lleva [Cancelar]
  * [Aplicar] como botones de capa; «Usar horario del operativo» va SOLO con excepción, en su fila.
  * Escape, Cancelar y Aplicar devuelven el foco al botón del chip.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, type FC, type RefObject } from "react";
+import { useRef, useState, type FC, type RefObject } from "react";
 
 import Button from "../../ui/Button.tsx";
 import { BotonCapa } from "../../ui/Modal.tsx";
 import Popover from "../../ui/Popover.tsx";
-import TimeField from "../../ui/TimeField.tsx";
+import TimePicker from "../../ui/TimePicker.tsx";
 import { rangoHora12 } from "../../../utils/horario.util.ts";
 import { nombreCortoDePersona } from "../../../utils/listaPersonal.util.ts";
 import type { HorarioDelOperativo } from "../../../utils/personal.util.ts";
@@ -64,6 +65,8 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
   const [horaInicio, setHoraInicio] = useState(actual.horaInicio);
   const [horaFin, setHoraFin] = useState(actual.horaFin);
   const [error, setError] = useState<string | null>(null);
+  /** Lo último escrito: Enter aplica en el mismo evento en que el selector normaliza la hora. */
+  const escrito = useRef<HorarioDelOperativo>({ horaInicio: actual.horaInicio, horaFin: actual.horaFin });
 
   /** Cancelar y Aplicar: el foco vuelve al botón del chip. */
   const cerrarConFoco = () => {
@@ -80,7 +83,14 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
     onAplicar(horario);
     ancla.current?.focus();
   };
-  const aplicarEscrito = () => aplicar({ horaInicio: horaInicio.trim(), horaFin: horaFin.trim() });
+  const aplicarEscrito = () =>
+    aplicar({ horaInicio: escrito.current.horaInicio.trim(), horaFin: escrito.current.horaFin.trim() });
+  const escribir = (horario: HorarioDelOperativo) => {
+    escrito.current = horario;
+    setHoraInicio(horario.horaInicio);
+    setHoraFin(horario.horaFin);
+    setError(null);
+  };
 
   return (
     <Popover
@@ -113,28 +123,23 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
         }}
       >
         <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1.5">
-          <TimeField
+          <TimePicker
             aria-label={`Inicio de ${nombre}`}
             placeholder="Inicio"
-            lista
+            pasoMinutos={30}
             error={Boolean(error)}
             valor={horaInicio}
-            onCambio={(valor) => {
-              setHoraInicio(valor);
-              setError(null);
-            }}
+            onCambio={(valor) => escribir({ horaInicio: valor, horaFin: escrito.current.horaFin })}
           />
           <span className="pt-2.5 text-xs text-ayuda">a</span>
-          <TimeField
+          <TimePicker
             aria-label={`Fin de ${nombre}`}
             placeholder="Fin"
-            lista
+            pasoMinutos={30}
             error={Boolean(error)}
             valor={horaFin}
-            onCambio={(valor) => {
-              setHoraFin(valor);
-              setError(null);
-            }}
+            horaInicio={horaInicio}
+            onCambio={(valor) => escribir({ horaInicio: escrito.current.horaInicio, horaFin: valor })}
           />
         </div>
         {atajos.length > 0 && (
@@ -147,11 +152,7 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
                   tamano="sm"
                   variante={elegido ? "soft" : "outline"}
                   aria-pressed={elegido}
-                  onClick={() => {
-                    setHoraInicio(atajo.inicio);
-                    setHoraFin(atajo.fin);
-                    setError(null);
-                  }}
+                  onClick={() => escribir({ horaInicio: atajo.inicio, horaFin: atajo.fin })}
                 >
                   {rangoHora12(atajo.inicio, atajo.fin)}
                 </Button>

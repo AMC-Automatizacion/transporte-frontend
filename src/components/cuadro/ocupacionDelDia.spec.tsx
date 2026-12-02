@@ -28,7 +28,6 @@ import type { OperativoDelDia, PersonaElegible } from "../../interfaces/Personal
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import { VALORES_INICIALES } from "../../utils/valoresOperativo.util.ts";
 
-const HORAS = ["08:00", "10:00", "14:00", "16:30", "18:00", "22:00"];
 
 const EN_OCF: OperativoDelDia = {
   ajeno: false,
@@ -121,7 +120,6 @@ const ConEstado = ({
       avisoRechazo={null}
       listaCompacta
       horarioInline
-      horasHorario={HORAS}
       {...props}
     />
   );
@@ -281,8 +279,8 @@ describe("Ocupación del día · seleccionados", () => {
     const modal = await screen.findByRole("alertdialog", { name: "¿Aplicar el nuevo horario?" });
     await userEvent.click(within(modal).getByRole("button", { name: "Aplicar" }));
 
-    expect(screen.getByLabelText("Hora de inicio de ABAD PRUEBA")).toHaveValue("10:00");
-    expect(screen.getByLabelText("Hora de fin de ABAD PRUEBA")).toHaveValue("14:00");
+    expect(screen.getByLabelText("Hora de inicio de ABAD PRUEBA")).toHaveValue("10:00 AM");
+    expect(screen.getByLabelText("Hora de fin de ABAD PRUEBA")).toHaveValue("2:00 PM");
   });
 
   it("en el aporte el horario viene del operativo y no se edita", () => {
@@ -422,7 +420,7 @@ describe("Ocupación del día · pie del alta", () => {
       />
     );
     const { rerender } = render(alta("OCFIJ", { horaInicio: "08:00", horaFin: "16:30" }));
-    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("08:00");
+    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("8:00 AM");
 
     // Otro formulario sin captura: vacío, no el 08:00 del anterior.
     rerender(alta("REACD", undefined));
@@ -431,6 +429,6 @@ describe("Ocupación del día · pie del alta", () => {
 
     // De vuelta, con su captura: su horario.
     rerender(alta("OCFIJ", { horaInicio: "08:00", horaFin: "16:30" }));
-    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("16:30");
+    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("4:30 PM");
   });
 });
