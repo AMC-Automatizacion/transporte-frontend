@@ -64,9 +64,13 @@ import {
   borradorRestablecido,
   borradorVacio,
   conductoresConRachaLarga,
+  conductoresConTurno,
+  conductoresIniciales,
   listaDeNombres,
   paradaDeUnDia,
+  paresDelBorrador,
   resumenVehiculos,
+  sinConductorQueSalen,
   textoTallerEnFlota,
   type BorradorVehiculos,
 } from "../../../utils/planificarDia.util.ts";
@@ -131,7 +135,16 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   /** Lo que se propone: lo ya confirmado o, sin confirmar, todo lo que no está en taller. */
   const salenPorDefecto = () =>
     new Set(vehiculos.lista.filter((v) => !v.enTaller && (v.sale ?? true)).map((v) => v.id));
-  const [borrador, setBorrador] = useState<BorradorVehiculos>(() => borradorVacio(salenPorDefecto()));
+  /*
+    CONDUCTOR DEL DÍA (2026-12-02, plan `PLAN-vehiculos-hoy-conductor.md`): los conductores con turno
+    ese día y, al abrir, lo ya confirmado o el habitual con turno de cada vehículo que sale.
+  */
+  const conTurno = conductoresConTurno(resumen.conductores);
+  const borradorInicial = (): BorradorVehiculos => {
+    const salen = salenPorDefecto();
+    return borradorVacio(salen, conductoresIniciales(vehiculos.lista, salen, conTurno));
+  };
+  const [borrador, setBorrador] = useState<BorradorVehiculos>(borradorInicial);
 
   /* DÍAS SEGUIDOS SIN LIBRE: la matriz del mes de Turnos, en lectura. Si falla, no hay aviso. Cuenta
      desde la fecha de la jornada (D5): un tramo que ya terminó no se avisa. */
@@ -210,7 +223,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
         await TransporteService.retirarMantenimiento(vehiculoId, paradaId);
         huboParadas = true;
       }
-      await JornadaDafService.confirmarVehiculos(fecha, ids);
+      await JornadaDafService.confirmarVehiculos(fecha, ids, paresDelBorrador(borrador));
       setCorrigiendo(false);
       setModalAbierto(false);
       const taller = nuevas.length > 0 ? ` · ${nuevas.length} en taller` : "";
@@ -275,10 +288,14 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   const vehiculosOk = preparacion.requisitos.some((r) => r.clave === "VEHICULOS" && r.estado === "OK");
   const pendienteVehiculos = !vehiculosOk || corrigiendo;
   const editable = puedeDeclarar && pendienteVehiculos;
-  const vista: BorradorVehiculos = editable ? borrador : borradorVacio(salenPorDefecto());
+  const vista: BorradorVehiculos = editable ? borrador : borradorInicial();
   const cuenta = resumenVehiculos(vehiculos.lista, vista);
-  const conDatoHabitual = vehiculos.lista.some((v) => v.conConductorHabitual !== undefined);
   const salen = vista.salen.size;
+  const faltanConductor = sinConductorQueSalen(vehiculos.lista, vista).length;
+  const motivoSinConductor =
+    faltanConductor > 0
+      ? `${faltanConductor} ${faltanConductor === 1 ? "vehículo sale" : "vehículos salen"} sin conductor: elíjalo en «Gestionar vehículos».`
+      : null;
   const textoConfirmar = guardando ? "Guardando…" : `Confirmar · ${salen} ${salen === 1 ? "sale" : "salen"}`;
 
   const lineaVehiculos = (
@@ -286,8 +303,8 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
       <b className="text-exito-texto">
         {cuenta.sale} {cuenta.sale === 1 ? "sale" : "salen"}
       </b>{" "}
-      · {cuenta["no-sale"]} no {cuenta["no-sale"] === 1 ? "sale" : "salen"} · {cuenta.taller} en taller
-      {conDatoHabitual && ` · ${cuenta.conHabitual} con conductor habitual`}
+      · {cuenta.conConductor} con conductor · {cuenta["no-sale"]} no {cuenta["no-sale"] === 1 ? "sale" : "salen"} ·{" "}
+      {cuenta.taller} en taller
     </span>
   );
 
@@ -301,7 +318,13 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
       <Button variante="outline" tamano="sm" onClick={() => setModalAbierto(true)}>
         Gestionar vehículos
       </Button>
-      <Button variante="primary" tamano="sm" cargando={guardando && !modalAbierto} onClick={() => void confirmar()}>
+      <Button
+        variante="primary"
+        tamano="sm"
+        cargando={guardando && !modalAbierto}
+        motivoDeshabilitado={motivoSinConductor}
+        onClick={() => void confirmar()}
+      >
         {textoConfirmar}
       </Button>
     </div>
@@ -310,7 +333,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
       variante="outline"
       tamano="sm"
       onClick={() => {
-        setBorrador(borradorVacio(salenPorDefecto()));
+        setBorrador(borradorInicial());
         setCorrigiendo(true);
         setModalAbierto(true);
       }}
@@ -491,11 +514,12 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
         <ModalVehiculosDelDia
           fecha={fecha}
           lista={vehiculos.lista}
+          conductores={conTurno}
           borrador={borrador}
           onBorrador={setBorrador}
           motivoSinTaller={puedeMantenimiento ? null : MOTIVO_SIN_MANTENIMIENTO}
           motivoFijo={motivoFijo}
-          restablecido={borradorRestablecido(vehiculos.lista)}
+          restablecido={borradorRestablecido(vehiculos.lista, conTurno)}
           guardando={guardando}
           onConfirmar={() => void confirmar()}
           onCerrar={() => setModalAbierto(false)}

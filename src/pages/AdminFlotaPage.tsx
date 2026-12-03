@@ -215,7 +215,8 @@ const INDICADORES_DE: Record<Pestana, FiltroIndicador[]> = {
 
 /** Los chips de cada pestaña que se ven siempre, con su número (2026-11-24). */
 const CHIPS_DE: Record<Pestana, FiltroIndicador[]> = {
-  vehiculos: ["sin-conductor", "sin-fechas"],
+  // «Sin conductor» dejó de ser un chip de aviso (2026-12-02): el conductor se elige por día.
+  vehiculos: ["sin-fechas"],
   conductores: ["incompletos"],
   garajes: ["sin-zonal"],
 };
@@ -1227,15 +1228,15 @@ const AdminFlotaPage = () => {
             )
           }
         />
+        {/* Informativo (2026-12-02): el habitual solo sugiere; el conductor se elige por día. */}
         <KpiCard
           icono="personaAsignada"
-          tono="warning"
+          tono="info"
           etiqueta="Sin conductor habitual"
           valor={resumen?.vehiculos.sinConductorHabitual ?? null}
-          detalle="No se proponen automáticamente"
-          atencion={(resumen?.vehiculos.sinConductorHabitual ?? 0) > 0}
+          detalle="El conductor se elige por día al planificar"
           activa={kpiActiva("vehiculos", "sin-conductor")}
-          accion="Asignar conductor"
+          accion="Ver sin habitual"
           onClick={() =>
             alternarTarjeta(kpiActiva("vehiculos", "sin-conductor"), () =>
               irAIndicador("vehiculos", "sin-conductor"),
@@ -1276,14 +1277,12 @@ const AdminFlotaPage = () => {
         vista === "lista" &&
         !indicador &&
         estados.vehiculos !== "inactivos" &&
-        (cuentaChip["sin-fechas"] > 0 || cuentaChip["sin-conductor"] > 0) && (
+        cuentaChip["sin-fechas"] > 0 && (
           <Alert variante="info">
             <strong>
               {cuentaChip["sin-fechas"]} {cuentaChip["sin-fechas"] === 1 ? "vehículo" : "vehículos"} sin fechas
             </strong>{" "}
-            de matrícula y SOAT, y{" "}
-            <strong>{cuentaChip["sin-conductor"]} sin conductor habitual</strong> (no se proponen al
-            planificar). Use los filtros naranjas para verlos.
+            de matrícula y SOAT. Use el filtro naranja para verlos.
           </Alert>
         )}
 

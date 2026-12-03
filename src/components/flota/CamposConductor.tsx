@@ -70,8 +70,6 @@ type CamposConductorProps = {
   /** El error visible de cada campo (quien monta decide si ya se intentó guardar). */
   errorDe: (campo: keyof ValoresConductor) => string | null;
   esAlta: boolean;
-  /** Si el conductor ya tenía vehículo habitual al abrir: entonces no se ofrece «Sin asignar». */
-  teniaVehiculo: boolean;
   vehiculos: Vehiculo[];
   /**
    * Campos que la ficha de «Planificar el día» señala como faltantes al abrir: borde de error y
@@ -96,7 +94,6 @@ const CamposConductor: FC<CamposConductorProps> = ({
   cambiar,
   errorDe,
   esAlta,
-  teniaVehiculo,
   vehiculos,
   senalado = () => false,
   desdeAuth = null,
@@ -222,18 +219,14 @@ const CamposConductor: FC<CamposConductorProps> = ({
             id={id("vehiculoHabitualId")}
             etiqueta="Vehículo habitual"
             error={errorDe("vehiculoHabitualId")}
-            ayuda={
-              teniaVehiculo
-                ? "Se puede cambiar por otro, no dejar sin asignar."
-                : "Sin él, la DAF no podrá proponerle placa."
-            }
+            ayuda="Opcional: solo se sugiere al planificar; puede conducir cualquier vehículo disponible."
           >
             <Select
               id={id("vehiculoHabitualId")}
               value={valores.vehiculoHabitualId}
               onChange={(evento) => cambiar("vehiculoHabitualId", evento.target.value)}
             >
-              {!teniaVehiculo && <option value="">Sin asignar</option>}
+              <option value="">Sin vehículo fijo</option>
               {elegibles.map((vehiculo) => (
                 <option
                   key={vehiculo.id}

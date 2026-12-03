@@ -136,6 +136,8 @@ export interface VehiculoDelDia {
   conConductorHabitual?: boolean;
   /** El conductor activo que lo tiene como habitual (2026-11-26, lectura; B1). */
   conductorHabitual?: { id: number; nombre: string } | null;
+  /** Quién lo conduce ese día (2026-12-02, «Vehículos de hoy»); null si aún no se eligió. */
+  conductorDelDia?: { id: number; nombre: string } | null;
   /** La parada de mantenimiento que lo deja en taller esa fecha (2026-11-26, lectura; B2). */
   parada?: ParadaDelDia | null;
 }

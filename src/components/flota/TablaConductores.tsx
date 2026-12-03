@@ -14,7 +14,8 @@
  * nombre, y el parqueadero, bajo el vehículo. Las filas llegan filtradas por la página.
  *
  * LO QUE FALTA SE DICE EN LA CELDA DONDE FALTA, con el efecto en el `title` (regla 6):
- *   · «⚠ Sin vehículo» — sin habitual, o con uno dado de baja: la DAF no puede proponerle placa.
+ *   · «Sin vehículo fijo» (2026-12-02, en gris, antes «⚠ Sin vehículo»): el habitual es opcional y solo
+ *     sugiere; el conductor de cada vehículo se elige por día en «Vehículos de hoy».
  *   · «⚠ Sin jornada» — sin jornada laboral (2026-10-23) no se le asigna transporte.
  *   · «Sin patrón» — la propuesta del mes no tiene qué seguir.
  * Son los tres `faltantes` del servidor; el indicador «Conductores con datos incompletos» los
@@ -75,7 +76,6 @@ import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
 const AYUDA_SIN_JORNADA = "Sin jornada laboral no se le asigna transporte.";
-const AYUDA_SIN_VEHICULO = "Sin vehículo habitual activo, la DAF no puede proponerle placa.";
 
 type TablaConductoresProps = {
   conductores: Conductor[];
@@ -227,7 +227,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         accessorFn: (conductor) =>
           conductor.vehiculoHabitual && tieneVehiculoUtil(conductor)
             ? normalizarPlaca(conductor.vehiculoHabitual.placa)
-            : "Sin vehículo",
+            : "Sin vehículo fijo",
         meta: { filtro: { tipo: "texto" } },
         cell: ({ row }) => {
           const conductor = row.original;
@@ -248,10 +248,9 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   )}
                 </>
               ) : (
-                <Badge variante="warning" title={AYUDA_SIN_VEHICULO}>
-                  ⚠ Sin vehículo
-                  <span className="sr-only">: {AYUDA_SIN_VEHICULO}</span>
-                </Badge>
+                <span className="text-app-muted" data-sin-vehiculo-fijo>
+                  Sin vehículo fijo
+                </span>
               )}
               {conductor.parqueaderoAutorizado && (
                 <Badge variante="outline">

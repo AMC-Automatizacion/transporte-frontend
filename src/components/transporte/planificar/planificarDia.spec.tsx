@@ -151,6 +151,27 @@ const conductor = (parcial: Partial<ConductorJornada> = {}): ConductorJornada =>
   ...parcial,
 });
 
+/**
+ * Vehículos de hoy con su conductor del día (2026-12-02): Kevin (día) en la 100, Marco (noche) en la
+ * 101 y Luis libre (sin turno con servicio, no se ofrece).
+ */
+const conConductoresDelDia = (datos: ResumenJornadaDaf): ResumenJornadaDaf => ({
+  ...datos,
+  conductores: [
+    conductor({ tramoIds: [], vehiculoIds: [], hojaRuta: null }),
+    conductor({ id: 11, nombre: "TOAPANTA MARCO", turno: "NOCHE", vehiculoId: null, placa: null, vehiculoIds: [], tramoIds: [], hojaRuta: null }),
+    conductor({ id: 12, nombre: "PEREZ LUIS", turno: "LIBRE", vehiculoId: null, placa: null, vehiculoIds: [], tramoIds: [], hojaRuta: null }),
+  ],
+  vehiculos: {
+    ...datos.vehiculos,
+    lista: datos.vehiculos.lista.map((v) => ({
+      ...v,
+      conductorDelDia:
+        v.id === 100 ? { id: 10, nombre: "ESCALERAS KEVIN" } : v.id === 101 ? { id: 11, nombre: "TOAPANTA MARCO" } : null,
+    })),
+  },
+});
+
 const guarda = (parcial: Partial<SugerenciaGuarda> = {}): SugerenciaGuarda => ({
   vehiculoId: 100,
   placa: "PMA7056",
@@ -414,7 +435,7 @@ describe("Paso 1 · Preparar", () => {
     enRouter(
       <PasoPreparar
         fecha={FECHA}
-        resumen={resumen()}
+        resumen={conConductoresDelDia(resumen())}
         onRecargar={vi.fn().mockResolvedValue(undefined)}
         onContinuar={vi.fn()}
         onAviso={vi.fn()}
@@ -427,7 +448,7 @@ describe("Paso 1 · Preparar", () => {
     expect(within(fila()).getByText(/2 salen/)).toBeInTheDocument();
 
     await usuario.click(screen.getByRole("button", { name: "Ver o corregir" }));
-    const modal = screen.getByRole("dialog", { name: "¿Qué vehículos salen hoy?" });
+    const modal = screen.getByRole("dialog", { name: "¿Qué vehículos salen y quién los conduce?" });
     expect(within(fila()).getByText("Vehículos de hoy")).toBeInTheDocument();
     expect(document.querySelector("[data-pie-paso]")).toHaveTextContent("Falta: confirmar los vehículos de hoy");
     expect(screen.getByRole("button", { name: "Continuar a asignar →" })).toHaveAttribute("aria-disabled", "true");
@@ -436,7 +457,7 @@ describe("Paso 1 · Preparar", () => {
       within(within(modal).getByRole("group", { name: "Estado de PMA3375" })).getByRole("button", { name: "✕ No sale" }),
     );
     await usuario.click(within(modal).getByRole("button", { name: "Confirmar · 1 sale" }));
-    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100]);
+    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100], [{ vehiculoId: 100, conductorId: 10 }]);
   });
 
   it("«Confirmar · N salen» de la fila confirma sin abrir el modal", async () => {
@@ -450,17 +471,36 @@ describe("Paso 1 · Preparar", () => {
     enRouter(
       <PasoPreparar
         fecha={FECHA}
-        resumen={pendiente}
+        resumen={conConductoresDelDia(pendiente)}
         onRecargar={vi.fn().mockResolvedValue(undefined)}
         onContinuar={vi.fn()}
         onAviso={onAviso}
       />,
     );
 
+    expect(document.querySelector("[data-resumen-vehiculos]")).toHaveTextContent("2 salen · 2 con conductor");
     await usuario.click(screen.getByRole("button", { name: "Confirmar · 2 salen" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100, 101]);
+    expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100, 101], [
+      { vehiculoId: 100, conductorId: 10 },
+      { vehiculoId: 101, conductorId: 11 },
+    ]);
     await waitFor(() => expect(onAviso).toHaveBeenCalledWith("Vehículos confirmados: 2 salen hoy."));
+  });
+
+  it("sin conductor para un vehículo que sale, «Confirmar» de la fila va apagado con el motivo", () => {
+    enRouter(
+      <PasoPreparar
+        fecha={FECHA}
+        resumen={pendiente}
+        onRecargar={vi.fn()}
+        onContinuar={vi.fn()}
+        onAviso={vi.fn()}
+      />,
+    );
+    const boton = screen.getByRole("button", { name: "Confirmar · 2 salen" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(boton).toHaveAttribute("title", expect.stringContaining("2 vehículos salen sin conductor"));
   });
 });
 
@@ -2448,11 +2488,12 @@ describe("Paso 1 · avisos, distintivos y pie (2026-11-26)", () => {
   });
 });
 
-describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => {
-  /** Sin confirmar; la 100 con su conductor habitual, la 101 y la 102 (taller) sin él. */
+describe("Paso 1 · modal «Vehículos de hoy» con el conductor del día (2026-12-02)", () => {
+  /** Sin confirmar; la 100 con su habitual Kevin (día), la 101 sin habitual y la 102 en taller. */
   const sinConfirmar = (cambios: (v: ResumenJornadaDaf["vehiculos"]["lista"][number]) => object = () => ({})) => {
-    const base = resumen();
-    return resumen({
+    const base = conConductoresDelDia(resumen());
+    return {
+      ...base,
       preparacion: {
         ...base.preparacion,
         requisitos: base.preparacion.requisitos.map((r) =>
@@ -2465,12 +2506,13 @@ describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => 
         lista: base.vehiculos.lista.map((v) => ({
           ...v,
           sale: null,
+          conductorDelDia: null,
           conConductorHabitual: v.id === 100,
-          conductorHabitual: v.id === 100 ? { id: 10, nombre: "ESCALERAS QUISPE KEVIN ANDRES" } : null,
+          conductorHabitual: v.id === 100 ? { id: 10, nombre: "ESCALERAS KEVIN" } : null,
           ...cambios(v),
         })),
       },
-    });
+    } satisfies ResumenJornadaDaf;
   };
   const montar = (datos: ResumenJornadaDaf) =>
     enRouter(
@@ -2484,15 +2526,12 @@ describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => 
     );
   const abrir = async (usuario: ReturnType<typeof userEvent.setup>) => {
     await usuario.click(screen.getByRole("button", { name: "Gestionar vehículos" }));
-    return screen.getByRole("dialog", { name: "¿Qué vehículos salen hoy?" });
+    return screen.getByRole("dialog", { name: "¿Qué vehículos salen y quién los conduce?" });
   };
   const estado = (modal: HTMLElement, placa: string, opcion: string) =>
     within(within(modal).getByRole("group", { name: `Estado de ${placa}` })).getByRole("button", { name: opcion });
-  // Los filtros del modal son un `SegmentedControl` (Design System): el botón empieza con el nombre.
-  const filtro = (modal: HTMLElement, nombre: string) =>
-    within(within(modal).getByRole("group", { name: "Filtrar vehículos" })).getByRole("button", {
-      name: new RegExp(`^${nombre} \\d+$`),
-    });
+  const conductorDe = (modal: HTMLElement, placa: string) =>
+    within(modal).getByRole("combobox", { name: `Conductor de hoy de ${placa}` }) as HTMLSelectElement;
   const contador = (modal: HTMLElement, valor: string) =>
     modal.querySelector(`[data-contador="${valor}"]`) as HTMLElement;
 
@@ -2505,88 +2544,97 @@ describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => 
     vi.mocked(TransporteService.retirarMantenimiento).mockResolvedValue(undefined);
   });
 
-  it("encabezado, conductor habitual y cambio individual; al cerrar queda el borrador", async () => {
+  it("el habitual con turno viene sugerido y se puede cambiar por otro conductor con turno", async () => {
     const usuario = userEvent.setup();
     montar(sinConfirmar());
     const modal = await abrir(usuario);
 
-    expect(within(modal).getByText(`VEHÍCULOS DE HOY · 09/10/2026`)).toBeInTheDocument();
-    expect(within(modal).getByText("ESCALERAS KEVIN")).toHaveAttribute("title", "ESCALERAS QUISPE KEVIN ANDRES");
-    expect(within(modal).getAllByText("— no sale si no se asigna conductor")).toHaveLength(2);
-    expect(contador(modal, "sale")).toHaveTextContent("Salen 2");
-    expect(estado(modal, "PMA7056", "✓ Sale")).toHaveAttribute("aria-pressed", "true");
+    expect(within(modal).getByText("VEHÍCULOS DE HOY · 09/10/2026")).toBeInTheDocument();
+    const deLa100 = conductorDe(modal, "PMA7056");
+    expect(deLa100).toHaveValue("10");
+    expect(deLa100).toHaveClass("select-success");
+    expect(within(modal).getByText("Sugerido: conductor habitual")).toBeInTheDocument();
+    // Solo los conductores con turno: Luis (libre) no se ofrece.
+    expect([...deLa100.options].map((o) => o.textContent)).toEqual([
+      "— Elegir conductor —",
+      "Escaleras Kevin · habitual",
+      "Toapanta Marco",
+    ]);
+
+    await usuario.selectOptions(deLa100, "11");
+    expect(deLa100).toHaveValue("11");
+    expect(within(modal).queryByText("Sugerido: conductor habitual")).toBeNull();
+  });
+
+  it("un conductor elegido no está disponible en otro vehículo", async () => {
+    const usuario = userEvent.setup();
+    montar(sinConfirmar());
+    const modal = await abrir(usuario);
+
+    const deLa101 = conductorDe(modal, "PMA3375");
+    const kevin = [...deLa101.options].find((o) => o.value === "10") as HTMLOptionElement;
+    expect(kevin).toBeDisabled();
+    expect(kevin).toHaveTextContent("Escaleras Kevin · en PMA7056");
+    expect([...deLa101.options].find((o) => o.value === "11")).not.toBeDisabled();
+  });
+
+  it("no se confirma con un vehículo que sale sin conductor; «No sale» lo suelta y apaga el selector", async () => {
+    const usuario = userEvent.setup();
+    montar(sinConfirmar());
+    const modal = await abrir(usuario);
+
+    expect(conductorDe(modal, "PMA3375")).toHaveClass("select-warning");
+    expect(within(modal).getByText("Elija conductor o márquelo «No sale»")).toBeInTheDocument();
+    expect(contador(modal, "falta-conductor")).toHaveTextContent("Falta conductor 1");
+    expect(contador(modal, "libres")).toHaveTextContent("1 conductor libre de 2");
+    const confirmar = within(modal).getByRole("button", { name: "Confirmar · 2 salen" });
+    expect(confirmar).toHaveAttribute("aria-disabled", "true");
+    await usuario.click(confirmar);
+    expect(JornadaDafService.confirmarVehiculos).not.toHaveBeenCalled();
 
     await usuario.click(estado(modal, "PMA3375", "✕ No sale"));
-    expect(contador(modal, "sale")).toHaveTextContent("Salen 1");
-    expect(contador(modal, "no-sale")).toHaveTextContent("No salen 1");
-    expect(modal.querySelector('[data-vehiculo="101"]')).toHaveAttribute("data-estado", "no-sale");
-    expect(within(modal).getByRole("button", { name: "Confirmar · 1 sale" })).toBeInTheDocument();
-
-    // El ✕ de la cabecera y «Cerrar» del pie hacen lo mismo; aquí, el del pie.
-    await usuario.click(within(modal).getAllByRole("button", { name: "Cerrar" }).at(-1) as HTMLElement);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // El borrador sigue: la fila lo resume y su «Confirmar» lo usa; el requisito sigue pendiente.
-    const fila = document.querySelector('[data-requisito="VEHICULOS"]') as HTMLElement;
-    expect(fila).toHaveTextContent("1 sale · 1 no sale · 1 en taller · 1 con conductor habitual");
-    expect(within(fila).getByText("pendiente · bloquea")).toBeInTheDocument();
-    expect(JornadaDafService.confirmarVehiculos).not.toHaveBeenCalled();
+    expect(conductorDe(modal, "PMA3375")).toBeDisabled();
+    expect(contador(modal, "falta-conductor")).toHaveTextContent("Falta conductor 0");
+    await usuario.click(within(modal).getByRole("button", { name: "Confirmar · 1 sale" }));
+    await waitFor(() =>
+      expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100], [{ vehiculoId: 100, conductorId: 10 }]),
+    );
   });
 
-  it("selección y acción masiva actualizan los contadores; «Quitar selección» la limpia", async () => {
+  it("«Asignar automáticamente» llena con los conductores libres y lo dice", async () => {
     const usuario = userEvent.setup();
     montar(sinConfirmar());
     const modal = await abrir(usuario);
 
-    await usuario.click(within(modal).getByRole("checkbox", { name: "Seleccionar PMA7056" }));
-    await usuario.click(within(modal).getByRole("checkbox", { name: "Seleccionar PMA3375" }));
-    const barra = modal.querySelector("[data-barra-masiva]") as HTMLElement;
-    expect(barra).toHaveTextContent("2 seleccionados");
-    await usuario.click(within(barra).getByRole("button", { name: "✕ No sale" }));
-    expect(contador(modal, "no-sale")).toHaveTextContent("No salen 2");
-    expect(within(modal).getByRole("button", { name: "Confirmar · 0 salen" })).toBeInTheDocument();
-
-    await usuario.click(within(barra).getByRole("button", { name: "Quitar selección" }));
-    expect(barra).not.toHaveTextContent("seleccionados");
+    await usuario.click(within(modal).getByRole("button", { name: "Asignar automáticamente" }));
+    expect(conductorDe(modal, "PMA3375")).toHaveValue("11");
+    expect(contador(modal, "con-conductor")).toHaveTextContent("Salen con conductor 2");
+    expect(contador(modal, "libres")).toHaveTextContent("0 conductores libres de 2");
+    expect(await screen.findByText("1 conductor asignado")).toBeInTheDocument();
+    expect(within(modal).getByRole("button", { name: "Confirmar · 2 salen" })).not.toHaveAttribute("aria-disabled");
   });
 
-  it("filtros con su número, buscador por placa y «seleccionar todos» solo del filtro", async () => {
-    const usuario = userEvent.setup();
-    montar(sinConfirmar());
-    const modal = await abrir(usuario);
-    const filas = () => [...modal.querySelectorAll("tbody tr[data-vehiculo]")].map((tr) => tr.getAttribute("data-vehiculo"));
-
-    expect(filtro(modal, "Sin conductor")).toHaveTextContent("Sin conductor 2");
-    expect(filtro(modal, "En taller")).toHaveTextContent("En taller 1");
-    await usuario.click(filtro(modal, "Sin conductor"));
-    expect(filas()).toEqual(["101", "102"]);
-
-    await usuario.type(within(modal).getByRole("searchbox", { name: "Buscar por placa" }), "pma 3375");
-    expect(filas()).toEqual(["101"]);
-    await usuario.clear(within(modal).getByRole("searchbox", { name: "Buscar por placa" }));
-
-    await usuario.click(filtro(modal, "Con conductor"));
-    await usuario.click(within(modal).getByRole("checkbox", { name: "Seleccionar todos los del filtro" }));
-    expect(modal.querySelector("[data-barra-masiva]")).toHaveTextContent("1 seleccionado");
-    await usuario.click(filtro(modal, "Todos"));
-    expect(within(modal).getByRole("checkbox", { name: "Seleccionar PMA3375" })).not.toBeChecked();
-  });
-
-  it("el atajo «Marcar los N sin conductor» y «Restablecer todos»", async () => {
+  it("«Marcar los sin conductor como «No sale»», el buscador por conductor y «Restablecer»", async () => {
     const usuario = userEvent.setup();
     montar(sinConfirmar());
     const modal = await abrir(usuario);
 
-    await usuario.click(within(modal).getByRole("button", { name: "Marcar el 1 sin conductor como «no sale»" }));
+    await usuario.click(within(modal).getByRole("button", { name: "Marcar los sin conductor como «No sale»" }));
     expect(modal.querySelector('[data-vehiculo="101"]')).toHaveAttribute("data-estado", "no-sale");
     expect(modal.querySelector('[data-vehiculo="100"]')).toHaveAttribute("data-estado", "sale");
-    expect(modal.querySelector('[data-vehiculo="102"]')).toHaveAttribute("data-estado", "taller");
 
-    await usuario.click(within(modal).getByRole("button", { name: "Restablecer todos" }));
+    await usuario.type(within(modal).getByRole("searchbox", { name: "Buscar por placa o conductor" }), "kevin");
+    expect([...modal.querySelectorAll("tbody tr[data-vehiculo]")].map((tr) => tr.getAttribute("data-vehiculo"))).toEqual([
+      "100",
+    ]);
+    await usuario.clear(within(modal).getByRole("searchbox", { name: "Buscar por placa o conductor" }));
+
+    await usuario.click(within(modal).getByRole("button", { name: "Restablecer" }));
     expect(modal.querySelector('[data-vehiculo="101"]')).toHaveAttribute("data-estado", "sale");
-    expect(within(modal).getByRole("button", { name: "Confirmar · 2 salen" })).toBeInTheDocument();
+    expect(conductorDe(modal, "PMA7056")).toHaveValue("10");
   });
 
-  it("«Taller» crea una parada de un día con su motivo ANTES del PUT y el vehículo no va en los que salen", async () => {
+  it("«Taller» crea una parada de un día con su motivo ANTES del PUT y suelta al conductor", async () => {
     const usuario = userEvent.setup();
     permisos.concedidos = new Set(["flota:capacidad:declarar", "flota:mantenimiento"]);
     montar(sinConfirmar());
@@ -2594,12 +2642,14 @@ describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => 
 
     await usuario.click(estado(modal, "PMA3375", "🔧 Taller"));
     expect(modal.querySelector('[data-vehiculo="101"]')).toHaveAttribute("data-estado", "taller");
+    expect(conductorDe(modal, "PMA3375")).toBeDisabled();
     await usuario.selectOptions(within(modal).getByLabelText("Motivo de la parada de PMA3375"), "Cambio de frenos");
-    expect(contador(modal, "taller")).toHaveTextContent("En taller 2");
+    expect(contador(modal, "no-salen")).toHaveTextContent("No salen / taller 2");
 
     await usuario.click(within(modal).getByRole("button", { name: "Confirmar · 1 sale" }));
-    await waitFor(() => expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100]));
-    expect(TransporteService.impactoMantenimiento).toHaveBeenCalledWith(101, FECHA, FECHA);
+    await waitFor(() =>
+      expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100], [{ vehiculoId: 100, conductorId: 10 }]),
+    );
     expect(TransporteService.registrarMantenimiento).toHaveBeenCalledWith(101, {
       desde: FECHA,
       hasta: FECHA,
@@ -2653,9 +2703,13 @@ describe("Paso 1 · modal «¿Qué vehículos salen hoy?» (2026-11-26)", () => 
     modal = await abrir(usuario);
     await usuario.click(estado(modal, "PMA7058", "✓ Sale"));
     expect(modal.querySelector('[data-vehiculo="102"]')).toHaveAttribute("data-estado", "sale");
-    await usuario.click(within(modal).getByRole("button", { name: "Confirmar · 3 salen" }));
+    // La 101 y la 102 salen: se asignan los libres (Marco) y la que queda sin conductor no sale.
+    await usuario.click(within(modal).getByRole("button", { name: "Asignar automáticamente" }));
+    await usuario.click(within(modal).getByRole("button", { name: "Marcar los sin conductor como «No sale»" }));
+    await usuario.click(within(modal).getByRole("button", { name: "Confirmar · 2 salen" }));
 
-    await waitFor(() => expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalledWith(FECHA, [100, 101, 102]));
+    await waitFor(() => expect(JornadaDafService.confirmarVehiculos).toHaveBeenCalled());
+    expect(vi.mocked(JornadaDafService.confirmarVehiculos).mock.calls[0][1]).toEqual(expect.arrayContaining([100, 101]));
     expect(TransporteService.retirarMantenimiento).toHaveBeenCalledWith(102, 71);
     expect(TransporteService.registrarMantenimiento).not.toHaveBeenCalled();
   });

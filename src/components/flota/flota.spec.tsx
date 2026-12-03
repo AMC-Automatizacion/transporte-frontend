@@ -247,7 +247,7 @@ const PERSONAS: Conductor[] = [
     jornadaLaboralId: null,
     patronRotacion: null,
     licenciaVencimiento: null,
-    faltantes: ["VEHICULO_HABITUAL", "JORNADA_LABORAL", "PATRON_ROTACION"],
+    faltantes: ["JORNADA_LABORAL", "PATRON_ROTACION"],
   }),
 ];
 
@@ -345,7 +345,7 @@ describe("indicadores", () => {
       "Ver en taller",
       "Ver por vencer",
       "Completar fechas",
-      "Asignar conductor",
+      "Ver sin habitual",
     ]);
     for (const una of tarjetas) {
       expect(una.getAttribute("aria-label")).toMatch(new RegExp(`^${una.getAttribute("title")}\\. .+: `));
@@ -376,9 +376,9 @@ describe("indicadores", () => {
     expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
 
     // Con un filtro de tarjeta puesto, solo esa; la de navegación se desmarca.
-    await usuario.click(screen.getByRole("button", { name: /^Asignar conductor\./ }));
+    await usuario.click(screen.getByRole("button", { name: /^Ver sin habitual\./ }));
     expect(screen.getByTestId("url")).toHaveTextContent("tab=vehiculos&filtro=sin-conductor");
-    expect(marcadas()).toEqual(["Asignar conductor"]);
+    expect(marcadas()).toEqual(["Ver sin habitual"]);
 
     // En Vehículos sin filtro: solo «Vehículos activos».
     await usuario.click(screen.getByRole("button", { name: /^Quitar el filtro «Sin conductor habitual»/ }));
@@ -389,7 +389,7 @@ describe("indicadores", () => {
     const usuario = userEvent.setup();
     montar("/?tab=conductores");
     await screen.findByText("ESCALERAS KEVIN ANDRES");
-    const tarjeta = () => screen.getByRole("button", { name: /^Asignar conductor\./ });
+    const tarjeta = () => screen.getByRole("button", { name: /^Ver sin habitual\./ });
     expect(document.querySelector("[data-chip-tarjeta]")).toBeNull();
 
     await usuario.click(tarjeta());
@@ -568,7 +568,9 @@ describe("distintivos", () => {
         ]}
       />,
     );
-    expect(screen.getByText(/⚠ Sin vehículo/)).toBeInTheDocument();
+    // 2026-12-02: el habitual es opcional; sin él, «Sin vehículo fijo» en gris, sin aviso.
+    expect(screen.getByText("Sin vehículo fijo")).toHaveClass("text-app-muted");
+    expect(screen.queryByText(/⚠ Sin vehículo/)).toBeNull();
     expect(screen.getByText(/⚠ Sin jornada/)).toHaveAttribute(
       "title",
       "Sin jornada laboral no se le asigna transporte.",
@@ -1068,7 +1070,7 @@ describe("documentos sin fechas (A5 → 2026-11-24)", () => {
     expect(within(filaCon("PBA-1235")).getAllByRole("cell")[4]).toHaveTextContent(/^—$/);
   });
 
-  it("un solo banner arriba de la lista resume los sin fechas y sin conductor", async () => {
+  it("el banner solo dice los sin fechas: «sin conductor habitual» ya no es un problema (2026-12-02)", async () => {
     vi.mocked(FlotaService.listarVehiculos).mockResolvedValue([
       ...FLOTA,
       vehiculo({
@@ -1079,9 +1081,10 @@ describe("documentos sin fechas (A5 → 2026-11-24)", () => {
     ]);
     montar();
     await screen.findByText("PBA-1235");
-    const banner = screen.getByText(/de matrícula y SOAT, y/);
-    expect(banner).toHaveTextContent("1 vehículo sin fechas de matrícula y SOAT, y 2 sin conductor habitual");
-    expect(screen.getByRole("button", { name: "Filtrar «Sin conductor»: 2" })).toBeInTheDocument();
+    const banner = screen.getByText(/de matrícula y SOAT/);
+    expect(banner).toHaveTextContent("1 vehículo sin fechas de matrícula y SOAT. Use el filtro naranja para verlos.");
+    expect(banner).not.toHaveTextContent("sin conductor habitual");
+    expect(screen.queryByRole("button", { name: /^Filtrar «Sin conductor»/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Filtrar «Sin fechas»: 1" })).toBeInTheDocument();
   });
 });
@@ -1381,7 +1384,7 @@ describe("paginado (A8)", () => {
     montar("/?tab=vehiculos&page=3&size=10");
     expect(await textoPaginador()).toBe("Mostrando 21–23 de 23");
 
-    await usuario.click(screen.getByRole("button", { name: /^Asignar conductor\./ }));
+    await usuario.click(screen.getByRole("button", { name: /^Ver sin habitual\./ }));
     await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("page="));
   });
 

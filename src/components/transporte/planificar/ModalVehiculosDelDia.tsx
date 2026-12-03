@@ -3,26 +3,30 @@
  * Módulo: Transporte
  * Feature: Planificar el día · Vehículos de hoy
  * Archivo: ModalVehiculosDelDia.tsx
- * Responsabilidad: El modal «¿Qué vehículos salen hoy?» del paso 1: filtros, búsqueda por placa,
- *                  selección y acción masiva, y el estado de cada vehículo en un selector segmentado.
+ * Responsabilidad: El modal «¿Qué vehículos salen y quién los conduce?» del paso 1: el estado de cada
+ *                  vehículo, su conductor del día, la asignación automática y los contadores.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-26
  *
- * Plan `transporte-backend/docs/PLAN-planificar-paso1-modal-y-turnos-descansos.md` (A.4). Reemplaza al
- * menú por vehículo (`MenuEstadoVehiculo`, retirado). Solo edita el BORRADOR de la página: al cerrar
- * queda como está y solo «Confirmar» lo guarda (paradas primero y después el `PUT`, como antes). «Taller»
- * exige `flota:mantenimiento`; la parada de varios días de Flota queda fija con su motivo.
+ * Plan `transporte-backend/docs/PLAN-planificar-paso1-modal-y-turnos-descansos.md` (A.4). Solo edita el
+ * BORRADOR de la página: al cerrar queda como está y solo «Confirmar» lo guarda (paradas primero y
+ * después el `PUT`, como antes). «Taller» exige `flota:mantenimiento`; la parada de varios días de
+ * Flota queda fija con su motivo.
  *
- * DESIGN SYSTEM (2026-11-26): `ui/Modal` amplio (56rem) con el pie de `ModalButton`; filtros y estado
- * de cada vehículo en `SegmentedControl` (botones con `aria-pressed`, el apagado con su motivo en el
- * `title`); la selección en `BulkBar`; la lista en `TableShell` con la cabecera fija.
+ * CONDUCTOR DEL DÍA (2026-12-02, plan `PLAN-vehiculos-hoy-conductor.md`, prototipo
+ * `Prototipo_Vehiculos_Hoy_Conductor.html`; reemplaza los filtros y la selección masiva):
+ *   · Columnas Placa y tipo · Conductor habitual · Conductor de hoy · Sale hoy.
+ *   · «Conductor de hoy» ofrece solo los conductores con turno ese día (`conductoresConTurno`); el
+ *     habitual con turno llega elegido, con borde de éxito y «Sugerido: conductor habitual».
+ *   · Un conductor, un vehículo: en los demás va apagado con «· en PMA-XXXX».
+ *   · «No sale» o «Taller» sueltan al conductor y apagan el selector.
+ *   · Un vehículo que sale sin conductor va en aviso y «Confirmar» queda apagado hasta resolverlo.
+ *   · «Asignar automáticamente» (`asignarAutomaticamente`) y «Marcar los sin conductor como «No sale»».
  */
 
 import { useState, type FC } from "react";
 import Badge from "../../ui/Badge.tsx";
-import BulkBar from "../../ui/BulkBar.tsx";
 import Button from "../../ui/Button.tsx";
-import Checkbox from "../../ui/Checkbox.tsx";
 import EmptyState from "../../ui/EmptyState.tsx";
 import Input from "../../ui/Input.tsx";
 import Modal from "../../ui/Modal.tsx";
@@ -30,34 +34,37 @@ import ModalButton from "../../ui/ModalButton.tsx";
 import SegmentedControl from "../../ui/SegmentedControl.tsx";
 import Select from "../../ui/Select.tsx";
 import { TableShell } from "../../ui/Table.tsx";
-import type { VehiculoDelDia } from "../../../interfaces/JornadaDaf.ts";
+import type { ConductorJornada, VehiculoDelDia } from "../../../interfaces/JornadaDaf.ts";
 import { MOTIVOS_PARADA } from "../../../utils/flota.util.ts";
-import { nombreCortoDePersona } from "../../../utils/listaPersonal.util.ts";
+import { toast } from "../../../utils/mensaje.ts";
+import { nombrePropio } from "../../../utils/texto.util.ts";
 import {
-  FILTROS_VEHICULOS,
+  asignarAutomaticamente,
+  conConductor,
   conEstado,
-  contarEstados,
-  cumpleFiltro,
   estadoEnBorrador,
+  placaDeConductor,
+  resumenVehiculos,
   sinConductorQueSalen,
   tipoDeVehiculo,
   vehiculosVisibles,
   type BorradorVehiculos,
   type EstadoChipVehiculo,
-  type FiltroVehiculos,
 } from "../../../utils/planificarDia.util.ts";
 
 type ModalVehiculosDelDiaProps = {
   /** `AAAA-MM-DD`. */
   fecha: string;
   lista: readonly VehiculoDelDia[];
+  /** Los conductores que pueden conducir ese día: con turno y sin ausencia. */
+  conductores: readonly ConductorJornada[];
   borrador: BorradorVehiculos;
   onBorrador: (siguiente: BorradorVehiculos) => void;
   /** Por qué no se puede marcar «Taller» (sin permiso); `null` = se puede. */
   motivoSinTaller: string | null;
   /** Por qué un vehículo en taller no sale de él desde aquí; `null` = sí puede. */
   motivoFijo: (vehiculo: VehiculoDelDia) => string | null;
-  /** Lo que vuelve a «sale» con «Restablecer todos». */
+  /** Lo que vuelve con «Restablecer». */
   restablecido: BorradorVehiculos;
   guardando: boolean;
   onConfirmar: () => void;
@@ -70,13 +77,6 @@ const OPCIONES: { estado: EstadoChipVehiculo; texto: string }[] = [
   { estado: "taller", texto: "🔧 Taller" },
 ];
 
-/** Los contadores del encabezado: una etiqueta de conteo, no un estado (`Badge`). */
-const CONTADORES: { estado: EstadoChipVehiculo; texto: string; variante: "success" | "ghost" | "warning" }[] = [
-  { estado: "sale", texto: "Salen", variante: "success" },
-  { estado: "no-sale", texto: "No salen", variante: "ghost" },
-  { estado: "taller", texto: "En taller", variante: "warning" },
-];
-
 const ddmmaaaa = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`;
 
 const esEstado = (valor: string): valor is EstadoChipVehiculo => OPCIONES.some((o) => o.estado === valor);
@@ -84,6 +84,7 @@ const esEstado = (valor: string): valor is EstadoChipVehiculo => OPCIONES.some((
 const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
   fecha,
   lista,
+  conductores,
   borrador,
   onBorrador,
   motivoSinTaller,
@@ -93,14 +94,14 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
   onConfirmar,
   onCerrar,
 }) => {
-  const [filtro, setFiltro] = useState<FiltroVehiculos>("todos");
   const [busqueda, setBusqueda] = useState("");
-  const [seleccion, setSeleccion] = useState<Set<number>>(() => new Set());
 
-  const cuenta = contarEstados(lista, borrador);
-  const visibles = vehiculosVisibles(lista, borrador, filtro, busqueda);
+  const nombreDe = new Map(conductores.map((c) => [c.id, c.nombre]));
+  const cuenta = resumenVehiculos(lista, borrador);
+  const visibles = vehiculosVisibles(lista, borrador, "todos", busqueda, nombreDe);
   const sinConductor = sinConductorQueSalen(lista, borrador);
-  const todosVisiblesMarcados = visibles.length > 0 && visibles.every((v) => seleccion.has(v.id));
+  const enVehiculo = placaDeConductor(lista, borrador);
+  const libres = conductores.filter((c) => !enVehiculo.has(c.id)).length;
 
   /** ¿Se puede poner este estado? `null` = sí; si no, el motivo en palabras. */
   const motivoDe = (vehiculo: VehiculoDelDia, estado: EstadoChipVehiculo): string | null => {
@@ -110,40 +111,40 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
     return vehiculo.enTaller && !borrador.taller.has(vehiculo.id) && actual === "taller" ? motivoFijo(vehiculo) : null;
   };
 
-  /** Aplica el estado a los que lo admiten; la parada nueva toma el motivo por omisión. */
-  const aplicar = (vehiculos: readonly VehiculoDelDia[], estado: EstadoChipVehiculo) =>
-    onBorrador(
-      vehiculos.reduce(
-        (acumulado, vehiculo) =>
-          motivoDe(vehiculo, estado) === null && estadoEnBorrador(vehiculo, acumulado) !== estado
-            ? conEstado(acumulado, vehiculo, estado, MOTIVOS_PARADA[0])
-            : acumulado,
-        borrador,
-      ),
+  const asignar = () => {
+    const resultado = asignarAutomaticamente(lista, borrador, conductores);
+    onBorrador(resultado.borrador);
+    const texto =
+      resultado.sinConductor > 0
+        ? `${resultado.sinConductor} ${resultado.sinConductor === 1 ? "vehículo sigue" : "vehículos siguen"} sin conductor`
+        : undefined;
+    toast.exito(
+      `${resultado.asignados} ${resultado.asignados === 1 ? "conductor asignado" : "conductores asignados"}`,
+      texto ? { texto } : undefined,
     );
+  };
 
-  const alternarSeleccion = (id: number) =>
-    setSeleccion((actual) => {
-      const siguiente = new Set(actual);
-      if (siguiente.has(id)) siguiente.delete(id);
-      else siguiente.add(id);
-      return siguiente;
-    });
+  const marcarNoSale = () =>
+    onBorrador(sinConductor.reduce((acumulado, vehiculo) => conEstado(acumulado, vehiculo, "no-sale"), borrador));
 
   const salen = borrador.salen.size;
   const textoConfirmar = guardando ? "Guardando…" : `Confirmar · ${salen} ${salen === 1 ? "sale" : "salen"}`;
+  const motivoConfirmar =
+    sinConductor.length > 0
+      ? `${sinConductor.length} ${sinConductor.length === 1 ? "vehículo sale" : "vehículos salen"} sin conductor: elija conductor o márquelo «No sale».`
+      : null;
 
   return (
     <Modal
       abierto
       ancho="amplio"
       kicker={`VEHÍCULOS DE HOY · ${ddmmaaaa(fecha)}`}
-      titulo="¿Qué vehículos salen hoy?"
+      titulo="¿Qué vehículos salen y quién los conduce?"
       onCerrar={onCerrar}
       bloqueado={guardando}
       notaPie={
         <Button variante="ghost" tamano="sm" onClick={() => onBorrador(restablecido)}>
-          Restablecer todos
+          Restablecer
         </Button>
       }
       pie={
@@ -151,7 +152,7 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
           <ModalButton accion="cancelar" onClick={onCerrar} motivoDeshabilitado={guardando ? "Guardando…" : null}>
             Cerrar
           </ModalButton>
-          <ModalButton accion="guardar" cargando={guardando} onClick={onConfirmar}>
+          <ModalButton accion="guardar" cargando={guardando} motivoDeshabilitado={motivoConfirmar} onClick={onConfirmar}>
             {textoConfirmar}
           </ModalButton>
         </>
@@ -159,93 +160,65 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
     >
       <div className="flex flex-wrap items-center gap-2">
         <ul className="flex flex-wrap items-center gap-1.5" aria-label="Resumen de vehículos" data-contadores>
-          {CONTADORES.map((contador) => (
-            <li key={contador.estado}>
-              <Badge variante={contador.variante} data-contador={contador.estado}>
-                {contador.texto} {cuenta[contador.estado]}
-              </Badge>
-            </li>
-          ))}
+          <li>
+            <Badge variante="success" data-contador="con-conductor">
+              Salen con conductor {cuenta.conConductor}
+            </Badge>
+          </li>
+          <li>
+            <Badge variante={sinConductor.length > 0 ? "warning" : "ghost"} data-contador="falta-conductor">
+              Falta conductor {sinConductor.length}
+            </Badge>
+          </li>
+          <li>
+            <Badge variante="ghost" data-contador="no-salen">
+              No salen / taller {cuenta["no-sale"] + cuenta.taller}
+            </Badge>
+          </li>
+          <li>
+            <Badge variante="info" data-contador="libres">
+              {libres} {libres === 1 ? "conductor libre" : "conductores libres"} de {conductores.length}
+            </Badge>
+          </li>
         </ul>
         <Input
           type="search"
           compacto
           className="ml-auto max-w-xs"
-          aria-label="Buscar por placa"
-          placeholder="Buscar placa…"
+          aria-label="Buscar por placa o conductor"
+          placeholder="Buscar placa o conductor…"
           value={busqueda}
           onChange={(evento) => setBusqueda(evento.target.value)}
         />
       </div>
 
-      <SegmentedControl
-        id="filtro-vehiculos-del-dia"
-        etiqueta="Filtrar vehículos"
-        etiquetaOculta
-        opciones={FILTROS_VEHICULOS.map((opcion) => ({
-          valor: opcion.valor,
-          nombre: `${opcion.texto} ${lista.filter((v) => cumpleFiltro(v, borrador, opcion.valor)).length}`,
-        }))}
-        valor={filtro}
-        onCambiar={(valor) => {
-          const elegido = FILTROS_VEHICULOS.find((opcion) => opcion.valor === valor);
-          if (elegido) setFiltro(elegido.valor);
-        }}
-      />
-
-      <div data-barra-masiva>
-        {seleccion.size === 0 ? (
-          sinConductor.length > 0 ? (
-            <Button variante="ghost" tamano="sm" onClick={() => aplicar(sinConductor, "no-sale")}>
-              {sinConductor.length === 1
-                ? "Marcar el 1 sin conductor como «no sale»"
-                : `Marcar los ${sinConductor.length} sin conductor como «no sale»`}
-            </Button>
-          ) : (
-            <p className="text-13 text-ayuda">Seleccione vehículos para cambiarlos juntos.</p>
-          )
-        ) : (
-          <BulkBar cantidad={seleccion.size} onQuitarSeleccion={() => setSeleccion(new Set())}>
-            {OPCIONES.map((opcion) => (
-              <Button
-                key={opcion.estado}
-                tamano="sm"
-                motivoDeshabilitado={opcion.estado === "taller" ? motivoSinTaller : null}
-                onClick={() => aplicar(lista.filter((v) => seleccion.has(v.id)), opcion.estado)}
-              >
-                {opcion.estado === "taller" ? "🔧 En taller" : opcion.texto}
-              </Button>
-            ))}
-          </BulkBar>
-        )}
+      <div className="flex flex-wrap items-center gap-2" data-acciones-vehiculos>
+        <Button
+          variante="soft"
+          tamano="sm"
+          icono="optimizar"
+          motivoDeshabilitado={sinConductor.length === 0 ? "Todos los vehículos que salen ya tienen conductor." : null}
+          onClick={asignar}
+        >
+          Asignar automáticamente
+        </Button>
+        <Button
+          variante="ghost"
+          tamano="sm"
+          motivoDeshabilitado={sinConductor.length === 0 ? "No hay vehículos que salgan sin conductor." : null}
+          onClick={marcarNoSale}
+        >
+          Marcar los sin conductor como «No sale»
+        </Button>
       </div>
 
       <div data-tabla-vehiculos>
-        <TableShell
-          etiqueta="Vehículos de hoy"
-          acotada
-        >
+        <TableShell etiqueta="Vehículos de hoy" acotada>
           <thead>
             <tr>
-              <th className="w-10">
-                <Checkbox
-                  aria-label="Seleccionar todos los del filtro"
-                  checked={todosVisiblesMarcados}
-                  deshabilitado={visibles.length === 0}
-                  onChange={() =>
-                    setSeleccion((actual) => {
-                      const siguiente = new Set(actual);
-                      for (const vehiculo of visibles) {
-                        if (todosVisiblesMarcados) siguiente.delete(vehiculo.id);
-                        else siguiente.add(vehiculo.id);
-                      }
-                      return siguiente;
-                    })
-                  }
-                />
-              </th>
               <th>Placa y tipo</th>
               <th>Conductor habitual</th>
+              <th>Conductor de hoy</th>
               <th className="text-right">Sale hoy</th>
             </tr>
           </thead>
@@ -253,13 +226,18 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
             {visibles.length === 0 && (
               <tr>
                 <td colSpan={4}>
-                  <EmptyState icono="flota" titulo="Ningún vehículo con ese filtro." />
+                  <EmptyState icono="flota" titulo="Ningún vehículo con esa búsqueda." />
                 </td>
               </tr>
             )}
             {visibles.map((vehiculo) => {
               const estado = estadoEnBorrador(vehiculo, borrador);
               const nuevaParada = borrador.taller.get(vehiculo.id);
+              const elegido = borrador.conductores.get(vehiculo.id);
+              const habitual = vehiculo.conductorHabitual?.id;
+              const sale = estado === "sale";
+              const falta = sale && elegido === undefined;
+              const sugerido = sale && elegido !== undefined && elegido === habitual;
               return (
                 <tr
                   key={vehiculo.id}
@@ -267,13 +245,6 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
                   data-estado={estado}
                   className={estado === "taller" ? "bg-aviso-fondo" : undefined}
                 >
-                  <td>
-                    <Checkbox
-                      aria-label={`Seleccionar ${vehiculo.placa}`}
-                      checked={seleccion.has(vehiculo.id)}
-                      onChange={() => alternarSeleccion(vehiculo.id)}
-                    />
-                  </td>
                   <td>
                     <div className="flex flex-col">
                       <span className={`app-id ${estado === "no-sale" ? "text-app-disabled line-through" : ""}`}>
@@ -299,13 +270,46 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
                   </td>
                   <td>
                     {vehiculo.conductorHabitual ? (
-                      <span title={vehiculo.conductorHabitual.nombre}>
-                        {nombreCortoDePersona(vehiculo.conductorHabitual.nombre)}
-                      </span>
-                    ) : vehiculo.conConductorHabitual ? (
-                      <span>Con conductor habitual</span>
+                      <span title={vehiculo.conductorHabitual.nombre}>{nombrePropio(vehiculo.conductorHabitual.nombre)}</span>
                     ) : (
-                      <span className="text-ayuda">— no sale si no se asigna conductor</span>
+                      <span className="text-app-muted">Sin habitual</span>
+                    )}
+                  </td>
+                  <td>
+                    <Select
+                      compacto
+                      aria-label={`Conductor de hoy de ${vehiculo.placa}`}
+                      className={falta ? "select-warning" : sugerido ? "select-success" : undefined}
+                      disabled={!sale}
+                      value={elegido ?? ""}
+                      onChange={(evento) =>
+                        onBorrador(
+                          conConductor(borrador, vehiculo.id, evento.target.value === "" ? null : Number(evento.target.value)),
+                        )
+                      }
+                    >
+                      <option value="">— Elegir conductor —</option>
+                      {conductores.map((conductor) => {
+                        const placa = enVehiculo.get(conductor.id);
+                        const enOtro = placa !== undefined && conductor.id !== elegido;
+                        return (
+                          <option key={conductor.id} value={conductor.id} disabled={enOtro}>
+                            {nombrePropio(conductor.nombre)}
+                            {conductor.id === habitual ? " · habitual" : ""}
+                            {enOtro ? ` · en ${placa}` : ""}
+                          </option>
+                        );
+                      })}
+                    </Select>
+                    {falta && (
+                      <span className="mt-1 block text-xs text-aviso-texto" data-falta-conductor>
+                        Elija conductor o márquelo «No sale»
+                      </span>
+                    )}
+                    {sugerido && (
+                      <span className="mt-1 block text-xs text-exito-texto" data-sugerido>
+                        Sugerido: conductor habitual
+                      </span>
                     )}
                   </td>
                   <td className="text-right">
@@ -336,6 +340,10 @@ const ModalVehiculosDelDia: FC<ModalVehiculosDelDiaProps> = ({
           </tbody>
         </TableShell>
       </div>
+      <p className="text-xs text-ayuda">
+        Solo aparecen los conductores con turno el {ddmmaaaa(fecha).slice(0, 5)}. Un vehículo que sale necesita
+        conductor; si no hay, márquelo «No sale».
+      </p>
     </Modal>
   );
 };

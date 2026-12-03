@@ -405,12 +405,14 @@ export const secuenciaPatron = (patron: string): string =>
 
 /** Lo que falta, en palabras, para el indicador y el distintivo. */
 const NOMBRE_FALTANTE: Record<FaltanteConductor, string> = {
-  VEHICULO_HABITUAL: "vehículo habitual",
   JORNADA_LABORAL: "jornada laboral",
   PATRON_ROTACION: "patrón",
 };
 
-/** «Falta: vehículo habitual, patrón». Vacío si la ficha está completa. */
+/**
+ * «Falta: jornada laboral, patrón». Vacío si la ficha está completa. El vehículo habitual ya no falta
+ * (2026-12-02): es opcional y solo sugiere.
+ */
 export const textoFaltantes = (faltantes: FaltanteConductor[] | undefined): string =>
   faltantes && faltantes.length > 0
     ? `Falta: ${faltantes.map((uno) => NOMBRE_FALTANTE[uno]).join(", ")}`
