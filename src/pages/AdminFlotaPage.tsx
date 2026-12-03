@@ -117,6 +117,7 @@ import DrawerConductor from "../components/flota/DrawerConductor.tsx";
 import DrawerMantenimiento from "../components/flota/DrawerMantenimiento.tsx";
 import DrawerGaraje from "../components/flota/DrawerGaraje.tsx";
 import DrawerVehiculo from "../components/flota/DrawerVehiculo.tsx";
+import PanelTurnosConductor from "../components/flota/PanelTurnosConductor.tsx";
 import TablaConductores from "../components/flota/TablaConductores.tsx";
 import TablaGarajes from "../components/flota/TablaGarajes.tsx";
 import ModalEliminarFlota from "../components/flota/ModalEliminarFlota.tsx";
@@ -596,6 +597,25 @@ const AdminFlotaPage = () => {
     setEdicion(null);
     setErrorCajon(null);
   }, []);
+
+  /*
+    PANEL DE TURNOS (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`): «Turnos» abre el
+    mes del conductor en un panel lateral sin salir de la página. Vive en `?turnos=<id>` (recargar o
+    compartir lo vuelve a abrir) y cerrarlo lo quita.
+  */
+  const idEnTurnos = params.get("turnos");
+  const conductorEnTurnos =
+    verTurnos && idEnTurnos ? (conductores.find((uno) => String(uno.id) === idEnTurnos) ?? null) : null;
+  const cambiarTurnosEnUrl = (id: number | null) =>
+    setParams(
+      (actuales) => {
+        const siguiente = new URLSearchParams(actuales);
+        if (id === null) siguiente.delete("turnos");
+        else siguiente.set("turnos", String(id));
+        return siguiente;
+      },
+      { replace: true },
+    );
 
   // ─────────────────────────── Navegación ───────────────────────────
 
@@ -1425,7 +1445,10 @@ const AdminFlotaPage = () => {
               ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
               onTurnos={
                 verTurnos
-                  ? (registro) => navegar(`/home/administracion/turnos-conductores?conductor=${registro.id}`)
+                  ? (registro) => {
+                      cerrarCajon();
+                      cambiarTurnosEnUrl(registro.id);
+                    }
                   : undefined
               }
             />
@@ -1479,6 +1502,18 @@ const AdminFlotaPage = () => {
             edicion.registro === null && leeDirectorio
               ? { ...directorio, onActualizar: () => void cargarDirectorio() }
               : undefined
+          }
+        />
+      )}
+      {conductorEnTurnos && (
+        <PanelTurnosConductor
+          key={conductorEnTurnos.id}
+          conductor={conductorEnTurnos}
+          turnoBase={turnosBase.get(conductorEnTurnos.id) ?? null}
+          hoy={hoyFlota}
+          onCerrar={() => cambiarTurnosEnUrl(null)}
+          onEditarEnTurnos={() =>
+            navegar(`/home/administracion/turnos-conductores?conductor=${conductorEnTurnos.id}`)
           }
         />
       )}

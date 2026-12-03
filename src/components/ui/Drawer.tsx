@@ -188,6 +188,8 @@ export type DrawerProps = {
   /** Modo lectura: rótulo y acción del botón principal («Listo»). */
   textoAccionLectura?: string;
   onAccionLectura?: () => void;
+  /** Lectura con acción principal: rótulo del botón rojo de salir («Cancelar» por omisión). */
+  textoSalirLectura?: string;
   /** Fondo propio del cuerpo (la ficha gris). */
   claseCuerpo?: string;
   children: ReactNode;
@@ -230,6 +232,7 @@ const Drawer: FC<DrawerProps> = ({
   mensajeDescarte = "Los cambios que no se guardaron se perderán.",
   textoAccionLectura = "Listo",
   onAccionLectura,
+  textoSalirLectura = "Cancelar",
   claseCuerpo,
   children,
 }) => {
@@ -343,7 +346,7 @@ const Drawer: FC<DrawerProps> = ({
         <>
           {/* Con una acción principal, salir es «Cancelar» en rojo; sin ella, «Cerrar» neutro. */}
           <BotonCapa accion={onAccionLectura ? "cancelar" : "secundario"} onClick={intentarCerrar}>
-            {onAccionLectura ? "Cancelar" : "Cerrar"}
+            {onAccionLectura ? textoSalirLectura : "Cerrar"}
           </BotonCapa>
           {onAccionLectura && (
             <BotonCapa

@@ -135,4 +135,13 @@ export const CASOS: Caso[] = [
       await pagina.getByLabel("Hora de fin", { exact: true }).click();
     },
   },
+  // Panel de turnos (2026-12-02): «Turnos» del primer conductor abre el mes en un panel lateral.
+  {
+    nombre: "39-flota-panel-turnos",
+    ruta: "/home/administracion/flota?tab=conductores",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /^Turnos de / }).first().click();
+      await pagina.getByRole("dialog").getByText("Turnos del conductor").waitFor();
+    },
+  },
 ];

@@ -342,6 +342,29 @@ export type TipoEliminable = "conductor" | "vehiculo" | "garaje";
 /** El tooltip de «Eliminar» apagado: el registro tiene historial (D2). El detalle lo da el 409. */
 export const MOTIVO_NO_ELIMINABLE = "Tiene historial de asignaciones: use «Dar de baja»";
 
+/** El nombre del sector del conductor («Norte»). */
+export const NOMBRE_SECTOR: Record<NonNullable<Conductor["sector"]>, string> = {
+  NORTE: "Norte",
+  SUR: "Sur",
+  CENTRO: "Centro",
+  VALLE: "Valle",
+};
+
+/**
+ * El tooltip de «Eliminar» apagado (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`):
+ * «No se puede eliminar: tiene 1 traslado. Use «Dar de baja».» con el motivo del servidor
+ * (`motivoNoEliminable`), o el genérico si no llegó. `null` si se puede eliminar.
+ */
+export const motivoParaEliminar = (registro: {
+  eliminable?: boolean;
+  motivoNoEliminable?: string | null;
+}): string | null => {
+  if (registro.eliminable !== false) return null;
+  const delServidor = registro.motivoNoEliminable?.trim();
+  if (!delServidor) return "No se puede eliminar: tiene historial de asignaciones. Use «Dar de baja».";
+  return `No se puede eliminar: ${delServidor.charAt(0).toLocaleLowerCase("es")}${delServidor.slice(1)}`;
+};
+
 /**
  * ¿Lo escrito confirma el borrado? (D5) Sin mayúsculas, tildes ni espacios de los extremos; la placa
  * se normaliza (`pma3370` vale por `PMA-3370`). Vacío nunca confirma.

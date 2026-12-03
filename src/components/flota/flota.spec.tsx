@@ -87,6 +87,15 @@ vi.mock("../../services/transporte.service.ts", () => ({
     retirarMantenimiento: vi.fn(),
   },
 }));
+/*
+  PANEL DE TURNOS (2026-12-02): la matriz del mes que lee «Turnos» y el turno base. Por omisión,
+  vacía; las pruebas del panel ponen la suya.
+*/
+vi.mock("../../services/turnosConductores.service.ts", () => ({
+  TurnosConductoresService: {
+    obtenerMatriz: vi.fn(),
+  },
+}));
 vi.mock("../../services/catalogoCuadro.service.ts", () => ({
   CatalogoCuadroService: {
     listarZonales: vi.fn().mockResolvedValue([{ id: 4, nombre: "Zonal Eloy Alfaro" }]),
@@ -145,6 +154,18 @@ vi.mock("../../services/personal.service.ts", () => ({
 }));
 
 import { FlotaService } from "../../services/flota.service.ts";
+import { TurnosConductoresService } from "../../services/turnosConductores.service.ts";
+import type { MatrizCobertura } from "../../interfaces/Cobertura.ts";
+
+/** Una matriz del mes sin conductores: el turno base queda en «—» y el panel, vacío. */
+const MATRIZ_VACIA = {
+  mes: "2026-12",
+  dias: [],
+  personas: [],
+  totales: [],
+  estadoMes: "BORRADOR",
+  avisosConfigurados: false,
+} as unknown as MatrizCobertura;
 
 const vehiculo = (parcial: Partial<Vehiculo> = {}): Vehiculo => ({
   id: 1,
@@ -287,6 +308,7 @@ const filaCon = (texto: string): HTMLElement => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(TurnosConductoresService.obtenerMatriz).mockResolvedValue(MATRIZ_VACIA);
   vi.mocked(FlotaService.resumen).mockResolvedValue(RESUMEN);
   vi.mocked(FlotaService.listarVehiculos).mockResolvedValue(FLOTA);
   vi.mocked(FlotaService.listarConductores).mockResolvedValue(PERSONAS);
@@ -551,11 +573,11 @@ describe("distintivos", () => {
       "title",
       "Sin jornada laboral no se le asigna transporte.",
     );
-    // «Turno fijo»: sin patrón, «—».
+    // El turno fijo va bajo el sector (2026-12-02): sin patrón, «sin turno fijo».
     expect(screen.queryByText("Sin patrón")).toBeNull();
     // [0] títulos, [1] fila de filtros del DS.
     const fila = screen.getAllByRole("row")[2];
-    expect(within(fila).getAllByText("—").length).toBeGreaterThan(0);
+    expect(fila).toHaveTextContent("Turno base: — · sin turno fijo");
   });
 
   it("licencia: tipo y «vence mm/aaaa», o «Falta fecha de vencimiento»", () => {
@@ -569,7 +591,7 @@ describe("distintivos", () => {
       />,
     );
     expect(screen.getByRole("columnheader", { name: "Licencia" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Turno fijo" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Turno fijo" })).toBeNull();
     expect(within(filaCon("ESCALERAS KEVIN ANDRES")).getByText("vence 03/2027")).toBeInTheDocument();
     expect(within(filaCon("SIN FECHA")).getByText("Falta fecha de vencimiento")).toBeInTheDocument();
     expect(within(filaCon("SIN FECHA")).getByText("Tipo C")).toBeInTheDocument();
@@ -1484,24 +1506,37 @@ describe("ajustes finales (2026-10-15)", () => {
 
   it("conductores: orden de columnas, la cédula en «Identificación» y la licencia en su columna", () => {
     render(<TablaConductores {...propsTabla} conductores={[conductor()]} />);
+    // 2026-12-02: sin «Teléfono» ni «Turno fijo», para dejar sitio a las acciones con texto.
     expect(titulosDeColumna()).toEqual([
       "Conductor",
       "Identificación",
-      "Teléfono",
       "Licencia",
       "Vehículo habitual",
       "Sector · turno",
-      "Turno fijo",
       "Estado",
       "Acciones",
     ]);
     const celdas = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell");
     expect(celdas[0]).not.toHaveTextContent("Licencia");
-    expect(within(celdas[3]).getByText("Tipo C")).toBeInTheDocument();
+    expect(within(celdas[2]).getByText("Tipo C")).toBeInTheDocument();
     expect(celdas[0]).not.toHaveTextContent("C.I.");
     expect(within(celdas[1]).getByText("1720476900")).toHaveClass("app-id");
-    // El teléfono, en cifras tabulares del tamaño de las demás celdas, sin el chip (2026-11-27).
-    expect(within(celdas[2]).getByText("0989801469")).toHaveClass("ds-celda-num");
+    // El teléfono, bajo la cédula.
+    expect(within(celdas[1]).getByText("Tel. 0989801469")).toBeInTheDocument();
+  });
+
+  it("el teléfono y el turno fijo siguen en la fila: «Sin teléfono» en aviso y el patrón bajo el sector", () => {
+    render(
+      <TablaConductores
+        {...propsTabla}
+        conductores={[conductor({ telefono: null, patronRotacion: "DDL" })]}
+        turnosBase={new Map([[10, "Día"]])}
+      />,
+    );
+    const celdas = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell");
+    expect(within(celdas[1]).getByText("Sin teléfono")).toHaveClass("text-aviso-texto");
+    expect(celdas[4]).toHaveTextContent("Turno base: Día · Turno fijo:");
+    expect(within(celdas[4]).getByRole("img", { name: "Patrón: Día → Día → Libre" })).toBeInTheDocument();
   });
 
   it("«Sector · turno»: el turno base del conductor en lugar de la jornada, o «—»; «⚠ Sin jornada» se conserva", () => {
@@ -1512,11 +1547,11 @@ describe("ajustes finales (2026-10-15)", () => {
         turnosBase={new Map([[10, "Día"]])}
       />,
     );
-    const kevin = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell")[5];
+    const kevin = within(filaCon("ESCALERAS KEVIN ANDRES")).getAllByRole("cell")[4];
     expect(kevin).toHaveTextContent("Sur");
     expect(kevin).toHaveTextContent("Turno base: Día");
-    const jose = within(filaCon("SOSA JOSE")).getAllByRole("cell")[5];
-    expect(jose).toHaveTextContent("—");
+    const jose = within(filaCon("SOSA JOSE")).getAllByRole("cell")[4];
+    expect(jose).toHaveTextContent("Turno base: —");
     expect(jose).toHaveTextContent("⚠ Sin jornada");
   });
 
@@ -1681,13 +1716,29 @@ describe("ausencias de los conductores", () => {
     expect(FlotaService.ausenciasDeLaFlota).not.toHaveBeenCalled();
   });
 
-  it("«Turnos» abre Turnos de conductores filtrado por ese conductor (D2)", async () => {
+  it("«Turnos» no cambia de página: abre el panel y pone ?turnos=ID; cerrarlo lo quita (2026-12-02)", async () => {
     const persona = userEvent.setup();
     montar("/?tab=conductores");
     await persona.click(await screen.findByRole("button", { name: "Turnos de ESCALERAS KEVIN ANDRES" }));
 
-    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("?conductor=10"));
+    const panel = await screen.findByRole("dialog", { name: "Escaleras Kevin Andres" });
+    expect(within(panel).getByText("Turnos del conductor")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("turnos=10");
+    expect(screen.getByTestId("url")).not.toHaveTextContent("conductor=");
     expect(screen.queryByRole("dialog", { name: "Ausencias" })).not.toBeInTheDocument();
+
+    // El aspa también se llama «Cerrar»: el del pie es el último.
+    await persona.click(within(panel).getAllByRole("button", { name: "Cerrar" }).at(-1) as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Escaleras Kevin Andres" })).toBeNull());
+    expect(screen.getByTestId("url")).not.toHaveTextContent("turnos=");
+  });
+
+  it("?turnos=ID abre el panel al cargar y «Editar en Turnos del mes» navega", async () => {
+    const persona = userEvent.setup();
+    montar("/?tab=conductores&turnos=10");
+    const panel = await screen.findByRole("dialog", { name: "Escaleras Kevin Andres" });
+    await persona.click(within(panel).getByRole("button", { name: "Editar en Turnos del mes ↗" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("?conductor=10"));
   });
 
   it("registra con lo capturado, avisa los tramos que no retira y refresca el distintivo", async () => {
@@ -1946,8 +1997,6 @@ describe("plantilla visual (2026-10-24)", () => {
 });
 
 describe("acciones con texto y «Eliminar» (2026-11-25, plan PLAN-flota-acciones-eliminar.md)", () => {
-  const MOTIVO = "Tiene historial de asignaciones: use «Dar de baja»";
-
   it("las tres tablas: acciones cuadradas en el orden pedido y sus tonos del DS", async () => {
     montar("/?tab=vehiculos");
     await screen.findByText("PBA-1235");
@@ -1998,7 +2047,10 @@ describe("acciones con texto y «Eliminar» (2026-11-25, plan PLAN-flota-accione
     expect(boton).toHaveAttribute("aria-disabled", "true");
 
     await usuario.hover(boton);
-    expect(await screen.findByText(MOTIVO)).toBeInTheDocument();
+    // 2026-12-02: el motivo real del servidor, con «No se puede eliminar».
+    expect(
+      await screen.findByText("No se puede eliminar: tiene 3 traslados. Use «Dar de baja»."),
+    ).toBeInTheDocument();
     await usuario.click(boton);
     expect(screen.queryByRole("dialog", { name: /Eliminar PBA-1235/ })).toBeNull();
   });

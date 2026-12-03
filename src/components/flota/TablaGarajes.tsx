@@ -38,7 +38,7 @@ import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
 import {
   esGarajeVigente,
   normalizarPlaca,
-  MOTIVO_NO_ELIMINABLE,
+  motivoParaEliminar,
   pareceDePrueba,
   textoUsoGaraje,
   USOS_VISIBLES,
@@ -117,7 +117,7 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
           etiqueta: "Eliminar",
           nombreAccesible: `Eliminar ${nombre}`,
           peligro: true,
-          motivo: garaje.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          motivo: motivoParaEliminar(garaje),
           onClick: () => onEliminar(garaje),
         });
       }
@@ -231,7 +231,7 @@ const TablaGarajes: FC<TablaGarajesProps> = ({
         header: "Acciones",
         meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
         cell: ({ row }) => (
-          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+          <RowActions acciones={accionesDe(row.original)} procesando={procesando} conTexto className="justify-end" />
         ),
       },
     ];

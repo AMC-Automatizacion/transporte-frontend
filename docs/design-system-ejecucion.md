@@ -73,7 +73,7 @@ Los nombres son los del mapa de la sección 22. Las props van en español, como 
 | `TableShell` | Tablas que no son listas (matrices, filas agrupadas): mismo marco y celdas. Con `matriz` (Turnos, Traslados, calendario de taller) conserva su scroll interno y la cabecera fija | `<table className="app-data-table">` |
 | `Celda` (`ui/Celda.tsx`) | `CeldaId` (mono, una línea), `LineaSecundaria` (12,5 px muted, con `rotulo` «Tel.»), `CeldaHorario` («8:00 AM –» / «4:00 PM»), `CeldaPersona` (nombre y cargo), `CeldaNumero` (cifras tabulares) y `PuntoDeColor`. Las observaciones son `common/NotasObservacion`: todas, completas, en tarjetas tenues con autor y fecha | «…», `line-clamp`, popovers para ver texto recortado, `font-mono` y `text-xs` sueltos en las celdas |
 | `Pagination` | `pagina` (desde 0), `tamano`, `total`, `onPagina`, `onTamano?`, `opciones` [10,25,50], `sinTamano`. Siempre completo, aunque haya una sola página (« ‹ › » deshabilitados). Las tablas que paginan en el navegador usan `usePaginaLocal` (`cambiarTamano`) o `Table paginacion` | `common/Paginacion` |
-| `RowActions` | `acciones`: [{ icono, etiqueta, onClick, deshabilitado, motivo, peligro, conTexto }], `menu` | `AccionesFila` |
+| `RowActions` | `acciones`: [{ icono, etiqueta, onClick, deshabilitado, motivo, peligro, conTexto }], `menu`, `conTexto` (todas con rótulo en una fila; bajo 1366 px, iconos con tooltip) | `AccionesFila` |
 | `BulkBar` | `cantidad`, `children` (acciones), `onQuitarSeleccion` | Barras de lote propias |
 | `EmptyState` | `icono`, `titulo`, `texto`, `accion` | Vacíos propios |
 | `Skeleton` | `filas`, `columnas` | `Loading` dentro de tablas y paneles |
@@ -88,7 +88,7 @@ Plan `transporte-backend/docs/PLAN-tablas-completas.md`, referencia `sigoc-cco/d
 | Celdas | `white-space: normal`, `overflow-wrap: break-word` (nunca `anywhere`: no se parten palabras), `vertical-align: top`; la fila crece. Solo no saltan de línea el identificador, el horario (dos líneas fijas) y las acciones (`ds-sin-salto`) |
 | Agrupar | Operativo (código + formulario con su punto de color), Personal (todas las personas, cada una con su cargo y «Tel.»), Lugar (zonal + punto), Transporte (tipo + conductor y placa). En Jornada y Matriz la institución va bajo el tipo de control. Las columnas que se pintan dentro de otra las define `COLUMNA_UNIDA` (`utils/listadoOperativos.util.ts`) y su filtro busca también en ellas |
 | Badges en tabla | Varias líneas, a la izquierda, radio .75rem |
-| Acciones | Grilla 2 × 2 de botones soft de 2rem con tooltip (`RowActions`; `disposicion="linea"` para acciones con texto fuera de una tabla) |
+| Acciones | Grilla 2 × 2 de botones soft de 2rem con tooltip (`RowActions`; `disposicion="linea"` para acciones con texto fuera de una tabla; `conTexto` en las tablas con espacio, como Flota) |
 | Cabecera | Sin sticky, puede ir en dos líneas, `letter-spacing: .08em` |
 | Matrices | Turnos, Traslados y el calendario de taller: `TableShell matriz`, con su scroll y su cabecera fija (D6) |
 | Control | `pruebas-visuales/tablas-completas.spec.ts`: con textos largos (`textosLargos.ts`), 16 tablas en 1366 × 768 y 1920 × 1080: sin scroll horizontal, ninguna celda con `scrollWidth > clientWidth` y ningún «…» ni límite de líneas |
