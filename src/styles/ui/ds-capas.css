@@ -17,15 +17,31 @@
 @layer components {
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   VELO Y CONTENEDORES. Las capas viven en un portal; el z-index sigue la pila de
-   siempre: menús 9999 < avisos breves 10001 < modales 10003 < tooltip 10004. El
-   cajón queda bajo los menús (hay listas que se abren dentro de él).
+   PILA DE CAPAS (2026-12-03): los z-index viven SOLO aquí. Cajón < menús de la
+   barra < avisos breves < modal < popovers y listas flotantes < tooltip. Un
+   popover siempre se abre desde la capa de arriba (un modal, un cajón o la
+   página), así que va sobre el modal: el de «Taller» de «Vehículos de hoy» se
+   abría detrás. Lo usan `usePanelFlotante` (Popover, TimePicker, MultiSelect) y
+   `Combobox`.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --z-cajon: 40;
+  --z-menu: 9999;
+  --z-aviso: 10001;
+  --z-modal: 10003;
+  --z-popover: 10005;
+  --z-tooltip: 10006;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   VELO Y CONTENEDORES. Las capas viven en un portal con los z-index de la pila.
    ───────────────────────────────────────────────────────────────────────────── */
 
 .ds-capa-raiz {
   position: fixed;
   inset: 0;
-  z-index: 10003;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +51,12 @@
 .ds-capa-raiz-cajon {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-cajon);
+}
+
+/* Un cajón abierto desde un modal (2026-12-03): en la capa del modal; por orden de montaje, encima. */
+.ds-capa-raiz-cajon[data-sobre-modal] {
+  z-index: var(--z-modal);
 }
 
 .ds-capa-velo {
@@ -89,6 +110,11 @@
 
 .ds-modal[data-ancho="amplio"] {
   inline-size: min(100%, 56rem);
+}
+
+/* Extenso (2026-12-03): dos columnas lado a lado, «Vehículos de hoy». */
+.ds-modal[data-ancho="extenso"] {
+  inline-size: min(100%, 70rem);
 }
 
 @keyframes ds-modal-entrar {
@@ -365,12 +391,26 @@
   inline-size: 360px;
 }
 
+/* Selector (2026-12-03): el de vehículo de «Vehículos de hoy», 380 px con buscador y lista. */
+.ds-popover.ds-popover-selector {
+  inline-size: 380px;
+}
+
 /*
   Selector de hora (2026-12-02, `ui/TimePicker`): 220 px, sin cabecera ni pie. Solo las tres
   columnas cortas (200 px) Hora · Min · AM/PM, con la opción elegida en primary.
 */
 .ds-popover.ds-popover-hora {
   inline-size: 220px;
+}
+
+/* En 24 h (2026-12-03, formularios de operativo): 170 px y dos columnas, Hora 00–23 · Min. */
+.ds-popover.ds-popover-hora-24 {
+  inline-size: 170px;
+}
+
+.ds-popover-hora-24 .ds-hora-columnas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 
@@ -428,6 +468,76 @@
 .ds-hora-opcion:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
   outline-offset: 1px;
+}
+
+/*
+  Buscador de hora en 24 h (2026-12-04): «N coincidencias» y la lista filtrada, cada opción con su
+  franja del día a la derecha y la activa en primary. Los dígitos que coinciden, `.ds-coincidencia`.
+*/
+.ds-hora-busqueda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+}
+
+.ds-hora-busqueda-titulo {
+  margin: 0;
+  padding: 0 0.25rem;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ds-hora-busqueda-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-block-size: 13rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ds-hora-busqueda-opcion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  inline-size: 100%;
+  block-size: 2rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ds-hora-busqueda-opcion[aria-selected="true"] {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.ds-hora-busqueda-franja {
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.ds-hora-busqueda-opcion[aria-selected="true"] .ds-hora-busqueda-franja {
+  color: inherit;
+}
+
+/* Lo que coincide con la búsqueda (2026-12-04): fondo de aviso suave y negrita; el color del texto no cambia. */
+.ds-coincidencia {
+  background: color-mix(in srgb, var(--color-warning) 35%, transparent);
+  color: inherit;
+  border-radius: 0.14rem;
+  font-weight: 700;
 }
 
 
@@ -512,7 +622,7 @@
   position: fixed;
   top: var(--app-toast-top);
   right: 18px;
-  z-index: 10001;
+  z-index: var(--z-aviso);
   display: grid;
   gap: 8px;
   inline-size: 380px;

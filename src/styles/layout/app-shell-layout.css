@@ -53,6 +53,12 @@
 
   NO TAPA EL DESBORDE, LO CONTIENE. Si algún día una pantalla se sale a lo ancho, se
   verá en su propio contenedor y no convirtiendo la ventana entera en un lienzo.
+
+  RECORTAR SIN SER DESPLAZABLE (2026-12-09). El marco (`ui/AppShell.tsx`, `overflow-clip`) y el
+  cuerpo recortan con `overflow: clip`, no con `hidden`: un contenedor `hidden` sigue pudiendo
+  desplazarse por programa, y `scrollIntoView` lo hacía. En la Jornada del Día, «Ver» movía el marco
+  60 px o más, la barra superior salía de la vista y abajo quedaba una franja vacía que la rueda no
+  devolvía. Con `clip` lo único que se desplaza es `<main>`.
   ═══════════════════════════════════════════════════════════════════════════════
 */
 body:has(.app-shell-frame) {
@@ -102,7 +108,7 @@ body:has(.app-shell-frame) {
 .app-shell-cuerpo {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   grid-template-rows: minmax(0, 1fr);
 }
 

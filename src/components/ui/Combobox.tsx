@@ -116,7 +116,7 @@ function Combobox<T extends string>({
     position: "fixed",
     top: -9999,
     left: 0,
-    zIndex: 10000,
+    zIndex: "var(--z-popover)",
     maxWidth: anchoMaximoExplicacion,
   };
 

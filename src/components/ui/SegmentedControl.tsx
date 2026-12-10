@@ -37,6 +37,8 @@ export type SegmentedControlProps = {
   error?: string;
   /** Rótulo solo para lectores de pantalla (el grupo conserva su nombre). */
   etiquetaOculta?: boolean;
+  /** La elegida aún sin confirmar (2026-12-03): se resalta en tono suave (`data-pendiente`). */
+  pendiente?: boolean;
 };
 
 const SegmentedControl: FC<SegmentedControlProps> = ({
@@ -49,6 +51,7 @@ const SegmentedControl: FC<SegmentedControlProps> = ({
   ayuda,
   error,
   etiquetaOculta = false,
+  pendiente = false,
 }) => {
   const idError = `${id}-error`;
 
@@ -69,6 +72,7 @@ const SegmentedControl: FC<SegmentedControlProps> = ({
         role="group"
         aria-label={etiqueta}
         aria-invalid={error ? true : undefined}
+        data-pendiente={pendiente || undefined}
       >
         {opciones.map((opcion) => {
           const activa = valor === opcion.valor;

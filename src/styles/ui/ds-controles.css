@@ -438,6 +438,22 @@
   white-space: nowrap;
 }
 
+/* El encabezado de un grupo en la lista (2026-12-04, la zonal del punto de encuentro): versalitas. */
+.ds-lista-grupo {
+  display: block;
+  padding: 0.5rem 0.75rem 0.25rem;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Selección única con buscador (2026-12-04, punto de encuentro): el chip ocupa el ancho del campo. */
+.ds-chip.ds-chip-unico {
+  max-width: 100%;
+}
+
 /* El valor «OTRO ·» escrito a mano: tono de plazo, para distinguirlo del catálogo. */
 .ds-chip.ds-chip-libre {
   background: color-mix(in srgb, var(--color-warning) 12%, var(--color-base-100));
@@ -714,6 +730,12 @@ output.ds-stepper-valor {
 .ds-seg-opcion[aria-pressed="true"] {
   background: var(--color-primary);
   color: var(--color-primary-content);
+}
+
+/* Pendiente (2026-12-03): elegida pero sin confirmar (el «Taller» con su popover abierto). */
+.ds-seg[data-pendiente] .ds-seg-opcion[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-warning) 40%, var(--color-base-100));
+  color: var(--color-warning-content);
 }
 
 .ds-seg-opcion[aria-disabled="true"] {
@@ -1023,7 +1045,7 @@ output.ds-stepper-valor {
 
 .ds-tooltip {
   position: fixed;
-  z-index: 10004;
+  z-index: var(--z-tooltip);
   max-width: 18rem;
   padding: 4px 8px;
   border-radius: 6px;
@@ -1143,4 +1165,21 @@ output.ds-stepper-valor {
 .ds-carga-ring-alta {
   --color-carga-anillo: var(--color-carga-alta);
   --color-carga-texto: var(--color-carga-alta-texto);
+}
+
+/*
+  TABLA DE LA VENTANA «Memorando u oficio y motivo por operativo» (formulario 8, 2026-12-10, plan
+  `transporte-backend/docs/PLAN-f8-tramite-ventana.md`): el scroll es de la tabla, así la ventana
+  no crece con la cantidad. La cabecera queda fija.
+*/
+.ds-tabla-ventana {
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.ds-tabla-ventana thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-base-100);
 }

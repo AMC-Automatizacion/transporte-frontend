@@ -4,7 +4,7 @@
  * Feature: Design System de Ejecución · selector de hora
  * Archivo: TimePicker.spec.tsx
  * Responsabilidad: Fijar el selector de hora: sin lista nativa, escritura libre en 12 h, el popover
- *   (solo las tres columnas; AM/PM cierra), la «✕», el teclado y la duración con «+1 día» en el Fin.
+ *   (solo las tres columnas; AM/PM cierra), la «✕», el teclado y la duración en el Fin (sin «+1 día» desde el 2026-12-04).
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-02
  */
@@ -15,6 +15,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import TimePicker, { type TimePickerProps } from "./TimePicker.tsx";
+import { FormatoHora } from "../../context/FormatoHoraContext.tsx";
 
 /** El campo con su propio estado, como lo usa una pantalla. `alCambiar` ve lo que sube. */
 const ConEstado = ({
@@ -173,7 +174,7 @@ describe("TimePicker", () => {
     expect(opcion("Minutos", "49")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("elegir 8:00 PM a 4:00 AM muestra «+1 día» y «8 h»", async () => {
+  it("elegir 8:00 PM a 4:00 AM muestra «8 h» (cruza la medianoche) sin «+1 día»", async () => {
     render(<Horario />);
     await userEvent.click(screen.getByLabelText("Hora de inicio"));
     await userEvent.click(opcion("Hora", "8"));
@@ -184,7 +185,7 @@ describe("TimePicker", () => {
     await userEvent.click(opcion("Hora", "4"));
     await userEvent.click(opcion("AM o PM", "AM"));
     expect(fin).toHaveValue("4:00 AM");
-    expect(screen.getByText("+1 día")).toBeInTheDocument();
+    expect(screen.queryByText("+1 día")).toBeNull();
     expect(fin).toHaveAccessibleDescription(/Duración: 8 h/);
   });
 
@@ -208,5 +209,185 @@ describe("TimePicker", () => {
     render(<TimePicker aria-label="Hora" valor="08:00" onCambio={vi.fn()} deshabilitado />);
     await userEvent.click(screen.getByLabelText("Hora"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/*
+  EN 24 H (2026-12-03, formularios de crear y editar operativo): dos columnas, «HH:mm» en el campo,
+  escritura sin AM/PM y Tab que pasa de Inicio a Fin. Sin `formato` ni contexto, sigue en 12 h.
+*/
+describe("TimePicker en 24 h", () => {
+  /** Inicio y Fin en 24 h por el contexto, como en `FormOperativo`. */
+  const Horario24 = ({ alCambiar }: { alCambiar?: (inicio: string, fin: string) => void }) => {
+    const [inicio, setInicio] = useState("");
+    const [fin, setFin] = useState("");
+    return (
+      <FormatoHora formato="24h">
+        <TimePicker
+          aria-label="Hora de inicio"
+          valor={inicio}
+          onCambio={(valor) => {
+            setInicio(valor);
+            alCambiar?.(valor, fin);
+          }}
+        />
+        <TimePicker
+          aria-label="Hora de fin"
+          valor={fin}
+          onCambio={(valor) => {
+            setFin(valor);
+            alCambiar?.(inicio, valor);
+          }}
+          horaInicio={inicio}
+        />
+      </FormatoHora>
+    );
+  };
+
+  it("elegir 22 y 30 guarda «22:30» sin AM/PM y cierra; dos columnas, 00–23 y 00/30", async () => {
+    const alCambiar = vi.fn();
+    render(<ConEstado formato="24h" alCambiar={alCambiar} />);
+    const campo = screen.getByLabelText("Hora de fin");
+    expect(campo).toHaveAttribute("placeholder", "ej. 08H00");
+
+    await userEvent.click(campo);
+    expect(selector()).toHaveClass("ds-popover-hora-24");
+    expect(within(selector()).getAllByRole("listbox").map((l) => l.getAttribute("aria-label"))).toEqual(["Hora", "Minutos"]);
+    expect(within(columna("Hora")).getAllByRole("option")).toHaveLength(24);
+    expect(within(columna("Minutos")).getAllByRole("option").map((o) => o.textContent)).toEqual(["00", "30"]);
+    // Ninguna opción entra con Tab.
+    expect(within(selector()).getAllByRole("option").every((o) => o.getAttribute("tabindex") === "-1")).toBe(true);
+
+    await userEvent.click(opcion("Hora", "22"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(opcion("Minutos", "30"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(alCambiar).toHaveBeenLastCalledWith("22:30");
+    expect(campo).toHaveValue("22H30");
+  });
+
+  it.each([
+    ["8", "08:00"],
+    ["830", "08:30"],
+    ["1830", "18:30"],
+    ["18:30", "18:30"],
+    ["18.30", "18:30"],
+  ])("escribir «%s» guarda %s", async (texto, esperado) => {
+    const alCambiar = vi.fn();
+    render(<ConEstado formato="24h" alCambiar={alCambiar} />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.type(campo, texto);
+    await userEvent.tab();
+    expect(alCambiar).toHaveBeenLastCalledWith(esperado);
+    expect(campo).toHaveValue(esperado.replace(":", "H"));
+  });
+
+  it("una hora con AM/PM o fuera de rango no vale: borde y «Hora no válida (ej. 18H30)»", async () => {
+    render(<ConEstado formato="24h" />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.type(campo, "8p");
+    await userEvent.tab();
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Hora no válida (ej. 18H30)")).toBeInTheDocument();
+  });
+
+  it("20:00 a 04:00 muestra «8 h» sin «+1 día»; Tab pasa de Inicio a Fin y guarda lo escrito", async () => {
+    const alCambiar = vi.fn();
+    render(<Horario24 alCambiar={alCambiar} />);
+    await userEvent.click(screen.getByLabelText("Hora de inicio"));
+    await userEvent.keyboard("2000");
+    await userEvent.tab();
+    expect(screen.getByLabelText("Hora de fin")).toHaveFocus();
+    await userEvent.keyboard("4");
+    await userEvent.tab();
+
+    expect(alCambiar).toHaveBeenLastCalledWith("20:00", "04:00");
+    expect(screen.getByLabelText("Hora de inicio")).toHaveValue("20H00");
+    expect(screen.getByLabelText("Hora de fin")).toHaveValue("04H00");
+    expect(screen.getByText("8 h")).toBeInTheDocument();
+    expect(screen.queryByText("+1 día")).toBeNull();
+  });
+
+  it("sin formato ni contexto sigue en 12 h: AM/PM en el campo y en el popover", async () => {
+    render(<ConEstado inicial="18:30" />);
+    const campo = screen.getByLabelText("Hora de fin");
+    expect(campo).toHaveValue("6:30 PM");
+    await userEvent.click(campo);
+    expect(within(selector()).getByRole("listbox", { name: "AM o PM" })).toBeInTheDocument();
+  });
+});
+
+/*
+  BUSCADOR EN 24 H (2026-12-04): con el campo vacío, las columnas; al escribir, la lista filtrada con
+  «N coincidencias» y su franja. Enter, Tab y salir confirman la activa; «99» no vale; al borrar
+  vuelven las columnas.
+*/
+describe("TimePicker en 24 h · buscador al escribir", () => {
+  const opciones = () => within(screen.getByRole("listbox", { name: "Horas que coinciden" })).getAllByRole("option");
+
+  it("vacío muestra las columnas; «8» cambia a la lista con 4 coincidencias, franjas y dígitos resaltados", async () => {
+    render(<ConEstado formato="24h" />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.click(campo);
+    expect(columna("Hora")).toBeInTheDocument();
+
+    await userEvent.type(campo, "8");
+    expect(screen.getByText("4 coincidencias")).toBeInTheDocument();
+    expect(opciones().map((o) => o.textContent)).toEqual([
+      "08H00mañana",
+      "08H30mañana",
+      "18H00tarde",
+      "18H30tarde",
+    ]);
+    expect(opciones()[0]).toHaveAttribute("aria-selected", "true");
+    expect(opciones()[2].querySelector("mark")).toHaveTextContent("8");
+    expect(screen.queryByRole("listbox", { name: "Hora" })).toBeNull();
+  });
+
+  it("las flechas mueven la activa y Enter la elige", async () => {
+    const alCambiar = vi.fn();
+    render(<ConEstado formato="24h" alCambiar={alCambiar} />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.type(campo, "8");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(opciones()[2]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+
+    expect(alCambiar).toHaveBeenLastCalledWith("18:00");
+    expect(campo).toHaveValue("18H00");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("«20:3» deja solo 20:30 y Tab la confirma; «2015» ofrece primero 20:15", async () => {
+    const alCambiar = vi.fn();
+    render(<ConEstado formato="24h" alCambiar={alCambiar} />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.type(campo, "20:3");
+    expect(screen.getByText("1 coincidencia")).toBeInTheDocument();
+    await userEvent.tab();
+    expect(alCambiar).toHaveBeenLastCalledWith("20:30");
+
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "2015");
+    expect(opciones()[0]).toHaveTextContent("20H15noche");
+  });
+
+  it("«99» no vale: lo dice y marca el campo; al borrar vuelven las columnas", async () => {
+    render(<ConEstado formato="24h" />);
+    const campo = screen.getByLabelText("Hora de fin");
+    await userEvent.type(campo, "99");
+    expect(within(selector()).getByText("Hora no válida · usa 00H00 a 23H59")).toBeInTheDocument();
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+
+    await userEvent.clear(campo);
+    await userEvent.click(campo);
+    expect(columna("Hora")).toBeInTheDocument();
+    expect(campo).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("en 12 h escribir no cambia el popover a la lista", async () => {
+    render(<ConEstado />);
+    await userEvent.type(screen.getByLabelText("Hora de fin"), "8");
+    expect(screen.queryByRole("listbox", { name: "Horas que coinciden" })).toBeNull();
   });
 });

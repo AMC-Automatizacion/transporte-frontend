@@ -49,12 +49,12 @@ const AppShell: FC<AppShellProps> = ({
 }) => {
   const columnaAbierta = menuAbierto && !plegado;
   return (
-    <div className="app-shell-frame bg-system relative overflow-hidden bg-base-200 text-base-content">
+    <div className="app-shell-frame bg-system relative overflow-clip bg-base-200 text-base-content">
       <a href="#contenido-principal" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-field focus:bg-base-100 focus:px-4 focus:py-2 focus:font-semibold focus:text-base-content focus:shadow-pop">
         Saltar al contenido
       </a>
       <div className="app-shell-overlay pointer-events-none absolute inset-0" />
-      <div className="app-shell-frame relative z-10 flex min-h-full flex-col overflow-hidden">
+      <div className="app-shell-frame relative z-10 flex min-h-full flex-col overflow-clip">
         {barraSuperior}
         <div
           className={`app-shell-cuerpo flex lg:grid lg:transition-[grid-template-columns] lg:duration-460 lg:ease-[cubic-bezier(0.16,1,0.3,1)] ${

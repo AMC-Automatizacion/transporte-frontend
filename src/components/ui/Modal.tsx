@@ -175,7 +175,8 @@ export const PasosCapa: FC<PasosModal> = ({ etiquetas, actual }) => (
 /* ───────────────────────────── Marco ───────────────────────────── */
 
 /** `estandar` 36rem · `confirmacion` 30rem · `amplio` 56rem (tablas dentro). */
-export type AnchoModal = "estandar" | "confirmacion" | "amplio";
+/** `extenso` (2026-12-03): dos columnas, como «Vehículos de hoy». */
+export type AnchoModal = "estandar" | "confirmacion" | "amplio" | "extenso";
 
 /** Atributos `data-*` que el llamador quiere en la tarjeta (las pruebas los buscan). */
 type AtributosDatos = { [clave: `data-${string}`]: string | undefined };
@@ -275,7 +276,7 @@ export const CapaModal: FC<CapaModalProps> = ({
             </span>
           )}
           <div className="flex min-w-0 flex-1 flex-col">
-            {kicker && <p className="ds-capa-kicker">{kicker}</p>}
+            {kicker && <p className="ds-capa-kicker select-none">{kicker}</p>}
             <h2 id={idTitulo} className="ds-capa-titulo">
               {titulo}
             </h2>

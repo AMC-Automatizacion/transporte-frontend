@@ -17,7 +17,7 @@
  * |---|---|
  * | `CeldaId` | Monoespaciada, una línea |
  * | `LineaSecundaria` | 12,5 px muted, debajo del dato; con `rotulo` («Tel.») en versalita |
- * | `CeldaHorario` | «8:00 AM –» / «4:00 PM» en dos líneas fijas |
+ * | `CeldaHorario` | «08H00 a 16H30» en una línea (operativos, 2026-12-04); el 12 h, en dos líneas |
  * | `CeldaPersona` | El nombre y, debajo, el cargo |
  * | `CeldaNumero` | Cifras tabulares |
  * | `PuntoDeColor` | El punto del color del formulario (lo manda el servidor, D8) |
@@ -43,8 +43,9 @@ export const LineaSecundaria: FC<{ children: ReactNode; rotulo?: string; classNa
 );
 
 /**
- * El horario en dos líneas fijas: «8:00 AM –» / «4:00 PM». Recibe el texto ya en 12 h
- * («8:00 AM – 4:00 PM»); si no trae la raya, va tal cual en una línea.
+ * El horario de la celda, sin partirse (`ds-sin-salto`). El de los operativos («08H00 a 16H30»,
+ * 2026-12-04) va en una línea; el texto en 12 h con raya («8:00 AM – 4:00 PM», Órdenes) sigue en dos
+ * líneas fijas: «8:00 AM –» / «4:00 PM».
  */
 export const CeldaHorario: FC<{ horario: string; className?: string }> = ({ horario, className }) => {
   const [inicio, fin] = horario.split(" – ");
