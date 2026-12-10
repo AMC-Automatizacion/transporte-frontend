@@ -234,6 +234,7 @@ const PanelEdicionOperativo: FC<PanelEdicionOperativoProps> = ({
         <FormOperativo
           modo="edicion"
           formularioCodigo={operativo.formulario.codigo}
+          formularioNumero={operativo.formulario.numero}
           catalogos={catalogos}
           puntos={puntos}
           cargandoPuntos={cargandoPuntos}

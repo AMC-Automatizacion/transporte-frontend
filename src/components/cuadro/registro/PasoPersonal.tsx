@@ -38,7 +38,6 @@ import type { AreaPersonal, GrupoPersonal } from "../../../interfaces/Formulario
 import { nombreDePersona, type PersonaElegible } from "../../../interfaces/Personal.ts";
 import { useAnchoMinimo } from "../../../hooks/useAnchoMinimo.ts";
 import { useTramitesInspeccion } from "../../../hooks/useTramitesInspeccion.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   agruparPorPuesto,
   alternativasDeCarga,
@@ -92,6 +91,7 @@ import PopoverHorarioPersona from "./PopoverHorarioPersona.tsx";
 import RepartoDelRegistro from "./RepartoDelRegistro.tsx";
 import VerSoloPuesto from "./VerSoloPuesto.tsx";
 import { fechaEnPalabras } from "../../../utils/texto.util.ts";
+import { useTextoHora } from "../../../context/FormatoHoraContext.tsx";
 
 const AREAS_INSPECTOR: readonly AreaPersonal[] = ["GENERAL", "TECNICO"];
 
@@ -168,6 +168,8 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   id,
   resaltado = false,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { rango } = useTextoHora();
   const [busqueda, setBusqueda] = useState("");
   const [verSolo, setVerSolo] = useState<AreaPersonal | null>(null);
   const [pendienteCarga, setPendienteCarga] = useState<PersonaElegible | null>(null);
@@ -244,11 +246,11 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
       const candidato = porId.get(elegida.funcionarioId);
       const suyo = { horaInicio: elegida.horaInicio ?? "", horaFin: elegida.horaFin ?? "" };
       if (!candidato || !horarioCompleto(suyo)) continue;
-      const texto = avisoCruceSeleccionado(ocupacionDe(candidato, suyo));
+      const texto = avisoCruceSeleccionado(ocupacionDe(candidato, suyo), rango);
       if (texto) cruces.set(elegida.funcionarioId, texto);
     }
     return cruces;
-  }, [candidatos, agregadas]);
+  }, [candidatos, agregadas, rango]);
   useEffect(() => {
     onCrucesCambian?.(crucesElegidas.size);
   }, [crucesElegidas, onCrucesCambian]);
@@ -350,7 +352,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
   );
 
   const tarjeta = (persona: PersonaElegible) => {
-    const estado = estadoDePersona(persona, horarioValido);
+    const estado = estadoDePersona(persona, horarioValido, rango);
     const elegida = idsAgregados.has(persona.id);
     const nombre = nombreDePersona(persona);
     const apagada = estado.tipo !== "disponible";
@@ -400,7 +402,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
 
   const chipDe = (persona: PersonaAgregada) => {
     const horaTexto =
-      persona.horaInicio && persona.horaFin ? rangoHora12(persona.horaInicio, persona.horaFin) : "sin horario";
+      persona.horaInicio && persona.horaFin ? rango(persona.horaInicio, persona.horaFin) : "sin horario";
     const cruce = crucesElegidas.get(persona.funcionarioId);
     const rechazo = idPersonaRechazada === persona.funcionarioId ? aviso : null;
     const suyos = tramites.porPersona.get(persona.funcionarioId);
@@ -576,7 +578,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           >
             {onCambiarHorario && (
               <p className="basis-full text-xs" data-horario-base>
-                <b>Horario del operativo: {rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)}</b>{" "}
+                <b>Horario del operativo: {rango(horarioValido.horaInicio, horarioValido.horaFin)}</b>{" "}
                 <span className="text-ayuda">· se aplica a todos; las excepciones van en naranja</span>
               </p>
             )}
@@ -729,7 +731,7 @@ const PasoPersonal: FC<PasoPersonalProps> = ({
           escala={escala}
           horarioTexto={
             horarioValido
-              ? rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)
+              ? rango(horarioValido.horaInicio, horarioValido.horaFin)
               : "el horario del operativo"
           }
           onAgregarEnSuLugar={(alternativa) => agregarEnSuLugar(pendienteCarga, alternativa)}

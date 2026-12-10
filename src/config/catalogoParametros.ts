@@ -308,6 +308,11 @@ export const CATALOGO_PARAMETROS: Record<string, EntradaCatalogo> = {
     [FLOTA],
   ),
   DAF_KM_MAXIMO: en("dafFlota", "Kilometraje máximo de un vehículo", [FLOTA]),
+  // Reporte de distribución (2026-12-02): lo que se imprime al pie del reporte del paso 4.
+  DAF_REPORTE_SUPERVISOR: en("dafFlota", "Supervisor del reporte de distribución", [PLANIFICAR]),
+  DAF_REPORTE_SUPERVISOR_PLACA: en("dafFlota", "Placa del vehículo del supervisor", [PLANIFICAR]),
+  DAF_REPORTE_HORARIO_DIA: en("dafFlota", "Horario del turno día en el reporte", [PLANIFICAR]),
+  DAF_REPORTE_HORARIO_NOCHE: en("dafFlota", "Horario del turno noche en el reporte", [PLANIFICAR]),
   GUARDA_HORA_TARDE: en("dafFlota", "Hora desde la que un cierre es tarde", [
     PLANIFICAR,
   ]),

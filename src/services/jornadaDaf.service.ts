@@ -61,14 +61,18 @@ const vehiculos = async (fecha: string): Promise<VehiculosJornada> => {
   return data;
 };
 
-/** `saleIds` = los que SALEN; el resto de la flota activa queda como «no sale». */
+/**
+ * `saleIds` = los que SALEN; el resto de la flota activa queda como «no sale». `conductores`, quién
+ * conduce cada uno ese día (2026-12-02); sin él se confirma como antes.
+ */
 const confirmarVehiculos = async (
   fecha: string,
   saleIds: number[],
+  conductores?: { vehiculoId: number; conductorId: number }[],
 ): Promise<VehiculosJornada> => {
   const { data } = await httpClient.put<VehiculosJornada>(
     `/transporte/vehiculos-jornada/${fecha}`,
-    { saleIds },
+    conductores ? { saleIds, conductores } : { saleIds },
   );
   return data;
 };

@@ -39,6 +39,7 @@ import type {
   DatosDeBaja,
   EstadoDocumentos,
   FaltanteConductor,
+  MantenimientoVehiculo,
   RevisionKm,
   UbicacionFlota,
   Vehiculo,
@@ -342,6 +343,29 @@ export type TipoEliminable = "conductor" | "vehiculo" | "garaje";
 /** El tooltip de «Eliminar» apagado: el registro tiene historial (D2). El detalle lo da el 409. */
 export const MOTIVO_NO_ELIMINABLE = "Tiene historial de asignaciones: use «Dar de baja»";
 
+/** El nombre del sector del conductor («Norte»). */
+export const NOMBRE_SECTOR: Record<NonNullable<Conductor["sector"]>, string> = {
+  NORTE: "Norte",
+  SUR: "Sur",
+  CENTRO: "Centro",
+  VALLE: "Valle",
+};
+
+/**
+ * El tooltip de «Eliminar» apagado (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`):
+ * «No se puede eliminar: tiene 1 traslado. Use «Dar de baja».» con el motivo del servidor
+ * (`motivoNoEliminable`), o el genérico si no llegó. `null` si se puede eliminar.
+ */
+export const motivoParaEliminar = (registro: {
+  eliminable?: boolean;
+  motivoNoEliminable?: string | null;
+}): string | null => {
+  if (registro.eliminable !== false) return null;
+  const delServidor = registro.motivoNoEliminable?.trim();
+  if (!delServidor) return "No se puede eliminar: tiene historial de asignaciones. Use «Dar de baja».";
+  return `No se puede eliminar: ${delServidor.charAt(0).toLocaleLowerCase("es")}${delServidor.slice(1)}`;
+};
+
 /**
  * ¿Lo escrito confirma el borrado? (D5) Sin mayúsculas, tildes ni espacios de los extremos; la placa
  * se normaliza (`pma3370` vale por `PMA-3370`). Vacío nunca confirma.
@@ -382,12 +406,14 @@ export const secuenciaPatron = (patron: string): string =>
 
 /** Lo que falta, en palabras, para el indicador y el distintivo. */
 const NOMBRE_FALTANTE: Record<FaltanteConductor, string> = {
-  VEHICULO_HABITUAL: "vehículo habitual",
   JORNADA_LABORAL: "jornada laboral",
   PATRON_ROTACION: "patrón",
 };
 
-/** «Falta: vehículo habitual, patrón». Vacío si la ficha está completa. */
+/**
+ * «Falta: jornada laboral, patrón». Vacío si la ficha está completa. El vehículo habitual ya no falta
+ * (2026-12-02): es opcional y solo sugiere.
+ */
 export const textoFaltantes = (faltantes: FaltanteConductor[] | undefined): string =>
   faltantes && faltantes.length > 0
     ? `Falta: ${faltantes.map((uno) => NOMBRE_FALTANTE[uno]).join(", ")}`
@@ -547,6 +573,39 @@ export const textoDisponibilidad = (
     return `En taller hasta ${diaCorto(fila.enTaller.hasta)}`;
   }
   return fila.disponibilidad === "ASIGNADO" ? "Asignado" : "Disponible";
+};
+
+/** Una parada abierta de «Paradas programadas», con lo que se dice de ella (2026-12-03). */
+export type ParadaAbierta = {
+  parada: MantenimientoVehiculo;
+  /** Ya terminó (`hasta` antes de hoy) y nadie la marcó lista. */
+  sinCerrar: boolean;
+  /** Cubre la jornada desde la que se abrió el cajón (`desde ≤ jornada ≤ hasta`). */
+  cubreJornada: boolean;
+};
+
+/**
+ * «Paradas programadas» (2026-12-03): las abiertas por fecha, las próximas primero, con «Sin cerrar» si
+ * ya pasaron y siguen sin LISTO; las LISTO van al historial, la más reciente primero. Fechas
+ * `AAAA-MM-DD` comparadas como cadena (regla 12).
+ */
+export const ordenarParadas = (
+  paradas: readonly MantenimientoVehiculo[],
+  hoy: string,
+  jornada: string | null = null,
+): { abiertas: ParadaAbierta[]; historial: MantenimientoVehiculo[] } => {
+  const porFecha = (a: MantenimientoVehiculo, b: MantenimientoVehiculo) =>
+    a.desde.localeCompare(b.desde) || a.hasta.localeCompare(b.hasta) || a.id - b.id;
+  const abiertas = paradas
+    .filter((p) => (p.estado ?? "PROGRAMADO") !== "LISTO")
+    .sort(porFecha)
+    .map((parada) => ({
+      parada,
+      sinCerrar: parada.hasta < hoy,
+      cubreJornada: jornada !== null && parada.desde <= jornada && jornada <= parada.hasta,
+    }));
+  const historial = paradas.filter((p) => p.estado === "LISTO").sort((a, b) => porFecha(b, a));
+  return { abiertas, historial };
 };
 
 /**

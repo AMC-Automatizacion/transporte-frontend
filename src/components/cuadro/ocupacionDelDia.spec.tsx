@@ -420,7 +420,7 @@ describe("Ocupación del día · pie del alta", () => {
       />
     );
     const { rerender } = render(alta("OCFIJ", { horaInicio: "08:00", horaFin: "16:30" }));
-    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("8:00 AM");
+    expect(screen.getByLabelText("Hora de inicio del operativo")).toHaveValue("08H00");
 
     // Otro formulario sin captura: vacío, no el 08:00 del anterior.
     rerender(alta("REACD", undefined));
@@ -429,6 +429,6 @@ describe("Ocupación del día · pie del alta", () => {
 
     // De vuelta, con su captura: su horario.
     rerender(alta("OCFIJ", { horaInicio: "08:00", horaFin: "16:30" }));
-    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("4:30 PM");
+    expect(screen.getByLabelText("Hora de fin del operativo")).toHaveValue("16H30");
   });
 });

@@ -54,7 +54,7 @@
  * `Skeleton`.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import Alert from "../components/ui/Alert.tsx";
@@ -91,16 +91,18 @@ import type {
   SeccionJornada,
 } from "../interfaces/Jornada.ts";
 import { JornadaService } from "../services/jornada.service.ts";
-import { NOMBRE_AREA } from "../utils/personal.util.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
+import { desplazarHasta } from "../utils/desplazamiento.util.ts";
+import { observacionesParaDevolver } from "../utils/devolucion.util.ts";
 import { presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
-import { esperaDeLaJornada, fechaDeJornadaPorDefecto, textoChipDeJornada } from "../utils/jornada.util.ts";
+import { fechaDeJornadaPorDefecto, textoChipDeJornada } from "../utils/jornada.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
+import { mensajeSinPersonalAlEnviar } from "../components/jornada/mensajeSinPersonal.tsx";
 import {
   avisoObservacionesAbiertas,
   avisoTrasAprobarParte,
   chipPersonasDelDepartamento,
-  esReabierta,
+  citaDelAprobador,
   listaDeNombres,
   modoDelPanel,
   MOTIVO_EDICION_BLOQUEADA,
@@ -108,8 +110,9 @@ import {
   subtituloAprobador,
 } from "../utils/aprobacion.util.ts";
 import { AprobacionService } from "../services/aprobacion.service.ts";
-import type { AccionAprobacion, ObservacionRevision } from "../interfaces/Aprobacion.ts";
-import BarraAprobacion from "../components/jornada/BarraAprobacion.tsx";
+import type { AccionAprobacion, AlertaDevolucion, ObservacionRevision } from "../interfaces/Aprobacion.ts";
+import PanelEstadoJornada from "../components/jornada/PanelEstadoJornada.tsx";
+import { useAlertasJornada, usePanelEstadoPlegado } from "../hooks/useAlertasJornada.ts";
 import HistorialAprobacion from "../components/jornada/HistorialAprobacion.tsx";
 import ModalFlujoAprobacion, {
   type OtraJornada,
@@ -127,11 +130,13 @@ import {
   type VistaPorPersona,
 } from "../components/jornada/revisionJornada.ts";
 import {
-  alertasDeJornada,
   filtrarSecciones,
   hayFiltroDeFilas,
+  type AlertaJornada,
+  type FiltroAlerta,
   type FiltroEstadoFila,
 } from "../utils/alertasJornada.util.ts";
+import { isJornadaAprobada } from "../utils/jornadaAprobada.util.ts";
 import { tonoDeCierre, type TonoCierre } from "../utils/registroConfigurable.util.ts";
 
 /**
@@ -155,6 +160,9 @@ const MOTIVO_JORNADA_CERRADA = "El registro de esta jornada ya cerró";
 /** Los roles bajo los que opera esta pantalla. Hoy es uno. */
 const ROLES_DE_LA_PANTALLA = [rolUser.rolDmitInstructor] as const;
 
+/** Una lista vacía estable: la de las alertas no se recalcula por un arreglo nuevo en cada render. */
+const SIN_SECCIONES: SeccionJornada[] = [];
+
 const JornadaDiaPage = () => {
   /**
    * LA JORNADA QUE SE PROPONE ES LA DE MAÑANA, no la de hoy. RN-01.
@@ -171,12 +179,16 @@ const JornadaDiaPage = () => {
   const [formulario, setFormulario] = useState(TODOS_LOS_FORMULARIOS);
   /*
     FILTROS DE FILAS (2026-12-01, plan `PLAN-jornada-dia-franja.md`): buscador (identificador,
-    persona, zonal), segmentado Todos · Sin conductor · Con observaciones y la alerta elegida en
-    «N alertas ▾». Son de la pantalla: no viajan al servidor ni al Excel.
+    persona, zonal), segmentado Todos · Sin conductor · Con observaciones y la alerta elegida con
+    «Ver» en el panel «Estado de la jornada» (desde el 2026-12-08, por los operativos que afecta).
+    Son de la pantalla: no viajan al servidor ni al Excel.
   */
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoFila>("todos");
-  const [filtroAlerta, setFiltroAlerta] = useState<string | null>(null);
+  const [filtroAlerta, setFiltroAlerta] = useState<FiltroAlerta | null>(null);
+  /** El panel «Estado de la jornada» y la tabla: el chip lleva al primero; «Ver», a la segunda. */
+  const refPanelEstado = useRef<HTMLElement>(null);
+  const refTabla = useRef<HTMLDivElement>(null);
   const navegar = useNavigate();
   const [exportando, setExportando] = useState(false);
   // APROBACIÓN DE LA JORNADA (2026-11-12): el modal abierto (con su fila, al observar), el
@@ -333,7 +345,12 @@ const JornadaDiaPage = () => {
       formulario === TODOS_LOS_FORMULARIOS
         ? jornada.secciones
         : jornada.secciones.filter((seccion) => seccion.codigo === formulario);
-    return filtrarSecciones(delFormulario, { busqueda, estado: filtroEstado, alerta: filtroAlerta });
+    return filtrarSecciones(delFormulario, {
+      busqueda,
+      estado: filtroEstado,
+      alerta: filtroAlerta,
+      jornadaAprobada: isJornadaAprobada(jornada.cabecera),
+    });
   }, [jornada, formulario, busqueda, filtroEstado, filtroAlerta]);
   const filtrosDeFilas = { busqueda, estado: filtroEstado, alerta: filtroAlerta };
   const hayFiltros = formulario !== TODOS_LOS_FORMULARIOS || hayFiltroDeFilas(filtrosDeFilas);
@@ -445,8 +462,10 @@ const JornadaDiaPage = () => {
 
   /** Una acción de la barra: la pide, avisa y relee (lo editable cambia con el estado). */
   const ejecutarAprobacion = useCallback(
-    async (accion: AccionAprobacion, comentario: string) => {
+    async (accion: AccionAprobacion, comentario: string, alertasDevolucion?: readonly AlertaDevolucion[]) => {
       if (!aprobacion) return;
+      // Devolver con observaciones (2026-12-09): las alertas marcadas viajan con el motivo.
+      const incluidas = accion === "devolver" ? alertasDevolucion : undefined;
       setProcesandoAprobacion(true);
       /*
         APROBACIÓN POR PERSONA (2026-11-19): aprobar o devolver envía la lista que el Aprobador vio en
@@ -463,6 +482,16 @@ const JornadaDiaPage = () => {
             accion,
             comentario || null,
             parte.asignaciones.map((a) => a.asignacionId),
+            ...(incluidas?.length ? [incluidas] : []),
+          );
+        } else if (incluidas?.length) {
+          await AprobacionService.ejecutar(
+            fecha,
+            aprobacion.departamento,
+            accion,
+            comentario || null,
+            undefined,
+            incluidas,
           );
         } else {
           await AprobacionService.ejecutar(
@@ -511,10 +540,17 @@ const JornadaDiaPage = () => {
     }
   }, [ejecutarAprobacion]);
 
-  /** Reenviar con observaciones abiertas no se ofrece: se dice cuántas faltan (como el servidor). */
+  /**
+   * Reenviar con observaciones abiertas no se ofrece: se dice cuántas faltan (como el servidor).
+   * Con operativos sin personal (2026-12-10) tampoco: un mensaje dice cuáles, en lugar del modal.
+   */
   const abrirEnvio = useCallback(() => {
     if (aprobacion?.estado === "DEVUELTO" && aprobacion.abiertas > 0) {
       toast.advertencia(avisoObservacionesAbiertas(aprobacion.abiertas));
+      return;
+    }
+    if (aprobacion?.sinPersonal) {
+      void mensaje.info(mensajeSinPersonalAlEnviar(aprobacion.sinPersonal));
       return;
     }
     setModalAprobacion({ modo: "enviar" });
@@ -544,7 +580,7 @@ const JornadaDiaPage = () => {
   );
 
   /** Lo que confirma cada modal. Si el servidor rechaza, el modal pasa a error con su texto. */
-  const confirmarModal = async (texto: string): Promise<void> => {
+  const confirmarModal = async (texto: string, alertasDevolucion?: AlertaDevolucion[]): Promise<void> => {
     if (!modalAprobacion || !aprobacion) return;
     if (modalAprobacion.modo === "observar" && modalAprobacion.fila) {
       await AprobacionService.observar(
@@ -556,7 +592,7 @@ const JornadaDiaPage = () => {
       toast.exito("Observación agregada");
       await cargar();
     } else if (modalAprobacion.modo !== "observar") {
-      await ejecutarAprobacion(modalAprobacion.modo, texto);
+      await ejecutarAprobacion(modalAprobacion.modo, texto, alertasDevolucion);
     }
     setModalAprobacion(null);
   };
@@ -683,44 +719,6 @@ const JornadaDiaPage = () => {
     [jornada],
   );
 
-  /**
-   * ════════════════════════════════════════════════════════════════════════════════
-   * CUÁNTO TRABAJO DE PERSONAL LE ESPERA, Y DE QUÉ ÁREAS.
-   *
-   * OCUPA EL SITIO DE UNA NOTIFICACIÓN QUE NO EXISTE, y conviene decirlo aquí para que
-   * nadie lo tome por un adorno. El encargo era avisar al DMIT cuando DMIP Operativos
-   * registra un operativo que necesita a su gente. El sistema **no tiene subsistema de
-   * notificaciones** —la campana de la barra superior no consulta nada, y los canales
-   * NOT-01 a NOT-07 de FASE2 §18 siguen sin validar—, así que el aviso se da donde el
-   * DMIT ya trabaja: en su propia jornada.
-   *
-   * SE CUENTA SOBRE LA JORNADA ENTERA, NO SOBRE EL FILTRO. Filtrar es una forma de mirar,
-   * no de que el trabajo desaparezca: si el recuento siguiera al filtro, elegir un
-   * formulario ocultaría lo que falta en los otros, que es justo lo que este aviso existe
-   * para que no pase.
-   *
-   * LAS ÁREAS LLEGAN CALCULADAS del servidor (`areasPendientesDelRol`). Aquí solo se
-   * suman y se traducen: el navegador no sabe de `farea_es_compartida`, y recalcularlo
-   * podría reclamar gente que el servidor rechazaría al asignarla.
-   * ════════════════════════════════════════════════════════════════════════════════
-   */
-  const esperando = useMemo(
-    () =>
-      esperaDeLaJornada(
-        (jornada?.secciones ?? []).flatMap((seccion) => seccion.filas),
-      ),
-    [jornada],
-  );
-
-  /*
-    «FORMULARIOS PROPIOS SIN OPERATIVOS» SOLO ADVIERTE A QUIEN PUEDE ACTUAR (2026-11-19): quien llena
-    con la jornada editable, o el Aprobador con la jornada en revisión. A los demás se les informa en
-    neutro (ⓘ): no tienen nada que hacer al respecto.
-  */
-  const puedeActuarSobreVacios = vistaAprobador
-    ? aprobacion?.estado === "EN_REVISION"
-    : !cerrado &&
-      (!aprobacion || aprobacion.estado === "BORRADOR" || aprobacion.estado === "DEVUELTO");
   /** Las otras jornadas del día, para «NO SE ENVÍA» del modal de envío. */
   const otrasJornadas: OtraJornada[] =
     jornadasDelDia.length > 0
@@ -767,8 +765,60 @@ const JornadaDiaPage = () => {
   const departamentosSinAprobador: string[] = multirol
     ? departamentos.filter((opcion) => !opcion.estado).map((opcion) => opcion.nombre)
     : jornadasDelDia.filter((una) => !una.conAprobador).map((una) => una.departamentoNombre);
-  const alertas = alertasDeJornada(jornada?.secciones ?? [], departamentosSinAprobador, puedeAsignarAprobador);
   const irAAsignarAprobador = () => navegar("/home/administracion/usuarios");
+
+  /*
+    LA LISTA ÚNICA DE ALERTAS (2026-12-08, plan `PLAN-jornada-estado-alertas.md`). Reemplaza las
+    franjas de ancho completo y el popover: cada alerta una vez, con su gravedad. Se cuenta sobre la
+    JORNADA ENTERA, no sobre el filtro: filtrar es una forma de mirar, no de que el trabajo desaparezca.
+    «Personal que a su departamento le toca asignar» ocupa el sitio de una notificación que no
+    existía; las áreas llegan calculadas del servidor (`areasPendientesDelRol`) y no se recalculan.
+  */
+  const vigente = aprobacion && aprobacion.estado !== "APROBADO" ? aprobacion : null;
+  const cita = aprobacion ? citaDelAprobador(aprobacion) : null;
+  const alertas = useAlertasJornada({
+    secciones: jornada?.secciones ?? SIN_SECCIONES,
+    sinPersonal: vigente?.sinPersonal ?? null,
+    aporteFaltante: vigente?.aporteFaltante ?? null,
+    propiosVacios: cabecera ? propiosVacios : SIN_SECCIONES,
+    aportesVacios: cabecera ? aportesVacios : SIN_SECCIONES,
+    leidosSinCarga: cabecera ? leidosSinCarga : SIN_SECCIONES,
+    // Al Aprobador puro no se le habla de los departamentos sin aprobador (como el aviso de antes).
+    sinAprobador: vistaAprobador ? [] : departamentosSinAprobador,
+    puedeAsignar: puedeAsignarAprobador,
+    aprobadorEnRevision: esAprobador && aprobacion?.estado === "EN_REVISION",
+    observacion: cita?.texto ?? null,
+    tiposObservados: aprobacion?.general?.alertas?.map((alerta) => alerta.tipo),
+    // La DAF asigna cuando todas las áreas aprobaron (2026-12-09): antes, sus alertas no se listan.
+    jornadaAprobada: isJornadaAprobada(cabecera),
+  });
+  const hayBloqueos = alertas.some((alerta) => alerta.gravedad === "bloquea");
+  const panelEstado = usePanelEstadoPlegado(user?.userid, hayBloqueos);
+
+  /**
+   * «Ver» (D2): filtra la tabla por los operativos de la alerta y limpia los demás filtros, para que
+   * ninguno los esconda. Pliega el panel a su línea de resumen y, ya con la altura nueva, lleva a la
+   * tabla desplazando solo el contenedor que se desplaza (2026-12-09, `desplazarHasta`: con
+   * `scrollIntoView` se movía también el marco del armazón y la barra superior salía de la vista).
+   * Quitar el filtro no vuelve a abrir el panel: se abre con «Mostrar» o con el chip de la franja.
+   */
+  const verAlerta = (alerta: AlertaJornada) => {
+    setFormulario(TODOS_LOS_FORMULARIOS);
+    setBusqueda("");
+    setFiltroEstado("todos");
+    setFiltroAlerta({ id: alerta.id, titulo: alerta.mensaje, operativos: alerta.operativos });
+    panelEstado.plegar();
+    window.requestAnimationFrame(() => desplazarHasta(refTabla.current));
+  };
+
+  /** El chip de la franja: despliega el panel y lleva a él. */
+  const irAlPanelEstado = () => {
+    panelEstado.desplegar();
+    window.requestAnimationFrame(() => {
+      desplazarHasta(refPanelEstado.current);
+      refPanelEstado.current?.focus({ preventScroll: true });
+    });
+  };
   /** «Edición habilitada» o «Solo lectura» del panel, con o sin aprobación. */
   const modoPanel = aprobacion
     ? modoDelPanel(aprobacion.estado, esAprobador)
@@ -848,14 +898,7 @@ const JornadaDiaPage = () => {
                     {cabecera.totalOperativos} {cabecera.totalOperativos === 1 ? "operativo" : "operativos"}
                   </Badge>
                 ))}
-              {cabecera && (
-                <AlertasJornada
-                  alertas={alertas}
-                  kicker={`Jornada del ${fechaCorta}`}
-                  onFiltrar={(codigo) => setFiltroAlerta(codigo)}
-                  onAsignar={irAAsignarAprobador}
-                />
-              )}
+              {cabecera && <AlertasJornada alertas={alertas} onIrAlPanel={irAlPanelEstado} />}
               {chipDeCierre && (
                 <ChipPlazo
                   sinIcono
@@ -876,80 +919,6 @@ const JornadaDiaPage = () => {
         </Alert>
       )}
 
-      {/*
-        EL AVISO QUE SUSTITUYE A LA NOTIFICACIÓN. Va antes que el de RN-53 porque es el
-        único de esta pantalla sobre el que el DMIT puede actuar ahora mismo.
-
-        `role="status"` y no `role="alert"`: es un recuento que baja a medida que se
-        asigna personal, no una condición de error que interrumpa. Lleva el número **y**
-        las áreas en palabras (regla 6), de modo que quien no distinga el amarillo lee
-        exactamente lo mismo.
-      */}
-      {esperando.operativos > 0 && (
-        <Alert variante="warning">
-          {esperando.operativos}{" "}
-          {esperando.operativos === 1
-            ? "operativo espera"
-            : "operativos esperan"}{" "}
-          personal que a su departamento le toca asignar:{" "}
-          {esperando.areas.map((area) => NOMBRE_AREA[area]).join(", ")}. Cada
-          fila lo indica en la columna Acciones.
-        </Alert>
-      )}
-
-      {/*
-        DEPARTAMENTO SIN APROBADOR (2026-11-19): para la Dirección, en neutro. Su personal en los
-        formularios compartidos se marca «no requiere aprobación» y no bloquea a nadie.
-      */}
-      {departamentosSinAprobador.length > 0 && !vistaAprobador && (
-        <div data-aviso-sin-aprobador>
-          <Alert
-            variante="warning"
-            accion={
-              puedeAsignarAprobador
-                ? { texto: "Asignar aprobador", onClick: irAAsignarAprobador }
-                : undefined
-            }
-          >
-            <strong>
-              {departamentosSinAprobador.length === 1
-                ? "1 departamento sin aprobador"
-                : `${departamentosSinAprobador.length} departamentos sin aprobador`}
-            </strong>{" "}
-            ({departamentosSinAprobador.join(", ")}): sus operativos no pasan por aprobación.
-          </Alert>
-        </div>
-      )}
-
-      {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
-      {cabecera && propiosVacios.length > 0 && (
-        <Alert variante={puedeActuarSobreVacios ? "warning" : "info"}>
-          {propiosVacios.length}{" "}
-          {propiosVacios.length === 1
-            ? "formulario propio sin operativos"
-            : "formularios propios sin operativos"}
-          : {propiosVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}.
-        </Alert>
-      )}
-      {cabecera && aportesVacios.length > 0 && (
-        <Alert variante="info">
-          {aportesVacios.length}{" "}
-          {aportesVacios.length === 1 ? "aporte sin personal" : "aportes sin personal"}:{" "}
-          {aportesVacios.map((s) => `${s.numero}. ${s.nombre}`).join(" · ")}. No se reclama:
-          aportar personal a un formulario de otro departamento no es obligatorio.
-        </Alert>
-      )}
-      {cabecera && leidosSinCarga.length > 0 && (
-        <Alert variante="warning">
-          {leidosSinCarga.length}{" "}
-          {leidosSinCarga.length === 1
-            ? "formulario no fue ingresado"
-            : "formularios no fueron ingresados"}
-          . Cada uno deja constancia en su sección, con el departamento
-          responsable y la hora de cierre de su ventana.
-        </Alert>
-      )}
-
       {aviso && (
         <Alert
           variante={aviso.variante}
@@ -960,74 +929,67 @@ const JornadaDiaPage = () => {
         </Alert>
       )}
 
-      {!aprobacion && departamentoActivo !== null && cabecera && (
-        <section
-          aria-label="Estado de la jornada"
-          className="flex flex-wrap items-center gap-3 rounded-card border border-l-4 border-base-300 bg-base-100 p-3 shadow-card"
-          data-estado-sin-aprobador
-        >
-          <span
-            aria-hidden="true"
-            className="flex h-ctl-md w-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-lg text-secondary"
-          >
-            {editables > 0 ? "✎" : "🔒"}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/*
+        EL PANEL «ESTADO DE LA JORNADA» (2026-12-08, plan `PLAN-jornada-estado-alertas.md`).
+        Reemplaza las franjas de ancho completo, la tarjeta de estado y el popover de alertas: a la
+        izquierda el estado del envío con las acciones de siempre; a la derecha, los pendientes por
+        gravedad. La observación del Aprobador va como cita, no como una alerta más.
+      */}
+      {cabecera && (
+        <PanelEstadoJornada
+          ref={refPanelEstado}
+          alertas={alertas}
+          plegado={panelEstado.plegado}
+          onAlternar={panelEstado.alternar}
+          filtroActivo={filtroAlerta?.id ?? null}
+          onVer={verAlerta}
+          onAsignar={irAAsignarAprobador}
+          envio={
+            aprobacion
+              ? {
+                  aprobacion,
+                  esAprobador,
+                  horaCierre: registro.estado?.horaCierre ?? null,
+                  cita: cita
+                    ? {
+                        ...cita,
+                        // Con la lista de la devolución, la marca va en cada alerta del panel.
+                        relacionadaCon:
+                          (aprobacion.general?.alertas?.length ?? 0) > 0
+                            ? null
+                            : (alertas.find((alerta) => alerta.observada)?.mensaje ?? null),
+                      }
+                    : null,
+                  procesando: procesandoAprobacion,
+                  onEnviar: abrirEnvio,
+                  onRetirar: () => void retirarEnvio(),
+                  onDevolver: () => setModalAprobacion({ modo: "devolver" }),
+                  onAprobar: () => setModalAprobacion({ modo: "aprobar" }),
+                  onReabrir: () => setModalAprobacion({ modo: "reabrir" }),
+                  onHistorial: () => setHistorialAbierto(true),
+                }
+              : null
+          }
+          sinAprobacion={
+            departamentoActivo !== null ? (
+              <div className="flex min-w-0 flex-col gap-2 p-4" data-estado-sin-aprobador>
+                <div className="flex items-center gap-2">
+                  <Badge variante="ghost">{editables > 0 ? "✎ Sin aprobación" : "🔒 Solo lectura"}</Badge>
             <b className="text-secondary" data-titulo-estado>
               {editables > 0 ? "Sin aprobación" : "Solo lectura"}
             </b>
+                </div>
             <p className="text-sm text-app-muted">
               Sin aprobador asignado: los operativos de {nombreActivo ?? "este departamento"} no pasan por aprobación.
             </p>
           </div>
-        </section>
-      )}
-
-      {aprobacion && (
-        <BarraAprobacion
-          aprobacion={aprobacion}
-          esAprobador={esAprobador}
-          horaCierre={registro.estado?.horaCierre ?? null}
-          procesando={procesandoAprobacion}
-          onEnviar={abrirEnvio}
-          onRetirar={() => void retirarEnvio()}
-          onDevolver={() => setModalAprobacion({ modo: "devolver" })}
-          onAprobar={() => setModalAprobacion({ modo: "aprobar" })}
-          onReabrir={() => setModalAprobacion({ modo: "reabrir" })}
-          onHistorial={() => setHistorialAbierto(true)}
+            ) : null
+          }
         />
       )}
-      {/*
-        APORTE COMPARTIDO PENDIENTE (2026-11-16): lo que el cierre del cuadro reclamaría. Con él no
-        se aprueba; el Aprobador devuelve la jornada con esta observación.
-      */}
-      {aprobacion?.aporteFaltante && aprobacion.estado !== "APROBADO" && (
-        <Alert variante="warning" titulo="Falta el aporte de otro departamento">
-          {aprobacion.aporteFaltante.texto}
-          {esAprobador && aprobacion.estado === "EN_REVISION" &&
-            " No se puede aprobar: devuelva la jornada con esta observación para que se complete."}
-        </Alert>
-      )}
-      {/*
-        REABIERTA FRENTE A DEVUELTA (2026-11-19): la reapertura dice su motivo como tal; la
-        devolución conserva «Observación general».
-      */}
-      {aprobacion && esReabierta(aprobacion) && (aprobacion.motivo || aprobacion.general) ? (
-        <Alert variante="warning">
-          <strong>
-            Motivo de reapertura · {aprobacion.motivo?.autor ?? aprobacion.general?.autor}:
-          </strong>{" "}
-          {aprobacion.motivo?.texto ?? aprobacion.general?.texto}
-        </Alert>
-      ) : (
-        aprobacion?.estado === "DEVUELTO" &&
-        aprobacion.general && (
-          <Alert variante="warning" titulo={`Observación general de ${aprobacion.general.autor}`}>
-            {aprobacion.general.texto}
-          </Alert>
-        )
-      )}
 
+      {/* La tabla: «Ver» del panel desplaza hasta aquí. */}
+      <div ref={refTabla} className="scroll-mt-3" data-tabla-jornada>
       <DataPanel
         titulo={nombreActivo ? `Jornada · ${nombreActivo}` : "Jornada del día"}
         contador={jornada ? operativosVisibles : undefined}
@@ -1091,7 +1053,7 @@ const JornadaDiaPage = () => {
                   aria-label="Quitar el filtro de la alerta"
                   onClick={() => setFiltroAlerta(null)}
                 >
-                  Alerta: {alertas.find((una) => una.clave === filtroAlerta)?.titulo ?? filtroAlerta} ✕
+                  Alerta: {filtroAlerta.titulo} ({filtroAlerta.operativos.length}) ✕
                 </Badge>
               )}
             </FilterBar>
@@ -1118,6 +1080,7 @@ const JornadaDiaPage = () => {
                   : "No hay formularios que mostrar con el filtro aplicado."
           }
           onEditarPersonal={(fila, seccion) => setEnPanel({ fila, seccion })}
+          jornadaAprobada={isJornadaAprobada(cabecera)}
           bloqueado={Boolean(motivoBloqueo)}
           motivoBloqueo={motivoBloqueo}
           editados={editados?.ids}
@@ -1128,6 +1091,7 @@ const JornadaDiaPage = () => {
         </PorPersonaJornada.Provider>
         </RevisionJornada.Provider>
       </DataPanel>
+      </div>
 
       {/* EL MODAL ÚNICO DEL FLUJO (2026-11-19): Enviar/Reenviar, Aprobar, Devolver y Reabrir. */}
       {modalAprobacion && modalAprobacion.modo !== "observar" && aprobacion && (
@@ -1143,8 +1107,10 @@ const JornadaDiaPage = () => {
           aprobacion={aprobacion}
           propiosVacios={propiosVacios.map((s) => ({ numero: s.numero, nombre: s.nombre }))}
           otras={otrasJornadas}
-          textoInicial={
-            modalAprobacion.modo === "devolver" ? aprobacion.aporteFaltante?.texto : undefined
+          observaciones={
+            modalAprobacion.modo === "devolver"
+              ? observacionesParaDevolver(alertas, aprobacion.aporteFaltante ?? null)
+              : undefined
           }
           onConfirmar={confirmarModal}
           onCancelar={() => setModalAprobacion(null)}

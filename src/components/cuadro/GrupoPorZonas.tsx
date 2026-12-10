@@ -46,7 +46,7 @@ import type {
   NotaOperativo,
 } from "../../interfaces/Operativo.ts";
 import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import {
   bloquesDeFilas,
   prioridadDelTransporte,
@@ -142,7 +142,7 @@ const GrupoPorZonas = <F extends FilaPorZonas>({
               {indice === 0 && (
                 <>
                   <td className={`px-3 py-1 align-top ${BORDE}`} rowSpan={total}>
-                    <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                    <CeldaHorario horario={horarioOperativoDeTexto(cabeza.horario)} />
                     {cabeza.esNocturno && (
                       <Badge variante="ghost" className="mt-1">Nocturno</Badge>
                     )}

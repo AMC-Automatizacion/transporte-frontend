@@ -117,6 +117,7 @@ import DrawerConductor from "../components/flota/DrawerConductor.tsx";
 import DrawerMantenimiento from "../components/flota/DrawerMantenimiento.tsx";
 import DrawerGaraje from "../components/flota/DrawerGaraje.tsx";
 import DrawerVehiculo from "../components/flota/DrawerVehiculo.tsx";
+import PanelTurnosConductor from "../components/flota/PanelTurnosConductor.tsx";
 import TablaConductores from "../components/flota/TablaConductores.tsx";
 import TablaGarajes from "../components/flota/TablaGarajes.tsx";
 import ModalEliminarFlota from "../components/flota/ModalEliminarFlota.tsx";
@@ -214,7 +215,8 @@ const INDICADORES_DE: Record<Pestana, FiltroIndicador[]> = {
 
 /** Los chips de cada pestaña que se ven siempre, con su número (2026-11-24). */
 const CHIPS_DE: Record<Pestana, FiltroIndicador[]> = {
-  vehiculos: ["sin-conductor", "sin-fechas"],
+  // «Sin conductor» dejó de ser un chip de aviso (2026-12-02): el conductor se elige por día.
+  vehiculos: ["sin-fechas"],
   conductores: ["incompletos"],
   garajes: ["sin-zonal"],
 };
@@ -460,6 +462,10 @@ const AdminFlotaPage = () => {
   */
   const setParamsRef = useRef(setParams);
   setParamsRef.current = setParams;
+  /* «En taller» (2026-12-03, plan `PLAN-vehiculos-hoy-rotacion.md`): el KPI usa la fecha de
+     «Disponibilidad del», la misma de la columna «Hoy». Se lee de una referencia por lo mismo. */
+  const fechaEstadoRef = useRef(fechaEstado);
+  fechaEstadoRef.current = fechaEstado;
 
   const cargar = useCallback(async () => {
     try {
@@ -497,11 +503,29 @@ const AdminFlotaPage = () => {
     }
 
     try {
-      setResumen(await FlotaService.resumen());
+      setResumen(await FlotaService.resumen(fechaEstadoRef.current));
     } catch {
       setResumen(null);
     }
   }, [abrir]);
+
+  /** Al cambiar «Disponibilidad del», el KPI «En taller» se vuelve a contar con esa fecha. */
+  const primeraFecha = useRef(true);
+  useEffect(() => {
+    if (primeraFecha.current) {
+      primeraFecha.current = false;
+      return undefined;
+    }
+    let vigente = true;
+    FlotaService.resumen(fechaEstado)
+      .then((datos) => {
+        if (vigente) setResumen(datos);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [fechaEstado]);
 
   useEffect(() => {
     void cargar();
@@ -542,7 +566,7 @@ const AdminFlotaPage = () => {
   /** Tras programar, cambiar el estado o eliminar una parada: disponibilidad, calendario y KPIs. */
   const refrescarTaller = useCallback(() => {
     setVersionTaller((antes) => antes + 1);
-    void FlotaService.resumen()
+    void FlotaService.resumen(fechaEstadoRef.current)
       .then(setResumen)
       .catch(() => undefined);
   }, []);
@@ -597,6 +621,25 @@ const AdminFlotaPage = () => {
     setErrorCajon(null);
   }, []);
 
+  /*
+    PANEL DE TURNOS (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`): «Turnos» abre el
+    mes del conductor en un panel lateral sin salir de la página. Vive en `?turnos=<id>` (recargar o
+    compartir lo vuelve a abrir) y cerrarlo lo quita.
+  */
+  const idEnTurnos = params.get("turnos");
+  const conductorEnTurnos =
+    verTurnos && idEnTurnos ? (conductores.find((uno) => String(uno.id) === idEnTurnos) ?? null) : null;
+  const cambiarTurnosEnUrl = (id: number | null) =>
+    setParams(
+      (actuales) => {
+        const siguiente = new URLSearchParams(actuales);
+        if (id === null) siguiente.delete("turnos");
+        else siguiente.set("turnos", String(id));
+        return siguiente;
+      },
+      { replace: true },
+    );
+
   // ─────────────────────────── Navegación ───────────────────────────
 
   const irA = (
@@ -622,9 +665,8 @@ const AdminFlotaPage = () => {
 
   const cambiarVista = (nueva: VistaVehiculos) => irA("vehiculos", indicador, nueva);
 
-  /** «En taller hoy»: Vehículos en Lista, con hoy en «Estado el día» y su ficha. */
+  /** «En taller»: Vehículos en Lista con su ficha, en la fecha de «Disponibilidad del» (2026-12-03). */
   const irAEnTaller = () => {
-    setFechaEstado(hoyFlota);
     setEstados((antes) => ({ ...antes, vehiculos: "activos" }));
     aPrimeraPagina("vehiculos");
     irA("vehiculos", "en-taller", "lista");
@@ -1031,8 +1073,11 @@ const AdminFlotaPage = () => {
   const activosVehiculos = resumen?.vehiculos.activos ?? 0;
   /** D4: «Por vencer» abre Vehículos; si solo vencen licencias, Conductores. */
   /** La tarjeta cuyo filtro está puesto, por su título (el chip «Filtro: …» bajo la fila). */
+  /** «En taller hoy», o «En taller el 04/12» con otra fecha en «Disponibilidad del» (2026-12-03). */
+  const etiquetaTaller =
+    fechaEstado === hoyFlota ? "En taller hoy" : `En taller el ${fechaEstado.slice(8, 10)}/${fechaEstado.slice(5, 7)}`;
   const tarjetaActiva = kpiActiva("vehiculos", "en-taller")
-    ? "En taller hoy"
+    ? etiquetaTaller
     : kpiActiva("vehiculos", "por-vencer") || kpiActiva("conductores", "licencia-por-vencer")
       ? "Documentos por vencer"
       : kpiActiva("vehiculos", "sin-fechas")
@@ -1166,7 +1211,7 @@ const AdminFlotaPage = () => {
         <KpiCard
           icono="mantenimiento"
           tono="warning"
-          etiqueta="En taller hoy"
+          etiqueta={etiquetaTaller}
           valor={resumen?.vehiculos.enTallerHoy ?? null}
           detalle="No se ofrecen en Planificar el día"
           atencion={(resumen?.vehiculos.enTallerHoy ?? 0) > 0}
@@ -1207,15 +1252,15 @@ const AdminFlotaPage = () => {
             )
           }
         />
+        {/* Informativo (2026-12-02): el habitual solo sugiere; el conductor se elige por día. */}
         <KpiCard
           icono="personaAsignada"
-          tono="warning"
+          tono="info"
           etiqueta="Sin conductor habitual"
           valor={resumen?.vehiculos.sinConductorHabitual ?? null}
-          detalle="No se proponen automáticamente"
-          atencion={(resumen?.vehiculos.sinConductorHabitual ?? 0) > 0}
+          detalle="El conductor se elige por día al planificar"
           activa={kpiActiva("vehiculos", "sin-conductor")}
-          accion="Asignar conductor"
+          accion="Ver sin habitual"
           onClick={() =>
             alternarTarjeta(kpiActiva("vehiculos", "sin-conductor"), () =>
               irAIndicador("vehiculos", "sin-conductor"),
@@ -1256,14 +1301,12 @@ const AdminFlotaPage = () => {
         vista === "lista" &&
         !indicador &&
         estados.vehiculos !== "inactivos" &&
-        (cuentaChip["sin-fechas"] > 0 || cuentaChip["sin-conductor"] > 0) && (
+        cuentaChip["sin-fechas"] > 0 && (
           <Alert variante="info">
             <strong>
               {cuentaChip["sin-fechas"]} {cuentaChip["sin-fechas"] === 1 ? "vehículo" : "vehículos"} sin fechas
             </strong>{" "}
-            de matrícula y SOAT, y{" "}
-            <strong>{cuentaChip["sin-conductor"]} sin conductor habitual</strong> (no se proponen al
-            planificar). Use los filtros naranjas para verlos.
+            de matrícula y SOAT. Use el filtro naranja para verlos.
           </Alert>
         )}
 
@@ -1425,7 +1468,10 @@ const AdminFlotaPage = () => {
               ausencias={puedeAusencias ? ausenciasPorConductor : undefined}
               onTurnos={
                 verTurnos
-                  ? (registro) => navegar(`/home/administracion/turnos-conductores?conductor=${registro.id}`)
+                  ? (registro) => {
+                      cerrarCajon();
+                      cambiarTurnosEnUrl(registro.id);
+                    }
                   : undefined
               }
             />
@@ -1479,6 +1525,18 @@ const AdminFlotaPage = () => {
             edicion.registro === null && leeDirectorio
               ? { ...directorio, onActualizar: () => void cargarDirectorio() }
               : undefined
+          }
+        />
+      )}
+      {conductorEnTurnos && (
+        <PanelTurnosConductor
+          key={conductorEnTurnos.id}
+          conductor={conductorEnTurnos}
+          turnoBase={turnosBase.get(conductorEnTurnos.id) ?? null}
+          hoy={hoyFlota}
+          onCerrar={() => cambiarTurnosEnUrl(null)}
+          onEditarEnTurnos={() =>
+            navegar(`/home/administracion/turnos-conductores?conductor=${conductorEnTurnos.id}`)
           }
         />
       )}

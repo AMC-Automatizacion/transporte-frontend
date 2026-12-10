@@ -140,10 +140,7 @@ export interface UbicacionFlota extends DatosDeBaja {
 }
 
 /** Lo que el servidor señala como faltante en la ficha de un conductor (2026-10-14). */
-export type FaltanteConductor =
-  | "VEHICULO_HABITUAL"
-  | "JORNADA_LABORAL"
-  | "PATRON_ROTACION";
+export type FaltanteConductor = "JORNADA_LABORAL" | "PATRON_ROTACION";
 
 /** Un vehículo que quedó en un garaje, con la última fecha (AAAA-MM-DD). */
 export interface UsoDeGaraje {

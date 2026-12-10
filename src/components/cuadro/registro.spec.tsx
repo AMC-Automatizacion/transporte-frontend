@@ -14,6 +14,7 @@
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import CamposCalculados from "./CamposCalculados.tsx";
@@ -31,6 +32,156 @@ import { turnoDePrimera } from "../../utils/personal.util.ts";
 import { DESCRIPCION_MACROOPERATIVO } from "../../utils/tipoTransporte.util.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { CuadroDiario } from "../../interfaces/CuadroDiario.ts";
+
+/*
+  PUNTO DE ENCUENTRO CON BUSCADOR (2026-12-04, decisión B): el mismo buscador en el registro y en el
+  cajón de edición (`enCajon`). Se busca por el nombre sin tildes; lo elegido queda como chip. Desde la
+  versión «por zonal» (2026-12-04) la fila y el chip llevan solo el nombre; con varias zonales, un
+  encabezado por zonal.
+*/
+describe("Punto de encuentro con buscador (2026-12-04)", () => {
+  const PUNTOS = [
+    { id: 11, formularioId: 1, nombre: "PMO CHAQUIÑAN", zonalId: 1, zonalNombre: "Tumbaco" },
+    { id: 12, formularioId: 1, nombre: "PMO PLAZA GRANDE", zonalId: 1, zonalNombre: "Tumbaco" },
+  ];
+  const DE_QUITUMBE = [
+    { id: 21, formularioId: 1, nombre: "QUITUMBE TERMINAL", zonalId: 2, zonalNombre: "Quitumbe" },
+  ];
+  /** Con estado propio, como lo usa el formulario. */
+  const ConPunto = ({
+    alCambiar,
+    enCajon = false,
+    zonalesSeleccionadas = [1],
+    puntos = PUNTOS,
+  }: {
+    alCambiar?: (valor: string) => void;
+    enCajon?: boolean;
+    zonalesSeleccionadas?: number[];
+    puntos?: typeof PUNTOS;
+  }) => {
+    const [punto, setPunto] = useState("");
+    return (
+      <SelectorZonalPunto
+        zonales={[
+          { id: 1, codigo: "Z1", nombre: "Tumbaco" },
+          { id: 2, codigo: "Z2", nombre: "Quitumbe" },
+        ]}
+        zonalesSeleccionadas={zonalesSeleccionadas}
+        onZonalesChange={vi.fn()}
+        puntos={puntos}
+        cargandoPuntos={false}
+        puntoSeleccionado={punto}
+        onPuntoChange={(valor) => {
+          setPunto(valor);
+          alCambiar?.(valor);
+        }}
+        puntoLibre=""
+        onPuntoLibreChange={vi.fn()}
+        tiposControl={[]}
+        tipoSeleccionado=""
+        onTipoChange={vi.fn()}
+        tipoMultiple={false}
+        tiposSeleccionadosIds={[]}
+        onTiposChange={vi.fn()}
+        tipoLibre=""
+        onTipoLibreChange={vi.fn()}
+        capturaLibrePunto={false}
+        capturaLibreTipo={false}
+        deshabilitado={false}
+        errores={{}}
+        enCajon={enCajon}
+      />
+    );
+  };
+
+  it.each([
+    ["el registro", false],
+    ["el cajón de edición", true],
+  ])("en %s, «chaqui» encuentra «PMO CHAQUIÑAN», solo con su nombre, y Enter lo elige", async (_donde, enCajon) => {
+    const alCambiar = vi.fn();
+    render(<ConPunto alCambiar={alCambiar} enCajon={enCajon} />);
+    const buscador = screen.getByLabelText(/Punto de encuentro/);
+    expect(buscador).toHaveAttribute("placeholder", "Buscar punto de encuentro…");
+
+    await userEvent.type(buscador, "chaqui");
+    const lista = screen.getByRole("listbox", { name: "Puntos de encuentro" });
+    const [opcion] = within(lista).getAllByRole("option");
+    expect(within(lista).getAllByRole("option")).toHaveLength(1);
+    expect(opcion).toHaveAccessibleName("PMO CHAQUIÑAN");
+    expect(opcion).toHaveTextContent(/^PMO CHAQUIÑAN$/);
+    expect(opcion.querySelector("mark")).toHaveTextContent("CHAQUI");
+    // Una sola zonal: sin encabezados.
+    expect(within(lista).queryByRole("group")).toBeNull();
+    await userEvent.keyboard("{Enter}");
+
+    expect(alCambiar).toHaveBeenLastCalledWith("11");
+    expect(document.querySelector("[data-elegida='11']")).toHaveTextContent(/^PMO CHAQUIÑAN✕$/);
+    expect(screen.queryByLabelText(/Punto de encuentro/)).toBeNull();
+  });
+
+  it("con tildes da igual; las flechas mueven la activa", async () => {
+    const alCambiar = vi.fn();
+    render(<ConPunto alCambiar={alCambiar} />);
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "chaquiñán");
+    expect(screen.getByRole("option", { name: "PMO CHAQUIÑAN" })).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText(/Punto de encuentro/));
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "pmo");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(alCambiar).toHaveBeenLastCalledWith("12");
+  });
+
+  it("sin coincidencias lo dice y, donde no se permite agregar, no ofrece nada más; Esc cierra", async () => {
+    render(<ConPunto />);
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "xyz");
+    expect(screen.getByText("Sin resultados para «xyz»")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Agregar punto de encuentro/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox", { name: "Puntos de encuentro" })).toBeNull();
+  });
+
+  it("quitar el chip vuelve al buscador con el foco", async () => {
+    render(<ConPunto />);
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "plaza");
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Quitar PMO PLAZA GRANDE" }));
+
+    expect(screen.getByLabelText(/Punto de encuentro/)).toHaveFocus();
+    expect(document.querySelector("[data-elegida]")).toBeNull();
+  });
+
+  it("con dos zonales, un encabezado por zonal y los puntos debajo, sin repetir la zonal", async () => {
+    render(<ConPunto zonalesSeleccionadas={[2, 1]} puntos={[...PUNTOS, ...DE_QUITUMBE]} />);
+    await userEvent.click(screen.getByLabelText(/Punto de encuentro/));
+    const lista = screen.getByRole("listbox", { name: "Puntos de encuentro" });
+
+    // En el orden de las zonales elegidas: Quitumbe primero.
+    const grupos = within(lista).getAllByRole("group");
+    expect(grupos.map((grupo) => grupo.querySelector(".ds-lista-grupo")?.textContent)).toEqual([
+      "Quitumbe",
+      "Tumbaco",
+    ]);
+    expect(grupos[0]).toHaveAccessibleName("Quitumbe");
+    expect(within(grupos[0]).getAllByRole("option").map((o) => o.textContent)).toEqual(["QUITUMBE TERMINAL"]);
+    expect(within(grupos[1]).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "PMO CHAQUIÑAN",
+      "PMO PLAZA GRANDE",
+    ]);
+    expect(within(lista).queryByText(/Zonal/)).toBeNull();
+  });
+
+  it("un grupo que la búsqueda deja vacío no muestra su encabezado; las flechas saltan los encabezados", async () => {
+    const alCambiar = vi.fn();
+    render(<ConPunto alCambiar={alCambiar} zonalesSeleccionadas={[2, 1]} puntos={[...PUNTOS, ...DE_QUITUMBE]} />);
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "pmo");
+    const lista = screen.getByRole("listbox", { name: "Puntos de encuentro" });
+
+    expect(within(lista).queryByText("Quitumbe")).toBeNull();
+    expect(within(lista).getByText("Tumbaco")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(alCambiar).toHaveBeenLastCalledWith("12");
+  });
+});
 
 describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
   const propiedadesBase = {
@@ -68,8 +219,10 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       />,
     );
 
-    expect(screen.getByText("Elija primero una zonal")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Punto de encuentro/)).toBeDisabled();
+    // El buscador (2026-12-04) lo dice en su marcador, apagado.
+    const punto = screen.getByLabelText(/Punto de encuentro/);
+    expect(punto).toHaveAttribute("placeholder", "Elija primero una zonal");
+    expect(punto).toBeDisabled();
   });
 
   it("caso 3 · elegida la zonal, se piden sus puntos al servidor", async () => {
@@ -141,17 +294,17 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       />,
     );
 
+    // Desde el buscador (2026-12-04): sin coincidencias ofrece agregarlo con el nombre precargado.
+    await userEvent.type(screen.getByLabelText(/Punto de encuentro/), "Plaza Nueva");
+    expect(screen.getByText("Sin resultados para «Plaza Nueva»")).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: /Agregar punto de encuentro/ }),
+      screen.getByRole("button", { name: "+ Agregar punto de encuentro «PLAZA NUEVA»" }),
     );
-    await userEvent.type(
-      screen.getByLabelText("Nombre del nuevo punto de encuentro"),
-      "Plaza Nueva",
-    );
+    expect(screen.getByLabelText("Nombre del nuevo punto de encuentro")).toHaveValue("PLAZA NUEVA");
     await userEvent.click(screen.getByRole("button", { name: "Agregar" }));
 
     // Se avisa con el nombre y la zonal (la única elegida), sin ninguna llamada al servidor.
-    expect(alAgregar).toHaveBeenCalledWith("Plaza Nueva", 1);
+    expect(alAgregar).toHaveBeenCalledWith("PLAZA NUEVA", 1);
   });
 
   it("punto nuevo · muestra el punto pendiente como opción elegida del desplegable", () => {
@@ -169,9 +322,9 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("option", { name: /Nuevo: Plaza Nueva/ }),
-    ).toBeInTheDocument();
+    // El punto pendiente queda elegido como chip (2026-12-04).
+    const chip = document.querySelector("[data-elegida='PUNTO_NUEVO']") as HTMLElement;
+    expect(chip).toHaveTextContent("Plaza Nueva · Nuevo · se registra al guardar");
   });
 
   /**
@@ -240,11 +393,13 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
         />,
       );
 
-      const punto = screen.getByLabelText(/Punto de encuentro/);
       const tipo = screen.getByLabelText(/Tipo de control/);
-
+      // El punto lo ofrece al final de la lista del buscador (2026-12-04).
+      fireEvent.focus(screen.getByLabelText(/Punto de encuentro/));
       expect(
-        within(punto).getByRole("option", { name: "ADICIONALES…" }),
+        within(screen.getByRole("listbox", { name: "Puntos de encuentro" })).getByRole("option", {
+          name: "ADICIONALES…",
+        }),
       ).toBeInTheDocument();
       expect(
         within(tipo).queryByRole("option", { name: "ADICIONALES…" }),
@@ -267,7 +422,7 @@ describe("casos 3, 4 y 5 · la cascada zonal → punto y ADICIONALES", () => {
 
       const punto = screen.getByLabelText(/Punto de encuentro/);
       expect(punto).toBeDisabled();
-      expect(punto).toHaveTextContent("No hay puntos configurados");
+      expect(punto).toHaveAttribute("placeholder", "No hay puntos configurados para esta zonal");
 
       const aviso = screen.getByRole("status");
       expect(aviso).toHaveTextContent(
@@ -1367,6 +1522,9 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
     puntoManual: false,
   };
 
+  /** Un código por persona (patrulla 5/6, el 8): el personal define sus códigos y sigue siendo obligatorio. */
+  const PATRULLA: CatalogosFormulario = { ...catalogos, esPatrulla: true, variosPorPersona: true };
+
   const EN_BLANCO: ValoresOperativo = {
     formularioCodigo: "PMO",
     horaInicio: "",
@@ -1399,6 +1557,9 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
       obligatorio, y las pruebas que fijan esa regla necesitan justamente la lista vacía.
     */
     conPersonal = true,
+    /* Desde el 2026-12-04 el personal es opcional donde hay un solo código: las pruebas que fijan la
+       regla del personal obligatorio montan un formulario de un código por persona (5, 6 u 8). */
+    catalogosDeLaPrueba: CatalogosFormulario = catalogos,
   ) => {
     const onGuardar = vi.fn();
 
@@ -1406,7 +1567,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
       <FormOperativo
         variante="drawer"
         formularioCodigo="PMO"
-        catalogos={catalogos}
+        catalogos={catalogosDeLaPrueba}
         puntos={catalogos.puntos}
         cargandoPuntos={false}
         onZonalesElegidas={vi.fn()}
@@ -1560,8 +1721,8 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
    * personas. Sin esa pareja, cualquier otro fallo del formulario explicaría el rechazo.
    * ═══════════════════════════════════════════════════════════════════════════════
    */
-  it("sin personal asignado, el mismo formulario NO se envía", async () => {
-    const { onGuardar } = montar(COMPLETO, false);
+  it("sin personal asignado, el mismo formulario NO se envía (en una patrulla)", async () => {
+    const { onGuardar } = montar(COMPLETO, false, PATRULLA);
     await registrar();
 
     await vi.waitFor(() => {
@@ -1576,7 +1737,7 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
    * de una persona concreta se muestra junto al selector y no en la cabecera.
    */
   it("y el motivo aparece sobre el bloque de personal", async () => {
-    montar(COMPLETO, false);
+    montar(COMPLETO, false, PATRULLA);
     await registrar();
 
     await vi.waitFor(() => {
@@ -1610,12 +1771,29 @@ describe("los errores se vinculan con su campo y lo que falta se dice", () => {
    * ═══════════════════════════════════════════════════════════════════════════════
    */
   it("y la tarjeta del personal lleva su asterisco de obligatorio", () => {
-    montar(COMPLETO, false);
+    montar(COMPLETO, false, PATRULLA);
 
     // Desde el 2026-10-16 el rótulo es el título de la tarjeta «Personal y horario».
     const titulo = screen.getByRole("heading", { name: "Personal y horario" });
 
     expect(within(titulo).getByText("*")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["un formulario simple", catalogos],
+    ["una patrulla de un código (el 4)", { ...catalogos, esPatrulla: true }],
+  ])("en %s se registra sin personal: sin asterisco, con su aviso, y se envía", async (_caso, catalogosDelCaso) => {
+    const { onGuardar } = montar(COMPLETO, false, catalogosDelCaso);
+
+    const titulo = screen.getByRole("heading", { name: "Personal y horario" });
+    expect(within(titulo).queryByText("*")).toBeNull();
+    expect(document.querySelector("[data-aviso-sin-personal]")).toHaveTextContent(
+      "Sin personal: el operativo queda registrado; asigne al personal antes del cierre del cuadro.",
+    );
+    await registrar();
+
+    await vi.waitFor(() => expect(onGuardar).toHaveBeenCalled());
+    expect(screen.queryByText(/Asigne al menos una persona/)).toBeNull();
   });
 });
 
@@ -2031,10 +2209,8 @@ describe("editar el horario por persona (corrección)", () => {
     montar(vi.fn());
     expect(
       screen.getByLabelText("Hora de inicio de REDROVÁN LUIS"),
-    ).toHaveValue("8:00 AM");
-    expect(screen.getByLabelText("Hora de fin de REDROVÁN LUIS")).toHaveValue(
-      "12:00 PM",
-    );
+    ).toHaveValue("08H00");
+    expect(screen.getByLabelText("Hora de fin de REDROVÁN LUIS")).toHaveValue("12H00");
   });
 
   it("al cambiar una hora avisa con el par completo", async () => {
@@ -2047,6 +2223,25 @@ describe("editar el horario por persona (corrección)", () => {
 
     // La que cambió y la que ya estaba: el servidor exige las dos.
     expect(alCambiar).toHaveBeenCalledWith(1, "06:00", "12:00");
+  });
+
+  it("en la edición el horario va en 24 h: sin AM/PM, elegir 22 avisa «22:00» y «2230» avisa «22:30» (2026-12-03)", async () => {
+    const alCambiar = vi.fn();
+    montar(alCambiar);
+    const inicio = screen.getByLabelText("Hora de inicio de REDROVÁN LUIS");
+
+    await userEvent.click(inicio);
+    const selector = screen.getByRole("dialog", { name: /Hora de inicio de REDROVÁN LUIS/ });
+    expect(within(selector).queryByRole("listbox", { name: "AM o PM" })).toBeNull();
+    await userEvent.click(within(within(selector).getByRole("listbox", { name: "Hora" })).getByRole("option", { name: "22" }));
+    expect(alCambiar).toHaveBeenLastCalledWith(1, "22:00", "12:00");
+
+    // La persona de la prueba no se actualiza: se escribe la hora completa en 24 h.
+    await userEvent.keyboard("{Escape}");
+    await userEvent.clear(inicio);
+    await userEvent.type(inicio, "2230");
+    await userEvent.tab();
+    expect(alCambiar).toHaveBeenLastCalledWith(1, "22:30", "12:00");
   });
 
   it("sin la función —P-02 o aporte— no se pinta el horario editable", () => {

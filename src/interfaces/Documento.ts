@@ -130,6 +130,16 @@ export interface FilaMatriz {
   tipoTransporte?: TipoTransporte;
   esNocturno: boolean;
   alertas: Alerta[];
+  /**
+   * Pide vehículo DAF y la jornada aún no está aprobada por todas las áreas (2026-12-09): el servidor
+   * ya ocultó sus alertas de la DAF. Un servidor anterior no la manda.
+   */
+  esperaDaf?: boolean;
+  /**
+   * TRÁMITE POR IDENTIFICADOR (2026-12-10): memorando y motivo del id sin trámite, que se escriben
+   * bajo el identificador. Un servidor anterior no lo manda.
+   */
+  sinTramite?: { memorando: string; motivo: string } | null;
 }
 
 /** Una sección de la matriz: un formulario con sus filas o su evidencia. */
@@ -183,6 +193,8 @@ export interface Matriz {
     totalOperativos: number;
     totalAlertas: number;
     formulariosSinCarga: number;
+    /** Todas las áreas aprobaron su parte (2026-12-09); se lee con `isJornadaAprobada`. */
+    jornadaAprobada?: boolean;
     flota: {
       declarados: number;
       requeridos: number;

@@ -23,12 +23,14 @@
 
 import { useState, type FC } from "react";
 
+import ReporteDistribucion from "./ReporteDistribucion.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import type { NombreIcono } from "../../common/Iconos.tsx";
 import Badge from "../../ui/Badge.tsx";
 import Button from "../../ui/Button.tsx";
 import EmptyState from "../../ui/EmptyState.tsx";
 import KpiCard, { type TonoKpi } from "../../ui/KpiCard.tsx";
+import SegmentedControl from "../../ui/SegmentedControl.tsx";
 import StatusBadge from "../../ui/StatusBadge.tsx";
 import type {
   ConductorJornada,
@@ -64,6 +66,8 @@ const NOTA_MOVILIZACION =
 const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver, onAviso }) => {
   const { totales } = resumen;
   const [emitiendo, setEmitiendo] = useState<number | "todas" | null>(null);
+  /** «Hojas de ruta» o «Reporte de distribución» (2026-12-02, plan `PLAN-reporte-distribucion.md`). */
+  const [vista, setVista] = useState<"hojas" | "reporte">("hojas");
 
   const conHoja = resumen.conductores.filter(
     (c): c is ConductorJornada & { hojaRuta: NonNullable<ConductorJornada["hojaRuta"]> } =>
@@ -225,7 +229,21 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
         ))}
       </div>
 
-      {conHoja.length === 0 ? (
+      <SegmentedControl
+        id="vista-paso-emitir"
+        etiqueta="Vista del paso 4"
+        etiquetaOculta
+        opciones={[
+          { valor: "hojas", nombre: "Hojas de ruta" },
+          { valor: "reporte", nombre: "Reporte de distribución" },
+        ]}
+        valor={vista}
+        onCambiar={(valor) => setVista(valor === "reporte" ? "reporte" : "hojas")}
+      />
+
+      {vista === "reporte" ? (
+        <ReporteDistribucion fecha={fecha} resumen={resumen} onAviso={onAviso} />
+      ) : conHoja.length === 0 ? (
         <EmptyState
           icono="transporte"
           titulo="Ningún conductor tiene tramos asignados: no hay hojas de ruta que emitir."

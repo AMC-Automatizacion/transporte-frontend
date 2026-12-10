@@ -3,9 +3,9 @@
  * Módulo: Cuadro de Colores
  * Feature: Administración de flota
  * Archivo: TablaConductores.tsx
- * Responsabilidad: La pestaña «Conductores» de «Flota y garajes»: conductor, identificación,
- *                  teléfono, licencia, vehículo habitual, sector y jornada, turno fijo, estado y
- *                  acciones.
+ * Responsabilidad: La pestaña «Conductores» de «Flota y garajes»: conductor, identificación con el
+ *                  teléfono, licencia, vehículo habitual, sector con el turno base y el turno fijo,
+ *                  estado y acciones.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-08-20
  *
@@ -14,7 +14,8 @@
  * nombre, y el parqueadero, bajo el vehículo. Las filas llegan filtradas por la página.
  *
  * LO QUE FALTA SE DICE EN LA CELDA DONDE FALTA, con el efecto en el `title` (regla 6):
- *   · «⚠ Sin vehículo» — sin habitual, o con uno dado de baja: la DAF no puede proponerle placa.
+ *   · «Sin vehículo fijo» (2026-12-02, en gris, antes «⚠ Sin vehículo»): el habitual es opcional y solo
+ *     sugiere; el conductor de cada vehículo se elige por día en «Vehículos de hoy».
  *   · «⚠ Sin jornada» — sin jornada laboral (2026-10-23) no se le asigna transporte.
  *   · «Sin patrón» — la propuesta del mes no tiene qué seguir.
  * Son los tres `faltantes` del servidor; el indicador «Conductores con datos incompletos» los
@@ -40,6 +41,12 @@
  * cuadradas de `ui/RowActions` (Editar · Turnos · Dar de baja o Reactivar · Eliminar). La cédula y
  * la placa van con `app-id`; el teléfono, desde el 2026-11-27, en cifras tabulares del tamaño de las
  * demás celdas (`tipoCelda: "numero"`), sin el chip pequeño.
+ *
+ * ACCIONES CON TEXTO Y PANEL DE TURNOS (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`):
+ * las acciones van con icono y rótulo en una fila (`RowActions conTexto`); «Eliminar» apagado dice el
+ * motivo del servidor (`motivoParaEliminar`). Para dejarles sitio salen las columnas «Teléfono» y
+ * «Turno fijo»: el teléfono va bajo la cédula («Tel. …» o «Sin teléfono» en aviso) y el turno fijo
+ * bajo el sector («Turno base: Día · sin turno fijo»). «Turnos» abre el panel lateral de la página.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -60,22 +67,15 @@ import { NOMBRE_ESTADO_DISPONIBILIDAD } from "../../utils/personal.util.ts";
 import {
   descripcionVisible,
   mesAnio,
-  MOTIVO_NO_ELIMINABLE,
+  motivoParaEliminar,
+  NOMBRE_SECTOR,
   normalizarPlaca,
   tieneVehiculoUtil,
 } from "../../utils/flota.util.ts";
 import { useJornadasLaborales } from "../../hooks/useJornadasLaborales.ts";
 import { nombreDeJornada } from "../../utils/jornadaLaboral.util.ts";
 
-const NOMBRE_SECTOR: Record<NonNullable<Conductor["sector"]>, string> = {
-  NORTE: "Norte",
-  SUR: "Sur",
-  CENTRO: "Centro",
-  VALLE: "Valle",
-};
-
 const AYUDA_SIN_JORNADA = "Sin jornada laboral no se le asigna transporte.";
-const AYUDA_SIN_VEHICULO = "Sin vehículo habitual activo, la DAF no puede proponerle placa.";
 
 type TablaConductoresProps = {
   conductores: Conductor[];
@@ -99,15 +99,13 @@ type TablaConductoresProps = {
    */
   ausencias?: Record<number, AusenciaDeLaFlota>;
   /**
-   * «Turnos» (2026-11-26, D2): abre Turnos de conductores filtrado por ese conductor. Sin él (sin
+   * «Turnos»: abre el panel lateral con el mes del conductor (2026-12-02). Sin él (sin
    * `flota:administrar`), la acción no se ofrece.
    */
   onTurnos?: (conductor: Conductor) => void;
   /** El turno base de cada conductor en el mes («Día»), por id; sin dato, «—». */
   turnosBase?: ReadonlyMap<number, string>;
 };
-
-const Vacio: FC = () => <span className="text-app-muted">—</span>;
 
 const TablaConductores: FC<TablaConductoresProps> = ({
   conductores,
@@ -166,7 +164,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
           etiqueta: "Eliminar",
           nombreAccesible: `Eliminar ${nombre}`,
           peligro: true,
-          motivo: conductor.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          motivo: motivoParaEliminar(conductor),
           onClick: () => onEliminar(conductor),
         });
       }
@@ -192,14 +190,16 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         header: "Identificación",
         accessorFn: (conductor) => conductor.cedula,
         meta: { tipoCelda: "id", filtro: { tipo: "texto" }, claseCelda: "whitespace-nowrap" },
-        cell: ({ row }) => <span className="app-id">{row.original.cedula}</span>,
-      },
-      {
-        id: "telefono",
-        header: "Teléfono",
-        meta: { tipoCelda: "numero", claseCelda: "whitespace-nowrap" },
-        cell: ({ row }) =>
-          row.original.telefono ?? <Vacio />,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-start gap-0.5 leading-tight">
+            <span className="app-id">{row.original.cedula}</span>
+            {row.original.telefono?.trim() ? (
+              <span className="text-xs tabular-nums text-app-muted">Tel. {row.original.telefono}</span>
+            ) : (
+              <span className="text-xs text-aviso-texto">Sin teléfono</span>
+            )}
+          </div>
+        ),
       },
       {
         id: "licencia",
@@ -227,7 +227,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         accessorFn: (conductor) =>
           conductor.vehiculoHabitual && tieneVehiculoUtil(conductor)
             ? normalizarPlaca(conductor.vehiculoHabitual.placa)
-            : "Sin vehículo",
+            : "Sin vehículo fijo",
         meta: { filtro: { tipo: "texto" } },
         cell: ({ row }) => {
           const conductor = row.original;
@@ -248,10 +248,9 @@ const TablaConductores: FC<TablaConductoresProps> = ({
                   )}
                 </>
               ) : (
-                <Badge variante="warning" title={AYUDA_SIN_VEHICULO}>
-                  ⚠ Sin vehículo
-                  <span className="sr-only">: {AYUDA_SIN_VEHICULO}</span>
-                </Badge>
+                <span className="text-app-muted" data-sin-vehiculo-fijo>
+                  Sin vehículo fijo
+                </span>
               )}
               {conductor.parqueaderoAutorizado && (
                 <Badge variante="outline">
@@ -273,7 +272,16 @@ const TablaConductores: FC<TablaConductoresProps> = ({
           return (
             <div className="flex flex-col items-start gap-0.5 leading-tight">
               <span>{conductor.sector ? NOMBRE_SECTOR[conductor.sector] : "Sin sector"}</span>
-              <span className="text-xs leading-tight text-app-muted">{base ? `Turno base: ${base}` : "—"}</span>
+              <span className="text-xs leading-tight text-app-muted">
+                {`Turno base: ${base ?? "—"} · `}
+                {conductor.patronRotacion?.trim() ? (
+                  <span className="inline-flex items-center gap-1">
+                    Turno fijo: <FichasPatron patron={conductor.patronRotacion} />
+                  </span>
+                ) : (
+                  "sin turno fijo"
+                )}
+              </span>
               {!nombreDeJornada(conductor.jornadaLaboralId, jornadas) && (
                 <Badge variante="warning" title={AYUDA_SIN_JORNADA}>
                   ⚠ Sin jornada
@@ -283,12 +291,6 @@ const TablaConductores: FC<TablaConductoresProps> = ({
             </div>
           );
         },
-      },
-      {
-        id: "patron",
-        header: "Turno fijo",
-        cell: ({ row }) =>
-          row.original.patronRotacion?.trim() ? <FichasPatron patron={row.original.patronRotacion} /> : <Vacio />,
       },
       {
         id: "estado",
@@ -318,7 +320,7 @@ const TablaConductores: FC<TablaConductoresProps> = ({
         header: "Acciones",
         meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
         cell: ({ row }) => (
-          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+          <RowActions acciones={accionesDe(row.original)} procesando={procesando} conTexto className="justify-end" />
         ),
       },
     ];

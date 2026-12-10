@@ -38,7 +38,8 @@ export interface CrearConductor {
    * elegirlo (RF-032). Un vehículo que no sea habitual de nadie sí se puede asignar desde PV-33,
    * pero no se propone automáticamente.
    */
-  vehiculoHabitualId?: number;
+  /** Opcional y solo sugiere (2026-12-02): `null` lo quita al editar. */
+  vehiculoHabitualId?: number | null;
   /**
    * OMITIRLOS SIGNIFICA «NO CONSTA», y no es lo mismo que un valor por defecto. Sin
    * `jornadaLaboralId` (2026-10-23, reemplaza al tipo de contrato) no se le asigna transporte.

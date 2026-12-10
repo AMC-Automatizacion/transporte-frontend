@@ -164,6 +164,16 @@ export interface FilaJornada {
   /** POL-06. Por celda: la pantalla sabe cuál marcar en Amarillo de Alerta. */
   alertas: Alerta[];
   /**
+   * Pide vehículo DAF y la jornada aún no está aprobada por todas las áreas (2026-12-09): el servidor
+   * ya ocultó sus alertas de la DAF. Un servidor anterior no la manda.
+   */
+  esperaDaf?: boolean;
+  /**
+   * TRÁMITE POR IDENTIFICADOR (2026-12-10): memorando y motivo del id sin trámite, que se escriben
+   * bajo el identificador. Un servidor anterior no lo manda.
+   */
+  sinTramite?: { memorando: string; motivo: string } | null;
+  /**
    * Las observaciones del Aprobador sobre este operativo (2026-11-12), abiertas y resueltas. Un
    * servidor anterior no las trae.
    */
@@ -229,6 +239,11 @@ export interface Jornada {
     formulariosSinCarga: number;
     /** Personas del departamento activo en la jornada (2026-11-19); `null` sin departamento. */
     personasDelDepartamento?: number | null;
+    /**
+     * Todas las áreas aprobaron su parte (2026-12-09): recién entonces la DAF asigna. Se lee con
+     * `isJornadaAprobada`; un servidor anterior no la manda.
+     */
+    jornadaAprobada?: boolean;
   };
   secciones: SeccionJornada[];
   /**

@@ -47,6 +47,8 @@ export type EstadoPersona =
 export const estadoDePersona = (
   persona: PersonaElegible,
   horario: HorarioDelOperativo | null,
+  /** Cómo se lee el rango (2026-12-03): 12 h por omisión; los formularios de operativo, 24 h. */
+  rango: (horaInicio: string, horaFin: string) => string = rangoHora12,
 ): EstadoPersona => {
   const ocupacion = ocupacionDe(persona, horario);
   if (ocupacion.estado === "CRUCE") {
@@ -54,7 +56,7 @@ export const estadoDePersona = (
     const mas = ocupacion.cruces.length > 1 ? ` +${ocupacion.cruces.length - 1}` : "";
     return {
       tipo: "ocupado",
-      texto: `Ocupado ${rangoHora12(choque.horaInicio, choque.horaFin)}${mas}`,
+      texto: `Ocupado ${rango(choque.horaInicio, choque.horaFin)}${mas}`,
     };
   }
   if (!persona.elegible) {

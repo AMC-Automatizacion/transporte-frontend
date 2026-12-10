@@ -155,7 +155,7 @@ describe("cédula y patrón", () => {
 
 describe("conductor incompleto", () => {
   it("dice lo que falta, en el orden del servidor; completo no dice nada", () => {
-    expect(textoFaltantes(["VEHICULO_HABITUAL", "PATRON_ROTACION"])).toBe("Falta: vehículo habitual, patrón");
+    expect(textoFaltantes(["JORNADA_LABORAL", "PATRON_ROTACION"])).toBe("Falta: jornada laboral, patrón");
     expect(textoFaltantes([])).toBe("");
     expect(textoFaltantes(undefined)).toBe("");
   });

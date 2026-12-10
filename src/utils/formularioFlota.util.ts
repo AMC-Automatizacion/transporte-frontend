@@ -391,9 +391,8 @@ export const cambiosDeConductor = (valores: ValoresConductor): ActualizarConduct
     licenciaTipo: valores.licenciaTipo.trim() || undefined,
     // Vacía: `null`, que al editar la borra (cuenta en «Sin fechas de documentos»).
     licenciaVencimiento: valores.licenciaVencimiento || null,
-    vehiculoHabitualId: valores.vehiculoHabitualId
-      ? Number(valores.vehiculoHabitualId)
-      : undefined,
+    // Opcional (2026-12-02): vacío viaja como `null`, que al editar lo quita.
+    vehiculoHabitualId: valores.vehiculoHabitualId ? Number(valores.vehiculoHabitualId) : null,
     sector: valores.sector || undefined,
     parqueaderoAutorizado: valores.parqueaderoAutorizado,
     // Vacía = sin jornada: `null`, que al editar la retira.

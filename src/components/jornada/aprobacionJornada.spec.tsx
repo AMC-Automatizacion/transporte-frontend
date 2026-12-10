@@ -26,6 +26,8 @@ import type { EstadoAprobacion, EstadoAprobacionVista } from "../../interfaces/A
 import type { FilaJornada, Jornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { AprobacionService } from "../../services/aprobacion.service.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
+import { lineaDeAlerta, regionAprobacion } from "../../pruebas/panelEstado.ts";
+import { mensaje } from "../../utils/mensaje.ts";
 
 const sesion = vi.hoisted(() => ({
   user: {
@@ -172,7 +174,7 @@ const comoAprobador = () => {
 const montar = async (vista: EstadoAprobacionVista) => {
   vi.mocked(JornadaService.consultarJornada).mockResolvedValue(jornadaCon(vista));
   render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-  return screen.findByRole("region", { name: "Aprobación de la jornada" });
+  return regionAprobacion();
 };
 
 afterEach(() => {
@@ -268,7 +270,7 @@ describe("Jornada · quien llena", () => {
     );
 
     expect(screen.getByText("Observación general de Pablo Osorio")).toBeInTheDocument();
-    expect(screen.getByText("Revise los puntos")).toBeInTheDocument();
+    expect(screen.getByText("«Revise los puntos»")).toBeInTheDocument();
     const lista = screen.getByRole("list", {
       name: "Observaciones del Aprobador sobre OCPMO-001-13-NOV-2026",
     });
@@ -292,6 +294,45 @@ describe("Jornada · quien llena", () => {
   });
 });
 
+describe("Jornada · devuelta con observaciones (2026-12-09)", () => {
+  it("el motivo se lee numerado y cada alerta incluida dice «observado por el aprobador»", async () => {
+    comoLlena();
+    const sinPersonal = { texto: "El operativo OCF-001-13-NOV-2026 no tiene personal asignado.", operativos: ["OCF-001-13-NOV-2026"] };
+    const aporteFaltante = {
+      texto: "Falta el personal que aporta DMIT · Instrucción en 1 operativo de formulario compartido: OCECU-001-13-NOV-2026 (PATRULLA ECU DIURNA).",
+      operativos: 1,
+    };
+    await montar(
+      aprobacion("DEVUELTO", {
+        sinPersonal,
+        aporteFaltante,
+        general: {
+          id: 9,
+          operativoId: null,
+          texto: "1. Operativos sin personal (1): OCF-001.\n2. Falta el personal que aporta DMIT · Instrucción.\n3. Revisar el punto.",
+          autor: "Pablo Osorio",
+          creadaEn: "2026-11-13T14:20:00.000Z",
+          resuelta: false,
+          alertas: [
+            { tipo: "sin-personal", operativos: ["OCF-001-13-NOV-2026"] },
+            { tipo: "aporte-faltante", operativos: ["OCECU-001-13-NOV-2026"] },
+          ],
+        },
+      }),
+    );
+
+    const lista = document.querySelector("[data-cita-aprobador] [data-cita-lista]") as HTMLElement;
+    expect(within(lista).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Operativos sin personal (1): OCF-001.",
+      "Falta el personal que aporta DMIT · Instrucción.",
+      "Revisar el punto.",
+    ]);
+    expect(document.querySelector("[data-cita-relacionada]")).toBeNull();
+    expect(await lineaDeAlerta("sin-personal")).toHaveTextContent("observado por el aprobador");
+    expect(await lineaDeAlerta("aporte-faltante")).toHaveTextContent("observado por el aprobador");
+  });
+});
+
 describe("Jornada · el Aprobador", () => {
   it("en revisión devuelve: sin comentario no se envía; con él, sí", async () => {
     comoAprobador();
@@ -301,15 +342,17 @@ describe("Jornada · el Aprobador", () => {
     expect(screen.getAllByText("Modo revisión").length).toBeGreaterThan(0);
     expect(within(barra).queryByRole("button", { name: /Enviar a aprobación/ })).toBeNull();
 
+    // Devolver con observaciones (2026-12-09): sin nada marcado ni escrito, «Devolver» no se envía.
     fireEvent.click(within(barra).getByRole("button", { name: /Devolver con observaciones/ }));
     const devolver = await screen.findByRole("button", { name: "↩ Devolver" });
     expect(devolver).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(devolver);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Escriba el motivo.");
-    expect(screen.getByLabelText("Motivo de la devolución")).toHaveAttribute("aria-invalid", "true");
+    expect(document.querySelector("[data-vista-previa-motivo]")).toHaveTextContent(
+      "Marque al menos una observación o escriba una observación adicional.",
+    );
     expect(AprobacionService.ejecutar).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Motivo de la devolución"), {
+    fireEvent.change(screen.getByLabelText("Observación adicional"), {
       target: { value: "Revise los puntos" },
     });
     expect(devolver).not.toHaveAttribute("aria-disabled");
@@ -319,7 +362,7 @@ describe("Jornada · el Aprobador", () => {
         expect.any(String),
         "DMIP_OPERATIVOS",
         "devolver",
-        "Revise los puntos",
+        "1. Revise los puntos.",
       ),
     );
   });
@@ -340,17 +383,85 @@ describe("Jornada · el Aprobador", () => {
     fireEvent.click(aprobar);
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
+    // El aporte faltante depende de otro departamento: va marcado, con el texto del servidor.
     fireEvent.click(within(barra).getByRole("button", { name: /Devolver con observaciones/ }));
-    expect(await screen.findByLabelText("Motivo de la devolución")).toHaveValue(texto);
+    const item = (await screen.findAllByRole("checkbox")).find((casilla) =>
+      casilla.closest("[data-observacion='aporte-faltante']"),
+    );
+    expect(item).toBeChecked();
+    const motivo =
+      "1. Falta el personal que aporta DMIT · Instrucción en 1 operativo de formulario compartido: OCECU-001 (PATRULLA ECU DIURNA).";
+    expect(document.querySelector("[data-vista-previa-motivo] ol")).toHaveTextContent(
+      "Falta el personal que aporta DMIT · Instrucción",
+    );
     fireEvent.click(screen.getByRole("button", { name: "↩ Devolver" }));
     await vi.waitFor(() =>
       expect(AprobacionService.ejecutar).toHaveBeenCalledWith(
         expect.any(String),
         "DMIP_OPERATIVOS",
         "devolver",
-        texto,
+        motivo,
+        undefined,
+        [expect.objectContaining({ tipo: "aporte-faltante" })],
       ),
     );
+  });
+
+  it("con operativos sin personal: el aviso, «Aprobar» apagado y «Devolver» con la observación escrita (2026-12-08)", async () => {
+    comoAprobador();
+    vi.mocked(AprobacionService.ejecutar).mockResolvedValue(aprobacion("DEVUELTO"));
+    const texto = "El operativo OCF-001-09-DIC-2026 no tiene personal asignado.";
+    const barra = await montar(
+      aprobacion("EN_REVISION", { sinPersonal: { texto, operativos: ["OCF-001-09-DIC-2026"] } }),
+    );
+
+    // Bloquea: el panel arranca desplegado y la línea va en «Bloquean la aprobación».
+    const aviso = (await lineaDeAlerta("sin-personal")) as HTMLElement;
+    expect(aviso).toHaveAttribute("data-gravedad", "bloquea");
+    expect(aviso.closest("[data-grupo-alertas]")).toHaveTextContent("Bloquean la aprobación");
+    expect(aviso).toHaveTextContent("Operativos sin personal");
+    expect(aviso).toHaveTextContent("No se puede aprobar: devuelva la jornada");
+    const aprobar = within(barra).getByRole("button", { name: /Aprobar/ });
+    expect(aprobar).toHaveAttribute("aria-disabled", "true");
+    expect(aprobar).toHaveAttribute("title", expect.stringContaining("al menos una persona"));
+
+    // Lo que bloquea va marcado y entra en el motivo numerado con sus identificadores.
+    fireEvent.click(within(barra).getByRole("button", { name: /Devolver con observaciones/ }));
+    const item = await screen.findByRole("checkbox", { name: /Operativos sin personal/ });
+    expect(item).toBeChecked();
+    expect(item.closest("[data-observacion]")).toHaveAttribute("data-clase", "bloquea");
+    expect(document.querySelector("[data-vista-previa-motivo] ol")).toHaveTextContent(
+      "Operativos sin personal (1): OCF-001",
+    );
+  });
+
+  it("quien llena ve el aviso de operativos sin personal para completarlos antes de enviar (2026-12-08)", async () => {
+    comoLlena();
+    await montar(
+      aprobacion("BORRADOR", {
+        sinPersonal: { texto: "El operativo OCL-001-09-DIC-2026 no tiene personal asignado.", operativos: ["OCL-001-09-DIC-2026"] },
+      }),
+    );
+
+    expect(await lineaDeAlerta("sin-personal")).toHaveTextContent(
+      "Asígnelo antes de enviar: sin personal no se puede enviar la jornada.",
+    );
+    // 2026-12-10: el botón queda activo; al pulsarlo, un mensaje informativo dice qué falta y no
+    // se abre el modal de envío (el servidor daría 409 OPERATIVO_SIN_PERSONAL).
+    const info = vi.spyOn(mensaje, "info").mockResolvedValue(true);
+    const enviar = screen.getByRole("button", { name: /Enviar a aprobación/ });
+    expect(enviar).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(enviar);
+
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({ titulo: "Falta personal en los operativos" }),
+    );
+    const { container } = render(<>{info.mock.calls[0][0].mensaje}</>);
+    expect(container).toHaveTextContent(
+      "No puede enviar la jornada a aprobación: este operativo no tiene personal asignado.OCL-001-09-DIC-2026Asigne al menos una persona a cada operativo y vuelva a enviar.",
+    );
+    expect(screen.queryByRole("dialog", { name: /Enviar la jornada/ })).toBeNull();
+    info.mockRestore();
   });
 
   it("observa un operativo con 💬: el modal dice identificador, persona y punto", async () => {
@@ -526,7 +637,7 @@ describe("Jornada · textos del Aprobador por estado", () => {
     ).toBeInTheDocument();
     expect(chipModo()).toHaveTextContent("Modo revisión");
     expect(candados().length).toBeGreaterThan(0);
-    expect(within(screen.getByRole("region", { name: "Aprobación de la jornada" })).getByText("En revisión")).toBeInTheDocument();
+    expect(within((await regionAprobacion())).getByText("En revisión")).toBeInTheDocument();
     expect(screen.queryByText(/formularios\s+editables/)).toBeNull();
     expect(screen.getByRole("button", { name: "Exportar Excel" })).toHaveAttribute(
       "title",
@@ -608,7 +719,7 @@ describe("Jornada · observaciones de revisión", () => {
     fireEvent.click(chip);
     expect(chip).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Falta agregar otra persona/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Ocultar/ })).toBeNull();
+    expect(within(document.querySelector("[data-tabla-jornada]") as HTMLElement).queryByRole("button", { name: /Ocultar/ })).toBeNull();
     fireEvent.click(chip);
     expect(screen.queryByText(/Falta agregar otra persona/)).toBeNull();
   });
@@ -757,30 +868,24 @@ describe("Jornada · formularios propios sin operativos", () => {
       secciones: [VACIA, ...base.secciones],
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    return (await screen.findByText(/formulario propio sin operativos/)).closest("[data-variante]");
+    await screen.findByRole("region", { name: "Estado de la jornada" });
+    return lineaDeAlerta("propios-vacios");
   };
 
-  it("advertencia para quien llena con la jornada editable", async () => {
-    comoLlena();
-    expect(await montarConVacia(aprobacion("BORRADOR"))).toHaveAttribute("data-variante", "warning");
-  });
-
-  it("informativo para quien llena si la jornada está en revisión", async () => {
-    comoLlena();
-    expect(await montarConVacia(aprobacion("EN_REVISION"))).toHaveAttribute("data-variante", "info");
-  });
-
-  it("advertencia para el Aprobador en revisión", async () => {
-    comoAprobador();
-    expect(await montarConVacia(aprobacion("EN_REVISION"))).toHaveAttribute(
-      "data-variante",
-      "warning",
-    );
-  });
-
-  it("informativo para el Aprobador con la jornada aprobada", async () => {
-    comoAprobador();
-    expect(await montarConVacia(aprobacion("APROBADO"))).toHaveAttribute("data-variante", "info");
+  // Desde el 2026-12-08 (panel «Estado de la jornada») va siempre en «Informativo»: no bloquea el
+  // envío ni depende de otros, lo vea quien lo vea.
+  it.each([
+    ["quien llena con la jornada editable", "llena", "BORRADOR"],
+    ["quien llena en revisión", "llena", "EN_REVISION"],
+    ["el Aprobador en revisión", "aprobador", "EN_REVISION"],
+    ["el Aprobador con la jornada aprobada", "aprobador", "APROBADO"],
+  ] as const)("informativo para %s", async (_caso, quien, estado) => {
+    if (quien === "llena") comoLlena();
+    else comoAprobador();
+    const linea = await montarConVacia(aprobacion(estado));
+    expect(linea).toHaveAttribute("data-gravedad", "info");
+    expect(linea).toHaveTextContent("Formulario propio sin operativos");
+    expect(linea).toHaveTextContent("1. OPERATIVOS DE CONTROL FIJOS");
   });
 });
 
@@ -834,7 +939,7 @@ describe("Jornada · observaciones por envío y chip «editado»", () => {
       ],
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    await screen.findByRole("region", { name: "Aprobación de la jornada" });
+    await regionAprobacion();
 
     const chips = screen.getAllByRole("button", { name: "✓ 1 revisión resuelta" });
     expect(chips).toHaveLength(2);
@@ -987,11 +1092,12 @@ describe("Jornada · la Dirección y los departamentos sin Aprobador", () => {
     expect(tarjetas).toHaveTextContent("Reabierta por Salazar Villavicencio");
 
     // Un solo aviso para todos los departamentos sin Aprobador.
-    const aviso = document.querySelector("[data-aviso-sin-aprobador]") as HTMLElement;
+    const aviso = (await lineaDeAlerta("sin-aprobador")) as HTMLElement;
+    expect(aviso).toHaveTextContent("1 departamento sin aprobador");
     expect(aviso).toHaveTextContent(
-      "1 departamento sin aprobador (DMIP · Inspecciones Técnicas y Generales): sus operativos no pasan por aprobación.",
+      "DMIP · Inspecciones Técnicas y Generales: sus operativos no pasan por aprobación.",
     );
-    expect(aviso.querySelector("[data-variante]")).toHaveAttribute("data-variante", "warning");
+    expect(aviso).toHaveAttribute("data-gravedad", "info");
     expect(within(aviso).getByRole("button", { name: "Asignar aprobador" })).toBeInTheDocument();
     sesion.user.permisos = [];
   });

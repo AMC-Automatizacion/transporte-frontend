@@ -30,6 +30,7 @@ import type {
   ConductorJornada,
   OperativoJornada,
   Paso,
+  Requisito,
   ResumenJornadaDaf,
   SugerenciaGuarda,
   VehiculoDelDia,
@@ -39,7 +40,7 @@ import { descripcionVisible } from "./flota.util.ts";
 import { formatHora12, rangoHora12 } from "./horario.util.ts";
 import { franjaEnLinea, horaDeMinuto, NOMBRE_TURNO } from "./lineaTiempo.util.ts";
 import { textoDuracion } from "./registroConfigurable.util.ts";
-import { normalizar } from "./texto.util.ts";
+import { nombrePropio, normalizar } from "./texto.util.ts";
 import { rachasSinLibre } from "./turnosConductores.util.ts";
 import type { CeldaCobertura } from "../interfaces/Cobertura.ts";
 import { minutosEnZona } from "./ventanaCarga.util.ts";
@@ -277,140 +278,269 @@ export const conductoresConRachaLarga = (
     .filter((persona) => rachasSinLibre(persona.celdas, maximo, conTurno, desde).length > 0)
     .map((persona) => persona.nombre);
 
-/** Estado de un vehículo en «Vehículos de hoy» (paso 1). */
-export type EstadoChipVehiculo = "sale" | "no-sale" | "taller";
+/*
+ * CONDUCTOR DEL DÍA (2026-12-02, plan `PLAN-vehiculos-hoy-conductor.md`). El vehículo habitual solo
+ * sugiere; quién conduce cada vehículo se elige por día entre los conductores con turno (D, N, E o A,
+ * la regla única de oferta) que no están ausentes. Espejo de `conductor-del-dia.ts` del servidor.
+ */
+const TURNOS_CON_SERVICIO = new Set(["DIA", "NOCHE", "ECU_NOCHE", "ADMINISTRATIVO"]);
+
+/** Los conductores que pueden conducir ese día, en el orden del servidor. */
+export const conductoresConTurno = (conductores: readonly ConductorJornada[]): ConductorJornada[] =>
+  conductores.filter((c) => !c.ausente && c.turno !== null && TURNOS_CON_SERVICIO.has(c.turno));
 
 /*
- * «VEHÍCULOS DE HOY» (2026-11-26, plan `PLAN-planificar-vehiculos-de-hoy.md`). El borrador es solo de la
- * pantalla: los que salen (`saleIds` del mismo PUT), los que se marcan «En taller» con su motivo (al
- * confirmar crean una parada de un día con el endpoint de Flota, D1) y los que salen del taller (su
- * parada de un día se borra, D2).
+ * «VEHÍCULOS DE HOY» POR CONDUCTOR (2026-12-03, plan `PLAN-vehiculos-hoy-rotacion.md`, prototipo
+ * `Prototipo_Vehiculos_Hoy_Final.html`; reemplaza el borrador por vehículo del 2026-11-26 y el
+ * conductor del día por vehículo del 2026-12-02). Los vehículos rotan: cada conductor con turno lleva
+ * su habitual si está disponible esa jornada; si no tiene o está en taller, el disponible menos usado
+ * de los 7 días anteriores que nadie lleve. El taller es UNO, el de Flota (`enTaller`, `parada`): aquí
+ * solo se lee. Los vehículos sin conductor no salen y quedan en su garaje: no son error.
  */
-export type BorradorVehiculos = {
-  salen: ReadonlySet<number>;
-  /** Vehículo → motivo de la parada nueva. */
-  taller: ReadonlyMap<number, string>;
-  /** Vehículos cuya parada de un día se quita. */
-  quitar: ReadonlySet<number>;
-};
 
-export const borradorVacio = (salen: ReadonlySet<number>): BorradorVehiculos => ({
-  salen,
-  taller: new Map(),
-  quitar: new Set(),
-});
+/** Conductor → vehículo que lleva ese día (`null` = todavía sin vehículo). */
+export type AsignacionDelDia = ReadonlyMap<number, number | null>;
 
-export const estadoEnBorrador = (vehiculo: VehiculoDelDia, borrador: BorradorVehiculos): EstadoChipVehiculo => {
-  if (vehiculo.enTaller && !borrador.quitar.has(vehiculo.id)) return "taller";
-  if (borrador.taller.has(vehiculo.id)) return "taller";
-  return borrador.salen.has(vehiculo.id) ? "sale" : "no-sale";
-};
+/** ¿El vehículo puede salir esa jornada? En taller (periodo de Flota) no. */
+export const vehiculoDisponible = (vehiculo: VehiculoDelDia): boolean => !vehiculo.enTaller;
 
-/** El borrador con el vehículo en el estado elegido (el motivo solo cuenta para «taller»). */
-export const conEstado = (
-  borrador: BorradorVehiculos,
-  vehiculo: VehiculoDelDia,
-  estado: EstadoChipVehiculo,
-  motivo = "",
-): BorradorVehiculos => {
-  const salen = new Set(borrador.salen);
-  const taller = new Map(borrador.taller);
-  const quitar = new Set(borrador.quitar);
-  salen.delete(vehiculo.id);
-  taller.delete(vehiculo.id);
-  quitar.delete(vehiculo.id);
-  if (estado === "taller") {
-    // Ya estaba en taller por su parada: queda como está; si no, parada nueva.
-    if (!vehiculo.enTaller) taller.set(vehiculo.id, motivo);
-  } else {
-    if (vehiculo.enTaller) quitar.add(vehiculo.id);
-    if (estado === "sale") salen.add(vehiculo.id);
+/** Vehículo → conductor que lo lleva en la asignación. */
+export const quienLleva = (asignacion: AsignacionDelDia): Map<number, number> => {
+  const resultado = new Map<number, number>();
+  for (const [conductorId, vehiculoId] of asignacion) {
+    if (vehiculoId !== null) resultado.set(vehiculoId, conductorId);
   }
-  return { salen, taller, quitar };
+  return resultado;
 };
 
-export const contarEstados = (lista: readonly VehiculoDelDia[], borrador: BorradorVehiculos) => {
-  const cuenta: Record<EstadoChipVehiculo, number> = { sale: 0, "no-sale": 0, taller: 0 };
-  for (const vehiculo of lista) cuenta[estadoEnBorrador(vehiculo, borrador)] += 1;
-  return cuenta;
-};
+/** El habitual de la ficha del conductor, si es un vehículo activo de la lista. */
+export const habitualDe = (
+  conductor: Pick<ConductorJornada, "vehiculoHabitualId">,
+  lista: readonly VehiculoDelDia[],
+): VehiculoDelDia | null => lista.find((v) => v.id === conductor.vehiculoHabitualId) ?? null;
 
-/** ¿Su parada es de UN día y de esa fecha? Solo esa se quita desde aquí (D2). */
-export const paradaDeUnDia = (vehiculo: VehiculoDelDia, fecha: string): boolean =>
-  !!vehiculo.parada && vehiculo.parada.desde === fecha && vehiculo.parada.hasta === fecha;
+const porUso = (a: VehiculoDelDia, b: VehiculoDelDia): number =>
+  (a.usoSemana ?? 0) - (b.usoSemana ?? 0) || a.placa.localeCompare(b.placa, "es");
 
-const diaMes = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+/** El disponible menos usado que nadie lleva (sin `excluir`), o `null` si no queda ninguno. */
+export const menosUsadoLibre = (
+  lista: readonly VehiculoDelDia[],
+  ocupados: ReadonlySet<number>,
+  excluir?: number,
+): VehiculoDelDia | null =>
+  lista.filter((v) => vehiculoDisponible(v) && !ocupados.has(v.id) && v.id !== excluir).sort(porUso)[0] ?? null;
 
-/** «En taller del 24/11 al 27/11: se cambia en Flota». */
-export const textoTallerEnFlota = (vehiculo: VehiculoDelDia): string =>
-  vehiculo.parada
-    ? `En taller del ${diaMes(vehiculo.parada.desde)} al ${diaMes(vehiculo.parada.hasta)}: se cambia en Flota`
-    : "En taller: se cambia en Flota › Vehículos";
-
-/** Los del grupo sin conductor habitual que hoy salen: los que cambia la acción masiva. */
-export const sinConductorQueSalen = (lista: readonly VehiculoDelDia[], borrador: BorradorVehiculos): VehiculoDelDia[] =>
-  lista.filter((vehiculo) => vehiculo.conConductorHabitual === false && estadoEnBorrador(vehiculo, borrador) === "sale");
-
-/*
- * MODAL «¿QUÉ VEHÍCULOS SALEN HOY?» (2026-11-26, plan `PLAN-planificar-paso1-modal-y-turnos-descansos.md`).
+/**
+ * «Proponer rotación»: primero cada habitual disponible va con su conductor; después, a los demás,
+ * el disponible menos usado, sin repetir vehículos.
  */
-export type FiltroVehiculos = "todos" | "con" | "sin" | "no-sale" | "taller";
-
-export const FILTROS_VEHICULOS: { valor: FiltroVehiculos; texto: string }[] = [
-  { valor: "todos", texto: "Todos" },
-  { valor: "con", texto: "Con conductor" },
-  { valor: "sin", texto: "Sin conductor" },
-  { valor: "no-sale", texto: "No salen" },
-  { valor: "taller", texto: "En taller" },
-];
-
-export const cumpleFiltro = (
-  vehiculo: VehiculoDelDia,
-  borrador: BorradorVehiculos,
-  filtro: FiltroVehiculos,
-): boolean => {
-  switch (filtro) {
-    case "con":
-      return !!vehiculo.conConductorHabitual;
-    case "sin":
-      return !vehiculo.conConductorHabitual;
-    case "no-sale":
-      return estadoEnBorrador(vehiculo, borrador) === "no-sale";
-    case "taller":
-      return estadoEnBorrador(vehiculo, borrador) === "taller";
-    default:
-      return true;
+export const proponerRotacion = (
+  conductores: readonly ConductorJornada[],
+  lista: readonly VehiculoDelDia[],
+  fijos: AsignacionDelDia = new Map(),
+): Map<number, number | null> => {
+  const asignacion = new Map<number, number | null>();
+  const ocupados = new Set<number>();
+  for (const conductor of conductores) {
+    const fijo = fijos.get(conductor.id);
+    const vehiculo = fijo !== undefined && fijo !== null ? lista.find((v) => v.id === fijo) : undefined;
+    if (vehiculo && vehiculoDisponible(vehiculo) && !ocupados.has(vehiculo.id)) {
+      asignacion.set(conductor.id, vehiculo.id);
+      ocupados.add(vehiculo.id);
+    }
   }
+  for (const conductor of conductores) {
+    if (asignacion.has(conductor.id)) continue;
+    const habitual = habitualDe(conductor, lista);
+    if (habitual && vehiculoDisponible(habitual) && !ocupados.has(habitual.id)) {
+      asignacion.set(conductor.id, habitual.id);
+      ocupados.add(habitual.id);
+    }
+  }
+  for (const conductor of conductores) {
+    if (asignacion.has(conductor.id)) continue;
+    const libre = menosUsadoLibre(lista, ocupados);
+    asignacion.set(conductor.id, libre?.id ?? null);
+    if (libre) ocupados.add(libre.id);
+  }
+  return asignacion;
 };
+
+/** Al abrir: lo ya confirmado (pares del día que siguen valiendo) y la rotación para el resto. */
+export const asignacionInicial = (
+  conductores: readonly ConductorJornada[],
+  lista: readonly VehiculoDelDia[],
+): Map<number, number | null> => {
+  const confirmados = new Map<number, number | null>();
+  for (const vehiculo of lista) {
+    const delDia = vehiculo.conductorDelDia?.id;
+    if (delDia !== undefined) confirmados.set(delDia, vehiculo.id);
+  }
+  return proponerRotacion(conductores, lista, confirmados);
+};
+
+/** La asignación con ese vehículo para el conductor (`null` lo quita). */
+export const conVehiculo = (
+  asignacion: AsignacionDelDia,
+  conductorId: number,
+  vehiculoId: number | null,
+): Map<number, number | null> => new Map(asignacion).set(conductorId, vehiculoId);
+
+/** Lo que dice el selector debajo, según el vehículo elegido. */
+export type NotaSelector =
+  | { tipo: "habitual"; texto: string }
+  | { tipo: "rotacion"; texto: string }
+  | { tipo: "sin"; texto: string };
+
+export const notaDelSelector = (
+  conductor: Pick<ConductorJornada, "vehiculoHabitualId">,
+  vehiculoId: number | null,
+  lista: readonly VehiculoDelDia[],
+): NotaSelector => {
+  if (vehiculoId === null) return { tipo: "sin", texto: "Sin vehículo: elija uno disponible" };
+  const habitual = habitualDe(conductor, lista);
+  if (habitual && habitual.id === vehiculoId) return { tipo: "habitual", texto: "Su vehículo habitual" };
+  if (habitual && habitual.enTaller)
+    return { tipo: "rotacion", texto: `Rotación · su habitual ${habitual.placa} está en taller` };
+  return { tipo: "rotacion", texto: "Rotación" };
+};
+
+/** Una opción del selector de vehículo, con su motivo si no se puede elegir. */
+export interface OpcionVehiculo {
+  vehiculo: VehiculoDelDia;
+  /** `null` = se puede elegir. */
+  motivo: string | null;
+  habitual: boolean;
+  elegido: boolean;
+}
 
 /** La placa sin guion, espacios ni mayúsculas: «pma 7056» encuentra «PMA-7056». */
 const placaComparable = (texto: string): string => texto.replace(/[\s-]/g, "").toUpperCase();
 
-export const vehiculosVisibles = (
+/**
+ * Las opciones del selector de un conductor: primero las que se pueden elegir y, entre ellas, la menos
+ * usada; en taller o ya asignadas a otro, apagadas con el motivo («En taller», «Lo lleva X»).
+ */
+export const opcionesDeVehiculo = (
+  conductor: Pick<ConductorJornada, "id" | "vehiculoHabitualId">,
   lista: readonly VehiculoDelDia[],
-  borrador: BorradorVehiculos,
-  filtro: FiltroVehiculos,
-  busqueda: string,
-): VehiculoDelDia[] => {
+  asignacion: AsignacionDelDia,
+  nombreDe: ReadonlyMap<number, string>,
+  busqueda = "",
+): OpcionVehiculo[] => {
+  const lleva = quienLleva(asignacion);
   const texto = placaComparable(busqueda.trim());
-  return lista.filter(
-    (vehiculo) => cumpleFiltro(vehiculo, borrador, filtro) && (!texto || placaComparable(vehiculo.placa).includes(texto)),
-  );
+  const elegido = asignacion.get(conductor.id) ?? null;
+  return lista
+    .filter((v) => !texto || placaComparable(v.placa).includes(texto))
+    .map((vehiculo) => {
+      const otro = lleva.get(vehiculo.id);
+      const motivo = vehiculo.enTaller
+        ? "En taller"
+        : otro !== undefined && otro !== conductor.id
+          ? `Lo lleva ${nombrePropio(nombreDe.get(otro) ?? "otro conductor")}`
+          : null;
+      return {
+        vehiculo,
+        motivo,
+        habitual: vehiculo.id === conductor.vehiculoHabitualId,
+        elegido: vehiculo.id === elegido,
+      };
+    })
+    .sort((a, b) => Number(a.motivo !== null) - Number(b.motivo !== null) || porUso(a.vehiculo, b.vehiculo));
 };
 
-/** «N salen · N no salen · N en taller · N con conductor habitual»: el resumen de la fila. */
-export const resumenVehiculos = (lista: readonly VehiculoDelDia[], borrador: BorradorVehiculos) => {
-  const cuenta = contarEstados(lista, borrador);
-  return {
-    ...cuenta,
-    conHabitual: lista.filter((vehiculo) => vehiculo.conConductorHabitual && estadoEnBorrador(vehiculo, borrador) === "sale")
-      .length,
-  };
+/** «usado 2 veces esta semana» / «sin uso esta semana». */
+export const textoUsoSemana = (uso: number | undefined): string =>
+  !uso ? "sin uso esta semana" : `usado ${uso} ${uso === 1 ? "vez" : "veces"} esta semana`;
+
+/** Los conductores con turno que aún no tienen vehículo: con alguno, no se confirma. */
+export const conductoresSinVehiculo = (
+  conductores: readonly ConductorJornada[],
+  asignacion: AsignacionDelDia,
+): ConductorJornada[] => conductores.filter((c) => (asignacion.get(c.id) ?? null) === null);
+
+/** Salen · Quedan en garaje · En taller, sobre la flota activa. */
+export const contadoresFlota = (lista: readonly VehiculoDelDia[], asignacion: AsignacionDelDia) => {
+  const lleva = quienLleva(asignacion);
+  const salen = lista.filter((v) => vehiculoDisponible(v) && lleva.has(v.id)).length;
+  const taller = lista.filter((v) => !vehiculoDisponible(v)).length;
+  return { salen, garaje: lista.length - salen - taller, taller };
 };
 
-/** «Restablecer todos»: todos salen, salvo los que están en taller por una parada de Flota. */
-export const borradorRestablecido = (lista: readonly VehiculoDelDia[]): BorradorVehiculos =>
-  borradorVacio(new Set(lista.filter((vehiculo) => !vehiculo.enTaller).map((vehiculo) => vehiculo.id)));
+/** Los pares y los que salen, para el `PUT`: solo los vehículos disponibles con conductor. */
+export const envioDeAsignacion = (
+  lista: readonly VehiculoDelDia[],
+  asignacion: AsignacionDelDia,
+): { saleIds: number[]; pares: { vehiculoId: number; conductorId: number }[] } => {
+  const disponibles = new Set(lista.filter(vehiculoDisponible).map((v) => v.id));
+  const pares = [...quienLleva(asignacion)]
+    .filter(([vehiculoId]) => disponibles.has(vehiculoId))
+    .map(([vehiculoId, conductorId]) => ({ vehiculoId, conductorId }));
+  return { saleIds: pares.map((p) => p.vehiculoId), pares };
+};
+
+/**
+ * El vehículo pasa a taller: si lo llevaba alguien, se le da el siguiente disponible menos usado
+ * (o se queda sin vehículo). Devuelve a quién y con qué se reasignó, para el aviso.
+ */
+export const reasignarPorTaller = (
+  asignacion: AsignacionDelDia,
+  vehiculoId: number,
+  lista: readonly VehiculoDelDia[],
+): { asignacion: Map<number, number | null>; conductorId: number | null; nuevo: VehiculoDelDia | null } => {
+  const conductorId = quienLleva(asignacion).get(vehiculoId) ?? null;
+  if (conductorId === null) return { asignacion: new Map(asignacion), conductorId: null, nuevo: null };
+  const ocupados = new Set(quienLleva(asignacion).keys());
+  const nuevo = menosUsadoLibre(lista, ocupados, vehiculoId);
+  return { asignacion: conVehiculo(asignacion, conductorId, nuevo?.id ?? null), conductorId, nuevo };
+};
+
+/** «PMA-3370 a taller: Kevin Escaleras pasa a PMA-7895» (o «queda sin vehículo»). */
+export const textoReasignacion = (placa: string, conductor: string | null, nuevo: VehiculoDelDia | null): string =>
+  conductor === null
+    ? `${placa} en taller · guardado en Flota`
+    : `${placa} a taller: ${nombrePropio(conductor)} ${nuevo ? `pasa a ${nuevo.placa}` : "queda sin vehículo"}`;
+
+/** «jue 03/12»: la fecha corta del taller. */
+export const diaCorto = (fecha: string): string => {
+  const dia = new Date(`${fecha}T12:00:00Z`);
+  const semana = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][dia.getUTCDay()];
+  return `${semana} ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+};
+
+/**
+ * Sin cuadro no hay vehículos que confirmar (2026-12-03): el servidor responde 404 si la jornada no
+ * tiene cuadro diario. El resumen ya lo dice en el requisito «CUADRO» con el título que redacta
+ * `armarRequisitos` (backend, `politicas/jornada-daf.ts`); aquí se lee para apagar «Confirmar».
+ */
+export const TITULO_SIN_CUADRO = "No hay cuadro para esta fecha";
+
+/** Por qué no se puede confirmar sin cuadro abierto, o `null` si la jornada ya tiene cuadro. */
+export const motivoSinCuadro = (requisitos: readonly Requisito[], fecha: string): string | null =>
+  requisitos.some((r) => r.clave === "CUADRO" && r.titulo === TITULO_SIN_CUADRO)
+    ? `Aún no hay cuadro abierto para el ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}: lo abre el primer registro de un departamento.`
+    : null;
+
+/** Lo que dice la fila del vehículo en «Estado de la flota». */
+export const estadoEnFlota = (
+  vehiculo: VehiculoDelDia,
+  conductor: string | null,
+): { tipo: "sale" | "garaje" | "taller"; texto: string } => {
+  if (vehiculo.enTaller) {
+    const hasta = vehiculo.parada ? ` hasta ${diaCorto(vehiculo.parada.hasta)}` : "";
+    const motivo = vehiculo.parada?.motivo ? ` · ${vehiculo.parada.motivo}` : "";
+    return { tipo: "taller", texto: `En taller${hasta}${motivo}` };
+  }
+  if (conductor !== null) return { tipo: "sale", texto: `Sale · ${nombrePropio(conductor)}` };
+  return { tipo: "garaje", texto: `No sale · queda en ${vehiculo.garaje ?? "su garaje"}` };
+};
+
+/** «N salen · N en taller»: la fila del paso 1. */
+export const resumenDeVehiculos = (lista: readonly VehiculoDelDia[], asignacion: AsignacionDelDia): string => {
+  const { salen, taller } = contadoresFlota(lista, asignacion);
+  return `${salen} ${salen === 1 ? "sale" : "salen"} · ${taller} en taller`;
+};
 
 /** «Camioneta»; «Vehículo» solo si el servidor no trae el tipo. */
 export const tipoDeVehiculo = (vehiculo: VehiculoDelDia): string => vehiculo.tipo?.trim() || "Vehículo";

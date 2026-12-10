@@ -281,7 +281,6 @@ const DrawerConductor: FC<DrawerConductorProps> = ({
         cambiar={cambiar}
         errorDe={errorDe}
         esAlta={esAlta}
-        teniaVehiculo={Boolean(conductor?.vehiculoHabitual)}
         vehiculos={vehiculos}
         senalado={(campo) => faltantes.includes(campo) && valores[campo] === iniciales[campo]}
         desdeAuth={

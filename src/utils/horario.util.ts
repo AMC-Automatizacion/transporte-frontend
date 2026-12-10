@@ -338,6 +338,79 @@ export const interpretarHora = (texto: string): string | null => {
 };
 
 /**
+ * LA HORA EN 24 H (2026-12-03, solo los formularios de crear y editar operativo). Lo tecleado no
+ * admite AM/PM: «8» → 08:00, «830» → 08:30, «1830» → 18:30, «18:30» y «18.30» → 18:30. Vacío
+ * devuelve «»; lo demás, `null`.
+ */
+export const interpretarHora24 = (texto: string): string | null =>
+  /[a-z]/i.test(texto.replace(/h/i, ":")) ? null : interpretarHora(texto);
+
+/** La franja del día de una hora (0–23): la etiqueta de cada opción del buscador de hora. */
+export type FranjaDelDia = "madrugada" | "mañana" | "tarde" | "noche";
+
+export const franjaDelDia = (hora: number): FranjaDelDia =>
+  hora <= 5 ? "madrugada" : hora <= 11 ? "mañana" : hora <= 18 ? "tarde" : "noche";
+
+/** Una opción del buscador de hora: «HH:mm», su franja y qué posiciones de «HH:mm» coinciden. */
+export type OpcionDeHora = { valor: string; franja: FranjaDelDia; posiciones: Set<number> };
+
+/** Las 48 medias horas del día, «00:00» a «23:30». */
+const MEDIAS_HORAS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+/** Dónde caen en «HH:mm» los dígitos «HHmm» (el «:» es la posición 2). */
+const POSICION_DIGITO = [0, 1, 3, 4] as const;
+
+const opcionDeHora = (valor: string, digitos: readonly number[]): OpcionDeHora => ({
+  valor,
+  franja: franjaDelDia(Number(valor.slice(0, 2))),
+  posiciones: new Set(digitos.map((d) => POSICION_DIGITO[d])),
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * EL BUSCADOR DE HORA EN 24 H (2026-12-04, formularios de operativo). Lo tecleado filtra las medias
+ * horas del día:
+ *
+ *   · 1 dígito: las horas que lo contienen. «8» → 08:00, 08:30, 18:00, 18:30.
+ *   · 2 o más (se ignoran «:», «.» y la «H»): si los dos primeros forman una hora (00–23), el valor empieza
+ *     así —«20» → 20:00, 20:30; «2030», «20:3», «20.30» → 20:30—; si no, se compara sin el cero
+ *     inicial —«830» → 08:30—.
+ *   · Una hora válida que no está en la lista («2015», `interpretarHora24`) va primera: 20:15.
+ *
+ * Sin opciones, `noValida`: «Hora no válida · usa 00:00 a 23:59».
+ * ═══════════════════════════════════════════════════════════════════════════════
+ */
+export const horasQueCoinciden = (texto: string): { opciones: OpcionDeHora[]; noValida: boolean } => {
+  // «:», «.» y la «H» del cuadro (2026-12-04: «08H00», «08h00») no cuentan.
+  const digitos = texto.trim().replace(/[:.Hh]/g, "");
+  if (!/^\d+$/.test(digitos)) return { opciones: [], noValida: texto.trim() !== "" };
+  let opciones: OpcionDeHora[];
+  if (digitos.length === 1) {
+    opciones = MEDIAS_HORAS.filter((valor) => valor.slice(0, 2).includes(digitos)).map((valor) =>
+      opcionDeHora(
+        valor,
+        [0, 1].filter((i) => valor[i] === digitos),
+      ),
+    );
+  } else if (Number(digitos.slice(0, 2)) <= 23) {
+    const largo = Math.min(digitos.length, 4);
+    opciones = MEDIAS_HORAS.filter((valor) => valor.replace(":", "").startsWith(digitos)).map((valor) =>
+      opcionDeHora(valor, Array.from({ length: largo }, (_, i) => i)),
+    );
+  } else {
+    const largo = Math.min(digitos.length, 3);
+    opciones = MEDIAS_HORAS.filter((valor) => valor.replace(":", "").replace(/^0/, "").startsWith(digitos)).map(
+      (valor) => opcionDeHora(valor, Array.from({ length: largo }, (_, i) => i + 1)),
+    );
+  }
+  const interpretada = interpretarHora24(texto);
+  if (interpretada && !opciones.some((opcion) => opcion.valor === interpretada)) {
+    opciones = [opcionDeHora(interpretada, [0, 1, 2, 3]), ...opciones];
+  }
+  return { opciones, noValida: opciones.length === 0 };
+};
+
+/**
  * Los minutos de un horario de reloj (cualquier minuto), con el cruce de medianoche: 20:00 a 04:00
  * son 480. `null` si alguna hora no es de reloj o si son iguales (sin duración).
  */

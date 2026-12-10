@@ -80,6 +80,26 @@ afterEach(() => {
 });
 
 describe("el selector de formulario de P-01", () => {
+  it("lista en el orden del catálogo, con su número: 2 = Limpiaparabrisas, 3 = PMO (2026-12-04)", async () => {
+    // Como los entrega el servidor tras la migración 20261204120000 (ordenados por `orden`).
+    const catalogo = [
+      formulario(1, "FIJOS", "ESCRITURA", "OPERATIVOS DE CONTROL FIJOS"),
+      formulario(2, "LIMPIA", "ESCRITURA", "OPERATIVOS DE CONTROL LIMPIAPARABRISAS"),
+      formulario(3, "PMO", "ESCRITURA", "CONTROL DE PUNTO DE MANDO OPERATIVO (PMO)"),
+    ];
+    render(<SelectorFormulario formularios={catalogo} seleccionado="LIMPIA" onSeleccionar={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: /^Formulario/ })).toHaveTextContent(
+      "2. OPERATIVOS DE CONTROL LIMPIAPARABRISAS",
+    );
+    const lista = await abrir();
+    expect(within(lista).getAllByRole("option").map((opcion) => opcion.textContent)).toEqual([
+      expect.stringContaining("1. OPERATIVOS DE CONTROL FIJOS"),
+      expect.stringContaining("2. OPERATIVOS DE CONTROL LIMPIAPARABRISAS"),
+      expect.stringContaining("3. CONTROL DE PUNTO DE MANDO OPERATIVO (PMO)"),
+    ]);
+  });
+
   it("la caja muestra el elegido con su número, su nombre y su «N hoy»", () => {
     render(
       <SelectorFormulario
@@ -217,7 +237,7 @@ describe("el selector de formulario de P-01", () => {
     expect(container.contains(lista)).toBe(false);
     expect(panel.parentElement).toBe(document.body);
     expect(panel.style.position).toBe("fixed");
-    expect(panel.style.zIndex).toBe("9999");
+    expect(panel.style.zIndex).toBe("var(--z-popover)");
   });
 
   it("un clic dentro del portal no la cierra; uno fuera, sí", async () => {

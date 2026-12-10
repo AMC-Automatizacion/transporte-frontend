@@ -335,7 +335,7 @@ describe("columnas agrupadas de Mis operativos", () => {
     expect(filtrarOperativos([conPersona(null)], { personal: "aguirre" })).toHaveLength(1);
   });
 
-  it("el horario va en dos líneas fijas: «8:00 AM –» / «3:00 PM»", () => {
+  it("el horario va en una línea con la notación del cuadro: «08H00 a 15H00» (2026-12-04)", () => {
     render(
       <TablaOperativos
         operativos={[operativo({ horario: "08H00 A 15H00" })]}
@@ -343,8 +343,9 @@ describe("columnas agrupadas de Mis operativos", () => {
       />,
     );
 
-    expect(screen.getByText("8:00 AM –")).toBeInTheDocument();
-    expect(screen.getByText("3:00 PM")).toBeInTheDocument();
+    const celda = screen.getByText("08H00 a 15H00");
+    expect(celda).toHaveClass("ds-sin-salto");
+    expect(celda.textContent).not.toMatch(/AM|PM/);
     expect(document.querySelector('[data-horario="08H00 A 15H00"]')).not.toBeNull();
     // El filtro encuentra el texto del servidor y también el que se lee en 12 h.
     expect(

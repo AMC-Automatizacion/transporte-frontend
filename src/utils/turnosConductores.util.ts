@@ -16,6 +16,10 @@
  *     (`celda.publicado`, de la copia que guarda el servidor al publicar).
  *   · Escalonar desfasa el ciclo de cada conductor `i × ⌊largo / n⌋` días, para que no libren el
  *     mismo día.
+ *
+ * Panel de turnos de Flota (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`, D2 y D4):
+ * solo lo PUBLICADO (`celda.publicado`; la ausencia, con su estado). Días de turno = Día +
+ * Administrativo; noches = Noche + ECU noche.
  */
 
 import type { CeldaCobertura, PersonaCobertura } from "../interfaces/Cobertura.ts";
@@ -123,6 +127,52 @@ export const turnoBase = (
   }
   return mejor;
 };
+
+/** El turno publicado de un día del conductor; la ausencia trae su estado (VACACIONES…). */
+export interface DiaPublicado {
+  fecha: string;
+  turno: string | null;
+  esAusencia: boolean;
+}
+
+/** Los días del mes con lo publicado: un cambio sin publicar no se ve (D2). */
+export const turnosPublicadosDe = (celdas: readonly CeldaCobertura[]): DiaPublicado[] =>
+  celdas.map((celda) => ({
+    fecha: celda.fecha,
+    turno: celda.esAusencia ? celda.estado : (celda.publicado ?? null),
+    esAusencia: celda.esAusencia,
+  }));
+
+/** ¿Hay algún turno publicado en el mes? Sin ninguno, el panel dice «Aún no hay turnos…». */
+export const hayTurnosPublicados = (dias: readonly DiaPublicado[]): boolean =>
+  dias.some((dia) => !dia.esAusencia && dia.turno !== null);
+
+export interface ResumenMesConductor {
+  dias: number;
+  noches: number;
+  libres: number;
+  sinTurno: number;
+}
+
+const DE_DIA = new Set(["DIA", "ADMINISTRATIVO"]);
+const DE_NOCHE = new Set(["NOCHE", "ECU_NOCHE"]);
+
+/** Las cuatro tarjetas del panel (D4). Las ausencias no cuentan en ninguna. */
+export const resumenDelMes = (dias: readonly DiaPublicado[]): ResumenMesConductor => {
+  const resumen = { dias: 0, noches: 0, libres: 0, sinTurno: 0 };
+  for (const dia of dias) {
+    if (dia.esAusencia) continue;
+    if (dia.turno === null) resumen.sinTurno += 1;
+    else if (DE_DIA.has(dia.turno)) resumen.dias += 1;
+    else if (DE_NOCHE.has(dia.turno)) resumen.noches += 1;
+    else if (dia.turno === "LIBRE") resumen.libres += 1;
+  }
+  return resumen;
+};
+
+/** El primer día LIBRE después de `hoy`, o `null`. */
+export const proximoLibre = (dias: readonly DiaPublicado[], hoy: string): string | null =>
+  dias.find((dia) => dia.fecha > hoy && !dia.esAusencia && dia.turno === "LIBRE")?.fecha ?? null;
 
 /** El desfase del ciclo de la persona `indice` entre `total` (escalonar descansos). */
 export const desfaseEscalonado = (indice: number, total: number, largo: number): number =>

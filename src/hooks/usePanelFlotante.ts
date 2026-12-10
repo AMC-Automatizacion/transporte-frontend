@@ -24,6 +24,10 @@
  * paneles y los cajones —hay listas que se abren DENTRO de un cajón—, bajo los avisos breves, los
  * modales y el tooltip.
  *
+ * CAPA Y LÍMITE (2026-12-03): el z-index es `var(--z-popover)` (la pila vive en `ds-capas.css`): sobre
+ * el modal y el cajón de los que se abre, bajo el tooltip. Si el disparador está dentro de un modal o
+ * de un cajón, el panel tampoco se sale de él: se acomoda dentro de su caja y de la ventana a la vez.
+ *
  * `seguir` (2026-11-04): en vez de cerrar al desplazar o redimensionar, el panel se RECOLOCA pegado
  * al disparador. Se cierra solo cuando el disparador deja de verse —fuera de la ventana o tapado,
  * por la barra superior fija o la cabecera de un cajón—, para no quedar flotando sobre ellas.
@@ -42,7 +46,7 @@ const ESTILO_INICIAL: CSSProperties = {
   position: "fixed",
   top: -9999,
   left: 0,
-  zIndex: 9999,
+  zIndex: "var(--z-popover)",
   overflowY: "auto",
 };
 
@@ -65,6 +69,19 @@ type OpcionesPanel = MedidasPanel & {
   medida?: unknown;
 };
 
+/** La caja dentro de la que se acomoda: la ventana, recortada por el modal o el cajón del disparador. */
+const cajaLimite = (elemento: HTMLElement) => {
+  const caja = { arriba: MARGEN, abajo: window.innerHeight - MARGEN, izquierda: MARGEN, derecha: window.innerWidth - MARGEN };
+  const capa = elemento.closest(".ds-modal, .ds-cajon")?.getBoundingClientRect();
+  if (!capa || capa.width === 0 || capa.height === 0) return caja;
+  return {
+    arriba: Math.max(caja.arriba, capa.top + MARGEN),
+    abajo: Math.min(caja.abajo, capa.bottom - MARGEN),
+    izquierda: Math.max(caja.izquierda, capa.left + MARGEN),
+    derecha: Math.min(caja.derecha, capa.right - MARGEN),
+  };
+};
+
 /** Coloca el panel bajo el disparador (o encima, si abajo no cabe). Escribe en el elemento. */
 const colocar = (
   elemento: HTMLElement,
@@ -72,9 +89,10 @@ const colocar = (
   { anchoDelDisparador = false, anchoMinimo, altoMaximo, alinear = "inicio" }: MedidasPanel,
 ) => {
   const r = elemento.getBoundingClientRect();
+  const caja = cajaLimite(elemento);
   const altoContenido = contenido.scrollHeight;
-  const espacioAbajo = window.innerHeight - r.bottom - MARGEN - SEPARACION;
-  const espacioArriba = r.top - MARGEN - SEPARACION;
+  const espacioAbajo = caja.abajo - r.bottom - SEPARACION;
+  const espacioArriba = r.top - caja.arriba - SEPARACION;
   const abajo =
     espacioAbajo >= Math.min(altoContenido, ALTO_MINIMO) || espacioAbajo >= espacioArriba;
   const disponible = Math.max(ALTO_MINIMO, abajo ? espacioAbajo : espacioArriba);
@@ -83,8 +101,8 @@ const colocar = (
   // El ancho que ocupará el panel, para que no se salga por la derecha.
   const ancho = Math.max(anchoDelDisparador ? r.width : contenido.offsetWidth, anchoMinimo ?? 0);
   const base = alinear === "fin" ? r.right - ancho : r.left;
-  const left = Math.max(MARGEN, Math.min(base, window.innerWidth - MARGEN - ancho));
-  const top = abajo ? r.bottom + SEPARACION : Math.max(MARGEN, r.top - alto - SEPARACION);
+  const left = Math.max(caja.izquierda, Math.min(base, caja.derecha - ancho));
+  const top = abajo ? r.bottom + SEPARACION : Math.max(caja.arriba, r.top - alto - SEPARACION);
   Object.assign(contenido.style, {
     top: `${top}px`,
     left: `${left}px`,

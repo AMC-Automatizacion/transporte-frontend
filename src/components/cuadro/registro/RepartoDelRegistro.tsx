@@ -42,6 +42,7 @@ import Card from "../../ui/Card.tsx";
 import CargaRing from "../../ui/CargaRing.tsx";
 import LeyendaCarga from "../LeyendaCarga.tsx";
 import VerSoloPuesto from "./VerSoloPuesto.tsx";
+import { useTextoHora } from "../../../context/FormatoHoraContext.tsx";
 
 type RepartoDelRegistroProps = {
   candidatos: PersonaElegible[];
@@ -66,6 +67,8 @@ const RepartoDelRegistro: FC<RepartoDelRegistroProps> = ({
   onRetirar,
   deshabilitado,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { rango } = useTextoHora();
   const [verSolo, setVerSolo] = useState<AreaPersonal | null>(null);
   const horarioValido = horarioCompleto(horario) ? horario : null;
   const gruposVisibles =
@@ -91,7 +94,7 @@ const RepartoDelRegistro: FC<RepartoDelRegistroProps> = ({
   });
 
   const fila = (persona: PersonaElegible) => {
-    const estado = estadoDePersona(persona, horarioValido);
+    const estado = estadoDePersona(persona, horarioValido, rango);
     const elegida = idsAgregados.has(persona.id);
     const nivel = nivelDeCarga(persona);
     const nombre = nombreDePersona(persona);

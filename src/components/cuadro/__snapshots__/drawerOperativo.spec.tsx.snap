@@ -51,7 +51,7 @@ exports[`el modo «editar» del cajón único > es el mismo cajón: título, ide
   "secciones": [
     {
       "campos": [],
-      "titulo": "Personal y horario*",
+      "titulo": "Personal y horario",
     },
     {
       "campos": [

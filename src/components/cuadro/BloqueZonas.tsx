@@ -11,11 +11,22 @@
  * formulario tiene `cantidadPorZona` (hoy el 8). Las reglas viven en `utils/registroPorZonas.util.ts`;
  * este componente solo las pinta. Los números de la cabecera de cada tarjeta son VISTA PREVIA: los
  * asigna el servidor al registrar.
+ *
+ * TRÁMITE POR IDENTIFICADOR (2026-12-10): con `tramitePorId.activo`, cada zona suma UNA línea de
+ * resumen (`ResumenTramiteZona`, que abre la ventana); bajar la cantidad con filas escritas pide
+ * confirmar.
  */
 
 import type { FC } from "react";
 
+import {
+  useTramitePorIdentificador,
+  type ContextoTramitePorId,
+} from "../../hooks/useTramitePorIdentificador.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
+import { filasDeZona } from "../../utils/tramitePorIdentificador.util.ts";
+import ResumenTramiteZona from "./ResumenTramiteZona.tsx";
+import Alert from "../ui/Alert.tsx";
 import {
   agregarZona,
   cantidadAcotada,
@@ -56,6 +67,8 @@ type BloqueZonasProps = {
   deshabilitado: boolean;
   /** Ya se intentó registrar: lo que falta se marca en rojo. */
   intentado: boolean;
+  /** Trámite por identificador (2026-12-10). */
+  tramitePorId?: ContextoTramitePorId;
 };
 
 const BloqueZonas: FC<BloqueZonasProps> = ({
@@ -68,7 +81,9 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
   sinPersona,
   deshabilitado,
   intentado,
+  tramitePorId,
 }) => {
+  const filasTramite = useTramitePorIdentificador(tramitePorId, zonas);
   const zonales = catalogos?.zonales ?? [];
   const puntos = (catalogos?.puntos ?? []).filter((punto) => punto.activo !== false);
   const nombreDeZonal = (zonalId: number | null): string =>
@@ -114,6 +129,14 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
           Agregar zona
         </Button>
       </div>
+
+      {filasTramite.activo && !filasTramite.disponible && (
+        <div data-inspeccion-caida>
+          <Alert variante="warning">
+            {filasTramite.motivo ?? "Inspección no responde."} Los operativos nuevos van sin trámite: escriba el memorando u oficio y el motivo de cada uno.
+          </Alert>
+        </div>
+      )}
 
       {zonas.map((zona, indice) => {
         const usadas = zonalesUsadasPorOtras(zonas, indice);
@@ -221,7 +244,13 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                   minimo={1}
                   maximo={MAX_CANTIDAD_POR_ZONA}
                   deshabilitado={deshabilitado}
-                  onCambio={(cantidad) => cambiarZona(indice, { cantidad: cantidadAcotada(cantidad) })}
+                  onCambio={(cantidad) =>
+                    void filasTramite
+                      .conCantidad(zona, cantidadAcotada(cantidad), filasTramite.ids[indice] ?? [])
+                      .then((nueva) => {
+                        if (nueva) onCambiar(zonas.map((z, i) => (i === indice ? nueva : z)));
+                      })
+                  }
                 />
               </Field>
             </div>
@@ -256,6 +285,20 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                 error={falta(zona.tipoControlIds.length === 0) ? "Elija al menos un tipo de control." : null}
               />
             </div>
+            {filasTramite.activo && (
+              <ResumenTramiteZona
+                numeroFormulario={tramitePorId?.numeroFormulario ?? null}
+                numeroZona={numero}
+                filas={filasDeZona(zona)}
+                ids={filasTramite.ids[indice] ?? []}
+                tramites={filasTramite.tramites}
+                inspeccionDisponible={filasTramite.disponible}
+                usados={filasTramite.usados}
+                intentado={intentado}
+                deshabilitado={deshabilitado}
+                onCambiar={(filas) => cambiarZona(indice, { tramites: filas })}
+              />
+            )}
           </article>
         );
       })}

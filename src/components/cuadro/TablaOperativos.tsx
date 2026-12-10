@@ -40,7 +40,7 @@
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): las filas agrupadas y fusionadas (patrulla, copias del 8,
  * registro por zonas, cabecera por fecha) no son una lista, así que el marco es `ui/TableShell`, con
  * la fila de filtros del DS (`ds-filtro`). Sin filas, `EmptyState` con el mismo texto; mientras
- * carga, `Skeleton`. El horario se lee en 12 horas («8:00 AM – 4:30 PM», `horarioEn12`) y en una
+ * carga, `Skeleton`. El horario se lee «08H00 a 16H30» (2026-12-04, `horarioOperativoDeTexto`) y en una
  * línea; el filtro sigue buscando por el texto del servidor. Los códigos y placas van con `app-id`.
  */
 
@@ -61,7 +61,7 @@ import StatusBadge from "../ui/StatusBadge.tsx";
 import { CeldaHorario, CeldaNumero, LineaSecundaria, PuntoDeColor } from "../ui/Celda.tsx";
 import { TableShell, type VacioTabla } from "../ui/Table.tsx";
 import Tooltip from "../ui/Tooltip.tsx";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import {
   COLUMNAS_FILTRABLES,
   COLUMNAS_SESION,
@@ -142,14 +142,14 @@ const TextoTelefono: FC<{ telefono: string | null }> = ({ telefono }) => {
 };
 
 /**
- * El horario en 12 horas (`horarioEn12`), en dos líneas fijas desde el 2026-11-27: «8:00 AM –» /
- * «4:30 PM». `data-horario` conserva el texto del servidor para encontrarlo.
+ * El horario con la notación del cuadro (2026-12-04): «08H00 a 16H30», en una línea que no se parte.
+ * `data-horario` conserva el texto del servidor para encontrarlo.
  */
 const TextoHorario: FC<{ horario: string }> = ({ horario }) => {
   if (!horario) return null;
   return (
     <span data-horario={horario}>
-      <CeldaHorario horario={horarioEn12(horario)} />
+      <CeldaHorario horario={horarioOperativoDeTexto(horario)} />
     </span>
   );
 };
@@ -520,7 +520,7 @@ const CeldaPersonal: FC<{ operativo: Operativo }> = ({ operativo }) => {
             <li key={`${fila.nombre}-${indice}`}>
               {nombreConCargo(fila.nombre, fila.cargo, {
                 telefono: conTelefono ? fila.telefono : null,
-                horario: horarioPersonal ? horarioEn12(fila.horario) : null,
+                horario: horarioPersonal ? horarioOperativoDeTexto(fila.horario) : null,
               })}
             </li>
           ))}

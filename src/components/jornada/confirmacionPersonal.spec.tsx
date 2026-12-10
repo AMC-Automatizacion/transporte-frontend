@@ -151,6 +151,21 @@ const agregarCandidata = async () =>
  * «GUARDAR CAMBIOS» (2026-10-28). Agregar y quitar ya no viajan solos: tocan el borrador y el lote va
  * en una llamada. La confirmación sigue hablando, pero al guardar; y un rechazo no guarda nada.
  */
+describe("P-13 · el horario de cada persona en 24 h (2026-12-03)", () => {
+  it("la persona agregada trae el horario del operativo en «HH:mm», sin AM/PM", async () => {
+    abrirPanel();
+    const cajon = await cajonAbierto();
+    await agregarCandidata();
+
+    const inicio = within(cajon).getByLabelText(/^Hora de inicio de YUNDA/);
+    expect(inicio).toHaveValue("08H00");
+    expect(within(cajon).getByLabelText(/^Hora de fin de YUNDA/)).toHaveValue("12H00");
+    await userEvent.click(inicio);
+    expect(screen.queryByRole("listbox", { name: "AM o PM" })).toBeNull();
+    expect(screen.getByRole("listbox", { name: "Hora" })).toBeInTheDocument();
+  });
+});
+
 describe("P-13 · el personal se confirma con «Guardar cambios» (2026-10-28)", () => {
   it("agregar NO llama al servidor: marca «Nuevo» y el pie cuenta el cambio", async () => {
     abrirPanel();

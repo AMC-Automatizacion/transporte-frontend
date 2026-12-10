@@ -50,4 +50,8 @@ afterEach(() => {
   act(() => reiniciarMensajes());
   cleanup();
   olvidarJornadasLaborales();
+  // El plegado del panel «Estado de la jornada» se guarda por usuario: no pasa de una prueba a otra.
+  Object.keys(window.localStorage)
+    .filter((clave) => clave.startsWith("sigoc.jornada.panelEstado."))
+    .forEach((clave) => window.localStorage.removeItem(clave));
 });

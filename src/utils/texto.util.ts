@@ -61,6 +61,22 @@ const CONECTORES = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "o"
  * («(PMO)», «(UIG - UIT)»), las palabras con guion entre letras («DMIT-DMIP») y las de hasta 4 letras
  * que no son conectores («ECU»). Es solo presentación: el nombre guardado no cambia.
  */
+/**
+ * El nombre de una persona en tipo título (2026-12-02, panel de turnos de Flota): «ESCALERAS KEVIN
+ * ANDRES» → «Escaleras Kevin Andres»; las partículas («de», «la», «del») van en minúscula salvo al
+ * principio. Es solo presentación.
+ */
+export const nombrePropio = (nombre: string): string =>
+  nombre
+    .trim()
+    .split(/\s+/)
+    .map((palabra, indice) => {
+      const minuscula = palabra.toLocaleLowerCase("es");
+      if (indice > 0 && CONECTORES.has(minuscula)) return minuscula;
+      return minuscula.charAt(0).toLocaleUpperCase("es") + minuscula.slice(1);
+    })
+    .join(" ");
+
 export const nombreEnTitulo = (nombre: string): string => {
   let enParentesis = false;
   return nombre

@@ -25,6 +25,7 @@ import type {
 } from "../../interfaces/Jornada.ts";
 import { AprobacionService } from "../../services/aprobacion.service.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
+import { desplegarEstadoJornada, lineaDeAlerta, regionAprobacion } from "../../pruebas/panelEstado.ts";
 
 const sesion = vi.hoisted(() => ({
   user: {
@@ -172,7 +173,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
     expect(screen.queryByText("Perfil: DMIP · Unidad de Operativos")).toBeNull();
     expect(screen.getByText("Jornada · DMIT · Instrucción")).toBeInTheDocument();
     expect(screen.getByText("3 operativos")).toBeInTheDocument();
-    const barra = screen.getByRole("region", { name: "Aprobación de la jornada" });
+    const barra = (await regionAprobacion());
     expect(barra).toHaveTextContent("DMIT · Instrucción · Complete los operativos");
   });
 
@@ -206,7 +207,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
       estado: "EN_REVISION",
     });
     await montar();
-    const barra = screen.getByRole("region", { name: "Aprobación de la jornada" });
+    const barra = (await regionAprobacion());
 
     fireEvent.click(within(barra).getByRole("button", { name: /Enviar a aprobación/ }));
     const modal = await screen.findByRole("alertdialog", {
@@ -239,7 +240,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
   it("el modal sigue el estándar: antetítulo con la fecha y botón principal a la derecha", async () => {
     // Fecha fija: sin ella la página abre la jornada de mañana y la prueba dependía del día.
     await montar("/?fecha=2026-11-19");
-    const barra = screen.getByRole("region", { name: "Aprobación de la jornada" });
+    const barra = (await regionAprobacion());
 
     fireEvent.click(within(barra).getByRole("button", { name: /Enviar a aprobación/ }));
     const modal = await screen.findByRole("alertdialog", { name: "Enviar la jornada de DMIT · Instrucción" });
@@ -260,7 +261,7 @@ describe("Jornada multirol · todo sigue al departamento elegido", () => {
     });
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
 
-    await screen.findByRole("region", { name: "Aprobación de la jornada" });
+    await regionAprobacion();
     expect(screen.queryByRole("tablist", { name: "Jornada de" })).toBeNull();
   });
 });
@@ -286,6 +287,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     await screen.findByRole("tablist", { name: "Jornada de" });
 
     expect(screen.queryByText("Listo para aprobar")).toBeNull();
+    await desplegarEstadoJornada();
     const titulo = document.querySelector("[data-titulo-estado]");
     expect(titulo).toHaveTextContent("Borrador · sin enviar");
     // Operativos está «En revisión»: eso solo lo dice su pestaña, no la tarjeta.
@@ -315,8 +317,8 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     );
     expect(fila).not.toHaveClass("bg-error-fondo");
     expect(screen.queryByText("La información de este formulario no fue ingresada.")).toBeNull();
-    expect(screen.getByText(/1 aporte sin personal/)).toBeInTheDocument();
-    expect(screen.queryByText(/formularios? propios? sin operativos/)).toBeNull();
+    expect(await lineaDeAlerta("aportes-vacios")).toHaveTextContent("Aporte sin personal (no obligatorio)");
+    expect(document.querySelector('[data-alerta="propios-vacios"]')).toBeNull();
   });
 
   it("el aviso superior separa los formularios propios vacíos de los aportes vacíos", async () => {
@@ -330,10 +332,10 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByRole("tablist", { name: "Jornada de" });
 
-    expect(
-      screen.getByText(/1 formulario propio sin operativos: 9\. OPERATIVO DE CONTROL AMC-CBQ/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/1 aporte sin personal: 4\. PATRULLA ECU DIURNA/)).toBeInTheDocument();
+    expect(await lineaDeAlerta("propios-vacios")).toHaveTextContent("9. OPERATIVO DE CONTROL AMC-CBQ");
+    const aportes = document.querySelector('[data-alerta="aportes-vacios"]');
+    expect(aportes).toHaveTextContent("4. PATRULLA ECU DIURNA");
+    expect(aportes).not.toHaveTextContent("9. OPERATIVO");
   });
 
   it("el modal advierte los formularios propios sin operativos, sin bloquear el envío", async () => {
@@ -346,7 +348,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
       ]),
     );
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-    const barra = await screen.findByRole("region", { name: "Aprobación de la jornada" });
+    const barra = await regionAprobacion();
 
     fireEvent.click(within(barra).getByRole("button", { name: /Enviar a aprobación/ }));
     const modal = await screen.findByRole("alertdialog", { name: "Enviar la jornada de DMIT · Instrucción" });
@@ -378,8 +380,8 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByRole("tablist", { name: "Jornada de" });
 
-    const aviso = document.querySelector("[data-aviso-sin-aprobador]") as HTMLElement;
-    expect(aviso).toHaveTextContent(/1 departamento sin aprobador \(.*Inspecciones.*\): sus operativos no pasan por aprobación/);
+    const aviso = (await lineaDeAlerta("sin-aprobador")) as HTMLElement;
+    expect(aviso).toHaveTextContent(/1 departamento sin aprobador.*Inspecciones.*: sus operativos no pasan por aprobación/);
     expect(within(aviso).getByRole("button", { name: "Asignar aprobador" })).toBeInTheDocument();
     sesion.user.permisos = [];
   });
@@ -396,7 +398,7 @@ describe("Jornada multirol · estado, aportes vacíos y Aprobador", () => {
     const pestana = within(pestanas).getByRole("tab", { name: /Inspecciones/ });
     expect(pestana).toHaveTextContent("Sin aprobador");
     expect(pestana).toHaveTextContent("No pasa por aprobación");
-    expect(document.querySelector("[data-aviso-sin-aprobador]")).toHaveTextContent("1 departamento sin aprobador");
+    expect(await lineaDeAlerta("sin-aprobador")).toHaveTextContent("1 departamento sin aprobador");
     expect(screen.queryByRole("button", { name: "Asignar aprobador" })).toBeNull();
   });
 });

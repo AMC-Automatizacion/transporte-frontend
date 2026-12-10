@@ -176,7 +176,7 @@ const Dropdown = <T,>({
         position: "fixed",
         top: pos.top,
         right: pos.right,
-        zIndex: 9999,
+        zIndex: "var(--z-menu)",
         maxHeight: pos.maxHeight ? pos.maxHeight : undefined,
         overflowY: esPanel ? "hidden" : "auto",
       }}

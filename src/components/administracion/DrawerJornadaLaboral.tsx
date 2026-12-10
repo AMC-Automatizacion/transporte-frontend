@@ -10,7 +10,7 @@
  * Una jornada es un nombre, sus días y, si los tiene, un horario. Sin horario se admite cualquier
  * hora de esos días: así es la «Lunes a Domingo 24/7». Las horas se eligen en :00 y :30, como el
  * resto del cuadro (RN-07): son el `TimePicker` del DS con minutos cada 30 (2026-12-02, antes dos
- * listas de 48 horas), en 12 h, y bajo «Hasta» la duración y «+1 día»; lo que viaja sigue en «HH:mm». La validación es espejo de la del servidor (`erroresDeJornada`) y se muestra tras
+ * listas de 48 horas), en 12 h, y bajo «Hasta» la duración (sin «+1 día» desde el 2026-12-04); lo que viaja sigue en «HH:mm». La validación es espejo de la del servidor (`erroresDeJornada`) y se muestra tras
  * intentar guardar; el nombre repetido, en cuanto aparece, porque bloquea el guardado.
  *
  * CAJÓN DEL DESIGN SYSTEM (2026-11-26): `ui/Drawer` `ancho="md"`, pie con su estado y descarte con

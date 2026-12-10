@@ -103,7 +103,7 @@ import {
   type PersonaElegible,
 } from "../../interfaces/Personal.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
-import { cruzaMedianoche, rangoHora12 } from "../../utils/horario.util.ts";
+import { cruzaMedianoche } from "../../utils/horario.util.ts";
 import {
   operativosDeLaSemana,
   pideConfirmarCarga,
@@ -132,6 +132,7 @@ import {
   type PersonalPorArea,
 } from "../../utils/personalPorArea.util.ts";
 import { normalizar } from "../../utils/texto.util.ts";
+import { useTextoHora } from "../../context/FormatoHoraContext.tsx";
 
 /** Persona ya agregada al operativo en construcción. */
 export type PersonaAgregada = {
@@ -462,6 +463,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
   onCrucesCambian,
   idCaptura,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { rango } = useTextoHora();
   // El verbo de las acciones de asignación: «Agregar» en el borrador del alta, «Asignar» al editar.
   const verboAsignar = horarioInline ? "Agregar" : "Asignar";
   const [busqueda, setBusqueda] = useState("");
@@ -1237,12 +1240,12 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
    * El icono de información al final y el cursor de clic dicen que abre el globito (2026-10-31).
    */
   const etiquetaDeOcupacion = (ocupacion: Ocupacion) => {
-    const texto = etiquetaOcupacion(ocupacion);
+    const texto = etiquetaOcupacion(ocupacion, rango);
     if (!texto) return null;
     const globito = [
       "Ese día ya está en:",
-      ...ocupacion.operativos.map(lineaOperativoDelDia),
-      cierreOcupacion(ocupacion, horarioValido),
+      ...ocupacion.operativos.map((operativo) => lineaOperativoDelDia(operativo, rango)),
+      cierreOcupacion(ocupacion, horarioValido, rango),
     ]
       .filter(Boolean)
       .join("\n");
@@ -1395,7 +1398,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
             <p className="text-sm text-app-strong">
               <span className="font-semibold">Horario del operativo:</span>{" "}
               {horarioValido
-                ? rangoHora12(horarioValido.horaInicio, horarioValido.horaFin)
+                ? rango(horarioValido.horaInicio, horarioValido.horaFin)
                 : "sin horario"}
             </p>
           ) : (
@@ -1455,11 +1458,11 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
           titulo="¿Aplicar el nuevo horario?"
           mensaje={
             porAplicar
-              ? `¿Aplicar ${rangoHora12(porAplicar.nuevo.horaInicio, porAplicar.nuevo.horaFin)} también a ${
+              ? `¿Aplicar ${rango(porAplicar.nuevo.horaInicio, porAplicar.nuevo.horaFin)} también a ${
                   porAplicar.ids.length === 1
                     ? "la persona que tenía"
                     : `las ${porAplicar.ids.length} personas que tenían`
-                } ${rangoHora12(porAplicar.anterior.horaInicio, porAplicar.anterior.horaFin)}?`
+                } ${rango(porAplicar.anterior.horaInicio, porAplicar.anterior.horaFin)}?`
               : ""
           }
           textoPrincipal="Aplicar"
@@ -1677,7 +1680,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           inicio &&
                           fin && (
                             <span className="text-xs text-app-muted">
-                              Turno {rangoHora12(inicio, fin)}
+                              Turno {rango(inicio, fin)}
                             </span>
                           )
                         )}
@@ -1718,6 +1721,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                       <p className="text-xs text-error">
                         {avisoCruceSeleccionado(
                           crucesElegidas.get(persona.funcionarioId) as Ocupacion,
+                          rango,
                         )}
                       </p>
                     )}

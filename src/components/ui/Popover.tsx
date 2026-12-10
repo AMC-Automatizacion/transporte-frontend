@@ -13,11 +13,14 @@
  * dentro de la ventana; con `seguir`, se recoloca al desplazar). El pie reparte la fila entre sus
  * botones con `box-sizing` y `min-width: 0`: nunca desborda (el defecto del popover del horario).
  *
+ * ESCAPE (2026-12-03): lo atiende el propio popover y no lo deja pasar. Dentro de un modal, el evento
+ * sube por el árbol de React hasta el modal (el portal no lo corta) y lo cerraba entero.
+ *
  * FOCO: al abrir entra en el primer control del cuerpo (o del popover, o en él mismo); al cerrarse,
  * si el foco se quedó sin dueño, vuelve al ancla.
  */
 
-import { useEffect, useId, useRef, type FC, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type FC, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { BotonCerrarCapa } from "./Modal.tsx";
@@ -46,6 +49,8 @@ export type PopoverProps = {
   conAspa?: boolean;
   /** 360 px en lugar de 330 (las áreas de Catálogos, 2026-12-01). */
   amplio?: boolean;
+  /** 380 px (2026-12-03): un selector con buscador y lista. */
+  selector?: boolean;
   /** «fin»: alineado al borde derecho del ancla, hacia abajo y a la izquierda (2026-12-01). */
   alinear?: "inicio" | "fin";
   children?: ReactNode;
@@ -62,6 +67,7 @@ const Popover: FC<PopoverProps> = ({
   seguir = false,
   conAspa = true,
   amplio = false,
+  selector = false,
   alinear = "inicio",
   children,
 }) => {
@@ -86,6 +92,12 @@ const Popover: FC<PopoverProps> = ({
 
   if (!abierto) return null;
 
+  const alPulsar = (evento: KeyboardEvent) => {
+    if (evento.key !== "Escape") return;
+    evento.stopPropagation();
+    onCerrar();
+  };
+
   return createPortal(
     <div
       ref={panel}
@@ -93,7 +105,14 @@ const Popover: FC<PopoverProps> = ({
       aria-labelledby={idTitulo}
       tabIndex={-1}
       style={estilo}
-      className={amplio ? "ds-popover ds-popover-amplio" : "ds-popover"}
+      onKeyDown={alPulsar}
+      className={
+        selector
+          ? "ds-popover ds-popover-selector"
+          : amplio
+            ? "ds-popover ds-popover-amplio"
+            : "ds-popover"
+      }
     >
       <div className="ds-capa-cabecera">
         <div className="flex min-w-0 flex-1 flex-col">

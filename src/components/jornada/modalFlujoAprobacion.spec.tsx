@@ -17,6 +17,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import ModalFlujoAprobacion, { type AccionFlujo } from "./ModalFlujoAprobacion.tsx";
 import type { EstadoAprobacionVista } from "../../interfaces/Aprobacion.ts";
+import type { AlertaJornada, GravedadAlerta } from "../../utils/alertasJornada.util.ts";
+import { observacionesParaDevolver } from "../../utils/devolucion.util.ts";
 
 const DMIT = "DMIT · Instrucción";
 
@@ -105,6 +107,18 @@ describe("ModalFlujoAprobacion · las cuatro acciones", () => {
 });
 
 describe("ModalFlujoAprobacion · enviar", () => {
+  it("con operativos sin personal no deja enviar: error y botón apagado (2026-12-10)", () => {
+    const { modal } = montar("enviar", {
+      ...VISTA,
+      sinPersonal: { texto: "El operativo OCF-001-09-DIC-2026 no tiene personal asignado.", operativos: ["OCF-001-09-DIC-2026"] },
+    });
+
+    expect(modal.querySelector("[data-envio-sin-personal]")).toHaveTextContent(
+      "El operativo OCF-001-09-DIC-2026 no tiene personal asignado. No se puede enviar: asigne al menos una persona a cada operativo.",
+    );
+    expect(within(modal).getByRole("button", { name: /Enviar a/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("advierte los propios vacíos, dice a quién va, la nota del pie y lo que NO se envía", () => {
     const { modal } = montar("enviar");
 
@@ -207,5 +221,92 @@ describe("ModalFlujoAprobacion · personal propio", () => {
   it("sin `parte` (servidor anterior) no hay caja de personal", () => {
     const { modal } = montar("aprobar", { ...VISTA, parte: undefined });
     expect(within(modal).queryByRole("region", { name: /^Personal de/ })).toBeNull();
+  });
+});
+
+/*
+  DEVOLVER CON OBSERVACIONES (2026-12-09): las casillas parten de las alertas del panel, el motivo
+  numerado es lo que se envía y «Devolver» se apaga sin nada marcado ni escrito, o si se pasa del tope.
+*/
+describe("ModalFlujoAprobacion · devolver con observaciones", () => {
+  const alerta = (tipo: string, gravedad: GravedadAlerta, mensaje: string, operativos: string[]): AlertaJornada => ({
+    id: tipo,
+    tipo,
+    gravedad,
+    mensaje,
+    detalle: "",
+    contador: operativos.length,
+    operativos,
+    accion: "ver",
+    observada: false,
+  });
+  const OBSERVACIONES = observacionesParaDevolver([
+    alerta("sin-personal", "bloquea", "Operativos sin personal", ["OCF-001-20-NOV-2026", "OCL-001-20-NOV-2026"]),
+    alerta("daf-sin-conductor", "depende_de_otros", "Sin conductor asignado", ["OCPMO-001-20-NOV-2026"]),
+  ]);
+
+  const montarDevolver = (observaciones = OBSERVACIONES) => {
+    const onConfirmar = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ModalFlujoAprobacion
+        accion="devolver"
+        fecha="20/11/2026"
+        aprobacion={VISTA}
+        propiosVacios={[]}
+        otras={[]}
+        observaciones={observaciones}
+        onConfirmar={onConfirmar}
+        onCancelar={vi.fn()}
+      />,
+    );
+    return { onConfirmar, modal: screen.getByRole("alertdialog") };
+  };
+
+  it("lo que bloquea va marcado; las alertas de la DAF nunca se listan (2026-12-09)", () => {
+    const { modal } = montarDevolver();
+    expect(within(modal).getByRole("checkbox", { name: /Operativos sin personal/ })).toBeChecked();
+    expect(within(modal).queryByRole("checkbox", { name: /Sin conductor asignado/ })).toBeNull();
+    expect(modal).not.toHaveTextContent("Lo resuelve la DAF");
+    expect(modal.querySelector("[data-contador-observaciones]")).toHaveTextContent("1 de 1 seleccionadas");
+    expect(modal.querySelector(".ds-capa-kicker")).toHaveClass("select-none");
+  });
+
+  it("envía el motivo numerado (marcadas y adicional al final) y las alertas incluidas", () => {
+    const { modal, onConfirmar } = montarDevolver();
+    fireEvent.change(within(modal).getByLabelText("Observación adicional"), {
+      target: { value: "Revisar el punto de OCL-001" },
+    });
+    expect(modal.querySelector("[data-vista-previa-motivo] ol")).toHaveTextContent(
+      "Operativos sin personal (2): OCF-001, OCL-001.Revisar el punto de OCL-001.",
+    );
+    fireEvent.click(within(modal).getByRole("button", { name: "↩ Devolver" }));
+    expect(onConfirmar).toHaveBeenCalledWith(
+      "1. Operativos sin personal (2): OCF-001, OCL-001.\n2. Revisar el punto de OCL-001.",
+      [{ tipo: "sin-personal", operativos: ["OCF-001-20-NOV-2026", "OCL-001-20-NOV-2026"] }],
+    );
+  });
+
+  it("sin nada marcado ni escrito, «Devolver» queda apagado y no envía", () => {
+    const { modal, onConfirmar } = montarDevolver();
+    fireEvent.click(within(modal).getByRole("checkbox", { name: /Operativos sin personal/ }));
+    const devolver = within(modal).getByRole("button", { name: "↩ Devolver" });
+    expect(devolver).toHaveAttribute("aria-disabled", "true");
+    expect(modal.querySelector("[data-vista-previa-motivo]")).toHaveTextContent(
+      "Marque al menos una observación o escriba una observación adicional.",
+    );
+    fireEvent.click(devolver);
+    expect(onConfirmar).not.toHaveBeenCalled();
+  });
+
+  it("si el motivo pasa de 2000 caracteres, avisa y no envía (no recorta identificadores)", () => {
+    const muchos = Array.from({ length: 300 }, (_, i) => `OCF-${String(i + 1).padStart(3, "0")}-20-NOV-2026`);
+    const { modal, onConfirmar } = montarDevolver(
+      observacionesParaDevolver([alerta("sin-personal", "bloquea", "Operativos sin personal", muchos)]),
+    );
+    const devolver = within(modal).getByRole("button", { name: "↩ Devolver" });
+    expect(devolver).toHaveAttribute("aria-disabled", "true");
+    expect(devolver).toHaveAttribute("title", expect.stringContaining("supera los 2000 caracteres"));
+    fireEvent.click(devolver);
+    expect(onConfirmar).not.toHaveBeenCalled();
   });
 });

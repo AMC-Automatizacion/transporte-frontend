@@ -188,8 +188,16 @@ export type DrawerProps = {
   /** Modo lectura: rótulo y acción del botón principal («Listo»). */
   textoAccionLectura?: string;
   onAccionLectura?: () => void;
+  /** Lectura con acción principal: rótulo del botón rojo de salir («Cancelar» por omisión). */
+  textoSalirLectura?: string;
   /** Fondo propio del cuerpo (la ficha gris). */
   claseCuerpo?: string;
+  /**
+   * Abierto desde un modal (2026-12-03, «Programar mantenimiento» desde «Vehículos de hoy»): va en la
+   * capa del modal (`--z-modal`). Se monta después, así que se pinta encima, con su propio velo; las
+   * confirmaciones que abra se montan aún después y quedan sobre él.
+   */
+  sobreModal?: boolean;
   children: ReactNode;
 };
 
@@ -230,7 +238,9 @@ const Drawer: FC<DrawerProps> = ({
   mensajeDescarte = "Los cambios que no se guardaron se perderán.",
   textoAccionLectura = "Listo",
   onAccionLectura,
+  textoSalirLectura = "Cancelar",
   claseCuerpo,
+  sobreModal = false,
   children,
 }) => {
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -343,7 +353,7 @@ const Drawer: FC<DrawerProps> = ({
         <>
           {/* Con una acción principal, salir es «Cancelar» en rojo; sin ella, «Cerrar» neutro. */}
           <BotonCapa accion={onAccionLectura ? "cancelar" : "secundario"} onClick={intentarCerrar}>
-            {onAccionLectura ? "Cancelar" : "Cerrar"}
+            {onAccionLectura ? textoSalirLectura : "Cerrar"}
           </BotonCapa>
           {onAccionLectura && (
             <BotonCapa
@@ -379,7 +389,7 @@ const Drawer: FC<DrawerProps> = ({
   );
 
   return createPortal(
-    <div className="ds-capa-raiz-cajon">
+    <div className="ds-capa-raiz-cajon" data-sobre-modal={sobreModal || undefined}>
       {/* El velo es un `<button>` (operable y con nombre); cierra como Escape, solo en la capa de arriba. */}
       <button
         type="button"

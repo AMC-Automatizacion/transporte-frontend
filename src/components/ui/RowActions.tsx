@@ -14,11 +14,16 @@
  *   · APAGADA = `aria-disabled`, nunca `disabled`: el puntero llega y el tooltip dice por qué.
  *   · El nombre accesible es acción + registro («Editar PBA-1235») cuando se da `nombreAccesible`.
  *   · Sin texto, el tooltip dice la acción (o el motivo); con texto, solo el motivo si está apagada.
+ *
+ * ACCIONES CON TEXTO EN TABLAS (2026-12-02, plan `PLAN-flota-acciones-texto-panel-turnos.md`, D1):
+ * `conTexto` en el grupo pone TODAS las acciones con icono y rótulo, en una fila alineada a la
+ * derecha. Por debajo de 1366 px vuelven a los cuadrados con tooltip, también en fila.
  */
 
 import type { FC, ReactNode } from "react";
 
 import type { NombreIcono } from "../common/Iconos.tsx";
+import { useAnchoMinimo } from "../../hooks/useAnchoMinimo.ts";
 import Button from "./Button.tsx";
 import type { VarianteBotonDs } from "./clasesBoton.ts";
 
@@ -92,7 +97,14 @@ type RowActionsProps = {
    * `PLAN-tablas-completas.md`). `linea`: en fila, para las acciones con texto fuera de una tabla.
    */
   disposicion?: "grilla" | "linea";
+  /** Todas con icono y rótulo, en fila; bajo `ANCHO_CON_TEXTO` vuelven a iconos con tooltip. */
+  conTexto?: boolean;
+  /** Desde qué ancho de ventana `conTexto` muestra los rótulos; por omisión, 1366 px. */
+  anchoConTexto?: number;
 };
+
+/** Desde este ancho de ventana, `conTexto` muestra los rótulos (2026-12-02). */
+const ANCHO_CON_TEXTO = 1366;
 
 const RowActions: FC<RowActionsProps> = ({
   acciones,
@@ -100,21 +112,24 @@ const RowActions: FC<RowActionsProps> = ({
   procesando = false,
   className,
   disposicion = "grilla",
-}) => (
-  <div
-    className={["ds-acciones-fila", disposicion === "linea" ? "ds-acciones-linea" : "", className ?? ""]
-      .filter(Boolean)
-      .join(" ")}
-  >
-    {acciones.map((accion) => (
-      <BotonAccionFila
-        key={accion.nombreAccesible ?? accion.etiqueta}
-        {...accion}
-        deshabilitado={accion.deshabilitado || procesando}
-      />
-    ))}
-    {menu}
-  </div>
-);
+  conTexto = false,
+  anchoConTexto = ANCHO_CON_TEXTO,
+}) => {
+  const hayAncho = useAnchoMinimo(anchoConTexto);
+  const enLinea = conTexto || disposicion === "linea";
+  return (
+    <div className={["ds-acciones-fila", enLinea ? "ds-acciones-linea" : "", className ?? ""].filter(Boolean).join(" ")}>
+      {acciones.map((accion) => (
+        <BotonAccionFila
+          key={accion.nombreAccesible ?? accion.etiqueta}
+          {...accion}
+          conTexto={conTexto ? hayAncho : accion.conTexto}
+          deshabilitado={accion.deshabilitado || procesando}
+        />
+      ))}
+      {menu}
+    </div>
+  );
+};
 
 export default RowActions;

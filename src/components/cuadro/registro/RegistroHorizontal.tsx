@@ -27,7 +27,7 @@
  */
 
 import { useFormikContext } from "formik";
-import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 
 import type { AreaPersonal, CatalogosFormulario } from "../../../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../../../interfaces/Personal.ts";
@@ -35,7 +35,6 @@ import {
   textoIdQueSeAsignara,
   useIdQueSeAsignara,
 } from "../../../hooks/useIdQueSeAsignara.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   esNotaCargaAltaDe,
   estaDisponible,
@@ -66,7 +65,7 @@ import {
   type ValoresOperativo,
 } from "../../../utils/valoresOperativo.util.ts";
 import { esTipoElegible } from "../../../utils/tipoOperativo.util.ts";
-import { nombresQueFaltan } from "../../../utils/politicasOperativo.util.ts";
+import { AVISO_SIN_PERSONAL, nombresQueFaltan } from "../../../utils/politicasOperativo.util.ts";
 import Badge from "../../ui/Badge.tsx";
 import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
 import Radio from "../../ui/Radio.tsx";
@@ -74,11 +73,14 @@ import type { PersonaAgregada } from "../SelectorPersonal.tsx";
 import SelectorTipoOperativo from "../SelectorTipoOperativo.tsx";
 import BarraAccionesRegistro from "./BarraAccionesRegistro.tsx";
 import CampoHorario from "./CampoHorario.tsx";
+import Alert from "../../ui/Alert.tsx";
 import { NumeroPaso } from "./EncabezadoPaso.tsx";
 import PasoPersonal from "./PasoPersonal.tsx";
 import PasoTransporte from "./PasoTransporte.tsx";
 import TarjetasZonas from "./TarjetasZonas.tsx";
 import { fechaNumerica, partesDelIdentificador } from "../../../utils/jornada.util.ts";
+import { useTextoHora } from "../../../context/FormatoHoraContext.tsx";
+import { faltantesDeTramite, idsDeFilas } from "../../../utils/tramitePorIdentificador.util.ts";
 
 /** `id` de cada sección, para «ir al paso» desde la barra. */
 const ID_PASO = ID_PASO_REGISTRO;
@@ -94,6 +96,8 @@ const CABECERA_SECCION =
 type RegistroHorizontalProps = {
   catalogos: CatalogosFormulario | null;
   formularioCodigo: string;
+  /** Kicker de la ventana del trámite por operativo (2026-12-10). */
+  formularioNumero?: number | null;
   fechaJornada: string | null;
   refrescoIdentificador: number;
   /** Zonal y punto (dos celdas), instituciones y tipo de control, ya armados por el formulario. */
@@ -112,6 +116,8 @@ type RegistroHorizontalProps = {
   avisoPersonal: string | null;
   idPersonaRechazada: number | null;
   faltaPersonal: string | null;
+  /** Sin personal también se registra (2026-12-04, formularios de código simple). */
+  personalOpcional?: boolean;
   faltaComposicion: string[];
   onCrucesCambian: (cuantas: number) => void;
   motivoCruce: string | null;
@@ -129,6 +135,7 @@ type RegistroHorizontalProps = {
 const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
   catalogos,
   formularioCodigo,
+  formularioNumero = null,
   fechaJornada,
   refrescoIdentificador,
   camposLugar,
@@ -146,6 +153,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
   avisoPersonal,
   idPersonaRechazada,
   faltaPersonal,
+  personalOpcional = false,
   faltaComposicion,
   onCrucesCambian,
   motivoCruce,
@@ -159,6 +167,8 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
   fechaTramites,
   onCambiarTramitePersona,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { rango } = useTextoHora();
   const { values, setFieldValue, submitCount } = useFormikContext<ValoresOperativo>();
   const configuracion = catalogos?.configuracion;
   const multiZona = Boolean(configuracion?.multiZona ?? catalogos?.cantidadPorZona);
@@ -262,9 +272,28 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     void setFieldValue("observacionesHoras", quedan.map(({ hora }) => hora));
   }, [notasHuerfanas, values.observaciones, values.observacionesHoras, personalAgregado, setFieldValue]);
 
+  /* Trámite por identificador (2026-12-10): cada id de la zona, con trámite o memorando y motivo. */
+  const tramitePorId = multiZona && Boolean(catalogos?.tramitePorIdentificador);
+  const vistaDeIds = vistaId.estado === "listo" ? vistaId.vista : null;
+  const contextoTramite = useMemo(
+    () => ({
+      activo: tramitePorId,
+      funcionarioId: personalAgregado[0]?.funcionarioId ?? null,
+      fecha: fechaJornada,
+      vista: vistaDeIds ? { prefijo: vistaDeIds.prefijo, siguiente: vistaDeIds.siguiente } : null,
+      numeroFormulario: formularioNumero,
+    }),
+    [tramitePorId, personalAgregado, fechaJornada, vistaDeIds, formularioNumero],
+  );
+
   /* Los pasos: Horario, Datos, Personal, Transporte. */
   const faltaDatos = multiZona
-    ? faltantesDeZonas(zonas)
+    ? [
+        ...faltantesDeZonas(zonas),
+        ...(tramitePorId
+          ? faltantesDeTramite(zonas, idsDeFilas(zonas, contextoTramite.vista, fechaJornada))
+          : []),
+      ]
     : nombresQueFaltan(values, null).filter((nombre) => nombre !== "observaciones");
   const pasos = estadoDePasos({
     horario,
@@ -273,6 +302,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     personas: personalAgregado.length,
     faltaPersonal: faltaPersonal === "personal" ? null : (faltaPersonal ?? motivoCruce),
     transporte: values.tipoTransporte,
+    personalOpcional,
   });
   const completo = (paso: PasoRegistro) => pasos.find((p) => p.paso === paso)?.completo ?? false;
 
@@ -361,13 +391,19 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
     {
       etiqueta: "Horario",
       valor: horarioListo(horario)
-        ? rangoHora12(horario.horaInicio, horario.horaFin)
+        ? rango(horario.horaInicio, horario.horaFin)
         : "—",
       distintivo: excepciones > 0 ? `${excepciones} distinto` : undefined,
     },
     {
       etiqueta: seleccionUnica ? "Persona" : "Personal",
-      valor: seleccionUnica ? (personalAgregado.length > 0 ? "1" : "—") : String(personalAgregado.length),
+      valor: seleccionUnica
+        ? personalAgregado.length > 0
+          ? "1"
+          : "—"
+        : personalOpcional && personalAgregado.length === 0
+          ? "0 · opcional"
+          : String(personalAgregado.length),
     },
     {
       etiqueta: "Transporte",
@@ -454,6 +490,11 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
             </div>
           </section>
 
+          {personalOpcional && personalAgregado.length === 0 && (
+            <div data-aviso-sin-personal>
+              <Alert variante="info">{AVISO_SIN_PERSONAL}</Alert>
+            </div>
+          )}
           <PasoPersonal
             key={idCaptura}
             fechaJornada={fechaJornada}
@@ -480,7 +521,8 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
             subtituloReparto={repartoSubtitulo}
             fechaTramites={fechaTramites}
             onCambiarTramite={onCambiarTramitePersona}
-            requiereTramite={Boolean(configuracion?.requiereTramiteInspeccion)}
+            // Con trámite por identificador el trámite va en cada id, no en la persona (2026-12-10).
+            requiereTramite={Boolean(configuracion?.requiereTramiteInspeccion) && !tramitePorId}
             onNotaCargaAlta={agregarNotaCargaAlta}
             resaltado={resaltado === "personal"}
           />
@@ -512,6 +554,7 @@ const RegistroHorizontal: FC<RegistroHorizontalProps> = ({
                     indicePrincipal={0}
                     deshabilitado={bloqueado}
                     intentado={submitCount > 0}
+                    tramitePorId={contextoTramite}
                   />
                 </>
               ) : (

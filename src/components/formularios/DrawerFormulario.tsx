@@ -180,6 +180,12 @@ const GRUPOS_BANDERAS: { titulo: string; banderas: DescripcionBandera[] }[] = [
       descripcion:
         "Al registrar se elige primero el tipo de personal (p. ej. Inspector General o Técnico) y solo se ofrecen personas de ese tipo.",
     },
+    {
+      nombre: "tramitePorIdentificador",
+      etiqueta: "Trámite por identificador",
+      descripcion:
+        "Cada identificador de la zona lleva su trámite de Inspección o, sin él, memorando u oficio y motivo. Solo en los formularios que registran por zonas.",
+    },
   ],
   },
 ];
@@ -663,7 +669,10 @@ const DrawerFormulario: FC<DrawerFormularioProps> = ({
             className="flex flex-col gap-2"
           >
             <p className="ds-field-label">{grupo.titulo}</p>
-            {grupo.banderas.map((bandera) => (
+            {grupo.banderas
+              // D1 (2026-12-10): el trámite por identificador solo en los que registran por zonas.
+              .filter((bandera) => bandera.nombre !== "tramitePorIdentificador" || Boolean(fila?.cantidadPorZona))
+              .map((bandera) => (
               <Toggle
                 key={bandera.nombre}
                 id={`${id}-${bandera.nombre}`}

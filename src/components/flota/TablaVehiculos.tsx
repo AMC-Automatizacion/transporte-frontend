@@ -50,7 +50,7 @@ import {
   normalizarPlaca,
   textoDisponibilidad,
   textoDocumentos,
-  MOTIVO_NO_ELIMINABLE,
+  motivoParaEliminar,
   textoRevisionKm,
   textoVehiculo,
   varianteDocumentos,
@@ -149,7 +149,8 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
         acciones.push(
           {
             icono: "mantenimiento",
-            etiqueta: "Enviar a taller",
+            // Con texto se lee «Taller» (2026-12-02): cabe en 1366; el nombre accesible lo dice entero.
+            etiqueta: "Taller",
             nombreAccesible: `Enviar a taller ${placa}`,
             motivo: puedeProgramar ? null : SIN_PERMISO_MANTENIMIENTO,
             onClick: () => onProgramar(vehiculo),
@@ -177,7 +178,7 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
           etiqueta: "Eliminar",
           nombreAccesible: `Eliminar ${placa}`,
           peligro: true,
-          motivo: vehiculo.eliminable === false ? MOTIVO_NO_ELIMINABLE : null,
+          motivo: motivoParaEliminar(vehiculo),
           onClick: () => onEliminar(vehiculo),
         });
       }
@@ -290,7 +291,14 @@ const TablaVehiculos: FC<TablaVehiculosProps> = ({
         header: "Acciones",
         meta: { claseCelda: "whitespace-nowrap", claseCabecera: "text-right" },
         cell: ({ row }) => (
-          <RowActions acciones={accionesDe(row.original)} procesando={procesando} className="justify-end" />
+          /* Nueve columnas: con texto desde 1440 px; a 1366, iconos con tooltip y sin scroll (2026-12-02). */
+          <RowActions
+            acciones={accionesDe(row.original)}
+            procesando={procesando}
+            conTexto
+            anchoConTexto={1440}
+            className="justify-end"
+          />
         ),
       },
     ];

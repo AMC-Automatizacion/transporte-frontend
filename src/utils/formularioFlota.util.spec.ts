@@ -19,6 +19,7 @@ import {
   cuerpoGaraje,
   erroresVehiculo,
   estadoDelPie,
+  obligatoriosVaciosConductor,
   placaCambio,
   valoresConductor,
   valoresVehiculo,
@@ -111,6 +112,13 @@ describe("cajón de conductor", () => {
     cedula: "1799999999",
     nombreCompleto: "PÉREZ JUAN",
     ...parcial,
+  });
+
+  it("sin vehículo habitual guarda sin avisos: no es error ni campo por completar (2026-12-02)", () => {
+    const valores = alta({ vehiculoHabitualId: "" });
+    expect(erroresConductor(valores, null, []).vehiculoHabitualId).toBeUndefined();
+    expect(obligatoriosVaciosConductor(valores, true)).toBe(0);
+    expect(cuerpoAltaConductor(valores).vehiculoHabitualId).toBeNull();
   });
 
   it("la cédula repetida bloquea, también si el otro está de baja", () => {

@@ -27,6 +27,15 @@
  *     `MensajeModal` de advertencia los nombra: la parada NO los retira y se reasignan en «Planificar
  *     el día» (el mismo criterio que la ausencia de un conductor). «Programar igual» la guarda.
  *
+ * COMPARTIDO CON «VEHÍCULOS DE HOY» (2026-12-03, decisión A): «Taller» en Planificar abre ESTE cajón
+ * encima del modal (`sobreModal`, kicker «Planificar el día · Vehículos de hoy», Desde y Hasta con la
+ * jornada). Con `onProgramado` quien lo abre da su propio aviso (la reasignación del conductor) en vez
+ * de «Mantenimiento programado». Sin `zonales`, las carga él. Un solo registro de taller: el de Flota.
+ *
+ * «PARADAS PROGRAMADAS» (2026-12-03, `ordenarParadas`): las abiertas por fecha, las próximas primero;
+ * las que ya pasaron sin cerrar llevan «Sin cerrar» y solo «Marcar listo» / «Eliminar»; la que cubre la
+ * jornada (`fechaJornada`) va resaltada con «Cubre la jornada»; las LISTO, en «Historial», plegado.
+ *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con una `Card` por sección, el motivo y la zonal
  * en `Select` del DS dentro de `Field`, botones `ui/Button` y las dos confirmaciones (traslados
  * asignados y eliminar la parada) con `mensaje.confirmar`. La hora del traslado se lee «8:00 AM».
@@ -37,9 +46,10 @@
  */
 
 import { Field, Formik } from "formik";
-import { useCallback, useEffect, useState, type FC } from "react";
+import { useCallback, useEffect, useRef, useState, type FC } from "react";
 
 import Alert from "../ui/Alert.tsx";
+import Badge from "../ui/Badge.tsx";
 import Button from "../ui/Button.tsx";
 import CampoDs from "../ui/Field.tsx";
 import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
@@ -57,6 +67,7 @@ import type {
   MantenimientoVehiculo,
   Vehiculo,
 } from "../../interfaces/Transporte.ts";
+import { CatalogoCuadroService } from "../../services/catalogoCuadro.service.ts";
 import { PlanificacionService } from "../../services/planificacion.service.ts";
 import { TransporteService } from "../../services/transporte.service.ts";
 import { fechaLarga } from "../../utils/ausencias.util.ts";
@@ -64,9 +75,11 @@ import { formatHora12 } from "../../utils/horario.util.ts";
 import { presentarError } from "../../utils/errorApi.util.ts";
 import { textoPorCompletar } from "../../utils/estadoPieDrawer.util.ts";
 import {
+  hoyEnGuayaquil,
   MOTIVOS_PARADA,
   NOMBRE_ESTADO_PARADA,
   normalizarPlaca,
+  ordenarParadas,
   paradaQueSeCruza,
   textoCruceParada,
 } from "../../utils/flota.util.ts";
@@ -111,11 +124,25 @@ const TRANSICIONES: Record<EstadoMantenimiento, { a: EstadoMantenimiento; texto:
 const textoTramo = (tramo: TramoAfectadoPorParada): string =>
   `${tramo.identificador} · ${fechaLarga(tramo.fecha)} de ${formatHora12(tramo.horaInicio)} a ${formatHora12(tramo.horaFin)}`;
 
+/** Lo que se programó, para quien abrió el cajón (`onProgramado`). */
+export type ParadaProgramada = { desde: string; hasta: string; motivo: string };
+
 type DrawerMantenimientoProps = {
-  vehiculo: Vehiculo;
-  /** Con lo que nace «Desde» y «Hasta»: la fecha de «Estado el día». */
+  /** Lo que el cajón usa del vehículo: Flota pasa su ficha; Planificar, el vehículo del día. */
+  vehiculo: Pick<Vehiculo, "id" | "placa" | "tipo">;
+  /** Con lo que nace «Desde» (y «Hasta», si no viene `hastaInicial`): la fecha de «Estado el día» o la jornada. */
   desdeInicial: string;
+  hastaInicial?: string;
+  /** Sin ellas, el cajón las carga (Planificar no las tiene a mano). */
   zonales?: { id: number; nombre: string }[];
+  /** El antetítulo; por omisión, el de la pantalla actual. */
+  kicker?: string;
+  /** La jornada de Planificar: resalta la parada que la cubre. */
+  fechaJornada?: string;
+  /** Encima del modal desde el que se abrió (`Drawer sobreModal`). */
+  sobreModal?: boolean;
+  /** Programada la parada: reemplaza a «Mantenimiento programado» y a `onCambio` (avisa y relee quien abrió). */
+  onProgramado?: (parada: ParadaProgramada) => void;
   /** Tras guardar, cambiar el estado o eliminar: la página relee disponibilidad, calendario y KPIs. */
   onCambio: () => void;
   onCerrar: () => void;
@@ -124,11 +151,20 @@ type DrawerMantenimientoProps = {
 const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
   vehiculo,
   desdeInicial,
-  zonales = [],
+  hastaInicial,
+  zonales: zonalesDados,
+  kicker,
+  fechaJornada,
+  sobreModal = false,
+  onProgramado,
   onCambio,
   onCerrar,
 }) => {
   const placa = normalizarPlaca(vehiculo.placa);
+  const [zonalesCargadas, setZonalesCargadas] = useState<{ id: number; nombre: string }[]>([]);
+  const zonales = zonalesDados ?? zonalesCargadas;
+  const [verHistorial, setVerHistorial] = useState(false);
+  const resaltada = useRef<HTMLLIElement>(null);
   const [paradas, setParadas] = useState<MantenimientoVehiculo[] | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
@@ -146,6 +182,19 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
     void cargarParadas();
   }, [cargarParadas]);
 
+  // La parada que cubre la jornada se trae a la vista al cargar.
+  useEffect(() => {
+    resaltada.current?.scrollIntoView?.({ block: "nearest" });
+  }, [paradas]);
+
+  // Sin zonales dadas (Planificar), se cargan aquí; si el catálogo falla, la cita va sin zonal.
+  useEffect(() => {
+    if (zonalesDados) return;
+    void CatalogoCuadroService.listarZonales()
+      .then((lista) => setZonalesCargadas(lista.map((zonal) => ({ id: zonal.id, nombre: zonal.nombre }))))
+      .catch(() => setZonalesCargadas([]));
+  }, [zonalesDados]);
+
   const guardar = async (valores: ValoresMantenimiento) => {
     setGuardando(true);
     setErrorServidor(null);
@@ -159,8 +208,12 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
         hora: valores.hora.trim() || undefined,
         zonalTallerId: valores.zonalTallerId === "" ? undefined : Number(valores.zonalTallerId),
       });
-      toast.exito(`Mantenimiento de ${placa} programado`);
-      onCambio();
+      // Con `onProgramado`, quien abrió da el aviso y relee (una sola vez); si no, lo de siempre.
+      if (onProgramado) onProgramado({ desde: valores.desde, hasta: valores.hasta, motivo: valores.motivo });
+      else {
+        toast.exito(`Mantenimiento de ${placa} programado`);
+        onCambio();
+      }
       onCerrar();
     } catch (fallo: unknown) {
       setErrorServidor(presentarError(fallo).mensaje);
@@ -244,9 +297,68 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
     });
   };
 
+  const ordenadas = ordenarParadas(paradas ?? [], hoyEnGuayaquil(), fechaJornada ?? null);
+
+  /** Una parada con su estado y sus acciones; la abierta, con «Sin cerrar» o «Cubre la jornada». */
+  const filaParada = (
+    parada: MantenimientoVehiculo,
+    marcas: { sinCerrar: boolean; cubreJornada: boolean } = { sinCerrar: false, cubreJornada: false },
+  ) => {
+    const estado = parada.estado ?? "PROGRAMADO";
+    // Pasada y sin cerrar: solo se cierra o se elimina (no tiene sentido llevarla al taller).
+    const transiciones = marcas.sinCerrar
+      ? TRANSICIONES[estado].filter((t) => t.a === "LISTO")
+      : TRANSICIONES[estado];
+    return (
+      <li
+        key={parada.id}
+        ref={marcas.cubreJornada ? resaltada : undefined}
+        data-parada={parada.id}
+        data-cubre-jornada={marcas.cubreJornada || undefined}
+        data-sin-cerrar={marcas.sinCerrar || undefined}
+        className={`flex flex-col gap-1.5 rounded-field border px-3 py-2 ${marcas.cubreJornada ? "border-warning bg-warning/10" : "border-base-300"}`}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-app-strong">
+            {fechaLarga(parada.desde)} al {fechaLarga(parada.hasta)}
+          </span>
+          <StatusBadge estado={NOMBRE_ESTADO_PARADA[estado]} />
+          {marcas.sinCerrar && <Badge variante="warning">Sin cerrar</Badge>}
+          {marcas.cubreJornada && <Badge variante="info">Cubre la jornada</Badge>}
+        </div>
+        <span className="text-xs text-app-muted">
+          {[parada.motivo, parada.taller, parada.hora].filter(Boolean).join(" · ") || "Sin motivo registrado"}
+        </span>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {transiciones.map((t) => (
+            <Button
+              key={t.a}
+              variante="outline"
+              tamano="sm"
+              deshabilitado={guardando}
+              onClick={() => void cambiarEstado(parada, t.a)}
+            >
+              {t.texto}
+            </Button>
+          ))}
+          <Button
+            variante="softError"
+            tamano="sm"
+            icono="eliminar"
+            deshabilitado={guardando}
+            aria-label={`Eliminar la parada del ${parada.desde} al ${parada.hasta}`}
+            onClick={() => pedirEliminar(parada)}
+          >
+            Eliminar
+          </Button>
+        </div>
+      </li>
+    );
+  };
+
   const iniciales: ValoresMantenimiento = {
     desde: desdeInicial,
-    hasta: desdeInicial,
+    hasta: hastaInicial ?? desdeInicial,
     motivo: "",
     taller: "",
     hora: "",
@@ -289,6 +401,8 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
               abierto
               ancho="md"
               titulo="Programar mantenimiento"
+              kicker={kicker}
+              sobreModal={sobreModal}
               subtitulo={
                 <>
                   <span className="app-id">{placa}</span>
@@ -402,51 +516,33 @@ const DrawerMantenimiento: FC<DrawerMantenimientoProps> = ({
                   ) : paradas.length === 0 ? (
                     <p className="text-sm text-app-muted">Este vehículo no tiene paradas registradas.</p>
                   ) : (
-                    <ul className="flex flex-col gap-2" aria-label={`Paradas de ${placa}`}>
-                      {paradas.map((parada) => {
-                        const estado = parada.estado ?? "PROGRAMADO";
-                        return (
-                          <li
-                            key={parada.id}
-                            className="flex flex-col gap-1.5 rounded-field border border-base-300 px-3 py-2"
+                    <div className="flex flex-col gap-3">
+                      {ordenadas.abiertas.length === 0 ? (
+                        <p className="text-sm text-app-muted">No tiene paradas abiertas.</p>
+                      ) : (
+                        <ul className="flex flex-col gap-2" aria-label={`Paradas de ${placa}`}>
+                          {ordenadas.abiertas.map((abierta) => filaParada(abierta.parada, abierta))}
+                        </ul>
+                      )}
+                      {ordenadas.historial.length > 0 && (
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            variante="ghost"
+                            tamano="sm"
+                            className="self-start"
+                            aria-expanded={verHistorial}
+                            onClick={() => setVerHistorial((antes) => !antes)}
                           >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-app-strong">
-                                {fechaLarga(parada.desde)} al {fechaLarga(parada.hasta)}
-                              </span>
-                              <StatusBadge estado={NOMBRE_ESTADO_PARADA[estado]} />
-                            </div>
-                            <span className="text-xs text-app-muted">
-                              {[parada.motivo, parada.taller, parada.hora].filter(Boolean).join(" · ") ||
-                                "Sin motivo registrado"}
-                            </span>
-                            <div className="flex flex-wrap justify-end gap-1.5">
-                              {TRANSICIONES[estado].map((t) => (
-                                <Button
-                                  key={t.a}
-                                  variante="outline"
-                                  tamano="sm"
-                                  deshabilitado={guardando}
-                                  onClick={() => void cambiarEstado(parada, t.a)}
-                                >
-                                  {t.texto}
-                                </Button>
-                              ))}
-                              <Button
-                                variante="softError"
-                                tamano="sm"
-                                icono="eliminar"
-                                deshabilitado={guardando}
-                                aria-label={`Eliminar la parada del ${parada.desde} al ${parada.hasta}`}
-                                onClick={() => pedirEliminar(parada)}
-                              >
-                                Eliminar
-                              </Button>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                            Historial ({ordenadas.historial.length})
+                          </Button>
+                          {verHistorial && (
+                            <ul className="flex flex-col gap-2" aria-label={`Historial de ${placa}`}>
+                              {ordenadas.historial.map((parada) => filaParada(parada))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </Card>
               </form>

@@ -45,9 +45,10 @@ import {
   rotuloCompartir,
   textoNoCompartible,
 } from "../../utils/compartirUnidad.util.ts";
-import { envolventeDeHorarios, rangoHora12 } from "../../utils/horario.util.ts";
+import { envolventeDeHorarios } from "../../utils/horario.util.ts";
 import { esExclusivoPorTipo, pideVehiculo } from "../../utils/tipoTransporte.util.ts";
 import type { ValoresOperativo } from "../../utils/valoresOperativo.util.ts";
+import { useTextoHora } from "../../context/FormatoHoraContext.tsx";
 
 type SugerenciaCompartirUnidadProps = {
   /** La jornada del operativo. Sin ella no se pregunta. */
@@ -71,6 +72,8 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
   excluirOperativoId = null,
   deshabilitado = false,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { rango } = useTextoHora();
   const { values, setFieldValue } = useFormikContext<ValoresOperativo>();
   const [avisoRetirada, setAvisoRetirada] = useState<string | null>(null);
 
@@ -199,7 +202,7 @@ const SugerenciaCompartirUnidad: FC<SugerenciaCompartirUnidadProps> = ({
           >
             {coincidencias.map((c) => (
               <option key={c.operativoId} value={c.operativoId}>
-                {c.identificador} · {rangoHora12(c.horaInicio, c.horaFin)}
+                {c.identificador} · {rango(c.horaInicio, c.horaFin)}
                 {c.compatible ? "" : " · no puede compartir"}
               </option>
             ))}

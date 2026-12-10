@@ -22,7 +22,18 @@ import FormOperativo from "./FormOperativo.tsx";
 import type { PersonaAgregada } from "./SelectorPersonal.tsx";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
 import { nombreDePersona, type PersonaElegible } from "../../interfaces/Personal.ts";
+import { mensaje } from "../../utils/mensaje.ts";
 import { conPersonaReemplazada } from "../../utils/personal.util.ts";
+
+// Inspección no responde en las pruebas: las filas van sin trámite (2026-12-10).
+vi.mock("../../hooks/useTramitesInspeccion.ts", () => ({
+  useTramitesInspeccion: () => ({
+    cargando: false,
+    disponible: false,
+    motivo: "El sistema de Inspección no respondió.",
+    porPersona: new Map(),
+  }),
+}));
 
 const DELICIA = 4;
 const CALDERON = 7;
@@ -192,5 +203,62 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     expect(screen.queryByText(/3 · Zonas/)).toBeNull();
     expect(screen.queryByText("Elija primero el tipo de personal y la persona.")).toBeNull();
     expect(screen.getByLabelText(/Punto de encuentro/)).toBeInTheDocument();
+  });
+});
+
+describe("trámite por operativo del formulario 8 en una ventana (2026-12-10)", () => {
+  const completarZona1 = async (usuario: ReturnType<typeof userEvent.setup>) => {
+    await elegirANicole(usuario);
+    const zona1 = screen.getByRole("article", { name: "Zona 1" });
+    await usuario.click(within(zona1).getByLabelText(/Instituciones/));
+    await usuario.click(screen.getByRole("option", { name: /^AMC$/ }));
+    await usuario.click(within(zona1).getByLabelText(/Tipo de control/));
+    await usuario.click(screen.getByRole("option", { name: /CCF \/ ITCC/ }));
+    for (let i = 0; i < 4; i += 1) await usuario.click(within(zona1).getByRole("button", { name: "Sumar" }));
+    return zona1;
+  };
+
+  it("una línea de resumen por zona; lo escrito en la ventana cambia al instante la línea y la barra", async () => {
+    const usuario = userEvent.setup();
+    render(<Arnes catalogos={{ ...CATALOGOS, tramitePorIdentificador: true }} />);
+    const zona1 = await completarZona1(usuario);
+
+    expect(within(zona1).getByText("0 de 5 completos")).toBeInTheDocument();
+    expect(screen.getAllByText("El sistema de Inspección no respondió.", { exact: false })).toHaveLength(1);
+    expect(screen.getByText(/falta memorando\/motivo en IG-030, IG-031, IG-032 y 2 más/)).toBeInTheDocument();
+
+    await usuario.click(within(zona1).getByRole("button", { name: "Completar" }));
+    const ventana = screen.getByRole("dialog");
+    await usuario.type(within(ventana).getByLabelText("Memorando u oficio de IG-030"), "M-1");
+    await usuario.type(within(ventana).getByLabelText("Motivo de IG-030"), "Motivo 1");
+
+    expect(within(zona1).getByText("1 de 5 completos")).toBeInTheDocument();
+    expect(screen.getByText(/falta memorando\/motivo en IG-031, IG-032, IG-033 y 1 más/)).toBeInTheDocument();
+
+    await usuario.click(within(ventana).getByRole("button", { name: "Copiar la primera fila a las vacías" }));
+    expect(within(zona1).getByText("5 de 5 completos")).toBeInTheDocument();
+    expect(screen.queryByText(/falta memorando\/motivo/)).toBeNull();
+  });
+
+  it("bajar la cantidad con datos en los ids que salen pide confirmar; cancelar no quita nada", async () => {
+    const usuario = userEvent.setup();
+    const confirmar = vi.spyOn(mensaje, "confirmar").mockResolvedValue(false);
+    render(<Arnes catalogos={{ ...CATALOGOS, tramitePorIdentificador: true }} />);
+    const zona1 = await completarZona1(usuario);
+
+    // Sin datos en el último, baja sin preguntar.
+    await usuario.click(within(zona1).getByRole("button", { name: "Restar" }));
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(within(zona1).getByText("0 de 4 completos")).toBeInTheDocument();
+
+    await usuario.click(within(zona1).getByRole("button", { name: "Completar" }));
+    const ventana = screen.getByRole("dialog");
+    await usuario.type(within(ventana).getByLabelText("Memorando u oficio de IG-033"), "M-4");
+    await usuario.click(within(ventana).getByRole("button", { name: "Listo" }));
+
+    await usuario.click(within(zona1).getByRole("button", { name: "Restar" }));
+    expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "¿Quitar operativos con datos?" }));
+    expect(within(zona1).getByText("0 de 4 completos")).toBeInTheDocument();
+    confirmar.mockRestore();
   });
 });

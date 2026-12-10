@@ -274,6 +274,9 @@ export interface Operativo {
   compartirCon?: { id: number; identificador: string } | null;
   /** Por qué pide vehículo exclusivo (macrooperativo), si lo justificó al registrar. */
   justificacionExclusivo?: string | null;
+  /** Trámite por identificador (2026-12-10): memorando u oficio y motivo del id sin trámite. */
+  memorandoOficio?: string | null;
+  motivoSinTramite?: string | null;
   /**
    * Solo en la respuesta de una EDICIÓN, y solo si hay alguno. `COMPARTIR_RETIRADO`: el cambio dejó
    * la intención de compartir sin coincidencia y el servidor la retiró (no es un error).
@@ -319,6 +322,13 @@ export interface ZonaDelRegistro {
   cantidad: number;
   institucionIds: number[];
   tipoControlIds: number[];
+  /** Trámite por identificador (2026-12-10): una fila por id, con trámite o memorando y motivo. */
+  tramites?: {
+    operativoId?: number;
+    codigoTramite?: string;
+    memorandoOficio?: string;
+    motivoSinTramite?: string;
+  }[];
 }
 
 /** Cuerpo de `POST /operativos/por-zonas` (formulario 8, 2026-10-28). */

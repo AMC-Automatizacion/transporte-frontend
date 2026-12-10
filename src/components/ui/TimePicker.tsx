@@ -23,10 +23,28 @@
  *   salir del campo se reescribe en 12 h. Lo que no es una hora marca el borde y dice «Hora no válida
  *   (ej. 8:30 AM)»; a la pantalla llega tal cual, para que su validación siga impidiendo guardar.
  *   Una hora completa en 24 h («08:00») llega a la pantalla al teclearla, sin esperar a salir.
- * · `horaInicio` (solo en el campo Fin): debajo, la duración («8 h 30 min») y, si Fin es menor que
- *   Inicio, el distintivo «+1 día» (turno nocturno).
+ * · `horaInicio` (solo en el campo Fin): debajo, la duración («8 h 30 min»), que cuenta el cruce de
+ *   la medianoche (20:00 a 04:00 son 8 h). Sin «+1 día» desde el 2026-12-04.
  * · Teclado: en las columnas, arriba/abajo cambian la opción, izquierda/derecha pasan de columna,
  *   Enter y Esc cierran y devuelven el foco al campo. Con el ratón el foco se queda en el campo.
+ *
+ * EN 24 H (2026-12-03, `formato="24h"` o el contexto `FormatoHora` de los formularios de operativo):
+ * el campo muestra «08:00» / «18:30» (placeholder «ej. 08:00»), el popover (170 px) tiene DOS columnas
+ * —Hora 00–23 y Min cada `pasoMinutos` (30 por omisión)— y se cierra al elegir los minutos. Se teclea
+ * sin AM/PM (`interpretarHora24`): «8», «830», «1830», «18:30», «18.30»; lo demás dice «Hora no válida
+ * (ej. 18:30)». Las opciones van con `tabIndex={-1}`: Tab pasa de Inicio a Fin y guarda lo escrito.
+ * Sin `formato` ni contexto, todo lo anterior en 12 h sigue igual.
+ *
+ * CON «H» (2026-12-04, `horarioOperativo.util.ts`): en 24 h el campo y las sugerencias se leen
+ * «08H00» (placeholder «ej. 08H00», error «Hora no válida (ej. 18H30)»); se acepta escribir «0800»,
+ * «08:00», «08.00», «08h00» y «08H00». Las columnas no cambian.
+ *
+ * BUSCADOR EN 24 H (2026-12-04): con el campo vacío, las columnas; al escribir, el popover pasa a una
+ * lista filtrada de medias horas (`horasQueCoinciden`): «N coincidencias», cada opción con su franja
+ * (madrugada, mañana, tarde, noche) y los dígitos que coinciden resaltados; una hora válida fuera de
+ * la lista («2015») va primera. Las flechas mueven la activa; Enter la elige; Tab y salir del campo
+ * la confirman (la primera por omisión); Esc cierra. Sin opciones: «Hora no válida · usa 00:00 a
+ * 23:59» y el campo en rojo. Al borrar el texto vuelven las columnas.
  *
  * El popover va en un portal (`usePanelFlotante`) y se marca `data-panel-hijo`: si el campo está
  * dentro de otro popover (el horario por persona), elegir una hora no cierra el de afuera.
@@ -46,18 +64,28 @@ import {
 import { createPortal } from "react-dom";
 
 import Iconos from "../common/Iconos.tsx";
+import { useFormatoHora, type FormatoDeHora } from "../../context/FormatoHoraContext.tsx";
 import { usePanelFlotante } from "../../hooks/usePanelFlotante.ts";
 import {
   esHoraDeReloj,
   formatHora12,
   interpretarHora,
+  interpretarHora24,
+  horasQueCoinciden,
   minutosDelHorario,
 } from "../../utils/horario.util.ts";
+import { partesPorPosiciones } from "../../utils/busqueda.util.ts";
+import { formatHoraOperativo } from "../../utils/horarioOperativo.util.ts";
+import TextoResaltado from "./TextoResaltado.tsx";
 import { textoDuracion } from "../../utils/registroConfigurable.util.ts";
-import Badge from "./Badge.tsx";
 import Field from "./Field.tsx";
 
 const MENSAJE_HORA_NO_VALIDA = "Hora no válida (ej. 8:30 AM)";
+const MENSAJE_HORA_NO_VALIDA_24 = "Hora no válida (ej. 18H30)";
+/** Lo que dice la lista del buscador cuando nada coincide. */
+const SIN_COINCIDENCIAS_24 = "Hora no válida · usa 00H00 a 23H59";
+
+const HORAS_24 = Array.from({ length: 24 }, (_, hora) => hora);
 
 const HORAS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const MERIDIANOS = ["AM", "PM"] as const;
@@ -78,7 +106,7 @@ const comoValor = ({ hora, minuto, meridiano }: Partes): string =>
   `${dosCifras((hora % 12) + (meridiano === "PM" ? 12 : 0))}:${dosCifras(minuto)}`;
 
 /** Lo tecleado que ya es una hora completa en 24 h: se entrega sin esperar a salir del campo. */
-const PATRON_COMPLETA = /^\s*\d{1,2}:\d{2}\s*$/;
+const PATRON_COMPLETA = /^\s*\d{1,2}[:Hh]\d{2}\s*$/;
 
 export type TimePickerProps = {
   /** La hora en «HH:mm»; vacía sin hora (o el texto no válido que se escribió). */
@@ -106,6 +134,8 @@ export type TimePickerProps = {
   pasoMinutos?: number;
   /** La hora de inicio del horario: en el campo Fin, muestra la duración y «+1 día». */
   horaInicio?: string;
+  /** «12h» (por omisión) o «24h»; sin prop, el del contexto `FormatoHora` (2026-12-03). */
+  formato?: FormatoDeHora;
 };
 
 type ColumnaProps = {
@@ -118,6 +148,8 @@ type ColumnaProps = {
   onCambiarColumna: (direccion: -1 | 1) => void;
   /** Tras elegir con clic, Enter o Espacio (no con las flechas): AM/PM cierra el popover. */
   onConfirmar?: () => void;
+  /** Ninguna opción entra con Tab (24 h): Tab pasa al campo siguiente. */
+  sinTab?: boolean;
 };
 
 /** Una columna del selector: un `listbox` con foco itinerante (solo la elegida entra con Tab). */
@@ -129,6 +161,7 @@ const Columna: FC<ColumnaProps> = ({
   onElegir,
   onCambiarColumna,
   onConfirmar,
+  sinTab = false,
 }) => {
   const indiceElegido = opciones.findIndex((opcion) => opcion.clave === elegida);
   const enfocable = indiceElegido >= 0 ? indiceElegido : 0;
@@ -182,7 +215,7 @@ const Columna: FC<ColumnaProps> = ({
             type="button"
             role="option"
             aria-selected={opcion.clave === elegida}
-            tabIndex={indice === enfocable ? 0 : -1}
+            tabIndex={!sinTab && indice === enfocable ? 0 : -1}
             className="ds-hora-opcion"
             onClick={() => {
               onElegir(opcion.clave);
@@ -208,13 +241,18 @@ const TimePicker: FC<TimePickerProps> = ({
   ayuda,
   error,
   deshabilitado = false,
-  placeholder = "ej. 8:00 AM",
+  placeholder,
   onBlur,
   className,
   compacto = false,
-  pasoMinutos = 15,
+  pasoMinutos,
   horaInicio,
+  formato,
 }) => {
+  const delContexto = useFormatoHora();
+  const en24 = (formato ?? delContexto) === "24h";
+  const interpretar = en24 ? interpretarHora24 : interpretarHora;
+  const paso = pasoMinutos ?? (en24 ? 30 : 15);
   const generado = useId();
   const idControl = id ?? generado;
   const idPanel = `${idControl}-selector`;
@@ -225,14 +263,29 @@ const TimePicker: FC<TimePickerProps> = ({
   const [abierto, setAbierto] = useState(false);
   /** Lo que se está tecleando, hasta salir del campo; `null` mientras se muestra la hora guardada. */
   const [borrador, setBorrador] = useState<string | null>(null);
+  /** La opción activa del buscador en 24 h (la primera al escribir). */
+  const [activa, setActiva] = useState(0);
 
   const cerrar = useCallback(() => setAbierto(false), []);
   const estilo = usePanelFlotante(abierto, campo, panel, cerrar, { seguir: true });
 
+  // BUSCADOR EN 24 H: con algo escrito, la lista filtrada en lugar de las columnas.
+  const buscando = en24 && borrador !== null && borrador.trim() !== "";
+  const busqueda = buscando ? horasQueCoinciden(borrador ?? "") : null;
+  const opcionesBuscadas = busqueda?.opciones ?? [];
+  const indiceActivo = Math.min(activa, Math.max(0, opcionesBuscadas.length - 1));
+  const sinCoincidencias = Boolean(busqueda?.noValida);
   const valida = esHoraDeReloj(valor);
   const noValida = borrador === null && valor.trim() !== "" && !valida;
-  const mensaje = noValida ? MENSAJE_HORA_NO_VALIDA : typeof error === "string" && error ? error : null;
-  const hayError = noValida || Boolean(error);
+  const mensaje =
+    noValida || sinCoincidencias
+      ? en24
+        ? MENSAJE_HORA_NO_VALIDA_24
+        : MENSAJE_HORA_NO_VALIDA
+      : typeof error === "string" && error
+        ? error
+        : null;
+  const hayError = noValida || sinCoincidencias || Boolean(error);
   const partes = partesDe(valor);
 
   // Al abrir, la opción elegida de cada columna queda a la vista (sin mover la página).
@@ -254,7 +307,10 @@ const TimePicker: FC<TimePickerProps> = ({
   /** Lleva lo tecleado a «HH:mm» (o lo entrega tal cual si no es una hora). */
   const confirmarBorrador = () => {
     if (borrador === null) return;
-    const hora = interpretarHora(borrador);
+    // En 24 h vale la opción activa del buscador (la primera por omisión): «83» → 08:30.
+    const hora = en24
+      ? (horasQueCoinciden(borrador).opciones[indiceActivo]?.valor ?? (borrador.trim() === "" ? "" : null))
+      : interpretar(borrador);
     setBorrador(null);
     entregar(hora ?? borrador.trim());
   };
@@ -277,10 +333,32 @@ const TimePicker: FC<TimePickerProps> = ({
   const enfocarColumna = (indice: number) => {
     const columnas = panel.current?.querySelectorAll<HTMLElement>(".ds-hora-opciones");
     const columna = columnas?.[Math.max(0, Math.min(columnas.length - 1, indice))];
-    columna?.querySelector<HTMLElement>("[tabindex='0']")?.focus();
+    // La elegida o, sin ella, la primera (en 24 h ninguna tiene `tabindex="0"`).
+    (columna?.querySelector<HTMLElement>("[aria-selected=true]") ?? columna?.querySelector<HTMLElement>("[role=option]"))?.focus();
   };
 
   const alPulsarCampo = (evento: KeyboardEvent<HTMLInputElement>) => {
+    // Buscador en 24 h: las flechas mueven la opción activa y Enter la elige.
+    if (buscando) {
+      if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+        evento.preventDefault();
+        setAbierto(true);
+        const paso = evento.key === "ArrowDown" ? 1 : -1;
+        setActiva(Math.max(0, Math.min(opcionesBuscadas.length - 1, indiceActivo + paso)));
+        return;
+      }
+      if (evento.key === "Enter") {
+        // Elige la activa y deja pasar la tecla, como con lo escrito: el horario por persona aplica con Enter.
+        evento.preventDefault();
+        const elegida = opcionesBuscadas[indiceActivo];
+        if (elegida) {
+          setBorrador(null);
+          elegir(elegida.valor);
+          setAbierto(false);
+        } else confirmarBorrador();
+        return;
+      }
+    }
     switch (evento.key) {
       case "ArrowDown":
         evento.preventDefault();
@@ -362,7 +440,10 @@ const TimePicker: FC<TimePickerProps> = ({
 
   const conPartes = (cambio: Partial<Partes>) => elegir(comoValor({ ...partes, ...cambio }));
 
-  const minutos = Array.from({ length: Math.ceil(60 / pasoMinutos) }, (_, i) => i * pasoMinutos);
+  const minutos = Array.from({ length: Math.ceil(60 / paso) }, (_, i) => i * paso);
+  const hora24 = valida ? Number(valor.slice(0, 2)) : 8;
+  const minuto24 = valida ? Number(valor.slice(3)) : 0;
+  const con24 = (hora: number, minuto: number) => elegir(`${dosCifras(hora)}:${dosCifras(minuto)}`);
   // Un minuto fuera del paso (un cierre a las 13:49) se ofrece también, ya elegido.
   if (valida && !minutos.includes(partes.minuto)) {
     minutos.push(partes.minuto);
@@ -370,7 +451,6 @@ const TimePicker: FC<TimePickerProps> = ({
   }
 
   const duracion = horaInicio !== undefined ? minutosDelHorario(horaInicio, valor) : null;
-  const nocturno = duracion !== null && valor < (horaInicio ?? "");
 
   const describe =
     [mensaje ? `${idControl}-error` : ayuda && etiqueta ? `${idControl}-ayuda` : describePropio, duracion !== null ? idDuracion : null]
@@ -397,7 +477,7 @@ const TimePicker: FC<TimePickerProps> = ({
           role="combobox"
           autoComplete="off"
           spellCheck={false}
-          placeholder={placeholder}
+          placeholder={placeholder ?? (en24 ? "ej. 08H00" : "ej. 8:00 AM")}
           aria-label={etiqueta ? undefined : etiquetaAccesible}
           aria-required={obligatorio || undefined}
           aria-invalid={hayError || undefined}
@@ -406,13 +486,19 @@ const TimePicker: FC<TimePickerProps> = ({
           aria-expanded={abierto}
           aria-controls={abierto ? idPanel : undefined}
           disabled={deshabilitado}
-          value={borrador ?? (valida ? formatHora12(valor) : valor)}
+          value={borrador ?? (valida ? (en24 ? formatHoraOperativo(valor) : formatHora12(valor)) : valor)}
+          aria-activedescendant={
+            buscando && abierto && opcionesBuscadas[indiceActivo] ? `${idPanel}-${indiceActivo}` : undefined
+          }
           onChange={(evento) => {
             const texto = evento.target.value;
             setBorrador(texto);
+            setActiva(0);
+            // En 24 h, escribir abre la lista filtrada.
+            if (en24 && texto.trim() !== "" && !deshabilitado) setAbierto(true);
             if (texto.trim() === "") entregar("");
             else if (PATRON_COMPLETA.test(texto)) {
-              const hora = interpretarHora(texto);
+              const hora = interpretar(texto);
               if (hora) entregar(hora);
             }
           }}
@@ -460,7 +546,6 @@ const TimePicker: FC<TimePickerProps> = ({
           <span>
             Duración: <b>{textoDuracion(duracion)}</b>
           </span>
-          {nocturno && <Badge variante="info">+1 día</Badge>}
         </span>
       )}
       {abierto &&
@@ -472,11 +557,71 @@ const TimePicker: FC<TimePickerProps> = ({
             aria-label={`Elegir ${etiqueta ?? etiquetaAccesible ?? "la hora"}`}
             data-panel-hijo
             style={estilo}
-            className="ds-popover ds-popover-hora"
+            className={en24 ? "ds-popover ds-popover-hora ds-popover-hora-24" : "ds-popover ds-popover-hora"}
             onMouseDown={(evento) => evento.preventDefault()}
             onKeyDown={alPulsarPanel}
             onBlur={alSalirPanel}
           >
+            {buscando ? (
+              <div className="ds-hora-busqueda">
+                <p className="ds-hora-busqueda-titulo" aria-live="polite">
+                  {sinCoincidencias
+                    ? SIN_COINCIDENCIAS_24
+                    : `${opcionesBuscadas.length} ${opcionesBuscadas.length === 1 ? "coincidencia" : "coincidencias"}`}
+                </p>
+                {!sinCoincidencias && (
+                  <ul role="listbox" aria-label="Horas que coinciden" className="ds-hora-busqueda-lista">
+                    {opcionesBuscadas.map((opcion, indice) => (
+                      <li key={opcion.valor}>
+                        <button
+                          type="button"
+                          id={`${idPanel}-${indice}`}
+                          role="option"
+                          tabIndex={-1}
+                          aria-selected={indice === indiceActivo}
+                          className="ds-hora-busqueda-opcion"
+                          ref={(boton) => {
+                            if (indice === indiceActivo) boton?.scrollIntoView?.({ block: "nearest" });
+                          }}
+                          onMouseEnter={() => setActiva(indice)}
+                          onClick={() => {
+                            elegir(opcion.valor);
+                            cerrarConFoco();
+                          }}
+                        >
+                          <span className="ds-hora-busqueda-valor">
+                            <TextoResaltado partes={partesPorPosiciones(formatHoraOperativo(opcion.valor), opcion.posiciones)} />
+                          </span>
+                          <span className="ds-hora-busqueda-franja">{opcion.franja}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : en24 ? (
+              <div className="ds-hora-columnas">
+                <Columna
+                  etiqueta="Hora"
+                  titulo="Hora"
+                  opciones={HORAS_24.map((hora) => ({ clave: String(hora), texto: dosCifras(hora) }))}
+                  elegida={valida ? String(hora24) : null}
+                  onElegir={(clave) => con24(Number(clave), minuto24)}
+                  onCambiarColumna={(direccion) => enfocarColumna(0 + direccion)}
+                  sinTab
+                />
+                <Columna
+                  etiqueta="Minutos"
+                  titulo="Min"
+                  opciones={minutos.map((minuto) => ({ clave: String(minuto), texto: dosCifras(minuto) }))}
+                  elegida={valida ? String(minuto24) : null}
+                  onElegir={(clave) => con24(hora24, Number(clave))}
+                  onCambiarColumna={(direccion) => enfocarColumna(1 + direccion)}
+                  onConfirmar={cerrarConFoco}
+                  sinTab
+                />
+              </div>
+            ) : (
             <div className="ds-hora-columnas">
               <Columna
                 etiqueta="Hora"
@@ -504,6 +649,7 @@ const TimePicker: FC<TimePickerProps> = ({
                 onConfirmar={cerrarConFoco}
               />
             </div>
+            )}
           </div>,
           document.body,
         )}

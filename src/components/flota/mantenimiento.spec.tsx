@@ -77,6 +77,7 @@ const montar = (props: Partial<Parameters<typeof DrawerMantenimiento>[0]> = {}) 
       <DrawerMantenimiento
         vehiculo={VEHICULO}
         desdeInicial="2026-10-27"
+        zonales={[]}
         onCambio={onCambio}
         onCerrar={onCerrar}
         {...props}
@@ -215,6 +216,16 @@ describe("Programar mantenimiento · el cajón (2026-10-20)", () => {
     expect(await screen.findByText(delServidor)).toBeInTheDocument();
   });
 
+  it("la hora de la cita sigue en 12 h: fuera de los formularios de operativo no cambia (2026-12-03)", async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await usuario.click(screen.getByRole("button", { name: "Agregar cita" }));
+    const hora = screen.getByLabelText("Hora de la cita");
+    await usuario.type(hora, "1830");
+    await usuario.tab();
+    expect(hora).toHaveValue("6:30 PM");
+  });
+
   it("con hora de la cita avisa que se creará la tarea «Llevar a taller»", async () => {
     const usuario = userEvent.setup();
     montar();
@@ -226,21 +237,57 @@ describe("Programar mantenimiento · el cajón (2026-10-20)", () => {
 });
 
 describe("Programar mantenimiento · paradas programadas (Fase 5)", () => {
-  it("una parada PROGRAMADA pasa a «En taller» por su endpoint; LISTO no ofrece transiciones", async () => {
+  it("una parada PROGRAMADA próxima pasa a «En taller» por su endpoint; la LISTO va al historial plegado", async () => {
     const usuario = userEvent.setup();
+    // Fechas lejanas: «próxima» no depende del día en que corre la prueba.
     vi.mocked(TransporteService.listarMantenimientos).mockResolvedValue([
-      PARADA,
+      { ...PARADA, desde: "2099-10-20", hasta: "2099-10-23" },
       { ...PARADA, id: 10, desde: "2026-09-01", hasta: "2026-09-02", estado: "LISTO" },
     ]);
     vi.mocked(PlanificacionService.cambiarEstadoMantenimiento).mockResolvedValue();
     const { onCambio } = montar();
     const lista = await screen.findByRole("list", { name: "Paradas de PMA-7057" });
 
-    const [programada, lista2] = within(lista).getAllByRole("listitem");
+    const [programada] = within(lista).getAllByRole("listitem");
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(1);
+    const historial = screen.getByRole("button", { name: "Historial (1)" });
+    expect(historial).toHaveAttribute("aria-expanded", "false");
+    await usuario.click(historial);
+    const lista2 = within(screen.getByRole("list", { name: "Historial de PMA-7057" })).getByRole("listitem");
     expect(within(lista2).queryByRole("button", { name: /Marcar/ })).toBeNull();
     await usuario.click(within(programada).getByRole("button", { name: "Marcar en taller" }));
     expect(PlanificacionService.cambiarEstadoMantenimiento).toHaveBeenCalledWith(54, 9, "EN_TALLER");
     await waitFor(() => expect(onCambio).toHaveBeenCalled());
+  });
+
+  it("ordena por fecha: la pasada sin cerrar lleva «Sin cerrar» y solo «Marcar listo» / «Eliminar» (2026-12-03)", async () => {
+    vi.mocked(TransporteService.listarMantenimientos).mockResolvedValue([
+      { ...PARADA, id: 12, desde: "2099-12-01", hasta: "2099-12-02" },
+      { ...PARADA, id: 11, desde: "2026-01-05", hasta: "2026-01-06", estado: "EN_TALLER" },
+    ]);
+    montar();
+    const lista = await screen.findByRole("list", { name: "Paradas de PMA-7057" });
+
+    const [pasada, proxima] = within(lista).getAllByRole("listitem");
+    expect(pasada).toHaveAttribute("data-parada", "11");
+    expect(within(pasada).getByText("Sin cerrar")).toBeInTheDocument();
+    expect(within(pasada).getAllByRole("button").map((b) => b.textContent)).toEqual(["Marcar listo", "Eliminar"]);
+    expect(within(proxima).queryByText("Sin cerrar")).toBeNull();
+    expect(within(proxima).getByRole("button", { name: "Marcar en taller" })).toBeInTheDocument();
+  });
+
+  it("con la jornada de Planificar, la parada que la cubre va resaltada con «Marcar listo» (2026-12-03)", async () => {
+    vi.mocked(TransporteService.listarMantenimientos).mockResolvedValue([
+      { ...PARADA, id: 13, desde: "2099-12-03", hasta: "2099-12-05" },
+    ]);
+    montar({ fechaJornada: "2099-12-04", kicker: "Planificar el día · Vehículos de hoy" });
+    const lista = await screen.findByRole("list", { name: "Paradas de PMA-7057" });
+
+    const fila = within(lista).getByRole("listitem");
+    expect(fila).toHaveAttribute("data-cubre-jornada", "true");
+    expect(within(fila).getByText("Cubre la jornada")).toBeInTheDocument();
+    expect(within(fila).getByRole("button", { name: "Marcar listo" })).toBeInTheDocument();
+    expect(screen.getByText("Planificar el día · Vehículos de hoy")).toBeInTheDocument();
   });
 
   it("Eliminar pide confirmación y borra la parada", async () => {
