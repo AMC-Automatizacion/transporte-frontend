@@ -4,7 +4,7 @@ exports[`FormOperativo · misma salida en el Registro y en el cajón > el alta y
 [
   {
     "campos": [],
-    "titulo": "Personal y horario*",
+    "titulo": "Personal y horario",
   },
   {
     "campos": [
@@ -34,7 +34,7 @@ exports[`FormOperativo · misma salida en el Registro y en el cajón > el alta y
 [
   {
     "campos": [],
-    "titulo": "Personal y horario*",
+    "titulo": "Personal y horario",
   },
   {
     "campos": [

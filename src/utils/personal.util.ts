@@ -707,28 +707,36 @@ export const ORDEN_OCUPACION: Record<EstadoOcupacion, number> = { LIBRE: 0, OCUP
  * «8:00 AM – 4:30 PM» (2026-11-26, D2 del Design System): la etiqueta, el globito y los avisos
  * dicen la hora en 12 h. Antes había una corta («08H00–16H30») y una larga («08H00 a 16H30»).
  */
-const horarioVisible = (operativo: { horaInicio: string; horaFin: string }): string =>
-  rangoHora12(operativo.horaInicio, operativo.horaFin);
+const horarioVisible = (
+  operativo: { horaInicio: string; horaFin: string },
+  rango: RangoDeHora = rangoHora12,
+): string => rango(operativo.horaInicio, operativo.horaFin);
+
+/**
+ * Cómo se lee un rango (2026-12-03): 12 h por omisión; los formularios de operativo pasan el de 24 h
+ * (`useTextoHora`) a las etiquetas de ocupación y cruce.
+ */
+export type RangoDeHora = (horaInicio: string, horaFin: string) => string;
 
 /** «Ocupado 8:00 AM – 4:30 PM», «Se cruza 6:00 PM – 10:00 PM +1», o `null` si está libre. */
-export const etiquetaOcupacion = (ocupacion: Ocupacion): string | null => {
+export const etiquetaOcupacion = (ocupacion: Ocupacion, rango: RangoDeHora = rangoHora12): string | null => {
   if (ocupacion.estado === "LIBRE") return null;
   const lista = ocupacion.estado === "CRUCE" ? ocupacion.cruces : ocupacion.operativos;
   const mas = lista.length > 1 ? ` +${lista.length - 1}` : "";
-  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioVisible(lista[0])}${mas}`;
+  return `${ocupacion.estado === "CRUCE" ? "Se cruza" : "Ocupado"} ${horarioVisible(lista[0], rango)}${mas}`;
 };
 
 /**
  * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 8:00 AM – 4:30 PM · Zonal Calderón · Estación
  * Río Coca». RN-48: de un operativo ajeno, «8:00 AM – 4:30 PM · otro departamento».
  */
-export const lineaOperativoDelDia = (operativo: OperativoDelDia): string =>
+export const lineaOperativoDelDia = (operativo: OperativoDelDia, rango: RangoDeHora = rangoHora12): string =>
   operativo.ajeno
-    ? `${horarioVisible(operativo)} · otro departamento`
+    ? `${horarioVisible(operativo, rango)} · otro departamento`
     : [
         operativo.identificador,
         `${operativo.formulario.numero}. ${operativo.formulario.codigo}`,
-        horarioVisible(operativo),
+        horarioVisible(operativo, rango),
         operativo.zonal,
         operativo.punto,
       ]
@@ -739,24 +747,25 @@ export const lineaOperativoDelDia = (operativo: OperativoDelDia): string =>
 export const cierreOcupacion = (
   ocupacion: Ocupacion,
   horario: HorarioDelOperativo | null,
+  rango: RangoDeHora = rangoHora12,
 ): string | null => {
   if (!horarioCompleto(horario) || ocupacion.estado === "LIBRE") return null;
   return ocupacion.estado === "CRUCE"
-    ? `Choca con ${horarioVisible(horario)}: si lo agrega, cambie el horario`
-    : `No choca con ${horarioVisible(horario)}: se puede agregar`;
+    ? `Choca con ${horarioVisible(horario, rango)}: si lo agrega, cambie el horario`
+    : `No choca con ${horarioVisible(horario, rango)}: se puede agregar`;
 };
 
 /**
  * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (8:00 AM – 4:30 PM). Cambie el horario
  * o quítelo.». De un operativo ajeno: «con un operativo de otro departamento».
  */
-export const avisoCruceSeleccionado = (ocupacion: Ocupacion): string | null => {
+export const avisoCruceSeleccionado = (ocupacion: Ocupacion, rango: RangoDeHora = rangoHora12): string | null => {
   const choque = ocupacion.cruces[0];
   if (!choque) return null;
   const con = choque.ajeno
     ? "un operativo de otro departamento"
     : identificadorCorto(choque.identificador);
-  return `⚠ Se cruza con ${con} (${horarioVisible(choque)}). Cambie el horario o quítelo.`;
+  return `⚠ Se cruza con ${con} (${horarioVisible(choque, rango)}). Cambie el horario o quítelo.`;
 };
 
 /** «Revise los horarios · 2 personas se cruzan con otro operativo», o `null` sin cruces. */

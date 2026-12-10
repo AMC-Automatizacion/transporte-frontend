@@ -295,7 +295,10 @@ describe("Compartir unidad · la sugerencia del registro", () => {
 
     await usuario.click(await check());
     // Otro punto: ya no hay coincidencia.
-    await usuario.selectOptions(screen.getByLabelText(/Punto de encuentro/), "328");
+    // Con el buscador (2026-12-04): se quita el chip del punto elegido y se busca el otro.
+    await usuario.click(document.querySelector("[data-elegida] .ds-chip-quitar") as HTMLElement);
+    await usuario.type(screen.getByLabelText(/Punto de encuentro/), "Cotocollao");
+    await usuario.click(screen.getByRole("option", { name: /PMO Plaza Cotocollao/ }));
 
     expect(
       await screen.findByText(/Ya no coincide con OCPMO-001-15-OCT-2026/, {}, { timeout: 2000 }),

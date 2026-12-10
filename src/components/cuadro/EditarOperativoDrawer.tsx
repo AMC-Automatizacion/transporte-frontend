@@ -287,7 +287,10 @@ const CajonEdicion = ({
         if (catalogos.catalogos?.cantidadPorZona && valores.zonas) {
           const hecho = await conLiberacion((confirmarLiberacion) =>
             OperativoService.editarPorZonas(operativo.grupoRegistro, {
-              zonas: comoZonasDelRegistro(valores.zonas ?? []),
+              zonas: comoZonasDelRegistro(
+                valores.zonas ?? [],
+                Boolean(catalogos.catalogos?.tramitePorIdentificador),
+              ),
               tipoTransporte: generales.tipoTransporte,
               esMacrooperativo: generales.esMacrooperativo,
               observacionesNuevas: generales.observacionesNuevas,
@@ -474,6 +477,7 @@ const CajonEdicion = ({
     [
       operativo,
       catalogos.catalogos?.cantidadPorZona,
+      catalogos.catalogos?.tramitePorIdentificador,
       catalogos.catalogos?.tipoControlMultiple,
       catalogos.catalogos?.elegirUnaArea,
       edicionDiferida,

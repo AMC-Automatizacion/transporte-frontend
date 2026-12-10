@@ -118,6 +118,8 @@ import {
 import {
   CAMPOS_DEL_FORMULARIO,
   estadoPieAlta,
+  admiteSinPersonal,
+  AVISO_SIN_PERSONAL,
   faltaDelPersonal,
   hayDatosCapturados,
   MENSAJE_PERDER_CAPTURA,
@@ -155,7 +157,9 @@ import { esTipoElegible } from "../../utils/tipoOperativo.util.ts";
 import SelectorTipoTransporte from "./SelectorTipoTransporte.tsx";
 import SugerenciaCompartirUnidad from "./SugerenciaCompartirUnidad.tsx";
 import RegistroHorizontal from "./registro/RegistroHorizontal.tsx";
+import { FormatoHora } from "../../context/FormatoHoraContext.tsx";
 import { ID_PASO_REGISTRO } from "../../utils/registroConfigurable.util.ts";
+import { faltantesDeTramite, idsDeFilas } from "../../utils/tramitePorIdentificador.util.ts";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 
@@ -460,6 +464,8 @@ type FormOperativoProps = {
    * el cuerpo de la petición—.
    */
   formularioCodigo: string;
+  /** El número visible del formulario (kicker de la ventana del trámite por operativo, 2026-12-10). */
+  formularioNumero?: number | null;
   catalogos: CatalogosFormulario | null;
   puntos: CatalogosFormulario["puntos"];
   cargandoPuntos: boolean;
@@ -612,6 +618,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
   modo = "alta",
   variante,
   formularioCodigo,
+  formularioNumero = null,
   tipoTransportePorDefecto,
   catalogos,
   puntos,
@@ -667,6 +674,23 @@ const FormOperativo: FC<FormOperativoProps> = ({
     transporte y observaciones son comunes.
   */
   const porZonas = Boolean(catalogos?.cantidadPorZona);
+  /* Trámite por identificador (2026-12-10): el trámite va en cada id de la zona, no en la persona. */
+  const tramitePorId = porZonas && Boolean(catalogos?.tramitePorIdentificador);
+  const faltaTramiteEn = (zonas: ZonaCaptura[]): string[] =>
+    tramitePorId
+      ? faltantesDeTramite(
+          zonas,
+          idsDeFilas(zonas, vistaPrevia ? { prefijo: vistaPrevia.prefijo, siguiente: vistaPrevia.siguiente } : null, fechaJornada),
+        )
+      : [];
+  /*
+    SIN PERSONAL (2026-12-04): donde el operativo tiene un solo código el personal es opcional (desde el
+    2026-12-08 también las patrullas 4 y 9); se registra con el horario del paso 1 y se completa
+    después. En los de un código por persona y en el registro por zonas sigue siendo obligatorio
+    (`admiteSinPersonal`).
+  */
+  // El adicional sigue pidiendo personal: su horario va aparte de los valores (`horarioDelCajon`).
+  const sinPersonalPermitido = !soloPersonal && modo !== "adicional" && admiteSinPersonal(catalogos);
   /** La zonal del Maestro de cada persona, de la lista de candidatos (`func_zonal_id`). */
   const zonalDelMaestro = (funcionarioId: number | undefined): number | null =>
     candidatos.find((candidato) => candidato.id === funcionarioId)?.zonalId ??
@@ -741,7 +765,9 @@ const FormOperativo: FC<FormOperativoProps> = ({
   const refBotonReparto = useRef<HTMLButtonElement>(null);
   const hayCarga = hayCargaCalculada(candidatos);
 
+  // HORARIO EN 24 H (2026-12-03): todo el formulario —alta y edición— lee y escribe las horas en 24 h.
   return (
+    <FormatoHora formato="24h">
     <Formik<ValoresOperativo>
       innerRef={refFormik}
       initialValues={
@@ -762,9 +788,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
       */
       validate={(valores) => {
         if (soloPersonal) return {};
-        const falta = faltaDelPersonal(personalAgregado, exigeHorario);
+        const falta = faltaDelPersonal(personalAgregado, exigeHorario, sinPersonalPermitido);
         // Registro por zonas: cada zona completa (2026-10-28). La persona, como siempre.
-        const faltaEnZonas = porZonas ? faltantesDeZonas(zonasDe(valores)) : [];
+        const faltaEnZonas = porZonas
+          ? [...faltantesDeZonas(zonasDe(valores)), ...faltaTramiteEn(zonasDe(valores))]
+          : [];
         if (faltaEnZonas.length > 0 && !falta) {
           return { zonas: `Complete las zonas: ${faltaEnZonas.join("; ")}.` };
         }
@@ -805,7 +833,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
         */
         const faltaPersonal = soloPersonal
           ? null
-          : faltaDelPersonal(personalAgregado, exigeHorario);
+          : faltaDelPersonal(personalAgregado, exigeHorario, sinPersonalPermitido);
         const zonas = zonasDe(values);
         const faltantes = porZonas
           ? [
@@ -815,6 +843,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                   ? [FALTA_PERSONA]
                   : [faltaPersonal]),
               ...faltantesDeZonas(zonas),
+              ...faltaTramiteEn(zonas),
             ]
           : nombresQueFaltan(values, faltaPersonal);
         const personaZonal = zonalDelMaestro(personalAgregado[0]?.funcionarioId);
@@ -876,7 +905,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
           >
             <Card
               titulo="Personal y horario"
-              obligatoria={!soloPersonal}
+              obligatoria={!soloPersonal && !sinPersonalPermitido}
               conFalta={secciones.has("personal")}
               rejilla={false}
               accion={
@@ -890,6 +919,11 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 ) : undefined
               }
             >
+              {sinPersonalPermitido && personalAgregado.length === 0 && (
+                <div className="mb-2" data-aviso-sin-personal>
+                  <Alert variante="info">{AVISO_SIN_PERSONAL}</Alert>
+                </div>
+              )}
               <SelectorPersonal
                 candidatos={candidatos}
                 cargando={cargandoPersonal}
@@ -964,7 +998,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 }
                 onCambiarCantidad={onCambiarCantidadPersona}
                 fechaTramites={fechaTramites}
-                onCambiarTramite={onCambiarTramitePersona}
+                onCambiarTramite={tramitePorId ? undefined : onCambiarTramitePersona}
                 /* El trámite se corrige aunque el personal del 8 esté bloqueado: no cambia códigos. */
                 tramiteDeshabilitado={bloqueado}
                 tramitePorLote={tramitePorLote}
@@ -1281,6 +1315,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
               <RegistroHorizontal
                 catalogos={catalogos}
                 formularioCodigo={formularioCodigo}
+                formularioNumero={formularioNumero}
                 fechaJornada={fechaJornada}
                 refrescoIdentificador={refrescoIdentificador}
                 camposLugar={selectorLugar(true)}
@@ -1317,6 +1352,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
                 avisoPersonal={avisoPersonal ?? (hayErrorPersonal ? (errorPersonal ?? null) : null)}
                 idPersonaRechazada={idPersonaRechazada}
                 faltaPersonal={faltaPersonal}
+                personalOpcional={sinPersonalPermitido}
                 faltaComposicion={(porArea?.faltan ?? []).map(
                   (area) => NOMBRE_AREA[area].split(" - ")[0],
                 )}
@@ -1380,6 +1416,15 @@ const FormOperativo: FC<FormOperativoProps> = ({
                     sinPersona={personalAgregado.length === 0}
                     deshabilitado={deshabilitadoGenerales}
                     intentado={intentado}
+                    tramitePorId={{
+                      activo: tramitePorId,
+                      funcionarioId: personalAgregado[0]?.funcionarioId ?? null,
+                      fecha: fechaJornada,
+                      vista: vistaPrevia
+                        ? { prefijo: vistaPrevia.prefijo, siguiente: vistaPrevia.siguiente }
+                        : null,
+                      numeroFormulario: formularioNumero,
+                    }}
                   />
                 ) : (
                   <>
@@ -1437,6 +1482,7 @@ const FormOperativo: FC<FormOperativoProps> = ({
         );
       }}
     </Formik>
+    </FormatoHora>
   );
 };
 

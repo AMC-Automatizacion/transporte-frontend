@@ -77,16 +77,18 @@ describe("Fase B · el punto de encuentro en el cajón", () => {
       />,
     );
 
-    const punto = screen.getByLabelText(/Punto de encuentro/);
+    // El buscador (2026-12-04) lo ofrece al final de su lista.
+    await userEvent.click(screen.getByLabelText(/Punto de encuentro/));
+    const lista = screen.getByRole("listbox", { name: "Puntos de encuentro" });
     // Rótulo del cajón, y sin el de P-01: es lo único que cambia, la opción es la misma.
-    expect(within(punto).getByRole("option", { name: "Otro…" })).toBeInTheDocument();
+    expect(within(lista).getByRole("option", { name: "Otro…" })).toBeInTheDocument();
     expect(
-      within(punto).queryByRole("option", { name: "ADICIONALES…" }),
+      within(lista).queryByRole("option", { name: "ADICIONALES…" }),
     ).toBeNull();
 
     // Elegirlo avisa con el CENTINELA de captura libre, no con el id de un punto del catálogo:
     // así el formulario lo traduce a `puntoLibre` y el payload no cambia.
-    await userEvent.selectOptions(punto, OPCION_ADICIONALES);
+    await userEvent.click(within(lista).getByRole("option", { name: "Otro…" }));
     expect(onPuntoChange).toHaveBeenCalledWith(OPCION_ADICIONALES);
   });
 

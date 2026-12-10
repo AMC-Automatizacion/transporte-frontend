@@ -15,6 +15,10 @@
  */
 
 import type { Operativo, ZonaDelRegistro } from "../interfaces/Operativo.ts";
+import {
+  tramitesParaEnviar,
+  type FilaTramite,
+} from "./tramitePorIdentificador.util.ts";
 
 /** Una zona tal como se captura (puede estar a medias). */
 export type ZonaCaptura = {
@@ -23,6 +27,11 @@ export type ZonaCaptura = {
   cantidad: number;
   institucionIds: number[];
   tipoControlIds: number[];
+  /**
+   * TRÁMITE POR IDENTIFICADOR (2026-12-10): una fila por id, en orden. Solo en los formularios con
+   * `tramitePorIdentificador`; ver `tramitePorIdentificador.util.ts`.
+   */
+  tramites?: FilaTramite[];
 };
 
 /** Tope de identificadores por zona: el mismo del servidor. */
@@ -151,9 +160,13 @@ export const textoListoPorZonas = (
   } · ${total} ${total === 1 ? "identificador" : "identificadores"}`;
 };
 
-/** Las zonas completas, en el cuerpo que espera el servidor. */
+/**
+ * Las zonas completas, en el cuerpo que espera el servidor. Con `tramitePorIdentificador` cada zona
+ * lleva sus filas de trámite (2026-12-10); sin él, no viajan.
+ */
 export const comoZonasDelRegistro = (
   zonas: readonly ZonaCaptura[],
+  tramitePorIdentificador = false,
 ): ZonaDelRegistro[] =>
   zonas.map((zona) => ({
     zonalId: zona.zonalId as number,
@@ -161,6 +174,7 @@ export const comoZonasDelRegistro = (
     cantidad: zona.cantidad,
     institucionIds: [...zona.institucionIds],
     tipoControlIds: [...zona.tipoControlIds],
+    ...(tramitePorIdentificador ? { tramites: tramitesParaEnviar(zona) } : {}),
   }));
 
 /**
@@ -175,9 +189,18 @@ export const zonasDeLosOperativos = (
   const zonas = new Map<number | null, ZonaCaptura>();
   for (const operativo of porNumero) {
     const zonalId = operativo.zonales[0]?.id ?? null;
+    // La fila de trámite del id (2026-12-10): su trámite o su memorando y motivo (D4: sin datos).
+    const fila: FilaTramite = {
+      operativoId: operativo.id,
+      identificador: operativo.identificador,
+      codigoTramite: operativo.personal?.[0]?.tramiteInspeccion?.codigoTramite ?? null,
+      memorandoOficio: operativo.memorandoOficio ?? "",
+      motivoSinTramite: operativo.motivoSinTramite ?? "",
+    };
     const existente = zonas.get(zonalId);
     if (existente) {
       existente.cantidad += 1;
+      existente.tramites?.push(fila);
       continue;
     }
     zonas.set(zonalId, {
@@ -188,6 +211,7 @@ export const zonasDeLosOperativos = (
         (institucion) => institucion.id,
       ),
       tipoControlIds: (operativo.tiposControl ?? []).map((tipo) => tipo.id),
+      tramites: [fila],
     });
   }
   return [...zonas.values()];

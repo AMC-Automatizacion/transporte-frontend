@@ -143,7 +143,7 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
       "Personal",
     ]);
 
-    expect(within(resumen).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
+    expect(within(resumen).getByText("08H00 a 16H00")).toBeInTheDocument();
     expect(within(resumen).getByText("La Delicia")).toBeInTheDocument();
     expect(within(resumen).getByText("AMC Matriz")).toBeInTheDocument();
     expect(within(resumen).getByText("1 persona")).toBeInTheDocument();
@@ -171,11 +171,11 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     expect(within(primera).getByText("Agente de control")).toBeInTheDocument();
     expect(within(primera).getByText("☎ 0991234567")).toBeInTheDocument();
     // Como en las tablas: en 12 h (`horarioEn12`).
-    expect(within(primera).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
+    expect(within(primera).getByText("08H00 a 16H00")).toBeInTheDocument();
 
     expect(within(segunda).getByText("ABAD MOLINA VERONICA")).toBeInTheDocument();
     expect(within(segunda).getByText("☎ Sin teléfono")).toBeInTheDocument();
-    expect(within(segunda).getByText("4:00 PM – 10:30 PM")).toBeInTheDocument();
+    expect(within(segunda).getByText("16H00 a 22H30")).toBeInTheDocument();
   });
 
   it("cada persona lleva su avatar con iniciales (primer nombre + primer apellido) y su horario", () => {
@@ -193,8 +193,8 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
 
     const filas = within(cajon).getAllByRole("listitem");
     const esperado = [
-      { iniciales: "JY", horario: "8:00 AM – 4:00 PM" },
-      { iniciales: "VA", horario: "4:00 PM – 10:30 PM" },
+      { iniciales: "JY", horario: "08H00 a 16H00" },
+      { iniciales: "VA", horario: "16H00 a 22H30" },
     ];
     expect(filas).toHaveLength(esperado.length);
     filas.forEach((fila, indice) => {
@@ -424,18 +424,18 @@ describe("DetalleOperativoLectura · patrulla (2026-10-27)", () => {
     expect(within(general).getByText("GENERAL ANA")).toBeInTheDocument();
     expect(within(general).getByText("Inspectora general")).toBeInTheDocument();
     expect(within(general).getByText("☎ 0991234567")).toBeInTheDocument();
-    expect(within(general).getByText("8:00 AM – 4:00 PM")).toBeInTheDocument();
+    expect(within(general).getByText("08H00 a 16H00")).toBeInTheDocument();
 
     expect(within(tecnico).getByText("ITECU-002-28-OCT-2026")).toBeInTheDocument();
     expect(within(tecnico).getByText("TECNICO LUIS")).toBeInTheDocument();
-    expect(within(tecnico).getByText("8:00 AM – 4:30 PM")).toBeInTheDocument();
+    expect(within(tecnico).getByText("08H00 a 16H30")).toBeInTheDocument();
   });
 
   it("el resumen cuenta a la gente y los códigos, con el horario que abarca a los dos", () => {
     const cajon = pintarPatrulla();
     const resumen = within(cajon).getByRole("group", { name: "Resumen" });
 
-    expect(within(resumen).getByText("8:00 AM – 4:30 PM")).toBeInTheDocument();
+    expect(within(resumen).getByText("08H00 a 16H30")).toBeInTheDocument();
     expect(within(resumen).getByText("2 personas")).toBeInTheDocument();
     expect(within(resumen).getByText("2 códigos")).toBeInTheDocument();
   });

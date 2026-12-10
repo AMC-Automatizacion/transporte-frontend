@@ -155,6 +155,8 @@ export interface DatosDePasos {
   /** Personas sin su horario, o que se cruzan con otro operativo. */
   faltaPersonal: string | null;
   transporte: TipoTransporte | undefined;
+  /** Sin personal también vale (2026-12-04, `admiteSinPersonal`). */
+  personalOpcional?: boolean;
 }
 
 /** El estado de los cuatro pasos, en orden: Horario, Datos, Personal, Transporte. */
@@ -167,7 +169,7 @@ export const estadoDePasos = (datos: DatosDePasos): EstadoPaso[] => {
     { paso: "datos", completo: datosFalta === "", falta: datosFalta },
     {
       paso: "personal",
-      completo: datos.personas > 0 && !datos.faltaPersonal,
+      completo: (datos.personas > 0 || Boolean(datos.personalOpcional)) && !datos.faltaPersonal,
       falta: personalFalta,
     },
     { paso: "transporte", completo: Boolean(datos.transporte), falta: "" },
@@ -256,12 +258,14 @@ export const cuantasExcepciones = (
 export const motivoHorarioDePersona = (
   nuevo: HorarioDelOperativo,
   operativosDelDia: readonly { horaInicio: string; horaFin: string }[] = [],
+  /** Cómo se lee la hora (2026-12-03): 12 h por omisión; los formularios de operativo, 24 h. */
+  hora: (valor: string) => string = formatHora12,
 ): string | null => {
   if (!horarioListo(nuevo)) return "Ingrese el inicio y el fin (en punto o y media).";
   if (nuevo.horaInicio === nuevo.horaFin) return "El fin debe ser distinto al inicio.";
   const choque = operativosDelDia.find((operativo) => seCruzan(operativo, nuevo));
   return choque
-    ? `Tiene otro operativo de ${formatHora12(choque.horaInicio)} a ${formatHora12(choque.horaFin)}`
+    ? `Tiene otro operativo de ${hora(choque.horaInicio)} a ${hora(choque.horaFin)}`
     : null;
 };
 

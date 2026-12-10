@@ -18,11 +18,22 @@
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): cada campo es un `Field` (etiqueta arriba) con `Select`,
  * `MultiSelect` (su etiqueta larga, «… de la zona N», queda para el lector de pantalla) o
  * `NumberStepper`; los botones son `Button` y el Id de la zona va con `.app-id`.
+ *
+ * TRÁMITE POR IDENTIFICADOR (2026-12-10): con `tramitePorId.activo`, bajo la cantidad va UNA línea
+ * de resumen (`ResumenTramiteZona`, que abre la ventana de la zona) y bajar la cantidad con filas
+ * escritas pide confirmar.
  */
 
 import type { FC } from "react";
 
+import {
+  useTramitePorIdentificador,
+  type ContextoTramitePorId,
+} from "../../../hooks/useTramitePorIdentificador.ts";
 import type { CatalogosFormulario } from "../../../interfaces/Formulario.ts";
+import { filasDeZona } from "../../../utils/tramitePorIdentificador.util.ts";
+import ResumenTramiteZona from "../ResumenTramiteZona.tsx";
+import Alert from "../../ui/Alert.tsx";
 import {
   agregarZona,
   MAX_CANTIDAD_POR_ZONA,
@@ -54,6 +65,8 @@ type TarjetasZonasProps = {
   indicePrincipal: number;
   deshabilitado: boolean;
   intentado: boolean;
+  /** Trámite por identificador (2026-12-10): la marca, la persona, la fecha y la vista previa. */
+  tramitePorId?: ContextoTramitePorId;
 };
 
 const TarjetasZonas: FC<TarjetasZonasProps> = ({
@@ -64,13 +77,22 @@ const TarjetasZonas: FC<TarjetasZonasProps> = ({
   indicePrincipal,
   deshabilitado,
   intentado,
+  tramitePorId,
 }) => {
+  const filasTramite = useTramitePorIdentificador(tramitePorId, zonas);
   const puntos = (catalogos?.puntos ?? []).filter((punto) => punto.activo !== false);
   const cambiar = (indice: number, cambio: Partial<ZonaCaptura>): void =>
     onCambiar(zonas.map((zona, i) => (i === indice ? { ...zona, ...cambio } : zona)));
 
   return (
     <div className="min-w-0" data-tarjetas-zonas>
+      {filasTramite.activo && !filasTramite.disponible && (
+        <div className="mb-2" data-inspeccion-caida>
+          <Alert variante="warning">
+            {filasTramite.motivo ?? "Inspección no responde."} Los operativos van sin trámite: escriba el memorando u oficio y el motivo de cada uno.
+          </Alert>
+        </div>
+      )}
       {zonas.map((zona, indice) => {
         const numero = indice + 1;
         const usadas = zonalesUsadasPorOtras(zonas, indice);
@@ -196,10 +218,30 @@ const TarjetasZonas: FC<TarjetasZonasProps> = ({
                   valor={zona.cantidad}
                   maximo={MAX_CANTIDAD_POR_ZONA}
                   deshabilitado={deshabilitado}
-                  onCambio={(cantidad) => cambiar(indice, { cantidad })}
+                  onCambio={(cantidad) =>
+                    void filasTramite
+                      .conCantidad(zona, cantidad, filasTramite.ids[indice] ?? [])
+                      .then((nueva) => {
+                        if (nueva) onCambiar(zonas.map((z, i) => (i === indice ? nueva : z)));
+                      })
+                  }
                 />
               </Field>
             </div>
+            {filasTramite.activo && (
+              <ResumenTramiteZona
+                numeroFormulario={tramitePorId?.numeroFormulario ?? null}
+                numeroZona={numero}
+                filas={filasDeZona(zona)}
+                ids={filasTramite.ids[indice] ?? []}
+                tramites={filasTramite.tramites}
+                inspeccionDisponible={filasTramite.disponible}
+                usados={filasTramite.usados}
+                intentado={intentado}
+                deshabilitado={deshabilitado}
+                onCambiar={(filas) => cambiar(indice, { tramites: filas })}
+              />
+            )}
           </section>
         );
       })}

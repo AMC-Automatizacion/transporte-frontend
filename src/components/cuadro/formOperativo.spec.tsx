@@ -316,13 +316,15 @@ describe("FormOperativo · misma salida en el Registro y en el cajón", () => {
     expect(campos(alta)).toEqual(campos(edicion));
     // Desde el 2026-11-24 la página es horizontal: el alta se compara en su variante de cajón.
     expect(alta.map((grupo) => grupo.titulo)).toEqual([
-      "Personal y horario*",
+      // Formulario simple: sin asterisco desde el 2026-12-04 (el personal es opcional).
+      "Personal y horario",
       "Lugar",
       "Control",
       "Transporte y observaciones",
     ]);
     expect(edicion.map((grupo) => grupo.titulo)).toEqual([
-      "Personal y horario*",
+      // Formulario simple: sin asterisco desde el 2026-12-04 (el personal es opcional).
+      "Personal y horario",
       "Lugar",
       "Control",
       "Transporte y observaciones",

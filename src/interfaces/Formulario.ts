@@ -327,6 +327,11 @@ export interface CatalogosFormulario {
    * Hoy solo el 8. Reemplaza en la derecha a Zonales, Punto, Instituciones, Tipo y Transporte.
    */
   cantidadPorZona?: boolean;
+  /**
+   * TRÁMITE POR IDENTIFICADOR (2026-12-10): con `cantidadPorZona`, cada id de la zona lleva su
+   * trámite de Inspección o, sin él, memorando u oficio y motivo. Hoy el 8.
+   */
+  tramitePorIdentificador?: boolean;
   /** El prefijo ordinario de cada área (IG/IT en el 8): «identificador IG-» en el selector de tipo. */
   prefijosPorArea?: { area: AreaPersonal; prefijo: string }[];
   /**
@@ -442,6 +447,8 @@ export interface FormularioAdmin {
   elegirUnaArea?: boolean;
   /** Registro por zonas, cada una con su cantidad (2026-10-28). */
   cantidadPorZona?: boolean;
+  /** Trámite por identificador (2026-12-10): solo con `cantidadPorZona`. */
+  tramitePorIdentificador?: boolean;
   orden: number;
   activo: boolean;
   areas: AreaPersonal[];
@@ -497,6 +504,7 @@ export interface CrearFormulario {
   maxPersonas?: number | null;
   elegirUnaArea?: boolean;
   cantidadPorZona?: boolean;
+  tramitePorIdentificador?: boolean;
   orden?: number;
   tipoTransportePorDefecto?: TipoTransporte;
   /** Tipos que admite (2026-11-24): con vehículo obligatorio, sin los que no piden vehículo. */

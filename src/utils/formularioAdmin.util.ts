@@ -50,7 +50,8 @@ export type BanderaFormulario =
   | "filtraPersonalPorRol"
   | "variosPorPersona"
   | "cantidadPorPersona"
-  | "elegirUnaArea";
+  | "elegirUnaArea"
+  | "tramitePorIdentificador";
 
 /** Cómo se presenta la política de vehículo: tres opciones (ver la cabecera). */
 export type OpcionPolitica = "NO_APLICA" | "CONDICIONAL" | "SIEMPRE";
@@ -308,6 +309,8 @@ export const valoresIniciales = (
   variosPorPersona: fila?.variosPorPersona ?? false,
   cantidadPorPersona: fila?.cantidadPorPersona ?? false,
   elegirUnaArea: fila?.elegirUnaArea ?? false,
+  // Trámite por identificador (2026-12-10, D1): solo se ofrece en los que registran por zonas.
+  tramitePorIdentificador: fila?.tramitePorIdentificador ?? false,
   maxPersonas: fila?.maxPersonas == null ? "" : String(fila.maxPersonas),
   // Al crear, ninguna marcada: quien registra el formulario decide de qué áreas saca gente.
   areas: fila ? [...fila.areas] : [],
@@ -324,6 +327,7 @@ const BANDERAS: BanderaFormulario[] = [
   "variosPorPersona",
   "cantidadPorPersona",
   "elegirUnaArea",
+  "tramitePorIdentificador",
 ];
 
 /** El tope de personas del cajón como lo guarda el servidor: «» es `null` (sin tope). */

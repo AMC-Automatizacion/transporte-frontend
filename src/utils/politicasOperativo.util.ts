@@ -100,15 +100,33 @@ export const motivoHorarioPersona = (horaInicio: string, horaFin: string): strin
 };
 
 /**
+ * ¿Se puede registrar sin personal? (2026-12-04) Sí donde el operativo tiene UN código; no donde el
+ * personal define los identificadores: los de un código por persona (`variosPorPersona`: las
+ * patrullas 5 y 6 y el 8) y el registro por zonas (`cantidadPorZona`). Desde el 2026-12-08 también
+ * las patrullas de un código (el 4 y el 9): el DMIT aporta después sobre ese mismo operativo. Lo dicen
+ * las banderas del catálogo, no el número. El servidor ya admite el alta sin personas si llega el
+ * horario del operativo.
+ */
+export const admiteSinPersonal = (
+  catalogos: { variosPorPersona?: boolean; cantidadPorZona?: boolean } | null | undefined,
+): boolean => Boolean(catalogos) && !catalogos?.variosPorPersona && !catalogos?.cantidadPorZona;
+
+/** El aviso, que no bloquea, de un operativo que se registra sin personal (2026-12-04). */
+export const AVISO_SIN_PERSONAL =
+  "Sin personal: el operativo queda registrado; asigne al personal antes del cierre del cuadro.";
+
+/**
  * Lo que el personal le falta al envío: nadie asignado, o alguien sin las dos horas (RN-66). Un
  * turno escrito pero inválido (fin igual a inicio) lo señala `motivoHorarioPersona` junto a esa
- * persona, y el servidor lo rechaza con su mensaje: no es un hueco por llenar.
+ * persona, y el servidor lo rechaza con su mensaje: no es un hueco por llenar. Con `opcional`
+ * (2026-12-04, `admiteSinPersonal`), nadie asignado no falta.
  */
 export const faltaDelPersonal = (
   personas: ReadonlyArray<{ horaInicio?: string | null; horaFin?: string | null }>,
   exigeHorario: boolean,
+  opcional = false,
 ): typeof FALTA_PERSONAL | typeof FALTA_HORARIO | null => {
-  if (personas.length === 0) return FALTA_PERSONAL;
+  if (personas.length === 0) return opcional ? null : FALTA_PERSONAL;
   if (exigeHorario && personas.some((p) => !p.horaInicio || !p.horaFin)) return FALTA_HORARIO;
   return null;
 };

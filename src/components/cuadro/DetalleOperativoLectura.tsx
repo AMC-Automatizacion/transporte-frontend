@@ -27,7 +27,7 @@
  * | Transporte | el estado junto al título; requerido, conductor y placa |
  * | Observaciones | las notas (`NotasObservacion`) o «Sin observaciones» |
  *
- * Lo vacío se lee «—». El horario, como en las tablas, en 12 horas: «8:00 AM – 4:30 PM». Con
+ * Lo vacío se lee «—». El horario, como en las tablas, «08H00 a 16H30» (2026-12-04). Con
  * «Propios medios» u «Otra institución», Conductor y Placa dicen «—» y no hay aviso: el tipo ya se
  * lee en «Requerido». «Sin asignar» va en ámbar y con su palabra (regla 6). El pie dice quién lo
  * registró y, debajo, cuándo; «Editar» aparece solo si la página lo pasa (`onEditar`): fila propia
@@ -59,9 +59,9 @@ import Drawer from "../ui/Drawer.tsx";
 import ModalButton from "../ui/ModalButton.tsx";
 import StatusBadge from "../ui/StatusBadge.tsx";
 import ChipFormulario from "./ChipFormulario.tsx";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { formatHorarioOperativo, horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import type { Operativo } from "../../interfaces/Operativo.ts";
-import { envolventeDeHorarios, rangoHora12 } from "../../utils/horario.util.ts";
+import { envolventeDeHorarios } from "../../utils/horario.util.ts";
 import {
   SIN_TELEFONO,
   filasDePersonal,
@@ -226,9 +226,9 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
   // horas legibles, el texto del servidor o «—».
   const envolvente = envolventeDeHorarios(codigos);
   const horario = envolvente
-    ? rangoHora12(envolvente.horaInicio, envolvente.horaFin)
+    ? formatHorarioOperativo(envolvente.horaInicio, envolvente.horaFin)
     : operativo.horario
-      ? horarioEn12(operativo.horario)
+      ? horarioOperativoDeTexto(operativo.horario)
       : VACIO;
   const zonales = lista(operativo.zonales.map((zonal) => zonal.nombre));
   const punto = lista([operativo.puntoEncuentro?.nombre ?? operativo.puntoLibre]);
@@ -376,7 +376,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                       )}
                     </div>
                     <Badge variante="outline" className="shrink-0">
-                      {horarioEn12(fila.horario)}
+                      {horarioOperativoDeTexto(fila.horario)}
                     </Badge>
                   </li>
                 );

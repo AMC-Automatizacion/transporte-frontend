@@ -29,10 +29,10 @@ import Button from "../../ui/Button.tsx";
 import { BotonCapa } from "../../ui/Modal.tsx";
 import Popover from "../../ui/Popover.tsx";
 import TimePicker from "../../ui/TimePicker.tsx";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import { nombreCortoDePersona } from "../../../utils/listaPersonal.util.ts";
 import type { HorarioDelOperativo } from "../../../utils/personal.util.ts";
 import { motivoHorarioDePersona } from "../../../utils/registroConfigurable.util.ts";
+import { useTextoHora } from "../../../context/FormatoHoraContext.tsx";
 
 type PopoverHorarioPersonaProps = {
   nombre: string;
@@ -62,6 +62,8 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
   onAplicar,
   onCerrar,
 }) => {
+  // Horas en 24 h dentro de los formularios de operativo (2026-12-03, `FormatoHora`).
+  const { hora, rango } = useTextoHora();
   const [horaInicio, setHoraInicio] = useState(actual.horaInicio);
   const [horaFin, setHoraFin] = useState(actual.horaFin);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +77,7 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
   };
 
   const aplicar = (horario: HorarioDelOperativo) => {
-    const motivo = motivoHorarioDePersona(horario, operativosDelDia);
+    const motivo = motivoHorarioDePersona(horario, operativosDelDia, hora);
     if (motivo) {
       setError(motivo);
       return;
@@ -154,7 +156,7 @@ const PopoverHorarioPersona: FC<PopoverHorarioPersonaProps> = ({
                   aria-pressed={elegido}
                   onClick={() => escribir({ horaInicio: atajo.inicio, horaFin: atajo.fin })}
                 >
-                  {rangoHora12(atajo.inicio, atajo.fin)}
+                  {rango(atajo.inicio, atajo.fin)}
                 </Button>
               );
             })}

@@ -1387,11 +1387,16 @@ const CuadroRegistroPage = () => {
                 funcionarioId: persona.funcionarioId,
                 horaInicio: persona.horaInicio || undefined,
                 horaFin: persona.horaFin || undefined,
-                tramiteInspeccion: persona.tramiteCodigo
-                  ? { codigoTramite: persona.tramiteCodigo }
-                  : undefined,
+                // Con trámite por identificador el trámite va en cada id (2026-12-10).
+                tramiteInspeccion:
+                  persona.tramiteCodigo && !catalogos.catalogos?.tramitePorIdentificador
+                    ? { codigoTramite: persona.tramiteCodigo }
+                    : undefined,
               })),
-              zonas: comoZonasDelRegistro(valores.zonas ?? []),
+              zonas: comoZonasDelRegistro(
+                valores.zonas ?? [],
+                Boolean(catalogos.catalogos?.tramitePorIdentificador),
+              ),
               tipoTransporte: valores.tipoTransporte ?? "COMPLETO",
               esMacrooperativo: macroSegunTipo(
                 valores.tipoTransporte ?? "COMPLETO",
@@ -1459,6 +1464,15 @@ const CuadroRegistroPage = () => {
           // Cada persona con su horario propio, OBLIGATORIO (2026-09-08, RN-66): el operativo
           // ya no manda su horario; el servidor toma la ventana del operativo de las de su
           // gente. Se guarda en una sola transacción (todo o nada), como antes.
+          // SIN PERSONAL (2026-12-04, formularios de código simple): sin nadie que dé la ventana,
+          // viaja el horario del paso 1 como horario del operativo (el camino que el servidor ya
+          // admite). Con personas no viaja: manda la ventana de su gente.
+          ...(personalAgregado.length === 0
+            ? {
+                horaInicio: valores.horarioOperativo?.horaInicio || undefined,
+                horaFin: valores.horarioOperativo?.horaFin || undefined,
+              }
+            : {}),
           personal: personalAgregado.map((persona) => ({
             funcionarioId: persona.funcionarioId,
             horaInicio: persona.horaInicio || undefined,
@@ -2063,7 +2077,10 @@ const CuadroRegistroPage = () => {
       try {
         // REGISTRO POR ZONAS (2026-10-28): se guarda el registro COMPLETO con sus zonas.
         if (catalogos.catalogos?.cantidadPorZona && valores.zonas) {
-          const zonas = comoZonasDelRegistro(valores.zonas);
+          const zonas = comoZonasDelRegistro(
+            valores.zonas,
+            Boolean(catalogos.catalogos?.tramitePorIdentificador),
+          );
           const grupo = enEdicion.grupoRegistro;
           const actualizados = await conLiberacion((confirmarLiberacion) =>
             OperativoService.editarPorZonas(grupo, {
@@ -2283,6 +2300,7 @@ const CuadroRegistroPage = () => {
       cerrarEdicion,
       cargarOperativosDelFormulario,
       catalogos.catalogos?.cantidadPorZona,
+      catalogos.catalogos?.tramitePorIdentificador,
       catalogos.catalogos?.tipoControlMultiple,
       catalogos.catalogos?.elegirUnaArea,
       conLiberacion,
@@ -2611,6 +2629,7 @@ const CuadroRegistroPage = () => {
                     */
                     onValoresCambian={alCambiarValores}
                     formularioCodigo={formularioElegido.codigo}
+                    formularioNumero={formularioElegido.numero}
                     // La captura es por (formulario, fecha): con otra, el selector de personal vuelve
                     // a su primera pestaña. El horario del operativo viaja con los valores (2026-11-04).
                     idCaptura={`${formularioElegido.codigo}·${fecha}`}

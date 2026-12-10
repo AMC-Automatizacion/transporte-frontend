@@ -162,7 +162,10 @@ vi.mock("../../components/cuadro/FormOperativo.tsx", () => ({
         </p>
         <button
           type="button"
-          onClick={() => onGuardar({ ...VALORES, horaFin: "13:00" }, AYUDAS)}
+          // Con el horario tecleado (2026-12-04), como el formulario real: sin personal, viaja.
+          onClick={() =>
+            onGuardar({ ...VALORES, horarioOperativo: TECLEADO.horarioOperativo, horaFin: "13:00" }, AYUDAS)
+          }
         >
           {textoAccion}
         </button>
@@ -1107,6 +1110,27 @@ describe("P-01 · corregir lo que se acaba de registrar", () => {
       await elegirFormulario(/Operativos de Control Fijos/);
       await userEvent.click(screen.getByRole("button", { name: "teclear horario 08:00 a 16:30" }));
     };
+
+    it("sin personal, el horario del paso 1 viaja como horario del operativo; con personal, no (2026-12-04)", async () => {
+      vi.mocked(OperativoService.registrar).mockResolvedValue(operativo());
+      await montarConHorarioEnOcf();
+      await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
+
+      await waitFor(() =>
+        expect(OperativoService.registrar).toHaveBeenCalledWith(
+          expect.objectContaining({ personal: [], horaInicio: "08:00", horaFin: "16:30" }),
+        ),
+      );
+
+      vi.mocked(OperativoService.registrar).mockClear();
+      await userEvent.click(screen.getByRole("button", { name: "teclear horario 08:00 a 16:30" }));
+      await userEvent.click(screen.getByRole("button", { name: "agregar-persona" }));
+      await userEvent.click(screen.getByRole("button", { name: REGISTRAR }));
+      await waitFor(() => expect(OperativoService.registrar).toHaveBeenCalled());
+      const enviado = vi.mocked(OperativoService.registrar).mock.calls[0][0];
+      expect(enviado.personal).toHaveLength(1);
+      expect(enviado).not.toHaveProperty("horaInicio");
+    });
 
     it("el 1 con 08H00 a 16H30, cambio al otro: vacío; vuelvo al 1: 08H00 a 16H30", async () => {
       await montarConHorarioEnOcf();

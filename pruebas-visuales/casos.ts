@@ -144,4 +144,115 @@ export const CASOS: Caso[] = [
       await pagina.getByRole("dialog").getByText("Turnos del conductor").waitFor();
     },
   },
+  // «Vehículos de hoy» por conductor (2026-12-03): el modal en dos columnas del paso 1.
+  {
+    nombre: "40-vehiculos-hoy-rotacion",
+    ruta: `/home/cuadro/transporte?fecha=${FECHA}`,
+    abrir: async (pagina) => {
+      const paso1 = pagina.getByRole("button", { name: /^1 Preparar/ });
+      await paso1.waitFor();
+      await paso1.click();
+      await pagina.getByRole("button", { name: /^(Gestionar vehículos|Ver o corregir)$/ }).click();
+      await pagina.getByRole("dialog", { name: "¿Qué vehículo lleva cada conductor?" }).waitFor();
+    },
+  },
+  {
+    // «Taller» abre «Programar mantenimiento» de Flota encima del modal (2026-12-03, decisión A).
+    nombre: "41-taller-programar-mantenimiento",
+    ruta: `/home/cuadro/transporte?fecha=${FECHA}`,
+    abrir: async (pagina) => {
+      const paso1 = pagina.getByRole("button", { name: /^1 Preparar/ });
+      await paso1.waitFor();
+      await paso1.click();
+      await pagina.getByRole("button", { name: /^(Gestionar vehículos|Ver o corregir)$/ }).click();
+      const modal = pagina.getByRole("dialog", { name: "¿Qué vehículo lleva cada conductor?" });
+      await modal.waitFor();
+      await modal.getByRole("group", { name: /^Estado de / }).first().getByRole("button", { name: "Taller" }).click();
+      await pagina.getByRole("dialog", { name: "Programar mantenimiento" }).waitFor();
+    },
+  },
+  {
+    // Horario del operativo en 24 h (2026-12-03): el atajo nocturno y el selector de Fin abierto.
+    nombre: "42-registro-horario-24h",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "20H00 a 04H00" }).click();
+      await pagina.getByLabel("Hora de fin", { exact: true }).click();
+      await pagina.getByRole("listbox", { name: "Minutos" }).waitFor();
+    },
+  },
+  {
+    // Hora en 24 h con buscador (2026-12-04): «8» en Inicio muestra la lista filtrada.
+    nombre: "43-registro-hora-buscador",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByLabel("Hora de inicio", { exact: true }).fill("8");
+      await pagina.getByRole("listbox", { name: "Horas que coinciden" }).waitFor();
+    },
+  },
+  {
+    // Punto de encuentro con buscador (2026-12-04): la primera zonal y la lista de sus puntos.
+    nombre: "44-registro-punto-buscador",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      const zonales = pagina.getByRole("combobox", { name: /^Zonales/ });
+      await zonales.click();
+      await zonales.press("Enter");
+      const punto = pagina.getByLabel(/Punto de encuentro/);
+      await punto.click();
+      await pagina.getByRole("listbox", { name: "Puntos de encuentro" }).waitFor();
+    },
+  },
+  {
+    // Limpiaparabrisas es el 2 y sugiere «Vehículo de otra institución» (2026-12-04): el selector abierto.
+    nombre: "45-registro-formularios-orden",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /^Formulario/ }).click();
+      await pagina.getByRole("listbox", { name: "Formularios" }).waitFor();
+    },
+  },
+  {
+    nombre: "46-registro-limpiaparabrisas-sugerido",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /^Formulario/ }).click();
+      await pagina.getByRole("option", { name: /LIMPIAPARABRISAS/ }).click();
+      await pagina.getByText("Sugerido: Vehículo de otra institución").waitFor();
+    },
+  },
+  {
+    // Registrar sin personal (2026-12-04): el 1 con horario, sin nadie: aviso y «Personal 0 · opcional».
+    nombre: "47-registro-sin-personal",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: "08H00 a 16H00" }).click();
+      await pagina.getByText("Sin personal: el operativo queda registrado").waitFor();
+    },
+  },
+  {
+    // Punto de encuentro por zonal (2026-12-04): dos zonales, un encabezado por zonal y solo el nombre.
+    nombre: "48-registro-punto-por-zonal",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      const zonales = pagina.getByRole("combobox", { name: /^Zonales/ });
+      await zonales.click();
+      await zonales.press("Enter");
+      await zonales.press("Enter");
+      const punto = pagina.getByLabel(/Punto de encuentro/);
+      await punto.click();
+      await pagina.getByRole("listbox", { name: "Puntos de encuentro" }).waitFor();
+    },
+  },
+  {
+    // El 4 · Patrulla ECU Diurna sin personal (2026-12-08): un solo código, el personal es opcional.
+    nombre: "49-registro-form4-sin-personal",
+    ruta: "/home/cuadro/registro",
+    abrir: async (pagina) => {
+      await pagina.getByRole("button", { name: /^Formulario/ }).click();
+      await pagina.getByRole("option", { name: /4\. PATRULLA ECU DIURNA/ }).click();
+      await pagina.getByRole("button", { name: "08H00 a 16H00" }).click();
+      await pagina.getByText("Sin personal: el operativo queda registrado").waitFor();
+    },
+  },
 ];

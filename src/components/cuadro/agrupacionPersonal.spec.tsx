@@ -137,8 +137,8 @@ describe("un operativo con varias personas va en una fila, con todas en su celda
 
     const ulloa = screen.getByText("ULLOA JOSSUE").closest("li") as HTMLElement;
     const mejia = screen.getByText("MEJÍA ARIEL").closest("li") as HTMLElement;
-    expect(within(ulloa).getByText(/7:00 AM – 4:00 PM/)).toBeInTheDocument();
-    expect(within(mejia).getByText(/9:00 AM – 6:00 PM/)).toBeInTheDocument();
+    expect(within(ulloa).getByText(/07H00 a 16H00/)).toBeInTheDocument();
+    expect(within(mejia).getByText(/09H00 a 18H00/)).toBeInTheDocument();
   });
 
   it("cuando los turnos coinciden, el horario se dice una vez, en su columna", () => {
@@ -148,7 +148,8 @@ describe("un operativo con varias personas va en una fila, con todas en su celda
     ]);
 
     expect(screen.getAllByText(porHorario("08H00 A 12H30"))).toHaveLength(1);
-    expect(screen.queryByText(/8:00 AM – 12:30 PM/)).toBeNull();
+    // Solo en su columna (2026-12-04: la columna también se lee «08H00 a 12H30»): no bajo cada persona.
+    expect(screen.getAllByText("08H00 a 12H30")).toHaveLength(1);
   });
 
   it("cada persona lleva su teléfono debajo de su nombre", () => {

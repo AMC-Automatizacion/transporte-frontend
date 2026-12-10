@@ -281,7 +281,8 @@ describe("estructura de cada cajón migrado (instantánea)", () => {
   it("Programar mantenimiento", () => {
     render(
       <DrawerMantenimiento
-        vehiculo={{ id: 3, placa: "PMA-3370", descripcion: null, activo: true, tipo: "Camioneta", asientos: 2 }}
+        vehiculo={{ id: 3, placa: "PMA-3370", tipo: "Camioneta" }}
+        zonales={[]}
         desdeInicial="2026-10-15"
         onCambio={nada}
         onCerrar={nada}
