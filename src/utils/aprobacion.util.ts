@@ -594,3 +594,31 @@ export function lineaRevisionResuelta(observacion: ObservacionRevision): string 
   const fecha = momentoCorto(observacion.creadaEn);
   return observacion.envio !== undefined ? `${fecha} · envío ${observacion.envio}` : fecha;
 }
+
+/** La cita del panel «Estado de la jornada» (2026-12-08): la observación general o el motivo de reapertura, con su autor. */
+export type CitaAprobador = {
+  rotulo: string;
+  texto: string;
+  momento: string | null;
+  /** El mensaje de la alerta que repite, si repite una. */
+  relacionadaCon: string | null;
+};
+
+/** La cita que corresponde al estado, o `null`. Reabierta: el motivo; devuelta: la observación general. */
+export const citaDelAprobador = (aprobacion: EstadoAprobacionVista): Omit<CitaAprobador, "relacionadaCon"> | null => {
+  if (esReabierta(aprobacion) && (aprobacion.motivo || aprobacion.general)) {
+    return {
+      rotulo: `Motivo de reapertura · ${aprobacion.motivo?.autor ?? aprobacion.general?.autor}:`,
+      texto: aprobacion.motivo?.texto ?? aprobacion.general?.texto ?? "",
+      momento: aprobacion.motivo?.momento ?? aprobacion.general?.creadaEn ?? null,
+    };
+  }
+  if (aprobacion.estado === "DEVUELTO" && aprobacion.general) {
+    return {
+      rotulo: `Observación general de ${aprobacion.general.autor}`,
+      texto: aprobacion.general.texto,
+      momento: aprobacion.general.creadaEn,
+    };
+  }
+  return null;
+};

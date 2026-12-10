@@ -279,6 +279,40 @@ describe("caso 3 · el formulario sin carga deja constancia", () => {
   });
 });
 
+describe("la DAF espera la jornada aprobada (2026-12-09)", () => {
+  it("con `esperaDaf`, la celda Transporte es neutra y sin amarillo", () => {
+    const { container } = render(
+      <TablaMatriz secciones={[seccion({ filas: [fila({ conductor: null, alertas: [], esperaDaf: true })] })]} mensajeVacio="" />,
+    );
+    const celda = container.querySelector('[data-transporte="vehiculoDaf"]') as HTMLElement;
+
+    expect(celda).toHaveTextContent("Vehículo DAF");
+    expect(celda).toHaveTextContent("Se asigna cuando se apruebe la jornada");
+    expect(screen.queryByText("Sin asignar")).toBeNull();
+  });
+
+  it("aprobada (sin `esperaDaf`), «Sin asignar» con su alerta como siempre", () => {
+    const { container } = render(
+      <TablaMatriz
+        secciones={[
+          seccion({
+            filas: [
+              fila({
+                conductor: null,
+                alertas: [{ codigo: "ALV-02", campo: "conductor", mensaje: "Falta asignar conductor.", critica: false }],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio=""
+      />,
+    );
+
+    expect(container.querySelector('[data-transporte="vehiculoDaf"]')).toBeNull();
+    expect(screen.getAllByText("Sin asignar").length).toBeGreaterThan(0);
+  });
+});
+
 describe("casos 4 y 5 · la celda alertada lleva siempre su motivo", () => {
   const conAlerta = (critica: boolean) =>
     seccion({
@@ -646,8 +680,8 @@ describe("la fila de datos", () => {
     );
 
     // En pantalla, en 12 horas (Design System de Ejecución, 2026-11-26).
-    expect(screen.getByText("7:00 AM – 4:00 PM")).toBeInTheDocument();
-    expect(screen.getByText("9:00 AM – 6:00 PM")).toBeInTheDocument();
+    expect(screen.getByText("07H00 a 16H00")).toBeInTheDocument();
+    expect(screen.getByText("09H00 a 18H00")).toBeInTheDocument();
   });
 
   it("cuando todas heredan el horario del operativo, se pinta una sola vez", () => {
@@ -660,7 +694,7 @@ describe("la fila de datos", () => {
 
     // La fixture da a las dos personas la misma ventana efectiva (18:00–23:30): el
     // horario del operativo aparece una vez, no uno por persona.
-    expect(screen.getAllByText("6:00 PM –")).toHaveLength(1);
+    expect(screen.getAllByText("18H00 a 23H30")).toHaveLength(1);
   });
 
   it("el estado de transporte lleva color y palabra", () => {

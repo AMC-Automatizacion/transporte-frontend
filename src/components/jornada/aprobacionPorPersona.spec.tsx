@@ -25,6 +25,7 @@ import type { FilaJornada, Jornada, SeccionJornada } from "../../interfaces/Jorn
 import { AprobacionService } from "../../services/aprobacion.service.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
 import { toast } from "../../utils/mensaje.ts";
+import { regionAprobacion } from "../../pruebas/panelEstado.ts";
 
 const sesion = vi.hoisted(() => ({
   user: {
@@ -249,7 +250,7 @@ const caso = () =>
 const montar = async (datos: Jornada) => {
   vi.mocked(JornadaService.consultarJornada).mockResolvedValue(datos);
   render(<JornadaDiaPage />, { wrapper: MemoryRouter });
-  return screen.findByRole("region", { name: "Aprobación de la jornada" });
+  return regionAprobacion();
 };
 
 afterEach(() => {
@@ -377,10 +378,9 @@ describe("Jornada · aprobación por persona (Aprobador de Instrucción)", () =>
     ).toBeInTheDocument();
 
     fireEvent.click(within(modal).getByRole("button", { name: "↩ Devolver" }));
-    expect(await within(modal).findByRole("alert")).toHaveTextContent("Escriba el motivo.");
     expect(AprobacionService.ejecutar).not.toHaveBeenCalled();
 
-    fireEvent.change(within(modal).getByLabelText("Motivo de la devolución"), {
+    fireEvent.change(within(modal).getByLabelText("Observación adicional"), {
       target: { value: "Falta el horario de Camila" },
     });
     fireEvent.click(within(modal).getByRole("button", { name: "↩ Devolver" }));
@@ -389,7 +389,7 @@ describe("Jornada · aprobación por persona (Aprobador de Instrucción)", () =>
         expect.any(String),
         "DMIT_INSTRUCTOR",
         "devolver",
-        "Falta el horario de Camila",
+        "1. Falta el horario de Camila.",
         [501],
       ),
     );

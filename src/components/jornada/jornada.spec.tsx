@@ -31,6 +31,7 @@ import { columnasDeCabecera, ocupacionPorFila } from "../../pruebas/rejillaTabla
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
 import { descargarArchivo } from "../../utils/banner.util.ts";
+import { lineaDeAlerta } from "../../pruebas/panelEstado.ts";
 
 // La sesión: el chip «Perfil» del encabezado sale de ella (plantilla visual, 2026-10-24).
 vi.mock("../../hooks/useUser.ts", () => ({
@@ -656,10 +657,11 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findByText(/AMC-2026-AGO-26/);
 
-    const resumen = screen.getByRole("status");
-    expect(resumen).toHaveTextContent(
-      "2 operativos esperan personal que a su departamento le toca asignar: Personal de Instrucción.",
-    );
+    // Desde el 2026-12-08 es una línea del panel «Estado de la jornada», en «Informativo».
+    const resumen = (await lineaDeAlerta("personal-pendiente")) as HTMLElement;
+    expect(resumen).toHaveTextContent("Operativos esperan personal de su departamento");
+    expect(resumen).toHaveTextContent("Personal de Instrucción");
+    expect(resumen.querySelector("[data-contador-alerta]")).toHaveTextContent("2");
   });
 
   it("una patrulla de tres códigos se cuenta una vez (2026-10-22)", async () => {
@@ -679,9 +681,8 @@ describe("P-13 no hereda lo que es de la Dirección", () => {
     render(<JornadaDiaPage />, { wrapper: MemoryRouter });
     await screen.findAllByText(/AMC-2026-AGO-26/);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "1 operativo espera personal que a su departamento le toca asignar: Personal de Instrucción.",
-    );
+    const resumen = (await lineaDeAlerta("personal-pendiente")) as HTMLElement;
+    expect(resumen.querySelector("[data-contador-alerta]")).toHaveTextContent("1");
   });
 
   it("lo que le falta al registro de quien registra va en Observaciones, como información", async () => {
@@ -781,7 +782,7 @@ describe("la patrulla del Form 6 se agrupa como un solo operativo", () => {
     ]);
 
     // Un solo operativo: el horario compartido se fusiona y aparece UNA vez, no tres.
-    expect(screen.getAllByText("8:30 AM –")).toHaveLength(1);
+    expect(screen.getAllByText(/^08H30 a /)).toHaveLength(1);
     // Los tres códigos siguen visibles, cada uno en su fila.
     expect(screen.getByText("IGNECU-001")).toBeInTheDocument();
     expect(screen.getByText("INECU-001")).toBeInTheDocument();
@@ -880,7 +881,7 @@ describe("el registro del Form 8 agrupa el personal por persona con su total", (
     expect(screen.getByText("IG-001")).toBeInTheDocument();
     expect(screen.getByText("IT-002")).toBeInTheDocument();
     // El horario compartido se fusiona: aparece UNA vez para todo el bloque.
-    expect(screen.getAllByText("8:00 AM –")).toHaveLength(1);
+    expect(screen.getAllByText(/^08H00 a /)).toHaveLength(1);
   });
 });
 
@@ -1009,7 +1010,7 @@ describe("la celda Transporte dice «Sin conductor»", () => {
     );
     expect(celda).toBeDefined();
     expect(within(celda as HTMLElement).getByText("Sin conductor").closest(".badge")).toHaveClass("badge-warning");
-    expect(celda).toHaveTextContent(/la DAF lo asigna/);
+    expect(celda).toHaveTextContent("La DAF asigna el conductor");
     expect(within(celda as HTMLElement).queryByText("Sin asignar")).toBeNull();
     expect(screen.queryByText(motivo)).toBeNull();
   });
@@ -1031,7 +1032,35 @@ describe("la celda Transporte dice «Sin conductor»", () => {
     const celda = container.querySelector('[data-transporte="asignado"]') as HTMLElement;
 
     expect(within(celda).getByText("PEREZ JUAN").closest(".badge")).toHaveClass("badge-success");
-    expect(celda).toHaveTextContent("PEA-1234");
+    expect(celda).toHaveTextContent("Conductor asignado - PEA-1234");
+  });
+
+  it("sin la jornada aprobada por todas las áreas: «Vehículo DAF» neutro, sin naranja (2026-12-09)", () => {
+    const { container } = render(
+      <TablaJornada
+        secciones={[
+          seccion({
+            filas: [
+              fila({
+                conductor: null,
+                alertas: [{ codigo: "ALV-02", campo: "conductor", mensaje: "Sin conductor", critica: false }],
+              }),
+            ],
+          }),
+        ]}
+        mensajeVacio="No hay nada."
+        onEditarPersonal={vi.fn()}
+        bloqueado={false}
+        motivoBloqueo={null}
+        jornadaAprobada={false}
+      />,
+    );
+    const celda = container.querySelector('[data-transporte="vehiculoDaf"]') as HTMLElement;
+
+    expect(celda).toHaveTextContent("Vehículo DAF");
+    expect(celda).toHaveTextContent("Se asigna cuando se apruebe la jornada");
+    expect(within(celda).getByText("Vehículo DAF").closest(".badge")).not.toHaveClass("badge-warning");
+    expect(container.querySelector('[data-transporte="sinConductor"]')).toBeNull();
   });
 });
 

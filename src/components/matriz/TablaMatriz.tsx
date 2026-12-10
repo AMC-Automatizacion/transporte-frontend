@@ -29,7 +29,7 @@
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): la tabla va en `TableShell` (el marco de las tablas
  * que no son listas: filas agrupadas y fusionadas), el vacío es `EmptyState` con el mismo texto y
- * la carga, `Skeleton`. El horario se muestra en 12 horas («6:00 PM – 11:30 PM», `rangoHora12`),
+ * la carga, `Skeleton`. El horario se lee «18H00 a 23H30» (2026-12-04, `horarioOperativo.util.ts`),
  * los identificadores con `app-id` y «Nocturno» es un `Badge`.
  */
 
@@ -42,8 +42,7 @@ import { useAnclaDeFila } from "../../hooks/useAnclaDeFila.ts";
 import FilaSinInformacion from "./FilaSinInformacion.tsx";
 import type { FilaMatriz, SeccionMatriz } from "../../interfaces/Documento.ts";
 import { CeldaAprobacion, EtiquetaPersonaMatriz } from "../cuadro/AprobacionPorPersona.tsx";
-import { rangoHora12 } from "../../utils/horario.util.ts";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { formatHorarioOperativo, horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import {
   agruparPorClave,
   ordenarPorPersona,
@@ -61,6 +60,8 @@ import EmptyState from "../ui/EmptyState.tsx";
 import Skeleton from "../ui/Skeleton.tsx";
 import { CeldaHorario, CeldaNumero, LineaSecundaria } from "../ui/Celda.tsx";
 import { TableShell } from "../ui/Table.tsx";
+import { LINEA_VEHICULO_DAF, TEXTO_VEHICULO_DAF } from "../../utils/jornadaAprobada.util.ts";
+import LineaSinTramite from "../cuadro/LineaSinTramite.tsx";
 
 /**
  * Las columnas de FASE5 §4.3, agrupadas (2026-11-27, plan `PLAN-tablas-completas.md`, D3): la tabla
@@ -275,9 +276,12 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
       {...ancla}
       className={`${destello}${bandaGris ? "bg-base-200 " : ""}hover:bg-primary/5`}
     >
-      <td className={`${CLASE_IDENTIFICADOR} ${BORDE_OPERATIVO}`}>{fila.identificador}</td>
+      <td className={`${CLASE_IDENTIFICADOR} ${BORDE_OPERATIVO}`}>
+        {fila.identificador}
+        <LineaSinTramite sinTramite={fila.sinTramite} />
+      </td>
       <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}>
-        <CeldaHorario horario={horarioEn12(fila.horario)} />
+        <CeldaHorario horario={horarioOperativoDeTexto(fila.horario)} />
         {fila.esNocturno && <DistintivoNocturno />}
       </td>
 
@@ -294,7 +298,7 @@ const Fila: FC<{ fila: FilaMatriz; bandaGris: boolean }> = ({
                 {persona.esResponsable ? `${persona.nombre} (R)` : persona.nombre}
                 {horarioPorPersona && (
                   <LineaSecundaria>
-                    <CeldaNumero>{rangoHora12(persona.horaInicio, persona.horaFin)}</CeldaNumero>
+                    <CeldaNumero>{formatHorarioOperativo(persona.horaInicio, persona.horaFin)}</CeldaNumero>
                   </LineaSecundaria>
                 )}
                 <LineaSecundaria rotulo="Tel.">
@@ -380,7 +384,20 @@ const RestoDeLaFila: FC<{
       </>
     )}
 
-    {/* Transporte: el conductor y, debajo, la placa. */}
+    {/*
+      Transporte: el conductor y, debajo, la placa. Con vehículo DAF y la jornada sin aprobar por
+      todas las áreas (2026-12-09), neutro: la DAF todavía no tiene nada que asignar.
+    */}
+    {fila.esperaDaf && !fila.conductor ? (
+      <td
+        className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
+        rowSpan={abarca}
+        data-transporte="vehiculoDaf"
+      >
+        {TEXTO_VEHICULO_DAF}
+        <LineaSecundaria>{LINEA_VEHICULO_DAF}</LineaSecundaria>
+      </td>
+    ) : (
     <CeldaAlerta
       alertas={fila.alertas}
       campo="conductor"
@@ -398,6 +415,7 @@ const RestoDeLaFila: FC<{
         </>
       ) : null}
     </CeldaAlerta>
+    )}
 
     <td
       className={`px-3 py-1 ${centrado ? "align-middle text-center" : "align-top"} ${BORDE_OPERATIVO}`}
@@ -458,13 +476,14 @@ const GrupoForm8: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
             className={`${CLASE_IDENTIFICADOR}${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
+            <LineaSinTramite sinTramite={fila.sinTramite} />
           </td>
 
           {/* Todo lo demás se fusiona en la primera fila, abarca el grupo y va CENTRADO. */}
           {indice === 0 && (
             <>
               <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
-                <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                <CeldaHorario horario={horarioOperativoDeTexto(cabeza.horario)} />
                 {cabeza.esNocturno && <DistintivoNocturno />}
               </td>
 
@@ -585,6 +604,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
               className={`${CLASE_IDENTIFICADOR}${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
+              <LineaSinTramite sinTramite={fila.sinTramite} />
             </td>
 
             {/* Horario: fusionado si las ventanas coinciden; POR PERSONA si difieren (RN-66),
@@ -595,7 +615,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
                   className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                   rowSpan={abarcaPersona}
                 >
-                  <CeldaHorario horario={horarioEn12(fila.horario)} />
+                  <CeldaHorario horario={horarioOperativoDeTexto(fila.horario)} />
                   {indice === 0 && fila.esNocturno && (
                     <DistintivoNocturno />
                   )}
@@ -604,7 +624,7 @@ const GrupoForm6: FC<{ filas: FilaMatriz[]; bandaGris: boolean }> = ({
             ) : (
               indice === 0 && (
                 <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
-                  <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                  <CeldaHorario horario={horarioOperativoDeTexto(cabeza.horario)} />
                   {cabeza.esNocturno && (
                     <DistintivoNocturno />
                   )}

@@ -29,8 +29,8 @@
  * texto visible cuando la celda está vacía (regla 6). Ese sí se comparte: no es una
  * pieza de la matriz, es la forma en que este sistema pinta una alerta.
  *
- * PLANTILLA VISUAL (2026-10-24). El horario va en una línea que no se parte, en 12 horas desde el
- * 2026-11-26 («8:00 AM – 4:30 PM», `rangoHora12` / `horarioEn12`). «Agregar personal» es una acción
+ * PLANTILLA VISUAL (2026-10-24). El horario va en una línea que no se parte, con la notación del cuadro
+ * desde el 2026-12-04 («08H00 a 16H30», `horarioOperativo.util.ts`). «Agregar personal» es una acción
  * de fila con su tooltip (`RowActions`), con el «Falta …» debajo como siempre. Y si NINGUNA sección de lo que se muestra
  * concede el camino (`puedeEditarPersonal`), la columna Acciones no se pinta: era una columna
  * entera vacía para quien solo consulta.
@@ -67,8 +67,7 @@ import FilaSinCarga from "./FilaSinCarga.tsx";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import type { AreaPersonal } from "../../interfaces/Formulario.ts";
 import { NOMBRE_AREA } from "../../utils/personal.util.ts";
-import { rangoHora12 } from "../../utils/horario.util.ts";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { formatHorarioOperativo, horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import {
   agruparPorClave,
   ordenarPorPersona,
@@ -80,6 +79,7 @@ import {
   lineasDeZona,
   type LineaDeZona,
 } from "../../utils/zonasDelBloque.util.ts";
+import LineaSinTramite from "../cuadro/LineaSinTramite.tsx";
 
 /**
  * Clave de fusión de las copias del formulario 8 (mismo criterio que `TablaMatriz`): los
@@ -190,6 +190,9 @@ const BORDE_OPERATIVO = "border-t border-base-300";
  */
 const ConAcciones = createContext(true);
 
+/** ¿Todas las áreas aprobaron? Sin eso la DAF no asigna y Transporte se lee neutro (2026-12-09). */
+const JornadaAprobada = createContext(true);
+
 type TablaJornadaProps = {
   secciones: SeccionJornada[];
   mensajeVacio: string;
@@ -208,6 +211,11 @@ type TablaJornadaProps = {
    * «<departamento> no aportó personal en este formulario». Sin él, «Su departamento».
    */
   departamentoNombre?: string | null;
+  /**
+   * `isJornadaAprobada` (2026-12-09): sin la jornada aprobada por todas las áreas, el vehículo DAF
+   * sin conductor dice «Vehículo DAF · Se asigna cuando se apruebe la jornada». Sin dato, aprobada.
+   */
+  jornadaAprobada?: boolean;
 };
 
 const TablaJornada: FC<TablaJornadaProps> = ({
@@ -218,6 +226,7 @@ const TablaJornada: FC<TablaJornadaProps> = ({
   motivoBloqueo,
   editados,
   departamentoNombre,
+  jornadaAprobada = true,
 }) => {
   // Sin ninguna sección donde se asigne personal desde aquí, la columna Acciones sobra. Con la
   // aprobación de la jornada (2026-11-12) va siempre: lleva el ✎ y el 💬 de cada fila. Y desde el
@@ -243,6 +252,7 @@ const TablaJornada: FC<TablaJornadaProps> = ({
      * `ProveedorNotas` (2026-10-19): la nota «Comparte con X» lleva a la fila de X si está aquí.
      */
     <ConAcciones.Provider value={conAcciones}>
+    <JornadaAprobada.Provider value={jornadaAprobada}>
     <ProveedorNotas
       ids={secciones.flatMap((seccion) => seccion.filas.map((fila) => fila.id))}
       editados={editados}
@@ -287,6 +297,7 @@ const TablaJornada: FC<TablaJornadaProps> = ({
         </tbody>
     </TableShell>
     </ProveedorNotas>
+    </JornadaAprobada.Provider>
     </ConAcciones.Provider>
   );
 };
@@ -503,10 +514,11 @@ const Fila: FC<{
     >
       <td className={`app-id ds-sin-salto px-3 py-1 align-top ${BORDE_OPERATIVO}`}>
         {fila.identificador}
+        <LineaSinTramite sinTramite={fila.sinTramite} />
         <ChipEditado operativoId={fila.id} />
       </td>
       <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}>
-        <CeldaHorario horario={horarioEn12(fila.horario)} />
+        <CeldaHorario horario={horarioOperativoDeTexto(fila.horario)} />
         {fila.esNocturno && (
           <Badge variante="ghost" className="mt-1">
             Nocturno
@@ -529,7 +541,7 @@ const Fila: FC<{
                   persona.cargo,
                   {
                     telefono: persona.telefono ?? "Sin teléfono",
-                    horario: horarioPorPersona ? rangoHora12(persona.horaInicio, persona.horaFin) : null,
+                    horario: horarioPorPersona ? formatHorarioOperativo(persona.horaInicio, persona.horaFin) : null,
                   },
                 )}
                 <EtiquetaDePersona fila={fila} persona={persona} />
@@ -597,6 +609,7 @@ const RestoDeLaFila: FC<{
 }) => {
   const conAcciones = useContext(ConAcciones);
   const revision = useContext(RevisionJornada);
+  const transporte = transporteDeFila(fila, useContext(JornadaAprobada));
 
   return (
     <>
@@ -662,10 +675,10 @@ const RestoDeLaFila: FC<{
         className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`}
         rowSpan={abarca}
         title={[textoDeAlerta(fila.alertas, "conductor"), textoDeAlerta(fila.alertas, "placa")].filter(Boolean).join(" · ") || undefined}
-        data-transporte={transporteDeFila(fila).clave}
+        data-transporte={transporte.clave}
       >
-        <Badge variante={transporteDeFila(fila).variante}>{transporteDeFila(fila).texto}</Badge>
-        <LineaSecundaria>{transporteDeFila(fila).linea}</LineaSecundaria>
+        <Badge variante={transporte.variante}>{transporte.texto}</Badge>
+        <LineaSecundaria>{transporte.linea}</LineaSecundaria>
       </td>
 
       <td
@@ -836,6 +849,7 @@ const GrupoForm8: FC<{
             className={`app-id ds-sin-salto px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
           >
             {fila.identificador}
+            <LineaSinTramite sinTramite={fila.sinTramite} />
             <ChipEditado operativoId={fila.id} />
           </td>
 
@@ -843,7 +857,7 @@ const GrupoForm8: FC<{
           {indice === 0 && (
             <>
               <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
-                <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                <CeldaHorario horario={horarioOperativoDeTexto(cabeza.horario)} />
                 {cabeza.esNocturno && (
                   <Badge variante="ghost" className="mt-1">
                     Nocturno
@@ -981,6 +995,7 @@ const GrupoForm6: FC<{
               className={`app-id ds-sin-salto px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
             >
               {fila.identificador}
+              <LineaSinTramite sinTramite={fila.sinTramite} />
               <ChipEditado operativoId={fila.id} />
             </td>
 
@@ -992,7 +1007,7 @@ const GrupoForm6: FC<{
                   className={`px-3 py-1 align-top${indice === 0 ? ` ${BORDE_OPERATIVO}` : ""}`}
                   rowSpan={abarcaPersona}
                 >
-                  <CeldaHorario horario={horarioEn12(fila.horario)} />
+                  <CeldaHorario horario={horarioOperativoDeTexto(fila.horario)} />
                   {indice === 0 && fila.esNocturno && (
                     <Badge variante="ghost" className="mt-1">
                       Nocturno
@@ -1003,7 +1018,7 @@ const GrupoForm6: FC<{
             ) : (
               indice === 0 && (
                 <td className={`px-3 py-1 align-top ${BORDE_OPERATIVO}`} rowSpan={total}>
-                  <CeldaHorario horario={horarioEn12(cabeza.horario)} />
+                  <CeldaHorario horario={horarioOperativoDeTexto(cabeza.horario)} />
                   {cabeza.esNocturno && (
                     <Badge variante="ghost" className="mt-1">
                       Nocturno

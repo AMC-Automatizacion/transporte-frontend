@@ -52,6 +52,7 @@ import Drawer from "../ui/Drawer.tsx";
 import Skeleton from "../ui/Skeleton.tsx";
 import { horarioEn12 } from "../../utils/horario.util.ts";
 import SelectorPersonal from "../cuadro/SelectorPersonal.tsx";
+import { FormatoHora } from "../../context/FormatoHoraContext.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
 import type { PersonaElegible } from "../../interfaces/Personal.ts";
 import type { FilaJornada, SeccionJornada } from "../../interfaces/Jornada.ts";
@@ -218,7 +219,9 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
     ? { tono: "error" as const, texto: motivoCruce }
     : conFaltaDeComposicion(borrador.estadoPie, porArea?.faltan ?? [], "guardar");
 
+  // El horario de cada persona en 24 h, como en los formularios de operativo (2026-12-03).
   return (
+    <FormatoHora formato="24h">
     <Drawer
       abierto
       ancho="lg"
@@ -285,6 +288,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       </div>
       {modalLiberacion}
     </Drawer>
+    </FormatoHora>
   );
 };
 

@@ -34,6 +34,15 @@ export interface ObservacionRevision {
   envio?: number;
 }
 
+/**
+ * Una alerta del panel «Estado de la jornada» que el Aprobador incluyó al devolver (2026-12-09): su
+ * tipo («sin-personal», «aporte-faltante»…) y los identificadores de los operativos que afecta.
+ */
+export interface AlertaDevolucion {
+  tipo: string;
+  operativos: string[];
+}
+
 /*
   ENTREGA UNIFICADA (2026-11-19, `CONTRATO-aprobacion-jornada-unificada.md`). Todo lo nuevo es
   opcional: un servidor anterior no lo manda y la pantalla cae al comportamiento de antes.
@@ -109,7 +118,7 @@ export interface EstadoAprobacionVista {
   /** Quién la devolvió o la reabrió; solo devuelta (2026-11-18). */
   devueltoPor?: string | null;
   /** La observación general de la última devolución, mientras está DEVUELTO. */
-  general: ObservacionRevision | null;
+  general: (ObservacionRevision & { alertas?: AlertaDevolucion[] }) | null;
   /** Las observaciones por operativo, abiertas y resueltas. */
   observaciones: ObservacionRevision[];
   abiertas: number;
@@ -120,6 +129,12 @@ export interface EstadoAprobacionVista {
    * él el servidor no deja aprobar (409): se devuelve con `texto` como observación.
    */
   aporteFaltante?: AporteFaltante | null;
+  /**
+   * PERSONAL MÍNIMO (2026-12-08): los operativos de los formularios del departamento sin ninguna
+   * persona (hoy solo la Unidad de Operativos, formularios 1 a 4). Con él el servidor no deja aprobar
+   * (409 `OPERATIVO_SIN_PERSONAL`). Un servidor anterior no lo manda.
+   */
+  sinPersonal?: SinPersonal | null;
   /**
    * La parte del departamento (aprobación por persona, 2026-11-19): su personal en la fecha y los
    * operativos que comparte con otros departamentos. Un servidor anterior no la manda.
@@ -205,10 +220,31 @@ export interface ParteDelDepartamento {
 }
 
 /** Lo que falta aportar en los formularios compartidos, para la barra y el modal de Devolver. */
+/** Los operativos sin ninguna persona asignada (2026-12-08). */
+export interface SinPersonal {
+  /** La observación, lista para devolver la jornada con ella. */
+  texto: string;
+  /** Sus identificadores. */
+  operativos: string[];
+}
+
 export interface AporteFaltante {
   /** La observación, lista para devolver la jornada con ella. */
   texto: string;
   /** Cuántos operativos (registros) esperan el aporte. */
+  operativos: number;
+  /**
+   * Lo mismo por departamento y formulario (2026-12-09), para el subtítulo corto del modal de
+   * «Devolver». Al que aporta, sin códigos ajenos (RN-48). Un servidor anterior no lo manda.
+   */
+  detalle?: AporteFaltanteDetalle[];
+}
+
+/** Un departamento que debe aportar en un formulario compartido. */
+export interface AporteFaltanteDetalle {
+  departamento: string;
+  formulario: string;
+  identificadores: string[];
   operativos: number;
 }
 

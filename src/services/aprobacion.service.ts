@@ -16,6 +16,7 @@ import httpClient from "../api/httpClient.ts";
 import type { RolDepartamental } from "../config/env.ts";
 import type {
   AccionAprobacion,
+  AlertaDevolucion,
   EstadoAprobacionVista,
   EventoHistorial,
 } from "../interfaces/Aprobacion.ts";
@@ -28,6 +29,8 @@ const ejecutar = async (
   comentario: string | null,
   /** Aprobar o devolver solo esta parte (2026-11-19): la lista que el Aprobador vio en el modal. */
   asignacionIds?: readonly number[],
+  /** Devolver con observaciones (2026-12-09): las alertas del panel que el Aprobador marcó. */
+  alertas?: readonly AlertaDevolucion[],
 ): Promise<EstadoAprobacionVista> => {
   const { data } = await httpClient.post<EstadoAprobacionVista>(
     `/jornada/${fecha}/aprobacion/${accion}`,
@@ -35,6 +38,7 @@ const ejecutar = async (
       departamento,
       ...(comentario ? { comentario } : {}),
       ...(asignacionIds ? { asignacionIds } : {}),
+      ...(alertas && alertas.length > 0 ? { alertas } : {}),
     },
   );
   return data;

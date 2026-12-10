@@ -19,7 +19,8 @@ import JornadaDiaPage from "../../pages/JornadaDiaPage.tsx";
 import type { EstadoAprobacion, EstadoAprobacionVista } from "../../interfaces/Aprobacion.ts";
 import type { FilaJornada, Jornada, SeccionJornada } from "../../interfaces/Jornada.ts";
 import { JornadaService } from "../../services/jornada.service.ts";
-import { alertasDeJornada, filtrarSecciones, totalDeAlertas } from "../../utils/alertasJornada.util.ts";
+import { desplegarEstadoJornada } from "../../pruebas/panelEstado.ts";
+import { filtrarSecciones } from "../../utils/alertasJornada.util.ts";
 
 const sesion = vi.hoisted(() => ({
   user: {
@@ -204,35 +205,79 @@ describe("la franja de la jornada", () => {
   });
 });
 
-describe("«N alertas»", () => {
-  it("lista las alertas de las filas y los departamentos sin aprobador; «Ver» filtra la tabla", async () => {
+describe("«N alertas» y el panel «Estado de la jornada»", () => {
+  it("el chip cuenta solo lo que bloquea o depende de otros, despliega el panel y «Ver» filtra la tabla", async () => {
     await montar();
     expect(filasVisibles()).toBe(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /2 alertas: ver la lista/ }));
-    const lista = await screen.findByRole("list", { name: "Alertas de la jornada" });
-    expect(lista).toHaveTextContent("1 operativo · Sin conductor asignado");
-    expect(lista).toHaveTextContent("OCPMO-001");
-    expect(lista).toHaveTextContent("1 departamento sin aprobador");
-    expect(lista).toHaveTextContent("DMIT · Instrucción");
+    // ALV-02 depende de la DAF; «sin aprobador» es informativo y no suma.
+    expect(document.querySelector("[data-alertas-jornada]")).toHaveAttribute("data-alertas-jornada", "1");
+    // Sin bloqueos, el panel arranca plegado en una línea.
+    const panel = screen.getByRole("region", { name: "Estado de la jornada" });
+    expect(panel).toHaveAttribute("data-plegado", "1");
+    expect(within(panel).getByText(/Sin bloqueos · 2 avisos/)).toBeInTheDocument();
 
-    fireEvent.click(within(lista.querySelector('[data-alerta="ALV-02"]') as HTMLElement).getByRole("button", { name: "Ver" }));
+    fireEvent.click(screen.getByRole("button", { name: /1 alerta: ver el estado de la jornada/ }));
+    await waitFor(() => expect(panel).toHaveAttribute("data-plegado", "0"));
+    const linea = panel.querySelector('[data-alerta="daf-sin-conductor"]') as HTMLElement;
+    expect(linea).toHaveTextContent("La DAF no ha asignado conductor");
+
+    fireEvent.click(within(linea).getByRole("button", { name: /Ver en la tabla/ }));
 
     await waitFor(() => expect(filasVisibles()).toBe(1));
     expect(screen.getByText("OCPMO-001-02-DIC-2026")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quitar el filtro de la alerta" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar el filtro de la alerta" })).toHaveTextContent(
+      "Alerta: La DAF no ha asignado conductor (1)",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
     await waitFor(() => expect(filasVisibles()).toBe(2));
   });
 
-  it("las reglas puras: agrupa por código, suma y no inventa", () => {
-    const alertas = alertasDeJornada(SECCIONES, ["DMIT · Instrucción"], false);
-    expect(alertas.map((una) => una.clave)).toEqual(["ALV-02", "sin-aprobador"]);
-    expect(totalDeAlertas(alertas)).toBe(2);
-    // Sin el permiso, «sin aprobador» no ofrece «Asignar».
-    expect(alertas[1].accion).toBeNull();
-    expect(alertasDeJornada([seccion({})], [], true)).toEqual([]);
+  /*
+    2026-12-09: «Ver» pliega el panel y desplaza solo el contenedor con scroll propio (`scrollTo`).
+    Con `scrollIntoView` se movía también el marco del armazón y la barra superior salía de la vista.
+    Quitar el filtro no vuelve a abrir el panel.
+  */
+  it("«Ver» pliega el panel, desplaza con scrollTo y quitar el filtro no lo reabre", async () => {
+    const originales = { scrollTo: Element.prototype.scrollTo, scrollIntoView: Element.prototype.scrollIntoView };
+    const scrollTo = vi.fn();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      await montar();
+      const panel = await desplegarEstadoJornada();
+      expect(panel).toHaveAttribute("data-plegado", "0");
+      const linea = panel.querySelector('[data-alerta="daf-sin-conductor"]') as HTMLElement;
+
+      fireEvent.click(within(linea).getByRole("button", { name: /Ver en la tabla/ }));
+
+      await waitFor(() => expect(filasVisibles()).toBe(1));
+      expect(panel).toHaveAttribute("data-plegado", "1");
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: expect.any(Number) })));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      // La X del chip quita el filtro; el panel sigue plegado.
+      fireEvent.click(screen.getByRole("button", { name: "Quitar el filtro de la alerta" }));
+      await waitFor(() => expect(filasVisibles()).toBe(2));
+      expect(panel).toHaveAttribute("data-plegado", "1");
+
+      // «Limpiar filtros» tampoco lo reabre.
+      await desplegarEstadoJornada();
+      fireEvent.click(
+        within(panel.querySelector('[data-alerta="daf-sin-conductor"]') as HTMLElement).getByRole("button", {
+          name: /Ver en la tabla/,
+        }),
+      );
+      await waitFor(() => expect(filasVisibles()).toBe(1));
+      fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+      await waitFor(() => expect(filasVisibles()).toBe(2));
+      expect(panel).toHaveAttribute("data-plegado", "1");
+    } finally {
+      Element.prototype.scrollTo = originales.scrollTo;
+      Element.prototype.scrollIntoView = originales.scrollIntoView;
+    }
   });
 });
 
@@ -249,6 +294,7 @@ describe("pestañas, estado y tabla", () => {
 
   it("en borrador los operativos dicen «Sin enviar», sin «Validación»", async () => {
     await montar();
+    await desplegarEstadoJornada();
 
     expect(document.querySelectorAll("[data-sin-enviar]")).toHaveLength(2);
     expect(screen.queryByText(/Validación:/)).toBeNull();
@@ -257,6 +303,7 @@ describe("pestañas, estado y tabla", () => {
 
   it("enviada, la celda vuelve al estado del flujo", async () => {
     await montar(jornada("EN_REVISION"));
+    await desplegarEstadoJornada();
 
     expect(document.querySelectorAll("[data-sin-enviar]")).toHaveLength(0);
     expect(screen.getByText("Enviado a aprobación")).toBeInTheDocument();
@@ -266,7 +313,7 @@ describe("pestañas, estado y tabla", () => {
     await montar();
 
     expect(document.querySelector('[data-transporte="propios"]')).toHaveTextContent("No pide vehículo a la DAF");
-    expect(document.querySelector('[data-transporte="sinConductor"]')).toHaveTextContent("Completo · la DAF lo asigna");
+    expect(document.querySelector('[data-transporte="sinConductor"]')).toHaveTextContent("La DAF asigna el conductor");
     expect(document.querySelector("[data-sin-telefono]")).toHaveTextContent("Sin teléfono");
   });
 });
@@ -307,5 +354,59 @@ describe("filtros y buscador", () => {
       "PMO",
     ]);
     expect(filtrarSecciones(SECCIONES, { busqueda: "", estado: "todos", alerta: null })).toHaveLength(2);
+  });
+});
+
+/*
+  LA DAF ESPERA LA JORNADA APROBADA (2026-12-09, plan `PLAN-daf-tras-aprobacion.md`). Antes de que
+  todas las áreas aprueben, la falta de conductor no es de nadie: ni panel, ni chip, ni filtro, y la
+  celda dice «Vehículo DAF». El servidor ya oculta ALV-02; la fila la conserva para probar la defensa.
+*/
+describe("la DAF solo cuenta con la jornada aprobada por todas las áreas", () => {
+  const sinAprobar = (estado: EstadoAprobacion): Jornada => {
+    const datos = jornada(estado);
+    return { ...datos, cabecera: { ...datos.cabecera, jornadaAprobada: false } };
+  };
+
+  it.each<EstadoAprobacion>(["BORRADOR", "EN_REVISION", "DEVUELTO"])(
+    "%s: sin alerta de la DAF en el panel ni en el chip, Transporte neutro y «Sin conductor» vacío",
+    async (estado) => {
+      await montar(sinAprobar(estado));
+      const panel = await desplegarEstadoJornada();
+
+      expect(panel.querySelector('[data-alerta="daf-sin-conductor"]')).toBeNull();
+      expect(document.querySelector("[data-alertas-jornada]")).toHaveAttribute("data-alertas-jornada", "0");
+      const celda = document.querySelector('[data-transporte="vehiculoDaf"]') as HTMLElement;
+      expect(celda).toHaveTextContent("Vehículo DAF");
+      expect(celda).toHaveTextContent("Se asigna cuando se apruebe la jornada");
+      expect(document.querySelector('[data-transporte="sinConductor"]')).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Sin conductor" }));
+      await waitFor(() => expect(filasVisibles()).toBe(0));
+    },
+  );
+
+  it("aprobada a medias (este departamento aprobó, otro no): igual que sin aprobar", async () => {
+    await montar(sinAprobar("APROBADO"));
+    const panel = await desplegarEstadoJornada();
+
+    expect(panel.querySelector('[data-alerta="daf-sin-conductor"]')).toBeNull();
+    expect(document.querySelector('[data-transporte="vehiculoDaf"]')).not.toBeNull();
+  });
+
+  it("aprobada por completo: «La DAF no ha asignado conductor» en Dependen de otros y el badge «Sin conductor»", async () => {
+    const datos = jornada("APROBADO");
+    await montar({ ...datos, cabecera: { ...datos.cabecera, jornadaAprobada: true } });
+    const panel = await desplegarEstadoJornada();
+
+    const linea = panel.querySelector('[data-alerta="daf-sin-conductor"]') as HTMLElement;
+    expect(linea).toHaveAttribute("data-gravedad", "depende_de_otros");
+    expect(linea).toHaveTextContent("La DAF no ha asignado conductor");
+    const celda = document.querySelector('[data-transporte="sinConductor"]') as HTMLElement;
+    expect(within(celda).getByText("Sin conductor").closest(".badge")).toHaveClass("badge-warning");
+    expect(celda).toHaveTextContent("La DAF asigna el conductor");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sin conductor" }));
+    await waitFor(() => expect(filasVisibles()).toBe(1));
   });
 });
