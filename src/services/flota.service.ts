@@ -193,9 +193,15 @@ const impactoBaja = async (
   return data;
 };
 
-/** `GET /administracion/flota/resumen`: los indicadores, en cuatro consultas del servidor. */
-const resumen = async (): Promise<ResumenFlota> => {
-  const { data } = await httpClient.get<ResumenFlota>("/administracion/flota/resumen");
+/**
+ * `GET /administracion/flota/resumen`: los indicadores, en cuatro consultas del servidor. Con `fecha`
+ * (2026-12-03), «En taller» cuenta los de esa fecha con la regla única del servidor.
+ */
+const resumen = async (fecha?: string): Promise<ResumenFlota> => {
+  const { data } = await httpClient.get<ResumenFlota>(
+    "/administracion/flota/resumen",
+    fecha ? { params: { fecha } } : undefined,
+  );
   return data;
 };
 

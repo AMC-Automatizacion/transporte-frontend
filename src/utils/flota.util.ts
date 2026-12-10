@@ -39,6 +39,7 @@ import type {
   DatosDeBaja,
   EstadoDocumentos,
   FaltanteConductor,
+  MantenimientoVehiculo,
   RevisionKm,
   UbicacionFlota,
   Vehiculo,
@@ -572,6 +573,39 @@ export const textoDisponibilidad = (
     return `En taller hasta ${diaCorto(fila.enTaller.hasta)}`;
   }
   return fila.disponibilidad === "ASIGNADO" ? "Asignado" : "Disponible";
+};
+
+/** Una parada abierta de «Paradas programadas», con lo que se dice de ella (2026-12-03). */
+export type ParadaAbierta = {
+  parada: MantenimientoVehiculo;
+  /** Ya terminó (`hasta` antes de hoy) y nadie la marcó lista. */
+  sinCerrar: boolean;
+  /** Cubre la jornada desde la que se abrió el cajón (`desde ≤ jornada ≤ hasta`). */
+  cubreJornada: boolean;
+};
+
+/**
+ * «Paradas programadas» (2026-12-03): las abiertas por fecha, las próximas primero, con «Sin cerrar» si
+ * ya pasaron y siguen sin LISTO; las LISTO van al historial, la más reciente primero. Fechas
+ * `AAAA-MM-DD` comparadas como cadena (regla 12).
+ */
+export const ordenarParadas = (
+  paradas: readonly MantenimientoVehiculo[],
+  hoy: string,
+  jornada: string | null = null,
+): { abiertas: ParadaAbierta[]; historial: MantenimientoVehiculo[] } => {
+  const porFecha = (a: MantenimientoVehiculo, b: MantenimientoVehiculo) =>
+    a.desde.localeCompare(b.desde) || a.hasta.localeCompare(b.hasta) || a.id - b.id;
+  const abiertas = paradas
+    .filter((p) => (p.estado ?? "PROGRAMADO") !== "LISTO")
+    .sort(porFecha)
+    .map((parada) => ({
+      parada,
+      sinCerrar: parada.hasta < hoy,
+      cubreJornada: jornada !== null && parada.desde <= jornada && jornada <= parada.hasta,
+    }));
+  const historial = paradas.filter((p) => p.estado === "LISTO").sort((a, b) => porFecha(b, a));
+  return { abiertas, historial };
 };
 
 /**

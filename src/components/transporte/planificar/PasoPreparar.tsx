@@ -41,6 +41,14 @@
  *     Confirmados, «Vehículos confirmados» con «Ver o corregir», que vuelve la fila a pendiente.
  *   · El pie dice qué falta («Falta: confirmar los vehículos de hoy») o «✓ Listo para asignar · quedan
  *     N avisos que no bloquean».
+ *
+ * POR CONDUCTOR, CON ROTACIÓN Y TALLER ÚNICO (2026-12-03, plan `PLAN-vehiculos-hoy-rotacion.md`;
+ * reemplaza lo anterior donde choca): el borrador es conductor → vehículo (`asignacionInicial`). La
+ * fila dice «N salen · N en taller» y «Confirmar» solo se apaga si un conductor queda sin vehículo.
+ * «Taller» y «Disponible» se guardan al momento en Flota, sin esperar a «Confirmar»; «Confirmar» envía
+ * solo el `PUT` con los pares. Desde el 2026-12-03 (decisión A) «Taller» abre el MISMO cajón
+ * «Programar mantenimiento» de Flota (`DrawerMantenimiento`) y «Disponible» pasa la parada a LISTO,
+ * como «Marcar listo».
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -50,29 +58,28 @@ import Button from "../../ui/Button.tsx";
 import ButtonLink from "../../ui/ButtonLink.tsx";
 import CompletarConductor from "./CompletarConductor.tsx";
 import ModalVehiculosDelDia from "./ModalVehiculosDelDia.tsx";
+import type { ParadaProgramada } from "../../flota/DrawerMantenimiento.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import { CONFIG_CONDUCTORES } from "../../flota/configTurnosConductores.ts";
 import type { Requisito, ResumenJornadaDaf, VehiculoDelDia } from "../../../interfaces/JornadaDaf.ts";
-import type { TramoAfectadoPorParada } from "../../../interfaces/Flota.ts";
 import { usePermiso } from "../../../hooks/usePermiso.ts";
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
-import { TransporteService } from "../../../services/transporte.service.ts";
+import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { TurnosConductoresService } from "../../../services/turnosConductores.service.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
-import { mensaje } from "../../../utils/mensaje.ts";
+import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
-  borradorRestablecido,
-  borradorVacio,
+  asignacionInicial,
   conductoresConRachaLarga,
   conductoresConTurno,
-  conductoresIniciales,
+  conductoresSinVehiculo,
+  contadoresFlota,
+  diaCorto,
+  envioDeAsignacion,
   listaDeNombres,
-  paradaDeUnDia,
-  paresDelBorrador,
-  resumenVehiculos,
-  sinConductorQueSalen,
-  textoTallerEnFlota,
-  type BorradorVehiculos,
+  motivoSinCuadro,
+  reasignarPorTaller,
+  textoReasignacion,
+  type AsignacionDelDia,
 } from "../../../utils/planificarDia.util.ts";
 import { indiceDesdeHoy } from "../../../utils/turnosConductores.util.ts";
 
@@ -132,19 +139,13 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   const [guardando, setGuardando] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
 
-  /** Lo que se propone: lo ya confirmado o, sin confirmar, todo lo que no está en taller. */
-  const salenPorDefecto = () =>
-    new Set(vehiculos.lista.filter((v) => !v.enTaller && (v.sale ?? true)).map((v) => v.id));
   /*
-    CONDUCTOR DEL DÍA (2026-12-02, plan `PLAN-vehiculos-hoy-conductor.md`): los conductores con turno
-    ese día y, al abrir, lo ya confirmado o el habitual con turno de cada vehículo que sale.
+    POR CONDUCTOR (2026-12-03, plan `PLAN-vehiculos-hoy-rotacion.md`): los conductores con turno ese
+    día y, al abrir, lo ya confirmado o la rotación (habitual disponible, si no el menos usado).
   */
   const conTurno = conductoresConTurno(resumen.conductores);
-  const borradorInicial = (): BorradorVehiculos => {
-    const salen = salenPorDefecto();
-    return borradorVacio(salen, conductoresIniciales(vehiculos.lista, salen, conTurno));
-  };
-  const [borrador, setBorrador] = useState<BorradorVehiculos>(borradorInicial);
+  const borradorInicial = (): AsignacionDelDia => asignacionInicial(conTurno, vehiculos.lista);
+  const [borrador, setBorrador] = useState<AsignacionDelDia>(borradorInicial);
 
   /* DÍAS SEGUIDOS SIN LIBRE: la matriz del mes de Turnos, en lectura. Si falla, no hay aviso. Cuenta
      desde la fecha de la jornada (D5): un tramo que ya terminó no se avisa. */
@@ -168,81 +169,64 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
     };
   }, [fecha]);
 
-  /** Antes de crear paradas: ¿alguna placa ya tiene traslados ese día? La parada no los retira. */
-  const aceptaImpacto = async (nuevas: VehiculoDelDia[]): Promise<boolean> => {
-    const afectados: { placa: string; tramos: TramoAfectadoPorParada[] }[] = [];
-    for (const vehiculo of nuevas) {
-      const tramos = await TransporteService.impactoMantenimiento(vehiculo.id, fecha, fecha);
-      if (tramos.length > 0) afectados.push({ placa: vehiculo.placa, tramos });
-    }
-    if (afectados.length === 0) return true;
-    return mensaje.confirmar({
-      titulo: "Vehículos con traslados asignados",
-      mensaje: (
-        <div className="flex flex-col gap-2">
-          <p>La parada no retira estos traslados: reasígnelos en el paso 2.</p>
-          <ul className="list-disc pl-5">
-            {afectados.flatMap(({ placa, tramos }) =>
-              tramos.map((tramo) => (
-                <li key={`${placa}-${tramo.operativoId}-${tramo.horaInicio}`}>
-                  <span className="app-id">{placa}</span> · <span className="app-id">{tramo.identificador}</span> (
-                  {rangoHora12(tramo.horaInicio, tramo.horaFin)})
-                </li>
-              )),
-            )}
-          </ul>
-        </div>
-      ),
-      textoPrincipal: "Enviar a taller igual",
-    });
-  };
-
   /**
-   * «Confirmar»: primero las paradas y después el mismo `PUT` de los que salen. Si una parada falla,
-   * no se envía el `PUT` y el error del servidor se muestra tal cual (regla 7).
+   * «Confirmar»: el `PUT` con los vehículos que salen y su conductor (el taller ya está en Flota). Si
+   * falla, el error del servidor se muestra tal cual (regla 7).
    */
   const confirmar = async () => {
-    const nuevas = vehiculos.lista.filter((v) => borrador.taller.has(v.id));
-    const aQuitar = vehiculos.lista.flatMap((v) =>
-      borrador.quitar.has(v.id) && v.parada ? [{ vehiculoId: v.id, paradaId: v.parada.id }] : [],
-    );
-    const ids = [...borrador.salen];
-    let huboParadas = false;
+    const { saleIds, pares } = envioDeAsignacion(vehiculos.lista, borrador);
+    const taller = contadoresFlota(vehiculos.lista, borrador).taller;
     setGuardando(true);
     try {
-      if (nuevas.length > 0 && !(await aceptaImpacto(nuevas))) return;
-      for (const vehiculo of nuevas) {
-        await TransporteService.registrarMantenimiento(vehiculo.id, {
-          desde: fecha,
-          hasta: fecha,
-          motivo: borrador.taller.get(vehiculo.id),
-        });
-        huboParadas = true;
-      }
-      for (const { vehiculoId, paradaId } of aQuitar) {
-        await TransporteService.retirarMantenimiento(vehiculoId, paradaId);
-        huboParadas = true;
-      }
-      await JornadaDafService.confirmarVehiculos(fecha, ids, paresDelBorrador(borrador));
+      await JornadaDafService.confirmarVehiculos(fecha, saleIds, pares);
       setCorrigiendo(false);
       setModalAbierto(false);
-      const taller = nuevas.length > 0 ? ` · ${nuevas.length} en taller` : "";
-      onAviso(`Vehículos confirmados: ${ids.length} ${ids.length === 1 ? "sale" : "salen"} hoy${taller}.`);
+      const enTaller = taller > 0 ? ` · ${taller} en taller` : "";
+      onAviso(`Vehículos confirmados: ${saleIds.length} ${saleIds.length === 1 ? "sale" : "salen"} hoy${enTaller}.`);
       await onRecargar();
     } catch (fallo: unknown) {
       void mensaje.errorDe(fallo, { titulo: "No se pudieron confirmar los vehículos" });
-      // Lo que ya se guardó en Flota se ve al releer.
-      if (huboParadas) await onRecargar();
     } finally {
       setGuardando(false);
     }
   };
 
-  /** Por qué un vehículo en taller no sale del taller desde aquí; `null` = sí puede. */
-  const motivoFijo = (vehiculo: VehiculoDelDia): string | null => {
-    if (!vehiculo.enTaller) return null;
-    if (!paradaDeUnDia(vehiculo, fecha)) return textoTallerEnFlota(vehiculo);
-    return puedeMantenimiento ? null : MOTIVO_SIN_MANTENIMIENTO;
+  /**
+   * Programada la parada desde «Taller» (2026-12-03, decisión A): si cubre la jornada y el vehículo
+   * tenía conductor, se le pasa el siguiente disponible menos usado («PMA-3370 a taller: X pasa a
+   * PMA-7895»). Luego se relee el resumen: la placa llega «En taller hasta … · motivo».
+   */
+  const alProgramar = async (vehiculo: VehiculoDelDia, parada: ParadaProgramada): Promise<void> => {
+    if (parada.desde <= fecha && fecha <= parada.hasta) {
+      const lista = vehiculos.lista.map((v) => (v.id === vehiculo.id ? { ...v, enTaller: true } : v));
+      const resultado = reasignarPorTaller(borrador, vehiculo.id, lista);
+      setBorrador(resultado.asignacion);
+      const conductor =
+        resultado.conductorId !== null ? (conTurno.find((c) => c.id === resultado.conductorId)?.nombre ?? null) : null;
+      toast.exito(textoReasignacion(vehiculo.placa, conductor, resultado.nuevo));
+    } else {
+      toast.exito(`Mantenimiento de ${vehiculo.placa} programado`);
+    }
+    await onRecargar();
+  };
+
+  /** «Disponible» (2026-12-03, decisión A): confirma y pasa la parada a LISTO, como «Marcar listo». */
+  const marcarDisponible = async (vehiculo: VehiculoDelDia): Promise<void> => {
+    const parada = vehiculo.parada;
+    if (!parada) return;
+    const confirmado = await mensaje.confirmar({
+      titulo: `¿Marcar ${vehiculo.placa} disponible?`,
+      mensaje: `Su parada de taller en Flota (hasta el ${diaCorto(parada.hasta)}) se marca lista.`,
+      textoPrincipal: "Marcar disponible",
+    });
+    if (!confirmado) return;
+    try {
+      await PlanificacionService.cambiarEstadoMantenimiento(vehiculo.id, parada.id, "LISTO");
+      toast.exito(`${vehiculo.placa} disponible · parada lista en Flota`);
+      await onRecargar();
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: `No se pudo marcar ${vehiculo.placa} disponible` });
+    }
   };
 
   const accionDe = (requisito: Requisito): ReactNode => {
@@ -288,23 +272,25 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
   const vehiculosOk = preparacion.requisitos.some((r) => r.clave === "VEHICULOS" && r.estado === "OK");
   const pendienteVehiculos = !vehiculosOk || corrigiendo;
   const editable = puedeDeclarar && pendienteVehiculos;
-  const vista: BorradorVehiculos = editable ? borrador : borradorInicial();
-  const cuenta = resumenVehiculos(vehiculos.lista, vista);
-  const salen = vista.salen.size;
-  const faltanConductor = sinConductorQueSalen(vehiculos.lista, vista).length;
+  const vista: AsignacionDelDia = editable ? borrador : borradorInicial();
+  const cuenta = contadoresFlota(vehiculos.lista, vista);
+  const salen = cuenta.salen;
+  const faltanVehiculo = conductoresSinVehiculo(conTurno, vista).length;
   const motivoSinConductor =
-    faltanConductor > 0
-      ? `${faltanConductor} ${faltanConductor === 1 ? "vehículo sale" : "vehículos salen"} sin conductor: elíjalo en «Gestionar vehículos».`
+    faltanVehiculo > 0
+      ? `${faltanVehiculo} ${faltanVehiculo === 1 ? "conductor queda" : "conductores quedan"} sin vehículo: elíjalo en «Gestionar vehículos».`
       : null;
+  /* Sin cuadro abierto el servidor no deja confirmar (2026-12-03): se apaga antes, con la frase. */
+  const sinCuadro = motivoSinCuadro(preparacion.requisitos, fecha);
+  const motivoConfirmar = sinCuadro ?? motivoSinConductor;
   const textoConfirmar = guardando ? "Guardando…" : `Confirmar · ${salen} ${salen === 1 ? "sale" : "salen"}`;
 
   const lineaVehiculos = (
     <span data-resumen-vehiculos>
       <b className="text-exito-texto">
-        {cuenta.sale} {cuenta.sale === 1 ? "sale" : "salen"}
+        {salen} {salen === 1 ? "sale" : "salen"}
       </b>{" "}
-      · {cuenta.conConductor} con conductor · {cuenta["no-sale"]} no {cuenta["no-sale"] === 1 ? "sale" : "salen"} ·{" "}
-      {cuenta.taller} en taller
+      · {cuenta.taller} en taller
     </span>
   );
 
@@ -322,7 +308,7 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
         variante="primary"
         tamano="sm"
         cargando={guardando && !modalAbierto}
-        motivoDeshabilitado={motivoSinConductor}
+        motivoDeshabilitado={motivoConfirmar}
         onClick={() => void confirmar()}
       >
         {textoConfirmar}
@@ -515,11 +501,14 @@ const PasoPreparar: FC<PasoPrepararProps> = ({ fecha, resumen, onRecargar, onCon
           fecha={fecha}
           lista={vehiculos.lista}
           conductores={conTurno}
-          borrador={borrador}
-          onBorrador={setBorrador}
+          asignacion={borrador}
+          onAsignacion={setBorrador}
           motivoSinTaller={puedeMantenimiento ? null : MOTIVO_SIN_MANTENIMIENTO}
-          motivoFijo={motivoFijo}
-          restablecido={borradorRestablecido(vehiculos.lista, conTurno)}
+          onProgramado={alProgramar}
+          onCambioEnFlota={() => void onRecargar()}
+          onDisponible={marcarDisponible}
+          motivoSinCuadro={sinCuadro}
+          restablecido={borradorInicial()}
           guardando={guardando}
           onConfirmar={() => void confirmar()}
           onCerrar={() => setModalAbierto(false)}

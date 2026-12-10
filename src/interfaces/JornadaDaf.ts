@@ -118,6 +118,10 @@ export interface ConductorJornada {
   vehiculoId: number | null;
   placa: string | null;
   vehiculoIds: number[];
+  /** El habitual de la ficha (2026-12-03): el de por defecto en «Vehículos de hoy». */
+  vehiculoHabitualId?: number | null;
+  /** Dónde vive: NORTE, SUR, CENTRO o VALLE (2026-12-03). */
+  sector?: string | null;
   tramoIds: number[];
   avisos: AvisoCarril[];
   /** `null` = sin tramos ese día: no hay hoja que emitir. */
@@ -140,6 +144,10 @@ export interface VehiculoDelDia {
   conductorDelDia?: { id: number; nombre: string } | null;
   /** La parada de mantenimiento que lo deja en taller esa fecha (2026-11-26, lectura; B2). */
   parada?: ParadaDelDia | null;
+  /** Días que salió en los 7 anteriores a la jornada (2026-12-03): ordena la rotación. */
+  usoSemana?: number;
+  /** Dónde quedó guardado la última vez (2026-12-03): «No sale · queda en …». */
+  garaje?: string | null;
 }
 
 /** Una parada de mantenimiento vista desde «Vehículos de hoy». Fechas `AAAA-MM-DD`. */

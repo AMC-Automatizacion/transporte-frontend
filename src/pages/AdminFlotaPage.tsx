@@ -462,6 +462,10 @@ const AdminFlotaPage = () => {
   */
   const setParamsRef = useRef(setParams);
   setParamsRef.current = setParams;
+  /* «En taller» (2026-12-03, plan `PLAN-vehiculos-hoy-rotacion.md`): el KPI usa la fecha de
+     «Disponibilidad del», la misma de la columna «Hoy». Se lee de una referencia por lo mismo. */
+  const fechaEstadoRef = useRef(fechaEstado);
+  fechaEstadoRef.current = fechaEstado;
 
   const cargar = useCallback(async () => {
     try {
@@ -499,11 +503,29 @@ const AdminFlotaPage = () => {
     }
 
     try {
-      setResumen(await FlotaService.resumen());
+      setResumen(await FlotaService.resumen(fechaEstadoRef.current));
     } catch {
       setResumen(null);
     }
   }, [abrir]);
+
+  /** Al cambiar «Disponibilidad del», el KPI «En taller» se vuelve a contar con esa fecha. */
+  const primeraFecha = useRef(true);
+  useEffect(() => {
+    if (primeraFecha.current) {
+      primeraFecha.current = false;
+      return undefined;
+    }
+    let vigente = true;
+    FlotaService.resumen(fechaEstado)
+      .then((datos) => {
+        if (vigente) setResumen(datos);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [fechaEstado]);
 
   useEffect(() => {
     void cargar();
@@ -544,7 +566,7 @@ const AdminFlotaPage = () => {
   /** Tras programar, cambiar el estado o eliminar una parada: disponibilidad, calendario y KPIs. */
   const refrescarTaller = useCallback(() => {
     setVersionTaller((antes) => antes + 1);
-    void FlotaService.resumen()
+    void FlotaService.resumen(fechaEstadoRef.current)
       .then(setResumen)
       .catch(() => undefined);
   }, []);
@@ -643,9 +665,8 @@ const AdminFlotaPage = () => {
 
   const cambiarVista = (nueva: VistaVehiculos) => irA("vehiculos", indicador, nueva);
 
-  /** «En taller hoy»: Vehículos en Lista, con hoy en «Estado el día» y su ficha. */
+  /** «En taller»: Vehículos en Lista con su ficha, en la fecha de «Disponibilidad del» (2026-12-03). */
   const irAEnTaller = () => {
-    setFechaEstado(hoyFlota);
     setEstados((antes) => ({ ...antes, vehiculos: "activos" }));
     aPrimeraPagina("vehiculos");
     irA("vehiculos", "en-taller", "lista");
@@ -1052,8 +1073,11 @@ const AdminFlotaPage = () => {
   const activosVehiculos = resumen?.vehiculos.activos ?? 0;
   /** D4: «Por vencer» abre Vehículos; si solo vencen licencias, Conductores. */
   /** La tarjeta cuyo filtro está puesto, por su título (el chip «Filtro: …» bajo la fila). */
+  /** «En taller hoy», o «En taller el 04/12» con otra fecha en «Disponibilidad del» (2026-12-03). */
+  const etiquetaTaller =
+    fechaEstado === hoyFlota ? "En taller hoy" : `En taller el ${fechaEstado.slice(8, 10)}/${fechaEstado.slice(5, 7)}`;
   const tarjetaActiva = kpiActiva("vehiculos", "en-taller")
-    ? "En taller hoy"
+    ? etiquetaTaller
     : kpiActiva("vehiculos", "por-vencer") || kpiActiva("conductores", "licencia-por-vencer")
       ? "Documentos por vencer"
       : kpiActiva("vehiculos", "sin-fechas")
@@ -1187,7 +1211,7 @@ const AdminFlotaPage = () => {
         <KpiCard
           icono="mantenimiento"
           tono="warning"
-          etiqueta="En taller hoy"
+          etiqueta={etiquetaTaller}
           valor={resumen?.vehiculos.enTallerHoy ?? null}
           detalle="No se ofrecen en Planificar el día"
           atencion={(resumen?.vehiculos.enTallerHoy ?? 0) > 0}

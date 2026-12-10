@@ -1898,6 +1898,15 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     await waitFor(() => expect(FlotaService.disponibilidad).toHaveBeenCalledWith("2026-10-23"));
   });
 
+  it("el KPI «En taller» cuenta con la fecha de «Disponibilidad del», como la columna «Hoy» (2026-12-03)", async () => {
+    montar();
+    await screen.findByText("PBA-1235");
+
+    fireEvent.change(screen.getByLabelText("Disponibilidad del"), { target: { value: "2026-10-23" } });
+    await waitFor(() => expect(FlotaService.resumen).toHaveBeenCalledWith("2026-10-23"));
+    expect(screen.getByRole("button", { name: /^Ver en taller\. En taller el 23\/10/ })).toBeInTheDocument();
+  });
+
   it("el calendario semanal: barra con el motivo, día elegido resaltado, semanas ‹ › y el vacío", async () => {
     const usuario = userEvent.setup();
     vi.mocked(FlotaService.disponibilidad).mockImplementation((fecha: string) => Promise.resolve(DIA(fecha)));
