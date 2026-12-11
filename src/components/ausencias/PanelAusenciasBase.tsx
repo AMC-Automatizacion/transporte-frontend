@@ -55,6 +55,7 @@ import Drawer, { type EstadoPie } from "../ui/Drawer.tsx";
 import EmptyState from "../ui/EmptyState.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
+import Pagination from "../ui/Pagination.tsx";
 import Select from "../ui/Select.tsx";
 import Skeleton from "../ui/Skeleton.tsx";
 import { TableShell } from "../ui/Table.tsx";
@@ -66,6 +67,7 @@ import type {
 } from "../../interfaces/Personal.ts";
 import { NOMBRE_ESTADO_DISPONIBILIDAD } from "../../utils/personal.util.ts";
 import { mensaje } from "../../utils/mensaje.ts";
+import { usePaginaLocal } from "../../hooks/usePaginaLocal.ts";
 import {
   NOMBRE_MOMENTO,
   diagnosticarRango,
@@ -151,6 +153,8 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
   onRetirar,
   onCerrar,
 }) => {
+  // DS v4: la lista se pagina siempre (10 por omisión).
+  const paginaAusencias = usePaginaLocal(ausencias, null, (periodo) => periodo.id);
   const [valores, setValores] = useState<ValoresAusencia>(VACIO);
   const [intento, setIntento] = useState(false);
   const [impacto, setImpacto] = useState<string | null>(null);
@@ -247,7 +251,7 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
       modo="lectura"
       titulo="Ausencias"
       subtitulo={
-        <span className="block truncate">
+        <span className="block break-words">
           {nombre} · <span className="app-id">{identificacion}</span>
         </span>
       }
@@ -358,7 +362,7 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
               </tr>
             </thead>
             <tbody>
-              {ausencias.map((periodo) => {
+              {paginaAusencias.filas.map((periodo) => {
                 const momento = periodo.momento ?? estadoDeAusencia(periodo, hoy);
                 const pasada = momento === "PASADA";
                 return (
@@ -398,6 +402,17 @@ const PanelAusenciasBase: FC<PanelAusenciasBaseProps> = ({
               })}
             </tbody>
           </TableShell>
+        )}
+        {!cargando && ausencias.length > 0 && (
+          <Pagination
+            pagina={paginaAusencias.pagina}
+            tamano={paginaAusencias.tamano}
+            total={paginaAusencias.total}
+            onPagina={paginaAusencias.irA}
+            onTamano={paginaAusencias.cambiarTamano}
+            etiqueta="ausencias"
+            etiquetaNavegacion="Paginación de las ausencias"
+          />
         )}
       </Card>
     </Drawer>

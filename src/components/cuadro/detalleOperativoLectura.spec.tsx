@@ -170,7 +170,7 @@ describe("DetalleOperativoLectura · solo lo registrado (2026-10-27)", () => {
     expect(within(primera).getByText("YUNDA JESSICA")).toBeInTheDocument();
     expect(within(primera).getByText("Agente de control")).toBeInTheDocument();
     expect(within(primera).getByText("☎ 0991234567")).toBeInTheDocument();
-    // Como en las tablas: en 12 h (`horarioEn12`).
+    // Como en las tablas: «08H00 a 16H00» (`horarioOperativoDeTexto`).
     expect(within(primera).getByText("08H00 a 16H00")).toBeInTheDocument();
 
     expect(within(segunda).getByText("ABAD MOLINA VERONICA")).toBeInTheDocument();

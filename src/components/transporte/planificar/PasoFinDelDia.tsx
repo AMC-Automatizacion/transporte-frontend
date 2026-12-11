@@ -33,12 +33,14 @@ import Badge from "../../ui/Badge.tsx";
 import Button from "../../ui/Button.tsx";
 import EmptyState from "../../ui/EmptyState.tsx";
 import Input from "../../ui/Input.tsx";
+import Pagination from "../../ui/Pagination.tsx";
 import Select from "../../ui/Select.tsx";
 import { TableShell } from "../../ui/Table.tsx";
 import type { ResumenJornadaDaf, SugerenciaGuarda } from "../../../interfaces/JornadaDaf.ts";
 import type { GuardaFinal } from "../../../interfaces/Planificacion.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
+import { usePaginaLocal } from "../../../hooks/usePaginaLocal.ts";
 import {
   faltaActa,
   guardasCompletas,
@@ -95,6 +97,8 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
   onAviso,
 }) => {
   const filas = resumen.finDelDia;
+  // DS v4: la lista se pagina siempre; el guardado sigue llevando todos los vehículos.
+  const pagina = usePaginaLocal(filas, null, (s) => s.vehiculoId);
   // Solo garajes autorizados del catálogo de flota, por su nombre: los manda el resumen.
   const garajes = resumen.garajes;
   const [borrador, setBorrador] = useState<Record<number, GuardaEnBorrador>>(() =>
@@ -201,8 +205,8 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
             </tr>
           </thead>
           <tbody>
-            {filas.map((s, i) => {
-              const actual = borradores[i];
+            {pagina.filas.map((s) => {
+              const actual = borradores[filas.indexOf(s)];
               const sugerido = s.ubicacionId !== null && actual.destino === String(s.ubicacionId);
               const conParqueadero = actual.destino === PARQUEADERO;
               const sinActa = faltaActa(actual);
@@ -271,6 +275,17 @@ const PasoFinDelDia: FC<PasoFinDelDiaProps> = ({
             })}
           </tbody>
         </TableShell>
+      )}
+      {filas.length > 0 && (
+        <Pagination
+          pagina={pagina.pagina}
+          tamano={pagina.tamano}
+          total={pagina.total}
+          onPagina={pagina.irA}
+          onTamano={pagina.cambiarTamano}
+          etiqueta="vehículos"
+          etiquetaNavegacion="Paginación de fin del día"
+        />
       )}
     </TarjetaPaso>
   );

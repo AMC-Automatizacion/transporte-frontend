@@ -305,10 +305,10 @@ describe("«Editar ventana de carga» · presentación", () => {
     expect(screen.getByRole("heading", { name: "Mensaje y vigencia" })).toBeInTheDocument();
   });
 
-  it("el subtítulo con el rol y la zona va en una sola línea", () => {
+  it("el subtítulo con el rol y la zona se lee completo, sin «…» (DS v4)", () => {
     pintar();
 
-    expect(screen.getByText(/· Hora local America\/Guayaquil/)).toHaveClass("truncate");
+    expect(screen.getByText(/· Hora local America\/Guayaquil/)).toHaveClass("break-words");
   });
 
   it("la vista previa usa el mismo aviso que ve el funcionario, sobre un fondo punteado", () => {

@@ -38,7 +38,7 @@
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `HeaderPage`, la tabla en `TableShell` dentro de `DataPanel`
  * (casillas de firma por fila, filas resaltadas: no es una lista simple), vacío con `EmptyState` y
  * carga con `Skeleton`, acciones con `RowActions`, avisos con `Alert` y confirmaciones con
- * `ConfirmDialog`. El horario se muestra en 12 h (`horarioEn12`).
+ * `ConfirmDialog`. El horario se lee «08H00 a 16H30» (`horarioOperativoDeTexto`, DS v4).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -109,12 +109,12 @@ import {
   contarEstados,
   partesResumenCabecera,
   resumenEstado,
-  horarioEn12,
   textoSinFormato,
   type OperativoEmisible,
   motivoParaNoFirmar,
 } from "../utils/ordenes.util.ts";
 import { mensaje, toast } from "../utils/mensaje.ts";
+import { horarioOperativoDeTexto } from "../utils/horarioOperativo.util.ts";
 
 const OrdenesServicioPage = () => {
   /**
@@ -1295,7 +1295,7 @@ const OrdenesServicioPage = () => {
                       <LineaSecundaria>{operativo.formulario}</LineaSecundaria>
                     </td>
                     <td>
-                      <CeldaHorario horario={horarioEn12(operativo.horario)} />
+                      <CeldaHorario horario={horarioOperativoDeTexto(operativo.horario)} />
                     </td>
                     <td>
                       {/* Todas las personas, una debajo de otra. */}

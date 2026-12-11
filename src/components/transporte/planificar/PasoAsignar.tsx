@@ -115,7 +115,6 @@ import { TrasladosService } from "../../../services/traslados.service.ts";
 import { paresEstimadosDmq } from "../../../utils/matrizTraslados.util.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
-import { formatHora12, rangoHora12 } from "../../../utils/horario.util.ts";
 import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
   avisosDelRegistro,
@@ -154,6 +153,7 @@ import {
   invitadosDe,
   textoAsignacionAutomatica,
 } from "../../../utils/compartirUnidad.util.ts";
+import { formatHoraOperativo, formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
 
@@ -675,7 +675,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       id: "horario",
       header: "Horario",
       meta: { claseCelda: "whitespace-nowrap" },
-      cell: ({ row: { original: operativo } }) => rangoHora12(operativo.horaInicio, operativo.horaFin),
+      cell: ({ row: { original: operativo } }) => formatHorarioOperativo(operativo.horaInicio, operativo.horaFin),
     },
     {
       id: "lugar",
@@ -957,7 +957,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       <span className="app-id font-semibold">{identificadorParaDaf(seleccionado)}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5" data-chips-asignando>
-                      <Chip>{rangoHora12(seleccionado.horaInicio, seleccionado.horaFin)}</Chip>
+                      <Chip>{formatHorarioOperativo(seleccionado.horaInicio, seleccionado.horaFin)}</Chip>
                       {seleccionado.personas > 0 && <Chip>{`${seleccionado.personas} pers.`}</Chip>}
                       <span className="text-xs text-app-muted">{lugarDelOperativo(seleccionado)}</span>
                     </span>
@@ -1038,8 +1038,8 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       >
                         <span data-sin-libres>
                           <b>
-                            Ningún conductor libre de {formatHora12(seleccionado.horaInicio)} a{" "}
-                            {formatHora12(seleccionado.horaFin)}.
+                            Ningún conductor libre de {formatHoraOperativo(seleccionado.horaInicio)} a{" "}
+                            {formatHoraOperativo(seleccionado.horaFin)}.
                           </b>{" "}
                           {conductoresVisibles.length === 1
                             ? "El conductor del día no está disponible a esa hora."

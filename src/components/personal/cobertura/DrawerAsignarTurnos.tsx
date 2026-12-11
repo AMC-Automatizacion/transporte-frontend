@@ -474,7 +474,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
             {iniciales(primera.nombre)}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold text-app-strong">{primera.nombre}</span>
+            <span className="break-words text-sm font-semibold text-app-strong">{primera.nombre}</span>
             <span className="text-xs text-app-muted">{primera.zona ?? config.grupo.sinGrupo}</span>
           </span>
         </div>
@@ -510,7 +510,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
                   className="items-start rounded-card border border-base-300 p-2"
                   etiqueta={
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-semibold text-app-strong" title={persona.nombre}>
+                      <span className="break-words text-sm font-semibold text-app-strong" title={persona.nombre}>
                         {persona.nombre}
                       </span>
                       <span className="text-xs text-app-muted">
@@ -701,7 +701,7 @@ const DrawerAsignarTurnos: FC<DrawerAsignarTurnosProps> = ({
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5">
               {listaMarcadas.map((persona) => (
                 <div key={persona.funcionarioId} className="contents">
-                  <span className="truncate text-xs font-semibold text-app-strong" title={persona.nombre}>
+                  <span className="break-words text-xs font-semibold text-app-strong" title={persona.nombre}>
                     {persona.nombre.split(/\s+/).slice(0, 2).join(" ")}
                   </span>
                   <span

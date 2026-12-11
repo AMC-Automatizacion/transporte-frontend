@@ -217,7 +217,7 @@ const ModalVentana: FC<ModalVentanaProps> = ({
             ancho="md"
             titulo="Editar ventana de carga"
             subtitulo={
-              <span className="block truncate" title={`${nombreDe(ventana.rol)} · Hora local ${ZONA}`}>
+              <span className="block break-words" title={`${nombreDe(ventana.rol)} · Hora local ${ZONA}`}>
                 {nombreDe(ventana.rol)} · Hora local {ZONA}
               </span>
             }

@@ -273,16 +273,6 @@ export const rangoHora12 = (horaInicio: string, horaFin: string): string =>
  */
 export const horaRegla12 = (hora: string): string => formatHora12(hora).replace(":00 ", " ");
 
-/**
- * UN HORARIO TAL COMO LO ARMA EL SERVIDOR («08H00 A 16H30», «08:00–16:30») EN 12 HORAS:
- * «8:00 AM – 4:30 PM». Un texto que no es un rango vuelve tal cual. Única copia (2026-11-26):
- * la usaban Registro, Jornada, Matriz y Órdenes, cada una con la suya.
- */
-export const horarioEn12 = (horario: string): string => {
-  const partes = /^\s*(\d{1,2}[:Hh]\d{2})\s*(?:a|–|-)\s*(\d{1,2}[:Hh]\d{2})\s*$/i.exec(horario);
-  return partes ? rangoHora12(partes[1], partes[2]) : horario;
-};
-
 /** Una hora de reloj completa, «HH:mm», con cualquier minuto (la granularidad la valida quien la usa). */
 const PATRON_HORA_RELOJ = /^([01]\d|2[0-3]):[0-5]\d$/;
 

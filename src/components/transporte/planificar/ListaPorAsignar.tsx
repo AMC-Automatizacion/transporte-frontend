@@ -36,7 +36,6 @@ import Select from "../../ui/Select.tsx";
 import type { OperativoJornada } from "../../../interfaces/JornadaDaf.ts";
 import type { TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import { estadoMismaUnidad, intencionParaLaDaf } from "../../../utils/compartirUnidad.util.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   OPCIONES_ORDEN,
   type GrupoPorAsignar,
@@ -48,6 +47,7 @@ import {
   nombreTipoTransporte,
   TEXTO_PRIORITARIO,
 } from "../../../utils/tipoTransporte.util.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type ListaPorAsignarProps = {
   grupos: GrupoPorAsignar[];
@@ -130,7 +130,7 @@ const TarjetaOperativo: FC<{
       <span className="text-xs text-app-muted">{operativo.formulario}</span>
       <span className="flex flex-wrap gap-1">
         <Chip titulo={nombreTipoTransporte(operativo.tipoTransporte)}>
-          {rangoHora12(operativo.horaInicio, operativo.horaFin)}
+          {formatHorarioOperativo(operativo.horaInicio, operativo.horaFin)}
         </Chip>
         {personas > 0 && <Chip>{textoPersonas(personas)}</Chip>}
         <Chip titulo={operativo.punto ?? undefined}>{operativo.zonal ?? "Sin zona"}</Chip>
@@ -251,7 +251,7 @@ const ListaPorAsignar: FC<ListaPorAsignarProps> = ({
                 <span className="flex flex-col text-xs">
                   <b className="text-13 text-app-strong">{pendiente.descripcion ?? "Llevar a taller"}</b>
                   <span className="text-app-muted">
-                    Tarea de taller · {rangoHora12(pendiente.horaInicio, pendiente.horaFin)}
+                    Tarea de taller · {formatHorarioOperativo(pendiente.horaInicio, pendiente.horaFin)}
                   </span>
                 </span>
                 <Button variante="outline" tamano="sm" onClick={() => onTarea(pendiente)}>
@@ -273,7 +273,7 @@ const ListaPorAsignar: FC<ListaPorAsignarProps> = ({
               <li key={operativo.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="flex flex-col">
                   <span className="app-id font-semibold text-app-strong">{identificadorParaDaf(operativo)}</span>
-                  <span className="text-app-muted">{rangoHora12(operativo.horaInicio, operativo.horaFin)}</span>
+                  <span className="text-app-muted">{formatHorarioOperativo(operativo.horaInicio, operativo.horaFin)}</span>
                 </span>
                 <Button variante="outline" tamano="sm" onClick={() => onVolverALista(operativo.id)}>
                   Volver a la lista

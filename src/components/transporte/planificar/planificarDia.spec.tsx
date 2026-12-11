@@ -708,7 +708,7 @@ describe("Paso 2 · Asignar", () => {
     );
     expect(within(tarjeta).getByText("Transporte liberado")).toBeInTheDocument();
     expect(within(tarjeta).getByText("7. Operativos DMIT/UO")).toBeInTheDocument();
-    expect(within(tarjeta).getByText("2:00 PM – 6:00 PM")).toHaveAttribute("title", "Completo");
+    expect(within(tarjeta).getByText("14H00 a 18H00")).toHaveAttribute("title", "Completo");
     expect(within(tarjeta).getByText("2 pers.")).toBeInTheDocument();
     expect(within(tarjeta).getByText("Quitumbe")).toBeInTheDocument();
     // Por omisión queda seleccionado el primer pendiente.
@@ -1362,7 +1362,7 @@ describe("Cajón «Asignar / Cambiar conductor»", () => {
 
     expect(within(kevin).getByRole("option", { name: "PMA-7058 (4 asientos) — en taller" })).toBeDisabled();
     expect(
-      within(kevin).getByRole("option", { name: "PMA-9212 (4 asientos) — ocupada por ZAMORA ANA 9:00 AM – 11:00 AM" }),
+      within(kevin).getByRole("option", { name: "PMA-9212 (4 asientos) — ocupada por ZAMORA ANA 09H00 a 11H00" }),
     ).toBeDisabled();
     const conAviso = within(kevin).getByRole("option", { name: "PMA-7895 · Camioneta doble cabina (5 asientos)" });
     expect(conAviso).toBeEnabled();
@@ -1518,7 +1518,7 @@ describe("Paso 3 · Fin del día", () => {
     ]);
     expect(screen.getByRole("combobox", { name: "Dónde se guarda PMA7056" })).toHaveValue("3");
     expect(screen.getByText("Sugerido")).toBeInTheDocument();
-    expect(screen.getByText("OCFIJ-002 · termina 5:00 PM en Centro")).toBeInTheDocument();
+    expect(screen.getByText("OCFIJ-002 · termina 17H00 en Centro")).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Confirmar y continuar →" }));
 
     expect(PlanificacionService.guardarFinDelDia).toHaveBeenCalledWith(FECHA, [
@@ -2872,7 +2872,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     expect(barra).toHaveTextContent("Asignando: OCDMIT-001");
     // Horario y personas como chips (2026-11-30, Prototipo_Planificar_Ajustes).
     const chips = barra.querySelector("[data-chips-asignando]") as HTMLElement;
-    expect(chips).toHaveTextContent("2:00 PM – 6:00 PM2 pers.Quitumbe");
+    expect(chips).toHaveTextContent("14H00 a 18H002 pers.Quitumbe");
     const sugerencia = await within(barra).findByText(/Sugerido:/);
     expect(sugerencia).toHaveTextContent("Sugerido: ESCALERAS KEVIN · PMA7056");
     expect(barra).toHaveTextContent("Desde Garaje Centro llega en 25 min");
@@ -2969,7 +2969,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     const ocupado = await screen.findByTestId("fila-conductor-12");
     expect(within(ocupado).getByText("Ocupado")).toBeInTheDocument();
     expect(within(ocupado).getByTestId("motivo-conductor-12")).toHaveTextContent(
-      "Ocupado con OCF-004 (1:00 PM – 5:00 PM)",
+      "Ocupado con OCF-004 (13H00 a 17H00)",
     );
     expect(within(ocupado).getByRole("button", { name: "Asignar OCDMIT-001 a OCUPADO PEDRO" })).toHaveAttribute(
       "aria-disabled",
@@ -3028,7 +3028,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     // El primero por horario es el de las 6:00 AM: queda seleccionado.
     expect(screen.getByTestId("por-asignar-2")).toHaveAttribute("aria-pressed", "true");
     const grupos = document.querySelectorAll("[data-grupo]");
-    expect(grupos[0]).toHaveTextContent("6:00 AM – 8:00 AM");
+    expect(grupos[0]).toHaveTextContent("06H00 a 08H00");
     expect(grupos[0].querySelector("[data-libres]")).toHaveTextContent("2 libres");
     expect(grupos[1].querySelector("[data-libres]")).toHaveTextContent("1 libre");
     const antes = marcas[0].getAttribute("style");
@@ -3102,7 +3102,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     pasoAsignar(dosPendientes());
 
     const aviso = (await screen.findByText(/Ningún conductor libre de/)).closest("[role='status']") as HTMLElement;
-    expect(aviso).toHaveTextContent("Ningún conductor libre de 2:00 PM a 6:00 PM.");
+    expect(aviso).toHaveTextContent("Ningún conductor libre de 14H00 a 18H00.");
     expect(aviso).toHaveTextContent(/Los \d+ conductores del día no están disponibles a esa hora\./);
     expect(within(aviso).getByRole("link", { name: "Ver turnos del mes" })).toHaveAttribute(
       "href",
@@ -3148,7 +3148,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
 
     const barra = document.querySelector("[data-barra-asignando]") as HTMLElement;
     // Horario y personas van como chips en la barra.
-    expect(within(barra).getByText("2:00 PM – 6:00 PM")).toBeInTheDocument();
+    expect(within(barra).getByText("14H00 a 18H00")).toBeInTheDocument();
     await esperarLibres();
     await usuario.click(screen.getByRole("button", { name: "Dejar sin conductor" }));
     await usuario.click(screen.getByRole("button", { name: "Tabla" }));

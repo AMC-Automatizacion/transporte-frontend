@@ -62,7 +62,7 @@ const SelectorColumnas: FC<Props> = ({ catalogo, elegidas, onCambiar, onRestaura
                   title={`Agregar ${columna.titulo}`}
                   onClick={() => onCambiar([...elegidas, columna.clave])}
                 >
-                  <span className="min-w-0 truncate">{columna.titulo}</span>
+                  <span className="min-w-0 break-words">{columna.titulo}</span>
                 </Button>
               </li>
             ))}
@@ -87,7 +87,7 @@ const SelectorColumnas: FC<Props> = ({ catalogo, elegidas, onCambiar, onRestaura
                 <span className="w-5 text-right font-bold text-ayuda" aria-hidden="true">
                   {indice + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate" title={nombre}>
+                <span className="min-w-0 flex-1 break-words" title={nombre}>
                   {nombre}
                 </span>
                 <Button

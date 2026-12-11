@@ -19,7 +19,7 @@
  *     `MensajeModal` peligro; si el servidor rechaza, el error queda en ese modal.
  *
  * DESIGN SYSTEM (2026-11-26): `ui/Drawer` con su `Card`, el campo en `Field` + `Select` y la franja
- * en 12 horas (`rangoHora12`).
+ * en 24 horas con «H» (`formatHorarioOperativo`, DS v4).
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -35,7 +35,7 @@ import type { ConductorPlanificado, TramoPlanificado } from "../../../interfaces
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
 import { estadoPieDrawer } from "../../../utils/estadoPieDrawer.util.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type DrawerTareaTallerProps = {
   tarea: TramoPlanificado;
@@ -82,7 +82,7 @@ const DrawerTareaTaller: FC<DrawerTareaTallerProps> = ({
   const comun = {
     abierto: true,
     titulo: tarea.descripcion ?? "Llevar a taller",
-    subtitulo: `Tarea de taller · ${rangoHora12(tarea.horaInicio, tarea.horaFin)}`,
+    subtitulo: `Tarea de taller · ${formatHorarioOperativo(tarea.horaInicio, tarea.horaFin)}`,
     ancho: "md" as const,
     onCerrar,
     errorServidor: error,

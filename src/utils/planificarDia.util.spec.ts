@@ -249,7 +249,7 @@ describe("sustitución de flota · opción del desplegable de placas", () => {
         motivos: [{ codigo: "PLACA_OCUPADA", mensaje: "…", tipo: "DURO" }],
         ocupadaPor: { conductorId: 8, nombre: "ZAMORA ANA", horaInicio: "09:00", horaFin: "11:00" },
       }),
-    ).toBe("PMA-3370 (4 asientos) — ocupada por ZAMORA ANA 9:00 AM – 11:00 AM");
+    ).toBe("PMA-3370 (4 asientos) — ocupada por ZAMORA ANA 09H00 a 11H00");
     expect(
       motivoPlacaNoElegible({
         ...placa,

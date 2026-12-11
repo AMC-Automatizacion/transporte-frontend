@@ -78,7 +78,6 @@ import {
   motivosDelServidor,
   presentarError,
 } from "../../../utils/errorApi.util.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   filaDeCandidato,
   motivoPlacaNoElegible,
@@ -103,6 +102,7 @@ import {
   textoAsientos,
 } from "../../../utils/compartirUnidad.util.ts";
 import { toast } from "../../../utils/mensaje.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type DrawerCandidatosProps = {
   fecha: string;
@@ -344,7 +344,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
   const actual = datos?.actual ?? null;
   const subtitulo = [
     operativo.formulario,
-    rangoHora12(operativo.horaInicio, operativo.horaFin),
+    formatHorarioOperativo(operativo.horaInicio, operativo.horaFin),
     operativo.zonal,
     nombreTipoTransporte(operativo.tipoTransporte),
     operativo.esMacrooperativo ? "Macrooperativo (vehículo exclusivo)" : null,
@@ -622,7 +622,7 @@ const DrawerCandidatos: FC<DrawerCandidatosProps> = ({
                       anfitrion.vehiculo.placa,
                       // Los asientos de cada momento de la unidad (2026-10-21).
                       textoAsientos(anfitrion),
-                      rangoHora12(anfitrion.horaInicio, anfitrion.horaFin),
+                      formatHorarioOperativo(anfitrion.horaInicio, anfitrion.horaFin),
                     ].join(" · ")}
                   </span>
                   {/* «La misma unidad» (2026-10-19): qué harían juntos y si la unidad hace lo propio. */}

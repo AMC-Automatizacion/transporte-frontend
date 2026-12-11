@@ -1913,7 +1913,7 @@ describe("pestañas, indicadores y mantenimiento en Vehículos (2026-10-20)", ()
     montar("/?tab=vehiculos&vista=calendario");
 
     const calendario = await screen.findByRole("table", { name: "Paradas de taller de la semana" });
-    expect(within(calendario).getByText("Cambio de frenos")).toHaveClass("truncate");
+    expect(within(calendario).getByText("Cambio de frenos")).toHaveClass("break-words");
     // Solo los activos con paradas: ni PBA-1235 (sin paradas) ni la de baja.
     expect(within(calendario).queryByText("PBA-1235")).toBeNull();
     expect(within(calendario).getByText("PMA-7056")).toBeInTheDocument();

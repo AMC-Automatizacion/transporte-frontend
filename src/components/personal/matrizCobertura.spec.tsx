@@ -437,10 +437,11 @@ describe("MatrizCobertura · Instrucción", () => {
       screen.getByRole("button", { name: "Cambiar zona de YUNDA JESSICA" }),
     );
     const dialogo = await screen.findByRole("dialog");
-    await usuario.selectOptions(
-      within(dialogo).getByRole("combobox", { name: "Zona" }),
-      "2",
-    );
+    // La zona se elige con el buscador (DS v4): se quita la actual y se elige otra.
+    const quitar = within(dialogo).queryByRole("button", { name: /^Quitar / });
+    if (quitar) await usuario.click(quitar);
+    await usuario.click(within(dialogo).getByRole("combobox", { name: "Zona" }));
+    await usuario.click(screen.getByRole("option", { name: "Sur" }));
     await usuario.click(
       within(dialogo).getByRole("button", { name: "Cambiar zona" }),
     );

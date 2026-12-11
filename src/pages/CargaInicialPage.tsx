@@ -287,6 +287,7 @@ const CargaInicialPage: FC = () => {
               datos={previa.filas}
               idFila={(fila) => String(fila.fila)}
               vacio={{ titulo: "El archivo no tiene filas" }}
+              paginacion={{ tamano: 25, etiqueta: "filas" }}
               acotada
             />
           </div>

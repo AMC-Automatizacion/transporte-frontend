@@ -103,7 +103,7 @@ const CalendarioTaller: FC<CalendarioTallerProps> = ({
           <Tooltip texto={texto}>
             <span tabIndex={0} className="flex min-w-0">
               <Badge variante="warning" className="min-w-0 max-w-full justify-start">
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 break-words">
                   {parada.motivo ?? NOMBRE_ESTADO_PARADA[parada.estado]}
                 </span>
                 <span className="sr-only">: {texto}</span>

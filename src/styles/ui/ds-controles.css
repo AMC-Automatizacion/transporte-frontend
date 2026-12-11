@@ -1079,15 +1079,17 @@ output.ds-stepper-valor {
 }
 
 /* ── Fuera de las tablas, sin desbordes (2026-11-27) ──────────────────────────
-   Los chips del encabezado, el título de una pestaña y los textos de una KPI se acortan en una
-   línea con «…» (el texto completo va en su `title`); el contador de la pestaña no se acorta. */
+   El título de una pestaña se acorta con «…»; el contador de la pestaña no se acorta. DS v4 (25,
+   2026-12-11): los chips del encabezado y los textos de una KPI dicen su texto completo y, si no
+   caben, bajan de línea sin partir palabras. */
 [data-chips-encabezado] > .badge {
-  display: inline-block;
-  max-width: min(100%, 28rem);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: calc(var(--size) - 2px);
+  display: inline-flex;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--size);
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
 }
 
 .ds-tab {
@@ -1108,9 +1110,8 @@ output.ds-stepper-valor {
 .ds-kpi-valor,
 .ds-kpi-etiqueta,
 .ds-kpi-detalle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* ── Anillo de carga del personal (2026-11-27, plan `PLAN-carga-circular.md`) ───────────────────

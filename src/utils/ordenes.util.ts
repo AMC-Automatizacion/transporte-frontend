@@ -32,13 +32,6 @@ import type {
 /** Las variantes de `ui/Badge` que usan los resúmenes de órdenes. */
 export type VarianteResumen = "ghost" | "success" | "warning";
 
-/**
- * EL HORARIO DE UNA ORDEN EN 12 HORAS (Design System de Ejecución, 2026-11-26). El servidor lo
- * entrega como texto institucional («08H00 A 16H30», «08H00 a 16H30»); en pantalla se lee
- * «8:00 AM – 4:30 PM». Si no tiene esa forma vuelve tal cual. El documento del servidor no cambia.
- */
-export { horarioEn12 } from "./horario.util.ts";
-
 /** Las que se pueden firmar ahora: vigentes y completas, propias y sin firmar. */
 export const ordenesPorFirmar = (ordenes: OrdenServicio[]): OrdenServicio[] =>
   ordenes.filter((o) => o.vigente && o.estado === "VIGENTE" && o.esPropia && !o.firma);

@@ -20,7 +20,7 @@
 
 import type { TramoAfectado } from "../interfaces/Flota.ts";
 import type { MomentoAusencia } from "../interfaces/Personal.ts";
-import { rangoHora12 } from "./horario.util.ts";
+import { formatHorarioOperativo } from "./horarioOperativo.util.ts";
 
 /** Lo mínimo de un periodo para estas reglas: sus dos extremos, incluidos. */
 export type Periodo = { desde: string; hasta: string };
@@ -122,7 +122,7 @@ export const textoTramosAfectados = (
   const lista = tramos
     .map(
       (tramo) =>
-        `${tramo.identificador} el ${fechaLarga(tramo.fecha)} (${rangoHora12(tramo.horaInicio, tramo.horaFin)})`,
+        `${tramo.identificador} el ${fechaLarga(tramo.fecha)} (${formatHorarioOperativo(tramo.horaInicio, tramo.horaFin)})`,
     )
     .join(", ");
   const cuantos = tramos.length === 1 ? "un tramo asignado" : `${tramos.length} tramos asignados`;

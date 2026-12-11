@@ -41,9 +41,9 @@ import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import { nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type PasoEmitirProps = {
   fecha: string;
@@ -108,7 +108,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
         .map((t) => ({
           id: t.id,
           texto: [
-            rangoHora12(t.horaInicio, t.horaFin),
+            formatHorarioOperativo(t.horaInicio, t.horaFin),
             operativo.identificador,
             operativo.zonal,
             nombreTipoTransporte(operativo.tipoTransporte),
@@ -267,7 +267,7 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
                   {tramosDe(conductor.id).map((tramo) => (
                     <li key={tramo.id} className="min-w-0 max-w-full">
                       <Badge variante="ghost" className="max-w-full" title={tramo.texto}>
-                        <span className="min-w-0 truncate">{tramo.texto}</span>
+                        <span className="min-w-0 break-words">{tramo.texto}</span>
                       </Badge>
                     </li>
                   ))}

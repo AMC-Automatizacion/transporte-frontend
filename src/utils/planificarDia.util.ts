@@ -37,13 +37,14 @@ import type {
   VehiculoParaElBloque,
 } from "../interfaces/JornadaDaf.ts";
 import { descripcionVisible } from "./flota.util.ts";
-import { formatHora12, rangoHora12 } from "./horario.util.ts";
+import { formatHora12 } from "./horario.util.ts";
 import { franjaEnLinea, horaDeMinuto, NOMBRE_TURNO } from "./lineaTiempo.util.ts";
 import { textoDuracion } from "./registroConfigurable.util.ts";
 import { nombrePropio, normalizar } from "./texto.util.ts";
 import { rachasSinLibre } from "./turnosConductores.util.ts";
 import type { CeldaCobertura } from "../interfaces/Cobertura.ts";
 import { minutosEnZona } from "./ventanaCarga.util.ts";
+import { formatHoraOperativo, formatHorarioOperativo } from "../utils/horarioOperativo.util.ts";
 
 export const PASOS: readonly { numero: Paso; titulo: string }[] = [
   { numero: 1, titulo: "Preparar" },
@@ -194,7 +195,7 @@ export const textoUltimoOperativo = (sugerencia: SugerenciaGuarda): string => {
   const { identificador, horaFin, lugar } = sugerencia.ultimoOperativo;
   return [
     identificador,
-    `termina ${formatHora12(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
+    `termina ${formatHoraOperativo(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -238,7 +239,7 @@ export const motivoPlacaNoElegible = (vehiculo: VehiculoParaElBloque): string | 
   if (vehiculo.estado !== "DURO") return null;
   if (vehiculo.ocupadaPor) {
     const quien = vehiculo.ocupadaPor.nombre ?? "otro conductor";
-    return `ocupada por ${quien} ${rangoHora12(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
+    return `ocupada por ${quien} ${formatHorarioOperativo(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
   }
   const duros = vehiculo.motivos.filter((m) => m.tipo === "DURO");
   if (duros.some((m) => m.codigo === "VEHICULO_EN_TALLER")) return "en taller";
@@ -675,7 +676,7 @@ export const gruposPorAsignar = (
     const titulo =
       orden === "zona"
         ? (operativo.zonal ?? "Sin zona")
-        : rangoHora12(operativo.horaInicio, operativo.horaFin);
+        : formatHorarioOperativo(operativo.horaInicio, operativo.horaFin);
     const grupo = grupos.get(clave) ?? { clave, titulo, operativos: [] };
     grupo.operativos.push(operativo);
     grupos.set(clave, grupo);
@@ -715,7 +716,7 @@ export const ventanaDeTurno = (
 
 /** «6:00 AM – 6:00 PM»: una franja de la línea en 12 horas. */
 export const rangoDeFranja = (franja: FranjaLinea, inicioJornada: string): string =>
-  rangoHora12(horaDeMinuto(franja.inicio, inicioJornada), horaDeMinuto(franja.fin, inicioJornada));
+  formatHorarioOperativo(horaDeMinuto(franja.inicio, inicioJornada), horaDeMinuto(franja.fin, inicioJornada));
 
 /**
  * ¿Está libre este conductor en el horario del operativo? Lo dicen su turno y sus tramos, los mismos
@@ -744,7 +745,7 @@ export const estadoConductorPara = (
         : (choque.identificador ?? "otro operativo");
     return {
       libre: false,
-      motivo: `Ocupado con ${nombre} (${rangoHora12(choque.horaInicio, choque.horaFin)})`,
+      motivo: `Ocupado con ${nombre} (${formatHorarioOperativo(choque.horaInicio, choque.horaFin)})`,
     };
   }
   const ventana = conductor.activado ? null : ventanaDeTurno(conductor, plan);
