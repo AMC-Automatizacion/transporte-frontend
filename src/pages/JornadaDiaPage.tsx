@@ -65,7 +65,6 @@ import DataPanel from "../components/ui/DataPanel.tsx";
 import FilterBar from "../components/ui/FilterBar.tsx";
 import SegmentedControl from "../components/ui/SegmentedControl.tsx";
 import FranjaJornada from "../components/cuadro/registro/FranjaJornada.tsx";
-import AlertasJornada from "../components/jornada/AlertasJornada.tsx";
 import HeaderPage from "../components/ui/HeaderPage.tsx";
 import Skeleton from "../components/ui/Skeleton.tsx";
 import FiltroJornada, {
@@ -112,7 +111,8 @@ import {
 import { AprobacionService } from "../services/aprobacion.service.ts";
 import type { AccionAprobacion, AlertaDevolucion, ObservacionRevision } from "../interfaces/Aprobacion.ts";
 import PanelEstadoJornada from "../components/jornada/PanelEstadoJornada.tsx";
-import { useAlertasJornada, usePanelEstadoPlegado } from "../hooks/useAlertasJornada.ts";
+import { ChipPendientes } from "../components/ui/JornadaStatusPanel.tsx";
+import { useJornadaAlertas, usePanelEstadoPlegado } from "../hooks/useJornadaAlertas.ts";
 import HistorialAprobacion from "../components/jornada/HistorialAprobacion.tsx";
 import ModalFlujoAprobacion, {
   type OtraJornada,
@@ -776,7 +776,7 @@ const JornadaDiaPage = () => {
   */
   const vigente = aprobacion && aprobacion.estado !== "APROBADO" ? aprobacion : null;
   const cita = aprobacion ? citaDelAprobador(aprobacion) : null;
-  const alertas = useAlertasJornada({
+  const alertas = useJornadaAlertas({
     secciones: jornada?.secciones ?? SIN_SECCIONES,
     sinPersonal: vigente?.sinPersonal ?? null,
     aporteFaltante: vigente?.aporteFaltante ?? null,
@@ -898,7 +898,7 @@ const JornadaDiaPage = () => {
                     {cabecera.totalOperativos} {cabecera.totalOperativos === 1 ? "operativo" : "operativos"}
                   </Badge>
                 ))}
-              {cabecera && <AlertasJornada alertas={alertas} onIrAlPanel={irAlPanelEstado} />}
+              {cabecera && <ChipPendientes pendientes={alertas} onIrAlPanel={irAlPanelEstado} />}
               {chipDeCierre && (
                 <ChipPlazo
                   sinIcono

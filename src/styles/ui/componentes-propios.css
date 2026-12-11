@@ -243,7 +243,7 @@ button.app-nota-compartida:focus-visible {
 }
 
 .tabs .tab.app-pestana-barra:hover {
-  color: #ffffff;
+  color: var(--color-base-100);
   background: rgba(255, 255, 255, 0.1);
 }
 
@@ -251,27 +251,27 @@ button.app-nota-compartida:focus-visible {
 .tabs .tab.app-pestana-barra-activa:hover {
   --tab-color: var(--color-secondary);
   color: var(--color-secondary);
-  background: #ffffff;
+  background: var(--color-base-100);
   font-weight: 700;
   box-shadow: var(--shadow-lg);
 }
 
 .tabs .tab.app-pestana-barra:focus-visible,
 .tabs .tab.app-pestana-barra-activa:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--color-base-100);
   outline-offset: 2px;
 }
 
 .badge.app-pestana-barra-cuenta {
   --badge-bg: rgba(255, 255, 255, 0.2);
-  --badge-fg: #ffffff;
+  --badge-fg: var(--color-base-100);
   background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  color: var(--color-base-100);
   border-color: transparent;
 }
 
 .tab.app-pestana-barra-activa .badge.app-pestana-barra-cuenta {
   --badge-bg: var(--color-secondary);
   background: var(--color-secondary);
-  color: #ffffff;
+  color: var(--color-base-100);
 }

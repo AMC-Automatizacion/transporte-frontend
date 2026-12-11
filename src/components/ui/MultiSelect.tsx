@@ -3,14 +3,15 @@
  * Módulo: Compartido
  * Feature: Design System de Ejecución
  * Archivo: MultiSelect.tsx
- * Responsabilidad: Elegir varias opciones de un catálogo, con chips, buscador y teclado.
+ * Responsabilidad: Elegir varias opciones de un catálogo, con chips, buscador y teclado. Es la
+ *   implementación de `SearchSelect modo="multi"`: las pantallas no la importan directamente.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-11-26 (la conducta es la de `SelectorTokens`, 2026-08-07)
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * Sección 10 del DS: caja con borde de radio .5rem y chips de píldora (1.75rem, azul al 12 %,
- * texto `secondary`) de 180 px como máximo, recortados con «…» y el texto completo en el `title`;
- * se quitan con ✕. Reemplaza a `forms/SelectorTokens` con su misma API.
+ * texto `secondary`) que se quitan con ✕. Desde el DS v4 (25) el chip dice su texto completo, sin
+ * «…»: si no cabe, baja de línea. Reemplaza a `forms/SelectorTokens` con su misma API.
  *
  * SUSTITUYE A UN `<select multiple>`: los nombres largos se partían, lo elegido solo se
  * distinguía por un resaltado y añadir el quinto exigía Ctrl+clic. Es un `combobox` con lista,
@@ -73,9 +74,8 @@ export type MultiSelectProps<T extends OpcionToken> = {
    */
   cajaUnica?: boolean;
   /**
-   * COMPACTA (2026-11-24, registro configurable; ajustada el mismo día): caja única con chips de 180 px
-   * como máximo, cada uno con «…» y el texto completo en el `title`; el texto baja a la línea
-   * siguiente si no cabe (mínimo 110 px), así el campo crece a dos líneas. Implica `cajaUnica`.
+   * COMPACTA (2026-11-24, registro configurable): caja única; el texto baja a la línea siguiente si
+   * no cabe (mínimo 110 px), así el campo crece. Implica `cajaUnica`.
    */
   unaLinea?: boolean;
   /**
@@ -303,8 +303,8 @@ const MultiSelect = <T extends OpcionToken>({
 
   /*
     LOS CHIPS (sección 10 del DS). Primero el valor libre («OTRO ·», en el tono del plazo y con
-    borde punteado), luego los del catálogo, y los controles de resumen. Todos miden 180 px como
-    máximo y se recortan con «…»; el texto completo va en el `title`.
+    borde punteado), luego los del catálogo, y los controles de resumen. Con el texto completo
+    (DS v4): el `title` lo repite para el lector de la etiqueta larga.
   */
   const chips = (
     <>

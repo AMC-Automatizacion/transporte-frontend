@@ -9,6 +9,8 @@
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-10
  *
+ * DESDE EL DS v4 (2026-12-11) lo pinta `ui/ProgressSummary`: aquí solo se adapta el formulario 8.
+ *
  * Plan `transporte-backend/docs/PLAN-f8-tramite-ventana.md` (D2 = A: el rojo se ve siempre). Reemplaza
  * a la tarjeta por id del mismo día. Cada chip dice en su texto oculto y en el `title` si está
  * completo: la señal no depende solo del color (regla 6).
@@ -23,8 +25,7 @@ import {
   resumenDeFilas,
   type FilaTramite,
 } from "../../utils/tramitePorIdentificador.util.ts";
-import Badge from "../ui/Badge.tsx";
-import Button from "../ui/Button.tsx";
+import ProgressSummary from "../ui/ProgressSummary.tsx";
 import ModalTramiteZona from "./ModalTramiteZona.tsx";
 
 type ResumenTramiteZonaProps = {
@@ -55,60 +56,36 @@ const ResumenTramiteZona: FC<ResumenTramiteZonaProps> = ({
 }) => {
   const [abierta, setAbierta] = useState(false);
   const { completos, total } = resumenDeFilas(filas);
-  const todos = completos === total;
-  const marcar = intentado && !todos;
+  const marcar = intentado && completos !== total;
 
   return (
-    <div
-      className={`mt-2.5 rounded-field border p-2 ${marcar ? "border-error" : "border-base-200"}`}
-      data-resumen-tramite={numeroZona}
-      data-incompleta={marcar ? "si" : undefined}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-app-label">Trámite por operativo</span>
-        <Badge variante={todos ? "success" : "error"} data-conteo-tramite>
-          {completos} de {total} completos
-        </Badge>
-      </div>
-      <div className="mt-1.5 flex items-center gap-2">
-        <progress
-          className={`progress h-2 flex-1 ${todos ? "progress-success" : "progress-error"}`}
-          value={completos}
-          max={Math.max(total, 1)}
-          aria-label={`Trámite por operativo de la zona ${numeroZona}: ${completos} de ${total}`}
-        />
-        <Button
-          variante="soft"
-          tamano="sm"
-          deshabilitado={deshabilitado}
-          onClick={() => setAbierta(true)}
-        >
-          {completos === 0 ? "Completar" : "Editar"}
-        </Button>
-      </div>
-      <ul className="mt-1.5 flex flex-wrap gap-1" aria-label={`Operativos de la zona ${numeroZona}`}>
-        {filas.map((fila, indice) => {
+    <>
+      <ProgressSummary
+        titulo="Trámite por operativo"
+        completos={completos}
+        total={total}
+        marcar={marcar}
+        accion={{
+          texto: completos === 0 ? "Completar" : "Editar",
+          onClick: () => setAbierta(true),
+          deshabilitado,
+        }}
+        elementos={filas.map((fila, indice) => {
           const id = ids[indice] ?? "";
-          const completo = filaCompleta(fila);
-          const estado = completo ? "completo" : "falta memorando y motivo";
-          return (
-            <li
-              key={indice}
-              title={`${id} · ${estado}`}
-              data-chip-id={idCorto(id)}
-              data-completo={completo ? "si" : "no"}
-              className={`rounded-badge border px-1.5 font-mono text-xs ${
-                completo
-                  ? "border-exito-borde bg-exito-fondo text-exito-texto"
-                  : "border-error-borde bg-error-fondo text-error-texto"
-              }`}
-            >
-              {idCorto(id)}
-              <span className="sr-only"> · {estado}</span>
-            </li>
-          );
+          return {
+            clave: String(indice),
+            texto: idCorto(id),
+            titulo: id,
+            completo: filaCompleta(fila),
+            estado: filaCompleta(fila) ? "completo" : "falta memorando y motivo",
+            atributos: { "data-chip-id": idCorto(id) },
+          };
         })}
-      </ul>
+        etiquetaBarra={`Trámite por operativo de la zona ${numeroZona}: ${completos} de ${total}`}
+        etiquetaLista={`Operativos de la zona ${numeroZona}`}
+        atributos={{ "data-resumen-tramite": String(numeroZona) }}
+        atributosConteo={{ "data-conteo-tramite": "" }}
+      />
       <ModalTramiteZona
         abierto={abierta}
         onCerrar={() => setAbierta(false)}
@@ -122,7 +99,7 @@ const ResumenTramiteZona: FC<ResumenTramiteZonaProps> = ({
         usados={usados}
         deshabilitado={deshabilitado}
       />
-    </div>
+    </>
   );
 };
 

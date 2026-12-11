@@ -416,14 +416,15 @@
   font-size: 0.875rem;
 }
 
+/* DS v4 (25): el chip dice su texto completo, sin «…»; si no cabe, baja de línea sin partir palabras. */
 .ds-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: 180px;
-  height: 1.75rem;
-  padding: 0 0.4rem 0 0.65rem;
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.65rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
   color: var(--color-secondary);
@@ -433,9 +434,8 @@
 
 .ds-chip > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  line-height: 1.25;
 }
 
 /* El encabezado de un grupo en la lista (2026-12-04, la zonal del punto de encuentro): versalitas. */

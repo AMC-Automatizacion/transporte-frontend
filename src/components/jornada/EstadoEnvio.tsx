@@ -32,7 +32,7 @@ import {
 } from "../../utils/aprobacion.util.ts";
 import { textoAbiertas } from "./revisionJornada.ts";
 import { itemsDelMotivo } from "../../utils/devolucion.util.ts";
-import TextoConIdentificadores from "./TextoConIdentificadores.tsx";
+import TextoConIdentificadores from "../ui/TextoConIdentificadores.tsx";
 
 export type { CitaAprobador };
 

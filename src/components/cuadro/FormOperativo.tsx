@@ -102,7 +102,7 @@ import { BotonCapa } from "../ui/Modal.tsx";
 import ConfirmDialog from "../ui/ConfirmDialog.tsx";
 import Card from "../ui/Card.tsx";
 import Checkbox from "../ui/Checkbox.tsx";
-import MultiSelect from "../ui/MultiSelect.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 import BotonRepartoCarga from "./BotonRepartoCarga.tsx";
 import ObservacionesOperativo from "./ObservacionesOperativo.tsx";
 import { conNotaPendiente } from "../../utils/notasOperativo.util.ts";
@@ -1130,7 +1130,8 @@ const FormOperativo: FC<FormOperativoProps> = ({
         function selectorInstituciones(unaLinea: boolean) {
           return (
             <div className="flex w-full min-w-0 flex-col gap-3" data-celda="instituciones">
-              <MultiSelect
+              <SearchSelect
+                modo="multi"
                 id="instituciones"
                 etiqueta="Instituciones"
                 obligatorio

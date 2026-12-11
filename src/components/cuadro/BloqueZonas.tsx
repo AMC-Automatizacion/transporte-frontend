@@ -40,7 +40,7 @@ import Badge from "../ui/Badge.tsx";
 import Field from "../ui/Field.tsx";
 import NumberStepper from "../ui/NumberStepper.tsx";
 import Select from "../ui/Select.tsx";
-import MultiSelect from "../ui/MultiSelect.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 
 type Institucion = CatalogosFormulario["instituciones"][number];
 type TipoControl = CatalogosFormulario["tiposControl"][number];
@@ -256,7 +256,8 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
             </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-              <MultiSelect
+              <SearchSelect
+                modo="multi"
                 id={id("instituciones")}
                 etiqueta="Instituciones"
                 obligatorio
@@ -270,7 +271,8 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
                 deshabilitado={deshabilitado}
                 error={falta(zona.institucionIds.length === 0) ? "Elija al menos una institución." : null}
               />
-              <MultiSelect
+              <SearchSelect
+                modo="multi"
                 id={id("tipos")}
                 etiqueta="Tipo de control"
                 obligatorio

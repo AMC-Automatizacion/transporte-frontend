@@ -26,7 +26,7 @@ import Card from "../ui/Card.tsx";
 import Checkbox from "../ui/Checkbox.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
-import MultiSelect from "../ui/MultiSelect.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 import Radio from "../ui/Radio.tsx";
 import Select from "../ui/Select.tsx";
 import { TableShell } from "../ui/Table.tsx";
@@ -319,7 +319,8 @@ const SeccionIdOperativo: FC<SeccionIdOperativoProps> = ({
           {valor.regla && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-3">
-                <MultiSelect
+                <SearchSelect
+                  modo="multi"
                   id={`regla-instituciones-${codigoFormulario}`}
                   etiqueta="Si las instituciones son exactamente"
                   obligatorio

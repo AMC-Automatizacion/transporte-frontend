@@ -42,7 +42,7 @@ import {
 } from "../../../utils/registroPorZonas.util.ts";
 import Button from "../../ui/Button.tsx";
 import Field from "../../ui/Field.tsx";
-import MultiSelect from "../../ui/MultiSelect.tsx";
+import SearchSelect from "../../ui/SearchSelect.tsx";
 import NumberStepper from "../../ui/NumberStepper.tsx";
 import Select from "../../ui/Select.tsx";
 
@@ -180,7 +180,8 @@ const TarjetasZonas: FC<TarjetasZonasProps> = ({
                 </Select>
               </Field>
               <Field htmlFor={id("instituciones")} etiqueta="Instituciones" obligatorio vincular={false}>
-                <MultiSelect
+                <SearchSelect
+                  modo="multi"
                   etiquetaOculta
                   id={id("instituciones")}
                   etiqueta={`Instituciones de la zona ${numero}`}
@@ -196,7 +197,8 @@ const TarjetasZonas: FC<TarjetasZonasProps> = ({
                 />
               </Field>
               <Field htmlFor={id("tipos")} etiqueta="Tipo de control" obligatorio vincular={false}>
-                <MultiSelect
+                <SearchSelect
+                  modo="multi"
                   etiquetaOculta
                   id={id("tipos")}
                   etiqueta={`Tipo de control de la zona ${numero}`}
