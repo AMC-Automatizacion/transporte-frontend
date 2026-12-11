@@ -23,7 +23,7 @@ import type {
 } from "../interfaces/Aprobacion.ts";
 
 /** Lo que pinta el círculo: un tipo de evento, el reporte listo o un aviso sin tipo. */
-export type TipoIcono = TipoEvento | "reporte" | "otro";
+export type TipoIcono = TipoEvento | "reporte" | "sinTransporte" | "otro";
 
 type FamiliaIcono = keyof typeof CLASES_FAMILIA | "neutro";
 
@@ -36,6 +36,7 @@ export const ICONO_EVENTO: Record<TipoIcono, { simbolo: string; familia: Familia
   retiro: { simbolo: "⤺", familia: "neutro" },
   cambio: { simbolo: "✎", familia: "neutro" },
   reporte: { simbolo: "⬇", familia: "exito" },
+  sinTransporte: { simbolo: "⚠", familia: "advertencia" },
   otro: { simbolo: "•", familia: "neutro" },
 };
 
@@ -56,7 +57,7 @@ const TIPO_DE_ACCION: Record<string, TipoEvento> = {
 export const tipoDeEvento = (evento: Pick<EventoHistorial, "tipo" | "accion">): TipoIcono =>
   evento.tipo ?? TIPO_DE_ACCION[evento.accion] ?? "otro";
 
-const TIPO_DE_AVISO: Record<TipoAviso, TipoEvento> = {
+const TIPO_DE_AVISO: Record<TipoAviso, TipoIcono> = {
   ENVIO: "envio",
   APROBADO: "aprobado",
   DEVUELTO: "devuelto",
@@ -64,6 +65,7 @@ const TIPO_DE_AVISO: Record<TipoAviso, TipoEvento> = {
   PARCIAL: "parcial",
   CAMBIO: "cambio",
   RETIRO: "retiro",
+  SIN_TRANSPORTE: "sinTransporte",
 };
 
 /** El tipo de un aviso de la campana; los antiguos (sin tipo) van neutros. */

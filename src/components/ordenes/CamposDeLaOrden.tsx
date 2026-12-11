@@ -28,7 +28,7 @@
 import type { FC } from "react";
 
 import type { DatoAislado } from "../../interfaces/Documento.ts";
-import { horarioEn12 } from "../../utils/ordenes.util.ts";
+import { horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 
 /** Los cuatro rótulos, en el orden en que los lee quien recibe la orden. */
 const ROTULOS = {
@@ -55,7 +55,7 @@ const CamposDeLaOrden: FC<CamposDeLaOrdenProps> = ({
     <Campo
       rotulo={ROTULOS.horario}
       // En pantalla, en 12 h (Design System de Ejecución); el documento del servidor no cambia.
-      valor={horarioEn12(dato.horario)}
+      valor={horarioOperativoDeTexto(dato.horario)}
     />
     <Campo
       rotulo={ROTULOS.funcionario}

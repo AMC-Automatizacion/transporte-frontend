@@ -21,6 +21,11 @@
  *   · BLOQUEO: con un departamento pendiente (la regla del 409 `CIERRE_CON_PENDIENTES`), aviso «No se
  *     puede aprobar todavía…», sin clave, botón apagado y «Esperando a …» en el pie. Si el 409 llega
  *     igual, su texto queda en el modal y se relee el resumen;
+ *   · FLUJO SECUENCIAL (2026-12-11): con `transportePendiente` (la regla del 409
+ *     `TRANSPORTE_PENDIENTE`), el mismo bloqueo con «La DAF aún no carga conductor y vehículo…» y
+ *     «Esperando a la DAF» en el pie; lo que la DAF marcó «Sin cubrir» no bloquea y se lista con
+ *     su motivo («Sin transporte de la DAF», `data-sin-cubrir`). Con la lista de lo que falta no se
+ *     muestra además el estado del cuadro («La DAF todavía no finaliza…»), que ya lo implica;
  *   · aviso con «Ver vista previa del PDF» (el PDF sin firma, en otra pestaña) y la tarjeta del
  *     firmante, sin vigencia del certificado (no se expone, D4);
  *   · clave con 🔒, «Mostrar / Ocultar», foco al abrir y Enter envía. El rechazo de Auth se muestra
@@ -66,6 +71,7 @@ import {
   lineaDeDepartamento,
   listaConY,
   motivoCuadroNoListo,
+  textoEsperaDaf,
 } from "../../utils/aprobacionCuadro.util.ts";
 
 /** La familia del distintivo de cada departamento. */
@@ -143,11 +149,18 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
 
   const pendientes = resumen ? departamentosPendientes(resumen) : [];
   const conPendientes = (resumen?.pendientes ?? 0) > 0;
+  const transportePendiente = resumen?.transportePendiente ?? [];
+  const esperaDaf = transportePendiente.length > 0;
+  const esperando = conPendientes
+    ? `Esperando a ${listaConY(pendientes)}`
+    : esperaDaf
+      ? "Esperando a la DAF"
+      : null;
   const motivoNoListo =
-    resumen && !resumen.firma && !resumen.listo
+    resumen && !resumen.firma && !resumen.listo && !esperaDaf
       ? (motivoCuadroNoListo(resumen.estadoCuadro) ?? "El cuadro todavía no se puede aprobar.")
       : null;
-  const pideClave = !!resumen && !resumen.firma && resumen.listo && !conPendientes;
+  const pideClave = !!resumen && !resumen.firma && resumen.listo && !esperando;
   const firmando = fase === "firmando";
 
   // Foco en la clave en cuanto aparece (y de nuevo tras un rechazo).
@@ -180,8 +193,8 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
       ? "El cuadro ya está aprobado y firmado."
       : motivoNoListo
         ? motivoNoListo
-        : conPendientes
-          ? `Esperando a ${listaConY(pendientes)}`
+        : esperando
+          ? esperando
           : contrasena === ""
             ? "Escriba la clave de su firma electrónica."
             : null;
@@ -300,7 +313,7 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
       ancho="estandar"
       onCerrar={cerrar}
       bloqueado={firmando}
-      notaPie={conPendientes ? `Esperando a ${listaConY(pendientes)}` : "Esta acción no se puede deshacer"}
+      notaPie={esperando ?? "Esta acción no se puede deshacer"}
       pie={
         <>
           <ModalButton
@@ -412,6 +425,27 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
                 {pendientes.length === 1 ? "aún no aprueba su parte" : "aún no aprueban su parte"}.{" "}
                 {pendientes.length === 1 ? "Cuando lo haga" : "Cuando lo hagan"}, podrá firmar el cuadro.
               </span>
+            </Alert>
+          )}
+
+          {!resumen.firma && esperaDaf && (
+            <Alert variante="warning" rol="alert">
+              <span data-bloqueo-transporte="">
+                <b>No se puede aprobar todavía.</b> {textoEsperaDaf(transportePendiente)} Cuando termine, podrá
+                firmar el cuadro.
+              </span>
+            </Alert>
+          )}
+
+          {(resumen.sinCubrir?.length ?? 0) > 0 && (
+            <Alert variante="info" titulo="Sin transporte de la DAF">
+              <ul className="flex flex-col gap-1" data-sin-cubrir="">
+                {resumen.sinCubrir?.map((fila) => (
+                  <li key={fila.identificador}>
+                    <b className="app-id">{fila.identificador}</b> · {fila.motivo}
+                  </li>
+                ))}
+              </ul>
             </Alert>
           )}
 

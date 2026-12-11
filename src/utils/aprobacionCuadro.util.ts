@@ -31,10 +31,10 @@ const ZONA = "America/Guayaquil";
 /** Por qué el cuadro todavía no se firma; `null` si su estado ya lo admite. */
 export function motivoCuadroNoListo(estado: EstadoCuadro): string | null {
   if (estado === "BORRADOR") {
-    return "El cuadro sigue en carga: la ventana de carga de algún departamento está abierta. Se podrá aprobar cuando cierre la ventana de la DAF.";
+    return "El cuadro sigue en carga: el registro de algún departamento está abierto. Se podrá aprobar cuando las áreas aprueben y la DAF finalice el transporte.";
   }
   if (estado === "EN_TRANSPORTE") {
-    return "La DAF sigue asignando transporte: su ventana está abierta. Se podrá aprobar cuando cierre.";
+    return "La DAF todavía no finaliza el transporte. Se podrá aprobar cuando lo finalice en «Planificar el día».";
   }
   return null;
 }
@@ -129,6 +129,18 @@ export const DISTINTIVO_DEPARTAMENTO: Record<
 /** Los nombres de los departamentos que impiden firmar: «DMIT · Instrucción». */
 export const departamentosPendientes = (resumen: Pick<ResumenAprobacionCuadro, "departamentos">): string[] =>
   resumen.departamentos.filter((fila) => fila.pendiente).map((fila) => fila.nombre);
+
+/**
+ * El bloqueo por transporte (flujo secuencial, 2026-12-11): «La DAF aún no carga conductor y vehículo
+ * en 3 operativos: OCPMO-001, OCL-001 y OCF-002.». Muestra hasta cinco identificadores.
+ */
+export function textoEsperaDaf(operativos: readonly string[]): string {
+  const muestra = operativos.slice(0, 5);
+  const resto = operativos.length - muestra.length;
+  const lista = resto > 0 ? `${muestra.join(", ")} y ${resto} más` : listaConY(muestra);
+  const cuantos = operativos.length === 1 ? "un operativo" : `${operativos.length} operativos`;
+  return `La DAF aún no carga conductor y vehículo en ${cuantos}: ${lista}.`;
+}
 
 /** «DMIT · Instrucción», «A y B», «A, B y C». */
 export const listaConY = (nombres: readonly string[]): string =>

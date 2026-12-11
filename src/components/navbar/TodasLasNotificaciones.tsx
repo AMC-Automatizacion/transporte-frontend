@@ -70,6 +70,7 @@ const NOMBRE_TIPO: Record<TipoAviso, string> = {
   REABIERTO: "Reabierta",
   PARCIAL: "Aprobación parcial",
   CAMBIO: "Cambio posterior",
+  SIN_TRANSPORTE: "Sin transporte de la DAF",
 };
 
 /** Los departamentos con avisos de la Jornada. */

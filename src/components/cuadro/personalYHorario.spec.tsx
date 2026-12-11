@@ -132,14 +132,14 @@ describe("Personal y horario · disponibles", () => {
     ]);
   });
 
-  it("la tarjeta dice el cargo y «N op. esta semana» y recorta el nombre con su `title`", () => {
+  it("la tarjeta dice el cargo y «N op. esta semana» y el nombre completo, sin «…» (DS v4)", () => {
     pintar({ candidatos: crear(1) });
 
     // El cargo y, en su chip gris con calendario, los operativos de la semana (2026-11-27).
     expect(screen.getByText("Agente")).toBeInTheDocument();
     expect(screen.getByText("1 op. esta semana")).toBeInTheDocument();
     expect(screen.getByText("PERSONA01 PRUEBA")).toHaveAttribute("title", "PERSONA01 PRUEBA");
-    expect(screen.getByText("PERSONA01 PRUEBA")).toHaveClass("truncate");
+    expect(screen.getByText("PERSONA01 PRUEBA")).toHaveClass("break-words");
   });
 
   it("buscar vuelve a la primera página", async () => {

@@ -2,9 +2,9 @@
  * App: Cuadro de Colores
  * Módulo: Cuadro de Colores
  * Feature: Jornada del Día
- * Archivo: useAlertasJornada.ts
+ * Archivo: useJornadaAlertas.ts
  * Responsabilidad: La lista única de alertas de la jornada (memorizada) y el plegado del panel
- *   «Estado de la jornada», recordado por usuario en `localStorage`.
+ *   «Estado de la jornada» (`ui/JornadaStatusPanel`), recordado por usuario y pantalla.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-08
  *
@@ -21,7 +21,7 @@ import { useMemo, useState } from "react";
 import { listaDeAlertas, type AlertaJornada, type EntradaAlertas } from "../utils/alertasJornada.util.ts";
 
 /** La lista única, recalculada solo cuando cambia algo de la entrada. */
-export const useAlertasJornada = (entrada: EntradaAlertas): AlertaJornada[] => {
+export const useJornadaAlertas = (entrada: EntradaAlertas): AlertaJornada[] => {
   const {
     secciones,
     sinPersonal,
@@ -73,9 +73,12 @@ export const useAlertasJornada = (entrada: EntradaAlertas): AlertaJornada[] => {
   );
 };
 
-/** La clave de `localStorage` del plegado: una por usuario. */
-export const clavePanelEstado = (usuarioId: number | null | undefined): string =>
-  `sigoc.jornada.panelEstado.${usuarioId ?? "sin-sesion"}`;
+/** Dónde está el panel: cada pantalla recuerda su propio plegado. */
+export type AmbitoPanelEstado = "jornada" | "matriz";
+
+/** La clave de `localStorage` del plegado: una por usuario y pantalla. */
+export const clavePanelEstado = (usuarioId: number | null | undefined, ambito: AmbitoPanelEstado = "jornada"): string =>
+  `sigoc.${ambito}.panelEstado.${usuarioId ?? "sin-sesion"}`;
 
 /** Lo guardado: "1" plegado, "0" desplegado, `null` nunca lo eligió (o no hay almacenamiento). */
 const leerGuardado = (clave: string): string | null => {
@@ -102,13 +105,14 @@ export const plegadoInicial = (hayBloqueos: boolean, guardado: string | null): b
 export const usePanelEstadoPlegado = (
   usuarioId: number | null | undefined,
   hayBloqueos: boolean,
+  ambito: AmbitoPanelEstado = "jornada",
 ): {
   plegado: boolean;
   alternar: () => void;
   desplegar: () => void;
   plegar: () => void;
 } => {
-  const clave = clavePanelEstado(usuarioId);
+  const clave = clavePanelEstado(usuarioId, ambito);
   const [eleccion, setEleccion] = useState<boolean | null>(null);
   /*
     Si aparecen (o desaparecen) bloqueos, vuelve a mandar la regla de arranque: un bloqueo nuevo no

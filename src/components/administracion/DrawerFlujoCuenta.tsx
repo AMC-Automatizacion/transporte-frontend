@@ -300,7 +300,7 @@ const DrawerFlujoCuenta: FC<DrawerFlujoCuentaProps> = ({
               <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
                 <span className="ds-field-label">Correo institucional</span>
                 <Badge variante="ghost" className="min-w-0 max-w-full" title={correo}>
-                  <span className="min-w-0 truncate">{correo}</span>
+                  <span className="min-w-0 break-words">{correo}</span>
                 </Badge>
               </div>
             )}

@@ -23,8 +23,9 @@
  * está el chip «N pers.», que toma las personas del registro agrupado si el operativo no las trae) y
  * cada zona que el registro también atiende es un chip «+ Zonal» (`chipsTambienAtiende`), no una línea.
  *
- * «SIN CONDUCTOR AL CIERRE» (D3) es solo de la pantalla: «Dejar sin conductor» aparta el operativo
- * de la lista, sigue pendiente en el servidor y «Volver a la lista» lo devuelve.
+ * «SIN CUBRIR» (flujo secuencial, 2026-12-11; antes «Sin conductor al cierre», solo de la pantalla):
+ * los que la DAF dejó sin conductor con su motivo guardado en el servidor. «Quitar la marca» los
+ * devuelve a la lista.
  */
 
 import type { FC } from "react";
@@ -36,7 +37,6 @@ import Select from "../../ui/Select.tsx";
 import type { OperativoJornada } from "../../../interfaces/JornadaDaf.ts";
 import type { TramoPlanificado } from "../../../interfaces/Planificacion.ts";
 import { estadoMismaUnidad, intencionParaLaDaf } from "../../../utils/compartirUnidad.util.ts";
-import { rangoHora12 } from "../../../utils/horario.util.ts";
 import {
   OPCIONES_ORDEN,
   type GrupoPorAsignar,
@@ -48,6 +48,7 @@ import {
   nombreTipoTransporte,
   TEXTO_PRIORITARIO,
 } from "../../../utils/tipoTransporte.util.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type ListaPorAsignarProps = {
   grupos: GrupoPorAsignar[];
@@ -62,6 +63,8 @@ type ListaPorAsignarProps = {
   onTarea: (tarea: TramoPlanificado) => void;
   dejados: OperativoJornada[];
   onVolverALista: (operativoId: number) => void;
+  /** Por qué no se puede escribir (ventana o espera de la jornada); `undefined` si se puede. */
+  bloqueo?: string;
   /** Ningún operativo sin conductor en el servidor. */
   todoCubierto: boolean;
 };
@@ -130,7 +133,7 @@ const TarjetaOperativo: FC<{
       <span className="text-xs text-app-muted">{operativo.formulario}</span>
       <span className="flex flex-wrap gap-1">
         <Chip titulo={nombreTipoTransporte(operativo.tipoTransporte)}>
-          {rangoHora12(operativo.horaInicio, operativo.horaFin)}
+          {formatHorarioOperativo(operativo.horaInicio, operativo.horaFin)}
         </Chip>
         {personas > 0 && <Chip>{textoPersonas(personas)}</Chip>}
         <Chip titulo={operativo.punto ?? undefined}>{operativo.zonal ?? "Sin zona"}</Chip>
@@ -161,6 +164,7 @@ const ListaPorAsignar: FC<ListaPorAsignarProps> = ({
   onTarea,
   dejados,
   onVolverALista,
+  bloqueo,
   todoCubierto,
 }) => (
   <section className="ds-columna-dividida" aria-labelledby="por-asignar-titulo">
@@ -251,7 +255,7 @@ const ListaPorAsignar: FC<ListaPorAsignarProps> = ({
                 <span className="flex flex-col text-xs">
                   <b className="text-13 text-app-strong">{pendiente.descripcion ?? "Llevar a taller"}</b>
                   <span className="text-app-muted">
-                    Tarea de taller · {rangoHora12(pendiente.horaInicio, pendiente.horaFin)}
+                    Tarea de taller · {formatHorarioOperativo(pendiente.horaInicio, pendiente.horaFin)}
                   </span>
                 </span>
                 <Button variante="outline" tamano="sm" onClick={() => onTarea(pendiente)}>
@@ -266,17 +270,25 @@ const ListaPorAsignar: FC<ListaPorAsignarProps> = ({
       {dejados.length > 0 && (
         <details className="rounded-card border border-base-300 bg-base-100 p-2" data-dejados>
           <summary className="cursor-pointer text-xs font-semibold text-app-strong">
-            Sin conductor al cierre ({dejados.length})
+            Sin cubrir ({dejados.length})
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {dejados.map((operativo) => (
               <li key={operativo.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="flex flex-col">
                   <span className="app-id font-semibold text-app-strong">{identificadorParaDaf(operativo)}</span>
-                  <span className="text-app-muted">{rangoHora12(operativo.horaInicio, operativo.horaFin)}</span>
+                  <span className="text-app-muted">{formatHorarioOperativo(operativo.horaInicio, operativo.horaFin)}</span>
+                  <span className="text-app-label" data-motivo-sin-cubrir="">
+                    {operativo.sinCubrir}
+                  </span>
                 </span>
-                <Button variante="outline" tamano="sm" onClick={() => onVolverALista(operativo.id)}>
-                  Volver a la lista
+                <Button
+                  variante="outline"
+                  tamano="sm"
+                  motivoDeshabilitado={bloqueo}
+                  onClick={() => onVolverALista(operativo.id)}
+                >
+                  Quitar la marca
                 </Button>
               </li>
             ))}

@@ -11,7 +11,7 @@
  * PLANTILLA VISUAL (2026-10-24): `conDiaYMesEnMayuscula` se retiró. Capitalizaba la `fechaNatural`
  * del servidor para los chips de la Jornada, la Matriz y Órdenes; ahora las cinco pantallas del
  * cuadro dicen la fecha con `fechaEnPalabras`, a partir de la fecha `AAAA-MM-DD`. `horarioLegible`
- * se retiró el 2026-11-26: los horarios se leen en 12 h (`horarioEn12`, `rangoHora12`).
+ * se retiró el 2026-11-26: los horarios de los operativos se leen «08H00 a 16H30» (`utils/horarioOperativo.util.ts`).
  *
  * ESTABA REPETIDA EN DOS SITIOS, Y AL ESCRIBIR EL TERCERO SE EXTRAJO. `personal.util.ts`
  * y `listadoOperativos.util.ts` declaraban cada uno su `normalizar` idéntica. Tres copias

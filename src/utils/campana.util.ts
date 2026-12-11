@@ -72,7 +72,9 @@ export const rutaDelAviso = (aviso: Pick<AvisoCampana, "enlace">): string | null
 export const etiquetaDeAtencion = (aviso: Pick<AvisoCampana, "tipo">): string =>
   aviso.tipo === "DEVUELTO" || aviso.tipo === "REABIERTO"
     ? "Corregir y reenviar"
-    : "Pendiente de revisión";
+    : aviso.tipo === "SIN_TRANSPORTE"
+      ? "Revisar el transporte"
+      : "Pendiente de revisión";
 
 /** «· todas resueltas o leídas» o «· 2 sin leer», el resumen del acordeón «Anteriores». */
 export const resumenAnteriores = (sinLeer: number): string =>

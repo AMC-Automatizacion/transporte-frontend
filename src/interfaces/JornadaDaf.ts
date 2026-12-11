@@ -64,6 +64,11 @@ export interface OperativoJornada {
   /** Punto de encuentro (2026-10-28): el origen de la zona principal en un registro por zonas. */
   punto?: string | null;
   /**
+   * «Sin cubrir» (2026-12-11): el motivo con que la DAF lo dejó sin conductor, o nulo. No bloquea
+   * la firma de la Matriz y avisa a quien lo registró. Opcional: un servidor anterior no lo manda.
+   */
+  sinCubrir?: string | null;
+  /**
    * Registro por zonas del 8 (2026-10-28): UNA solicitud por registro, con sus identificadores y
    * las demás zonas («También atiende»). `null` o ausente en los demás formularios.
    */
@@ -181,9 +186,26 @@ export interface SugerenciaGuarda {
   } | null;
 }
 
+/**
+ * Flujo secuencial (2026-12-11): la DAF asigna cuando cerró el registro de operativos de la jornada y
+ * todas las áreas con operativos aprobaron. Es la regla del 409 `DAF_ESPERA_JORNADA`.
+ */
+export interface HabilitacionDaf {
+  habilitado: boolean;
+  registroAbierto: boolean;
+  departamentosPendientes: string[];
+}
+
 export interface ResumenJornadaDaf {
   fecha: string;
   pasos: { pasoInicial: Paso; completos: Record<Paso, boolean> };
+  /** Opcional: un servidor anterior no lo manda (y entonces no se espera). */
+  habilitacion?: HabilitacionDaf;
+  /**
+   * La DAF ya finalizó el transporte (2026-12-11): el cuadro está «Listo para aprobar» o firmado.
+   * Opcional: un servidor anterior no lo manda.
+   */
+  finalizado?: boolean;
   preparacion: {
     requisitos: Requisito[];
     listos: boolean;

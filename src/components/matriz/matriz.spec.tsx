@@ -991,15 +991,29 @@ describe("P-04 reabre un cuadro cerrado", () => {
     );
   });
 
-  it("la cabecera cuenta las alertas logísticas con palabras, el criterio del Excel", async () => {
+  it("las alertas logísticas van al panel «Estado de la jornada» con su número, y el chip las cuenta (DS v4)", async () => {
     vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
       ...matrizEn("APROBADO"),
-      cabecera: { ...matrizEn("APROBADO").cabecera, totalAlertas: 2 },
+      cabecera: { ...matrizEn("APROBADO").cabecera, totalAlertas: 2, jornadaAprobada: true },
     });
 
     render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
 
-    expect(await screen.findByText("2 con alerta logística")).toBeInTheDocument();
+    const alerta = await screen.findByText("Operativos con alerta logística");
+    expect(alerta.closest("[data-alerta]")).toHaveTextContent("2");
+    expect(document.querySelector("[data-chip-pendientes]")).not.toBeNull();
+  });
+
+  it("sin la jornada aprobada por todas las áreas, la alerta logística no se lista (la DAF espera)", async () => {
+    vi.mocked(DocumentoService.consultarMatriz).mockResolvedValue({
+      ...matrizEn("APROBADO"),
+      cabecera: { ...matrizEn("APROBADO").cabecera, totalAlertas: 2, jornadaAprobada: false },
+    });
+
+    render(<MatrizConsolidadaPage />, { wrapper: MemoryRouter });
+
+    await screen.findByRole("region", { name: "Estado de la jornada" });
+    expect(screen.queryByText("Operativos con alerta logística")).toBeNull();
   });
 
   it("con el cuadro sin firmar no ofrece reabrir: ofrece «Aprobar cuadro»", async () => {

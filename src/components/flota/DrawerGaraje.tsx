@@ -19,7 +19,7 @@
  * dejó de pasarlo a mayúsculas, y los existentes ya estaban como «Eloy Alfaro».
  *
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Drawer` con su `Card` y `Field` con `Input` y
- * `Select` del DS; `CampoCajon` se retiró.
+ * `Select` del DS; `CampoCajon` se retiró. DS v4 (2026-12-11): la zonal se elige con `SearchSelect`.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -27,7 +27,7 @@ import { useEffect, useId, useMemo, useState, type FC } from "react";
 
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
-import Select from "../ui/Select.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 import Drawer from "../ui/Drawer.tsx";
 import Card from "../ui/Card.tsx";
 import type { UbicacionFlota } from "../../interfaces/Transporte.ts";
@@ -139,23 +139,15 @@ const DrawerGaraje: FC<DrawerGarajeProps> = ({
           etiqueta="Zonal del cuadro"
           ayuda="Con zonal, se sugiere automáticamente al planificar el día."
         >
-          <Select
+          <SearchSelect
+            modo="single"
             id={`${idBase}-zonal`}
-            value={valores.zonalId}
-            onChange={(evento) =>
-              setValores((antes) => ({ ...antes, zonalId: evento.target.value }))
-            }
-          >
-            <option value="">Sin zonal</option>
-            {opciones.map((zonal) => (
-              <option
-                key={zonal.id}
-                value={String(zonal.id)}
-              >
-                {zonal.nombre}
-              </option>
-            ))}
-          </Select>
+            etiqueta="Zonales del cuadro"
+            opciones={opciones.map((zonal) => ({ clave: String(zonal.id), texto: zonal.nombre }))}
+            valor={valores.zonalId}
+            onCambio={(zonalId) => setValores((antes) => ({ ...antes, zonalId }))}
+            marcador="Sin zonal · buscar…"
+          />
         </Field>
         <Field
           vincular={false}

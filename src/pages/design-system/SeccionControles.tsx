@@ -24,7 +24,7 @@ import Field from "../../components/ui/Field.tsx";
 import Input from "../../components/ui/Input.tsx";
 import KpiCard from "../../components/ui/KpiCard.tsx";
 import ModalButton from "../../components/ui/ModalButton.tsx";
-import MultiSelect from "../../components/ui/MultiSelect.tsx";
+import SearchSelect from "../../components/ui/SearchSelect.tsx";
 import NumberStepper from "../../components/ui/NumberStepper.tsx";
 import Radio from "../../components/ui/Radio.tsx";
 import SegmentedControl from "../../components/ui/SegmentedControl.tsx";
@@ -186,7 +186,8 @@ const SeccionControles: FC = () => {
 
       <Bloque titulo="Selección múltiple y contador">
         <div className="w-full max-w-md">
-          <MultiSelect
+          <SearchSelect
+            modo="multi"
             id="catalogo-personal"
             etiqueta="Personal asignado"
             opciones={PERSONAS}
@@ -198,7 +199,8 @@ const SeccionControles: FC = () => {
           />
         </div>
         <div className="w-full max-w-md">
-          <MultiSelect
+          <SearchSelect
+            modo="multi"
             id="catalogo-personal-error"
             etiqueta="Con error"
             obligatorio

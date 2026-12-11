@@ -32,13 +32,6 @@ import type {
 /** Las variantes de `ui/Badge` que usan los resúmenes de órdenes. */
 export type VarianteResumen = "ghost" | "success" | "warning";
 
-/**
- * EL HORARIO DE UNA ORDEN EN 12 HORAS (Design System de Ejecución, 2026-11-26). El servidor lo
- * entrega como texto institucional («08H00 A 16H30», «08H00 a 16H30»); en pantalla se lee
- * «8:00 AM – 4:30 PM». Si no tiene esa forma vuelve tal cual. El documento del servidor no cambia.
- */
-export { horarioEn12 } from "./horario.util.ts";
-
 /** Las que se pueden firmar ahora: vigentes y completas, propias y sin firmar. */
 export const ordenesPorFirmar = (ordenes: OrdenServicio[]): OrdenServicio[] =>
   ordenes.filter((o) => o.vigente && o.estado === "VIGENTE" && o.esPropia && !o.firma);
@@ -127,10 +120,9 @@ export const operativosDeLaMatriz = (
  *
  *   · **Sin personal** la rechaza también el servidor, con su propio mensaje. Aquí se
  *     adelanta para no gastar un viaje en un error previsible.
- *   · **Cuadro sin cerrar** es el flujo aprobado —FASE5 §6.1 lo dibuja como «cierre del
- *     cuadro → P-05 emisión»— pero **el servidor no lo exige hoy**. Mientras siga así,
- *     esta regla vive solo en la interfaz, que es tanto como decir que no está garantizada.
- *     Registrado como PV-34.
+ *   · **Matriz sin firmar** es el flujo aprobado («cierre del cuadro → P-05 emisión»). Desde
+ *     el 2026-12-11 (flujo secuencial) el servidor también lo exige con el 409
+ *     `CUADRO_SIN_FIRMAR`, así que PV-34 quedó cerrado; aquí se adelanta el motivo.
  */
 export const motivoParaNoEmitir = (
   operativo: OperativoEmisible,
@@ -141,7 +133,7 @@ export const motivoParaNoEmitir = (
   }
 
   if (!cuadroCerrado) {
-    return "Disponible cuando el cuadro esté cerrado: las órdenes se emiten después del cierre.";
+    return "Disponible cuando la Matriz consolidada esté aprobada y firmada: las órdenes se emiten después.";
   }
 
   return null;

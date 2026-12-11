@@ -50,7 +50,7 @@ import { useEffect, useState, type FC } from "react";
 import Alert from "../ui/Alert.tsx";
 import Drawer from "../ui/Drawer.tsx";
 import Skeleton from "../ui/Skeleton.tsx";
-import { horarioEn12 } from "../../utils/horario.util.ts";
+import { horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 import SelectorPersonal from "../cuadro/SelectorPersonal.tsx";
 import { FormatoHora } from "../../context/FormatoHoraContext.tsx";
 import type { Operativo } from "../../interfaces/Operativo.ts";
@@ -230,7 +230,7 @@ const PanelPersonalJornada: FC<PanelPersonalJornadaProps> = ({
       // La patrulla se nombra por sus códigos, no por su `grupoRegistro`.
       subtitulo={`${
         borrador.identificadores.length > 0 ? `${borrador.identificadores.join(" · ")} · ` : ""
-      }${seccion.numero}. ${seccion.nombre} · ${horarioEn12(fila.horario)}`}
+      }${seccion.numero}. ${seccion.nombre} · ${horarioOperativoDeTexto(fila.horario)}`}
       ayuda={
         seccion.acceso === "APORTA"
           ? "Su departamento aporta personal a este operativo. El resto de los datos los mantiene el departamento dueño del formulario y llega en lectura."

@@ -28,7 +28,7 @@ const ChipFormulario: FC<{ operativo: Operativo }> = ({ operativo }) => (
       color: colorDeTextoSobre(operativo.formulario.colorFondo),
     }}
   >
-    <span className="min-w-0 truncate">
+    <span className="min-w-0 break-words">
       {operativo.formulario.numero}. {operativo.formulario.nombre}
     </span>
   </span>

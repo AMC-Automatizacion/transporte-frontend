@@ -19,7 +19,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   contarEstados,
-  horarioEn12,
   partesResumenCabecera,
   resumenEstado,
   textoFormato,
@@ -179,13 +178,3 @@ describe("formato de la orden (2026-10-27)", () => {
   });
 });
 
-describe("horarioEn12 · el horario de la orden en 12 horas (Design System de Ejecución)", () => {
-  it("lee el texto institucional y lo muestra con AM/PM", () => {
-    expect(horarioEn12("08H00 A 16H30")).toBe("8:00 AM – 4:30 PM");
-    expect(horarioEn12("18H00 a 23H30")).toBe("6:00 PM – 11:30 PM");
-  });
-
-  it("un texto que no es un horario vuelve tal cual", () => {
-    expect(horarioEn12("Sin horario")).toBe("Sin horario");
-  });
-});

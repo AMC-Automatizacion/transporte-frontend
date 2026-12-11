@@ -30,7 +30,7 @@
  * DESIGN SYSTEM DE EJECUCIÓN (2026-11-26): `ui/Modal` (una orden en `estandar`; el lote, que lleva la
  * lista, en `amplio`), la orden y el firmante en `Card`, los distintivos con `Badge`, los avisos con
  * `Alert` y el pie con los botones de capa: Cancelar en rojo, «✍ Firmar» en verde (`firmar`) y
- * «↻ Reintentar» en naranja (`advertencia`). Los horarios se muestran en 12 h (`horarioEn12`).
+ * «↻ Reintentar» en naranja (`advertencia`). Los horarios se leen «08H00 a 16H30» (`horarioOperativoDeTexto`, DS v4).
  */
 
 import { useEffect, useRef, useState, type FC, type FormEvent, type ReactNode } from "react";
@@ -56,7 +56,7 @@ import {
   textoAvance,
   totalesDelLote,
 } from "../../utils/firmaOrdenes.util.ts";
-import { horarioEn12 } from "../../utils/ordenes.util.ts";
+import { horarioOperativoDeTexto } from "../../utils/horarioOperativo.util.ts";
 
 /** Cada cuánto se pide el avance del lote. */
 const INTERVALO_MS = 1500;
@@ -312,12 +312,12 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
                       data-orden={orden.ordenId}
                     >
                       <span className="min-w-0 flex-1">
-                        <b className="block truncate text-13 font-semibold text-app-strong" title={orden.funcionario}>
+                        <b className="block break-words text-13 font-semibold text-app-strong" title={orden.funcionario}>
                           {orden.funcionario}
                         </b>
                         <span className="block text-xs text-app-muted">
                           <span className="app-id">{orden.numeroOrden ?? orden.codigo}</span> ·{" "}
-                          {orden.operativoCorto} · {horarioEn12(orden.horario)}
+                          {orden.operativoCorto} · {horarioOperativoDeTexto(orden.horario)}
                         </span>
                         {item?.estado === "FALLIDA" && item.motivo && (
                           <span className="block text-xs text-error-texto" data-motivo-fallo="">
@@ -436,7 +436,7 @@ const FirmarOrdenesModal: FC<FirmarOrdenesModalProps> = ({
             {(
               [
                 ["Funcionario", unica.funcionario, false],
-                ["Horario", horarioEn12(unica.horario), false],
+                ["Horario", horarioOperativoDeTexto(unica.horario), false],
                 ["Conductor", unica.conductor ?? "Sin conductor asignado", sinTransporte(unica) && sinConductor],
                 ["Placa", unica.placa ?? "Sin vehículo asignado", sinTransporte(unica) && sinPlaca],
               ] as const

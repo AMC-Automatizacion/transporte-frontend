@@ -30,6 +30,11 @@
  * `ui/HeaderPage` (módulo «Transporte · DAF»; el chip de la ventana y la fecha de la jornada en sus
  * acciones); cada paso se pinta con `ui/DataPanel` (ver `TarjetaPaso`).
  *
+ * FLUJO SECUENCIAL (2026-12-11, plan `PLAN-flujo-jornada-secuencial.md`, D3): la DAF asigna
+ * cuando los operativos de la jornada están todos creados y aprobados (`resumen.habilitacion`). Antes,
+ * el paso 2 se ve en solo lectura con «Esperando la aprobación de …» (`motivoEsperaDaf`); el paso 1 y
+ * el fin del día siguen disponibles. El servidor responde el 409 `DAF_ESPERA_JORNADA` igual.
+ *
  * LA VENTANA COMO CHIP (2026-11-25, plan `PLAN-planificar-dia-pasos-1-2.md` G1): junto a la fecha, el
  * mismo chip que Registro («⏱ Abre 5:45 PM · quedan 29 min» / «✓ Asignación abierta desde 5:45 PM»,
  * `ChipVentanaJornada`), en todos los pasos. Se retiró el banner `AvisoVentanaJornada`. El motivo de
@@ -65,6 +70,7 @@ import { formatHora12 } from "../utils/horario.util.ts";
 import {
   datosDelPaso,
   derivarPaso,
+  motivoEsperaDaf,
   pasoAlcanzable,
   PASOS,
 } from "../utils/planificarDia.util.ts";
@@ -117,6 +123,8 @@ const AsignacionTransportePage = () => {
       ? `Disponible a las ${formatHora12(ventana.ventana.horaApertura)}`
       : estadoVentana.texto
     : null;
+
+  const esperaDaf = motivoEsperaDaf(resumen?.habilitacion);
 
   const derivado = useMemo(
     () => (resumen ? derivarPaso(datosDelPaso(resumen)) : null),
@@ -247,12 +255,20 @@ const AsignacionTransportePage = () => {
           onAviso={avisar}
         />
       )}
+      {!cargando && resumen && paso === 2 && esperaDaf && (
+        <Alert variante="warning" titulo="Todavía no se puede asignar">
+          <span data-espera-daf="">
+            {esperaDaf}. La DAF asigna conductores y vehículos cuando todos los operativos de la jornada
+            están registrados y aprobados.
+          </span>
+        </Alert>
+      )}
       {!cargando && resumen && paso === 2 && (
         <PasoAsignar
           fecha={fecha}
           resumen={resumen}
-          soloLectura={soloLectura}
-          motivoBloqueo={motivoBloqueo}
+          soloLectura={soloLectura || esperaDaf !== null}
+          motivoBloqueo={esperaDaf ?? motivoBloqueo}
           vista={vista}
           onVista={setVista}
           onRecargar={recargar}

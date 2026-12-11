@@ -45,7 +45,7 @@
  * `ConfirmDialog`. La hora de la firma se muestra en 12 horas («14/11/2026 8:05 AM»).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import FiltroFormulario, {
@@ -61,10 +61,14 @@ import DataPanel from "../components/ui/DataPanel.tsx";
 import FilterBar from "../components/ui/FilterBar.tsx";
 import Field from "../components/ui/Field.tsx";
 import HeaderPage from "../components/ui/HeaderPage.tsx";
+import JornadaStatusPanel, { ChipPendientes } from "../components/ui/JornadaStatusPanel.tsx";
+import Pagination from "../components/ui/Pagination.tsx";
 import Input from "../components/ui/Input.tsx";
 import StatusBadge from "../components/ui/StatusBadge.tsx";
 import { rolUser } from "../config/env.ts";
 import { usePermiso, useTieneRol } from "../hooks/usePermiso.ts";
+import { usePanelEstadoPlegado } from "../hooks/useJornadaAlertas.ts";
+import { usePaginaDeSecciones } from "../hooks/usePaginaDeSecciones.ts";
 import { useRolesDeSesion } from "../hooks/useRolesDeSesion.ts";
 import { useUser } from "../hooks/useUser.ts";
 import { ROLES_REQUERIDOS } from "../config/routes.tsx";
@@ -78,6 +82,8 @@ import { CuadroDiarioService } from "../services/cuadroDiario.service.ts";
 import { DocumentoService } from "../services/documento.service.ts";
 import { fechaHoraCorta } from "../utils/aprobacionCuadro.util.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
+import { desplazarHasta } from "../utils/desplazamiento.util.ts";
+import { pendientesDeMatriz } from "../utils/pendientesMatriz.util.ts";
 import { presentarError, varianteDeAviso, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto } from "../utils/jornada.util.ts";
 import { fechaEnPalabras } from "../utils/texto.util.ts";
@@ -163,6 +169,9 @@ const MatrizConsolidadaPage = () => {
     );
   }, [matriz, formulario]);
 
+  // DS v4 (D2): la matriz conserva su cabecera fija y pagina por fila; la franja se repite.
+  const { visibles: seccionesDeLaPagina, paginacion } = usePaginaDeSecciones(secciones, `${fecha}|${formulario}`);
+
   const exportar = useCallback(async (formato: "pdf" | "xlsx") => {
     setExportando(formato);
 
@@ -222,6 +231,22 @@ const MatrizConsolidadaPage = () => {
       : nombreEstadoCuadro[cabecera.estado];
   const sinOperativos = (cabecera?.totalOperativos ?? 0) === 0;
 
+  // DS v4 (2026-12-11): los avisos de la Matriz van en el panel «Estado de la jornada», no en franjas;
+  // con algo pendiente arranca abierto (la Dirección no envía: lo que espera a otros es lo que mira).
+  const pendientes = useMemo(
+    () => pendientesDeMatriz({ sinJornada, fecha, cabecera: cabecera ?? null }),
+    [sinJornada, fecha, cabecera],
+  );
+  const refPanelEstado = useRef<HTMLElement>(null);
+  const panelEstado = usePanelEstadoPlegado(user?.userid, pendientes.length > 0, "matriz");
+  const irAlPanelEstado = () => {
+    panelEstado.desplegar();
+    window.requestAnimationFrame(() => {
+      desplazarHasta(refPanelEstado.current);
+      refPanelEstado.current?.focus({ preventScroll: true });
+    });
+  };
+
   return (
     <section className="app-page-shell">
       {/* El chip «Perfil» dice quién mira. En un sistema cuyo encargo nació del aislamiento
@@ -250,14 +275,7 @@ const MatrizConsolidadaPage = () => {
                 <StatusBadge estado={estado ?? ""} />
               )}
               <Badge variante="ghost">{cabecera.totalOperativos} operativos</Badge>
-              <Badge variante={cabecera.totalAlertas > 0 ? "warning" : "ghost"}>
-                {cabecera.totalAlertas} con alerta logística
-              </Badge>
-              {cabecera.flota && (
-                <Badge variante={cabecera.flota.hayAdvertencia ? "error" : "ghost"}>
-                  Flota {cabecera.flota.requeridos}/{cabecera.flota.declarados}
-                </Badge>
-              )}
+              <ChipPendientes pendientes={pendientes} onIrAlPanel={irAlPanelEstado} />
             </>
           )
         }
@@ -276,23 +294,16 @@ const MatrizConsolidadaPage = () => {
         }
       />
 
-      {sinJornada && (
-        <Alert variante="info">
-          No hay una jornada abierta para el {fecha}. El administrador debe
-          abrir el cuadro del día.
-        </Alert>
-      )}
-
-      {/* RN-53. Lo que falta se dice arriba, no solo dentro de cada sección. */}
-      {cabecera && cabecera.formulariosSinCarga > 0 && (
-        <Alert variante="warning">
-          {cabecera.formulariosSinCarga}{" "}
-          {cabecera.formulariosSinCarga === 1
-            ? "formulario no fue ingresado"
-            : "formularios no fueron ingresados"}
-          . Cada uno deja constancia en su sección, con el departamento
-          responsable y la hora de cierre de su ventana.
-        </Alert>
+      {/* RN-53. Lo que falta se dice arriba, en el panel, no solo dentro de cada sección. */}
+      {(cabecera || sinJornada) && (
+        <JornadaStatusPanel
+          ref={refPanelEstado}
+          pendientes={pendientes}
+          plegado={panelEstado.plegado}
+          onAlternar={panelEstado.alternar}
+          filtroActivo={null}
+          onVer={() => undefined}
+        />
       )}
 
       {aviso && (
@@ -387,7 +398,7 @@ const MatrizConsolidadaPage = () => {
         nota="Las celdas en Amarillo de Alerta indican asignación logística pendiente; el borde marcado señala un vehículo obligatorio sin conductor. Todas llevan el motivo en el texto emergente."
       >
         <TablaMatriz
-          secciones={secciones}
+          secciones={seccionesDeLaPagina}
           cargando={cargando}
           mensajeVacio={
             cargando
@@ -397,6 +408,7 @@ const MatrizConsolidadaPage = () => {
                 : "No hay formularios que mostrar con el filtro aplicado."
           }
         />
+        {secciones.length > 0 && <Pagination {...paginacion} etiquetaNavegacion="Paginación de la matriz" />}
       </DataPanel>
 
       <ModalAprobarCuadro

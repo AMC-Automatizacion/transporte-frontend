@@ -39,6 +39,11 @@ export type PaginationProps = {
   etiqueta?: string;
   /** Sin registros no pinta nada (en lugar de «Sin resultados»). */
   ocultarSinRegistros?: boolean;
+  /**
+   * Páginas de largo desigual: cuántos registros lleva cada una (la Jornada y la Matriz no parten
+   * un registro agrupado, `utils/paginarSecciones.util.ts`). Manda sobre `tamano` para contar.
+   */
+  largos?: readonly number[];
 };
 
 const OPCIONES_TAMANO = [10, 25, 50];
@@ -54,11 +59,13 @@ const Pagination: FC<PaginationProps> = ({
   etiqueta = "registros",
   etiquetaNavegacion = "Paginación",
   ocultarSinRegistros = false,
+  largos,
 }) => {
   const idPagina = useId();
-  const totalPaginas = Math.max(1, Math.ceil(total / tamano));
-  const desde = total === 0 ? 0 : pagina * tamano + 1;
-  const hasta = Math.min(total, (pagina + 1) * tamano);
+  const totalPaginas = largos ? Math.max(1, largos.length) : Math.max(1, Math.ceil(total / tamano));
+  const antes = largos ? largos.slice(0, pagina).reduce((suma, largo) => suma + largo, 0) : pagina * tamano;
+  const desde = total === 0 ? 0 : antes + 1;
+  const hasta = Math.min(total, antes + (largos ? (largos[pagina] ?? 0) : tamano));
 
   // Lo que se escribe en «Página»: se reinicia cuando la página cambia desde fuera.
   const [borrador, setBorrador] = useState({

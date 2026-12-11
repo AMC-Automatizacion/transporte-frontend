@@ -97,8 +97,17 @@ const huecos = async (fecha: string, filtros: FiltrosHuecos = {}): Promise<Respu
   return data;
 };
 
+/**
+ * `POST /transporte/jornada-daf/:fecha/finalizar` (flujo secuencial, 2026-12-11): la DAF da por
+ * cargado el transporte y el cuadro pasa a «Listo para aprobar».
+ */
+const finalizar = async (fecha: string): Promise<void> => {
+  await httpClient.post(`/transporte/jornada-daf/${fecha}/finalizar`);
+};
+
 export const JornadaDafService = {
   resumen,
+  finalizar,
   candidatos,
   simular,
   vehiculos,

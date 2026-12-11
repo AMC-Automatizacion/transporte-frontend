@@ -21,7 +21,7 @@ import type { FC } from "react";
 
 import type { TipoControl } from "../../interfaces/Formulario.ts";
 import { OPCION_ADICIONALES } from "../../utils/valoresOperativo.util.ts";
-import MultiSelect from "../ui/MultiSelect.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
 import Select from "../ui/Select.tsx";
@@ -78,13 +78,14 @@ const SelectorTipoControl: FC<SelectorTipoControlProps> = ({
     {tipoMultiple ? (
       <>
         {/*
-          MULTIPLE: varios tipos a la vez con `MultiSelect`, como instituciones. Lo activa
+          MULTIPLE: varios tipos a la vez con `SearchSelect` múltiple, como instituciones. Lo activa
           el flag `tipoControlMultiple` del formulario —verdadero en los nueve desde el
           2026-09-14—. El adicional (RN-20) convive con ellos donde el formulario admite
           captura libre (`capturaLibreTipo`, hoy 2 y 8): es opcional y se agrega desde el mismo
           desplegable, como ficha «OTRO ·».
         */}
-        <MultiSelect
+        <SearchSelect
+          modo="multi"
           id="tiposControl"
           etiqueta="Tipo de control"
           obligatorio

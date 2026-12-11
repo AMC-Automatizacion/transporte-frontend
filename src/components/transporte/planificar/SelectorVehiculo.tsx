@@ -74,7 +74,7 @@ const SelectorVehiculo: FC<SelectorVehiculoProps> = ({ conductor, opciones, eleg
         {elegido ? (
           <>
             <span className="app-id">{elegido.placa}</span>
-            <span className="truncate text-xs text-ayuda">{elegido.garaje ?? ""}</span>
+            <span className="break-words text-xs text-ayuda">{elegido.garaje ?? ""}</span>
           </>
         ) : (
           <span className="text-13 text-aviso-texto">Elegir vehículo</span>
@@ -124,7 +124,7 @@ const SelectorVehiculo: FC<SelectorVehiculoProps> = ({ conductor, opciones, eleg
                 >
                   <span className="app-id">{opcion.vehiculo.placa}</span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-xs">
+                    <span className="break-words text-xs">
                       {opcion.motivo ??
                         `${opcion.vehiculo.garaje ?? "Sin garaje"} · ${textoUsoSemana(opcion.vehiculo.usoSemana)}`}
                     </span>

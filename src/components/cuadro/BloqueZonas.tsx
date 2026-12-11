@@ -12,6 +12,9 @@
  * este componente solo las pinta. Los números de la cabecera de cada tarjeta son VISTA PREVIA: los
  * asigna el servidor al registrar.
  *
+ * DS v4 (2026-12-11): cada zona es la tarjeta común `TarjetaZona` (la misma de la página), con
+ * buscador en Zonal y Punto; aquí van la cabecera del bloque, la de cada zona y el resumen.
+ *
  * TRÁMITE POR IDENTIFICADOR (2026-12-10): con `tramitePorId.activo`, cada zona suma UNA línea de
  * resumen (`ResumenTramiteZona`, que abre la ventana); bajar la cantidad con filas escritas pide
  * confirmar.
@@ -24,34 +27,16 @@ import {
   type ContextoTramitePorId,
 } from "../../hooks/useTramitePorIdentificador.ts";
 import type { CatalogosFormulario } from "../../interfaces/Formulario.ts";
-import { filasDeZona } from "../../utils/tramitePorIdentificador.util.ts";
-import ResumenTramiteZona from "./ResumenTramiteZona.tsx";
-import Alert from "../ui/Alert.tsx";
 import {
   agregarZona,
-  cantidadAcotada,
-  MAX_CANTIDAD_POR_ZONA,
   resumenDeZonas,
   zonalesUsadasPorOtras,
   type ZonaCaptura,
 } from "../../utils/registroPorZonas.util.ts";
-import Button from "../ui/Button.tsx";
+import Alert from "../ui/Alert.tsx";
 import Badge from "../ui/Badge.tsx";
-import Field from "../ui/Field.tsx";
-import NumberStepper from "../ui/NumberStepper.tsx";
-import Select from "../ui/Select.tsx";
-import MultiSelect from "../ui/MultiSelect.tsx";
-
-type Institucion = CatalogosFormulario["instituciones"][number];
-type TipoControl = CatalogosFormulario["tiposControl"][number];
-
-/* Etiquetas fuera del componente: `MultiSelect` las lleva en las dependencias de su filtro. */
-const siglaDeInstitucion = (institucion: Institucion): string => institucion.sigla;
-const nombreDeInstitucion = (institucion: Institucion): string =>
-  institucion.sigla === institucion.nombre
-    ? institucion.nombre
-    : `${institucion.sigla} · ${institucion.nombre}`;
-const nombreDeTipo = (tipo: TipoControl): string => tipo.nombre;
+import Button from "../ui/Button.tsx";
+import TarjetaZona from "./TarjetaZona.tsx";
 
 type BloqueZonasProps = {
   zonas: ZonaCaptura[];
@@ -85,12 +70,11 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
 }) => {
   const filasTramite = useTramitePorIdentificador(tramitePorId, zonas);
   const zonales = catalogos?.zonales ?? [];
-  const puntos = (catalogos?.puntos ?? []).filter((punto) => punto.activo !== false);
   const nombreDeZonal = (zonalId: number | null): string =>
     zonales.find((zonal) => zonal.id === zonalId)?.nombre ?? "Sin zonal";
 
-  const cambiarZona = (indice: number, cambio: Partial<ZonaCaptura>): void =>
-    onCambiar(zonas.map((zona, i) => (i === indice ? { ...zona, ...cambio } : zona)));
+  const reemplazar = (indice: number, nueva: ZonaCaptura): void =>
+    onCambiar(zonas.map((zona, i) => (i === indice ? nueva : zona)));
 
   if (sinPersona) {
     return (
@@ -139,167 +123,51 @@ const BloqueZonas: FC<BloqueZonasProps> = ({
       )}
 
       {zonas.map((zona, indice) => {
-        const usadas = zonalesUsadasPorOtras(zonas, indice);
-        const puntosDeLaZona = puntos.filter((punto) => punto.zonalId === zona.zonalId);
         const esPrincipal = indice === indicePrincipal;
         const numero = indice + 1;
-        const id = (campo: string) => `zona-${numero}-${campo}`;
-        const falta = (vacio: boolean) => intentado && vacio;
         return (
-          <article
+          <TarjetaZona
             key={indice}
-            aria-label={`Zona ${numero}`}
-            className={`flex min-w-0 flex-col gap-3 rounded-card border p-3 ${
-              esPrincipal ? "border-primary" : "border-base-200"
-            }`}
-          >
-            <header className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-app-strong">Zona {numero}</span>
-              {esPrincipal && (
-                <Badge variante={principalEsDelMaestro ? "success" : "info"}>
-                  {principalEsDelMaestro
-                    ? "✓ Su zonal (del Maestro) · principal para transporte"
-                    : "Principal para transporte"}
-                </Badge>
-              )}
-              <span className="flex-1" />
-              {rangos && (
-                <Badge variante="ghost" title="Números de vista previa" className="app-id">
-                  {rangos[indice]}
-                </Badge>
-              )}
-              {zonas.length > 1 && (
-                <Button
-                  variante="softError"
-                  tamano="sm"
-                  icono="cerrar"
-                  aria-label={`Quitar la zona ${numero}`}
-                  deshabilitado={deshabilitado}
-                  onClick={() => onCambiar(zonas.filter((_, i) => i !== indice))}
-                />
-              )}
-            </header>
-
-            <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <Field etiqueta="Zonal" obligatorio htmlFor={id("zonal")}>
-                <Select
-                  error={falta(zona.zonalId === null)}
-                  value={zona.zonalId ?? ""}
-                  disabled={deshabilitado}
-                  onChange={(evento) => {
-                    const zonalId = evento.target.value === "" ? null : Number(evento.target.value);
-                    // El punto es de la zonal: si solo hay uno, se propone; si no, se elige.
-                    const propios = puntos.filter((punto) => punto.zonalId === zonalId);
-                    cambiarZona(indice, {
-                      zonalId,
-                      puntoId: propios.length === 1 ? propios[0].id : null,
-                    });
-                  }}
-                >
-                  <option value="">Seleccionar…</option>
-                  {zonales.map((zonal) => (
-                    <option
-                      key={zonal.id}
-                      value={zonal.id}
-                      disabled={usadas.has(zonal.id)}
-                    >
-                      {zonal.nombre}
-                      {usadas.has(zonal.id) ? " (ya está en otra zona)" : ""}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field etiqueta="Punto de encuentro" obligatorio htmlFor={id("punto")}>
-                <Select
-                  error={falta(zona.puntoId === null)}
-                  value={zona.puntoId ?? ""}
-                  disabled={deshabilitado || zona.zonalId === null}
-                  onChange={(evento) =>
-                    cambiarZona(indice, {
-                      puntoId: evento.target.value === "" ? null : Number(evento.target.value),
-                    })
-                  }
-                >
-                  <option value="">
-                    {zona.zonalId === null
-                      ? "Elija primero la zonal"
-                      : puntosDeLaZona.length === 0
-                        ? "No hay puntos configurados para esta zonal"
-                        : "Seleccionar…"}
-                  </option>
-                  {puntosDeLaZona.map((punto) => (
-                    <option key={punto.id} value={punto.id}>
-                      {punto.nombre}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field etiqueta="Cantidad" obligatorio htmlFor={id("cantidad")} vincular={false}>
-                <NumberStepper
-                  id={id("cantidad")}
-                  etiqueta={`Cantidad de la zona ${numero}`}
-                  valor={zona.cantidad}
-                  minimo={1}
-                  maximo={MAX_CANTIDAD_POR_ZONA}
-                  deshabilitado={deshabilitado}
-                  onCambio={(cantidad) =>
-                    void filasTramite
-                      .conCantidad(zona, cantidadAcotada(cantidad), filasTramite.ids[indice] ?? [])
-                      .then((nueva) => {
-                        if (nueva) onCambiar(zonas.map((z, i) => (i === indice ? nueva : z)));
-                      })
-                  }
-                />
-              </Field>
-            </div>
-
-            <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-              <MultiSelect
-                id={id("instituciones")}
-                etiqueta="Instituciones"
-                obligatorio
-                opciones={catalogos?.instituciones ?? []}
-                seleccionadas={zona.institucionIds}
-                onCambio={(ids) => cambiarZona(indice, { institucionIds: ids })}
-                etiquetaCorta={siglaDeInstitucion}
-                etiquetaLarga={nombreDeInstitucion}
-                marcador="Agregar institución…"
-                flotante
-                deshabilitado={deshabilitado}
-                error={falta(zona.institucionIds.length === 0) ? "Elija al menos una institución." : null}
-              />
-              <MultiSelect
-                id={id("tipos")}
-                etiqueta="Tipo de control"
-                obligatorio
-                opciones={catalogos?.tiposControl ?? []}
-                seleccionadas={zona.tipoControlIds}
-                onCambio={(ids) => cambiarZona(indice, { tipoControlIds: ids })}
-                etiquetaCorta={nombreDeTipo}
-                etiquetaLarga={nombreDeTipo}
-                marcador="Agregar tipo de control…"
-                flotante
-                deshabilitado={deshabilitado}
-                error={falta(zona.tipoControlIds.length === 0) ? "Elija al menos un tipo de control." : null}
-              />
-            </div>
-            {filasTramite.activo && (
-              <ResumenTramiteZona
-                numeroFormulario={tramitePorId?.numeroFormulario ?? null}
-                numeroZona={numero}
-                filas={filasDeZona(zona)}
-                ids={filasTramite.ids[indice] ?? []}
-                tramites={filasTramite.tramites}
-                inspeccionDisponible={filasTramite.disponible}
-                usados={filasTramite.usados}
-                intentado={intentado}
-                deshabilitado={deshabilitado}
-                onCambiar={(filas) => cambiarZona(indice, { tramites: filas })}
-              />
-            )}
-          </article>
+            zona={zona}
+            indice={indice}
+            usadas={zonalesUsadasPorOtras(zonas, indice)}
+            catalogos={catalogos}
+            resaltada={esPrincipal}
+            onCambiar={(cambio) => reemplazar(indice, { ...zona, ...cambio })}
+            onReemplazar={(nueva) => reemplazar(indice, nueva)}
+            tramite={filasTramite}
+            tramitePorId={tramitePorId}
+            deshabilitado={deshabilitado}
+            intentado={intentado}
+            cabecera={
+              <header className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-app-strong">Zona {numero}</span>
+                {esPrincipal && (
+                  <Badge variante={principalEsDelMaestro ? "success" : "info"}>
+                    {principalEsDelMaestro
+                      ? "✓ Su zonal (del Maestro) · principal para transporte"
+                      : "Principal para transporte"}
+                  </Badge>
+                )}
+                <span className="flex-1" />
+                {rangos && (
+                  <Badge variante="ghost" title="Números de vista previa" className="app-id">
+                    {rangos[indice]}
+                  </Badge>
+                )}
+                {zonas.length > 1 && (
+                  <Button
+                    variante="softError"
+                    tamano="sm"
+                    icono="cerrar"
+                    aria-label={`Quitar la zona ${numero}`}
+                    deshabilitado={deshabilitado}
+                    onClick={() => onCambiar(zonas.filter((_, i) => i !== indice))}
+                  />
+                )}
+              </header>
+            }
+          />
         );
       })}
 

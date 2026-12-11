@@ -57,8 +57,10 @@
  * siempre): sin candidato DISPONIBLE del servidor, la fila no ofrece «Asignar» y dice su motivo; los
  * casos especiales (fuera de turno, de libre, compartir unidad) siguen en el cajón. «Asignar» en la
  * fila del conductor sugerido confirma la sugerencia (`propuestaDeUna`); en otra fila, `tramos/asignar`
- * con el vehículo del candidato, como «Elegir otro». «Dejar sin conductor» es solo de la pantalla
- * (D3): el operativo sigue pendiente en el servidor.
+ * con el vehículo del candidato, como «Elegir otro». «Dejar sin conductor» pide el motivo y lo guarda
+ * en el servidor («Sin cubrir», flujo secuencial del 2026-12-11; antes era solo de la pantalla, D3):
+ * `ModalSinCubrir`. Avisa a quien registró y el operativo deja de detener la firma de la Matriz;
+ * «Quitar la marca» lo devuelve a la lista.
  *
  * AJUSTES (2026-11-30, plan `transporte-backend/docs/PLAN-planificar-paso2-ajustes.md`; solo vista):
  *   · «Tabla» oculta «Por asignar» y ocupa todo el ancho (`ds-vista-completa`); `?vista=tabla` sigue.
@@ -84,6 +86,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import DrawerCandidatos from "./DrawerCandidatos.tsx";
 import DrawerTareaTaller from "./DrawerTareaTaller.tsx";
 import ListaPorAsignar, { Chip } from "./ListaPorAsignar.tsx";
+import ModalSinCubrir from "./ModalSinCubrir.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import DrawerOperacionVehiculo from "../linea/DrawerOperacionVehiculo.tsx";
 import LineaConductores, { type AccionConductor } from "../linea/LineaConductores.tsx";
@@ -112,10 +115,10 @@ import type {
 import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { TrasladosService } from "../../../services/traslados.service.ts";
+import { TransporteService } from "../../../services/transporte.service.ts";
 import { paresEstimadosDmq } from "../../../utils/matrizTraslados.util.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { presentarError } from "../../../utils/errorApi.util.ts";
-import { formatHora12, rangoHora12 } from "../../../utils/horario.util.ts";
 import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
   avisosDelRegistro,
@@ -154,6 +157,7 @@ import {
   invitadosDe,
   textoAsignacionAutomatica,
 } from "../../../utils/compartirUnidad.util.ts";
+import { formatHoraOperativo, formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 export type VistaConductores = "linea" | "tabla";
 
@@ -217,11 +221,11 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
   const [propuesta, setPropuesta] = useState<PropuestaOptimizacion | null>(null);
   const [asignandoFila, setAsignandoFila] = useState<number | null>(null);
 
-  // Vista dividida (2026-11-27): orden de «Por asignar», el operativo elegido, los que se dejan sin
-  // conductor (solo en la pantalla, D3) y los candidatos del elegido (la consulta de «Elegir otro»).
+  // Vista dividida (2026-11-27): orden de «Por asignar», el operativo elegido, el que se está dejando
+  // sin conductor (su modal) y los candidatos del elegido (la consulta de «Elegir otro»).
   const [orden, setOrden] = useState<OrdenPorAsignar>("horario");
   const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null);
-  const [dejados, setDejados] = useState<ReadonlySet<number>>(() => new Set());
+  const [sinCubrirDe, setSinCubrirDe] = useState<OperativoJornada | null>(null);
   const [candidatos, setCandidatos] = useState<{
     operativoId: number;
     porConductor: Map<number, Candidato>;
@@ -360,8 +364,9 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     ? (motivoBloqueo ?? "La ventana de asignación no está abierta")
     : undefined;
 
-  const pendientes = sinConductor.filter((o) => !dejados.has(o.id));
-  const dejadosSinConductor = sinConductor.filter((o) => dejados.has(o.id));
+  // «Sin cubrir» lo dice el servidor (2026-12-11): ya no es una marca de la pantalla.
+  const pendientes = sinConductor.filter((o) => !o.sinCubrir);
+  const dejadosSinConductor = sinConductor.filter((o) => o.sinCubrir);
   const grupos = gruposPorAsignar(pendientes, orden);
   const ordenIds = ordenDePendientes(grupos);
   const seleccionado =
@@ -528,22 +533,27 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
     ? plan?.vehiculos.find((v) => v.id === operacion.vehiculoId)
     : undefined;
 
-  /** «Dejar sin conductor»: solo en la pantalla (D3). Sigue pendiente y pasa a Fin del día así. */
-  const dejarSinConductor = (operativo: OperativoJornada) => {
-    setDejados((actual) => new Set(actual).add(operativo.id));
+  /** «Dejar sin conductor» (2026-12-11): pide el motivo en `ModalSinCubrir`, que lo guarda. */
+  const dejarSinConductor = (operativo: OperativoJornada) => setSinCubrirDe(operativo);
+
+  const alDejarSinConductor = (operativo: OperativoJornada) => {
+    setSinCubrirDe(null);
     seleccionarSiguiente(operativo.id);
-    toast.info("Sin conductor: pasa a Fin del día", {
-      texto: `${identificadorParaDaf(operativo)} queda pendiente. Puede devolverlo a la lista desde «Sin conductor al cierre».`,
+    toast.info("Operativo sin cubrir", {
+      texto: `${identificadorParaDaf(operativo)} queda sin conductor. Se avisó a quien lo registró.`,
     });
+    void onRecargar();
   };
 
-  const volverALista = (operativoId: number) => {
-    setDejados((actual) => {
-      const nuevo = new Set(actual);
-      nuevo.delete(operativoId);
-      return nuevo;
-    });
-    setSeleccionadoId(operativoId);
+  /** «Quitar la marca»: vuelve a esperar conductor y vehículo. */
+  const volverALista = async (operativoId: number) => {
+    try {
+      await TransporteService.quitarSinCubrir(operativoId);
+      setSeleccionadoId(operativoId);
+      await onRecargar();
+    } catch (fallo: unknown) {
+      toast.error("No se pudo quitar la marca", { texto: presentarError(fallo).mensaje });
+    }
   };
 
   /**
@@ -675,7 +685,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       id: "horario",
       header: "Horario",
       meta: { claseCelda: "whitespace-nowrap" },
-      cell: ({ row: { original: operativo } }) => rangoHora12(operativo.horaInicio, operativo.horaFin),
+      cell: ({ row: { original: operativo } }) => formatHorarioOperativo(operativo.horaInicio, operativo.horaFin),
     },
     {
       id: "lugar",
@@ -723,8 +733,8 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
       cell: ({ row: { original: operativo } }) =>
         operativo.conductores.length > 0 ? (
           operativo.conductores.map((c) => c.nombre).join(", ")
-        ) : dejados.has(operativo.id) ? (
-          <Badge variante="ghost" title="Se dejó sin conductor: pasa así a Fin del día.">
+        ) : operativo.sinCubrir ? (
+          <Badge variante="ghost" title={`Sin cubrir: ${operativo.sinCubrir}`}>
             Sin cubrir
           </Badge>
         ) : (
@@ -919,7 +929,8 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           tareasPendientes={tareasPendientes}
           onTarea={alTramo}
           dejados={dejadosSinConductor}
-          onVolverALista={volverALista}
+          onVolverALista={(operativoId) => void volverALista(operativoId)}
+          bloqueo={bloqueo}
             todoCubierto={sinConductor.length === 0}
           />
         )}
@@ -957,7 +968,7 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       <span className="app-id font-semibold">{identificadorParaDaf(seleccionado)}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5" data-chips-asignando>
-                      <Chip>{rangoHora12(seleccionado.horaInicio, seleccionado.horaFin)}</Chip>
+                      <Chip>{formatHorarioOperativo(seleccionado.horaInicio, seleccionado.horaFin)}</Chip>
                       {seleccionado.personas > 0 && <Chip>{`${seleccionado.personas} pers.`}</Chip>}
                       <span className="text-xs text-app-muted">{lugarDelOperativo(seleccionado)}</span>
                     </span>
@@ -1001,7 +1012,12 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       Elegir otro conductor
                     </Button>
                     {libresDelElegido !== 0 && (
-                      <Button variante="softError" tamano="sm" onClick={() => dejarSinConductor(seleccionado)}>
+                      <Button
+                        variante="softError"
+                        tamano="sm"
+                        motivoDeshabilitado={bloqueo}
+                        onClick={() => dejarSinConductor(seleccionado)}
+                      >
                         Dejar sin conductor
                       </Button>
                     )}
@@ -1030,7 +1046,12 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                             >
                               Ver turnos del mes
                             </ButtonLink>
-                            <Button variante="softError" tamano="sm" onClick={() => dejarSinConductor(seleccionado)}>
+                            <Button
+                        variante="softError"
+                        tamano="sm"
+                        motivoDeshabilitado={bloqueo}
+                        onClick={() => dejarSinConductor(seleccionado)}
+                      >
                               Dejar sin conductor
                             </Button>
                           </span>
@@ -1038,8 +1059,8 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
                       >
                         <span data-sin-libres>
                           <b>
-                            Ningún conductor libre de {formatHora12(seleccionado.horaInicio)} a{" "}
-                            {formatHora12(seleccionado.horaFin)}.
+                            Ningún conductor libre de {formatHoraOperativo(seleccionado.horaInicio)} a{" "}
+                            {formatHoraOperativo(seleccionado.horaFin)}.
                           </b>{" "}
                           {conductoresVisibles.length === 1
                             ? "El conductor del día no está disponible a esa hora."
@@ -1112,6 +1133,12 @@ const PasoAsignar: FC<PasoAsignarProps> = ({
           }}
         />
       )}
+
+      <ModalSinCubrir
+        operativo={sinCubrirDe}
+        onCerrar={() => setSinCubrirDe(null)}
+        onGuardado={() => sinCubrirDe && alDejarSinConductor(sinCubrirDe)}
+      />
 
       {tarea && (
         <DrawerTareaTaller

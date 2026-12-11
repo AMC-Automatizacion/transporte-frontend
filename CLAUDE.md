@@ -662,7 +662,7 @@ los roles de la pantalla que la persona tenga, o su rol principal; nunca `rolNam
 
 > **DESIGN SYSTEM DE EJECUCIÓN (2026-11-26; reemplaza el «sistema de diseño propio» del 2026-11-14 y la
 > decisión del 2026-11-06 de conservar el modo oscuro).** Plan `transporte-backend/docs/PLAN-design-system-ejecucion.md`,
-> contrato `docs/design-system-ejecucion.md`, **referencia vigente `sigoc-cco/docs/SIGOC_Design_System_v3.html` (desde el 2026-11-30; mismos tokens, suma Carga, Barra de filtros, Maestro de personal y Vista dividida; la carga va por operativos de la semana, `nivelCarga` de la API)**, referencias anteriores `sigoc-cco/docs/SIGOC_Design_System_Ejecucion.html` y
+> contrato `docs/design-system-ejecucion.md`, **referencia vigente `sigoc-cco/docs/SIGOC_Design_System_v4.html` (desde el 2026-12-11, plan `transporte-backend/docs/PLAN-design-system-v4.md`: `SearchSelect` único —simple, múltiple y dependiente—, `TimePicker` 12/24 h, `JornadaStatusPanel` + `ChipPendientes`, `DevolverModal`, `ProgressSummary` + `BulkEditModal`; horario de operativo «08H00 a 16H30» en todo el sistema, también Planificar y Órdenes; Jornada y Matriz paginadas de 25 filas sin partir un registro agrupado, `utils/paginarSecciones.util.ts`; avisos de la Matriz en el panel de estado; sin «…» en chips, tarjetas y KPI)**, referencia anterior `sigoc-cco/docs/SIGOC_Design_System_v3.html` (la carga sigue por operativos de la semana, `nivelCarga` de la API), referencias anteriores `sigoc-cco/docs/SIGOC_Design_System_Ejecucion.html` y
 > `SIGOC_Diseno_Ejecucion.html`, inventario `sigoc-cco/docs/inventario_diseno.md`. Todo SIGOC se ve igual que Ejecución.
 >
 > | Pieza | Dónde y cómo |

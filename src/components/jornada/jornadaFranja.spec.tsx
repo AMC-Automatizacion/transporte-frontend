@@ -3,7 +3,7 @@
  * Módulo: Cuadro de Colores
  * Feature: Jornada del Día
  * Archivo: jornadaFranja.spec.tsx
- * Responsabilidad: Fijar la Jornada del Día rediseñada: la franja con la fecha elegida, «N alertas»
+ * Responsabilidad: Fijar la Jornada del Día rediseñada: la franja con la fecha elegida, «N pendientes»
  *   que lista y filtra, el estado de la pestaña, «Sin enviar» en borrador, los filtros y el buscador.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-01
@@ -217,7 +217,7 @@ describe("«N alertas» y el panel «Estado de la jornada»", () => {
     expect(panel).toHaveAttribute("data-plegado", "1");
     expect(within(panel).getByText(/Sin bloqueos · 2 avisos/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /1 alerta: ver el estado de la jornada/ }));
+    fireEvent.click(screen.getByRole("button", { name: /1 pendiente: ver el estado de la jornada/ }));
     await waitFor(() => expect(panel).toHaveAttribute("data-plegado", "0"));
     const linea = panel.querySelector('[data-alerta="daf-sin-conductor"]') as HTMLElement;
     expect(linea).toHaveTextContent("La DAF no ha asignado conductor");

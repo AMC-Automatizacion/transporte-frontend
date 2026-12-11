@@ -97,7 +97,7 @@ describe("«Por asignar» · orden y grupos", () => {
 
   it("por horario agrupa por franja, de la más temprana a la más tarde", () => {
     const grupos = gruposPorAsignar(lista, "horario");
-    expect(grupos.map((g) => g.titulo)).toEqual(["8:00 AM – 4:00 PM", "4:00 PM – 6:00 PM"]);
+    expect(grupos.map((g) => g.titulo)).toEqual(["08H00 a 16H00", "16H00 a 18H00"]);
     expect(grupos[0].operativos.map((o) => o.id)).toEqual([2, 3]);
     expect(ordenDePendientes(grupos)).toEqual([2, 3, 1]);
   });
@@ -125,7 +125,7 @@ describe("Conductor «Libre / Ocupado» para el operativo elegido", () => {
   it("un tramo suyo que se cruza lo deja ocupado, con el operativo y su horario", () => {
     expect(estadoConductorPara(operativo(), conductor(), [tramo()], PLAN)).toEqual({
       libre: false,
-      motivo: "Ocupado con OCL-001 (8:00 AM – 4:00 PM)",
+      motivo: "Ocupado con OCL-001 (08H00 a 16H00)",
     });
   });
 
@@ -142,7 +142,7 @@ describe("Conductor «Libre / Ocupado» para el operativo elegido", () => {
     const tarde = operativo({ horaInicio: "20:00", horaFin: "23:59" });
     expect(estadoConductorPara(tarde, conductor(), [], PLAN)).toEqual({
       libre: false,
-      motivo: "Fuera de su turno (6:00 AM – 6:00 PM)",
+      motivo: "Fuera de su turno (06H00 a 18H00)",
     });
     // Activado (horas extra) no se juzga por el turno.
     expect(estadoConductorPara(tarde, conductor({ activado: true }), [], PLAN).libre).toBe(true);

@@ -998,7 +998,7 @@ const EditorPlantillaOrden: FC<EditorPlantillaOrdenProps> = ({ onVolver }) => {
                       onClick={() => setAbierto(estaAbierto ? null : indice)}
                       aria-expanded={estaAbierto}
                     >
-                      <span className="min-w-0 flex-1 truncate font-semibold">
+                      <span className="min-w-0 flex-1 break-words font-semibold">
                         {apartado.titulo || "(sin título)"}
                       </span>
                       {usaEtiqueta(apartado.tipo) && apartado.etiqueta ? (

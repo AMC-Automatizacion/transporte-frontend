@@ -18,7 +18,7 @@
 import type { AreaPersonal, GrupoPersonal } from "../interfaces/Formulario.ts";
 import type { PersonaElegible } from "../interfaces/Personal.ts";
 import { nombreDePersona } from "../interfaces/Personal.ts";
-import { rangoHora12 } from "./horario.util.ts";
+import { formatHorarioOperativo } from "./horarioOperativo.util.ts";
 import {
   claseDeNivelCarga,
   clasificarReparto,
@@ -48,7 +48,7 @@ export const estadoDePersona = (
   persona: PersonaElegible,
   horario: HorarioDelOperativo | null,
   /** Cómo se lee el rango (2026-12-03): 12 h por omisión; los formularios de operativo, 24 h. */
-  rango: (horaInicio: string, horaFin: string) => string = rangoHora12,
+  rango: (horaInicio: string, horaFin: string) => string = formatHorarioOperativo,
 ): EstadoPersona => {
   const ocupacion = ocupacionDe(persona, horario);
   if (ocupacion.estado === "CRUCE") {

@@ -43,7 +43,7 @@
  *
  * ═══════════════════════════════════════════════════════════════════════════════
  * PUNTO DE ENCUENTRO CON BUSCADOR (2026-12-04; decisión B). El `<select>` nativo pasó a
- * `SelectUnicoBuscable`, el mismo buscador de Zonales e Instituciones con selección única: se busca
+ * `SearchSelect` simple (antes `SelectUnicoBuscable`), el mismo buscador de Zonales e Instituciones: se busca
  * por el nombre sin tildes («chaqui» → «PMO CHAQUIÑAN»), lo elegido queda como chip con su nombre y
  * ✕ (la fila tampoco repite la zonal: con varias zonales, un encabezado por zonal), y sin coincidencias se ofrece «+ Agregar punto de encuentro «TEXTO»» (donde se permite), que
  * abre el formulario en línea de siempre con el nombre precargado. La lista sigue siendo la de las
@@ -74,14 +74,13 @@ import {
   OPCION_PUNTO_NUEVO,
 } from "../../utils/valoresOperativo.util.ts";
 import Button from "../ui/Button.tsx";
-import MultiSelect from "../ui/MultiSelect.tsx";
+import SearchSelect, { type OpcionSearchSelect } from "../ui/SearchSelect.tsx";
 import SelectorTipoControl from "./SelectorTipoControl.tsx";
 import { PieDeError } from "./PieDeError.tsx";
 import Alert from "../ui/Alert.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
 import Select from "../ui/Select.tsx";
-import SelectUnicoBuscable, { type OpcionBuscable } from "../ui/SelectUnicoBuscable.tsx";
 
 // Etiqueta del token y de la lista de zonales. Fuera del componente: son dependencias del filtro
 // memoizado de `MultiSelect` (regla 2 de CLAUDE.md), y recrearlas cada render lo invalidaría.
@@ -238,7 +237,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
     !sinZonal && !cargandoPuntos && puntos.length === 0 && !capturaLibrePunto;
 
   /** Los puntos de las zonales elegidas, con su zonal; el punto nuevo pendiente y la captura libre. */
-  const opcionesPunto: OpcionBuscable[] = [
+  const opcionesPunto: OpcionSearchSelect[] = [
     // Solo el nombre en la fila (2026-12-04); la zonal es el encabezado del grupo, en el orden de las
     // zonales elegidas (el componente lo muestra solo con más de una).
     ...[...puntos]
@@ -247,6 +246,7 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
         clave: String(punto.id),
         texto: punto.nombre,
         grupo: punto.zonalNombre ?? nombreZonalDe(punto.zonalId),
+        padre: punto.zonalId,
       })),
     ...(puntoNuevoNombre
       ? [{ clave: OPCION_PUNTO_NUEVO, texto: puntoNuevoNombre, nota: "Nuevo · se registra al guardar", soloElegida: true }]
@@ -260,7 +260,8 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
   <>
     {/* VARIAS zonales (RN-19, 2026-09-21): tokens con buscador, como Instituciones. El punto de
         encuentro pertenece a alguna de las elegidas (lo valida el servidor). */}
-    <MultiSelect
+    <SearchSelect
+      modo="multi"
       id="zonales"
       etiqueta="Zonales"
       obligatorio
@@ -279,29 +280,29 @@ const SelectorZonalPunto: FC<SelectorZonalPuntoProps> = ({
 
     <div className="flex w-full min-w-0 flex-col">
       <Field etiqueta="Punto de encuentro" obligatorio htmlFor="punto">
-        <SelectUnicoBuscable
+        <SearchSelect
+          modo="single"
           id="punto"
           etiqueta="Puntos de encuentro"
           opciones={opcionesPunto}
           valor={puntoSeleccionado}
           onCambio={onPuntoChange}
           marcador="Buscar punto de encuentro…"
+          // La lista depende de las zonales (DS v4, 25): sin ninguna, el campo se apaga y lo dice.
+          dependsOn={{ padres: zonalesSeleccionadas, marcadorSinPadre: "Elija primero una zonal" }}
           // Con un punto NUEVO pendiente hay algo elegido, así que el «sin puntos» no apaga; y donde se
           // permite agregar, tampoco: sin puntos es justo cuando hace falta escribir el nuevo.
           deshabilitado={
             deshabilitado ||
-            sinZonal ||
             cargandoPuntos ||
             (sinPuntos && !puntoNuevoNombre && !permiteAgregarPunto)
           }
           marcadorDeshabilitado={
-            sinZonal
-              ? "Elija primero una zonal"
-              : cargandoPuntos
-                ? "Cargando puntos…"
-                : sinPuntos
-                  ? "No hay puntos configurados para esta zonal"
-                  : undefined
+            cargandoPuntos
+              ? "Cargando puntos…"
+              : sinPuntos
+                ? "No hay puntos configurados para esta zonal"
+                : undefined
           }
           obligatorio
           invalido={Boolean(errores.punto)}

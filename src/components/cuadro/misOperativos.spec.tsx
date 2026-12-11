@@ -347,12 +347,9 @@ describe("columnas agrupadas de Mis operativos", () => {
     expect(celda).toHaveClass("ds-sin-salto");
     expect(celda.textContent).not.toMatch(/AM|PM/);
     expect(document.querySelector('[data-horario="08H00 A 15H00"]')).not.toBeNull();
-    // El filtro encuentra el texto del servidor y también el que se lee en 12 h.
+    // El filtro encuentra lo que se lee, sin mayúsculas (DS v4: ya no hay lectura en 12 h).
     expect(
       filtrarOperativos([operativo({ horario: "08H00 a 15H00" })], { horario: "08h00 a 15" }),
-    ).toHaveLength(1);
-    expect(
-      filtrarOperativos([operativo({ horario: "08H00 a 15H00" })], { horario: "8:00 am – 3" }),
     ).toHaveLength(1);
   });
 

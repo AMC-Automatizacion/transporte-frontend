@@ -849,7 +849,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   className="flex items-center justify-between gap-2 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-app-strong" title={nombre}>
+                    <p className="break-words text-sm font-medium text-app-strong" title={nombre}>
                       {nombre}
                     </p>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-app-muted">
@@ -1618,7 +1618,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                               : persona.nombre
                           }
                         >
-                          <span className="min-w-0 truncate">{persona.nombre}</span>
+                          <span className="min-w-0 break-words">{persona.nombre}</span>
                         </Badge>
                         {idsNuevos?.has(persona.funcionarioId) && (
                           <Badge variante="info" className="shrink-0">
@@ -1631,7 +1631,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                           </span>
                         )}
                         {detalleDePersona && (
-                          <span className="min-w-0 truncate text-xs text-app-muted">
+                          <span className="min-w-0 break-words text-xs text-app-muted">
                             {detalleDePersona(persona)}
                           </span>
                         )}
@@ -2075,8 +2075,8 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
               /*
                 `min-w-0` deja que el distintivo se encoja por debajo de su contenido
                 cuando un nombre largo excede la fila; sin él, el distintivo se saldría
-                del contenedor `flex-wrap` en vez de recortarse. El nombre va en su propia
-                caja `min-w-0 truncate` para que el recorte lo sufra el texto, no la «×».
+                del contenedor `flex-wrap`. El nombre va en su propia caja `min-w-0 break-words`
+                (DS v4: completo, sin «…»): si no cabe, baja de línea y la «×» queda a la vista.
               */
               className="gap-2 min-w-0"
               title={
@@ -2085,7 +2085,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                   : persona.nombre
               }
             >
-              <span className="min-w-0 truncate">{persona.nombre}</span>
+              <span className="min-w-0 break-words">{persona.nombre}</span>
               {/*
                 LA «×» SOLO SI QUIEN EDITA PUEDE RETIRAR A ESTA PERSONA. En el aporte (Form 4
                 ECU) el departamento que aporta ve al personal del dueño en LECTURA —sin «×»— y
@@ -2183,7 +2183,7 @@ const SelectorPersonal: FC<SelectorPersonalProps> = ({
                     : persona.nombre
                 }
               >
-                <span className="min-w-0 truncate">{persona.nombre}</span>
+                <span className="min-w-0 break-words">{persona.nombre}</span>
               </Badge>
 
               {/* Columna 2: el horario a elegir, y la «×» para retirar. */}

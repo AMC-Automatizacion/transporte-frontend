@@ -76,7 +76,7 @@ describe("Fila de la línea de tiempo · sin vehículo", () => {
     expect(distintivo).toHaveClass("badge", "badge-warning");
     expect(distintivo).toHaveAttribute(
       "title",
-      "Asignado sin vehículo: falta la placa (OCDMIT-001 8:00 AM – 12:00 PM).",
+      "Asignado sin vehículo: falta la placa (OCDMIT-001 08H00 a 12H00).",
     );
     expect(screen.getByRole("button", { name: /OCDMIT-001/ })).toHaveAttribute(
       "title",

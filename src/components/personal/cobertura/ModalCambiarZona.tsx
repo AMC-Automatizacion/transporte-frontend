@@ -14,7 +14,8 @@
  * La denominación (Líder zonal, Instructor…) se edita en la misma ventana: antes la fila tenía sus
  * dos desplegables en línea, y sacarlos de la grilla sin un sitio nuevo habría sido perderla.
  *
- * DS DE EJECUCIÓN (2026-11-26): `Drawer` con `Card`, `Field` y `Select`; la confirmación es
+ * DS DE EJECUCIÓN (2026-11-26): `Drawer` con `Card`, `Field` y `Select` (la zona, con `SearchSelect`
+ * desde el DS v4); la confirmación es
  * `ConfirmDialog` (lo que pinta `mensaje.*`).
  *
  * CAJÓN ESTÁNDAR (2026-10-15). Era un `MarcoModal` con el nombre en versalita; ahora es
@@ -30,6 +31,7 @@ import Card from "../../ui/Card.tsx";
 import ConfirmDialog from "../../ui/ConfirmDialog.tsx";
 import Drawer, { type EstadoPie } from "../../ui/Drawer.tsx";
 import Field from "../../ui/Field.tsx";
+import SearchSelect from "../../ui/SearchSelect.tsx";
 import Select from "../../ui/Select.tsx";
 import { CoberturaService } from "../../../services/cobertura.service.ts";
 import type { PersonaCobertura } from "../../../interfaces/Cobertura.ts";
@@ -97,22 +99,16 @@ const ModalCambiarZona: FC<ModalCambiarZonaProps> = ({
         estadoPie={estadoPie}
       >
         <Card titulo="Zona y denominación">
-          <Field etiqueta="Zona">
-            <Select
-              value={zonalId ?? ""}
-              onChange={(evento) =>
-                setZonalId(
-                  evento.target.value ? Number(evento.target.value) : null,
-                )
-              }
-            >
-              <option value="">— sin zona —</option>
-              {zonales.map((zonal) => (
-                <option key={zonal.id} value={zonal.id}>
-                  {zonal.nombre}
-                </option>
-              ))}
-            </Select>
+          <Field etiqueta="Zona" htmlFor="cambiar-zona-zonal" vincular={false}>
+            <SearchSelect
+              modo="single"
+              id="cambiar-zona-zonal"
+              etiqueta="Zonas"
+              opciones={zonales.map((zonal) => ({ clave: String(zonal.id), texto: zonal.nombre }))}
+              valor={zonalId === null ? "" : String(zonalId)}
+              onCambio={(clave) => setZonalId(clave ? Number(clave) : null)}
+              marcador="Sin zona · buscar…"
+            />
           </Field>
           <Field etiqueta="Denominación">
             <Select

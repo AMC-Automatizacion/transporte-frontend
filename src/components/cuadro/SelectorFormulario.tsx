@@ -196,7 +196,7 @@ const SelectorFormulario: FC<SelectorFormularioProps> = ({
           >
             <span className="flex min-w-0 items-center gap-2">
               {elegido && <Punto color={elegido.colorFondo} />}
-              <span id={`${idLista}-valor`} className="truncate">
+              <span id={`${idLista}-valor`} className="break-words">
                 {elegido ? `${elegido.numero}. ${elegido.nombre}` : "Elija un formulario"}
               </span>
             </span>

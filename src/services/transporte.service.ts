@@ -36,6 +36,19 @@ const declararPropiosMedios = async (
   return data;
 };
 
+/**
+ * `POST /transporte/operativos/:id/sin-cubrir` (2026-12-11): la DAF no puede cubrir el transporte y
+ * lo dice con un motivo. Avisa a quien registró el operativo.
+ */
+const marcarSinCubrir = async (operativoId: number, motivo: string): Promise<void> => {
+  await httpClient.post(`/transporte/operativos/${operativoId}/sin-cubrir`, { motivo });
+};
+
+/** `DELETE /transporte/operativos/:id/sin-cubrir`: vuelve a esperar conductor y vehículo. */
+const quitarSinCubrir = async (operativoId: number): Promise<void> => {
+  await httpClient.delete(`/transporte/operativos/${operativoId}/sin-cubrir`);
+};
+
 // ─────────────── Mantenimiento de la flota · RN-DAF-05 ───────────────
 
 /** `GET /transporte/vehiculos/:id/mantenimiento`. De la parada más reciente hacia atrás. */
@@ -88,6 +101,8 @@ const retirarMantenimiento = async (
 
 export const TransporteService = {
   declararPropiosMedios,
+  marcarSinCubrir,
+  quitarSinCubrir,
   listarMantenimientos,
   impactoMantenimiento,
   registrarMantenimiento,

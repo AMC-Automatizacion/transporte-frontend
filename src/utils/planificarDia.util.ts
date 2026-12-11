@@ -28,6 +28,7 @@ import type { FilaReparto } from "./personal.util.ts";
 import type {
   Candidato,
   ConductorJornada,
+  HabilitacionDaf,
   OperativoJornada,
   Paso,
   Requisito,
@@ -37,13 +38,14 @@ import type {
   VehiculoParaElBloque,
 } from "../interfaces/JornadaDaf.ts";
 import { descripcionVisible } from "./flota.util.ts";
-import { formatHora12, rangoHora12 } from "./horario.util.ts";
+import { formatHora12 } from "./horario.util.ts";
 import { franjaEnLinea, horaDeMinuto, NOMBRE_TURNO } from "./lineaTiempo.util.ts";
 import { textoDuracion } from "./registroConfigurable.util.ts";
 import { nombrePropio, normalizar } from "./texto.util.ts";
 import { rachasSinLibre } from "./turnosConductores.util.ts";
 import type { CeldaCobertura } from "../interfaces/Cobertura.ts";
 import { minutosEnZona } from "./ventanaCarga.util.ts";
+import { formatHoraOperativo, formatHorarioOperativo } from "../utils/horarioOperativo.util.ts";
 
 export const PASOS: readonly { numero: Paso; titulo: string }[] = [
   { numero: 1, titulo: "Preparar" },
@@ -194,7 +196,7 @@ export const textoUltimoOperativo = (sugerencia: SugerenciaGuarda): string => {
   const { identificador, horaFin, lugar } = sugerencia.ultimoOperativo;
   return [
     identificador,
-    `termina ${formatHora12(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
+    `termina ${formatHoraOperativo(horaFin)}${lugar ? ` en ${lugar}` : ""}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -238,7 +240,7 @@ export const motivoPlacaNoElegible = (vehiculo: VehiculoParaElBloque): string | 
   if (vehiculo.estado !== "DURO") return null;
   if (vehiculo.ocupadaPor) {
     const quien = vehiculo.ocupadaPor.nombre ?? "otro conductor";
-    return `ocupada por ${quien} ${rangoHora12(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
+    return `ocupada por ${quien} ${formatHorarioOperativo(vehiculo.ocupadaPor.horaInicio, vehiculo.ocupadaPor.horaFin)}`;
   }
   const duros = vehiculo.motivos.filter((m) => m.tipo === "DURO");
   if (duros.some((m) => m.codigo === "VEHICULO_EN_TALLER")) return "en taller";
@@ -606,6 +608,52 @@ export const textoLlegada = (llegada: AsignacionPropuesta["llegada"]): string | 
 export const lugarDelOperativo = (operativo: OperativoJornada): string =>
   [operativo.zonal, operativo.punto].filter(Boolean).join(" · ") || "Sin punto";
 
+/**
+ * Flujo secuencial (2026-12-11): por qué la DAF todavía no asigna, o `null` si ya puede. «Esperando
+ * el cierre del registro de operativos y la aprobación de DMIP · Unidad de Operativos».
+ */
+export function motivoEsperaDaf(habilitacion: HabilitacionDaf | undefined): string | null {
+  if (!habilitacion || habilitacion.habilitado) return null;
+  const partes: string[] = [];
+  if (habilitacion.registroAbierto) partes.push("el cierre del registro de operativos");
+  const deps = habilitacion.departamentosPendientes;
+  if (deps.length > 0) {
+    const lista =
+      deps.length === 1 ? deps[0] : `${deps.slice(0, -1).join(", ")} y ${deps[deps.length - 1]}`;
+    partes.push(`la aprobación de ${lista}`);
+  }
+  return partes.length > 0 ? `Esperando ${partes.join(" y ")}` : "Esperando que se aprueben los operativos";
+}
+
+/** Lo que dice el paso 4 sobre «Finalizar transporte» (flujo secuencial, 2026-12-11). */
+export type EstadoFinalizar = {
+  /** Los operativos que siguen sin conductor o sin placa y no están marcados «Sin cubrir». */
+  faltan: OperativoJornada[];
+  sinCubrir: number;
+  /** Por qué no se puede finalizar todavía, o `null` si se puede. */
+  motivo: string | null;
+};
+
+/**
+ * Espejo del 409 `TRANSPORTE_PENDIENTE` del servidor: se finaliza con todo cargado, salvo lo marcado
+ * «Sin cubrir» con su motivo, y cuando la DAF ya puede asignar. El servidor sigue decidiendo.
+ */
+export function estadoFinalizar(resumen: ResumenJornadaDaf): EstadoFinalizar {
+  const faltan = resumen.operativos.filter(
+    (o) => !o.sinCubrir && (o.conductores.length === 0 || o.placas.length === 0),
+  );
+  const sinCubrir = resumen.operativos.filter((o) => o.sinCubrir).length;
+  const espera = motivoEsperaDaf(resumen.habilitacion);
+  const motivo =
+    espera ??
+    (faltan.length > 0
+      ? faltan.length === 1
+        ? "Falta 1 operativo sin conductor o vehículo"
+        : `Faltan ${faltan.length} operativos sin conductor o vehículo`
+      : null);
+  return { faltan, sinCubrir, motivo };
+}
+
 /** «🔒 Solo lectura hasta las 5:45 PM» a partir del motivo «Disponible a las 5:45 PM». */
 export const textoSoloLectura = (motivoBloqueo: string | null): string => {
   const hora = motivoBloqueo?.match(/^Disponible a las (.+)$/)?.[1];
@@ -675,7 +723,7 @@ export const gruposPorAsignar = (
     const titulo =
       orden === "zona"
         ? (operativo.zonal ?? "Sin zona")
-        : rangoHora12(operativo.horaInicio, operativo.horaFin);
+        : formatHorarioOperativo(operativo.horaInicio, operativo.horaFin);
     const grupo = grupos.get(clave) ?? { clave, titulo, operativos: [] };
     grupo.operativos.push(operativo);
     grupos.set(clave, grupo);
@@ -715,7 +763,7 @@ export const ventanaDeTurno = (
 
 /** «6:00 AM – 6:00 PM»: una franja de la línea en 12 horas. */
 export const rangoDeFranja = (franja: FranjaLinea, inicioJornada: string): string =>
-  rangoHora12(horaDeMinuto(franja.inicio, inicioJornada), horaDeMinuto(franja.fin, inicioJornada));
+  formatHorarioOperativo(horaDeMinuto(franja.inicio, inicioJornada), horaDeMinuto(franja.fin, inicioJornada));
 
 /**
  * ¿Está libre este conductor en el horario del operativo? Lo dicen su turno y sus tramos, los mismos
@@ -744,7 +792,7 @@ export const estadoConductorPara = (
         : (choque.identificador ?? "otro operativo");
     return {
       libre: false,
-      motivo: `Ocupado con ${nombre} (${rangoHora12(choque.horaInicio, choque.horaFin)})`,
+      motivo: `Ocupado con ${nombre} (${formatHorarioOperativo(choque.horaInicio, choque.horaFin)})`,
     };
   }
   const ventana = conductor.activado ? null : ventanaDeTurno(conductor, plan);

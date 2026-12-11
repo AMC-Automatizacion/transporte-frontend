@@ -323,12 +323,10 @@
     background: color-mix(in srgb, var(--color-primary) 8%, var(--color-base-100));
   }
 
-  /* El nombre del formulario en la lista: dos líneas como mucho, con «…» (el completo, en el title). */
+  /* El nombre del formulario en la lista: completo, en las líneas que necesite (DS v4, sin «…»). */
   :where(.ds-catalogo-formulario-nombre) {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    display: block;
+    overflow-wrap: break-word;
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.3;

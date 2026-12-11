@@ -139,11 +139,11 @@ const TarjetaResumen: FC<{
           <Iconos nombre={icono} />
           {rotulo}
         </span>
-        <span className="truncate text-13 font-bold text-app-strong" title={valor}>
+        <span className="break-words text-13 font-bold text-app-strong" title={valor}>
           {valor}
         </span>
         {detalle && (
-          <span className="truncate text-xs text-app-muted" title={detalle}>
+          <span className="break-words text-xs text-app-muted" title={detalle}>
             {detalle}
           </span>
         )}
@@ -348,7 +348,7 @@ const DetalleOperativoLectura: FC<DetalleOperativoLecturaProps> = ({
                       {esPatrulla && (
                         <span className="app-id text-xs">{fila.identificador}</span>
                       )}
-                      <span className="truncate text-13 font-bold text-app-strong">
+                      <span className="break-words text-13 font-bold text-app-strong">
                         {persona.nombre}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2 text-xs text-app-muted">

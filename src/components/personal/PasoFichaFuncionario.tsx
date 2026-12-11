@@ -37,6 +37,7 @@ import Button from "../ui/Button.tsx";
 import Card from "../ui/Card.tsx";
 import Field from "../ui/Field.tsx";
 import Input from "../ui/Input.tsx";
+import SearchSelect from "../ui/SearchSelect.tsx";
 import Select from "../ui/Select.tsx";
 import Iconos from "../common/Iconos.tsx";
 import type { AreaPersonal, Zonal } from "../../interfaces/Formulario.ts";
@@ -59,7 +60,7 @@ export type ValoresFichaAlta = {
   area: AreaPersonal | "";
   /** Id de la jornada laboral como texto (valor del `<select>`); "" = sin elegir. */
   jornadaLaboralId: string;
-  /** Id de la zonal como texto (valor del `<select>`); "" = sin zonal. */
+  /** Id de la zonal como texto (clave del buscador); "" = sin zonal. */
   zonalId: string;
 };
 
@@ -137,6 +138,26 @@ const CampoLista: FC<
           </option>
         ))}
       </Select>
+    </Field>
+  );
+};
+
+/** La zonal de la ficha con buscador (DS v4): vacía es «Sin zonal». */
+const CampoZonal: FC<{ opciones: { valor: string; nombre: string }[] }> = ({ opciones }) => {
+  const { campo, error } = useErrorVisible("zonalId");
+  const { setFieldValue } = useFormikContext<ValoresFichaAlta>();
+  return (
+    <Field htmlFor="zonalId" etiqueta="Zonal (opcional)" error={error} anunciarError vincular={false}>
+      <SearchSelect
+        modo="single"
+        id="zonalId"
+        etiqueta="Zonales"
+        opciones={opciones.map((opcion) => ({ clave: opcion.valor, texto: opcion.nombre }))}
+        valor={campo.value || ""}
+        onCambio={(clave) => void setFieldValue("zonalId", clave)}
+        marcador="Sin zonal · buscar…"
+        invalido={Boolean(error)}
+      />
     </Field>
   );
 };
@@ -249,12 +270,7 @@ const PasoFichaFuncionario: FC<PasoFichaFuncionarioProps> = ({
             ZONAL PARA TODAS LAS ÁREAS (2026-10-08) y siempre visible: es la MISMA columna que
             escribe la matriz de cobertura. Vacía significa «Sin zonal».
           */}
-          <CampoLista
-            nombre="zonalId"
-            etiqueta="Zonal (opcional)"
-            opcionVacia="Sin zonal"
-            opciones={opcionesZonal}
-          />
+          <CampoZonal opciones={opcionesZonal} />
         </div>
         <CampoTexto
           nombre="cargo"

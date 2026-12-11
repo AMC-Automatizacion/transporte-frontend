@@ -33,7 +33,8 @@ import {
 import type { AreaPersonal } from "../interfaces/Formulario";
 import type { RolDepartamental } from "../config/env";
 import { normalizar } from "./texto.util";
-import { esHoraValida, rangoHora12, seCruzan } from "./horario.util.ts";
+import { esHoraValida, seCruzan } from "./horario.util.ts";
+import { formatHorarioOperativo } from "./horarioOperativo.util.ts";
 import { identificadorCorto } from "./rangoIdentificadores.util.ts";
 
 /**
@@ -709,7 +710,7 @@ export const ORDEN_OCUPACION: Record<EstadoOcupacion, number> = { LIBRE: 0, OCUP
  */
 const horarioVisible = (
   operativo: { horaInicio: string; horaFin: string },
-  rango: RangoDeHora = rangoHora12,
+  rango: RangoDeHora = formatHorarioOperativo,
 ): string => rango(operativo.horaInicio, operativo.horaFin);
 
 /**
@@ -719,7 +720,7 @@ const horarioVisible = (
 export type RangoDeHora = (horaInicio: string, horaFin: string) => string;
 
 /** «Ocupado 8:00 AM – 4:30 PM», «Se cruza 6:00 PM – 10:00 PM +1», o `null` si está libre. */
-export const etiquetaOcupacion = (ocupacion: Ocupacion, rango: RangoDeHora = rangoHora12): string | null => {
+export const etiquetaOcupacion = (ocupacion: Ocupacion, rango: RangoDeHora = formatHorarioOperativo): string | null => {
   if (ocupacion.estado === "LIBRE") return null;
   const lista = ocupacion.estado === "CRUCE" ? ocupacion.cruces : ocupacion.operativos;
   const mas = lista.length > 1 ? ` +${lista.length - 1}` : "";
@@ -730,7 +731,7 @@ export const etiquetaOcupacion = (ocupacion: Ocupacion, rango: RangoDeHora = ran
  * Una línea del globito: «OCF-001-31-OCT-2026 · 1. OCF · 8:00 AM – 4:30 PM · Zonal Calderón · Estación
  * Río Coca». RN-48: de un operativo ajeno, «8:00 AM – 4:30 PM · otro departamento».
  */
-export const lineaOperativoDelDia = (operativo: OperativoDelDia, rango: RangoDeHora = rangoHora12): string =>
+export const lineaOperativoDelDia = (operativo: OperativoDelDia, rango: RangoDeHora = formatHorarioOperativo): string =>
   operativo.ajeno
     ? `${horarioVisible(operativo, rango)} · otro departamento`
     : [
@@ -747,7 +748,7 @@ export const lineaOperativoDelDia = (operativo: OperativoDelDia, rango: RangoDeH
 export const cierreOcupacion = (
   ocupacion: Ocupacion,
   horario: HorarioDelOperativo | null,
-  rango: RangoDeHora = rangoHora12,
+  rango: RangoDeHora = formatHorarioOperativo,
 ): string | null => {
   if (!horarioCompleto(horario) || ocupacion.estado === "LIBRE") return null;
   return ocupacion.estado === "CRUCE"
@@ -759,7 +760,7 @@ export const cierreOcupacion = (
  * Bajo una persona elegida que se cruza: «⚠ Se cruza con OCF-001 (8:00 AM – 4:30 PM). Cambie el horario
  * o quítelo.». De un operativo ajeno: «con un operativo de otro departamento».
  */
-export const avisoCruceSeleccionado = (ocupacion: Ocupacion, rango: RangoDeHora = rangoHora12): string | null => {
+export const avisoCruceSeleccionado = (ocupacion: Ocupacion, rango: RangoDeHora = formatHorarioOperativo): string | null => {
   const choque = ocupacion.cruces[0];
   if (!choque) return null;
   const con = choque.ajeno

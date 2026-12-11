@@ -3,7 +3,8 @@
  * Módulo: Compartido
  * Feature: Design System de Ejecución
  * Archivo: SelectUnicoBuscable.tsx
- * Responsabilidad: Elegir UNA opción de un catálogo escribiendo para buscarla: chip con ✕ y lista.
+ * Responsabilidad: Elegir UNA opción de un catálogo escribiendo para buscarla: chip con ✕ y lista. Es
+ *   la implementación de `SearchSelect modo="single"`: las pantallas no la importan directamente.
  * Desarrollador: Jose Sosa
  * Fecha: 2026-12-04
  *

@@ -43,8 +43,7 @@ import Card from "../ui/Card.tsx";
 import ConfirmDialog from "../ui/ConfirmDialog.tsx";
 import Field from "../ui/Field.tsx";
 import type { AccionBotonCapa } from "../ui/Modal.tsx";
-import Checkbox from "../ui/Checkbox.tsx";
-import TextoConIdentificadores from "./TextoConIdentificadores.tsx";
+import DevolverModal from "../ui/DevolverModal.tsx";
 import { MOTIVO_SIN_PERSONAL_ENVIO } from "./EstadoEnvio.tsx";
 import Textarea from "../ui/Textarea.tsx";
 import type { RolDepartamental } from "../../config/env.ts";
@@ -179,44 +178,6 @@ const VARIANTE_CLASE: Record<ClaseObservacion, "error" | "warning"> = {
 
 const SIN_NADA = "Marque al menos una observación o escriba una observación adicional.";
 
-/** Un renglón de «Observaciones detectadas»: casilla, texto, clase, detalle y operativos. */
-const ItemObservacion: FC<{
-  observacion: ObservacionDetectada;
-  marcada: boolean;
-  onCambiar: (marcada: boolean) => void;
-}> = ({ observacion, marcada, onCambiar }) => {
-  const { alerta, clase, operativosCortos, subtitulo } = observacion;
-  return (
-    <li data-observacion={alerta.tipo} data-clase={clase} data-marcada={marcada ? "" : undefined}>
-      <Checkbox
-        className="!items-start"
-        checked={marcada}
-        onChange={(evento) => onCambiar(evento.target.checked)}
-        etiqueta={
-          <span className="flex flex-col gap-0.5">
-            <span className="flex flex-wrap items-center gap-2">
-              <strong className="text-secondary">
-                {alerta.mensaje} ({alerta.contador})
-              </strong>
-              <Badge variante={VARIANTE_CLASE[clase]}>{ETIQUETA_CLASE[clase]}</Badge>
-            </span>
-            {subtitulo && <span className="text-xs text-app-muted">{subtitulo}</span>}
-            {operativosCortos.length > 0 && (
-              <span className="flex flex-wrap gap-1" data-operativos-observacion="">
-                {operativosCortos.map((id) => (
-                  <span key={id} className="ds-celda-id rounded-field bg-base-200 px-1.5">
-                    {id}
-                  </span>
-                ))}
-              </span>
-            )}
-          </span>
-        }
-      />
-    </li>
-  );
-};
-
 /** El estado simulado de un operativo compartido: distintivo y la nota de lo que falta. */
 const Resultado: FC<{ operativo: AprobacionOperativo }> = ({ operativo }) => {
   const distintivo = DISTINTIVO_OPERATIVO[operativo.estado];
@@ -241,7 +202,7 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
   onConfirmar,
   onCancelar,
 }) => {
-  const [texto, setTexto] = useState( "");
+  const [texto, setTexto] = useState("");
   const [intento, setIntento] = useState(false);
   const config = CONFIG[accion];
   const departamento = aprobacion.departamentoNombre;
@@ -440,60 +401,26 @@ const ModalFlujoAprobacion: FC<ModalFlujoAprobacionProps> = ({
         )}
 
         {conLista ? (
-          <>
-            <Card titulo="Observaciones detectadas">
-              <div className="flex flex-col gap-2 text-sm" data-observaciones-detectadas="">
-                {ofrecidas.length === 0 ? (
-                  <p className="text-app-muted">
-                    El panel no tiene observaciones que devolver. Escriba la observación adicional.
-                  </p>
-                ) : (
-                  <>
-                    <p className="text-xs text-app-muted" data-contador-observaciones="">
-                      {elegidas.length} de {ofrecidas.length} seleccionadas
-                    </p>
-                    <ul className="flex flex-col gap-2">
-                      {ofrecidas.map((observacion) => (
-                        <ItemObservacion
-                          key={observacion.alerta.id}
-                          observacion={observacion}
-                          marcada={marcadas.has(observacion.alerta.id)}
-                          onCambiar={(marcada) => marcar(observacion.alerta.id, marcada)}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            </Card>
-            <Field etiqueta="Observación adicional (opcional)">
-              <Textarea
-                aria-label="Observación adicional"
-                placeholder="Ej.: Revisar el lugar del operativo OCL-001 antes de reenviar."
-                value={adicional}
-                maxLength={1000}
-                onChange={(evento) => setAdicional(evento.target.value)}
-              />
-            </Field>
-            <Card titulo="Motivo de la devolución · vista previa">
-              <div className="flex flex-col gap-1 text-sm" data-vista-previa-motivo="" aria-live="polite">
-                {items.length > 0 ? (
-                  <ol className="list-decimal pl-5">
-                    {items.map((item, indice) => (
-                      <li key={indice}>
-                        <TextoConIdentificadores texto={item} />
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="font-semibold text-error">{SIN_NADA}</p>
-                )}
-                <p className="text-xs text-app-muted">
-                  Es lo que verá el departamento en «Devuelta · corrija y reenvíe».
-                </p>
-              </div>
-            </Card>
-          </>
+          <DevolverModal
+            observaciones={ofrecidas.map((observacion) => ({
+              id: observacion.alerta.id,
+              tipo: observacion.alerta.tipo,
+              titulo: `${observacion.alerta.mensaje} (${observacion.alerta.contador})`,
+              clase: {
+                valor: observacion.clase,
+                texto: ETIQUETA_CLASE[observacion.clase],
+                variante: VARIANTE_CLASE[observacion.clase],
+              },
+              subtitulo: observacion.subtitulo,
+              operativos: observacion.operativosCortos,
+            }))}
+            marcadas={marcadas}
+            onMarcar={marcar}
+            adicional={adicional}
+            onAdicional={setAdicional}
+            lineasMotivo={items}
+            textoSinMotivo={SIN_NADA}
+          />
         ) : (
         <Field etiqueta={config.etiqueta} obligatorio={config.obligatorio} error={error || null} anunciarError>
           <Textarea

@@ -24,7 +24,7 @@
  *
  * PLANTILLA VISUAL (2026-10-24): `partesDeHorario` se retiró. Partía el horario en dos líneas para
  * `TablaOperativos`; ahora el horario va en UNA línea sin partirse, como en la Jornada, la Matriz
- * y Órdenes. Desde el 2026-11-26 se pinta en 12 h (`horarioEn12`, D2): el texto de la columna sigue
+ * y Órdenes. Desde el 2026-12-11 se lee «08H00 a 16H30» (`horarioOperativoDeTexto`, DS v4): el texto de la columna sigue
  * siendo el del servidor («08H00 A 16H30») y el filtro encuentra los dos (`textoFiltroHorario`).
  */
 
@@ -34,7 +34,8 @@ import type {
   Operativo,
 } from "../interfaces/Operativo";
 import { estadoTransporteVisible } from "./estadoTransporte.util.ts";
-import { comoHorario, horarioEn12 } from "./horario.util";
+import { comoHorario } from "./horario.util";
+import { horarioOperativoDeTexto } from "./horarioOperativo.util.ts";
 import { normalizar } from "./texto.util";
 import { notasDe, textoDeNotas } from "./notasDeTabla.util.ts";
 import {
@@ -487,12 +488,12 @@ export const textoFiltroPersonal = (operativo: Operativo): string =>
     .join(" ");
 
 /**
- * Lo que filtra la columna Horario (2026-11-26): lo que se LEE, en 12 h («8:00 AM – 4:30 PM»), y el
+ * Lo que filtra la columna Horario: lo que se LEE («08H00 a 16H30», DS v4) y el
  * texto del servidor («08H00 A 16H30»), para que encuentre quien teclea cualquiera de los dos.
  */
 export const textoFiltroHorario = (operativo: Operativo): string => {
   const delServidor = valorDeColumna(operativo, "horario");
-  return `${delServidor.split(", ").map(horarioEn12).join(", ")} ${delServidor}`;
+  return `${delServidor.split(", ").map(horarioOperativoDeTexto).join(", ")} ${delServidor}`;
 };
 
 /** `true` si el operativo satisface **todos** los filtros activos. */

@@ -62,20 +62,20 @@ describe("ocupacionDe y sus textos", () => {
 
     const ocupado = ocupacionDe({ operativosDelDia: [OCF] }, h("18:00", "22:00"));
     expect(ocupado.estado).toBe("OCUPADO");
-    expect(etiquetaOcupacion(ocupado)).toBe("Ocupado 8:00 AM – 4:30 PM");
+    expect(etiquetaOcupacion(ocupado)).toBe("Ocupado 08H00 a 16H30");
     expect(cierreOcupacion(ocupado, h("18:00", "22:00"))).toBe(
-      "No choca con 6:00 PM – 10:00 PM: se puede agregar",
+      "No choca con 18H00 a 22H00: se puede agregar",
     );
     expect(avisoCruceSeleccionado(ocupado)).toBeNull();
 
     const cruce = ocupacionDe({ operativosDelDia: [OCF, AJENO] }, h("10:00", "20:00"));
     expect(cruce.estado).toBe("CRUCE");
-    expect(etiquetaOcupacion(cruce)).toBe("Se cruza 8:00 AM – 4:30 PM +1");
+    expect(etiquetaOcupacion(cruce)).toBe("Se cruza 08H00 a 16H30 +1");
     expect(cierreOcupacion(cruce, h("10:00", "20:00"))).toBe(
-      "Choca con 10:00 AM – 8:00 PM: si lo agrega, cambie el horario",
+      "Choca con 10H00 a 20H00: si lo agrega, cambie el horario",
     );
     expect(avisoCruceSeleccionado(cruce)).toBe(
-      "⚠ Se cruza con OCF-001 (8:00 AM – 4:30 PM). Cambie el horario o quítelo.",
+      "⚠ Se cruza con OCF-001 (08H00 a 16H30). Cambie el horario o quítelo.",
     );
   });
 
@@ -86,12 +86,12 @@ describe("ocupacionDe y sus textos", () => {
   });
 
   it("el operativo ajeno solo dice su horario (RN-48)", () => {
-    expect(lineaOperativoDelDia(AJENO)).toBe("6:00 PM – 10:00 PM · otro departamento");
+    expect(lineaOperativoDelDia(AJENO)).toBe("18H00 a 22H00 · otro departamento");
     expect(avisoCruceSeleccionado(ocupacionDe({ operativosDelDia: [AJENO] }, h("19:00", "21:00")))).toBe(
-      "⚠ Se cruza con un operativo de otro departamento (6:00 PM – 10:00 PM). Cambie el horario o quítelo.",
+      "⚠ Se cruza con un operativo de otro departamento (18H00 a 22H00). Cambie el horario o quítelo.",
     );
     expect(lineaOperativoDelDia(OCF)).toBe(
-      "OCF-001-31-OCT-2026 · 1. OCF · 8:00 AM – 4:30 PM · Zonal Calderón · Estación Río Coca",
+      "OCF-001-31-OCT-2026 · 1. OCF · 08H00 a 16H30 · Zonal Calderón · Estación Río Coca",
     );
   });
 

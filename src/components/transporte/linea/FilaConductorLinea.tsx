@@ -33,7 +33,7 @@
  * vehículo es el de la tarea.
  *
  * DESIGN SYSTEM (2026-11-26): distintivos y avisos en `Badge`, acciones en `Button` y horarios de los
- * `title` en 12 horas (`rangoHora12`); la geometría de la pista sigue en `style` (D8).
+ * `title` en 24 horas con «H» (`formatHorarioOperativo`, DS v4); la geometría de la pista sigue en `style` (D8).
  *
  * VISTA DIVIDIDA (2026-11-27, plan `PLAN-planificar-paso2-vista-dividida.md`): tres columnas
  * (`ds-fila-linea`): el conductor con «Hoja de ruta» y el icono de operación del vehículo; el carril,
@@ -66,9 +66,10 @@ import {
   type EjeLinea,
   type TablaTraslados,
 } from "../../../utils/lineaTiempo.util.ts";
-import { formatHora12, rangoHora12 } from "../../../utils/horario.util.ts";
+import { formatHora12 } from "../../../utils/horario.util.ts";
 import { textoConductor } from "../../../utils/planificarDia.util.ts";
 import { DISTINTIVO_EXCLUSIVO } from "../../../utils/tipoTransporte.util.ts";
+import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
 type FilaConductorLineaProps = {
   conductor: ConductorPlanificado;
@@ -159,7 +160,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             <Badge
               variante="warning"
               title={`Asignado sin vehículo: falta la placa (${sinVehiculo
-                .map((t) => `${t.identificador ?? "tramo"} ${rangoHora12(t.horaInicio, t.horaFin)}`)
+                .map((t) => `${t.identificador ?? "tramo"} ${formatHorarioOperativo(t.horaInicio, t.horaFin)}`)
                 .join(", ")}).`}
             >
               Sin vehículo
@@ -185,7 +186,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             {avisos.map((aviso) => (
               <li key={aviso.codigo} className="min-w-0 max-w-full">
                 <Badge variante="warning" className="max-w-full" title={aviso.mensaje}>
-                  <span className="min-w-0 truncate">⚠ {aviso.mensaje}</span>
+                  <span className="min-w-0 break-words">⚠ {aviso.mensaje}</span>
                 </Badge>
               </li>
             ))}
@@ -241,7 +242,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
           <div
             className="ds-linea-turno absolute inset-y-0 rounded-field"
             style={posicion(ventanaTurno, eje)}
-            title={`Turno ${rangoHora12(horaDeMinuto(ventanaTurno.inicio, inicioJornada), horaDeMinuto(ventanaTurno.fin, inicioJornada))} · libre fuera de operativos`}
+            title={`Turno ${formatHorarioOperativo(horaDeMinuto(ventanaTurno.inicio, inicioJornada), horaDeMinuto(ventanaTurno.fin, inicioJornada))} · libre fuera de operativos`}
           />
         )}
         {/* Banda verde clara: hora libre aprovechable; con borde discontinuo, en horas extra. */}
@@ -307,7 +308,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
             franja: franjaEnLinea(marca.horaInicio, marca.horaFin, inicioJornada),
             texto: `${NOMBRE_TIPO_TRAMO[marca.tipo as TramoPlanificado["tipo"]] ?? marca.tipo} ${
               marca.identificador ?? ""
-            } ${rangoHora12(marca.horaInicio, marca.horaFin)}`,
+            } ${formatHorarioOperativo(marca.horaInicio, marca.horaFin)}`,
           }));
           const textoMarcas = marcas.map((m) => ` · ${m.texto}`).join("");
           const clase =
@@ -323,7 +324,7 @@ const FilaConductorLinea: FC<FilaConductorLineaProps> = ({
               onClick={() => onTramo(tramo)}
               className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded-field px-1 text-left text-xs font-semibold ${clase}`}
               style={posicion(franja, eje)}
-              title={`${texto} · ${rangoHora12(tramo.horaInicio, tramo.horaFin)}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}${textoMarcas}`}
+              title={`${texto} · ${formatHorarioOperativo(tramo.horaInicio, tramo.horaFin)}${tramo.placa ? ` · ${tramo.placa}` : tramo.tipo === "TAREA" ? "" : " · sin vehículo"}${tramo.compartidoConTramoId && !tramo.compartidoCon ? " · carro compartido" : ""}${textoMarcas}`}
             >
               {texto}
               {textoMarcas && <span className="sr-only">{textoMarcas}</span>}

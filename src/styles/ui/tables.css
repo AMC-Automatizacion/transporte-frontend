@@ -32,15 +32,20 @@
     max-height: min(70vh, 40rem);
   }
 
+  :where(.ds-tabla-acotada .app-data-table thead th) {
+    position: sticky;
+  }
+
   :where(.app-data-table) {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
   }
 
-  /* Cabecera sticky con el degradado del DS: .75rem, 700, .16em, mayúsculas. */
+  /* Cabecera con el degradado del DS: .75rem, 700, .16em, mayúsculas. DS v4 (25): el listado no
+     fija la cabecera; solo la caja acotada (scroll propio) y las matrices la dejan fija. */
   :where(.app-data-table thead th) {
-    position: sticky;
+    position: static;
     top: 0;
     z-index: 2;
     padding: 0.75rem 0.9rem;
@@ -63,7 +68,7 @@
     border-top-right-radius: 1.1rem;
   }
 
-  /* Fila de filtros: sticky bajo los títulos, sin mayúsculas. */
+  /* Fila de filtros: bajo los títulos (fija solo donde la cabecera es fija), sin mayúsculas. */
   :where(.app-data-table thead tr.ds-tabla-filtros th) {
     top: 2.5625rem;
     padding: 0.4rem 0.6rem;

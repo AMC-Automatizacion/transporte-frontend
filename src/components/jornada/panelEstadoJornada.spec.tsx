@@ -16,9 +16,9 @@ import { act, fireEvent, render, renderHook, screen, within } from "@testing-lib
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import AlertasJornada from "./AlertasJornada.tsx";
+import { ChipPendientes } from "../ui/JornadaStatusPanel.tsx";
 import PanelEstadoJornada from "./PanelEstadoJornada.tsx";
-import { clavePanelEstado, plegadoInicial, usePanelEstadoPlegado } from "../../hooks/useAlertasJornada.ts";
+import { clavePanelEstado, plegadoInicial, usePanelEstadoPlegado } from "../../hooks/useJornadaAlertas.ts";
 import type { AlertaJornada } from "../../utils/alertasJornada.util.ts";
 
 const linea = (parcial: Partial<AlertaJornada> & Pick<AlertaJornada, "id" | "gravedad">): AlertaJornada => ({
@@ -134,19 +134,19 @@ describe("el chip «N alertas»", () => {
       const [idas, setIdas] = useState(0);
       return (
         <>
-          <AlertasJornada alertas={[BLOQUEA, DEPENDE, INFO]} onIrAlPanel={() => setIdas((n) => n + 1)} />
+          <ChipPendientes pendientes={[BLOQUEA, DEPENDE, INFO]} onIrAlPanel={() => setIdas((n) => n + 1)} />
           <output data-testid="idas">{idas}</output>
         </>
       );
     };
     render(<Pagina />);
 
-    fireEvent.click(screen.getByRole("button", { name: "2 alertas: ver el estado de la jornada" }));
+    fireEvent.click(screen.getByRole("button", { name: "2 pendientes: ver el estado de la jornada" }));
     expect(screen.getByTestId("idas")).toHaveTextContent("1");
   });
 
   it("sin bloqueos ni dependencias dice «✓ Sin bloqueos»", () => {
-    render(<AlertasJornada alertas={[INFO]} onIrAlPanel={vi.fn()} />);
+    render(<ChipPendientes pendientes={[INFO]} onIrAlPanel={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Sin bloqueos/ })).toHaveTextContent("✓ Sin bloqueos");
   });
 });

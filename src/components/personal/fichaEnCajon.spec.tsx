@@ -104,7 +104,8 @@ describe("La ficha en el cajón · zonal para Instrucción", () => {
     expect(screen.getByLabelText(/Zonal \(opcional\)/)).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText(/^Área/), "INSTRUCCION");
-    await userEvent.selectOptions(screen.getByLabelText(/Zonal \(opcional\)/), "7");
+    await userEvent.click(screen.getByLabelText(/Zonal \(opcional\)/));
+    await userEvent.click(screen.getByRole("option", { name: "Los Chillos" }));
     await screen.findAllByRole("option", { name: "Lunes a Viernes 8 horas" });
     await userEvent.selectOptions(screen.getByLabelText(/^Jornada laboral/), "1");
     await userEvent.click(screen.getByRole("button", { name: "Guardar ficha" }));
@@ -268,7 +269,7 @@ describe("La ficha en el cajón · zonal desactivada", () => {
     { id: 11, codigo: "SUR", nombre: "Quitumbe", activo: false },
   ] as Zonal[];
 
-  it("la que ya tiene se ve elegida y marcada; otras desactivadas no se ofrecen", () => {
+  it("la que ya tiene se ve elegida y marcada; otras desactivadas no se ofrecen", async () => {
     render(
       <DrawerFlujoAlta
         abierto
@@ -287,11 +288,12 @@ describe("La ficha en el cajón · zonal desactivada", () => {
       />,
     );
 
-    const campo = screen.getByLabelText(/Zonal \(opcional\)/);
-    expect(campo).toHaveValue("9");
-    expect(
-      screen.getByRole("option", { name: "Manuela Sáenz (desactivada)" }),
-    ).toBeInTheDocument();
+    // La que ya tiene se ve elegida en su chip, marcada «(desactivada)» (DS v4: buscador).
+    expect(document.querySelector('[data-elegida="9"]')).toHaveTextContent("Manuela Sáenz (desactivada)");
+    await userEvent.click(screen.getByRole("button", { name: "Quitar Manuela Sáenz (desactivada)" }));
+    await userEvent.click(screen.getByLabelText(/Zonal \(opcional\)/));
+    // Quitada, la desactivada ya no se ofrece: solo la conserva quien la tiene.
+    expect(screen.queryByRole("option", { name: /Manuela Sáenz/ })).toBeNull();
     expect(screen.getByRole("option", { name: "Eugenio Espejo" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Quitumbe/ })).toBeNull();
   });

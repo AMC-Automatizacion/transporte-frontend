@@ -46,7 +46,7 @@ const PersonaConCarga: FC<PersonaConCargaProps> = ({ persona, cargo, extras }) =
     <div className="flex min-w-0 flex-1 items-center gap-2.5" data-persona-carga={indice === undefined ? undefined : nivel}>
       {indice !== undefined && <CargaRing indice={indice} nivel={nivel} cuota={persona.cuotaJusta} />}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-app-strong" title={nombre}>
+        <p className="break-words text-sm font-medium text-app-strong" title={nombre}>
           {nombre}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-app-muted">
