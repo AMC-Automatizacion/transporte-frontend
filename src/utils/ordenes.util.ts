@@ -120,10 +120,9 @@ export const operativosDeLaMatriz = (
  *
  *   · **Sin personal** la rechaza también el servidor, con su propio mensaje. Aquí se
  *     adelanta para no gastar un viaje en un error previsible.
- *   · **Cuadro sin cerrar** es el flujo aprobado —FASE5 §6.1 lo dibuja como «cierre del
- *     cuadro → P-05 emisión»— pero **el servidor no lo exige hoy**. Mientras siga así,
- *     esta regla vive solo en la interfaz, que es tanto como decir que no está garantizada.
- *     Registrado como PV-34.
+ *   · **Matriz sin firmar** es el flujo aprobado («cierre del cuadro → P-05 emisión»). Desde
+ *     el 2026-12-11 (flujo secuencial) el servidor también lo exige con el 409
+ *     `CUADRO_SIN_FIRMAR`, así que PV-34 quedó cerrado; aquí se adelanta el motivo.
  */
 export const motivoParaNoEmitir = (
   operativo: OperativoEmisible,
@@ -134,7 +133,7 @@ export const motivoParaNoEmitir = (
   }
 
   if (!cuadroCerrado) {
-    return "Disponible cuando el cuadro esté cerrado: las órdenes se emiten después del cierre.";
+    return "Disponible cuando la Matriz consolidada esté aprobada y firmada: las órdenes se emiten después.";
   }
 
   return null;

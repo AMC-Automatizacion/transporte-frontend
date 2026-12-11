@@ -1434,7 +1434,7 @@ const OrdenesServicioPage = () => {
           }
           motivoAccion={
             reemisionAjena ??
-            (cuadroCerrado ? null : "Disponible cuando el cuadro esté cerrado.")
+            (cuadroCerrado ? null : "Disponible cuando la Matriz consolidada esté aprobada y firmada.")
           }
           emitiendo={emitiendo}
           onAccion={() => setConfirmando(true)}

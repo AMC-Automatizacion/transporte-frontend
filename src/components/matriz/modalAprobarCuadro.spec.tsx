@@ -34,6 +34,7 @@ import {
   listaConY,
   motivoCuadroNoListo,
   primerApellido,
+  textoEsperaDaf,
 } from "../../utils/aprobacionCuadro.util.ts";
 
 type Departamento = ResumenAprobacionCuadro["departamentos"][number];
@@ -146,6 +147,24 @@ describe("ModalAprobarCuadro (2026-11-23, prototipo «Aprobar cuadro»)", () => 
     expect(document.querySelector("[data-bloqueo-pendientes]")).toBeNull();
   });
 
+  it("flujo secuencial: con transporte pendiente no pide la clave y espera a la DAF (2026-12-11)", async () => {
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue({
+      ...resumen("APROBADO", true),
+      transportePendiente: ["OCPMO-001-09-DIC-2026", "OCL-001-09-DIC-2026"],
+    });
+    montar();
+
+    const bloqueo = await screen.findByText(/La DAF aún no carga conductor y vehículo/);
+    expect(bloqueo.closest("[data-bloqueo-transporte]")).toHaveTextContent(
+      "No se puede aprobar todavía. La DAF aún no carga conductor y vehículo en 2 operativos: OCPMO-001-09-DIC-2026 y OCL-001-09-DIC-2026. Cuando termine, podrá firmar el cuadro.",
+    );
+    expect(screen.queryByLabelText(/Clave de su firma electrónica/)).toBeNull();
+    const boton = screen.getByRole("button", { name: /Aprobar y firmar/ });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(boton).toHaveAttribute("title", "Esperando a la DAF");
+    expect(document.querySelector("[data-nota-modal]")).toHaveTextContent("Esperando a la DAF");
+  });
+
   it("Firmando…: spinner, campo y Cancelar apagados; sin aspa y sin cierre por Escape ni velo", async () => {
     vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue(resumen("APROBADO", true));
     vi.mocked(CuadroDiarioService.aprobarFirmar).mockReturnValue(new Promise(() => undefined));
@@ -165,6 +184,13 @@ describe("ModalAprobarCuadro (2026-11-23, prototipo «Aprobar cuadro»)", () => 
     // Sin aspa mientras firma.
     expect(screen.queryByRole("button", { name: "Cerrar" })).toBeNull();
     expect(onCerrar).not.toHaveBeenCalled();
+  });
+
+  it("textoEsperaDaf: uno, varios y más de cinco", () => {
+    expect(textoEsperaDaf(["OCF-001"])).toBe("La DAF aún no carga conductor y vehículo en un operativo: OCF-001.");
+    expect(textoEsperaDaf(["A", "B", "C", "D", "E", "F", "G"])).toBe(
+      "La DAF aún no carga conductor y vehículo en 7 operativos: A, B, C, D, E y 2 más.",
+    );
   });
 
   it("textos puros: primer apellido, iniciales, fecha, lista y la línea de cada departamento", () => {

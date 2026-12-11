@@ -107,6 +107,12 @@ export interface ResumenAprobacionCuadro {
   operativos: number;
   formulariosSinInformacion: number;
   operativosConAlerta: number;
+  /**
+   * Operativos que piden vehículo a la DAF sin conductor y placa (flujo secuencial, 2026-12-11): la
+   * regla del 409 `TRANSPORTE_PENDIENTE`. Con alguno no se firma. Opcional: un servidor anterior no
+   * lo manda.
+   */
+  transportePendiente?: string[];
   firma: FirmaDelCuadro | null;
   /**
    * Operativos compartidos con aprobación parcial (2026-11-19): la Dirección lo ve como advertencia.

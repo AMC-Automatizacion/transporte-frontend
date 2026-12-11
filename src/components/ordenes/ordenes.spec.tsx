@@ -578,7 +578,7 @@ describe("caso 4 · el botón deshabilitado siempre dice por qué", () => {
 
   it("con el cuadro sin cerrar, el motivo es otro", () => {
     expect(motivoParaNoEmitir(emisible(["YUNDA JESSICA"]), false)).toContain(
-      "Disponible cuando el cuadro esté cerrado",
+      "Disponible cuando la Matriz consolidada esté aprobada y firmada",
     );
   });
 
@@ -1028,7 +1028,7 @@ describe("emitir todas las órdenes de la jornada con un solo clic", () => {
     expect(revisar).toHaveClass("btn", "btn-square");
     // Apagado con aria-disabled, para que el motivo se vea al pasar el mouse (en el tooltip).
     expect(revisar).toHaveAttribute("aria-disabled", "true");
-    expect(revisar).toHaveAccessibleDescription(/Disponible cuando el cuadro esté cerrado/);
+    expect(revisar).toHaveAccessibleDescription(/Disponible cuando la Matriz consolidada esté aprobada y firmada/);
 
     const adicional = screen.getByRole("button", {
       name: "Agregar adicional OCPMO-001-22-AGO-2026",

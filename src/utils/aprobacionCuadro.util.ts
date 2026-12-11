@@ -130,6 +130,18 @@ export const DISTINTIVO_DEPARTAMENTO: Record<
 export const departamentosPendientes = (resumen: Pick<ResumenAprobacionCuadro, "departamentos">): string[] =>
   resumen.departamentos.filter((fila) => fila.pendiente).map((fila) => fila.nombre);
 
+/**
+ * El bloqueo por transporte (flujo secuencial, 2026-12-11): «La DAF aún no carga conductor y vehículo
+ * en 3 operativos: OCPMO-001, OCL-001 y OCF-002.». Muestra hasta cinco identificadores.
+ */
+export function textoEsperaDaf(operativos: readonly string[]): string {
+  const muestra = operativos.slice(0, 5);
+  const resto = operativos.length - muestra.length;
+  const lista = resto > 0 ? `${muestra.join(", ")} y ${resto} más` : listaConY(muestra);
+  const cuantos = operativos.length === 1 ? "un operativo" : `${operativos.length} operativos`;
+  return `La DAF aún no carga conductor y vehículo en ${cuantos}: ${lista}.`;
+}
+
 /** «DMIT · Instrucción», «A y B», «A, B y C». */
 export const listaConY = (nombres: readonly string[]): string =>
   nombres.length <= 1
