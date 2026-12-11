@@ -31,10 +31,10 @@ const ZONA = "America/Guayaquil";
 /** Por qué el cuadro todavía no se firma; `null` si su estado ya lo admite. */
 export function motivoCuadroNoListo(estado: EstadoCuadro): string | null {
   if (estado === "BORRADOR") {
-    return "El cuadro sigue en carga: la ventana de carga de algún departamento está abierta. Se podrá aprobar cuando cierre la ventana de la DAF.";
+    return "El cuadro sigue en carga: el registro de algún departamento está abierto. Se podrá aprobar cuando las áreas aprueben y la DAF finalice el transporte.";
   }
   if (estado === "EN_TRANSPORTE") {
-    return "La DAF sigue asignando transporte: su ventana está abierta. Se podrá aprobar cuando cierre.";
+    return "La DAF todavía no finaliza el transporte. Se podrá aprobar cuando lo finalice en «Planificar el día».";
   }
   return null;
 }

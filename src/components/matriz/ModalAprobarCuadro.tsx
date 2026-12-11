@@ -24,7 +24,8 @@
  *   · FLUJO SECUENCIAL (2026-12-11): con `transportePendiente` (la regla del 409
  *     `TRANSPORTE_PENDIENTE`), el mismo bloqueo con «La DAF aún no carga conductor y vehículo…» y
  *     «Esperando a la DAF» en el pie; lo que la DAF marcó «Sin cubrir» no bloquea y se lista con
- *     su motivo («Sin transporte de la DAF», `data-sin-cubrir`);
+ *     su motivo («Sin transporte de la DAF», `data-sin-cubrir`). Con la lista de lo que falta no se
+ *     muestra además el estado del cuadro («La DAF todavía no finaliza…»), que ya lo implica;
  *   · aviso con «Ver vista previa del PDF» (el PDF sin firma, en otra pestaña) y la tarjeta del
  *     firmante, sin vigencia del certificado (no se expone, D4);
  *   · clave con 🔒, «Mostrar / Ocultar», foco al abrir y Enter envía. El rechazo de Auth se muestra
@@ -156,7 +157,7 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
       ? "Esperando a la DAF"
       : null;
   const motivoNoListo =
-    resumen && !resumen.firma && !resumen.listo
+    resumen && !resumen.firma && !resumen.listo && !esperaDaf
       ? (motivoCuadroNoListo(resumen.estadoCuadro) ?? "El cuadro todavía no se puede aprobar.")
       : null;
   const pideClave = !!resumen && !resumen.firma && resumen.listo && !esperando;
@@ -427,7 +428,7 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
             </Alert>
           )}
 
-          {!motivoNoListo && !resumen.firma && esperaDaf && (
+          {!resumen.firma && esperaDaf && (
             <Alert variante="warning" rol="alert">
               <span data-bloqueo-transporte="">
                 <b>No se puede aprobar todavía.</b> {textoEsperaDaf(transportePendiente)} Cuando termine, podrá

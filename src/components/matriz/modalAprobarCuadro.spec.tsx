@@ -228,7 +228,7 @@ describe("ModalAprobarCuadro (2026-11-23, prototipo «Aprobar cuadro»)", () => 
     expect(
       lineaDeDepartamento(departamento({ conAprobador: false, aprobadores: [], operativos: 0 })),
     ).toBe("Sin Aprobador · no registró operativos");
-    expect(motivoCuadroNoListo("EN_TRANSPORTE")).toMatch(/La DAF sigue asignando transporte/);
+    expect(motivoCuadroNoListo("EN_TRANSPORTE")).toMatch(/La DAF todavía no finaliza el transporte/);
     expect(motivoCuadroNoListo("APROBADO")).toBeNull();
   });
 });

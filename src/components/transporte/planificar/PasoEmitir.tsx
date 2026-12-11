@@ -18,6 +18,12 @@
  * DESIGN SYSTEM (2026-11-26): estado de cada hoja en `StatusBadge`, tramos en `Badge` recortados con
  * su `title`, horarios en 12 horas y el vacío en `EmptyState`. El resumen son cuatro `KpiCard`
  * informativas (sin `onClick`), cada una con su icono y su tono.
+ *
+ * «FINALIZAR TRANSPORTE» (2026-12-11, flujo secuencial, D5). Arriba del resumen: la DAF da por
+ * cargado el transporte y el cuadro pasa a «Listo para aprobar»; sin esto la Dirección no firma.
+ * Se apaga con lo que falta («Faltan N operativos sin conductor o vehículo», `estadoFinalizar`,
+ * espejo del 409) y se habilita con «✓ Listo · N sin cubrir». Finalizado, lo dice en verde; si
+ * después una corrección deja algo pendiente, el servidor lo devuelve y el botón vuelve.
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -26,6 +32,7 @@ import { useState, type FC } from "react";
 import ReporteDistribucion from "./ReporteDistribucion.tsx";
 import TarjetaPaso from "./TarjetaPaso.tsx";
 import type { NombreIcono } from "../../common/Iconos.tsx";
+import Alert from "../../ui/Alert.tsx";
 import Badge from "../../ui/Badge.tsx";
 import Button from "../../ui/Button.tsx";
 import EmptyState from "../../ui/EmptyState.tsx";
@@ -41,7 +48,7 @@ import { JornadaDafService } from "../../../services/jornadaDaf.service.ts";
 import { PlanificacionService } from "../../../services/planificacion.service.ts";
 import { descargarArchivo } from "../../../utils/banner.util.ts";
 import { mensaje } from "../../../utils/mensaje.ts";
-import { nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
+import { estadoFinalizar, nombreDeGaraje } from "../../../utils/planificarDia.util.ts";
 import { nombreTipoTransporte } from "../../../utils/tipoTransporte.util.ts";
 import { formatHorarioOperativo } from "../../../utils/horarioOperativo.util.ts";
 
@@ -68,6 +75,25 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
   const [emitiendo, setEmitiendo] = useState<number | "todas" | null>(null);
   /** «Hojas de ruta» o «Reporte de distribución» (2026-12-02, plan `PLAN-reporte-distribucion.md`). */
   const [vista, setVista] = useState<"hojas" | "reporte">("hojas");
+  const [finalizando, setFinalizando] = useState(false);
+  const finalizar = estadoFinalizar(resumen);
+  const textoSinCubrir =
+    finalizar.sinCubrir === 0
+      ? ""
+      : ` · ${finalizar.sinCubrir} sin cubrir con motivo`;
+
+  const finalizarTransporte = async () => {
+    setFinalizando(true);
+    try {
+      await JornadaDafService.finalizar(fecha);
+      onAviso("Transporte finalizado · enviado a Dirección.");
+      await onRecargar();
+    } catch (fallo: unknown) {
+      void mensaje.errorDe(fallo, { titulo: "No se pudo finalizar el transporte" });
+    } finally {
+      setFinalizando(false);
+    }
+  };
 
   const conHoja = resumen.conductores.filter(
     (c): c is ConductorJornada & { hojaRuta: NonNullable<ConductorJornada["hojaRuta"]> } =>
@@ -216,6 +242,38 @@ const PasoEmitir: FC<PasoEmitirProps> = ({ fecha, resumen, onRecargar, onVolver,
         </>
       }
     >
+      {resumen.finalizado ? (
+        <Alert variante="success" titulo="Transporte finalizado">
+          <span data-transporte-finalizado="">
+            El cuadro está listo para que Dirección lo apruebe y firme{textoSinCubrir}.
+          </span>
+        </Alert>
+      ) : (
+        <Alert
+          variante={finalizar.motivo ? "warning" : "info"}
+          titulo="Finalizar transporte"
+          accion={
+            <Button
+              variante="primary"
+              cargando={finalizando}
+              deshabilitado={finalizando}
+              motivoDeshabilitado={finalizar.motivo}
+              onClick={() => void finalizarTransporte()}
+            >
+              Finalizar transporte
+            </Button>
+          }
+        >
+          <span data-finalizar-transporte="">
+            {finalizar.motivo
+              ? finalizar.faltan.length > 0 && resumen.habilitacion?.habilitado !== false
+                ? `${finalizar.motivo}: ${finalizar.faltan.map((o) => o.identificador).join(", ")}.`
+                : `${finalizar.motivo}.`
+              : `✓ Listo${textoSinCubrir}. Al finalizar, el cuadro pasa a Dirección para su aprobación.`}
+          </span>
+        </Alert>
+      )}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tarjetas.map((tarjeta) => (
           <KpiCard

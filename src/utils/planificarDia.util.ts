@@ -625,6 +625,35 @@ export function motivoEsperaDaf(habilitacion: HabilitacionDaf | undefined): stri
   return partes.length > 0 ? `Esperando ${partes.join(" y ")}` : "Esperando que se aprueben los operativos";
 }
 
+/** Lo que dice el paso 4 sobre «Finalizar transporte» (flujo secuencial, 2026-12-11). */
+export type EstadoFinalizar = {
+  /** Los operativos que siguen sin conductor o sin placa y no están marcados «Sin cubrir». */
+  faltan: OperativoJornada[];
+  sinCubrir: number;
+  /** Por qué no se puede finalizar todavía, o `null` si se puede. */
+  motivo: string | null;
+};
+
+/**
+ * Espejo del 409 `TRANSPORTE_PENDIENTE` del servidor: se finaliza con todo cargado, salvo lo marcado
+ * «Sin cubrir» con su motivo, y cuando la DAF ya puede asignar. El servidor sigue decidiendo.
+ */
+export function estadoFinalizar(resumen: ResumenJornadaDaf): EstadoFinalizar {
+  const faltan = resumen.operativos.filter(
+    (o) => !o.sinCubrir && (o.conductores.length === 0 || o.placas.length === 0),
+  );
+  const sinCubrir = resumen.operativos.filter((o) => o.sinCubrir).length;
+  const espera = motivoEsperaDaf(resumen.habilitacion);
+  const motivo =
+    espera ??
+    (faltan.length > 0
+      ? faltan.length === 1
+        ? "Falta 1 operativo sin conductor o vehículo"
+        : `Faltan ${faltan.length} operativos sin conductor o vehículo`
+      : null);
+  return { faltan, sinCubrir, motivo };
+}
+
 /** «🔒 Solo lectura hasta las 5:45 PM» a partir del motivo «Disponible a las 5:45 PM». */
 export const textoSoloLectura = (motivoBloqueo: string | null): string => {
   const hora = motivoBloqueo?.match(/^Disponible a las (.+)$/)?.[1];

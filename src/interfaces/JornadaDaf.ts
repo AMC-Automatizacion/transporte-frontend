@@ -201,6 +201,11 @@ export interface ResumenJornadaDaf {
   pasos: { pasoInicial: Paso; completos: Record<Paso, boolean> };
   /** Opcional: un servidor anterior no lo manda (y entonces no se espera). */
   habilitacion?: HabilitacionDaf;
+  /**
+   * La DAF ya finalizó el transporte (2026-12-11): el cuadro está «Listo para aprobar» o firmado.
+   * Opcional: un servidor anterior no lo manda.
+   */
+  finalizado?: boolean;
   preparacion: {
     requisitos: Requisito[];
     listos: boolean;

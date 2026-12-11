@@ -70,6 +70,7 @@ vi.mock("../../../services/jornadaDaf.service.ts", () => ({
     vehiculos: vi.fn(),
     confirmarVehiculos: vi.fn(),
     emitir: vi.fn(),
+    finalizar: vi.fn().mockResolvedValue(undefined),
     huecos: vi.fn(),
   },
 }));
@@ -1655,6 +1656,68 @@ describe("Paso 3 · Fin del día", () => {
 });
 
 // ─────────────────────────── Paso 4 ───────────────────────────
+
+describe("Paso 4 · Finalizar transporte (flujo secuencial, 2026-12-11)", () => {
+  const pasoEmitir = (datos: ResumenJornadaDaf, onAviso = vi.fn()) =>
+    render(
+      <PasoEmitir
+        fecha={FECHA}
+        resumen={datos}
+        onRecargar={vi.fn().mockResolvedValue(datos)}
+        onVolver={vi.fn()}
+        onAviso={onAviso}
+      />,
+    );
+  const asignado = operativo({
+    id: 1,
+    conductores: [{ id: 10, nombre: "ESCALERAS KEVIN" }],
+    placas: ["PMA-7056"],
+  });
+
+  it("con todo cargado y uno sin cubrir, finaliza y avisa que pasa a Dirección", async () => {
+    const usuario = userEvent.setup();
+    const onAviso = vi.fn();
+    pasoEmitir(
+      resumen({
+        operativos: [
+          asignado,
+          operativo({ id: 2, identificador: "OCDMIT-002", sinCubrir: "Sin conductores libres" }),
+        ],
+      }),
+      onAviso,
+    );
+
+    expect(document.querySelector("[data-finalizar-transporte]")).toHaveTextContent(
+      "✓ Listo · 1 sin cubrir con motivo.",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Finalizar transporte" }));
+
+    expect(JornadaDafService.finalizar).toHaveBeenCalledWith(FECHA);
+    await waitFor(() => expect(onAviso).toHaveBeenCalledWith("Transporte finalizado · enviado a Dirección."));
+  });
+
+  it("con un operativo sin conductor ni vehículo, no finaliza y dice cuál falta", async () => {
+    const usuario = userEvent.setup();
+    pasoEmitir(resumen({ operativos: [asignado, operativo({ id: 2, identificador: "OCDMIT-002" })] }));
+
+    expect(document.querySelector("[data-finalizar-transporte]")).toHaveTextContent(
+      "Falta 1 operativo sin conductor o vehículo: OCDMIT-002.",
+    );
+    const boton = screen.getByRole("button", { name: "Finalizar transporte" });
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    await usuario.click(boton);
+    expect(JornadaDafService.finalizar).not.toHaveBeenCalled();
+  });
+
+  it("finalizado, lo dice y no ofrece el botón", () => {
+    pasoEmitir(resumen({ operativos: [asignado], finalizado: true }));
+
+    expect(document.querySelector("[data-transporte-finalizado]")).toHaveTextContent(
+      "El cuadro está listo para que Dirección lo apruebe y firme.",
+    );
+    expect(screen.queryByRole("button", { name: "Finalizar transporte" })).toBeNull();
+  });
+});
 
 describe("Paso 4 · Emitir", () => {
   const paraEmitir = (estados: ("PENDIENTE" | "EMITIDA" | "PENDIENTE_CAMBIO")[]) =>
