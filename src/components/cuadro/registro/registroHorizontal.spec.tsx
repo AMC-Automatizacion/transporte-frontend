@@ -1302,8 +1302,8 @@ describe("Registro en dos columnas (2026-11-26, PLAN-registro-dos-columnas)", ()
     await userEvent.click(within(tipo).getByRole("radio", { name: /Inspector General/ }));
     await userEvent.click(within(datos).getByRole("button", { name: "+ Agregar zona" }));
     const zona2 = within(datos).getByRole("region", { name: "Zona 2" });
-    expect(within(zona2).getByLabelText("Zonal de la zona 2")).toBeInTheDocument();
-    expect(within(zona2).getByLabelText("Punto de encuentro de la zona 2")).toBeDisabled();
+    expect(within(zona2).getByRole("combobox", { name: /^Zonal/ })).toBeInTheDocument();
+    expect(within(zona2).getByRole("combobox", { name: /^Punto de encuentro/ })).toBeDisabled();
     expect(await within(zona2).findByText("IG-002")).toBeInTheDocument();
 
     await userEvent.click(within(datos).getByRole("button", { name: "Quitar la zona 2" }));

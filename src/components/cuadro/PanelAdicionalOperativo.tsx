@@ -367,7 +367,7 @@ const PanelAdicionalOperativo: FC<PanelAdicionalOperativoProps> = ({
             {origen.personal.map((persona) => (
               <li key={persona.funcionarioId} className="min-w-0 max-w-full">
                 <Badge variante="ghost" title={persona.nombre} className="max-w-full">
-                  <span className="min-w-0 truncate">{persona.nombre}</span>
+                  <span className="min-w-0 break-words">{persona.nombre}</span>
                 </Badge>
               </li>
             ))}

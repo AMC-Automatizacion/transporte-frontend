@@ -58,7 +58,7 @@ const ListaFormularios: FC<ListaFormulariosProps> = ({
                   {nombreEnTitulo(formulario.nombre)}
                 </span>
                 {resumenes[formulario.codigo] && (
-                  <span className="truncate text-xs text-app-muted" title={resumenes[formulario.codigo]} data-resumen-formulario>
+                  <span className="break-words text-xs text-app-muted" title={resumenes[formulario.codigo]} data-resumen-formulario>
                     {resumenes[formulario.codigo]}
                   </span>
                 )}

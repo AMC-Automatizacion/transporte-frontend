@@ -131,7 +131,7 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     expect(
       screen.getByText("Elija primero el tipo de personal y la persona."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("article", { name: "Zona 1" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Zona 1" })).toBeNull();
   });
 
   it("al elegir la persona, la Zona 1 toma su zonal del Maestro y es la principal", async () => {
@@ -139,10 +139,10 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     render(<Arnes />);
     await elegirANicole(usuario);
 
-    const zona1 = screen.getByRole("article", { name: "Zona 1" });
-    expect(within(zona1).getByLabelText(/Zonal/)).toHaveValue(String(DELICIA));
+    const zona1 = screen.getByRole("region", { name: "Zona 1" });
+    expect(zona1.querySelector(`[data-elegida="${DELICIA}"]`)).toHaveTextContent("La Delicia");
     // Su único punto se propone solo.
-    expect(within(zona1).getByLabelText(/Punto de encuentro/)).toHaveValue("40");
+    expect(zona1.querySelector('[data-elegida="40"]')).toHaveTextContent("AMC La Delicia");
     expect(
       within(zona1).getByText("✓ Su zonal (del Maestro) · principal para transporte"),
     ).toBeInTheDocument();
@@ -154,19 +154,18 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     const usuario = userEvent.setup();
     render(<Arnes />);
     await elegirANicole(usuario);
-    const zona1 = screen.getByRole("article", { name: "Zona 1" });
+    const zona1 = screen.getByRole("region", { name: "Zona 1" });
     await usuario.click(within(zona1).getByLabelText(/Instituciones/));
     await usuario.click(screen.getByRole("option", { name: /^AMC$/ }));
 
     await usuario.click(screen.getByRole("button", { name: "Agregar zona" }));
 
-    const zona2 = screen.getByRole("article", { name: "Zona 2" });
+    const zona2 = screen.getByRole("region", { name: "Zona 2" });
     expect(within(zona2).getByLabelText("Cantidad de la zona 2")).toHaveValue(1);
     expect(within(zona2).getByText("AMC")).toBeInTheDocument();
-    // La Delicia ya es de la Zona 1: en la Zona 2 se ve deshabilitada.
-    expect(
-      within(zona2).getByRole("option", { name: /La Delicia \(ya está en otra zona\)/ }),
-    ).toBeDisabled();
+    // La Delicia ya es de la Zona 1: el buscador de la Zona 2 no la ofrece.
+    await usuario.click(within(zona2).getByRole("combobox", { name: /^Zonal/ }));
+    expect(screen.queryByRole("option", { name: "La Delicia" })).toBeNull();
   });
 
   it("el pie dice lo que falta y Registrar queda apagado; completo, dice persona, zonas e identificadores", async () => {
@@ -181,7 +180,7 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
     await elegirANicole(usuario);
     expect(screen.getByText(/Zona 1: instituciones, tipo de control/)).toBeInTheDocument();
 
-    const zona1 = screen.getByRole("article", { name: "Zona 1" });
+    const zona1 = screen.getByRole("region", { name: "Zona 1" });
     await usuario.click(within(zona1).getByLabelText(/Instituciones/));
     await usuario.click(screen.getByRole("option", { name: /^AMC$/ }));
     await usuario.click(within(zona1).getByLabelText(/Tipo de control/));
@@ -209,7 +208,7 @@ describe("registro por zonas del formulario 8 (2026-10-28)", () => {
 describe("trámite por operativo del formulario 8 en una ventana (2026-12-10)", () => {
   const completarZona1 = async (usuario: ReturnType<typeof userEvent.setup>) => {
     await elegirANicole(usuario);
-    const zona1 = screen.getByRole("article", { name: "Zona 1" });
+    const zona1 = screen.getByRole("region", { name: "Zona 1" });
     await usuario.click(within(zona1).getByLabelText(/Instituciones/));
     await usuario.click(screen.getByRole("option", { name: /^AMC$/ }));
     await usuario.click(within(zona1).getByLabelText(/Tipo de control/));
