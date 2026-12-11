@@ -113,6 +113,8 @@ export interface ResumenAprobacionCuadro {
    * lo manda.
    */
   transportePendiente?: string[];
+  /** Los que la DAF marcó «Sin cubrir», con su motivo: informativo, no bloquea (2026-12-11). */
+  sinCubrir?: { identificador: string; motivo: string }[];
   firma: FirmaDelCuadro | null;
   /**
    * Operativos compartidos con aprobación parcial (2026-11-19): la Dirección lo ve como advertencia.

@@ -104,6 +104,8 @@ vi.mock("../../../services/traslados.service.ts", () => ({
 vi.mock("../../../services/transporte.service.ts", () => ({
   TransporteService: {
     declararPropiosMedios: vi.fn(),
+    marcarSinCubrir: vi.fn().mockResolvedValue(undefined),
+    quitarSinCubrir: vi.fn().mockResolvedValue(undefined),
     impactoMantenimiento: vi.fn(),
     registrarMantenimiento: vi.fn(),
     retirarMantenimiento: vi.fn(),
@@ -3074,22 +3076,48 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     expect(screen.getAllByTestId("marca-seleccion")[0].getAttribute("style")).not.toBe(antes);
   });
 
-  it("«Dejar sin conductor» lo aparta de la lista (sigue pendiente) y «Volver a la lista» lo devuelve", async () => {
+  it("«Dejar sin conductor» pide el motivo, lo guarda en el servidor y relee (2026-12-11)", async () => {
     const usuario = userEvent.setup();
-    pasoAsignar(dosPendientes());
+    const onRecargar = vi.fn().mockResolvedValue(dosPendientes());
+    pasoAsignar(dosPendientes(), { onRecargar });
 
     await esperarLibres();
     await usuario.click(screen.getByRole("button", { name: "Dejar sin conductor" }));
 
-    expect(screen.queryByTestId("por-asignar-1")).toBeNull();
-    expect(screen.getByTestId("por-asignar-2")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Sin conductor al cierre (1)")).toBeInTheDocument();
-    // No escribe nada: el pie sigue contando los dos.
-    expect(PlanificacionService.asignar).not.toHaveBeenCalled();
-    expect(screen.getByText(/Quedan 2 sin conductor/)).toBeInTheDocument();
+    const modal = screen.getByRole("dialog", { name: "Dejar OCDMIT-001 sin conductor" });
+    const guardar = within(modal).getByRole("button", { name: "Dejar sin conductor" });
+    // Sin motivo no se guarda.
+    expect(guardar).toHaveAttribute("aria-disabled", "true");
+    await usuario.type(within(modal).getByRole("textbox", { name: /Motivo/ }), "  Sin conductores libres  ");
+    await usuario.click(guardar);
 
-    await usuario.click(screen.getByRole("button", { name: "Volver a la lista" }));
-    expect(screen.getByTestId("por-asignar-1")).toHaveAttribute("aria-pressed", "true");
+    expect(TransporteService.marcarSinCubrir).toHaveBeenCalledWith(1, "Sin conductores libres");
+    expect(onRecargar).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: /sin conductor/ })).toBeNull();
+    expect(PlanificacionService.asignar).not.toHaveBeenCalled();
+  });
+
+  it("lo marcado «Sin cubrir» sale de la lista con su motivo y «Quitar la marca» lo devuelve (2026-12-11)", async () => {
+    const usuario = userEvent.setup();
+    const onRecargar = vi.fn().mockResolvedValue(dosPendientes());
+    pasoAsignar(
+      resumen({
+        operativos: [
+          operativo({ id: 1, sinCubrir: "Sin conductores libres" }),
+          operativo({ id: 2, identificador: "OCDMIT-002" }),
+        ],
+      }),
+      { onRecargar },
+    );
+
+    expect(screen.queryByTestId("por-asignar-1")).toBeNull();
+    const dejados = document.querySelector("[data-dejados]") as HTMLElement;
+    expect(dejados).toHaveTextContent("Sin cubrir (1)");
+    expect(within(dejados).getByText("Sin conductores libres")).toBeInTheDocument();
+
+    await usuario.click(within(dejados).getByRole("button", { name: "Quitar la marca" }));
+    expect(TransporteService.quitarSinCubrir).toHaveBeenCalledWith(1);
+    expect(onRecargar).toHaveBeenCalled();
   });
 
   it("«Elegir otro conductor» abre el cajón de candidatos de siempre", async () => {
@@ -3147,8 +3175,7 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     // Sin libres, «Dejar sin conductor» una sola vez, dentro del aviso (2026-11-30).
     expect(screen.getAllByRole("button", { name: "Dejar sin conductor" })).toHaveLength(1);
     await usuario.click(within(aviso).getByRole("button", { name: "Dejar sin conductor" }));
-    expect(screen.queryByTestId("por-asignar-1")).toBeNull();
-    expect(screen.getByText("Sin conductor al cierre (1)")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Dejar OCDMIT-001 sin conductor" })).toBeInTheDocument();
   });
 
   it("la vista «Tabla» oculta «Por asignar» y ocupa todo el ancho (2026-11-30)", () => {
@@ -3160,9 +3187,14 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     expect(screen.getByRole("table", { name: "Operativos del día" })).toBeInTheDocument();
   });
 
-  it("en la tabla, lo dejado sin conductor se lee «Sin cubrir» y lo pendiente «Sin conductor» (2026-11-30)", async () => {
+  it("en la tabla, lo marcado se lee «Sin cubrir» con su motivo y lo pendiente «Sin conductor» (2026-12-11)", async () => {
     const usuario = userEvent.setup();
-    const datos = dosPendientes();
+    const datos = resumen({
+      operativos: [
+        operativo({ id: 1, sinCubrir: "Sin conductores libres" }),
+        operativo({ id: 2, identificador: "OCDMIT-002" }),
+      ],
+    });
     const ConVista: FC = () => {
       const [vista, setVista] = useState<VistaConductores>("linea");
       return (
@@ -3185,12 +3217,10 @@ describe("Paso 2 · vista dividida: sugerencias, conductores, línea y tabla (20
     const barra = document.querySelector("[data-barra-asignando]") as HTMLElement;
     // Horario y personas van como chips en la barra.
     expect(within(barra).getByText("14H00 a 18H00")).toBeInTheDocument();
-    await esperarLibres();
-    await usuario.click(screen.getByRole("button", { name: "Dejar sin conductor" }));
     await usuario.click(screen.getByRole("button", { name: "Tabla" }));
 
     const tabla = screen.getByRole("table", { name: "Operativos del día" });
-    expect(within(tabla).getByText("Sin cubrir")).toHaveAttribute("title", expect.stringContaining("Fin del día"));
+    expect(within(tabla).getByText("Sin cubrir")).toHaveAttribute("title", "Sin cubrir: Sin conductores libres");
     // En el cuerpo (la opción «Sin conductor» del filtro no cuenta).
     expect(within(tabla.querySelector("tbody") as HTMLElement).getAllByText("Sin conductor")).toHaveLength(1);
   });

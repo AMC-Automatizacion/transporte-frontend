@@ -13,7 +13,7 @@
  * `matriz.spec.tsx`. Plan: `transporte-backend/docs/PLAN-aprobar-cuadro-modal.md` §4.
  */
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -163,6 +163,22 @@ describe("ModalAprobarCuadro (2026-11-23, prototipo «Aprobar cuadro»)", () => 
     expect(boton).toHaveAttribute("aria-disabled", "true");
     expect(boton).toHaveAttribute("title", "Esperando a la DAF");
     expect(document.querySelector("[data-nota-modal]")).toHaveTextContent("Esperando a la DAF");
+  });
+
+  it("lo marcado «Sin cubrir» se lista con su motivo y no impide firmar (2026-12-11)", async () => {
+    vi.mocked(CuadroDiarioService.resumenAprobacion).mockResolvedValue({
+      ...resumen("APROBADO", true),
+      sinCubrir: [{ identificador: "OCPMO-001-09-DIC-2026", motivo: "Sin conductores libres" }],
+    });
+    montar();
+
+    const lista = await waitFor(() => {
+      const nodo = document.querySelector("[data-sin-cubrir]");
+      expect(nodo).not.toBeNull();
+      return nodo as HTMLElement;
+    });
+    expect(lista).toHaveTextContent("OCPMO-001-09-DIC-2026 · Sin conductores libres");
+    expect(screen.getByLabelText(/Clave de su firma electrónica/)).toBeInTheDocument();
   });
 
   it("Firmando…: spinner, campo y Cancelar apagados; sin aspa y sin cierre por Escape ni velo", async () => {

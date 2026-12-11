@@ -23,7 +23,8 @@
  *     igual, su texto queda en el modal y se relee el resumen;
  *   · FLUJO SECUENCIAL (2026-12-11): con `transportePendiente` (la regla del 409
  *     `TRANSPORTE_PENDIENTE`), el mismo bloqueo con «La DAF aún no carga conductor y vehículo…» y
- *     «Esperando a la DAF» en el pie;
+ *     «Esperando a la DAF» en el pie; lo que la DAF marcó «Sin cubrir» no bloquea y se lista con
+ *     su motivo («Sin transporte de la DAF», `data-sin-cubrir`);
  *   · aviso con «Ver vista previa del PDF» (el PDF sin firma, en otra pestaña) y la tarjeta del
  *     firmante, sin vigencia del certificado (no se expone, D4);
  *   · clave con 🔒, «Mostrar / Ocultar», foco al abrir y Enter envía. El rechazo de Auth se muestra
@@ -432,6 +433,18 @@ const ModalAprobarCuadro: FC<ModalAprobarCuadroProps> = ({
                 <b>No se puede aprobar todavía.</b> {textoEsperaDaf(transportePendiente)} Cuando termine, podrá
                 firmar el cuadro.
               </span>
+            </Alert>
+          )}
+
+          {(resumen.sinCubrir?.length ?? 0) > 0 && (
+            <Alert variante="info" titulo="Sin transporte de la DAF">
+              <ul className="flex flex-col gap-1" data-sin-cubrir="">
+                {resumen.sinCubrir?.map((fila) => (
+                  <li key={fila.identificador}>
+                    <b className="app-id">{fila.identificador}</b> · {fila.motivo}
+                  </li>
+                ))}
+              </ul>
             </Alert>
           )}
 

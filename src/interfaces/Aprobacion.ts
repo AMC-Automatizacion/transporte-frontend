@@ -280,7 +280,9 @@ export type TipoAviso =
   | "REABIERTO"
   | "PARCIAL"
   | "CAMBIO"
-  | "RETIRO";
+  | "RETIRO"
+  /** La DAF no pudo cubrir el transporte de un operativo (2026-12-11): a quien lo registró. */
+  | "SIN_TRANSPORTE";
 
 /** El estado de un departamento en el cuadro: la franja de la Matriz y el cierre. */
 export interface EstadoDepartamento {

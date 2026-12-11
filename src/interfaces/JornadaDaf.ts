@@ -64,6 +64,11 @@ export interface OperativoJornada {
   /** Punto de encuentro (2026-10-28): el origen de la zona principal en un registro por zonas. */
   punto?: string | null;
   /**
+   * «Sin cubrir» (2026-12-11): el motivo con que la DAF lo dejó sin conductor, o nulo. No bloquea
+   * la firma de la Matriz y avisa a quien lo registró. Opcional: un servidor anterior no lo manda.
+   */
+  sinCubrir?: string | null;
+  /**
    * Registro por zonas del 8 (2026-10-28): UNA solicitud por registro, con sus identificadores y
    * las demás zonas («También atiende»). `null` o ausente en los demás formularios.
    */
