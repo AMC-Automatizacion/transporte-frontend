@@ -28,6 +28,7 @@ import type { FilaReparto } from "./personal.util.ts";
 import type {
   Candidato,
   ConductorJornada,
+  HabilitacionDaf,
   OperativoJornada,
   Paso,
   Requisito,
@@ -606,6 +607,23 @@ export const textoLlegada = (llegada: AsignacionPropuesta["llegada"]): string | 
 /** «DMQ · AZ Calderón»: la zonal y el punto del operativo. */
 export const lugarDelOperativo = (operativo: OperativoJornada): string =>
   [operativo.zonal, operativo.punto].filter(Boolean).join(" · ") || "Sin punto";
+
+/**
+ * Flujo secuencial (2026-12-11): por qué la DAF todavía no asigna, o `null` si ya puede. «Esperando
+ * el cierre del registro de operativos y la aprobación de DMIP · Unidad de Operativos».
+ */
+export function motivoEsperaDaf(habilitacion: HabilitacionDaf | undefined): string | null {
+  if (!habilitacion || habilitacion.habilitado) return null;
+  const partes: string[] = [];
+  if (habilitacion.registroAbierto) partes.push("el cierre del registro de operativos");
+  const deps = habilitacion.departamentosPendientes;
+  if (deps.length > 0) {
+    const lista =
+      deps.length === 1 ? deps[0] : `${deps.slice(0, -1).join(", ")} y ${deps[deps.length - 1]}`;
+    partes.push(`la aprobación de ${lista}`);
+  }
+  return partes.length > 0 ? `Esperando ${partes.join(" y ")}` : "Esperando que se aprueben los operativos";
+}
 
 /** «🔒 Solo lectura hasta las 5:45 PM» a partir del motivo «Disponible a las 5:45 PM». */
 export const textoSoloLectura = (motivoBloqueo: string | null): string => {

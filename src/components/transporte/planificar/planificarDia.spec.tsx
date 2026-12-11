@@ -37,6 +37,7 @@ import AsignacionTransportePage from "../../../pages/AsignacionTransportePage.ts
 import { mensaje, toast } from "../../../utils/mensaje.ts";
 import {
   envioDeAsignacion,
+  motivoEsperaDaf,
   motivoSinCuadro,
   TITULO_SIN_CUADRO,
   proponerRotacion,
@@ -1770,6 +1771,41 @@ describe("Stepper de «Planificar el día»", () => {
 
     await usuario.click(within(pasos).getByRole("button", { name: /Preparar/ }));
     expect(screen.getByRole("heading", { name: "Paso 1 · Preparar la jornada" })).toBeInTheDocument();
+  });
+
+  it("flujo secuencial: sin los operativos aprobados, el paso 2 espera a las áreas (2026-12-11)", async () => {
+    vi.mocked(JornadaDafService.resumen).mockResolvedValue(
+      resumen({
+        habilitacion: {
+          habilitado: false,
+          registroAbierto: false,
+          departamentosPendientes: ["DMIP · Unidad de Operativos"],
+        },
+      }),
+    );
+    pagina();
+
+    await screen.findByRole("heading", { name: "Paso 2 · Asignar conductores" });
+    expect(document.querySelector("[data-espera-daf]")).toHaveTextContent(
+      "Esperando la aprobación de DMIP · Unidad de Operativos.",
+    );
+    const asignar = screen.getByRole("button", { name: /Asignar sugeridos/ });
+    expect(asignar).toHaveAttribute("aria-disabled", "true");
+    expect(asignar).toHaveAttribute("title", "Esperando la aprobación de DMIP · Unidad de Operativos");
+  });
+
+  it("motivoEsperaDaf: habilitado, registro abierto y varias áreas", () => {
+    expect(motivoEsperaDaf(undefined)).toBeNull();
+    expect(
+      motivoEsperaDaf({ habilitado: true, registroAbierto: false, departamentosPendientes: [] }),
+    ).toBeNull();
+    expect(
+      motivoEsperaDaf({
+        habilitado: false,
+        registroAbierto: true,
+        departamentosPendientes: ["A", "B"],
+      }),
+    ).toBe("Esperando el cierre del registro de operativos y la aprobación de A y B");
   });
 
   it("con las hojas emitidas abre en Emitir, y el paso actual completado lleva ✓", async () => {

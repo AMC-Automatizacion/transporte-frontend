@@ -181,9 +181,21 @@ export interface SugerenciaGuarda {
   } | null;
 }
 
+/**
+ * Flujo secuencial (2026-12-11): la DAF asigna cuando cerró el registro de operativos de la jornada y
+ * todas las áreas con operativos aprobaron. Es la regla del 409 `DAF_ESPERA_JORNADA`.
+ */
+export interface HabilitacionDaf {
+  habilitado: boolean;
+  registroAbierto: boolean;
+  departamentosPendientes: string[];
+}
+
 export interface ResumenJornadaDaf {
   fecha: string;
   pasos: { pasoInicial: Paso; completos: Record<Paso, boolean> };
+  /** Opcional: un servidor anterior no lo manda (y entonces no se espera). */
+  habilitacion?: HabilitacionDaf;
   preparacion: {
     requisitos: Requisito[];
     listos: boolean;
