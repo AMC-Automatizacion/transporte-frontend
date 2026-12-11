@@ -66,6 +66,7 @@ import FilterBar from "../components/ui/FilterBar.tsx";
 import SegmentedControl from "../components/ui/SegmentedControl.tsx";
 import FranjaJornada from "../components/cuadro/registro/FranjaJornada.tsx";
 import HeaderPage from "../components/ui/HeaderPage.tsx";
+import Pagination from "../components/ui/Pagination.tsx";
 import Skeleton from "../components/ui/Skeleton.tsx";
 import FiltroJornada, {
   TODOS_LOS_FORMULARIOS,
@@ -92,6 +93,7 @@ import type {
 import { JornadaService } from "../services/jornada.service.ts";
 import { descargarArchivo } from "../utils/banner.util.ts";
 import { desplazarHasta } from "../utils/desplazamiento.util.ts";
+import { usePaginaDeSecciones } from "../hooks/usePaginaDeSecciones.ts";
 import { observacionesParaDevolver } from "../utils/devolucion.util.ts";
 import { presentarError, type AvisoTexto } from "../utils/errorApi.util.ts";
 import { fechaDeJornadaPorDefecto, textoChipDeJornada } from "../utils/jornada.util.ts";
@@ -360,6 +362,11 @@ const JornadaDiaPage = () => {
     setFiltroEstado("todos");
     setFiltroAlerta(null);
   };
+  // DS v4 (D1): 25 filas por página; la franja del formulario se repite en cada página.
+  const { visibles: seccionesDeLaPagina, paginacion } = usePaginaDeSecciones(
+    secciones,
+    [fecha, departamentoActivo, formulario, busqueda, filtroEstado, filtroAlerta?.id ?? ""].join("|"),
+  );
   /** Los operativos que se ven, para el contador del panel. */
   const operativosVisibles = secciones.reduce((total, seccion) => total + seccion.filas.length, 0);
 
@@ -1068,8 +1075,9 @@ const JornadaDiaPage = () => {
         {cargando && !jornada ? (
           <Skeleton filas={6} etiqueta="Cargando la jornada…" />
         ) : (
+        <>
         <TablaJornada
-          secciones={secciones}
+          secciones={seccionesDeLaPagina}
           mensajeVacio={
             cargando
               ? "Cargando la jornada…"
@@ -1086,6 +1094,8 @@ const JornadaDiaPage = () => {
           editados={editados?.ids}
           departamentoNombre={nombreActivo}
         />
+        {secciones.length > 0 && <Pagination {...paginacion} etiquetaNavegacion="Paginación de la jornada" />}
+        </>
         )}
         </EdicionJornada.Provider>
         </PorPersonaJornada.Provider>
